@@ -1,3 +1,10 @@
+## [0.0.1-rc.4](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.3...microvac-v0.0.1-rc.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* **ci:** run the full suite on current Node 24 and skip tests that need removed infrastructure ([85cb2c1](https://github.com/microvac-ai/microvac/commit/85cb2c14927952360aa48a07a8ab166be9be596a))
+
 ## [0.0.1-rc.3](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.2...microvac-v0.0.1-rc.3) (2026-12-01)
 
 
