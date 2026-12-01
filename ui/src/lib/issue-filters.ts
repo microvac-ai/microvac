@@ -1,4 +1,5 @@
 import { isAgentCreatedIssue, type ExternalObjectSummary, type Issue } from "@paperclipai/shared";
+import { filterByBlockReasons, normalizeBlockReasonFilter } from "@/microvac/block-reasons/filter";
 
 export type IssueFilterWorkspaceLookup = {
   mode?: string | null;
@@ -21,6 +22,8 @@ export type IssueFilterState = {
   projects: string[];
   workspaces: string[];
   liveOnly?: boolean;
+  /** Microvac: block reason ids (`awaiting_human_answer`, …); empty keeps every task. */
+  blockReasons?: string[];
   /**
    * External object status filter. Values are special tokens that map to
    * properties of the issue's external-object summary (rather than to a
@@ -264,6 +267,7 @@ export function normalizeIssueFilterState(value: unknown): IssueFilterState {
     projects: normalizeIssueFilterValueArray(candidate.projects),
     workspaces: normalizeIssueFilterValueArray(candidate.workspaces),
     liveOnly: candidate.liveOnly === true,
+    ...normalizeBlockReasonFilter(candidate.blockReasons),
     externalObjectStatuses: normalizeIssueFilterValueArray(candidate.externalObjectStatuses),
     showAgentCreatedTasks: candidate.showAgentCreatedTasks === true,
     routineTasksOnly: candidate.routineTasksOnly === true,
@@ -412,6 +416,7 @@ export function applyIssueFilters(
   }
   if (state.statuses.length > 0) result = result.filter((issue) => state.statuses.includes(issue.displayStatus ?? issue.status));
   if (state.priorities.length > 0) result = result.filter((issue) => state.priorities.includes(issue.priority));
+  result = filterByBlockReasons(result, state.blockReasons);
   if (state.assignees.length > 0) {
     result = result.filter((issue) => {
       for (const assignee of state.assignees) {
@@ -469,6 +474,7 @@ export function countActiveIssueFilters(
   if (state.projects.length > 0) count += 1;
   if (state.workspaces.length > 0) count += 1;
   if (state.liveOnly) count += 1;
+  if (state.blockReasons?.length) count += 1;
   if (state.routineTasksOnly) count += 1;
   if (state.externalObjectStatuses.length > 0) count += 1;
   if (state.updatedWithin) count += 1;

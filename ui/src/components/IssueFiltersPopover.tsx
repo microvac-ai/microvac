@@ -30,6 +30,7 @@ import type { InboxApprovalFilter, InboxCategoryFilter } from "../lib/inbox";
 import { cn } from "../lib/utils";
 import { IssueFilterPanel } from "./IssueFilterPanel";
 import { IssueUpdatedRangeInputs } from "./IssueUpdatedRangeInputs";
+import { BlockReasonFilterSection } from "@/microvac/block-reasons/BlockReasonFilterSection";
 import { FlyoutAppearanceProvider } from "./ui/flyout";
 
 type AgentOption = {
@@ -361,6 +362,8 @@ export function IssueFiltersPopover({
                   ))}
                 </div>
               </div>
+
+              <BlockReasonFilterSection selected={state.blockReasons} onChange={(blockReasons) => onChange({ blockReasons })} />
 
               {/* PAP-411: Priority filter section hidden behind SHOW_TASK_PRIORITY_UI (filter state stays intact). */}
               {SHOW_TASK_PRIORITY_UI && (
