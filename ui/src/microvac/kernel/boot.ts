@@ -1,6 +1,8 @@
 import { Context } from "@deepseek-ai/cordis";
 import Loader from "@deepseek-ai/cordis-plugin-loader";
+import { BrowserHooks } from "./hooks";
 import { PaperclipSlotsPlugin } from "./paperclip-slots";
+import { fromSiteRoot, loadBundleFromSiteRoot } from "./site-root";
 import { platformModules, type PlatformModule } from "./static-modules";
 
 /**
@@ -25,10 +27,16 @@ interface ClientModuleSystem {
 }
 
 interface ClientModuleLoaderFacade {
-  create(options: { boot: unknown; staticModules: readonly PlatformModule[] }): ClientModuleSystem;
+  create(options: {
+    boot: unknown;
+    staticModules: readonly PlatformModule[];
+    loadBundle(url: string): Promise<void>;
+    resolveAsset(reference: string): string;
+  }): ClientModuleSystem;
 }
 
 export interface BrowserKernelWindow {
+  location: { origin: string };
   __DSH_BOOT__?: unknown;
   __ModuleLoader__?: ClientModuleLoaderFacade;
 }
@@ -73,7 +81,13 @@ function inactiveEntries(ctx: Context, modules: ClientModuleSystem): string[] {
 export async function bootBrowserKernel(options: BootBrowserKernelOptions): Promise<BrowserKernel | undefined> {
   const facade = options.win.__ModuleLoader__;
   if (facade === undefined) return undefined;
-  const modules = facade.create({ boot: options.win.__DSH_BOOT__, staticModules: platformModules() });
+  const { origin } = options.win.location;
+  const modules = facade.create({
+    boot: options.win.__DSH_BOOT__,
+    staticModules: platformModules(),
+    loadBundle: loadBundleFromSiteRoot,
+    resolveAsset: (reference) => fromSiteRoot(reference, origin),
+  });
   const ctx = new Context();
   const dispose = async () => {
     try {
@@ -89,6 +103,8 @@ export async function bootBrowserKernel(options: BootBrowserKernelOptions): Prom
         // Prefetch only starts transport early; the Loader import reports a bundle failure.
         .map((row) => modules.prefetch(row.id).catch(() => {})),
     );
+    // Client plugins inject the UI hook points, so they exist before any entry starts.
+    await ctx.plugin(BrowserHooks);
     await ctx.plugin(Loader);
     ctx.loader.internal = modules as never;
     await modules.entries.start(ctx.loader, modules.manifest);

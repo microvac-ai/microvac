@@ -73,6 +73,7 @@
     "@deepseek-ai/schemastery": "3.20.0-alpha.2",
     "@discordjs/ws": "1.2.3",
     "@grpc/grpc-js": "1.14.5",
+    "@microvac/plugin-issue-defaults": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.31.0",
     "@openrouter/ai-sdk-provider": "3.1.0",
     "@opentelemetry/api": "^1.9.0",

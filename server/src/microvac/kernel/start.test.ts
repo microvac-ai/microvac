@@ -6,7 +6,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { applyHook } from "./hooks.js";
 import type { LegacyServerDeps, ShutdownSignal } from "./legacy-paperclip.js";
 import { BUILTIN_CLIENT_PLUGINS, startMicrovacServer, type MicrovacServerOptions } from "./start.js";
-import { injectKernelHtml, webCarrierFetch } from "./web-carrier.js";
+import { injectKernelHtml, shellPeer, webCarrierFetch } from "./web-carrier.js";
 
 declare module "./hooks.js" {
   interface HookPoints {
@@ -41,11 +41,26 @@ describe("startMicrovacServer", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("writes an empty microvac.yml and starts the legacy server with the isolated plugin host", async () => {
+  it("writes a microvac.yml with the default plugins and starts the legacy server with the isolated plugin host", async () => {
     const started = await startMicrovacServer(options);
     expect(started.id).toBe("legacy");
     expect(options.startLegacyServer).toHaveBeenCalledWith({ pluginWorkerManager: workerManager });
-    expect(readFileSync(configPath, "utf8").trim()).toBe("[]");
+    expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-issue-defaults['"]/);
+    await started.shutdown("SIGTERM");
+  });
+
+  it("syncs the issue-defaults policy from microvac.yml to signed-in users' pages only", async () => {
+    writeFileSync(
+      configPath,
+      ["- id: issue-defaults", "  name: \"@microvac/plugin-issue-defaults\"", "  config:", "    policy: last-used", ""].join("\n"),
+    );
+    const shell = "<html><head></head><body></body></html>";
+    const started = await startMicrovacServer(options);
+    const policyIn = (html: string) => /"policy":"([a-z-]+)"/.exec(html)?.[1];
+    const ownerPage = injectKernelHtml(shell, shellPeer({ type: "board" }));
+    expect(ownerPage).toContain("plugins/??@microvac/plugin-issue-defaults/client.js");
+    expect(policyIn(ownerPage)).toBe("last-used");
+    expect(policyIn(injectKernelHtml(shell, shellPeer({ type: "none" })))).toBe("unassigned");
     await started.shutdown("SIGTERM");
   });
 

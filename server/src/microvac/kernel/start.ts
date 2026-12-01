@@ -3,6 +3,7 @@ import { Context } from "@deepseek-ai/cordis";
 import Include from "@deepseek-ai/cordis-plugin-include";
 import Loader from "@deepseek-ai/cordis-plugin-loader";
 import type { PluginWorkerManager } from "../../services/plugin-worker-manager.js";
+import { resolveBundledPlugins } from "./bundled-plugins.js";
 import { HookRegistry } from "./hooks.js";
 import { WebCarrier } from "./web-carrier.js";
 import { isolatedPluginHostPlugin } from "./isolated-plugin-host.js";
@@ -18,9 +19,14 @@ export const MICROVAC_CONFIG_FILENAME = "microvac.yml";
 /**
  * `microvac.yml` written when the file does not exist yet. The isolated plugin
  * host and the legacy plugin are built into the kernel and always run; the
- * file lists the plugins added on top of them.
+ * file lists the plugins added on top of them, starting with Microvac's own.
  */
-export const DEFAULT_ENTRIES: unknown[] = [];
+export const DEFAULT_ENTRIES: unknown[] = [
+  { id: "issue-defaults", name: "@microvac/plugin-issue-defaults" },
+];
+
+/** Loader builtin name under which `microvac.yml` is mounted. */
+const INCLUDE_BUILTIN = "microvac/include";
 
 /**
  * Client plugins every Microvac page boots: the module system that serves
@@ -69,6 +75,7 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
   // server starts right away; microvac.yml loads alongside it.
   let configLoaded: Promise<unknown>;
   try {
+    root.effect(resolveBundledPlugins, "microvac/bundled-plugins");
     root.plugin(HookRegistry);
     root.plugin(WebCarrier);
     root.plugin(isolatedPluginHostPlugin(options.createPluginWorkerManager));
@@ -83,7 +90,17 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
       await root.plugin(Loader, { baseUrl: SERVER_PACKAGE_URL });
       Object.assign(root.loader.builtins, options.builtins);
       for (const name of BUILTIN_CLIENT_PLUGINS) await root.loader.create({ name });
-      await root.plugin(Include, { path: pathToFileURL(options.configPath).href, initial: DEFAULT_ENTRIES });
+      // microvac.yml is mounted as a loader entry, so its entries belong to the
+      // loader's tree: dsh-client-modules only serves the client faces of, and
+      // syncs the config of, the entries it reaches through `loader.entries()`.
+      root.loader.builtins[INCLUDE_BUILTIN] = Include;
+      const includeId = await root.loader.create({
+        name: `cordis:${INCLUDE_BUILTIN}`,
+        config: { path: pathToFileURL(options.configPath).href, initial: DEFAULT_ENTRIES },
+      });
+      // A loader entry reports its failure to the logger; an unreadable or
+      // invalid microvac.yml must stop the server instead.
+      await root.loader.resolve(includeId).fiber?.await();
       await root.loader.await();
     })();
   } catch (error) {

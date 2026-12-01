@@ -215,7 +215,7 @@ import { managedAgentProfileRoutes } from "./routes/managed-agent-profiles.js";
 import { remoteAgentProfileRoutes } from "./routes/remote-agent-profiles.js";
 import { pluginUiStaticRoutes } from "./routes/plugin-ui-static.js";
 import { readBrandedStaticIndexHtml } from "./static-index-html.js";
-import { injectKernelHtml } from "./microvac/kernel/web-carrier.js";
+import { injectKernelHtml, shellPeer } from "./microvac/kernel/web-carrier.js";
 import { webCarrierMiddleware } from "./microvac/kernel/web-carrier-express.js";
 import { staticUiCacheControl } from "./static-ui-cache.js";
 import { staticUiCompression } from "./middleware/static-ui-compression.js";
@@ -1213,8 +1213,8 @@ export async function createApp(
         staticUi.use("/assets", retained.serve);
       }
       // Serve root/index through the same runtime HTML transform as SPA routes.
-      staticUi.get(["/", "/index.html"], (_req, res) => {
-        res.type("html").set("Cache-Control", "no-cache").send(readBrandedStaticIndexHtml(uiDist));
+      staticUi.get(["/", "/index.html"], (req, res) => {
+        res.type("html").set("Cache-Control", "no-cache").send(readBrandedStaticIndexHtml(uiDist, shellPeer(req.actor)));
       });
       // Non-hashed static files (favicon.ico, manifest, robots.txt, etc.):
       // short cache so operators who swap them out see the new version
@@ -1246,7 +1246,7 @@ export async function createApp(
           .status(200)
           .set("Content-Type", "text/html")
           .set("Cache-Control", "no-cache")
-          .end(readBrandedStaticIndexHtml(uiDist));
+          .end(readBrandedStaticIndexHtml(uiDist, shellPeer(req.actor)));
       });
     } else {
       console.warn("[paperclip] UI dist not found; running in API-only mode");
@@ -1337,7 +1337,7 @@ export async function createApp(
         return;
       }
       try {
-        const html = injectKernelHtml(await renderViteHtml.render(req.originalUrl));
+        const html = injectKernelHtml(await renderViteHtml.render(req.originalUrl), shellPeer(req.actor));
         res.status(200).set({ "Content-Type": "text/html" }).end(html);
       } catch (err) {
         next(err);
