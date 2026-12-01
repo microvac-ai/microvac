@@ -1,3 +1,12 @@
+# [0.1.0-rc.2](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.1...microvac-v0.1.0-rc.2) (2026-12-01)
+
+
+### Features
+
+* **server:** add the kernel hook registry ([c883e51](https://github.com/microvac-ai/microvac/commit/c883e514ac8f8deb71fa094a60fb1c8898a81e68))
+* **server:** boot Paperclip as the legacy plugin of a Cordis kernel ([a88c24d](https://github.com/microvac-ai/microvac/commit/a88c24dac154d91cd7165ec14cc67568e42d6cb6))
+* **server:** start the server through the Microvac kernel ([7a47dd2](https://github.com/microvac-ai/microvac/commit/7a47dd2f7b556ec14417b52109ac86ed638583e4))
+
 # [0.1.0-rc.1](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.5...microvac-v0.1.0-rc.1) (2026-12-01)
 
 
