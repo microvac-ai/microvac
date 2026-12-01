@@ -1,7 +1,10 @@
+import { RUN_SETTINGS_ADAPTER_TYPES, runSettingsCatalogFor } from "../microvac/run-settings/catalogs";
+
 export const ISSUE_OVERRIDE_ADAPTER_TYPES = new Set([
   "claude_local",
   "codex_local",
   "opencode_local",
+  ...RUN_SETTINGS_ADAPTER_TYPES,
 ]);
 
 export type IssueModelLane = "primary" | "custom";
@@ -36,7 +39,10 @@ export function buildAssigneeAdapterOverrides(
 
   const adapterConfig: Record<string, unknown> = {};
   if (input.modelOverride) adapterConfig.model = input.modelOverride;
-  if (input.thinkingEffortOverride) {
+  const runSettings = runSettingsCatalogFor(adapterType);
+  if (input.thinkingEffortOverride && runSettings) {
+    adapterConfig[runSettings.effortKey] = input.thinkingEffortOverride;
+  } else if (input.thinkingEffortOverride) {
     if (adapterType === "codex_local") {
       adapterConfig.modelReasoningEffort = input.thinkingEffortOverride;
     } else if (adapterType === "opencode_local") {
