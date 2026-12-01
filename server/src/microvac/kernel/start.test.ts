@@ -1,0 +1,126 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import type { Context } from "@deepseek-ai/cordis";
+import { applyHook } from "./hooks.js";
+import type { LegacyServerDeps, ShutdownSignal } from "./legacy-paperclip.js";
+import { startMicrovacServer, type MicrovacServerOptions } from "./start.js";
+
+declare module "./hooks.js" {
+  interface HookPoints {
+    "test/kernel": { value: number; context: Record<string, never> };
+  }
+}
+
+type FakeServer = { id: string; shutdown: Mock<(signal?: ShutdownSignal) => Promise<void>> };
+
+describe("startMicrovacServer", () => {
+  let dir: string;
+  let configPath: string;
+  let workerManager: { stopAll: Mock<() => Promise<void>> };
+  let legacy: FakeServer;
+  let options: MicrovacServerOptions<FakeServer> & {
+    startLegacyServer: Mock<(deps: LegacyServerDeps) => Promise<FakeServer>>;
+  };
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), "microvac-kernel-"));
+    configPath = path.join(dir, "microvac.yml");
+    workerManager = { stopAll: vi.fn(async () => {}) };
+    legacy = { id: "legacy", shutdown: vi.fn(async (_signal?: ShutdownSignal) => {}) };
+    options = {
+      configPath,
+      createPluginWorkerManager: () => workerManager as never,
+      startLegacyServer: vi.fn(async (_deps: LegacyServerDeps) => legacy),
+    };
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("writes an empty microvac.yml and starts the legacy server with the isolated plugin host", async () => {
+    const started = await startMicrovacServer(options);
+    expect(started.id).toBe("legacy");
+    expect(options.startLegacyServer).toHaveBeenCalledWith({ pluginWorkerManager: workerManager });
+    expect(readFileSync(configPath, "utf8").trim()).toBe("[]");
+    await started.shutdown("SIGTERM");
+  });
+
+  it("shuts the legacy server down before the isolated plugin host", async () => {
+    const order: string[] = [];
+    legacy.shutdown.mockImplementation(async () => void order.push("legacy"));
+    workerManager.stopAll.mockImplementation(async () => void order.push("workers"));
+    const started = await startMicrovacServer(options);
+    await started.shutdown("SIGINT");
+    expect(legacy.shutdown).toHaveBeenCalledWith("SIGINT");
+    expect(order).toEqual(["legacy", "workers"]);
+  });
+
+  it("serves hook points while the kernel runs", async () => {
+    const started = await startMicrovacServer({
+      ...options,
+      builtins: {
+        "test/double": {
+          name: "double",
+          inject: ["hooks"],
+          apply(ctx: Context) {
+            ctx.hooks.register("test/kernel", (value) => value * 2);
+          },
+        },
+      },
+    });
+    expect(await applyHook("test/kernel", 1, {})).toBe(1);
+    await started.shutdown("SIGTERM");
+
+    writeFileSync(
+      configPath,
+      ["- id: double", "  name: cordis:test/double", ""].join("\n"),
+    );
+    const again = await startMicrovacServer({
+      ...options,
+      builtins: {
+        "test/double": {
+          name: "double",
+          inject: ["hooks"],
+          apply(ctx: Context) {
+            ctx.hooks.register("test/kernel", (value) => value * 2);
+          },
+        },
+      },
+    });
+    expect(await applyHook("test/kernel", 3, {})).toBe(6);
+    await again.shutdown("SIGTERM");
+    expect(await applyHook("test/kernel", 3, {})).toBe(3);
+  });
+
+  it("rejects with the legacy startup error and stops the kernel", async () => {
+    options.startLegacyServer = vi.fn(async (_deps: LegacyServerDeps): Promise<FakeServer> => {
+      throw new Error("database unavailable");
+    });
+    await expect(startMicrovacServer(options)).rejects.toThrow("database unavailable");
+    expect(workerManager.stopAll).toHaveBeenCalled();
+  });
+
+  it("starts the legacy server before microvac.yml has loaded", async () => {
+    let calls = 0;
+    const starting = startMicrovacServer({
+      ...options,
+      startLegacyServer: async () => {
+        calls += 1;
+        return legacy;
+      },
+    });
+    for (let tick = 0; tick < 5 && calls === 0; tick += 1) await Promise.resolve();
+    expect(calls).toBe(1);
+    await (await starting).shutdown("SIGTERM");
+  });
+
+  it("rejects an invalid microvac.yml after stopping the legacy server", async () => {
+    writeFileSync(configPath, "id: not-a-list\n");
+    await expect(startMicrovacServer(options)).rejects.toThrow();
+    expect(legacy.shutdown).toHaveBeenCalled();
+    expect(workerManager.stopAll).toHaveBeenCalled();
+  });
+});
