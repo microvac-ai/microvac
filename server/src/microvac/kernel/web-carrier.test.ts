@@ -1,6 +1,6 @@
 import { Context } from "@deepseek-ai/cordis";
 import { afterEach, describe, expect, it } from "vitest";
-import { injectKernelHtml, renderIndexInjections, WebCarrier, webCarrierFetch } from "./web-carrier.js";
+import { injectKernelHtml, renderIndexInjections, shellPeer, WebCarrier, webCarrierFetch } from "./web-carrier.js";
 
 let root: Context | undefined;
 
@@ -68,6 +68,22 @@ describe("web carrier", () => {
     expect(head).not.toContain("</script>\"");
     expect(body).toContain('<script src="/plugins/??a.js&rev=1"></script></body>');
     expect(head.indexOf("window.boot")).toBeLessThan(head.indexOf("__BOOT__"));
+  });
+
+  it("renders the shell for the peer it is given, anonymous by default", async () => {
+    const ctx = await boot();
+    const seen: unknown[] = [];
+    ctx.on("webserver/index-inject", (_table, peer) => void seen.push(peer.principal?.kind));
+    injectKernelHtml(shell);
+    injectKernelHtml(shell, shellPeer({ type: "board" }));
+    expect(seen).toEqual(["anonymous", "owner"]);
+  });
+
+  it("treats only signed-in board users as the owner peer", () => {
+    expect(shellPeer({ type: "board" })).toEqual({ principal: { kind: "owner" } });
+    expect(shellPeer({ type: "agent" })).toEqual({ principal: { kind: "anonymous" } });
+    expect(shellPeer({ type: "none" })).toEqual({ principal: { kind: "anonymous" } });
+    expect(shellPeer(undefined)).toEqual({ principal: { kind: "anonymous" } });
   });
 
   it("serializes sources as URLs, so a source cannot leave its attribute", () => {

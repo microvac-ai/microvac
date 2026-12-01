@@ -42,11 +42,22 @@ declare module "@deepseek-ai/cordis" {
 }
 
 /**
- * The shell is public (it renders the login page too), so it is rendered for
- * a non-owner peer: plugins receive their config defaults, never the values
- * configured in `microvac.yml`.
+ * The shell is public (it renders the login page too), so by default it is
+ * rendered for a non-owner peer: plugins receive their config defaults, never
+ * the values configured in `microvac.yml`.
  */
 const SHELL_PEER: IndexInjectionPeer = { principal: { kind: "anonymous" } };
+const OWNER_PEER: IndexInjectionPeer = { principal: { kind: "owner" } };
+
+/**
+ * The peer a request's HTML shell is rendered for. A signed-in board user is
+ * a user of the whole instance, so it is the owner and its page receives the
+ * synced config values (`dsh-client-modules` still strips `secret` fields);
+ * agents and anonymous visitors receive the defaults.
+ */
+export function shellPeer(actor: { type: string } | undefined): IndexInjectionPeer {
+  return actor?.type === "board" ? OWNER_PEER : SHELL_PEER;
+}
 
 let activeCarrier: WebCarrier | null = null;
 
@@ -163,8 +174,8 @@ function insertBefore(html: string, tag: string, markup: string): string {
  * `</head>`, so they run before the deferred application module script.
  * Returns `html` unchanged when no kernel runs.
  */
-export function injectKernelHtml(html: string): string {
+export function injectKernelHtml(html: string, peer: IndexInjectionPeer = SHELL_PEER): string {
   if (!activeCarrier) return html;
-  const { head, body } = renderIndexInjections(activeCarrier.injections());
+  const { head, body } = renderIndexInjections(activeCarrier.injections(peer));
   return insertBefore(insertBefore(html, "</head>", head), "</body>", body);
 }
