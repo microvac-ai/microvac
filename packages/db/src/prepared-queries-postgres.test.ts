@@ -299,19 +299,37 @@ describe.skipIf(!support.supported)("explicit ORM prepared statements on Postgre
     }
   });
 
-  async function occupyNextStatementName(db: Db) {
+  // postgres.js names a connection's statements `${statementId}${counter}`: the
+  // counter starts at 1 and statementId is a random base-36 string, which can
+  // end in digits ("uqq31r0981" + "3"), so trailing digits do not mark the
+  // counter. Once counters 1 and 2 exist, the names' longest common prefix is
+  // statementId.
+  async function statementNamePrefix(db: Db) {
     const names = (await statements(db, "%")).map(row => String(row.name));
-    const prefix = names.find(name => /\d$/.test(name) && !name.includes(" "))!.replace(/\d+$/, "");
-    const counters = names.filter(name => name.startsWith(prefix)).map(name => Number(name.slice(prefix.length)));
+    const prefix = names.reduce((common, name) => {
+      let length = 0;
+      while (length < common.length && common[length] === name[length]) length++;
+      return common.slice(0, length);
+    });
+    expect(names.map(name => name.slice(prefix.length))).toEqual(expect.arrayContaining(["1", "2"]));
+    return prefix;
+  }
+
+  async function occupyNextStatementName(db: Db, prefix: string) {
+    const counters = (await statements(db, "%"))
+      .map(row => String(row.name).slice(prefix.length))
+      .filter(counter => /^[1-9]\d*$/.test(counter))
+      .map(Number);
     await db.$client.unsafe(`prepare "${prefix}${Math.max(...counters) + 1}" as select 1`, [], { prepare: false });
   }
 
   it("retries a pooled statement unprepared when its prepared statement cannot be created", async () => {
     const db = fixture({ prepare: true });
     await statements(db, "%");
-    await occupyNextStatementName(db);
+    const prefix = await statementNamePrefix(db);
+    await occupyNextStatementName(db, prefix);
     expect(await db.select({ value: records.value }).from(records).where(eq(records.id, "b"))).toEqual([{ value: 2 }]);
-    await occupyNextStatementName(db);
+    await occupyNextStatementName(db, prefix);
     expect(await db.$client.unsafe("select $1::integer as raw_retry_marker", [3]).values()).toEqual([[3]]);
     expect(await statements(db)).toHaveLength(0);
     expect(await statements(db, "%raw_retry_marker%")).toHaveLength(0);
