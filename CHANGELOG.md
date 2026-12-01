@@ -1,3 +1,13 @@
+# [0.1.0-rc.1](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.5...microvac-v0.1.0-rc.1) (2026-12-01)
+
+
+### Features
+
+* **release:** rename published packages to the [@microvac](https://github.com/microvac) scope ([2b5c08e](https://github.com/microvac-ai/microvac/commit/2b5c08e1475956c30ddd0df28ce66bb3670dc588))
+* **ui:** name the PWA manifest and HTML shell Microvac ([de69196](https://github.com/microvac-ai/microvac/commit/de69196581691747e807f08ca210756325e87cb1))
+* **ui:** rebrand user-facing text to Microvac at build time ([0df12a1](https://github.com/microvac-ai/microvac/commit/0df12a12a7ccab2e32327bb7f36656558209f589))
+* **ui:** ship Microvac app icons ([bdcd0bc](https://github.com/microvac-ai/microvac/commit/bdcd0bc80ce570e36de3996e423034aabdcc8a9f))
+
 ## [0.0.1-rc.5](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.4...microvac-v0.0.1-rc.5) (2026-12-01)
 
 
