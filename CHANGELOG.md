@@ -1,3 +1,18 @@
+# [0.1.0-rc.3](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.2...microvac-v0.1.0-rc.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* **server:** serialize injected script sources as URLs instead of escaping them by hand ([f67eaff](https://github.com/microvac-ai/microvac/commit/f67eaff5e5532e61e538f07918582fdb6012899d))
+* **ui:** never serve client plugin bundles from the service worker cache ([9837226](https://github.com/microvac-ai/microvac/commit/9837226f578d00f02ee92339fc3d69defdd36551))
+
+
+### Features
+
+* **server:** serve client plugins under /plugins through the web carrier ([2128e8c](https://github.com/microvac-ai/microvac/commit/2128e8cf1e67a4d80726ddb54477f673a87e5626))
+* **ui:** boot the browser kernel from the served client plugins ([9d4c8f0](https://github.com/microvac-ai/microvac/commit/9d4c8f057c8746575a94ede3fa4137ecad0c01e4))
+* **ui:** render Paperclip slot outlets through the kernel slot registry ([b720ce5](https://github.com/microvac-ai/microvac/commit/b720ce5f853eb5c6afdc9ee07966060dc4569dc0))
+
 # [0.1.0-rc.2](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.1...microvac-v0.1.0-rc.2) (2026-12-01)
 
 
