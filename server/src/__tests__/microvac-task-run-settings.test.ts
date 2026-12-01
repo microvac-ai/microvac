@@ -14,6 +14,9 @@ import {
 import { heartbeatService } from "../services/heartbeat.js";
 import { issueService } from "../services/issues.js";
 import { recoveryPostgresSupport, startRecoveryPostgres } from "./helpers/recovery-postgres.js";
+import { provideHermesAdapters } from "./helpers/hermes-adapters.js";
+
+provideHermesAdapters();
 
 /**
  * Run settings chosen on an issue reach the Hermes adapter for that issue's

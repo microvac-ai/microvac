@@ -111,6 +111,8 @@ describe("adapter routes", () => {
     const registry = await import("../adapters/registry.js");
     const routes = await import("../routes/adapters.js");
     const middleware = await import("../middleware/index.js");
+    const { provideHermesAdapters } = await import("./helpers/hermes-adapters.js");
+    provideHermesAdapters();
     registerServerAdapter = registry.registerServerAdapter;
     unregisterServerAdapter = registry.unregisterServerAdapter;
     findServerAdapter = registry.findServerAdapter;
