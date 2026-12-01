@@ -1,0 +1,127 @@
+import { Context } from "@deepseek-ai/cordis";
+import Loader from "@deepseek-ai/cordis-plugin-loader";
+import { PaperclipSlotsPlugin } from "./paperclip-slots";
+import { platformModules, type PlatformModule } from "./static-modules";
+
+/**
+ * Browser kernel: a Cordis context in the page whose plugins are the client
+ * plugins the server kernel serves under `/plugins`. The server renders, into
+ * the HTML shell, the module-system bootstrap (`window.__ModuleLoader__`) and
+ * the boot graph (`window.__DSH_BOOT__`); this module turns them into running
+ * client plugins without rebuilding the UI.
+ */
+
+/** Cordis fiber states (`FiberState` is a const enum, not importable at runtime). */
+const FIBER_ACTIVE = 2;
+const FIBER_PENDING = 0;
+
+/** The part of the `dsh-client-modules` module system the kernel drives. */
+interface ClientModuleSystem {
+  readonly manifest: { readonly plugins: readonly { readonly id: string; readonly immediately?: boolean }[] };
+  prefetch(id: string): Promise<void>;
+  importError(id: string): Error | undefined;
+  dispose(): Promise<void>;
+  readonly entries: { start(loader: unknown, manifest: unknown): Promise<void> };
+}
+
+interface ClientModuleLoaderFacade {
+  create(options: { boot: unknown; staticModules: readonly PlatformModule[] }): ClientModuleSystem;
+}
+
+export interface BrowserKernelWindow {
+  __DSH_BOOT__?: unknown;
+  __ModuleLoader__?: ClientModuleLoaderFacade;
+}
+
+interface UiRenderer {
+  mount(container: HTMLElement): () => void;
+}
+
+export interface BrowserKernel {
+  ctx: Context;
+  dispose(): Promise<void>;
+}
+
+export interface BootBrowserKernelOptions {
+  win: BrowserKernelWindow;
+  /** Element the slot renderer mounts the `root` slot into. */
+  container: HTMLElement;
+}
+
+function inactiveEntries(ctx: Context, modules: ClientModuleSystem): string[] {
+  const failures: string[] = [];
+  for (const entry of ctx.loader.entries()) {
+    const name = entry.options.name;
+    const fiber = entry.fiber;
+    if (fiber === undefined) {
+      failures.push(`${name}: import failed${modules.importError(name) ? ` (${modules.importError(name)!.message})` : ""}`);
+    } else if (fiber.state === FIBER_PENDING) {
+      const missing = Object.keys(fiber.inject).filter((service) => ctx.get(service) === undefined);
+      failures.push(`${name}: waiting for ${missing.join(", ") || "a service"}`);
+    } else if (fiber.state !== FIBER_ACTIVE) {
+      failures.push(`${name}: not active`);
+    }
+  }
+  return failures;
+}
+
+/**
+ * Boots the browser kernel. Resolves undefined when the page was not served
+ * by a server kernel (no bootstrap facade); rejects, naming them, when a
+ * served client plugin does not activate.
+ */
+export async function bootBrowserKernel(options: BootBrowserKernelOptions): Promise<BrowserKernel | undefined> {
+  const facade = options.win.__ModuleLoader__;
+  if (facade === undefined) return undefined;
+  const modules = facade.create({ boot: options.win.__DSH_BOOT__, staticModules: platformModules() });
+  const ctx = new Context();
+  const dispose = async () => {
+    try {
+      await ctx.fiber.dispose();
+    } finally {
+      await modules.dispose();
+    }
+  };
+  try {
+    await Promise.all(
+      modules.manifest.plugins
+        .filter((row) => row.immediately)
+        // Prefetch only starts transport early; the Loader import reports a bundle failure.
+        .map((row) => modules.prefetch(row.id).catch(() => {})),
+    );
+    await ctx.plugin(Loader);
+    ctx.loader.internal = modules as never;
+    await modules.entries.start(ctx.loader, modules.manifest);
+    await ctx.loader.await();
+    const failures = inactiveEntries(ctx, modules);
+    if (failures.length > 0) throw new Error(`microvac: client plugins did not activate\n${failures.join("\n")}`);
+    // Occupies the `root` slot the renderer mounts, so it must be in place first.
+    await ctx.plugin(PaperclipSlotsPlugin);
+    await ctx.inject(["uiRenderer"], (scope) => {
+      scope.effect(() => (scope.get("uiRenderer") as UiRenderer).mount(options.container), "microvac: slot renderer mount");
+    });
+    return { ctx, dispose };
+  } catch (error) {
+    await dispose().catch(() => {});
+    throw error;
+  }
+}
+
+let started: Promise<BrowserKernel | undefined> | undefined;
+
+/**
+ * Starts the page's browser kernel once. Its failure is reported on the
+ * console and never stops the Microvac UI from rendering.
+ */
+export function startBrowserKernel(): Promise<BrowserKernel | undefined> {
+  started ??= (async () => {
+    const container = document.createElement("div");
+    container.id = "microvac-kernel";
+    document.body.append(container);
+    return bootBrowserKernel({ win: window as BrowserKernelWindow, container });
+  })().catch((error: unknown) => {
+    console.error(error);
+    return undefined;
+  });
+  return started;
+}
