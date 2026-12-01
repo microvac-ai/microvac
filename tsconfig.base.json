@@ -1,5 +1,6 @@
 {
   "compilerOptions": {
+    "checkers": 2,
     "target": "ES2023",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
