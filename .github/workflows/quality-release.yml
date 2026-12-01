@@ -38,6 +38,8 @@ jobs:
           pnpm install --frozen-lockfile
       - name: Typecheck
         run: pnpm typecheck
+      - name: Microvac script tests
+        run: node --test 'scripts/microvac/*.test.mjs'
   tests:
     # Every test related to the files the change touches runs (vitest --changed).
     # A change to a config, manifest or lockfile selects the whole suite, which
