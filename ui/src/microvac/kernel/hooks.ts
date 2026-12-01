@@ -101,7 +101,7 @@ export class BrowserHooks extends Service {
       try {
         current = handler(current as never, context as never) as HookValue<K>;
       } catch (error) {
-        console.error(`microvac: hook ${name} handler failed`, error);
+        console.error("microvac: hook handler failed", name, error);
       }
     }
     return current;
