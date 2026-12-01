@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {fetch-depth: 0}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: {node-version: 24.11.1}
+        with: {node-version: 24}
       - name: Install
         run: |
           corepack enable
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {fetch-depth: 0}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: {node-version: 24.11.1}
+        with: {node-version: 24}
       - name: Install
         run: |
           corepack enable
@@ -63,8 +63,16 @@ jobs:
         run: |
           node scripts/ensure-workspace-package-links.mjs
           node scripts/ensure-plugin-build-deps.mjs
+      # Test files listed in scripts/microvac/ci-test-exclusions.txt (with their
+      # reason) cannot run in this pipeline.
       - name: Tests related to the change
-        run: pnpm exec vitest run --changed "$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/8
+        run: |
+          excludes=()
+          while IFS= read -r line; do
+            case "$line" in ''|'#'*) continue ;; esac
+            excludes+=(--exclude "$PWD/$line")
+          done < scripts/microvac/ci-test-exclusions.txt
+          pnpm exec vitest run --changed "$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/8 "${excludes[@]}"
   release:
     needs: [semgrep, quality, tests]
     if: github.event_name == 'push'
@@ -73,7 +81,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {fetch-depth: 0}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: {node-version: 24.11.1}
+        with: {node-version: 24}
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Semantic release (rc = prerelease, main = stable)
         run: >-
