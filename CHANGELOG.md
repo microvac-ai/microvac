@@ -1,3 +1,10 @@
+## [0.0.1-rc.5](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.4...microvac-v0.0.1-rc.5) (2026-12-01)
+
+
+### Bug Fixes
+
+* **typecheck:** cap TypeScript 7 checkers at 2 in the base tsconfig ([bf1c691](https://github.com/microvac-ai/microvac/commit/bf1c691f8cc893c32343847520291ae792f13081))
+
 ## [0.0.1-rc.4](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.3...microvac-v0.0.1-rc.4) (2026-12-01)
 
 
