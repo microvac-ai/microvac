@@ -20,7 +20,7 @@ These files are Microvac's own. On a merge, Microvac's version always wins (and 
 | `.github/CODEOWNERS` | Upstream maintainers are not reviewers here |
 | `.releaserc.json`, `deploy/images.txt`, `scripts/release-images.sh` | Microvac release pipeline (tags `microvac-v*`) |
 | `scripts/microvac/**`, `**/microvac/**` | Microvac modules |
-| `ui/public/site.webmanifest` | PWA name is Microvac |
+| `ui/public/site.webmanifest`, `ui/public/favicon*`, `ui/public/apple-touch-icon.png`, `ui/public/android-chrome-*.png` | PWA name and icons are Microvac |
 
 `ui/index.html` also says Microvac, but it is not fork-owned: upstream changes its startup guard often, so a conflict there is resolved by hand (keep upstream's change, keep the Microvac name).
 

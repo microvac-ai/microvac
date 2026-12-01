@@ -21,7 +21,7 @@ is_fork_owned() {
     README.md|CREDITS.md|UPSTREAM.md|CONSTRAINTS.md) return 0 ;;
     .github/workflows/*|.github/CODEOWNERS) return 0 ;;
     .releaserc.json|deploy/images.txt|scripts/release-images.sh) return 0 ;;
-    ui/public/site.webmanifest) return 0 ;;
+    ui/public/site.webmanifest|ui/public/favicon.svg|ui/public/favicon.ico|ui/public/favicon-16x16.png|ui/public/favicon-32x32.png|ui/public/apple-touch-icon.png|ui/public/android-chrome-*.png) return 0 ;;
     scripts/microvac/*|*/microvac/*) return 0 ;;
   esac
   return 1
