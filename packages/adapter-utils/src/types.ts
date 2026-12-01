@@ -300,6 +300,23 @@ export interface AdapterModel {
   label: string;
 }
 
+/**
+ * Run settings catalog: what an adapter lets an issue choose for its own
+ * runs (model, reasoning effort). The UI builds the run settings picker from
+ * it; the server uses it when it merges run settings over the agent config.
+ */
+export interface AdapterRunSettingsCatalog {
+  /** Adapter config key that holds the reasoning effort. */
+  effortKey: string;
+  /** Effort levels offered for a model (`""` is the agent's default model). */
+  efforts: (model: string) => readonly string[];
+  /**
+   * Agent config keys tied to the agent's model. An issue that picks another
+   * model without setting them runs without them.
+   */
+  modelScopedKeys?: readonly string[];
+}
+
 export type AdapterEnvironmentCheckLevel = "info" | "warn" | "error";
 
 export interface AdapterEnvironmentCheck {
@@ -520,6 +537,7 @@ export interface ServerAdapterModule {
   /** How this adapter receives Paperclip's run-scoped control tools. */
   runtimeToolDelivery?: AdapterRuntimeToolDelivery;
   models?: AdapterModel[];
+  runSettings?: AdapterRunSettingsCatalog;
   listModels?: () => Promise<AdapterModel[]>;
   /**
    * Optional explicit refresh hook for model discovery.

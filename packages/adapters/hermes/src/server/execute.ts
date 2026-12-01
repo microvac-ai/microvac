@@ -52,6 +52,7 @@ import {
   detectModel,
   resolveProvider,
 } from "./detect-model.js";
+import { hermesReasoningArgs } from "./microvac/reasoning.js";
 import { reconcileHermesPaperclipSkills } from "./skills.js";
 
 // ---------------------------------------------------------------------------
@@ -496,7 +497,9 @@ export async function execute(
 
   // Failed resumes remain failures. Do not infer a safe restart from CLI text.
   if (sessionId) args.push("--resume", sessionId);
-  if (extraArgs?.length) args.push(...extraArgs);
+  const reasoning = hermesReasoningArgs(config, extraArgs);
+  args.push(...reasoning.args);
+  if (reasoning.extraArgs?.length) args.push(...reasoning.extraArgs);
 
   // ── Build environment ──────────────────────────────────────────────────
   const userEnv = config.env as Record<string, string> | undefined;

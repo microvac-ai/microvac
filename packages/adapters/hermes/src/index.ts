@@ -26,6 +26,7 @@ import {
   getConfigSchema,
 } from "./server/index.js";
 import { resolveHermesCommand } from "./server/execute.js";
+import { hermesRunSettings } from "./shared/run-settings.js";
 
 export const type = ADAPTER_TYPE;
 export const label = ADAPTER_LABEL;
@@ -171,6 +172,7 @@ export function createServerAdapter(): ServerAdapterModule {
     listSkills,
     syncSkills,
     models,
+    runSettings: hermesRunSettings,
     supportsLocalAgentJwt: true,
     supportsInstructionsBundle: true,
     instructionsPathKey: "instructionsFilePath",

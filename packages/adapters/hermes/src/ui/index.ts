@@ -5,3 +5,4 @@
 
 export { parseHermesStdoutLine } from "./parse-stdout.js";
 export { buildHermesConfig } from "./build-config.js";
+export { HERMES_REASONING_LEVELS, hermesRunSettings } from "../shared/run-settings.js";
