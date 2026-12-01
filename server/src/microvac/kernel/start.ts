@@ -3,6 +3,7 @@ import { Context } from "@deepseek-ai/cordis";
 import Include from "@deepseek-ai/cordis-plugin-include";
 import Loader from "@deepseek-ai/cordis-plugin-loader";
 import type { PluginWorkerManager } from "../../services/plugin-worker-manager.js";
+import { mountPluginSettings } from "../settings/plugin-settings.js";
 import { resolveBundledPlugins } from "./bundled-plugins.js";
 import { HookRegistry } from "./hooks.js";
 import { WebCarrier } from "./web-carrier.js";
@@ -100,8 +101,11 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
       });
       // A loader entry reports its failure to the logger; an unreadable or
       // invalid microvac.yml must stop the server instead.
-      await root.loader.resolve(includeId).fiber?.await();
+      const include = root.loader.resolve(includeId);
+      await include.fiber?.await();
       await root.loader.await();
+      const tree = include.subtree as Include;
+      include.ctx.effect(() => mountPluginSettings(tree), "microvac/plugin-settings");
     })();
   } catch (error) {
     await stopKernel();
