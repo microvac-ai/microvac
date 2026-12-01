@@ -1,5 +1,6 @@
 import { Context } from "@deepseek-ai/cordis";
 import Loader from "@deepseek-ai/cordis-plugin-loader";
+import { BrowserHooks } from "./hooks";
 import { PaperclipSlotsPlugin } from "./paperclip-slots";
 import { platformModules, type PlatformModule } from "./static-modules";
 
@@ -89,6 +90,8 @@ export async function bootBrowserKernel(options: BootBrowserKernelOptions): Prom
         // Prefetch only starts transport early; the Loader import reports a bundle failure.
         .map((row) => modules.prefetch(row.id).catch(() => {})),
     );
+    // Client plugins inject the UI hook points, so they exist before any entry starts.
+    await ctx.plugin(BrowserHooks);
     await ctx.plugin(Loader);
     ctx.loader.internal = modules as never;
     await modules.entries.start(ctx.loader, modules.manifest);

@@ -2,6 +2,7 @@
 import { Context, Service } from "@deepseek-ai/cordis";
 import { describe, expect, it, vi } from "vitest";
 import { bootBrowserKernel, type BrowserKernelWindow } from "./boot";
+import { applyHook } from "./hooks";
 import { platformModules } from "./static-modules";
 
 class FakeRenderer extends Service {
@@ -61,6 +62,21 @@ describe("bootBrowserKernel", () => {
     expect(renderer.mounted).toEqual([container]);
     await kernel!.dispose();
     expect(renderer.mounted).toEqual([]);
+  });
+
+  it("gives client plugins the UI hook points, and drops their handlers on dispose", async () => {
+    const plugin = {
+      name: "unassigned",
+      inject: ["hooks"],
+      apply(ctx: Context) {
+        ctx.hooks.register("issue/default-assignee", () => "");
+      },
+    };
+    const { win } = fakeWindow(["unassigned"], { unassigned: plugin });
+    const kernel = await bootBrowserKernel({ win, container: {} as HTMLElement });
+    expect(applyHook("issue/default-assignee", "agent:a", { recent: "agent:a", primary: "" })).toBe("");
+    await kernel!.dispose();
+    expect(applyHook("issue/default-assignee", "agent:a", { recent: "agent:a", primary: "" })).toBe("agent:a");
   });
 
   it("rejects with the names of the client plugins that did not activate", async () => {
