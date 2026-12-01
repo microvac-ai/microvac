@@ -6,6 +6,8 @@ import type { PluginWorkerManager } from "../../services/plugin-worker-manager.j
 import { mountPluginSettings } from "../settings/plugin-settings.js";
 import * as hermesAdapterPlugin from "@paperclipai/hermes-paperclip-adapter/cordis";
 import { AdapterHost } from "./adapters.js";
+import * as defaultBlockReasons from "../block-reasons/defaults.js";
+import { BlockReasonRegistry } from "../block-reasons/registry.js";
 import { resolveBundledPlugins } from "./bundled-plugins.js";
 import { HookRegistry } from "./hooks.js";
 import { WebCarrier } from "./web-carrier.js";
@@ -85,6 +87,8 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     // The first plugin extracted from upstream: applied before the legacy
     // server so its adapters are registered before any run starts.
     root.plugin(hermesAdapterPlugin);
+    root.plugin(BlockReasonRegistry);
+    root.plugin(defaultBlockReasons);
     root.plugin(isolatedPluginHostPlugin(options.createPluginWorkerManager));
     root.plugin(
       legacyPaperclipPlugin<T>({

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import type { Context } from "@deepseek-ai/cordis";
 import { findServerAdapter } from "../../adapters/index.js";
 import { applyHook } from "./hooks.js";
+import { listBlockReasonIds } from "../block-reasons/registry.js";
 import type { LegacyServerDeps, ShutdownSignal } from "./legacy-paperclip.js";
 import { BUILTIN_CLIENT_PLUGINS, startMicrovacServer, type MicrovacServerOptions } from "./start.js";
 import { injectKernelHtml, shellPeer, webCarrierFetch } from "./web-carrier.js";
@@ -87,6 +88,14 @@ describe("startMicrovacServer", () => {
     await started.shutdown("SIGINT");
     expect(legacy.shutdown).toHaveBeenCalledWith("SIGINT");
     expect(order).toEqual(["legacy", "workers"]);
+  });
+
+  it("registers the default block reasons while the kernel runs", async () => {
+    expect(listBlockReasonIds()).toBeNull();
+    const started = await startMicrovacServer(options);
+    expect(listBlockReasonIds()).toEqual(["awaiting_human_answer", "agent_failed", "blocked_by_child"]);
+    await started.shutdown("SIGTERM");
+    expect(listBlockReasonIds()).toBeNull();
   });
 
   it("serves hook points while the kernel runs", async () => {
