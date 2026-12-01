@@ -37,3 +37,4 @@ Une exception exempte un chemin d'une règle jusqu'à son échéance (AAAA-MM-JJ
 
 | ID | Règle | Chemin | Raison | Responsable | Échéance |
 |---|---|---|---|---|---|
+| EX-001 | Aucun test supprimé, ni marqué skip | `scripts/microvac/ci-test-exclusions.txt` | le fork supprime les workflows amont (`docker.yml`, `release.yml`, `runner-image.yml`) que ces tests lisent ; la CI Microvac ne construit pas le démon Rust `paperclip-runnerd` qu'exigent les 2 tests d'intégration native-runtime | Antoine | 2027-03-01 |
