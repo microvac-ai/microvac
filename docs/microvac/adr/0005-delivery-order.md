@@ -20,6 +20,7 @@ One PR to `rc` per step, TDD, green CI, merged without squash:
 7. Change 2: run settings per issue + run settings catalog; the whole Hermes adapter package (`hermes_local` + `hermes_gateway`) becomes the first extracted Cordis plugin and honours effort (`--reasoning`)
 8. Change 3: block reasons registry with the three default reasons, filters and parent explanation
 9. Plugin install from the UI (instance admin, ADR 0003)
+10. Push notifications for block reasons (ADR 0006); PWA rebrand and plugin-aware service worker ride steps 2 and 4
 
 ## Consequences
 

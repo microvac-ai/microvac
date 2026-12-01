@@ -18,4 +18,5 @@ Canonical terms for the Microvac fork. Microvac-specific docs live under `docs/m
 | **Block reason** | Why an issue cannot progress. Computed, not stored as a status. Registered by plugins in an open registry (id, label, priority, detector). Defaults: `awaiting_human_answer`, `blocked_by_child`, `agent_failed`. A parent shows the highest-priority reason of its own and its children. | Issue status (`blocked` stays a status). |
 | **Unassigned default** | New issues start with no assignee; the "last picked agent" prefill is removed. Provided by the `issue-defaults` plugin. | Draft restore. |
 | **Instance admin** | The only role allowed to install Cordis plugins from the UI. | Company owner. |
+| **Push notification** | Web Push sent by the push plugin when an issue enters a block reason configured to notify (default: `awaiting_human_answer`). | In-app "Needs You" view. |
 | **`microvac.yml`** | The kernel config file (Cordis loader format) in the data directory: plugin list plus each plugin's schema-validated config. Hot-reloaded; the settings screen writes to it. | `~/.paperclip/adapter-plugins.json` (legacy). |
