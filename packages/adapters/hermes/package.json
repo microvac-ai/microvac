@@ -32,7 +32,8 @@
     "./gateway/server": "./src/gateway/server/index.ts",
     "./gateway/ui": "./src/gateway/ui/index.ts",
     "./gateway/cli": "./src/gateway/cli/index.ts",
-    "./gateway/ui-parser": "./gateway-ui-parser.cjs"
+    "./gateway/ui-parser": "./gateway-ui-parser.cjs",
+    "./cordis": "./src/cordis.ts"
   },
   "paperclip": {
     "adapterUiParser": "1.0.0"
@@ -73,7 +74,11 @@
         "types": "./dist/gateway/cli/index.d.ts",
         "import": "./dist/gateway/cli/index.js"
       },
-      "./gateway/ui-parser": "./gateway-ui-parser.cjs"
+      "./gateway/ui-parser": "./gateway-ui-parser.cjs",
+      "./cordis": {
+        "types": "./dist/cordis.d.ts",
+        "import": "./dist/cordis.js"
+      }
     },
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts",
