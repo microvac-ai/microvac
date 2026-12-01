@@ -57,6 +57,12 @@ jobs:
         run: |
           corepack enable
           pnpm install --frozen-lockfile
+      # Same preparation as upstream test:run:general: link workspace packages
+      # and build the packages tests import through their dist exports.
+      - name: Prepare workspace packages
+        run: |
+          node scripts/ensure-workspace-package-links.mjs
+          node scripts/ensure-plugin-build-deps.mjs
       - name: Tests related to the change
         run: pnpm exec vitest run --changed "$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/8
   release:
