@@ -131,6 +131,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Client plugin bundles and assets under /plugins carry their revision in
+  // the URL and are served immutable, so the browser HTTP cache is exact: a
+  // new revision is a new URL. The worker never keeps its own copy, so a
+  // stale client plugin bundle can never be served.
+  if (url.origin === self.location.origin && /^\/plugins\//.test(url.pathname)) {
+    return;
+  }
+
   // Network-first; only public build assets can use an offline fallback.
   event.respondWith(
     fetch(request)
