@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+import { act, createElement, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { Context, Service } from "@deepseek-ai/cordis";
+import { PLUGIN_UI_SLOT_TYPES } from "@paperclipai/shared";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  KernelSlotHost,
+  PaperclipSlotsPlugin,
+  paperclipSlotKey,
+  type PaperclipRootProps,
+} from "./paperclip-slots";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+interface Registration {
+  options: { name: string; children?: Record<string, { kind: string; scope: string }> };
+  component: (props: PaperclipRootProps) => ReactNode;
+  disposed: boolean;
+}
+
+interface ScopeAdapter {
+  current: { getSnapshot(): unknown; subscribe(fn: () => void): () => void };
+  bindingSource(target: unknown): ScopeAdapter["current"];
+}
+
+class FakeSlots extends Service {
+  registrations: Registration[] = [];
+  scopes = new Map<string, ScopeAdapter>();
+  installScope(scope: string, adapter: ScopeAdapter) {
+    this.scopes.set(scope, adapter);
+  }
+  constructor(ctx: Context) {
+    super(ctx, "slots");
+  }
+  register(options: Registration["options"], component: Registration["component"]) {
+    const registration: Registration = { options, component, disposed: false };
+    this.registrations.push(registration);
+    return () => {
+      registration.disposed = true;
+    };
+  }
+}
+
+const roots: Root[] = [];
+afterEach(() => {
+  act(() => {
+    for (const root of roots.splice(0)) root.unmount();
+  });
+  document.body.innerHTML = "";
+});
+
+function mount(node: ReactNode) {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  roots.push(root);
+  act(() => root.render(node));
+  return container;
+}
+
+async function rootRegistration() {
+  const ctx = new Context();
+  await ctx.plugin(FakeSlots);
+  const fiber = ctx.plugin(PaperclipSlotsPlugin);
+  await fiber;
+  const slots = ctx.get("slots") as FakeSlots;
+  return { ctx, slots, registration: slots.registrations[0]! };
+}
+
+describe("PaperclipSlotsPlugin", () => {
+  it("occupies the root slot and declares one list slot per Paperclip slot type", async () => {
+    const { registration } = await rootRegistration();
+    expect(registration.options.name).toBe("root");
+    expect(Object.keys(registration.options.children ?? {})).toEqual(PLUGIN_UI_SLOT_TYPES.map(paperclipSlotKey));
+    for (const spec of Object.values(registration.options.children ?? {})) {
+      expect(spec).toEqual({ kind: "list", scope: "root" });
+    }
+  });
+
+  it("installs a session scope with no session, which the slot renderer needs to render root", async () => {
+    const { slots } = await rootRegistration();
+    const adapter = slots.scopes.get("session");
+    expect(adapter).toBeDefined();
+    const noSession = { key: undefined, hooks: {}, keyedHooks: {}, props: {} };
+    expect(adapter!.current.getSnapshot()).toEqual(noSession);
+    expect(adapter!.current.getSnapshot()).toBe(adapter!.current.getSnapshot());
+    expect(adapter!.bindingSource(undefined).getSnapshot()).toEqual(noSession);
+    const unsubscribe = adapter!.current.subscribe(() => {});
+    expect(typeof unsubscribe).toBe("function");
+  });
+
+  it("gives up the root slot when it stops", async () => {
+    const { ctx, registration } = await rootRegistration();
+    await ctx.fiber.dispose();
+    expect(registration.disposed).toBe(true);
+  });
+
+  it("renders each mounted Paperclip outlet's slot into that outlet", async () => {
+    const { registration } = await rootRegistration();
+    const outlet = mount(
+      createElement(KernelSlotHost, { slotTypes: ["sidebar", "page"], context: { companyId: "c1" } }),
+    );
+    const renderSlot = (key: string, owner: { context: unknown }) =>
+      createElement("span", { "data-key": key }, JSON.stringify(owner.context));
+    mount(createElement(registration.component, { renderSlot }));
+
+    const rendered = [...outlet.querySelectorAll("span")].map((node) => [node.dataset.key, node.textContent]);
+    expect(rendered).toEqual([
+      ["paperclip.sidebar", '{"companyId":"c1"}'],
+      ["paperclip.page", '{"companyId":"c1"}'],
+    ]);
+  });
+
+  it("stops rendering into an outlet once it unmounts", async () => {
+    const { registration } = await rootRegistration();
+    const outletRoot = createRoot(document.body.appendChild(document.createElement("div")));
+    act(() => outletRoot.render(createElement(KernelSlotHost, { slotTypes: ["sidebar"], context: {} })));
+    let renders = 0;
+    const renderSlot = () => {
+      renders += 1;
+      return null;
+    };
+    const kernelRoot = mount(createElement(registration.component, { renderSlot }));
+    expect(renders).toBe(1);
+    act(() => outletRoot.unmount());
+    renders = 0;
+    act(() => roots[0]!.render(createElement(registration.component, { renderSlot })));
+    expect(renders).toBe(0);
+    expect(kernelRoot).toBeDefined();
+  });
+});
