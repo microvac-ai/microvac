@@ -28,7 +28,7 @@ These files are Microvac's own. On a merge, Microvac's version always wins (and 
 
 - Keep internal names identical to upstream: `@paperclipai/*` imports, `PAPERCLIP_*` variables, `~/.paperclip` data directory, database names. The npm scope becomes `@microvac` only when packages are published.
 - Put Microvac behaviour in its own modules (`server/src/microvac/`, `ui/src/microvac/`) and call them from upstream files through a single, small hook.
-- UI text is rebranded at build time by `ui/src/microvac/brand/vite-brand-plugin.ts`; never replace "Paperclip" in upstream source files.
+- UI text is rebranded at build time by `ui/src/microvac/brand/vite-brand-plugin.ts`; never replace "Paperclip" in upstream `ui/src` modules (only `ui/index.html` and the manifest are edited by hand).
 - Never renumber or edit upstream database migrations. Microvac avoids migrations whenever a derived value is enough.
 
 ## Publishing under `@microvac`
