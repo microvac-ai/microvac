@@ -12,6 +12,7 @@ import {
   type AdapterExecutionContext,
 } from "../adapters/index.js";
 import { heartbeatService } from "../services/heartbeat.js";
+import { issueService } from "../services/issues.js";
 import { recoveryPostgresSupport, startRecoveryPostgres } from "./helpers/recovery-postgres.js";
 
 /**
@@ -83,7 +84,7 @@ describePostgres("issue run settings through a hermes_local run", () => {
     await heartbeat.drainActiveRunExecutions();
     const [finished] = await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, run!.id));
     const [agent] = await db.select().from(agents).where(eq(agents.id, agentId));
-    return { input: captured.get(run!.id), finished, agent, agentConfig };
+    return { input: captured.get(run!.id), finished, agent, agentConfig, companyId, issueId };
   }
 
   it("passes the issue's model and effort to execute, records them, and leaves the agent config alone", async () => {
@@ -102,5 +103,35 @@ describePostgres("issue run settings through a hermes_local run", () => {
     const { input, agent, agentConfig } = await runIssue({ reasoningEffort: "low" });
     expect(input!.config).toMatchObject({ model: "anthropic/claude-sonnet-4", provider: "anthropic", reasoningEffort: "low" });
     expect(agent!.adapterConfig).toEqual(agentConfig);
+  });
+
+  describe("reassignment", () => {
+    async function addAgent(companyId: string, adapterType: string) {
+      const id = randomUUID();
+      await db.insert(agents).values({ id, companyId, name: `${adapterType} agent`, adapterType, status: "paused", adapterConfig: {} });
+      return id;
+    }
+
+    async function overridesOf(issueId: string) {
+      const [row] = await db.select({ overrides: issues.assigneeAdapterOverrides }).from(issues).where(eq(issues.id, issueId));
+      return row!.overrides;
+    }
+
+    it("drops the run settings when the new assignee runs another adapter", async () => {
+      const { companyId, issueId } = await runIssue({ model: "openai/gpt-6", reasoningEffort: "high" });
+      await issueService(db).update(issueId, { assigneeAgentId: await addAgent(companyId, "claude_local") });
+      expect(await overridesOf(issueId)).toBeNull();
+    });
+
+    it("keeps them for another agent on the same adapter, and takes new ones from the request", async () => {
+      const { companyId, issueId } = await runIssue({ model: "openai/gpt-6", reasoningEffort: "high" });
+      await issueService(db).update(issueId, { assigneeAgentId: await addAgent(companyId, "hermes_local") });
+      expect(await overridesOf(issueId)).toEqual({ adapterConfig: { model: "openai/gpt-6", reasoningEffort: "high" } });
+      await issueService(db).update(issueId, {
+        assigneeAgentId: await addAgent(companyId, "claude_local"),
+        assigneeAdapterOverrides: { adapterConfig: { effort: "max" } },
+      });
+      expect(await overridesOf(issueId)).toEqual({ adapterConfig: { effort: "max" } });
+    });
   });
 });

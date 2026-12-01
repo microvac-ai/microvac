@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { resolveTaskRunConfig, runSettingsTrace, taskOverrideKeysFromEnv } from "./task-run-overrides.js";
+import { overridesAfterReassignment, resolveTaskRunConfig, runSettingsTrace, taskOverrideKeysFromEnv } from "./task-run-overrides.js";
 
 describe("resolveTaskRunConfig", () => {
   afterEach(() => {
@@ -81,5 +81,24 @@ describe("runSettingsTrace", () => {
 
   it("records nulls when the config sets neither", () => {
     expect(runSettingsTrace({ cwd: "/x" }, "reasoningEffort")).toEqual({ model: null, effort: null, effortKey: null });
+  });
+});
+
+describe("overridesAfterReassignment", () => {
+  const overrides = { adapterConfig: { model: "claude-opus", effort: "high" }, useProjectWorkspace: true };
+
+  it("drops the run settings when the new assignee runs another adapter", () => {
+    expect(overridesAfterReassignment(overrides, "claude_local", "hermes_local")).toEqual({ useProjectWorkspace: true });
+    expect(overridesAfterReassignment({ adapterConfig: { model: "m" } }, "claude_local", "hermes_local")).toBeNull();
+    expect(overridesAfterReassignment(overrides, "claude_local", null)).toEqual({ useProjectWorkspace: true });
+  });
+
+  it("keeps them for an assignee on the same adapter", () => {
+    expect(overridesAfterReassignment(overrides, "claude_local", "claude_local")).toBeUndefined();
+  });
+
+  it("has nothing to change without run settings", () => {
+    expect(overridesAfterReassignment(null, "claude_local", "hermes_local")).toBeUndefined();
+    expect(overridesAfterReassignment({ useProjectWorkspace: false }, "claude_local", "hermes_local")).toBeUndefined();
   });
 });

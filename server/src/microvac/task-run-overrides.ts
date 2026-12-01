@@ -63,3 +63,24 @@ export function runSettingsTrace(config: Record<string, unknown>, effortKey: str
   }
   return { model, effort: null, effortKey: null };
 }
+
+interface AssigneeOverrides {
+  adapterConfig?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+/**
+ * Run settings when an issue changes assignee without new ones. They are
+ * keys of the previous agent's adapter, so another adapter drops them; the
+ * rest of the overrides stays. `undefined` means nothing to change, `null`
+ * that no override is left.
+ */
+export function overridesAfterReassignment<T extends AssigneeOverrides>(
+  overrides: T | null | undefined,
+  fromAdapterType: string | null,
+  toAdapterType: string | null,
+): Omit<T, "adapterConfig"> | null | undefined {
+  if (!overrides?.adapterConfig || fromAdapterType === toAdapterType) return undefined;
+  const { adapterConfig: _dropped, ...rest } = overrides;
+  return Object.keys(rest).length ? rest : null;
+}
