@@ -1,3 +1,10 @@
+## [0.0.1-rc.3](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.2...microvac-v0.0.1-rc.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* **ci:** build the workspace packages tests import before the shards run ([b5d0e90](https://github.com/microvac-ai/microvac/commit/b5d0e9005ad314dff6f1f9c240d77e313595c46f))
+
 ## [0.0.1-rc.2](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.1...microvac-v0.0.1-rc.2) (2026-12-01)
 
 
