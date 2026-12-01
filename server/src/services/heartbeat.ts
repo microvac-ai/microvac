@@ -426,6 +426,7 @@ import {
   providerTraceStore,
 } from "./provider-trace-store.js";
 import { getServerAdapter, runningProcesses } from "../adapters/index.js";
+import { runSettingsTrace } from "../microvac/task-run-overrides.js";
 
 import { createRuntimeToolsToken } from "../runtime-tools-token.js";
 import {
@@ -2934,6 +2935,7 @@ export function heartbeatService(
           mode: requestedExecutionWorkspaceMode,
           legacyUseProjectWorkspace:
             issueAssigneeOverrides?.useProjectWorkspace ?? null,
+          modelScopedKeys: getServerAdapter(agent.adapterType).runSettings?.modelScopedKeys,
           adapterConfigOverrides: {
             ...Object.fromEntries(Object.entries(issueAssigneeOverrides?.adapterConfig ?? {}).filter(([key]) => requestedAiBinding?.mode !== "router" || !["provider", "acpxAgent", "model", "modelReasoningEffort", "reasoningEffort", "effort", "variant"].includes(key))),
             ...(requestedAiBinding?.mode === "router" ? parseObject(parseObject(context.aiRouterSelection).runtimeConfig) : {}),
@@ -3483,6 +3485,7 @@ export function heartbeatService(
           displayId: string;
         } | null;
       } = { current: null };
+      context.paperclipRunSettings = runSettingsTrace(runtimeConfig, getServerAdapter(agent.adapterType).runSettings?.effortKey);
       try {
         const startedAt = run.startedAt ?? new Date();
         const runningWithSession = await timePreparation("execution_start", () => db

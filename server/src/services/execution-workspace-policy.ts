@@ -7,6 +7,7 @@ import type {
   SharedWorkspaceConcurrency,
 } from "@paperclipai/shared";
 import { asString, parseObject } from "../adapters/utils.js";
+import { resolveTaskRunConfig } from "../microvac/task-run-overrides.js";
 
 export type ParsedExecutionWorkspaceMode = Exclude<ExecutionWorkspaceMode, "inherit" | "reuse_existing">;
 
@@ -444,6 +445,8 @@ export function buildExecutionWorkspaceAdapterConfig(input: {
   issueSettings: IssueExecutionWorkspaceSettings | null;
   mode: ParsedExecutionWorkspaceMode;
   legacyUseProjectWorkspace: boolean | null;
+  /** From the adapter's run settings catalog. */
+  modelScopedKeys?: readonly string[];
 }): Record<string, unknown> {
   const nextConfig = { ...input.agentConfig };
   const projectHasPolicy = Boolean(input.projectPolicy?.enabled);
@@ -483,7 +486,7 @@ export function buildExecutionWorkspaceAdapterConfig(input: {
     }
   }
 
-  return { ...nextConfig, ...input.adapterConfigOverrides };
+  return resolveTaskRunConfig(nextConfig, input.adapterConfigOverrides, { modelScopedKeys: input.modelScopedKeys });
 }
 
 export function taskWorkspaceRuntimeSelectionEnabled(input: {
