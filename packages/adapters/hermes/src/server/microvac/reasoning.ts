@@ -1,7 +1,6 @@
-/** Levels `hermes chat --reasoning` accepts (Hermes Agent v0.23). */
-export const HERMES_REASONING_LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"] as const;
+import { HERMES_REASONING_LEVELS, type HermesReasoningLevel } from "../../shared/run-settings.js";
 
-export type HermesReasoningLevel = (typeof HERMES_REASONING_LEVELS)[number];
+export { HERMES_REASONING_LEVELS };
 
 const REASONING_FLAGS = new Set(["--reasoning", "--reasoning-effort"]);
 
