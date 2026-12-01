@@ -34,6 +34,16 @@ describe("service worker privacy boundaries", () => {
     expect(w.put).not.toHaveBeenCalled();
     expect(w.match).not.toHaveBeenCalled();
   });
+  it.each(["/plugins/??@deepseek-ai/dsh-client-ui-slots/client.js&rev=0123456789ab", "/plugins/@acme/x/assets/logo-0123456789ab.svg"])(
+    "leaves revision-addressed client plugin request %s to the browser HTTP cache",
+    pathname => {
+      const w = worker();
+      expect(w.request("default", pathname)).not.toHaveBeenCalled();
+      expect(w.fetch).not.toHaveBeenCalled();
+      expect(w.put).not.toHaveBeenCalled();
+      expect(w.match).not.toHaveBeenCalled();
+    },
+  );
   it("leaves development navigation and module revalidation to the browser", () => {
     const w = worker(true);
     for (const path of ["/RUN/issues/RUN-1", "/src/main.tsx", "/@fs/vite-cache/deps/react.js?v=1"]) {

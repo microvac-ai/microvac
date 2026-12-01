@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import type { Context } from "@deepseek-ai/cordis";
 import { applyHook } from "./hooks.js";
 import type { LegacyServerDeps, ShutdownSignal } from "./legacy-paperclip.js";
-import { startMicrovacServer, type MicrovacServerOptions } from "./start.js";
+import { BUILTIN_CLIENT_PLUGINS, startMicrovacServer, type MicrovacServerOptions } from "./start.js";
+import { injectKernelHtml, webCarrierFetch } from "./web-carrier.js";
 
 declare module "./hooks.js" {
   interface HookPoints {
@@ -93,6 +94,22 @@ describe("startMicrovacServer", () => {
     expect(await applyHook("test/kernel", 3, {})).toBe(6);
     await again.shutdown("SIGTERM");
     expect(await applyHook("test/kernel", 3, {})).toBe(3);
+  });
+
+  it("serves the built-in client plugins under /plugins and boots them from the HTML shell", async () => {
+    const shell = "<html><head></head><body><div id=\"root\"></div></body></html>";
+    const started = await startMicrovacServer(options);
+    const html = injectKernelHtml(shell);
+    expect(html).toContain("__ModuleLoader__");
+    expect(html).toContain("__DSH_BOOT__");
+    for (const id of BUILTIN_CLIENT_PLUGINS) expect(html).toContain(id);
+    const bootstrap = /<script src="([^"]+)"><\/script>/.exec(html)?.[1];
+    expect(bootstrap).toMatch(/^\/plugins\/\?\?/);
+    const response = await webCarrierFetch(new Request(`http://host${bootstrap!.replaceAll("&amp;", "&")}`));
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("content-type")).toContain("javascript");
+    await started.shutdown("SIGTERM");
+    expect(injectKernelHtml(shell)).toBe(shell);
   });
 
   it("rejects with the legacy startup error and stops the kernel", async () => {

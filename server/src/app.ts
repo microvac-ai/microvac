@@ -215,6 +215,8 @@ import { managedAgentProfileRoutes } from "./routes/managed-agent-profiles.js";
 import { remoteAgentProfileRoutes } from "./routes/remote-agent-profiles.js";
 import { pluginUiStaticRoutes } from "./routes/plugin-ui-static.js";
 import { readBrandedStaticIndexHtml } from "./static-index-html.js";
+import { injectKernelHtml } from "./microvac/kernel/web-carrier.js";
+import { webCarrierMiddleware } from "./microvac/kernel/web-carrier-express.js";
 import { staticUiCacheControl } from "./static-ui-cache.js";
 import { staticUiCompression } from "./middleware/static-ui-compression.js";
 import { applyUiBranding } from "./ui-branding.js";
@@ -1177,6 +1179,7 @@ export async function createApp(
       resolvePackageRoot: bundledPackageResolver?.resolve,
     }),
   );
+  app.use(webCarrierMiddleware());
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   if (opts.uiMode === "static") {
@@ -1334,7 +1337,7 @@ export async function createApp(
         return;
       }
       try {
-        const html = await renderViteHtml.render(req.originalUrl);
+        const html = injectKernelHtml(await renderViteHtml.render(req.originalUrl));
         res.status(200).set({ "Content-Type": "text/html" }).end(html);
       } catch (err) {
         next(err);

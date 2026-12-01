@@ -1,10 +1,10 @@
-import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { Context } from "@deepseek-ai/cordis";
 import Include from "@deepseek-ai/cordis-plugin-include";
 import Loader from "@deepseek-ai/cordis-plugin-loader";
 import type { PluginWorkerManager } from "../../services/plugin-worker-manager.js";
 import { HookRegistry } from "./hooks.js";
+import { WebCarrier } from "./web-carrier.js";
 import { isolatedPluginHostPlugin } from "./isolated-plugin-host.js";
 import {
   legacyPaperclipPlugin,
@@ -21,6 +21,20 @@ export const MICROVAC_CONFIG_FILENAME = "microvac.yml";
  * file lists the plugins added on top of them.
  */
 export const DEFAULT_ENTRIES: unknown[] = [];
+
+/**
+ * Client plugins every Microvac page boots: the module system that serves
+ * client plugins under `/plugins`, the slot registry core, and the React
+ * renderer that owns the slot service. They resolve from the server package.
+ */
+export const BUILTIN_CLIENT_PLUGINS = [
+  "@deepseek-ai/dsh-client-modules",
+  "@deepseek-ai/dsh-client-ui-slots",
+  "@deepseek-ai/dsh-client-ui-renderer",
+] as const;
+
+/** The server package root (`src/microvac/kernel` and `dist/microvac/kernel` both sit three levels below it). */
+const SERVER_PACKAGE_URL = new URL("../../../", import.meta.url).href;
 
 export interface MicrovacServerOptions<T extends LegacyServer> {
   /** Absolute path of `microvac.yml`, the kernel's plugin list (Cordis loader format). */
@@ -47,7 +61,6 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
   });
 
   const root = new Context();
-  root.baseUrl = pathToFileURL(path.dirname(options.configPath) + path.sep).href;
   const stopKernel = async () => {
     await root.fiber.dispose();
   };
@@ -57,6 +70,7 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
   let configLoaded: Promise<unknown>;
   try {
     root.plugin(HookRegistry);
+    root.plugin(WebCarrier);
     root.plugin(isolatedPluginHostPlugin(options.createPluginWorkerManager));
     root.plugin(
       legacyPaperclipPlugin<T>({
@@ -66,9 +80,10 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
       }),
     );
     configLoaded = (async () => {
-      await root.plugin(Loader, { baseUrl: root.baseUrl });
+      await root.plugin(Loader, { baseUrl: SERVER_PACKAGE_URL });
       Object.assign(root.loader.builtins, options.builtins);
-      await root.plugin(Include, { path: options.configPath, initial: DEFAULT_ENTRIES });
+      for (const name of BUILTIN_CLIENT_PLUGINS) await root.loader.create({ name });
+      await root.plugin(Include, { path: pathToFileURL(options.configPath).href, initial: DEFAULT_ENTRIES });
       await root.loader.await();
     })();
   } catch (error) {

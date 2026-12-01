@@ -8,6 +8,7 @@ import { serviceWorkerBuildIdPlugin } from "./src/lib/vite-sw-build-id";
 import { readBrowserBuildCommit } from "./src/lib/vite-build-commit";
 import { preloadIssueDetail } from "./src/lib/vite-issue-detail-preload";
 import { microvacBrandPlugin } from "./src/microvac/brand/vite-brand-plugin";
+import { BROWSER_KERNEL_UNBUNDLED_DEPS, browserKernelPlugin } from "./src/microvac/kernel/vite-plugin";
 
 const apiProxy = createApiProxy();
 
@@ -17,7 +18,15 @@ export default defineConfig(({ mode }) => ({
       readBrowserBuildCommit(__dirname),
     ),
   },
-  plugins: [microvacBrandPlugin({ srcDir: path.resolve(__dirname, "./src") }), react(), tailwindcss(), serviceWorkerBuildIdPlugin(), preloadIssueDetail()],
+  plugins: [
+    microvacBrandPlugin({ srcDir: path.resolve(__dirname, "./src") }),
+    react(),
+    tailwindcss(),
+    serviceWorkerBuildIdPlugin(),
+    preloadIssueDetail(),
+    browserKernelPlugin(),
+  ],
+  optimizeDeps: { exclude: BROWSER_KERNEL_UNBUNDLED_DEPS },
   build: {
     minify: "esbuild",
     rolldownOptions: {
