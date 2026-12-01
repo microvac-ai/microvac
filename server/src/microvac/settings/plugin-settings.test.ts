@@ -1,0 +1,134 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import z from "@deepseek-ai/schemastery";
+import type { Context } from "@deepseek-ai/cordis";
+import { startMicrovacServer, type MicrovacServerOptions } from "../kernel/start.js";
+import type { ShutdownSignal } from "../kernel/legacy-paperclip.js";
+import { activePluginSettings, PluginConfigInvalidError, PluginNotFoundError } from "./plugin-settings.js";
+
+type FakeServer = { shutdown: (signal?: ShutdownSignal) => Promise<void> };
+
+const GreeterConfig = z.object({
+  greeting: z.string().default("hello").description("What the greeter says."),
+  token: z.string().role("secret"),
+  tone: z.union(["dry", "warm"]).default("dry"),
+});
+
+describe("plugin settings", () => {
+  let dir: string;
+  let configPath: string;
+  let applied: { greeting: string; token?: string; tone: string }[];
+  let options: MicrovacServerOptions<FakeServer>;
+  let started: FakeServer | undefined;
+
+  const writeConfig = (lines: string[]) => writeFileSync(configPath, [...lines, ""].join("\n"));
+  const greeterEntry = (greeting: string) => [
+    "- id: greeter",
+    "  name: cordis:test/greeter",
+    "  config:",
+    `    greeting: ${greeting}`,
+    "    token: s3cret",
+  ];
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), "microvac-settings-"));
+    configPath = path.join(dir, "microvac.yml");
+    applied = [];
+    options = {
+      configPath,
+      createPluginWorkerManager: () => ({ stopAll: async () => {} }) as never,
+      startLegacyServer: async () => ({ shutdown: async () => {} }),
+      builtins: {
+        "test/greeter": {
+          name: "greeter",
+          Config: GreeterConfig,
+          apply(_ctx: Context, config: { greeting: string; token?: string; tone: string }) {
+            applied.push({ ...config });
+          },
+        },
+      },
+    };
+  });
+
+  afterEach(async () => {
+    await started?.shutdown("SIGTERM");
+    started = undefined;
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("lists the microvac.yml plugins with their form and config, never a secret value", async () => {
+    writeConfig([...greeterEntry("hi"), "- id: issue-defaults", '  name: "@microvac/plugin-issue-defaults"']);
+    started = await startMicrovacServer(options);
+    const plugins = activePluginSettings()!.list();
+    expect(plugins.map((plugin) => plugin.id)).toEqual(["greeter", "issue-defaults"]);
+    expect(plugins[0]).toEqual({
+      id: "greeter",
+      name: "cordis:test/greeter",
+      disabled: false,
+      state: "running",
+      schema: {
+        type: "object",
+        fields: [
+          { key: "greeting", node: { type: "string", default: "hello", description: "What the greeter says." } },
+          { key: "token", node: { type: "string", secret: true } },
+          { key: "tone", node: { type: "choice", options: ["dry", "warm"], default: "dry" } },
+        ],
+      },
+      config: { greeting: "hi" },
+      secretsSet: ["token"],
+    });
+    expect(plugins[1].schema).toMatchObject({
+      type: "object",
+      fields: [{ key: "policy", node: { type: "choice", options: ["unassigned", "last-used", "primary-agent"] } }],
+    });
+    expect(JSON.stringify(plugins)).not.toContain("s3cret");
+  });
+
+  it("writes an update to microvac.yml and applies it, keeping the secret it leaves out", async () => {
+    writeConfig(greeterEntry("hi"));
+    started = await startMicrovacServer(options);
+    const updated = await activePluginSettings()!.update("greeter", { greeting: "bonjour", tone: "warm" });
+    expect(updated.config).toEqual({ greeting: "bonjour", tone: "warm" });
+    expect(updated.secretsSet).toEqual(["token"]);
+    const file = readFileSync(configPath, "utf8");
+    expect(file).toMatch(/greeting: bonjour/);
+    expect(file).toMatch(/token: s3cret/);
+    expect(applied.at(-1)).toEqual({ greeting: "bonjour", token: "s3cret", tone: "warm" });
+  });
+
+  it("rejects an invalid config without touching microvac.yml or the running plugin", async () => {
+    writeConfig(greeterEntry("hi"));
+    started = await startMicrovacServer(options);
+    const before = readFileSync(configPath, "utf8");
+    const runs = applied.length;
+    const error = await activePluginSettings()!.update("greeter", { tone: "loud" }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(PluginConfigInvalidError);
+    expect((error as PluginConfigInvalidError).issues.join("\n")).toMatch(/tone/);
+    expect(readFileSync(configPath, "utf8")).toBe(before);
+    expect(applied).toHaveLength(runs);
+  });
+
+  it("reports an entry microvac.yml does not have", async () => {
+    started = await startMicrovacServer(options);
+    await expect(activePluginSettings()!.update("missing", {})).rejects.toBeInstanceOf(PluginNotFoundError);
+  });
+
+  it("reloads a plugin when microvac.yml is edited by hand", async () => {
+    writeConfig(greeterEntry("hi"));
+    started = await startMicrovacServer(options);
+    expect(applied.at(-1)?.greeting).toBe("hi");
+    writeConfig(greeterEntry("salut"));
+    await vi.waitFor(() => expect(applied.at(-1)?.greeting).toBe("salut"), { timeout: 5000, interval: 50 });
+    expect(activePluginSettings()!.list()[0].config).toEqual({ greeting: "salut" });
+  });
+
+  it("is only available while the kernel runs", async () => {
+    started = await startMicrovacServer(options);
+    expect(activePluginSettings()).not.toBeNull();
+    await started.shutdown("SIGTERM");
+    started = undefined;
+    expect(activePluginSettings()).toBeNull();
+  });
+});

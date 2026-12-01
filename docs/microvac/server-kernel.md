@@ -19,8 +19,19 @@ The three built-in plugins always run and start first, without waiting for `micr
 - Format: the Cordis loader's (a list of `{ id, name, config, disabled }` entries).
 - Written with `DEFAULT_ENTRIES` (`start.ts`) when it does not exist: Microvac's own plugins, today `issue-defaults`. It lists the plugins added on top of the built-ins. A file written before a plugin joined the defaults does not get it; add its entry by hand.
 - Its entries are children of a loader entry, so `dsh-client-modules` sees them: it serves their client faces and syncs their volatile configuration to the page.
-- It is read at startup; restart the server after editing it.
+- Hot-reloaded: the kernel watches the file's directory and applies a hand edit without a restart. A file that cannot be reloaded leaves the running plugins as they were and logs a warning.
 - An unreadable or invalid file stops the server at startup with the loader error.
+
+## Settings screen
+
+Instance settings › Cordis plugins (`ui/src/microvac/settings/`) lists the entries of `microvac.yml` with a form generated from each running plugin's config schema (`server/src/microvac/settings/`).
+
+- API: `GET /api/microvac/plugins` and `PUT /api/microvac/plugins/:id/config`, instance admins only. A save writes the file through the loader (temporary file, then rename) and the kernel applies the new config to the running plugin.
+- The server checks a config against the plugin's schema before writing it; a rejected config answers 422 with the schema's issues.
+- Secrets: a field with `role("secret")` is never sent to the browser; the screen shows whether it holds a value. A save that leaves a secret empty keeps its value. Request bodies on these routes are kept out of the HTTP logs, and the activity log records which keys changed, never their values.
+- The form covers objects, strings, numbers, booleans and choices (unions of constants). Other schema types (lists, dictionaries, other unions) show their current value; edit them in the file.
+- `PAPERCLIP_HIDDEN_SETTINGS=instance.cordis-plugins` hides the page and refuses saves.
+- Each plugin card hosts the `microvac.plugin-settings` slot (`MICROVAC_PLUGIN_SETTINGS_SLOT`), with `{ pluginName }` as context, where a client plugin can add a panel of its own.
 
 ## Bundled plugins
 

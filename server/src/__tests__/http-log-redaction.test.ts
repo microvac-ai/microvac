@@ -54,6 +54,23 @@ describe("HTTP logger redaction", () => {
     const output = JSON.stringify({ logs: chunks, responses: responses.map(response => response.body) });
     for (const canary of canaries) expect(output).not.toContain(canary);
   });
+  it.each([200, 400, 422, 500])("keeps Cordis plugin config values out of %i logs", async status => {
+    // A plugin's schema decides which keys are secrets, so no key name gives them away.
+    const canary = "plugin-config-canary";
+    const chunks: string[] = [];
+    const stream = new Writable({ write(chunk, _encoding, callback) { chunks.push(chunk.toString()); callback(); } });
+    const app = express();
+    app.use(express.json());
+    app.use(createHttpLogger(pino({ redact: [...HTTP_LOG_REDACT_PATHS] }, stream)));
+    app.use((_req, res, next) => {
+      if (status === 500) { next(new Error(canary)); return; }
+      res.status(status).json({ ok: status === 200 });
+    });
+    app.use(errorHandler);
+    const response = await request(app).put("/api/microvac/plugins/mailer/config").send({ config: { relayPassphrase: canary } });
+    expect(response.status).toBe(status);
+    expect(chunks.join("")).not.toContain(canary);
+  });
   it.each([200,400,500])("keeps Muse OAuth and task payloads out of %i diagnostics",async status=>{
     const chunks:string[]=[];
     const stream=new Writable({write(chunk,_encoding,callback){chunks.push(chunk.toString());callback();}});

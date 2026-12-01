@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  Blocks,
   Cpu,
   Download,
   FlaskConical,
@@ -197,6 +198,13 @@ export function CompanySettingsSidebar() {
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/adapters`}
               label="Adapters"
               icon={Cpu}
+            />
+          )}
+          {showPage("instance.cordis-plugins") && (
+            <SidebarNavItem
+              to={`${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`}
+              label="Cordis plugins"
+              icon={Blocks}
             />
           )}
         </div>
