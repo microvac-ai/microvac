@@ -46,7 +46,7 @@ function fakeWindow(rows: string[], plugins: Record<string, unknown>) {
 
 describe("bootBrowserKernel", () => {
   it("does nothing when the page was not served by a kernel", async () => {
-    expect(await bootBrowserKernel({ win: {}, container: {} as HTMLElement })).toBeUndefined();
+    expect(await bootBrowserKernel({ win: { location: { origin: "http://kernel.test" } }, container: {} as HTMLElement })).toBeUndefined();
   });
 
   it("creates the module system from the served boot graph with the platform modules", async () => {
