@@ -98,13 +98,18 @@ export function webCarrierFetch(request: Request): Promise<Response | undefined>
   return activeCarrier ? activeCarrier.fetch(request) : Promise.resolve(undefined);
 }
 
-function escapeAttribute(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
-}
+const SITE_ROOT = "http://site.invalid";
 
-/** Bundle URLs are relative to the site root; the SPA's deep routes must not re-base them. */
-function rootRelative(src: string): string {
-  return /^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src) ? src : `/${src}`;
+/**
+ * A source as an attribute value. Bundle URLs are relative to the site root (the SPA's deep routes
+ * must not re-base them), and the WHATWG URL serializer percent-encodes `"`, `<` and `>`, so the
+ * value cannot leave its double-quoted attribute.
+ */
+function sourceAttribute(src: string): string {
+  const absolute = /^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src);
+  const url = new URL(absolute ? src : `/${src}`, SITE_ROOT);
+  if (url.origin === SITE_ROOT) return url.pathname + url.search + url.hash;
+  return src.startsWith("//") ? url.href.slice(url.protocol.length) : url.href;
 }
 
 function scriptJson(value: unknown): string {
@@ -128,10 +133,10 @@ export function renderIndexInjections(rows: readonly IndexInjection[]): { head: 
         break;
       case "script-src":
         placement = row.placement;
-        markup = `<script src="${escapeAttribute(rootRelative(row.src))}"></script>`;
+        markup = `<script src="${sourceAttribute(row.src)}"></script>`;
         break;
       case "script-preload":
-        markup = `<link rel="preload" as="script" href="${escapeAttribute(rootRelative(row.src))}">`;
+        markup = `<link rel="preload" as="script" href="${sourceAttribute(row.src)}">`;
         break;
       case "style":
         markup = `<style>${row.text}</style>`;

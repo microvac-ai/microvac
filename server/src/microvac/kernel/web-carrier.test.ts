@@ -63,11 +63,22 @@ describe("web carrier", () => {
     const head = html.slice(0, html.indexOf("</head>"));
     const body = html.slice(html.indexOf("<body>"));
     expect(head).toContain("<script>window.boot = 1</script>");
-    expect(head).toContain('<link rel="preload" as="script" href="/plugins/??b.js&amp;rev=2">');
+    expect(head).toContain('<link rel="preload" as="script" href="/plugins/??b.js&rev=2">');
     expect(head).toContain("\\u003c/script>");
     expect(head).not.toContain("</script>\"");
-    expect(body).toContain('<script src="/plugins/??a.js&amp;rev=1"></script></body>');
+    expect(body).toContain('<script src="/plugins/??a.js&rev=1"></script></body>');
     expect(head.indexOf("window.boot")).toBeLessThan(head.indexOf("__BOOT__"));
+  });
+
+  it("serializes sources as URLs, so a source cannot leave its attribute", () => {
+    const { head } = renderIndexInjections([
+      { kind: "script-src", placement: "head", src: 'plugins/a.js?x="><img src=x onerror=alert(1)>' },
+      { kind: "script-preload", src: "https://cdn.test/a b.js\"<>" },
+    ]);
+    expect(head).toBe(
+      '<script src="/plugins/a.js?x=%22%3E%3Cimg%20src=x%20onerror=alert(1)%3E"></script>'
+        + '<link rel="preload" as="script" href="https://cdn.test/a%20b.js%22%3C%3E">',
+    );
   });
 
   it("returns the shell unchanged when no kernel runs", () => {
@@ -78,6 +89,10 @@ describe("web carrier", () => {
     expect(renderIndexInjections([
       { kind: "script-src", placement: "head", src: "/plugins/a.js" },
       { kind: "script-src", placement: "head", src: "https://cdn.test/a.js" },
-    ]).head).toBe('<script src="/plugins/a.js"></script><script src="https://cdn.test/a.js"></script>');
+      { kind: "script-src", placement: "head", src: "//cdn.test/b.js" },
+    ]).head).toBe(
+      '<script src="/plugins/a.js"></script><script src="https://cdn.test/a.js"></script>'
+        + '<script src="//cdn.test/b.js"></script>',
+    );
   });
 });
