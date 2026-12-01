@@ -1,3 +1,19 @@
+# [0.1.0-rc.5](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.4...microvac-v0.1.0-rc.5) (2026-12-01)
+
+
+### Bug Fixes
+
+* **server:** keep Cordis plugin configs out of HTTP logs ([ce26d61](https://github.com/microvac-ai/microvac/commit/ce26d611fd59b9b5a57bd7cd92c3fa5e2236f737))
+
+
+### Features
+
+* **server:** describe a Cordis plugin's config schema as a form tree ([5ee1055](https://github.com/microvac-ai/microvac/commit/5ee1055438f5f2a293684b4acf30c3695dbb4e27))
+* **server:** read and write plugin configs in microvac.yml with hot reload ([16974dc](https://github.com/microvac-ai/microvac/commit/16974dc032d577dafeca44408edbb0094d626f24))
+* **server:** serve Cordis plugin settings to instance admins ([65e31af](https://github.com/microvac-ai/microvac/commit/65e31af84bf8014e0bf5e53c3c07a53a409b2e43))
+* **ui:** add the Cordis plugins settings screen ([5acd54c](https://github.com/microvac-ai/microvac/commit/5acd54cfa269b18eaccb4439a7c8c431daded07a))
+* **ui:** host Microvac slots next to Paperclip slot types ([037c1b9](https://github.com/microvac-ai/microvac/commit/037c1b9fc657bdde04379367e6a23a89c90af3f8))
+
 # [0.1.0-rc.4](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.3...microvac-v0.1.0-rc.4) (2026-12-01)
 
 
