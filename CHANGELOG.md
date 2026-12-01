@@ -1,3 +1,19 @@
+# [0.1.0-rc.4](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.3...microvac-v0.1.0-rc.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* **ui:** load client plugin bundles from the site root on deep routes ([96169ef](https://github.com/microvac-ai/microvac/commit/96169efaf020a3d6f08e1390af606480e9c32fd9))
+* **ui:** log hook handler failures with a constant message ([78b0edd](https://github.com/microvac-ai/microvac/commit/78b0eddb10211e210f4c0d1580e48bf6080482ca))
+
+
+### Features
+
+* add the issue-defaults plugin, which starts new issues unassigned ([2b49ac2](https://github.com/microvac-ai/microvac/commit/2b49ac286435d305e556d0de4fcdc46a13861d21))
+* apply the default assignee hook and render the shell for signed-in users as the owner ([adc2355](https://github.com/microvac-ai/microvac/commit/adc2355de9a679637c9ef7661ab8b1e39761a346))
+* **server:** mount microvac.yml under the loader and resolve the bundled plugins from the server package ([a13e8d8](https://github.com/microvac-ai/microvac/commit/a13e8d870373cb56452ee7e75d8a1cc27c7d11f0))
+* **ui:** give client plugins synchronous UI hook points ([c90f73a](https://github.com/microvac-ai/microvac/commit/c90f73a2c762bc4cf585faddf7469fbb0262546c))
+
 # [0.1.0-rc.3](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.2...microvac-v0.1.0-rc.3) (2026-12-01)
 
 
