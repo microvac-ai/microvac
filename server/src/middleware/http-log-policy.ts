@@ -49,6 +49,7 @@ export type SecretSensitiveRouteFamily =
   | "mcp_files"
   | "agent_commentary"
   | "agent_observability"
+  | "microvac_plugin_config"
   | "mcp_runner"
   | "agent_avatar"
   | "chat_slack_oauth"
@@ -98,6 +99,16 @@ export function isPrivateAgentObservabilityHttpRequest(url: string | undefined):
   if (!url) return false;
   const pathname = normalizePath(url).replace(/^https?:\/\/[^/]*/i, "");
   return /^\/api\/companies\/[^/]+\/observability(?:\/|$)/i.test(pathname);
+}
+
+/**
+ * Cordis plugin configs stay private on every path: a plugin's schema decides
+ * which keys hold secrets, so named-field redaction cannot find them.
+ */
+export function isPrivateMicrovacPluginConfigHttpRequest(url: string | undefined): boolean {
+  if (!url) return false;
+  const pathname = normalizePath(url).replace(/^https?:\/\/[^/]*/i, "");
+  return /^\/api\/microvac\/plugins(?:\/|\?|$)/i.test(pathname);
 }
 
 /** Muse OAuth and worker payloads stay private even on malformed/rejected paths. */
@@ -180,6 +191,7 @@ export function secretSensitiveRouteFamily(
   // Custom OTLP header values are arbitrary credentials, including on rejected
   // methods or malformed subpaths. Named-field redaction cannot identify them.
   if (isPrivateAgentObservabilityHttpRequest(url)) return "agent_observability";
+  if (isPrivateMicrovacPluginConfigHttpRequest(url)) return "microvac_plugin_config";
   // Avatar uploads and dedicated Dot MCP calls may contain private image bytes.
   if (url && /^\/mcp\/runner(?:\/|$)/i.test(normalizePath(url).replace(/^https?:\/\/[^/]*/i, ""))) return "mcp_runner";
   if (url && /^\/api\/companies\/[^/]+\/agents\/[^/]+\/avatar(?:\/|$)/i.test(normalizePath(url).replace(/^https?:\/\/[^/]*/i, ""))) return "agent_avatar";
