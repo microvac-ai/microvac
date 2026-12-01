@@ -2,6 +2,7 @@
 import { Context, Service } from "@deepseek-ai/cordis";
 import { describe, expect, it, vi } from "vitest";
 import { bootBrowserKernel, type BrowserKernelWindow } from "./boot";
+import { loadBundleFromSiteRoot } from "./site-root";
 import { applyHook } from "./hooks";
 import { platformModules } from "./static-modules";
 
@@ -35,7 +36,11 @@ function fakeWindow(rows: string[], plugins: Record<string, unknown>) {
       return plugins[name];
     },
   }));
-  const win: BrowserKernelWindow = { __DSH_BOOT__: { raw: true }, __ModuleLoader__: { create } as never };
+  const win: BrowserKernelWindow = {
+    location: { origin: "http://kernel.test" },
+    __DSH_BOOT__: { raw: true },
+    __ModuleLoader__: { create } as never,
+  };
   return { win, create };
 }
 
@@ -48,7 +53,15 @@ describe("bootBrowserKernel", () => {
     const { win, create } = fakeWindow([], {});
     const kernel = await bootBrowserKernel({ win, container: {} as HTMLElement });
     expect(create).toHaveBeenCalledOnce();
-    const options = create.mock.calls[0]![0] as { boot: unknown; staticModules: readonly { id: string }[] };
+    const options = create.mock.calls[0]![0] as {
+      boot: unknown;
+      staticModules: readonly { id: string }[];
+      loadBundle?: unknown;
+      resolveAsset?: (reference: string) => string;
+    };
+    // Bundle and asset references are document-relative; the SPA's deep routes must not re-base them.
+    expect(options.loadBundle).toBe(loadBundleFromSiteRoot);
+    expect(options.resolveAsset?.("plugins/@a/b/assets/x.svg")).toBe("http://kernel.test/plugins/@a/b/assets/x.svg");
     expect(options.boot).toEqual({ raw: true });
     expect(options.staticModules.map((row) => row.id)).toEqual(platformModules().map((row) => row.id));
     await kernel!.dispose();

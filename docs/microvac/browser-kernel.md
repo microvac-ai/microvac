@@ -19,6 +19,8 @@ Before the loader, it starts the `hooks` service (`BrowserHooks`, `hooks.ts`): s
 
 The server renders the page for a signed-in board user as the kernel's owner (`shellPeer`, `web-carrier.ts`), so client plugins receive the configured values of their synced fields; agents and anonymous visitors get the defaults.
 
+The module system hands the page document-relative references (`plugins/…`). The UI is a SPA served from the site root on every route, so the kernel loads bundles and assets from the site root (`site-root.ts`); otherwise a deep route such as `/ESS/issues` would fetch the HTML shell instead of a bundle.
+
 `static-modules.ts` hands client plugin bundles the page's own `react`, `react-dom` and `@deepseek-ai/cordis` (one instance of each). `ui/vite.config.ts` adds `browserKernelPlugin()`, which gives `@deepseek-ai/cordis-plugin-loader` (a Node package) browser stand-ins for the Node built-ins and `process` it reads, without shimming them for the rest of the UI.
 
 ## Slots: one registry

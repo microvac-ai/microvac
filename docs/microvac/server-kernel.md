@@ -19,6 +19,7 @@ The three built-in plugins always run and start first, without waiting for `micr
 - Format: the Cordis loader's (a list of `{ id, name, config, disabled }` entries).
 - Written with `DEFAULT_ENTRIES` (`start.ts`) when it does not exist: Microvac's own plugins, today `issue-defaults`. It lists the plugins added on top of the built-ins. A file written before a plugin joined the defaults does not get it; add its entry by hand.
 - Its entries are children of a loader entry, so `dsh-client-modules` sees them: it serves their client faces and syncs their volatile configuration to the page.
+- It is read at startup; restart the server after editing it.
 - An unreadable or invalid file stops the server at startup with the loader error.
 
 ## Bundled plugins
