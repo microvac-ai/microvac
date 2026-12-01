@@ -7,11 +7,13 @@ The Microvac server boots a `@deepseek-ai/cordis` kernel (ADR 0001). The code li
 | Plugin | Role |
 | --- | --- |
 | `hooks` service (`HookRegistry`) | Hook points: upstream code calls `applyHook(name, value, context)`; plugins call `ctx.hooks.register(name, handler)`. With no kernel running, `applyHook` returns the value unchanged. |
+| `adapters` service (`AdapterHost`, `adapters.ts`) | Plugins provide built-in adapters with `ctx.adapters.provide(module)`; an adapter leaves the registry when its plugin stops. An external adapter plugin overriding the same type stays in front. |
+| `@paperclipai/hermes-paperclip-adapter` | The Hermes adapter package (`packages/adapters/hermes/src/cordis.ts`), the first plugin extracted from upstream: provides `hermes_local` and `hermes_gateway`. The server's adapter registry no longer imports it. |
 | `microvac/isolated-plugin-host` | Owns Paperclip's plugin worker manager (out-of-process plugins). Stopping it stops every worker. |
 | `microvac/legacy-paperclip` | Starts the whole upstream Paperclip server with that worker manager, and shuts it down when the kernel stops. |
 | Cordis loader | Creates the built-in client plugins (see `browser-kernel.md`), then mounts `microvac.yml` as one of its entries (`cordis-plugin-include`). |
 
-The three built-in plugins always run and start first, without waiting for `microvac.yml`, so the server starts exactly as before. The upstream startup tests rely on this timing.
+The built-in plugins always run and start first, without waiting for `microvac.yml`, so the server starts exactly as before, with the Hermes adapters registered before any run. The upstream startup tests rely on this timing. Server tests that skip the kernel and need the Hermes adapters call `provideHermesAdapters()` (`server/src/__tests__/helpers/hermes-adapters.ts`).
 
 ## `microvac.yml`
 

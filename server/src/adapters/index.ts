@@ -7,6 +7,7 @@ export {
   findActiveServerAdapter,
   detectAdapterModel,
   registerServerAdapter,
+  provideBuiltinServerAdapter,
   unregisterServerAdapter,
   requireServerAdapter,
 } from "./registry.js";

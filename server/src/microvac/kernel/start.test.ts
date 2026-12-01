@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Context } from "@deepseek-ai/cordis";
+import { findServerAdapter } from "../../adapters/index.js";
 import { applyHook } from "./hooks.js";
 import type { LegacyServerDeps, ShutdownSignal } from "./legacy-paperclip.js";
 import { BUILTIN_CLIENT_PLUGINS, startMicrovacServer, type MicrovacServerOptions } from "./start.js";
@@ -62,6 +63,20 @@ describe("startMicrovacServer", () => {
     expect(policyIn(ownerPage)).toBe("last-used");
     expect(policyIn(injectKernelHtml(shell, shellPeer({ type: "none" })))).toBe("unassigned");
     await started.shutdown("SIGTERM");
+  });
+
+  it("loads the Hermes adapter package as a Cordis plugin before the legacy server starts", async () => {
+    expect(findServerAdapter("hermes_local")).toBeNull();
+    let duringStart: unknown;
+    options.startLegacyServer.mockImplementation(async () => {
+      duringStart = findServerAdapter("hermes_local");
+      return legacy;
+    });
+    const started = await startMicrovacServer(options);
+    expect(duringStart).toMatchObject({ type: "hermes_local", runtimeToolDelivery: "environment" });
+    expect(findServerAdapter("hermes_gateway")?.runtimeToolDelivery).toBe("invocation_context");
+    await started.shutdown("SIGTERM");
+    expect(findServerAdapter("hermes_local")).toBeNull();
   });
 
   it("shuts the legacy server down before the isolated plugin host", async () => {

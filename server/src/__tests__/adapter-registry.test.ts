@@ -19,6 +19,9 @@ import {
   setOverridePaused,
   hasActiveAdapterOverride,
 } from "../adapters/registry.js";
+import { provideHermesAdapters } from "./helpers/hermes-adapters.js";
+
+provideHermesAdapters();
 
 const nativeSetup = vi.hoisted(() => ({ authenticate: vi.fn() }));
 vi.mock("../services/native-runtime/setup-readiness.js", () => ({
