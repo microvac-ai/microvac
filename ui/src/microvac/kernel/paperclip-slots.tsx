@@ -1,7 +1,7 @@
 import { Fragment, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Context } from "@deepseek-ai/cordis";
-import { PLUGIN_UI_SLOT_TYPES, type PluginUiSlotType } from "@paperclipai/shared";
+import { MICROVAC_PLUGIN_SETTINGS_SLOT, PLUGIN_UI_SLOT_TYPES, type PluginUiSlotType } from "@paperclipai/shared";
 
 /**
  * Paperclip's slot outlets as `dsh-client-ui-slots` slots. The slot registry
@@ -9,8 +9,12 @@ import { PLUGIN_UI_SLOT_TYPES, type PluginUiSlotType } from "@paperclipai/shared
  * and declares one `list` slot per Paperclip slot type (`paperclip.<type>`).
  * Paperclip renders its pages in its own React root, so each mounted
  * `PluginSlotOutlet` publishes a host element here and the root occupant
- * renders the matching slot into it through a portal.
+ * renders the matching slot into it through a portal. Microvac's own slots
+ * (`MICROVAC_SLOTS`) are declared and hosted the same way.
  */
+
+/** Slots Microvac screens host, besides Paperclip's slot types. */
+export const MICROVAC_SLOTS: readonly string[] = [MICROVAC_PLUGIN_SETTINGS_SLOT];
 
 /** The `dsh-client-ui-slots` key of a Paperclip slot type. */
 export function paperclipSlotKey(slotType: PluginUiSlotType): string {
@@ -28,7 +32,7 @@ export interface PaperclipRootProps {
 
 interface OutletHost {
   id: number;
-  slotTypes: readonly PluginUiSlotType[];
+  slotKeys: readonly string[];
   context: unknown;
   element: HTMLElement;
 }
@@ -57,24 +61,37 @@ export interface KernelSlotHostProps {
   className?: string;
 }
 
-/** Where a Paperclip outlet shows what client plugins put in its slot types. */
-export function KernelSlotHost({ slotTypes, context, className }: KernelSlotHostProps) {
+function SlotHost({ slotKeys, context, className }: { slotKeys: readonly string[]; context: unknown; className?: string }) {
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [id] = useState(() => ++nextHostId);
-  // Callers pass slotTypes as fresh arrays: rebuild the list from its content
-  // so the host is only republished when the slot types really change.
-  const slotTypesKey = slotTypes.join("\n");
-  const stableSlotTypes = useMemo(
-    () => (slotTypesKey === "" ? [] : (slotTypesKey.split("\n") as PluginUiSlotType[])),
-    [slotTypesKey],
-  );
+  // Callers pass slot lists as fresh arrays: rebuild the list from its content
+  // so the host is only republished when the slots really change.
+  const slotKeysKey = slotKeys.join("\n");
+  const stableSlotKeys = useMemo(() => (slotKeysKey === "" ? [] : slotKeysKey.split("\n")), [slotKeysKey]);
   useLayoutEffect(() => {
     if (element === null) return;
-    const host: OutletHost = { id, slotTypes: stableSlotTypes, context, element };
+    const host: OutletHost = { id, slotKeys: stableSlotKeys, context, element };
     publish([...hosts.filter((entry) => entry.id !== id), host]);
     return () => publish(hosts.filter((entry) => entry !== host));
-  }, [element, id, stableSlotTypes, context]);
+  }, [element, id, stableSlotKeys, context]);
   return <div ref={setElement} className={className} style={className ? undefined : { display: "contents" }} />;
+}
+
+/** Where a Paperclip outlet shows what client plugins put in its slot types. */
+export function KernelSlotHost({ slotTypes, context, className }: KernelSlotHostProps) {
+  return <SlotHost slotKeys={slotTypes.map(paperclipSlotKey)} context={context} className={className} />;
+}
+
+export interface MicrovacSlotHostProps {
+  /** One of `MICROVAC_SLOTS`. */
+  slotKey: string;
+  context: unknown;
+  className?: string;
+}
+
+/** Where a Microvac screen shows what client plugins put in one of its slots. */
+export function MicrovacSlotHost({ slotKey, context, className }: MicrovacSlotHostProps) {
+  return <SlotHost slotKeys={[slotKey]} context={context} className={className} />;
 }
 
 function PaperclipRoot({ renderSlot }: PaperclipRootProps) {
@@ -83,8 +100,8 @@ function PaperclipRoot({ renderSlot }: PaperclipRootProps) {
     <>
       {mounted.map((host) =>
         createPortal(
-          host.slotTypes.map((slotType) => (
-            <Fragment key={slotType}>{renderSlot(paperclipSlotKey(slotType), { context: host.context })}</Fragment>
+          host.slotKeys.map((slotKey) => (
+            <Fragment key={slotKey}>{renderSlot(slotKey, { context: host.context })}</Fragment>
           )),
           host.element,
           String(host.id),
@@ -143,7 +160,9 @@ export const PaperclipSlotsPlugin = {
   inject: ["slots"],
   apply(ctx: Context) {
     const children = Object.fromEntries(
-      PLUGIN_UI_SLOT_TYPES.map((slotType) => [paperclipSlotKey(slotType), { kind: "list", scope: "root" } as const]),
+      [...PLUGIN_UI_SLOT_TYPES.map(paperclipSlotKey), ...MICROVAC_SLOTS].map(
+        (key) => [key, { kind: "list", scope: "root" } as const],
+      ),
     );
     const slots = ctx.get("slots") as SlotsService;
     slots.installScope("session", noSessionScope);

@@ -2,10 +2,11 @@
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Context, Service } from "@deepseek-ai/cordis";
-import { PLUGIN_UI_SLOT_TYPES } from "@paperclipai/shared";
+import { MICROVAC_PLUGIN_SETTINGS_SLOT, PLUGIN_UI_SLOT_TYPES } from "@paperclipai/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   KernelSlotHost,
+  MicrovacSlotHost,
   PaperclipSlotsPlugin,
   paperclipSlotKey,
   type PaperclipRootProps,
@@ -69,10 +70,13 @@ async function rootRegistration() {
 }
 
 describe("PaperclipSlotsPlugin", () => {
-  it("occupies the root slot and declares one list slot per Paperclip slot type", async () => {
+  it("occupies the root slot and declares one list slot per Paperclip slot type and per Microvac slot", async () => {
     const { registration } = await rootRegistration();
     expect(registration.options.name).toBe("root");
-    expect(Object.keys(registration.options.children ?? {})).toEqual(PLUGIN_UI_SLOT_TYPES.map(paperclipSlotKey));
+    expect(Object.keys(registration.options.children ?? {})).toEqual([
+      ...PLUGIN_UI_SLOT_TYPES.map(paperclipSlotKey),
+      MICROVAC_PLUGIN_SETTINGS_SLOT,
+    ]);
     for (const spec of Object.values(registration.options.children ?? {})) {
       expect(spec).toEqual({ kind: "list", scope: "root" });
     }
@@ -110,6 +114,19 @@ describe("PaperclipSlotsPlugin", () => {
       ["paperclip.sidebar", '{"companyId":"c1"}'],
       ["paperclip.page", '{"companyId":"c1"}'],
     ]);
+  });
+
+  it("renders a Microvac slot into its host", async () => {
+    const { registration } = await rootRegistration();
+    const outlet = mount(
+      createElement(MicrovacSlotHost, { slotKey: MICROVAC_PLUGIN_SETTINGS_SLOT, context: { pluginName: "p" } }),
+    );
+    const renderSlot = (key: string, owner: { context: unknown }) =>
+      createElement("span", { "data-key": key }, JSON.stringify(owner.context));
+    mount(createElement(registration.component, { renderSlot }));
+
+    const rendered = [...outlet.querySelectorAll("span")].map((node) => [node.dataset.key, node.textContent]);
+    expect(rendered).toEqual([[MICROVAC_PLUGIN_SETTINGS_SLOT, '{"pluginName":"p"}']]);
   });
 
   it("stops rendering into an outlet once it unmounts", async () => {
