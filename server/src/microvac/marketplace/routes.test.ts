@@ -1,10 +1,17 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_MICROVAC_MARKETPLACE_SOURCES, type MicrovacMarketplaceSource, type MicrovacPluginSettings } from "@paperclipai/shared";
+import {
+  DEFAULT_MICROVAC_MARKETPLACE_SOURCES,
+  type MicrovacMarketplaceSearch,
+  type MicrovacMarketplaceSource,
+  type MicrovacPluginSettings,
+} from "@paperclipai/shared";
 import { errorHandler } from "../../middleware/index.js";
 import type { PluginSettings } from "../settings/plugin-settings.js";
 import type { MicrovacPluginActivity } from "../settings/routes.js";
+import type { MarketplaceCatalog } from "./catalog.js";
+import type { CompatibilityResult, MarketplaceCompatibility } from "./compatibility.js";
 import { microvacMarketplaceRoutes } from "./routes.js";
 import { MARKETPLACE_ENTRY_NAME } from "./sources.js";
 
@@ -18,7 +25,12 @@ function plugin(id: string, name: string, extra: Partial<MicrovacPluginSettings>
   };
 }
 
-function createApp(actor: object, entries: MicrovacPluginSettings[] = [], configs: Record<string, Record<string, unknown>> = {}) {
+function createApp(
+  actor: object,
+  entries: MicrovacPluginSettings[] = [],
+  configs: Record<string, Record<string, unknown>> = {},
+  verdicts: MarketplaceCompatibility | null = null,
+) {
   const list = [...entries];
   const settings = {
     list: () => list,
@@ -34,7 +46,7 @@ function createApp(actor: object, entries: MicrovacPluginSettings[] = [], config
     }),
   };
   const catalog = {
-    search: vi.fn(async () => ({ listings: [], errors: [] })),
+    search: vi.fn(async (..._args: Parameters<MarketplaceCatalog["search"]>): Promise<MicrovacMarketplaceSearch> => ({ listings: [], errors: [], hiddenIncompatible: 0 })),
     latestVersion: vi.fn(async (name: string) => ({ "@acme/ci": "2.0.0", "@acme/same": "1.0.0" })[name] ?? null),
   };
   const recordActivity = vi.fn<(activity: MicrovacPluginActivity) => Promise<void>>(async () => {});
@@ -44,7 +56,7 @@ function createApp(actor: object, entries: MicrovacPluginSettings[] = [], config
     req.actor = actor as never;
     next();
   });
-  app.use("/api", microvacMarketplaceRoutes({ settings: () => settings as unknown as PluginSettings, catalog, recordActivity }));
+  app.use("/api", microvacMarketplaceRoutes({ settings: () => settings as unknown as PluginSettings, catalog, compatibility: () => verdicts, recordActivity }));
   app.use(errorHandler);
   return { app, settings, catalog, recordActivity, configs };
 }
@@ -104,7 +116,22 @@ describe("marketplace routes", () => {
   it("searches the saved sources with the query", async () => {
     const { app, catalog } = createApp(admin);
     await request(app).get("/api/microvac/marketplace").query({ q: "jira" });
-    expect(catalog.search).toHaveBeenCalledWith(DEFAULT_MICROVAC_MARKETPLACE_SOURCES, "jira");
+    expect(catalog.search).toHaveBeenCalledWith(DEFAULT_MICROVAC_MARKETPLACE_SOURCES, "jira", { compatibility: undefined, includeIncompatible: false });
+  });
+
+  it("asks the crawl for a pass, judges DSH listings with its verdicts, and shows the incompatible ones on request", async () => {
+    const verdicts = {
+      get: vi.fn((): CompatibilityResult => ({ compatibility: "incompatible", missing: ["@deepseek-ai/dsh-llm"] })),
+      refresh: vi.fn(),
+    };
+    const { app, catalog } = createApp(admin, [], {}, verdicts);
+    await request(app).get("/api/microvac/marketplace").query({ q: "pet", incompatible: "true" });
+    const options = catalog.search.mock.calls[0]![2]!;
+    expect(options.includeIncompatible).toBe(true);
+    expect(options.compatibility!("dsh-pet", "0.4.9")).toEqual({ compatibility: "incompatible", missing: ["@deepseek-ai/dsh-llm"] });
+    expect(verdicts.get).toHaveBeenCalledWith("dsh-pet", "0.4.9");
+    expect(verdicts.refresh).toHaveBeenCalledTimes(1);
+    expect((await request(app).get("/api/microvac/marketplace").query({ incompatible: "yes" })).status).toBe(400);
   });
 
   it("reports newer versions of npm-installed plugins only", async () => {

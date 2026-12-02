@@ -6,6 +6,7 @@ import {
   type MicrovacMarketplaceSource,
 } from "@paperclipai/shared";
 import type { FetchLike } from "../install/provenance.js";
+import type { CompatibilityResult } from "./compatibility.js";
 
 /**
  * Reads marketplace listings from npm keyword searches and format 1 indexes
@@ -89,6 +90,23 @@ export function parseFormat1Index(body: unknown): IndexListing[] {
   return listings;
 }
 
+export interface SearchOptions {
+  /** Verdict of the compatibility crawl for a DSH package; without it, DSH listings are "unknown". */
+  compatibility?: (name: string, version: string) => CompatibilityResult;
+  includeIncompatible?: boolean;
+}
+
+/** The compatibility of a listing from a DSH source; null for other ecosystems, which the crawl does not judge. */
+function withCompatibility(source: MicrovacMarketplaceSource, entry: { name: string; version: string }, options: SearchOptions): CompatibilityResult | null {
+  if (source.ecosystem !== "dsh") return null;
+  return options.compatibility?.(entry.name, entry.version) ?? { compatibility: "unknown", missing: [] };
+}
+
+function compatibilityFields(verdict: CompatibilityResult | null): Pick<MicrovacMarketplaceListing, "compatibility" | "missingServices"> {
+  if (!verdict) return {};
+  return verdict.compatibility === "incompatible" ? { compatibility: verdict.compatibility, missingServices: verdict.missing } : { compatibility: verdict.compatibility };
+}
+
 function listing(source: MicrovacMarketplaceSource, entry: Omit<MicrovacMarketplaceListing, "sourceId" | "packageKind" | "trustLevel" | "displayName">): MicrovacMarketplaceListing {
   return {
     ...entry,
@@ -140,45 +158,73 @@ export class MarketplaceCatalog {
     });
   }
 
-  private async searchIndex(source: MicrovacMarketplaceSource, query: string): Promise<MicrovacMarketplaceListing[]> {
+  private async searchIndex(
+    source: MicrovacMarketplaceSource,
+    query: string,
+    filter: SearchOptions,
+  ): Promise<{ listings: MicrovacMarketplaceListing[]; hidden: number }> {
     const needle = query.toLowerCase();
     const found: MicrovacMarketplaceListing[] = [];
+    let hidden = 0;
     for (const entry of await this.index(source.url)) {
       if (needle && !entry.text.includes(needle)) continue;
+      const verdict = withCompatibility(source, entry, filter);
+      if (verdict?.compatibility === "incompatible" && !filter.includeIncompatible) {
+        hidden += 1;
+        continue;
+      }
+      if (found.length === MARKETPLACE_RESULT_LIMIT) {
+        if (filter.includeIncompatible) break;
+        continue;
+      }
       const { text: _text, ...shown } = entry;
-      found.push(listing(source, shown));
-      if (found.length === MARKETPLACE_RESULT_LIMIT) break;
+      found.push({ ...listing(source, shown), ...compatibilityFields(verdict) });
     }
-    return found;
+    return { listings: found, hidden };
   }
 
   /**
    * Listings matching `query` from every enabled source, at most
    * `MARKETPLACE_RESULT_LIMIT` per source. A failing source is reported in
    * `errors`; the others still answer. A package two sources list shows once,
-   * from the first source.
+   * from the first source. DSH listings carry their compatibility; the
+   * incompatible ones are left out (and counted) unless `includeIncompatible`.
    */
-  async search(sources: MicrovacMarketplaceSource[], query: string): Promise<MicrovacMarketplaceSearch> {
+  async search(sources: MicrovacMarketplaceSource[], query: string, options: SearchOptions = {}): Promise<MicrovacMarketplaceSearch> {
     const q = query.trim().slice(0, 100);
     const enabled = sources.filter((source) => source.enabled && source.kind !== "paperclip-catalog");
     const results = await Promise.allSettled(
-      enabled.map((source) => (source.kind === "npm-keyword" ? this.searchNpm(source, q) : this.searchIndex(source, q))),
+      enabled.map(async (source) => {
+        if (source.kind === "index") return this.searchIndex(source, q, options);
+        let hidden = 0;
+        const listings = (await this.searchNpm(source, q)).flatMap((entry) => {
+          const verdict = withCompatibility(source, entry, options);
+          if (verdict?.compatibility === "incompatible" && !options.includeIncompatible) {
+            hidden += 1;
+            return [];
+          }
+          return [{ ...entry, ...compatibilityFields(verdict) }];
+        });
+        return { listings, hidden };
+      }),
     );
     const seen = new Set<string>();
     const listings: MicrovacMarketplaceListing[] = [];
     const errors: MicrovacMarketplaceSearch["errors"] = [];
+    let hiddenIncompatible = 0;
     results.forEach((result, index) => {
       if (result.status === "rejected") {
         errors.push({ sourceId: enabled[index]!.id, message: result.reason instanceof Error ? result.reason.message : String(result.reason) });
         return;
       }
-      for (const entry of result.value) {
+      hiddenIncompatible += result.value.hidden;
+      for (const entry of result.value.listings) {
         if (seen.has(entry.name)) continue;
         seen.add(entry.name);
         listings.push(entry);
       }
     });
-    return { listings, errors };
+    return { listings, errors, hiddenIncompatible };
   }
 
   /** The registry's `latest` version of `name`, or null when it cannot be read. */
@@ -190,6 +236,13 @@ export class MarketplaceCatalog {
       return null;
     }
   }
+}
+
+let shared: MarketplaceCatalog | null = null;
+
+/** The catalog of the running server, shared by the marketplace routes and the compatibility crawl so an index is held once. */
+export function sharedMarketplaceCatalog(): MarketplaceCatalog {
+  return (shared ??= new MarketplaceCatalog({ fetch: (url, init) => fetch(url, init) }));
 }
 
 /** True when exact version `next` comes after `current` (release before prerelease; prereleases compare as text). */

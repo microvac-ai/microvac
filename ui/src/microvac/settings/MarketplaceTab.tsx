@@ -11,7 +11,9 @@ import { microvacPluginsApi } from "@/api/microvacPlugins";
 import { pluginsApi, type AvailableBundledPlugin } from "@/api/plugins";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { queryKeys } from "@/lib/queryKeys";
 import { InstallListingDialog } from "./InstallListingDialog";
 import { MarketplaceSources } from "./MarketplaceSources";
@@ -41,6 +43,13 @@ export function paperclipCatalogListings(
     }));
 }
 
+/** DSH listings only: "compatible" says nothing, the other two say why to think twice. */
+function CompatibilityBadge({ listing }: { listing: MicrovacMarketplaceListing }) {
+  if (listing.compatibility === "unknown") return <Badge variant="outline">Compatibility unknown</Badge>;
+  if (listing.compatibility === "incompatible") return <Badge variant="destructive">Incompatible</Badge>;
+  return null;
+}
+
 /**
  * Settings > Plugins > Marketplace (ADR 0011): one search over every enabled
  * source; each listing shows its trust level and installs in one click
@@ -50,10 +59,11 @@ export function MarketplaceTab({ installedNames }: { installedNames: ReadonlySet
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<MicrovacMarketplaceListing | null>(null);
+  const [showIncompatible, setShowIncompatible] = useState(false);
   const sources = useQuery({ queryKey: [...queryKeys.instance.cordisPlugins, "marketplace-sources"], queryFn: () => microvacPluginsApi.marketplaceSources() });
   const search = useQuery({
-    queryKey: [...queryKeys.instance.cordisPlugins, "marketplace", query],
-    queryFn: () => microvacPluginsApi.searchMarketplace(query),
+    queryKey: [...queryKeys.instance.cordisPlugins, "marketplace", query, showIncompatible],
+    queryFn: () => microvacPluginsApi.searchMarketplace(query, showIncompatible),
     staleTime: 60_000,
   });
   const catalogSource = sources.data?.find((source) => source.kind === "paperclip-catalog" && source.enabled);
@@ -65,6 +75,7 @@ export function MarketplaceTab({ installedNames }: { installedNames: ReadonlySet
     return [...fromCatalog, ...(search.data?.listings ?? []).filter((listing) => !seen.has(listing.name))];
   }, [catalogSource, catalog.data, search.data, query]);
   const sourceLabel = (id: string) => sources.data?.find((source) => source.id === id)?.label ?? id;
+  const hiddenIncompatible = search.data?.hiddenIncompatible ?? 0;
   const failedSources = [
     ...(search.data?.errors ?? []).map((error) => `${sourceLabel(error.sourceId)} (${error.message})`),
     ...(catalog.error && catalogSource ? [catalogSource.label] : []),
@@ -90,6 +101,20 @@ export function MarketplaceTab({ installedNames }: { installedNames: ReadonlySet
           Search
         </Button>
       </form>
+      {hiddenIncompatible > 0 || showIncompatible ? (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="marketplace-show-incompatible"
+            aria-label="Show incompatible plugins"
+            checked={showIncompatible}
+            onCheckedChange={(value) => setShowIncompatible(value === true)}
+          />
+          <Label htmlFor="marketplace-show-incompatible" className="text-sm font-normal">
+            Show incompatible plugins
+            {hiddenIncompatible > 0 ? <span className="text-muted-foreground"> ({hiddenIncompatible} incompatible hidden)</span> : null}
+          </Label>
+        </div>
+      ) : null}
       {search.error ? (
         <p role="alert" className="text-sm text-destructive">{describeError(search.error, { action: "search the marketplace" }).body}</p>
       ) : search.isPending ? (
@@ -105,12 +130,16 @@ export function MarketplaceTab({ installedNames }: { installedNames: ReadonlySet
                   <span className="font-medium">{listing.displayName}</span>
                   <TrustBadge level={listing.trustLevel} />
                   {listing.category ? <Badge variant="outline">{listing.category}</Badge> : null}
+                  <CompatibilityBadge listing={listing} />
                 </div>
                 <p className="truncate font-mono text-xs text-muted-foreground">
                   {listing.name}
                   {listing.version ? `@${listing.version}` : ""} · {sourceLabel(listing.sourceId)}
                 </p>
                 {listing.description ? <p className="text-sm text-muted-foreground">{listing.description}</p> : null}
+                {listing.missingServices?.length ? (
+                  <p className="text-xs text-muted-foreground">Needs {listing.missingServices.join(", ")}, which Microvac does not provide.</p>
+                ) : null}
               </div>
               {installedNames.has(listing.name) ? (
                 <Badge variant="secondary">Installed</Badge>
