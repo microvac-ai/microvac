@@ -1,9 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-  <style>
-    path { stroke: #18181b; }
-    @media (prefers-color-scheme: dark) {
-      path { stroke: #e4e4e7; }
-    }
-  </style>
-  <path stroke-width="2.5" d="M4 19V5l8 9 8-9v14"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0f1b26"/>
+  <g fill="none" stroke="#20a5a6" stroke-width="26"><circle cx="256" cy="256" r="110"/><circle cx="256" cy="256" r="196"/></g>
+  <polyline points="157,86 334,165 256,256 395,393" fill="none" stroke="#f5e8d1" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="60" fill="#dd5639" stroke="#0f1b26" stroke-width="22"/>
+  <g stroke="#0f1b26" stroke-width="22"><circle cx="334" cy="165" r="40" fill="#f5e8d1"/><circle cx="395" cy="393" r="48" fill="#dd5639"/><circle cx="157" cy="86" r="34" fill="#f5e8d1"/></g>
 </svg>
