@@ -1,3 +1,11 @@
+# [0.1.0-rc.15](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.14...microvac-v0.1.0-rc.15) (2026-12-02)
+
+
+### Features
+
+* **microvac:** label pre-update backups, restore them on rollback, drain across minor versions ([909f1b6](https://github.com/microvac-ai/microvac/commit/909f1b6459421ab89aa37b2633f83d1062057427))
+* **microvac:** run the managed install and update under the Microvac names ([1fc67b7](https://github.com/microvac-ai/microvac/commit/1fc67b785c636e9a2383b27c5ae84d93e8a25ae0))
+
 # [0.1.0-rc.14](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.13...microvac-v0.1.0-rc.14) (2026-12-02)
 
 
