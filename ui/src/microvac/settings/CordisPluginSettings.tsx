@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Blocks } from "lucide-react";
 import { MICROVAC_PLUGIN_SETTINGS_SLOT, type MicrovacPluginSettings } from "@paperclipai/shared";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { queryKeys } from "@/lib/queryKeys";
+import { clientPluginFailures, subscribeClientPluginFailures } from "../kernel/failures";
 import { MicrovacSlotHost } from "../kernel/paperclip-slots";
 import { PluginConfigForm } from "./PluginConfigForm";
 import { PluginInstallCard } from "./PluginInstallCard";
@@ -57,6 +58,8 @@ function PluginSettingsCard({ plugin }: { plugin: MicrovacPluginSettings }) {
   });
   const saveError = save.error ? saveErrorMessage(save.error) : null;
   const pluginContext = useMemo(() => ({ pluginName: plugin.name }), [plugin.name]);
+  // Why this page could not start the plugin's client face (e.g. a Microvac UI version it cannot satisfy).
+  const clientFailure = useSyncExternalStore(subscribeClientPluginFailures, clientPluginFailures).get(plugin.name);
 
   return (
     <Card>
@@ -71,6 +74,11 @@ function PluginSettingsCard({ plugin }: { plugin: MicrovacPluginSettings }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
+        {clientFailure ? (
+          <p role="alert" className="text-sm text-destructive">
+            Its page code did not start: {clientFailure}
+          </p>
+        ) : null}
         {plugin.schema ? (
           <PluginConfigForm
             idPrefix={`plugin-${plugin.id}`}
