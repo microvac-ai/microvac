@@ -6,6 +6,7 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { InstanceSettings } from "@paperclipai/shared";
 import { errorHandler } from "../../middleware/index.js";
+import { isPrivateMicrovacPluginConfigHttpRequest } from "../../middleware/http-log-policy.js";
 import { journaledInstanceWrite } from "./hooks.js";
 import { ConfigJournal } from "./journal.js";
 import { microvacConfigRoutes } from "./routes.js";
@@ -108,5 +109,13 @@ describe("journaled upstream instance writes", () => {
     const changes = await journal.list();
     expect(changes).toHaveLength(1);
     expect(changes[0]).toMatchObject({ key: "instance.experimental.enableAgentChat", before: false, after: true });
+  });
+});
+
+describe("http logging of the config routes", () => {
+  it("keeps their bodies private", () => {
+    expect(isPrivateMicrovacPluginConfigHttpRequest("/api/microvac/config/set")).toBe(true);
+    expect(isPrivateMicrovacPluginConfigHttpRequest("/api/microvac/config/journal?limit=5")).toBe(true);
+    expect(isPrivateMicrovacPluginConfigHttpRequest("/api/microvac/configuration")).toBe(false);
   });
 });
