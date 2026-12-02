@@ -50,6 +50,7 @@ import { cliVersion } from "./version.js";
 import { installCommand } from "./commands/install.js";
 import { uninstallCommand } from "./commands/uninstall.js";
 import { updateCommand } from "./commands/update.js";
+import { distribution, withBetaAlias } from "./distribution.js";
 import { registerServiceCommands } from "./commands/service.js";
 import { registerConnectionIntentCommands } from "./commands/client/connections.js";
 import {
@@ -67,7 +68,7 @@ const DATA_DIR_OPTION_HELP =
 program.enablePositionalOptions();
 
 program
-  .name("paperclipai")
+  .name(distribution.binName)
   .description("Paperclip CLI — setup, diagnose, and configure your instance")
   .version(cliVersion);
 
@@ -75,11 +76,12 @@ program
   .command("install")
   .description("Install Paperclip into a managed per-user CLI store")
   .option("--canary", "Install the npm canary channel")
+  .option("--beta", "Install the beta channel (same as --canary; npm dist-tag beta for Microvac)")
   .option("--version <version>", "Install an exact published npm version")
   .option("--ref <ref>", "Install a GitHub branch, tag, or commit SHA")
   .option("--repo <owner/name>", "Override the GitHub repository used with --ref")
   .option("-y, --yes", "Consent to git-ref code execution and supported shell PATH updates without prompting")
-  .action(installCommand);
+  .action((options) => installCommand(withBetaAlias(options)));
 
 program
   .command("uninstall")
@@ -92,6 +94,7 @@ program
   .description("Check, update, or roll back the Paperclip CLI")
   .option("--latest", "Switch to the latest stable channel")
   .option("--canary", "Switch to the canary channel")
+  .option("--beta", "Switch to the beta channel (same as --canary; npm dist-tag beta for Microvac)")
   .option("--version <version>", "Install an exact published version")
   .option("--rollback", "Flip back to the retained previous managed payload")
   .option("--check", "Check for an available update without applying it")
@@ -99,7 +102,7 @@ program
   .option("--json", "Print machine-readable output")
   .option("-y, --yes", "Confirm an explicit downgrade")
   .option("--no-backup", "Skip the pre-update database backup")
-  .action(updateCommand);
+  .action((options) => updateCommand(withBetaAlias(options)));
 
 program.hook("preAction", async (_thisCommand, actionCommand) => {
   if (actionCommand.parent?.name() === "runtime") return; // Public runtime setup never reads instance config or credentials.
