@@ -57,3 +57,33 @@ export interface UpdateMicrovacPluginConfig {
  * own package name.
  */
 export const MICROVAC_PLUGIN_SETTINGS_SLOT = "microvac.plugin-settings";
+
+/** `POST /microvac/plugins/install/preview` body; the install body adds the reviewed `integrity`. */
+export interface MicrovacPluginInstallSpec {
+  name: string;
+  version: string;
+}
+
+export interface InstallMicrovacPlugin extends MicrovacPluginInstallSpec {
+  integrity: string;
+}
+
+/** What the instance admin reviews before installing a Cordis plugin. */
+export interface MicrovacPluginInstallPreview {
+  name: string;
+  version: string;
+  description: string | null;
+  integrity: string;
+  /** npm lifecycle scripts the package declares. */
+  installScripts: string[];
+  /** True when the package declares install scripts and the instance skips them. */
+  installScriptsBlocked: boolean;
+  /** True when `microvac.yml` already lists the package. */
+  alreadyListed: boolean;
+}
+
+/** `GET /microvac/plugins/install/policy`. */
+export interface MicrovacPluginInstallPolicy {
+  enabled: boolean;
+  allowInstallScripts: boolean;
+}
