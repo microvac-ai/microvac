@@ -118,8 +118,8 @@ export function rewriteUserFacingText(
 /** User-facing text of one module that matches `pattern`, for audits and tests. */
 export function findUserFacingText(code: string, fileName: string, pattern: RegExp): string[] {
   const ranges = userFacingTextRanges(code, fileName) ?? [];
-  const probe = new RegExp(pattern.source, pattern.flags.replace("g", ""));
-  return ranges.map(({ start, end }) => code.slice(start, end)).filter((text) => probe.test(text));
+  // `search` ignores the global flag and `lastIndex`, so one pattern serves every text.
+  return ranges.map(({ start, end }) => code.slice(start, end)).filter((text) => text.search(pattern) !== -1);
 }
 
 function userFacingTextRanges(code: string, fileName: string): TextRange[] | null {

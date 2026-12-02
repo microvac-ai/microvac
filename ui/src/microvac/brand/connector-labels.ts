@@ -80,7 +80,7 @@ export function relabelConnectors(code: string, relativePath: string): string {
     code,
     relativePath,
     UPSTREAM_CONNECTORS_LABEL,
-    new RegExp(LABEL_PATTERN.source, "g"),
+    LABEL_PATTERN, // anchored to the whole text: one match at most
     CONNECTORS_LABEL,
   );
 }
