@@ -42,7 +42,7 @@ import { usePublishSharedQueryData, useSharedPollingQuery } from "../hooks/useSh
 import { PluginSlotOutlet } from "@/plugins/slots";
 import { PluginLauncherOutlet } from "@/plugins/launchers";
 import { SidebarCompanyMenu } from "./SidebarCompanyMenu.production";
-import { PageCount } from "@/microvac/pages/PageSlot";
+import { PageCount, PageNavEntry } from "@/microvac/pages/PageSlot";
 
 export function Sidebar() {
   const { openNewIssue } = useDialogActions();
@@ -166,6 +166,11 @@ export function Sidebar() {
               )}
             </PageCount>
           ) : null}
+          <PageNavEntry slot="blocked" companyId={selectedCompanyId}>
+            {(entry, count) => (
+              <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} />
+            )}
+          </PageNavEntry>
           {showStatusCards ? (
             <SidebarNavItem to="/status" label="Status" icon={LayoutGrid} textBadge="beta" />
           ) : null}

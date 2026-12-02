@@ -1,11 +1,19 @@
 import { Component, Suspense, useSyncExternalStore, type ComponentType, type ErrorInfo, type ReactNode } from "react";
 import { isKernelSettled, subscribeKernelReadiness } from "../kernel/readiness";
-import { pageOccupant, subscribePageSlots, type PageCountContext, type PageOccupant, type PageSlotName } from "./registry";
+import {
+  pageOccupant,
+  subscribePageSlots,
+  type PageCountContext,
+  type PageNavigation,
+  type PageOccupant,
+  type PageSlotName,
+} from "./registry";
 
 /**
  * Host side of the page slots (ADR 0009). Upstream routes call these through
  * one small hook each: `<PageSlot>` for the page a route shows, `<PageCount>`
- * for the count its navigation badge shows.
+ * for the count its navigation badge shows, `<PageNavEntry>` for the sidebar
+ * entry of a page only a plugin lists.
  */
 
 /** The occupant `slot` shows now; re-renders when plugins come and go. */
@@ -95,5 +103,25 @@ export function PageCount({ slot, fallback, companyId, children }: PageCountProp
         {children}
       </CountProbe>
     </OccupantBoundary>
+  );
+}
+
+export interface PageNavEntryProps extends PageCountContext {
+  slot: PageSlotName;
+  /** Renders the entry the occupant gives, with its page's count (0 when it gives none). */
+  children: (navigation: PageNavigation, count: number) => ReactNode;
+}
+
+/**
+ * The sidebar entry a page plugin gives for its slot (`navigation`), with the
+ * page's count; nothing while no plugin, or one without an entry, occupies it.
+ */
+export function PageNavEntry({ slot, companyId, children }: PageNavEntryProps) {
+  const navigation = usePageOccupant(slot)?.navigation;
+  if (!navigation) return null;
+  return (
+    <PageCount slot={slot} fallback={0} companyId={companyId}>
+      {(count) => children(navigation, count)}
+    </PageCount>
   );
 }

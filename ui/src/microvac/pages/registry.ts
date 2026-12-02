@@ -25,6 +25,14 @@ export interface PageCountContext {
   companyId: string | null;
 }
 
+/** The sidebar entry of a route page, shown while its plugin occupies the slot. */
+export interface PageNavigation {
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  /** Company-relative path, e.g. `/blocked`. */
+  to: string;
+}
+
 export interface PageOccupant {
   /** The providing plugin, for diagnostics (e.g. its package name). */
   id: string;
@@ -40,6 +48,12 @@ export interface PageOccupant {
    * `undefined` while unknown; the host then shows the upstream count.
    */
   useCount?: (context: PageCountContext) => number | undefined;
+  /**
+   * The sidebar entry of a route page the upstream sidebar does not list
+   * (e.g. Blocked), with `useCount` as its badge. Hosts place it with
+   * `<PageNavEntry>`; without it the page has no sidebar entry.
+   */
+  navigation?: PageNavigation;
 }
 
 type Listener = () => void;
