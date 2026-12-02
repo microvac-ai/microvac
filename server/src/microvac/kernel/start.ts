@@ -34,6 +34,7 @@ export const DEFAULT_ENTRIES: unknown[] = [
   { id: "issue-defaults", name: "@microvac/plugin-issue-defaults" },
   { id: "bottom-bar", name: "@microvac/plugin-bottom-bar" },
   { id: "decisions-native", name: "@microvac/plugin-decisions-native" },
+  { id: "blocked", name: "@microvac/plugin-blocked" },
   { id: "push-notifications", name: `cordis:${PUSH_PLUGIN_NAME}` },
 ];
 

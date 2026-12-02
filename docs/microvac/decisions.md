@@ -54,6 +54,7 @@ One PR to `rc` per step, the plugin base first:
 
 - A page plugin renders inside the host React tree (`<PageSlot>`, step 1) and uses its router, query client and company through Microvac UI.
 - The upstream answer forms are reached through their existing exports (`decisions.AnswerForm` in Microvac UI, step 4); `IssueThreadInteractionCard.tsx` is unchanged.
+- The Blocked page acts on tasks through Microvac UI (`tasks`, `AssigneePicker`, step 5): no upstream file is imported by the plugin.
 
 ## Unproven
 

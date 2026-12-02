@@ -55,6 +55,7 @@ describe("startMicrovacServer", () => {
       ["issue-defaults", "running"],
       ["bottom-bar", "running"],
       ["decisions-native", "running"],
+      ["blocked", "running"],
       ["push-notifications", "running"],
     ]);
     await started.shutdown("SIGTERM");
