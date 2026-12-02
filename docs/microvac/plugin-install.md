@@ -1,6 +1,6 @@
 # Installing Microvac plugins from the UI
 
-Implements ADR 0003. Settings > Plugins (the Microvac plugin page, `instance/cordis-plugins`) has an "Install a plugin" card for the instance admin.
+Implements ADR 0003 and ADR 0011. Settings > Plugins (the Microvac plugin page, `instance/cordis-plugins`) has two tabs for the instance admin: **Installed** and **Marketplace** (`?tab=marketplace`). The Marketplace tab holds the search, the sources and the manual "Install a plugin" card.
 
 ## Flow
 
@@ -9,8 +9,9 @@ Implements ADR 0003. Settings > Plugins (the Microvac plugin page, `instance/cor
 2. `POST /api/microvac/plugins/install/preview` reads the registry with
    `npm view` and shows the description, the `dist.integrity`, and the npm
    install scripts the package declares (`preinstall`, `install`,
-   `postinstall`, `prepare`).
-3. "Approve and install" sends the reviewed integrity to
+   `postinstall`, `prepare`), and the trust level (see below).
+3. Below the official levels, the admin ticks "This code gets full server
+   rights". "Approve and install" sends the reviewed integrity to
    `POST /api/microvac/plugins/install`. The server reads the registry again
    and refuses (409) if the integrity changed, then runs
    `npm install <name>@<version> --save-exact --ignore-scripts` in the
@@ -26,6 +27,53 @@ Bundled `@microvac/*` plugins still resolve from the server.
 
 A package already listed in the file is refused (409): change its version
 from its detail page instead.
+
+## Trust level
+
+The preview states one of the ADR 0011 levels. `official-microvac` needs the
+`@microvac` scope **and** an SLSA provenance attestation, served by the
+registry (`dist.attestations`), whose subject is this exact tarball
+(`sha512` of the integrity) and whose build repository is under
+`github.com/microvac-ai` (`install/provenance.ts`). The server reads the
+statement the registry serves; it does not verify the Sigstore signature
+again. Any doubt (no attestation, other org, registry error) falls back to
+Microvac community. Other levels come from the scope (`@deepseek-ai`,
+`@paperclipai`) and the package keywords (`microvac-plugin`, `dsh-plugin` or
+a `dsh` field, `paperclip-plugin`/`paperclip-adapter`); anything else is
+custom. Community and custom levels need the consent tick, in the install
+card, the version change and the marketplace popup alike.
+
+## Marketplace
+
+One search over the enabled sources. Each listing shows its trust level and
+an "Install" button that opens the trust popup; a package already installed
+shows "Installed" instead.
+
+| Source (default) | Kind | Installs through |
+| --- | --- | --- |
+| npm `keywords:microvac-plugin` | Microvac plugin | the review above, then `POST /api/microvac/plugins/install` |
+| Paperclip catalog (`GET /api/plugins/examples`) | isolated plugin | `POST /api/plugins/install` from its bundled path |
+| npm `keywords:paperclip-plugin` | isolated plugin | `POST /api/plugins/install` |
+| npm `keywords:paperclip-adapter` | adapter | `POST /api/adapters/install` |
+| DSH plugin index (format 1, jsDelivr) | Microvac plugin | the review above |
+
+- `GET /api/microvac/marketplace?q=` searches every enabled source but the
+  Paperclip catalog, which the UI reads upstream. At most 50 listings per
+  source; a package two sources list shows once. A failing source is
+  returned in `errors` and named under the list; the others still answer.
+- An index (format 1: `{ format: 1, plugins: [{ name, description,
+  versions: [{ version, source: { type: "npm" } }] }] }`) is fetched at most
+  once an hour and kept as compact listings. Entries with no npm version are
+  left out.
+- `GET`/`PUT /api/microvac/marketplace/sources`: the list lives in
+  `microvac.yml`, as the config of a `cordis:microvac/marketplace` entry
+  (a built-in that runs nothing). Without that entry the defaults apply;
+  saving adds it. An index URL must be `https://`; an npm keyword is
+  lowercase. Added sources are custom: their packages show as custom unless
+  their scope is official. Activity: `microvac.plugin.config_updated`.
+- `GET /api/microvac/marketplace/updates` compares each npm-installed
+  Microvac plugin with the registry's `latest`; the Installed tab shows
+  "Update available: <version>". Updating is a version change.
 
 ## Lifecycle
 
@@ -82,5 +130,12 @@ server's npm configuration.
 - `server/src/microvac/install/probe.ts`: the start check of a new version.
 - `server/src/microvac/settings/plugin-settings.ts`: `add(name)` appends and
   starts an entry.
+- `server/src/microvac/install/provenance.ts`: the `official-microvac` check.
+- `server/src/microvac/marketplace/`: sources (`sources.ts`), listings and
+  update checks (`catalog.ts`), routes.
 - `ui/src/microvac/settings/PluginInstallCard.tsx`,
-  `ui/src/microvac/settings/PluginLifecycleCard.tsx`.
+  `ui/src/microvac/settings/PluginLifecycleCard.tsx`,
+  `ui/src/microvac/settings/MarketplaceTab.tsx`,
+  `ui/src/microvac/settings/MarketplaceSources.tsx`,
+  `ui/src/microvac/settings/InstallListingDialog.tsx`,
+  `ui/src/microvac/settings/TrustConsent.tsx`.
