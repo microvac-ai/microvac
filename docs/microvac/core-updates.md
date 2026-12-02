@@ -44,7 +44,7 @@ How an installed Microvac instance learns about, applies and reverts a new versi
 ## Install modes
 
 - Only a managed install can be updated from the UI. A source checkout or a container shows the manual procedure instead.
-- Production moves to the managed install with the first npm release (same systemd unit `paperclipai.service`; the memory cap, OAuth proxy and skill-link drop-ins stay; `zz-microvac.conf` ExecStart goes).
+- Production moves to the managed install with the first npm release (existing unit `microvac.service`, alias `paperclipai.service`, whose base ExecStart already calls the upstream managed-install shim; the memory cap, OAuth proxy and skill-link drop-ins stay; `zz-microvac.conf` ExecStart goes).
 
 ## Who
 
@@ -56,7 +56,7 @@ Each slice is one PR to `rc`; the next slice starts once the previous one is mer
 
 1. **Publishing.** Release job publishes the `@microvac` packages (`rc` → `beta`, `main` → `latest`, `--provenance`, `NPM_TOKEN`). Done when the release that follows the merge is on npm under `beta` and a scratch install of `@microvac/cli` from npm starts a throwaway instance.
 2. **Managed install under the Microvac name.** Hook points so the upstream install, update, shim and service use `@microvac/cli` and the `microvac` bin; channels Stable/Beta mapped to `latest`/`beta`; labelled pre-update backups with their retention; drain when a minor or major version is crossed, adoption otherwise. Done when `microvac update` moves a scratch managed install from one published rc to the next and `microvac update --rollback` brings it back with its backup.
-3. **Production on the managed install.** Production moves to the managed install on Beta (procedure and fallback in the slice report). Done when `paperclipai.service` runs the published package with its drop-ins and agent runs keep working.
+3. **Production on the managed install.** Production moves to the managed install on Beta (procedure and fallback in the slice report). Done when `microvac.service` runs the published package with its drop-ins and agent runs keep working.
 4. **Server.** Update check per channel, update state, admin-only API (status, check, apply with progress, force/cancel drain, rollback, version restore, channel, auto-update and window), update run in a supervised process that survives the restart, auto-update scheduler.
 5. **UI.** Settings > Instance updates section, admin badge and banner with release notes, rollback and advanced version restore dialogs, push option (off).
 6. **First stable.** Once production has been updated from the UI to a newer Beta, `rc` is merged into `main`.
