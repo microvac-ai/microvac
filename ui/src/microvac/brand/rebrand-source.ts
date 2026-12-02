@@ -87,23 +87,53 @@ function collectTextRanges(program: AstNode): TextRange[] {
 }
 
 /**
- * Replaces the upstream product name with `brand` inside string literals,
- * the fixed parts of template literals and JSX text of one module. Code,
- * identifiers, imports, object keys, comments and URLs are left untouched.
+ * Replaces every match of `pattern` with `replacement` inside the user-facing
+ * text of one module: string literals, the fixed parts of template literals
+ * and JSX text. Code, identifiers, imports, object keys, comments and strings
+ * compared with runtime values are left untouched. `needle` is a cheap
+ * pre-check: modules that do not contain it are returned as is.
  */
-export function rebrandSource(code: string, fileName: string, brand: string): string {
-  if (!code.includes(UPSTREAM_PRODUCT_NAME) || brand === UPSTREAM_PRODUCT_NAME) return code;
-  const { program, errors } = parseSync(fileName, code, { lang: langFor(fileName) });
-  if (errors.length > 0) return code;
-  const ranges = collectTextRanges(program as unknown as AstNode);
+export function rewriteUserFacingText(
+  code: string,
+  fileName: string,
+  needle: string,
+  pattern: RegExp,
+  replacement: string,
+): string {
+  if (!code.includes(needle)) return code;
+  const ranges = userFacingTextRanges(code, fileName);
+  if (!ranges) return code;
 
   let result = "";
   let cursor = 0;
   for (const { start, end } of ranges) {
     const text = code.slice(start, end);
-    if (!text.includes(UPSTREAM_PRODUCT_NAME)) continue;
-    result += code.slice(cursor, start) + text.replace(PRODUCT_NAME_PATTERN, brand);
+    if (!text.includes(needle)) continue;
+    result += code.slice(cursor, start) + text.replace(pattern, replacement);
     cursor = end;
   }
   return result + code.slice(cursor);
+}
+
+/** User-facing text of one module that matches `pattern`, for audits and tests. */
+export function findUserFacingText(code: string, fileName: string, pattern: RegExp): string[] {
+  const ranges = userFacingTextRanges(code, fileName) ?? [];
+  // `search` ignores the global flag and `lastIndex`, so one pattern serves every text.
+  return ranges.map(({ start, end }) => code.slice(start, end)).filter((text) => text.search(pattern) !== -1);
+}
+
+function userFacingTextRanges(code: string, fileName: string): TextRange[] | null {
+  const { program, errors } = parseSync(fileName, code, { lang: langFor(fileName) });
+  if (errors.length > 0) return null;
+  return collectTextRanges(program as unknown as AstNode);
+}
+
+/**
+ * Replaces the upstream product name with `brand` inside string literals,
+ * the fixed parts of template literals and JSX text of one module. Code,
+ * identifiers, imports, object keys, comments and URLs are left untouched.
+ */
+export function rebrandSource(code: string, fileName: string, brand: string): string {
+  if (brand === UPSTREAM_PRODUCT_NAME) return code;
+  return rewriteUserFacingText(code, fileName, UPSTREAM_PRODUCT_NAME, PRODUCT_NAME_PATTERN, brand);
 }

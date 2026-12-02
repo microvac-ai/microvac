@@ -1,5 +1,7 @@
 # 7. Plugin settings screen written in Microvac
 
+> Amended by [ADR 0011](0011-unified-plugin-marketplace-trust-levels.md): the screen becomes the Installed tab of a single Plugins page (list plus a detail page per plugin).
+
 - Status: accepted
 - Date: 2026-12-01
 

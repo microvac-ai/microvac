@@ -165,11 +165,11 @@ export function CompanySettingsSidebar() {
               icon={FlaskConical}
             />
           )}
-          {showPlugins && (
+          {showPage("instance.cordis-plugins") && (
             <SidebarNavItem
-              to={`${INSTANCE_SETTINGS_PATH_PREFIX}/plugins`}
-              label="System plugins"
-              icon={Puzzle}
+              to={`${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`}
+              label="Plugins"
+              icon={Blocks}
             />
           )}
           {showPlugins && sidebarPlugins.length > 0 ? (
@@ -198,13 +198,6 @@ export function CompanySettingsSidebar() {
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/adapters`}
               label="Adapters"
               icon={Cpu}
-            />
-          )}
-          {showPage("instance.cordis-plugins") && (
-            <SidebarNavItem
-              to={`${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`}
-              label="Cordis plugins"
-              icon={Blocks}
             />
           )}
         </div>

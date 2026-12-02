@@ -1,6 +1,6 @@
-# Installing Cordis plugins from the UI
+# Installing Microvac plugins from the UI
 
-Implements ADR 0003. The Cordis plugins settings page has an "Install a plugin" card for the instance admin.
+Implements ADR 0003. Settings > Plugins (the Microvac plugin page, `instance/cordis-plugins`) has an "Install a plugin" card for the instance admin.
 
 ## Flow
 

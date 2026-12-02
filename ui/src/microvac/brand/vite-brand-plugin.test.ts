@@ -30,6 +30,16 @@ describe("microvacBrandPlugin", () => {
     expect(transform(code, `${srcDir}/index.css`)).toBeNull();
   });
 
+  it("relabels the connector catalog in listed upstream modules only", () => {
+    const code = `export const a = <a title="Paperclip">Plugins</a>;`;
+    expect(transform(code, `${srcDir}/components/Sidebar.tsx`)?.code).toBe(
+      `export const a = <a title="Microvac">Connectors</a>;`,
+    );
+    expect(transform(code, `${srcDir}/pages/PluginManager.tsx`)?.code).toBe(
+      `export const a = <a title="Microvac">Plugins</a>;`,
+    );
+  });
+
   it("returns null when the module has nothing to rebrand", () => {
     expect(transform(`export const a = 1;`, `${srcDir}/a.ts`)).toBeNull();
   });

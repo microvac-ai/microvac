@@ -127,4 +127,29 @@ describe("CompanySettingsNav", () => {
     expect(getCompanySettingsTab("/PAP/company/settings/secrets", slots)).toBe("secrets");
     expect(getCompanySettingsTab("/PAP/company/export/files/agent.md", slots)).toBe("export");
   });
+
+  it("shows one Plugins entry for the Microvac plugin page and no System plugins entry", () => {
+    root = createRoot(container);
+    flushSync(() => {
+      root!.render(<CompanySettingsNav />);
+    });
+
+    const select = container.querySelector("select") as HTMLSelectElement;
+    const options = Array.from(select.options).map((opt) => ({ value: opt.value, label: opt.textContent }));
+    expect(options).toContainEqual({ value: "instance-cordis-plugins", label: "Plugins" });
+    expect(options.map((opt) => opt.label)).not.toContain("System plugins");
+    expect(options.map((opt) => opt.label)).not.toContain("Cordis plugins");
+
+    flushSync(() => {
+      select.value = "instance-cordis-plugins";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(mockNavigate).toHaveBeenCalledWith("/company/settings/instance/cordis-plugins");
+  });
+
+  it("highlights Plugins on the isolated plugin pages kept from upstream", () => {
+    expect(getCompanySettingsTab("/PAP/company/settings/instance/plugins")).toBe("instance-cordis-plugins");
+    expect(getCompanySettingsTab("/PAP/company/settings/instance/plugins/plugin-1")).toBe("instance-cordis-plugins");
+    expect(getCompanySettingsTab("/PAP/company/settings/instance/cordis-plugins")).toBe("instance-cordis-plugins");
+  });
 });
