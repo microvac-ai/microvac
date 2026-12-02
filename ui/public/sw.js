@@ -1,3 +1,5 @@
+// Microvac: push notifications (ui/public/microvac-push-sw.js).
+if (typeof importScripts === "function") importScripts("/microvac-push-sw.js");
 // The build id is stamped into this file at production build time (see
 // stampServiceWorkerBuildId in vite.config.ts), so a deploy that changes only
 // the app bundle still changes sw.js byte-for-byte. That is what makes the
