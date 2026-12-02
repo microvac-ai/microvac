@@ -218,6 +218,7 @@ import { readBrandedStaticIndexHtml } from "./static-index-html.js";
 import { injectKernelHtml, shellPeer } from "./microvac/kernel/web-carrier.js";
 import { webCarrierMiddleware } from "./microvac/kernel/web-carrier-express.js";
 import { microvacPluginSettingsRoutes } from "./microvac/settings/routes.js";
+import { microvacPushRoutes } from "./microvac/push/routes.js";
 import { staticUiCacheControl } from "./static-ui-cache.js";
 import { staticUiCompression } from "./middleware/static-ui-compression.js";
 import { applyUiBranding } from "./ui-branding.js";
@@ -962,6 +963,7 @@ export async function createApp(
   api.use(instanceSettingsRoutes(db, workerManager, opts.prepareIdleDatabaseBackup, opts.idleDeadlineOwners,
     input => resourceLifecycleDelivery.prepareForIdleSleep(input)));
   api.use(microvacPluginSettingsRoutes(db));
+  api.use(microvacPushRoutes(db));
   api.use(ephemeralEnrollmentRoutes(db));
   if (opts.databaseBackupService) {
     api.use(instanceDatabaseBackupRoutes(opts.databaseBackupService));

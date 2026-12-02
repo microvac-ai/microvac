@@ -1,3 +1,4 @@
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { Context } from "@deepseek-ai/cordis";
 import Include from "@deepseek-ai/cordis-plugin-include";
@@ -8,6 +9,8 @@ import * as hermesAdapterPlugin from "@paperclipai/hermes-paperclip-adapter/cord
 import { AdapterHost } from "./adapters.js";
 import * as defaultBlockReasons from "../block-reasons/defaults.js";
 import { BlockReasonRegistry } from "../block-reasons/registry.js";
+import { PUSH_PLUGIN_NAME, pushNotificationsPlugin } from "../push/notifier.js";
+import { PUSH_STORE_FILENAME } from "../push/store.js";
 import { resolveBundledPlugins } from "./bundled-plugins.js";
 import { HookRegistry } from "./hooks.js";
 import { WebCarrier } from "./web-carrier.js";
@@ -28,6 +31,7 @@ export const MICROVAC_CONFIG_FILENAME = "microvac.yml";
  */
 export const DEFAULT_ENTRIES: unknown[] = [
   { id: "issue-defaults", name: "@microvac/plugin-issue-defaults" },
+  { id: "push-notifications", name: `cordis:${PUSH_PLUGIN_NAME}` },
 ];
 
 /** Loader builtin name under which `microvac.yml` is mounted. */
@@ -99,6 +103,9 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     );
     configLoaded = (async () => {
       await root.plugin(Loader, { baseUrl: SERVER_PACKAGE_URL });
+      root.loader.builtins[PUSH_PLUGIN_NAME] = pushNotificationsPlugin(
+        path.join(path.dirname(options.configPath), PUSH_STORE_FILENAME),
+      );
       Object.assign(root.loader.builtins, options.builtins);
       for (const name of BUILTIN_CLIENT_PLUGINS) await root.loader.create({ name });
       // microvac.yml is mounted as a loader entry, so its entries belong to the
