@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MicrovacPluginSettings } from "@paperclipai/shared";
+import type { PluginPackageInfo } from "./installer.js";
 import { changePluginVersion, PluginLifecycleError, removePlugin } from "./lifecycle.js";
 import { PluginStartError } from "./probe.js";
 
@@ -21,7 +22,7 @@ function fakes(plugins: MicrovacPluginSettings[], installed: Record<string, stri
     markRestartRequired: vi.fn(),
   };
   const installer = {
-    install: vi.fn(async (name: string, version: string) => {
+    install: vi.fn(async (name: string, version: string): Promise<PluginPackageInfo> => {
       installed[name] = version;
       return { name, version, description: null, integrity: "sha512-new", installScripts: [], ecosystem: "custom", attestationsUrl: null };
     }),
