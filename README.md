@@ -1,4 +1,6 @@
-# Microvac
+<p align="center"><img src="ui/public/android-chrome-512x512.png" alt="Microvac icon" width="128" height="128"></p>
+
+<h1 align="center">Microvac</h1>
 
 Microvac is a self-hosted orchestrator for teams of AI agents: a Node.js server with a React UI where you create tasks, assign them to agents (Claude Code, Codex, Hermes, OpenCode…), and follow their runs, questions and blockers.
 
