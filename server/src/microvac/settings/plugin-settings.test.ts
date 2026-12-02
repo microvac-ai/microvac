@@ -138,6 +138,17 @@ describe("plugin settings", () => {
     expect(activePluginSettings()!.list()[0].lastError).toContain("boom at startup");
   });
 
+  it("lists the entries in file order, an all-digit id included", async () => {
+    writeConfig([
+      "- id: issue-defaults",
+      '  name: "@microvac/plugin-issue-defaults"',
+      '- id: "34576533"',
+      "  name: cordis:test/greeter",
+    ]);
+    started = await startMicrovacServer(options);
+    expect(activePluginSettings()!.list().map((plugin) => plugin.id)).toEqual(["issue-defaults", "34576533"]);
+  });
+
   it("adds an entry to microvac.yml and starts it", async () => {
     writeConfig(["- id: issue-defaults", '  name: "@microvac/plugin-issue-defaults"']);
     started = await startMicrovacServer(options);

@@ -40,7 +40,7 @@ export class PluginConfigInvalidError extends Error {
 }
 
 /** The include tree's members the settings rely on. */
-type ConfigTree = Pick<Include, "store" | "create" | "update" | "remove" | "flush" | "refresh" | "filename">;
+type ConfigTree = Pick<Include, "root" | "store" | "create" | "update" | "remove" | "flush" | "refresh" | "filename">;
 
 function readJson(file: string): Record<string, unknown> | null {
   try {
@@ -126,7 +126,10 @@ export class PluginSettings {
 
   /** Every plugin entry of `microvac.yml`, in file order. */
   list(): MicrovacPluginSettings[] {
-    return Object.values(this.tree.store).map((entry) => this.describe(entry));
+    // File order: `store` is a plain object, where an all-digit id would come first.
+    return this.tree.root.data.flatMap((options) =>
+      Object.hasOwn(this.tree.store, options.id) ? [this.describe(this.tree.store[options.id]!)] : [],
+    );
   }
 
   /**
