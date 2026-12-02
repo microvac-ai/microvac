@@ -511,6 +511,19 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/microvac-decisions-classic:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: 3.20.0-alpha.2
+        version: 3.20.0-alpha.2
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/microvac-issue-defaults:
     dependencies:
       '@deepseek-ai/schemastery':
@@ -1006,6 +1019,9 @@ importers:
       '@microvac/plugin-bottom-bar':
         specifier: workspace:*
         version: link:../packages/microvac-bottom-bar
+      '@microvac/plugin-decisions-classic':
+        specifier: workspace:*
+        version: link:../packages/microvac-decisions-classic
       '@microvac/plugin-issue-defaults':
         specifier: workspace:*
         version: link:../packages/microvac-issue-defaults

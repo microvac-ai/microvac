@@ -12,8 +12,13 @@ import type { ComponentType } from "react";
  * plugin occupies a slot is a setting (enabling one disables the other).
  */
 
-/** Slots the host routes read. Plugins may provide others; no route shows them yet. */
-export type PageSlotName = "decisions" | "blocked" | (string & {});
+/**
+ * Slots the host reads: route pages (`decisions`, `blocked`) and components
+ * placed inside upstream pages (`interaction-card`, the card of an agent
+ * interaction, in the issue thread and on the Decisions page). Plugins may
+ * provide others; nothing shows them yet.
+ */
+export type PageSlotName = "decisions" | "blocked" | "interaction-card" | (string & {});
 
 export interface PageCountContext {
   /** The selected company, `null` while none is selected. */
@@ -23,8 +28,12 @@ export interface PageCountContext {
 export interface PageOccupant {
   /** The providing plugin, for diagnostics (e.g. its package name). */
   id: string;
-  /** The page; rendered with no props inside the host React tree. */
-  component: ComponentType;
+  /**
+   * The page, rendered inside the host React tree: with no props for a route
+   * page, with the upstream component's props for a component slot. Typed
+   * with `never` props so any slot's component fits; `<PageSlot>` gives them.
+   */
+  component: ComponentType<never>;
   /**
    * React hook giving the count the navigation shows for this page (sidebar
    * and bottom bar badges), so a badge always agrees with its page. Returns

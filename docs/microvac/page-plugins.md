@@ -35,6 +35,19 @@ navigation badges of the slot (sidebar, mobile bottom bar) read it through
 `<PageCount slot fallback companyId>`, so a badge always matches its page.
 Returning `undefined`, or no `useCount`, keeps the upstream count.
 
+## Component slots
+
+A slot can also stand for a component inside an upstream page. The host passes
+the upstream component's props to the occupant:
+
+| Slot | Upstream component | Shown in |
+| --- | --- | --- |
+| `interaction-card` | `IssueThreadInteractionCard` | issue thread (`InteractionCardSlot`) |
+
+The bundled `decisions-classic` plugin fills `decisions` and `interaction-card`
+with the upstream page and card, unchanged: it proves the slots without a
+visible change, and switching back to it restores the upstream experience.
+
 ## Bottom bar entries
 
 The mobile bottom bar reads the `bottomBar` kernel service

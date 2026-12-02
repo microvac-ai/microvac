@@ -33,6 +33,7 @@ export default defineConfig({
       "packages/plugins/sandbox-providers/daytona",
       "packages/microvac-issue-defaults",
       "packages/microvac-bottom-bar",
+      "packages/microvac-decisions-classic",
       "server",
       "ui",
       "cli",

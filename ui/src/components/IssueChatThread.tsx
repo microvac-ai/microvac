@@ -173,7 +173,7 @@ import {
   InlineEntitySelector,
   type InlineEntityOption,
 } from "./InlineEntitySelector";
-import { IssueThreadInteractionCard } from "./IssueThreadInteractionCard";
+import { InteractionCardSlot } from "@/microvac/pages/InteractionCardSlot";
 import {
   AssigneeChip,
   ComposerHandoffPreviewRow,
@@ -3152,7 +3152,7 @@ function ExpiredRequestConfirmationActivity({
       )}
       {expanded ? (
         <div id={detailsId} className="mt-2">
-          <IssueThreadInteractionCard
+          <InteractionCardSlot
             interaction={interaction}
             agentMap={agentMap}
             currentUserId={currentUserId}
@@ -3853,7 +3853,7 @@ function IssueChatSystemMessage({ message }: { message: ThreadMessage }) {
     return (
       <div id={anchorId}>
         <div className="py-1.5">
-          <IssueThreadInteractionCard
+          <InteractionCardSlot
             interaction={interaction}
             agentMap={agentMap}
             currentUserId={currentUserId}

@@ -33,6 +33,7 @@ export const MICROVAC_CONFIG_FILENAME = "microvac.yml";
 export const DEFAULT_ENTRIES: unknown[] = [
   { id: "issue-defaults", name: "@microvac/plugin-issue-defaults" },
   { id: "bottom-bar", name: "@microvac/plugin-bottom-bar" },
+  { id: "decisions-classic", name: "@microvac/plugin-decisions-classic" },
   { id: "push-notifications", name: `cordis:${PUSH_PLUGIN_NAME}` },
 ];
 

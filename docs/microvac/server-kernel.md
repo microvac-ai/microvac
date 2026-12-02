@@ -19,7 +19,7 @@ The built-in plugins always run and start first, without waiting for `microvac.y
 
 - Location: next to the instance's `config.json` (`resolvePaperclipConfigPath()`), so `~/.paperclip/instances/<id>/microvac.yml` by default.
 - Format: the Cordis loader's (a list of `{ id, name, config, disabled }` entries).
-- Written with `DEFAULT_ENTRIES` (`start.ts`) when it does not exist: Microvac's own plugins, today `issue-defaults` and `bottom-bar`. It lists the plugins added on top of the built-ins. A file written before a plugin joined the defaults does not get it; add its entry by hand.
+- Written with `DEFAULT_ENTRIES` (`start.ts`) when it does not exist: Microvac's own plugins, today `issue-defaults`, `bottom-bar` and `decisions-classic`. It lists the plugins added on top of the built-ins. A file written before a plugin joined the defaults does not get it; add its entry by hand.
 - Its entries are children of a loader entry, so `dsh-client-modules` sees them: it serves their client faces and syncs their volatile configuration to the page.
 - Hot-reloaded: the kernel watches the file's directory and applies a hand edit without a restart. A file that cannot be reloaded leaves the running plugins as they were and logs a warning.
 - An unreadable or invalid file stops the server at startup with the loader error.
@@ -43,6 +43,7 @@ The loader resolves a plugin's package from `microvac.yml`'s directory, which ha
 | --- | --- | --- |
 | `issue-defaults` | `packages/microvac-issue-defaults` | A new issue starts unassigned. `policy`: `unassigned` (default), `last-used` (Paperclip's behaviour), `primary-agent`. Explicit prefills (agent page, assignee group, sub-issue) and restored drafts are kept; recent assignees still sort the list. |
 | `bottom-bar` | `packages/microvac-bottom-bar` | Instance layout of the mobile bottom bar. `entries`: ids in order (default `home, chat, new-task, tasks, decisions, inbox`); page plugins add ids. Disable it for the upstream bar. See `page-plugins.md`. |
+| `decisions-classic` | `packages/microvac-decisions-classic` | Provides the upstream Decisions page and interaction card through the page slots, untouched. No setting. |
 
 ## Shutdown
 
