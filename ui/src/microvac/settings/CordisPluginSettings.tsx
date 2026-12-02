@@ -11,6 +11,7 @@ import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { Link, useSearchParams } from "@/lib/router";
@@ -20,6 +21,7 @@ import { PluginConfigForm } from "./PluginConfigForm";
 import { PluginInstallCard } from "./PluginInstallCard";
 import { PluginLifecycleCard } from "./PluginLifecycleCard";
 import { InstalledPluginList } from "./InstalledPluginList";
+import { MarketplaceTab } from "./MarketplaceTab";
 import { installedRows, SETTINGS_PLUGINS_PATH } from "./installed";
 import { TrustBadge } from "./TrustBadge";
 
@@ -165,6 +167,24 @@ function MicrovacPluginDetail({ plugin }: { plugin: MicrovacPluginSettings }) {
   );
 }
 
+/** Row keys of the Installed list for the entry ids `GET /microvac/marketplace/updates` returns. */
+function updateBadges(updates: Record<string, string> | undefined): Record<string, string> {
+  return Object.fromEntries(Object.entries(updates ?? {}).map(([id, version]) => [`microvac:${id}`, version]));
+}
+
+/** Package names already installed, so a listing shows "Installed" rather than an install button. */
+function installedNames(
+  microvac: MicrovacPluginSettings[],
+  isolated: { packageName: string }[] | undefined,
+  adapters: { packageName?: string | null }[] | undefined,
+): Set<string> {
+  return new Set([
+    ...microvac.map((plugin) => plugin.name),
+    ...(isolated ?? []).map((plugin) => plugin.packageName),
+    ...(adapters ?? []).flatMap((adapter) => (adapter.packageName ? [adapter.packageName] : [])),
+  ]);
+}
+
 function OptionalListNote({ errors }: { errors: string[] }) {
   if (errors.length === 0) return null;
   return <p role="status" className="text-sm text-muted-foreground">Not listed: {errors.join("; ")}.</p>;
@@ -172,7 +192,7 @@ function OptionalListNote({ errors }: { errors: string[] }) {
 
 export function CordisPluginSettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get("plugin");
 
   const pluginsQuery = useQuery({
@@ -187,6 +207,14 @@ export function CordisPluginSettings() {
   });
   const isolatedQuery = useQuery({ queryKey: queryKeys.plugins.all, queryFn: () => pluginsApi.list(), enabled: !selectedId });
   const adaptersQuery = useQuery({ queryKey: queryKeys.adapters.all, queryFn: () => adaptersApi.list(), enabled: !selectedId });
+  const updatesQuery = useQuery({
+    queryKey: [...queryKeys.instance.cordisPlugins, "updates"],
+    queryFn: () => microvacPluginsApi.updates(),
+    enabled: !selectedId,
+    staleTime: 10 * 60_000,
+  });
+  const tab = searchParams.get("tab") === "marketplace" ? "marketplace" : "installed";
+  const setTab = (next: string) => setSearchParams(next === "marketplace" ? { tab: "marketplace" } : {}, { replace: true });
   const view = useQueryView(pluginsQuery);
   const selected = selectedId ? pluginsQuery.data?.find((plugin) => plugin.id === selectedId) : undefined;
 
@@ -251,16 +279,24 @@ export function CordisPluginSettings() {
           <p className="text-sm text-muted-foreground">No plugin with the id {selectedId} is listed in microvac.yml.</p>
         )
       ) : (
-        <section className="space-y-4" aria-labelledby="installed-plugins-heading">
-          <h2 id="installed-plugins-heading" className="text-sm font-semibold">Installed</h2>
-          {rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No plugin is installed. Install one below or add an entry to microvac.yml.</p>
-          ) : (
-            <InstalledPluginList rows={rows} />
-          )}
-          <OptionalListNote errors={listErrors} />
-          <PluginInstallCard />
-        </section>
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList>
+            <TabsTrigger value="installed">Installed</TabsTrigger>
+            <TabsTrigger value="marketplace">Marketplace</TabsTrigger>
+          </TabsList>
+          <TabsContent value="installed" className="space-y-4">
+            {rows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No plugin is installed. Find one in the marketplace or add an entry to microvac.yml.</p>
+            ) : (
+              <InstalledPluginList rows={rows} updates={updateBadges(updatesQuery.data)} />
+            )}
+            <OptionalListNote errors={listErrors} />
+          </TabsContent>
+          <TabsContent value="marketplace" className="space-y-6">
+            <MarketplaceTab installedNames={installedNames(pluginsQuery.data, isolatedQuery.data, adaptersQuery.data)} />
+            <PluginInstallCard />
+          </TabsContent>
+        </Tabs>
       )}
     </div>
   );

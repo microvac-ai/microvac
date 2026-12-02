@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { queryKeys } from "@/lib/queryKeys";
 import { useNavigate } from "@/lib/router";
 import { SETTINGS_PLUGINS_PATH } from "./installed";
+import { consentGiven, TrustConsent } from "./TrustConsent";
 
 /**
  * Lifecycle of a Microvac plugin (ADR 0011), on its detail page: stop or
@@ -34,6 +35,7 @@ export function PluginLifecycleCard({ plugin }: { plugin: MicrovacPluginSettings
   const [version, setVersion] = useState("");
   const [preview, setPreview] = useState<MicrovacPluginInstallPreview | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [consent, setConsent] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.instance.cordisPlugins });
 
   const toggle = useMutation({
@@ -56,6 +58,7 @@ export function PluginLifecycleCard({ plugin }: { plugin: MicrovacPluginSettings
       microvacPluginsApi.changeVersion(plugin.id, { version: reviewed.version, integrity: reviewed.integrity }),
     onSuccess: async () => {
       setPreview(null);
+      setConsent(false);
       setVersion("");
       await refresh();
     },
@@ -66,6 +69,7 @@ export function PluginLifecycleCard({ plugin }: { plugin: MicrovacPluginSettings
   const editVersion = (next: string) => {
     setVersion(next);
     setPreview(null);
+    setConsent(false);
     review.reset();
     change.reset();
   };
@@ -125,7 +129,7 @@ export function PluginLifecycleCard({ plugin }: { plugin: MicrovacPluginSettings
                   <Button type="button" variant="ghost" disabled={busy} onClick={() => editVersion(version)}>
                     Cancel
                   </Button>
-                  <Button type="button" disabled={busy} onClick={() => change.mutate(preview)}>
+                  <Button type="button" disabled={busy || !consentGiven(preview.trustLevel, consent)} onClick={() => change.mutate(preview)}>
                     {change.isPending ? "Installing…" : `Approve and install ${preview.version}`}
                   </Button>
                 </>
@@ -153,6 +157,7 @@ export function PluginLifecycleCard({ plugin }: { plugin: MicrovacPluginSettings
                 </dd>
               </dl>
             ) : null}
+            {preview ? <TrustConsent level={preview.trustLevel} kind="microvac" consent={consent} onConsentChange={setConsent} /> : null}
             <p className="text-xs text-muted-foreground">
               The new version is checked before it is kept: if it does not start with these settings, the current version is installed back.
             </p>

@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { queryKeys } from "@/lib/queryKeys";
+import { consentGiven, TrustConsent } from "./TrustConsent";
 
 /**
  * Installs a Cordis plugin from npm (ADR 0003): the admin names a package and
@@ -22,6 +23,7 @@ export function PluginInstallCard() {
   const [name, setName] = useState("");
   const [version, setVersion] = useState("");
   const [preview, setPreview] = useState<MicrovacPluginInstallPreview | null>(null);
+  const [consent, setConsent] = useState(false);
 
   const review = useMutation({
     mutationFn: () => microvacPluginsApi.previewInstall({ name: name.trim(), version: version.trim() }),
@@ -32,6 +34,7 @@ export function PluginInstallCard() {
       microvacPluginsApi.install({ name: reviewed.name, version: reviewed.version, integrity: reviewed.integrity }),
     onSuccess: async () => {
       setPreview(null);
+      setConsent(false);
       setName("");
       setVersion("");
       await queryClient.invalidateQueries({ queryKey: queryKeys.instance.cordisPlugins });
@@ -43,6 +46,7 @@ export function PluginInstallCard() {
   const edit = (apply: () => void) => {
     apply();
     setPreview(null);
+    setConsent(false);
     review.reset();
     install.reset();
   };
@@ -109,6 +113,7 @@ export function PluginInstallCard() {
             </dd>
           </dl>
         ) : null}
+        {preview ? <TrustConsent level={preview.trustLevel} kind="microvac" consent={consent} onConsentChange={setConsent} /> : null}
         {preview?.alreadyListed ? (
           <p className="text-sm text-muted-foreground">microvac.yml already lists this package. Change its version in the file.</p>
         ) : null}
@@ -120,7 +125,7 @@ export function PluginInstallCard() {
             <Button type="button" variant="ghost" disabled={busy} onClick={() => edit(() => undefined)}>
               Cancel
             </Button>
-            <Button type="button" disabled={busy || preview.alreadyListed} onClick={() => install.mutate(preview)}>
+            <Button type="button" disabled={busy || preview.alreadyListed || !consentGiven(preview.trustLevel, consent)} onClick={() => install.mutate(preview)}>
               {install.isPending ? "Installing…" : "Approve and install"}
             </Button>
           </>
