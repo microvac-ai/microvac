@@ -1,4 +1,4 @@
-import { Component, Suspense, useSyncExternalStore, type ErrorInfo, type ReactNode } from "react";
+import { Component, Suspense, useSyncExternalStore, type ComponentType, type ErrorInfo, type ReactNode } from "react";
 import { isKernelSettled, subscribeKernelReadiness } from "../kernel/readiness";
 import { pageOccupant, subscribePageSlots, type PageCountContext, type PageOccupant, type PageSlotName } from "./registry";
 
@@ -44,6 +44,8 @@ export interface PageSlotProps {
   slot: PageSlotName;
   /** The upstream page: shown when no plugin occupies the slot, or when its page fails. */
   fallback: ReactNode;
+  /** Props handed to the occupant (a component slot passes the upstream component's props). */
+  props?: object;
 }
 
 /**
@@ -51,15 +53,15 @@ export interface PageSlotProps {
  * React tree, else `fallback`. While the browser kernel is still starting
  * nothing is shown, so the upstream page does not flash before the plugin's.
  */
-export function PageSlot({ slot, fallback }: PageSlotProps) {
+export function PageSlot({ slot, fallback, props }: PageSlotProps) {
   const occupant = usePageOccupant(slot);
   const settled = useKernelSettled();
   if (occupant) {
-    const Page = occupant.component;
+    const Page = occupant.component as ComponentType<object>;
     return (
       <OccupantBoundary key={occupant.id} occupant={occupant.id} fallback={fallback}>
-        <Suspense fallback={null}>
-          <Page />
+        <Suspense fallback={fallback}>
+          <Page {...props} />
         </Suspense>
       </OccupantBoundary>
     );
