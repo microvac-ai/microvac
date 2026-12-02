@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { markKernelSettled, markKernelStarting } from "../kernel/readiness";
 import { microvacUi } from "../ui-module";
-import { PageCount, PageSlot } from "./PageSlot";
+import { PageCount, PageNavEntry, PageSlot } from "./PageSlot";
 import { PageRegistry } from "./registry";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -164,5 +164,38 @@ describe("PageCount", () => {
   it("refuses an occupant without a component", async () => {
     const ctx = await kernel();
     expect(() => ctx.pages.provide("decisions", { id: "x" } as never)).toThrow(/needs a component/);
+  });
+});
+
+describe("PageNavEntry", () => {
+  const Icon = () => null;
+  const item = (entry: { label: string; to: string }, count: number) => createElement("a", { href: entry.to }, `${entry.label} ${count}`);
+
+  it("shows nothing without an occupant, or when the occupant gives no navigation entry", async () => {
+    render(createElement(PageNavEntry, { slot: "blocked", companyId: "c1", children: item }));
+    expect(container.innerHTML).toBe("");
+    const ctx = await kernel();
+    await act(async () => void ctx.pages.provide("blocked", { id: "bare", component: Upstream, useCount: () => 3 }));
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("shows the occupant's navigation entry with the page's count, and leaves with the plugin", async () => {
+    const ctx = await kernel();
+    const fiber = await ctx.plugin({
+      name: "blocked",
+      inject: ["pages"],
+      apply: (inner: Context) =>
+        void inner.pages.provide("blocked", {
+          id: "blocked",
+          component: Upstream,
+          useCount: () => 5,
+          navigation: { label: "Blocked", icon: Icon, to: "/blocked" },
+        }),
+    });
+    render(createElement(PageNavEntry, { slot: "blocked", companyId: "c1", children: item }));
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("/blocked");
+    expect(container.textContent).toBe("Blocked 5");
+    await act(async () => void (await fiber.dispose()));
+    expect(container.innerHTML).toBe("");
   });
 });

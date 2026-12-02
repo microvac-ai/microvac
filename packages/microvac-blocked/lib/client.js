@@ -275,7 +275,12 @@ function TaskRow({
 var name = "@microvac/plugin-blocked";
 var inject = ["pages", "bottomBar"];
 function apply(ctx, config = {}) {
-  ctx.pages.provide("blocked", { id: name, component: createBlockedPage(config.reportToAgentId), useCount: useBlockedCount });
+  ctx.pages.provide("blocked", {
+    id: name,
+    component: createBlockedPage(config.reportToAgentId),
+    useCount: useBlockedCount,
+    navigation: { label: "Blocked", icon: import_ui3.icons.OctagonAlert, to: "/blocked" }
+  });
   ctx.bottomBar.provide({ id: "blocked", label: "Blocked", icon: import_ui3.icons.OctagonAlert, to: "/blocked", slot: "blocked" });
 }
 

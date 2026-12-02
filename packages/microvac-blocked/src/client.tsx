@@ -1,7 +1,8 @@
 /**
  * Client face of the `blocked` plugin (`docs/microvac/decisions.md`): the
- * Blocked page and its count, given to the `blocked` page slot, and a
- * `blocked` bottom bar entry the instance layout can list. The host face's
+ * Blocked page, its count and its sidebar entry (under Decisions), given to
+ * the `blocked` page slot, and a `blocked` bottom bar entry the instance
+ * layout can list (not in the default layout). The host face's
  * volatile `reportToAgentId` arrives synced in `config`. The build checks the
  * Microvac UI range (`microvac.ui` in `package.json`).
  */
@@ -16,7 +17,12 @@ interface BlockedContext {
   pages: {
     provide(
       slot: string,
-      occupant: { id: string; component: unknown; useCount?: (context: { companyId: string | null }) => number | undefined },
+      occupant: {
+        id: string;
+        component: unknown;
+        useCount?: (context: { companyId: string | null }) => number | undefined;
+        navigation?: { label: string; icon: unknown; to: string };
+      },
     ): () => void;
   };
   bottomBar: {
@@ -25,6 +31,11 @@ interface BlockedContext {
 }
 
 export function apply(ctx: BlockedContext, config: { reportToAgentId?: ReportTarget } = {}) {
-  ctx.pages.provide("blocked", { id: name, component: createBlockedPage(config.reportToAgentId), useCount: useBlockedCount });
+  ctx.pages.provide("blocked", {
+    id: name,
+    component: createBlockedPage(config.reportToAgentId),
+    useCount: useBlockedCount,
+    navigation: { label: "Blocked", icon: icons.OctagonAlert, to: "/blocked" },
+  });
   ctx.bottomBar.provide({ id: "blocked", label: "Blocked", icon: icons.OctagonAlert, to: "/blocked", slot: "blocked" });
 }

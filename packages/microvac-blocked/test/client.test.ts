@@ -6,7 +6,7 @@ import { buildClientPlugin } from "../../../scripts/microvac/build-client-plugin
 const packageDir = new URL("..", import.meta.url).pathname;
 const built = readFileSync(new URL("../lib/client.js", import.meta.url), "utf8");
 
-type Occupant = { id: string; component: unknown; useCount?: unknown };
+type Occupant = { id: string; component: unknown; useCount?: unknown; navigation?: { label: string; to: string; icon: unknown } };
 type Entry = { id: string; label: string; to: string; slot?: string; icon: unknown };
 interface ClientFace {
   name: string;
@@ -47,7 +47,7 @@ describe("blocked client face", () => {
     expect([...face.inject]).toEqual(["pages", "bottomBar"]);
   });
 
-  it("provides the Blocked page with its count, and a blocked bottom bar entry", () => {
+  it("provides the Blocked page with its count, its sidebar entry, and a blocked bottom bar entry", () => {
     const provided: [string, Occupant][] = [];
     const entries: Entry[] = [];
     load(modules).face.apply(
@@ -59,6 +59,8 @@ describe("blocked client face", () => {
     );
     expect(provided.map(([slot, occupant]) => [slot, occupant.id])).toEqual([["blocked", "@microvac/plugin-blocked"]]);
     expect(typeof provided[0]![1].useCount).toBe("function");
+    const { label, to, icon } = provided[0]![1].navigation ?? {};
+    expect({ label, to, icon }).toEqual({ label: "Blocked", to: "/blocked", icon: ui.icons.OctagonAlert });
     expect(entries.map(({ id, label, to, slot }) => ({ id, label, to, slot }))).toEqual([{ id: "blocked", label: "Blocked", to: "/blocked", slot: "blocked" }]);
   });
 });

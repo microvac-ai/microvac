@@ -20,6 +20,7 @@ import {
   useToast,
   useViewerId,
 } from "@microvac/ui";
+import { useQuestionFold } from "./fold.js";
 import { decisionShortcut, isTouchDevice, KBD_HINT_ATTRIBUTE, answerOptions, markKeyHints, sendButton, SHORTCUT_HELP } from "./keyboard.js";
 import {
   DECISION_GROUPINGS,
@@ -371,6 +372,9 @@ interface DecisionCardProps {
 function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMenuOpen, onSnoozeMenuChange, onSnooze, onWake }: DecisionCardProps) {
   const { item } = decision;
   const [showContext, setShowContext] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // A long question folds to four lines, so the answer controls stay in view.
+  useQuestionFold(bodyRef, open);
   const agent = decisionAgentName(item);
   const title = item.subject.title ?? item.relatedIssue?.title ?? decisionTypeLabel(item);
   const issue = item.relatedIssue ?? (item.subject.href ? item.subject : null);
@@ -415,7 +419,7 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMen
         )}
       </div>
       {open ? (
-        <div className="space-y-3 border-t px-3 pb-3 pt-3">
+        <div ref={bodyRef} className="space-y-3 border-t px-3 pb-3 pt-3">
           <decisions.AnswerForm item={item} companyId={companyId} currentUserId={viewerId} />
           <div className="flex flex-wrap items-center gap-3 text-xs">
             {item.whyNow ? (

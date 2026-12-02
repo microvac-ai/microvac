@@ -139,6 +139,13 @@ describe("company routes", () => {
     expect(extractCompanyPrefixFromPath("/attention")).toBe("ATTENTION");
   });
 
+  it("treats /blocked as a board route, so its sidebar and bottom bar links keep the company", () => {
+    expect(isBoardPathWithoutPrefix("/blocked")).toBe(true);
+    expect(extractCompanyPrefixFromPath("/blocked")).toBeNull();
+    expect(applyCompanyPrefix("/blocked", "PAP")).toBe("/PAP/blocked");
+    expect(toCompanyRelativePath("/PAP/blocked")).toBe("/blocked");
+  });
+
   it("treats /timeline as a board route that needs a company prefix", () => {
     expect(isBoardPathWithoutPrefix("/timeline")).toBe(true);
     expect(extractCompanyPrefixFromPath("/timeline")).toBeNull();

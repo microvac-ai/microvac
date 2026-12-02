@@ -25,3 +25,4 @@ The same mechanism covers the interaction card (one slot used by the Decisions p
 - Client plugins now need a build step (esbuild, already a dependency); plain-JS client plugins keep working.
 - The upstream page and card remain maintained by upstream only; Microvac does not patch them.
 - Badges and counts that upstream computes for its own page (sidebar "Decisions" count) must come from the active page plugin, through a hook point, or they disagree with the page.
+- A page upstream does not list (Blocked) gets its sidebar entry from its occupant (`navigation`, placed by the host with `<PageNavEntry>`), so the entry disappears with the plugin.
