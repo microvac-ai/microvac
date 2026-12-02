@@ -1,4 +1,4 @@
-# 9. One Plugins page, one marketplace, eight trust levels
+# 11. One Plugins page, one marketplace, eight trust levels
 
 - Status: accepted
 - Date: 2026-12-02

@@ -1,6 +1,6 @@
 # 3. Plugin trust levels and UI install
 
-> Amended by [ADR 0009](0009-unified-plugin-marketplace-trust-levels.md): one-click install with a trust-level warning replaces the detailed review; removal, disabling and version changes move into the UI.
+> Amended by [ADR 0011](0011-unified-plugin-marketplace-trust-levels.md): one-click install with a trust-level warning replaces the detailed review; removal, disabling and version changes move into the UI.
 
 - Status: accepted
 - Date: 2026-12-01
