@@ -1,3 +1,17 @@
+# [0.1.0-rc.13](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.12...microvac-v0.1.0-rc.13) (2026-12-02)
+
+
+### Bug Fixes
+
+* **microvac:** start the compatibility crawl from a marketplace search, never on an idle server ([fcd8b4b](https://github.com/microvac-ai/microvac/commit/fcd8b4beeb255aa4fc8e40adb54e550d046d02d9))
+
+
+### Features
+
+* **microvac:** crawl DSH packages for compatibility and hide the incompatible listings ([8cf0ed6](https://github.com/microvac-ai/microvac/commit/8cf0ed68f2264fd8f1cf41396146b96391412d8e))
+* **microvac:** publish the [@microvac](https://github.com/microvac) packages to npm on every release ([264b71a](https://github.com/microvac-ai/microvac/commit/264b71af90fb234d84486d3bc12c55b784b6c558))
+* **microvac:** show DSH compatibility in the Marketplace, incompatible plugins behind a toggle ([371cf04](https://github.com/microvac-ai/microvac/commit/371cf04c938ecb31409580e2445df7018be4da5f))
+
 # [0.1.0-rc.12](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.11...microvac-v0.1.0-rc.12) (2026-12-02)
 
 
