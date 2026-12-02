@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { ecosystemFromPackage, type MicrovacPluginEcosystem } from "@paperclipai/shared";
 
 /**
  * Installs a Cordis plugin package next to `microvac.yml`, where the kernel's
@@ -28,6 +29,10 @@ export interface PluginPackageInfo {
   integrity: string;
   /** npm lifecycle scripts the package declares; they only run when the instance allows install scripts. */
   installScripts: string[];
+  /** Ecosystem the package's `keywords` (or `dsh` field) place it in. */
+  ecosystem: MicrovacPluginEcosystem;
+  /** Registry URL of the version's attestations, when it was published with provenance. */
+  attestationsUrl: string | null;
 }
 
 export class PluginInstallError extends Error {
@@ -72,6 +77,11 @@ export function lastLine(error: unknown): string {
   return lines.at(-1) ?? (error instanceof Error ? error.message : String(error));
 }
 
+function attestationsUrlOf(value: unknown): string | null {
+  const url = (value as { url?: unknown } | null)?.url;
+  return typeof url === "string" && url.startsWith("https://") ? url : null;
+}
+
 export class PluginInstaller {
   private readonly run: CommandRunner;
   private readonly npm: string;
@@ -90,7 +100,7 @@ export class PluginInstaller {
     assertPluginSpec(name, version);
     let stdout: string;
     try {
-      ({ stdout } = await this.run(this.npm, ["view", `${name}@${version}`, "name", "version", "description", "dist.integrity", "scripts", "--json"], { cwd: this.options.dir }));
+      ({ stdout } = await this.run(this.npm, ["view", `${name}@${version}`, "name", "version", "description", "dist.integrity", "scripts", "keywords", "dsh", "dist.attestations", "--json"], { cwd: this.options.dir }));
     } catch (error) {
       throw new PluginInstallError(`${name}@${version} could not be read from the registry: ${lastLine(error)}`, "not_found");
     }
@@ -105,6 +115,8 @@ export class PluginInstaller {
       description: typeof view.description === "string" ? view.description : null,
       integrity: view["dist.integrity"] as string,
       installScripts: INSTALL_SCRIPT_NAMES.filter((script) => typeof scripts[script] === "string"),
+      ecosystem: ecosystemFromPackage({ keywords: view.keywords, dsh: view.dsh }),
+      attestationsUrl: attestationsUrlOf(view["dist.attestations"]),
     };
   }
 

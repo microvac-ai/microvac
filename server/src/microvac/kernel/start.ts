@@ -12,6 +12,8 @@ import * as defaultBlockReasons from "../block-reasons/defaults.js";
 import { BlockReasonRegistry } from "../block-reasons/registry.js";
 import { PUSH_PLUGIN_NAME, pushNotificationsPlugin } from "../push/notifier.js";
 import { PUSH_STORE_FILENAME } from "../push/store.js";
+import { MICROVAC_MARKETPLACE_PLUGIN_NAME } from "@paperclipai/shared";
+import { marketplacePlugin } from "../marketplace/sources.js";
 import { resolveBundledPlugins } from "./bundled-plugins.js";
 import { HookRegistry } from "./hooks.js";
 import { WebCarrier } from "./web-carrier.js";
@@ -116,6 +118,7 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
       root.loader.builtins[PUSH_PLUGIN_NAME] = pushNotificationsPlugin(
         path.join(path.dirname(options.configPath), PUSH_STORE_FILENAME),
       );
+      root.loader.builtins[MICROVAC_MARKETPLACE_PLUGIN_NAME] = marketplacePlugin();
       Object.assign(root.loader.builtins, options.builtins);
       for (const name of BUILTIN_CLIENT_PLUGINS) {
         const id = await root.loader.create({ name });

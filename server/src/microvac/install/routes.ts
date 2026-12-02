@@ -1,7 +1,7 @@
 import path from "node:path";
 import { Router, type Request } from "express";
 import { z } from "zod";
-import type { MicrovacPluginInstallPreview, MicrovacPluginSettings } from "@paperclipai/shared";
+import { classifyTrust, type MicrovacPluginInstallPreview, type MicrovacPluginSettings } from "@paperclipai/shared";
 import { badRequest, conflict, forbidden, HttpError, notFound, unprocessable } from "../../errors.js";
 import { validate } from "../../middleware/validate.js";
 import { assertInstanceAdmin, getActorInfo } from "../../routes/authz.js";
@@ -11,6 +11,7 @@ import type { MicrovacPluginActivity } from "../settings/routes.js";
 import { PluginInstaller, PluginInstallError } from "./installer.js";
 import { changePluginVersion, PluginLifecycleError, removePlugin } from "./lifecycle.js";
 import { nodePluginProbe, type PluginProbe } from "./probe.js";
+import { hasMicrovacProvenance, type FetchLike } from "./provenance.js";
 
 /**
  * Installs a Cordis plugin from the settings screen (ADR 0003). Instance
@@ -42,6 +43,8 @@ export interface PluginInstallRouteDeps {
   policy: () => PluginInstallPolicy;
   installer: (dir: string, policy: PluginInstallPolicy) => Pick<PluginInstaller, "inspect" | "install" | "restore" | "uninstall" | "installedVersion">;
   probe: (dir: string) => PluginProbe;
+  /** Reads provenance attestations from the registry. */
+  fetch: FetchLike;
   recordActivity: (activity: MicrovacPluginActivity) => Promise<void>;
 }
 
@@ -76,6 +79,7 @@ export function microvacPluginInstallRoutes(deps: Pick<PluginInstallRouteDeps, "
   const installerFor: PluginInstallRouteDeps["installer"] =
     deps.installer ?? ((dir, policy) => new PluginInstaller({ dir, allowInstallScripts: policy.allowInstallScripts }));
   const probeFor = deps.probe ?? nodePluginProbe;
+  const fetchImpl: FetchLike = deps.fetch ?? ((url, init) => fetch(url, init));
   const recordActivity = deps.recordActivity;
   const router = Router();
 
@@ -111,9 +115,11 @@ export function microvacPluginInstallRoutes(deps: Pick<PluginInstallRouteDeps, "
     const { policy, settings, installer } = allowed(req);
     const { name, version } = req.body as z.infer<typeof specSchema>;
     try {
-      const info = await installer.inspect(name, version);
+      const { ecosystem, attestationsUrl, ...info } = await installer.inspect(name, version);
+      const microvacProvenance = await hasMicrovacProvenance(fetchImpl, attestationsUrl, name, version, info.integrity);
       res.json({
         ...info,
+        trustLevel: classifyTrust({ packageName: name, ecosystem, microvacProvenance }),
         installScriptsBlocked: info.installScripts.length > 0 && !policy.allowInstallScripts,
         alreadyListed: settings.list().some((plugin) => plugin.name === name),
       } satisfies MicrovacPluginInstallPreview);

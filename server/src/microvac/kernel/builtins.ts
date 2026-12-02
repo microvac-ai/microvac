@@ -55,6 +55,7 @@ export const CLIENT_BUILT_IN_DESCRIPTIONS: Record<string, string> = {
 /** Descriptions of the `cordis:` modules `microvac.yml` can load, by module key. */
 export const BUILT_IN_MODULE_DESCRIPTIONS: Record<string, string> = {
   "microvac/push-notifications": "Sends Web Push notifications when an issue gets a block reason.",
+  "microvac/marketplace": "Holds the marketplace sources of Settings > Plugins. Runs nothing.",
 };
 
 const fromServer = createRequire(new URL("../../../package.json", import.meta.url));

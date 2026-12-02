@@ -10,6 +10,7 @@ import { getHiddenSettings } from "../../services/settings-visibility.js";
 import { activePluginSettings, PluginConfigInvalidError, PluginNotFoundError, type PluginSettings } from "./plugin-settings.js";
 import { microvacPluginInstallRoutes, type PluginInstallRouteDeps } from "../install/routes.js";
 import { activeBuiltInPlugins, type BuiltInPlugins } from "../kernel/builtins.js";
+import { microvacMarketplaceRoutes, type MarketplaceRouteDeps } from "../marketplace/routes.js";
 
 /** A change to a kernel plugin, as recorded in the activity log; never a config value. */
 export interface MicrovacPluginActivity {
@@ -81,6 +82,7 @@ export function microvacPluginSettingsRoutes(
   deps?: Partial<PluginSettingsRouteDeps> & {
     installActivity?: (activity: MicrovacPluginActivity) => Promise<void>;
     install?: Partial<PluginInstallRouteDeps>;
+    marketplace?: Partial<MarketplaceRouteDeps>;
   },
 ) {
   const settingsOf = deps?.settings ?? activePluginSettings;
@@ -94,6 +96,9 @@ export function microvacPluginSettingsRoutes(
   // Mounted first: `/microvac/plugins/install/*` must win over `/microvac/plugins/:id`.
   router.use(
     microvacPluginInstallRoutes({ settings: settingsOf, recordActivity: deps?.installActivity ?? recordInCompanies, ...deps?.install }),
+  );
+  router.use(
+    microvacMarketplaceRoutes({ settings: settingsOf, recordActivity: deps?.installActivity ?? recordInCompanies, ...deps?.marketplace }),
   );
 
   const running = (req: Request): PluginSettings => {

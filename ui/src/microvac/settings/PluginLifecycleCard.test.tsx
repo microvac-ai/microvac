@@ -118,7 +118,7 @@ describe("PluginLifecycleCard", () => {
   it("changes the version only after the admin reviewed it, sending the reviewed integrity", async () => {
     mocks.previewInstall.mockResolvedValue({
       name: "@acme/cordis-ci", version: "2.0.0", description: null, integrity: "sha512-new",
-      installScripts: [], installScriptsBlocked: false, alreadyListed: true,
+      installScripts: [], installScriptsBlocked: false, alreadyListed: true, trustLevel: "official-microvac",
     });
     mocks.changeVersion.mockResolvedValue({ ...npmPlugin, restartRequired: true });
     await render(npmPlugin);
@@ -140,7 +140,7 @@ describe("PluginLifecycleCard", () => {
   it("says the previous version was put back when the new one does not start", async () => {
     mocks.previewInstall.mockResolvedValue({
       name: "@acme/cordis-ci", version: "2.0.0", description: null, integrity: "sha512-new",
-      installScripts: [], installScriptsBlocked: false, alreadyListed: true,
+      installScripts: [], installScriptsBlocked: false, alreadyListed: true, trustLevel: "official-microvac",
     });
     const message = "@acme/cordis-ci@2.0.0 was not kept, back on 1.0.0. @acme/cordis-ci does not start: Error: boom";
     mocks.changeVersion.mockRejectedValue(new ApiError(message, 422, { error: message, details: { code: "plugin_version_rolled_back" } }));

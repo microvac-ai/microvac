@@ -2,6 +2,9 @@ import type {
   ChangeMicrovacPluginVersion,
   InstallMicrovacPlugin,
   MicrovacBuiltInPlugin,
+  MicrovacMarketplaceSearch,
+  MicrovacMarketplaceSource,
+  MicrovacPluginUpdates,
   MicrovacPluginInstallPolicy,
   MicrovacPluginInstallPreview,
   MicrovacPluginInstallSpec,
@@ -26,4 +29,10 @@ export const microvacPluginsApi = {
   remove: (id: string) => api.delete<RemovedMicrovacPlugin>(`/microvac/plugins/${encodeURIComponent(id)}`),
   changeVersion: (id: string, body: ChangeMicrovacPluginVersion) =>
     api.put<MicrovacPluginSettings>(`/microvac/plugins/${encodeURIComponent(id)}/version`, body),
+  searchMarketplace: (q: string) =>
+    api.get<MicrovacMarketplaceSearch>(`/microvac/marketplace?${new URLSearchParams({ q })}`),
+  marketplaceSources: () => api.get<MicrovacMarketplaceSource[]>("/microvac/marketplace/sources"),
+  saveMarketplaceSources: (sources: MicrovacMarketplaceSource[]) =>
+    api.put<MicrovacMarketplaceSource[]>("/microvac/marketplace/sources", { sources }),
+  updates: () => api.get<MicrovacPluginUpdates>("/microvac/marketplace/updates"),
 };

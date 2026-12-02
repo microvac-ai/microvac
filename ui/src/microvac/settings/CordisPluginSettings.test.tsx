@@ -20,6 +20,10 @@ const mocks = vi.hoisted(() => ({
   setDisabled: vi.fn(),
   remove: vi.fn(),
   changeVersion: vi.fn(),
+  searchMarketplace: vi.fn(),
+  marketplaceSources: vi.fn(),
+  updates: vi.fn(),
+  listBundled: vi.fn(),
   setBreadcrumbs: vi.fn(),
 }));
 vi.mock("@/api/microvacPlugins", () => ({
@@ -33,9 +37,12 @@ vi.mock("@/api/microvacPlugins", () => ({
     setDisabled: mocks.setDisabled,
     remove: mocks.remove,
     changeVersion: mocks.changeVersion,
+    searchMarketplace: mocks.searchMarketplace,
+    marketplaceSources: mocks.marketplaceSources,
+    updates: mocks.updates,
   },
 }));
-vi.mock("@/api/plugins", () => ({ pluginsApi: { list: mocks.listIsolated } }));
+vi.mock("@/api/plugins", () => ({ pluginsApi: { list: mocks.listIsolated, listBundled: mocks.listBundled } }));
 vi.mock("@/api/adapters", () => ({ adaptersApi: { list: mocks.listAdapters } }));
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompany: null }) }));
 vi.mock("@/context/BreadcrumbContext", () => ({ useBreadcrumbs: () => ({ setBreadcrumbs: mocks.setBreadcrumbs }) }));
@@ -72,6 +79,10 @@ beforeEach(() => {
   mocks.listBuiltIns.mockResolvedValue([]);
   mocks.listIsolated.mockResolvedValue([]);
   mocks.listAdapters.mockResolvedValue([]);
+  mocks.updates.mockResolvedValue({});
+  mocks.marketplaceSources.mockResolvedValue([]);
+  mocks.searchMarketplace.mockResolvedValue({ listings: [], errors: [] });
+  mocks.listBundled.mockResolvedValue([]);
   container = document.body.appendChild(document.createElement("div"));
 });
 
@@ -111,6 +122,12 @@ async function renderPage() {
 async function renderList() {
   mount("/company/settings/instance/cordis-plugins");
   await vi.waitFor(() => expect(container.querySelector('[aria-label="Installed plugins"]')).not.toBeNull());
+}
+
+/** The Marketplace tab, where the manual install card lives. */
+async function renderMarketplace() {
+  mount("/company/settings/instance/cordis-plugins?tab=marketplace");
+  await vi.waitFor(() => expect(container.querySelector('[role="search"]')).not.toBeNull());
 }
 
 function choose(select: HTMLSelectElement, value: string) {
@@ -169,11 +186,11 @@ describe("CordisPluginSettings", () => {
     mocks.installPolicy.mockResolvedValue({ enabled: true, allowInstallScripts: false });
     const preview = {
       name: "@acme/cordis-ci", version: "1.2.3", description: "CI block reason", integrity: "sha512-reviewed",
-      installScripts: ["postinstall"], installScriptsBlocked: true, alreadyListed: false,
+      installScripts: ["postinstall"], installScriptsBlocked: true, alreadyListed: false, trustLevel: "custom",
     };
     mocks.previewInstall.mockResolvedValue(preview);
     mocks.install.mockResolvedValue({ ...plugin, id: "abc", name: "@acme/cordis-ci" });
-    await renderList();
+    await renderMarketplace();
     await vi.waitFor(() => expect(container.querySelector("#plugin-install-name")).not.toBeNull());
     expect(container.textContent).toContain("npm install scripts are skipped on this instance.");
     expect(button("Review package").disabled).toBe(true);
@@ -188,6 +205,10 @@ describe("CordisPluginSettings", () => {
     expect(reviewed).toContain("postinstall");
     expect(reviewed).toContain("skipped");
     expect(mocks.install).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Custom");
+    expect(button("Approve and install").disabled).toBe(true);
+    act(() => (container.querySelector('[data-testid="trust-consent"] button[role="checkbox"]') as HTMLButtonElement).click());
+    expect(button("Approve and install").disabled).toBe(false);
 
     act(() => button("Approve and install").click());
     await flush();
@@ -197,7 +218,7 @@ describe("CordisPluginSettings", () => {
 
   it("hides the install card when the instance turns UI installs off", async () => {
     mocks.list.mockResolvedValue([plugin]);
-    await renderList();
+    await renderMarketplace();
     await flush();
     expect(container.querySelector("#plugin-install-name")).toBeNull();
   });
@@ -234,6 +255,14 @@ describe("CordisPluginSettings", () => {
     expect(row("isolated:p-1").textContent).toContain("Error");
     expect(row("adapter:acme_cli").querySelector("a")!.getAttribute("href")).toBe("/company/settings/instance/adapters");
     expect(container.querySelector('[data-plugin-row="adapter:claude_local"]')).toBeNull();
+  });
+
+  it("flags an npm plugin the registry has a newer version of", async () => {
+    mocks.list.mockResolvedValue([plugin, { ...plugin, id: "ci", name: "@acme/ci", displayName: "Ci", source: "npm", version: "1.0.0" }]);
+    mocks.updates.mockResolvedValue({ ci: "2.0.0" });
+    await renderList();
+    await vi.waitFor(() => expect(container.querySelector('[data-plugin-row="microvac:ci"]')?.textContent).toContain("Update available: 2.0.0"));
+    expect(container.querySelector('[data-plugin-row="microvac:issue-defaults"]')!.textContent).not.toContain("Update available");
   });
 
   it("still lists the Microvac plugins when another kind cannot load", async () => {

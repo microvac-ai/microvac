@@ -7,13 +7,14 @@ import { PluginNotFoundError, type PluginSettings } from "../settings/plugin-set
 import type { MicrovacPluginActivity } from "../settings/routes.js";
 import { PluginInstallError, type PluginPackageInfo } from "./installer.js";
 import { PluginStartError, type PluginProbe } from "./probe.js";
+import type { FetchLike } from "./provenance.js";
 import { microvacPluginInstallRoutes, pluginInstallPolicyFromEnv, type PluginInstallPolicy } from "./routes.js";
 
 const admin = { type: "board", userId: "admin", source: "session", isInstanceAdmin: true };
 const member = { type: "board", userId: "member", source: "session", isInstanceAdmin: false };
 
 const info: PluginPackageInfo = {
-  name: "@acme/cordis-ci", version: "1.2.3", description: "CI block reason", integrity: "sha512-reviewed", installScripts: ["postinstall"],
+  name: "@acme/cordis-ci", version: "1.2.3", description: "CI block reason", integrity: "sha512-reviewed", installScripts: ["postinstall"], ecosystem: "custom", attestationsUrl: null,
 };
 const added: MicrovacPluginSettings = {
   id: "abc123", name: "@acme/cordis-ci", displayName: "Cordis ci", description: null, version: "1.2.3", source: "npm",
@@ -29,12 +30,14 @@ function createApp(
     install?: () => Promise<PluginPackageInfo>;
     probe?: PluginProbe;
     installed?: Record<string, string>;
+    inspect?: () => Promise<typeof info>;
+    fetch?: FetchLike;
   } = {},
 ) {
   const recordActivity = vi.fn<(activity: MicrovacPluginActivity) => Promise<void>>(async () => {});
   const add = vi.fn(async () => added);
   const install = vi.fn(options.install ?? (async () => info));
-  const inspect = vi.fn(async () => info);
+  const inspect = vi.fn(options.inspect ?? (async () => info));
   const installerDirs: string[] = [];
   const installed: Record<string, string> = options.installed ?? { "@acme/cordis-ci": "1.2.3" };
   const restore = vi.fn(async (name: string, version: string) => {
@@ -82,6 +85,7 @@ function createApp(
         return { inspect, install, restore, uninstall, installedVersion };
       },
       probe: () => probe,
+      fetch: options.fetch ?? (async () => ({ ok: false, status: 404, json: async () => ({}) })),
       recordActivity,
     }),
   );
@@ -92,11 +96,35 @@ function createApp(
 const spec = { name: "@acme/cordis-ci", version: "1.2.3" };
 
 describe("microvac plugin install routes", () => {
+  it("states the trust level: community from keywords, official Microvac only with microvac-ai provenance", async () => {
+    const community = createApp(admin, { inspect: async () => ({ ...info, ecosystem: "microvac" as const }) });
+    expect((await request(community.app).post("/api/microvac/plugins/install/preview").send(spec)).body.trustLevel).toBe("community-microvac");
+
+    const integrity = `sha512-${Buffer.from("tgz").toString("base64")}`;
+    const statement = {
+      subject: [{ name: "pkg:npm/@microvac/plugin-ci@1.2.3", digest: { sha512: Buffer.from("tgz").toString("hex") } }],
+      predicate: { buildDefinition: { externalParameters: { workflow: { repository: "https://github.com/microvac-ai/plugins" } } } },
+    };
+    const official = createApp(admin, {
+      inspect: async () => ({ ...info, name: "@microvac/plugin-ci", integrity, attestationsUrl: "https://registry.npmjs.org/-/npm/v1/attestations/x" }),
+      fetch: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          attestations: [{ predicateType: "https://slsa.dev/provenance/v1", bundle: { dsseEnvelope: { payload: Buffer.from(JSON.stringify(statement)).toString("base64") } } }],
+        }),
+      }),
+    });
+    const response = await request(official.app).post("/api/microvac/plugins/install/preview").send({ name: "@microvac/plugin-ci", version: "1.2.3" });
+    expect(response.body.trustLevel).toBe("official-microvac");
+  });
+
   it("previews the exact version, its integrity and the skipped install scripts", async () => {
     const { app, installerDirs } = createApp(admin);
     const response = await request(app).post("/api/microvac/plugins/install/preview").send(spec);
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ ...info, installScriptsBlocked: true, alreadyListed: false });
+    const { ecosystem: _ecosystem, attestationsUrl: _attestationsUrl, ...shown } = info;
+    expect(response.body).toEqual({ ...shown, installScriptsBlocked: true, alreadyListed: false, trustLevel: "custom" });
     expect(installerDirs).toEqual(["/data/instance"]);
   });
 
