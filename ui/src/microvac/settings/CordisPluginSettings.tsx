@@ -18,6 +18,7 @@ import { clientPluginFailures, subscribeClientPluginFailures } from "../kernel/f
 import { MicrovacSlotHost } from "../kernel/paperclip-slots";
 import { PluginConfigForm } from "./PluginConfigForm";
 import { PluginInstallCard } from "./PluginInstallCard";
+import { PluginLifecycleCard } from "./PluginLifecycleCard";
 import { InstalledPluginList } from "./InstalledPluginList";
 import { installedRows, SETTINGS_PLUGINS_PATH } from "./installed";
 import { TrustBadge } from "./TrustBadge";
@@ -28,8 +29,8 @@ import { TrustBadge } from "./TrustBadge";
  * built-ins, the isolated plugins and the npm adapters, each with its trust
  * level. A Microvac plugin opens a detail page: its header, a form generated
  * from its config schema (saved back to the file, applied without a
- * restart), the slot where its client plugin adds a panel of its own, and
- * its technical details.
+ * restart), the slot where its client plugin adds a panel of its own, its
+ * lifecycle (disable, change version, remove) and its technical details.
  */
 
 const STATE_LABELS: Record<MicrovacPluginSettings["state"], string> = {
@@ -78,6 +79,7 @@ function MicrovacPluginDetail({ plugin }: { plugin: MicrovacPluginSettings }) {
           {plugin.version ? <span className="font-mono text-sm text-muted-foreground">{plugin.version}</span> : null}
           <Badge variant={plugin.state === "failed" ? "destructive" : "outline"}>{STATE_LABELS[plugin.state]}</Badge>
           {plugin.disabled ? <Badge variant="secondary">Disabled</Badge> : null}
+          {plugin.restartRequired ? <Badge variant="secondary">Restart needed</Badge> : null}
           <TrustBadge level={plugin.trustLevel} />
         </div>
         {plugin.description ? <p className="text-sm text-muted-foreground">{plugin.description}</p> : null}
@@ -145,6 +147,7 @@ function MicrovacPluginDetail({ plugin }: { plugin: MicrovacPluginSettings }) {
           </CardFooter>
         ) : null}
       </Card>
+      <PluginLifecycleCard plugin={plugin} />
       <details className="rounded-md border border-border px-4 py-3 text-sm" data-testid="plugin-technical-details">
         <summary className="cursor-pointer font-medium">Technical details</summary>
         <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2">

@@ -1,4 +1,4 @@
-import type { MicrovacPluginSettings } from "@paperclipai/shared";
+import type { MicrovacPluginSettings, RemovedMicrovacPlugin } from "@paperclipai/shared";
 import type { PluginSettings } from "../settings/plugin-settings.js";
 import type { PluginInstaller } from "./installer.js";
 import { PluginStartError, type PluginProbe } from "./probe.js";
@@ -25,11 +25,7 @@ export class PluginLifecycleError extends Error {
 type Settings = Pick<PluginSettings, "get" | "list" | "remove" | "runtimeConfig" | "markRestartRequired">;
 type Installer = Pick<PluginInstaller, "install" | "restore" | "uninstall" | "installedVersion">;
 
-export interface RemovedPlugin {
-  plugin: MicrovacPluginSettings;
-  /** True when the npm package went too; false for a package Microvac ships or another entry still loads. */
-  packageRemoved: boolean;
-}
+export type RemovedPlugin = RemovedMicrovacPlugin;
 
 /** Drops the entry (config included) and, when nothing else loads it, its npm package. */
 export async function removePlugin(settings: Settings, installer: Installer, id: string): Promise<RemovedPlugin> {

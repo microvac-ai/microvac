@@ -106,6 +106,19 @@ export interface InstallMicrovacPlugin extends MicrovacPluginInstallSpec {
   integrity: string;
 }
 
+/** `PUT /microvac/plugins/:id/version`: the version the admin reviewed, with its integrity. */
+export interface ChangeMicrovacPluginVersion {
+  version: string;
+  integrity: string;
+}
+
+/** `DELETE /microvac/plugins/:id`. */
+export interface RemovedMicrovacPlugin {
+  plugin: MicrovacPluginSettings;
+  /** True when the npm package went too; false for a package Microvac ships or another entry still loads. */
+  packageRemoved: boolean;
+}
+
 /** What the instance admin reviews before installing a Cordis plugin. */
 export interface MicrovacPluginInstallPreview {
   name: string;
