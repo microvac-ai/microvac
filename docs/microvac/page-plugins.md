@@ -48,6 +48,31 @@ The bundled `decisions-classic` plugin fills `decisions` and `interaction-card`
 with the upstream page and card, unchanged: it proves the slots without a
 visible change, and switching back to it restores the upstream experience.
 
+The bundled `decisions-native` plugin (`packages/microvac-decisions-native`,
+enabled by default) fills the same slots with the Microvac Decisions page
+(`docs/microvac/decisions.md`) and gives its count. Enable one of the two in
+`microvac.yml`, not both: the one started last wins.
+
+## Styling a client plugin
+
+The page's Tailwind build scans `packages/microvac-*/src` (`ui/src/index.css`,
+`@source`), so the bundled plugins use the host's utility classes. A plugin
+installed from elsewhere is not scanned: it uses the Microvac UI components, or
+classes the host already uses, or its own CSS.
+
+## Microvac UI decisions (since 1.1.0)
+
+`decisions` in Microvac UI (`ui/src/microvac/ui-module/decisions.tsx`) gives a
+page plugin what it needs to answer decisions without importing upstream files:
+
+- `listAttention(companyId, query)`: one page of the attention feed.
+- `foldObligations(items)`: folds obligation evidence into its lead card.
+- `snooze(companyId, item, until)` / `wake(companyId, item)`: the upstream
+  decision triage snooze (wake also lifts an Inbox snooze).
+- `<AnswerForm item companyId currentUserId>`: the upstream answer form of the
+  card's kind, in the compact answer-first layout.
+- `<History companyId open onOpenChange>`: the upstream "Decision history" sheet.
+
 ## Bottom bar entries
 
 The mobile bottom bar reads the `bottomBar` kernel service

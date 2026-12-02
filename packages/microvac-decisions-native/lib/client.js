@@ -1,0 +1,701 @@
+window.__ModuleLoader__.load({
+  id: "@microvac/plugin-decisions-native",
+  factory: (require) => {
+    require("@microvac/ui").requireVersion("^1.1.0", "@microvac/plugin-decisions-native");
+const module = { exports: {} };
+    const exports = module.exports;
+"use strict";
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name2 in all)
+    __defProp(target, name2, { get: all[name2], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+// src/client.tsx
+var client_exports = {};
+__export(client_exports, {
+  AnswerFirstInteractionCard: () => AnswerFirstInteractionCard,
+  apply: () => apply,
+  inject: () => inject,
+  name: () => name
+});
+module.exports = __toCommonJS(client_exports);
+var import_ui3 = require("@microvac/ui");
+
+// src/page.tsx
+var import_react3 = require("react");
+var import_ui2 = require("@microvac/ui");
+
+// src/keyboard.ts
+var SHORTCUT_HELP = Object.freeze([
+  { keys: ["1", "\u2026", "9"], label: "Pick an option" },
+  { keys: ["Enter"], label: "Send the answer" },
+  { keys: ["J"], label: "Next card" },
+  { keys: ["K"], label: "Previous card" },
+  { keys: ["S"], label: "Snooze the card" },
+  { keys: ["?"], label: "Show or hide this help" }
+]);
+var TEXT_INPUT_TYPES = /* @__PURE__ */ new Set(["text", "search", "email", "url", "tel", "password", "number", "date", "datetime-local", "time", "month", "week"]);
+function isTextEntryTarget(target) {
+  if (!target || typeof target.closest !== "function") return false;
+  const element = target;
+  if (element.isContentEditable || element.closest("[contenteditable=''], [contenteditable='true']")) return true;
+  const tag = element.tagName;
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (tag === "INPUT") return TEXT_INPUT_TYPES.has((element.type || "text").toLowerCase());
+  return element.getAttribute("role") === "textbox" || element.getAttribute("role") === "combobox";
+}
+function decisionShortcut(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return null;
+  if (isTextEntryTarget(event.target)) return null;
+  const key = event.key;
+  if (key.length === 1 && key >= "1" && key <= "9") return { kind: "option", index: Number(key) - 1 };
+  switch (key) {
+    case "Enter": {
+      const tag = event.target?.tagName;
+      if (tag === "BUTTON" || tag === "A") return null;
+      return { kind: "send" };
+    }
+    case "j":
+    case "J":
+      return { kind: "next" };
+    case "k":
+    case "K":
+      return { kind: "previous" };
+    case "s":
+    case "S":
+      return { kind: "snooze" };
+    case "?":
+      return { kind: "help" };
+    case "Escape":
+      return { kind: "close-help" };
+    default:
+      return null;
+  }
+}
+function isTouchDevice() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches;
+}
+var OPTION_SELECTOR = "[role='radio'], [role='checkbox'], input[type='radio'], input[type='checkbox']";
+var BUTTON_SELECTOR = "button[data-slot='button']";
+var KBD_HINT_ATTRIBUTE = "data-microvac-kbd";
+function enabled(element) {
+  return !element.disabled && element.getAttribute("aria-disabled") !== "true";
+}
+function answerOptions(container) {
+  return [...container.querySelectorAll(OPTION_SELECTOR)].filter(enabled);
+}
+function sendButton(container) {
+  const primaries = [...container.querySelectorAll(`${BUTTON_SELECTOR}[data-variant='default']`)];
+  return primaries.length > 0 ? primaries[primaries.length - 1] : null;
+}
+function markKeyHints(container, show) {
+  const wanted = /* @__PURE__ */ new Map();
+  if (show) {
+    answerOptions(container).slice(0, 9).forEach((option, index) => wanted.set(option, String(index + 1)));
+    const send = sendButton(container);
+    if (send && !wanted.has(send)) wanted.set(send, "\u21B5");
+  }
+  for (const element of container.querySelectorAll(`[${KBD_HINT_ATTRIBUTE}]`)) {
+    if (!wanted.has(element)) element.removeAttribute(KBD_HINT_ATTRIBUTE);
+  }
+  for (const [element, hint] of wanted) {
+    if (element.getAttribute(KBD_HINT_ATTRIBUTE) !== hint) element.setAttribute(KBD_HINT_ATTRIBUTE, hint);
+  }
+}
+
+// src/model.ts
+var DECISION_SOURCE_KINDS = Object.freeze([
+  "issue_thread_interaction",
+  "decision",
+  "approval",
+  "budget_alert",
+  "join_request"
+]);
+var DECISION_FEED_VIEWS = ["mine", "unassigned", "company"];
+function decisionKey(item) {
+  return `${item.sourceKind}:${item.subject.id}`;
+}
+function parseCardParam(value) {
+  if (!value) return null;
+  const at = value.indexOf(":");
+  return at > 0 && at < value.length - 1 ? value : null;
+}
+function time(value) {
+  if (!value) return 0;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+function isDecisionItem(item) {
+  return DECISION_SOURCE_KINDS.includes(item.sourceKind);
+}
+function isAutomatic(item) {
+  return Boolean(item.providerLimit && item.providerLimit.state !== "needs_retry");
+}
+function toDecision(item, marker, now) {
+  if (!isDecisionItem(item) || item.archivedAt || isAutomatic(item)) return null;
+  let snoozedUntil = null;
+  let snoozeSource = null;
+  if (item.snoozedUntil && time(item.snoozedUntil) > now) {
+    snoozedUntil = item.snoozedUntil;
+    snoozeSource = "triage";
+  }
+  const dismissal = item.dismissal;
+  if (dismissal?.isActive) {
+    if (dismissal.kind !== "snooze") return null;
+    if (!snoozedUntil && dismissal.snoozedUntil && time(dismissal.snoozedUntil) > now) {
+      snoozedUntil = dismissal.snoozedUntil;
+      snoozeSource = "inbox";
+    }
+  }
+  return { key: decisionKey(item), item, marker, snoozedUntil, snoozeSource };
+}
+function collectDecisions(feeds, now, fold = (items) => ({ cards: [...items] })) {
+  const byKey = /* @__PURE__ */ new Map();
+  for (const view of DECISION_FEED_VIEWS) {
+    const items = feeds[view];
+    if (!items) continue;
+    const marker = view === "mine" ? "for-you" : "anyone";
+    for (const item of fold(items).cards) {
+      const decision = toDecision(item, marker, now);
+      if (!decision || byKey.has(decision.key)) continue;
+      byKey.set(decision.key, decision);
+    }
+  }
+  const open = [];
+  const snoozed = [];
+  for (const decision of byKey.values()) (decision.snoozedUntil ? snoozed : open).push(decision);
+  snoozed.sort((a, b) => time(a.snoozedUntil) - time(b.snoozedUntil) || a.key.localeCompare(b.key));
+  return { open, snoozed };
+}
+var INTERACTION_TYPE_LABELS = {
+  ask_user_questions: "Question",
+  request_confirmation: "Confirmation",
+  request_checkbox_confirmation: "Confirmation",
+  request_item_verdicts: "Verdicts",
+  suggest_tasks: "Suggested tasks",
+  connection_intent: "Connection"
+};
+var APPROVAL_TYPE_LABELS = {
+  hire_agent: "Hire",
+  budget_override_required: "Budget"
+};
+function decisionTypeLabel(item) {
+  switch (item.sourceKind) {
+    case "issue_thread_interaction": {
+      if (item.detail?.kind === "plan_approval") return "Plan review";
+      const kind = item.subject.metadata?.kind;
+      return typeof kind === "string" && INTERACTION_TYPE_LABELS[kind] || "Question";
+    }
+    case "decision":
+      return "Choice";
+    case "approval": {
+      const type = item.detail?.kind === "approval" ? item.detail.approvalType : item.subject.metadata?.type;
+      return typeof type === "string" && APPROVAL_TYPE_LABELS[type] || "Approval";
+    }
+    case "budget_alert":
+      return "Budget";
+    case "join_request":
+      return "Join request";
+    default:
+      return "Decision";
+  }
+}
+function decisionAgentName(item) {
+  const name2 = item.originAgentName ?? item.requester?.name ?? null;
+  return name2 && name2.trim() ? name2.trim() : null;
+}
+var DECISION_GROUPINGS = ["project", "type", "agent", "none"];
+var DEFAULT_GROUPING = "project";
+var DECISION_SORTS = ["oldest", "newest"];
+var DEFAULT_SORT = "oldest";
+var GROUPING_LABELS = {
+  project: "Project",
+  type: "Type",
+  agent: "Agent",
+  none: "None"
+};
+var NO_GROUP_KEY = "__none__";
+var NO_PROJECT_LABEL = "No project";
+var NO_AGENT_LABEL = "No agent";
+function decisionAskedAt(decision) {
+  return decision.item.createdAt || decision.item.activityAt;
+}
+function sortDecisions(decisions3, order) {
+  const direction = order === "oldest" ? 1 : -1;
+  return [...decisions3].sort(
+    (a, b) => direction * (time(decisionAskedAt(a)) - time(decisionAskedAt(b))) || a.key.localeCompare(b.key)
+  );
+}
+function groupOf(decision, grouping) {
+  const { item } = decision;
+  switch (grouping) {
+    case "project":
+      return item.project ? { key: item.project.id, label: item.project.name, project: item.project } : { key: NO_GROUP_KEY, label: NO_PROJECT_LABEL, project: null };
+    case "type": {
+      const label = decisionTypeLabel(item);
+      return { key: label, label, project: null };
+    }
+    case "agent": {
+      const name2 = decisionAgentName(item);
+      return name2 ? { key: name2, label: name2, project: null } : { key: NO_GROUP_KEY, label: NO_AGENT_LABEL, project: null };
+    }
+    default:
+      return { key: NO_GROUP_KEY, label: "", project: null };
+  }
+}
+function groupDecisions(decisions3, grouping, order) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const decision of sortDecisions(decisions3, order)) {
+    const head = groupOf(decision, grouping);
+    let group = groups.get(head.key);
+    if (!group) {
+      group = { ...head, decisions: [] };
+      groups.set(head.key, group);
+    }
+    group.decisions.push(decision);
+  }
+  const list = [...groups.values()];
+  if (grouping === "none") return list;
+  const rest = list.filter((group) => group.key !== NO_GROUP_KEY);
+  const missing = list.find((group) => group.key === NO_GROUP_KEY);
+  return missing ? [...rest, missing] : rest;
+}
+function displayOrder(groups) {
+  return groups.flatMap((group) => group.decisions);
+}
+function nextOpenKey(previousOrder, answeredKey, remaining) {
+  const left = new Set(remaining);
+  const at = previousOrder.indexOf(answeredKey);
+  if (at >= 0) {
+    for (let index = at + 1; index < previousOrder.length; index++) if (left.has(previousOrder[index])) return previousOrder[index];
+    for (let index = at - 1; index >= 0; index--) if (left.has(previousOrder[index])) return previousOrder[index];
+  }
+  return remaining[0] ?? null;
+}
+var HOUR_MS = 36e5;
+function snoozePresets(now) {
+  const inThreeHours = new Date(now.getTime() + 3 * HOUR_MS);
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(9, 0, 0, 0);
+  const monday = new Date(now);
+  const daysToMonday = (8 - monday.getDay()) % 7 || 7;
+  monday.setDate(monday.getDate() + daysToMonday);
+  monday.setHours(9, 0, 0, 0);
+  const week = new Date(now.getTime() + 7 * 24 * HOUR_MS);
+  return [
+    { key: "3h", label: "3 hours", until: inThreeHours },
+    { key: "tomorrow", label: "Tomorrow 9:00", until: tomorrow },
+    { key: "monday", label: "Monday 9:00", until: monday },
+    { key: "week", label: "One week", until: week }
+  ];
+}
+
+// src/preferences.ts
+var import_react = require("react");
+var GROUPING_STORAGE_KEY = "microvac.decisions.grouping";
+var SORT_STORAGE_KEY = "microvac.decisions.sort";
+function storage() {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+function readStoredChoice(key, choices, fallback) {
+  const value = storage()?.getItem(key);
+  return value && choices.includes(value) ? value : fallback;
+}
+function writeStoredChoice(key, value) {
+  try {
+    storage()?.setItem(key, value);
+  } catch {
+  }
+}
+function useStoredChoice(key, choices, fallback) {
+  const [value, setValue] = (0, import_react.useState)(() => readStoredChoice(key, choices, fallback));
+  const update = (0, import_react.useCallback)((next) => {
+    setValue(next);
+    writeStoredChoice(key, next);
+  }, [key]);
+  return [value, update];
+}
+
+// src/useNativeDecisions.ts
+var import_react2 = require("react");
+var import_ui = require("@microvac/ui");
+var REFRESH_MS = 6e4;
+function nativeDecisionsQueryKey(companyId, view) {
+  return [...import_ui.queryKeys.attention(companyId), "microvac-native", view];
+}
+function useNativeDecisions(companyId) {
+  const results = (0, import_ui.useQueries)({
+    queries: DECISION_FEED_VIEWS.map((view) => ({
+      queryKey: nativeDecisionsQueryKey(companyId ?? "", view),
+      queryFn: () => import_ui.decisions.listAttention(companyId, { view, all: true, includeDismissed: true }),
+      enabled: Boolean(companyId),
+      refetchInterval: REFRESH_MS,
+      refetchOnWindowFocus: true
+    }))
+  });
+  const mine = results[0]?.data?.items;
+  const unassigned = results[1]?.data?.items;
+  const company = results[2]?.data?.items;
+  const fetchedAt = Math.max(0, ...results.map((result) => result.dataUpdatedAt));
+  const list = (0, import_react2.useMemo)(() => {
+    const feeds = { mine, unassigned, company };
+    return collectDecisions(feeds, Math.max(fetchedAt, Date.now()), import_ui.decisions.foldObligations);
+  }, [mine, unassigned, company, fetchedAt]);
+  const failed = results.find((result) => result.error)?.error;
+  const error = failed ? failed instanceof Error ? failed : new Error(String(failed)) : null;
+  return {
+    ...list,
+    isLoading: Boolean(companyId) && results.some((result) => result.isPending),
+    error,
+    refetch: () => {
+      for (const result of results) void result.refetch();
+    }
+  };
+}
+function useNativeDecisionCount({ companyId }) {
+  const { open, isLoading, error } = useNativeDecisions(companyId);
+  if (!companyId || isLoading || error) return void 0;
+  return open.length;
+}
+
+// src/page.tsx
+var import_jsx_runtime = require("react/jsx-runtime");
+var KEY_HINT_CSS = `
+[${KBD_HINT_ATTRIBUTE}] { position: relative; }
+[${KBD_HINT_ATTRIBUTE}]::after {
+  content: attr(${KBD_HINT_ATTRIBUTE});
+  margin-inline-start: 0.375rem;
+  padding: 0 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  font: 500 0.625rem/1rem ui-monospace, monospace;
+  color: var(--muted-foreground);
+}
+`;
+function cardSelector(key) {
+  return `[data-decision-key="${CSS.escape(key)}"]`;
+}
+function DecisionsPage() {
+  const { companyId } = (0, import_ui2.useSelectedCompany)();
+  if (!companyId) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "p-4 text-sm text-muted-foreground", children: "Select a company to see its decisions." });
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DecisionsList, { companyId });
+}
+function DecisionsList({ companyId }) {
+  const viewerId = (0, import_ui2.useViewerId)();
+  const toast = (0, import_ui2.useToast)();
+  const queryClient = (0, import_ui2.useQueryClient)();
+  const state = useNativeDecisions(companyId);
+  const [grouping, setGrouping] = useStoredChoice(GROUPING_STORAGE_KEY, DECISION_GROUPINGS, DEFAULT_GROUPING);
+  const [sort, setSort] = useStoredChoice(SORT_STORAGE_KEY, DECISION_SORTS, DEFAULT_SORT);
+  const groups = (0, import_react3.useMemo)(() => groupDecisions(state.open, grouping, sort), [state.open, grouping, sort]);
+  const keys = (0, import_react3.useMemo)(() => displayOrder(groups).map((decision) => decision.key), [groups]);
+  const [openKey, setOpenKey] = (0, import_react3.useState)(null);
+  const [snoozeMenuKey, setSnoozeMenuKey] = (0, import_react3.useState)(null);
+  const [showSnoozed, setShowSnoozed] = (0, import_react3.useState)(false);
+  const [showHelp, setShowHelp] = (0, import_react3.useState)(false);
+  const [historyOpen, setHistoryOpen] = (0, import_react3.useState)(false);
+  const [searchParams, setSearchParams] = (0, import_ui2.useSearchParams)();
+  const touch = (0, import_react3.useMemo)(() => isTouchDevice(), []);
+  const rootRef = (0, import_react3.useRef)(null);
+  const previousKeys = (0, import_react3.useRef)([]);
+  const started = (0, import_react3.useRef)(false);
+  (0, import_react3.useEffect)(() => {
+    if (state.isLoading) return;
+    const previous = previousKeys.current;
+    previousKeys.current = keys;
+    if (openKey && previous.includes(openKey) && !keys.includes(openKey)) {
+      setOpenKey(nextOpenKey(previous, openKey, keys));
+    } else if (!started.current && !openKey && !searchParams.get("card")) {
+      setOpenKey(keys[0] ?? null);
+    }
+    started.current = true;
+  }, [keys, state.isLoading, openKey, searchParams]);
+  const cardParam = searchParams.get("card");
+  (0, import_react3.useEffect)(() => {
+    if (!cardParam || state.isLoading) return;
+    const wanted = parseCardParam(cardParam);
+    if (wanted && keys.includes(wanted)) {
+      setOpenKey(wanted);
+    } else if (wanted && state.snoozed.some((decision) => decision.key === wanted)) {
+      setShowSnoozed(true);
+      setOpenKey(wanted);
+    } else {
+      toast({ title: "This decision was already answered", tone: "info" });
+      setOpenKey(keys[0] ?? null);
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("card");
+    setSearchParams(next, { replace: true });
+  }, [cardParam, state.isLoading, keys, state.snoozed, searchParams, setSearchParams, toast]);
+  (0, import_react3.useEffect)(() => {
+    if (!openKey) return;
+    const card = rootRef.current?.querySelector(cardSelector(openKey));
+    card?.scrollIntoView?.({ block: "nearest" });
+  }, [openKey]);
+  (0, import_react3.useEffect)(() => {
+    const root = rootRef.current;
+    if (!root || typeof MutationObserver === "undefined") return;
+    const mark = () => {
+      for (const card of root.querySelectorAll("[data-decision-key]")) {
+        markKeyHints(card, !touch && card.dataset.decisionKey === openKey);
+      }
+    };
+    mark();
+    const observer = new MutationObserver(mark);
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "aria-disabled", "data-variant"] });
+    return () => observer.disconnect();
+  }, [openKey, touch]);
+  const refresh = (0, import_react3.useCallback)(() => queryClient.invalidateQueries({ queryKey: import_ui2.queryKeys.attention(companyId) }), [queryClient, companyId]);
+  const snooze = (0, import_react3.useCallback)(
+    async (decision, until) => {
+      try {
+        await import_ui2.decisions.snooze(companyId, decision.item, until.toISOString());
+        await refresh();
+      } catch (error) {
+        toast({ title: "Snooze failed", body: error instanceof Error ? error.message : void 0, tone: "error" });
+      }
+    },
+    [companyId, refresh, toast]
+  );
+  const wake = (0, import_react3.useCallback)(
+    async (decision) => {
+      try {
+        await import_ui2.decisions.wake(companyId, decision.item);
+        await refresh();
+      } catch (error) {
+        toast({ title: "Wake up failed", body: error instanceof Error ? error.message : void 0, tone: "error" });
+      }
+    },
+    [companyId, refresh, toast]
+  );
+  (0, import_react3.useEffect)(() => {
+    if (touch) return;
+    const onKey = (event) => {
+      const shortcut = decisionShortcut(event);
+      if (!shortcut) return;
+      const card = openKey ? rootRef.current?.querySelector(cardSelector(openKey)) : null;
+      const move = (step) => {
+        if (keys.length === 0) return;
+        const at = openKey ? keys.indexOf(openKey) : -1;
+        const target = at < 0 ? 0 : Math.min(keys.length - 1, Math.max(0, at + step));
+        setOpenKey(keys[target]);
+      };
+      switch (shortcut.kind) {
+        case "option": {
+          const option = card ? answerOptions(card)[shortcut.index] : void 0;
+          if (!option) return;
+          option.click();
+          break;
+        }
+        case "send": {
+          const send = card ? sendButton(card) : null;
+          if (!send || send.disabled) return;
+          send.click();
+          break;
+        }
+        case "next":
+          move(1);
+          break;
+        case "previous":
+          move(-1);
+          break;
+        case "snooze":
+          if (!openKey) return;
+          setSnoozeMenuKey(openKey);
+          break;
+        case "help":
+          setShowHelp((shown) => !shown);
+          break;
+        case "close-help":
+          if (!showHelp) return;
+          setShowHelp(false);
+          break;
+      }
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [touch, openKey, keys, showHelp]);
+  const toggle = (key) => setOpenKey((current) => current === key ? null : key);
+  const cardProps = (decision) => ({
+    decision,
+    companyId,
+    viewerId,
+    open: openKey === decision.key,
+    onToggle: () => toggle(decision.key),
+    snoozeMenuOpen: snoozeMenuKey === decision.key,
+    onSnoozeMenuChange: (open) => setSnoozeMenuKey(open ? decision.key : null),
+    onSnooze: (until) => void snooze(decision, until),
+    onWake: () => void wake(decision)
+  });
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { ref: rootRef, className: "max-w-3xl space-y-4", "data-microvac-decisions": "native", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("style", { children: KEY_HINT_CSS }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-center justify-between gap-2", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-baseline gap-2", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { className: "text-xl font-bold", children: "Decisions" }),
+        !state.isLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "text-sm text-muted-foreground", "data-testid": "decisions-left", children: [
+          state.open.length,
+          " left"
+        ] }) : null
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-center gap-2", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { className: "flex items-center gap-1 text-xs text-muted-foreground", children: [
+          "Group by",
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            "select",
+            {
+              className: "rounded-md border bg-background px-2 py-1 text-xs text-foreground",
+              value: grouping,
+              onChange: (event) => setGrouping(event.target.value),
+              children: DECISION_GROUPINGS.map((choice) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: choice, children: GROUPING_LABELS[choice] }, choice))
+            }
+          )
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Button, { variant: "ghost", size: "sm", onClick: () => setSort(sort === "oldest" ? "newest" : "oldest"), children: sort === "oldest" ? "Oldest first" : "Newest first" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Button, { variant: "ghost", size: "sm", onClick: () => setHistoryOpen(true), children: "Decision history" }),
+        !touch ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Button, { variant: "ghost", size: "sm", "aria-label": "Keyboard shortcuts", onClick: () => setShowHelp((shown) => !shown), children: "?" }) : null
+      ] })
+    ] }),
+    showHelp && !touch ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShortcutHelp, { onClose: () => setShowHelp(false) }) : null,
+    state.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+        "Decisions could not load: ",
+        state.error.message
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Button, { variant: "outline", size: "sm", onClick: state.refetch, children: "Retry" })
+    ] }) : null,
+    state.isLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: "Loading decisions\u2026" }) : null,
+    !state.isLoading && !state.error && state.open.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "rounded-lg border border-dashed p-8 text-center", "data-testid": "decisions-empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm font-medium", children: "No decisions left" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "mt-1 text-xs text-muted-foreground", children: "Agents will ask here when they need you." })
+    ] }) : null,
+    groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "space-y-2", children: [
+      group.label ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", { className: "flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground", children: [
+        group.project ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "inline-block h-2.5 w-2.5 rounded-sm", style: { backgroundColor: group.project.color ?? "currentColor" } }) : null,
+        group.label,
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "font-normal", children: group.decisions.length })
+      ] }) : null,
+      group.decisions.map((decision) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DecisionCard, { ...cardProps(decision) }, decision.key))
+    ] }, group.key)),
+    state.snoozed.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "space-y-2", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+        "button",
+        {
+          type: "button",
+          className: "text-xs font-semibold uppercase tracking-wide text-muted-foreground",
+          "aria-expanded": showSnoozed,
+          onClick: () => setShowSnoozed((shown) => !shown),
+          children: [
+            showSnoozed ? "\u25BE" : "\u25B8",
+            " Snoozed ",
+            state.snoozed.length
+          ]
+        }
+      ),
+      showSnoozed ? state.snoozed.map((decision) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DecisionCard, { ...cardProps(decision) }, decision.key)) : null
+    ] }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.decisions.History, { companyId, open: historyOpen, onOpenChange: setHistoryOpen })
+  ] });
+}
+function ShortcutHelp({ onClose }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "rounded-lg border bg-card p-3 text-sm", role: "dialog", "aria-label": "Keyboard shortcuts", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "mb-2 flex items-center justify-between", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "font-medium", children: "Keyboard shortcuts" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Button, { variant: "ghost", size: "sm", onClick: onClose, children: "Close" })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "grid gap-1 sm:grid-cols-2", children: SHORTCUT_HELP.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { className: "flex items-center gap-2", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "flex gap-1", children: entry.keys.map((key) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("kbd", { className: "rounded border px-1 font-mono text-[10px] text-muted-foreground", children: key }, key)) }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-muted-foreground", children: entry.label })
+    ] }, entry.label)) })
+  ] });
+}
+function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMenuOpen, onSnoozeMenuChange, onSnooze, onWake }) {
+  const { item } = decision;
+  const [showContext, setShowContext] = (0, import_react3.useState)(false);
+  const agent = decisionAgentName(item);
+  const title = item.subject.title ?? item.relatedIssue?.title ?? decisionTypeLabel(item);
+  const issue = item.relatedIssue ?? (item.subject.href ? item.subject : null);
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+    "article",
+    {
+      "data-decision-key": decision.key,
+      "data-open": open || void 0,
+      className: (0, import_ui2.cn)("rounded-lg border bg-card", open && "ring-1 ring-primary/40"),
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-start gap-1 p-3", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { type: "button", className: "min-w-0 flex-1 text-left", "aria-expanded": open, onClick: onToggle, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Badge, { variant: decision.marker === "for-you" ? "default" : "outline", children: decision.marker === "for-you" ? "For you" : "Anyone" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: decisionTypeLabel(item) }),
+              agent ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+                "\xB7 ",
+                agent
+              ] }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+                "\xB7 ",
+                (0, import_ui2.relativeTime)(decisionAskedAt(decision))
+              ] }),
+              decision.snoozedUntil ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+                "\xB7 snoozed until ",
+                new Date(decision.snoozedUntil).toLocaleString()
+              ] }) : null
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { className: "mt-1 text-sm font-medium leading-snug", children: title })
+          ] }),
+          decision.snoozedUntil ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Button, { variant: "outline", size: "sm", onClick: onWake, children: "Wake up" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.DropdownMenu, { open: snoozeMenuOpen, onOpenChange: onSnoozeMenuChange, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.DropdownMenuTrigger, { asChild: true, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Button, { variant: "ghost", size: "sm", "aria-label": "More actions", children: "\u2026" }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.DropdownMenuContent, { align: "end", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.DropdownMenuLabel, { children: "Snooze" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.DropdownMenuSeparator, {}),
+              snoozePresets(/* @__PURE__ */ new Date()).map((preset) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.DropdownMenuItem, { onSelect: () => onSnooze(preset.until), children: preset.label }, preset.key))
+            ] })
+          ] })
+        ] }),
+        open ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "space-y-3 border-t px-3 pb-3 pt-3", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.decisions.AnswerForm, { item, companyId, currentUserId: viewerId }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-center gap-3 text-xs", children: [
+            item.whyNow ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "text-muted-foreground underline-offset-2 hover:underline", onClick: () => setShowContext((shown) => !shown), children: showContext ? "Hide context" : "Show context" }) : null,
+            issue?.href ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Link, { to: issue.href, className: "text-muted-foreground underline-offset-2 hover:underline", children: issue.identifier ?? "Open issue" }) : null
+          ] }),
+          showContext && item.whyNow ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.MarkdownBody, { className: "text-sm", children: item.whyNow }) : null
+        ] }) : null
+      ]
+    }
+  );
+}
+
+// src/client.tsx
+var import_jsx_runtime2 = require("react/jsx-runtime");
+var name = "@microvac/plugin-decisions-native";
+var inject = ["pages"];
+function AnswerFirstInteractionCard(props) {
+  const pending = props.interaction?.status === "pending";
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_ui3.upstream.InteractionCard, { ...props, presentationVariant: pending ? "coordinator-decision" : props.presentationVariant });
+}
+function apply(ctx) {
+  ctx.pages.provide("decisions", { id: name, component: DecisionsPage, useCount: useNativeDecisionCount });
+  ctx.pages.provide("interaction-card", { id: name, component: AnswerFirstInteractionCard });
+}
+
+    return module.exports;
+  },
+});
