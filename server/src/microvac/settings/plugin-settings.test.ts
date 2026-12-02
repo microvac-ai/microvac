@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -66,6 +66,13 @@ describe("plugin settings", () => {
     expect(plugins[0]).toEqual({
       id: "greeter",
       name: "cordis:test/greeter",
+      displayName: "Greeter",
+      description: null,
+      version: null,
+      source: "builtin",
+      trustLevel: "internal",
+      integrity: null,
+      lastError: null,
       disabled: false,
       state: "running",
       schema: {
@@ -84,6 +91,50 @@ describe("plugin settings", () => {
       fields: [{ key: "policy", node: { type: "choice", options: ["unassigned", "last-used", "primary-agent"] } }],
     });
     expect(JSON.stringify(plugins)).not.toContain("s3cret");
+    expect(plugins[1]).toMatchObject({
+      displayName: "Issue defaults",
+      source: "bundled",
+      trustLevel: "internal",
+      version: expect.stringMatching(/^\d+\.\d+\.\d+/),
+      description: expect.any(String),
+    });
+  });
+
+  it("describes a package installed next to microvac.yml with its version, integrity and trust level", async () => {
+    const pkgDir = path.join(dir, "node_modules", "@deepseek-ai", "dsh-greeter");
+    mkdirSync(pkgDir, { recursive: true });
+    writeFileSync(
+      path.join(pkgDir, "package.json"),
+      JSON.stringify({ name: "@deepseek-ai/dsh-greeter", version: "1.2.3", description: "Says hi.", main: "index.cjs", keywords: ["dsh-plugin"] }),
+    );
+    writeFileSync(path.join(pkgDir, "index.cjs"), "exports.name = 'dsh-greeter'; exports.apply = () => {};\n");
+    writeFileSync(
+      path.join(dir, "package-lock.json"),
+      JSON.stringify({ packages: { "node_modules/@deepseek-ai/dsh-greeter": { version: "1.2.3", integrity: "sha512-abc" } } }),
+    );
+    writeConfig(["- id: dsh-greeter", '  name: "@deepseek-ai/dsh-greeter"']);
+    started = await startMicrovacServer(options);
+    expect(activePluginSettings()!.list()[0]).toMatchObject({
+      displayName: "Dsh greeter",
+      description: "Says hi.",
+      version: "1.2.3",
+      source: "npm",
+      trustLevel: "official-dsh",
+      integrity: "sha512-abc",
+    });
+  });
+
+  it("keeps the startup error of a failed plugin", async () => {
+    options.builtins!["test/broken"] = {
+      name: "broken",
+      apply() {
+        throw new Error("boom at startup");
+      },
+    };
+    writeConfig(["- id: broken", "  name: cordis:test/broken"]);
+    started = await startMicrovacServer(options);
+    await vi.waitFor(() => expect(activePluginSettings()!.list()[0].state).toBe("failed"));
+    expect(activePluginSettings()!.list()[0].lastError).toContain("boom at startup");
   });
 
   it("adds an entry to microvac.yml and starts it", async () => {

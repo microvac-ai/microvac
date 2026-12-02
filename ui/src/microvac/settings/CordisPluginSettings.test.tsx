@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MicrovacPluginSettings } from "@paperclipai/shared";
+import type { MicrovacBuiltInPlugin, MicrovacPluginSettings, PluginRecord } from "@paperclipai/shared";
 import { ApiError } from "@/api/client";
 import { CordisPluginSettings } from "./CordisPluginSettings";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
+  listBuiltIns: vi.fn(),
+  listIsolated: vi.fn(),
+  listAdapters: vi.fn(),
   updateConfig: vi.fn(),
   installPolicy: vi.fn(),
   previewInstall: vi.fn(),
@@ -18,12 +22,16 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/api/microvacPlugins", () => ({
   microvacPluginsApi: {
     list: mocks.list,
+    listBuiltIns: mocks.listBuiltIns,
     updateConfig: mocks.updateConfig,
     installPolicy: mocks.installPolicy,
     previewInstall: mocks.previewInstall,
     install: mocks.install,
   },
 }));
+vi.mock("@/api/plugins", () => ({ pluginsApi: { list: mocks.listIsolated } }));
+vi.mock("@/api/adapters", () => ({ adaptersApi: { list: mocks.listAdapters } }));
+vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompany: null }) }));
 vi.mock("@/context/BreadcrumbContext", () => ({ useBreadcrumbs: () => ({ setBreadcrumbs: mocks.setBreadcrumbs }) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -31,6 +39,13 @@ vi.mock("@/context/BreadcrumbContext", () => ({ useBreadcrumbs: () => ({ setBrea
 const plugin: MicrovacPluginSettings = {
   id: "issue-defaults",
   name: "@microvac/plugin-issue-defaults",
+  displayName: "Issue defaults",
+  description: "Picks who a new issue goes to.",
+  version: "0.3.1",
+  source: "bundled",
+  trustLevel: "internal",
+  integrity: null,
+  lastError: null,
   disabled: false,
   state: "running",
   schema: {
@@ -47,6 +62,9 @@ let container: HTMLElement;
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.installPolicy.mockResolvedValue({ enabled: false, allowInstallScripts: false });
+  mocks.listBuiltIns.mockResolvedValue([]);
+  mocks.listIsolated.mockResolvedValue([]);
+  mocks.listAdapters.mockResolvedValue([]);
   container = document.body.appendChild(document.createElement("div"));
 });
 
@@ -62,11 +80,30 @@ async function flush() {
   });
 }
 
-async function renderPage() {
+function mount(url: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   root = createRoot(container);
-  act(() => root!.render(createElement(QueryClientProvider, { client: queryClient }, createElement(CordisPluginSettings))));
+  act(() =>
+    root!.render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(MemoryRouter, { initialEntries: [url] }, createElement(CordisPluginSettings)),
+      ),
+    ),
+  );
+}
+
+/** Detail page of the issue-defaults plugin, where its settings form lives. */
+async function renderPage() {
+  mount("/company/settings/instance/cordis-plugins?plugin=issue-defaults");
   await vi.waitFor(() => expect(container.querySelector("#plugin-issue-defaults-policy")).not.toBeNull());
+}
+
+/** The Installed list. */
+async function renderList() {
+  mount("/company/settings/instance/cordis-plugins");
+  await vi.waitFor(() => expect(container.querySelector('[aria-label="Installed plugins"]')).not.toBeNull());
 }
 
 function choose(select: HTMLSelectElement, value: string) {
@@ -85,7 +122,7 @@ describe("CordisPluginSettings", () => {
     mocks.list.mockResolvedValue([plugin]);
     mocks.updateConfig.mockImplementation(async (_id: string, body: { config: Record<string, unknown> }) => ({ ...plugin, config: body.config }));
     await renderPage();
-    expect(container.textContent).toContain("@microvac/plugin-issue-defaults");
+    expect(container.querySelector('[data-testid="plugin-detail-header"]')!.textContent).toContain("Issue defaults");
     expect(button("Save settings").disabled).toBe(true);
 
     choose(container.querySelector<HTMLSelectElement>("#plugin-issue-defaults-policy")!, "1");
@@ -115,9 +152,7 @@ describe("CordisPluginSettings", () => {
 
   it("says why the list cannot load", async () => {
     mocks.list.mockRejectedValue(new ApiError("Instance admin access required", 403, { error: "Instance admin access required" }));
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    root = createRoot(container);
-    act(() => root!.render(createElement(QueryClientProvider, { client: queryClient }, createElement(CordisPluginSettings))));
+    mount("/company/settings/instance/cordis-plugins");
     await vi.waitFor(() => expect(container.textContent).not.toContain("Loading plugins"));
     expect(container.querySelector("#plugin-issue-defaults-policy")).toBeNull();
   });
@@ -131,7 +166,7 @@ describe("CordisPluginSettings", () => {
     };
     mocks.previewInstall.mockResolvedValue(preview);
     mocks.install.mockResolvedValue({ ...plugin, id: "abc", name: "@acme/cordis-ci" });
-    await renderPage();
+    await renderList();
     await vi.waitFor(() => expect(container.querySelector("#plugin-install-name")).not.toBeNull());
     expect(container.textContent).toContain("npm install scripts are skipped on this instance.");
     expect(button("Review package").disabled).toBe(true);
@@ -155,9 +190,73 @@ describe("CordisPluginSettings", () => {
 
   it("hides the install card when the instance turns UI installs off", async () => {
     mocks.list.mockResolvedValue([plugin]);
-    await renderPage();
+    await renderList();
     await flush();
     expect(container.querySelector("#plugin-install-name")).toBeNull();
+  });
+
+  it("lists every kind of installed plugin with its trust level and where it leads", async () => {
+    const builtIn: MicrovacBuiltInPlugin = {
+      id: "paperclip-server", name: "@paperclipai/server", displayName: "Paperclip server",
+      description: "The upstream control plane.", version: "0.3.1", state: "running", trustLevel: "internal",
+    };
+    const isolated = {
+      id: "p-1", pluginKey: "acme.linear", packageName: "paperclip-plugin-linear", version: "2.0.0", status: "error",
+      packagePath: null, lastError: "worker crashed", manifestJson: { displayName: "Linear sync", description: "Syncs issues." },
+    } as unknown as PluginRecord;
+    mocks.list.mockResolvedValue([{ ...plugin, id: "dsh", name: "@deepseek-ai/dsh-tools", displayName: "Dsh tools", source: "npm", trustLevel: "official-dsh" }, plugin]);
+    mocks.listBuiltIns.mockResolvedValue([builtIn]);
+    mocks.listIsolated.mockResolvedValue([isolated]);
+    mocks.listAdapters.mockResolvedValue([
+      { type: "claude_local", label: "Claude", source: "builtin", loaded: true, disabled: false },
+      { type: "acme_cli", label: "Acme CLI", source: "external", packageName: "acme-adapter", version: "1.0.0", loaded: true, disabled: false },
+    ]);
+    await renderList();
+    await vi.waitFor(() => expect(container.querySelectorAll("[data-plugin-row]")).toHaveLength(5));
+
+    const row = (key: string) => container.querySelector(`[data-plugin-row="${key}"]`)!;
+    expect(row("microvac:issue-defaults").querySelector("a")!.getAttribute("href")).toBe(
+      "/company/settings/instance/cordis-plugins?plugin=issue-defaults",
+    );
+    expect(row("microvac:dsh").querySelector("[data-trust-level]")!.getAttribute("data-trust-level")).toBe("official-dsh");
+    expect(row("builtin:paperclip-server").querySelector("a")).toBeNull();
+    expect(row("builtin:paperclip-server").textContent).toContain("Internal");
+    expect(row("isolated:p-1").querySelector("a")!.getAttribute("href")).toBe("/company/settings/instance/plugins/p-1");
+    expect(row("isolated:p-1").textContent).toContain("Linear sync");
+    expect(row("isolated:p-1").textContent).toContain("Paperclip community");
+    expect(row("isolated:p-1").textContent).toContain("Error");
+    expect(row("adapter:acme_cli").querySelector("a")!.getAttribute("href")).toBe("/company/settings/instance/adapters");
+    expect(container.querySelector('[data-plugin-row="adapter:claude_local"]')).toBeNull();
+  });
+
+  it("still lists the Microvac plugins when another kind cannot load", async () => {
+    mocks.list.mockResolvedValue([plugin]);
+    mocks.listIsolated.mockRejectedValue(new ApiError("boom", 500, { error: "boom" }));
+    await renderList();
+    await vi.waitFor(() => expect(container.querySelector('[role="status"]')?.textContent).toContain("isolated plugins"));
+    expect(container.querySelector('[data-plugin-row="microvac:issue-defaults"]')).not.toBeNull();
+  });
+
+  it("shows a Microvac plugin's header and technical details", async () => {
+    mocks.list.mockResolvedValue([{ ...plugin, source: "npm", trustLevel: "community-microvac", integrity: "sha512-xyz", lastError: "boom", state: "failed" }]);
+    await renderPage();
+    const header = container.querySelector('[data-testid="plugin-detail-header"]')!.textContent;
+    expect(header).toContain("Picks who a new issue goes to.");
+    expect(header).toContain("0.3.1");
+    expect(header).toContain("Failed");
+    expect(header).toContain("Microvac community");
+    const details = container.querySelector('[data-testid="plugin-technical-details"]')!;
+    expect(details.hasAttribute("open")).toBe(false);
+    expect(details.textContent).toContain("@microvac/plugin-issue-defaults");
+    expect(details.textContent).toContain("sha512-xyz");
+    expect(details.textContent).toContain("boom");
+    expect(container.querySelector('a[href="/company/settings/instance/cordis-plugins"]')!.textContent).toContain("All plugins");
+  });
+
+  it("says when the requested plugin is not in microvac.yml", async () => {
+    mocks.list.mockResolvedValue([plugin]);
+    mount("/company/settings/instance/cordis-plugins?plugin=gone");
+    await vi.waitFor(() => expect(container.textContent).toContain("No plugin with the id gone"));
   });
 });
 

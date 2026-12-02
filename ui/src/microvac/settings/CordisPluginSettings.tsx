@@ -1,26 +1,35 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Blocks } from "lucide-react";
+import { ArrowLeft, Blocks } from "lucide-react";
 import { MICROVAC_PLUGIN_SETTINGS_SLOT, type MicrovacPluginSettings } from "@paperclipai/shared";
+import { adaptersApi } from "@/api/adapters";
 import { ApiError } from "@/api/client";
 import { describeError } from "@/api/errors";
 import { microvacPluginsApi } from "@/api/microvacPlugins";
+import { pluginsApi } from "@/api/plugins";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { queryKeys } from "@/lib/queryKeys";
+import { Link, useSearchParams } from "@/lib/router";
 import { clientPluginFailures, subscribeClientPluginFailures } from "../kernel/failures";
 import { MicrovacSlotHost } from "../kernel/paperclip-slots";
 import { PluginConfigForm } from "./PluginConfigForm";
 import { PluginInstallCard } from "./PluginInstallCard";
+import { InstalledPluginList } from "./InstalledPluginList";
+import { installedRows, SETTINGS_PLUGINS_PATH } from "./installed";
+import { TrustBadge } from "./TrustBadge";
 
 /**
- * Settings screen of the Cordis plugins listed in `microvac.yml`: a form per
- * plugin, generated from its config schema, saved back to the file (the
- * kernel applies it without a restart), and a slot where the plugin's client
- * plugin adds a panel of its own.
+ * Settings > Plugins (ADR 0011). The Installed tab lists every plugin the
+ * instance runs: the Microvac plugins of `microvac.yml`, the read-only
+ * built-ins, the isolated plugins and the npm adapters, each with its trust
+ * level. A Microvac plugin opens a detail page: its header, a form generated
+ * from its config schema (saved back to the file, applied without a
+ * restart), the slot where its client plugin adds a panel of its own, and
+ * its technical details.
  */
 
 const STATE_LABELS: Record<MicrovacPluginSettings["state"], string> = {
@@ -38,7 +47,7 @@ function saveErrorMessage(error: unknown): { body: string; issues: string[] } {
   return { body: describeError(error, { action: "save the plugin config" }).body, issues };
 }
 
-function PluginSettingsCard({ plugin }: { plugin: MicrovacPluginSettings }) {
+function MicrovacPluginDetail({ plugin }: { plugin: MicrovacPluginSettings }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState(plugin.config);
   const [dirty, setDirty] = useState(false);
@@ -62,102 +71,166 @@ function PluginSettingsCard({ plugin }: { plugin: MicrovacPluginSettings }) {
   const clientFailure = useSyncExternalStore(subscribeClientPluginFailures, clientPluginFailures).get(plugin.name);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <span className="font-mono">{plugin.name}</span>
+    <div className="space-y-6">
+      <div className="space-y-2" data-testid="plugin-detail-header">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-semibold">{plugin.displayName}</h2>
+          {plugin.version ? <span className="font-mono text-sm text-muted-foreground">{plugin.version}</span> : null}
           <Badge variant={plugin.state === "failed" ? "destructive" : "outline"}>{STATE_LABELS[plugin.state]}</Badge>
           {plugin.disabled ? <Badge variant="secondary">Disabled</Badge> : null}
-        </CardTitle>
-        <CardDescription>
-          Entry <span className="font-mono">{plugin.id}</span> in microvac.yml
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {clientFailure ? (
-          <p role="alert" className="text-sm text-destructive">
-            Its page code did not start: {clientFailure}
-          </p>
-        ) : null}
+          <TrustBadge level={plugin.trustLevel} />
+        </div>
+        {plugin.description ? <p className="text-sm text-muted-foreground">{plugin.description}</p> : null}
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Settings</CardTitle>
+          <CardDescription>Saved to microvac.yml and applied without a restart.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {clientFailure ? (
+            <p role="alert" className="text-sm text-destructive">
+              Its page code did not start: {clientFailure}
+            </p>
+          ) : null}
+          {plugin.schema ? (
+            <PluginConfigForm
+              idPrefix={`plugin-${plugin.id}`}
+              schema={plugin.schema}
+              value={draft}
+              secretsSet={plugin.secretsSet}
+              disabled={save.isPending}
+              onChange={(next) => {
+                setDraft(next);
+                setDirty(true);
+                save.reset();
+              }}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {plugin.state === "running"
+                ? "This plugin has no settings."
+                : "Settings appear once the plugin runs."}
+            </p>
+          )}
+          <MicrovacSlotHost slotKey={MICROVAC_PLUGIN_SETTINGS_SLOT} context={pluginContext} />
+          {saveError ? (
+            <div role="alert" className="space-y-1 text-sm text-destructive">
+              <p>{saveError.body}</p>
+              {saveError.issues.length > 0 ? (
+                <ul className="list-disc pl-5 font-mono">
+                  {saveError.issues.map((issue) => <li key={issue}>{issue}</li>)}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+        </CardContent>
         {plugin.schema ? (
-          <PluginConfigForm
-            idPrefix={`plugin-${plugin.id}`}
-            schema={plugin.schema}
-            value={draft}
-            secretsSet={plugin.secretsSet}
-            disabled={save.isPending}
-            onChange={(next) => {
-              setDraft(next);
-              setDirty(true);
-              save.reset();
-            }}
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {plugin.state === "running"
-              ? "This plugin has no settings."
-              : "Settings appear once the plugin runs."}
-          </p>
-        )}
-        <MicrovacSlotHost slotKey={MICROVAC_PLUGIN_SETTINGS_SLOT} context={pluginContext} />
-        {saveError ? (
-          <div role="alert" className="space-y-1 text-sm text-destructive">
-            <p>{saveError.body}</p>
-            {saveError.issues.length > 0 ? (
-              <ul className="list-disc pl-5 font-mono">
-                {saveError.issues.map((issue) => <li key={issue}>{issue}</li>)}
-              </ul>
-            ) : null}
-          </div>
+          <CardFooter className="flex items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={!dirty || save.isPending}
+              onClick={() => {
+                setDraft(plugin.config);
+                setDirty(false);
+                save.reset();
+              }}
+            >
+              Discard changes
+            </Button>
+            <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+              {save.isPending ? "Saving…" : "Save settings"}
+            </Button>
+          </CardFooter>
         ) : null}
-      </CardContent>
-      {plugin.schema ? (
-        <CardFooter className="flex items-center justify-between gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={!dirty || save.isPending}
-            onClick={() => {
-              setDraft(plugin.config);
-              setDirty(false);
-              save.reset();
-            }}
-          >
-            Discard changes
-          </Button>
-          <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-            {save.isPending ? "Saving…" : "Save settings"}
-          </Button>
-        </CardFooter>
-      ) : null}
-    </Card>
+      </Card>
+      <details className="rounded-md border border-border px-4 py-3 text-sm" data-testid="plugin-technical-details">
+        <summary className="cursor-pointer font-medium">Technical details</summary>
+        <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2">
+          <dt className="text-muted-foreground">Package</dt>
+          <dd className="font-mono break-all">{plugin.name}</dd>
+          <dt className="text-muted-foreground">Entry id</dt>
+          <dd className="font-mono break-all">{plugin.id}</dd>
+          <dt className="text-muted-foreground">Integrity</dt>
+          <dd className="font-mono break-all">{plugin.integrity ?? (plugin.source === "npm" ? "Unknown" : "Ships with Microvac")}</dd>
+          <dt className="text-muted-foreground">Last error</dt>
+          <dd className="font-mono break-all whitespace-pre-wrap">{plugin.lastError ?? "None"}</dd>
+        </dl>
+      </details>
+    </div>
   );
+}
+
+function OptionalListNote({ errors }: { errors: string[] }) {
+  if (errors.length === 0) return null;
+  return <p role="status" className="text-sm text-muted-foreground">Not listed: {errors.join("; ")}.</p>;
 }
 
 export function CordisPluginSettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
-  useEffect(() => {
-    setBreadcrumbs([{ label: "Settings", href: "/company/settings" }, { label: "Plugins" }]);
-  }, [setBreadcrumbs]);
+  const [searchParams] = useSearchParams();
+  const selectedId = searchParams.get("plugin");
 
   const pluginsQuery = useQuery({
     queryKey: queryKeys.instance.cordisPlugins,
     queryFn: () => microvacPluginsApi.list(),
   });
+  // The other kinds are listed when their API answers; a failure only hides them.
+  const builtInsQuery = useQuery({
+    queryKey: queryKeys.instance.builtInPlugins,
+    queryFn: () => microvacPluginsApi.listBuiltIns(),
+    enabled: !selectedId,
+  });
+  const isolatedQuery = useQuery({ queryKey: queryKeys.plugins.all, queryFn: () => pluginsApi.list(), enabled: !selectedId });
+  const adaptersQuery = useQuery({ queryKey: queryKeys.adapters.all, queryFn: () => adaptersApi.list(), enabled: !selectedId });
   const view = useQueryView(pluginsQuery);
+  const selected = selectedId ? pluginsQuery.data?.find((plugin) => plugin.id === selectedId) : undefined;
+
+  useEffect(() => {
+    setBreadcrumbs(
+      selected
+        ? [{ label: "Settings", href: "/company/settings" }, { label: "Plugins", href: SETTINGS_PLUGINS_PATH }, { label: selected.displayName }]
+        : [{ label: "Settings", href: "/company/settings" }, { label: "Plugins" }],
+    );
+  }, [setBreadcrumbs, selected]);
+
+  const rows = useMemo(
+    () =>
+      pluginsQuery.data
+        ? installedRows({
+            microvac: pluginsQuery.data,
+            builtIns: builtInsQuery.data,
+            isolated: isolatedQuery.data,
+            adapters: adaptersQuery.data,
+          })
+        : [],
+    [pluginsQuery.data, builtInsQuery.data, isolatedQuery.data, adaptersQuery.data],
+  );
+  const listErrors = [
+    builtInsQuery.error ? "built-in plugins" : null,
+    isolatedQuery.error ? "isolated plugins" : null,
+    adaptersQuery.error ? "adapters" : null,
+  ].filter((error): error is string => error !== null);
 
   return (
     <div className="max-w-4xl space-y-8">
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <Blocks className="h-5 w-5 text-muted-foreground" />
-          <h1 className="text-lg font-semibold">Plugins</h1>
+      {selectedId ? (
+        <Link to={SETTINGS_PLUGINS_PATH} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          All plugins
+        </Link>
+      ) : (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Blocks className="h-5 w-5 text-muted-foreground" />
+            <h1 className="text-lg font-semibold">Plugins</h1>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Everything this instance runs. Open a Microvac plugin to change its settings; saved changes apply without a restart.
+          </p>
         </div>
-        <p className="text-sm text-muted-foreground">
-          Configure the plugins listed in microvac.yml. Saved changes apply without a restart.
-        </p>
-      </div>
-      <PluginInstallCard />
+      )}
       {pluginsQuery.error ? (
         <QueryErrorState
           size="page"
@@ -166,16 +239,25 @@ export function CordisPluginSettings() {
           onRetry={view.retry}
           retrying={view.isFetching}
         />
-      ) : pluginsQuery.data ? (
-        pluginsQuery.data.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No plugin is listed in microvac.yml. Install one above or add an entry to the file.</p>
+      ) : !pluginsQuery.data ? (
+        <p className="text-sm text-muted-foreground">Loading plugins…</p>
+      ) : selectedId ? (
+        selected ? (
+          <MicrovacPluginDetail key={selected.id} plugin={selected} />
         ) : (
-          <div className="space-y-6">
-            {pluginsQuery.data.map((plugin) => <PluginSettingsCard key={plugin.id} plugin={plugin} />)}
-          </div>
+          <p className="text-sm text-muted-foreground">No plugin with the id {selectedId} is listed in microvac.yml.</p>
         )
       ) : (
-        <p className="text-sm text-muted-foreground">Loading plugins…</p>
+        <section className="space-y-4" aria-labelledby="installed-plugins-heading">
+          <h2 id="installed-plugins-heading" className="text-sm font-semibold">Installed</h2>
+          {rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No plugin is installed. Install one below or add an entry to microvac.yml.</p>
+          ) : (
+            <InstalledPluginList rows={rows} />
+          )}
+          <OptionalListNote errors={listErrors} />
+          <PluginInstallCard />
+        </section>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
 import type { Db } from "@paperclipai/db";
-import type { MicrovacPluginSettings } from "@paperclipai/shared";
+import type { MicrovacBuiltInPlugin, MicrovacPluginSettings } from "@paperclipai/shared";
 import { forbidden, HttpError, notFound, unprocessable } from "../../errors.js";
 import { validate } from "../../middleware/validate.js";
 import { assertInstanceAdmin, getActorInfo } from "../../routes/authz.js";
@@ -9,6 +9,7 @@ import { instanceSettingsService, logActivity } from "../../services/index.js";
 import { getHiddenSettings } from "../../services/settings-visibility.js";
 import { activePluginSettings, PluginConfigInvalidError, PluginNotFoundError, type PluginSettings } from "./plugin-settings.js";
 import { microvacPluginInstallRoutes, type PluginInstallRouteDeps } from "../install/routes.js";
+import { activeBuiltInPlugins, type BuiltInPlugins } from "../kernel/builtins.js";
 
 /** A change to a kernel plugin, as recorded in the activity log; never a config value. */
 export interface MicrovacPluginActivity {
@@ -29,6 +30,7 @@ export interface PluginSettingsActivity {
 
 export interface PluginSettingsRouteDeps {
   settings: () => PluginSettings | null;
+  builtIns: () => Pick<BuiltInPlugins, "list"> | null;
   recordActivity: (activity: PluginSettingsActivity) => Promise<void>;
 }
 
@@ -75,6 +77,7 @@ export function microvacPluginSettingsRoutes(
   },
 ) {
   const settingsOf = deps?.settings ?? activePluginSettings;
+  const builtInsOf = deps?.builtIns ?? activeBuiltInPlugins;
   const recordInCompanies = recordInEveryCompany(db);
   const recordActivity =
     deps?.recordActivity ??
@@ -95,6 +98,14 @@ export function microvacPluginSettingsRoutes(
 
   router.get("/microvac/plugins", (req, res) => {
     res.json(running(req).list() satisfies MicrovacPluginSettings[]);
+  });
+
+  // Plugins the kernel always runs, outside microvac.yml: read-only.
+  router.get("/microvac/plugins/builtins", (req, res) => {
+    assertInstanceAdmin(req);
+    const builtIns = builtInsOf();
+    if (!builtIns) throw new HttpError(503, "The Microvac kernel is not running");
+    res.json(builtIns.list() satisfies MicrovacBuiltInPlugin[]);
   });
 
   router.put("/microvac/plugins/:id/config", validate(updateConfigSchema), async (req, res) => {

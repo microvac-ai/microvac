@@ -15,7 +15,9 @@ const info: PluginPackageInfo = {
   name: "@acme/cordis-ci", version: "1.2.3", description: "CI block reason", integrity: "sha512-reviewed", installScripts: ["postinstall"],
 };
 const added: MicrovacPluginSettings = {
-  id: "abc123", name: "@acme/cordis-ci", disabled: false, state: "running", schema: null, config: {}, secretsSet: [],
+  id: "abc123", name: "@acme/cordis-ci", displayName: "Cordis ci", description: null, version: "1.2.3", source: "npm",
+  trustLevel: "custom", integrity: "sha512-reviewed", lastError: null, disabled: false,
+  state: "running", schema: null, config: {}, secretsSet: [],
 };
 
 function createApp(
