@@ -31,9 +31,9 @@ issues never carry a reason.
 
 | id | priority | when |
 | --- | --- | --- |
-| `awaiting_human_answer` | 10 | a pending thread interaction (question, confirmation…) not addressed to an agent |
+| `awaiting_human_answer` | 10 | a pending thread interaction (question, confirmation…) not addressed to an agent; the detail gives the oldest one's title (`text`) and id (`interactionId`) |
 | `agent_failed` | 20 | the issue's last run failed or timed out, or a recovery action is open |
-| `blocked_by_child` | 30 | an open subtask has a reason; the detail names the deepest subtask and its reason (depth capped at 8) |
+| `blocked_by_child` | 30 | an open subtask has a reason; the detail names the deepest subtask and its reason, with the question's `interactionId` when it waits on a human (depth capped at 8) |
 
 ## API
 

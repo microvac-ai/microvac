@@ -37,6 +37,8 @@ export interface IssueBlockReasonDetail {
   reasonId?: string;
   /** Short free text, e.g. the title of the pending question. */
   text?: string | null;
+  /** For `awaiting_human_answer`: the oldest pending interaction a human must answer (kept when inherited). */
+  interactionId?: string;
 }
 
 /** One block reason of an issue, as returned by the API. */

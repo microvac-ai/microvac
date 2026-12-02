@@ -38,7 +38,12 @@ export const awaitingHumanAnswer: BlockReasonDefinition = {
   priority: 10,
   async detect(issueList, { db, companyId }) {
     const rows = await db
-      .select({ issueId: issueThreadInteractions.issueId, title: issueThreadInteractions.title, kind: issueThreadInteractions.kind })
+      .select({
+        id: issueThreadInteractions.id,
+        issueId: issueThreadInteractions.issueId,
+        title: issueThreadInteractions.title,
+        kind: issueThreadInteractions.kind,
+      })
       .from(issueThreadInteractions)
       .where(and(
         eq(issueThreadInteractions.companyId, companyId),
@@ -48,7 +53,7 @@ export const awaitingHumanAnswer: BlockReasonDefinition = {
       ))
       .orderBy(asc(issueThreadInteractions.createdAt));
     const found = new Map<string, IssueBlockReasonDetail | null>();
-    for (const row of rows) if (!found.has(row.issueId)) found.set(row.issueId, { text: row.title ?? row.kind });
+    for (const row of rows) if (!found.has(row.issueId)) found.set(row.issueId, { text: row.title ?? row.kind, interactionId: row.id });
     return found;
   },
   async candidates({ db, companyId }) {
@@ -124,10 +129,16 @@ export const agentFailed: BlockReasonDefinition = {
   },
 };
 
-/** Where an inherited reason really sits: the descendant's own detail when it inherited too. */
-function inheritedDetail(child: BlockReasonSubject, reason: IssueBlockReason): IssueBlockReasonDetail {
+/**
+ * Where an inherited reason really sits: the descendant's own detail when it
+ * inherited too. A pending question's interaction is kept, so a push for the
+ * parent opens that question's card.
+ */
+export function inheritedDetail(child: BlockReasonSubject, reason: IssueBlockReason): IssueBlockReasonDetail {
   if (reason.id === BLOCK_REASON_BLOCKED_BY_CHILD && reason.detail) return reason.detail;
-  return { issueId: child.id, identifier: child.identifier ?? null, title: child.title ?? null, reasonId: reason.id };
+  const detail: IssueBlockReasonDetail = { issueId: child.id, identifier: child.identifier ?? null, title: child.title ?? null, reasonId: reason.id };
+  if (reason.detail?.interactionId) detail.interactionId = reason.detail.interactionId;
+  return detail;
 }
 
 /**
