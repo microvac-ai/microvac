@@ -32,7 +32,7 @@ class OccupantBoundary extends Component<BoundaryProps, { failed: boolean }> {
   }
 
   override componentDidCatch(error: unknown, info: ErrorInfo) {
-    console.error(`microvac: page plugin ${this.props.occupant} failed; showing the upstream page`, error, info.componentStack);
+    console.error("microvac: page plugin failed; showing the upstream page", this.props.occupant, error, info.componentStack);
   }
 
   override render() {
