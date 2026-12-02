@@ -17,6 +17,7 @@ const greeter: MicrovacPluginSettings = {
   integrity: null,
   lastError: null,
   disabled: false,
+  restartRequired: false,
   state: "running",
   schema: { type: "object", fields: [{ key: "greeting", node: { type: "string" } }] },
   config: { greeting: "hi" },
