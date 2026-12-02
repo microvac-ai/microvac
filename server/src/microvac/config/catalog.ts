@@ -145,13 +145,12 @@ export function instanceKeys(section: InstanceSection, current: Record<string, u
     });
 }
 
+/** The value under `path`, own properties only (never one inherited from a prototype). */
 function valueAt(record: unknown, path: string[]): unknown {
-  let current = record;
-  for (const segment of path) {
+  return path.reduce<unknown>((current, segment) => {
     if (!current || typeof current !== "object" || Array.isArray(current)) return undefined;
-    current = (current as Record<string, unknown>)[segment];
-  }
-  return current;
+    return Object.hasOwn(current, segment) ? (current as Record<string, unknown>)[segment] : undefined;
+  }, record);
 }
 
 function leafType(node: PluginConfigNode): MicrovacConfigValueType {

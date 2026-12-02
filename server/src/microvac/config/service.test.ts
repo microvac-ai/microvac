@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { MicrovacPluginSettings } from "@paperclipai/shared";
 import { instanceKeys, matchKeys, parseKey, pluginKeys, riskOf } from "./catalog.js";
 import { ConfigJournal } from "./journal.js";
-import { ConfigService, diffKeys, secretsSentIn, type InstanceSettingsAccess } from "./service.js";
+import { ConfigService, diffKeys, secretsSentIn, setAt, type InstanceSettingsAccess } from "./service.js";
 import type { PluginSettings } from "../settings/plugin-settings.js";
 
 const user = { actor: { type: "user" as const, id: "admin-1" }, origin: "direct" as const };
@@ -260,5 +260,21 @@ describe("journal entries of a whole-config save", () => {
     expect(JSON.stringify(changes)).not.toContain("s3cret");
     const replaced = diffKeys(pluginKeys(after), pluginKeys(after), { ...user, secretsSent: sent });
     expect(replaced).toEqual([expect.objectContaining({ key: "plugins.abc123.config.token", secretChange: "set" })]);
+  });
+});
+
+describe("setAt", () => {
+  it("writes a copy without touching the original and removes on undefined", () => {
+    const original = { a: { b: 1, c: 2 } };
+    expect(setAt(original, ["a", "b"], 5)).toEqual({ a: { b: 5, c: 2 } });
+    expect(setAt(original, ["a", "c"], undefined)).toEqual({ a: { b: 1 } });
+    expect(setAt(original, ["x", "y"], true)).toEqual({ a: { b: 1, c: 2 }, x: { y: true } });
+    expect(original).toEqual({ a: { b: 1, c: 2 } });
+  });
+
+  it("refuses a segment that reaches an object prototype", () => {
+    expect(() => setAt({}, ["__proto__", "polluted"], true)).toThrow(/Invalid configuration path segment/);
+    expect(() => setAt({}, ["a", "constructor", "prototype"], true)).toThrow(/Invalid configuration path segment/);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 });

@@ -59,16 +59,28 @@ function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
-function setAt(record: Record<string, unknown>, path: string[], value: unknown): void {
-  let current = record;
-  for (const segment of path.slice(0, -1)) {
-    const next = current[segment];
-    if (!next || typeof next !== "object" || Array.isArray(next)) current[segment] = {};
-    current = current[segment] as Record<string, unknown>;
+const UNSAFE_SEGMENTS = new Set(["__proto__", "prototype", "constructor"]);
+
+/**
+ * A copy of `record` with `value` under `path` (removed when undefined). A
+ * segment that could reach an object prototype is refused.
+ */
+export function setAt(record: Record<string, unknown>, path: string[], value: unknown): Record<string, unknown> {
+  const [segment, ...rest] = path;
+  if (segment === undefined) return record;
+  if (UNSAFE_SEGMENTS.has(segment)) {
+    throw unprocessable(`Invalid configuration path segment "${segment}"`, { code: "config_key_invalid" });
   }
-  const last = path.at(-1)!;
-  if (value === undefined) delete current[last];
-  else current[last] = value;
+  const copy: Record<string, unknown> = { ...record };
+  if (rest.length === 0) {
+    if (value === undefined) delete copy[segment];
+    else copy[segment] = value;
+    return copy;
+  }
+  const child = Object.hasOwn(record, segment) ? record[segment] : undefined;
+  const base = child && typeof child === "object" && !Array.isArray(child) ? (child as Record<string, unknown>) : {};
+  copy[segment] = setAt(base, rest, value);
+  return copy;
 }
 
 /** Journal entries for the keys whose value differs between two snapshots of the same keys. */
@@ -239,8 +251,7 @@ export class ConfigService {
           }
           next = await settings.setDisabled(parsed.pluginId, value);
         } else {
-          const config = settings.fileConfig(parsed.pluginId);
-          setAt(config, parsed.path, value === null ? undefined : value);
+          const config = setAt(settings.fileConfig(parsed.pluginId), parsed.path, value === null ? undefined : value);
           next = await settings.update(parsed.pluginId, config);
         }
       } catch (error) {
