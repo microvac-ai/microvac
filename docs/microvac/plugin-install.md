@@ -75,6 +75,35 @@ shows "Installed" instead.
   Microvac plugin with the registry's `latest`; the Installed tab shows
   "Update available: <version>". Updating is a version change.
 
+### DSH compatibility
+
+The DSH index lists names and versions only. A background crawl reads each
+listed package's manifest at that version (`registry.npmjs.org/<name>/<version>`)
+and compares what it asks for with what Microvac provides: the services in
+`dsh.client.inject` (array, or the non-optional keys of the object form) and
+its required `@deepseek-ai/*` peers. Microvac provides `cordis`,
+`cordis-plugin-loader`, `cordis-plugin-include`, `schemastery`,
+`dsh-client-modules`, `dsh-client-ui-slots` and `dsh-client-ui-renderer`
+(`MICROVAC_PROVIDED_DSH_SERVICES`). Other peers (react…) are not compared.
+
+- The crawl starts a minute after the server, then runs every 6 hours. It
+  reads the enabled index sources of the DSH ecosystem, one request at a
+  time with a 400 ms pause (about 50 minutes for the first 7,500 packages).
+  A pass only reads the name@versions the cache lacks; a package it cannot
+  read stays unknown and is retried next pass.
+- Verdicts are kept per name@version in `marketplace-compatibility.json`
+  beside `microvac.yml` (written every 100 packages and at the end of a
+  pass; versions the index no longer lists are dropped). The index itself is
+  held once, as the catalog's compact listings.
+- Search: DSH listings carry `compatibility` (`compatible`, `incompatible`,
+  `unknown`) and, when incompatible, `missingServices`. Incompatible ones are
+  left out and counted in `hiddenIncompatible` unless
+  `?incompatible=true`. The tab shows "Compatibility unknown" or
+  "Incompatible" (with what is missing), and a "Show incompatible plugins"
+  box when some are hidden.
+- `MICROVAC_MARKETPLACE_CRAWL=off` turns the crawl off; DSH listings then
+  stay "Compatibility unknown".
+
 ## Lifecycle
 
 The detail page of a Microvac plugin (`?plugin=<entry id>`) has a "Manage"
@@ -114,6 +143,7 @@ not manage; a version change is an install and also follows
 | --- | --- | --- |
 | `PAPERCLIP_CORDIS_UI_INSTALL` | on | `false` hides the card and refuses the install routes (403, `plugin_ui_install_disabled`). |
 | `PAPERCLIP_CORDIS_INSTALL_SCRIPTS` | off | `true` lets npm run the package's install scripts. |
+| `MICROVAC_MARKETPLACE_CRAWL` | on | `off` stops the DSH compatibility crawl. |
 
 Hiding the `instance.cordis-plugins` settings page (operator-managed
 settings) also refuses installs. npm uses the registry and credentials of the
@@ -132,7 +162,8 @@ server's npm configuration.
   starts an entry.
 - `server/src/microvac/install/provenance.ts`: the `official-microvac` check.
 - `server/src/microvac/marketplace/`: sources (`sources.ts`), listings and
-  update checks (`catalog.ts`), routes.
+  update checks (`catalog.ts`), DSH compatibility crawl and cache
+  (`compatibility.ts`), routes.
 - `ui/src/microvac/settings/PluginInstallCard.tsx`,
   `ui/src/microvac/settings/PluginLifecycleCard.tsx`,
   `ui/src/microvac/settings/MarketplaceTab.tsx`,
