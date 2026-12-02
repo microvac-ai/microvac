@@ -6,6 +6,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { findServerAdapter } from "../../adapters/index.js";
 import { applyHook } from "./hooks.js";
 import { listBlockReasonIds } from "../block-reasons/registry.js";
+import { activePluginSettings } from "../settings/plugin-settings.js";
 import type { LegacyServerDeps, ShutdownSignal } from "./legacy-paperclip.js";
 import { BUILTIN_CLIENT_PLUGINS, startMicrovacServer, type MicrovacServerOptions } from "./start.js";
 import { injectKernelHtml, shellPeer, webCarrierFetch } from "./web-carrier.js";
@@ -48,6 +49,11 @@ describe("startMicrovacServer", () => {
     expect(started.id).toBe("legacy");
     expect(options.startLegacyServer).toHaveBeenCalledWith({ pluginWorkerManager: workerManager });
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-issue-defaults['"]/);
+    expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]?cordis:microvac\/push-notifications['"]?/);
+    expect(activePluginSettings()!.list().map((plugin) => [plugin.id, plugin.state])).toEqual([
+      ["issue-defaults", "running"],
+      ["push-notifications", "running"],
+    ]);
     await started.shutdown("SIGTERM");
   });
 
