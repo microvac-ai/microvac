@@ -53,12 +53,30 @@ enabled by default) fills the same slots with the Microvac Decisions page
 (`docs/microvac/decisions.md`) and gives its count. Enable one of the two in
 `microvac.yml`, not both: the one started last wins.
 
+The bundled `blocked` plugin (`packages/microvac-blocked`, enabled by default)
+fills `blocked` with the Blocked page and its count, and adds a `blocked`
+bottom bar entry the instance layout can list. Without it, `/blocked` opens the
+Inbox Blocked tab.
+
 ## Styling a client plugin
 
 The page's Tailwind build scans `packages/microvac-*/src` (`ui/src/index.css`,
 `@source`), so the bundled plugins use the host's utility classes. A plugin
 installed from elsewhere is not scanned: it uses the Microvac UI components, or
 classes the host already uses, or its own CSS.
+
+## Microvac UI tasks (since 1.2.0)
+
+For pages that act on tasks without importing upstream files:
+
+- `tasks.list(companyId, filters)`: every matching task, all pages read
+  (`status`, `blockReason` with `*` for any registered reason, `includeBlockedBy`).
+- `tasks.update(id, patch)`, `tasks.create(companyId, data)`: the board API.
+- `tasks.retry(task)`: the task page's Retry; returns whether a run started and,
+  if not, why in words.
+- `blockReasons.label(id)` / `blockReasons.description(reason)`: as the task rows.
+- `AssigneePicker`: the upstream selector (agents, Me, No assignee).
+- `icons`: the few icons the Blocked page uses.
 
 ## Microvac UI decisions (since 1.1.0)
 

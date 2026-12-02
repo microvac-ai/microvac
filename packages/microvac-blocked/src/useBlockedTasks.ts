@@ -1,0 +1,51 @@
+import { useMemo } from "react";
+import { blockReasons, tasks, useQuery } from "@microvac/ui";
+import { groupBlockedTasks, type BlockedGroup } from "./model.js";
+
+/** The list refreshes on its own every minute and when the tab regains focus. */
+const REFRESH_MS = 60_000;
+
+/** Under the upstream `issues` key, so upstream task changes refresh the page too. */
+export function blockedTasksQueryKey(companyId: string) {
+  return ["issues", companyId, "microvac-blocked"] as const;
+}
+
+export interface BlockedTasksState {
+  groups: BlockedGroup[];
+  total: number;
+  isLoading: boolean;
+  error: Error | null;
+  refetch: () => void;
+}
+
+/**
+ * Tasks with any registered block reason, plus tasks set to `blocked`
+ * without one, grouped. The page and its count both read it.
+ */
+export function useBlockedTasks(companyId: string | null): BlockedTasksState {
+  const query = useQuery({
+    queryKey: blockedTasksQueryKey(companyId ?? ""),
+    queryFn: () =>
+      Promise.all([
+        tasks.list(companyId!, { blockReason: "*", includeBlockedBy: true }),
+        tasks.list(companyId!, { status: "blocked", includeBlockedBy: true }),
+      ]),
+    enabled: Boolean(companyId),
+    refetchInterval: REFRESH_MS,
+    refetchOnWindowFocus: true,
+  });
+  const groups = useMemo(() => groupBlockedTasks(query.data ?? [], blockReasons.label), [query.data]);
+  return {
+    groups,
+    total: groups.reduce((sum, group) => sum + group.tasks.length, 0),
+    isLoading: Boolean(companyId) && query.isPending,
+    error: query.error instanceof Error ? query.error : query.error ? new Error(String(query.error)) : null,
+    refetch: () => void query.refetch(),
+  };
+}
+
+/** Navigation count of the Blocked page; `undefined` until loaded. */
+export function useBlockedCount({ companyId }: { companyId: string | null }): number | undefined {
+  const state = useBlockedTasks(companyId);
+  return state.isLoading || state.error ? undefined : state.total;
+}

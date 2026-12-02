@@ -35,6 +35,7 @@ export default defineConfig({
       "packages/microvac-bottom-bar",
       "packages/microvac-decisions-classic",
       "packages/microvac-decisions-native",
+      "packages/microvac-blocked",
       "server",
       "ui",
       "cli",
