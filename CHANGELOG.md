@@ -1,3 +1,12 @@
+# [0.1.0-rc.10](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.9...microvac-v0.1.0-rc.10) (2026-12-02)
+
+
+### Features
+
+* **ui:** give Microvac a 70s sci-fi planet icon ([bb722cd](https://github.com/microvac-ai/microvac/commit/bb722cdc6b6af46e5c00d282dd25dc7b996ccad6))
+* **ui:** recolour the constellation icon with the Baldur palette ([93d14b6](https://github.com/microvac-ai/microvac/commit/93d14b68981f97bd4a889c9ec0f58ce691b60a0c))
+* **ui:** redraw the icon as a constellation of orbiting planets ([0210531](https://github.com/microvac-ai/microvac/commit/021053113d086f103dd9d3435c2f0f7ac114c140))
+
 # [0.1.0-rc.9](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.8...microvac-v0.1.0-rc.9) (2026-12-02)
 
 
