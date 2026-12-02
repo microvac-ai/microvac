@@ -11,6 +11,9 @@ import { activePluginSettings, PluginConfigInvalidError, PluginNotFoundError, ty
 import { microvacPluginInstallRoutes, type PluginInstallRouteDeps } from "../install/routes.js";
 import { activeBuiltInPlugins, type BuiltInPlugins } from "../kernel/builtins.js";
 import { microvacMarketplaceRoutes, type MarketplaceRouteDeps } from "../marketplace/routes.js";
+import { configActor } from "../config/hooks.js";
+import { activeConfigJournal, type ConfigJournal } from "../config/journal.js";
+import { journalPluginWrite, secretsSentIn } from "../config/service.js";
 
 /** A change to a kernel plugin, as recorded in the activity log; never a config value. */
 export interface MicrovacPluginActivity {
@@ -40,6 +43,8 @@ export interface PluginSettingsRouteDeps {
   settings: () => PluginSettings | null;
   builtIns: () => Pick<BuiltInPlugins, "list"> | null;
   recordActivity: (activity: PluginSettingsActivity) => Promise<void>;
+  /** Configuration journal (ADR 0013) every save lands in. */
+  journal: () => ConfigJournal | null;
 }
 
 const updateConfigSchema = z.object({ config: z.record(z.string(), z.unknown()) }).strict();
@@ -87,6 +92,7 @@ export function microvacPluginSettingsRoutes(
 ) {
   const settingsOf = deps?.settings ?? activePluginSettings;
   const builtInsOf = deps?.builtIns ?? activeBuiltInPlugins;
+  const journalOf = deps?.journal ?? activeConfigJournal;
   const recordInCompanies = recordInEveryCompany(db);
   const recordActivity =
     deps?.recordActivity ??
@@ -95,7 +101,12 @@ export function microvacPluginSettingsRoutes(
   const router = Router();
   // Mounted first: `/microvac/plugins/install/*` must win over `/microvac/plugins/:id`.
   router.use(
-    microvacPluginInstallRoutes({ settings: settingsOf, recordActivity: deps?.installActivity ?? recordInCompanies, ...deps?.install }),
+    microvacPluginInstallRoutes({
+      settings: settingsOf,
+      recordActivity: deps?.installActivity ?? recordInCompanies,
+      journal: journalOf,
+      ...deps?.install,
+    }),
   );
   router.use(
     microvacMarketplaceRoutes({ settings: settingsOf, recordActivity: deps?.installActivity ?? recordInCompanies, ...deps?.marketplace }),
@@ -129,7 +140,8 @@ export function microvacPluginSettingsRoutes(
       });
     }
     const id = req.params.id as string;
-    const before = settings.list().find((plugin) => plugin.id === id)?.config ?? {};
+    const previous = settings.list().find((plugin) => plugin.id === id);
+    const before = previous?.config ?? {};
     const config = (req.body as z.infer<typeof updateConfigSchema>).config;
     let updated: MicrovacPluginSettings;
     try {
@@ -139,7 +151,15 @@ export function microvacPluginSettingsRoutes(
       if (error instanceof PluginConfigInvalidError) throw unprocessable(error.message, { issues: error.issues });
       throw error;
     }
-    await recordActivity({ actor: getActorInfo(req), pluginId: id, pluginName: updated.name, changedKeys: changedKeys(before, config) });
+    const actor = getActorInfo(req);
+    if (previous) {
+      await journalPluginWrite(journalOf(), previous, updated, {
+        actor: configActor(actor),
+        origin: "direct",
+        secretsSent: secretsSentIn(previous, config),
+      });
+    }
+    await recordActivity({ actor, pluginId: id, pluginName: updated.name, changedKeys: changedKeys(before, config) });
     res.json(updated);
   });
 

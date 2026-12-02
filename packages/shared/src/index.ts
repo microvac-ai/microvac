@@ -3190,3 +3190,4 @@ export * from "./microvac/block-reasons.js";
 export * from "./microvac/push.js";
 export * from "./microvac/trust.js";
 export * from "./microvac/marketplace.js";
+export * from "./microvac/config.js";

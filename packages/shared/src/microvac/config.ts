@@ -1,0 +1,116 @@
+/**
+ * Configuration catalog, config tools and configuration journal (ADR 0013).
+ * One server service lists every key an LLM may touch, reads and writes it,
+ * and journals each write with its before and after values.
+ *
+ * Key ids:
+ * - `instance.general.<field>` and `instance.experimental.<field>`: instance settings;
+ * - `plugins.<entry id>.config.<dotted path>`: a field of a `microvac.yml` plugin's config;
+ * - `plugins.<entry id>.disabled`: whether that plugin is stopped.
+ */
+
+import type { PluginConfigScalarValue } from "./plugin-settings.js";
+
+export type MicrovacConfigScope = "instance" | "plugin" | "startup";
+
+export type MicrovacConfigValueType = "boolean" | "string" | "number" | "choice" | "object" | "json";
+
+/** ADR 0014: a risky change waits for a human answer; a reversible one applies at once. */
+export type MicrovacConfigRisk = "reversible" | "risky";
+
+/** Value shown for a secret key: never its content. */
+export type MicrovacConfigSecretState = "set" | "unset";
+
+export interface MicrovacConfigKey {
+  key: string;
+  scope: MicrovacConfigScope;
+  type: MicrovacConfigValueType;
+  /** Short label (the UI's), when one exists. */
+  title: string | null;
+  /** What the key does; null when nobody wrote a description yet. */
+  description: string | null;
+  /** Allowed values of a `choice`. */
+  options?: PluginConfigScalarValue[];
+  secret: boolean;
+  /** Current value; a secret shows `set` or `unset`. */
+  value: unknown;
+  default?: unknown;
+  /** Risk class of a write to this key, decided by the server. */
+  risk: MicrovacConfigRisk;
+  /** Plugin entry id, for a plugin key. */
+  pluginId?: string;
+}
+
+export interface MicrovacConfigPluginSkill {
+  pluginId: string;
+  pluginName: string;
+  /** Markdown the plugin ships (`microvac.skill` in its `package.json`). */
+  skill: string;
+}
+
+/** `describe(query?)`: the matching keys and the skills of the plugins they belong to. */
+export interface MicrovacConfigDescription {
+  keys: MicrovacConfigKey[];
+  skills: MicrovacConfigPluginSkill[];
+}
+
+export type MicrovacConfigActorType = "user" | "agent" | "mcp" | "system";
+
+export interface MicrovacConfigActor {
+  type: MicrovacConfigActorType;
+  id: string;
+  agentId?: string | null;
+  runId?: string | null;
+}
+
+/** Whether the request came straight from the instance admin (ADR 0014). */
+export type MicrovacConfigOrigin = "direct" | "delegated";
+
+/** A numbered entry of the configuration journal. */
+export interface MicrovacConfigChange {
+  number: number;
+  key: string;
+  scope: MicrovacConfigScope;
+  /** Value before the change; null for a secret (see `secretChange`). */
+  before: unknown;
+  after: unknown;
+  /** For a secret key, what happened to it; its value is never journaled. */
+  secretChange?: "set" | "cleared";
+  actor: MicrovacConfigActor;
+  origin: MicrovacConfigOrigin;
+  confirmationId: string | null;
+  /** The change this entry undoes. */
+  undoOf: number | null;
+  /** Undo can restore `before`: false for secrets. */
+  undoable: boolean;
+  at: string;
+}
+
+/** `POST /microvac/config/read`. */
+export interface MicrovacConfigReadRequest {
+  keys: string[];
+}
+
+export interface MicrovacConfigReadResult {
+  values: Record<string, unknown>;
+  /** Requested keys the catalog does not know. */
+  unknown: string[];
+}
+
+/** `POST /microvac/config/set`. */
+export interface MicrovacConfigSetRequest {
+  key: string;
+  value: unknown;
+}
+
+/** What a write did: the journal entries it added (none when the value was already set). */
+export interface MicrovacConfigWriteResult {
+  status: "applied" | "unchanged";
+  changes: MicrovacConfigChange[];
+  key: MicrovacConfigKey;
+}
+
+/** `POST /microvac/config/undo`. */
+export interface MicrovacConfigUndoRequest {
+  change: number;
+}

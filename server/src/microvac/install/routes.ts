@@ -12,6 +12,9 @@ import { PluginInstaller, PluginInstallError } from "./installer.js";
 import { changePluginVersion, PluginLifecycleError, removePlugin } from "./lifecycle.js";
 import { nodePluginProbe, type PluginProbe } from "./probe.js";
 import { hasMicrovacProvenance, type FetchLike } from "./provenance.js";
+import { configActor } from "../config/hooks.js";
+import type { ConfigJournal } from "../config/journal.js";
+import { journalPluginWrite } from "../config/service.js";
 
 /**
  * Installs a Cordis plugin from the settings screen (ADR 0003). Instance
@@ -46,6 +49,8 @@ export interface PluginInstallRouteDeps {
   /** Reads provenance attestations from the registry. */
   fetch: FetchLike;
   recordActivity: (activity: MicrovacPluginActivity) => Promise<void>;
+  /** Configuration journal (ADR 0013): disabling and enabling land in it. */
+  journal?: () => ConfigJournal | null;
 }
 
 const specSchema = z.object({ name: z.string().min(1).max(214), version: z.string().min(1).max(64) }).strict();
@@ -156,13 +161,17 @@ export function microvacPluginInstallRoutes(deps: Pick<PluginInstallRouteDeps, "
     const id = req.params.id as string;
     const { disabled } = req.body as z.infer<typeof disabledSchema>;
     let updated: MicrovacPluginSettings;
+    let previous: MicrovacPluginSettings;
     try {
+      previous = settings.get(id);
       updated = await settings.setDisabled(id, disabled);
     } catch (error) {
       throw toHttpError(error);
     }
+    const actor = getActorInfo(req);
+    await journalPluginWrite(deps.journal?.() ?? null, previous, updated, { actor: configActor(actor), origin: "direct" });
     await recordActivity({
-      actor: getActorInfo(req),
+      actor,
       action: disabled ? "microvac.plugin.disabled" : "microvac.plugin.enabled",
       pluginId: id,
       pluginName: updated.name,
