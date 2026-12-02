@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_MICROVAC_MARKETPLACE_SOURCES, type MicrovacMarketplaceSource } from "@paperclipai/shared";
 import type { FetchLike } from "../install/provenance.js";
-import { isNewerVersion, MarketplaceCatalog, parseFormat1Index } from "./catalog.js";
+import { isNewerVersion, MARKETPLACE_RESULT_LIMIT, MarketplaceCatalog, parseFormat1Index } from "./catalog.js";
+import type { CompatibilityResult } from "./compatibility.js";
 
 const source = (id: string) => DEFAULT_MICROVAC_MARKETPLACE_SOURCES.find((entry) => entry.id === id)!;
 
@@ -67,6 +68,47 @@ describe("MarketplaceCatalog", () => {
     expect((await catalog.search([source("dsh-index")], "ANNOTATIONS")).listings.map((entry) => entry.name)).toEqual(["dsh-plan-note"]);
   });
 
+  it("marks DSH listings with their compatibility, unknown until checked, and hides the incompatible ones before the result cap", async () => {
+    const many = {
+      format: 1,
+      plugins: Array.from({ length: MARKETPLACE_RESULT_LIMIT + 5 }, (_, i) => ({
+        name: `dsh-${i}`,
+        versions: [{ version: "1.0.0", source: { type: "npm" } }],
+      })),
+    };
+    const { fetchImpl } = registry({ [source("dsh-index").url]: many });
+    const catalog = new MarketplaceCatalog({ fetch: fetchImpl });
+    const compatibility = (name: string): CompatibilityResult =>
+      Number(name.slice(4)) < MARKETPLACE_RESULT_LIMIT
+        ? { compatibility: "incompatible", missing: ["@deepseek-ai/dsh-llm"] }
+        : name === "dsh-54"
+          ? { compatibility: "unknown", missing: [] }
+          : { compatibility: "compatible", missing: [] };
+
+    const shown = await catalog.search([source("dsh-index")], "", { compatibility });
+    expect(shown.hiddenIncompatible).toBe(MARKETPLACE_RESULT_LIMIT);
+    expect(shown.listings.map((entry) => [entry.name, entry.compatibility])).toEqual([
+      ["dsh-50", "compatible"], ["dsh-51", "compatible"], ["dsh-52", "compatible"], ["dsh-53", "compatible"], ["dsh-54", "unknown"],
+    ]);
+
+    const all = await catalog.search([source("dsh-index")], "", { compatibility, includeIncompatible: true });
+    expect(all.hiddenIncompatible).toBe(0);
+    expect(all.listings).toHaveLength(MARKETPLACE_RESULT_LIMIT);
+    expect(all.listings[0]).toMatchObject({ name: "dsh-0", compatibility: "incompatible", missingServices: ["@deepseek-ai/dsh-llm"] });
+  });
+
+  it("leaves the compatibility of non-DSH listings unset, and DSH ones unknown without a crawl", async () => {
+    const { fetchImpl } = registry({
+      [source("dsh-index").url]: index,
+      "https://registry.npmjs.org/-/v1/search": { objects: [{ package: { name: "paperclip-plugin-jira", version: "1.4.0" } }] },
+    });
+    const catalog = new MarketplaceCatalog({ fetch: fetchImpl });
+    const { listings } = await catalog.search([source("dsh-index"), source("npm-paperclip-plugin")], "");
+    expect(listings.map((entry) => [entry.name, entry.compatibility])).toEqual([
+      ["dsh-plan-note", "unknown"], ["@deepseek-ai/dsh-theme", "unknown"], ["paperclip-plugin-jira", undefined],
+    ]);
+  });
+
   it("fetches an index once per TTL and retries after a failure", async () => {
     let now = 0;
     const url = source("dsh-index").url;
@@ -108,7 +150,7 @@ describe("MarketplaceCatalog", () => {
     const { fetchImpl, calls } = registry({});
     const catalog = new MarketplaceCatalog({ fetch: fetchImpl });
     const disabled: MicrovacMarketplaceSource = { ...source("npm-microvac-plugin"), enabled: false };
-    expect(await catalog.search([disabled, source("paperclip-catalog")], "")).toEqual({ listings: [], errors: [] });
+    expect(await catalog.search([disabled, source("paperclip-catalog")], "")).toEqual({ listings: [], errors: [], hiddenIncompatible: 0 });
     expect(calls).toEqual([]);
   });
 

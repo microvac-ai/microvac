@@ -59,12 +59,25 @@ export interface MicrovacMarketplaceListing {
   category: string | null;
   /** Paperclip catalog: the bundled path to install from. */
   localPath?: string;
+  /** DSH listings only: whether Microvac provides what the package asks for. */
+  compatibility?: MicrovacCompatibility;
+  /** Incompatible DSH listings: the client injections and `@deepseek-ai/*` peers Microvac lacks. */
+  missingServices?: string[];
 }
+
+/**
+ * Compatibility of a DSH package (ADR 0011): `unknown` until the background
+ * crawl has read the package's manifest at that version.
+ */
+export const MICROVAC_COMPATIBILITIES = ["compatible", "incompatible", "unknown"] as const;
+export type MicrovacCompatibility = (typeof MICROVAC_COMPATIBILITIES)[number];
 
 export interface MicrovacMarketplaceSearch {
   listings: MicrovacMarketplaceListing[];
   /** Sources that could not be read, and why; the others still answer. */
   errors: { sourceId: string; message: string }[];
+  /** Matching DSH listings left out as incompatible (none when the search asked for them). */
+  hiddenIncompatible: number;
 }
 
 /** `GET /microvac/marketplace/updates`: newer registry versions of the installed npm Microvac plugins, by entry id. */

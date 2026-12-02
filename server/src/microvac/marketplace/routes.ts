@@ -5,22 +5,22 @@ import { forbidden, HttpError } from "../../errors.js";
 import { validate } from "../../middleware/validate.js";
 import { assertInstanceAdmin, getActorInfo } from "../../routes/authz.js";
 import { getHiddenSettings } from "../../services/settings-visibility.js";
-import type { FetchLike } from "../install/provenance.js";
 import { activePluginSettings, type PluginSettings } from "../settings/plugin-settings.js";
 import type { MicrovacPluginActivity } from "../settings/routes.js";
-import { isNewerVersion, MarketplaceCatalog } from "./catalog.js";
+import { isNewerVersion, sharedMarketplaceCatalog, type MarketplaceCatalog } from "./catalog.js";
+import { activeCompatibility, type CompatibilityCache } from "./compatibility.js";
 import { MARKETPLACE_ENTRY_NAME, marketplaceSourcesSchema, readMarketplaceSources, saveMarketplaceSources } from "./sources.js";
 
 export interface MarketplaceRouteDeps {
   settings: () => PluginSettings | null;
   catalog: Pick<MarketplaceCatalog, "search" | "latestVersion">;
+  /** Verdicts of the compatibility crawl; null when the server does not crawl. */
+  compatibility: () => Pick<CompatibilityCache, "get"> | null;
   recordActivity: (activity: MicrovacPluginActivity) => Promise<void>;
 }
 
-const searchSchema = z.object({ q: z.string().max(100).optional() });
+const searchSchema = z.object({ q: z.string().max(100).optional(), incompatible: z.enum(["true", "false"]).optional() });
 const sourcesBodySchema = z.object({ sources: marketplaceSourcesSchema }).strict();
-
-let sharedCatalog: MarketplaceCatalog | null = null;
 
 /**
  * Settings > Plugins > Marketplace (ADR 0011). Instance admins only, like the
@@ -29,8 +29,8 @@ let sharedCatalog: MarketplaceCatalog | null = null;
  */
 export function microvacMarketplaceRoutes(deps: Pick<MarketplaceRouteDeps, "recordActivity"> & Partial<MarketplaceRouteDeps>) {
   const settingsOf = deps.settings ?? activePluginSettings;
-  const fetchImpl: FetchLike = (url, init) => fetch(url, init);
-  const catalogOf = () => deps.catalog ?? (sharedCatalog ??= new MarketplaceCatalog({ fetch: fetchImpl }));
+  const catalogOf = () => deps.catalog ?? sharedMarketplaceCatalog();
+  const compatibilityOf = deps.compatibility ?? activeCompatibility;
   const router = Router();
 
   const admin = (req: Request) => {
@@ -64,8 +64,14 @@ export function microvacMarketplaceRoutes(deps: Pick<MarketplaceRouteDeps, "reco
   router.get("/microvac/marketplace", async (req, res) => {
     const settings = admin(req);
     const parsed = searchSchema.safeParse(req.query);
-    if (!parsed.success) throw new HttpError(400, "q must be at most 100 characters");
-    res.json(await catalogOf().search(readMarketplaceSources(settings), parsed.data.q ?? ""));
+    if (!parsed.success) throw new HttpError(400, "q must be at most 100 characters; incompatible is true or false");
+    const verdicts = compatibilityOf();
+    res.json(
+      await catalogOf().search(readMarketplaceSources(settings), parsed.data.q ?? "", {
+        compatibility: verdicts ? (name, version) => verdicts.get(name, version) : undefined,
+        includeIncompatible: parsed.data.incompatible === "true",
+      }),
+    );
   });
 
   /** Newer registry versions of the npm-installed Microvac plugins, for the "Update available" badge. */

@@ -4,7 +4,7 @@ import { Context } from "@deepseek-ai/cordis";
 import Include from "@deepseek-ai/cordis-plugin-include";
 import Loader from "@deepseek-ai/cordis-plugin-loader";
 import type { PluginWorkerManager } from "../../services/plugin-worker-manager.js";
-import { mountPluginSettings } from "../settings/plugin-settings.js";
+import { activePluginSettings, mountPluginSettings } from "../settings/plugin-settings.js";
 import * as hermesAdapterPlugin from "@paperclipai/hermes-paperclip-adapter/cordis";
 import { AdapterHost } from "./adapters.js";
 import { BuiltInPlugins, CLIENT_BUILT_IN_DESCRIPTIONS, KERNEL_BUILT_INS, mountBuiltInPlugins } from "./builtins.js";
@@ -13,7 +13,8 @@ import { BlockReasonRegistry } from "../block-reasons/registry.js";
 import { PUSH_PLUGIN_NAME, pushNotificationsPlugin } from "../push/notifier.js";
 import { PUSH_STORE_FILENAME } from "../push/store.js";
 import { MICROVAC_MARKETPLACE_PLUGIN_NAME } from "@paperclipai/shared";
-import { marketplacePlugin } from "../marketplace/sources.js";
+import { mountMarketplaceCompatibility } from "../marketplace/compatibility.js";
+import { marketplacePlugin, readMarketplaceSources } from "../marketplace/sources.js";
 import { resolveBundledPlugins } from "./bundled-plugins.js";
 import { HookRegistry } from "./hooks.js";
 import { WebCarrier } from "./web-carrier.js";
@@ -94,6 +95,11 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
   try {
     root.effect(resolveBundledPlugins, "microvac/bundled-plugins");
     root.effect(() => mountBuiltInPlugins(builtIns), "microvac/built-in-plugins");
+    // Background crawl of the DSH index for Settings > Plugins > Marketplace (ADR 0011).
+    root.effect(
+      () => mountMarketplaceCompatibility(path.dirname(options.configPath), () => readMarketplaceSources(activePluginSettings())),
+      "microvac/marketplace-compatibility",
+    );
     root.plugin(HookRegistry);
     root.plugin(WebCarrier);
     root.plugin(AdapterHost);
