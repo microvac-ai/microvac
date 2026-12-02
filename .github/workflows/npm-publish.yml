@@ -1,0 +1,35 @@
+name: npm-publish
+# Re-runs the npm publication of an existing release (ADR 0012), e.g. after a
+# failed publish step or a token rotation. Versions already on the registry are
+# skipped. Regular publication happens in quality-release.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version (tag microvac-v<version>)
+        required: true
+      branch:
+        description: Release branch deciding the dist-tag (rc = beta, main = latest)
+        required: true
+        type: choice
+        options: [rc, main]
+permissions: {contents: read, id-token: write}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {ref: "microvac-v${{ inputs.version }}"}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: {node-version: 24, registry-url: "https://registry.npmjs.org"}
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Publish
+        run: node scripts/microvac/publish-npm.mjs "$VERSION" "$BRANCH"
+        env:
+          VERSION: ${{ inputs.version }}
+          BRANCH: ${{ inputs.branch }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
