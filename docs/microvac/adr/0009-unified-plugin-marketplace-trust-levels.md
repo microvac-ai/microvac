@@ -24,5 +24,5 @@ ADR 0003 required a detailed review (exact version, integrity, install scripts) 
 
 - A stolen admin session can install community code in two clicks; ADR 0003 asked for a longer review. The trust level and the checkbox are the remaining guard.
 - Isolated plugins and adapters go through upstream install routes, which take a version but no integrity: their integrity is not pinned between popup and install.
-- The DSH crawl costs about 7,500 registry requests on first start, then a few per refresh, on a server capped at 768 MB of heap.
+- The DSH crawl costs about 7,500 registry requests on first start, then a few per refresh, on a server capped at 1 GB of heap (current deployment).
 - Most DSH plugins stay hidden as incompatible; running them belongs to a future DSH adapter (agents running inside DSH), out of scope here.
