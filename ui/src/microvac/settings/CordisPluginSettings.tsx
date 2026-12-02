@@ -13,6 +13,7 @@ import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { MicrovacSlotHost } from "../kernel/paperclip-slots";
 import { PluginConfigForm } from "./PluginConfigForm";
+import { PluginInstallCard } from "./PluginInstallCard";
 
 /**
  * Settings screen of the Cordis plugins listed in `microvac.yml`: a form per
@@ -148,6 +149,7 @@ export function CordisPluginSettings() {
           Configure the plugins listed in microvac.yml. Saved changes apply without a restart.
         </p>
       </div>
+      <PluginInstallCard />
       {pluginsQuery.error ? (
         <QueryErrorState
           size="page"
@@ -158,7 +160,7 @@ export function CordisPluginSettings() {
         />
       ) : pluginsQuery.data ? (
         pluginsQuery.data.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No plugin is listed in microvac.yml. Add an entry to the file to configure it here.</p>
+          <p className="text-sm text-muted-foreground">No plugin is listed in microvac.yml. Install one above or add an entry to the file.</p>
         ) : (
           <div className="space-y-6">
             {pluginsQuery.data.map((plugin) => <PluginSettingsCard key={plugin.id} plugin={plugin} />)}
