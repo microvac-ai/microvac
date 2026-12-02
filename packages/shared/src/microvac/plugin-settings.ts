@@ -131,6 +131,11 @@ export interface MicrovacPluginInstallPreview {
   installScriptsBlocked: boolean;
   /** True when `microvac.yml` already lists the package. */
   alreadyListed: boolean;
+  /**
+   * Trust level the install popup states (ADR 0011): from the scope, the
+   * npm provenance for `@microvac`, and the keywords; custom otherwise.
+   */
+  trustLevel: MicrovacTrustLevel;
 }
 
 /** `GET /microvac/plugins/install/policy`. */

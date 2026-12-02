@@ -23,7 +23,7 @@ function fakes(plugins: MicrovacPluginSettings[], installed: Record<string, stri
   const installer = {
     install: vi.fn(async (name: string, version: string) => {
       installed[name] = version;
-      return { name, version, description: null, integrity: "sha512-new", installScripts: [] };
+      return { name, version, description: null, integrity: "sha512-new", installScripts: [], ecosystem: "custom", attestationsUrl: null };
     }),
     restore: vi.fn(async (name: string, version: string) => {
       installed[name] = version;

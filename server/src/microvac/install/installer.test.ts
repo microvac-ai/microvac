@@ -47,8 +47,18 @@ describe("PluginInstaller", () => {
     const installer = new PluginInstaller({ dir: await tempDir(), run: npm.run });
     expect(await installer.inspect("@acme/cordis-ci", "1.2.3")).toEqual({
       name: "@acme/cordis-ci", version: "1.2.3", description: "CI block reason", integrity, installScripts: ["postinstall"],
+      ecosystem: "custom", attestationsUrl: null,
     });
     expect(npm.calls[0].slice(0, 2)).toEqual(["view", "@acme/cordis-ci@1.2.3"]);
+  });
+
+  it("reads the ecosystem from keywords and the provenance attestations URL", async () => {
+    const attestations = "https://registry.npmjs.org/-/npm/v1/attestations/@acme/cordis-ci@1.2.3";
+    const installer = new PluginInstaller({
+      dir: await tempDir(),
+      run: fakeNpm({ ...published, keywords: ["cordis", "microvac-plugin"], "dist.attestations": { url: attestations } }).run,
+    });
+    expect(await installer.inspect("@acme/cordis-ci", "1.2.3")).toMatchObject({ ecosystem: "microvac", attestationsUrl: attestations });
   });
 
   it("reports an unpublished version", async () => {
