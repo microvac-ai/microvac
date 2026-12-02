@@ -4,6 +4,8 @@
  * renders that tree and writes the edited config back.
  */
 
+import type { MicrovacTrustLevel } from "./trust.js";
+
 interface PluginConfigNodeBase {
   description?: string;
   /** Value the plugin uses when the field is left unset. */
@@ -31,11 +33,30 @@ export type PluginConfigNode =
 
 export type MicrovacPluginState = "running" | "starting" | "failed" | "stopped";
 
+/**
+ * Where an entry's code comes from: `builtin` is a `cordis:` module of the
+ * kernel, `bundled` a package shipped with the server, `npm` a package
+ * installed next to `microvac.yml`.
+ */
+export type MicrovacPluginSource = "builtin" | "bundled" | "npm";
+
 export interface MicrovacPluginSettings {
   /** Entry id in `microvac.yml`. */
   id: string;
   /** Module the entry loads (npm package name, or `cordis:<builtin>`). */
   name: string;
+  /** Readable name derived from the package name. */
+  displayName: string;
+  /** `description` of the package, or of the kernel built-in. */
+  description: string | null;
+  /** Installed version; null when the package cannot be found. */
+  version: string | null;
+  source: MicrovacPluginSource;
+  trustLevel: MicrovacTrustLevel;
+  /** Registry integrity of the installed package (`npm` source only). */
+  integrity: string | null;
+  /** Why the plugin failed to start, when it did. */
+  lastError: string | null;
   disabled: boolean;
   state: MicrovacPluginState;
   /** Form tree of the plugin's config; null when the plugin is not running or declares no describable schema. */
@@ -44,6 +65,21 @@ export interface MicrovacPluginSettings {
   config: Record<string, unknown>;
   /** Dotted paths of the secret fields that hold a value. */
   secretsSet: string[];
+}
+
+/**
+ * A plugin the kernel always runs, outside `microvac.yml`
+ * (`GET /microvac/plugins/builtins`). Read-only in the UI.
+ */
+export interface MicrovacBuiltInPlugin {
+  id: string;
+  /** Package or module name. */
+  name: string;
+  displayName: string;
+  description: string;
+  version: string | null;
+  state: MicrovacPluginState;
+  trustLevel: "internal";
 }
 
 export interface UpdateMicrovacPluginConfig {

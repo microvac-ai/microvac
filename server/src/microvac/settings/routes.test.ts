@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import type { MicrovacPluginSettings } from "@paperclipai/shared";
+import type { MicrovacBuiltInPlugin, MicrovacPluginSettings } from "@paperclipai/shared";
 import { errorHandler } from "../../middleware/index.js";
 import { PluginConfigInvalidError, PluginNotFoundError, type PluginSettings } from "./plugin-settings.js";
 import { microvacPluginSettingsRoutes, type PluginSettingsActivity } from "./routes.js";
@@ -9,6 +9,13 @@ import { microvacPluginSettingsRoutes, type PluginSettingsActivity } from "./rou
 const greeter: MicrovacPluginSettings = {
   id: "greeter",
   name: "cordis:test/greeter",
+  displayName: "Greeter",
+  description: null,
+  version: null,
+  source: "builtin",
+  trustLevel: "internal",
+  integrity: null,
+  lastError: null,
   disabled: false,
   state: "running",
   schema: { type: "object", fields: [{ key: "greeting", node: { type: "string" } }] },
@@ -20,7 +27,7 @@ const admin = { type: "board", userId: "admin", source: "session", isInstanceAdm
 const member = { type: "board", userId: "member", source: "session", isInstanceAdmin: false };
 const agent = { type: "agent", agentId: "a1", companyId: "c1" };
 
-function createApp(actor: unknown, settings: Partial<PluginSettings> | null) {
+function createApp(actor: unknown, settings: Partial<PluginSettings> | null, builtIns: MicrovacBuiltInPlugin[] | null = []) {
   const recordActivity = vi.fn<(activity: PluginSettingsActivity) => Promise<void>>(async () => {});
   const app = express();
   app.use(express.json());
@@ -28,7 +35,11 @@ function createApp(actor: unknown, settings: Partial<PluginSettings> | null) {
     req.actor = actor as never;
     next();
   });
-  app.use("/api", microvacPluginSettingsRoutes({} as never, { settings: () => settings as PluginSettings | null, recordActivity }));
+  app.use("/api", microvacPluginSettingsRoutes({} as never, {
+      settings: () => settings as PluginSettings | null,
+      builtIns: () => (builtIns ? { list: () => builtIns } : null),
+      recordActivity,
+    }));
   app.use(errorHandler);
   return { app, recordActivity };
 }
@@ -103,7 +114,26 @@ describe("microvac plugin settings routes", () => {
   });
 
   it("answers 503 while no kernel runs", async () => {
-    const { app } = createApp(admin, null);
+    const { app } = createApp(admin, null, null);
     expect((await request(app).get("/api/microvac/plugins")).status).toBe(503);
+    expect((await request(app).get("/api/microvac/plugins/builtins")).status).toBe(503);
+  });
+
+  it("lists the built-in plugins for an instance admin only", async () => {
+    const paperclip: MicrovacBuiltInPlugin = {
+      id: "paperclip-server",
+      name: "@paperclipai/server",
+      displayName: "Paperclip server",
+      description: "The upstream control plane.",
+      version: "0.3.1",
+      state: "running",
+      trustLevel: "internal",
+    };
+    const { app } = createApp(admin, { list: () => [] }, [paperclip]);
+    const response = await request(app).get("/api/microvac/plugins/builtins");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([paperclip]);
+    const refused = createApp(member, { list: () => [] }, [paperclip]);
+    expect((await request(refused.app).get("/api/microvac/plugins/builtins")).status).toBeGreaterThanOrEqual(401);
   });
 });

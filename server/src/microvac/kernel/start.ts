@@ -7,6 +7,7 @@ import type { PluginWorkerManager } from "../../services/plugin-worker-manager.j
 import { mountPluginSettings } from "../settings/plugin-settings.js";
 import * as hermesAdapterPlugin from "@paperclipai/hermes-paperclip-adapter/cordis";
 import { AdapterHost } from "./adapters.js";
+import { BuiltInPlugins, CLIENT_BUILT_IN_DESCRIPTIONS, KERNEL_BUILT_INS, mountBuiltInPlugins } from "./builtins.js";
 import * as defaultBlockReasons from "../block-reasons/defaults.js";
 import { BlockReasonRegistry } from "../block-reasons/registry.js";
 import { PUSH_PLUGIN_NAME, pushNotificationsPlugin } from "../push/notifier.js";
@@ -83,23 +84,29 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
   // Built-in plugins are applied without awaiting in between, so the legacy
   // server starts right away; microvac.yml loads alongside it.
   let configLoaded: Promise<unknown>;
+  // Listed read-only in Settings > Plugins (ADR 0011).
+  const builtIns = new BuiltInPlugins();
   try {
     root.effect(resolveBundledPlugins, "microvac/bundled-plugins");
+    root.effect(() => mountBuiltInPlugins(builtIns), "microvac/built-in-plugins");
     root.plugin(HookRegistry);
     root.plugin(WebCarrier);
     root.plugin(AdapterHost);
     // The first plugin extracted from upstream: applied before the legacy
     // server so its adapters are registered before any run starts.
-    root.plugin(hermesAdapterPlugin);
-    root.plugin(BlockReasonRegistry);
+    builtIns.add(KERNEL_BUILT_INS.hermes, root.plugin(hermesAdapterPlugin));
+    builtIns.add(KERNEL_BUILT_INS.blockReasons, root.plugin(BlockReasonRegistry));
     root.plugin(defaultBlockReasons);
-    root.plugin(isolatedPluginHostPlugin(options.createPluginWorkerManager));
-    root.plugin(
-      legacyPaperclipPlugin<T>({
-        start: options.startLegacyServer,
-        settle: (result) => settle(result),
-        signal: () => shutdownSignal,
-      }),
+    builtIns.add(KERNEL_BUILT_INS.isolatedHost, root.plugin(isolatedPluginHostPlugin(options.createPluginWorkerManager)));
+    builtIns.add(
+      KERNEL_BUILT_INS.paperclip,
+      root.plugin(
+        legacyPaperclipPlugin<T>({
+          start: options.startLegacyServer,
+          settle: (result) => settle(result),
+          signal: () => shutdownSignal,
+        }),
+      ),
     );
     configLoaded = (async () => {
       await root.plugin(Loader, { baseUrl: SERVER_PACKAGE_URL });
@@ -107,7 +114,16 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
         path.join(path.dirname(options.configPath), PUSH_STORE_FILENAME),
       );
       Object.assign(root.loader.builtins, options.builtins);
-      for (const name of BUILTIN_CLIENT_PLUGINS) await root.loader.create({ name });
+      for (const name of BUILTIN_CLIENT_PLUGINS) {
+        const id = await root.loader.create({ name });
+        builtIns.add({ id: name.split("/").at(-1)!, name, description: CLIENT_BUILT_IN_DESCRIPTIONS[name] ?? "" }, () => {
+          try {
+            return root.loader.resolve(id).fiber;
+          } catch {
+            return undefined;
+          }
+        });
+      }
       // microvac.yml is mounted as a loader entry, so its entries belong to the
       // loader's tree: dsh-client-modules only serves the client faces of, and
       // syncs the config of, the entries it reaches through `loader.entries()`.

@@ -1,10 +1,18 @@
-import { watch, type FSWatcher } from "node:fs";
+import { readFileSync, watch, type FSWatcher } from "node:fs";
 import path from "node:path";
 import { ValidationError, type Fiber } from "@deepseek-ai/cordis";
 import type { Entry } from "@deepseek-ai/cordis-plugin-loader";
 import type { Include } from "@deepseek-ai/cordis-plugin-include";
-import type { MicrovacPluginSettings, MicrovacPluginState } from "@paperclipai/shared";
+import {
+  classifyTrust,
+  ecosystemFromPackage,
+  pluginDisplayName,
+  type MicrovacPluginSettings,
+  type MicrovacPluginSource,
+} from "@paperclipai/shared";
 import { logger } from "../../middleware/logger.js";
+import { BUNDLED_PLUGINS } from "../kernel/bundled-plugins.js";
+import { BUILT_IN_MODULE_DESCRIPTIONS, fiberError, fiberState, serverPackageJson } from "../kernel/builtins.js";
 import { describeConfigSchema, mergeSecrets, redactSecrets } from "./config-form.js";
 
 /**
@@ -34,20 +42,40 @@ export class PluginConfigInvalidError extends Error {
 /** The include tree's members the settings rely on. */
 type ConfigTree = Pick<Include, "store" | "create" | "update" | "flush" | "refresh" | "filename">;
 
-/** `FiberState` is a const enum, so its values are spelled out here: PENDING, LOADING, ACTIVE, FAILED. */
-function stateOf(entry: Entry): MicrovacPluginState {
-  if (entry.disabled) return "stopped";
-  switch (entry.fiber?.state as number | undefined) {
-    case 0:
-    case 1:
-      return "starting";
-    case 2:
-      return "running";
-    case 3:
-      return "failed";
-    default:
-      return "stopped";
+function readJson(file: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(readFileSync(file, "utf8"));
+    return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+  } catch {
+    return null;
   }
+}
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+/** What `microvac.yml`'s directory knows about the package an entry loads. */
+interface PackageFacts {
+  source: MicrovacPluginSource;
+  pkg: Record<string, unknown> | null;
+  integrity: string | null;
+}
+
+/**
+ * Package facts of an entry. A package installed next to `microvac.yml` wins
+ * over the copy the server ships, as the loader resolves it first.
+ */
+function packageFacts(dir: string, name: string): PackageFacts {
+  if (name.startsWith("cordis:")) return { source: "builtin", pkg: null, integrity: null };
+  const installed = readJson(path.join(dir, "node_modules", ...name.split("/"), "package.json"));
+  if (installed) {
+    const lock = readJson(path.join(dir, "package-lock.json"));
+    const locked = (lock?.packages as Record<string, { integrity?: unknown }> | undefined)?.[`node_modules/${name}`];
+    return { source: "npm", pkg: installed, integrity: text(locked?.integrity) };
+  }
+  if (BUNDLED_PLUGINS.includes(name)) return { source: "bundled", pkg: serverPackageJson(name), integrity: null };
+  return { source: "npm", pkg: null, integrity: null };
 }
 
 function schemaOf(entry: Entry): unknown {
@@ -71,11 +99,21 @@ export class PluginSettings {
   private describe(entry: Entry): MicrovacPluginSettings {
     const schema = describeConfigSchema(schemaOf(entry));
     const { config, secretsSet } = redactSecrets(schema, entry.options.config);
+    const name = entry.options.name;
+    const { source, pkg, integrity } = packageFacts(path.dirname(this.tree.filename), name);
+    const internal = source !== "npm";
     return {
       id: entry.options.id,
-      name: entry.options.name,
+      name,
+      displayName: pluginDisplayName(name),
+      description: source === "builtin" ? (BUILT_IN_MODULE_DESCRIPTIONS[name.slice("cordis:".length)] ?? null) : text(pkg?.description),
+      version: text(pkg?.version),
+      source,
+      trustLevel: classifyTrust({ packageName: name, ecosystem: ecosystemFromPackage(pkg ?? {}), internal }),
+      integrity,
+      lastError: fiberError(entry.fiber as Fiber | undefined),
       disabled: entry.disabled,
-      state: stateOf(entry),
+      state: fiberState(entry.fiber as Fiber | undefined, entry.disabled),
       schema,
       config,
       secretsSet,
