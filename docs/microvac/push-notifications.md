@@ -18,7 +18,7 @@ Config (editable on the Cordis plugins settings page):
 | --- | --- | --- |
 | `reasons` | `awaiting_human_answer` | Comma-separated block reason ids that notify. Any id a plugin registers works (`agent_failed`, `blocked_by_child`, ...). |
 | `subject` | empty | VAPID contact (`mailto:` or `https:`). Empty uses the origin of `PAPERCLIP_PUBLIC_URL` when it is HTTPS. |
-| `sweepSeconds` | `60` | Seconds between two safety-net sweeps. |
+| `sweepSeconds` | `0` | Seconds between two extra sweeps on a timer; `0` keeps an idle server quiet. |
 
 ## How a notification is decided
 
@@ -30,8 +30,10 @@ back notifies again. The first sweep after start only records what is there,
 so a restart does not replay old questions.
 
 A sweep runs one second after a company live event (`activity.logged`,
-`heartbeat.run.status`), and every `sweepSeconds` for everything else. Sweeps
-of one company never overlap.
+`heartbeat.run.status`), and every `sweepSeconds` when set. Sweeps of one
+company never overlap. While no browser is subscribed a sweep touches no
+database: an idle server stays quiet. The first subscription sweeps every
+company to record where it starts.
 
 Recipients are the company's active user members (`company_memberships`) that
 subscribed a browser. The payload is `{ title, body, url, tag }`: the issue

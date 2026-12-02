@@ -62,6 +62,21 @@ function setup(options: { reasons?: string[]; recipients?: string[] } = {}) {
 }
 
 describe("push notifier", () => {
+  it("touches nothing while nobody is subscribed, then starts from what is there", async () => {
+    const { notifier, setReasons, sent, pushStore, registry } = setup();
+    setReasons("old", [reason("awaiting_human_answer")]);
+    await notifier.sweep();
+    await notifier.sweepCompany("c1");
+    expect(registry.candidates).not.toHaveBeenCalled();
+
+    await pushStore.subscribe("u1", { endpoint: "https://push.example.net/a", keys });
+    await notifier.sweep();
+    expect(sent).toEqual([]);
+    setReasons("new", [reason("awaiting_human_answer")]);
+    await notifier.sweepCompany("c1");
+    expect(sent).toHaveLength(1);
+  });
+
   it("records what is there on the first sweep, then notifies only issues entering a configured reason", async () => {
     const { notifier, setReasons, sent, pushStore } = setup();
     await pushStore.subscribe("u1", { endpoint: "https://push.example.net/a", keys });

@@ -73,7 +73,10 @@ export function microvacPushRoutes(db: Db, deps: { notifier?: () => PushNotifier
 
   router.post("/microvac/push/subscriptions", validate(subscriptionSchema), async (req, res) => {
     const userId = boardUserId(req);
-    await running().store.subscribe(userId, req.body as z.infer<typeof subscriptionSchema>);
+    const notifier = running();
+    await notifier.store.subscribe(userId, req.body as z.infer<typeof subscriptionSchema>);
+    // Companies not watched while nobody was subscribed start from what they have now.
+    void notifier.sweep();
     res.status(201).json({ subscribed: true });
   });
 

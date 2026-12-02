@@ -46,7 +46,10 @@ export const Config: z<PushNotificationsConfig> = z.object({
     .string()
     .default("")
     .description("VAPID contact sent to push services: a mailto: or https: URL. Empty uses PAPERCLIP_PUBLIC_URL."),
-  sweepSeconds: z.natural().min(5).default(60).description("Seconds between two safety-net sweeps."),
+  sweepSeconds: z
+    .natural()
+    .default(0)
+    .description("Seconds between two sweeps on top of the ones live events trigger; 0 (default) keeps an idle server quiet."),
 });
 
 /** What the browser shows; `ui/public/sw.js` reads it. */
@@ -176,7 +179,12 @@ export class PushNotifier {
     return this.deps.config.reasons;
   }
 
+  /** Sweeps every company. Without any subscription it forgets what it saw and touches no database. */
   async sweep(): Promise<void> {
+    if ((await this.deps.store.subscriberIds()).size === 0) {
+      this.seen.clear();
+      return;
+    }
     for (const companyId of await this.source.companyIds()) await this.sweepCompany(companyId);
   }
 
@@ -194,6 +202,10 @@ export class PushNotifier {
   }
 
   private async sweepOnce(companyId: string): Promise<void> {
+    if ((await this.deps.store.subscriberIds()).size === 0) {
+      this.seen.delete(companyId);
+      return;
+    }
     const request = { db: this.deps.db, companyId };
     const current = new Set<string>();
     for (const reasonId of this.reasons) {
@@ -266,8 +278,8 @@ export function pushNotificationsPlugin(storeFile: string) {
           });
           activeNotifier = notifier;
           void notifier.sweep();
-          const timer = setInterval(() => void notifier.sweep(), config.sweepSeconds * 1000);
-          timer.unref?.();
+          const timer = config.sweepSeconds > 0 ? setInterval(() => void notifier.sweep(), config.sweepSeconds * 1000) : undefined;
+          timer?.unref?.();
           const pending = new Map<string, NodeJS.Timeout>();
           const unsubscribe = subscribeAllCompanyLiveEvents((event) => {
             if (event.type !== "activity.logged" && event.type !== "heartbeat.run.status") return;
