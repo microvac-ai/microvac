@@ -94,7 +94,10 @@ describe("plugin settings", () => {
     expect(added.id).toMatch(/^[0-9a-f]{8}$/);
     expect(applied).toEqual([{ greeting: "hello", tone: "dry" }]);
     expect(activePluginSettings()!.list().map((plugin) => plugin.id)).toEqual(["issue-defaults", added.id]);
-    expect(readFileSync(configPath, "utf8")).toContain(`- id: ${added.id}\n  name: cordis:test/greeter`);
+    // An all-digit id such as 1e797171 reads as a number in YAML, so the writer quotes it.
+    const file = readFileSync(configPath, "utf8");
+    const entries = [`- id: ${added.id}\n  name: cordis:test/greeter`, `- id: '${added.id}'\n  name: cordis:test/greeter`];
+    expect(entries.some((entry) => file.includes(entry))).toBe(true);
     expect(activePluginSettings()!.filename).toBe(configPath);
   });
 
