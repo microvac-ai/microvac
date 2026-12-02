@@ -23,7 +23,7 @@ UI text stays in English; card content is what agents write (French here).
 - **One list** of everything the user may answer: addressed to them, unassigned, or addressed to the company. Each card carries a "for you" or "anyone" marker. No tabs; a "Decision history" link stays.
 - **Grouping** chosen on the page: project (default; project colour and icon, cards without a project last), type, agent, none. V1 remembers the last choice in the browser; instance and user defaults come later.
 - **Sort**: oldest first by default, toggle remembered.
-- **Answer-first card**: title, question, recommended option highlighted, answer controls visible without scrolling on a 400 px phone; the agent's full context folded below ("Show context"). Link to the issue.
+- **Answer-first card**: title, question, recommended option highlighted, answer controls visible without scrolling on a 400 px phone; the agent's full context folded below ("Show context"). A question (ask, prompt, or a context panel without answer controls) longer than four lines folds with "Show more" / "Show less", so the controls follow it. Link to the issue.
 - **Triage**: only Snooze (3 h, tomorrow 9:00, Monday 9:00, one week), in the card's "…" menu; snoozed cards sit in a collapsed section at the end with "Wake up". Same data as upstream decision triage.
 - **Answer session**: answering sends at once (no undo, no delay), folds the card and opens the next one in place; a counter shows what is left; an empty state when none are left.
 - **Keyboard (desktop)**: 1–9 pick an option, Enter sends, J/K next/previous card, S opens Snooze, ? shows the help. Hints are visible on the controls (kbd labels) and in a help panel; shortcuts are off while a text field has focus and hidden on touch devices.
@@ -32,6 +32,7 @@ UI text stays in English; card content is what agents write (French here).
 
 ## Blocked page
 
+- Listed in the sidebar under Decisions with its count (the page plugin gives the entry, ADR 0009), and offered to the bottom bar layout as `blocked` (not in the default).
 - Groups: one per block reason (`agent_failed`, `blocked_by_child`, plugin-registered reasons), plus "Status: blocked" for tasks set to `blocked` without a computed reason. Each task shows its detail ("blocked by MON-965") and links to its issue.
 - Actions per task: Retry run (`POST /issues/:id/retry`), Reassign (assignee picker), Unblock (status `blocked` → `todo`), and "Report to agent", which creates a subtask assigned to the agent set in the plugin config (`reportToAgentId`; the action is hidden when unset).
 
