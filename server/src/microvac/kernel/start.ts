@@ -17,6 +17,8 @@ import { mountMarketplaceCompatibility } from "../marketplace/compatibility.js";
 import { marketplacePlugin, readMarketplaceSources } from "../marketplace/sources.js";
 import { resolveBundledPlugins } from "./bundled-plugins.js";
 import { HookRegistry } from "./hooks.js";
+import { CONFIG_JOURNAL_FILENAME } from "../config/journal.js";
+import { configJournalPlugin } from "../config/hooks.js";
 import { WebCarrier } from "./web-carrier.js";
 import { isolatedPluginHostPlugin } from "./isolated-plugin-host.js";
 import {
@@ -102,6 +104,7 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     );
     root.plugin(HookRegistry);
     root.plugin(WebCarrier);
+    root.plugin(configJournalPlugin(path.join(path.dirname(options.configPath), CONFIG_JOURNAL_FILENAME)));
     root.plugin(AdapterHost);
     // The first plugin extracted from upstream: applied before the legacy
     // server so its adapters are registered before any run starts.

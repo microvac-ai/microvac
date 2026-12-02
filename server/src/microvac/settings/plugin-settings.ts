@@ -180,6 +180,12 @@ export class PluginSettings {
     return config && typeof config === "object" ? (config as Record<string, unknown>) : {};
   }
 
+  /** A copy of the config `microvac.yml` holds for the plugin, secrets included, without schema defaults. */
+  fileConfig(id: string): Record<string, unknown> {
+    const config = this.entry(id).options.config;
+    return config && typeof config === "object" ? (structuredClone(config) as Record<string, unknown>) : {};
+  }
+
   /** Stops or starts the plugin; its config stays in `microvac.yml`. */
   async setDisabled(id: string, disabled: boolean): Promise<MicrovacPluginSettings> {
     this.entry(id);

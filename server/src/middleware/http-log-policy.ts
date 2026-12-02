@@ -102,13 +102,14 @@ export function isPrivateAgentObservabilityHttpRequest(url: string | undefined):
 }
 
 /**
- * Cordis plugin configs stay private on every path: a plugin's schema decides
- * which keys hold secrets, so named-field redaction cannot find them.
+ * Cordis plugin configs and the Microvac config tools stay private on every
+ * path: a plugin's schema decides which keys hold secrets, so named-field
+ * redaction cannot find them.
  */
 export function isPrivateMicrovacPluginConfigHttpRequest(url: string | undefined): boolean {
   if (!url) return false;
   const pathname = normalizePath(url).replace(/^https?:\/\/[^/]*/i, "");
-  return /^\/api\/microvac\/plugins(?:\/|\?|$)/i.test(pathname);
+  return /^\/api\/microvac\/(?:plugins|config)(?:\/|\?|$)/i.test(pathname);
 }
 
 /** Muse OAuth and worker payloads stay private even on malformed/rejected paths. */

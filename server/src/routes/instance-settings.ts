@@ -33,6 +33,7 @@ import {
 import { environmentService } from "../services/environments.js";
 import { assertEnvironmentSelectionForCompany } from "./environment-selection.js";
 import { assertBoard, assertBoardOrgAccess, getActorInfo } from "./authz.js";
+import { applyHook } from "../microvac/kernel/hooks.js";
 
 function sameJsonValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -231,7 +232,11 @@ export function instanceSettingsRoutes(
         () => svc.getGeneral(),
         (field) => hidden.has(`instance.general.${field}`),
       );
-      const updated = await svc.updateGeneral(req.body);
+      const writeGeneral = await applyHook("instance-settings/general-write", (patch) => svc.updateGeneral(patch), {
+        actor: getActorInfo(req),
+        current: () => svc.getGeneral(),
+      });
+      const updated = await writeGeneral(req.body);
       const actor = getActorInfo(req);
       const companyIds = await svc.listCompanyIds();
       await Promise.all(
@@ -276,7 +281,11 @@ export function instanceSettingsRoutes(
         (field) =>
           hidden.has("instance.experimental") || hidden.has(`instance.experimental.${field}`),
       );
-      const updated = await svc.updateExperimental(req.body);
+      const writeExperimental = await applyHook("instance-settings/experimental-write", (patch) => svc.updateExperimental(patch), {
+        actor: getActorInfo(req),
+        current: () => svc.getExperimental(),
+      });
+      const updated = await writeExperimental(req.body);
       const actor = getActorInfo(req);
       const companyIds = await svc.listCompanyIds();
       await Promise.all(
