@@ -95,7 +95,7 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
   try {
     root.effect(resolveBundledPlugins, "microvac/bundled-plugins");
     root.effect(() => mountBuiltInPlugins(builtIns), "microvac/built-in-plugins");
-    // Background crawl of the DSH index for Settings > Plugins > Marketplace (ADR 0011).
+    // DSH compatibility crawl for Settings > Plugins > Marketplace (ADR 0011), started by a search.
     root.effect(
       () => mountMarketplaceCompatibility(path.dirname(options.configPath), () => readMarketplaceSources(activePluginSettings())),
       "microvac/marketplace-compatibility",

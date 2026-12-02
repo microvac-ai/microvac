@@ -108,7 +108,7 @@ describe("CompatibilityCrawler", () => {
     listings: IndexListing[],
     manifests: Record<string, unknown>,
     sources: MicrovacMarketplaceSource[] = [dshIndex],
-    timing: { startDelayMs?: number; intervalMs?: number } = {},
+    timing: { intervalMs?: number; now?: () => number } = {},
   ) {
     const calls: string[] = [];
     const fetchImpl: FetchLike = vi.fn(async (url: string) => {
@@ -187,22 +187,23 @@ describe("CompatibilityCrawler", () => {
     expect(calls).toEqual(["https://registry.npmjs.org/a/1.0.0"]);
   });
 
-  it("runs a pass after the start delay, then again every interval, until stopped", async () => {
-    vi.useFakeTimers();
-    try {
-      const { crawler: running, index } = setup([], {}, [dshIndex], { startDelayMs: 1_000, intervalMs: 10_000 });
-      running.start();
-      await vi.advanceTimersByTimeAsync(999);
-      expect(index).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(1);
-      expect(index).toHaveBeenCalledTimes(1);
-      await vi.advanceTimersByTimeAsync(10_000);
-      expect(index).toHaveBeenCalledTimes(2);
-      running.stop();
-      await vi.advanceTimersByTimeAsync(30_000);
-      expect(index).toHaveBeenCalledTimes(2);
-    } finally {
-      vi.useRealTimers();
-    }
+  it("starts a pass on refresh, at most once per interval, and never while one runs", async () => {
+    let now = 0;
+    const { crawler, index } = setup([], {}, [dshIndex], { intervalMs: 10_000, now: () => now });
+    crawler.refresh();
+    crawler.refresh();
+    await vi.waitFor(() => expect(index).toHaveBeenCalledTimes(1));
+    now = 9_999;
+    crawler.refresh();
+    await Promise.resolve();
+    expect(index).toHaveBeenCalledTimes(1);
+    now = 10_000;
+    crawler.refresh();
+    await vi.waitFor(() => expect(index).toHaveBeenCalledTimes(2));
+    crawler.stop();
+    now = 50_000;
+    crawler.refresh();
+    await Promise.resolve();
+    expect(index).toHaveBeenCalledTimes(2);
   });
 });

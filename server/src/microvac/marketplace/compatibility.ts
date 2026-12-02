@@ -10,8 +10,10 @@ import { sharedMarketplaceCatalog, type IndexListing } from "./catalog.js";
  * Compatibility of DSH packages (ADR 0011). The DSH index lists names and
  * versions only, so a background crawl reads each package's manifest at its
  * listed version, compares what it asks for with what Microvac provides, and
- * keeps the verdict per name@version in the data dir. A pass only reads the
- * versions the cache lacks; one request at a time, with a pause in between.
+ * keeps the verdict per name@version in the data dir. A marketplace search
+ * starts a pass (at most one per interval), so an idle server never reaches
+ * the registry. A pass only reads the versions the cache lacks; one request
+ * at a time, with a pause in between.
  */
 
 const REGISTRY = "https://registry.npmjs.org";
@@ -145,10 +147,9 @@ export interface CompatibilityCrawlerOptions {
   cache: CompatibilityCache;
   /** Pause after each registry request. */
   delayMs?: number;
-  /** Wait before the first pass, so the crawl never competes with the server start. */
-  startDelayMs?: number;
-  /** Wait between the end of a pass and the next one. */
+  /** Least time between the starts of two passes asked by `refresh`. */
   intervalMs?: number;
+  now?: () => number;
   /** Save the cache every that many checked packages. */
   saveEvery?: number;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
@@ -160,8 +161,8 @@ async function abortableSleep(ms: number, signal: AbortSignal) {
 
 export class CompatibilityCrawler {
   private readonly controller = new AbortController();
-  private timer: NodeJS.Timeout | undefined;
   private pass: Promise<void> | undefined;
+  private lastStart: number | undefined;
 
   constructor(private readonly options: CompatibilityCrawlerOptions) {}
 
@@ -220,35 +221,41 @@ export class CompatibilityCrawler {
     if (checked > 0 || dropped > 0) await cache.save();
   }
 
-  /** Runs a pass after the start delay, then one per interval, until `stop`. */
-  start() {
-    const schedule = (ms: number) => {
-      if (this.stopped) return;
-      this.timer = setTimeout(() => {
-        void this.runPass()
-          .catch((error: unknown) => logger.warn({ err: error }, "microvac marketplace: compatibility crawl failed"))
-          .finally(() => schedule(this.options.intervalMs ?? 6 * 60 * 60 * 1000));
-      }, ms);
-      this.timer.unref?.();
-    };
-    schedule(this.options.startDelayMs ?? 60_000);
+  /**
+   * Starts a pass in the background unless one runs or the last one began
+   * less than an interval ago. Called by a marketplace search, so an idle
+   * server never reaches the registry.
+   */
+  refresh() {
+    if (this.stopped || this.pass) return;
+    const now = (this.options.now ?? Date.now)();
+    if (this.lastStart !== undefined && now - this.lastStart < (this.options.intervalMs ?? 6 * 60 * 60 * 1000)) return;
+    this.lastStart = now;
+    void this.runPass().catch((error: unknown) => logger.warn({ err: error }, "microvac marketplace: compatibility crawl failed"));
   }
 
   stop() {
     this.controller.abort();
-    clearTimeout(this.timer);
   }
 }
 
-let active: CompatibilityCache | null = null;
+/** What the marketplace routes see of the crawl. */
+export interface MarketplaceCompatibility {
+  get(name: string, version: string): CompatibilityResult;
+  /** Asks for a pass (see `CompatibilityCrawler.refresh`). */
+  refresh(): void;
+}
 
-/** Verdicts of the running server's crawl, or null when it does not crawl. */
-export function activeCompatibility(): CompatibilityCache | null {
+let active: MarketplaceCompatibility | null = null;
+
+/** The running server's crawl, or null when it does not crawl. */
+export function activeCompatibility(): MarketplaceCompatibility | null {
   return active;
 }
 
 /**
- * Starts the crawl of the running server, its cache next to `microvac.yml`.
+ * Sets up the crawl of the running server, its cache next to `microvac.yml`.
+ * Nothing is fetched until a marketplace search asks for a pass.
  * `MICROVAC_MARKETPLACE_CRAWL=off` turns it off (listings then stay
  * "compatibility unknown"). Returns the dispose of the kernel effect.
  */
@@ -257,10 +264,14 @@ export function mountMarketplaceCompatibility(configDir: string, sources: () => 
   const cache = new CompatibilityCache(path.join(configDir, COMPATIBILITY_CACHE_FILENAME));
   const catalog = sharedMarketplaceCatalog();
   const crawler = new CompatibilityCrawler({ fetch: (url, init) => fetch(url, init), index: (url) => catalog.index(url), sources, cache });
-  active = cache;
-  void cache.load().then(() => crawler.start());
+  const loaded = cache.load();
+  const handle: MarketplaceCompatibility = {
+    get: (name, version) => cache.get(name, version),
+    refresh: () => void loaded.then(() => crawler.refresh()),
+  };
+  active = handle;
   return () => {
     crawler.stop();
-    if (active === cache) active = null;
+    if (active === handle) active = null;
   };
 }

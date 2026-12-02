@@ -86,11 +86,12 @@ its required `@deepseek-ai/*` peers. Microvac provides `cordis`,
 `dsh-client-modules`, `dsh-client-ui-slots` and `dsh-client-ui-renderer`
 (`MICROVAC_PROVIDED_DSH_SERVICES`). Other peers (react…) are not compared.
 
-- The crawl starts a minute after the server, then runs every 6 hours. It
-  reads the enabled index sources of the DSH ecosystem, one request at a
-  time with a 400 ms pause (about 50 minutes for the first 7,500 packages).
-  A pass only reads the name@versions the cache lacks; a package it cannot
-  read stays unknown and is retried next pass.
+- A Marketplace search starts a pass in the background, at most one every
+  6 hours; an idle server never reaches the registry. A pass reads the
+  enabled index sources of the DSH ecosystem, one request at a time with a
+  400 ms pause (about 50 minutes for the first 7,500 packages). It only
+  reads the name@versions the cache lacks; a package it cannot read stays
+  unknown and is retried next pass.
 - Verdicts are kept per name@version in `marketplace-compatibility.json`
   beside `microvac.yml` (written every 100 packages and at the end of a
   pass; versions the index no longer lists are dropped). The index itself is

@@ -8,14 +8,14 @@ import { getHiddenSettings } from "../../services/settings-visibility.js";
 import { activePluginSettings, type PluginSettings } from "../settings/plugin-settings.js";
 import type { MicrovacPluginActivity } from "../settings/routes.js";
 import { isNewerVersion, sharedMarketplaceCatalog, type MarketplaceCatalog } from "./catalog.js";
-import { activeCompatibility, type CompatibilityCache } from "./compatibility.js";
+import { activeCompatibility, type MarketplaceCompatibility } from "./compatibility.js";
 import { MARKETPLACE_ENTRY_NAME, marketplaceSourcesSchema, readMarketplaceSources, saveMarketplaceSources } from "./sources.js";
 
 export interface MarketplaceRouteDeps {
   settings: () => PluginSettings | null;
   catalog: Pick<MarketplaceCatalog, "search" | "latestVersion">;
-  /** Verdicts of the compatibility crawl; null when the server does not crawl. */
-  compatibility: () => Pick<CompatibilityCache, "get"> | null;
+  /** The compatibility crawl; null when the server does not crawl. */
+  compatibility?: () => MarketplaceCompatibility | null;
   recordActivity: (activity: MicrovacPluginActivity) => Promise<void>;
 }
 
@@ -66,6 +66,7 @@ export function microvacMarketplaceRoutes(deps: Pick<MarketplaceRouteDeps, "reco
     const parsed = searchSchema.safeParse(req.query);
     if (!parsed.success) throw new HttpError(400, "q must be at most 100 characters; incompatible is true or false");
     const verdicts = compatibilityOf();
+    verdicts?.refresh();
     res.json(
       await catalogOf().search(readMarketplaceSources(settings), parsed.data.q ?? "", {
         compatibility: verdicts ? (name, version) => verdicts.get(name, version) : undefined,

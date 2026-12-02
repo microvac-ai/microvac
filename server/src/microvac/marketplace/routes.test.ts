@@ -11,7 +11,7 @@ import { errorHandler } from "../../middleware/index.js";
 import type { PluginSettings } from "../settings/plugin-settings.js";
 import type { MicrovacPluginActivity } from "../settings/routes.js";
 import type { MarketplaceCatalog } from "./catalog.js";
-import type { CompatibilityCache, CompatibilityResult } from "./compatibility.js";
+import type { CompatibilityResult, MarketplaceCompatibility } from "./compatibility.js";
 import { microvacMarketplaceRoutes } from "./routes.js";
 import { MARKETPLACE_ENTRY_NAME } from "./sources.js";
 
@@ -29,7 +29,7 @@ function createApp(
   actor: object,
   entries: MicrovacPluginSettings[] = [],
   configs: Record<string, Record<string, unknown>> = {},
-  verdicts: Pick<CompatibilityCache, "get"> | null = null,
+  verdicts: MarketplaceCompatibility | null = null,
 ) {
   const list = [...entries];
   const settings = {
@@ -119,14 +119,18 @@ describe("marketplace routes", () => {
     expect(catalog.search).toHaveBeenCalledWith(DEFAULT_MICROVAC_MARKETPLACE_SOURCES, "jira", { compatibility: undefined, includeIncompatible: false });
   });
 
-  it("judges DSH listings with the crawl's verdicts, and shows the incompatible ones on request", async () => {
-    const verdicts = { get: vi.fn((): CompatibilityResult => ({ compatibility: "incompatible", missing: ["@deepseek-ai/dsh-llm"] })) };
+  it("asks the crawl for a pass, judges DSH listings with its verdicts, and shows the incompatible ones on request", async () => {
+    const verdicts = {
+      get: vi.fn((): CompatibilityResult => ({ compatibility: "incompatible", missing: ["@deepseek-ai/dsh-llm"] })),
+      refresh: vi.fn(),
+    };
     const { app, catalog } = createApp(admin, [], {}, verdicts);
     await request(app).get("/api/microvac/marketplace").query({ q: "pet", incompatible: "true" });
     const options = catalog.search.mock.calls[0]![2]!;
     expect(options.includeIncompatible).toBe(true);
     expect(options.compatibility!("dsh-pet", "0.4.9")).toEqual({ compatibility: "incompatible", missing: ["@deepseek-ai/dsh-llm"] });
     expect(verdicts.get).toHaveBeenCalledWith("dsh-pet", "0.4.9");
+    expect(verdicts.refresh).toHaveBeenCalledTimes(1);
     expect((await request(app).get("/api/microvac/marketplace").query({ incompatible: "yes" })).status).toBe(400);
   });
 
