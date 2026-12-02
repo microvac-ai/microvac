@@ -477,10 +477,13 @@ async function main() {
   const runs = laneRuns(plan.items, git("rev-parse", "HEAD"));
   const directory = mkdtempSync(path.join(os.tmpdir(), "microvac-ci-tests-"));
   // One shared test PostgreSQL server for every lane of the job (upstream wrapper).
-  if (runs.some((run) => run.usesPostgres) && !process.env.PAPERCLIP_TEST_POSTGRES_ADMIN_URL?.trim()) {
+  const { runUnderSharedPostgres, shouldWrapWithSharedPostgres } = await import("../ci/vitest-shared-postgres.mjs");
+  if (shouldWrapWithSharedPostgres({
+    repoRoot, dryRun: false, hasSharedTestDatabase: false,
+    usesPostgres: runs.some((run) => run.usesPostgres), hasScheduledSuites: true,
+  })) {
     const planPath = path.join(directory, "plan.json");
     writeFileSync(planPath, JSON.stringify(plan));
-    const { runUnderSharedPostgres } = await import("../ci/vitest-shared-postgres.mjs");
     await runUnderSharedPostgres({ repoRoot, runnerScriptPath: fileURLToPath(import.meta.url), argv: ["--plan", planPath] });
     return;
   }
