@@ -1,3 +1,38 @@
+# [0.1.0-rc.12](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.11...microvac-v0.1.0-rc.12) (2026-12-02)
+
+
+### Bug Fixes
+
+* **microvac:** Blocked in the coordinator sidebar, with a company-prefixed link ([1a49ac5](https://github.com/microvac-ai/microvac/commit/1a49ac50938dd1335cbf78800d3bfcbfa0ec15a7))
+* **microvac:** fold a long question so the answer controls stay in view ([8a25fe3](https://github.com/microvac-ai/microvac/commit/8a25fe3d72aae2429734b3d01f2fd5c0da7b12ea))
+* **microvac:** list microvac.yml entries in file order, all-digit ids included ([b162b2c](https://github.com/microvac-ai/microvac/commit/b162b2c3fa7f0c22632c77ac3fcb4e47677676e0))
+
+
+### Features
+
+* **microvac:** build the mobile bottom bar from a registry that plugins contribute to ([175e779](https://github.com/microvac-ai/microvac/commit/175e779464a00bf3348604da385061f10b378d45))
+* **microvac:** bundle a blocked plugin with the Blocked page and its actions ([20c7dc5](https://github.com/microvac-ai/microvac/commit/20c7dc5a9e20134b5c0e76882da2f0ca362ffae3))
+* **microvac:** bundle a bottom-bar plugin holding the instance layout ([e79e12f](https://github.com/microvac-ai/microvac/commit/e79e12fc6aa1f1b8216aada05f5d586d5df20e1b))
+* **microvac:** bundle a decisions-classic plugin showing the upstream page and card ([b51abcb](https://github.com/microvac-ai/microvac/commit/b51abcb45a531c505f128c854c119c38afb8b439))
+* **microvac:** bundle a decisions-native plugin with the answer-first Decisions page ([09dcb2a](https://github.com/microvac-ai/microvac/commit/09dcb2a0c0eb1f52af85d3f59cbd5381b0437f75))
+* **microvac:** disable, remove and change the version of a microvac.yml plugin ([f2e210f](https://github.com/microvac-ai/microvac/commit/f2e210f488702d003382464bea29ed3cd4302cc0))
+* **microvac:** give page plugins tasks, block reasons and the assignee picker in Microvac UI 1.2 ([5fe43a9](https://github.com/microvac-ai/microvac/commit/5fe43a94a858aa2534573dbcdd1304d29042897f))
+* **microvac:** give page plugins the decision building blocks in Microvac UI 1.1 ([f0985a0](https://github.com/microvac-ai/microvac/commit/f0985a0781a36484a136998a28e1f6cf27f6497f))
+* **microvac:** let a plugin provide the agent interaction card ([2cde4e2](https://github.com/microvac-ai/microvac/commit/2cde4e261bc79dac13547fa64e446d1f5340ddcf))
+* **microvac:** let the issue list filter by any registered block reason ([88aa698](https://github.com/microvac-ai/microvac/commit/88aa6986fd29d7f6f833b060229ecef1fef2a4a2))
+* **microvac:** list the Blocked page in the sidebar, under Decisions ([1517d96](https://github.com/microvac-ai/microvac/commit/1517d968efa69cfed5be5a73e1ec858d1974a8a8))
+* **microvac:** manage a plugin's lifecycle from its detail page ([fc88865](https://github.com/microvac-ai/microvac/commit/fc88865e82415c06ec4770bb9f6df9137dea8be7))
+* **microvac:** marketplace sources in microvac.yml, listings and update checks ([f1db815](https://github.com/microvac-ai/microvac/commit/f1db8154d7fd5b848cf53b0a6f707440edca8967))
+* **microvac:** Marketplace tab with one-click install behind a trust popup ([77a76a6](https://github.com/microvac-ai/microvac/commit/77a76a69298259d7ef5ef9a7877d599949501b08))
+* **microvac:** name the pending question in the awaiting-answer block reason ([7e3ba4e](https://github.com/microvac-ai/microvac/commit/7e3ba4e432219814184f830780d1b1d04a787c95))
+* **microvac:** open the question's card from a push notification ([cda4523](https://github.com/microvac-ai/microvac/commit/cda45230a20afb1eaf82e5d09f18b2864edb7cae))
+* **microvac:** route /blocked to the page a plugin provides, else the Inbox Blocked tab ([ee7e947](https://github.com/microvac-ai/microvac/commit/ee7e947c697f55b919bb4122713cd0519e4ab77e))
+* **microvac:** start new instances with the Blocked page ([e81ea77](https://github.com/microvac-ai/microvac/commit/e81ea7716dbd1057c6999c283ad29d2a20dfed62))
+* **microvac:** start new instances with the decisions-classic plugin ([a54717e](https://github.com/microvac-ai/microvac/commit/a54717e2d275748e97565cdc4bf1f219a938222e))
+* **microvac:** start new instances with the native Decisions page ([0c21867](https://github.com/microvac-ai/microvac/commit/0c21867ec1c332bf8bc47c434189778c6264d07d))
+* **microvac:** state the trust level of a reviewed package, official Microvac only with microvac-ai provenance ([163c335](https://github.com/microvac-ai/microvac/commit/163c335fb153c9f444347d416012bb454fbff491))
+* **microvac:** unified Installed list with trust levels and plugin detail page ([d316531](https://github.com/microvac-ai/microvac/commit/d316531cc52aa0b4ce22882630b97f57de83ca2a))
+
 # [0.1.0-rc.11](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.10...microvac-v0.1.0-rc.11) (2026-12-02)
 
 
