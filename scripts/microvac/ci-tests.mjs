@@ -53,9 +53,13 @@ const workspacesBProjects = new Set([
 // Native Runner suites build the Rust Runner with cargo in beforeAll, under a
 // timeout. They run together on one shard, after one cargo build of the binaries
 // they use, so the cold compile happens once and outside the suites' timeout.
+// The build runs in the Runner workspace so rustup installs the pinned toolchain
+// (packages/paperclip-runner/rust-toolchain.toml) once, before parallel suites
+// would race to install it.
 const runnerGroup = { "native-runner": "general-server-without-chat" };
-const runnerCargoBuild = ["build", "--release", "--locked", "--manifest-path", "packages/paperclip-runner/runner/Cargo.toml",
-  "-p", "paperclip-runner-core", "--bin", "paperclip-runnerd", "--example", "recovery-fixture"];
+const runnerWorkspace = "packages/paperclip-runner/runner";
+const runnerCargoBuild = ["build", "--release", "--locked", "-p", "paperclip-runner-core",
+  "--bin", "paperclip-runnerd", "--bin", "fake-codex-app-server", "--example", "recovery-fixture"];
 const serverProject = "@paperclipai/server";
 const postgresProjects = new Set([serverProject, "@paperclipai/db"]);
 
@@ -469,7 +473,7 @@ function runLane(run, directory) {
     const started = Date.now();
     console.log(`[ci-tests] cargo ${runnerCargoBuild.join(" ")}`);
     try {
-      execFileSync("cargo", runnerCargoBuild, { cwd: repoRoot, stdio: "inherit" });
+      execFileSync("cargo", runnerCargoBuild, { cwd: path.join(repoRoot, runnerWorkspace), stdio: "inherit" });
     } catch (error) {
       console.error(`[ci-tests] Runner build failed: ${error.message}`);
       return Promise.resolve(1);
