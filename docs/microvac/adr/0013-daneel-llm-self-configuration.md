@@ -32,3 +32,4 @@ Alternatives considered: keep the Board Concierge and extend its skill (outside 
 - Instance settings need a server-side descriptor file kept in step with the UI labels; a new upstream flag shows up in the catalog without a description until someone writes one.
 - The catalog and journal intercept upstream settings routes through hook points; an upstream route that writes settings without the hook bypasses the journal.
 - Risk rules and their enforcement are in ADR 0014.
+- 2026-12-02, slice 1: the configuration journal is a private JSON file next to `microvac.yml` (`microvac-config-journal.json`, mode 0600, last 5000 entries, numbers never reused), like the push store, not a database table: the fork adds no table to the upstream schema. The upstream instance settings routes reach it through two hook points (`instance-settings/general-write`, `instance-settings/experimental-write`), which proves the slice 1 assumption.

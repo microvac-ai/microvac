@@ -275,21 +275,6 @@ export class ConfigService {
     return this.journal().list(options);
   }
 
-  /**
-   * Journals a write the upstream instance settings routes made themselves
-   * (they reach the service through a hook point).
-   */
-  async journalInstanceWrite(
-    section: InstanceSection,
-    before: Record<string, unknown>,
-    after: Record<string, unknown>,
-    context: ConfigWriteContext,
-  ): Promise<MicrovacConfigChange[]> {
-    const journal = this.deps.journal();
-    if (!journal) return [];
-    return journal.append(diffKeys(instanceKeys(section, before), instanceKeys(section, after), context));
-  }
-
   private runningPlugins(): PluginSettings {
     const settings = this.plugins();
     if (!settings) throw new HttpError(503, "The Microvac kernel is not running");
