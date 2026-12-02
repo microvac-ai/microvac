@@ -1,7 +1,7 @@
 {
   "name": "@microvac/plugin-decisions-native",
   "version": "0.0.0",
-  "private": true,
+  "license": "MIT",
   "description": "Microvac plugin: the answer-first Decisions page and interaction card.",
   "type": "module",
   "exports": {

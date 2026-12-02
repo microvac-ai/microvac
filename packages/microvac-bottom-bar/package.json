@@ -1,7 +1,7 @@
 {
   "name": "@microvac/plugin-bottom-bar",
   "version": "0.0.0",
-  "private": true,
+  "license": "MIT",
   "description": "Microvac plugin: the instance layout of the mobile bottom bar.",
   "type": "module",
   "exports": {

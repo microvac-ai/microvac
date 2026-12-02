@@ -1,7 +1,7 @@
 {
   "name": "@microvac/plugin-decisions-classic",
   "version": "0.0.0",
-  "private": true,
+  "license": "MIT",
   "description": "Microvac plugin: the upstream Decisions page and interaction card, unchanged, as page plugins.",
   "type": "module",
   "exports": {
