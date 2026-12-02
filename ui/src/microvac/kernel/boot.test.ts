@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { bootBrowserKernel, type BrowserKernelWindow } from "./boot";
 import { loadBundleFromSiteRoot } from "./site-root";
 import { applyHook } from "./hooks";
+import { clientPluginFailure } from "./failures";
+import { pageOccupant } from "../pages/registry";
+import { microvacUi } from "../ui-module";
 import { platformModules } from "./static-modules";
 
 class FakeRenderer extends Service {
@@ -25,7 +28,7 @@ function fakeWindow(rows: string[], plugins: Record<string, unknown>) {
     manifest,
     staticModules: options.staticModules,
     prefetch: vi.fn(async () => {}),
-    importError: () => undefined,
+    importError: (name: string) => (plugins[name] instanceof Error ? plugins[name] : undefined),
     dispose: vi.fn(async () => {}),
     entries: {
       async start(loader: { create(options: { name: string }): Promise<unknown> }) {
@@ -33,6 +36,7 @@ function fakeWindow(rows: string[], plugins: Record<string, unknown>) {
       },
     },
     async import(name: string) {
+      if (plugins[name] instanceof Error) throw plugins[name];
       return plugins[name];
     },
   }));
@@ -96,6 +100,36 @@ describe("bootBrowserKernel", () => {
     const failing = { apply: () => { throw new Error("boom"); } };
     const { win } = fakeWindow(["broken"], { broken: failing });
     await expect(bootBrowserKernel({ win, container: {} as HTMLElement })).rejects.toThrow(/broken/);
+    expect(clientPluginFailure("broken")).toBe("not active");
+  });
+
+  it("gives client plugins the page slots, and empties a slot when its plugin leaves", async () => {
+    const Page = () => null;
+    const plugin = {
+      name: "native",
+      inject: ["pages"],
+      apply(ctx: Context) {
+        ctx.pages.provide("decisions", { id: "native", component: Page });
+      },
+    };
+    const { win } = fakeWindow(["native"], { native: plugin });
+    const kernel = await bootBrowserKernel({ win, container: {} as HTMLElement });
+    expect(pageOccupant("decisions")?.component).toBe(Page);
+    expect(clientPluginFailure("native")).toBeUndefined();
+    await kernel!.dispose();
+    expect(pageOccupant("decisions")).toBeUndefined();
+  });
+
+  it("records a plugin needing a Microvac UI this page cannot satisfy, for the settings screen", async () => {
+    let refusal: unknown;
+    try {
+      microvacUi.requireVersion("^99.0.0", "future");
+    } catch (error) {
+      refusal = error;
+    }
+    const { win } = fakeWindow(["future"], { future: refusal });
+    await expect(bootBrowserKernel({ win, container: {} as HTMLElement })).rejects.toThrow(/future/);
+    expect(clientPluginFailure("future")).toMatch(/import failed \(future needs Microvac UI \^99\.0\.0; this page provides /);
   });
 
   it("puts Paperclip's slots in the root slot before mounting the renderer", async () => {

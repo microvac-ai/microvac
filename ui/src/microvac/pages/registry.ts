@@ -1,0 +1,98 @@
+import { Context, Service } from "@deepseek-ai/cordis";
+import type { ComponentType } from "react";
+
+/**
+ * Page slots (ADR 0009): a route shows the component of the page plugin that
+ * occupies its slot, rendered inside the host React tree (router, query
+ * client, company context), or the upstream page when no plugin does.
+ *
+ * Client plugins inject `pages` and call `ctx.pages.provide(slot, occupant)`;
+ * the occupant is removed with the plugin. A slot shows one occupant: the
+ * latest provider, and the previous one again when it leaves. Choosing which
+ * plugin occupies a slot is a setting (enabling one disables the other).
+ */
+
+/** Slots the host routes read. Plugins may provide others; no route shows them yet. */
+export type PageSlotName = "decisions" | "blocked" | (string & {});
+
+export interface PageCountContext {
+  /** The selected company, `null` while none is selected. */
+  companyId: string | null;
+}
+
+export interface PageOccupant {
+  /** The providing plugin, for diagnostics (e.g. its package name). */
+  id: string;
+  /** The page; rendered with no props inside the host React tree. */
+  component: ComponentType;
+  /**
+   * React hook giving the count the navigation shows for this page (sidebar
+   * and bottom bar badges), so a badge always agrees with its page. Returns
+   * `undefined` while unknown; the host then shows the upstream count.
+   */
+  useCount?: (context: PageCountContext) => number | undefined;
+}
+
+type Listener = () => void;
+
+const occupants = new Map<string, PageOccupant[]>();
+const listeners = new Set<Listener>();
+
+function notify() {
+  for (const listener of [...listeners]) listener();
+}
+
+/** Subscribes to occupant changes (for `useSyncExternalStore`); returns the unsubscriber. */
+export function subscribePageSlots(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+/** The occupant a slot shows now, or `undefined` when the upstream page applies. */
+export function pageOccupant(slot: PageSlotName): PageOccupant | undefined {
+  const stack = occupants.get(slot);
+  return stack?.[stack.length - 1];
+}
+
+declare module "@deepseek-ai/cordis" {
+  interface Context {
+    pages: PageRegistry;
+  }
+}
+
+/** Kernel service behind the page slots. */
+export class PageRegistry extends Service {
+  constructor(ctx: Context) {
+    super(ctx, "pages");
+    ctx.effect(
+      () => () => {
+        occupants.clear();
+        notify();
+      },
+      "microvac/pages",
+    );
+  }
+
+  /** Makes `occupant` the page of `slot` while the calling plugin runs; returns a function that removes it. */
+  provide(slot: PageSlotName, occupant: PageOccupant): () => void {
+    if (typeof occupant?.component !== "function" && typeof occupant?.component !== "object") {
+      throw new TypeError(`pages.provide("${slot}"): the occupant needs a component`);
+    }
+    const entry = { ...occupant };
+    const dispose = this.ctx.effect(() => {
+      const stack = occupants.get(slot) ?? [];
+      stack.push(entry);
+      occupants.set(slot, stack);
+      notify();
+      return () => {
+        const current = occupants.get(slot);
+        if (!current) return;
+        const index = current.indexOf(entry);
+        if (index >= 0) current.splice(index, 1);
+        if (current.length === 0) occupants.delete(slot);
+        notify();
+      };
+    }, `pages/${slot}`);
+    return () => void dispose();
+  }
+}

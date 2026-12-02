@@ -42,6 +42,7 @@ import { usePublishSharedQueryData, useSharedPollingQuery } from "../hooks/useSh
 import { PluginSlotOutlet } from "@/plugins/slots";
 import { PluginLauncherOutlet } from "@/plugins/launchers";
 import { SidebarCompanyMenu } from "./SidebarCompanyMenu.production";
+import { PageCount } from "@/microvac/pages/PageSlot";
 
 export function Sidebar() {
   const { openNewIssue } = useDialogActions();
@@ -153,13 +154,17 @@ export function Sidebar() {
             alert={inboxBadge.failedRuns > 0}
           />
           {showDecisions ? (
-            <SidebarNavItem
-              to="/decisions"
-              label="Decisions"
-              icon={ListChecks}
-              badge={attentionCount}
-              badgeLabel="decisions"
-            />
+            <PageCount slot="decisions" fallback={attentionCount} companyId={selectedCompanyId}>
+              {(count) => (
+                <SidebarNavItem
+                  to="/decisions"
+                  label="Decisions"
+                  icon={ListChecks}
+                  badge={count}
+                  badgeLabel="decisions"
+                />
+              )}
+            </PageCount>
           ) : null}
           {showStatusCards ? (
             <SidebarNavItem to="/status" label="Status" icon={LayoutGrid} textBadge="beta" />

@@ -1,0 +1,94 @@
+import { lazy } from "react";
+import * as ReactQuery from "@tanstack/react-query";
+import * as Router from "@/lib/router";
+import { api, ApiError } from "@/api/client";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useOptionalCompany } from "@/context/CompanyContext";
+import { useOptionalToastActions } from "@/context/ToastContext";
+import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
+import { queryKeys } from "@/lib/queryKeys";
+import { cn, relativeTime } from "@/lib/utils";
+import { MICROVAC_UI_VERSION, requireVersion, satisfies } from "./version";
+
+/**
+ * Microvac UI (ADR 0010): what a client plugin builds its pages from. Client
+ * plugin bundles `require("@microvac/ui")` and receive this object; they never
+ * import the host's source files, so upstream may move them freely as long as
+ * this facade keeps its shape. Its version follows SemVer
+ * (`MICROVAC_UI_VERSION`): removing or changing an export is a major bump.
+ */
+
+// Upstream components are loaded on first use, so Microvac UI adds nothing to the page's first load.
+const WhatNeedsMe = lazy(() => import("@/pages/WhatNeedsMe").then((module) => ({ default: module.WhatNeedsMe })));
+const IssueThreadInteractionCard = lazy(() =>
+  import("@/components/IssueThreadInteractionCard").then((module) => ({ default: module.IssueThreadInteractionCard })),
+);
+const AttentionInteractionResolver = lazy(() =>
+  import("@/components/AttentionInteractionResolver").then((module) => ({ default: module.AttentionInteractionResolver })),
+);
+
+/** The selected company, or `null` outside the company tree. */
+function useSelectedCompany() {
+  const company = useOptionalCompany();
+  return {
+    companyId: company?.selectedCompanyId ?? null,
+    company: company?.selectedCompany ?? null,
+  };
+}
+
+/** The signed-in board user's id, `null` while unknown. */
+function useViewerId(): string | null {
+  const client = ReactQuery.useQueryClient();
+  return useResolvedViewerId({ client }).userId ?? null;
+}
+
+/** Shows a toast when the page has a toast provider; does nothing otherwise. */
+function useToast() {
+  const actions = useOptionalToastActions();
+  return (input: { title: string; body?: string; tone?: "info" | "success" | "warn" | "error" }) => {
+    actions?.pushToast(input);
+  };
+}
+
+export const microvacUi = Object.freeze({
+  version: MICROVAC_UI_VERSION,
+  requireVersion,
+  satisfies,
+
+  /** Data access: the board API client and the page's query client (one cache with the host). */
+  api,
+  ApiError,
+  queryKeys,
+  useQuery: ReactQuery.useQuery,
+  useMutation: ReactQuery.useMutation,
+  useQueryClient: ReactQuery.useQueryClient,
+  useSelectedCompany,
+  useViewerId,
+  useToast,
+
+  /** Navigation inside the board, company prefix included. */
+  Link: Router.Link,
+  useNavigate: Router.useNavigate,
+  useLocation: Router.useLocation,
+  useSearchParams: Router.useSearchParams,
+
+  /** Base components and helpers, styled with the host's tokens. */
+  Button,
+  Badge,
+  cn,
+  relativeTime,
+
+  /**
+   * Upstream pages and cards, wrapped untouched: `classic` plugins show them as
+   * they are; `native` ones reach the upstream answer forms through the card's
+   * own props (`presentationVariant`, `onSubmitInteractionAnswers`, ...).
+   */
+  upstream: Object.freeze({
+    DecisionsPage: WhatNeedsMe,
+    InteractionCard: IssueThreadInteractionCard,
+    AttentionInteractionResolver,
+  }),
+});
+
+export type MicrovacUi = typeof microvacUi;

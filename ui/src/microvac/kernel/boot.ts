@@ -1,8 +1,11 @@
 import { Context } from "@deepseek-ai/cordis";
 import Loader from "@deepseek-ai/cordis-plugin-loader";
+import { PageRegistry } from "../pages/registry";
+import { recordClientPluginFailures } from "./failures";
 import { BrowserHooks } from "./hooks";
 import { PaperclipSlotsPlugin } from "./paperclip-slots";
 import { fromSiteRoot, loadBundleFromSiteRoot } from "./site-root";
+import { markKernelSettled, markKernelStarting } from "./readiness";
 import { platformModules, type PlatformModule } from "./static-modules";
 
 /**
@@ -56,18 +59,18 @@ export interface BootBrowserKernelOptions {
   container: HTMLElement;
 }
 
-function inactiveEntries(ctx: Context, modules: ClientModuleSystem): string[] {
-  const failures: string[] = [];
+function inactiveEntries(ctx: Context, modules: ClientModuleSystem): { name: string; reason: string }[] {
+  const failures: { name: string; reason: string }[] = [];
   for (const entry of ctx.loader.entries()) {
     const name = entry.options.name;
     const fiber = entry.fiber;
     if (fiber === undefined) {
-      failures.push(`${name}: import failed${modules.importError(name) ? ` (${modules.importError(name)!.message})` : ""}`);
+      failures.push({ name, reason: `import failed${modules.importError(name) ? ` (${modules.importError(name)!.message})` : ""}` });
     } else if (fiber.state === FIBER_PENDING) {
       const missing = Object.keys(fiber.inject).filter((service) => ctx.get(service) === undefined);
-      failures.push(`${name}: waiting for ${missing.join(", ") || "a service"}`);
+      failures.push({ name, reason: `waiting for ${missing.join(", ") || "a service"}` });
     } else if (fiber.state !== FIBER_ACTIVE) {
-      failures.push(`${name}: not active`);
+      failures.push({ name, reason: "not active" });
     }
   }
   return failures;
@@ -103,14 +106,18 @@ export async function bootBrowserKernel(options: BootBrowserKernelOptions): Prom
         // Prefetch only starts transport early; the Loader import reports a bundle failure.
         .map((row) => modules.prefetch(row.id).catch(() => {})),
     );
-    // Client plugins inject the UI hook points, so they exist before any entry starts.
+    // Client plugins inject the UI hook points and the page slots, so they exist before any entry starts.
     await ctx.plugin(BrowserHooks);
+    await ctx.plugin(PageRegistry);
     await ctx.plugin(Loader);
     ctx.loader.internal = modules as never;
     await modules.entries.start(ctx.loader, modules.manifest);
     await ctx.loader.await();
     const failures = inactiveEntries(ctx, modules);
-    if (failures.length > 0) throw new Error(`microvac: client plugins did not activate\n${failures.join("\n")}`);
+    recordClientPluginFailures(failures);
+    if (failures.length > 0) {
+      throw new Error(`microvac: client plugins did not activate\n${failures.map(({ name, reason }) => `${name}: ${reason}`).join("\n")}`);
+    }
     // Occupies the `root` slot the renderer mounts, so it must be in place first.
     await ctx.plugin(PaperclipSlotsPlugin);
     await ctx.inject(["uiRenderer"], (scope) => {
@@ -127,17 +134,21 @@ let started: Promise<BrowserKernel | undefined> | undefined;
 
 /**
  * Starts the page's browser kernel once. Its failure is reported on the
- * console and never stops the Microvac UI from rendering.
+ * console and never stops the Microvac UI from rendering; routes provided by
+ * page plugins wait for it (`readiness.ts`), then fall back to upstream pages.
  */
 export function startBrowserKernel(): Promise<BrowserKernel | undefined> {
+  if (started === undefined && (window as BrowserKernelWindow).__ModuleLoader__ !== undefined) markKernelStarting();
   started ??= (async () => {
     const container = document.createElement("div");
     container.id = "microvac-kernel";
     document.body.append(container);
     return bootBrowserKernel({ win: window as BrowserKernelWindow, container });
-  })().catch((error: unknown) => {
-    console.error(error);
-    return undefined;
-  });
+  })()
+    .catch((error: unknown) => {
+      console.error(error);
+      return undefined;
+    })
+    .finally(markKernelSettled);
   return started;
 }
