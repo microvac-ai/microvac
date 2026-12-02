@@ -137,7 +137,7 @@ function PluginSettingsCard({ plugin }: { plugin: MicrovacPluginSettings }) {
 export function CordisPluginSettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
   useEffect(() => {
-    setBreadcrumbs([{ label: "Settings", href: "/company/settings" }, { label: "Cordis plugins" }]);
+    setBreadcrumbs([{ label: "Settings", href: "/company/settings" }, { label: "Plugins" }]);
   }, [setBreadcrumbs]);
 
   const pluginsQuery = useQuery({
@@ -151,7 +151,7 @@ export function CordisPluginSettings() {
       <div className="space-y-2">
         <div className="flex items-center gap-2">
           <Blocks className="h-5 w-5 text-muted-foreground" />
-          <h1 className="text-lg font-semibold">Cordis plugins</h1>
+          <h1 className="text-lg font-semibold">Plugins</h1>
         </div>
         <p className="text-sm text-muted-foreground">
           Configure the plugins listed in microvac.yml. Saved changes apply without a restart.
@@ -162,7 +162,7 @@ export function CordisPluginSettings() {
         <QueryErrorState
           size="page"
           error={pluginsQuery.error}
-          action="load the Cordis plugins"
+          action="load the plugins"
           onRetry={view.retry}
           retrying={view.isFetching}
         />

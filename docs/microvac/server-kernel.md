@@ -26,7 +26,7 @@ The built-in plugins always run and start first, without waiting for `microvac.y
 
 ## Settings screen
 
-Instance settings › Cordis plugins (`ui/src/microvac/settings/`) lists the entries of `microvac.yml` with a form generated from each running plugin's config schema (`server/src/microvac/settings/`).
+Instance settings › Plugins (page key `instance.cordis-plugins`, `ui/src/microvac/settings/`) lists the entries of `microvac.yml` with a form generated from each running plugin's config schema (`server/src/microvac/settings/`).
 
 - API: `GET /api/microvac/plugins` and `PUT /api/microvac/plugins/:id/config`, instance admins only. A save writes the file through the loader (temporary file, then rename) and the kernel applies the new config to the running plugin.
 - The server checks a config against the plugin's schema before writing it; a rejected config answers 422 with the schema's issues.

@@ -12,7 +12,7 @@ Push is the built-in Cordis plugin `cordis:microvac/push-notifications`
 `push-notifications`. Removing or disabling the entry turns push off: the
 profile card disappears and the routes answer 409 `push_disabled`.
 
-Config (editable on the Cordis plugins settings page):
+Config (editable on Settings > Plugins):
 
 | Key | Default | Meaning |
 | --- | --- | --- |

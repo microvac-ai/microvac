@@ -67,7 +67,7 @@ export function microvacPluginInstallRoutes(deps: Pick<PluginInstallRouteDeps, "
     assertInstanceAdmin(req);
     const policy = policyOf();
     if (!policy.enabled) {
-      throw forbidden("Installing Cordis plugins from the UI is turned off on this instance", { code: "plugin_ui_install_disabled" });
+      throw forbidden("Installing plugins from the UI is turned off on this instance", { code: "plugin_ui_install_disabled" });
     }
     if (getHiddenSettings().has("instance.cordis-plugins")) {
       throw forbidden("Cordis plugin settings are managed by the hosting operator on this instance", { code: "settings_operator_managed" });
