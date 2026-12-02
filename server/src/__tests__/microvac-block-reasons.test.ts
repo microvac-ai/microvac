@@ -177,6 +177,7 @@ describePostgres("block reasons through the issue routes", () => {
     expect(await ids("blockReason=blocked_by_child")).toEqual([id.root, id.middle].sort());
     expect(await ids("blockReason=awaiting_human_answer,blocked_by_child")).toEqual([id.question, id.root, id.middle].sort());
     expect(await ids("blockReason=not_registered")).toEqual([]);
+    expect(await ids("blockReason=*")).toEqual([id.question, id.failed, id.recovered, id.leaf, id.root, id.middle].sort());
   });
 
   it("rejects a malformed filter", async () => {

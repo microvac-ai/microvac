@@ -43,6 +43,8 @@ issues never carry a reason.
   `reasonId`.
 - `GET /companies/:companyId/issues?blockReason=a,b` keeps open issues with one
   of the reasons; an unknown id matches nothing, a malformed id is a 400.
+  `blockReason=*` matches every registered reason, plugin ones included (the
+  Blocked page uses it, see `page-plugins.md`).
 
 Cost, measured by `server/src/__tests__/microvac-block-reasons.test.ts` on a
 210-issue list with embedded Postgres: about 148 ms without the reasons and
