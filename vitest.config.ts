@@ -32,6 +32,7 @@ export default defineConfig({
       "packages/plugins/create-paperclip-plugin",
       "packages/plugins/sandbox-providers/daytona",
       "packages/microvac-issue-defaults",
+      "packages/microvac-bottom-bar",
       "server",
       "ui",
       "cli",

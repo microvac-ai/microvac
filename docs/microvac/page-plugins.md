@@ -35,6 +35,20 @@ navigation badges of the slot (sidebar, mobile bottom bar) read it through
 `<PageCount slot fallback companyId>`, so a badge always matches its page.
 Returning `undefined`, or no `useCount`, keeps the upstream count.
 
+## Bottom bar entries
+
+The mobile bottom bar reads the `bottomBar` kernel service
+(`ui/src/microvac/bottom-bar/registry.ts`):
+
+- The upstream destinations have ids: `home`, `chat`, `new-task`, `tasks`,
+  `agents`, `inbox`, `decisions` (badge: the `decisions` page count).
+- A page plugin adds its own: `ctx.bottomBar.provide({ id, label, icon, to, slot })`
+  (`slot` gives the badge through the count hook point; `useBadge` otherwise).
+- The bundled `bottom-bar` plugin sets the instance layout from its `entries`
+  setting (default `home, chat, new-task, tasks, decisions, inbox`); unknown ids
+  are skipped. Without a layout (plugin disabled, or no known id) the upstream
+  bar shows unchanged. A per-user choice comes later.
+
 ## Microvac UI
 
 Client bundles `require("@microvac/ui")` and receive the facade in

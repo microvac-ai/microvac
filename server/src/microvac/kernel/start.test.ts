@@ -49,9 +49,11 @@ describe("startMicrovacServer", () => {
     expect(started.id).toBe("legacy");
     expect(options.startLegacyServer).toHaveBeenCalledWith({ pluginWorkerManager: workerManager });
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-issue-defaults['"]/);
+    expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-bottom-bar['"]/);
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]?cordis:microvac\/push-notifications['"]?/);
     expect(activePluginSettings()!.list().map((plugin) => [plugin.id, plugin.state])).toEqual([
       ["issue-defaults", "running"],
+      ["bottom-bar", "running"],
       ["push-notifications", "running"],
     ]);
     await started.shutdown("SIGTERM");
@@ -69,6 +71,18 @@ describe("startMicrovacServer", () => {
     expect(ownerPage).toContain("plugins/??@microvac/plugin-issue-defaults/client.js");
     expect(policyIn(ownerPage)).toBe("last-used");
     expect(policyIn(injectKernelHtml(shell, shellPeer({ type: "none" })))).toBe("unassigned");
+    await started.shutdown("SIGTERM");
+  });
+
+  it("serves the bottom-bar client face with the instance layout", async () => {
+    writeFileSync(
+      configPath,
+      ["- id: bottom-bar", "  name: \"@microvac/plugin-bottom-bar\"", "  config:", "    entries: home, decisions", ""].join("\n"),
+    );
+    const started = await startMicrovacServer(options);
+    const page = injectKernelHtml("<html><head></head><body></body></html>", shellPeer({ type: "board" }));
+    expect(page).toContain("plugins/??@microvac/plugin-bottom-bar/client.js");
+    expect(/"entries":"([^"]+)"/.exec(page)?.[1]).toBe("home, decisions");
     await started.shutdown("SIGTERM");
   });
 

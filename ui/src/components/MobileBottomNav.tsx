@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useCoordinatorAttentionCount } from "@/hooks/useCoordinatorAttentionCount";
 import { NavLink, useLocation } from "@/lib/router";
 import {
+  ListChecks,
   House,
   CircleCheck,
   SquarePen,
@@ -21,6 +22,8 @@ import { useCompanyHomePath } from "@/hooks/useCompanyHomePath";
 import { useResponsibilitiesEnabled } from "@/hooks/useResponsibilitiesEnabled";
 import { Badge } from "@/components/ui/badge";
 import { PageCount } from "@/microvac/pages/PageSlot";
+import { useBottomBarLayout } from "@/microvac/bottom-bar/useBottomBar";
+import { arrangeBottomBar } from "@/microvac/bottom-bar/registry";
 
 interface MobileBottomNavProps {
   visible: boolean;
@@ -28,16 +31,21 @@ interface MobileBottomNavProps {
 
 interface MobileNavLinkItem {
   type: "link";
+  /** Id an instance layout lists (Microvac bottom bar registry). */
+  id?: string;
   to: string;
   label: string;
   icon: typeof House;
   badge?: number;
   /** Page slot whose plugin supplies the badge count (`badge` is the upstream fallback). */
   slot?: string;
+  /** Badge count hook of a plugin entry. */
+  useBadge?: (context: { companyId: string | null }) => number | undefined;
 }
 
 interface MobileNavActionItem {
   type: "action";
+  id?: string;
   label: string;
   icon: typeof SquarePen;
   onClick: () => void;
@@ -56,6 +64,17 @@ function MobileNavBadge({ count }: { count: number | undefined }) {
       {count > 99 ? "99+" : count}
     </Badge>
   );
+}
+
+/** Badge of a plugin entry: its count hook runs in a component of its own. */
+function PluginNavBadge({
+  useBadge,
+  companyId,
+}: {
+  useBadge: NonNullable<MobileNavLinkItem["useBadge"]>;
+  companyId: string | null;
+}) {
+  return <MobileNavBadge count={useBadge({ companyId })} />;
 }
 
 export function MobileBottomNav({ visible }: MobileBottomNavProps) {
@@ -77,7 +96,7 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
   // Tasks · Agents). Combined Inbox + Task List drops Inbox as a destination —
   // it is a view inside Tasks, so its unread badge rides on Tasks. The grid
   // tracks the live count, so the bar stays evenly divided in every mix.
-  const items = useMemo<MobileNavItem[]>(
+  const upstreamItems = useMemo<MobileNavItem[]>(
     () => coordinatorWorkspaceEnabled ? [
       ...(responsibilitiesHome
         ? [{ type: "link", to: homePath, label: "Home", icon: House } as MobileNavItem]
@@ -119,6 +138,27 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
     [openNewIssue, inboxBadge.inbox, agentChatEnabled, combinedInboxTasksEnabled, coordinatorWorkspaceEnabled, attentionCount, homePath, responsibilitiesHome],
   );
 
+  // Microvac: an instance layout (bottom bar plugin) picks the entries among
+  // the upstream destinations and the ones page plugins add. Without one the
+  // upstream bar above shows unchanged.
+  const layout = useBottomBarLayout();
+  const items = useMemo<MobileNavItem[]>(() => {
+    if (!layout.ids) return upstreamItems;
+    const catalog = new Map<string, MobileNavItem>([
+      ["home", { type: "link", id: "home", to: homePath, label: "Home", icon: House }],
+      ["chat", { type: "link", id: "chat", to: "/chats", label: "Chat", icon: MessageCircle }],
+      ["new-task", { type: "action", id: "new-task", label: "New Task", icon: SquarePen, onClick: () => openNewIssue() }],
+      ["tasks", { type: "link", id: "tasks", to: "/issues", label: "Tasks", icon: CircleCheck, badge: combinedInboxTasksEnabled ? inboxBadge.inbox : undefined }],
+      ["agents", { type: "link", id: "agents", to: "/agents/all", label: "Agents", icon: Users }],
+      ["inbox", { type: "link", id: "inbox", to: "/inbox", label: "Inbox", icon: Inbox, badge: inboxBadge.inbox }],
+      ["decisions", { type: "link", id: "decisions", to: "/decisions", label: "Decisions", icon: ListChecks, badge: attentionCount, slot: "decisions" }],
+    ]);
+    for (const entry of layout.entries) {
+      catalog.set(entry.id, { type: "link", id: entry.id, to: entry.to, label: entry.label, icon: entry.icon as typeof House, slot: entry.slot, useBadge: entry.useBadge });
+    }
+    return arrangeBottomBar(layout.ids, catalog, upstreamItems);
+  }, [layout, upstreamItems, homePath, openNewIssue, combinedInboxTasksEnabled, inboxBadge.inbox, attentionCount]);
+
   return (
     <nav
       className={cn(
@@ -138,7 +178,7 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
             const active = /\/issues\/new(?:\/|$)/.test(location.pathname);
             return (
               <button
-                key={item.label}
+                key={item.id ?? item.label}
                 type="button"
                 onClick={item.onClick}
                 className={cn(
@@ -157,7 +197,7 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
           const Icon = item.icon;
           return (
             <NavLink
-              key={item.label}
+              key={item.id ?? item.label}
               to={item.to}
               state={SIDEBAR_SCROLL_RESET_STATE}
               className={({ isActive }) =>
@@ -177,6 +217,8 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
                       <PageCount slot={item.slot} fallback={item.badge ?? 0} companyId={selectedCompanyId}>
                         {(count) => <MobileNavBadge count={count} />}
                       </PageCount>
+                    ) : item.useBadge ? (
+                      <PluginNavBadge useBadge={item.useBadge} companyId={selectedCompanyId} />
                     ) : (
                       <MobileNavBadge count={item.badge} />
                     )}
