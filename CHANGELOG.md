@@ -1,3 +1,21 @@
+# [0.1.0-rc.6](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.5...microvac-v0.1.0-rc.6) (2026-12-02)
+
+
+### Bug Fixes
+
+* **adapter-utils:** export the run settings catalog type ([3b984a9](https://github.com/microvac-ai/microvac/commit/3b984a9747a27cb88275eefe7c1bb5b783ec7b2f))
+
+
+### Features
+
+* **adapters:** let an adapter declare its run settings catalog, starting with Hermes ([fc1eb85](https://github.com/microvac-ai/microvac/commit/fc1eb8528dc04215da2c2a6125bd4353f34b480a))
+* **hermes:** expose the adapter package as a Cordis plugin ([4b44196](https://github.com/microvac-ai/microvac/commit/4b44196813a104d8ae660166f395687fc48939a0))
+* **hermes:** pass the run's reasoning effort as --reasoning ([415b971](https://github.com/microvac-ai/microvac/commit/415b971a9e18e0599b4da49cf580c9fe30547b75))
+* **server:** drop run settings when an issue moves to another adapter ([0c3ed0e](https://github.com/microvac-ai/microvac/commit/0c3ed0eeec6520f0db616f38ed858c2ef0917b85))
+* **server:** load the Hermes adapter package as the first extracted Cordis plugin ([b0ffa6b](https://github.com/microvac-ai/microvac/commit/b0ffa6bce20fd78d0530c3de29b50c17f89f479f))
+* **server:** merge run settings through one module and record them on the run ([9db093a](https://github.com/microvac-ai/microvac/commit/9db093a57fd0213682af3bdbd06e6d9a5cb40acb))
+* **ui:** build Hermes run settings pickers from the adapter's catalog and show them on the run ([702f388](https://github.com/microvac-ai/microvac/commit/702f3884b5cf205f9bdf86712b00cb4ef9162136))
+
 # [0.1.0-rc.5](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.4...microvac-v0.1.0-rc.5) (2026-12-01)
 
 
