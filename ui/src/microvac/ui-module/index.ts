@@ -3,12 +3,22 @@ import * as ReactQuery from "@tanstack/react-query";
 import * as Router from "@/lib/router";
 import { api, ApiError } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
+import { MarkdownBody } from "@/components/MarkdownBody";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { useOptionalCompany } from "@/context/CompanyContext";
 import { useOptionalToastActions } from "@/context/ToastContext";
 import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
 import { queryKeys } from "@/lib/queryKeys";
 import { cn, relativeTime } from "@/lib/utils";
+import { decisions } from "./decisions";
 import { MICROVAC_UI_VERSION, requireVersion, satisfies } from "./version";
 
 /**
@@ -61,6 +71,7 @@ export const microvacUi = Object.freeze({
   ApiError,
   queryKeys,
   useQuery: ReactQuery.useQuery,
+  useQueries: ReactQuery.useQueries,
   useMutation: ReactQuery.useMutation,
   useQueryClient: ReactQuery.useQueryClient,
   useSelectedCompany,
@@ -76,8 +87,18 @@ export const microvacUi = Object.freeze({
   /** Base components and helpers, styled with the host's tokens. */
   Button,
   Badge,
+  MarkdownBody,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   cn,
   relativeTime,
+
+  /** Decisions (since 1.1.0): attention feed, snooze, and an answer form per kind of decision. */
+  decisions,
 
   /**
    * Upstream pages and cards, wrapped untouched: `classic` plugins show them as
