@@ -1,3 +1,12 @@
+# [0.1.0-rc.8](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.7...microvac-v0.1.0-rc.8) (2026-12-02)
+
+
+### Features
+
+* **server:** add an entry to microvac.yml from the plugin settings ([1c482c6](https://github.com/microvac-ai/microvac/commit/1c482c6d0a6abd39961b1b3c4a7cc805726c7815))
+* **server:** install a Cordis plugin from npm after admin review ([c9c3426](https://github.com/microvac-ai/microvac/commit/c9c342613edd3cd06080a71dde5ddcd0298bddfa))
+* **ui:** review and install a Cordis plugin from the settings page ([899d5c3](https://github.com/microvac-ai/microvac/commit/899d5c3daef5c27b84e06803995850d70c5cc95e))
+
 # [0.1.0-rc.7](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.6...microvac-v0.1.0-rc.7) (2026-12-02)
 
 
