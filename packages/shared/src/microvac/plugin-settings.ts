@@ -58,6 +58,8 @@ export interface MicrovacPluginSettings {
   /** Why the plugin failed to start, when it did. */
   lastError: string | null;
   disabled: boolean;
+  /** The package changed version since the server started; the new version runs from the next start. */
+  restartRequired: boolean;
   state: MicrovacPluginState;
   /** Form tree of the plugin's config; null when the plugin is not running or declares no describable schema. */
   schema: PluginConfigNode | null;
@@ -102,6 +104,19 @@ export interface MicrovacPluginInstallSpec {
 
 export interface InstallMicrovacPlugin extends MicrovacPluginInstallSpec {
   integrity: string;
+}
+
+/** `PUT /microvac/plugins/:id/version`: the version the admin reviewed, with its integrity. */
+export interface ChangeMicrovacPluginVersion {
+  version: string;
+  integrity: string;
+}
+
+/** `DELETE /microvac/plugins/:id`. */
+export interface RemovedMicrovacPlugin {
+  plugin: MicrovacPluginSettings;
+  /** True when the npm package went too; false for a package Microvac ships or another entry still loads. */
+  packageRemoved: boolean;
 }
 
 /** What the instance admin reviews before installing a Cordis plugin. */

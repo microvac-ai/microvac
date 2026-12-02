@@ -40,7 +40,7 @@ export class PluginConfigInvalidError extends Error {
 }
 
 /** The include tree's members the settings rely on. */
-type ConfigTree = Pick<Include, "store" | "create" | "update" | "flush" | "refresh" | "filename">;
+type ConfigTree = Pick<Include, "root" | "store" | "create" | "update" | "remove" | "flush" | "refresh" | "filename">;
 
 function readJson(file: string): Record<string, unknown> | null {
   try {
@@ -83,6 +83,9 @@ function schemaOf(entry: Entry): unknown {
 }
 
 export class PluginSettings {
+  /** Entries whose package changed version since the server started: the new code runs from the next start. */
+  private readonly restartRequired = new Set<string>();
+
   constructor(private readonly tree: ConfigTree) {}
 
   /** Path of `microvac.yml`; installed plugins go to its directory's `node_modules`. */
@@ -113,6 +116,7 @@ export class PluginSettings {
       integrity,
       lastError: fiberError(entry.fiber as Fiber | undefined),
       disabled: entry.disabled,
+      restartRequired: this.restartRequired.has(entry.options.id),
       state: fiberState(entry.fiber as Fiber | undefined, entry.disabled),
       schema,
       config,
@@ -122,7 +126,10 @@ export class PluginSettings {
 
   /** Every plugin entry of `microvac.yml`, in file order. */
   list(): MicrovacPluginSettings[] {
-    return Object.values(this.tree.store).map((entry) => this.describe(entry));
+    // File order: `store` is a plain object, where an all-digit id would come first.
+    return this.tree.root.data.flatMap((options) =>
+      Object.hasOwn(this.tree.store, options.id) ? [this.describe(this.tree.store[options.id]!)] : [],
+    );
   }
 
   /**
@@ -156,6 +163,44 @@ export class PluginSettings {
     await this.tree.update(id, { config: next });
     await this.tree.flush();
     return this.describe(this.entry(id));
+  }
+
+  /** The plugin's settings, as the list shows them. */
+  get(id: string): MicrovacPluginSettings {
+    return this.describe(this.entry(id));
+  }
+
+  /**
+   * The config the plugin runs with (its fiber's, else the file's), secrets
+   * included; the plugin's own schema still fills the defaults.
+   */
+  runtimeConfig(id: string): Record<string, unknown> {
+    const entry = this.entry(id);
+    const config = (entry.fiber as Fiber | undefined)?.config ?? entry.options.config;
+    return config && typeof config === "object" ? (config as Record<string, unknown>) : {};
+  }
+
+  /** Stops or starts the plugin; its config stays in `microvac.yml`. */
+  async setDisabled(id: string, disabled: boolean): Promise<MicrovacPluginSettings> {
+    this.entry(id);
+    await this.tree.update(id, { disabled: disabled || null });
+    await this.tree.flush();
+    return this.describe(this.entry(id));
+  }
+
+  /** Stops the plugin and deletes its entry, config included, from `microvac.yml`. */
+  async remove(id: string): Promise<MicrovacPluginSettings> {
+    const removed = this.describe(this.entry(id));
+    this.tree.remove(id);
+    await this.tree.flush();
+    this.restartRequired.delete(id);
+    return removed;
+  }
+
+  /** Records that the entry's package now has another version, which runs from the next start. */
+  markRestartRequired(id: string): void {
+    this.entry(id);
+    this.restartRequired.add(id);
   }
 }
 

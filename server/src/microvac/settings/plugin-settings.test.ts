@@ -74,6 +74,7 @@ describe("plugin settings", () => {
       integrity: null,
       lastError: null,
       disabled: false,
+      restartRequired: false,
       state: "running",
       schema: {
         type: "object",
@@ -137,6 +138,17 @@ describe("plugin settings", () => {
     expect(activePluginSettings()!.list()[0].lastError).toContain("boom at startup");
   });
 
+  it("lists the entries in file order, an all-digit id included", async () => {
+    writeConfig([
+      "- id: issue-defaults",
+      '  name: "@microvac/plugin-issue-defaults"',
+      '- id: "34576533"',
+      "  name: cordis:test/greeter",
+    ]);
+    started = await startMicrovacServer(options);
+    expect(activePluginSettings()!.list().map((plugin) => plugin.id)).toEqual(["issue-defaults", "34576533"]);
+  });
+
   it("adds an entry to microvac.yml and starts it", async () => {
     writeConfig(["- id: issue-defaults", '  name: "@microvac/plugin-issue-defaults"']);
     started = await startMicrovacServer(options);
@@ -174,6 +186,43 @@ describe("plugin settings", () => {
     expect((error as PluginConfigInvalidError).issues.join("\n")).toMatch(/tone/);
     expect(readFileSync(configPath, "utf8")).toBe(before);
     expect(applied).toHaveLength(runs);
+  });
+
+  it("disables and enables an entry, keeping its config in microvac.yml", async () => {
+    writeConfig(greeterEntry("hi"));
+    started = await startMicrovacServer(options);
+    const settings = activePluginSettings()!;
+    const off = await settings.setDisabled("greeter", true);
+    expect(off).toMatchObject({ disabled: true, state: "stopped" });
+    expect(readFileSync(configPath, "utf8")).toMatch(/disabled: true/);
+    const runs = applied.length;
+    const on = await settings.setDisabled("greeter", false);
+    expect(on).toMatchObject({ disabled: false, state: "running" });
+    expect(readFileSync(configPath, "utf8")).not.toMatch(/disabled/);
+    expect(readFileSync(configPath, "utf8")).toMatch(/token: s3cret/);
+    expect(applied).toHaveLength(runs + 1);
+  });
+
+  it("removes an entry, config included, from microvac.yml", async () => {
+    writeConfig([...greeterEntry("hi"), "- id: issue-defaults", '  name: "@microvac/plugin-issue-defaults"']);
+    started = await startMicrovacServer(options);
+    const settings = activePluginSettings()!;
+    const removed = await settings.remove("greeter");
+    expect(removed).toMatchObject({ id: "greeter", name: "cordis:test/greeter" });
+    expect(settings.list().map((plugin) => plugin.id)).toEqual(["issue-defaults"]);
+    const file = readFileSync(configPath, "utf8");
+    expect(file).not.toMatch(/greeter|s3cret/);
+    expect(file).toMatch(/issue-defaults/);
+  });
+
+  it("gives the config a plugin runs with, and flags an entry whose package changed version", async () => {
+    writeConfig(greeterEntry("hi"));
+    started = await startMicrovacServer(options);
+    const settings = activePluginSettings()!;
+    expect(settings.runtimeConfig("greeter")).toEqual({ greeting: "hi", token: "s3cret" });
+    settings.markRestartRequired("greeter");
+    expect(settings.get("greeter").restartRequired).toBe(true);
+    expect(() => settings.markRestartRequired("missing")).toThrow(PluginNotFoundError);
   });
 
   it("reports an entry microvac.yml does not have", async () => {

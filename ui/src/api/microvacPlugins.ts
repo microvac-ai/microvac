@@ -1,10 +1,12 @@
 import type {
+  ChangeMicrovacPluginVersion,
   InstallMicrovacPlugin,
   MicrovacBuiltInPlugin,
   MicrovacPluginInstallPolicy,
   MicrovacPluginInstallPreview,
   MicrovacPluginInstallSpec,
   MicrovacPluginSettings,
+  RemovedMicrovacPlugin,
   UpdateMicrovacPluginConfig,
 } from "@paperclipai/shared";
 import { api } from "./client";
@@ -19,4 +21,9 @@ export const microvacPluginsApi = {
   previewInstall: (body: MicrovacPluginInstallSpec) =>
     api.post<MicrovacPluginInstallPreview>("/microvac/plugins/install/preview", body),
   install: (body: InstallMicrovacPlugin) => api.post<MicrovacPluginSettings>("/microvac/plugins/install", body),
+  setDisabled: (id: string, disabled: boolean) =>
+    api.put<MicrovacPluginSettings>(`/microvac/plugins/${encodeURIComponent(id)}/disabled`, { disabled }),
+  remove: (id: string) => api.delete<RemovedMicrovacPlugin>(`/microvac/plugins/${encodeURIComponent(id)}`),
+  changeVersion: (id: string, body: ChangeMicrovacPluginVersion) =>
+    api.put<MicrovacPluginSettings>(`/microvac/plugins/${encodeURIComponent(id)}/version`, body),
 };

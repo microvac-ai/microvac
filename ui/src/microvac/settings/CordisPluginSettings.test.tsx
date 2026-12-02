@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => ({
   installPolicy: vi.fn(),
   previewInstall: vi.fn(),
   install: vi.fn(),
+  setDisabled: vi.fn(),
+  remove: vi.fn(),
+  changeVersion: vi.fn(),
   setBreadcrumbs: vi.fn(),
 }));
 vi.mock("@/api/microvacPlugins", () => ({
@@ -27,6 +30,9 @@ vi.mock("@/api/microvacPlugins", () => ({
     installPolicy: mocks.installPolicy,
     previewInstall: mocks.previewInstall,
     install: mocks.install,
+    setDisabled: mocks.setDisabled,
+    remove: mocks.remove,
+    changeVersion: mocks.changeVersion,
   },
 }));
 vi.mock("@/api/plugins", () => ({ pluginsApi: { list: mocks.listIsolated } }));
@@ -47,6 +53,7 @@ const plugin: MicrovacPluginSettings = {
   integrity: null,
   lastError: null,
   disabled: false,
+  restartRequired: false,
   state: "running",
   schema: {
     type: "object",
@@ -245,6 +252,7 @@ describe("CordisPluginSettings", () => {
     expect(header).toContain("0.3.1");
     expect(header).toContain("Failed");
     expect(header).toContain("Microvac community");
+    expect(container.querySelector('[data-testid="plugin-lifecycle"]')).not.toBeNull();
     const details = container.querySelector('[data-testid="plugin-technical-details"]')!;
     expect(details.hasAttribute("open")).toBe(false);
     expect(details.textContent).toContain("@microvac/plugin-issue-defaults");
