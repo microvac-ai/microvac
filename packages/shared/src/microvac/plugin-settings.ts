@@ -58,6 +58,8 @@ export interface MicrovacPluginSettings {
   /** Why the plugin failed to start, when it did. */
   lastError: string | null;
   disabled: boolean;
+  /** The package changed version since the server started; the new version runs from the next start. */
+  restartRequired: boolean;
   state: MicrovacPluginState;
   /** Form tree of the plugin's config; null when the plugin is not running or declares no describable schema. */
   schema: PluginConfigNode | null;

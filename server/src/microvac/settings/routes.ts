@@ -14,7 +14,14 @@ import { activeBuiltInPlugins, type BuiltInPlugins } from "../kernel/builtins.js
 /** A change to a kernel plugin, as recorded in the activity log; never a config value. */
 export interface MicrovacPluginActivity {
   actor: ReturnType<typeof getActorInfo>;
-  action: "microvac.plugin.config_updated" | "microvac.plugin.installed";
+  action:
+    | "microvac.plugin.config_updated"
+    | "microvac.plugin.installed"
+    | "microvac.plugin.disabled"
+    | "microvac.plugin.enabled"
+    | "microvac.plugin.removed"
+    | "microvac.plugin.version_changed"
+    | "microvac.plugin.version_rolled_back";
   pluginId: string;
   pluginName: string;
   details: Record<string, unknown>;

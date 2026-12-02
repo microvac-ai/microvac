@@ -6,9 +6,11 @@ import { badRequest, conflict, forbidden, HttpError, notFound, unprocessable } f
 import { validate } from "../../middleware/validate.js";
 import { assertInstanceAdmin, getActorInfo } from "../../routes/authz.js";
 import { getHiddenSettings } from "../../services/settings-visibility.js";
-import { activePluginSettings, type PluginSettings } from "../settings/plugin-settings.js";
+import { activePluginSettings, PluginNotFoundError, type PluginSettings } from "../settings/plugin-settings.js";
 import type { MicrovacPluginActivity } from "../settings/routes.js";
 import { PluginInstaller, PluginInstallError } from "./installer.js";
+import { changePluginVersion, PluginLifecycleError, removePlugin } from "./lifecycle.js";
+import { nodePluginProbe, type PluginProbe } from "./probe.js";
 
 /**
  * Installs a Cordis plugin from the settings screen (ADR 0003). Instance
@@ -17,6 +19,10 @@ import { PluginInstaller, PluginInstallError } from "./installer.js";
  * serves the reviewed integrity, then adds the entry to `microvac.yml`.
  * `PAPERCLIP_CORDIS_UI_INSTALL=false` turns the feature off; npm install
  * scripts run only with `PAPERCLIP_CORDIS_INSTALL_SCRIPTS=true`.
+ *
+ * The same router runs the lifecycle of an entry: disable/enable, remove
+ * (entry and npm package) and change version (an install, so under the same
+ * policy, with a return to the previous version if the new one does not start).
  */
 
 export interface PluginInstallPolicy {
@@ -34,14 +40,23 @@ export function pluginInstallPolicyFromEnv(env: NodeJS.ProcessEnv = process.env)
 export interface PluginInstallRouteDeps {
   settings: () => PluginSettings | null;
   policy: () => PluginInstallPolicy;
-  installer: (dir: string, policy: PluginInstallPolicy) => Pick<PluginInstaller, "inspect" | "install">;
+  installer: (dir: string, policy: PluginInstallPolicy) => Pick<PluginInstaller, "inspect" | "install" | "restore" | "uninstall" | "installedVersion">;
+  probe: (dir: string) => PluginProbe;
   recordActivity: (activity: MicrovacPluginActivity) => Promise<void>;
 }
 
 const specSchema = z.object({ name: z.string().min(1).max(214), version: z.string().min(1).max(64) }).strict();
 const installSchema = specSchema.extend({ integrity: z.string().min(1).max(256) }).strict();
+const disabledSchema = z.object({ disabled: z.boolean() }).strict();
+const versionSchema = z.object({ version: z.string().min(1).max(64), integrity: z.string().min(1).max(256) }).strict();
 
 function toHttpError(error: unknown): unknown {
+  if (error instanceof PluginNotFoundError) return notFound(error.message);
+  if (error instanceof PluginLifecycleError) {
+    return error.code === "version_rolled_back"
+      ? unprocessable(error.message, { code: "plugin_version_rolled_back" })
+      : conflict(error.message, { code: `plugin_${error.code}` });
+  }
   if (!(error instanceof PluginInstallError)) return error;
   switch (error.code) {
     case "invalid_spec":
@@ -60,21 +75,30 @@ export function microvacPluginInstallRoutes(deps: Pick<PluginInstallRouteDeps, "
   const policyOf = deps.policy ?? (() => pluginInstallPolicyFromEnv());
   const installerFor: PluginInstallRouteDeps["installer"] =
     deps.installer ?? ((dir, policy) => new PluginInstaller({ dir, allowInstallScripts: policy.allowInstallScripts }));
+  const probeFor = deps.probe ?? nodePluginProbe;
   const recordActivity = deps.recordActivity;
   const router = Router();
 
-  const allowed = (req: Request) => {
+  /** Changes to the file: instance admins, unless the hosting operator manages the page. */
+  const managed = (req: Request) => {
     assertInstanceAdmin(req);
-    const policy = policyOf();
-    if (!policy.enabled) {
-      throw forbidden("Installing plugins from the UI is turned off on this instance", { code: "plugin_ui_install_disabled" });
-    }
     if (getHiddenSettings().has("instance.cordis-plugins")) {
       throw forbidden("Cordis plugin settings are managed by the hosting operator on this instance", { code: "settings_operator_managed" });
     }
     const settings = settingsOf();
     if (!settings) throw new HttpError(503, "The Microvac kernel is not running");
-    return { policy, settings, installer: installerFor(path.dirname(settings.filename), policy) };
+    const policy = policyOf();
+    const dir = path.dirname(settings.filename);
+    return { policy, settings, dir, installer: installerFor(dir, policy) };
+  };
+
+  /** npm installs: also under the install policy. */
+  const allowed = (req: Request) => {
+    assertInstanceAdmin(req);
+    if (!policyOf().enabled) {
+      throw forbidden("Installing plugins from the UI is turned off on this instance", { code: "plugin_ui_install_disabled" });
+    }
+    return managed(req);
   };
 
   router.get("/microvac/plugins/install/policy", (req, res) => {
@@ -119,6 +143,70 @@ export function microvacPluginInstallRoutes(deps: Pick<PluginInstallRouteDeps, "
       details: { version, integrity },
     });
     res.status(201).json(added);
+  });
+
+  router.put("/microvac/plugins/:id/disabled", validate(disabledSchema), async (req, res) => {
+    const { settings } = managed(req);
+    const id = req.params.id as string;
+    const { disabled } = req.body as z.infer<typeof disabledSchema>;
+    let updated: MicrovacPluginSettings;
+    try {
+      updated = await settings.setDisabled(id, disabled);
+    } catch (error) {
+      throw toHttpError(error);
+    }
+    await recordActivity({
+      actor: getActorInfo(req),
+      action: disabled ? "microvac.plugin.disabled" : "microvac.plugin.enabled",
+      pluginId: id,
+      pluginName: updated.name,
+      details: {},
+    });
+    res.json(updated);
+  });
+
+  router.delete("/microvac/plugins/:id", async (req, res) => {
+    const { settings, installer } = managed(req);
+    const id = req.params.id as string;
+    let removed: Awaited<ReturnType<typeof removePlugin>>;
+    try {
+      removed = await removePlugin(settings, installer, id);
+    } catch (error) {
+      throw toHttpError(error);
+    }
+    await recordActivity({
+      actor: getActorInfo(req),
+      action: "microvac.plugin.removed",
+      pluginId: id,
+      pluginName: removed.plugin.name,
+      details: { packageRemoved: removed.packageRemoved },
+    });
+    res.json(removed);
+  });
+
+  router.put("/microvac/plugins/:id/version", validate(versionSchema), async (req, res) => {
+    const { settings, installer, dir } = allowed(req);
+    const id = req.params.id as string;
+    const { version, integrity } = req.body as z.infer<typeof versionSchema>;
+    const actor = getActorInfo(req);
+    let change: Awaited<ReturnType<typeof changePluginVersion>>;
+    try {
+      change = await changePluginVersion(settings, installer, probeFor(dir), id, version, integrity);
+    } catch (error) {
+      if (error instanceof PluginLifecycleError && error.code === "version_rolled_back") {
+        const pluginName = settings.get(id).name;
+        await recordActivity({ actor, action: "microvac.plugin.version_rolled_back", pluginId: id, pluginName, details: { version } });
+      }
+      throw toHttpError(error);
+    }
+    await recordActivity({
+      actor,
+      action: "microvac.plugin.version_changed",
+      pluginId: id,
+      pluginName: change.plugin.name,
+      details: { from: change.from, to: version, integrity },
+    });
+    res.json(change.plugin);
   });
 
   return router;

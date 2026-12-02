@@ -66,7 +66,7 @@ export function assertPluginSpec(name: string, version: string): void {
   }
 }
 
-function lastLine(error: unknown): string {
+export function lastLine(error: unknown): string {
   const stderr = (error as { stderr?: string }).stderr ?? "";
   const lines = stderr.split("\n").map((line) => line.trim()).filter(Boolean);
   return lines.at(-1) ?? (error instanceof Error ? error.message : String(error));
@@ -115,6 +115,39 @@ export class PluginInstaller {
       throw new PluginInstallError(`${name}@${version} changed since it was reviewed (integrity differs)`, "integrity_mismatch");
     }
     await this.ensurePackageJson();
+    await this.npmInstall(name, version);
+    return info;
+  }
+
+  /**
+   * Puts back `name@version` after a failed version change. The version was
+   * installed before, so `package-lock.json` already pins its integrity.
+   */
+  async restore(name: string, version: string): Promise<void> {
+    assertPluginSpec(name, version);
+    await this.npmInstall(name, version);
+  }
+
+  /** Removes `name` from the config directory's `node_modules` and `package.json`. */
+  async uninstall(name: string): Promise<void> {
+    assertPluginSpec(name, "0.0.0");
+    const args = ["uninstall", name, "--no-audit", "--no-fund"];
+    if (!this.allowInstallScripts) args.push("--ignore-scripts");
+    try {
+      await this.run(this.npm, args, { cwd: this.options.dir });
+    } catch (error) {
+      throw new PluginInstallError(`npm could not uninstall ${name}: ${lastLine(error)}`, "install_failed");
+    }
+  }
+
+  /** Version of `name` installed in the config directory, or null when it is not there. */
+  async installedVersion(name: string): Promise<string | null> {
+    const file = path.join(this.options.dir, "node_modules", ...name.split("/"), "package.json");
+    const pkg = await readFile(file, "utf8").then((text) => JSON.parse(text) as { version?: unknown }, () => null);
+    return typeof pkg?.version === "string" ? pkg.version : null;
+  }
+
+  private async npmInstall(name: string, version: string): Promise<void> {
     const args = ["install", `${name}@${version}`, "--save-exact", "--no-audit", "--no-fund", "--omit=dev"];
     if (!this.allowInstallScripts) args.push("--ignore-scripts");
     try {
@@ -122,7 +155,6 @@ export class PluginInstaller {
     } catch (error) {
       throw new PluginInstallError(`npm could not install ${name}@${version}: ${lastLine(error)}`, "install_failed");
     }
-    return info;
   }
 
   /** The loader resolves plugins from the nearest `package.json` scope; the data directory gets its own. */
