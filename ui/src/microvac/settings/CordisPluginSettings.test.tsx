@@ -7,8 +7,23 @@ import type { MicrovacPluginSettings } from "@paperclipai/shared";
 import { ApiError } from "@/api/client";
 import { CordisPluginSettings } from "./CordisPluginSettings";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), updateConfig: vi.fn(), setBreadcrumbs: vi.fn() }));
-vi.mock("@/api/microvacPlugins", () => ({ microvacPluginsApi: { list: mocks.list, updateConfig: mocks.updateConfig } }));
+const mocks = vi.hoisted(() => ({
+  list: vi.fn(),
+  updateConfig: vi.fn(),
+  installPolicy: vi.fn(),
+  previewInstall: vi.fn(),
+  install: vi.fn(),
+  setBreadcrumbs: vi.fn(),
+}));
+vi.mock("@/api/microvacPlugins", () => ({
+  microvacPluginsApi: {
+    list: mocks.list,
+    updateConfig: mocks.updateConfig,
+    installPolicy: mocks.installPolicy,
+    previewInstall: mocks.previewInstall,
+    install: mocks.install,
+  },
+}));
 vi.mock("@/context/BreadcrumbContext", () => ({ useBreadcrumbs: () => ({ setBreadcrumbs: mocks.setBreadcrumbs }) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -31,6 +46,7 @@ let container: HTMLElement;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.installPolicy.mockResolvedValue({ enabled: false, allowInstallScripts: false });
   container = document.body.appendChild(document.createElement("div"));
 });
 
@@ -105,4 +121,50 @@ describe("CordisPluginSettings", () => {
     await vi.waitFor(() => expect(container.textContent).not.toContain("Loading plugins"));
     expect(container.querySelector("#plugin-issue-defaults-policy")).toBeNull();
   });
+
+  it("installs a plugin only after the admin reviewed the exact version", async () => {
+    mocks.list.mockResolvedValue([plugin]);
+    mocks.installPolicy.mockResolvedValue({ enabled: true, allowInstallScripts: false });
+    const preview = {
+      name: "@acme/cordis-ci", version: "1.2.3", description: "CI block reason", integrity: "sha512-reviewed",
+      installScripts: ["postinstall"], installScriptsBlocked: true, alreadyListed: false,
+    };
+    mocks.previewInstall.mockResolvedValue(preview);
+    mocks.install.mockResolvedValue({ ...plugin, id: "abc", name: "@acme/cordis-ci" });
+    await renderPage();
+    await vi.waitFor(() => expect(container.querySelector("#plugin-install-name")).not.toBeNull());
+    expect(container.textContent).toContain("npm install scripts are skipped on this instance.");
+    expect(button("Review package").disabled).toBe(true);
+
+    type("#plugin-install-name", "@acme/cordis-ci");
+    type("#plugin-install-version", "1.2.3");
+    act(() => button("Review package").click());
+    await vi.waitFor(() => expect(container.querySelector('[data-testid="plugin-install-preview"]')).not.toBeNull());
+    expect(mocks.previewInstall).toHaveBeenCalledWith({ name: "@acme/cordis-ci", version: "1.2.3" });
+    const reviewed = container.querySelector('[data-testid="plugin-install-preview"]')!.textContent;
+    expect(reviewed).toContain("sha512-reviewed");
+    expect(reviewed).toContain("postinstall");
+    expect(reviewed).toContain("skipped");
+    expect(mocks.install).not.toHaveBeenCalled();
+
+    act(() => button("Approve and install").click());
+    await flush();
+    expect(mocks.install).toHaveBeenCalledWith({ name: "@acme/cordis-ci", version: "1.2.3", integrity: "sha512-reviewed" });
+    await vi.waitFor(() => expect(container.querySelector('[data-testid="plugin-install-preview"]')).toBeNull());
+  });
+
+  it("hides the install card when the instance turns UI installs off", async () => {
+    mocks.list.mockResolvedValue([plugin]);
+    await renderPage();
+    await flush();
+    expect(container.querySelector("#plugin-install-name")).toBeNull();
+  });
 });
+
+function type(selector: string, value: string) {
+  const input = container.querySelector<HTMLInputElement>(selector)!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}

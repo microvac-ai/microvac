@@ -8,8 +8,18 @@ import { assertInstanceAdmin, getActorInfo } from "../../routes/authz.js";
 import { instanceSettingsService, logActivity } from "../../services/index.js";
 import { getHiddenSettings } from "../../services/settings-visibility.js";
 import { activePluginSettings, PluginConfigInvalidError, PluginNotFoundError, type PluginSettings } from "./plugin-settings.js";
+import { microvacPluginInstallRoutes, type PluginInstallRouteDeps } from "../install/routes.js";
 
-/** A plugin config change, as recorded in the activity log: which keys changed, never their values. */
+/** A change to a kernel plugin, as recorded in the activity log; never a config value. */
+export interface MicrovacPluginActivity {
+  actor: ReturnType<typeof getActorInfo>;
+  action: "microvac.plugin.config_updated" | "microvac.plugin.installed";
+  pluginId: string;
+  pluginName: string;
+  details: Record<string, unknown>;
+}
+
+/** A plugin config change: which keys changed, never their values. */
 export interface PluginSettingsActivity {
   actor: ReturnType<typeof getActorInfo>;
   pluginId: string;
@@ -28,8 +38,8 @@ const updateConfigSchema = z.object({ config: z.record(z.string(), z.unknown()) 
  * `microvac.yml` configures the whole instance, so a change is logged in every
  * company's activity, as instance settings changes are.
  */
-function recordInEveryCompany(db: Db): PluginSettingsRouteDeps["recordActivity"] {
-  return async ({ actor, pluginId, pluginName, changedKeys }) => {
+export function recordInEveryCompany(db: Db): (activity: MicrovacPluginActivity) => Promise<void> {
+  return async ({ actor, action, pluginId, pluginName, details }) => {
     const companyIds = await instanceSettingsService(db).listCompanyIds();
     await Promise.all(
       companyIds.map((companyId) =>
@@ -40,10 +50,10 @@ function recordInEveryCompany(db: Db): PluginSettingsRouteDeps["recordActivity"]
           agentId: actor.agentId,
           runId: actor.runId,
           agentApiKeyId: actor.agentApiKeyId,
-          action: "microvac.plugin.config_updated",
+          action,
           entityType: "microvac_plugin",
           entityId: pluginId,
-          details: { pluginName, changedKeys },
+          details: { pluginName, ...details },
         }),
       ),
     );
@@ -57,10 +67,24 @@ function changedKeys(before: Record<string, unknown>, after: Record<string, unkn
 }
 
 /** Settings of the kernel plugins in `microvac.yml`. Instance admins only: the file configures the whole instance. */
-export function microvacPluginSettingsRoutes(db: Db, deps?: Partial<PluginSettingsRouteDeps>) {
+export function microvacPluginSettingsRoutes(
+  db: Db,
+  deps?: Partial<PluginSettingsRouteDeps> & {
+    installActivity?: (activity: MicrovacPluginActivity) => Promise<void>;
+    install?: Partial<PluginInstallRouteDeps>;
+  },
+) {
   const settingsOf = deps?.settings ?? activePluginSettings;
-  const recordActivity = deps?.recordActivity ?? recordInEveryCompany(db);
+  const recordInCompanies = recordInEveryCompany(db);
+  const recordActivity =
+    deps?.recordActivity ??
+    (({ changedKeys, ...activity }: PluginSettingsActivity) =>
+      recordInCompanies({ ...activity, action: "microvac.plugin.config_updated", details: { changedKeys } }));
   const router = Router();
+  // Mounted first: `/microvac/plugins/install/*` must win over `/microvac/plugins/:id`.
+  router.use(
+    microvacPluginInstallRoutes({ settings: settingsOf, recordActivity: deps?.installActivity ?? recordInCompanies, ...deps?.install }),
+  );
 
   const running = (req: Request): PluginSettings => {
     assertInstanceAdmin(req);
