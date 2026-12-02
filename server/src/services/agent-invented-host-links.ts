@@ -15,6 +15,8 @@ export const BOARD_ROUTE_ROOTS = new Set([
   "projects", "workspaces", "execution-workspaces", "issues", "tasks", "responsibilities", "routines", "goals", "artifacts",
   "tools", "approvals", "costs", "usage", "activity", "audit", "decisions", "inbox", "board-chat", "u",
   "design-guide", "search", "settings", "timeline", "cases", "status", "status-cards",
+  // Microvac: Blocked page (ui/src/lib/company-routes.ts).
+  "blocked",
 ]);
 
 const URL_PATTERN = /https?:\/\/(?:\[[0-9A-Fa-f:.]+\](?::\d+)?|[^\s/?#()<>[\]"'`]+)[^\s()<>[\]"'`]*/gi;
