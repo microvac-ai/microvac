@@ -32,7 +32,7 @@ export class PluginConfigInvalidError extends Error {
 }
 
 /** The include tree's members the settings rely on. */
-type ConfigTree = Pick<Include, "store" | "update" | "flush" | "refresh" | "filename">;
+type ConfigTree = Pick<Include, "store" | "create" | "update" | "flush" | "refresh" | "filename">;
 
 /** `FiberState` is a const enum, so its values are spelled out here: PENDING, LOADING, ACTIVE, FAILED. */
 function stateOf(entry: Entry): MicrovacPluginState {
@@ -57,6 +57,11 @@ function schemaOf(entry: Entry): unknown {
 export class PluginSettings {
   constructor(private readonly tree: ConfigTree) {}
 
+  /** Path of `microvac.yml`; installed plugins go to its directory's `node_modules`. */
+  get filename(): string {
+    return this.tree.filename;
+  }
+
   private entry(id: string): Entry {
     const entry = Object.hasOwn(this.tree.store, id) ? this.tree.store[id] : undefined;
     if (!entry) throw new PluginNotFoundError(id);
@@ -80,6 +85,18 @@ export class PluginSettings {
   /** Every plugin entry of `microvac.yml`, in file order. */
   list(): MicrovacPluginSettings[] {
     return Object.values(this.tree.store).map((entry) => this.describe(entry));
+  }
+
+  /**
+   * Appends an entry loading the package `name` with an empty config and
+   * starts it. Resolves once `microvac.yml` holds the entry.
+   */
+  async add(name: string): Promise<MicrovacPluginSettings> {
+    // `create` writes the generated tree-local id to `options.id`; it returns the global one.
+    const options: { name: string; config: Record<string, unknown>; id?: string } = { name, config: {} };
+    await this.tree.create(options);
+    await this.tree.flush();
+    return this.describe(this.entry(options.id!));
   }
 
   /**

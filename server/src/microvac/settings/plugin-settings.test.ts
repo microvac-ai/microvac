@@ -86,6 +86,18 @@ describe("plugin settings", () => {
     expect(JSON.stringify(plugins)).not.toContain("s3cret");
   });
 
+  it("adds an entry to microvac.yml and starts it", async () => {
+    writeConfig(["- id: issue-defaults", '  name: "@microvac/plugin-issue-defaults"']);
+    started = await startMicrovacServer(options);
+    const added = await activePluginSettings()!.add("cordis:test/greeter");
+    expect(added).toMatchObject({ name: "cordis:test/greeter", state: "running", config: {} });
+    expect(added.id).toMatch(/^[0-9a-f]{8}$/);
+    expect(applied).toEqual([{ greeting: "hello", tone: "dry" }]);
+    expect(activePluginSettings()!.list().map((plugin) => plugin.id)).toEqual(["issue-defaults", added.id]);
+    expect(readFileSync(configPath, "utf8")).toContain(`- id: ${added.id}\n  name: cordis:test/greeter`);
+    expect(activePluginSettings()!.filename).toBe(configPath);
+  });
+
   it("writes an update to microvac.yml and applies it, keeping the secret it leaves out", async () => {
     writeConfig(greeterEntry("hi"));
     started = await startMicrovacServer(options);
