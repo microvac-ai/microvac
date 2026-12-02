@@ -1,3 +1,17 @@
+# [0.1.0-rc.9](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.8...microvac-v0.1.0-rc.9) (2026-12-02)
+
+
+### Bug Fixes
+
+* **server:** keep an idle server quiet with push notifications ([b42c6e0](https://github.com/microvac-ai/microvac/commit/b42c6e0fc7a35a8ca85eee43e8706de085bf80b0))
+
+
+### Features
+
+* **server:** push notifications plugin for block reasons ([c553d4c](https://github.com/microvac-ai/microvac/commit/c553d4ccdc97b97ae120f3a1b901f14d53f17a92))
+* **server:** web push encryption and VAPID on node crypto ([0e2d4c9](https://github.com/microvac-ai/microvac/commit/0e2d4c902cb88afb1113ad2ca39e5d6769106341))
+* **ui:** turn push notifications on from the profile settings ([b88bc55](https://github.com/microvac-ai/microvac/commit/b88bc55ad6c30ab97d1866e3ec89f24617b65d99))
+
 # [0.1.0-rc.8](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.7...microvac-v0.1.0-rc.8) (2026-12-02)
 
 
