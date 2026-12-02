@@ -20,6 +20,7 @@ import { useCombinedInboxTasksEnabled } from "@/hooks/useCombinedInboxTasksEnabl
 import { useCompanyHomePath } from "@/hooks/useCompanyHomePath";
 import { useResponsibilitiesEnabled } from "@/hooks/useResponsibilitiesEnabled";
 import { Badge } from "@/components/ui/badge";
+import { PageCount } from "@/microvac/pages/PageSlot";
 
 interface MobileBottomNavProps {
   visible: boolean;
@@ -31,6 +32,8 @@ interface MobileNavLinkItem {
   label: string;
   icon: typeof House;
   badge?: number;
+  /** Page slot whose plugin supplies the badge count (`badge` is the upstream fallback). */
+  slot?: string;
 }
 
 interface MobileNavActionItem {
@@ -41,6 +44,19 @@ interface MobileNavActionItem {
 }
 
 type MobileNavItem = MobileNavLinkItem | MobileNavActionItem;
+
+function MobileNavBadge({ count }: { count: number | undefined }) {
+  if (count == null || count <= 0) return null;
+  return (
+    <Badge
+      variant="ghost"
+      data-slot="mobile-nav-badge"
+      className="pointer-events-none absolute -top-1.5 left-3 min-w-4 bg-primary px-1 py-0.5 text-(length:--text-nano) leading-none tabular-nums text-primary-foreground"
+    >
+      {count > 99 ? "99+" : count}
+    </Badge>
+  );
+}
 
 export function MobileBottomNav({ visible }: MobileBottomNavProps) {
   const location = useLocation();
@@ -68,7 +84,7 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
         : []),
       { type: "link", to: "/chats", label: "Chat", icon: MessageCircle },
       { type: "link", to: "/issues", label: "Tasks", icon: CircleCheck },
-      { type: "link", to: "/decisions", label: "Inbox", icon: Inbox, badge: attentionCount },
+      { type: "link", to: "/decisions", label: "Inbox", icon: Inbox, badge: attentionCount, slot: "decisions" },
       { type: "action", label: "New task", icon: SquarePen, onClick: () => openNewIssue() },
     ] : !agentChatEnabled && !combinedInboxTasksEnabled ? [
       { type: "link", to: homePath, label: "Home", icon: House },
@@ -157,14 +173,12 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
                 <>
                   <span className="relative inline-flex items-center justify-center">
                     <Icon className={cn("h-(--sz-18px) w-(--sz-18px)", isActive && "stroke-(length:--sw-2_3)")} />
-                    {item.badge != null && item.badge > 0 && (
-                      <Badge
-                        variant="ghost"
-                        data-slot="mobile-nav-badge"
-                        className="pointer-events-none absolute -top-1.5 left-3 min-w-4 bg-primary px-1 py-0.5 text-(length:--text-nano) leading-none tabular-nums text-primary-foreground"
-                      >
-                        {item.badge > 99 ? "99+" : item.badge}
-                      </Badge>
+                    {item.slot ? (
+                      <PageCount slot={item.slot} fallback={item.badge ?? 0} companyId={selectedCompanyId}>
+                        {(count) => <MobileNavBadge count={count} />}
+                      </PageCount>
+                    ) : (
+                      <MobileNavBadge count={item.badge} />
                     )}
                   </span>
                   <span className="truncate">{item.label}</span>

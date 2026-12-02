@@ -1,0 +1,97 @@
+import { Component, Suspense, useSyncExternalStore, type ErrorInfo, type ReactNode } from "react";
+import { isKernelSettled, subscribeKernelReadiness } from "../kernel/readiness";
+import { pageOccupant, subscribePageSlots, type PageCountContext, type PageOccupant, type PageSlotName } from "./registry";
+
+/**
+ * Host side of the page slots (ADR 0009). Upstream routes call these through
+ * one small hook each: `<PageSlot>` for the page a route shows, `<PageCount>`
+ * for the count its navigation badge shows.
+ */
+
+/** The occupant `slot` shows now; re-renders when plugins come and go. */
+export function usePageOccupant(slot: PageSlotName): PageOccupant | undefined {
+  return useSyncExternalStore(subscribePageSlots, () => pageOccupant(slot), () => undefined);
+}
+
+function useKernelSettled(): boolean {
+  return useSyncExternalStore(subscribeKernelReadiness, isKernelSettled, () => true);
+}
+
+interface BoundaryProps {
+  occupant: string;
+  fallback: ReactNode;
+  children: ReactNode;
+}
+
+/** Shows the upstream fallback instead of a page plugin that throws while rendering. */
+class OccupantBoundary extends Component<BoundaryProps, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: unknown, info: ErrorInfo) {
+    console.error(`microvac: page plugin ${this.props.occupant} failed; showing the upstream page`, error, info.componentStack);
+  }
+
+  override render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+export interface PageSlotProps {
+  slot: PageSlotName;
+  /** The upstream page: shown when no plugin occupies the slot, or when its page fails. */
+  fallback: ReactNode;
+}
+
+/**
+ * The page a route shows: the occupant's component, rendered in the host
+ * React tree, else `fallback`. While the browser kernel is still starting
+ * nothing is shown, so the upstream page does not flash before the plugin's.
+ */
+export function PageSlot({ slot, fallback }: PageSlotProps) {
+  const occupant = usePageOccupant(slot);
+  const settled = useKernelSettled();
+  if (occupant) {
+    const Page = occupant.component;
+    return (
+      <OccupantBoundary key={occupant.id} occupant={occupant.id} fallback={fallback}>
+        <Suspense fallback={null}>
+          <Page />
+        </Suspense>
+      </OccupantBoundary>
+    );
+  }
+  return settled ? <>{fallback}</> : null;
+}
+
+export interface PageCountProps extends PageCountContext {
+  slot: PageSlotName;
+  /** The upstream count, used when the occupant gives none (or no plugin occupies the slot). */
+  fallback: number;
+  children: (count: number) => ReactNode;
+}
+
+function CountProbe({ useCount, fallback, companyId, children }: Omit<PageCountProps, "slot"> & { useCount: NonNullable<PageOccupant["useCount"]> }) {
+  return <>{children(useCount({ companyId }) ?? fallback)}</>;
+}
+
+/**
+ * The count hook point: renders `children` with the count of the page that
+ * `slot` shows, so a navigation badge always matches its page. The probe is
+ * keyed by occupant, so swapping plugins remounts it (a hook list never changes
+ * within one component instance).
+ */
+export function PageCount({ slot, fallback, companyId, children }: PageCountProps) {
+  const occupant = usePageOccupant(slot);
+  if (!occupant?.useCount) return <>{children(fallback)}</>;
+  return (
+    <OccupantBoundary key={occupant.id} occupant={occupant.id} fallback={children(fallback)}>
+      <CountProbe useCount={occupant.useCount} fallback={fallback} companyId={companyId}>
+        {children}
+      </CountProbe>
+    </OccupantBoundary>
+  );
+}
