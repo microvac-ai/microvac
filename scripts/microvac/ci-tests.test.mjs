@@ -128,10 +128,12 @@ test("selects changed tests and tests that directly import a changed file, not t
 const owners = {
   serialized: new Set(["server/src/__tests__/issues-routes.test.ts"]),
   chat: new Set(["server/src/__tests__/chat-channels/slack.integration.test.ts"]),
-  general: new Set(["server/src/services/a.test.ts", "server/scripts/x.test.mjs"]),
+  nativeRunner: new Set(["server/src/__tests__/dot-runner.test.ts"]),
+  general: new Set(["server/src/services/a.test.ts", "server/scripts/x.test.mjs", "server/src/__tests__/dot-runner.test.ts"]),
 };
 
 test("assigns each test to the upstream lane that owns it", () => {
+  assert.equal(laneOf({ project: "@paperclipai/server", file: "server/src/__tests__/dot-runner.test.ts" }, owners), "native-runner");
   assert.equal(laneOf({ project: "@paperclipai/server", file: "server/src/__tests__/issues-routes.test.ts" }, owners), "serialized");
   assert.equal(laneOf({ project: "@paperclipai/server", file: "server/src/__tests__/chat-channels/slack.integration.test.ts" }, owners), "general-chat");
   assert.equal(laneOf({ project: "@paperclipai/server", file: "server/scripts/x.test.mjs" }, owners), "general-server-without-chat");
@@ -193,6 +195,38 @@ test("moves the files of a chunked lane in contiguous chunks", () => {
   const shards = partitionShards(all, 2, { ...options, chunkWeight: 100 });
   assert.equal(shards.filter((shard) => shard.some((item) => item.lane === "general-workspaces-a")).length, 1);
   assert.deepEqual(shards.flat().map((item) => item.file).sort(), all.map((item) => item.file).sort());
+});
+
+test("keeps a whole lane on one shard and charges its own startup cost", () => {
+  const all = items([
+    ["server/src/n1.test.ts", "native-runner", 40],
+    ["server/src/n2.test.ts", "native-runner", 40],
+    ["server/src/a.test.ts", "general-server-without-chat", 60],
+    ["server/src/b.test.ts", "general-server-without-chat", 60],
+  ]);
+  const shards = partitionShards(all, 2, {
+    weightOf: (item) => item.weight, laneStartup: (lane) => (lane === "native-runner" ? 100 : 0),
+  });
+  assert.deepEqual(shards.map((shard) => shard.map((item) => item.file)), [
+    ["server/src/n1.test.ts", "server/src/n2.test.ts"],
+    ["server/src/a.test.ts", "server/src/b.test.ts"],
+  ]);
+});
+
+test("runs native Runner suites in their own invocation of the general server group", () => {
+  const head = "b".repeat(40);
+  const runs = laneRuns([
+    { file: "server/src/a.test.ts", project: "@paperclipai/server", lane: "general-server-without-chat" },
+    { file: "server/src/__tests__/dot-runner.test.ts", project: "@paperclipai/server", lane: "native-runner" },
+  ], head);
+  assert.deepEqual(runs.map((run) => [run.lane, run.args, run.buildsRunner]), [
+    ["general-server-without-chat", ["--mode", "general", "--group", "general-server-without-chat"], false],
+    ["native-runner", ["--mode", "general", "--group", "general-server-without-chat"], true],
+  ]);
+  for (const run of runs) validateSelection(run.manifest, { head });
+  assert.deepEqual(runs[1].manifest.lanes["general-server-without-chat"].shards, [{
+    "@paperclipai/server": ["server/src/__tests__/dot-runner.test.ts"],
+  }]);
 });
 
 test("builds one valid single-shard upstream selection per lane of a shard", () => {

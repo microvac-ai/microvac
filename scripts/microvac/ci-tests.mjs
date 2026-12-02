@@ -26,9 +26,11 @@ import { defaultSuiteWeight, loadShardDurations } from "../general-server-shard.
 const posix = path.posix;
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-// Lanes in execution order. Each lane is a group of scripts/run-vitest-stable.mjs.
+// Lanes in execution order. Each lane runs a group of scripts/run-vitest-stable.mjs
+// (`runnerGroup`, by default the lane itself).
 const laneOrder = [
   "general-server-without-chat",
+  "native-runner",
   "serialized",
   "general-chat",
   "general-workspaces-c",
@@ -48,6 +50,12 @@ const workspacesBProjects = new Set([
   "@microvac/plugin-blocked", "@microvac/plugin-bottom-bar", "@microvac/plugin-decisions-classic",
   "@microvac/plugin-decisions-native",
 ]);
+// Native Runner suites build the Rust Runner with cargo in beforeAll, under a
+// timeout. They run together on one shard, after one cargo build of the binaries
+// they use, so the cold compile happens once and outside the suites' timeout.
+const runnerGroup = { "native-runner": "general-server-without-chat" };
+const runnerCargoBuild = ["build", "--release", "--locked", "--manifest-path", "packages/paperclip-runner/runner/Cargo.toml",
+  "-p", "paperclip-runner-core", "--bin", "paperclip-runnerd", "--example", "recovery-fixture"];
 const serverProject = "@paperclipai/server";
 const postgresProjects = new Set([serverProject, "@paperclipai/db"]);
 
@@ -57,6 +65,10 @@ const postgresProjects = new Set([serverProject, "@paperclipai/db"]);
 // costs a Vitest boot, transforms and possibly a PostgreSQL server.
 const nonServerWeight = 1500;
 const laneStartupWeight = 60000;
+// A cold release build of the Runner crates on a GitHub runner (~5 min).
+const runnerBuildWeight = 300000;
+const defaultLaneStartup = (lane) => (lane === "native-runner" ? runnerBuildWeight : laneStartupWeight);
+const defaultWholeLanes = new Set(["native-runner"]);
 const defaultChunkedLanes = new Set(["general-workspaces-a", "general-workspaces-b", "general-workspaces-c"]);
 
 const broadPatterns = [
@@ -204,6 +216,7 @@ export function selectDirectTests({ tests, changed, resolvedImportsOf }) {
 
 export function laneOf({ project, file }, owners) {
   if (project === serverProject) {
+    if (owners.nativeRunner?.has(file)) return "native-runner";
     if (owners.serialized.has(file)) return "serialized";
     if (owners.chat.has(file)) return "general-chat";
     if (owners.general.has(file)) return "general-server-without-chat";
@@ -219,18 +232,20 @@ export function laneOf({ project, file }, owners) {
 // where it ends lightest; a shard pays `laneStartup` the first time it runs a
 // lane. A unit is one file, or a contiguous chunk (by path) of a lane in
 // `chunkedLanes`: many small files whose lane would otherwise boot on every
-// shard. Ties break by path then by shard index, so every job of the matrix
-// computes the same complete, non-overlapping cover.
+// shard. A lane in `wholeLanes` is a single unit. `laneStartup` is a weight or
+// a function of the lane. Ties break by path then by shard index, so every job
+// of the matrix computes the same complete, non-overlapping cover.
 export function partitionShards(items, shardCount, {
-  weightOf, laneStartup = laneStartupWeight, chunkedLanes = defaultChunkedLanes, chunkWeight,
+  weightOf, laneStartup = defaultLaneStartup, chunkedLanes = defaultChunkedLanes, wholeLanes = defaultWholeLanes, chunkWeight,
 }) {
+  const startupOf = typeof laneStartup === "function" ? laneStartup : () => laneStartup;
   const weighted = items.map((item) => ({ item, weight: weightOf(item) }));
   const total = weighted.reduce((sum, entry) => sum + entry.weight, 0);
   const chunkLimit = chunkWeight ?? total / (shardCount * 3);
   const units = [];
   const byLane = new Map();
   for (const entry of weighted) {
-    if (chunkedLanes.has(entry.item.lane)) {
+    if (chunkedLanes.has(entry.item.lane) || wholeLanes.has(entry.item.lane)) {
       if (!byLane.has(entry.item.lane)) byLane.set(entry.item.lane, []);
       byLane.get(entry.item.lane).push(entry);
     } else {
@@ -240,7 +255,7 @@ export function partitionShards(items, shardCount, {
   for (const [lane, entries] of byLane) {
     entries.sort((a, b) => a.item.file.localeCompare(b.item.file));
     const laneWeight = entries.reduce((sum, entry) => sum + entry.weight, 0);
-    const count = Math.max(1, Math.ceil(laneWeight / (chunkLimit || 1)));
+    const count = wholeLanes.has(lane) ? 1 : Math.max(1, Math.ceil(laneWeight / (chunkLimit || 1)));
     const target = laneWeight / count;
     const chunks = Array.from({ length: count }, () => ({ items: [], weight: 0, lane, key: "" }));
     let before = 0;
@@ -259,7 +274,7 @@ export function partitionShards(items, shardCount, {
     let target = 0;
     let best = Infinity;
     for (let index = 0; index < shards.length; index += 1) {
-      const cost = shards[index].total + unit.weight + (shards[index].lanes.has(unit.lane) ? 0 : laneStartup);
+      const cost = shards[index].total + unit.weight + (shards[index].lanes.has(unit.lane) ? 0 : startupOf(unit.lane));
       if (cost < best) {
         best = cost;
         target = index;
@@ -280,10 +295,12 @@ export function laneRuns(shardItems, head) {
     if (laneItems.length === 0) return [];
     const shard = {};
     for (const item of laneItems) (shard[item.project] ??= []).push(item.file);
+    const group = runnerGroup[lane] ?? lane;
     return [{
       lane,
-      args: lane === "serialized" ? ["--mode", "serialized"] : ["--mode", "general", "--group", lane],
-      manifest: { version: 1, head, lanes: { [lane]: { shards: [shard] } } },
+      args: group === "serialized" ? ["--mode", "serialized"] : ["--mode", "general", "--group", group],
+      manifest: { version: 1, head, lanes: { [group]: { shards: [shard] } } },
+      buildsRunner: lane === "native-runner",
       usesPostgres: Object.keys(shard).some((project) => postgresProjects.has(project)),
     }];
   });
@@ -330,6 +347,7 @@ function serverOwners() {
   return {
     serialized: new Set(upstreamInventory(["--mode", "serialized", "--shard-index", "0", "--shard-count", "1"]).selectedSerializedSuites),
     chat: new Set(upstreamInventory(["--mode", "general", "--group", "general-chat"]).selectedChatSuites),
+    nativeRunner: new Set(upstreamInventory(["--mode", "general", "--group", "general-server-native-runner"]).selectedGeneralServerSuites),
     general: new Set(upstreamInventory(["--mode", "general", "--group", "general-server-without-chat",
       "--shard-index", "0", "--shard-count", "1"]).selectedGeneralServerSuites),
   };
@@ -445,7 +463,19 @@ function runLane(run, directory) {
   const manifestPath = path.join(directory, `${run.lane}.json`);
   writeFileSync(manifestPath, JSON.stringify(run.manifest));
   const env = { ...runnerEnv(), PAPERCLIP_CI_TEST_SELECTION: manifestPath };
-  console.log(`\n[ci-tests] ${run.lane}: ${Object.values(run.manifest.lanes[run.lane].shards[0]).flat().length} files`);
+  const files = Object.values(Object.values(run.manifest.lanes)[0].shards[0]).flat();
+  console.log(`\n[ci-tests] ${run.lane}: ${files.length} files`);
+  if (run.buildsRunner) {
+    const started = Date.now();
+    console.log(`[ci-tests] cargo ${runnerCargoBuild.join(" ")}`);
+    try {
+      execFileSync("cargo", runnerCargoBuild, { cwd: repoRoot, stdio: "inherit" });
+    } catch (error) {
+      console.error(`[ci-tests] Runner build failed: ${error.message}`);
+      return Promise.resolve(1);
+    }
+    console.log(`[ci-tests] Runner built in ${Math.round((Date.now() - started) / 1000)}s`);
+  }
   return new Promise((resolve) => {
     const child = spawn(process.execPath, ["scripts/run-vitest-stable.mjs", ...run.args], { cwd: repoRoot, env, stdio: "inherit" });
     child.once("error", (error) => {
