@@ -1,5 +1,6 @@
 import { Context } from "@deepseek-ai/cordis";
 import Loader from "@deepseek-ai/cordis-plugin-loader";
+import { BottomBarRegistry } from "../bottom-bar/registry";
 import { PageRegistry } from "../pages/registry";
 import { recordClientPluginFailures } from "./failures";
 import { BrowserHooks } from "./hooks";
@@ -109,6 +110,7 @@ export async function bootBrowserKernel(options: BootBrowserKernelOptions): Prom
     // Client plugins inject the UI hook points and the page slots, so they exist before any entry starts.
     await ctx.plugin(BrowserHooks);
     await ctx.plugin(PageRegistry);
+    await ctx.plugin(BottomBarRegistry);
     await ctx.plugin(Loader);
     ctx.loader.internal = modules as never;
     await modules.entries.start(ctx.loader, modules.manifest);
