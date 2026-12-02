@@ -1,3 +1,20 @@
+# [0.1.0-rc.11](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.10...microvac-v0.1.0-rc.11) (2026-12-02)
+
+
+### Bug Fixes
+
+* **microvac:** log page plugin failures with a constant format ([6456465](https://github.com/microvac-ai/microvac/commit/645646532603466df9f386c4b39b9d6db53a641b))
+* **microvac:** match user-facing text without building regexes at runtime ([25ea383](https://github.com/microvac-ai/microvac/commit/25ea3838adbd482a92f3fff0557a907cdc072403))
+
+
+### Features
+
+* **microvac:** build plugin client faces with esbuild ([56090c0](https://github.com/microvac-ai/microvac/commit/56090c0fc9a39689948270e62cf0f73d7c56663c))
+* **microvac:** give client plugins the versioned Microvac UI module ([7288dec](https://github.com/microvac-ai/microvac/commit/7288decfa9d8368da472fa203b77490b84f7da98))
+* **microvac:** let plugins provide pages and their navigation counts ([fcb95cf](https://github.com/microvac-ai/microvac/commit/fcb95cf868f4b4eeb03d2458677c1cb7e4d1bd3e))
+* **microvac:** relabel connector catalog and unify Settings > Plugins entry ([8eba666](https://github.com/microvac-ai/microvac/commit/8eba6662cc1b4e24cbd3b789f6f2433d0e37b0d1))
+* **microvac:** show why a plugin's client face did not start ([45aa8ef](https://github.com/microvac-ai/microvac/commit/45aa8efaae01d761dbb5e8ca1351ae2d4d741cb2))
+
 # [0.1.0-rc.10](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.9...microvac-v0.1.0-rc.10) (2026-12-02)
 
 
