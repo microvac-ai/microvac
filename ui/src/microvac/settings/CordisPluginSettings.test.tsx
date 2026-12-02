@@ -81,7 +81,7 @@ beforeEach(() => {
   mocks.listAdapters.mockResolvedValue([]);
   mocks.updates.mockResolvedValue({});
   mocks.marketplaceSources.mockResolvedValue([]);
-  mocks.searchMarketplace.mockResolvedValue({ listings: [], errors: [] });
+  mocks.searchMarketplace.mockResolvedValue({ listings: [], errors: [], hiddenIncompatible: 0 });
   mocks.listBundled.mockResolvedValue([]);
   container = document.body.appendChild(document.createElement("div"));
 });

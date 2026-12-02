@@ -49,7 +49,7 @@ let container: HTMLElement;
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.marketplaceSources.mockResolvedValue(DEFAULT_MICROVAC_MARKETPLACE_SOURCES);
-  mocks.searchMarketplace.mockResolvedValue({ listings, errors: [{ sourceId: "dsh-index", message: "offline" }] });
+  mocks.searchMarketplace.mockResolvedValue({ listings, errors: [{ sourceId: "dsh-index", message: "offline" }], hiddenIncompatible: 0 });
   mocks.listBundled.mockResolvedValue([
     { packageName: "@paperclipai/plugin-slack", pluginKey: "slack", displayName: "Slack", description: "Posts to Slack", localPath: "/opt/plugins/slack", tag: "first-party", experimental: false, hasBuiltEntrypoints: true },
   ]);
@@ -68,13 +68,13 @@ async function flush() {
   });
 }
 
-async function render() {
+async function render(rows = 5) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   root = createRoot(container);
   act(() =>
     root!.render(createElement(QueryClientProvider, { client: queryClient }, createElement(MarketplaceTab, { installedNames: new Set(["@acme/installed"]) }))),
   );
-  await vi.waitFor(() => expect(container.querySelectorAll('[data-testid="marketplace-listings"] li')).toHaveLength(5));
+  await vi.waitFor(() => expect(container.querySelectorAll('[data-testid="marketplace-listings"] li')).toHaveLength(rows));
 }
 
 const buttons = (root: ParentNode, label: string) => [...root.querySelectorAll("button")].filter((node) => node.textContent === label);
@@ -143,6 +143,40 @@ describe("MarketplaceTab", () => {
     act(() => buttons(dialog()!, "Install")[0]!.click());
     await flush();
     expect(mocks.installIsolated).toHaveBeenCalledWith({ packageName: "/opt/plugins/slack", isLocalPath: true });
+  });
+
+  it("shows the compatibility of DSH listings and reveals the hidden incompatible ones on request", async () => {
+    const dsh = (overrides: Partial<MicrovacMarketplaceListing>) =>
+      listing({ sourceId: "dsh-index", trustLevel: "community-dsh", category: "ui", ...overrides });
+    mocks.searchMarketplace.mockImplementation(async (_q: string, includeIncompatible?: boolean) => ({
+      listings: [
+        dsh({ name: "dsh-claude-style", displayName: "Claude style", compatibility: "compatible" }),
+        dsh({ name: "dsh-new", displayName: "Brand new", compatibility: "unknown" }),
+        ...(includeIncompatible
+          ? [dsh({ name: "dsh-pet", displayName: "Pet", compatibility: "incompatible", missingServices: ["@deepseek-ai/dsh-client-connection", "@deepseek-ai/dsh-llm"] })]
+          : []),
+      ],
+      errors: [],
+      hiddenIncompatible: includeIncompatible ? 0 : 3,
+    }));
+    await render(3);
+    expect(mocks.searchMarketplace).toHaveBeenLastCalledWith("", false);
+    expect(row("Brand new").textContent).toContain("Compatibility unknown");
+    expect(row("Claude style").textContent).not.toContain("Compatibility unknown");
+    expect(row("Claude style").textContent).not.toContain("Incompatible");
+    const toggle = container.querySelector('[aria-label="Show incompatible plugins"]') as HTMLButtonElement;
+    expect(toggle.closest("div")!.textContent).toContain("3 incompatible hidden");
+
+    act(() => toggle.click());
+    await vi.waitFor(() => expect(container.textContent).toContain("Pet"));
+    expect(mocks.searchMarketplace).toHaveBeenLastCalledWith("", true);
+    expect(row("Pet").textContent).toContain("Incompatible");
+    expect(row("Pet").textContent).toContain("Needs @deepseek-ai/dsh-client-connection, @deepseek-ai/dsh-llm");
+  });
+
+  it("does not offer the toggle when nothing is hidden", async () => {
+    await render();
+    expect(container.querySelector('[aria-label="Show incompatible plugins"]')).toBeNull();
   });
 
   it("saves a source toggle and an added index to microvac.yml", async () => {

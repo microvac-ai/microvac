@@ -29,8 +29,10 @@ export const microvacPluginsApi = {
   remove: (id: string) => api.delete<RemovedMicrovacPlugin>(`/microvac/plugins/${encodeURIComponent(id)}`),
   changeVersion: (id: string, body: ChangeMicrovacPluginVersion) =>
     api.put<MicrovacPluginSettings>(`/microvac/plugins/${encodeURIComponent(id)}/version`, body),
-  searchMarketplace: (q: string) =>
-    api.get<MicrovacMarketplaceSearch>(`/microvac/marketplace?${new URLSearchParams({ q })}`),
+  searchMarketplace: (q: string, includeIncompatible = false) =>
+    api.get<MicrovacMarketplaceSearch>(
+      `/microvac/marketplace?${new URLSearchParams({ q, incompatible: String(includeIncompatible) })}`,
+    ),
   marketplaceSources: () => api.get<MicrovacMarketplaceSource[]>("/microvac/marketplace/sources"),
   saveMarketplaceSources: (sources: MicrovacMarketplaceSource[]) =>
     api.put<MicrovacMarketplaceSource[]>("/microvac/marketplace/sources", { sources }),
