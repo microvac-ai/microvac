@@ -1,0 +1,67 @@
+# Core updates
+
+How an installed Microvac instance learns about, applies and reverts a new version. Decision: ADR 0012. Terms: `GLOSSARY.md` (Core update, Update channel, Managed install, Run adoption, Drain, Pre-update backup, Rollback, Version restore).
+
+## Publishing
+
+- Every release of the `quality-release` workflow publishes the 35 public packages under `@microvac` (rename at publish time, `--provenance`).
+- `main` → dist-tag `latest` (Stable channel). `rc` → dist-tag `beta` (Beta channel).
+- Authentication: repository secret `NPM_TOKEN` (granular, write on `@microvac` only). Later: trusted publishing, then the secret is deleted.
+
+## Channels
+
+- Stable and Beta. Chosen by the instance admin in Settings > Instance; stored in the managed install manifest so the CLI and the UI agree.
+- First install: Stable by default; Beta while no stable release exists.
+- Changing channel changes which versions are offered next. It never downgrades: an instance on `0.2.0-rc.4` switched to Stable is offered nothing until a stable `>= 0.2.0` exists.
+
+## Detection and notice
+
+- The server checks the dist-tag of its channel every 6 hours, plus a "Check now" button.
+- Instance admins only: a badge on Settings > Instance and a discreet banner at the top of the UI, with the release notes of the target version (GitHub release).
+- Push notification for a new version: optional, off by default.
+
+## Applying an update
+
+1. Admin clicks "Update" (or auto-update fires inside the update window).
+2. The server starts the CLI update in a separate supervised process (it must survive the server restart) and streams its progress to the UI.
+3. Pre-update backup, labelled with the current version, kept outside the automatic rotation.
+4. Install the target version next to the current one, switch the `current` link atomically.
+5. Restart:
+   - same minor version (e.g. `0.2.0-rc.3` → `0.2.0-rc.4`, `0.2.1` → `0.2.2`): run adoption, no wait;
+   - minor or major crossed: drain, 10 minutes max. On timeout, a manual update shows "N runs still active" with Force (adoption) or Cancel; an auto-update is postponed to the next window.
+6. Health check on the expected version. Failure → automatic rollback to the previous version and restart; the UI reports it.
+
+## Auto-update
+
+- Off by default. When on: applies the newest version of the instance's channel inside the update window (default 03:00, instance time, adjustable). Never downgrades, never changes channel.
+
+## Going back
+
+- **Rollback** (one click, admin): previous version + its pre-update backup. The dialog states that data created since the backup is lost.
+- **Version restore** (advanced, troubleshooting only): lists the versions that still have a pre-update backup, with the backup date and the data-loss warning; requires an explicit acknowledgement.
+- Retention of pre-update backups: the last 5, plus the last one taken on each stable version.
+
+## Install modes
+
+- Only a managed install can be updated from the UI. A source checkout or a container shows the manual procedure instead.
+- Production moves to the managed install with the first npm release (same systemd unit `paperclipai.service`; the memory cap, OAuth proxy and skill-link drop-ins stay; `zz-microvac.conf` ExecStart goes).
+
+## Who
+
+- Only the instance admin sees the notice and can update, change channel, enable auto-update, roll back or restore.
+
+## Later (separate topics)
+
+- Container image of the core.
+- LLM-assisted export of the data created since a backup, to re-import it after a version restore.
+- Trusted publishing replacing `NPM_TOKEN`.
+
+## Unproven assumptions
+
+| Assumption | Why it matters | Blocks |
+| --- | --- | --- |
+| The published packages run Microvac with plain `node dist/index.js`. Production starts the server with `--import tsx` today, reason unknown. | The managed install starts the published CLI, not a source tree. | Production migration |
+| The upstream managed install works with the `@microvac/cli` name and `microvac` bin once the hard-coded `paperclipai` names go through hook points. | Install, update, shim and service all name the package. | Every step |
+| Hot restart adopts runs started by the Hermes adapter and other Microvac plugins. | Default restart mode. | Run adoption |
+| npm caps granular write tokens at 90 days. | Token rotation cadence. | Nothing (reminder only) |
+| The upstream systemd unit written by `service install` keeps the existing drop-ins working. | Production memory cap, OAuth proxy, skill links. | Production migration |
