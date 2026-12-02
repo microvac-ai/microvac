@@ -13,7 +13,7 @@ Alternatives considered: a prebuilt archive attached to each GitHub release (new
 
 ## Decision
 
-- CI publishes the 35 public packages under `@microvac` on every release (`scripts/microvac/rename-packages.mjs`, `--provenance`): `main` releases on dist-tag `latest`, `rc` releases on dist-tag `beta`. Authentication starts with a granular npm token limited to `@microvac` (repository secret `NPM_TOKEN`); trusted publishing replaces it once every package exists on npm.
+- CI publishes the public packages of `scripts/release-package-manifest.json` (31 today) under `@microvac` on every release (`scripts/microvac/publish-npm.mjs`, renamed by `scripts/microvac/rename-packages.mjs`, `--provenance`): `main` releases on dist-tag `latest`, `rc` releases on dist-tag `beta`. Authentication starts with a granular npm token limited to `@microvac` (repository secret `NPM_TOKEN`); trusted publishing replaces it once every package exists on npm.
 - Microvac reuses the upstream managed install and update command, reached through hook points (published package name, channel names), never by rewriting them.
 - A core update is one unit: server, UI, CLI and built-in plugins move to one Microvac version together. Marketplace plugins keep their own updates (ADR 0011).
 - Two update channels, Stable (`latest`) and Beta (`beta`). No alpha channel.
