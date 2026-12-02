@@ -1,3 +1,10 @@
+# [0.1.0-rc.14](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.13...microvac-v0.1.0-rc.14) (2026-12-02)
+
+
+### Bug Fixes
+
+* **microvac:** know the Blocked board route on the server ([b599b25](https://github.com/microvac-ai/microvac/commit/b599b2502cfa266db1c1bfbe4d37a2eb3f42c9ef)), closes [#26](https://github.com/microvac-ai/microvac/issues/26)
+
 # [0.1.0-rc.13](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.12...microvac-v0.1.0-rc.13) (2026-12-02)
 
 
