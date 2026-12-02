@@ -32,10 +32,113 @@ __export(client_exports, {
   name: () => name
 });
 module.exports = __toCommonJS(client_exports);
+var import_react5 = require("react");
 var import_ui3 = require("@microvac/ui");
 
+// src/fold.ts
+var import_react = require("react");
+var FOLD_ATTRIBUTE = "data-microvac-fold";
+var FOLD_TOGGLE_ATTRIBUTE = "data-microvac-fold-toggle";
+var QUESTION_SELECTOR = "[data-decision-prompt], [data-decision-note], [data-needs-you-panel]";
+var CONTROL_SELECTOR = "input, textarea, select, [role='radio'], [role='checkbox'], [role='radiogroup'], [role='textbox']";
+var TOGGLE_CLASS = "block text-xs text-muted-foreground underline-offset-2 hover:underline";
+var STYLE_ID = "microvac-decisions-fold";
+var FOLD_CSS = `
+[${FOLD_ATTRIBUTE}="folded"], [${FOLD_ATTRIBUTE}="overflow"] { max-height: 4lh; overflow: hidden; }
+[data-needs-you-panel][${FOLD_ATTRIBUTE}="folded"], [data-needs-you-panel][${FOLD_ATTRIBUTE}="overflow"] { max-height: calc(4lh + 1.5rem); }
+[${FOLD_ATTRIBUTE}="overflow"] { mask-image: linear-gradient(to bottom, #000 55%, transparent); }
+`;
+function questions(container) {
+  const found = [...container.querySelectorAll(QUESTION_SELECTOR)];
+  return found.filter((element) => {
+    if (element.matches("[data-needs-you-panel]") && element.querySelector(CONTROL_SELECTOR)) return false;
+    return !found.some((other) => other !== element && other.contains(element));
+  });
+}
+function setAttribute(element, name2, value) {
+  if (element.getAttribute(name2) !== value) element.setAttribute(name2, value);
+}
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+function isToggle(element) {
+  return Boolean(element?.hasAttribute(FOLD_TOGGLE_ATTRIBUTE));
+}
+function onToggle(event) {
+  const toggle = event.currentTarget;
+  const question = toggle.previousElementSibling;
+  if (!question?.hasAttribute(FOLD_ATTRIBUTE)) return;
+  const expanded = question.getAttribute(FOLD_ATTRIBUTE) === "expanded";
+  question.setAttribute(FOLD_ATTRIBUTE, expanded ? "overflow" : "expanded");
+  syncToggle(toggle, !expanded);
+}
+function syncToggle(toggle, expanded) {
+  setText(toggle, expanded ? "Show less" : "Show more");
+  setAttribute(toggle, "aria-expanded", String(expanded));
+}
+function createToggle(document) {
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = TOGGLE_CLASS;
+  toggle.setAttribute(FOLD_TOGGLE_ATTRIBUTE, "");
+  toggle.addEventListener("click", onToggle);
+  return toggle;
+}
+function foldLongQuestions(container) {
+  const kept = /* @__PURE__ */ new Set();
+  for (const question of questions(container)) {
+    let state = question.getAttribute(FOLD_ATTRIBUTE);
+    if (state !== "folded" && state !== "overflow" && state !== "expanded") {
+      state = "folded";
+      question.setAttribute(FOLD_ATTRIBUTE, state);
+    }
+    if (state !== "expanded") {
+      state = question.scrollHeight > question.clientHeight + 1 ? "overflow" : "folded";
+      setAttribute(question, FOLD_ATTRIBUTE, state);
+    }
+    if (state === "folded") continue;
+    const next = question.nextElementSibling;
+    let toggle;
+    if (isToggle(next)) {
+      toggle = next;
+    } else {
+      toggle = createToggle(question.ownerDocument);
+      question.after(toggle);
+    }
+    syncToggle(toggle, state === "expanded");
+    kept.add(toggle);
+  }
+  for (const toggle of container.querySelectorAll(`[${FOLD_TOGGLE_ATTRIBUTE}]`)) {
+    if (!kept.has(toggle)) toggle.remove();
+  }
+}
+function ensureFoldStyle(document) {
+  if (document.getElementById(STYLE_ID)) return;
+  const style = document.createElement("style");
+  style.id = STYLE_ID;
+  style.textContent = FOLD_CSS;
+  document.head.appendChild(style);
+}
+function useQuestionFold(ref, active = true) {
+  (0, import_react.useEffect)(() => {
+    const root = ref.current;
+    if (!root || !active) return;
+    ensureFoldStyle(root.ownerDocument);
+    const fold = () => foldLongQuestions(root);
+    fold();
+    const mutations = typeof MutationObserver === "undefined" ? null : new MutationObserver(fold);
+    mutations?.observe(root, { childList: true, subtree: true, characterData: true });
+    const resizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fold);
+    resizes?.observe(root);
+    return () => {
+      mutations?.disconnect();
+      resizes?.disconnect();
+    };
+  }, [ref, active]);
+}
+
 // src/page.tsx
-var import_react3 = require("react");
+var import_react4 = require("react");
 var import_ui2 = require("@microvac/ui");
 
 // src/keyboard.ts
@@ -306,7 +409,7 @@ function snoozePresets(now) {
 }
 
 // src/preferences.ts
-var import_react = require("react");
+var import_react2 = require("react");
 var GROUPING_STORAGE_KEY = "microvac.decisions.grouping";
 var SORT_STORAGE_KEY = "microvac.decisions.sort";
 function storage() {
@@ -327,8 +430,8 @@ function writeStoredChoice(key, value) {
   }
 }
 function useStoredChoice(key, choices, fallback) {
-  const [value, setValue] = (0, import_react.useState)(() => readStoredChoice(key, choices, fallback));
-  const update = (0, import_react.useCallback)((next) => {
+  const [value, setValue] = (0, import_react2.useState)(() => readStoredChoice(key, choices, fallback));
+  const update = (0, import_react2.useCallback)((next) => {
     setValue(next);
     writeStoredChoice(key, next);
   }, [key]);
@@ -336,7 +439,7 @@ function useStoredChoice(key, choices, fallback) {
 }
 
 // src/useNativeDecisions.ts
-var import_react2 = require("react");
+var import_react3 = require("react");
 var import_ui = require("@microvac/ui");
 var REFRESH_MS = 6e4;
 function nativeDecisionsQueryKey(companyId, view) {
@@ -356,7 +459,7 @@ function useNativeDecisions(companyId) {
   const unassigned = results[1]?.data?.items;
   const company = results[2]?.data?.items;
   const fetchedAt = Math.max(0, ...results.map((result) => result.dataUpdatedAt));
-  const list = (0, import_react2.useMemo)(() => {
+  const list = (0, import_react3.useMemo)(() => {
     const feeds = { mine, unassigned, company };
     return collectDecisions(feeds, Math.max(fetchedAt, Date.now()), import_ui.decisions.foldObligations);
   }, [mine, unassigned, company, fetchedAt]);
@@ -406,19 +509,19 @@ function DecisionsList({ companyId }) {
   const state = useNativeDecisions(companyId);
   const [grouping, setGrouping] = useStoredChoice(GROUPING_STORAGE_KEY, DECISION_GROUPINGS, DEFAULT_GROUPING);
   const [sort, setSort] = useStoredChoice(SORT_STORAGE_KEY, DECISION_SORTS, DEFAULT_SORT);
-  const groups = (0, import_react3.useMemo)(() => groupDecisions(state.open, grouping, sort), [state.open, grouping, sort]);
-  const keys = (0, import_react3.useMemo)(() => displayOrder(groups).map((decision) => decision.key), [groups]);
-  const [openKey, setOpenKey] = (0, import_react3.useState)(null);
-  const [snoozeMenuKey, setSnoozeMenuKey] = (0, import_react3.useState)(null);
-  const [showSnoozed, setShowSnoozed] = (0, import_react3.useState)(false);
-  const [showHelp, setShowHelp] = (0, import_react3.useState)(false);
-  const [historyOpen, setHistoryOpen] = (0, import_react3.useState)(false);
+  const groups = (0, import_react4.useMemo)(() => groupDecisions(state.open, grouping, sort), [state.open, grouping, sort]);
+  const keys = (0, import_react4.useMemo)(() => displayOrder(groups).map((decision) => decision.key), [groups]);
+  const [openKey, setOpenKey] = (0, import_react4.useState)(null);
+  const [snoozeMenuKey, setSnoozeMenuKey] = (0, import_react4.useState)(null);
+  const [showSnoozed, setShowSnoozed] = (0, import_react4.useState)(false);
+  const [showHelp, setShowHelp] = (0, import_react4.useState)(false);
+  const [historyOpen, setHistoryOpen] = (0, import_react4.useState)(false);
   const [searchParams, setSearchParams] = (0, import_ui2.useSearchParams)();
-  const touch = (0, import_react3.useMemo)(() => isTouchDevice(), []);
-  const rootRef = (0, import_react3.useRef)(null);
-  const previousKeys = (0, import_react3.useRef)([]);
-  const started = (0, import_react3.useRef)(false);
-  (0, import_react3.useEffect)(() => {
+  const touch = (0, import_react4.useMemo)(() => isTouchDevice(), []);
+  const rootRef = (0, import_react4.useRef)(null);
+  const previousKeys = (0, import_react4.useRef)([]);
+  const started = (0, import_react4.useRef)(false);
+  (0, import_react4.useEffect)(() => {
     if (state.isLoading) return;
     const previous = previousKeys.current;
     previousKeys.current = keys;
@@ -430,7 +533,7 @@ function DecisionsList({ companyId }) {
     started.current = true;
   }, [keys, state.isLoading, openKey, searchParams]);
   const cardParam = searchParams.get("card");
-  (0, import_react3.useEffect)(() => {
+  (0, import_react4.useEffect)(() => {
     if (!cardParam || state.isLoading) return;
     const wanted = parseCardParam(cardParam);
     if (wanted && keys.includes(wanted)) {
@@ -446,12 +549,12 @@ function DecisionsList({ companyId }) {
     next.delete("card");
     setSearchParams(next, { replace: true });
   }, [cardParam, state.isLoading, keys, state.snoozed, searchParams, setSearchParams, toast]);
-  (0, import_react3.useEffect)(() => {
+  (0, import_react4.useEffect)(() => {
     if (!openKey) return;
     const card = rootRef.current?.querySelector(cardSelector(openKey));
     card?.scrollIntoView?.({ block: "nearest" });
   }, [openKey]);
-  (0, import_react3.useEffect)(() => {
+  (0, import_react4.useEffect)(() => {
     const root = rootRef.current;
     if (!root || typeof MutationObserver === "undefined") return;
     const mark = () => {
@@ -464,8 +567,8 @@ function DecisionsList({ companyId }) {
     observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "aria-disabled", "data-variant"] });
     return () => observer.disconnect();
   }, [openKey, touch]);
-  const refresh = (0, import_react3.useCallback)(() => queryClient.invalidateQueries({ queryKey: import_ui2.queryKeys.attention(companyId) }), [queryClient, companyId]);
-  const snooze = (0, import_react3.useCallback)(
+  const refresh = (0, import_react4.useCallback)(() => queryClient.invalidateQueries({ queryKey: import_ui2.queryKeys.attention(companyId) }), [queryClient, companyId]);
+  const snooze = (0, import_react4.useCallback)(
     async (decision, until) => {
       try {
         await import_ui2.decisions.snooze(companyId, decision.item, until.toISOString());
@@ -476,7 +579,7 @@ function DecisionsList({ companyId }) {
     },
     [companyId, refresh, toast]
   );
-  const wake = (0, import_react3.useCallback)(
+  const wake = (0, import_react4.useCallback)(
     async (decision) => {
       try {
         await import_ui2.decisions.wake(companyId, decision.item);
@@ -487,7 +590,7 @@ function DecisionsList({ companyId }) {
     },
     [companyId, refresh, toast]
   );
-  (0, import_react3.useEffect)(() => {
+  (0, import_react4.useEffect)(() => {
     if (touch) return;
     const onKey = (event) => {
       const shortcut = decisionShortcut(event);
@@ -628,9 +731,11 @@ function ShortcutHelp({ onClose }) {
     ] }, entry.label)) })
   ] });
 }
-function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMenuOpen, onSnoozeMenuChange, onSnooze, onWake }) {
+function DecisionCard({ decision, companyId, viewerId, open, onToggle: onToggle2, snoozeMenuOpen, onSnoozeMenuChange, onSnooze, onWake }) {
   const { item } = decision;
-  const [showContext, setShowContext] = (0, import_react3.useState)(false);
+  const [showContext, setShowContext] = (0, import_react4.useState)(false);
+  const bodyRef = (0, import_react4.useRef)(null);
+  useQuestionFold(bodyRef, open);
   const agent = decisionAgentName(item);
   const title = item.subject.title ?? item.relatedIssue?.title ?? decisionTypeLabel(item);
   const issue = item.relatedIssue ?? (item.subject.href ? item.subject : null);
@@ -642,7 +747,7 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMen
       className: (0, import_ui2.cn)("rounded-lg border bg-card", open && "ring-1 ring-primary/40"),
       children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-start gap-1 p-3", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { type: "button", className: "min-w-0 flex-1 text-left", "aria-expanded": open, onClick: onToggle, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { type: "button", className: "min-w-0 flex-1 text-left", "aria-expanded": open, onClick: onToggle2, children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground", children: [
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Badge, { variant: decision.marker === "for-you" ? "default" : "outline", children: decision.marker === "for-you" ? "For you" : "Anyone" }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: decisionTypeLabel(item) }),
@@ -670,7 +775,7 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMen
             ] })
           ] })
         ] }),
-        open ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "space-y-3 border-t px-3 pb-3 pt-3", children: [
+        open ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { ref: bodyRef, className: "space-y-3 border-t px-3 pb-3 pt-3", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.decisions.AnswerForm, { item, companyId, currentUserId: viewerId }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-center gap-3 text-xs", children: [
             item.whyNow ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "text-muted-foreground underline-offset-2 hover:underline", onClick: () => setShowContext((shown) => !shown), children: showContext ? "Hide context" : "Show context" }) : null,
@@ -689,7 +794,9 @@ var name = "@microvac/plugin-decisions-native";
 var inject = ["pages"];
 function AnswerFirstInteractionCard(props) {
   const pending = props.interaction?.status === "pending";
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_ui3.upstream.InteractionCard, { ...props, presentationVariant: pending ? "coordinator-decision" : props.presentationVariant });
+  const ref = (0, import_react5.useRef)(null);
+  useQuestionFold(ref, pending);
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { ref, className: "contents", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_ui3.upstream.InteractionCard, { ...props, presentationVariant: pending ? "coordinator-decision" : props.presentationVariant }) });
 }
 function apply(ctx) {
   ctx.pages.provide("decisions", { id: name, component: DecisionsPage, useCount: useNativeDecisionCount });

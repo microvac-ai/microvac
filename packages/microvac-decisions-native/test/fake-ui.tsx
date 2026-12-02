@@ -91,9 +91,11 @@ function AnswerForm({ item }: { item: AttentionItem }) {
     const keep = (items: AttentionItem[]) => items.filter((other) => other.id !== item.id);
     fake.publish({ mine: keep(fake.feeds.mine), unassigned: keep(fake.feeds.unassigned), company: keep(fake.feeds.company) });
   };
+  const prompt = item.subject.metadata?.prompt;
   return createElement(
     "div",
     { "data-answer-form": item.id },
+    typeof prompt === "string" ? createElement("div", { "data-decision-note": "" }, prompt) : null,
     ["Yes", "No"].map((label, index) =>
       createElement("button", { key: label, role: "radio", "aria-checked": picked === index, onClick: () => setPicked(index) }, label),
     ),
@@ -111,5 +113,11 @@ export const decisions = {
 };
 
 export const upstream = {
-  InteractionCard: (props: Record<string, unknown>) => createElement("p", { "data-variant": String(props.presentationVariant ?? "default") }),
+  InteractionCard: (props: { presentationVariant?: string; interaction?: { prompt?: string } }) =>
+    createElement(
+      "div",
+      { "data-variant": String(props.presentationVariant ?? "default") },
+      props.interaction?.prompt ? createElement("div", { "data-decision-note": "" }, props.interaction.prompt) : null,
+      createElement("button", { "data-slot": "button", "data-variant": "default" }, "Confirm"),
+    ),
 };

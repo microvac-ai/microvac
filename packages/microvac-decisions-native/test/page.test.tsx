@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DecisionsPage } from "../src/page.js";
 import type { AttentionItem } from "../src/types.js";
 import { fake } from "./fake-ui.js";
+import { installTextLayout } from "./layout.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -159,5 +160,26 @@ describe("native Decisions page", () => {
     });
     expect(container.querySelectorAll("h2")).toHaveLength(0);
     expect(localStorage.getItem("microvac.decisions.grouping")).toBe("none");
+  });
+
+  it("folds a long question so the answer controls follow it, and unfolds it on Show more", async () => {
+    const restoreLayout = installTextLayout();
+    try {
+      const prompt = "Publier ces deux posts : ".concat("Texte complet du post LinkedIn. ".repeat(30));
+      fake.feeds.company = [card("1", "2026-12-02T09:00:00Z", { subject: { id: "1", title: "Publier 2 posts", identifier: null, href: null, metadata: { prompt } } })];
+      await render();
+      const form = container.querySelector("[data-answer-form='approval:1']")!;
+      const note = form.querySelector<HTMLElement>("[data-decision-note]")!;
+      expect(note.getAttribute("data-microvac-fold")).toBe("overflow");
+      const toggle = note.nextElementSibling as HTMLButtonElement;
+      expect(toggle.textContent).toBe("Show more");
+      expect(toggle.nextElementSibling?.getAttribute("role")).toBe("radio");
+      expect(form.querySelector("[data-variant='default']")?.textContent).toBe("Send");
+      await act(async () => toggle.click());
+      expect(note.getAttribute("data-microvac-fold")).toBe("expanded");
+      expect(toggle.textContent).toBe("Show less");
+    } finally {
+      restoreLayout();
+    }
   });
 });

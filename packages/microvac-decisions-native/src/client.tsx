@@ -4,7 +4,9 @@
  * the page slots, plus the page's navigation count. Answer forms are
  * upstream's, reached through Microvac UI (`decisions.AnswerForm`).
  */
+import { useRef } from "react";
 import { upstream } from "@microvac/ui";
+import { useQuestionFold } from "./fold.js";
 import { DecisionsPage } from "./page.js";
 import type { InteractionCardProps } from "./types.js";
 import { useNativeDecisionCount } from "./useNativeDecisions.js";
@@ -21,10 +23,19 @@ interface PagesContext {
   };
 }
 
-/** The issue thread card: a pending decision shows answer-first, as on the Decisions page. */
+/**
+ * The issue thread card: a pending decision shows answer-first, as on the
+ * Decisions page, its long question folded. The wrapper has no box of its own.
+ */
 export function AnswerFirstInteractionCard(props: InteractionCardProps) {
   const pending = props.interaction?.status === "pending";
-  return <upstream.InteractionCard {...props} presentationVariant={pending ? "coordinator-decision" : props.presentationVariant} />;
+  const ref = useRef<HTMLDivElement>(null);
+  useQuestionFold(ref, pending);
+  return (
+    <div ref={ref} className="contents">
+      <upstream.InteractionCard {...props} presentationVariant={pending ? "coordinator-decision" : props.presentationVariant} />
+    </div>
+  );
 }
 
 export function apply(ctx: PagesContext) {
