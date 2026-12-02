@@ -141,9 +141,19 @@ describe("push notifier", () => {
   });
 
   it("builds the notification from the issue and its reason", () => {
-    expect(notificationFor(issue("1"), reason("awaiting_human_answer", "Awaiting your answer"))).toEqual({
-      title: "MV-1: Awaiting your answer", body: "Task 1", url: "/MV/issues/MV-1", tag: "microvac-issue-1",
+    expect(notificationFor(issue("1"), reason("agent_failed", "Agent failed"))).toEqual({
+      title: "MV-1: Agent failed", body: "Task 1", url: "/MV/issues/MV-1", tag: "microvac-issue-1",
     });
+  });
+
+  it("opens the pending question's card on the Decisions page, inherited or not", () => {
+    const own = { ...reason("awaiting_human_answer", "Awaiting your answer"), detail: { text: "Which database?", interactionId: "i-7" } };
+    expect(notificationFor(issue("1"), own)).toEqual({
+      title: "MV-1: Awaiting your answer", body: "Task 1", url: "/MV/decisions?card=issue_thread_interaction%3Ai-7", tag: "microvac-issue-1",
+    });
+    const inherited = { ...reason("blocked_by_child", "Blocked by a subtask"), detail: { issueId: "2", reasonId: "awaiting_human_answer", interactionId: "i-8" } };
+    expect(notificationFor(issue("1"), inherited).url).toBe("/MV/decisions?card=issue_thread_interaction%3Ai-8");
+    expect(new URL(notificationFor(issue("1"), own).url, "https://mv.example").searchParams.get("card")).toBe("issue_thread_interaction:i-7");
   });
 
   it("reads the comma-separated reasons", () => {

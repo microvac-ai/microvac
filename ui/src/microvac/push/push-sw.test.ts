@@ -51,4 +51,14 @@ describe("microvac push service worker", () => {
     await noTab.dispatch("notificationclick", { notification });
     expect(noTab.swSelf.clients.openWindow).toHaveBeenCalledWith("https://board.example.com/MV/issues/MV-1");
   });
+
+  it("keeps the card a question's notification points at", async () => {
+    const tab = { url: "https://board.example.com/MV/dashboard", focus: vi.fn(async () => {}), navigate: vi.fn(async (_url: string) => {}) };
+    const worker = loadWorker([tab]);
+    const url = "/MV/decisions?card=issue_thread_interaction%3Ai-7";
+    await worker.dispatch("notificationclick", { notification: { close: vi.fn(), data: { url } } });
+    const opened = new URL(tab.navigate.mock.calls[0]![0]);
+    expect(opened.pathname).toBe("/MV/decisions");
+    expect(opened.searchParams.get("card")).toBe("issue_thread_interaction:i-7");
+  });
 });

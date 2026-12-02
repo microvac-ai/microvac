@@ -37,8 +37,12 @@ company to record where it starts.
 
 Recipients are the company's active user members (`company_memberships`) that
 subscribed a browser. The payload is `{ title, body, url, tag }`: the issue
-identifier and reason label, the issue title, the issue path, and a per-issue
-tag so a newer notification replaces an older one.
+identifier and reason label, the issue title, a path, and a per-issue tag so a
+newer notification replaces an older one. The path is the issue, except for a
+question waiting on a human (`awaiting_human_answer`, inherited from a subtask
+or not): then it is `/:prefix/decisions?card=issue_thread_interaction:<id>`,
+the oldest pending question, which the native Decisions page opens (the
+classic page shows the list).
 
 ## Delivery
 
@@ -70,7 +74,7 @@ All routes need a signed-in board user and act on that user's subscriptions.
 ## Browser
 
 `ui/public/microvac-push-sw.js`, loaded by `sw.js` through `importScripts`,
-shows the notification and, on click, focuses an open board tab on the issue
+shows the notification and, on click, focuses an open board tab on its path
 (or opens one). Only same-site paths are opened. The service worker is
 registered by the production build; iOS delivers Web Push only to the board
 added to the Home Screen.

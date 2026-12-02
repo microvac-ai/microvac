@@ -141,12 +141,19 @@ export function databasePushSource(db: Db): PushSource {
   };
 }
 
+/**
+ * A question waiting on a human opens its card on the Decisions page
+ * (`docs/microvac/decisions.md`); any other reason opens the issue.
+ */
 export function notificationFor(issue: PushIssue, reason: IssueBlockReason): PushNotificationPayload {
   const ref = issue.identifier ?? issue.id;
+  const interactionId = reason.detail?.interactionId;
   return {
     title: `${ref}: ${reason.label}`,
     body: issue.title ?? "",
-    url: `/${issue.issuePrefix}/issues/${encodeURIComponent(ref)}`,
+    url: interactionId
+      ? `/${issue.issuePrefix}/decisions?card=${encodeURIComponent(`issue_thread_interaction:${interactionId}`)}`
+      : `/${issue.issuePrefix}/issues/${encodeURIComponent(ref)}`,
     tag: `microvac-issue-${issue.id}`,
   };
 }
