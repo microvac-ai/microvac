@@ -72,92 +72,92 @@ function MicrovacPluginDetail({ plugin }: { plugin: MicrovacPluginSettings }) {
 
   return (
     <div className="space-y-6">
-    <div className="space-y-2" data-testid="plugin-detail-header">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold">{plugin.displayName}</h2>
-        {plugin.version ? <span className="font-mono text-sm text-muted-foreground">{plugin.version}</span> : null}
-        <Badge variant={plugin.state === "failed" ? "destructive" : "outline"}>{STATE_LABELS[plugin.state]}</Badge>
-        {plugin.disabled ? <Badge variant="secondary">Disabled</Badge> : null}
-        <TrustBadge level={plugin.trustLevel} />
+      <div className="space-y-2" data-testid="plugin-detail-header">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-semibold">{plugin.displayName}</h2>
+          {plugin.version ? <span className="font-mono text-sm text-muted-foreground">{plugin.version}</span> : null}
+          <Badge variant={plugin.state === "failed" ? "destructive" : "outline"}>{STATE_LABELS[plugin.state]}</Badge>
+          {plugin.disabled ? <Badge variant="secondary">Disabled</Badge> : null}
+          <TrustBadge level={plugin.trustLevel} />
+        </div>
+        {plugin.description ? <p className="text-sm text-muted-foreground">{plugin.description}</p> : null}
       </div>
-      {plugin.description ? <p className="text-sm text-muted-foreground">{plugin.description}</p> : null}
-    </div>
-    <Card>
-      <CardHeader>
-        <CardTitle>Settings</CardTitle>
-        <CardDescription>Saved to microvac.yml and applied without a restart.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {clientFailure ? (
-          <p role="alert" className="text-sm text-destructive">
-            Its page code did not start: {clientFailure}
-          </p>
-        ) : null}
+      <Card>
+        <CardHeader>
+          <CardTitle>Settings</CardTitle>
+          <CardDescription>Saved to microvac.yml and applied without a restart.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {clientFailure ? (
+            <p role="alert" className="text-sm text-destructive">
+              Its page code did not start: {clientFailure}
+            </p>
+          ) : null}
+          {plugin.schema ? (
+            <PluginConfigForm
+              idPrefix={`plugin-${plugin.id}`}
+              schema={plugin.schema}
+              value={draft}
+              secretsSet={plugin.secretsSet}
+              disabled={save.isPending}
+              onChange={(next) => {
+                setDraft(next);
+                setDirty(true);
+                save.reset();
+              }}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {plugin.state === "running"
+                ? "This plugin has no settings."
+                : "Settings appear once the plugin runs."}
+            </p>
+          )}
+          <MicrovacSlotHost slotKey={MICROVAC_PLUGIN_SETTINGS_SLOT} context={pluginContext} />
+          {saveError ? (
+            <div role="alert" className="space-y-1 text-sm text-destructive">
+              <p>{saveError.body}</p>
+              {saveError.issues.length > 0 ? (
+                <ul className="list-disc pl-5 font-mono">
+                  {saveError.issues.map((issue) => <li key={issue}>{issue}</li>)}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+        </CardContent>
         {plugin.schema ? (
-          <PluginConfigForm
-            idPrefix={`plugin-${plugin.id}`}
-            schema={plugin.schema}
-            value={draft}
-            secretsSet={plugin.secretsSet}
-            disabled={save.isPending}
-            onChange={(next) => {
-              setDraft(next);
-              setDirty(true);
-              save.reset();
-            }}
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {plugin.state === "running"
-              ? "This plugin has no settings."
-              : "Settings appear once the plugin runs."}
-          </p>
-        )}
-        <MicrovacSlotHost slotKey={MICROVAC_PLUGIN_SETTINGS_SLOT} context={pluginContext} />
-        {saveError ? (
-          <div role="alert" className="space-y-1 text-sm text-destructive">
-            <p>{saveError.body}</p>
-            {saveError.issues.length > 0 ? (
-              <ul className="list-disc pl-5 font-mono">
-                {saveError.issues.map((issue) => <li key={issue}>{issue}</li>)}
-              </ul>
-            ) : null}
-          </div>
+          <CardFooter className="flex items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={!dirty || save.isPending}
+              onClick={() => {
+                setDraft(plugin.config);
+                setDirty(false);
+                save.reset();
+              }}
+            >
+              Discard changes
+            </Button>
+            <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+              {save.isPending ? "Saving…" : "Save settings"}
+            </Button>
+          </CardFooter>
         ) : null}
-      </CardContent>
-      {plugin.schema ? (
-        <CardFooter className="flex items-center justify-between gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={!dirty || save.isPending}
-            onClick={() => {
-              setDraft(plugin.config);
-              setDirty(false);
-              save.reset();
-            }}
-          >
-            Discard changes
-          </Button>
-          <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-            {save.isPending ? "Saving…" : "Save settings"}
-          </Button>
-        </CardFooter>
-      ) : null}
-    </Card>
-    <details className="rounded-md border border-border px-4 py-3 text-sm" data-testid="plugin-technical-details">
-      <summary className="cursor-pointer font-medium">Technical details</summary>
-      <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2">
-        <dt className="text-muted-foreground">Package</dt>
-        <dd className="font-mono break-all">{plugin.name}</dd>
-        <dt className="text-muted-foreground">Entry id</dt>
-        <dd className="font-mono break-all">{plugin.id}</dd>
-        <dt className="text-muted-foreground">Integrity</dt>
-        <dd className="font-mono break-all">{plugin.integrity ?? (plugin.source === "npm" ? "Unknown" : "Ships with Microvac")}</dd>
-        <dt className="text-muted-foreground">Last error</dt>
-        <dd className="font-mono break-all whitespace-pre-wrap">{plugin.lastError ?? "None"}</dd>
-      </dl>
-    </details>
+      </Card>
+      <details className="rounded-md border border-border px-4 py-3 text-sm" data-testid="plugin-technical-details">
+        <summary className="cursor-pointer font-medium">Technical details</summary>
+        <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2">
+          <dt className="text-muted-foreground">Package</dt>
+          <dd className="font-mono break-all">{plugin.name}</dd>
+          <dt className="text-muted-foreground">Entry id</dt>
+          <dd className="font-mono break-all">{plugin.id}</dd>
+          <dt className="text-muted-foreground">Integrity</dt>
+          <dd className="font-mono break-all">{plugin.integrity ?? (plugin.source === "npm" ? "Unknown" : "Ships with Microvac")}</dd>
+          <dt className="text-muted-foreground">Last error</dt>
+          <dd className="font-mono break-all whitespace-pre-wrap">{plugin.lastError ?? "None"}</dd>
+        </dl>
+      </details>
     </div>
   );
 }

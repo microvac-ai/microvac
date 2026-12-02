@@ -26,14 +26,14 @@ The built-in plugins always run and start first, without waiting for `microvac.y
 
 ## Settings screen
 
-Instance settings › Plugins (page key `instance.cordis-plugins`, `ui/src/microvac/settings/`) lists the entries of `microvac.yml` with a form generated from each running plugin's config schema (`server/src/microvac/settings/`).
+Instance settings › Plugins (page key `instance.cordis-plugins`, `ui/src/microvac/settings/`) opens on the Installed list (ADR 0011): the entries of `microvac.yml`, the built-in plugins the kernel always runs (read-only), the isolated Paperclip plugins (link to their upstream detail page) and the npm adapters (link to Adapters), each with its trust level (`packages/shared/src/microvac/trust.ts`). A Microvac plugin opens a detail page (`?plugin=<entry id>`): name, description, version, state, trust level, a form generated from its config schema (`server/src/microvac/settings/`), its own panel, and folded technical details (package, entry id, integrity from `package-lock.json`, last startup error).
 
-- API: `GET /api/microvac/plugins` and `PUT /api/microvac/plugins/:id/config`, instance admins only. A save writes the file through the loader (temporary file, then rename) and the kernel applies the new config to the running plugin.
+- API: `GET /api/microvac/plugins`, `GET /api/microvac/plugins/builtins` and `PUT /api/microvac/plugins/:id/config`, instance admins only. A save writes the file through the loader (temporary file, then rename) and the kernel applies the new config to the running plugin.
 - The server checks a config against the plugin's schema before writing it; a rejected config answers 422 with the schema's issues.
 - Secrets: a field with `role("secret")` is never sent to the browser; the screen shows whether it holds a value. A save that leaves a secret empty keeps its value. Request bodies on these routes are kept out of the HTTP logs, and the activity log records which keys changed, never their values.
 - The form covers objects, strings, numbers, booleans and choices (unions of constants). Other schema types (lists, dictionaries, other unions) show their current value; edit them in the file.
 - `PAPERCLIP_HIDDEN_SETTINGS=instance.cordis-plugins` hides the page and refuses saves.
-- Each plugin card hosts the `microvac.plugin-settings` slot (`MICROVAC_PLUGIN_SETTINGS_SLOT`), with `{ pluginName }` as context, where a client plugin can add a panel of its own.
+- Each plugin detail page hosts the `microvac.plugin-settings` slot (`MICROVAC_PLUGIN_SETTINGS_SLOT`), with `{ pluginName }` as context, where a client plugin can add a panel of its own.
 
 ## Bundled plugins
 
