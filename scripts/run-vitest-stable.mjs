@@ -52,6 +52,7 @@ const nonServerProjects = [
   "@paperclipai/create-paperclip-plugin",
   "@microvac/plugin-issue-defaults",
   "@microvac/plugin-bottom-bar",
+  "@microvac/plugin-decisions-classic",
   "@paperclipai/ui",
   "paperclipai",
 ];
