@@ -1,3 +1,13 @@
+# [0.1.0-rc.7](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.6...microvac-v0.1.0-rc.7) (2026-12-02)
+
+
+### Features
+
+* **server:** block reason registry with three default reasons ([a0aaf53](https://github.com/microvac-ai/microvac/commit/a0aaf536323fa94eddd19a7879315cdacd6e0ce3))
+* **shared:** derived block reason on issue reads ([d8dda08](https://github.com/microvac-ai/microvac/commit/d8dda08960ddd914ce47959e6f3712400ddf0a04))
+* **ui:** group and filter Needs You by category ([f7e91a6](https://github.com/microvac-ai/microvac/commit/f7e91a6aa613a055b172958562d786b9a53792c5))
+* **ui:** show and filter tasks by block reason ([b217a18](https://github.com/microvac-ai/microvac/commit/b217a180d47e4145f1d3ebcfbab476a3c517db2c))
+
 # [0.1.0-rc.6](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.5...microvac-v0.1.0-rc.6) (2026-12-02)
 
 
