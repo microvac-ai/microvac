@@ -1,0 +1,63 @@
+import type { IssueBlockReason } from "@paperclipai/shared";
+import { Link } from "@/lib/router";
+import { Badge } from "@/components/ui/badge";
+import { PropertyRow } from "@/components/issue-properties/primitives";
+
+/** Labels of the default block reasons; a plugin's reason shows the label it registered. */
+const LABELS: Record<string, string> = {
+  awaiting_human_answer: "Awaiting your answer",
+  agent_failed: "Agent failed",
+  blocked_by_child: "Blocked by a subtask",
+};
+
+export function blockReasonLabel(reasonId: string, fallback?: string): string {
+  return LABELS[reasonId] ?? fallback ?? reasonId;
+}
+
+/** One-line explanation of a block reason, for a tooltip or a property row. */
+export function blockReasonDescription(reason: IssueBlockReason): string {
+  const detail = reason.detail;
+  const parts = [blockReasonLabel(reason.id, reason.label)];
+  if (detail?.reasonId) {
+    const where = detail.identifier ?? detail.title;
+    parts.push(where ? `${where}: ${blockReasonLabel(detail.reasonId).toLowerCase()}` : blockReasonLabel(detail.reasonId).toLowerCase());
+  }
+  if (detail?.text) parts.push(detail.text);
+  return parts.join(" — ");
+}
+
+/** Compact badge for task rows; renders nothing for an issue without a block reason. */
+export function BlockReasonBadge({ reason }: { reason?: IssueBlockReason | null }) {
+  if (!reason) return null;
+  return (
+    <Badge
+      variant="outline"
+      data-slot="task-row-block-reason"
+      data-block-reason={reason.id}
+      title={blockReasonDescription(reason)}
+      className="text-muted-foreground"
+    >
+      {blockReasonLabel(reason.id, reason.label)}
+    </Badge>
+  );
+}
+
+/** Property row of the task panel: the reason and, when the cause sits on a subtask, a link to it. */
+export function BlockReasonPropertyRow({ reason }: { reason?: IssueBlockReason | null }) {
+  if (!reason) return null;
+  const target = reason.detail?.issueId ? (reason.detail.identifier ?? reason.detail.issueId) : null;
+  return (
+    <PropertyRow label="Waiting on">
+      <span className="flex min-w-0 items-center gap-2 text-sm" data-block-reason={reason.id}>
+        <span className="truncate" title={blockReasonDescription(reason)}>
+          {blockReasonLabel(reason.id, reason.label)}
+        </span>
+        {target ? (
+          <Link to={`/issues/${target}`} className="shrink-0 font-mono text-xs text-muted-foreground hover:underline">
+            {reason.detail?.identifier ?? "subtask"}
+          </Link>
+        ) : null}
+      </span>
+    </PropertyRow>
+  );
+}

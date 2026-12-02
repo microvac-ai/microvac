@@ -13,6 +13,7 @@ import { PROPERTIES_PANE_HEADER_SLOT_ID } from "../PropertiesPanel";
 import { issueStatusText } from "@/lib/status-colors";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { Link } from "@/lib/router";
+import { BlockReasonPropertyRow } from "@/microvac/block-reasons/BlockReasonBadge";
 import {
   deriveOriginatingActor,
   readProviderRateLimits,
@@ -2381,6 +2382,7 @@ export function IssueProperties({
             showLabel
           />
         </PropertyRow>
+        <BlockReasonPropertyRow reason={issue.blockReason} />
 
         {/* PAP-411: priority UI is hidden behind SHOW_TASK_PRIORITY_UI. Revive by flipping the flag. */}
         {SHOW_TASK_PRIORITY_UI && (
