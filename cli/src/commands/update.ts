@@ -6,18 +6,25 @@ import { promisify } from "node:util";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { assertManagedShimWritable, writeManagedShim, buildNextManifest, flipCurrentAtomic, isManagedExecutable, pruneInstallPayloads, readInstallManifest, resolveInstallStorePaths, withInstallStoreLock, writeInstallManifestAtomic, type InstallChannel, type InstallManifest, type InstallRecord, type InstallStorePaths } from "../install-store.js";
-import { dbBackupCommand } from "./db-backup.js";
 import { assertSupportedNodeVersion, installGitPayload, installNpmPayload, PUBLIC_NPM_REGISTRY, resolveGitHubRef, resolvePublishedVersion, type CommandRunner } from "./install.js";
 import { resolvePaperclipInstanceId, resolvePaperclipInstanceRoot } from "../config/home.js";
 import { resolveConfigPath } from "../config/store.js";
 import { detectServiceManager } from "../services/service-manager.js";
-import { restartManagedService } from "./service.js";
+import { restartManagedService, waitForHealth } from "./service.js";
 import { packageVersion } from "../version.js";
+import { distribution } from "../distribution.js";
+import { findRollbackBackup, resolvePreUpdateBackupDir, restorePreUpdateBackup, takePreUpdateBackup, type PreUpdateLabel } from "../update-backups.js";
 
 const execFileAsync = promisify(execFile);
 export type InstallMode = "managed" | "global-npm" | "npx" | "source" | "unknown";
-export type UpdateOptions = { canary?: boolean; latest?: boolean; version?: string; rollback?: boolean; check?: boolean; dryRun?: boolean; json?: boolean; yes?: boolean; backup?: boolean };
-type Dependencies = { executablePath: string; runCommand: CommandRunner; backup: () => Promise<void>; confirm: (message: string) => Promise<boolean>; now: () => Date; paths: InstallStorePaths; restartActiveService: (expectedVersion: string) => Promise<boolean>; hasInstanceData: () => boolean };
+export type UpdateOptions = { canary?: boolean; latest?: boolean; version?: string; rollback?: boolean; check?: boolean; dryRun?: boolean; json?: boolean; yes?: boolean; backup?: boolean; restore?: boolean };
+type RestartOptions = { waitForDrain?: boolean };
+type Dependencies = {
+  executablePath: string; runCommand: CommandRunner; backup: (label: PreUpdateLabel) => Promise<string | void>; confirm: (message: string) => Promise<boolean>; now: () => Date; paths: InstallStorePaths;
+  restartActiveService: (expectedVersion: string, options?: RestartOptions) => Promise<boolean>; hasInstanceData: () => boolean;
+  // Microvac (ADR 0012): rollback with the pre-update backup.
+  preUpdateBackupDir: () => string; restoreBackup: (backupFile: string) => Promise<void>; stopActiveService: () => Promise<boolean>; startStoppedService: (expectedVersion: string) => Promise<void>;
+};
 
 const DATABASE_UNREACHABLE_CODES = new Set(["ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "ETIMEDOUT"]);
 
@@ -48,18 +55,18 @@ function isDatabaseUnreachableError(error: unknown): boolean {
   return false;
 }
 
-async function runPreUpdateBackup(options: UpdateOptions, backup: () => Promise<void>, hasInstanceData = hasPaperclipInstanceData): Promise<void> {
+async function runPreUpdateBackup(options: UpdateOptions, backup: () => Promise<string | void>, hasInstanceData = hasPaperclipInstanceData): Promise<string | null> {
   if (!hasInstanceData()) {
     const message = "Skipping the pre-update backup because this Paperclip instance has not been onboarded and has no data to back up.";
     if (options.json) console.error(message); else console.log(pc.yellow(message));
-    return;
+    return null;
   }
   try {
-    await backup();
+    return (await backup()) ?? null;
   } catch (error) {
     if (isDatabaseUnreachableError(error)) {
       throw new Error(
-        "The Paperclip database is not running or reachable, so the pre-update backup cannot be taken. Start the service with `paperclipai service start` and retry, or skip the backup with `paperclipai update --no-backup`.",
+        `The Paperclip database is not running or reachable, so the pre-update backup cannot be taken. Start the service with \`${distribution.binName} service start\` and retry, or skip the backup with \`${distribution.binName} update --no-backup\`.`,
         { cause: error },
       );
     }
@@ -67,12 +74,43 @@ async function runPreUpdateBackup(options: UpdateOptions, backup: () => Promise<
   }
 }
 
-async function restartActiveManagedService(expectedVersion: string): Promise<boolean> {
+async function restartActiveManagedService(expectedVersion: string, options: RestartOptions = {}): Promise<boolean> {
   const instanceId = resolvePaperclipInstanceId();
   const detection = await detectServiceManager({ instanceId });
   if (!detection.supported || !(await detection.manager.status()).active) return false;
-  await restartManagedService({ instanceId, expectedVersion });
+  await restartManagedService({ instanceId, expectedVersion, waitForDrain: options.waitForDrain });
   return true;
+}
+
+async function stopActiveManagedService(): Promise<boolean> {
+  const detection = await detectServiceManager({ instanceId: resolvePaperclipInstanceId() });
+  if (!detection.supported || !(await detection.manager.status()).active) return false;
+  await detection.manager.stop();
+  return true;
+}
+
+async function startStoppedManagedService(expectedVersion: string): Promise<void> {
+  const instanceId = resolvePaperclipInstanceId();
+  const detection = await detectServiceManager({ instanceId });
+  if (!detection.supported) throw new Error(detection.reason);
+  await detection.manager.start();
+  await waitForHealth(instanceId, expectedVersion);
+}
+
+/**
+ * Microvac (ADR 0012): runs are drained (finish first) when the update crosses a
+ * minor or major version, and adopted by the new server otherwise.
+ */
+export function crossesMinorOrMajor(fromVersion: string | undefined, toVersion: string): boolean {
+  if (!fromVersion) return false;
+  const core = (value: string) => value.replace(/^v/, "").split("-", 1)[0].split(".").map((part) => Number(part) || 0);
+  const [fromMajor = 0, fromMinor = 0] = core(fromVersion);
+  const [toMajor = 0, toMinor = 0] = core(toVersion);
+  return fromMajor !== toMajor || fromMinor !== toMinor;
+}
+
+function restartWithMode(restart: Dependencies["restartActiveService"], fromVersion: string | undefined, toVersion: string): Promise<boolean> {
+  return crossesMinorOrMajor(fromVersion, toVersion) ? restart(toVersion, { waitForDrain: true }) : restart(toVersion);
 }
 
 export function detectInstallMode(executablePath = process.argv[1] ?? "", paths = resolveInstallStorePaths()): InstallMode {
@@ -81,7 +119,7 @@ export function detectInstallMode(executablePath = process.argv[1] ?? "", paths 
   if (manifest && isManagedExecutable(resolved, manifest, paths)) return "managed";
   const normalized = resolved.split(path.sep).join("/");
   if (normalized.includes("/.npm/_npx/") || normalized.includes("/node_modules/.cache/npx/")) return "npx";
-  if (normalized.includes("/node_modules/paperclipai/")) return "global-npm";
+  if (normalized.includes("/node_modules/paperclipai/") || normalized.includes(`/node_modules/${distribution.packageName}/`)) return "global-npm";
   let cursor = path.dirname(resolved);
   while (cursor !== path.dirname(cursor)) {
     if (fs.existsSync(path.join(cursor, ".git"))) return "source";
@@ -172,11 +210,7 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
   const manifest = readInstallManifest(paths);
   if (options.rollback) {
     if (mode !== "managed") throw new Error("--rollback is only available for managed installs.");
-    if (options.dryRun) { emit(options, { mode, action: "rollback", dryRun: true, target: manifest?.previous[0]?.version ?? null }, `Would roll back to ${manifest?.previous[0]?.version ?? "the previous payload"}.`); return; }
-    const next = await withInstallStoreLock(async () => rollbackManagedInstall(paths), paths);
-    const restarted = await (overrides.restartActiveService ?? restartActiveManagedService)(next.version);
-    emit(options, { mode, action: "rollback", version: next.version, restarted }, pc.green(`Rolled back to paperclipai ${next.version}${restarted ? " and restarted the active service" : ""}. Database migrations are not reversed; restore the pre-update backup if needed.`));
-    return;
+    return rollbackCommand(options, overrides, paths, manifest);
   }
   if (mode === "npx") { emit(options, { mode, action: "install" }, "This is an ephemeral npx install. Run `paperclipai install`, then use `paperclipai update` from the managed shim."); return; }
   if (mode === "source" || mode === "unknown") { emit(options, { mode, action: "manual" }, "This appears to be a source checkout. Update it with `git pull` followed by `pnpm install`; Paperclip will not mutate the repository."); return; }
@@ -192,7 +226,7 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
       const confirmed = await (overrides.confirm ?? defaultConfirm)(`Update from ${manifest.repo}@${manifest.ref} and execute build scripts from commit ${targetSha.slice(0, 12)}?`);
       if (!confirmed) throw new Error("Git update cancelled. Re-run with --yes to confirm executing build scripts from the updated commit.");
     }
-    if (options.backup !== false) await runPreUpdateBackup(options, overrides.backup ?? (() => dbBackupCommand({})), overrides.hasInstanceData);
+    if (options.backup !== false) await runPreUpdateBackup(options, () => (overrides.backup ?? takePreUpdateBackup)({ fromVersion: manifest.version, toVersion: targetSha.slice(0, 12) }), overrides.hasInstanceData);
     const installed = await withInstallStoreLock(async () => {
       assertManagedShimWritable(paths);
       const payload = await installGitPayload(manifest.repo!, targetSha, runCommand, paths);
@@ -222,12 +256,12 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
   if (options.check) { emit(options, { mode, currentVersion: currentVersion ?? null, targetVersion, updateAvailable: comparison > 0, downgrade: comparison < 0, channel: request.channel }, comparison > 0 ? `Update available: ${targetVersion}` : comparison < 0 ? `Target ${targetVersion} is older than ${currentVersion}.` : `paperclipai ${targetVersion} is current.`); if (comparison > 0) process.exitCode = 10; return; }
   if (mode === "global-npm") {
     if (comparison < 0 && options.yes !== true) { const confirmed = await (overrides.confirm ?? defaultConfirm)(`Downgrade paperclipai from ${currentVersion} to ${targetVersion}?`); if (!confirmed) throw new Error("Downgrade cancelled. Re-run with --yes to confirm explicitly."); }
-    const args = ["install", "-g", `paperclipai@${targetVersion}`, `--registry=${PUBLIC_NPM_REGISTRY}`, `--@paperclipai:registry=${PUBLIC_NPM_REGISTRY}`]; console.log(`Running: npm ${args.join(" ")}`);
+    const args = ["install", "-g", `${distribution.packageName}@${targetVersion}`, `--registry=${PUBLIC_NPM_REGISTRY}`, `--${distribution.npmScope}:registry=${PUBLIC_NPM_REGISTRY}`]; console.log(`Running: npm ${args.join(" ")}`);
     if (!options.dryRun) {
       const npmConfigDir = fs.mkdtempSync(path.join(os.tmpdir(), "paperclip-npm-"));
       const npmUserConfigPath = path.join(npmConfigDir, "npmrc");
       try {
-        fs.writeFileSync(npmUserConfigPath, `registry=${PUBLIC_NPM_REGISTRY}\n@paperclipai:registry=${PUBLIC_NPM_REGISTRY}\n`, { mode: 0o600 });
+        fs.writeFileSync(npmUserConfigPath, `registry=${PUBLIC_NPM_REGISTRY}\n${distribution.npmScope}:registry=${PUBLIC_NPM_REGISTRY}\n`, { mode: 0o600 });
         await runCommand("npm", args, {
           env: {
             ...process.env,
@@ -248,7 +282,7 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
   if (comparison === 0) { emit(options, { mode, currentVersion, targetVersion, changed: false }, `paperclipai ${targetVersion} is already active.`); return; }
   if (comparison < 0 && options.yes !== true) { const confirmed = await (overrides.confirm ?? defaultConfirm)(`Downgrade paperclipai from ${currentVersion} to ${targetVersion}?`); if (!confirmed) throw new Error("Downgrade cancelled. Re-run with --yes to confirm explicitly."); }
   if (options.dryRun) { emit(options, { mode, currentVersion, targetVersion, action: comparison < 0 ? "downgrade" : "update", backup: options.backup !== false, dryRun: true }, `Would ${comparison < 0 ? "downgrade" : "update"} paperclipai ${currentVersion} → ${targetVersion}${options.backup === false ? " without a backup" : " after a database backup"}.`); return; }
-  if (options.backup !== false) await runPreUpdateBackup(options, overrides.backup ?? (() => dbBackupCommand({})), overrides.hasInstanceData);
+  if (options.backup !== false) await runPreUpdateBackup(options, () => (overrides.backup ?? takePreUpdateBackup)({ fromVersion: manifest.version, toVersion: targetVersion }), overrides.hasInstanceData);
   const installed = await withInstallStoreLock(async () => {
     assertManagedShimWritable(paths);
     const payload = await installNpmPayload(targetVersion, runCommand, paths);
@@ -260,7 +294,7 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
   }, paths);
   let restarted: boolean;
   try {
-    restarted = await (overrides.restartActiveService ?? restartActiveManagedService)(targetVersion);
+    restarted = await restartWithMode(overrides.restartActiveService ?? restartActiveManagedService, currentVersion, targetVersion);
   } catch (error) {
     return rollbackAfterServiceValidationFailure(
       paths,
@@ -269,5 +303,60 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
       "Updated payload",
     );
   }
-  emit(options, { mode, currentVersion, targetVersion, changed: true, reused: installed.reused, restarted }, pc.green(`Updated paperclipai ${currentVersion} → ${targetVersion}${restarted ? " and restarted the active service" : ""}. Run \`paperclipai update --rollback\` for an instant payload rollback.`));
+  emit(options, { mode, currentVersion, targetVersion, changed: true, reused: installed.reused, restarted }, pc.green(`Updated paperclipai ${currentVersion} → ${targetVersion}${restarted ? " and restarted the active service" : ""}. Run \`${distribution.binName} update --rollback\` to go back with the pre-update backup.`));
+}
+
+async function rollbackCommand(options: UpdateOptions, overrides: Partial<Dependencies>, paths: InstallStorePaths, manifest: InstallManifest | null): Promise<void> {
+  const mode = "managed";
+  const target = manifest?.previous[0];
+  const restartActiveService = overrides.restartActiveService ?? restartActiveManagedService;
+  const backupToRestore = options.restore === false || !manifest || !target
+    ? null
+    : findRollbackBackup((overrides.preUpdateBackupDir ?? resolvePreUpdateBackupDir)(), { fromVersion: target.version, toVersion: manifest.version });
+  if (options.dryRun) {
+    emit(options, { mode, action: "rollback", dryRun: true, target: target?.version ?? null, restore: backupToRestore?.file ?? null }, `Would roll back to ${target?.version ?? "the previous payload"}${backupToRestore ? ` and restore ${path.basename(backupToRestore.file)}` : ""}.`);
+    return;
+  }
+  if (!backupToRestore) {
+    const next = await withInstallStoreLock(async () => rollbackManagedInstall(paths), paths);
+    const restarted = await restartWithMode(restartActiveService, manifest?.version, next.version);
+    const databaseNote = options.restore === false
+      ? "The database was kept as is; migrations are not reversed."
+      : "No pre-update backup was found for this update, so the database was kept as is; migrations are not reversed.";
+    emit(options, { mode, action: "rollback", version: next.version, restarted, restored: null }, pc.green(`Rolled back to ${distribution.packageName} ${next.version}${restarted ? " and restarted the active service" : ""}. ${databaseNote}`));
+    return;
+  }
+  if (options.yes !== true) {
+    const confirmed = await (overrides.confirm ?? defaultConfirm)(`Roll back to ${target!.version} and restore the database backup taken before the update to ${manifest!.version} (${path.basename(backupToRestore.file)})? Data created since that backup is lost.`);
+    if (!confirmed) throw new Error("Rollback cancelled. Re-run with --yes to restore the pre-update backup, or with --no-restore to keep the current database.");
+  }
+  // A backup of the current database, so a failed restore can be undone.
+  const safetyBackup = options.backup === false
+    ? null
+    : await runPreUpdateBackup(options, () => (overrides.backup ?? takePreUpdateBackup)({ fromVersion: manifest!.version, toVersion: target!.version }), overrides.hasInstanceData);
+  const restore = overrides.restoreBackup ?? restorePreUpdateBackup;
+  const startStoppedService = overrides.startStoppedService ?? startStoppedManagedService;
+  const stopped = await (overrides.stopActiveService ?? stopActiveManagedService)();
+  try {
+    await restore(backupToRestore.file);
+  } catch (restoreError) {
+    const failures: unknown[] = [restoreError];
+    if (safetyBackup) {
+      try { await restore(safetyBackup); } catch (undoError) { failures.push(undoError); }
+    }
+    if (stopped) {
+      try { await startStoppedService(manifest!.version); } catch (startError) { failures.push(startError); }
+    }
+    const state = failures.length === 1 && safetyBackup
+      ? `the database was put back from ${path.basename(safetyBackup)} and ${manifest!.version} is still active`
+      : `the database may be incomplete${safetyBackup ? `; restore ${safetyBackup} by hand` : ""}`;
+    throw new Error(`Restoring ${path.basename(backupToRestore.file)} failed; ${state}.`, { cause: failures.length === 1 ? restoreError : new AggregateError(failures) });
+  }
+  const next = await withInstallStoreLock(async () => rollbackManagedInstall(paths), paths);
+  if (stopped) await startStoppedService(next.version);
+  emit(
+    options,
+    { mode, action: "rollback", version: next.version, restarted: stopped, restored: backupToRestore.file, safetyBackup },
+    pc.green(`Rolled back to ${distribution.packageName} ${next.version} with the database from ${path.basename(backupToRestore.file)}${stopped ? " and restarted the service" : ""}.${safetyBackup ? ` The database as it was before the rollback is in ${safetyBackup}.` : ""}`),
+  );
 }

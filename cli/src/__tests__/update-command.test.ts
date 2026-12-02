@@ -80,7 +80,7 @@ describe("update command", () => {
       expect(readInstallManifest(paths)?.version).toBe("2.0.0");
       await updateCommand({ rollback: true }, { paths, executablePath, restartActiveService });
       expect(readInstallManifest(paths)?.version).toBe("1.0.0");
-      expect(restartActiveService).toHaveBeenCalledWith("1.0.0");
+      expect(restartActiveService).toHaveBeenCalledWith("1.0.0", { waitForDrain: true });
     } finally {
       Object.defineProperty(process.versions, "node", nodeVersion);
     }
@@ -201,7 +201,7 @@ describe("update command", () => {
     await updateCommand({}, { paths, executablePath: executable, runCommand, backup, restartActiveService, hasInstanceData: () => true, now: () => new Date("2026-07-22T12:00:00Z") });
     expect(fs.readFileSync(paths.shimPath, "utf8")).toContain(`export PATH='${path.dirname(process.execPath)}'`);
     expect(backup).toHaveBeenCalledOnce();
-    expect(restartActiveService).toHaveBeenCalledWith("2.0.0");
+    expect(restartActiveService).toHaveBeenCalledWith("2.0.0", { waitForDrain: true });
     expect(readInstallManifest(paths)?.version).toBe("2.0.0");
     expect(fs.realpathSync(paths.currentPath)).toBe(fs.realpathSync(payloadPathFor(paths, "npm", "2.0.0")));
     const rolledBack = rollbackManagedInstall(paths);
@@ -291,7 +291,7 @@ describe("update command", () => {
     })).rejects.toThrow("rolled-back service also failed to restart");
     expect(readInstallManifest(paths)?.version).toBe("1.0.0");
     expect(fs.realpathSync(paths.currentPath)).toBe(fs.realpathSync(oldPayload));
-    expect(restartActiveService).toHaveBeenNthCalledWith(1, "2.0.0");
+    expect(restartActiveService).toHaveBeenNthCalledWith(1, "2.0.0", { waitForDrain: true });
     expect(restartActiveService).toHaveBeenNthCalledWith(2, "1.0.0");
   });
 

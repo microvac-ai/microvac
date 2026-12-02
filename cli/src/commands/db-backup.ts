@@ -1,7 +1,7 @@
 import path from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
-import { formatDatabaseBackupResult, runDatabaseBackup } from "@paperclipai/db";
+import { formatDatabaseBackupResult, runDatabaseBackup, type RunDatabaseBackupResult } from "@paperclipai/db";
 import {
   expandHomePrefix,
   resolveDefaultBackupDir,
@@ -15,10 +15,12 @@ type DbBackupOptions = {
   dir?: string;
   retentionDays?: number;
   filenamePrefix?: string;
+  /** Microvac (ADR 0012): write into this subdirectory of the backup dir (pre-update backups). */
+  subdir?: string;
   json?: boolean;
 };
 
-function resolveConnectionString(configPath?: string): { value: string; source: string } {
+export function resolveConnectionString(configPath?: string): { value: string; source: string } {
   const envUrl = process.env.DATABASE_URL?.trim();
   if (envUrl) return { value: envUrl, source: "DATABASE_URL" };
 
@@ -46,16 +48,23 @@ function resolveBackupDir(raw: string): string {
   return path.resolve(expandHomePrefix(raw.trim()));
 }
 
-export async function dbBackupCommand(opts: DbBackupOptions): Promise<void> {
+/** Backup directory of the instance (configured or default), optionally a subdirectory of it. */
+export function resolveInstanceBackupDir(opts: Pick<DbBackupOptions, "config" | "dir" | "subdir"> = {}): string {
+  const config = readConfig(opts.config);
+  const defaultDir = resolveDefaultBackupDir(resolvePaperclipInstanceId());
+  const configuredDir = opts.dir?.trim() || config?.database.backup.dir || defaultDir;
+  const backupDir = resolveBackupDir(configuredDir);
+  return opts.subdir ? path.join(backupDir, opts.subdir) : backupDir;
+}
+
+export async function dbBackupCommand(opts: DbBackupOptions): Promise<RunDatabaseBackupResult> {
   printPaperclipCliBanner();
   p.intro(pc.bgCyan(pc.black(" paperclip db:backup ")));
 
   const configPath = resolveConfigPath(opts.config);
   const config = readConfig(opts.config);
   const connection = resolveConnectionString(opts.config);
-  const defaultDir = resolveDefaultBackupDir(resolvePaperclipInstanceId());
-  const configuredDir = opts.dir?.trim() || config?.database.backup.dir || defaultDir;
-  const backupDir = resolveBackupDir(configuredDir);
+  const backupDir = resolveInstanceBackupDir(opts);
   const retentionDays = normalizeRetentionDays(
     opts.retentionDays,
     config?.database.backup.retentionDays ?? 30,
@@ -95,6 +104,7 @@ export async function dbBackupCommand(opts: DbBackupOptions): Promise<void> {
       );
     }
     p.outro(pc.green("Backup completed."));
+    return result;
   } catch (err) {
     spinner.stop(pc.red("Backup failed."));
     throw err;

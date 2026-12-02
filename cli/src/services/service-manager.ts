@@ -5,6 +5,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { resolvePaperclipHomeDir, resolvePaperclipInstanceId } from "../config/home.js";
+import { distribution } from "../distribution.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -74,7 +75,7 @@ function escapeRegExp(value: string): string {
 }
 
 export function resolveServiceShimPath(homeDir = os.homedir()): string {
-  return process.env.PAPERCLIP_SHIM_PATH?.trim() || path.join(homeDir, ".local", "bin", "paperclipai");
+  return process.env.PAPERCLIP_SHIM_PATH?.trim() || path.join(homeDir, ".local", "bin", distribution.binName);
 }
 
 // The installed definition, not the current environment, is the truth
@@ -117,7 +118,7 @@ export async function isExecutableFile(filePath: string): Promise<boolean> {
 }
 
 export function systemdServiceName(instanceId: string): string {
-  return instanceId === "default" ? "paperclipai.service" : `paperclipai-${instanceId}.service`;
+  return instanceId === "default" ? `${distribution.serviceStem}.service` : `${distribution.serviceStem}-${instanceId}.service`;
 }
 
 export function launchdServiceName(instanceId: string): string {
@@ -146,7 +147,7 @@ TimeoutStopSec=300
 
 [Install]
 WantedBy=default.target
-`;
+${input.instanceId === "default" ? distribution.serviceAliases.map((alias) => `Alias=${alias}\n`).join("") : ""}`;
 }
 
 export function renderLaunchdPlist(input: { instanceId: string; shimPath: string; homeDir: string; stdoutPath: string; stderrPath: string }): string {

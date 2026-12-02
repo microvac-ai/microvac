@@ -21,6 +21,7 @@ import {
 } from "./services/service-manager.js";
 import { buildLocalAppUrl, buildLocalHealthUrl } from "./utils/health-url.js";
 import { packageVersion } from "./version.js";
+import { distribution } from "./distribution.js";
 
 export type OnboardServiceOptions = {
   yes?: boolean;
@@ -161,7 +162,7 @@ export async function ensureServiceShim(options: { installIfMissing?: boolean } 
   try {
     if (
       manifest &&
-      fs.existsSync(path.join(resolveInstallStorePaths().currentPath, "node_modules", "paperclipai", "dist", "index.js"))
+      fs.existsSync(path.join(resolveInstallStorePaths().currentPath, "node_modules", distribution.packageName, "dist", "index.js"))
     ) {
       // Only the shim is missing: smoke-test and restore it for the recorded payload,
       // keeping its version and update channel instead of reinstalling.
