@@ -89,7 +89,9 @@ describe("configuration catalog", () => {
     const keys = instanceKeys("experimental", { enableAgentChat: true });
     const chat = keys.find((key) => key.key === "instance.experimental.enableAgentChat");
     expect(chat).toMatchObject({ type: "boolean", value: true, scope: "instance", risk: "reversible", secret: false });
-    expect(chat?.title).toBeTruthy();
+    const builtIns = keys.find((key) => key.key === "instance.experimental.enableBuiltInAgents");
+    expect(builtIns?.title).toBeTruthy();
+    expect(builtIns?.description).toBeTruthy();
     expect(keys.some((key) => key.key === "instance.experimental.enableApps")).toBe(false);
     const general = instanceKeys("general", {});
     expect(general.find((key) => key.key === "instance.general.censorUsernameInLogs")?.description).toMatch(/username/);
