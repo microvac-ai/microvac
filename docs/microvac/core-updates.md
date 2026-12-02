@@ -4,7 +4,7 @@ How an installed Microvac instance learns about, applies and reverts a new versi
 
 ## Publishing
 
-- Every release of the `quality-release` workflow publishes the 35 public packages under `@microvac` (rename at publish time, `--provenance`).
+- Every release of the `quality-release` workflow publishes the public packages under `@microvac` (rename at publish time, `--provenance`): `scripts/microvac/publish-npm.mjs`, called by semantic-release. It skips a version already on the registry, so a failed release can be re-run.
 - `main` → dist-tag `latest` (Stable channel). `rc` → dist-tag `beta` (Beta channel).
 - Authentication: repository secret `NPM_TOKEN` (granular, write on `@microvac` only). Later: trusted publishing, then the secret is deleted.
 

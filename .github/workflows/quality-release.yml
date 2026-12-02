@@ -79,14 +79,22 @@ jobs:
     needs: [semgrep, quality, tests]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # id-token: npm provenance (ADR 0012).
+    permissions: {contents: write, packages: write, pull-requests: write, issues: write, id-token: write}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {fetch-depth: 0}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: {node-version: 24}
+        with: {node-version: 24, registry-url: "https://registry.npmjs.org"}
+      # The npm publication (scripts/microvac/publish-npm.mjs) builds the workspace.
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Semantic release (rc = prerelease, main = stable)
         run: >-
           npx -y -p semantic-release@24 -p @semantic-release/changelog@6 -p @semantic-release/git@10
           -p @semantic-release/exec@6 semantic-release
-        env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}
+        env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}", NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}"}
