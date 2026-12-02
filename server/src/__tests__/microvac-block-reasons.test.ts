@@ -36,6 +36,7 @@ describePostgres("block reasons through the issue routes", () => {
   const otherAgentId = randomUUID();
   const id = {
     question: randomUUID(),
+    questionInteraction: randomUUID(),
     agentOnlyQuestion: randomUUID(),
     closedQuestion: randomUUID(),
     failed: randomUUID(),
@@ -82,7 +83,7 @@ describePostgres("block reasons through the issue routes", () => {
       companyId: company, issueId, kind: "ask_user_questions", title: "Which database?", payload: { questions: [] } as never, ...extra,
     });
     await db.insert(issueThreadInteractions).values([
-      interaction(id.question, companyId, { createdByAgentId: agentId }),
+      interaction(id.question, companyId, { id: id.questionInteraction, createdByAgentId: agentId }),
       interaction(id.agentOnlyQuestion, companyId, { addresseeAgentId: agentId }),
       interaction(id.closedQuestion, companyId),
       interaction(id.plain, companyId, { status: "answered" }),
@@ -134,7 +135,7 @@ describePostgres("block reasons through the issue routes", () => {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.status).toBe("in_progress");
     expect(res.body.blockReason).toEqual({
-      id: "awaiting_human_answer", label: "Awaiting your answer", priority: 10, detail: { text: "Which database?" },
+      id: "awaiting_human_answer", label: "Awaiting your answer", priority: 10, detail: { text: "Which database?", interactionId: id.questionInteraction },
     });
   });
 
