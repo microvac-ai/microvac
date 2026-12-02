@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { blockedDetail, groupBlockedTasks, reportSubtask, STATUS_BLOCKED_GROUP } from "../src/model.js";
+import type { BlockedTask, BlockReason } from "../src/types.js";
+
+const label = (id: string, fallback?: string) => ({ agent_failed: "Agent failed", blocked_by_child: "Blocked by a subtask" })[id] ?? fallback ?? id;
+
+function task(id: string, extra: Partial<BlockedTask> = {}): BlockedTask {
+  return {
+    id,
+    identifier: `MON-${id}`,
+    title: `Task ${id}`,
+    status: "in_progress",
+    assigneeAgentId: null,
+    assigneeUserId: null,
+    updatedAt: "2026-12-02T10:00:00.000Z",
+    ...extra,
+  };
+}
+
+const failed: BlockReason = { id: "agent_failed", label: "Agent failed", priority: 20 };
+const child: BlockReason = { id: "blocked_by_child", label: "Blocked by a subtask", priority: 30, detail: { identifier: "MON-965" } };
+const plugin: BlockReason = { id: "waiting_on_ci", label: "Waiting on CI", priority: 50, detail: { text: "CI is red on rc" } };
+
+describe("groupBlockedTasks", () => {
+  it("groups by block reason in priority order, with tasks set to blocked without one last", () => {
+    const groups = groupBlockedTasks(
+      [
+        [task("1", { blockReason: child }), task("2", { blockReason: failed }), task("3", { blockReason: plugin })],
+        [task("4", { status: "blocked" })],
+      ],
+      label,
+    );
+    expect(groups.map((group) => [group.id, group.label, group.tasks.map((t) => t.id)])).toEqual([
+      ["agent_failed", "Agent failed", ["2"]],
+      ["blocked_by_child", "Blocked by a subtask", ["1"]],
+      ["waiting_on_ci", "Waiting on CI", ["3"]],
+      [STATUS_BLOCKED_GROUP, "Status: blocked", ["4"]],
+    ]);
+  });
+
+  it("leaves tasks waiting on a human answer to the Decisions page", () => {
+    const answer: BlockReason = { id: "awaiting_human_answer", label: "Awaiting your answer", priority: 10 };
+    const groups = groupBlockedTasks([[task("1", { status: "blocked", blockReason: answer }), task("2", { blockReason: failed })]], label);
+    expect(groups.flatMap((group) => group.tasks.map((t) => t.id))).toEqual(["2"]);
+  });
+
+  it("lists a task in both lists once, under its reason", () => {
+    const blocked = task("1", { status: "blocked", blockReason: child });
+    const groups = groupBlockedTasks([[blocked], [task("1", { status: "blocked" })]], label);
+    expect(groups.map((group) => [group.id, group.tasks.length])).toEqual([["blocked_by_child", 1]]);
+  });
+
+  it("puts the task blocked the longest first, and skips tasks that are neither", () => {
+    const groups = groupBlockedTasks(
+      [
+        [
+          task("new", { blockReason: failed, updatedAt: "2026-12-02T11:00:00.000Z" }),
+          task("old", { blockReason: failed, updatedAt: "2026-12-01T11:00:00.000Z" }),
+        ],
+        [task("done", { status: "done" })],
+        undefined,
+      ],
+      label,
+    );
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.tasks.map((t) => t.id)).toEqual(["old", "new"]);
+  });
+});
+
+describe("blockedDetail", () => {
+  it("names the blocking task, else the reason text, else the blockers", () => {
+    expect(blockedDetail(task("1", { blockReason: child }))).toBe("blocked by MON-965");
+    expect(blockedDetail(task("1", { blockReason: plugin }))).toBe("CI is red on rc");
+    expect(blockedDetail(task("1", { status: "blocked", blockedBy: [{ id: "x", identifier: "MON-7", title: "Seven" }, { id: "y", identifier: null, title: "Why" }] }))).toBe(
+      "blocked by MON-7, Why",
+    );
+    expect(blockedDetail(task("1", { status: "blocked" }))).toBeNull();
+  });
+});
+
+describe("reportSubtask", () => {
+  it("is a to-do subtask of the blocked task, for the configured agent", () => {
+    const sub = reportSubtask(task("5", { title: "Ship it" }), "agent-9", "Agent failed");
+    expect(sub).toMatchObject({ parentId: "5", status: "todo", assigneeAgentId: "agent-9", title: "Unblock MON-5: Ship it" });
+    expect(sub.description).toContain("MON-5 is blocked: Agent failed");
+  });
+});

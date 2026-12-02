@@ -19,6 +19,10 @@ import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
 import { queryKeys } from "@/lib/queryKeys";
 import { cn, relativeTime } from "@/lib/utils";
 import { decisions } from "./decisions";
+import { LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen } from "lucide-react";
+import { blockReasonDescription, blockReasonLabel } from "../block-reasons/BlockReasonBadge";
+import { AssigneePicker } from "./AssigneePicker";
+import { tasks } from "./tasks";
 import { MICROVAC_UI_VERSION, requireVersion, satisfies } from "./version";
 
 /**
@@ -77,6 +81,10 @@ export const microvacUi = Object.freeze({
   useSelectedCompany,
   useViewerId,
   useToast,
+  /** Tasks: list (with block reasons), update, create, retry the last run (1.2). */
+  tasks,
+  /** Block reason labels and one-line descriptions, as the task rows show them (1.2). */
+  blockReasons: Object.freeze({ label: blockReasonLabel, description: blockReasonDescription }),
 
   /** Navigation inside the board, company prefix included. */
   Link: Router.Link,
@@ -96,6 +104,10 @@ export const microvacUi = Object.freeze({
   DropdownMenuSeparator,
   cn,
   relativeTime,
+  /** The upstream assignee selector: the company's agents, "Me", "No assignee" (1.2). */
+  AssigneePicker,
+  /** Icons of the host's icon set (1.2). */
+  icons: Object.freeze({ LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen }),
 
   /** Decisions (since 1.1.0): attention feed, snooze, and an answer form per kind of decision. */
   decisions,

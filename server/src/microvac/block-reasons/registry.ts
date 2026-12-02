@@ -1,6 +1,6 @@
 import { Context, Service } from "@deepseek-ai/cordis";
 import type { Db } from "@paperclipai/db";
-import type { IssueBlockReason, IssueBlockReasonDetail } from "@paperclipai/shared";
+import { BLOCK_REASON_ANY, type IssueBlockReason, type IssueBlockReasonDetail } from "@paperclipai/shared";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -98,9 +98,10 @@ export class BlockReasonRegistry extends Service {
     return this.computeAt(issues, request, 0);
   }
 
-  /** Open issues that have at least one of `reasonIds`. Unknown ids match nothing. */
+  /** Open issues that have at least one of `reasonIds` (`*`: any registered reason). Unknown ids match nothing. */
   candidates(reasonIds: readonly string[], request: BlockReasonRequest): Promise<Set<string>> {
-    return this.candidatesAt(reasonIds, request, 0);
+    const ids = reasonIds.includes(BLOCK_REASON_ANY) ? this.list().map((definition) => definition.id) : reasonIds;
+    return this.candidatesAt(ids, request, 0);
   }
 
   private scope(request: BlockReasonRequest, depth: number): BlockReasonScope {

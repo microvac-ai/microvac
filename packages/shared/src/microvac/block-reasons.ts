@@ -21,6 +21,12 @@ export const BLOCK_REASON_QUERY_PARAM = "blockReason" as const;
 /** A block reason id: lowercase letters, digits, `_`, `-`, `.` and `:` (plugins may namespace theirs). */
 export const BLOCK_REASON_ID_PATTERN = /^[a-z0-9][a-z0-9_.:-]{0,79}$/;
 
+/**
+ * `blockReason` value matching every registered reason, plugin ones included:
+ * a page that lists blocked tasks does not have to know which plugins run.
+ */
+export const BLOCK_REASON_ANY = "*" as const;
+
 /** What a block reason points at, when it is about another issue or a pending request. */
 export interface IssueBlockReasonDetail {
   /** The issue that needs action (for `blocked_by_child`, the descendant where the cause sits). */
@@ -43,10 +49,10 @@ export interface IssueBlockReason {
   detail?: IssueBlockReasonDetail | null;
 }
 
-/** Parses the `blockReason` query value; returns null when an id is malformed. */
+/** Parses the `blockReason` query value (ids, or `*` for any registered reason); returns null when an id is malformed. */
 export function parseBlockReasonQuery(value: unknown): string[] | null {
   if (typeof value !== "string") return null;
   const ids = [...new Set(value.split(",").map((id) => id.trim()).filter(Boolean))];
-  if (ids.length === 0 || ids.length > 20 || ids.some((id) => !BLOCK_REASON_ID_PATTERN.test(id))) return null;
+  if (ids.length === 0 || ids.length > 20 || ids.some((id) => id !== BLOCK_REASON_ANY && !BLOCK_REASON_ID_PATTERN.test(id))) return null;
   return ids;
 }

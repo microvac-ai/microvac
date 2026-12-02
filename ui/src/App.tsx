@@ -434,6 +434,8 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       ) : null}
       <Route path="decisions" element={<PageSlot slot="decisions" fallback={<WhatNeedsMe />} />} />
       <Route path="decisions/queues/:key" element={<DecisionQueuePage />} />
+      {/* Microvac: the Blocked page is a plugin's; without one, the upstream Blocked tab of the Inbox. */}
+      <Route path="blocked" element={<PageSlot slot="blocked" fallback={<Navigate to="/inbox/blocked" replace />} />} />
       {/* Combined Inbox + Task List: Inbox is a view inside Tasks. Every /inbox/* URL still
           resolves — it redirects into the matching view — and with the flag off
           (or in the legacy shell) the standalone pages stay. /inbox/requests
@@ -861,6 +863,7 @@ export function App() {
             </>
           ) : null}
           <Route path="decisions" element={<UnprefixedBoardRedirect />} />
+          <Route path="blocked" element={<UnprefixedBoardRedirect />} />
           <Route path="u/:userSlug" element={<UnprefixedBoardRedirect />} />
           <Route path="skills/studio" element={<UnprefixedBoardRedirect />} />
           <Route path="skills/studio/new" element={<UnprefixedBoardRedirect />} />

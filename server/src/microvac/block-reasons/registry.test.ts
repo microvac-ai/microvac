@@ -66,6 +66,12 @@ describe("BlockReasonRegistry", () => {
     expect(await blockReasonIssueIds(request, ["one"], ["b", "z"])).toEqual(["b"]);
   });
 
+  it("matches every registered reason, a plugin's included, for `*`", async () => {
+    await start(reason("one", 1, ["a"]), reason("acme:waiting-ci", 2, ["b", "c"]));
+    expect((await blockReasonIssueIds(request, ["*"], undefined)).sort()).toEqual(["a", "b", "c"]);
+    expect(await blockReasonIssueIds(request, ["*"], ["c", "z"])).toEqual(["c"]);
+  });
+
   it("removes a plugin's reasons when the plugin stops, and refuses a duplicate id", async () => {
     const { root, fiber } = await start(reason("one", 1, ["a"]));
     await expect(

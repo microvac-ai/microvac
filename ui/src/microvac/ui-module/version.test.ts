@@ -19,6 +19,12 @@ describe("Microvac UI version", () => {
     expect(satisfies("3.0.0", "*")).toBe(true);
   });
 
+  it("is 1.2: tasks, block reasons, the assignee picker and icons were added, so 1.0 and 1.1 plugins still start", () => {
+    expect(MICROVAC_UI_VERSION).toBe("1.2.0");
+    expect(satisfies(MICROVAC_UI_VERSION, "^1.0.0")).toBe(true);
+    expect(satisfies(MICROVAC_UI_VERSION, "^1.1.0")).toBe(true);
+  });
+
   it("rejects a malformed range instead of accepting it", () => {
     expect(() => satisfies("1.0.0", "^banana")).toThrow(/invalid version range/);
   });
