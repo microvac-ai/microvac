@@ -50,10 +50,13 @@ One PR to `rc` per step, the plugin base first:
 5. `blocked` page plugin with its actions.
 6. Push click opens the card.
 
+## Proven
+
+- A page plugin renders inside the host React tree (`<PageSlot>`, step 1) and uses its router, query client and company through Microvac UI.
+- The upstream answer forms are reached through their existing exports (`decisions.AnswerForm` in Microvac UI, step 4); `IssueThreadInteractionCard.tsx` is unchanged.
+
 ## Unproven
 
 | Assumption | Why it matters | Blocks |
 | --- | --- | --- |
-| A page plugin component can render inside the host React tree and use its router, query client and company context | Kernel slots render in a separate root through a portal; contexts do not cross roots | step 1 |
-| The upstream answer forms can be reached without editing `IssueThreadInteractionCard.tsx` beyond a small export | The facade must not rewrite upstream code | steps 1, 4 |
 | `paperclip-questions` keeps working beside the native page | Both use the attention feed and decision-triage | step 4 |

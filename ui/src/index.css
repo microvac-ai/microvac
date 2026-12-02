@@ -1,6 +1,8 @@
 @import "./motion-tokens.css";
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
+/* Microvac bundled client plugins style with the host's Tailwind classes. */
+@source "../../packages/microvac-*/src";
 
 /* offline-recovery:start */
 .paperclip-offline {

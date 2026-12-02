@@ -54,7 +54,7 @@ describe("startMicrovacServer", () => {
     expect(activePluginSettings()!.list().map((plugin) => [plugin.id, plugin.state])).toEqual([
       ["issue-defaults", "running"],
       ["bottom-bar", "running"],
-      ["decisions-classic", "running"],
+      ["decisions-native", "running"],
       ["push-notifications", "running"],
     ]);
     await started.shutdown("SIGTERM");
