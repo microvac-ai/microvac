@@ -1,0 +1,23 @@
+import type {
+  MicrovacConfigChange,
+  MicrovacConfigDescription,
+  MicrovacConfigReadResult,
+  MicrovacConfigWriteResult,
+} from "@paperclipai/shared";
+import { api } from "./client";
+
+/** The config tools (ADR 0013): catalog, values, writes, undo and the journal (instance admins only). */
+export const microvacConfigApi = {
+  describe: (q?: string) =>
+    api.get<MicrovacConfigDescription>(`/microvac/config/describe${q ? `?${new URLSearchParams({ q })}` : ""}`),
+  read: (keys: string[]) => api.post<MicrovacConfigReadResult>("/microvac/config/read", { keys }),
+  set: (key: string, value: unknown) => api.post<MicrovacConfigWriteResult>("/microvac/config/set", { key, value }),
+  undo: (change: number) => api.post<MicrovacConfigWriteResult>("/microvac/config/undo", { change }),
+  journal: (options: { limit?: number; before?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (options.limit) params.set("limit", String(options.limit));
+    if (options.before) params.set("before", String(options.before));
+    const query = params.toString();
+    return api.get<MicrovacConfigChange[]>(`/microvac/config/journal${query ? `?${query}` : ""}`);
+  },
+};

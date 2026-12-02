@@ -22,6 +22,7 @@ import { PluginInstallCard } from "./PluginInstallCard";
 import { PluginLifecycleCard } from "./PluginLifecycleCard";
 import { InstalledPluginList } from "./InstalledPluginList";
 import { MarketplaceTab } from "./MarketplaceTab";
+import { ConfigJournalTab } from "./ConfigJournalTab";
 import { installedRows, SETTINGS_PLUGINS_PATH } from "./installed";
 import { TrustBadge } from "./TrustBadge";
 
@@ -213,8 +214,9 @@ export function CordisPluginSettings() {
     enabled: !selectedId,
     staleTime: 10 * 60_000,
   });
-  const tab = searchParams.get("tab") === "marketplace" ? "marketplace" : "installed";
-  const setTab = (next: string) => setSearchParams(next === "marketplace" ? { tab: "marketplace" } : {}, { replace: true });
+  const requestedTab = searchParams.get("tab");
+  const tab = requestedTab === "marketplace" || requestedTab === "changes" ? requestedTab : "installed";
+  const setTab = (next: string) => setSearchParams(next === "installed" ? {} : { tab: next }, { replace: true });
   const view = useQueryView(pluginsQuery);
   const selected = selectedId ? pluginsQuery.data?.find((plugin) => plugin.id === selectedId) : undefined;
 
@@ -283,6 +285,7 @@ export function CordisPluginSettings() {
           <TabsList>
             <TabsTrigger value="installed">Installed</TabsTrigger>
             <TabsTrigger value="marketplace">Marketplace</TabsTrigger>
+            <TabsTrigger value="changes">Changes</TabsTrigger>
           </TabsList>
           <TabsContent value="installed" className="space-y-4">
             {rows.length === 0 ? (
@@ -295,6 +298,9 @@ export function CordisPluginSettings() {
           <TabsContent value="marketplace" className="space-y-6">
             <MarketplaceTab installedNames={installedNames(pluginsQuery.data, isolatedQuery.data, adaptersQuery.data)} />
             <PluginInstallCard />
+          </TabsContent>
+          <TabsContent value="changes" className="space-y-4">
+            <ConfigJournalTab />
           </TabsContent>
         </Tabs>
       )}
