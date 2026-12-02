@@ -102,6 +102,7 @@ program
   .option("--json", "Print machine-readable output")
   .option("-y, --yes", "Confirm an explicit downgrade")
   .option("--no-backup", "Skip the pre-update database backup")
+  .option("--no-restore", "With --rollback, keep the current database instead of restoring the pre-update backup")
   .action((options) => updateCommand(withBetaAlias(options)));
 
 program.hook("preAction", async (_thisCommand, actionCommand) => {
