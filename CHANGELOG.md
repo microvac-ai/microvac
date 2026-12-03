@@ -1,3 +1,20 @@
+# [0.1.0-rc.17](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.16...microvac-v0.1.0-rc.17) (2026-12-03)
+
+
+### Bug Fixes
+
+* **microvac:** apply answered confirmations on activity events instead of a startup timer ([617ef5f](https://github.com/microvac-ai/microvac/commit/617ef5ffe568323b87bcd2855a9f303748208084))
+* **microvac:** publish [@microvac-named](https://github.com/microvac-named) workspace packages under their own name ([c3d974c](https://github.com/microvac-ai/microvac/commit/c3d974c6347a55913bee13053da6e74f978f6530))
+
+
+### Features
+
+* **microvac:** add Daneel from the guardrails tab and show its setup ([91ba902](https://github.com/microvac-ai/microvac/commit/91ba9021c7c58ebc82c429fb6be5c05311bde7e0))
+* **microvac:** Configure Microvac grants, risk-based confirmations, delegation mode and secret links (Daneel slice 2) ([818b7b5](https://github.com/microvac-ai/microvac/commit/818b7b59189effee02a892fe93a5687a6ff8187f))
+* **microvac:** Daneel plugin, one configuring agent per company with the Daneel skill (Daneel slice 3) ([5fdd8bd](https://github.com/microvac-ai/microvac/commit/5fdd8bdc2ce3ef79ef30800ea2d99cba1358c573))
+* **microvac:** guardrails tab for the delegation mode, grants and pending confirmations ([ddc7f46](https://github.com/microvac-ai/microvac/commit/ddc7f464b802663d0b8436400665af0142cd18e5))
+* **microvac:** Report to agent defaults to the company's Daneel on the Blocked page ([564a913](https://github.com/microvac-ai/microvac/commit/564a9135c71ffcfd986fc37d76777fcc92b06f0d))
+
 # [0.1.0-rc.16](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.15...microvac-v0.1.0-rc.16) (2026-12-03)
 
 
