@@ -111,6 +111,27 @@ describe("update command", () => {
     expect(() => resolveUpdateRequest(manifest, { latest: true, canary: true })).toThrow("only one");
   });
 
+  it("keeps the channel when an exact version of that channel is installed (Microvac, ADR 0012)", () => {
+    const manifest: InstallManifest = { schemaVersion: 1, ...record("/tmp/payload", "1.2.3", "pinned"), previous: [] };
+    expect(resolveUpdateRequest(manifest, { canary: true, version: "1.3.0-rc.2" })).toEqual({ spec: "1.3.0-rc.2", channel: "canary", explicit: true });
+    expect(resolveUpdateRequest(manifest, { latest: true, version: "1.3.0" })).toEqual({ spec: "1.3.0", channel: "latest", explicit: true });
+  });
+
+  it("sets the channel of a managed install without updating it (Microvac, ADR 0012)", async () => {
+    const paths = resolveInstallStorePaths(); initializeInstallStore(paths);
+    const payload = payloadPathFor(paths, "npm", "1.2.3");
+    const executable = createPayload(payload, "1.2.3");
+    flipCurrentAtomic(payload, paths);
+    writeInstallManifestAtomic({ schemaVersion: 1, ...record(payload, "1.2.3", "pinned"), previous: [] }, paths);
+    const runCommand = vi.fn();
+    await updateCommand({ setChannel: "beta", json: true }, { paths, executablePath: executable, runCommand });
+    expect(readInstallManifest(paths)).toMatchObject({ version: "1.2.3", channel: "canary", payloadPath: payload });
+    await updateCommand({ setChannel: "stable", json: true }, { paths, executablePath: executable, runCommand });
+    expect(readInstallManifest(paths)?.channel).toBe("latest");
+    expect(runCommand).not.toHaveBeenCalled();
+    await expect(updateCommand({ setChannel: "nightly" }, { paths, executablePath: executable, runCommand })).rejects.toThrow("stable or beta");
+  });
+
   it("re-resolves a moving git branch and activates the new SHA payload", async () => {
     const paths = resolveInstallStorePaths(); initializeInstallStore(paths);
     const oldSha = "1".repeat(40); const newSha = "2".repeat(40);

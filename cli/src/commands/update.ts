@@ -17,7 +17,7 @@ import { findRollbackBackup, listRestorableVersions, resolvePreUpdateBackupDir, 
 
 const execFileAsync = promisify(execFile);
 export type InstallMode = "managed" | "global-npm" | "npx" | "source" | "unknown";
-export type UpdateOptions = { canary?: boolean; latest?: boolean; version?: string; rollback?: boolean; restoreVersion?: string; adopt?: boolean; check?: boolean; dryRun?: boolean; json?: boolean; yes?: boolean; backup?: boolean; restore?: boolean };
+export type UpdateOptions = { canary?: boolean; latest?: boolean; version?: string; rollback?: boolean; restoreVersion?: string; adopt?: boolean; setChannel?: string; check?: boolean; dryRun?: boolean; json?: boolean; yes?: boolean; backup?: boolean; restore?: boolean };
 type RestartOptions = { waitForDrain?: boolean };
 type Dependencies = {
   executablePath: string; runCommand: CommandRunner; backup: (label: PreUpdateLabel) => Promise<string | void>; confirm: (message: string) => Promise<boolean>; now: () => Date; paths: InstallStorePaths;
@@ -154,9 +154,11 @@ export function compareVersions(left: string, right: string): number {
 }
 
 export function resolveUpdateRequest(manifest: InstallManifest | null, options: Pick<UpdateOptions, "canary" | "latest" | "version">): { spec: string; channel: InstallChannel; explicit: boolean } {
-  const selected = Number(Boolean(options.canary)) + Number(Boolean(options.latest)) + Number(Boolean(options.version));
+  const selected = Number(Boolean(options.canary)) + Number(Boolean(options.latest));
   if (selected > 1) throw new Error("Choose only one of --latest, --canary, or --version.");
-  if (options.version) return { spec: options.version.trim(), channel: "pinned", explicit: true };
+  // Microvac (ADR 0012): `--beta --version X` installs X and stays on the channel,
+  // so the server installs the exact version it checked without pinning.
+  if (options.version) return { spec: options.version.trim(), channel: options.canary ? "canary" : options.latest ? "latest" : "pinned", explicit: true };
   if (options.canary) return { spec: "canary", channel: "canary", explicit: true };
   if (options.latest) return { spec: "latest", channel: "latest", explicit: true };
   if (manifest?.channel === "pinned") return { spec: manifest.version, channel: "pinned", explicit: false };
@@ -212,6 +214,10 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
   if (options.rollback) {
     if (mode !== "managed") throw new Error("--rollback is only available for managed installs.");
     return rollbackCommand(options, overrides, paths, manifest);
+  }
+  if (options.setChannel !== undefined) {
+    if (mode !== "managed" || !manifest) throw new Error("--set-channel is only available for managed installs.");
+    return setChannelCommand(options.setChannel, options, paths);
   }
   if (options.restoreVersion) {
     if (mode !== "managed" || !manifest) throw new Error("--restore-version is only available for managed installs.");
@@ -309,6 +315,20 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
     );
   }
   emit(options, { mode, currentVersion, targetVersion, changed: true, reused: installed.reused, restarted }, pc.green(`Updated paperclipai ${currentVersion} → ${targetVersion}${restarted ? " and restarted the active service" : ""}. Run \`${distribution.binName} update --rollback\` to go back with the pre-update backup.`));
+}
+
+/** Microvac (ADR 0012): the channel the admin chose in Settings > Instance, kept in the manifest so the CLI and the UI agree. */
+async function setChannelCommand(requested: string, options: UpdateOptions, paths: InstallStorePaths): Promise<void> {
+  const channel: InstallChannel | null = requested === "beta" || requested === "canary" ? "canary" : requested === "stable" || requested === "latest" ? "latest" : null;
+  if (!channel) throw new Error(`Unknown channel ${JSON.stringify(requested)}: use stable or beta.`);
+  const next = await withInstallStoreLock(async () => {
+    const current = readInstallManifest(paths);
+    if (!current) throw new Error("Managed install metadata is missing.");
+    const updated: InstallManifest = { ...current, channel };
+    writeInstallManifestAtomic(updated, paths);
+    return updated;
+  }, paths);
+  emit(options, { mode: "managed", action: "set-channel", channel: next.channel, version: next.version }, `Update channel set to ${channel === "canary" ? "beta" : "stable"}; ${next.version} stays installed.`);
 }
 
 async function rollbackCommand(options: UpdateOptions, overrides: Partial<Dependencies>, paths: InstallStorePaths, manifest: InstallManifest | null): Promise<void> {
