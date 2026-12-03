@@ -51,6 +51,8 @@ vi.mock("@/context/ToastContext", () => ({
   useToast: () => ({ pushToast: vi.fn() }),
   useToastActions: () => ({ pushToast: vi.fn() }),
   useOptionalToastActions: () => ({ pushToast: vi.fn() }),
+  useToastPosition: () => ({ position: "left" as const, setPosition: vi.fn() }),
+  useOptionalToastPosition: () => ({ position: "left" as const, setPosition: vi.fn() }),
 }));
 
 vi.mock("@/context/DialogContext", () => ({

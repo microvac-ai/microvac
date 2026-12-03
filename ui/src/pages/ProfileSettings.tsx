@@ -11,6 +11,7 @@ import { useCompany } from "../context/CompanyContext";
 import { queryKeys } from "../lib/queryKeys";
 import { InboxAgentPolicyControl } from "@/components/InboxAgentPolicyControl";
 import { SidebarOrderSettings } from "@/components/SidebarOrderSettings";
+import { ToastPositionSettings } from "@/components/ToastPositionSettings";
 import { PushNotificationsCard } from "@/microvac/push/PushNotificationsCard";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
@@ -292,6 +293,7 @@ export function ProfileSettings() {
 
         <InboxAgentPolicyControl companyId={selectedCompanyId} />
         <PushNotificationsCard />
+        <ToastPositionSettings />
         <SidebarOrderSettings />
       </section>
     </div>
