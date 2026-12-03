@@ -10,6 +10,7 @@ import { useBreadcrumbs } from "../context/BreadcrumbContext";
 import { useCompany } from "../context/CompanyContext";
 import { queryKeys } from "../lib/queryKeys";
 import { InboxAgentPolicyControl } from "@/components/InboxAgentPolicyControl";
+import { SidebarOrderSettings } from "@/components/SidebarOrderSettings";
 import { PushNotificationsCard } from "@/microvac/push/PushNotificationsCard";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
@@ -291,6 +292,7 @@ export function ProfileSettings() {
 
         <InboxAgentPolicyControl companyId={selectedCompanyId} />
         <PushNotificationsCard />
+        <SidebarOrderSettings />
       </section>
     </div>
   );
