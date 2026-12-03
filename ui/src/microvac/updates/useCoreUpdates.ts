@@ -43,3 +43,9 @@ export function needsAttention(status: MicrovacUpdateStatus | null): boolean {
   const state = status.run?.state;
   return state === "failed" || state === "rolled_back" || state === "drain_timeout";
 }
+
+/** Sidebar badge props for the settings entries: one pending notice, or none. */
+export function useCoreUpdateBadge(): { badge?: number; badgeTone?: "warning"; badgeLabel?: string } {
+  const { status } = useCoreUpdates();
+  return needsAttention(status) ? { badge: 1, badgeTone: "warning", badgeLabel: "core update notice" } : {};
+}
