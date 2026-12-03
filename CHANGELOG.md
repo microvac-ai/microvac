@@ -1,3 +1,10 @@
+# [0.1.0-rc.25](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.24...microvac-v0.1.0-rc.25) (2026-12-03)
+
+
+### Features
+
+* **ui:** badge the settings entries for a core update notice ([a7abe6c](https://github.com/microvac-ai/microvac/commit/a7abe6c01a797a63ba802588936089878ca56a32))
+
 # [0.1.0-rc.24](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.23...microvac-v0.1.0-rc.24) (2026-12-03)
 
 
