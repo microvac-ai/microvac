@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import type { Context } from "@deepseek-ai/cordis";
 import { findServerAdapter } from "../../adapters/index.js";
 import { applyHook } from "./hooks.js";
+import "../plugin-cards/validation.js";
 import { listBlockReasonIds } from "../block-reasons/registry.js";
 import { activePluginSettings } from "../settings/plugin-settings.js";
 import type { LegacyServerDeps, ShutdownSignal } from "./legacy-paperclip.js";
@@ -57,9 +58,18 @@ describe("startMicrovacServer", () => {
       ["bottom-bar", "running"],
       ["decisions-native", "running"],
       ["blocked", "running"],
+      ["openui-cards", "running"],
       ["push-notifications", "running"],
       ["daneel", "running"],
     ]);
+    const card = (body: string) =>
+      applyHook(
+        "interaction.pluginCard.validate",
+        { status: "unhandled" },
+        { companyId: "c", issueId: "i", title: "t", phase: "create", payload: { plugin: "openui-cards", type: "openui", body } },
+      );
+    expect(await card('root = Card([Actions([Button("go", "Go")])])')).toEqual({ status: "valid", actions: ["go"] });
+    expect(await card("root = Card([Foo()])")).toMatchObject({ status: "invalid" });
     await started.shutdown("SIGTERM");
   });
 
