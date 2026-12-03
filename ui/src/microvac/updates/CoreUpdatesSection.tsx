@@ -76,138 +76,156 @@ export function CoreUpdatesSection() {
   const settings = (patch: MicrovacUpdateSettingsPatch) => action.mutate(() => microvacUpdatesApi.updateSettings(patch));
 
   return (
-    <section className="space-y-5" data-testid="core-updates">
-      <div className="space-y-1.5">
-        <h2 className="text-sm font-semibold">Updates</h2>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          This instance runs version <span className="font-mono">{status.currentVersion}</span>.
-          {status.installMode === "managed" ? (
-            <> Last checked {formatDate(status.checkedAt)}.</>
-          ) : null}
-        </p>
-      </div>
-
-      {status.installMode !== "managed" ? (
-        <div className="max-w-2xl space-y-1.5">
-          <p className="text-sm">This instance cannot update itself from the board.</p>
-          <MarkdownBody className="text-sm text-muted-foreground">{status.manualProcedure ?? ""}</MarkdownBody>
+    <section className="max-w-2xl space-y-5" data-testid="core-updates">
+      <div className="rounded-lg border border-border p-4 space-y-3">
+        <div className="space-y-1.5">
+          <h2 className="text-sm font-semibold">Current version</h2>
+          <p className="text-sm text-muted-foreground">
+            This instance runs version <span className="font-mono">{status.currentVersion}</span>.
+            {status.installMode === "managed" ? (
+              <> Last checked {formatDate(status.checkedAt)}.</>
+            ) : null}
+          </p>
         </div>
-      ) : (
-        <>
-          {action.error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {describeError(action.error, { action: "change updates" }).body}
-            </p>
-          ) : null}
 
-          {status.updateAvailable && !live ? (
-            <div className="max-w-2xl space-y-3">
-              <p className="text-sm font-medium">
-                Version <span className="font-mono">{status.latestVersion}</span> is available.
+        {status.installMode !== "managed" ? (
+          <div className="space-y-1.5">
+            <p className="text-sm">This instance cannot update itself from the board.</p>
+            <MarkdownBody className="text-sm text-muted-foreground">{status.manualProcedure ?? ""}</MarkdownBody>
+          </div>
+        ) : (
+          <>
+            {action.error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {describeError(action.error, { action: "change updates" }).body}
               </p>
-              {status.releaseNotes ? (
-                <MarkdownBody className="max-h-(--sz-240px) overflow-y-auto text-sm">{status.releaseNotes}</MarkdownBody>
-              ) : null}
-              {status.releaseUrl ? (
-                <a className="text-sm underline" href={status.releaseUrl} target="_blank" rel="noreferrer">
-                  Release notes on GitHub
-                </a>
-              ) : null}
-            </div>
-          ) : !live ? (
-            <p className="text-sm text-muted-foreground">
-              {status.checkError ? `The last check failed: ${status.checkError}` : "This instance is up to date."}
-            </p>
-          ) : null}
+            ) : null}
 
-          {run ? <RunProgress run={run} /> : null}
+            {!live ? (
+              <p className={status.updateAvailable ? "text-sm font-medium" : "text-sm text-muted-foreground"}>
+                {status.updateAvailable
+                  ? <>Version <span className="font-mono">{status.latestVersion}</span> is available.</>
+                  : status.checkError
+                    ? `The last check failed: ${status.checkError}`
+                    : "This instance is up to date."}
+              </p>
+            ) : null}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {run?.state === "drain_timeout" ? (
-              <>
+            {run ? <RunProgress run={run} /> : null}
+
+            <div className="flex flex-wrap items-center gap-2">
+              {run?.state === "drain_timeout" ? (
+                <>
+                  <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(microvacUpdatesApi.cancel)}>
+                    Cancel the update
+                  </Button>
+                  <Button disabled={action.isPending} onClick={() => action.mutate(microvacUpdatesApi.force)}>
+                    Force the update
+                  </Button>
+                </>
+              ) : run?.state === "draining" ? (
                 <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(microvacUpdatesApi.cancel)}>
                   Cancel the update
                 </Button>
-                <Button disabled={action.isPending} onClick={() => action.mutate(microvacUpdatesApi.force)}>
-                  Force the update
+              ) : null}
+              <Button variant="outline" disabled={busy} onClick={() => action.mutate(microvacUpdatesApi.check)}>
+                Check now
+              </Button>
+              {status.updateAvailable && !live ? (
+                <Button disabled={busy} onClick={() => action.mutate(microvacUpdatesApi.apply)}>
+                  Update to {status.latestVersion}
                 </Button>
-              </>
-            ) : run?.state === "draining" ? (
-              <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(microvacUpdatesApi.cancel)}>
-                Cancel the update
-              </Button>
-            ) : null}
-            <Button variant="outline" disabled={busy} onClick={() => action.mutate(microvacUpdatesApi.check)}>
-              Check now
-            </Button>
-            {status.updateAvailable && !live ? (
-              <Button disabled={busy} onClick={() => action.mutate(microvacUpdatesApi.apply)}>
-                Update to {status.latestVersion}
-              </Button>
-            ) : null}
-          </div>
+              ) : null}
+            </div>
+          </>
+        )}
+      </div>
 
-          <div className="grid max-w-2xl gap-4 md:grid-cols-2">
-            <label className="space-y-1.5 text-sm">
-              <span className="font-medium">Channel</span>
-              <NativeSelect
-                aria-label="Update channel"
-                value={status.channel ?? "stable"}
-                disabled={busy}
-                onChange={(event) => settings({ channel: event.target.value as "stable" | "beta" })}
-              >
-                <option value="stable">Stable</option>
-                <option value="beta">Beta</option>
-              </NativeSelect>
-              <span className="block text-muted-foreground">Changing channel never installs an older version.</span>
-            </label>
-            <label className="space-y-1.5 text-sm">
-              <span className="font-medium">Update window</span>
-              <Input
-                type="time"
-                aria-label="Update window"
-                defaultValue={status.settings.window}
+      {status.installMode === "managed" && status.updateAvailable && !live && (status.releaseNotes || status.releaseUrl) ? (
+        <div className="rounded-lg border border-border p-4 space-y-3">
+          <h2 className="text-sm font-semibold">
+            Release notes for <span className="font-mono">{status.latestVersion}</span>
+          </h2>
+          {status.releaseNotes ? (
+            <MarkdownBody className="max-h-(--sz-240px) overflow-y-auto text-sm">{status.releaseNotes}</MarkdownBody>
+          ) : null}
+          {status.releaseUrl ? (
+            <a className="text-sm underline" href={status.releaseUrl} target="_blank" rel="noreferrer">
+              Release notes on GitHub
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+
+      {status.installMode === "managed" ? (
+        <>
+          <div className="rounded-lg border border-border p-4 space-y-4">
+            <h2 className="text-sm font-semibold">Update preferences</h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="space-y-1.5 text-sm">
+                <span className="font-medium">Channel</span>
+                <NativeSelect
+                  aria-label="Update channel"
+                  value={status.channel ?? "stable"}
+                  disabled={busy}
+                  onChange={(event) => settings({ channel: event.target.value as "stable" | "beta" })}
+                >
+                  <option value="stable">Stable</option>
+                  <option value="beta">Beta</option>
+                </NativeSelect>
+                <span className="block text-muted-foreground">Changing channel never installs an older version.</span>
+              </label>
+              <label className="space-y-1.5 text-sm">
+                <span className="font-medium">Update window</span>
+                <Input
+                  type="time"
+                  aria-label="Update window"
+                  defaultValue={status.settings.window}
+                  disabled={action.isPending}
+                  onBlur={(event) => {
+                    if (event.target.value && event.target.value !== status.settings.window) settings({ window: event.target.value });
+                  }}
+                />
+                <span className="block text-muted-foreground">Instance time. Auto-update starts within the hour that follows.</span>
+              </label>
+            </div>
+
+            <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-medium">Update automatically</h3>
+                <p className="text-sm text-muted-foreground">
+                  Installs the newest version of the channel inside the update window. Off by default.
+                </p>
+              </div>
+              <ToggleSwitch
+                checked={status.settings.autoUpdate}
                 disabled={action.isPending}
-                onBlur={(event) => {
-                  if (event.target.value && event.target.value !== status.settings.window) settings({ window: event.target.value });
-                }}
+                onCheckedChange={() => settings({ autoUpdate: !status.settings.autoUpdate })}
+                aria-label="Toggle automatic updates"
               />
-              <span className="block text-muted-foreground">Instance time. Auto-update starts within the hour that follows.</span>
-            </label>
-          </div>
-
-          <div className="flex max-w-2xl items-start justify-between gap-4">
-            <div className="space-y-1.5">
-              <h3 className="text-sm font-medium">Update automatically</h3>
-              <p className="text-sm text-muted-foreground">
-                Installs the newest version of the channel inside the update window. Off by default.
-              </p>
             </div>
-            <ToggleSwitch
-              checked={status.settings.autoUpdate}
-              disabled={action.isPending}
-              onCheckedChange={() => settings({ autoUpdate: !status.settings.autoUpdate })}
-              aria-label="Toggle automatic updates"
-            />
-          </div>
 
-          <div className="flex max-w-2xl items-start justify-between gap-4">
-            <div className="space-y-1.5">
-              <h3 className="text-sm font-medium">Push notification for a new version</h3>
-              <p className="text-sm text-muted-foreground">
-                Sent to the instance admins' devices that have push notifications on. Off by default.
-              </p>
+            <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-medium">Push notification for a new version</h3>
+                <p className="text-sm text-muted-foreground">
+                  Sent to the instance admins' devices that have push notifications on. Off by default.
+                </p>
+              </div>
+              <ToggleSwitch
+                checked={status.settings.notifyPush}
+                disabled={action.isPending}
+                onCheckedChange={() => settings({ notifyPush: !status.settings.notifyPush })}
+                aria-label="Toggle push notification for new versions"
+              />
             </div>
-            <ToggleSwitch
-              checked={status.settings.notifyPush}
-              disabled={action.isPending}
-              onCheckedChange={() => settings({ notifyPush: !status.settings.notifyPush })}
-              aria-label="Toggle push notification for new versions"
-            />
           </div>
 
-          <div className="space-y-2">
-            <h3 className="text-sm font-medium">Going back</h3>
+          <div className="rounded-lg border border-border p-4 space-y-2">
+            <h2 className="text-sm font-semibold">Going back</h2>
+            <p className="text-sm text-muted-foreground">
+              Troubleshooting only: both options restore the database backup taken at that version.
+            </p>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" disabled={busy || !status.previousVersion} onClick={() => setRollbackOpen(true)}>
                 {status.previousVersion ? `Roll back to ${status.previousVersion}` : "No previous version"}
@@ -234,7 +252,7 @@ export function CoreUpdatesSection() {
             pending={action.isPending}
           />
         </>
-      )}
+      ) : null}
     </section>
   );
 }

@@ -19,7 +19,6 @@ import { queryKeys } from "../lib/queryKeys";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { cn } from "../lib/utils";
 import { useSignOut } from "@/hooks/useSignOut";
-import { CoreUpdatesSection } from "@/microvac/updates/CoreUpdatesSection";
 
 const FEEDBACK_TERMS_URL = import.meta.env.VITE_FEEDBACK_TERMS_URL?.trim() || "https://paperclip.ing/tos";
 
@@ -121,10 +120,6 @@ export function InstanceGeneralSettings({ embedded = false }: { embedded?: boole
           {visibleActionError}
         </div>
       )}
-
-      <div id="updates">
-        <CoreUpdatesSection />
-      </div>
 
       {showDeploymentStatus && (
       <section>
