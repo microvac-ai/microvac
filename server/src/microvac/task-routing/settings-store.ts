@@ -25,6 +25,15 @@ export class TaskRoutingSettingsStore {
     return data.companies[companyId] ?? null;
   }
 
+  /** Ids of the companies whose routing is on; reads no database. */
+  async enabledCompanyIds(): Promise<string[]> {
+    await this.queue;
+    const data = await this.load();
+    return Object.entries(data.companies)
+      .filter(([, settings]) => settings.enabled === true)
+      .map(([companyId]) => companyId);
+  }
+
   set(companyId: string, settings: Record<string, unknown>): Promise<void> {
     return this.mutate((data) => {
       data.companies[companyId] = settings;

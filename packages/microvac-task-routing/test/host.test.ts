@@ -38,17 +38,57 @@ describe("checkRunSettings", () => {
 });
 
 describe("host face", () => {
-  it("registers the allowlist hook and starts the router", () => {
-    const register = vi.fn();
-    const effect = vi.fn();
+  function hostPort() {
+    let attach: (() => void) | null = null;
     const unsubscribe = vi.fn();
-    const port = { subscribe: vi.fn(() => unsubscribe), settings: vi.fn() };
-    host.apply({ hooks: { register }, taskRoutingPort: port as never, effect }, { sweepMinutes: 10 });
-    expect(register).toHaveBeenCalledWith("issue.runSettings.check", expect.any(Function));
-    const stop = effect.mock.calls[0]![0]();
-    expect(port.subscribe).toHaveBeenCalled();
-    stop();
-    expect(unsubscribe).toHaveBeenCalled();
+    const detach = vi.fn();
+    const port = {
+      subscribe: vi.fn(() => unsubscribe),
+      settings: vi.fn(),
+      whenAttached: vi.fn((start: () => void) => {
+        attach = start;
+        return detach;
+      }),
+    };
+    return { port, unsubscribe, detach, attach: () => attach?.() };
+  }
+
+  it("registers the allowlist hook and starts the router once the database is attached", () => {
+    vi.useFakeTimers();
+    try {
+      const register = vi.fn();
+      const effect = vi.fn();
+      const { port, unsubscribe, detach, attach } = hostPort();
+      host.apply({ hooks: { register }, taskRoutingPort: port as never, effect }, { sweepMinutes: 10 });
+      expect(register).toHaveBeenCalledWith("issue.runSettings.check", expect.any(Function));
+      const stop = effect.mock.calls[0]![0]();
+      expect(port.subscribe).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+      attach();
+      expect(port.subscribe).toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(2);
+      stop();
+      expect(unsubscribe).toHaveBeenCalled();
+      expect(detach).toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts no timer while the database is not attached", () => {
+    vi.useFakeTimers();
+    try {
+      const effect = vi.fn();
+      const { port, detach } = hostPort();
+      host.apply({ hooks: { register: vi.fn() }, taskRoutingPort: port as never, effect }, {});
+      const stop = effect.mock.calls[0]![0]();
+      expect(vi.getTimerCount()).toBe(0);
+      stop();
+      expect(detach).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("injects the port and the hook registry", () => {

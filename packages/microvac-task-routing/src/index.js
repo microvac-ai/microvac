@@ -31,6 +31,7 @@ export const Config = z.object({
 /**
  * @typedef {import("./router.js").TaskRoutingPort & {
  *   subscribe(listener: (event: { companyId: string, type: string, payload: Record<string, unknown> }) => void): () => void,
+ *   whenAttached(start: () => void): () => void,
  * }} HostPort
  * @typedef {{
  *   hooks: { register(name: string, handler: (value: any, context: any) => any): unknown },
@@ -49,19 +50,30 @@ export function apply(ctx, config = {}) {
     checkRunSettings(value, context, (companyId) => port.settings(companyId)),
   );
   ctx.effect(() => {
-    const router = new TaskRouter(port);
-    const unsubscribe = port.subscribe((event) => router.handleEvent(event));
-    const minutes = config.sweepMinutes ?? 10;
-    const timer = minutes > 0 ? setInterval(() => void router.sweep(), minutes * 60_000) : undefined;
-    timer?.unref?.();
-    // A first sweep shortly after start picks up what arrived while the server was down.
-    const first = setTimeout(() => void router.sweep(), 30_000);
-    first.unref?.();
+    // The router reads the database, so it waits until the server attaches one.
+    /** @type {(() => void) | null} */
+    let stopRouter = null;
+    const detach = port.whenAttached(() => {
+      if (stopRouter) return;
+      const router = new TaskRouter(port);
+      const unsubscribe = port.subscribe((event) => router.handleEvent(event));
+      const minutes = config.sweepMinutes ?? 10;
+      const timer = minutes > 0 ? setInterval(() => void router.sweep(), minutes * 60_000) : undefined;
+      timer?.unref?.();
+      // A first sweep shortly after start picks up what arrived while the server was down.
+      const first = setTimeout(() => void router.sweep(), 30_000);
+      first.unref?.();
+      stopRouter = () => {
+        clearTimeout(first);
+        if (timer) clearInterval(timer);
+        unsubscribe();
+        router.stop();
+      };
+    });
     return () => {
-      clearTimeout(first);
-      if (timer) clearInterval(timer);
-      unsubscribe();
-      router.stop();
+      detach();
+      stopRouter?.();
+      stopRouter = null;
     };
   }, "task-routing/router");
 }

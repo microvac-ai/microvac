@@ -165,8 +165,14 @@ export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, dep
       );
     },
 
+    /** Companies with routing on. An idle server sends no query: with none on, the database is not read. */
     async companies() {
-      const rows = await db.select({ id: companies.id }).from(companies).where(ne(companies.status, "archived"));
+      const enabled = await store.enabledCompanyIds();
+      if (enabled.length === 0) return [];
+      const rows = await db
+        .select({ id: companies.id })
+        .from(companies)
+        .where(and(inArray(companies.id, enabled), ne(companies.status, "archived")));
       return rows.map((row) => row.id);
     },
 
@@ -446,7 +452,7 @@ let portStore: TaskRoutingSettingsStore | null = null;
 
 /**
  * The `taskRoutingPort` Cordis service. Until the server attaches its
- * database, no company is listed, so the plugin's sweep does nothing.
+ * database, the plugin does not start its router (`whenAttached`).
  */
 export class TaskRoutingPortService extends Service implements TaskRoutingPort {
   private port: TaskRoutingPort | null = null;
@@ -473,6 +479,25 @@ export class TaskRoutingPortService extends Service implements TaskRoutingPort {
   private need(): TaskRoutingPort {
     if (!this.port) throw new Error("Task routing: the server database is not attached yet");
     return this.port;
+  }
+
+  /** Runs `start` once the server has attached its database (at once if it has). */
+  whenAttached(start: () => void) {
+    if (this.port) {
+      start();
+      return () => {};
+    }
+    let pending = true;
+    const listener = () => {
+      if (!pending || !this.port) return;
+      pending = false;
+      start();
+    };
+    attachListeners.push(listener);
+    return () => {
+      pending = false;
+      attachListeners = attachListeners.filter((item) => item !== listener);
+    };
   }
 
   subscribe(listener: (event: RoutingEvent) => void) {

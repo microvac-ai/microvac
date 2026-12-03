@@ -70,6 +70,19 @@ describeEmbeddedPostgres("databaseTaskRouting", () => {
     return { wakeup, port: databaseTaskRouting(db, new TaskRoutingSettingsStore(path.join(dir, `${randomUUID()}.json`)), { heartbeat: { wakeup } }) };
   }
 
+  it("lists only the companies with routing enabled, without archived ones", async () => {
+    const { company } = await seed();
+    const { company: archived } = await seed();
+    await db.update(companies).set({ status: "archived" }).where(eq(companies.id, archived.id));
+    const store = new TaskRoutingSettingsStore(path.join(dir, `${randomUUID()}.json`));
+    const routing = databaseTaskRouting(db, store, { heartbeat: { wakeup: vi.fn(async () => undefined) } });
+    expect(await routing.companies()).toEqual([]);
+    await store.set(company.id, { enabled: true });
+    await store.set(archived.id, { enabled: true });
+    await store.set(randomUUID(), { enabled: false });
+    expect(await routing.companies()).toEqual([company.id]);
+  });
+
   it("lists eligible tasks: unassigned todo, not routine runs, not labelled no-auto-route", async () => {
     const { company, kaito, issue } = await seed();
     const eligible = await issue();
