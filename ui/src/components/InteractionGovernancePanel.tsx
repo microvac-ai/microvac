@@ -27,6 +27,7 @@ const INTERACTION_KIND_LABELS: Record<IssueThreadInteractionKind, string> = {
   propose_responsibility_bar: "Proposed bars",
   propose_automation: "Proposed automations",
   propose_dashboard_changes: "Proposed dashboard changes",
+  plugin_card: "Plugin cards",
 };
 
 /**
