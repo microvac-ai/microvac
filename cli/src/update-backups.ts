@@ -13,6 +13,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { resetPostgresDatabase, runDatabaseRestore } from "@paperclipai/db";
+import { parsePreUpdateBackupFileName, preUpdateBackupPrefix as sharedPreUpdateBackupPrefix } from "@paperclipai/shared";
 import { expandHomePrefix } from "./config/home.js";
 import { readConfig } from "./config/store.js";
 import { dbBackupCommand, resolveConnectionString, resolveInstanceBackupDir } from "./commands/db-backup.js";
@@ -23,7 +24,6 @@ export const PRE_UPDATE_BACKUPS_KEPT = 5;
 // pruning must never remove a kept backup.
 const NO_LIBRARY_PRUNING_DAYS = 36_500;
 
-const FILE_PATTERN = /^pre-update-v(?<from>.+?)-to-v(?<to>.+)-(?<stamp>\d{8}-\d{6})(?:-[0-9a-f-]{36})?\.sql(?:\.gz)?$/;
 
 export type PreUpdateBackup = {
   file: string;
@@ -36,13 +36,12 @@ export type PreUpdateBackup = {
 export type PreUpdateLabel = { fromVersion: string; toVersion: string };
 
 export function preUpdateBackupPrefix(label: PreUpdateLabel): string {
-  return `pre-update-v${label.fromVersion}-to-v${label.toVersion}`;
+  return sharedPreUpdateBackupPrefix(label);
 }
 
 export function parsePreUpdateBackupName(file: string): PreUpdateBackup | null {
-  const match = FILE_PATTERN.exec(path.basename(file));
-  if (!match?.groups) return null;
-  return { file, fromVersion: match.groups.from, toVersion: match.groups.to, stamp: match.groups.stamp };
+  const parsed = parsePreUpdateBackupFileName(path.basename(file));
+  return parsed ? { file, ...parsed } : null;
 }
 
 /** Pre-update backups in `dir`, newest first. */
@@ -57,6 +56,21 @@ export function listPreUpdateBackups(dir: string): PreUpdateBackup[] {
     .map((name) => parsePreUpdateBackupName(path.join(dir, name)))
     .filter((backup): backup is PreUpdateBackup => backup !== null)
     .sort((left, right) => (left.stamp === right.stamp ? right.file.localeCompare(left.file) : right.stamp.localeCompare(left.stamp)));
+}
+
+/** A version that can be restored: the newest backup taken when leaving it. */
+export type RestorableVersion = { version: string; backup: PreUpdateBackup };
+
+/** Versions that still have a pre-update backup taken when leaving them, newest backup first. */
+export function listRestorableVersions(dir: string): RestorableVersion[] {
+  const seen = new Set<string>();
+  const versions: RestorableVersion[] = [];
+  for (const backup of listPreUpdateBackups(dir)) {
+    if (seen.has(backup.fromVersion)) continue;
+    seen.add(backup.fromVersion);
+    versions.push({ version: backup.fromVersion, backup });
+  }
+  return versions;
 }
 
 function isStableVersion(version: string): boolean {

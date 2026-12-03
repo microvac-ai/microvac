@@ -7,6 +7,7 @@ import { crossesMinorOrMajor, updateCommand } from "../commands/update.js";
 import {
   findRollbackBackup,
   listPreUpdateBackups,
+  listRestorableVersions,
   parsePreUpdateBackupName,
   preUpdateBackupPrefix,
   prunePreUpdateBackups,
@@ -174,5 +175,97 @@ describe("rollback with the pre-update backup", () => {
     expect(restoreBackup).toHaveBeenLastCalledWith("/safety.sql.gz");
     expect(startStoppedService).toHaveBeenCalledWith("0.1.0-rc.15");
     expect(readInstallManifest(paths)?.version).toBe("0.1.0-rc.15");
+  });
+});
+
+describe("forced adoption", () => {
+  it("adopts runs across a minor version with --adopt, drains without it", async () => {
+    const npmFor = (version: string) => vi.fn(async (file: string, args: string[]) => {
+      if (args[0] === "view") return { stdout: `"${version}"\n`, stderr: "" };
+      if (file === "npm" && args[0] === "install") { createPayload(args[args.indexOf("--prefix") + 1]); return { stdout: "", stderr: "" }; }
+      return { stdout: `${version}\n`, stderr: "" };
+    });
+    const { paths, executablePath } = managedInstall("0.1.0-rc.14", "0.1.0-rc.15");
+    const drained = vi.fn(async () => true);
+    await updateCommand({ version: "0.2.0-rc.1" }, { paths, executablePath, runCommand: npmFor("0.2.0-rc.1"), backup: async () => undefined, restartActiveService: drained, hasInstanceData: () => true });
+    expect(drained).toHaveBeenCalledWith("0.2.0-rc.1", { waitForDrain: true });
+    const adopted = vi.fn(async () => true);
+    const updatedExecutable = path.join(payloadPathFor(paths, "npm", "0.2.0-rc.1"), "node_modules", "paperclipai", "dist", "index.js");
+    await updateCommand({ version: "0.3.0-rc.1", adopt: true }, { paths, executablePath: updatedExecutable, runCommand: npmFor("0.3.0-rc.1"), backup: async () => undefined, restartActiveService: adopted, hasInstanceData: () => true });
+    expect(adopted).toHaveBeenCalledWith("0.3.0-rc.1");
+  });
+});
+
+describe("version restore", () => {
+  const npmInstalls = () => vi.fn(async (file: string, args: string[]) => {
+    if (file === "npm" && args[0] === "install") { createPayload(args[args.indexOf("--prefix") + 1]); return { stdout: "", stderr: "" }; }
+    return { stdout: "0.1.0-rc.13\n", stderr: "" };
+  });
+
+  it("lists each version that still has a backup taken when leaving it, newest backup first", () => {
+    touchBackup("0.1.0-rc.13", "0.1.0-rc.14", "20261201-000000");
+    const newest = touchBackup("0.1.0-rc.13", "0.1.0-rc.14", "20261202-000000");
+    const rc14 = touchBackup("0.1.0-rc.14", "0.1.0-rc.15", "20261203-000000");
+    expect(listRestorableVersions(backupDir)).toEqual([
+      { version: "0.1.0-rc.14", backup: expect.objectContaining({ file: rc14 }) },
+      { version: "0.1.0-rc.13", backup: expect.objectContaining({ file: newest }) },
+    ]);
+  });
+
+  it("backs up, installs the version, stops, restores its backup, switches, then starts it", async () => {
+    const { paths, executablePath } = managedInstall("0.1.0-rc.14", "0.1.0-rc.15");
+    const rc13 = touchBackup("0.1.0-rc.13", "0.1.0-rc.14", "20261201-000000");
+    const calls: string[] = [];
+    const runCommand = npmInstalls();
+    await updateCommand({ restoreVersion: "0.1.0-rc.13", yes: true }, {
+      paths, executablePath, runCommand, hasInstanceData: () => true, preUpdateBackupDir: () => backupDir,
+      backup: async (label) => { calls.push(`backup ${label.fromVersion}->${label.toVersion}`); return "/safety.sql.gz"; },
+      stopActiveService: async () => { calls.push("stop"); return true; },
+      restoreBackup: async (file) => { calls.push(`restore ${path.basename(file)} on ${readInstallManifest(paths)?.version}`); },
+      startStoppedService: async (version) => { calls.push(`start ${version}`); },
+    });
+    expect(calls).toEqual([
+      "backup 0.1.0-rc.15->0.1.0-rc.13",
+      "stop",
+      `restore ${path.basename(rc13)} on 0.1.0-rc.15`,
+      "start 0.1.0-rc.13",
+    ]);
+    expect(runCommand).toHaveBeenCalledWith("npm", expect.arrayContaining(["install"]), expect.anything());
+    const manifest = readInstallManifest(paths);
+    expect(manifest?.version).toBe("0.1.0-rc.13");
+    expect(manifest?.channel).toBe("pinned");
+    expect(manifest?.previous[0]?.version).toBe("0.1.0-rc.15");
+    expect(fs.realpathSync(paths.currentPath)).toBe(fs.realpathSync(payloadPathFor(paths, "npm", "0.1.0-rc.13")));
+  });
+
+  it("refuses a version without a backup and asks before losing data", async () => {
+    const { paths, executablePath } = managedInstall("0.1.0-rc.14", "0.1.0-rc.15");
+    await expect(updateCommand({ restoreVersion: "0.1.0-rc.12", yes: true }, { paths, executablePath, preUpdateBackupDir: () => backupDir }))
+      .rejects.toThrow("No pre-update backup of 0.1.0-rc.12");
+    touchBackup("0.1.0-rc.13", "0.1.0-rc.14", "20261201-000000");
+    const confirm = vi.fn(async () => false);
+    const restoreBackup = vi.fn();
+    await expect(updateCommand({ restoreVersion: "0.1.0-rc.13" }, { paths, executablePath, confirm, restoreBackup, preUpdateBackupDir: () => backupDir }))
+      .rejects.toThrow("Version restore cancelled");
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Data created since that backup is lost"));
+    expect(restoreBackup).not.toHaveBeenCalled();
+    expect(readInstallManifest(paths)?.version).toBe("0.1.0-rc.15");
+  });
+
+  it("puts the database and the version back when the restored version does not start", async () => {
+    const { paths, executablePath, payload } = managedInstall("0.1.0-rc.14", "0.1.0-rc.15");
+    touchBackup("0.1.0-rc.13", "0.1.0-rc.14", "20261201-000000");
+    const restored: string[] = [];
+    const started: string[] = [];
+    await expect(updateCommand({ restoreVersion: "0.1.0-rc.13", yes: true }, {
+      paths, executablePath, runCommand: npmInstalls(), hasInstanceData: () => true, preUpdateBackupDir: () => backupDir,
+      backup: async () => "/safety.sql.gz", stopActiveService: async () => true,
+      restoreBackup: async (file) => { restored.push(path.basename(file)); },
+      startStoppedService: async (version) => { started.push(version); if (version === "0.1.0-rc.13") throw new Error("health timeout"); },
+    })).rejects.toThrow("0.1.0-rc.13 did not start; the database was put back from safety.sql.gz and 0.1.0-rc.15 is active again");
+    expect(restored.at(-1)).toBe("safety.sql.gz");
+    expect(started).toEqual(["0.1.0-rc.13", "0.1.0-rc.15"]);
+    expect(readInstallManifest(paths)?.version).toBe("0.1.0-rc.15");
+    expect(fs.realpathSync(paths.currentPath)).toBe(fs.realpathSync(payload));
   });
 });

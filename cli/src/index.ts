@@ -103,6 +103,8 @@ program
   .option("-y, --yes", "Confirm an explicit downgrade")
   .option("--no-backup", "Skip the pre-update database backup")
   .option("--no-restore", "With --rollback, keep the current database instead of restoring the pre-update backup")
+  .option("--restore-version <version>", "Go back to a version that still has a pre-update backup, with that backup (data since then is lost)")
+  .option("--adopt", "Restart without waiting for runs to finish, even across a minor or major version")
   .action((options) => updateCommand(withBetaAlias(options)));
 
 program.hook("preAction", async (_thisCommand, actionCommand) => {
