@@ -2,7 +2,7 @@ import path from "node:path";
 import { Router, type Request } from "express";
 import { asc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
-import { agents, companies, type Db } from "@paperclipai/db";
+import { agents, companies, heartbeatRuns, type Db } from "@paperclipai/db";
 import type {
   MicrovacConfigActor,
   MicrovacConfigChange,
@@ -12,12 +12,22 @@ import type {
   MicrovacConfigOrigin,
   MicrovacConfigReadResult,
   MicrovacConfigWriteResult,
+  MicrovacStartupStatus,
 } from "@paperclipai/shared";
 import { forbidden, notFound } from "../../errors.js";
 import { validate } from "../../middleware/validate.js";
 import { assertInstanceAdmin, getActorInfo } from "../../routes/authz.js";
 import { instanceSettingsService, logActivity } from "../../services/index.js";
 import { getHiddenSettings } from "../../services/settings-visibility.js";
+import { isCloudManagedInstance } from "../../services/cloud-instance.js";
+import { removeHotRestartIntent, writeHotRestartIntent } from "../../services/hot-restart.js";
+import { logger } from "../../middleware/logger.js";
+import { resolvePaperclipConfigPath } from "../../paths.js";
+import { getServerProcessStartedAt } from "../../server-info.js";
+import { serverVersion } from "../../version.js";
+import { DEFAULT_CONFIG_POLICY } from "./policy.js";
+import { StartupConfigFile } from "./startup-file.js";
+import { activeStartupRestarter, mountStartupRestarter, StartupRestarter } from "./startup-restart.js";
 import { activePluginSettings } from "../settings/plugin-settings.js";
 import { databaseRunSource, issueConfirmationCard, runOrigin, type RunSource } from "./card.js";
 import { mcpAwareConfirmationCard } from "../mcp/card.js";
@@ -41,6 +51,7 @@ const readSchema = z.object({ keys: z.array(z.string().min(1).max(300)).min(1).m
 const setSchema = z.object({ key: z.string().min(1).max(300), value: z.unknown() }).strict();
 const undoSchema = z.object({ change: z.number().int().positive() }).strict();
 const grantSchema = z.object({ granted: z.boolean() }).strict();
+const startupDecisionSchema = z.object({ decision: z.enum(["keep", "restore"]) }).strict();
 const CONFIRMATION_STATUSES = ["pending", "applied", "rejected", "expired", "failed"] as const;
 
 /** The upstream instance settings service, seen one section at a time. */
@@ -78,6 +89,35 @@ export function recordConfigActivity(db: Db): (actor: MicrovacConfigActor, keys:
   };
 }
 
+/**
+ * The startup safety net of this server's `config.json` (ADR 0014, slice 5);
+ * null on a cloud-managed instance, whose startup config is not a local file.
+ */
+export function createStartupRestarter(db: Db): StartupRestarter | null {
+  if (isCloudManagedInstance()) return null;
+  const configPath = resolvePaperclipConfigPath();
+  return new StartupRestarter({
+    file: new StartupConfigFile(configPath),
+    directory: path.dirname(configPath),
+    windowMinutes: async () =>
+      (await activeConfigStores()?.policy.get())?.confirmWindowMinutes ?? DEFAULT_CONFIG_POLICY.confirmWindowMinutes,
+    prepareRestart: async () => {
+      const preflightActiveRunIds = await db
+        .select({ id: heartbeatRuns.id })
+        .from(heartbeatRuns)
+        .where(eq(heartbeatRuns.status, "running"))
+        .then((rows) => rows.map((row) => row.id));
+      const intent = await writeHotRestartIntent({
+        previousServerPid: process.pid,
+        previousServerIdentity: getServerProcessStartedAt(),
+        previousServerVersion: serverVersion,
+        preflightActiveRunIds,
+      });
+      return () => removeHotRestartIntent(undefined, intent).then(() => undefined);
+    },
+  });
+}
+
 /** The service as the running server wires it. */
 export function createConfigService(db: Db, overrides: Partial<ConfigServiceDeps> = {}): ConfigService {
   return new ConfigService({
@@ -92,6 +132,8 @@ export function createConfigService(db: Db, overrides: Partial<ConfigServiceDeps
     recordActivity: recordConfigActivity(db),
     policy: () => activeConfigStores()?.policy ?? null,
     confirmations: () => activeConfigStores()?.confirmations ?? null,
+    startup: activeStartupRestarter,
+    warn: (message, error) => logger.warn({ err: error }, message),
     secretLink: async (key, actor) => {
       const settingsPath = pluginSettingsPath(key.pluginId ?? "");
       const [company] = actor.agentId
@@ -115,6 +157,19 @@ export interface ConfigRouteDeps {
   runs?: RunSource;
 }
 
+/**
+ * At server start, and every few seconds until the safety net settles:
+ * hands the supervisor this server's pid and journals a restore it made.
+ */
+function reconcileStartup(restarter: StartupRestarter): void {
+  restarter.reconcile(activeConfigJournal()).then(
+    (settled) => {
+      if (!settled) setTimeout(() => reconcileStartup(restarter), 5000).unref();
+    },
+    (error: unknown) => logger.warn({ err: error }, "the startup safety net state could not be reconciled"),
+  );
+}
+
 /** Board instance admins (including local trusted mode). */
 function isAdminBoard(req: Request): boolean {
   return req.actor.type === "board" && (req.actor.source === "local_implicit" || Boolean(req.actor.isInstanceAdmin));
@@ -127,6 +182,11 @@ export function microvacConfigRoutes(db: Db, deps: ConfigRouteDeps = {}) {
   if (!deps.service) {
     attachConfirmationCard(db, mcpAwareConfirmationCard(db, issueConfirmationCard(db, runs), runs), () => service.settleConfirmations());
     attachMcpConfigBackend({ service, isInstanceAdmin: (userId) => runs.isInstanceAdmin(userId) });
+    const restarter = createStartupRestarter(db);
+    if (restarter) {
+      mountStartupRestarter(restarter);
+      reconcileStartup(restarter);
+    }
   }
   const router = Router();
   // The Daneel plugin's routes ride on this router so app.ts mounts no other Microvac router.
@@ -190,6 +250,22 @@ export function microvacConfigRoutes(db: Db, deps: ConfigRouteDeps = {}) {
     const limit = Number.parseInt(String(req.query.limit ?? ""), 10);
     const list = await service.confirmationList({ status, limit: Number.isFinite(limit) ? limit : undefined });
     res.json(list satisfies MicrovacConfigConfirmation[]);
+  });
+
+  router.get("/microvac/config/startup", async (req, res) => {
+    await assertConfigAccess(req);
+    res.json((await service.startupStatus()) satisfies MicrovacStartupStatus);
+  });
+
+  /** Keep the new config.json, or restore the previous one: a human instance admin only. */
+  router.post("/microvac/config/startup/decision", validate(startupDecisionSchema), async (req, res) => {
+    if (!isAdminBoard(req)) assertInstanceAdmin(req);
+    const source = req.actor.type === "board" ? req.actor.source : undefined;
+    if (source !== "session" && source !== "local_implicit" && source !== "cloud_tenant") {
+      throw forbidden("Only a human instance admin keeps or restores config.json", { code: "startup_decision_human_only" });
+    }
+    const { decision } = req.body as z.infer<typeof startupDecisionSchema>;
+    res.json((await service.decideStartup(decision, getActorInfo(req).actorId)) satisfies MicrovacStartupStatus);
   });
 
   router.get("/microvac/config/grants", async (req, res) => {

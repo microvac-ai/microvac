@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MicrovacConfigChange } from "@paperclipai/shared";
 import { ConfigJournalTab } from "./ConfigJournalTab";
 
-const mocks = vi.hoisted(() => ({ journal: vi.fn(), undo: vi.fn() }));
-vi.mock("@/api/microvacConfig", () => ({ microvacConfigApi: { journal: mocks.journal, undo: mocks.undo } }));
+const mocks = vi.hoisted(() => ({ journal: vi.fn(), undo: vi.fn(), startup: vi.fn() }));
+vi.mock("@/api/microvacConfig", () => ({
+  microvacConfigApi: { journal: mocks.journal, undo: mocks.undo, startup: mocks.startup },
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -30,6 +32,7 @@ let container: HTMLElement;
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.journal.mockResolvedValue(changes);
+  mocks.startup.mockResolvedValue({ change: null });
   mocks.undo.mockResolvedValue({ status: "applied", changes: [], key: {} });
   container = document.body.appendChild(document.createElement("div"));
 });

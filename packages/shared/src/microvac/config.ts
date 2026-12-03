@@ -7,7 +7,8 @@
  * - `instance.general.<field>` and `instance.experimental.<field>`: instance settings;
  * - `plugins.<entry id>.config.<dotted path>`: a field of a `microvac.yml` plugin's config;
  * - `plugins.<entry id>.disabled`: whether that plugin is stopped;
- * - `microvac.<field>`: a Microvac policy setting (ADR 0014), such as the delegation mode.
+ * - `microvac.<field>`: a Microvac policy setting (ADR 0014), such as the delegation mode;
+ * - `startup.<dotted path>`: a key of the instance startup file `config.json`.
  */
 
 import type { PluginConfigScalarValue } from "./plugin-settings.js";
@@ -189,4 +190,28 @@ export interface MicrovacDaneelStatus {
   /** The agent "Report to agent" on the Blocked page assigns to: the setting, else Daneel. */
   reportToAgentId: string | null;
   reportToSource: "setting" | "daneel" | null;
+}
+
+/**
+ * Phase of the startup safety net after a `config.json` change (ADR 0014):
+ * the server restarts, then the new file waits for a human to keep it until
+ * the window ends; otherwise, or when the server does not come back, the
+ * previous file is restored and the server restarted.
+ */
+export type MicrovacStartupPhase = "restarting" | "waiting" | "kept" | "restoring" | "restored" | "done" | "failed";
+
+/** `GET /microvac/config/startup`: the last `config.json` change and its safety net. */
+export interface MicrovacStartupStatus {
+  /** Null when no `config.json` change was made through the config tools yet. */
+  change: {
+    id: string;
+    phase: MicrovacStartupPhase;
+    keys: string[];
+    changeNumbers: number[];
+    requestedAt: string;
+    /** End of the confirmation window, while waiting. */
+    deadline: string | null;
+    windowMinutes: number;
+    message: string | null;
+  } | null;
 }

@@ -6,6 +6,7 @@ import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { queryKeys } from "@/lib/queryKeys";
+import { StartupSafetyNet } from "./StartupSafetyNet";
 
 /**
  * The configuration journal (ADR 0013): every change to instance settings
@@ -31,6 +32,15 @@ function actorLabel(change: MicrovacConfigChange): string {
 }
 
 export function ConfigJournalTab() {
+  return (
+    <div className="space-y-3">
+      <StartupSafetyNet />
+      <ConfigJournalList />
+    </div>
+  );
+}
+
+function ConfigJournalList() {
   const queryClient = useQueryClient();
   const journal = useQuery({ queryKey: queryKeys.instance.configJournal, queryFn: () => microvacConfigApi.journal() });
   const view = useQueryView(journal);
