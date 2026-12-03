@@ -51,6 +51,7 @@ How an installed Microvac instance learns about, applies and reverts a new versi
 - Code: `server/src/microvac/updates/`. Admin API under `/api/microvac/updates` (status, `check`, `apply`, `force`, `cancel`, `rollback`, `restore`, `PATCH settings`); `rollback` and `restore` require `acknowledgeDataLoss: true`. Each mutation is written to the activity log of every company.
 - State: `microvac-updates.json` next to `microvac.yml` (settings, last check, current run). Update processes write `microvac-updates/<run>.log` and `<run>.exit` there.
 - A new version is offered only once `@microvac/server@<version>` resolves on the registry: the dist-tag moves minutes before the server tarball is downloadable. Until then the server re-checks every 20 minutes.
+- Under systemd the unit uses `KillMode=process`: a restart signals the server alone and leaves agent runs alive for the next server to adopt (ADR 0012 amendment).
 - The CLI runs in a transient user unit (`systemd-run --user`, `OOMScoreAdjust=500`) when the server runs under systemd, otherwise as a detached process. The next server reads the exit code and the log tail to report the result.
 - The server drains runs itself when a minor or major version is crossed, then runs `microvac update --version <target> --beta|--latest --yes --adopt`. The channel is set with `microvac update --set-channel stable|beta`.
 - `MICROVAC_NPM_REGISTRY` and `MICROVAC_RELEASES_REPO` point an instance at another registry or release repository.
@@ -87,6 +88,6 @@ Each slice is one PR to `rc`; the next slice starts once the previous one is mer
 | --- | --- | --- |
 | The published packages run Microvac with plain `node dist/index.js`. Production starts the server with `--import tsx` today, reason unknown. | The managed install starts the published CLI, not a source tree. | Production migration |
 | The upstream managed install works with the `@microvac/cli` name and `microvac` bin once the hard-coded `paperclipai` names go through hook points. | Install, update, shim and service all name the package. | Every step |
-| Hot restart adopts runs started by the Hermes adapter and other Microvac plugins. | Default restart mode. | Run adoption |
+| Hot restart adopts runs started by the Hermes adapter and other Microvac plugins. | Default restart mode. | Run adoption. Disproved under `KillMode=mixed` (2026-12-03), fixed with `KillMode=process` (ADR 0012 amendment); proven on a scratch instance for `claude_local`. |
 | npm caps granular write tokens at 90 days. | Token rotation cadence. | Nothing (reminder only) |
 | The upstream systemd unit written by `service install` keeps the existing drop-ins working. | Production memory cap, OAuth proxy, skill links. | Production migration |

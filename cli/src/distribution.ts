@@ -27,6 +27,14 @@ export type Distribution = {
   serviceStem: string;
   /** Extra names of the default instance unit (systemd `Alias=`). */
   serviceAliases: string[];
+  /** systemd `Description=` prefix of the service unit. */
+  serviceDescription: string;
+  /**
+   * systemd `KillMode=` of the service unit. Both values send SIGTERM to the
+   * server alone; `mixed` then SIGKILLs every process left in the unit's
+   * cgroup, which kills the detached agent runs a hot restart should adopt.
+   */
+  serviceKillMode: "mixed" | "process";
 };
 
 export const UPSTREAM_DISTRIBUTION: Distribution = {
@@ -39,6 +47,8 @@ export const UPSTREAM_DISTRIBUTION: Distribution = {
   gitInstalls: true,
   serviceStem: "paperclipai",
   serviceAliases: [],
+  serviceDescription: "Paperclip AI",
+  serviceKillMode: "mixed",
 };
 
 export const MICROVAC_DISTRIBUTION: Distribution = {
@@ -54,6 +64,11 @@ export const MICROVAC_DISTRIBUTION: Distribution = {
   serviceStem: "microvac",
   // Keeps `systemctl --user ... paperclipai.service` (upstream docs, scripts) working.
   serviceAliases: ["paperclipai.service"],
+  serviceDescription: "Microvac",
+  // Run adoption (ADR 0012, decision of 2026-12-03): the server stops its
+  // embedded PostgreSQL and drains runs itself on a plain stop, so nothing
+  // needs the final cgroup SIGKILL; without it, agent runs outlive a restart.
+  serviceKillMode: "process",
 };
 
 /** Names of the public server package: upstream, and as published by Microvac. */

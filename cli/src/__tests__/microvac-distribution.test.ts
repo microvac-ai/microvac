@@ -38,4 +38,21 @@ describe("Microvac distribution hook", () => {
   it("renders no unit alias for the upstream distribution", () => {
     expect(renderSystemdUnit({ instanceId: "default", shimPath: "/h/.local/bin/paperclipai", homeDir: "/h/.paperclip" })).not.toMatch(/^Alias=/m);
   });
+
+  // Run adoption (ADR 0012): KillMode=mixed SIGKILLs every process left in the
+  // unit's cgroup once the server exits, so detached agent runs die on a hot
+  // restart. KillMode=process signals the server alone and leaves them alive.
+  it("keeps agent runs alive across a Microvac service restart", () => {
+    const unit = renderSystemdUnit({ instanceId: "default", shimPath: "/h/.local/bin/microvac", homeDir: "/h/.paperclip" }, MICROVAC_DISTRIBUTION);
+    expect(unit).toMatch(/^KillMode=process$/m);
+    expect(unit).not.toMatch(/^KillMode=mixed$/m);
+    expect(unit).toMatch(/^Description=Microvac \(default\)$/m);
+    expect(unit).toMatch(/^Alias=paperclipai\.service$/m);
+  });
+
+  it("keeps the upstream kill mode and description in a source checkout", () => {
+    const unit = renderSystemdUnit({ instanceId: "default", shimPath: "/h/.local/bin/paperclipai", homeDir: "/h/.paperclip" });
+    expect(unit).toMatch(/^KillMode=mixed$/m);
+    expect(unit).toMatch(/^Description=Paperclip AI \(default\)$/m);
+  });
 });

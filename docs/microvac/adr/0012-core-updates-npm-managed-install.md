@@ -19,6 +19,7 @@ Alternatives considered: a prebuilt archive attached to each GitHub release (new
 - Two update channels, Stable (`latest`) and Beta (`beta`). No alpha channel.
 - The instance admin triggers updates from the UI; the server hands the work to the CLI in a separate supervised process so it survives the restart. Auto-update is optional and off by default.
 - Restart mode: run adoption by default; drain when the update crosses a minor or major version.
+- Under systemd the service unit uses `KillMode=process` (amended 2026-12-03, see below).
 - Changing channel never downgrades. Going back is a rollback (previous version) or an advanced version restore, both restoring a labelled pre-update backup.
 - The production instance moves to the managed install as soon as the first release is on npm, on the Beta channel. The first stable release follows the first successful Beta update of production from the UI.
 
@@ -29,3 +30,13 @@ Alternatives considered: a prebuilt archive attached to each GitHub release (new
 - Pre-update backups leave the automatic rotation: about 60 MB each, kept per the retention rule in `core-updates.md`.
 - Source checkouts and future container installs cannot be updated from the UI; the UI tells the admin how to update them.
 - Database migrations are never reversed: going back always means restoring a backup and losing the data created since.
+
+## Amendment 2026-12-03: run adoption under systemd
+
+The first update of production from the UI (rc.26 to rc.27) lost all 5 running agent runs (`process_not_alive`). The upstream unit sets `KillMode=mixed` (upstream #18598) so that SIGTERM reaches the server alone and the server stops its embedded PostgreSQL in order. But `mixed` then sends SIGKILL to every process still in the unit's control group once the server exits, and detached agent runs live in that group. The hot restart therefore never had a run to adopt. A scratch instance reproduced it: same restart, `KillMode=mixed` lost the run, `KillMode=process` adopted both runs.
+
+Decision: the Microvac unit uses `KillMode=process`. SIGTERM still reaches the server alone; nothing kills what it leaves behind. The server already stops the embedded PostgreSQL on shutdown and reuses one that is still running at start (after a stop timeout). A plain `systemctl stop` leaves running agent runs alive: the next start adopts them or records them as lost, like after a hot restart.
+
+Rejected: moving each run into its own transient unit (`systemd-run --scope`), which changes the adapters' process model and the upstream recovery code; a drain on every update, which makes every update wait for the longest run.
+
+Consequence: the update command restarts the service with the CLI of the version being replaced, and that CLI rewrites the unit from its own template first. Until every instance runs a CLI with the new template, a drop-in (`KillMode=process`) carries the setting; production keeps it versioned with its other drop-ins.
