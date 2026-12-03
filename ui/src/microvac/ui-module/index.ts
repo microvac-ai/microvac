@@ -18,6 +18,7 @@ import { useOptionalToastActions } from "@/context/ToastContext";
 import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
 import { queryKeys } from "@/lib/queryKeys";
 import { cn, relativeTime } from "@/lib/utils";
+import { cards } from "./cards";
 import { decisions } from "./decisions";
 import { LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen } from "lucide-react";
 import { blockReasonDescription, blockReasonLabel } from "../block-reasons/BlockReasonBadge";
@@ -111,6 +112,12 @@ export const microvacUi = Object.freeze({
 
   /** Decisions (since 1.1.0): attention feed, snooze, and an answer form per kind of decision. */
   decisions,
+
+  /**
+   * Plugin cards (since 1.3.0, ADR 0015): the card body registry
+   * (`register`, `lookup`, `useRenderer`), the answer call and the host frame.
+   */
+  cards,
 
   /**
    * Upstream pages and cards, wrapped untouched: `classic` plugins show them as

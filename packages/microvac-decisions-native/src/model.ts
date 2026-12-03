@@ -127,6 +127,7 @@ const INTERACTION_TYPE_LABELS: Record<string, string> = {
   request_item_verdicts: "Verdicts",
   suggest_tasks: "Suggested tasks",
   connection_intent: "Connection",
+  plugin_card: "Card",
 };
 
 const APPROVAL_TYPE_LABELS: Record<string, string> = {

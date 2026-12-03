@@ -1,7 +1,7 @@
 window.__ModuleLoader__.load({
   id: "@microvac/plugin-decisions-native",
   factory: (require) => {
-    require("@microvac/ui").requireVersion("^1.1.0", "@microvac/plugin-decisions-native");
+    require("@microvac/ui").requireVersion("^1.3.0", "@microvac/plugin-decisions-native");
 const module = { exports: {} };
     const exports = module.exports;
 "use strict";
@@ -290,7 +290,8 @@ var INTERACTION_TYPE_LABELS = {
   request_checkbox_confirmation: "Confirmation",
   request_item_verdicts: "Verdicts",
   suggest_tasks: "Suggested tasks",
-  connection_intent: "Connection"
+  connection_intent: "Connection",
+  plugin_card: "Card"
 };
 var APPROVAL_TYPE_LABELS = {
   hire_agent: "Hire",
@@ -796,6 +797,7 @@ function AnswerFirstInteractionCard(props) {
   const pending = props.interaction?.status === "pending";
   const ref = (0, import_react5.useRef)(null);
   useQuestionFold(ref, pending);
+  if (props.interaction?.kind === "plugin_card") return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_ui3.cards.PluginCard, { interaction: props.interaction });
   return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { ref, className: "contents", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_ui3.upstream.InteractionCard, { ...props, presentationVariant: pending ? "coordinator-decision" : props.presentationVariant }) });
 }
 function apply(ctx) {

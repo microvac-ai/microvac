@@ -59,6 +59,11 @@ export declare const decisions: {
   History: ComponentType<{ companyId: string; open: boolean; onOpenChange: (open: boolean) => void }>;
 };
 
+/** Card body registry (since 1.3.0, ADR 0015). Only the host frame is used here. */
+export declare const cards: {
+  PluginCard: ComponentType<{ interaction: any }>;
+};
+
 export declare const upstream: {
   readonly InteractionCard: AnyComponent;
 };

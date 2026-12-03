@@ -25,7 +25,7 @@ function load(modules: Record<string, unknown>) {
   return { face, ids: rows.map((row) => row.id), required };
 }
 
-const ui = { requireVersion: () => {}, upstream: { InteractionCard: () => null } };
+const ui = { requireVersion: () => {}, upstream: { InteractionCard: () => null }, cards: { PluginCard: () => null } };
 const modules = { "@microvac/ui": ui, react: {}, "react/jsx-runtime": { jsx: () => null, jsxs: () => null, Fragment: {} } };
 
 describe("decisions-native client face", () => {
@@ -34,12 +34,12 @@ describe("decisions-native client face", () => {
     expect(built).toBe(code);
   });
 
-  it("needs Microvac UI 1.1 and only the page's shared modules", () => {
+  it("needs Microvac UI 1.3 and only the page's shared modules", () => {
     let range: unknown;
     const { face, ids, required } = load({ ...modules, "@microvac/ui": { ...ui, requireVersion: (wanted: string) => void (range = wanted) } });
     expect(ids).toEqual(["@microvac/plugin-decisions-native"]);
     expect([...required].every((id) => id in modules)).toBe(true);
-    expect(range).toBe("^1.1.0");
+    expect(range).toBe("^1.3.0");
     expect([...face.inject]).toEqual(["pages"]);
   });
 
