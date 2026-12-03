@@ -20,6 +20,8 @@ import { instanceSettingsService, logActivity } from "../../services/index.js";
 import { getHiddenSettings } from "../../services/settings-visibility.js";
 import { activePluginSettings } from "../settings/plugin-settings.js";
 import { databaseRunSource, issueConfirmationCard, runOrigin, type RunSource } from "./card.js";
+import { mcpAwareConfirmationCard } from "../mcp/card.js";
+import { attachMcpConfigBackend } from "../mcp/hooks.js";
 import type { ConfigGrants } from "./grants.js";
 import { configActor } from "./hooks.js";
 import { activeConfigJournal } from "./journal.js";
@@ -122,7 +124,10 @@ export function microvacConfigRoutes(db: Db, deps: ConfigRouteDeps = {}) {
   const service = deps.service ?? createConfigService(db);
   const grants = deps.grants ?? (() => activeConfigStores()?.grants ?? null);
   const runs = deps.runs ?? databaseRunSource(db);
-  if (!deps.service) attachConfirmationCard(db, issueConfirmationCard(db, runs), () => service.settleConfirmations());
+  if (!deps.service) {
+    attachConfirmationCard(db, mcpAwareConfirmationCard(db, issueConfirmationCard(db, runs), runs), () => service.settleConfirmations());
+    attachMcpConfigBackend({ service, isInstanceAdmin: (userId) => runs.isInstanceAdmin(userId) });
+  }
   const router = Router();
   // The Daneel plugin's routes ride on this router so app.ts mounts no other Microvac router.
   if (!deps.service) router.use(microvacDaneelRoutes(db, { config: () => service }));
