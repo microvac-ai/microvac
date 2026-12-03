@@ -51,6 +51,9 @@ export interface ToastItem {
   createdAt: number;
 }
 
+/** Which side of the viewport toast notifications stack from. */
+export type ToastPosition = "left" | "right";
+
 interface ToastActionsContextValue {
   pushToast: (input: ToastInput) => string | null;
   dismissToast: (id: string) => void;
@@ -59,6 +62,11 @@ interface ToastActionsContextValue {
 
 interface ToastContextValue extends ToastActionsContextValue {
   toasts: ToastItem[];
+}
+
+interface ToastPositionContextValue {
+  position: ToastPosition;
+  setPosition: (position: ToastPosition) => void;
 }
 
 const DEFAULT_TTL_BY_TONE: Record<ToastTone, number> = {
@@ -76,6 +84,20 @@ const DEDUPE_MAX_AGE_MS = 20000;
 const ToastStateContext = createContext<ToastItem[] | null>(null);
 const ToastActionsContext = createContext<ToastActionsContextValue | null>(null);
 
+const TOAST_POSITION_STORAGE_KEY = "paperclip.toast-position";
+const DEFAULT_TOAST_POSITION: ToastPosition = "left";
+const ToastPositionContext = createContext<ToastPositionContextValue | null>(null);
+
+function readStoredToastPosition(): ToastPosition {
+  if (typeof window === "undefined") return DEFAULT_TOAST_POSITION;
+  try {
+    const stored = window.localStorage.getItem(TOAST_POSITION_STORAGE_KEY);
+    return stored === "left" || stored === "right" ? stored : DEFAULT_TOAST_POSITION;
+  } catch {
+    return DEFAULT_TOAST_POSITION;
+  }
+}
+
 function normalizeTtl(value: number | undefined, tone: ToastTone) {
   const fallback = DEFAULT_TTL_BY_TONE[tone];
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
@@ -88,6 +110,7 @@ function generateToastId() {
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [position, setPositionState] = useState<ToastPosition>(() => readStoredToastPosition());
   const timersRef = useRef(new Map<string, number>());
   const dedupeRef = useRef(new Map<string, number>());
 
@@ -186,9 +209,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [pushToast, dismissToast, clearToasts],
   );
 
+  const setPosition = useCallback((next: ToastPosition) => {
+    setPositionState(next);
+    try {
+      window.localStorage.setItem(TOAST_POSITION_STORAGE_KEY, next);
+    } catch {
+      // Ignore local storage write failures in restricted environments.
+    }
+  }, []);
+
+  const positionValue = useMemo<ToastPositionContextValue>(
+    () => ({ position, setPosition }),
+    [position, setPosition],
+  );
+
   return (
     <ToastActionsContext.Provider value={actions}>
-      <ToastStateContext.Provider value={toasts}>{children}</ToastStateContext.Provider>
+      <ToastPositionContext.Provider value={positionValue}>
+        <ToastStateContext.Provider value={toasts}>{children}</ToastStateContext.Provider>
+      </ToastPositionContext.Provider>
     </ToastActionsContext.Provider>
   );
 }
@@ -215,6 +254,20 @@ export function useOptionalToastActions() {
 
 export function useOptionalToastState() {
   return useContext(ToastStateContext);
+}
+
+/** The persisted side ("left" | "right") toasts stack from, plus a setter. */
+export function useToastPosition() {
+  const context = useContext(ToastPositionContext);
+  if (!context) {
+    throw new Error("useToastPosition must be used within a ToastProvider");
+  }
+  return context;
+}
+
+/** Same as `useToastPosition`, but tolerant of being rendered outside a `ToastProvider`. */
+export function useOptionalToastPosition() {
+  return useContext(ToastPositionContext);
 }
 
 export function useToast() {
