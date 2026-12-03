@@ -42,6 +42,9 @@ for (const mobile of [false, true]) test(`Mine retains Inbox behavior inside Tas
     await expect(unreadRow).toHaveAttribute("data-unread", "true");
     await expect(unreadRow.locator('[data-slot="task-row-title"]')).toHaveClass(/font-semibold/);
     await expect(readRow.locator('[data-slot="task-row-title"]')).not.toHaveClass(/font-semibold/);
+    // MON-1153: unread rows also carry a visible mark-as-read dot, not just the bold title.
+    await expect(unreadRow.locator('[data-testid="issue-row-unread-slot"] button[aria-label="Mark as read"]')).toBeVisible();
+    await expect(readRow.locator('[data-testid="issue-row-unread-slot"] button[aria-label="Mark as read"]')).toHaveCount(0);
     await expect(page.getByRole("link", { name: /^Inbox(?:,|$)/ }).first()).toHaveAttribute("href", `/${company.issuePrefix}/decisions`);
 
     await page.getByRole("button", { name: "Columns", exact: true }).click();
