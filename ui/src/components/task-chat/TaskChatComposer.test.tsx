@@ -3431,6 +3431,34 @@ describe("TaskChatComposer", () => {
         expect(container.textContent).toContain("1 of 3");
       });
 
+      // Having finished the answer, Cmd/Ctrl+Enter should press the card's own
+      // button (Next here, Submit answers on the last page) wherever focus
+      // happens to sit — not just inside a text composer.
+      it("presses Next/Submit on Cmd/Ctrl+Enter from an option button", async () => {
+        const onSubmit = vi.fn();
+        render(<QuestionForm id="mod-enter-options" questionSet={questionSet} onSubmit={onSubmit} />);
+        const modEnter = (modifier: "ctrlKey" | "metaKey") => {
+          // `key={question.id}` remounts the page container on every page
+          // change, so the live node has to be re-queried each time.
+          const page = container.querySelector<HTMLElement>(".tc-question-page")!;
+          act(() => {
+            flushSync(() => page.dispatchEvent(
+              new KeyboardEvent("keydown", { key: "Enter", [modifier]: true, bubbles: true }),
+            ));
+          });
+        };
+        click('[role="radio"]');
+        modEnter("ctrlKey");
+        expect(container.textContent).toContain("2 of 3");
+        click('[role="radio"]');
+        modEnter("ctrlKey");
+        expect(container.textContent).toContain("3 of 3");
+        click('[role="radio"]');
+        modEnter("metaKey");
+        await flushAsync();
+        expect(onSubmit).toHaveBeenCalledOnce();
+      });
+
       // Selection now clears the form error, which it did not do on the last
       // page before. A failed send has to outlive it: the answers are still
       // unsent, so wiping the message would leave no sign of that at all.
