@@ -201,6 +201,7 @@ import { AI_CONNECTION_POOL_WAIT_RETRY_REASON, allowsDependencyBlockedWake, extr
 import { releaseProviderLimitWaits } from "./provider-limit-wait.js";
 import { dispatchForAgent, outsideAgentDispatch } from "../agent-start-lock.js";
 import { AgentRunSlotsFull, assertAgentRunSlotFree } from "./run-slot-admission.js";
+import { agentsSharingHermesProfile, countInstanceRunningRuns, instanceMaxConcurrentRuns } from "./instance-run-slots.js";
 import {
   evaluateAgentInvokability,
   shouldCancelRunsForNonInvokableAgent,
@@ -2379,8 +2380,19 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
     if (refreshing) await refreshing;
     if (isRunAdmissionClosed() || (await getSchedulingSuppression()).suppressed) return;
     const cutoff = await getWorktreeExecutionCutoff();
-    const queuedRuns = await db
-      .select({ agentId: heartbeatRuns.agentId })
+    const agentIds = await listAgentsWithQueuedRunsInArrivalOrder(scope, cutoff);
+    for (const agentId of agentIds) {
+      if (await instanceRunSlotsFull()) break;
+      await startNextQueuedRunForAgent(agentId, true, true);
+    }
+  }
+
+  // Agents with queued runs, the agent whose oldest queued run is oldest first:
+  // under the instance-wide cap a freed slot goes to the run that has waited
+  // longest, not to whichever agent happens to be dispatched first (MON-1176).
+  async function listAgentsWithQueuedRunsInArrivalOrder(scope: { companyId: string } | undefined, cutoff: Date | null) {
+    const rows = await db
+      .select({ agentId: heartbeatRuns.agentId, oldest: sql<Date>`min(${heartbeatRuns.createdAt})` })
       .from(heartbeatRuns)
       .innerJoin(companies, eq(companies.id, heartbeatRuns.companyId))
       .where(
@@ -2390,12 +2402,44 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
           eq(companies.status, "active"),
           cutoff ? gte(heartbeatRuns.createdAt, cutoff) : undefined,
         ),
-      );
+      )
+      .groupBy(heartbeatRuns.agentId)
+      .orderBy(sql`min(${heartbeatRuns.createdAt})`);
+    return rows.map((r) => r.agentId);
+  }
 
-    const agentIds = [...new Set(queuedRuns.map((r) => r.agentId))];
-    for (const agentId of agentIds) {
-      await startNextQueuedRunForAgent(agentId, true, true);
+  async function instanceRunSlotsFull() {
+    const limit = instanceMaxConcurrentRuns();
+    return limit ? (await countInstanceRunningRuns(db, [])) >= limit : false;
+  }
+
+  /**
+   * Dispatches `agentId`'s queue. Without an instance-wide cap only that agent
+   * and the agents sharing its Hermes profile can have gained a slot. With the cap,
+   * a free slot is offered to every agent, longest-waiting run first.
+   */
+  async function startQueuedRunsFairly(agentId: string, attachSetupRequest = false, retryRefused = false) {
+    if (!instanceMaxConcurrentRuns()) {
+      const started = [...(await startNextQueuedRunForAgent(agentId, attachSetupRequest, retryRefused) ?? [])];
+      // A run of an agent sharing this one's Hermes profile may be waiting on it.
+      for (const mate of await agentsSharingHermesProfile(db, agentId)) {
+        started.push(...(await startNextQueuedRunForAgent(mate) ?? []));
+      }
+      return started;
     }
+    const refreshing = refreshRunAdmission();
+    if (refreshing) await refreshing;
+    if (isRunAdmissionClosed() || (await getSchedulingSuppression()).suppressed) return [];
+    const agentIds = await listAgentsWithQueuedRunsInArrivalOrder(undefined, await getWorktreeExecutionCutoff());
+    if (!agentIds.includes(agentId)) agentIds.push(agentId);
+    const started: Array<typeof heartbeatRuns.$inferSelect> = [];
+    for (const id of agentIds) {
+      if (await instanceRunSlotsFull()) break;
+      started.push(...(await (id === agentId
+        ? startNextQueuedRunForAgent(id, attachSetupRequest, retryRefused)
+        : startNextQueuedRunForAgent(id)) ?? []));
+    }
+    return started;
   }
 
   // Startup fast path: start queued turns that never executed, on agents with
@@ -5884,6 +5928,7 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
     dispatchPendingNativeStatusWakeups,
     createNativeStatusWakeBatch,
     startNextQueuedRunForAgent,
+    startQueuedRunsFairly,
     countRunningRunsForAgent,
     releaseClaimBackoffsForTask,
     releaseRunClaimedJustBeforeSuppression,
