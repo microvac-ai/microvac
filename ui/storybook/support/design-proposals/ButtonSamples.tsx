@@ -30,7 +30,7 @@ export type ButtonSize = NonNullable<ButtonProps["size"]>;
 // Exhaustive against the shipped Button API: adding a variant/size requires a
 // label here, so the sandbox inventory includes new shared primitive options.
 export const buttonVariants = {
-  default: "Default", cta: "CTA", destructive: "Destructive", outline: "Outline",
+  default: "Default", cta: "CTA", success: "Success", destructive: "Destructive", outline: "Outline",
   secondary: "Secondary", ghost: "Ghost", link: "Link",
 } satisfies Record<ButtonVariant, string>;
 export const buttonSizes = {
