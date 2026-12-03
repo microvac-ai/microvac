@@ -61,18 +61,24 @@ export function createUpdateRegistry(options: { fetch?: Fetch; env?: NodeJS.Proc
       return { version, installable: server.ok };
     },
     async releaseNotes(version) {
+      const tag = `microvac-v${encodeURIComponent(version)}`;
+      // The anonymous GitHub API allows 60 requests an hour per address, shared
+      // with every other tool on the host. When it refuses, the page link still
+      // works; the next check fetches the notes again.
+      const fallback = { body: null, url: `https://github.com/${repo}/releases/tag/${tag}` };
       try {
-        const response = await get(`https://api.github.com/repos/${repo}/releases/tags/microvac-v${encodeURIComponent(version)}`, {
+        const response = await get(`https://api.github.com/repos/${repo}/releases/tags/${tag}`, {
           accept: "application/vnd.github+json",
         });
-        if (!response.ok) return { body: null, url: null };
+        if (response.status === 404) return { body: null, url: null };
+        if (!response.ok) return fallback;
         const release = (await response.json()) as { body?: unknown; html_url?: unknown };
         return {
           body: typeof release.body === "string" && release.body.trim() ? release.body : null,
           url: typeof release.html_url === "string" ? release.html_url : null,
         };
       } catch {
-        return { body: null, url: null };
+        return fallback;
       }
     },
   };
