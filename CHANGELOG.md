@@ -1,3 +1,10 @@
+# [0.1.0-rc.28](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.27...microvac-v0.1.0-rc.28) (2026-12-03)
+
+
+### Features
+
+* **ui:** reorder the left sidebar menu from Settings (MON-1154) ([#55](https://github.com/microvac-ai/microvac/issues/55)) ([733ce61](https://github.com/microvac-ai/microvac/commit/733ce61cb40ab6f0e6ce6a64f58670957340b980))
+
 # [0.1.0-rc.27](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.26...microvac-v0.1.0-rc.27) (2026-12-03)
 
 
