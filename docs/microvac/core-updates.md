@@ -46,6 +46,15 @@ How an installed Microvac instance learns about, applies and reverts a new versi
 - Only a managed install can be updated from the UI. A source checkout or a container shows the manual procedure instead.
 - Production moves to the managed install with the first npm release (existing unit `microvac.service`, alias `paperclipai.service`, whose base ExecStart already calls the upstream managed-install shim; the memory cap, OAuth proxy and skill-link drop-ins stay; `zz-microvac.conf` ExecStart goes).
 
+## Server
+
+- Code: `server/src/microvac/updates/`. Admin API under `/api/microvac/updates` (status, `check`, `apply`, `force`, `cancel`, `rollback`, `restore`, `PATCH settings`); `rollback` and `restore` require `acknowledgeDataLoss: true`. Each mutation is written to the activity log of every company.
+- State: `microvac-updates.json` next to `microvac.yml` (settings, last check, current run). Update processes write `microvac-updates/<run>.log` and `<run>.exit` there.
+- A new version is offered only once `@microvac/server@<version>` resolves on the registry: the dist-tag moves minutes before the server tarball is downloadable. Until then the server re-checks every 20 minutes.
+- The CLI runs in a transient user unit (`systemd-run --user`, `OOMScoreAdjust=500`) when the server runs under systemd, otherwise as a detached process. The next server reads the exit code and the log tail to report the result.
+- The server drains runs itself when a minor or major version is crossed, then runs `microvac update --version <target> --beta|--latest --yes --adopt`. The channel is set with `microvac update --set-channel stable|beta`.
+- `MICROVAC_NPM_REGISTRY` and `MICROVAC_RELEASES_REPO` point an instance at another registry or release repository.
+
 ## Who
 
 - Only the instance admin sees the notice and can update, change channel, enable auto-update, roll back or restore.
