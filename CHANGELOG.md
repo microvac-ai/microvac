@@ -1,3 +1,10 @@
+# [0.1.0-rc.24](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.23...microvac-v0.1.0-rc.24) (2026-12-03)
+
+
+### Bug Fixes
+
+* **microvac:** show the update log as the terminal shows it ([32d2eef](https://github.com/microvac-ai/microvac/commit/32d2eef258e70b0b18f671fcdcbafecb02c19ec9))
+
 # [0.1.0-rc.23](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.22...microvac-v0.1.0-rc.23) (2026-12-03)
 
 
