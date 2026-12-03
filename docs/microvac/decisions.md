@@ -34,7 +34,7 @@ UI text stays in English; card content is what agents write (French here).
 
 - Listed in the sidebar under Decisions with its count (the page plugin gives the entry, ADR 0009), and offered to the bottom bar layout as `blocked` (not in the default).
 - Groups: one per block reason (`agent_failed`, `blocked_by_child`, plugin-registered reasons), plus "Status: blocked" for tasks set to `blocked` without a computed reason. Each task shows its detail ("blocked by MON-965") and links to its issue.
-- Actions per task: Retry run (`POST /issues/:id/retry`), Reassign (assignee picker), Unblock (status `blocked` → `todo`), and "Report to agent", which creates a subtask assigned to the agent set in the plugin config (`reportToAgentId`; the action is hidden when unset).
+- Actions per task: Retry run (`POST /issues/:id/retry`), Reassign (assignee picker), Unblock (status `blocked` → `todo`), and "Report to agent", which creates a subtask assigned to the agent set in the plugin config (`reportToAgentId`, the config key `plugins.blocked.config.reportToAgentId`, so the settings screen and the config tools can change it). When unset, the company's Daneel (ADR 0013) receives it; with neither, the action is hidden.
 
 ## Bottom bar (mobile)
 
