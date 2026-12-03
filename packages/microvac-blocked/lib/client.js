@@ -44,6 +44,24 @@ function groupRank(task) {
   return task.blockReason ? task.blockReason.priority : Number.POSITIVE_INFINITY;
 }
 var EXCLUDED_STATUS = "backlog";
+var DEFAULT_SORT_MODE = "by_type";
+var SORT_MODE_STORAGE_PREFIX = "paperclip:microvac-blocked:sort-mode";
+function sortModeStorageKey(companyId) {
+  return `${SORT_MODE_STORAGE_PREFIX}:${companyId}`;
+}
+function readSortMode(companyId) {
+  try {
+    return localStorage.getItem(sortModeStorageKey(companyId)) === "chronological" ? "chronological" : DEFAULT_SORT_MODE;
+  } catch {
+    return DEFAULT_SORT_MODE;
+  }
+}
+function writeSortMode(companyId, mode) {
+  try {
+    localStorage.setItem(sortModeStorageKey(companyId), mode);
+  } catch {
+  }
+}
 function blockStatus(task) {
   const reason = task.blockReason;
   if (reason?.id === "agent_failed") return "stuck";
@@ -66,14 +84,21 @@ function waitingOnText(task) {
 function countStuckTasks(groups) {
   return groups.reduce((sum, group) => sum + group.tasks.filter((task) => blockStatus(task) === "stuck").length, 0);
 }
-function groupBlockedTasks(lists, label) {
+function collectBlockedTasks(lists) {
   const tasks3 = /* @__PURE__ */ new Map();
   for (const list of lists) for (const task of list ?? []) if (!tasks3.has(task.id) || task.blockReason) tasks3.set(task.id, task);
-  const groups = /* @__PURE__ */ new Map();
+  const out = [];
   for (const task of tasks3.values()) {
     if (task.status === EXCLUDED_STATUS) continue;
     if (!task.blockReason && task.status !== "blocked") continue;
     if (task.blockReason?.id === DECISION_REASON) continue;
+    out.push(task);
+  }
+  return out;
+}
+function groupBlockedTasks(lists, label) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const task of collectBlockedTasks(lists)) {
     const id = task.blockReason?.id ?? STATUS_BLOCKED_GROUP;
     let group = groups.get(id);
     if (!group) {
@@ -90,6 +115,9 @@ function groupBlockedTasks(lists, label) {
       return statusOrder || Date.parse(a.updatedAt) - Date.parse(b.updatedAt) || a.id.localeCompare(b.id);
     })
   }));
+}
+function sortBlockedTasksChronologically(lists) {
+  return collectBlockedTasks(lists).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.id.localeCompare(b.id));
 }
 function blockedDetail(task) {
   const detail = task.blockReason?.detail;
@@ -129,8 +157,10 @@ function useBlockedTasks(companyId) {
     refetchOnWindowFocus: true
   });
   const groups = (0, import_react.useMemo)(() => groupBlockedTasks(query.data ?? [], import_ui.blockReasons.label), [query.data]);
+  const chronological = (0, import_react.useMemo)(() => sortBlockedTasksChronologically(query.data ?? []), [query.data]);
   return {
     groups,
+    chronological,
     total: groups.reduce((sum, group) => sum + group.tasks.length, 0),
     stuckTotal: countStuckTasks(groups),
     isLoading: Boolean(companyId) && query.isPending,
@@ -156,6 +186,20 @@ function useReportAgentId(target) {
 function errorMessage(error) {
   return error instanceof Error ? error.message : void 0;
 }
+function useSortMode(companyId) {
+  const [mode, setMode] = (0, import_react2.useState)(() => readSortMode(companyId));
+  (0, import_react2.useEffect)(() => {
+    setMode(readSortMode(companyId));
+  }, [companyId]);
+  const update = (0, import_react2.useCallback)(
+    (next) => {
+      writeSortMode(companyId, next);
+      setMode(next);
+    },
+    [companyId]
+  );
+  return [mode, update];
+}
 function useDaneelAgentId(companyId, enabled) {
   const query = (0, import_ui2.useQuery)({
     queryKey: ["microvac-daneel", companyId ?? ""],
@@ -179,6 +223,7 @@ function BlockedList({ companyId, reportAgentId }) {
   const queryClient = (0, import_ui2.useQueryClient)();
   const toast = (0, import_ui2.useToast)();
   const [busy, setBusy] = (0, import_react2.useState)({});
+  const [sortMode, setSortMode] = useSortMode(companyId);
   const refresh = (0, import_react2.useCallback)(
     () => queryClient.invalidateQueries({ queryKey: ["issues", companyId] }),
     [queryClient, companyId]
@@ -231,19 +276,22 @@ function BlockedList({ companyId, reportAgentId }) {
     }) : null
   };
   return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "max-w-3xl space-y-4", "data-microvac-blocked": "", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-baseline gap-2", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { className: "text-xl font-bold", children: "Blocked" }),
-      !state.isLoading && !state.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "text-sm text-muted-foreground", "data-testid": "blocked-total", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { "data-testid": "blocked-stuck-total", children: [
-          state.stuckTotal,
-          " stuck"
-        ] }),
-        ", ",
-        state.total,
-        " ",
-        state.total === 1 ? "task" : "tasks",
-        " total"
-      ] }) : null
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-baseline justify-between gap-2", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-baseline gap-2", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { className: "text-xl font-bold", children: "Blocked" }),
+        !state.isLoading && !state.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "text-sm text-muted-foreground", "data-testid": "blocked-total", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { "data-testid": "blocked-stuck-total", children: [
+            state.stuckTotal,
+            " stuck"
+          ] }),
+          ", ",
+          state.total,
+          " ",
+          state.total === 1 ? "task" : "tasks",
+          " total"
+        ] }) : null
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SortModeToggle, { mode: sortMode, onChange: setSortMode })
     ] }),
     state.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
@@ -251,8 +299,27 @@ function BlockedList({ companyId, reportAgentId }) {
         state.error.message
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Button, { variant: "outline", size: "sm", onClick: state.refetch, children: "Retry" })
-    ] }) : state.isLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: "Loading blocked tasks\u2026" }) : state.groups.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground", children: "Nothing is blocked." }) : state.groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Group, { group, companyId, busy, actions }, group.id))
+    ] }) : state.isLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: "Loading blocked tasks\u2026" }) : state.total === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground", children: "Nothing is blocked." }) : sortMode === "chronological" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "space-y-2", "data-testid": "blocked-chronological-list", children: state.chronological.map((task) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TaskRow, { task, companyId, busy: busy[task.id], actions }, task.id)) }) : state.groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Group, { group, companyId, busy, actions }, group.id))
   ] });
+}
+var SORT_MODES = [
+  { value: "by_type", label: "By type" },
+  { value: "chronological", label: "Chronological" }
+];
+function SortModeToggle({ mode, onChange }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "inline-flex rounded-md border p-1", role: "group", "aria-label": "Sort", "data-testid": "blocked-sort-mode", children: SORT_MODES.map((option) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    import_ui2.Button,
+    {
+      type: "button",
+      size: "sm",
+      variant: "ghost",
+      "aria-pressed": mode === option.value,
+      onClick: () => onChange(option.value),
+      className: (0, import_ui2.cn)("min-w-28", mode === option.value && "bg-accent text-accent-foreground"),
+      children: option.label
+    },
+    option.value
+  )) });
 }
 function Group({
   group,

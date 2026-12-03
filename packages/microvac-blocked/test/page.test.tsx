@@ -54,6 +54,7 @@ async function click(element: HTMLElement | undefined) {
 
 beforeEach(() => {
   fake.reset();
+  localStorage.clear();
   container = document.createElement("div");
   document.body.append(container);
 });
@@ -196,5 +197,48 @@ describe("Blocked page", () => {
     expect(row("1")).not.toBeNull();
     expect(row("2")).toBeNull();
     expect(container.querySelector("[data-testid=blocked-total]")!.textContent).toBe("1 stuck, 1 task total");
+  });
+
+  describe("sort mode", () => {
+    function sortButton(label: string) {
+      return button(container.querySelector<HTMLElement>("[data-testid=blocked-sort-mode]")!, label)!;
+    }
+
+    it("defaults to By type: grouped, stuck tasks ahead of waiting ones", async () => {
+      fake.tasks = [task("1", { blockReason: FAILED })];
+      await render();
+      expect(container.querySelector("[data-blocked-group]")).not.toBeNull();
+      expect(container.querySelector("[data-testid=blocked-chronological-list]")).toBeNull();
+      expect(sortButton("By type").getAttribute("aria-pressed")).toBe("true");
+      expect(sortButton("Chronological").getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("switches to Chronological: one flat list, most recent first, no groups", async () => {
+      fake.tasks = [
+        task("old", { blockReason: FAILED, updatedAt: "2026-12-01T09:00:00.000Z" }),
+        task("new", { status: "blocked", updatedAt: "2026-12-03T09:00:00.000Z" }),
+      ];
+      await render();
+      await click(sortButton("Chronological"));
+      expect(container.querySelector("[data-blocked-group]")).toBeNull();
+      const list = container.querySelector("[data-testid=blocked-chronological-list]")!;
+      expect([...list.querySelectorAll("[data-blocked-task]")].map((el) => el.getAttribute("data-blocked-task"))).toEqual(["new", "old"]);
+      expect(sortButton("Chronological").getAttribute("aria-pressed")).toBe("true");
+    });
+
+    it("persists the chosen mode across a reload (same company, a fresh page instance)", async () => {
+      fake.tasks = [task("1", { blockReason: FAILED })];
+      await render();
+      await click(sortButton("Chronological"));
+      expect(container.querySelector("[data-testid=blocked-chronological-list]")).not.toBeNull();
+
+      act(() => root!.unmount());
+      fake.reset();
+      fake.tasks = [task("1", { blockReason: FAILED })];
+      await render();
+      expect(container.querySelector("[data-testid=blocked-chronological-list]")).not.toBeNull();
+      expect(container.querySelector("[data-blocked-group]")).toBeNull();
+      expect(sortButton("Chronological").getAttribute("aria-pressed")).toBe("true");
+    });
   });
 });

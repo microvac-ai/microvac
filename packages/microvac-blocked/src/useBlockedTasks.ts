@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { blockReasons, tasks, useQuery } from "@microvac/ui";
-import { countStuckTasks, groupBlockedTasks, type BlockedGroup } from "./model.js";
+import { countStuckTasks, groupBlockedTasks, sortBlockedTasksChronologically, type BlockedGroup } from "./model.js";
+import type { BlockedTask } from "./types.js";
 
 /** The list refreshes on its own every minute and when the tab regains focus. */
 const REFRESH_MS = 60_000;
@@ -12,6 +13,8 @@ export function blockedTasksQueryKey(companyId: string) {
 
 export interface BlockedTasksState {
   groups: BlockedGroup[];
+  /** The chronological view (MON-1157): same tasks, one flat list, most recently updated first. */
+  chronological: BlockedTask[];
   /** Every task listed on the page: stuck and waiting tasks both. */
   total: number;
   /** Stuck tasks only: what the sidebar pastille counts. */
@@ -38,8 +41,10 @@ export function useBlockedTasks(companyId: string | null): BlockedTasksState {
     refetchOnWindowFocus: true,
   });
   const groups = useMemo(() => groupBlockedTasks(query.data ?? [], blockReasons.label), [query.data]);
+  const chronological = useMemo(() => sortBlockedTasksChronologically(query.data ?? []), [query.data]);
   return {
     groups,
+    chronological,
     total: groups.reduce((sum, group) => sum + group.tasks.length, 0),
     stuckTotal: countStuckTasks(groups),
     isLoading: Boolean(companyId) && query.isPending,
