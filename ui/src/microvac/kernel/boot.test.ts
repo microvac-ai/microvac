@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { Context, Service } from "@deepseek-ai/cordis";
+import { MICROVAC_PLUGIN_SETTINGS_SLOT } from "@paperclipai/shared";
 import { describe, expect, it, vi } from "vitest";
 import { bootBrowserKernel, type BrowserKernelWindow } from "./boot";
 import { loadBundleFromSiteRoot } from "./site-root";
@@ -154,6 +155,40 @@ describe("bootBrowserKernel", () => {
     const { win } = fakeWindow(["slots", "renderer"], { slots: FakeSlots, renderer: RendererNeedingRoot });
     const kernel = await bootBrowserKernel({ win, container: {} as HTMLElement });
     expect((kernel!.ctx.get("uiRenderer") as FakeRenderer).mounted).toHaveLength(1);
+    await kernel!.dispose();
+  });
+
+  it("declares Microvac's own slots before a client plugin registers into them", async () => {
+    // Like dsh-client-ui-slots: a slot exists once a parent entry's children table declares it.
+    class DeclaringSlots extends Service {
+      declared = new Set(["root"]);
+      occupants: string[] = [];
+      constructor(ctx: Context) {
+        super(ctx, "slots");
+      }
+      register(options: { name: string; id?: string; children?: Record<string, unknown> }) {
+        if (!this.declared.has(options.name)) throw new Error(`slot "${options.name}" is not declared`);
+        for (const child of Object.keys(options.children ?? {})) this.declared.add(child);
+        this.occupants.push(options.name);
+        return () => {};
+      }
+      installScope() {}
+    }
+    const settingsOccupant = {
+      name: "settings-occupant",
+      inject: ["slots"],
+      apply(ctx: Context) {
+        ctx.effect(() => (ctx.get("slots") as DeclaringSlots).register({ name: MICROVAC_PLUGIN_SETTINGS_SLOT, id: "occupant" }));
+      },
+    };
+    const { win } = fakeWindow(["slots", "settings-occupant", "renderer"], {
+      slots: DeclaringSlots,
+      "settings-occupant": settingsOccupant,
+      renderer: FakeRenderer,
+    });
+    const kernel = await bootBrowserKernel({ win, container: {} as HTMLElement });
+    expect(clientPluginFailure("settings-occupant")).toBeUndefined();
+    expect((kernel!.ctx.get("slots") as DeclaringSlots).occupants).toEqual(["root", MICROVAC_PLUGIN_SETTINGS_SLOT]);
     await kernel!.dispose();
   });
 });
