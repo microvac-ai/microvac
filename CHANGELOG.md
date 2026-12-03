@@ -1,3 +1,23 @@
+# [0.1.0-rc.16](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.15...microvac-v0.1.0-rc.16) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ci:** plan CI tests per event and balance them across shards by duration ([cee6047](https://github.com/microvac-ai/microvac/commit/cee604762d1eaf94a62e26b491a9f0e26fe719fc))
+* **ci:** prebuild the Runner with its pinned toolchain and every binary the suites use ([e6a6421](https://github.com/microvac-ai/microvac/commit/e6a64214b7d577bf132e1fe8935eb1e4627df5f4))
+* **ci:** retry a failed test once under the loaded parallel runner, as upstream PR CI does ([2a0f5d6](https://github.com/microvac-ai/microvac/commit/2a0f5d6eb3d53e1d9a6ce601d91fc7b23799846a))
+* **ci:** run 16 duration-balanced test shards selected per event ([3045723](https://github.com/microvac-ai/microvac/commit/3045723c27d120e3afdb56d89d5d246d2cc06a48))
+* **ci:** run native Runner suites together on one shard after one cargo build ([56513f0](https://github.com/microvac-ai/microvac/commit/56513f0f392a4fc172586e62191ae107d6f9f244))
+* **ci:** share one test PostgreSQL server only when the upstream wrapper is available ([257221f](https://github.com/microvac-ai/microvac/commit/257221f81f73fd5cb350cae58874dcd83a220286))
+* **microvac:** publish the bundled [@microvac](https://github.com/microvac) plugins the server depends on ([5e7b5fa](https://github.com/microvac-ai/microvac/commit/5e7b5faf565979a55027b7823f00983997630935))
+* **microvac:** refuse config paths that reach an object prototype ([c89e53e](https://github.com/microvac-ai/microvac/commit/c89e53e57f2d6e69f124f869f4b47588ac58b22b))
+
+
+### Features
+
+* **microvac:** config routes tests and a Changes tab with undo in the plugins settings ([08d89f6](https://github.com/microvac-ai/microvac/commit/08d89f6894100e473c9b9b6a4ac212960d7c4238))
+* **microvac:** configuration catalog, journal and config tools service (Daneel slice 1) ([4f8120b](https://github.com/microvac-ai/microvac/commit/4f8120b0c4d8fe64c6d46d3736041a4197b27c9a))
+
 # [0.1.0-rc.15](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.14...microvac-v0.1.0-rc.15) (2026-12-02)
 
 
