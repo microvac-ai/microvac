@@ -14,7 +14,7 @@ import {
   GENERAL_SETTING_DESCRIPTORS,
   type InstanceSettingDescriptor,
 } from "./instance-descriptors.js";
-import { DEFAULT_CONFIG_POLICY, POLICY_FIELDS, type ConfigPolicy } from "./policy.js";
+import { DEFAULT_CONFIG_POLICY, POLICY_FIELDS, type ConfigPolicy, type PolicyField } from "./policy.js";
 
 /**
  * The configuration catalog (ADR 0013): every key the config tools may read
@@ -50,7 +50,8 @@ export type ParsedKey =
   | { kind: "instance"; section: InstanceSection; field: string }
   | { kind: "policy"; field: string }
   | { kind: "plugin-config"; pluginId: string; path: string[] }
-  | { kind: "plugin-disabled"; pluginId: string };
+  | { kind: "plugin-disabled"; pluginId: string }
+  | { kind: "startup"; path: string[] };
 
 /** What a key id points at, or null when it has no known shape. */
 export function parseKey(key: string): ParsedKey | null {
@@ -58,6 +59,8 @@ export function parseKey(key: string): ParsedKey | null {
   if (instance) return { kind: "instance", section: instance[1] as InstanceSection, field: instance[2]! };
   const policy = /^microvac\.([A-Za-z0-9_]+)$/.exec(key);
   if (policy) return { kind: "policy", field: policy[1]! };
+  const startup = /^startup\.(.+)$/.exec(key);
+  if (startup) return { kind: "startup", path: startup[1]!.split(".") };
   const plugin = /^plugins\.([^.]+)\.(disabled|config\.(.+))$/.exec(key);
   if (!plugin) return null;
   if (plugin[2] === "disabled") return { kind: "plugin-disabled", pluginId: plugin[1]! };
@@ -245,14 +248,14 @@ export function matchKeys(keys: MicrovacConfigKey[], query?: string): MicrovacCo
 /** Keys of the Microvac policy settings (`microvac.<field>`), with their current values. */
 export function policyKeys(policy: ConfigPolicy): MicrovacConfigKey[] {
   return (Object.keys(POLICY_FIELDS) as (keyof ConfigPolicy)[]).map((field) => {
-    const descriptor = POLICY_FIELDS[field];
+    const descriptor: PolicyField = POLICY_FIELDS[field];
     return {
       key: `microvac.${field}`,
       scope: "instance",
-      type: "choice",
+      type: descriptor.type,
       title: descriptor.title,
       description: descriptor.description,
-      options: [...descriptor.options],
+      ...(descriptor.options ? { options: [...descriptor.options] } : {}),
       secret: false,
       value: policy[field],
       default: DEFAULT_CONFIG_POLICY[field],
