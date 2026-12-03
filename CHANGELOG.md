@@ -1,3 +1,10 @@
+# [0.1.0-rc.26](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.25...microvac-v0.1.0-rc.26) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ui:** badge rouge pour le compteur de tâches bloquées (MON-1147) ([7b62c01](https://github.com/microvac-ai/microvac/commit/7b62c01b7953d49e407311836f3a83456a2040ff))
+
 # [0.1.0-rc.25](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.24...microvac-v0.1.0-rc.25) (2026-12-03)
 
 
