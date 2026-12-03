@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { getReleasePackages } from "../release-package-map.mjs";
 import { distTagForBranch, finalizePublishManifest, publishArgs } from "./publish-npm.mjs";
+import { publishName } from "./rename-packages.mjs";
 
 test("maps release branches to npm dist-tags", () => {
   assert.equal(distTagForBranch("main"), "latest");
@@ -30,4 +32,9 @@ test("publishes with provenance on the channel dist-tag, never running lifecycle
   assert.deepEqual(publishArgs("/tmp/stage", "beta", { dryRun: true }), [
     "publish", "/tmp/stage", "--tag", "beta", "--access", "public", "--ignore-scripts", "--dry-run",
   ]);
+});
+
+test("every release package has a published name", () => {
+  const unnamed = getReleasePackages().map((pkg) => pkg.name).filter((name) => publishName(name) === null);
+  assert.deepEqual(unnamed, []);
 });

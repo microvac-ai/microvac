@@ -62,7 +62,7 @@ test("refuses manifests whose workspace ranges are not resolved yet", () => {
 });
 
 test("refuses packages outside the upstream scope", () => {
-  assert.throws(() => rewritePublishManifest({ name: "left-pad", version: "1.0.0" }), /not an upstream package/);
+  assert.throws(() => rewritePublishManifest({ name: "left-pad", version: "1.0.0" }), /not a publishable package/);
 });
 
 test("rewrites package.json inside a prepared publish directory", () => {
@@ -76,4 +76,19 @@ test("rewrites package.json inside a prepared publish directory", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("publishes packages already in the Microvac scope under their own name", () => {
+  assert.equal(publishName("@microvac/plugin-blocked"), "@microvac/plugin-blocked");
+  const out = rewritePublishManifest({
+    name: "@microvac/plugin-blocked",
+    version: "0.1.0-rc.16",
+    dependencies: { "@paperclipai/shared": "0.1.0-rc.16", "@microvac/plugin-bottom-bar": "0.1.0-rc.16", react: "^19.0.0" },
+  });
+  assert.equal(out.name, "@microvac/plugin-blocked");
+  assert.deepEqual(out.dependencies, {
+    "@paperclipai/shared": "npm:@microvac/shared@0.1.0-rc.16",
+    "@microvac/plugin-bottom-bar": "0.1.0-rc.16",
+    react: "^19.0.0",
+  });
 });
