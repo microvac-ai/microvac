@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import type {
   InstanceSettings,
@@ -10,6 +11,10 @@ import type { getActorInfo } from "../../routes/authz.js";
 import { instanceKeys, type InstanceSection } from "./catalog.js";
 import { ConfigJournal, mountConfigJournal } from "./journal.js";
 import { diffKeys } from "./service.js";
+import { createConfigStores, mountConfigStores, settleConfirmations } from "./stores.js";
+
+/** How often answered confirmations are applied (also on every confirmation list). */
+export const CONFIRMATION_SETTLE_SECONDS = 15;
 
 /**
  * Hook points through which the upstream instance settings routes write, so
@@ -81,16 +86,30 @@ export function journaledInstanceWrite<P>(
 }
 
 /**
- * Kernel plugin owning the configuration journal: mounts it for the config
- * routes and journals the upstream instance settings writes.
+ * Kernel plugin owning the configuration journal and its private stores
+ * (policy, grants, confirmations): mounts them for the config routes,
+ * journals the upstream instance settings writes, and applies answered
+ * confirmations every `settleSeconds`.
  */
-export function configJournalPlugin(filename: string) {
+export function configJournalPlugin(filename: string, options: { settleSeconds?: number } = {}) {
   return {
     name: "microvac/config-journal",
     inject: ["hooks"],
     apply(ctx: Context) {
       const journal = new ConfigJournal(filename);
       ctx.effect(() => mountConfigJournal(journal), "microvac/config-journal");
+      const stores = createConfigStores(path.dirname(filename));
+      ctx.effect(() => mountConfigStores(stores), "microvac/config-stores");
+      const settleSeconds = options.settleSeconds ?? CONFIRMATION_SETTLE_SECONDS;
+      if (settleSeconds > 0) {
+        ctx.effect(() => {
+          const timer = setInterval(() => {
+            settleConfirmations().catch((error) => logger.warn({ err: error }, "configuration confirmations could not be settled"));
+          }, settleSeconds * 1000);
+          timer.unref?.();
+          return () => clearInterval(timer);
+        }, "microvac/config-confirmations");
+      }
       const current = () => journal;
       ctx.hooks.register("instance-settings/general-write", (write, context) =>
         journaledInstanceWrite(current, "general", write, context),

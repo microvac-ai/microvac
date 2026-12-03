@@ -11,22 +11,28 @@ import { journaledInstanceWrite } from "./hooks.js";
 import { ConfigJournal } from "./journal.js";
 import { microvacConfigRoutes } from "./routes.js";
 import { ConfigService } from "./service.js";
+import type { RunSource } from "./card.js";
+import { ConfirmationDesk } from "./confirmations.js";
+import { ConfigGrants } from "./grants.js";
+import { ConfigPolicyStore } from "./policy.js";
 
 const admin = { type: "board", userId: "admin", source: "session", isInstanceAdmin: true };
 const member = { type: "board", userId: "member", source: "session", isInstanceAdmin: false };
-const agent = { type: "agent", agentId: "a1", companyId: "c1" };
+const agent = { type: "agent", agentId: "a1", companyId: "c1", runId: "run-1", source: "agent_jwt" };
 
 let dir: string;
 let journal: ConfigJournal;
+let policy: ConfigPolicyStore;
 beforeEach(async () => {
   dir = await mkdtemp(path.join(os.tmpdir(), "microvac-config-routes-"));
   journal = new ConfigJournal(path.join(dir, "journal.json"));
+  policy = new ConfigPolicyStore(path.join(dir, "policy.json"));
 });
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-function createApp(actor: unknown) {
+function createApp(actor: unknown, options: { grants?: ConfigGrants; runs?: RunSource; desk?: ConfirmationDesk } = {}) {
   const state = { general: {} as Record<string, unknown>, experimental: { enableAgentChat: false } as Record<string, unknown> };
   const service = new ConfigService({
     instance: {
@@ -38,6 +44,8 @@ function createApp(actor: unknown) {
     },
     plugins: () => null,
     journal: () => journal,
+    policy: () => policy,
+    confirmations: () => options.desk ?? null,
   });
   const app = express();
   app.use(express.json());
@@ -45,7 +53,14 @@ function createApp(actor: unknown) {
     req.actor = actor as never;
     next();
   });
-  app.use("/api", microvacConfigRoutes({} as never, { service }));
+  app.use(
+    "/api",
+    microvacConfigRoutes({} as never, {
+      service,
+      grants: () => options.grants ?? null,
+      runs: options.runs ?? { run: async () => null, isInstanceAdmin: async () => false },
+    }),
+  );
   app.use(errorHandler);
   return { app, state };
 }
@@ -77,6 +92,42 @@ describe("microvac config routes", () => {
     const { app } = createApp(admin);
     expect((await request(app).post("/api/microvac/config/set").send({ key: "nope", value: 1 })).status).toBe(404);
     expect((await request(app).post("/api/microvac/config/undo").send({ change: 9 })).status).toBe(404);
+  });
+
+  it("lets an agent holding Configure Microvac use the tools, with the origin of its run", async () => {
+    const grants = new ConfigGrants(path.join(dir, "grants.json"));
+    await grants.set({ agentId: "a1", companyId: "c1" }, true, "admin");
+    const desk = new ConfirmationDesk(path.join(dir, "confirmations.json"), () => ({
+      ask: async () => ({ companyId: "c1", issueId: "i1", interactionId: "card-1" }),
+      answer: async () => ({ status: "pending" }),
+    }));
+    const woken = { type: "user", id: "admin" };
+    const runs: RunSource = {
+      run: async () => ({ companyId: "c1", issueId: "i1", wokenBy: woken }),
+      isInstanceAdmin: async (userId) => userId === "admin",
+    };
+    const { app, state } = createApp(agent, { grants, runs, desk });
+    expect((await request(app).get("/api/microvac/config/describe")).status).toBe(200);
+
+    const direct = await request(app).post("/api/microvac/config/set").send({ key: "instance.experimental.enableAgentChat", value: true });
+    expect(direct.body).toMatchObject({ status: "applied", changes: [{ origin: "direct", actor: { type: "agent", runId: "run-1" } }] });
+
+    woken.type = "agent";
+    const delegated = await request(app).post("/api/microvac/config/set").send({ key: "instance.experimental.enableAgentChat", value: false });
+    expect(delegated.body).toMatchObject({ status: "pending", confirmation: { reason: "delegated" } });
+    expect(state.experimental.enableAgentChat).toBe(true);
+    const listed = await request(app).get("/api/microvac/config/confirmations?status=pending");
+    expect(listed.body).toHaveLength(1);
+  });
+
+  it("refuses an agent without the grant, and grants only to a human admin", async () => {
+    const grants = new ConfigGrants(path.join(dir, "grants.json"));
+    const { app } = createApp(agent, { grants });
+    const refused = await request(app).get("/api/microvac/config/describe");
+    expect(refused.status).toBe(403);
+    expect(refused.body.details?.code ?? refused.body.code).toBe("config_permission_missing");
+    expect((await request(app).put("/api/microvac/config/grants/a1").send({ granted: true })).status).toBe(403);
+    expect(await grants.holds({ agentId: "a1", companyId: "c1" })).toBe(false);
   });
 
   it("refuses everyone but an instance admin", async () => {

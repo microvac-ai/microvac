@@ -1,12 +1,17 @@
 import type {
   MicrovacConfigChange,
+  MicrovacConfigConfirmation,
+  MicrovacConfigGrant,
   MicrovacConfigDescription,
   MicrovacConfigReadResult,
   MicrovacConfigWriteResult,
 } from "@paperclipai/shared";
 import { api } from "./client";
 
-/** The config tools (ADR 0013): catalog, values, writes, undo and the journal (instance admins only). */
+/**
+ * The config tools (ADR 0013): catalog, values, writes, undo and the journal;
+ * the guardrails (ADR 0014): confirmations and Configure Microvac grants.
+ */
 export const microvacConfigApi = {
   describe: (q?: string) =>
     api.get<MicrovacConfigDescription>(`/microvac/config/describe${q ? `?${new URLSearchParams({ q })}` : ""}`),
@@ -20,4 +25,11 @@ export const microvacConfigApi = {
     const query = params.toString();
     return api.get<MicrovacConfigChange[]>(`/microvac/config/journal${query ? `?${query}` : ""}`);
   },
+  confirmations: (status?: MicrovacConfigConfirmation["status"]) =>
+    api.get<MicrovacConfigConfirmation[]>(`/microvac/config/confirmations${status ? `?status=${status}` : ""}`),
+  grants: () => api.get<MicrovacConfigGrant[]>("/microvac/config/grants"),
+  setGrant: (agentId: string, granted: boolean) =>
+    api.put<{ agentId: string; granted: boolean; changed: boolean }>(`/microvac/config/grants/${encodeURIComponent(agentId)}`, {
+      granted,
+    }),
 };

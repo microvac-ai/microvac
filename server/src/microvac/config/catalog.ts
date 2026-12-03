@@ -14,6 +14,7 @@ import {
   GENERAL_SETTING_DESCRIPTORS,
   type InstanceSettingDescriptor,
 } from "./instance-descriptors.js";
+import { DEFAULT_CONFIG_POLICY, POLICY_FIELDS, type ConfigPolicy } from "./policy.js";
 
 /**
  * The configuration catalog (ADR 0013): every key the config tools may read
@@ -47,6 +48,7 @@ const HIDDEN_INSTANCE_KEYS = new Set([
 
 export type ParsedKey =
   | { kind: "instance"; section: InstanceSection; field: string }
+  | { kind: "policy"; field: string }
   | { kind: "plugin-config"; pluginId: string; path: string[] }
   | { kind: "plugin-disabled"; pluginId: string };
 
@@ -54,6 +56,8 @@ export type ParsedKey =
 export function parseKey(key: string): ParsedKey | null {
   const instance = /^instance\.(general|experimental)\.([A-Za-z0-9_]+)$/.exec(key);
   if (instance) return { kind: "instance", section: instance[1] as InstanceSection, field: instance[2]! };
+  const policy = /^microvac\.([A-Za-z0-9_]+)$/.exec(key);
+  if (policy) return { kind: "policy", field: policy[1]! };
   const plugin = /^plugins\.([^.]+)\.(disabled|config\.(.+))$/.exec(key);
   if (!plugin) return null;
   if (plugin[2] === "disabled") return { kind: "plugin-disabled", pluginId: plugin[1]! };
@@ -216,12 +220,14 @@ export function pluginKeys(plugin: MicrovacPluginSettings): MicrovacConfigKey[] 
 
 /**
  * Risk class of writing `value` to `key` (ADR 0014), decided by the server:
- * setting or clearing a secret, disabling a plugin and editing the startup
- * file are risky; the rest is reversible.
+ * setting or clearing a secret, disabling a plugin, editing the startup
+ * file and changing a guardrail (a `microvac.*` policy setting) are risky;
+ * the rest is reversible.
  */
 export function riskOf(key: Pick<MicrovacConfigKey, "key" | "scope" | "secret">, value: unknown): MicrovacConfigRisk {
   if (key.secret || key.scope === "startup") return "risky";
   const parsed = parseKey(key.key);
+  if (parsed?.kind === "policy") return "risky";
   if (parsed?.kind === "plugin-disabled" && value === true) return "risky";
   return "reversible";
 }
@@ -233,5 +239,24 @@ export function matchKeys(keys: MicrovacConfigKey[], query?: string): MicrovacCo
   return keys.filter((key) => {
     const text = `${key.key} ${key.title ?? ""} ${key.description ?? ""}`.toLowerCase();
     return words.every((word) => text.includes(word));
+  });
+}
+
+/** Keys of the Microvac policy settings (`microvac.<field>`), with their current values. */
+export function policyKeys(policy: ConfigPolicy): MicrovacConfigKey[] {
+  return (Object.keys(POLICY_FIELDS) as (keyof ConfigPolicy)[]).map((field) => {
+    const descriptor = POLICY_FIELDS[field];
+    return {
+      key: `microvac.${field}`,
+      scope: "instance",
+      type: "choice",
+      title: descriptor.title,
+      description: descriptor.description,
+      options: [...descriptor.options],
+      secret: false,
+      value: policy[field],
+      default: DEFAULT_CONFIG_POLICY[field],
+      risk: "risky",
+    };
   });
 }

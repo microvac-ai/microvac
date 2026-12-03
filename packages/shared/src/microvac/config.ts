@@ -6,7 +6,8 @@
  * Key ids:
  * - `instance.general.<field>` and `instance.experimental.<field>`: instance settings;
  * - `plugins.<entry id>.config.<dotted path>`: a field of a `microvac.yml` plugin's config;
- * - `plugins.<entry id>.disabled`: whether that plugin is stopped.
+ * - `plugins.<entry id>.disabled`: whether that plugin is stopped;
+ * - `microvac.<field>`: a Microvac policy setting (ADR 0014), such as the delegation mode.
  */
 
 import type { PluginConfigScalarValue } from "./plugin-settings.js";
@@ -103,11 +104,73 @@ export interface MicrovacConfigSetRequest {
   value: unknown;
 }
 
-/** What a write did: the journal entries it added (none when the value was already set). */
+/** What happens to a delegated request (ADR 0014): confirm every write, refuse it, or execute it like a direct one. */
+export type MicrovacDelegationMode = "confirm" | "refuse" | "execute";
+
+export const MICROVAC_DELEGATION_MODES: readonly MicrovacDelegationMode[] = ["confirm", "refuse", "execute"];
+
+/** Why a change waits for a human answer. */
+export type MicrovacConfirmationReason = "risky" | "delegated";
+
+export type MicrovacConfirmationStatus = "pending" | "applied" | "rejected" | "expired" | "failed";
+
+/** A change held by the server until a human answers (ADR 0014, configuration confirmation). */
+export interface MicrovacConfigConfirmation {
+  id: string;
+  key: string;
+  /** Value to write; never a secret (secrets go through a link). */
+  value: unknown;
+  /** Value when the change was asked. */
+  before: unknown;
+  reason: MicrovacConfirmationReason;
+  status: MicrovacConfirmationStatus;
+  actor: MicrovacConfigActor;
+  origin: MicrovacConfigOrigin;
+  /** The journal change this one undoes, for an undo that waits. */
+  undoOf: number | null;
+  /** Where the card is: the issue of the asking run and its interaction. */
+  companyId: string | null;
+  issueId: string | null;
+  interactionId: string | null;
+  createdAt: string;
+  expiresAt: string;
+  resolvedAt: string | null;
+  resolvedByUserId: string | null;
+  /** Why the change failed or was not applied. */
+  error: string | null;
+  /** Journal entries the applied change added. */
+  changeNumbers: number[];
+}
+
+/**
+ * What a write did:
+ * - `applied`: the journal entries it added;
+ * - `unchanged`: the value was already set;
+ * - `pending`: a human must answer `confirmation` first;
+ * - `secret_link`: a secret is pasted by a human at `url`, never sent through the config tools.
+ */
 export interface MicrovacConfigWriteResult {
-  status: "applied" | "unchanged";
+  status: "applied" | "unchanged" | "pending" | "secret_link";
   changes: MicrovacConfigChange[];
   key: MicrovacConfigKey;
+  confirmation?: MicrovacConfigConfirmation;
+  url?: string;
+}
+
+/** An agent and whether it holds Configure Microvac (granted by a human, or implied, as for Daneel). */
+export interface MicrovacConfigGrant {
+  agentId: string;
+  agentName: string;
+  companyId: string;
+  companyName: string;
+  granted: boolean;
+  /** Held without a grant (Daneel); cannot be revoked here. */
+  implicit: boolean;
+}
+
+/** `PUT /microvac/config/grants/:agentId`. */
+export interface MicrovacConfigGrantRequest {
+  granted: boolean;
 }
 
 /** `POST /microvac/config/undo`. */
