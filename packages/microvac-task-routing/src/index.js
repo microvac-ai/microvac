@@ -1,0 +1,67 @@
+// @ts-check
+/**
+ * Host face of the `task-routing` plugin (ADR 0016, `docs/microvac/task-routing.md`):
+ * routes `todo` tasks created without assignee to an agent, a project and run
+ * settings, through the server's task routing port (`taskRoutingPort`).
+ * Triggers: company live events, plus a sweep every `sweepMinutes`. It also
+ * fills the `issue.runSettings.check` hook point with each company's model
+ * allowlist. Per-company settings live in the plugin's panel
+ * (Settings › Plugins › Task routing); the client face (`src/client.tsx`,
+ * built into `lib/client.js`) draws it.
+ *
+ *     # microvac.yml
+ *     - id: task-routing
+ *       name: "@microvac/plugin-task-routing"
+ */
+import z from "@deepseek-ai/schemastery";
+import { checkRunSettings } from "./allowlist.js";
+import { TaskRouter } from "./router.js";
+
+export const name = "@microvac/plugin-task-routing";
+
+export const inject = ["hooks", "taskRoutingPort"];
+
+export const Config = z.object({
+  sweepMinutes: z
+    .natural()
+    .default(10)
+    .description("Minutes between two sweeps for tasks the event path missed. 0: no sweep."),
+});
+
+/**
+ * @typedef {import("./router.js").TaskRoutingPort & {
+ *   subscribe(listener: (event: { companyId: string, type: string, payload: Record<string, unknown> }) => void): () => void,
+ * }} HostPort
+ * @typedef {{
+ *   hooks: { register(name: string, handler: (value: any, context: any) => any): unknown },
+ *   taskRoutingPort: HostPort,
+ *   effect(start: () => () => void, label?: string): unknown,
+ * }} TaskRoutingContext
+ */
+
+/**
+ * @param {TaskRoutingContext} ctx
+ * @param {{ sweepMinutes?: number }} [config]
+ */
+export function apply(ctx, config = {}) {
+  const port = ctx.taskRoutingPort;
+  ctx.hooks.register("issue.runSettings.check", (value, context) =>
+    checkRunSettings(value, context, (companyId) => port.settings(companyId)),
+  );
+  ctx.effect(() => {
+    const router = new TaskRouter(port);
+    const unsubscribe = port.subscribe((event) => router.handleEvent(event));
+    const minutes = config.sweepMinutes ?? 10;
+    const timer = minutes > 0 ? setInterval(() => void router.sweep(), minutes * 60_000) : undefined;
+    timer?.unref?.();
+    // A first sweep shortly after start picks up what arrived while the server was down.
+    const first = setTimeout(() => void router.sweep(), 30_000);
+    first.unref?.();
+    return () => {
+      clearTimeout(first);
+      if (timer) clearInterval(timer);
+      unsubscribe();
+      router.stop();
+    };
+  }, "task-routing/router");
+}

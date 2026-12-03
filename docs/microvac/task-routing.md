@@ -71,16 +71,24 @@ Entries `{ model, effort, whenToUse }`. "Keep the agent's model" is always offer
 - Routing cards: migrated from `company-os/config/jev-routing.json` `recipients` into each agent's `capabilities`.
 - Decision model: OpenRouter connection entered by the admin in Company Settings › Connections.
 
-## Unproven assumptions
+## Assumptions checked
 
-| Assumption | Why it matters | Blocks |
-| --- | --- | --- |
-| Live events carry task creation / status / assignee changes with enough data to decide eligibility | event path | trigger |
-| A server-side caller can update assignee + project + `assigneeAdapterOverrides` in one write and the wake fires after it | model applied on the first run | apply step |
-| `decisionModelService` accepts a background feature with system context for this company | no human actor at routing time | decider |
-| A plugin can post a decision card (`ask_user_questions`) without an agent identity and react to its answer | product-default hesitation policy | hesitation `decision-card` |
-| An existing storage fits per-company settings and per-task exclusions without a migration | Microvac avoids migrations | settings, un-assign exclusion |
-| 13 routing cards + task fit in 32 KB | service limit | decider |
+All six held; none needed an alternative.
+
+| Assumption | Result |
+| --- | --- |
+| Live events carry task creation / status / assignee changes with enough data to decide eligibility | Held, partly: `activity.logged` carries the action and the changed fields (`issue.created`, `issue.updated` with `status` / `assignee*` keys). The router uses it as a trigger only and rereads the task. Answered cards come as `issue.thread_interaction_answered` with `interactionId`. |
+| A server-side caller can update assignee + project + `assigneeAdapterOverrides` in one write and the wake fires after it | Held: one `issueService.update`, then `queueIssueAssignmentWakeup` (`port.ts` `apply`). Covered by `port.db.test.ts`. |
+| `decisionModelService` accepts a background feature with system context for this company | Held: feature `tasks.route` (`background: true`), actor `{ type: "system" }`; the connection is chosen with `sponsoredBackground`. The company's decision model settings must allow background use, else every routing is `unavailable` (`background_disabled`) and waits for the sweep. |
+| A plugin can post a decision card (`ask_user_questions`) without an agent identity and react to its answer | Held: posted with a system actor (`systemId: "task-routing"`), as onboarding does; idempotency key `task-routing:<task>:<invocation>`. |
+| An existing storage fits per-company settings and per-task exclusions without a migration | Held: settings in `microvac-task-routing.json` next to `microvac.yml` (like the push store); the excluded agent is read from the activity log (last `issue.updated` that cleared the assignee). |
+| 13 routing cards + task fit in 32 KB | Held: cards are capped (2000 characters, then shrunk) so the request stays under 32 KB; tested with 20 cards of 5000 characters. |
+
+## Code
+
+- `packages/microvac-task-routing`: rules (`routing.js`), loop (`router.js`), allowlist hook (`allowlist.js`), host face (`index.js`), settings panel (`client.tsx`).
+- `server/src/microvac/task-routing/`: the `taskRoutingPort` service the plugin injects (`port.ts`), the settings store and the `GET/PUT /api/companies/:companyId/microvac/task-routing` routes (reading: company access; writing: board users who manage AI connections).
+- `server/src/microvac/run-settings-policy.ts`: the `issue.runSettings.check` hook point, called on task create, child create and update when an agent sets run settings.
 
 ## Out of scope (later topics)
 

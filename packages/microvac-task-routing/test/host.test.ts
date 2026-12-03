@@ -1,0 +1,58 @@
+import { describe, expect, it, vi } from "vitest";
+import { checkRunSettings, isAllowed } from "../src/allowlist.js";
+import * as host from "../src/index.js";
+
+const allowlist = [
+  { model: "claude-sonnet-5", effort: "low" },
+  { model: "claude-sonnet-5", effort: "high" },
+  { model: "claude-opus-5-5", effort: null },
+];
+
+describe("isAllowed", () => {
+  it("matches model and effort; an entry without effort accepts any", () => {
+    expect(isAllowed({ model: "claude-sonnet-5", effort: "low" }, allowlist)).toBe(true);
+    expect(isAllowed({ model: "claude-sonnet-5", effort: "medium" }, allowlist)).toBe(false);
+    expect(isAllowed({ model: "claude-opus-5-5", effort: "max" }, allowlist)).toBe(true);
+    expect(isAllowed({ model: "gpt-6", effort: null }, allowlist)).toBe(false);
+  });
+
+  it("accepts an effort alone when an entry uses it", () => {
+    expect(isAllowed({ model: null, effort: "high" }, allowlist)).toBe(true);
+    expect(isAllowed({ model: null, effort: "xhigh" }, allowlist)).toBe(false);
+  });
+});
+
+describe("checkRunSettings", () => {
+  const context = { companyId: "c1", runSettings: { model: "gpt-6", effort: null } };
+
+  it("rejects with the allowed list for an enabled company", async () => {
+    const verdict = await checkRunSettings({ status: "allowed" }, context, async () => ({ enabled: true, allowlist }));
+    expect(verdict).toMatchObject({ status: "rejected", allowed: allowlist });
+    expect(verdict.status === "rejected" && verdict.message).toContain("claude-sonnet-5 · low");
+  });
+
+  it("does not limit companies with routing off or no allowlist", async () => {
+    expect(await checkRunSettings({ status: "allowed" }, context, async () => ({ enabled: false, allowlist }))).toEqual({ status: "allowed" });
+    expect(await checkRunSettings({ status: "allowed" }, context, async () => ({ enabled: true }))).toEqual({ status: "allowed" });
+  });
+});
+
+describe("host face", () => {
+  it("registers the allowlist hook and starts the router", () => {
+    const register = vi.fn();
+    const effect = vi.fn();
+    const unsubscribe = vi.fn();
+    const port = { subscribe: vi.fn(() => unsubscribe), settings: vi.fn() };
+    host.apply({ hooks: { register }, taskRoutingPort: port as never, effect }, { sweepMinutes: 10 });
+    expect(register).toHaveBeenCalledWith("issue.runSettings.check", expect.any(Function));
+    const stop = effect.mock.calls[0]![0]();
+    expect(port.subscribe).toHaveBeenCalled();
+    stop();
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it("injects the port and the hook registry", () => {
+    expect(host.inject).toEqual(["hooks", "taskRoutingPort"]);
+    expect(host.name).toBe("@microvac/plugin-task-routing");
+  });
+});

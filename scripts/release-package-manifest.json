@@ -180,6 +180,11 @@
     "publishFromCi": true
   },
   {
+    "dir": "packages/microvac-task-routing",
+    "name": "@microvac/plugin-task-routing",
+    "publishFromCi": true
+  },
+  {
     "dir": "packages/microvac-bottom-bar",
     "name": "@microvac/plugin-bottom-bar",
     "publishFromCi": true

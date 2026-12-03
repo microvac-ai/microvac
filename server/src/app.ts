@@ -221,6 +221,7 @@ import { microvacPluginSettingsRoutes } from "./microvac/settings/routes.js";
 import { microvacPushRoutes } from "./microvac/push/routes.js";
 import { microvacConfigRoutes } from "./microvac/config/routes.js";
 import { microvacUpdatesRoutes } from "./microvac/updates/routes.js";
+import { microvacTaskRoutingRoutes } from "./microvac/task-routing/routes.js";
 import { staticUiCacheControl } from "./static-ui-cache.js";
 import { staticUiCompression } from "./middleware/static-ui-compression.js";
 import { applyUiBranding } from "./ui-branding.js";
@@ -968,6 +969,7 @@ export async function createApp(
   api.use(microvacPushRoutes(db));
   api.use(microvacConfigRoutes(db));
   api.use(microvacUpdatesRoutes(db));
+  api.use(microvacTaskRoutingRoutes(db));
   api.use(ephemeralEnrollmentRoutes(db));
   if (opts.databaseBackupService) {
     api.use(instanceDatabaseBackupRoutes(opts.databaseBackupService));

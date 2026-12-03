@@ -1,0 +1,161 @@
+import { describe, expect, it } from "vitest";
+import {
+  adapterConfigFor,
+  buildRequest,
+  byteLength,
+  candidatesFor,
+  isConfident,
+  MAX_REQUEST_BYTES,
+  normalizeSettings,
+  questionsFor,
+  readChoice,
+  routedComment,
+  type Agent,
+  type Task,
+} from "../src/routing.js";
+
+function task(overrides: Partial<Task> = {}): Task {
+  return {
+    id: "t1",
+    companyId: "c1",
+    identifier: "MON-1",
+    title: "Fix the login page",
+    description: "The login button does nothing.",
+    status: "todo",
+    assigneeAgentId: null,
+    assigneeUserId: null,
+    projectId: null,
+    parentId: null,
+    originKind: "manual",
+    labels: [],
+    hidden: false,
+    runSettingsSetByHuman: false,
+    ...overrides,
+  };
+}
+
+function agent(id: string, overrides: Partial<Agent> = {}): Agent {
+  return { id, name: id.toUpperCase(), title: null, capabilities: `${id} does things`, status: "idle", model: null, effort: null, ...overrides };
+}
+
+const enabled = normalizeSettings({ enabled: true, allowlist: [{ model: "claude-sonnet-5", effort: "low" }] });
+
+describe("normalizeSettings", () => {
+  it("fills defaults and drops malformed values", () => {
+    expect(normalizeSettings(null)).toMatchObject({ enabled: false, minProbability: 0.7, minMargin: 0.15, hesitation: "decision-card", allowlist: [] });
+    expect(normalizeSettings({ minProbability: 3, hesitation: "nope", allowlist: [{ model: " " }, { model: "m", effort: "" }] })).toMatchObject({
+      minProbability: 0.7,
+      hesitation: "decision-card",
+      allowlist: [{ model: "m", effort: null }],
+    });
+  });
+});
+
+describe("questionsFor", () => {
+  it("routes an unassigned todo root task: assignee, project and run settings", () => {
+    expect(questionsFor(task(), { settings: enabled, alreadyTriedProject: false })).toEqual({ assignee: true, project: true, runSettings: true });
+  });
+
+  it("leaves backlog, routine runs, no-auto-route and hidden tasks alone", () => {
+    const options = { settings: enabled, alreadyTriedProject: false };
+    expect(questionsFor(task({ status: "backlog" }), options)).toBeNull();
+    expect(questionsFor(task({ originKind: "routine_execution" }), options)).toBeNull();
+    expect(questionsFor(task({ labels: ["No-Auto-Route"] }), options)).toBeNull();
+    expect(questionsFor(task({ hidden: true }), options)).toBeNull();
+  });
+
+  it("asks only the project of an assigned root task, once", () => {
+    expect(questionsFor(task({ assigneeUserId: "u1" }), { settings: enabled, alreadyTriedProject: false })).toEqual({
+      assignee: false,
+      project: true,
+      runSettings: false,
+    });
+    expect(questionsFor(task({ assigneeAgentId: "a1" }), { settings: enabled, alreadyTriedProject: true })).toBeNull();
+  });
+
+  it("never asks the project of a subtask, nor run settings a human set", () => {
+    expect(questionsFor(task({ parentId: "p", runSettingsSetByHuman: true }), { settings: enabled, alreadyTriedProject: false })).toEqual({
+      assignee: true,
+      project: false,
+      runSettings: false,
+    });
+  });
+});
+
+describe("candidatesFor", () => {
+  it("drops paused, terminated, pending approval and excluded agents, keeps agents in error", () => {
+    const agents = ["paused", "terminated", "pending_approval", "error", "idle"].map((status) => agent(status, { status }));
+    expect(candidatesFor(agents, ["idle"]).map((entry) => entry.id)).toEqual(["error"]);
+  });
+});
+
+describe("buildRequest", () => {
+  it("asks one choice question per decision with the routing cards", () => {
+    const request = buildRequest({
+      task: task(),
+      questions: { assignee: true, project: true, runSettings: true },
+      candidates: [agent("a"), agent("b", { title: "Engineer" })],
+      projects: [{ id: "p1", name: "Site", description: "The website" }],
+      allowlist: enabled.allowlist,
+    });
+    expect(Object.keys(request.questions)).toEqual(["assignee", "project", "runSettings"]);
+    expect(request.questions.assignee?.criteria).toEqual({ a: "A. a does things", b: "B — Engineer. b does things" });
+    expect(request.questions.project?.criteria).toEqual({ p1: "Site: The website", none: "No listed project matches this task." });
+    expect(Object.keys(request.questions.runSettings?.criteria ?? {})).toEqual(["claude-sonnet-5@low", "keep"]);
+  });
+
+  it("keeps the request under the service limit with long routing cards", () => {
+    const candidates = Array.from({ length: 20 }, (_, index) => agent(`a${index}`, { capabilities: "x".repeat(5000) }));
+    const request = buildRequest({
+      task: task({ description: "y".repeat(20_000) }),
+      questions: { assignee: true, project: false, runSettings: false },
+      candidates,
+      projects: [],
+      allowlist: [],
+    });
+    expect(byteLength(request)).toBeLessThanOrEqual(MAX_REQUEST_BYTES);
+  });
+});
+
+describe("readChoice and isConfident", () => {
+  const options = ["a", "b", "c"];
+
+  it("rejects an answer outside the options", () => {
+    expect(readChoice({ type: "choice", choice: "z" }, options)).toBeNull();
+    expect(readChoice(undefined, options)).toBeNull();
+  });
+
+  it("needs both the top probability and the margin", () => {
+    const sure = readChoice({ type: "choice", choice: "a", probabilities: { a: 0.8, b: 0.1, c: 0.1 } }, options)!;
+    const close = readChoice({ type: "choice", choice: "a", probabilities: { a: 0.75, b: 0.65 } }, options)!;
+    const low = readChoice({ type: "choice", choice: "a", probabilities: { a: 0.6, b: 0.1 } }, options)!;
+    const thresholds = { minProbability: 0.7, minMargin: 0.15 };
+    expect(isConfident(sure, thresholds)).toBe(true);
+    expect(isConfident(close, thresholds)).toBe(false);
+    expect(isConfident(low, thresholds)).toBe(false);
+    expect(sure.ranked.map((entry) => entry.key)).toEqual(["a", "b", "c"]);
+  });
+
+  it("falls back on the confidence without probabilities", () => {
+    expect(readChoice({ type: "choice", choice: "b", confidence: 0.9 }, options)?.top).toBe(0.9);
+  });
+});
+
+describe("trace", () => {
+  it("writes the run settings the Hermes adapter reads", () => {
+    expect(adapterConfigFor({ model: "m", effort: "high" })).toEqual({ model: "m", reasoningEffort: "high" });
+    expect(adapterConfigFor({ model: "m", effort: null })).toEqual({ model: "m" });
+  });
+
+  it("writes a short English comment", () => {
+    expect(
+      routedComment({
+        agent: { name: "Kaito", probability: 0.82 },
+        next: { name: "Haruki", probability: 0.1 },
+        project: "Site",
+        runSettings: { model: "claude-opus-5-5", effort: "high" },
+      }),
+    ).toBe("Routed to Kaito (82 %, next: Haruki 10 %) · project Site · claude-opus-5-5 · high");
+    expect(routedComment({ project: "Site" })).toBe("Routed to project Site");
+  });
+});

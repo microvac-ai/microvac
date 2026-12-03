@@ -1,0 +1,238 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TaskRouter, type TaskRoutingPort } from "../src/router.js";
+import type { Agent, Task } from "../src/routing.js";
+
+function task(overrides: Partial<Task> = {}): Task {
+  return {
+    id: "t1",
+    companyId: "c1",
+    identifier: "MON-1",
+    title: "Fix the login page",
+    description: null,
+    status: "todo",
+    assigneeAgentId: null,
+    assigneeUserId: null,
+    projectId: null,
+    parentId: null,
+    originKind: "manual",
+    labels: [],
+    hidden: false,
+    runSettingsSetByHuman: false,
+    ...overrides,
+  };
+}
+
+const agents: Agent[] = [
+  { id: "kaito", name: "Kaito", title: "Engineer", capabilities: "Code", status: "idle", model: null, effort: null },
+  { id: "haruki", name: "Haruki", title: "Chief of Staff", capabilities: "Triage", status: "idle", model: null, effort: null },
+  { id: "mika", name: "Mika", title: "Designer", capabilities: "Design", status: "error", model: null, effort: null },
+];
+
+function makePort(overrides: Record<string, unknown> = {}) {
+  const current = { task: task() };
+  const defaults = {
+    companies: vi.fn(async () => ["c1"]),
+    settings: vi.fn(async () => ({ enabled: true, allowlist: [{ model: "claude-opus-5-5", effort: "high" }] })),
+    task: vi.fn(async () => current.task),
+    eligibleTaskIds: vi.fn(async () => ["t1"]),
+    ancestorProjectId: vi.fn(async () => null),
+    lastUnassignedAgentId: vi.fn(async () => null),
+    routedBefore: vi.fn(async () => false),
+    pendingCard: vi.fn(async () => false),
+    agents: vi.fn(async () => agents),
+    projects: vi.fn(async () => [{ id: "p1", name: "Site", description: null }]),
+    decide: vi.fn(async () => ({
+      status: "succeeded" as const,
+      invocationId: "inv1",
+      answers: {
+        assignee: { type: "choice", choice: "kaito", probabilities: { kaito: 0.85, haruki: 0.1, mika: 0.05 } },
+        project: { type: "choice", choice: "p1", probabilities: { p1: 0.9, none: 0.1 } },
+        runSettings: { type: "choice", choice: "claude-opus-5-5@high", probabilities: { "claude-opus-5-5@high": 0.8, keep: 0.2 } },
+      },
+    })),
+    apply: vi.fn(async () => true),
+    postCard: vi.fn(async () => "card1"),
+    card: vi.fn(async () => null),
+    hesitation: vi.fn(async () => null),
+    log: vi.fn(async () => undefined),
+  };
+  const port = { ...defaults, ...overrides } as unknown as { [K in keyof typeof defaults]: ReturnType<typeof vi.fn> } & TaskRoutingPort;
+  return { port, current };
+}
+
+describe("TaskRouter.route", () => {
+  it("applies assignee, project and run settings in one update with an English comment", async () => {
+    const { port } = makePort();
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("applied");
+    expect(port.apply).toHaveBeenCalledTimes(1);
+    expect(port.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { assigneeAgentId: "kaito", projectId: "p1", adapterConfig: { model: "claude-opus-5-5", reasoningEffort: "high" } },
+      expect.objectContaining({
+        action: "task_routing.applied",
+        comment: "Routed to Kaito (85 %, next: Haruki 10 %) · project Site · claude-opus-5-5 · high",
+      }),
+    );
+  });
+
+  it("does nothing for a company with routing off", async () => {
+    const { port } = makePort({ settings: vi.fn(async () => ({ enabled: false })) });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("skipped");
+    expect(port.decide).not.toHaveBeenCalled();
+  });
+
+  it("does not send the task back to the agent that gave it back", async () => {
+    const { port } = makePort({ lastUnassignedAgentId: vi.fn(async () => "kaito") });
+    await new TaskRouter(port).route("c1", "t1");
+    const request = port.decide.mock.calls[0]![2] as { questions: { assignee: { criteria: Record<string, string> } } };
+    expect(Object.keys(request.questions.assignee.criteria)).toEqual(["haruki", "mika"]);
+  });
+
+  it("posts a top 3 decision card on hesitation and logs it", async () => {
+    const { port } = makePort({
+      decide: vi.fn(async () => ({
+        status: "succeeded" as const,
+        invocationId: "inv2",
+        answers: {
+          assignee: { type: "choice", choice: "kaito", probabilities: { kaito: 0.5, haruki: 0.4, mika: 0.1 } },
+          project: { type: "choice", choice: "none", probabilities: { none: 0.9 } },
+          runSettings: { type: "choice", choice: "keep", probabilities: { keep: 0.9 } },
+        },
+      })),
+    });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("hesitated");
+    expect(port.apply).not.toHaveBeenCalled();
+    const card = port.postCard.mock.calls[0]![2] as { idempotencyKey: string; payload: { questions: { options: { id: string; label: string }[] }[] } };
+    expect(card.idempotencyKey).toBe("task-routing:t1:inv2");
+    expect(card.payload.questions[0]!.options.map((option) => option.label)).toEqual(["Kaito (50 %)", "Haruki (40 %)", "Mika (10 %)"]);
+    expect(port.log).toHaveBeenCalledWith("c1", "t1", "task_routing.hesitated", expect.objectContaining({ interactionId: "card1", policy: "decision-card" }));
+  });
+
+  it("assigns the fallback agent on hesitation when the company says so", async () => {
+    const { port } = makePort({
+      settings: vi.fn(async () => ({ enabled: true, hesitation: "fallback-agent", fallbackAgentId: "haruki", projectRouting: false })),
+      decide: vi.fn(async () => ({
+        status: "succeeded" as const,
+        invocationId: "inv3",
+        answers: { assignee: { type: "choice", choice: "kaito", probabilities: { kaito: 0.5, haruki: 0.45 } } },
+      })),
+    });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("applied");
+    expect(port.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { assigneeAgentId: "haruki" },
+      expect.objectContaining({ action: "task_routing.hesitated", comment: "Routed to Haruki (fallback: no confident match)" }),
+    );
+  });
+
+  it("leaves the task for the next sweep when the decision model is unavailable", async () => {
+    const { port } = makePort({ decide: vi.fn(async () => ({ status: "unavailable" as const, reason: "not_configured" })) });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("unavailable");
+    expect(port.log).not.toHaveBeenCalled();
+  });
+
+  it("logs a failed decision without assigning", async () => {
+    const { port } = makePort({ decide: vi.fn(async () => ({ status: "failed" as const, invocationId: "inv4", errorCode: "timeout" })) });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("failed");
+    expect(port.log).toHaveBeenCalledWith("c1", "t1", "task_routing.failed", { reason: "timeout", invocationId: "inv4" });
+    expect(port.apply).not.toHaveBeenCalled();
+  });
+
+  it("gives a subtask its nearest ancestor's project without the decider", async () => {
+    const { port, current } = makePort({ settings: vi.fn(async () => ({ enabled: true })) });
+    current.task = task({ parentId: "root" });
+    port.ancestorProjectId.mockResolvedValue("p9" as never);
+    port.apply.mockImplementation(async () => {
+      current.task = { ...current.task, projectId: "p9" };
+      return true;
+    });
+    await new TaskRouter(port).route("c1", "t1");
+    expect(port.apply.mock.calls[0]).toEqual(["c1", "t1", { projectId: "p9" }, expect.objectContaining({ comment: null })]);
+    const request = port.decide.mock.calls[0]![2] as { questions: Record<string, unknown> };
+    expect(Object.keys(request.questions)).toEqual(["assignee"]);
+  });
+
+  it("asks only the project of an assigned root task", async () => {
+    const { port, current } = makePort();
+    current.task = task({ assigneeUserId: "u1" });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("applied");
+    expect(port.apply).toHaveBeenCalledWith("c1", "t1", { projectId: "p1" }, expect.objectContaining({ comment: "Routed to project Site" }));
+  });
+
+  it("assigns the only candidate without asking who", async () => {
+    const { port } = makePort({
+      settings: vi.fn(async () => ({ enabled: true, projectRouting: false })),
+      agents: vi.fn(async () => [agents[0]!]),
+    });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("applied");
+    expect(port.decide).not.toHaveBeenCalled();
+    expect(port.apply).toHaveBeenCalledWith("c1", "t1", { assigneeAgentId: "kaito" }, expect.anything());
+  });
+
+  it("routes a task once at a time", async () => {
+    let release!: () => void;
+    const { port } = makePort({
+      decide: vi.fn(
+        () =>
+          new Promise<never>((resolve) => {
+            release = () => resolve({ status: "unavailable", reason: "x" } as never);
+          }),
+      ),
+    });
+    const router = new TaskRouter(port);
+    const first = router.route("c1", "t1");
+    await vi.waitFor(() => expect(port.decide).toHaveBeenCalled());
+    expect(await router.route("c1", "t1")).toBe("skipped");
+    release();
+    await first;
+  });
+});
+
+describe("TaskRouter events and sweep", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("schedules a routing on task creation and routing-relevant updates only", async () => {
+    const { port } = makePort();
+    const router = new TaskRouter(port, { debounceMs: 10 });
+    const route = vi.spyOn(router, "route");
+    router.handleEvent({ companyId: "c1", type: "activity.logged", payload: { action: "issue.created", entityType: "issue", entityId: "t1" } });
+    router.handleEvent({ companyId: "c1", type: "activity.logged", payload: { action: "issue.updated", entityType: "issue", entityId: "t2", details: { title: "x" } } });
+    router.handleEvent({ companyId: "c1", type: "activity.logged", payload: { action: "issue.updated", entityType: "issue", entityId: "t3", details: { status: "todo" } } });
+    router.handleEvent({ companyId: "c1", type: "heartbeat.run.status", payload: { entityType: "issue", entityId: "t4" } });
+    await vi.advanceTimersByTimeAsync(20);
+    expect(route.mock.calls.map((call) => call[1])).toEqual(["t1", "t3"]);
+    router.stop();
+  });
+
+  it("applies an answered routing card", async () => {
+    const { port } = makePort({
+      card: vi.fn(async () => ({ issueId: "t1", idempotencyKey: "task-routing:t1:inv2", answers: [{ questionId: "assignee", optionIds: ["haruki"] }] })),
+      hesitation: vi.fn(async () => ({ adapterConfig: { model: "m" } })),
+    });
+    const router = new TaskRouter(port);
+    expect(await router.answer("c1", "card1")).toBe("applied");
+    expect(port.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { assigneeAgentId: "haruki", adapterConfig: { model: "m" } },
+      expect.objectContaining({ comment: "Routed to Haruki (chosen on the decision card)" }),
+    );
+  });
+
+  it("ignores cards it did not post", async () => {
+    const { port } = makePort({ card: vi.fn(async () => ({ issueId: "t1", idempotencyKey: "other", answers: [] })) });
+    expect(await new TaskRouter(port).answer("c1", "x")).toBe("skipped");
+  });
+
+  it("sweeps enabled companies and stops a company at the first unavailable decision", async () => {
+    const { port } = makePort({
+      eligibleTaskIds: vi.fn(async () => ["t1", "t2"]),
+      decide: vi.fn(async () => ({ status: "unavailable" as const, reason: "not_configured" })),
+    });
+    await new TaskRouter(port).sweep();
+    expect(port.decide).toHaveBeenCalledTimes(1);
+  });
+});
