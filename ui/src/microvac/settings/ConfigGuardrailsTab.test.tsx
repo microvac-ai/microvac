@@ -5,8 +5,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfigGuardrailsTab } from "./ConfigGuardrailsTab";
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), set: vi.fn(), grants: vi.fn(), setGrant: vi.fn(), confirmations: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  read: vi.fn(),
+  set: vi.fn(),
+  grants: vi.fn(),
+  setGrant: vi.fn(),
+  confirmations: vi.fn(),
+  daneel: vi.fn(),
+  provisionDaneel: vi.fn(),
+  company: { selectedCompanyId: "c1" as string | null, selectedCompany: { name: "Acme" } },
+}));
 vi.mock("@/api/microvacConfig", () => ({ microvacConfigApi: mocks }));
+vi.mock("@/context/CompanyContext", () => ({ useOptionalCompany: () => mocks.company }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -33,6 +43,14 @@ beforeEach(() => {
       expiresAt: "2026-12-04T10:00:00.000Z",
     },
   ]);
+  mocks.daneel.mockResolvedValue({ enabled: true, agent: null, codeChangeAssignee: null, reportToAgentId: null, reportToSource: null });
+  mocks.provisionDaneel.mockResolvedValue({
+    enabled: true,
+    agent: { id: "d1", name: "Daneel", status: "idle" },
+    codeChangeAssignee: { id: "dev", name: "Developer" },
+    reportToAgentId: "d1",
+    reportToSource: "daneel",
+  });
   container = document.body.appendChild(document.createElement("div"));
 });
 
@@ -66,5 +84,27 @@ describe("ConfigGuardrailsTab", () => {
       (boxes[0] as HTMLInputElement).click();
     });
     expect(mocks.setGrant).toHaveBeenCalledWith("a1", true);
+  });
+
+  it("adds the company's Daneel and shows its setup", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    root = createRoot(container);
+    act(() => root!.render(createElement(QueryClientProvider, { client: queryClient }, createElement(ConfigGuardrailsTab))));
+    await vi.waitFor(() => expect(container.textContent).toContain("Add Daneel"));
+    expect(mocks.daneel).toHaveBeenCalledWith("c1");
+    const add = [...container.querySelectorAll("button")].find((b) => b.textContent === "Add Daneel")!;
+    await act(async () => add.click());
+    expect(mocks.provisionDaneel).toHaveBeenCalledWith("c1");
+    await vi.waitFor(() => expect(container.textContent).toContain("Code change issues go to: Developer"));
+    expect(container.textContent).toContain("Daneel (default)");
+    expect(container.textContent).not.toContain("Add Daneel");
+  });
+
+  it("says when the Daneel plugin is not running", async () => {
+    mocks.daneel.mockResolvedValue({ enabled: false, agent: null, codeChangeAssignee: null, reportToAgentId: null, reportToSource: null });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    root = createRoot(container);
+    act(() => root!.render(createElement(QueryClientProvider, { client: queryClient }, createElement(ConfigGuardrailsTab))));
+    await vi.waitFor(() => expect(container.textContent).toContain("The Daneel plugin is not in microvac.yml."));
   });
 });

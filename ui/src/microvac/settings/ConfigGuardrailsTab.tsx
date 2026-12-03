@@ -4,17 +4,20 @@ import { describeError } from "@/api/errors";
 import { microvacConfigApi } from "@/api/microvacConfig";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { Badge } from "@/components/ui/badge";
+import { useOptionalCompany } from "@/context/CompanyContext";
 
 /**
  * The guardrails of the config tools (ADR 0014): the delegation mode, the
  * agents holding Configure Microvac (granted here, by a human only) and the
- * changes waiting for a human answer.
+ * changes waiting for a human answer. Daneel (ADR 0013) is provisioned here,
+ * one per company.
  */
 
 export const guardrailQueryKeys = {
   delegationMode: ["microvac", "config", "delegation-mode"] as const,
   grants: ["microvac", "config", "grants"] as const,
   confirmations: ["microvac", "config", "confirmations", "pending"] as const,
+  daneel: (companyId: string) => ["microvac", "daneel", companyId] as const,
 };
 
 export const DELEGATION_MODE_KEY = "microvac.delegationMode";
@@ -145,9 +148,70 @@ function PendingConfirmations() {
   );
 }
 
+function Daneel() {
+  const company = useOptionalCompany();
+  const companyId = company?.selectedCompanyId ?? null;
+  const queryClient = useQueryClient();
+  const status = useQuery({
+    queryKey: guardrailQueryKeys.daneel(companyId ?? ""),
+    queryFn: () => microvacConfigApi.daneel(companyId!),
+    enabled: Boolean(companyId),
+  });
+  const provision = useMutation({
+    mutationFn: () => microvacConfigApi.provisionDaneel(companyId!),
+    onSuccess: (next) => {
+      queryClient.setQueryData(guardrailQueryKeys.daneel(companyId!), next);
+      void queryClient.invalidateQueries({ queryKey: guardrailQueryKeys.grants });
+    },
+  });
+  if (!companyId) return null;
+  const data = status.data;
+  return (
+    <section className="space-y-2">
+      <h3 className="text-sm font-medium">Daneel</h3>
+      <p className="text-sm text-muted-foreground">
+        The agent that configures Microvac for {company?.selectedCompany?.name ?? "this company"} on request, through the
+        config tools above. It holds Configure Microvac and never changes code.
+      </p>
+      {status.error ? <QueryErrorState error={status.error} action="load Daneel" onRetry={() => void status.refetch()} /> : null}
+      {data && !data.enabled ? (
+        <p className="text-sm text-muted-foreground">The Daneel plugin is not in microvac.yml.</p>
+      ) : null}
+      {data?.enabled && data.agent ? (
+        <ul className="space-y-1 text-sm">
+          <li>
+            Agent: <span className="font-medium">{data.agent.name}</span> <Badge variant="outline">{data.agent.status}</Badge>
+          </li>
+          <li>Code change issues go to: {data.codeChangeAssignee?.name ?? "nobody (unassigned)"}</li>
+          <li>
+            Report to agent (Blocked page):{" "}
+            {data.reportToSource === "setting" ? "the agent set in the Blocked plugin" : "Daneel (default)"}
+          </li>
+        </ul>
+      ) : null}
+      {data?.enabled && !data.agent ? (
+        <button
+          type="button"
+          className="rounded-md border border-border px-3 py-1 text-sm"
+          disabled={provision.isPending}
+          onClick={() => provision.mutate()}
+        >
+          Add Daneel
+        </button>
+      ) : null}
+      {provision.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {describeError(provision.error, { action: "add Daneel" }).body}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
 export function ConfigGuardrailsTab() {
   return (
     <div className="space-y-6">
+      <Daneel />
       <PendingConfirmations />
       <DelegationMode />
       <Grants />

@@ -16,7 +16,7 @@ Changing Microvac means knowing which screen, which plugin, which flag. The admi
 
 | Piece | Behaviour |
 | --- | --- |
-| Daneel built-in agent | Registry key `daneel`, provided by the `@microvac/plugin-daneel` plugin through a hook point on the built-in agent registry. One per company. Default adapter `hermes_local`; any adapter allowed. Instructions = Daneel skill (how to use the config tools, risk rules, when to file a code issue). |
+| Daneel agent | A company agent recorded by the in-process plugin `cordis:microvac/daneel` (slice 3: the built-in registry cannot take a hook point, ADR 0013 notes). One per company, added by an instance admin from Settings > Plugins > Guardrails. Default adapter `hermes_local`; any adapter allowed. Instructions = Daneel skill (how to use the config tools, risk rules, when to file a code issue). Default target of "Report to agent" on the Blocked page. |
 | Configuration catalog | Server service. Sources: Microvac plugin schemas, a Microvac descriptor file for instance settings and experimental flags (descriptions taken from the UI labels), `config.json` keys. Each key: id, scope, type, description, current value (secrets as set/unset), risk class, optional plugin skill. Unknown keys are listed without description. |
 | Config tools | `describe(query?)`, `read(keys)`, `set(key, value)`, `undo(changeNumber)`. One server service, two faces: tools for agent runs holding **Configure Microvac**, and tools on the MCP endpoint for an authenticated human session. Every UI save goes through the same service. |
 | Configure Microvac | New instance-wide permission, held by Daneel by default, grantable by the admin to other agents (the config skill is attached with it). Granted only from the UI by a human. |
@@ -44,6 +44,7 @@ One branch and PR per slice, each merged into `rc` with green CI before the next
 | Assumption | Why it matters | Blocks |
 | --- | --- | --- |
 | The run context tells reliably whether a Daneel run was woken by the admin or by an agent | Delegation mode depends on it | Slice 2 (proven: the run's wake request records its requester, ADR 0014 notes) |
+| The built-in agent registry takes a hook point | Daneel as a built-in agent | Slice 3 (disproven: the registry is read synchronously; Daneel is a plugin-recorded company agent, ADR 0013 notes) |
 | Hermes' form elicitation works over Microvac's streaming HTTP transport (only tested with other servers) | Confirming from Hermes Desktop | Slice 4 |
 | A device-login MCP session over loopback authenticates as the admin, not as `local_implicit` | Journal actor, confirmation routing | Slice 4 |
 | Upstream settings routes can be routed through the catalog with hook points only | Journal completeness without editing upstream files | Slice 1 |

@@ -5,12 +5,14 @@ import type {
   MicrovacConfigDescription,
   MicrovacConfigReadResult,
   MicrovacConfigWriteResult,
+  MicrovacDaneelStatus,
 } from "@paperclipai/shared";
 import { api } from "./client";
 
 /**
  * The config tools (ADR 0013): catalog, values, writes, undo and the journal;
- * the guardrails (ADR 0014): confirmations and Configure Microvac grants.
+ * the guardrails (ADR 0014): confirmations and Configure Microvac grants;
+ * Daneel's setup per company.
  */
 export const microvacConfigApi = {
   describe: (q?: string) =>
@@ -32,4 +34,10 @@ export const microvacConfigApi = {
     api.put<{ agentId: string; granted: boolean; changed: boolean }>(`/microvac/config/grants/${encodeURIComponent(agentId)}`, {
       granted,
     }),
+  daneel: (companyId: string) => api.get<MicrovacDaneelStatus>(`/microvac/daneel/companies/${encodeURIComponent(companyId)}`),
+  provisionDaneel: (companyId: string, adapterType?: string) =>
+    api.post<MicrovacDaneelStatus>(
+      `/microvac/daneel/companies/${encodeURIComponent(companyId)}/provision`,
+      adapterType ? { adapterType } : {},
+    ),
 };

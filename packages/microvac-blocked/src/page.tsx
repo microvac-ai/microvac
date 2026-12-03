@@ -5,6 +5,7 @@
  */
 import { useCallback, useState, useSyncExternalStore } from "react";
 import {
+  api,
   AssigneePicker,
   Badge,
   blockReasons,
@@ -13,6 +14,7 @@ import {
   Link,
   relativeTime,
   tasks,
+  useQuery,
   useQueryClient,
   useSelectedCompany,
   useToast,
@@ -40,10 +42,28 @@ function errorMessage(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
 }
 
+/**
+ * The company's Daneel (ADR 0013), the default "Report to agent" target when
+ * the setting is empty. `null` when the Daneel plugin does not run.
+ */
+export function useDaneelAgentId(companyId: string | null, enabled: boolean): string | null {
+  const query = useQuery({
+    queryKey: ["microvac-daneel", companyId ?? ""],
+    queryFn: () =>
+      api
+        .get<{ agent: { id: string } | null }>(`/microvac/daneel/companies/${encodeURIComponent(companyId!)}`)
+        .catch(() => ({ agent: null })),
+    enabled: enabled && Boolean(companyId),
+  });
+  return enabled ? (query.data?.agent?.id ?? null) : null;
+}
+
 export function createBlockedPage(target: ReportTarget = NO_TARGET) {
   return function BlockedPage() {
     const { companyId } = useSelectedCompany();
-    const reportAgentId = useReportAgentId(target);
+    const configuredAgentId = useReportAgentId(target);
+    const daneelAgentId = useDaneelAgentId(companyId, configuredAgentId === null);
+    const reportAgentId = configuredAgentId ?? daneelAgentId;
     if (!companyId) return <p className="p-4 text-sm text-muted-foreground">Select a company to see its blocked tasks.</p>;
     return <BlockedList companyId={companyId} reportAgentId={reportAgentId} />;
   };
