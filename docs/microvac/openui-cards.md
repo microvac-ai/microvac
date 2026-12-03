@@ -56,4 +56,10 @@ Choices made while building step 1, within ADR 0015:
 - **Presentation card**: stored with `continuationPolicy: "none"`. It is not an active decision, so it does not hold the conversation, does not show « Awaiting your answer » and is not listed as an open decision in the attention feed (it stays on the task). "Seen" is `{ pluginCard: { actionId: null } }`. It needs no plugin, so a card can be acknowledged even after its plugin is disabled.
 - **Decision card**: `continuationPolicy` defaults to `wake_assignee`. Answering wakes the assignee like any resolved interaction.
 - **Chat channels** (Slack and others) do not receive plugin cards, because only the plugin can draw them.
-- **Upstream surfaces**: the upstream thread cards draw a plugin card through `ui/src/microvac/plugin-cards/PluginCardBody.tsx`. That component shows the title and « Plugin X disabled » until a renderer is registered (step 2).
+- **Upstream surfaces**: the upstream thread cards draw a plugin card through `ui/src/microvac/plugin-cards/PluginCardBody.tsx`, which is the Microvac UI frame `cards.PluginCard`.
+
+## Microvac UI (as built, step 2)
+
+- The card body registry is `cards` in Microvac UI 1.3.0. See `docs/microvac/page-plugins.md`, « Microvac UI cards ». Renderers are keyed by plugin and type; `"*"` covers every type of a plugin.
+- The registry gives one frame, `cards.PluginCard`, used everywhere: in the thread through `decisions-native`'s answer-first card, on the Decisions page and in the answer session through the upstream answer form (`decisions.AnswerForm` → upstream card → `PluginCardBody`). So a plugin card looks the same on every surface, and the « disabled » message is written in one place.
+- An answer refreshes the same queries as the other decisions (`invalidateInteractionRecordViews`). The answered card leaves the Decisions list, and the answer session moves to the next card.
