@@ -2,6 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Microvac hook point (ADR 0012): the published server is named @microvac/server.
+// Kept inline: this module is compiled on its own into the runtime bundle.
+const SERVER_PACKAGE_NAMES = ["@paperclipai/server", "@microvac/server"];
+
 export function resolveBundledPluginRuntimeLoader(
   moduleDirectory = path.dirname(fileURLToPath(import.meta.url)),
 ): string {
@@ -11,7 +15,7 @@ export function resolveBundledPluginRuntimeLoader(
     const metadataPath = path.join(directory, "package.json");
     const metadata = fs.lstatSync(metadataPath, { throwIfNoEntry: false });
     if (metadata?.isFile() && metadata.size <= 128 * 1024
-      && JSON.parse(fs.readFileSync(metadataPath, "utf8")).name === "@paperclipai/server") {
+      && SERVER_PACKAGE_NAMES.includes(JSON.parse(fs.readFileSync(metadataPath, "utf8")).name)) {
       imageRoot = path.dirname(directory);
       break;
     }

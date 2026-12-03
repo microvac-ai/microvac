@@ -29,7 +29,11 @@ function succeeded(result, status) {
   assert.match(result.stdout, new RegExp(status));
 }
 
-for (const owner of ["runner", "server"]) {
+// Microvac publishes the server as @microvac/server (ADR 0012); its installed
+// package.json carries that name.
+const packageNames = { runner: "@paperclipai/paperclip-runner", server: "@paperclipai/server", "microvac-server": "@microvac/server" };
+
+for (const owner of Object.keys(packageNames)) {
   test(`fresh ${owner} package installs verified assets without a workspace or qualification override`, {
     skip: !distribution && "Copilot does not advertise this platform", timeout: 180_000,
   }, async () => {
@@ -38,10 +42,9 @@ for (const owner of ["runner", "server"]) {
       const native = dirname(require.resolve(distribution.packageName));
       await mkdir(join(root, "node_modules/@github"), { recursive: true });
       await symlink(native, join(root, "node_modules", distribution.packageName), "dir");
-      await writeFile(join(root, "package.json"), JSON.stringify({
-        name: owner === "server" ? "@paperclipai/server" : "@paperclipai/paperclip-runner", type: "module",
-      }));
-      const runtimeRoot = owner === "server" ? join(root, "dist/vendor/paperclip-runner") : join(root, "dist");
+      await writeFile(join(root, "package.json"), JSON.stringify({ name: packageNames[owner], type: "module" }));
+      const vendored = owner !== "runner";
+      const runtimeRoot = vendored ? join(root, "dist/vendor/paperclip-runner") : join(root, "dist");
       // Compile the actual installation closure into a published package layout.
       // A clean static-check checkout has no prebuilt dist directory.
       await build({
@@ -51,17 +54,17 @@ for (const owner of ["runner", "server"]) {
         bundle: true, platform: "node", format: "esm", target: "node24",
         logLevel: "silent",
       });
-      if (owner === "server") {
+      if (vendored) {
         // The public server owns a compiled sidecar beside the vendored verifier.
         // This installer fixture does not execute the sidecar.
         await mkdir(join(runtimeRoot, "cli"), { recursive: true });
         await writeFile(join(runtimeRoot, "cli/acpx-runtime-sidecar.cjs"), "// installer fixture sidecar\n");
       }
-      const scriptRoot = owner === "server" ? join(root, "dist") : join(root, "scripts");
+      const scriptRoot = vendored ? join(root, "dist") : join(root, "scripts");
       await mkdir(scriptRoot, { recursive: true });
       for (const name of helpers) await cp(join(runnerRoot, "scripts", name), join(scriptRoot, name));
       let installer = join(scriptRoot, "install-copilot-assets.mjs");
-      if (owner === "server") {
+      if (vendored) {
         await mkdir(join(root, "scripts"));
         installer = join(root, "scripts/install-copilot-assets.mjs");
         await cp(join(serverRoot, "scripts/install-copilot-assets.mjs"), installer);
