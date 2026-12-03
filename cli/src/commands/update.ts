@@ -13,11 +13,11 @@ import { detectServiceManager } from "../services/service-manager.js";
 import { restartManagedService, waitForHealth } from "./service.js";
 import { packageVersion } from "../version.js";
 import { distribution } from "../distribution.js";
-import { findRollbackBackup, resolvePreUpdateBackupDir, restorePreUpdateBackup, takePreUpdateBackup, type PreUpdateLabel } from "../update-backups.js";
+import { findRollbackBackup, listRestorableVersions, resolvePreUpdateBackupDir, restorePreUpdateBackup, takePreUpdateBackup, type PreUpdateLabel } from "../update-backups.js";
 
 const execFileAsync = promisify(execFile);
 export type InstallMode = "managed" | "global-npm" | "npx" | "source" | "unknown";
-export type UpdateOptions = { canary?: boolean; latest?: boolean; version?: string; rollback?: boolean; check?: boolean; dryRun?: boolean; json?: boolean; yes?: boolean; backup?: boolean; restore?: boolean };
+export type UpdateOptions = { canary?: boolean; latest?: boolean; version?: string; rollback?: boolean; restoreVersion?: string; adopt?: boolean; setChannel?: string; check?: boolean; dryRun?: boolean; json?: boolean; yes?: boolean; backup?: boolean; restore?: boolean };
 type RestartOptions = { waitForDrain?: boolean };
 type Dependencies = {
   executablePath: string; runCommand: CommandRunner; backup: (label: PreUpdateLabel) => Promise<string | void>; confirm: (message: string) => Promise<boolean>; now: () => Date; paths: InstallStorePaths;
@@ -109,8 +109,9 @@ export function crossesMinorOrMajor(fromVersion: string | undefined, toVersion: 
   return fromMajor !== toMajor || fromMinor !== toMinor;
 }
 
-function restartWithMode(restart: Dependencies["restartActiveService"], fromVersion: string | undefined, toVersion: string): Promise<boolean> {
-  return crossesMinorOrMajor(fromVersion, toVersion) ? restart(toVersion, { waitForDrain: true }) : restart(toVersion);
+/** `adopt` forces adoption: the admin chose not to wait for runs to finish (Force). */
+function restartWithMode(restart: Dependencies["restartActiveService"], fromVersion: string | undefined, toVersion: string, adopt = false): Promise<boolean> {
+  return !adopt && crossesMinorOrMajor(fromVersion, toVersion) ? restart(toVersion, { waitForDrain: true }) : restart(toVersion);
 }
 
 export function detectInstallMode(executablePath = process.argv[1] ?? "", paths = resolveInstallStorePaths()): InstallMode {
@@ -153,9 +154,11 @@ export function compareVersions(left: string, right: string): number {
 }
 
 export function resolveUpdateRequest(manifest: InstallManifest | null, options: Pick<UpdateOptions, "canary" | "latest" | "version">): { spec: string; channel: InstallChannel; explicit: boolean } {
-  const selected = Number(Boolean(options.canary)) + Number(Boolean(options.latest)) + Number(Boolean(options.version));
+  const selected = Number(Boolean(options.canary)) + Number(Boolean(options.latest));
   if (selected > 1) throw new Error("Choose only one of --latest, --canary, or --version.");
-  if (options.version) return { spec: options.version.trim(), channel: "pinned", explicit: true };
+  // Microvac (ADR 0012): `--beta --version X` installs X and stays on the channel,
+  // so the server installs the exact version it checked without pinning.
+  if (options.version) return { spec: options.version.trim(), channel: options.canary ? "canary" : options.latest ? "latest" : "pinned", explicit: true };
   if (options.canary) return { spec: "canary", channel: "canary", explicit: true };
   if (options.latest) return { spec: "latest", channel: "latest", explicit: true };
   if (manifest?.channel === "pinned") return { spec: manifest.version, channel: "pinned", explicit: false };
@@ -211,6 +214,14 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
   if (options.rollback) {
     if (mode !== "managed") throw new Error("--rollback is only available for managed installs.");
     return rollbackCommand(options, overrides, paths, manifest);
+  }
+  if (options.setChannel !== undefined) {
+    if (mode !== "managed" || !manifest) throw new Error("--set-channel is only available for managed installs.");
+    return setChannelCommand(options.setChannel, options, paths);
+  }
+  if (options.restoreVersion) {
+    if (mode !== "managed" || !manifest) throw new Error("--restore-version is only available for managed installs.");
+    return restoreVersionCommand(options.restoreVersion, options, overrides, paths, manifest);
   }
   if (mode === "npx") { emit(options, { mode, action: "install" }, "This is an ephemeral npx install. Run `paperclipai install`, then use `paperclipai update` from the managed shim."); return; }
   if (mode === "source" || mode === "unknown") { emit(options, { mode, action: "manual" }, "This appears to be a source checkout. Update it with `git pull` followed by `pnpm install`; Paperclip will not mutate the repository."); return; }
@@ -294,7 +305,7 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
   }, paths);
   let restarted: boolean;
   try {
-    restarted = await restartWithMode(overrides.restartActiveService ?? restartActiveManagedService, currentVersion, targetVersion);
+    restarted = await restartWithMode(overrides.restartActiveService ?? restartActiveManagedService, currentVersion, targetVersion, options.adopt === true);
   } catch (error) {
     return rollbackAfterServiceValidationFailure(
       paths,
@@ -304,6 +315,20 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
     );
   }
   emit(options, { mode, currentVersion, targetVersion, changed: true, reused: installed.reused, restarted }, pc.green(`Updated paperclipai ${currentVersion} → ${targetVersion}${restarted ? " and restarted the active service" : ""}. Run \`${distribution.binName} update --rollback\` to go back with the pre-update backup.`));
+}
+
+/** Microvac (ADR 0012): the channel the admin chose in Settings > Instance, kept in the manifest so the CLI and the UI agree. */
+async function setChannelCommand(requested: string, options: UpdateOptions, paths: InstallStorePaths): Promise<void> {
+  const channel: InstallChannel | null = requested === "beta" || requested === "canary" ? "canary" : requested === "stable" || requested === "latest" ? "latest" : null;
+  if (!channel) throw new Error(`Unknown channel ${JSON.stringify(requested)}: use stable or beta.`);
+  const next = await withInstallStoreLock(async () => {
+    const current = readInstallManifest(paths);
+    if (!current) throw new Error("Managed install metadata is missing.");
+    const updated: InstallManifest = { ...current, channel };
+    writeInstallManifestAtomic(updated, paths);
+    return updated;
+  }, paths);
+  emit(options, { mode: "managed", action: "set-channel", channel: next.channel, version: next.version }, `Update channel set to ${channel === "canary" ? "beta" : "stable"}; ${next.version} stays installed.`);
 }
 
 async function rollbackCommand(options: UpdateOptions, overrides: Partial<Dependencies>, paths: InstallStorePaths, manifest: InstallManifest | null): Promise<void> {
@@ -358,5 +383,86 @@ async function rollbackCommand(options: UpdateOptions, overrides: Partial<Depend
     options,
     { mode, action: "rollback", version: next.version, restarted: stopped, restored: backupToRestore.file, safetyBackup },
     pc.green(`Rolled back to ${distribution.packageName} ${next.version} with the database from ${path.basename(backupToRestore.file)}${stopped ? " and restarted the service" : ""}.${safetyBackup ? ` The database as it was before the rollback is in ${safetyBackup}.` : ""}`),
+  );
+}
+
+/** Points `current` and the manifest at `record`, keeping `manifest` as the previous install. */
+function switchManagedInstall(record: InstallRecord, manifest: InstallManifest, paths: InstallStorePaths): InstallManifest {
+  const next = buildNextManifest(record, manifest);
+  const oldTarget = fs.readlinkSync(paths.currentPath);
+  flipCurrentAtomic(record.payloadPath, paths);
+  try { writeInstallManifestAtomic(next, paths); } catch (error) { flipCurrentAtomic(path.resolve(paths.cliRoot, oldTarget), paths); throw error; }
+  return next;
+}
+
+/**
+ * Microvac (ADR 0012), version restore: goes back to any version that still has
+ * the backup taken when leaving it, with that backup. Troubleshooting only: the
+ * data created since that backup is lost. The restored version is pinned, so an
+ * auto-update does not undo it; choosing a channel again resumes updates.
+ */
+async function restoreVersionCommand(version: string, options: UpdateOptions, overrides: Partial<Dependencies>, paths: InstallStorePaths, manifest: InstallManifest): Promise<void> {
+  const mode = "managed";
+  const restorable = listRestorableVersions((overrides.preUpdateBackupDir ?? resolvePreUpdateBackupDir)()).find((entry) => entry.version === version);
+  if (!restorable) throw new Error(`No pre-update backup of ${version} was found; only versions left by an update can be restored.`);
+  const backupFile = restorable.backup.file;
+  if (options.dryRun) {
+    emit(options, { mode, action: "restore-version", dryRun: true, target: version, restore: backupFile }, `Would restore ${version} with ${path.basename(backupFile)}.`);
+    return;
+  }
+  if (options.yes !== true) {
+    const confirmed = await (overrides.confirm ?? defaultConfirm)(`Restore ${version} with the database backup taken when leaving it (${path.basename(backupFile)})? Data created since that backup is lost.`);
+    if (!confirmed) throw new Error("Version restore cancelled. Re-run with --yes to confirm the data loss.");
+  }
+  assertSupportedNodeVersion();
+  const runCommand = overrides.runCommand ?? execFileAsync;
+  const safetyBackup = options.backup === false
+    ? null
+    : await runPreUpdateBackup(options, () => (overrides.backup ?? takePreUpdateBackup)({ fromVersion: manifest.version, toVersion: version }), overrides.hasInstanceData);
+  const payload = await withInstallStoreLock(async () => {
+    assertManagedShimWritable(paths);
+    const installed = await installNpmPayload(version, runCommand, paths);
+    writeManagedShim(paths);
+    return installed;
+  }, paths);
+  const restore = overrides.restoreBackup ?? restorePreUpdateBackup;
+  const startStoppedService = overrides.startStoppedService ?? startStoppedManagedService;
+  const stopped = await (overrides.stopActiveService ?? stopActiveManagedService)();
+  const putBack = async (cause: unknown, what: string, switched: boolean): Promise<never> => {
+    const failures: unknown[] = [cause];
+    if (switched) {
+      try { await withInstallStoreLock(async () => rollbackManagedInstall(paths), paths); } catch (error) { failures.push(error); }
+    }
+    if (safetyBackup) {
+      try { await restore(safetyBackup); } catch (undoError) { failures.push(undoError); }
+    }
+    if (stopped) {
+      try { await startStoppedService(manifest.version); } catch (startError) { failures.push(startError); }
+    }
+    const state = failures.length === 1 && safetyBackup
+      ? `the database was put back from ${path.basename(safetyBackup)} and ${manifest.version} is active again`
+      : `the database may be incomplete${safetyBackup ? `; restore ${safetyBackup} by hand` : ""}`;
+    throw new Error(`${what}; ${state}.`, { cause: failures.length === 1 ? cause : new AggregateError(failures) });
+  };
+  try {
+    await restore(backupFile);
+  } catch (restoreError) {
+    return putBack(restoreError, `Restoring ${path.basename(backupFile)} failed`, false);
+  }
+  const record: InstallRecord = { source: "npm", version, channel: "pinned", payloadPath: payload.payloadPath, installedAt: (overrides.now?.() ?? new Date()).toISOString() };
+  await withInstallStoreLock(async () => switchManagedInstall(record, manifest, paths), paths);
+  if (stopped) {
+    try {
+      await startStoppedService(version);
+    } catch (startError) {
+      if (overrides.stopActiveService === undefined) await stopActiveManagedService().catch(() => false);
+      else await overrides.stopActiveService().catch(() => false);
+      return putBack(startError, `${version} did not start`, true);
+    }
+  }
+  emit(
+    options,
+    { mode, action: "restore-version", version, restarted: stopped, restored: backupFile, safetyBackup },
+    pc.green(`Restored ${distribution.packageName} ${version} with the database from ${path.basename(backupFile)}${stopped ? " and restarted the service" : ""}. It is pinned: choose a channel again to resume updates.${safetyBackup ? ` The database as it was before the restore is in ${safetyBackup}.` : ""}`),
   );
 }
