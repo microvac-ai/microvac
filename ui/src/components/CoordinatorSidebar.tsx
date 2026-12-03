@@ -204,7 +204,7 @@ export function CoordinatorSidebar({ children }: { children?: ReactNode }) {
             {(count) => <SidebarNavItem className="design-sidebar-item" to="/decisions" label="Inbox" icon={Inbox} badge={count} badgeLabel="decisions" />}
           </PageCount>
           <PageNavEntry slot="blocked" companyId={companyId ?? null}>
-            {(entry, count) => <SidebarNavItem className="design-sidebar-item" to={entry.to} label={entry.label} iconNode={<entry.icon className="size-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} />}
+            {(entry, count) => <SidebarNavItem className="design-sidebar-item" to={entry.to} label={entry.label} iconNode={<entry.icon className="size-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} badgeTone="danger" />}
           </PageNavEntry>
           {orderedPins.length > 0 && <PinnedNavigationList key={`${companyId}:${userId}`} items={orderedPins} userId={userId} onReorder={pinnedNavigation.reorder} onUnpin={pinnedNavigation.toggle} />}
         </div>
