@@ -27,7 +27,9 @@ import {
 } from "./catalog.js";
 import type { ConfirmationDesk } from "./confirmations.js";
 import type { ConfigJournal, NewConfigChange } from "./journal.js";
-import { isPolicyField, POLICY_FIELDS, type ConfigPolicyStore } from "./policy.js";
+import { startupFileIssues, startupKeys } from "./startup-file.js";
+import type { StartupRestarter } from "./startup-restart.js";
+import { isPolicyField, POLICY_FIELDS, type ConfigPolicyStore, type PolicyField } from "./policy.js";
 
 /**
  * The config tools' service (ADR 0013): `describe`, `read`, `set` and
@@ -75,6 +77,10 @@ export interface ConfigServiceDeps {
   confirmations?: () => ConfirmationDesk | null;
   /** Where a human pastes a secret's value. */
   secretLink?: (key: MicrovacConfigKey, actor: MicrovacConfigActor) => Promise<string>;
+  /** The startup file `config.json` and its safety net; absent where the file is not the instance's (cloud). */
+  startup?: () => StartupRestarter | null;
+  /** Reports a startup file the catalog cannot read. */
+  warn?: (message: string, error: unknown) => void;
 }
 
 /** Where a plugin's settings are, relative to the UI root. */
@@ -202,6 +208,14 @@ export class ConfigService {
     const policy = this.deps.policy?.();
     if (policy) keys.push(...policyKeys(await policy.get()));
     for (const plugin of this.plugins()?.list() ?? []) keys.push(...pluginKeys(plugin));
+    const startup = this.deps.startup?.();
+    if (startup) {
+      try {
+        keys.push(...startupKeys(await startup.file.read()));
+      } catch (error) {
+        this.deps.warn?.("config.json could not be read for the configuration catalog", error);
+      }
+    }
     return keys;
   }
 
@@ -249,6 +263,11 @@ export class ConfigService {
     context: ConfigWriteContext & { undoOf?: number | null },
   ): Promise<MicrovacConfigWriteResult> {
     const entry = await this.key(key);
+    if (entry.secret && entry.scope === "startup") {
+      throw forbidden(`${key} is a secret of config.json: an instance admin sets it in the file or with \`microvac configure\``, {
+        code: "config_secret_manual",
+      });
+    }
     if (entry.secret) {
       const url = this.deps.secretLink
         ? await this.deps.secretLink(entry, context.actor)
@@ -280,6 +299,25 @@ export class ConfigService {
       const next = await this.deps.instance.update(parsed.section, { [parsed.field]: checked });
       before = instanceKeys(parsed.section, previous).filter((candidate) => candidate.key === key);
       after = instanceKeys(parsed.section, next).filter((candidate) => candidate.key === key);
+    } else if (parsed.kind === "startup") {
+      const restarter = this.startupRestarter();
+      await restarter.assertIdle();
+      const previous = await restarter.file.read();
+      let next = setAt(previous, parsed.path, checked === null ? undefined : checked);
+      const meta = previous.$meta;
+      if (meta && typeof meta === "object" && !Array.isArray(meta)) {
+        next = { ...next, $meta: { ...(meta as Record<string, unknown>), updatedAt: new Date().toISOString() } };
+      }
+      const issues = startupFileIssues(next);
+      if (issues.length > 0) throw unprocessable(`Invalid value for "${key}"`, { code: "config_value_invalid", issues });
+      before = startupKeys(previous).filter((candidate) => candidate.key === key);
+      after = startupKeys(next).filter((candidate) => candidate.key === key);
+      if (sameJson(before[0]?.value, after[0]?.value)) return { status: "unchanged", changes: [], key: after[0] ?? entry };
+      const write = await restarter.write(next, [key]);
+      const changes = await journal.append(diffKeys(before, after, context));
+      await write.record(changes);
+      if (changes.length > 0) await this.deps.recordActivity?.(context.actor, changes.map((change) => change.key));
+      return { status: "applied", changes, key: after[0] ?? entry };
     } else if (parsed.kind === "policy") {
       const store = this.policyStore();
       const previous = await store.get();
@@ -375,9 +413,9 @@ export class ConfigService {
       return (check.data as Record<string, unknown>)[parsed.field];
     }
     if (parsed.kind === "policy") {
-      const field = isPolicyField(parsed.field) ? POLICY_FIELDS[parsed.field] : null;
+      const field: PolicyField | null = isPolicyField(parsed.field) ? POLICY_FIELDS[parsed.field] : null;
       const checked = field?.parse(value) ?? null;
-      if (checked === null) throw invalid([`expected one of ${field?.options.join(", ") ?? "nothing"}`]);
+      if (checked === null) throw invalid([field ? `expected ${field.hint}` : "unknown policy setting"]);
       return checked;
     }
     if (parsed.kind === "plugin-disabled" && typeof value !== "boolean") {
@@ -413,6 +451,23 @@ export class ConfigService {
     const store = this.deps.policy?.();
     if (!store) throw new HttpError(503, "The Microvac kernel is not running");
     return store;
+  }
+
+  private startupRestarter(): StartupRestarter {
+    const restarter = this.deps.startup?.();
+    if (!restarter) throw forbidden("config.json is not managed by this server", { code: "startup_file_unavailable" });
+    return restarter;
+  }
+
+  /** The last `config.json` change and its safety net. */
+  startupStatus() {
+    const restarter = this.deps.startup?.();
+    return restarter ? restarter.status() : Promise.resolve({ change: null });
+  }
+
+  /** An instance admin keeps the new `config.json`, or asks for the previous one back. */
+  decideStartup(value: "keep" | "restore", by: string) {
+    return this.startupRestarter().decide(value, by);
   }
 
   private runningPlugins(): PluginSettings {
