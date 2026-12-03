@@ -437,6 +437,7 @@ import {
   parseBlockReasonQuery,
   withBlockReasons,
 } from "../microvac/block-reasons/registry.js";
+import { assertAgentRunSettingsAllowed } from "../microvac/run-settings-policy.js";
 
 const MAX_ISSUE_COMMENT_LIMIT = 500;
 const updateIssueRouteSchema = updateIssueSchema.extend({
@@ -13246,6 +13247,7 @@ export function issueRoutes(
         req,
         collectIssueWorkspaceCommandPaths(req.body),
       );
+      await assertAgentRunSettingsAllowed(req, companyId, req.body.assigneeAdapterOverrides);
       const sanitizedBody = await sanitizeIssueCreateAttribution(
         db,
         req,
@@ -13828,6 +13830,7 @@ export function issueRoutes(
         req,
         collectIssueWorkspaceCommandPaths(req.body),
       );
+      await assertAgentRunSettingsAllowed(req, parent.companyId, req.body.assigneeAdapterOverrides);
       const sanitizedBody = await sanitizeIssueCreateAttribution(
         db,
         req,
@@ -14139,6 +14142,7 @@ export function issueRoutes(
           req,
           collectIssueWorkspaceCommandPaths(childBody),
         );
+        await assertAgentRunSettingsAllowed(req, sourceIssue.companyId, childBody.assigneeAdapterOverrides);
         if (childBody.assigneeAgentId || childBody.assigneeUserId) {
           await assertCanAssignTasks(req, sourceIssue.companyId, {
             projectId: childBody.projectId ?? sourceIssue.projectId ?? null,
@@ -14965,6 +14969,7 @@ export function issueRoutes(
         req,
         collectIssueWorkspaceCommandPaths(req.body),
       );
+      await assertAgentRunSettingsAllowed(req, existing.companyId, req.body.assigneeAdapterOverrides);
 
       if (req.actor.type === "agent" && req.body.onBehalfOfUserId != null) {
         await auditAgentIssueCommentAttributionSpoof({

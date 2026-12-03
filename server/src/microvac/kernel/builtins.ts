@@ -37,6 +37,12 @@ export const KERNEL_BUILT_INS = {
     displayName: "Block reasons",
     description: "Registry of block reasons and Microvac's default reasons.",
   },
+  taskRouting: {
+    id: "task-routing-port",
+    name: "cordis:microvac/task-routing-port",
+    displayName: "Task routing port",
+    description: "Reads and assigns tasks for the task routing plugin.",
+  },
   isolatedHost: {
     id: "isolated-plugin-host",
     name: "cordis:microvac/isolated-plugin-host",

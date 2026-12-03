@@ -1,0 +1,31 @@
+/**
+ * The part of Microvac UI (`ui/src/microvac/ui-module`) this plugin uses; the
+ * page provides the module at run time. `tsconfig.json` maps `@microvac/ui`
+ * here for type checking; the build keeps it external.
+ */
+import type { ComponentType } from "react";
+
+type AnyComponent = ComponentType<any>;
+
+export declare const version: string;
+export declare function requireVersion(range: string, plugin?: string): void;
+
+export declare function useQuery<T>(options: {
+  queryKey: readonly unknown[];
+  queryFn: () => Promise<T>;
+  enabled?: boolean;
+}): { data?: T; error: unknown; isPending: boolean; refetch(): Promise<unknown> };
+export declare function useQueryClient(): { invalidateQueries(filters: { queryKey: readonly unknown[] }): Promise<void> };
+export declare function useSelectedCompany(): { companyId: string | null; company: unknown };
+export declare function useToast(): (input: { title: string; body?: string; tone?: "info" | "success" | "warn" | "error" }) => void;
+
+export declare const api: {
+  get<T>(path: string): Promise<T>;
+  put<T>(path: string, body: unknown): Promise<T>;
+};
+
+export declare const Button: AnyComponent;
+export declare const Input: AnyComponent;
+export declare const Checkbox: AnyComponent;
+export declare const Label: AnyComponent;
+export declare function cn(...classes: unknown[]): string;

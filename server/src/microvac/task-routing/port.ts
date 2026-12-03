@@ -1,0 +1,562 @@
+import { Service, type Context } from "@deepseek-ai/cordis";
+import { and, asc, desc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
+import {
+  activityLog,
+  agents,
+  companies,
+  issueLabels,
+  issueThreadInteractions,
+  issues,
+  labels,
+  projects,
+  type Db,
+} from "@paperclipai/db";
+import type { DecisionRequest, DecisionResult } from "@paperclipai/shared";
+import { logActivity } from "../../services/activity-log.js";
+import { decisionModelService, defineDecisionFeature } from "../../services/decision-models.js";
+import { issueService } from "../../services/issues.js";
+import { issueThreadInteractionService } from "../../services/issue-thread-interactions.js";
+import { queueIssueAssignmentWakeup, type IssueAssignmentWakeupDeps } from "../../services/issue-assignment-wakeup.js";
+import { subscribeAllCompanyLiveEvents } from "../../services/live-events.js";
+import { runSettingsChoice } from "../run-settings-policy.js";
+import type { TaskRoutingSettingsStore } from "./settings-store.js";
+
+/**
+ * The server side of the `task-routing` plugin (ADR 0016): what the bundled
+ * plugin (`packages/microvac-task-routing`) reads and writes, as the Cordis
+ * service `taskRoutingPort`. The plugin decides; this port reads tasks,
+ * agents and projects, calls the decision model service and applies a
+ * routing in one task update followed by the assignee's wake.
+ */
+
+declare module "@deepseek-ai/cordis" {
+  interface Context {
+    taskRoutingPort: TaskRoutingPort;
+  }
+}
+
+/** The decision model feature task routing calls in the background. */
+export const taskRoutingDecision = defineDecisionFeature("tasks.route", { background: true });
+
+export const TASK_ROUTING_ACTOR_ID = "task-routing";
+const CARD_KEY_PREFIX = "task-routing:";
+const ROUTING_ACTIONS = ["task_routing.applied", "task_routing.hesitated", "task_routing.failed"];
+const CLOSED_PROJECT_STATUSES = ["completed", "cancelled"];
+const MAX_ANCESTOR_DEPTH = 16;
+
+export interface RoutingTask {
+  id: string;
+  companyId: string;
+  identifier: string | null;
+  title: string;
+  description: string | null;
+  status: string;
+  assigneeAgentId: string | null;
+  assigneeUserId: string | null;
+  projectId: string | null;
+  parentId: string | null;
+  originKind: string;
+  labels: string[];
+  hidden: boolean;
+  runSettingsSetByHuman: boolean;
+}
+
+export interface RoutingPatch {
+  assigneeAgentId?: string;
+  projectId?: string;
+  adapterConfig?: Record<string, unknown>;
+}
+
+export interface RoutingTrace {
+  action: string;
+  comment: string | null;
+  details: Record<string, unknown>;
+}
+
+export interface RoutingEvent {
+  companyId: string;
+  type: string;
+  payload: Record<string, unknown>;
+}
+
+export interface TaskRoutingDeps {
+  heartbeat: IssueAssignmentWakeupDeps;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function effortOf(config: Record<string, unknown>): string | null {
+  return runSettingsChoice({ adapterConfig: config })?.effort ?? null;
+}
+
+/** The port over a database; `taskRoutingPort` delegates to it once the server attaches one. */
+export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, deps: TaskRoutingDeps) {
+  const issuesSvc = issueService(db);
+  const decisions = decisionModelService(db);
+
+  async function task(companyId: string, issueId: string): Promise<RoutingTask | null> {
+    const [row] = await db
+      .select({
+        id: issues.id,
+        companyId: issues.companyId,
+        identifier: issues.identifier,
+        title: issues.title,
+        description: issues.description,
+        status: issues.status,
+        assigneeAgentId: issues.assigneeAgentId,
+        assigneeUserId: issues.assigneeUserId,
+        projectId: issues.projectId,
+        parentId: issues.parentId,
+        originKind: issues.originKind,
+        hiddenAt: issues.hiddenAt,
+        assigneeAdapterOverrides: issues.assigneeAdapterOverrides,
+      })
+      .from(issues)
+      .where(and(eq(issues.companyId, companyId), eq(issues.id, issueId)));
+    if (!row) return null;
+    const labelRows = await db
+      .select({ name: labels.name })
+      .from(issueLabels)
+      .innerJoin(labels, eq(labels.id, issueLabels.labelId))
+      .where(and(eq(issueLabels.companyId, companyId), eq(issueLabels.issueId, issueId)));
+    const { hiddenAt, assigneeAdapterOverrides, ...rest } = row;
+    return {
+      ...rest,
+      labels: labelRows.map((label) => label.name),
+      hidden: hiddenAt !== null,
+      runSettingsSetByHuman: runSettingsChoice(assigneeAdapterOverrides) !== null,
+    };
+  }
+
+  async function routingLog(companyId: string, issueId: string, actions: string[]) {
+    return db
+      .select({ action: activityLog.action, details: activityLog.details })
+      .from(activityLog)
+      .where(
+        and(
+          eq(activityLog.companyId, companyId),
+          eq(activityLog.entityType, "issue"),
+          eq(activityLog.entityId, issueId),
+          inArray(activityLog.action, actions),
+        ),
+      )
+      .orderBy(desc(activityLog.createdAt))
+      .limit(50);
+  }
+
+  async function log(companyId: string, issueId: string, action: string, details: Record<string, unknown>) {
+    await logActivity(db, {
+      companyId,
+      actorType: "system",
+      actorId: TASK_ROUTING_ACTOR_ID,
+      action,
+      entityType: "issue",
+      entityId: issueId,
+      details,
+    });
+  }
+
+  return {
+    subscribe(listener: (event: RoutingEvent) => void) {
+      return subscribeAllCompanyLiveEvents((event) =>
+        listener({ companyId: event.companyId, type: event.type, payload: isRecord(event.payload) ? event.payload : {} }),
+      );
+    },
+
+    /** Companies with routing on. An idle server sends no query: with none on, the database is not read. */
+    async companies() {
+      const enabled = await store.enabledCompanyIds();
+      if (enabled.length === 0) return [];
+      const rows = await db
+        .select({ id: companies.id })
+        .from(companies)
+        .where(and(inArray(companies.id, enabled), ne(companies.status, "archived")));
+      return rows.map((row) => row.id);
+    },
+
+    settings: (companyId: string) => store.get(companyId),
+
+    task,
+
+    /** Unassigned `todo` tasks routing may take, oldest first, minus the ones waiting on a routing card. */
+    async eligibleTaskIds(companyId: string, limit: number) {
+      const rows = await db
+        .select({ id: issues.id })
+        .from(issues)
+        .where(
+          and(
+            eq(issues.companyId, companyId),
+            eq(issues.status, "todo"),
+            isNull(issues.assigneeAgentId),
+            isNull(issues.assigneeUserId),
+            isNull(issues.hiddenAt),
+            ne(issues.originKind, "routine_execution"),
+            sql`not exists (
+              select 1 from ${issueLabels} il join ${labels} l on l.id = il.label_id
+              where il.issue_id = ${issues.id} and lower(l.name) = 'no-auto-route'
+            )`,
+            sql`not exists (
+              select 1 from ${issueThreadInteractions} iti
+              where iti.issue_id = ${issues.id} and iti.status = 'pending'
+                and iti.idempotency_key like ${`${CARD_KEY_PREFIX}%`}
+            )`,
+          ),
+        )
+        .orderBy(asc(issues.createdAt))
+        .limit(limit);
+      return rows.map((row) => row.id);
+    },
+
+    async ancestorProjectId(companyId: string, issueId: string) {
+      let current = await task(companyId, issueId);
+      for (let depth = 0; current?.parentId && depth < MAX_ANCESTOR_DEPTH; depth += 1) {
+        const [parent] = await db
+          .select({ id: issues.id, parentId: issues.parentId, projectId: issues.projectId })
+          .from(issues)
+          .where(and(eq(issues.companyId, companyId), eq(issues.id, current.parentId)));
+        if (!parent) return null;
+        if (parent.projectId) return parent.projectId;
+        current = { ...current, id: parent.id, parentId: parent.parentId };
+      }
+      return null;
+    },
+
+    /** The agent that last gave the task back (unassigned itself): routing does not send it back. */
+    async lastUnassignedAgentId(companyId: string, issueId: string) {
+      const rows = await db
+        .select({ details: activityLog.details })
+        .from(activityLog)
+        .where(
+          and(
+            eq(activityLog.companyId, companyId),
+            eq(activityLog.entityType, "issue"),
+            eq(activityLog.entityId, issueId),
+            eq(activityLog.action, "issue.updated"),
+          ),
+        )
+        .orderBy(desc(activityLog.createdAt))
+        .limit(20);
+      for (const row of rows) {
+        const details = row.details ?? {};
+        if (!("assigneeAgentId" in details)) continue;
+        if (details.assigneeAgentId !== null) return null;
+        const previous = isRecord(details._previous) ? details._previous : {};
+        return typeof previous.assigneeAgentId === "string" ? previous.assigneeAgentId : null;
+      }
+      return null;
+    },
+
+    async routedBefore(companyId: string, issueId: string) {
+      return (await routingLog(companyId, issueId, ROUTING_ACTIONS)).length > 0;
+    },
+
+    async pendingCard(companyId: string, issueId: string) {
+      const rows = await db
+        .select({ id: issueThreadInteractions.id })
+        .from(issueThreadInteractions)
+        .where(
+          and(
+            eq(issueThreadInteractions.companyId, companyId),
+            eq(issueThreadInteractions.issueId, issueId),
+            eq(issueThreadInteractions.status, "pending"),
+            sql`${issueThreadInteractions.idempotencyKey} like ${`${CARD_KEY_PREFIX}%`}`,
+          ),
+        )
+        .limit(1);
+      return rows.length > 0;
+    },
+
+    async agents(companyId: string) {
+      const rows = await db
+        .select({
+          id: agents.id,
+          name: agents.name,
+          title: agents.title,
+          capabilities: agents.capabilities,
+          status: agents.status,
+          adapterConfig: agents.adapterConfig,
+        })
+        .from(agents)
+        .where(eq(agents.companyId, companyId))
+        .orderBy(asc(agents.name));
+      return rows.map(({ adapterConfig, ...agent }) => ({
+        ...agent,
+        model: typeof adapterConfig.model === "string" ? adapterConfig.model : null,
+        effort: effortOf(adapterConfig),
+      }));
+    },
+
+    async projects(companyId: string) {
+      return db
+        .select({ id: projects.id, name: projects.name, description: projects.description })
+        .from(projects)
+        .where(
+          and(
+            eq(projects.companyId, companyId),
+            isNull(projects.archivedAt),
+            notInArray(projects.status, CLOSED_PROJECT_STATUSES),
+          ),
+        )
+        .orderBy(asc(projects.name));
+    },
+
+    decide(companyId: string, issueId: string, request: unknown): Promise<DecisionResult> {
+      return decisions.decide(
+        { companyId, feature: taskRoutingDecision, actor: { type: "system" }, issueId },
+        request as DecisionRequest,
+      );
+    },
+
+    /**
+     * Applies a routing in one task update, then the trace (comment and
+     * activity) and the assignee's wake. False when the task changed meanwhile
+     * (no longer `todo`, or assigned by someone else).
+     */
+    async apply(companyId: string, issueId: string, patch: RoutingPatch, trace: RoutingTrace) {
+      const [current] = await db
+        .select({
+          status: issues.status,
+          assigneeAgentId: issues.assigneeAgentId,
+          assigneeUserId: issues.assigneeUserId,
+          projectId: issues.projectId,
+          overrides: issues.assigneeAdapterOverrides,
+        })
+        .from(issues)
+        .where(and(eq(issues.companyId, companyId), eq(issues.id, issueId)));
+      if (!current || current.status !== "todo") return false;
+      if (patch.assigneeAgentId && (current.assigneeAgentId || current.assigneeUserId)) return false;
+      if (patch.assigneeAgentId) {
+        const [agent] = await db
+          .select({ id: agents.id })
+          .from(agents)
+          .where(and(eq(agents.companyId, companyId), eq(agents.id, patch.assigneeAgentId)));
+        if (!agent) return false;
+      }
+      const data: Record<string, unknown> = {};
+      if (patch.assigneeAgentId) data.assigneeAgentId = patch.assigneeAgentId;
+      if (patch.projectId && !current.projectId) data.projectId = patch.projectId;
+      if (patch.adapterConfig) {
+        const overrides = isRecord(current.overrides) ? current.overrides : {};
+        const adapterConfig = isRecord(overrides.adapterConfig) ? overrides.adapterConfig : {};
+        data.assigneeAdapterOverrides = { ...overrides, adapterConfig: { ...adapterConfig, ...patch.adapterConfig } };
+      }
+      if (Object.keys(data).length === 0) return false;
+      const updated = await issuesSvc.update(issueId, data);
+      if (!updated) return false;
+
+      const changed = Object.fromEntries(Object.entries(data).filter(([key]) => key !== "assigneeAdapterOverrides"));
+      await logActivity(db, {
+        companyId,
+        actorType: "system",
+        actorId: TASK_ROUTING_ACTOR_ID,
+        action: "issue.updated",
+        entityType: "issue",
+        entityId: issueId,
+        details: {
+          ...changed,
+          source: "task_routing",
+          _previous: {
+            ...("assigneeAgentId" in changed ? { assigneeAgentId: current.assigneeAgentId } : {}),
+            ...("projectId" in changed ? { projectId: current.projectId } : {}),
+          },
+        },
+      });
+      if (trace.comment) await issuesSvc.addComment(issueId, trace.comment, {}, { authorType: "system" });
+      await log(companyId, issueId, trace.action, trace.details);
+      if (patch.assigneeAgentId) {
+        await queueIssueAssignmentWakeup({
+          heartbeat: deps.heartbeat,
+          issue: { id: issueId, assigneeAgentId: patch.assigneeAgentId, status: "todo" },
+          reason: "issue_assigned",
+          mutation: "update",
+          contextSource: "task_routing",
+          requestedByActorType: "system",
+        });
+      }
+      return true;
+    },
+
+    async postCard(companyId: string, issueId: string, card: { idempotencyKey: string; title: string; payload: unknown }) {
+      const interaction = await issueThreadInteractionService(db).create(
+        { id: issueId, companyId },
+        {
+          kind: "ask_user_questions",
+          idempotencyKey: card.idempotencyKey,
+          resolverPolicy: "human_only",
+          continuationPolicy: "none",
+          title: card.title,
+          payload: card.payload,
+        } as Parameters<ReturnType<typeof issueThreadInteractionService>["create"]>[1],
+        { systemId: TASK_ROUTING_ACTOR_ID },
+        {
+          async afterInsertInTransaction(tx, row) {
+            await logActivity(tx, {
+              companyId: row.companyId,
+              actorType: "system",
+              actorId: TASK_ROUTING_ACTOR_ID,
+              action: "issue.thread_interaction_created",
+              entityType: "issue",
+              entityId: row.issueId,
+              details: { interactionId: row.id, interactionKind: row.kind, interactionStatus: row.status },
+            });
+          },
+        },
+      );
+      return interaction?.id ?? null;
+    },
+
+    async card(companyId: string, interactionId: string) {
+      const [row] = await db
+        .select({
+          issueId: issueThreadInteractions.issueId,
+          idempotencyKey: issueThreadInteractions.idempotencyKey,
+          kind: issueThreadInteractions.kind,
+          result: issueThreadInteractions.result,
+        })
+        .from(issueThreadInteractions)
+        .where(and(eq(issueThreadInteractions.companyId, companyId), eq(issueThreadInteractions.id, interactionId)));
+      if (!row || row.kind !== "ask_user_questions") return null;
+      const result: Record<string, unknown> = isRecord(row.result) ? row.result : {};
+      const answers = Array.isArray(result.answers)
+        ? result.answers.filter(isRecord).map((answer: Record<string, unknown>) => ({
+            questionId: String(answer.questionId ?? ""),
+            optionIds: Array.isArray(answer.optionIds) ? answer.optionIds.map(String) : [],
+          }))
+        : [];
+      return { issueId: row.issueId, idempotencyKey: row.idempotencyKey, answers };
+    },
+
+    async hesitation(companyId: string, issueId: string, interactionId: string) {
+      const rows = await routingLog(companyId, issueId, ["task_routing.hesitated"]);
+      return rows.find((row) => row.details?.interactionId === interactionId)?.details ?? null;
+    },
+
+    log,
+  };
+}
+
+export type TaskRoutingPort = ReturnType<typeof databaseTaskRouting>;
+
+let attached: { db: Db; deps: TaskRoutingDeps } | null = null;
+let attachListeners: (() => void)[] = [];
+
+/** Called by the task routing routes with the server's database and heartbeat. */
+export function attachTaskRoutingDatabase(db: Db, deps: TaskRoutingDeps) {
+  attached = { db, deps };
+  for (const listener of attachListeners) listener();
+}
+
+let portStore: TaskRoutingSettingsStore | null = null;
+
+/**
+ * The `taskRoutingPort` Cordis service. Until the server attaches its
+ * database, the plugin does not start its router (`whenAttached`).
+ */
+export class TaskRoutingPortService extends Service implements TaskRoutingPort {
+  private port: TaskRoutingPort | null = null;
+  private readonly store: TaskRoutingSettingsStore;
+
+  constructor(ctx: Context) {
+    super(ctx, "taskRoutingPort");
+    if (!portStore) throw new Error("Task routing: load the port with taskRoutingPortPlugin(store)");
+    const store = portStore;
+    this.store = store;
+    const connect = () => {
+      if (attached && !this.port) this.port = databaseTaskRouting(attached.db, store, attached.deps);
+    };
+    connect();
+    attachListeners.push(connect);
+    ctx.effect(
+      () => () => {
+        attachListeners = attachListeners.filter((listener) => listener !== connect);
+      },
+      "task-routing/attach",
+    );
+  }
+
+  private need(): TaskRoutingPort {
+    if (!this.port) throw new Error("Task routing: the server database is not attached yet");
+    return this.port;
+  }
+
+  /** Runs `start` once the server has attached its database (at once if it has). */
+  whenAttached(start: () => void) {
+    if (this.port) {
+      start();
+      return () => {};
+    }
+    let pending = true;
+    const listener = () => {
+      if (!pending || !this.port) return;
+      pending = false;
+      start();
+    };
+    attachListeners.push(listener);
+    return () => {
+      pending = false;
+      attachListeners = attachListeners.filter((item) => item !== listener);
+    };
+  }
+
+  subscribe(listener: (event: RoutingEvent) => void) {
+    return subscribeAllCompanyLiveEvents((event) =>
+      listener({ companyId: event.companyId, type: event.type, payload: isRecord(event.payload) ? event.payload : {} }),
+    );
+  }
+  async companies() {
+    return this.port ? this.port.companies() : [];
+  }
+  settings(companyId: string) {
+    return this.store.get(companyId);
+  }
+  task(companyId: string, issueId: string) {
+    return this.need().task(companyId, issueId);
+  }
+  eligibleTaskIds(companyId: string, limit: number) {
+    return this.need().eligibleTaskIds(companyId, limit);
+  }
+  ancestorProjectId(companyId: string, issueId: string) {
+    return this.need().ancestorProjectId(companyId, issueId);
+  }
+  lastUnassignedAgentId(companyId: string, issueId: string) {
+    return this.need().lastUnassignedAgentId(companyId, issueId);
+  }
+  routedBefore(companyId: string, issueId: string) {
+    return this.need().routedBefore(companyId, issueId);
+  }
+  pendingCard(companyId: string, issueId: string) {
+    return this.need().pendingCard(companyId, issueId);
+  }
+  agents(companyId: string) {
+    return this.need().agents(companyId);
+  }
+  projects(companyId: string) {
+    return this.need().projects(companyId);
+  }
+  decide(companyId: string, issueId: string, request: unknown) {
+    return this.need().decide(companyId, issueId, request);
+  }
+  apply(companyId: string, issueId: string, patch: RoutingPatch, trace: RoutingTrace) {
+    return this.need().apply(companyId, issueId, patch, trace);
+  }
+  postCard(companyId: string, issueId: string, card: { idempotencyKey: string; title: string; payload: unknown }) {
+    return this.need().postCard(companyId, issueId, card);
+  }
+  card(companyId: string, interactionId: string) {
+    return this.need().card(companyId, interactionId);
+  }
+  hesitation(companyId: string, issueId: string, interactionId: string) {
+    return this.need().hesitation(companyId, issueId, interactionId);
+  }
+  log(companyId: string, issueId: string, action: string, details: Record<string, unknown>) {
+    return this.need().log(companyId, issueId, action, details);
+  }
+}
+
+/** The `taskRoutingPort` service class, reading settings from `store`. */
+export function taskRoutingPortPlugin(store: TaskRoutingSettingsStore): typeof TaskRoutingPortService {
+  portStore = store;
+  return TaskRoutingPortService;
+}

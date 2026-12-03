@@ -1,8 +1,8 @@
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index dea6ffa..a20b403 100644
+index 4a2f524..4c09f11 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -1301,6 +1301,9 @@ importers:
+@@ -1335,6 +1335,9 @@ importers:
        tar-stream:
          specifier: 3.2.0
          version: 3.2.0

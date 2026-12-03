@@ -53,6 +53,7 @@ describe("startMicrovacServer", () => {
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-bottom-bar['"]/);
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]?cordis:microvac\/push-notifications['"]?/);
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]?cordis:microvac\/daneel['"]?/);
+    expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-task-routing['"]/);
     expect(activePluginSettings()!.list().map((plugin) => [plugin.id, plugin.state])).toEqual([
       ["issue-defaults", "running"],
       ["bottom-bar", "running"],
@@ -61,6 +62,7 @@ describe("startMicrovacServer", () => {
       ["openui-cards", "running"],
       ["push-notifications", "running"],
       ["daneel", "running"],
+      ["task-routing", "running"],
     ]);
     const card = (body: string) =>
       applyHook(

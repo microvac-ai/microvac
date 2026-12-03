@@ -1,0 +1,190 @@
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { activityLog, agents, companies, createDb, issueComments, issueLabels, issues, labels, projects } from "@paperclipai/db";
+import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "../../__tests__/helpers/embedded-postgres.js";
+import { uniqueIssuePrefix } from "../../__tests__/helpers/issue-prefix.js";
+import { databaseTaskRouting } from "./port.js";
+import { TaskRoutingSettingsStore } from "./settings-store.js";
+
+const support = await getEmbeddedPostgresTestSupport();
+const describeEmbeddedPostgres = support.supported ? describe : describe.skip;
+
+describeEmbeddedPostgres("databaseTaskRouting", () => {
+  let db!: ReturnType<typeof createDb>;
+  let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
+  let dir: string;
+
+  beforeAll(async () => {
+    tempDb = await startEmbeddedPostgresTestDatabase("microvac-task-routing-");
+    db = createDb(tempDb.connectionString);
+    dir = mkdtempSync(path.join(tmpdir(), "microvac-task-routing-port-"));
+  }, 30_000);
+
+  afterAll(async () => {
+    await tempDb?.cleanup();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  async function seed() {
+    const [company] = await db
+      .insert(companies)
+      .values({ name: `Routing ${randomUUID().slice(0, 6)}`, issuePrefix: uniqueIssuePrefix("TR"), defaultResponsibleUserId: "board-user" })
+      .returning();
+    const agentRow = async (name: string, status = "idle") =>
+      (
+        await db
+          .insert(agents)
+          .values({
+            companyId: company!.id,
+            name,
+            role: "engineer",
+            status,
+            capabilities: `${name} card`,
+            adapterType: "process",
+            adapterConfig: { model: "base-model", reasoningEffort: "medium" },
+            runtimeConfig: {},
+            permissions: {},
+          })
+          .returning()
+      )[0]!;
+    const kaito = await agentRow("Kaito");
+    const paused = await agentRow("Paused", "paused");
+    const [project] = await db.insert(projects).values({ companyId: company!.id, name: "Site", status: "in_progress" }).returning();
+    await db.insert(projects).values({ companyId: company!.id, name: "Old", status: "completed" });
+    const issue = async (values: Partial<typeof issues.$inferInsert> = {}) =>
+      (
+        await db
+          .insert(issues)
+          .values({ companyId: company!.id, title: "Task", status: "todo", priority: "medium", responsibleUserId: "board-user", ...values })
+          .returning()
+      )[0]!;
+    return { company: company!, kaito, paused, project: project!, issue };
+  }
+
+  function port() {
+    const wakeup = vi.fn(async () => undefined);
+    return { wakeup, port: databaseTaskRouting(db, new TaskRoutingSettingsStore(path.join(dir, `${randomUUID()}.json`)), { heartbeat: { wakeup } }) };
+  }
+
+  it("lists only the companies with routing enabled, without archived ones", async () => {
+    const { company } = await seed();
+    const { company: archived } = await seed();
+    await db.update(companies).set({ status: "archived" }).where(eq(companies.id, archived.id));
+    const store = new TaskRoutingSettingsStore(path.join(dir, `${randomUUID()}.json`));
+    const routing = databaseTaskRouting(db, store, { heartbeat: { wakeup: vi.fn(async () => undefined) } });
+    expect(await routing.companies()).toEqual([]);
+    await store.set(company.id, { enabled: true });
+    await store.set(archived.id, { enabled: true });
+    await store.set(randomUUID(), { enabled: false });
+    expect(await routing.companies()).toEqual([company.id]);
+  });
+
+  it("lists eligible tasks: unassigned todo, not routine runs, not labelled no-auto-route", async () => {
+    const { company, kaito, issue } = await seed();
+    const eligible = await issue();
+    await issue({ status: "backlog" });
+    await issue({ assigneeAgentId: kaito.id });
+    await issue({ originKind: "routine_execution" });
+    const labelled = await issue();
+    const [label] = await db.insert(labels).values({ companyId: company.id, name: "no-auto-route", color: "#888888" }).returning();
+    await db.insert(issueLabels).values({ companyId: company.id, issueId: labelled.id, labelId: label!.id });
+    const { port: routing } = port();
+    expect(await routing.eligibleTaskIds(company.id, 10)).toEqual([eligible.id]);
+    expect((await routing.task(company.id, labelled.id))?.labels).toEqual(["no-auto-route"]);
+  });
+
+  it("reads agents with their model and effort, and open projects only", async () => {
+    const { company } = await seed();
+    const { port: routing } = port();
+    expect((await routing.agents(company.id)).map((agent) => [agent.name, agent.status, agent.model, agent.effort])).toEqual([
+      ["Kaito", "idle", "base-model", "medium"],
+      ["Paused", "paused", "base-model", "medium"],
+    ]);
+    expect((await routing.projects(company.id)).map((project) => project.name)).toEqual(["Site"]);
+  });
+
+  it("finds the nearest ancestor's project", async () => {
+    const { company, project, issue } = await seed();
+    const root = await issue({ projectId: project.id });
+    const middle = await issue({ parentId: root.id });
+    const leaf = await issue({ parentId: middle.id });
+    expect(await port().port.ancestorProjectId(company.id, leaf.id)).toBe(project.id);
+  });
+
+  it("applies assignee, project and run settings in one update, comments, logs and wakes the agent", async () => {
+    const { company, kaito, project, issue } = await seed();
+    const task = await issue();
+    const { port: routing, wakeup } = port();
+    const applied = await routing.apply(
+      company.id,
+      task.id,
+      { assigneeAgentId: kaito.id, projectId: project.id, adapterConfig: { model: "claude-opus-5-5", reasoningEffort: "high" } },
+      { action: "task_routing.applied", comment: "Routed to Kaito (85 %)", details: { agentId: kaito.id } },
+    );
+    expect(applied).toBe(true);
+    const [stored] = await db.select().from(issues).where(eq(issues.id, task.id));
+    expect(stored).toMatchObject({
+      assigneeAgentId: kaito.id,
+      projectId: project.id,
+      assigneeAdapterOverrides: { adapterConfig: { model: "claude-opus-5-5", reasoningEffort: "high" } },
+    });
+    const comments = await db.select().from(issueComments).where(eq(issueComments.issueId, task.id));
+    expect(comments.map((comment) => [comment.body, comment.authorType])).toEqual([["Routed to Kaito (85 %)", "system"]]);
+    const actions = (await db.select().from(activityLog).where(eq(activityLog.entityId, task.id))).map((row) => row.action);
+    expect(actions).toEqual(expect.arrayContaining(["issue.updated", "task_routing.applied"]));
+    expect(wakeup).toHaveBeenCalledWith(kaito.id, expect.objectContaining({ source: "assignment", reason: "issue_assigned" }));
+    expect(await routing.routedBefore(company.id, task.id)).toBe(true);
+  });
+
+  it("does not overwrite an assignment made meanwhile", async () => {
+    const { company, kaito, paused, issue } = await seed();
+    const task = await issue({ assigneeAgentId: paused.id });
+    const { port: routing, wakeup } = port();
+    expect(await routing.apply(company.id, task.id, { assigneeAgentId: kaito.id }, { action: "task_routing.applied", comment: null, details: {} })).toBe(false);
+    expect(wakeup).not.toHaveBeenCalled();
+  });
+
+  it("remembers the agent that gave a task back", async () => {
+    const { company, kaito, issue } = await seed();
+    const task = await issue();
+    await db.insert(activityLog).values({
+      companyId: company.id,
+      actorType: "agent",
+      actorId: kaito.id,
+      action: "issue.updated",
+      entityType: "issue",
+      entityId: task.id,
+      details: { assigneeAgentId: null, _previous: { assigneeAgentId: kaito.id } },
+    });
+    expect(await port().port.lastUnassignedAgentId(company.id, task.id)).toBe(kaito.id);
+  });
+
+  it("posts a routing card once and reads it back", async () => {
+    const { company, issue } = await seed();
+    const task = await issue();
+    const { port: routing } = port();
+    const card = {
+      idempotencyKey: `task-routing:${task.id}:inv1`,
+      title: "Who should take this task?",
+      payload: {
+        version: 1,
+        questions: [{ id: "assignee", prompt: "Pick the agent.", selectionMode: "single", required: true, options: [{ id: "a", label: "A" }, { id: "b", label: "B" }] }],
+      },
+    };
+    const id = await routing.postCard(company.id, task.id, card);
+    expect(id).toBeTruthy();
+    expect(await routing.postCard(company.id, task.id, card)).toBe(id);
+    expect(await routing.pendingCard(company.id, task.id)).toBe(true);
+    expect(await routing.eligibleTaskIds(company.id, 10)).toEqual([]);
+    expect(await routing.card(company.id, id!)).toEqual({ issueId: task.id, idempotencyKey: card.idempotencyKey, answers: [] });
+    const created = await db
+      .select()
+      .from(activityLog)
+      .where(and(eq(activityLog.entityId, task.id), eq(activityLog.action, "issue.thread_interaction_created")));
+    expect(created).toHaveLength(1);
+  });
+});

@@ -1,0 +1,376 @@
+// @ts-check
+/**
+ * The routing loop of the `task-routing` plugin: reacts to task events,
+ * sweeps for missed tasks, asks the decider and applies the answers through
+ * the server's task routing port (`server/src/microvac/task-routing/port.ts`).
+ */
+import {
+  adapterConfigFor,
+  allowlistKey,
+  buildRequest,
+  candidatesFor,
+  isConfident,
+  KEEP_MODEL,
+  NO_PROJECT,
+  normalizeSettings,
+  percent,
+  questionsFor,
+  readChoice,
+  routedComment,
+} from "./routing.js";
+
+/**
+ * @typedef {import("./routing.js").Task} Task
+ * @typedef {import("./routing.js").Agent} Agent
+ * @typedef {import("./routing.js").Project} Project
+ * @typedef {import("./routing.js").CompanySettings} CompanySettings
+ * @typedef {import("./routing.js").AllowlistEntry} AllowlistEntry
+ * @typedef {{ assigneeAgentId?: string, projectId?: string, adapterConfig?: Record<string, unknown> }} RoutingPatch
+ * @typedef {{ action: string, comment: string | null, details: Record<string, unknown> }} RoutingTrace
+ * @typedef {{ questionId: string, optionIds: string[] }} CardAnswer
+ * @typedef {{
+ *   status: "succeeded", invocationId: string, answers: Record<string, import("./routing.js").Answer>,
+ * } | { status: "unavailable", reason: string } | { status: "failed", invocationId: string, errorCode: string }} DecisionResult
+ * @typedef {{
+ *   companies(): Promise<string[]>,
+ *   settings(companyId: string): Promise<unknown>,
+ *   task(companyId: string, issueId: string): Promise<Task | null>,
+ *   eligibleTaskIds(companyId: string, limit: number): Promise<string[]>,
+ *   ancestorProjectId(companyId: string, issueId: string): Promise<string | null>,
+ *   lastUnassignedAgentId(companyId: string, issueId: string): Promise<string | null>,
+ *   routedBefore(companyId: string, issueId: string): Promise<boolean>,
+ *   pendingCard(companyId: string, issueId: string): Promise<boolean>,
+ *   agents(companyId: string): Promise<Agent[]>,
+ *   projects(companyId: string): Promise<Project[]>,
+ *   decide(companyId: string, issueId: string, request: unknown): Promise<DecisionResult>,
+ *   apply(companyId: string, issueId: string, patch: RoutingPatch, trace: RoutingTrace): Promise<boolean>,
+ *   postCard(companyId: string, issueId: string, card: { idempotencyKey: string, title: string, payload: unknown }): Promise<string | null>,
+ *   card(companyId: string, interactionId: string): Promise<{ issueId: string, idempotencyKey: string | null, answers: CardAnswer[] } | null>,
+ *   hesitation(companyId: string, issueId: string, interactionId: string): Promise<Record<string, unknown> | null>,
+ *   log(companyId: string, issueId: string, action: string, details: Record<string, unknown>): Promise<void>,
+ * }} TaskRoutingPort
+ * @typedef {"applied" | "hesitated" | "failed" | "unavailable" | "skipped"} Outcome
+ */
+
+export const CARD_KEY_PREFIX = "task-routing:";
+const SWEEP_BATCH = 25;
+const CARD_OPTIONS = 3;
+/** Activity actions this plugin writes. */
+export const ACTIONS = Object.freeze({
+  applied: "task_routing.applied",
+  hesitated: "task_routing.hesitated",
+  failed: "task_routing.failed",
+});
+
+/** Task fields whose change can make a task (in)eligible. */
+const ROUTING_FIELDS = ["status", "assigneeAgentId", "assigneeUserId"];
+
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export class TaskRouter {
+  /**
+   * @param {TaskRoutingPort} port
+   * @param {{ debounceMs?: number, logger?: { warn(data: unknown, message?: string): void } }} [options]
+   */
+  constructor(port, options = {}) {
+    this.port = port;
+    this.debounceMs = options.debounceMs ?? 1500;
+    this.logger = options.logger ?? console;
+    /** @type {Set<string>} */
+    this.inFlight = new Set();
+    /** @type {Map<string, ReturnType<typeof setTimeout>>} */
+    this.timers = new Map();
+    this.stopped = false;
+    /** @type {Promise<unknown> | null} */
+    this.sweeping = null;
+  }
+
+  stop() {
+    this.stopped = true;
+    for (const timer of this.timers.values()) clearTimeout(timer);
+    this.timers.clear();
+  }
+
+  /**
+   * A company live event. Task creations and status / assignee changes
+   * schedule a routing; an answered task routing card applies its choice.
+   * @param {{ companyId: string, type: string, payload: Record<string, unknown> }} event
+   */
+  handleEvent(event) {
+    if (this.stopped || event.type !== "activity.logged") return;
+    const payload = event.payload;
+    if (payload.entityType !== "issue" || typeof payload.entityId !== "string") return;
+    const details = isRecord(payload.details) ? payload.details : {};
+    if (payload.action === "issue.created") {
+      this.schedule(event.companyId, payload.entityId);
+    } else if (payload.action === "issue.updated") {
+      if (ROUTING_FIELDS.some((field) => field in details)) this.schedule(event.companyId, payload.entityId);
+    } else if (payload.action === "issue.thread_interaction_answered" && typeof details.interactionId === "string") {
+      void this.guard(this.answer(event.companyId, details.interactionId));
+    }
+  }
+
+  /** @param {string} companyId @param {string} issueId */
+  schedule(companyId, issueId) {
+    const existing = this.timers.get(issueId);
+    if (existing) clearTimeout(existing);
+    const timer = setTimeout(() => {
+      this.timers.delete(issueId);
+      void this.guard(this.route(companyId, issueId));
+    }, this.debounceMs);
+    /** @type {{ unref?: () => void }} */ (/** @type {unknown} */ (timer)).unref?.();
+    this.timers.set(issueId, timer);
+  }
+
+  /** @template T @param {Promise<T>} work */
+  async guard(work) {
+    try {
+      return await work;
+    } catch (error) {
+      this.logger.warn({ err: error }, "task routing failed");
+      return undefined;
+    }
+  }
+
+  /** Routes the eligible tasks of every enabled company, a batch per company. */
+  sweep() {
+    if (this.sweeping) return this.sweeping;
+    this.sweeping = (async () => {
+      try {
+        for (const companyId of await this.port.companies()) {
+          if (this.stopped) return;
+          const settings = normalizeSettings(await this.port.settings(companyId));
+          if (!settings.enabled) continue;
+          for (const issueId of await this.port.eligibleTaskIds(companyId, SWEEP_BATCH)) {
+            if (this.stopped) return;
+            const outcome = await this.guard(this.route(companyId, issueId));
+            // The decision model is off for this company: the next sweep retries.
+            if (outcome === "unavailable") break;
+          }
+        }
+      } finally {
+        this.sweeping = null;
+      }
+    })();
+    return this.sweeping;
+  }
+
+  /**
+   * Routes one task: inherits a project, asks the decider, applies its answers
+   * in one update or follows the hesitation policy.
+   * @param {string} companyId
+   * @param {string} issueId
+   * @returns {Promise<Outcome>}
+   */
+  async route(companyId, issueId) {
+    if (this.inFlight.has(issueId)) return "skipped";
+    this.inFlight.add(issueId);
+    try {
+      return await this.routeOnce(companyId, issueId);
+    } finally {
+      this.inFlight.delete(issueId);
+    }
+  }
+
+  /** @param {string} companyId @param {string} issueId @returns {Promise<Outcome>} */
+  async routeOnce(companyId, issueId) {
+    const settings = normalizeSettings(await this.port.settings(companyId));
+    if (!settings.enabled) return "skipped";
+    let task = await this.port.task(companyId, issueId);
+    if (!task || task.status !== "todo") return "skipped";
+
+    if (settings.projectRouting && task.parentId && !task.projectId && !task.hidden) {
+      const inherited = await this.port.ancestorProjectId(companyId, issueId);
+      if (inherited) {
+        await this.port.apply(companyId, issueId, { projectId: inherited }, {
+          action: ACTIONS.applied,
+          comment: null,
+          details: { projectId: inherited, source: "ancestor" },
+        });
+        task = await this.port.task(companyId, issueId);
+        if (!task) return "skipped";
+      }
+    }
+
+    const assigned = Boolean(task.assigneeAgentId || task.assigneeUserId);
+    const alreadyTriedProject = assigned ? await this.port.routedBefore(companyId, issueId) : false;
+    const questions = questionsFor(task, { settings, alreadyTriedProject });
+    if (!questions) return "skipped";
+    if (questions.assignee && (await this.port.pendingCard(companyId, issueId))) return "skipped";
+
+    const agents = questions.assignee ? await this.port.agents(companyId) : [];
+    const removed = questions.assignee ? await this.port.lastUnassignedAgentId(companyId, issueId) : null;
+    const candidates = candidatesFor(agents, removed ? [removed] : []);
+    if (questions.assignee && candidates.length === 0) {
+      await this.port.log(companyId, issueId, ACTIONS.failed, { reason: "no_candidates" });
+      return "failed";
+    }
+    const projects = questions.project ? await this.port.projects(companyId) : [];
+    if (questions.project && projects.length === 0) questions.project = false;
+    // A single candidate needs no decision (a choice needs two options).
+    const sole = questions.assignee && candidates.length === 1 ? candidates[0] : null;
+    const routingAssignee = questions.assignee;
+    const asked = { ...questions, assignee: questions.assignee && !sole };
+    if (!routingAssignee && !asked.project) return "skipped";
+
+    const request = buildRequest({ task, questions: asked, candidates, projects, allowlist: settings.allowlist });
+    /** @type {DecisionResult} */
+    let result = { status: "succeeded", invocationId: "", answers: {} };
+    if (Object.keys(request.questions).length > 0) {
+      result = await this.port.decide(companyId, issueId, request);
+      if (result.status === "unavailable") return "unavailable";
+      if (result.status === "failed") {
+        await this.port.log(companyId, issueId, ACTIONS.failed, { reason: result.errorCode, invocationId: result.invocationId });
+        return "failed";
+      }
+    }
+    const answers = result.answers;
+
+    const assignee = sole
+      ? { choice: sole.id, top: 1, ranked: [{ key: sole.id, probability: 1 }] }
+      : asked.assignee
+        ? readChoice(answers.assignee, Object.keys(request.questions.assignee?.criteria ?? {}))
+        : null;
+    const project = asked.project ? readChoice(answers.project, Object.keys(request.questions.project?.criteria ?? {})) : null;
+    const runSettings = asked.runSettings
+      ? readChoice(answers.runSettings, Object.keys(request.questions.runSettings?.criteria ?? {}))
+      : null;
+    if ((routingAssignee && !assignee) || (asked.project && !project) || (asked.runSettings && !runSettings)) {
+      await this.port.log(companyId, issueId, ACTIONS.failed, { reason: "invalid_answer", invocationId: result.invocationId });
+      return "failed";
+    }
+
+    /** @type {RoutingPatch} */
+    const patch = {};
+    /** @type {Record<string, unknown>} */
+    const details = result.invocationId ? { invocationId: result.invocationId } : {};
+    let projectName = null;
+    if (project && project.choice !== NO_PROJECT && isConfident(project, settings)) {
+      patch.projectId = project.choice;
+      projectName = projects.find((entry) => entry.id === project.choice)?.name ?? null;
+      details.projectId = project.choice;
+      details.projectProbability = project.top;
+    }
+    /** @type {AllowlistEntry | null} */
+    let entry = null;
+    if (runSettings && runSettings.choice !== KEEP_MODEL && isConfident(runSettings, settings)) {
+      entry = settings.allowlist.find((candidate) => allowlistKey(candidate) === runSettings.choice) ?? null;
+      if (entry) {
+        patch.adapterConfig = adapterConfigFor(entry);
+        details.runSettings = { model: entry.model, effort: entry.effort };
+      }
+    }
+
+    if (!assignee) {
+      // Project-only question on an assigned root task.
+      if (!patch.projectId) {
+        await this.port.log(companyId, issueId, ACTIONS.hesitated, { ...details, question: "project" });
+        return "hesitated";
+      }
+      const applied = await this.port.apply(companyId, issueId, patch, {
+        action: ACTIONS.applied,
+        comment: routedComment({ project: projectName }),
+        details,
+      });
+      return applied ? "applied" : "skipped";
+    }
+
+    const nameOf = (/** @type {string} */ id) => agents.find((agent) => agent.id === id)?.name ?? id;
+    const next = assignee.ranked.find((option) => option.key !== assignee.choice);
+    details.agentProbability = assignee.top;
+    if (isConfident(assignee, settings)) {
+      const applied = await this.port.apply(companyId, issueId, { ...patch, assigneeAgentId: assignee.choice }, {
+        action: ACTIONS.applied,
+        comment: routedComment({
+          agent: { name: nameOf(assignee.choice), probability: assignee.top },
+          next: next && next.probability > 0 ? { name: nameOf(next.key), probability: next.probability } : null,
+          project: projectName,
+          runSettings: entry,
+        }),
+        details: { ...details, agentId: assignee.choice },
+      });
+      return applied ? "applied" : "skipped";
+    }
+
+    const ranking = assignee.ranked.map((option) => ({ agentId: option.key, probability: option.probability }));
+    const fallback =
+      settings.hesitation === "fallback-agent" && settings.fallbackAgentId
+        ? candidatesFor(agents, []).find((agent) => agent.id === settings.fallbackAgentId) ?? null
+        : null;
+    if (fallback) {
+      const applied = await this.port.apply(companyId, issueId, { ...patch, assigneeAgentId: fallback.id }, {
+        action: ACTIONS.hesitated,
+        comment: routedComment({ agent: { name: fallback.name, probability: assignee.top }, fallback: true, project: projectName, runSettings: entry }),
+        details: { ...details, policy: "fallback-agent", agentId: fallback.id, ranking: ranking.slice(0, CARD_OPTIONS) },
+      });
+      return applied ? "applied" : "skipped";
+    }
+
+    const top = assignee.ranked.slice(0, CARD_OPTIONS);
+    const interactionId = await this.port.postCard(companyId, issueId, {
+      idempotencyKey: `${CARD_KEY_PREFIX}${issueId}:${result.invocationId}`,
+      title: "Who should take this task?",
+      payload: {
+        version: 1,
+        title: "Who should take this task?",
+        submitLabel: "Assign",
+        questions: [
+          {
+            id: "assignee",
+            prompt: "Task routing is not confident enough to assign this task. Pick the agent.",
+            selectionMode: "single",
+            required: true,
+            options: top.map((option) => {
+              const agent = agents.find((candidate) => candidate.id === option.key);
+              return {
+                id: option.key,
+                label: `${agent?.name ?? option.key} (${percent(option.probability)})`,
+                ...(agent?.title ? { description: agent.title } : {}),
+              };
+            }),
+          },
+        ],
+      },
+    });
+    await this.port.log(companyId, issueId, ACTIONS.hesitated, {
+      ...details,
+      policy: "decision-card",
+      interactionId,
+      ranking: ranking.slice(0, CARD_OPTIONS),
+      ...(patch.adapterConfig ? { adapterConfig: patch.adapterConfig } : {}),
+    });
+    return "hesitated";
+  }
+
+  /**
+   * An answered task routing card: assigns the chosen agent, with the
+   * project and run settings decided at hesitation time, in one update.
+   * @param {string} companyId
+   * @param {string} interactionId
+   * @returns {Promise<Outcome>}
+   */
+  async answer(companyId, interactionId) {
+    const card = await this.port.card(companyId, interactionId);
+    if (!card || !card.idempotencyKey?.startsWith(CARD_KEY_PREFIX)) return "skipped";
+    const agentId = card.answers.find((answer) => answer.questionId === "assignee")?.optionIds[0];
+    if (!agentId) return "skipped";
+    const task = await this.port.task(companyId, card.issueId);
+    if (!task || task.assigneeAgentId || task.assigneeUserId) return "skipped";
+    const agent = (await this.port.agents(companyId)).find((candidate) => candidate.id === agentId);
+    if (!agent) return "skipped";
+    const hesitation = (await this.port.hesitation(companyId, card.issueId, interactionId)) ?? {};
+    /** @type {RoutingPatch} */
+    const patch = { assigneeAgentId: agent.id };
+    if (typeof hesitation.projectId === "string" && !task.projectId) patch.projectId = hesitation.projectId;
+    if (isRecord(hesitation.adapterConfig)) patch.adapterConfig = hesitation.adapterConfig;
+    const applied = await this.port.apply(companyId, card.issueId, patch, {
+      action: ACTIONS.applied,
+      comment: `Routed to ${agent.name} (chosen on the decision card)`,
+      details: { source: "decision-card", interactionId, agentId: agent.id, ...(patch.projectId ? { projectId: patch.projectId } : {}) },
+    });
+    return applied ? "applied" : "skipped";
+  }
+}
