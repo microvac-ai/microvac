@@ -43,11 +43,35 @@ var DECISION_REASON = "awaiting_human_answer";
 function groupRank(task) {
   return task.blockReason ? task.blockReason.priority : Number.POSITIVE_INFINITY;
 }
+var EXCLUDED_STATUS = "backlog";
+function blockStatus(task) {
+  const reason = task.blockReason;
+  if (reason?.id === "agent_failed") return "stuck";
+  if (reason?.id === "blocked_by_child") {
+    const leaf = reason.detail?.reasonId;
+    if (leaf === "agent_failed") return "stuck";
+    if (leaf === "awaiting_human_answer") return "waiting";
+  }
+  if (task.blockerAttention) return task.blockerAttention.state === "covered" ? "waiting" : "stuck";
+  return "stuck";
+}
+function waitingOnText(task) {
+  const reason = task.blockReason;
+  const where = reason?.detail?.identifier ?? reason?.detail?.title;
+  if (where) return `waiting on ${where}`;
+  const terminal = task.blockerAttention?.terminalBlocker;
+  if (terminal) return `waiting on ${terminal.identifier ?? terminal.title ?? "another task"}`;
+  return null;
+}
+function countStuckTasks(groups) {
+  return groups.reduce((sum, group) => sum + group.tasks.filter((task) => blockStatus(task) === "stuck").length, 0);
+}
 function groupBlockedTasks(lists, label) {
   const tasks3 = /* @__PURE__ */ new Map();
   for (const list of lists) for (const task of list ?? []) if (!tasks3.has(task.id) || task.blockReason) tasks3.set(task.id, task);
   const groups = /* @__PURE__ */ new Map();
   for (const task of tasks3.values()) {
+    if (task.status === EXCLUDED_STATUS) continue;
     if (!task.blockReason && task.status !== "blocked") continue;
     if (task.blockReason?.id === DECISION_REASON) continue;
     const id = task.blockReason?.id ?? STATUS_BLOCKED_GROUP;
@@ -61,7 +85,10 @@ function groupBlockedTasks(lists, label) {
   }
   return [...groups.values()].sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label)).map(({ rank: _rank, ...group }) => ({
     ...group,
-    tasks: group.tasks.sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt) || a.id.localeCompare(b.id))
+    tasks: group.tasks.sort((a, b) => {
+      const statusOrder = (blockStatus(a) === "stuck" ? 0 : 1) - (blockStatus(b) === "stuck" ? 0 : 1);
+      return statusOrder || Date.parse(a.updatedAt) - Date.parse(b.updatedAt) || a.id.localeCompare(b.id);
+    })
   }));
 }
 function blockedDetail(task) {
@@ -105,6 +132,7 @@ function useBlockedTasks(companyId) {
   return {
     groups,
     total: groups.reduce((sum, group) => sum + group.tasks.length, 0),
+    stuckTotal: countStuckTasks(groups),
     isLoading: Boolean(companyId) && query.isPending,
     error: query.error instanceof Error ? query.error : query.error ? new Error(String(query.error)) : null,
     refetch: () => void query.refetch()
@@ -112,7 +140,7 @@ function useBlockedTasks(companyId) {
 }
 function useBlockedCount({ companyId }) {
   const state = useBlockedTasks(companyId);
-  return state.isLoading || state.error ? void 0 : state.total;
+  return state.isLoading || state.error ? void 0 : state.stuckTotal;
 }
 
 // src/page.tsx
@@ -206,9 +234,15 @@ function BlockedList({ companyId, reportAgentId }) {
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-baseline gap-2", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { className: "text-xl font-bold", children: "Blocked" }),
       !state.isLoading && !state.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "text-sm text-muted-foreground", "data-testid": "blocked-total", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { "data-testid": "blocked-stuck-total", children: [
+          state.stuckTotal,
+          " stuck"
+        ] }),
+        ", ",
         state.total,
         " ",
-        state.total === 1 ? "task" : "tasks"
+        state.total === 1 ? "task" : "tasks",
+        " total"
       ] }) : null
     ] }),
     state.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm", children: [
@@ -240,45 +274,66 @@ function TaskRow({
   busy,
   actions
 }) {
-  const detail = blockedDetail(task);
+  const status = blockStatus(task);
+  const stuck = status === "stuck";
+  const detail = stuck ? blockedDetail(task) : waitingOnText(task) ?? blockedDetail(task);
   const disabled = Boolean(busy);
   const { RotateCcw, LockOpen, MessageSquareWarning } = import_ui2.icons;
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { className: "rounded-lg border bg-card p-3", "data-blocked-task": task.id, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-baseline gap-x-2 gap-y-1", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Link, { to: `/issues/${task.identifier ?? task.id}`, className: "min-w-0 break-words font-medium hover:underline", children: [
-        task.identifier ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "mr-1.5 font-mono text-xs text-muted-foreground", children: task.identifier }) : null,
-        task.title
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-xs text-muted-foreground", children: (0, import_ui2.relativeTime)(task.updatedAt) })
-    ] }),
-    detail ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "mt-1 text-sm text-muted-foreground", children: detail }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "mt-2 flex flex-wrap items-center gap-2", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.retry(task), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "size-3.5" }),
-        busy === "retry" ? "Retrying\u2026" : "Retry run"
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.unblock(task), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LockOpen, { className: "size-3.5" }),
-        busy === "unblock" ? "Unblocking\u2026" : "Unblock"
-      ] }),
-      actions.report ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.report(task), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquareWarning, { className: "size-3.5" }),
-        busy === "report" ? "Reporting\u2026" : "Report to agent"
-      ] }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "flex items-center gap-1 text-xs text-muted-foreground", "aria-label": "Reassign", children: [
-        "Reassign",
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-          import_ui2.AssigneePicker,
-          {
-            companyId,
-            disabled,
-            value: { assigneeAgentId: task.assigneeAgentId, assigneeUserId: task.assigneeUserId },
-            onChange: (next) => void actions.reassign(task, next)
-          }
-        )
-      ] })
-    ] })
-  ] });
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+    "li",
+    {
+      className: (0, import_ui2.cn)(
+        "rounded-lg border-l-4 border bg-card p-3",
+        stuck ? "border-l-destructive" : "border-l-blue-500 dark:border-l-blue-400"
+      ),
+      "data-blocked-task": task.id,
+      "data-block-status": status,
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-baseline gap-x-2 gap-y-1", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Link, { to: `/issues/${task.identifier ?? task.id}`, className: "min-w-0 break-words font-medium hover:underline", children: [
+            task.identifier ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "mr-1.5 font-mono text-xs text-muted-foreground", children: task.identifier }) : null,
+            task.title
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            import_ui2.Badge,
+            {
+              variant: stuck ? "destructive" : "secondary",
+              className: stuck ? void 0 : "text-blue-700 dark:text-blue-300",
+              children: stuck ? "Stuck" : "Waiting"
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-xs text-muted-foreground", children: (0, import_ui2.relativeTime)(task.updatedAt) })
+        ] }),
+        detail ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "mt-1 text-sm text-muted-foreground", children: detail }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "mt-2 flex flex-wrap items-center gap-2", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.retry(task), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "size-3.5" }),
+            busy === "retry" ? "Retrying\u2026" : "Retry run"
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.unblock(task), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LockOpen, { className: "size-3.5" }),
+            busy === "unblock" ? "Unblocking\u2026" : "Unblock"
+          ] }),
+          actions.report ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.report(task), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquareWarning, { className: "size-3.5" }),
+            busy === "report" ? "Reporting\u2026" : "Report to agent"
+          ] }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "flex items-center gap-1 text-xs text-muted-foreground", "aria-label": "Reassign", children: [
+            "Reassign",
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              import_ui2.AssigneePicker,
+              {
+                companyId,
+                disabled,
+                value: { assigneeAgentId: task.assigneeAgentId, assigneeUserId: task.assigneeUserId },
+                onChange: (next) => void actions.reassign(task, next)
+              }
+            )
+          ] })
+        ] })
+      ]
+    }
+  );
 }
 
 // src/client.tsx

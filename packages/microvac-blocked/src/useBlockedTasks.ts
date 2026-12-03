@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { blockReasons, tasks, useQuery } from "@microvac/ui";
-import { groupBlockedTasks, type BlockedGroup } from "./model.js";
+import { countStuckTasks, groupBlockedTasks, type BlockedGroup } from "./model.js";
 
 /** The list refreshes on its own every minute and when the tab regains focus. */
 const REFRESH_MS = 60_000;
@@ -12,7 +12,10 @@ export function blockedTasksQueryKey(companyId: string) {
 
 export interface BlockedTasksState {
   groups: BlockedGroup[];
+  /** Every task listed on the page: stuck and waiting tasks both. */
   total: number;
+  /** Stuck tasks only: what the sidebar pastille counts. */
+  stuckTotal: number;
   isLoading: boolean;
   error: Error | null;
   refetch: () => void;
@@ -38,14 +41,20 @@ export function useBlockedTasks(companyId: string | null): BlockedTasksState {
   return {
     groups,
     total: groups.reduce((sum, group) => sum + group.tasks.length, 0),
+    stuckTotal: countStuckTasks(groups),
     isLoading: Boolean(companyId) && query.isPending,
     error: query.error instanceof Error ? query.error : query.error ? new Error(String(query.error)) : null,
     refetch: () => void query.refetch(),
   };
 }
 
-/** Navigation count of the Blocked page; `undefined` until loaded. */
+/**
+ * Navigation count of the Blocked page; `undefined` until loaded. Counts
+ * stuck tasks only — a task merely waiting on active work is not an alarm
+ * (`docs/microvac/decisions.md`); the badge disappears rather than turning
+ * neutral when only waiting tasks remain (`SidebarNavItem` hides a 0 badge).
+ */
 export function useBlockedCount({ companyId }: { companyId: string | null }): number | undefined {
   const state = useBlockedTasks(companyId);
-  return state.isLoading || state.error ? undefined : state.total;
+  return state.isLoading || state.error ? undefined : state.stuckTotal;
 }
