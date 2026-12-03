@@ -1,3 +1,12 @@
+# [0.1.0-rc.21](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.20...microvac-v0.1.0-rc.21) (2026-12-03)
+
+
+### Features
+
+* **microvac:** add the openui-cards plugin (card library, validation, renderer) ([b36f03f](https://github.com/microvac-ai/microvac/commit/b36f03f82e7e26930f3971a3979d4960b338bcb9))
+* **skills:** generate the openui-cards skill from the card library ([f17010a](https://github.com/microvac-ai/microvac/commit/f17010ac9da0ba1244f72c10d4fa59cc7f2a6b27))
+* **ui:** expose form, tab and fold components in Microvac UI 1.4.0 ([c302081](https://github.com/microvac-ai/microvac/commit/c302081afceb927d8a765634dea8099daf673e77))
+
 # [0.1.0-rc.20](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.19...microvac-v0.1.0-rc.20) (2026-12-03)
 
 
