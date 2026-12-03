@@ -1,3 +1,17 @@
+# [0.1.0-rc.30](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.29...microvac-v0.1.0-rc.30) (2026-12-03)
+
+
+### Bug Fixes
+
+* **microvac:** keep an idle server quiet with task routing ([fabe7d6](https://github.com/microvac-ai/microvac/commit/fabe7d61aaf1a98946e0df8b2928fd7e387c4da0))
+* **microvac:** type the task routing port for declaration emit ([bf1065d](https://github.com/microvac-ai/microvac/commit/bf1065d96d2be15607e63fef56ed5f944edad7fb))
+
+
+### Features
+
+* **microvac:** task routing plugin ([1a6eae7](https://github.com/microvac-ai/microvac/commit/1a6eae76f9c8fe949eb81da2b3b5913d4d3218cd))
+* **settings:** catégories Apparence et Mise à jour (MON-1158) ([#60](https://github.com/microvac-ai/microvac/issues/60)) ([afc1615](https://github.com/microvac-ai/microvac/commit/afc16158a0b8b33d59aa4510d515e20537ce6bdc))
+
 # [0.1.0-rc.29](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.28...microvac-v0.1.0-rc.29) (2026-12-03)
 
 
