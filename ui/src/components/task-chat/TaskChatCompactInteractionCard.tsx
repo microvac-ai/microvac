@@ -350,14 +350,19 @@ function CompactTarget({
       // Plan reviews keep their header chip; their plan preview opens the plan.
       : target.type === "issue_document" && target.key !== "plan" && (target.issueId ?? interaction.issueId) === interaction.issueId
         ? `#document-${encodeURIComponent(target.key)}`
-        : null;
+        // A document belonging to a different issue has no in-page anchor here;
+        // link to that issue's document instead of silently falling back to an
+        // unclickable chip (MON-1142).
+        : target.type === "issue_document" && target.key !== "plan" && target.issueId
+          ? `/issues/${target.issueId}#document-${encodeURIComponent(target.key)}`
+          : null;
   if (href) {
     return (
       <a
         href={href}
         target={target.type === "issue_attachment" ? "_blank" : undefined}
         rel={target.type === "issue_attachment" ? "noreferrer" : undefined}
-        className="inline-flex rounded-sm border border-border px-2 py-0.5 font-mono text-xs text-foreground hover:bg-muted/60"
+        className="inline-flex rounded-sm border border-border px-2 py-0.5 font-mono text-xs text-foreground transition-colors hover:border-sky-500/70 hover:bg-sky-500/10 hover:text-sky-700 hover:underline dark:hover:text-sky-300"
       >
         {label}
       </a>
@@ -1154,8 +1159,9 @@ function ConfirmationCard({
             <Button
               type="button"
               size="sm"
-              variant="ghost"
+              variant="outline"
               disabled={working !== null || !onRejectInteraction}
+              className="border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
               onClick={() =>
                 collectsRejectReason
                   ? setRejecting(true)
@@ -1167,6 +1173,7 @@ function ConfirmationCard({
             <Button
               type="button"
               size="sm"
+              variant="success"
               disabled={working !== null || preparingApproval || !onAcceptInteraction}
               onClick={() => void resolve("accept")}
             >
@@ -1394,8 +1401,9 @@ function CheckboxConfirmationCard({
             <Button
               type="button"
               size="sm"
-              variant="ghost"
+              variant="outline"
               disabled={working !== null || !onRejectInteraction}
+              className="border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
               onClick={() =>
                 collectsRejectReason
                   ? setRejecting(true)
@@ -1407,6 +1415,7 @@ function CheckboxConfirmationCard({
             <Button
               type="button"
               size="sm"
+              variant="success"
               disabled={working !== null || preparingApproval || !validCount || !onAcceptInteraction}
               onClick={() => void resolve("accept")}
             >
@@ -1652,7 +1661,7 @@ function SuggestedTasksCard({
           </>
         ) : (
           <>
-            {coordinator ? <Button type="button" size="sm" variant="ghost" disabled={working !== null || !onRejectInteraction}
+            {coordinator ? <Button type="button" size="sm" variant="outline" className="border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={working !== null || !onRejectInteraction}
               onClick={() => { setReason(""); void resolve("reject", ""); }}>Reject</Button> : null}
             <Button
               type="button"
@@ -1666,6 +1675,7 @@ function SuggestedTasksCard({
             <Button
               type="button"
               size="sm"
+              variant="success"
               disabled={
                 working !== null || selected.size === 0 || !onAcceptInteraction
               }

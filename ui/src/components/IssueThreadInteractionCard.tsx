@@ -2543,7 +2543,7 @@ function ConfirmationActionRow({
   approveLabel,
   reviseLabel = CONFIRMATION_REVISE_LABEL,
   rejectLabel,
-  approveVariant = "default",
+  approveVariant = "success",
   primaryActionOnRight = false,
   allowRevise,
   rejectRequiresReason,
@@ -2633,7 +2633,7 @@ function ConfirmationActionRow({
   const approveButton = (
     <Button
       size="sm"
-      variant={revising ? "outline" : compact && approveVariant === "cta" ? "default" : approveVariant}
+      variant={revising ? "outline" : compact && approveVariant === "cta" ? "success" : approveVariant}
       className={stackActionsOnMobile && !compact ? "col-span-2 w-full sm:col-auto sm:w-auto" : undefined}
       disabled={!canApprove || working !== null || approveDisabled || preparingApproval}
       onClick={onApprove}
@@ -2665,8 +2665,11 @@ function ConfirmationActionRow({
   const rejectButton = !rejectRequiresReason && showReject ? (
     <Button
       size="sm"
-      variant="ghost"
-      className={stackActionsOnMobile && !compact ? "w-full sm:w-auto" : undefined}
+      variant="outline"
+      className={cn(
+        "border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive",
+        stackActionsOnMobile && !compact ? "w-full sm:w-auto" : undefined,
+      )}
       disabled={!canReject || working !== null}
       onClick={() => onReject(undefined)}
     >
