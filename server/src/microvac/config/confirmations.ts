@@ -24,11 +24,11 @@ export const CONFIRMATION_TTL_MS = 24 * 60 * 60 * 1000;
 /** Resolved confirmations kept for the history. */
 export const MAX_CONFIRMATIONS = 500;
 
-/** Where the card goes. */
+/** Where the card goes: an issue interaction, or none for an MCP elicitation card. */
 export interface ConfirmationCardPlace {
   companyId: string;
-  issueId: string;
-  interactionId: string;
+  issueId: string | null;
+  interactionId: string | null;
 }
 
 export type ConfirmationAnswer =
@@ -36,7 +36,7 @@ export type ConfirmationAnswer =
   | { status: "accepted"; userId: string }
   | { status: "rejected"; userId: string | null; reason: string };
 
-/** Asks a human and reads the answer back (the Microvac card on an issue; MCP elicitation later). */
+/** Asks a human and reads the answer back (the Microvac card on an issue, or an MCP elicitation card). */
 export interface ConfirmationCard {
   /** Shows the card; throws an HttpError when the caller has nowhere to be asked. */
   ask(confirmation: MicrovacConfigConfirmation, key: MicrovacConfigKey): Promise<ConfirmationCardPlace>;

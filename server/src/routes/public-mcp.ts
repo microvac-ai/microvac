@@ -11,6 +11,7 @@ import type { PublicMcpToolExtension } from "../services/public-mcp/dot-runner.j
 import { McpEventError } from "../services/public-mcp/event-webhooks.js";
 import { DOT_RUNNER_MCP_PATH, DOT_RUNNER_MCP_SCOPES, mcpConsentSchema, mcpInvitation, mcpSetupUrl } from "@paperclipai/shared";
 import { renderMcpSetup, mcpSetupMarkdown } from "../services/public-mcp/setup.js";
+import { applyHook } from "../microvac/kernel/hooks.js";
 import { McpOAuthError, type PublicMcpOAuth } from "../services/public-mcp/oauth.js";
 import { McpApiError, McpCapabilityError, publicMcpCapabilities, type createPublicMcpExecutor } from "../services/public-mcp/capabilities.js";
 
@@ -172,6 +173,7 @@ export function publicMcpIngressRoutes(oauth: PublicMcpOAuth, execute: ReturnTyp
       }
       return;
     }
+    if (await applyHook("public-mcp/session", false, { req, res, principal: principal!, agentConnection, listTools, callTool })) return;
     const server = new Server({ name: "paperclip", version: "0.1.0" }, { capabilities: { tools: {} } });
     server.setRequestHandler(ListToolsRequestSchema, listTools);
     server.setRequestHandler(CallToolRequestSchema, callTool);

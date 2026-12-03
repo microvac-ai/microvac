@@ -102,6 +102,38 @@ export function confirmationText(confirmation: MicrovacConfigConfirmation, key: 
   };
 }
 
+/** Shows the card of `confirmation` on an issue. */
+export async function askOnIssue(
+  db: Db,
+  confirmation: MicrovacConfigConfirmation,
+  key: MicrovacConfigKey,
+  place: { companyId: string; issueId: string },
+  continuationPolicy: "wake_assignee" | "none" = "wake_assignee",
+): Promise<ConfirmationCardPlace> {
+  const text = confirmationText(confirmation, key);
+  const interaction = await issueThreadInteractionService(db).create(
+    { id: place.issueId, companyId: place.companyId },
+    {
+      kind: "request_confirmation",
+      idempotencyKey: `microvac-config:${confirmation.id}`,
+      resolverPolicy: "human_only",
+      continuationPolicy,
+      title: text.title,
+      payload: {
+        version: 1,
+        prompt: text.prompt,
+        acceptLabel: "Apply",
+        rejectLabel: "Refuse",
+        allowDeclineReason: true,
+        detailsMarkdown: text.detailsMarkdown,
+        supersedeOnUserComment: false,
+      },
+    },
+    { systemId: CONFIRMATION_CARD_SYSTEM_ID },
+  );
+  return { companyId: place.companyId, issueId: place.issueId, interactionId: interaction.id };
+}
+
 export function issueConfirmationCard(db: Db, source: RunSource = databaseRunSource(db)): ConfirmationCard {
   return {
     async ask(confirmation, key): Promise<ConfirmationCardPlace> {
@@ -112,28 +144,7 @@ export function issueConfirmationCard(db: Db, source: RunSource = databaseRunSou
           code: "config_confirmation_unavailable",
         });
       }
-      const text = confirmationText(confirmation, key);
-      const interaction = await issueThreadInteractionService(db).create(
-        { id: facts.issueId, companyId: facts.companyId },
-        {
-          kind: "request_confirmation",
-          idempotencyKey: `microvac-config:${confirmation.id}`,
-          resolverPolicy: "human_only",
-          continuationPolicy: "wake_assignee",
-          title: text.title,
-          payload: {
-            version: 1,
-            prompt: text.prompt,
-            acceptLabel: "Apply",
-            rejectLabel: "Refuse",
-            allowDeclineReason: true,
-            detailsMarkdown: text.detailsMarkdown,
-            supersedeOnUserComment: false,
-          },
-        },
-        { systemId: CONFIRMATION_CARD_SYSTEM_ID },
-      );
-      return { companyId: facts.companyId, issueId: facts.issueId, interactionId: interaction.id };
+      return askOnIssue(db, confirmation, key, { companyId: facts.companyId, issueId: facts.issueId });
     },
 
     async answer(confirmation): Promise<ConfirmationAnswer> {

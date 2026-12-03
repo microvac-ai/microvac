@@ -45,8 +45,8 @@ One branch and PR per slice, each merged into `rc` with green CI before the next
 | --- | --- | --- |
 | The run context tells reliably whether a Daneel run was woken by the admin or by an agent | Delegation mode depends on it | Slice 2 (proven: the run's wake request records its requester, ADR 0014 notes) |
 | The built-in agent registry takes a hook point | Daneel as a built-in agent | Slice 3 (disproven: the registry is read synchronously; Daneel is a plugin-recorded company agent, ADR 0013 notes) |
-| Hermes' form elicitation works over Microvac's streaming HTTP transport (only tested with other servers) | Confirming from Hermes Desktop | Slice 4 |
-| A device-login MCP session over loopback authenticates as the admin, not as `local_implicit` | Journal actor, confirmation routing | Slice 4 |
+| Hermes' form elicitation works over Microvac's streaming HTTP transport (only tested with other servers) | Confirming from Hermes Desktop | Slice 4 (proven with Hermes' Python MCP SDK, ADR 0014 notes) |
+| A device-login MCP session over loopback authenticates as the admin, not as `local_implicit` | Journal actor, confirmation routing | Slice 4 (proven for `authenticated` instances: the grant holds the signed-in user; a `local_trusted` instance cannot consent to MCP at all, ADR 0014 notes) |
 | Upstream settings routes can be routed through the catalog with hook points only | Journal completeness without editing upstream files | Slice 1 |
 | A supervised restart process can outlive the server, as ADR 0012's update path does | Startup safety net | Slice 5 |
 | The built-in agent registry accepts a definition from a hook point without a migration | Daneel provisioning | Slice 3 |
@@ -70,4 +70,4 @@ One branch and PR per slice, each merged into `rc` with green CI before the next
 ## After delivery (admin's instance, by hand)
 
 - Set the startup safety net to off (`confirmWindowMinutes: 0`).
-- Connect Hermes Desktop to Microvac's MCP endpoint (device login in the browser).
+- Connect Hermes Desktop to Microvac's MCP endpoint (device login in the browser, consent with "allow configuration"). This needs the instance in `authenticated` mode with `PAPERCLIP_PUBLIC_URL` set; a `local_trusted` instance refuses MCP consent.
