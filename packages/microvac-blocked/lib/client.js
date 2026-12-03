@@ -128,10 +128,20 @@ function useReportAgentId(target) {
 function errorMessage(error) {
   return error instanceof Error ? error.message : void 0;
 }
+function useDaneelAgentId(companyId, enabled) {
+  const query = (0, import_ui2.useQuery)({
+    queryKey: ["microvac-daneel", companyId ?? ""],
+    queryFn: () => import_ui2.api.get(`/microvac/daneel/companies/${encodeURIComponent(companyId)}`).catch(() => ({ agent: null })),
+    enabled: enabled && Boolean(companyId)
+  });
+  return enabled ? query.data?.agent?.id ?? null : null;
+}
 function createBlockedPage(target = NO_TARGET) {
   return function BlockedPage() {
     const { companyId } = (0, import_ui2.useSelectedCompany)();
-    const reportAgentId = useReportAgentId(target);
+    const configuredAgentId = useReportAgentId(target);
+    const daneelAgentId = useDaneelAgentId(companyId, configuredAgentId === null);
+    const reportAgentId = configuredAgentId ?? daneelAgentId;
     if (!companyId) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "p-4 text-sm text-muted-foreground", children: "Select a company to see its blocked tasks." });
     return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BlockedList, { companyId, reportAgentId });
   };

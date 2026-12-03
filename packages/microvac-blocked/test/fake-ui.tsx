@@ -14,6 +14,7 @@ export const fake = {
   toasts: [] as { title: string; body?: string; tone?: string }[],
   retryOutcome: { started: true, message: null as string | null },
   failNext: null as string | null,
+  daneelAgentId: null as string | null,
   listeners: new Set<Listener>(),
   reset() {
     this.tasks = [];
@@ -21,6 +22,7 @@ export const fake = {
     this.toasts = [];
     this.retryOutcome = { started: true, message: null };
     this.failNext = null;
+    this.daneelAgentId = null;
   },
   publish(tasks: BlockedTask[]) {
     this.tasks = tasks;
@@ -34,6 +36,13 @@ function maybeFail(action: string) {
     throw new Error(`${action} refused`);
   }
 }
+
+export const api = {
+  async get(path: string) {
+    fake.calls.push(["get", path]);
+    return { agent: fake.daneelAgentId ? { id: fake.daneelAgentId } : null };
+  },
+};
 
 export const version = "1.2.0";
 export function requireVersion() {}

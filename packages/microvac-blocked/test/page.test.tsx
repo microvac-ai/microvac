@@ -140,6 +140,25 @@ describe("Blocked page", () => {
     expect(fake.toasts.at(-1)).toMatchObject({ title: "Reported in MON-99" });
   });
 
+  it("reports to the company's Daneel when no agent is set", async () => {
+    fake.daneelAgentId = "daneel-1";
+    fake.tasks = [task("2", { blockReason: FAILED })];
+    await render({ get: () => "" });
+    expect(fake.calls).toContainEqual(["get", "/microvac/daneel/companies/c1"]);
+    await click(button(row("2"), "Report to agent"));
+    const create = fake.calls.find((call) => call[0] === "create")!;
+    expect(create[2]).toMatchObject({ parentId: "2", assigneeAgentId: "daneel-1" });
+  });
+
+  it("prefers the configured agent and does not look Daneel up", async () => {
+    fake.daneelAgentId = "daneel-1";
+    fake.tasks = [task("2", { blockReason: FAILED })];
+    await render({ get: () => "agent-9" });
+    expect(fake.calls.some((call) => call[0] === "get")).toBe(false);
+    await click(button(row("2"), "Report to agent"));
+    expect(fake.calls.find((call) => call[0] === "create")![2]).toMatchObject({ assigneeAgentId: "agent-9" });
+  });
+
   it("keeps the task and shows the error when an action fails", async () => {
     fake.tasks = [task("3", { status: "blocked" })];
     await render();

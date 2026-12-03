@@ -23,6 +23,8 @@ export declare function useQueryClient(): { invalidateQueries(filters: { queryKe
 export declare function useSelectedCompany(): { companyId: string | null; company: { issuePrefix?: string | null } | null };
 export declare function useToast(): (input: { title: string; body?: string; tone?: "info" | "success" | "warn" | "error" }) => void;
 
+export declare const api: { get<T>(path: string): Promise<T> };
+
 export declare const Link: AnyComponent;
 export declare const Button: AnyComponent;
 export declare const Badge: AnyComponent;
