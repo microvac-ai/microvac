@@ -55,6 +55,11 @@ How an installed Microvac instance learns about, applies and reverts a new versi
 - The server drains runs itself when a minor or major version is crossed, then runs `microvac update --version <target> --beta|--latest --yes --adopt`. The channel is set with `microvac update --set-channel stable|beta`.
 - `MICROVAC_NPM_REGISTRY` and `MICROVAC_RELEASES_REPO` point an instance at another registry or release repository.
 
+## Board
+
+- Settings > Instance > General, section Updates (`ui/src/microvac/updates/`): version and channel, Check now, release notes, Update with live progress (log tail, refreshed every 3 s while a run is live), Force/Cancel after the drain times out, rollback and version restore behind a data-loss acknowledgement, auto-update window and the push notice.
+- A dismissible banner tells instance admins about a new version or an update that did not complete. Other users never call the updates API.
+
 ## Who
 
 - Only the instance admin sees the notice and can update, change channel, enable auto-update, roll back or restore.
