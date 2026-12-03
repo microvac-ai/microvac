@@ -8,6 +8,7 @@ import { QUALIFIED_ACPX_PROFILES } from "../acpx/qualified-profiles.js";
 import {
   githubCredentialEnvironmentKeys,
 } from "../../github-credential-environment.js";
+import { isServerPackageName } from "../../microvac/package-identity.js";
 
 /** DNS and CA files can point outside the minimal /etc filesystem (systemd). */
 export function codexNetworkReadOnlyRoots(source: NodeJS.ProcessEnv): string[] {
@@ -83,7 +84,7 @@ function normalizedCodexPlatformManifest(runtimeManifest: string, platformPackag
     const serverManifest = resolve(root, "package.json");
     if (existsSync(serverManifest)) {
       const server = readCodexPackageManifest(serverManifest);
-      if (server.name === "@paperclipai/server") {
+      if (isServerPackageName(server.name)) {
         const bridgeDeclaration = server.dependencies?.[profile.agentServerPackage];
         const platformDeclaration = server.optionalDependencies?.[platformPackage];
         const declarationPrefix = `npm:${profile.agentRuntimePackage}@`;

@@ -3,6 +3,7 @@ import { lstat, readFile, realpath } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Command } from "commander";
+import { isServerPackageName } from "../distribution.js";
 
 /** Resolve a vendored provisioner inside the installed server, without importing it. */
 async function resolveVendoredProvisioner(serverUrl: string, file: string, label: string): Promise<string> {
@@ -13,7 +14,7 @@ async function resolveVendoredProvisioner(serverUrl: string, file: string, label
   const root = resolve(dirname(entry), "..");
   const manifest = join(root, "package.json");
   const info = await lstat(manifest);
-  if (!info.isFile() || info.isSymbolicLink() || info.size > 65536 || JSON.parse(await readFile(manifest, "utf8")).name !== "@paperclipai/server") throw new Error(`${label} setup server package identity is invalid`);
+  if (!info.isFile() || info.isSymbolicLink() || info.size > 65536 || !isServerPackageName(JSON.parse(await readFile(manifest, "utf8")).name)) throw new Error(`${label} setup server package identity is invalid`);
   const provisioner = join(root, "dist/vendor/paperclip-runner/cli", file);
   if (await realpath(provisioner) !== provisioner || !(await lstat(provisioner)).isFile()) throw new Error(`${label} setup entrypoint escapes its server package`);
   return provisioner;

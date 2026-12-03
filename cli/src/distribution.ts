@@ -56,6 +56,14 @@ export const MICROVAC_DISTRIBUTION: Distribution = {
   serviceAliases: ["paperclipai.service"],
 };
 
+/** Names of the public server package: upstream, and as published by Microvac. */
+export const SERVER_PACKAGE_NAMES: readonly string[] = ["@paperclipai/server", "@microvac/server"];
+
+/** Whether a package.json `name` identifies the public server package. */
+export function isServerPackageName(name: unknown): boolean {
+  return typeof name === "string" && SERVER_PACKAGE_NAMES.includes(name);
+}
+
 export function distributionForPackage(packageName: string | undefined): Distribution {
   return packageName === MICROVAC_DISTRIBUTION.packageName ? MICROVAC_DISTRIBUTION : UPSTREAM_DISTRIBUTION;
 }

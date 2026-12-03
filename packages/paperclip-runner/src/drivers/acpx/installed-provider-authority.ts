@@ -1,6 +1,7 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isServerPackageName } from "../../microvac/package-identity.js";
 
 export function resolveInstalledProviderAuthority(moduleUrl: string): { root: string; manifest: string } | undefined {
   const url = new URL(moduleUrl);
@@ -41,7 +42,7 @@ export function resolveInstalledProviderAuthority(moduleUrl: string): { root: st
     }
     const value = JSON.parse(bytes.toString("utf8"));
     if (!value || typeof value !== "object" || Array.isArray(value)
-      || !Object.hasOwn(value, "name") || value.name !== "@paperclipai/server") {
+      || !Object.hasOwn(value, "name") || !isServerPackageName(value.name)) {
       throw new Error("Installed ACPX verifier requires the owning server package");
     }
   } finally {
