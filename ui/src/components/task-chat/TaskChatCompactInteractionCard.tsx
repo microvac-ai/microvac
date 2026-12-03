@@ -1,4 +1,5 @@
 import { itemVerdictHref } from "@/lib/item-verdict-links";
+import { PluginCardBody } from "@/microvac/plugin-cards/PluginCardBody";
 import { Link } from "@/lib/router";
 import {
   useEffect,
@@ -153,6 +154,12 @@ const KIND_COPY = {
   propose_dashboard_changes: {
     fallbackTitle: "Proposed dashboard changes",
     label: "Dashboard",
+    icon: LayoutList,
+  },
+  // Microvac (ADR 0015): the card body is drawn by its plugin.
+  plugin_card: {
+    fallbackTitle: "Card",
+    label: "Card",
     icon: LayoutList,
   },
 } as const;
@@ -602,6 +609,8 @@ function ReceiptDisclosure({
         {interaction.payload.message ?? (interaction.payload.changes.length === 1 ? "1 change to the dashboard." : `${interaction.payload.changes.length} changes to the dashboard.`)}
       </p>
     );
+  } else if (interaction.kind === "plugin_card") {
+    request = <PluginCardBody interaction={interaction} />;
   } else {
     request = (
       <div className="grid gap-2">
@@ -2168,6 +2177,8 @@ export function TaskChatCompactInteractionCard({
           errorMessage={errorMessage}
           draftKey={draftKey}
         />
+      ) : interaction.kind === "plugin_card" ? (
+        <PluginCardBody interaction={interaction} />
       ) : (
         <ItemVerdictsCard
           interaction={interaction}

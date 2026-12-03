@@ -882,6 +882,7 @@ export type {
   ProposeResponsibilityBarInteraction,
   ProposeAutomationInteraction,
   ProposeDashboardChangesInteraction,
+  PluginCardInteraction,
   IssueThreadInteraction,
   IssueThreadInteractionPayload,
   IssueThreadInteractionResult,

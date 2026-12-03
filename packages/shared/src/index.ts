@@ -1342,6 +1342,7 @@ export type {
   ProposeResponsibilityBarInteraction,
   ProposeAutomationInteraction,
   ProposeDashboardChangesInteraction,
+  PluginCardInteraction,
   IssueThreadInteraction,
   IssueThreadInteractionPayload,
   IssueThreadInteractionResult,
@@ -2233,6 +2234,7 @@ export {
   skipIssueThreadInteractionSchema,
   withdrawIssueThreadInteractionSchema,
   respondIssueThreadInteractionSchema,
+  respondAnyIssueThreadInteractionSchema,
   submitIssueThreadInteractionVerdictsSchema,
   linkIssueApprovalSchema,
   createIssueAttachmentMetadataSchema,
@@ -3191,3 +3193,4 @@ export * from "./microvac/push.js";
 export * from "./microvac/trust.js";
 export * from "./microvac/marketplace.js";
 export * from "./microvac/config.js";
+export * from "./microvac/plugin-card.js";

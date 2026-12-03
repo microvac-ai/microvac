@@ -465,6 +465,8 @@ function durableInputLabel(
     return interaction.title ?? "Proposed automation";
   if (interaction.kind === "propose_dashboard_changes")
     return interaction.title ?? "Proposed dashboard changes";
+  if (interaction.kind === "plugin_card")
+    return interaction.title ?? "Card";
   if (
     interaction.payload.target?.type === "issue_document" &&
     interaction.payload.target.key === "plan"

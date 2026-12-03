@@ -1,4 +1,5 @@
 import { Children, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PluginCardBody } from "@/microvac/plugin-cards/PluginCardBody";
 import type { Agent } from "@paperclipai/shared";
 import { AlertTriangle, ArrowUpRight, Bot, Check, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Clock, ExternalLink, FileText, GitBranch, ImagePlus, KeyRound, Loader2, Lock, MessageSquareQuote, MinusCircle, ShieldAlert, ThumbsUp, TriangleAlert, Wrench, X, XCircle } from "lucide-react";
 import { Link } from "@/lib/router";
@@ -4732,6 +4733,8 @@ export function IssueThreadInteractionCard({
               onSubmitInteractionVerdicts={onSubmitInteractionVerdicts}
               externalReferences={externalReferences}
             />
+          ) : interaction.kind === "plugin_card" ? (
+            <PluginCardBody interaction={interaction} />
           ) : (
             <RequestConfirmationCard
               footerSlot={footerSlot}

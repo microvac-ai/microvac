@@ -1,5 +1,5 @@
 import type { Context } from "@deepseek-ai/cordis";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, not, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, not, notInArray, sql } from "drizzle-orm";
 import { heartbeatRuns, issueRecoveryActions, issues, issueThreadInteractions } from "@paperclipai/db";
 import {
   BLOCK_REASON_AGENT_FAILED,
@@ -25,7 +25,12 @@ const openIssue = (companyId: string) =>
   and(eq(issues.companyId, companyId), notInArray(issues.status, [...CLOSED_ISSUE_STATUSES]), isNull(issues.hiddenAt));
 
 /** A pending interaction addressed only to an agent waits on that agent, not on a human. */
-const waitsOnHuman = not(and(isNotNull(issueThreadInteractions.addresseeAgentId), isNull(issueThreadInteractions.addresseeUserId))!);
+const waitsOnHuman = and(
+  not(and(isNotNull(issueThreadInteractions.addresseeAgentId), isNull(issueThreadInteractions.addresseeUserId))!),
+  // A presentation card (plugin card without actions, ADR 0015) waits on nobody.
+  sql`not (${issueThreadInteractions.kind} = 'plugin_card'
+    and coalesce(${issueThreadInteractions.payload} -> 'actions', '[]'::jsonb) = '[]'::jsonb)`,
+)!;
 
 function ids(issueList: BlockReasonSubject[]): string[] {
   return issueList.map((issue) => issue.id);
