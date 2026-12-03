@@ -13,6 +13,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { useOptionalCompany } from "@/context/CompanyContext";
 import { useOptionalToastActions } from "@/context/ToastContext";
 import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
@@ -103,6 +109,18 @@ export const microvacUi = Object.freeze({
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  /** Form, tab and fold components (1.4). */
+  Input,
+  Textarea,
+  Checkbox,
+  Label,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
   cn,
   relativeTime,
   /** The upstream assignee selector: the company's agents, "Me", "No assignee" (1.2). */
