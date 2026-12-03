@@ -1,5 +1,5 @@
 import { heartbeatRuns, issues, agents, type Db } from "@paperclipai/db";
-import { alias } from "drizzle-orm/pg-core";
+import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { and, asc, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import type { ExecutionInstanceQueue } from "@paperclipai/shared";
 
@@ -90,7 +90,7 @@ export function describeInstanceRunSlotHolders(holders: InstanceRunSlotHolder[])
  * Several agents can share one profile (company-os MON-1030); a profile runs one
  * session at a time, so their runs must not start together.
  */
-export function hermesProfileKeySql(table: typeof agents = agents): SQL<string | null> {
+export function hermesProfileKeySql(table: { adapterType: AnyPgColumn; adapterConfig: AnyPgColumn } = agents): SQL<string | null> {
   const home = sql`${table.adapterConfig}->'env'->'HERMES_HOME'`;
   return sql<string | null>`(case when ${table.adapterType} = 'hermes_local' then
     case jsonb_typeof(${home})
