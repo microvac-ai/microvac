@@ -154,7 +154,7 @@ import {
   ONBOARDING_FIRST_TASK_ORIGIN_KIND,
   rejectIssueThreadInteractionSchema,
   restoreIssueDocumentRevisionSchema,
-  respondIssueThreadInteractionSchema,
+  respondAnyIssueThreadInteractionSchema,
   stalledReviewDecisionSchema,
   submitIssueThreadInteractionVerdictsSchema,
   updateIssueWorkProductSchema,
@@ -18789,7 +18789,7 @@ export function issueRoutes(
 
   router.post(
     "/issues/:id/interactions/:interactionId/respond",
-    validate(respondIssueThreadInteractionSchema),
+    validate(respondAnyIssueThreadInteractionSchema),
     async (req, res) => {
       const id = req.params.id as string;
       const interactionId = req.params.interactionId as string;
@@ -18812,6 +18812,38 @@ export function issueRoutes(
         authorizedResolution;
 
       const actor = getActorInfo(req);
+      if ("pluginCard" in req.body) {
+        // Microvac (ADR 0015): the card's plugin validates the answer.
+        const answered = await interactionSvc.answerPluginCard(issue, interactionId, req.body, {
+          agentId: actor.agentId,
+          runId: actor.runId,
+          userId: actor.actorType === "user" ? actor.actorId : null,
+          resolverPolicyRestriction: resolutionAuthorization.resolverPolicyRestriction,
+        });
+        await logActivity(db, {
+          companyId: issue.companyId,
+          actorType: actor.actorType,
+          actorId: actor.actorId,
+          agentId: actor.agentId,
+          runId: actor.runId,
+          agentApiKeyId: actor.agentApiKeyId,
+          action: "issue.thread_interaction_answered",
+          entityType: "issue",
+          entityId: issue.id,
+          details: {
+            interactionId: answered.id,
+            interactionKind: answered.kind,
+            interactionStatus: answered.status,
+            resolutionActorKind: actor.actorType,
+            resolverAuthorizationReason: resolutionAuthorization.decision.reason,
+          },
+        });
+        await queueResolvedInteractionContinuationWakeup({
+          db, heartbeat, issue, interaction: answered, actor, source: "issue.interaction.respond",
+        });
+        res.json(answered);
+        return;
+      }
       if (current.kind === "ask_user_questions") {
         await validateNativeQuestionResponseInput(current, req.body);
       }

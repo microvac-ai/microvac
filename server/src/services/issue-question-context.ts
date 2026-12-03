@@ -87,6 +87,9 @@ export function activeIssueInteractionCondition(input: {
     sql`${issueThreadInteractions.kind} <> 'propose_automation'`,
     // And proposed dashboard changes in a dashboard conversation.
     sql`${issueThreadInteractions.kind} <> 'propose_dashboard_changes'`,
+    // Microvac (ADR 0015): a presentation card (no actions) only informs.
+    sql`not (${issueThreadInteractions.kind} = 'plugin_card'
+      and coalesce(${issueThreadInteractions.payload} -> 'actions', '[]'::jsonb) = '[]'::jsonb)`,
     // AI authentication belongs to the user starting this turn. Retain the card
     // and all authorization gates; another user's login cannot gate this run.
     responsibleUser ? sql`not (
