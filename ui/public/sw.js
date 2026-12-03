@@ -1,3 +1,5 @@
+// Microvac: push notifications (ui/public/microvac-push-sw.js).
+if (typeof importScripts === "function") importScripts("/microvac-push-sw.js");
 // The build id is stamped into this file at production build time (see
 // stampServiceWorkerBuildId in vite.config.ts), so a deploy that changes only
 // the app bundle still changes sw.js byte-for-byte. That is what makes the
@@ -128,6 +130,14 @@ self.addEventListener("fetch", (event) => {
   // build assets and have no offline contract, so leave them to the browser.
   if (url.origin === self.location.origin &&
       /^\/(?:@fs|@vite|@id|src|node_modules)\//.test(url.pathname)) {
+    return;
+  }
+
+  // Client plugin bundles and assets under /plugins carry their revision in
+  // the URL and are served immutable, so the browser HTTP cache is exact: a
+  // new revision is a new URL. The worker never keeps its own copy, so a
+  // stale client plugin bundle can never be served.
+  if (url.origin === self.location.origin && /^\/plugins\//.test(url.pathname)) {
     return;
   }
 

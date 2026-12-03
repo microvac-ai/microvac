@@ -9,6 +9,7 @@ import { notifyNativeStatusReassessment } from "./native-status-reassessment-not
 import { notifyIssueReviewState } from "./issue-review-state-notifications.js";
 import { notifyChatConfirmationResolution } from "./chat-confirmation-notifications.js";
 import { releaseDecisionHeldExecution } from "./deferred-execution-wait.js";
+import { preparePluginCard, resolvePluginCardAnswer } from "../microvac/plugin-cards/validation.js";
 import { notifyChatRunMilestones } from "./chat-run-milestone-notifications.js";
 import { notifyToolReviewChange } from "./tool-review-work-notifications.js";
 import { projectGitHubInteractionErrors } from "./tool-access/github-action-error-projection.js";
@@ -99,6 +100,8 @@ import type {
   ProposeAutomationPayload,
   ProposeAutomationResult,
   ProposeDashboardChangesInteraction,
+  PluginCardInteraction,
+  RespondPluginCard,
   ProposeDashboardChangesPayload,
   ProposeDashboardChangesResult,
   SuggestTasksInteraction,
@@ -137,6 +140,9 @@ import {
   proposeAutomationResultSchema,
   proposeDashboardChangesPayloadSchema,
   proposeDashboardChangesResultSchema,
+  pluginCardPayloadSchema,
+  pluginCardResultSchema,
+  isPresentationPluginCard,
   RESPONSIBILITY_BAR_ORIGIN_KIND,
   RESPONSIBILITY_DASHBOARD_ORIGIN_KIND,
   AUTOMATION_CONVERSATION_ORIGIN_KIND,
@@ -462,6 +468,7 @@ export const DEFAULT_RESOLVER_POLICY_BY_KIND: Record<
   propose_responsibility_bar: "human_only",
   propose_automation: "human_only",
   propose_dashboard_changes: "human_only",
+  plugin_card: "anyone",
 };
 
 const RESOLVER_POLICY_RESTRICTION_RANK: Record<
@@ -917,6 +924,17 @@ function hydrateInteraction(
           row,
         ),
       } satisfies ProposeDashboardChangesInteraction;
+    case "plugin_card":
+      return {
+        ...base,
+        kind: "plugin_card",
+        payload: pluginCardPayloadSchema.parse(row.payload),
+        result: parseStoredInteractionResult(
+          pluginCardResultSchema,
+          row.result,
+          row,
+        ),
+      } satisfies PluginCardInteraction;
     default:
       throw unprocessable(`Unknown interaction kind: ${row.kind}`);
   }
@@ -4920,6 +4938,16 @@ export function issueThreadInteractionService(
       const data = normalizeCreateInteractionInput(
         createIssueThreadInteractionSchema.parse(input),
       );
+      if (data.kind === "plugin_card") {
+        // Microvac (ADR 0015): the owning plugin validates the body; a card
+        // without actions only informs and never wakes the agent.
+        const payload = await preparePluginCard(
+          { companyId: issue.companyId, issueId: issue.id, title: data.title },
+          data.payload,
+        );
+        data.payload = payload;
+        if (isPresentationPluginCard(payload)) data.continuationPolicy = "none";
+      }
       const qualityItems = data.kind === "request_confirmation" && data.payload.qualityReview
         ? [data.payload] : data.kind === "request_item_verdicts"
           ? data.payload.items.filter(item => item.qualityReview) : [];
@@ -6886,6 +6914,58 @@ export function issueThreadInteractionService(
           tx as unknown as Db,
           answered,
         );
+        return row;
+      });
+
+      await touchIssue(db, issue.id, issue.companyId);
+      const answered = hydrateInteraction(updated);
+      await emitInteractionResolvedTelemetry(db, answered);
+      return answered;
+    },
+
+    /** Microvac (ADR 0015): answers a plugin card after its plugin validated the answer. */
+    answerPluginCard: async (
+      issue: { id: string; companyId: string },
+      interactionId: string,
+      input: RespondPluginCard,
+      actor: InteractionActor,
+    ) => {
+      const [current] = await db.select().from(issueThreadInteractions).where(and(
+        eq(issueThreadInteractions.id, interactionId),
+        eq(issueThreadInteractions.companyId, issue.companyId),
+        eq(issueThreadInteractions.issueId, issue.id),
+      ));
+      if (!current) throw interactionNotFoundError();
+      assertInteractionResolutionAllowed(current, actor);
+      if (current.kind !== "plugin_card") throw unprocessable("Only plugin_card interactions take a plugin card answer");
+      if (current.status !== "pending") throw interactionTerminalError(current);
+      const card = hydrateInteraction(current) as PluginCardInteraction;
+      const result = await resolvePluginCardAnswer(
+        { companyId: issue.companyId, issueId: issue.id, title: card.title ?? "" },
+        card.payload,
+        input.pluginCard,
+      );
+
+      const updated = await db.transaction(async (tx) => {
+        const [issueRow] = await tx.select({ status: issues.status }).from(issues)
+          .where(and(eq(issues.id, issue.id), eq(issues.companyId, issue.companyId))).for("update");
+        if (!issueRow) throw interactionNotFoundError();
+        if (isTerminalIssueStatus(issueRow.status)) throw interactionIssueClosedError();
+        await assertInteractionRunWriteAllowed(tx as unknown as Db, issue, actor, [JSON.stringify(input)]);
+        await releaseDecisionHeldExecution(tx, current);
+        const resolvedAt = new Date();
+        const [row] = await tx.update(issueThreadInteractions).set({
+          status: "answered",
+          result,
+          resolvedByAgentId: actor.agentId ?? null,
+          resolvedByRunId: actor.runId ?? null,
+          resolvedByUserId: actor.userId ?? null,
+          resolvedAt,
+          updatedAt: resolvedAt,
+        }).where(and(eq(issueThreadInteractions.id, interactionId), eq(issueThreadInteractions.status, "pending")))
+          .returning();
+        if (!row) throw interactionAlreadyResolvedError();
+        await enqueueTerminalIssueInteractionChatPublications(tx as unknown as Db, hydrateInteraction(row));
         return row;
       });
 

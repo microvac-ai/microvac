@@ -211,6 +211,10 @@ import { createFeedbackTraceShareClientFromConfig } from "./services/feedback-sh
 import { buildRuntimeApiCandidateUrls, choosePrimaryRuntimeApiUrl, resolveLocalRuntimeApiUrl } from "./runtime-api.js";
 import { isLoopbackHost, rewriteLoopbackUrlPort } from "./url-utils.js";
 import { createPluginWorkerManager } from "./services/plugin-worker-manager.js";
+import { resolveMicrovacConfigPath } from "./microvac/kernel/config-path.js";
+import type { LegacyServerDeps } from "./microvac/kernel/legacy-paperclip.js";
+import { startMicrovacServer } from "./microvac/kernel/start.js";
+import { startMicrovacCoreUpdates } from "./microvac/updates/start.js";
 import { createStorageServiceFromConfig } from "./storage/index.js";
 import { abortInFlightMultipartUploads } from "./storage/s3-multipart.js";
 import { printStartupBanner } from "./startup-banner.js";
@@ -312,10 +316,19 @@ function initializeRuntimeConfigConsumers(config: ReturnType<typeof loadConfig>)
   }
 }
 
+// Microvac: the Cordis kernel boots first and runs this server as its legacy plugin.
 export async function startServer(): Promise<StartedServer> {
+  return startMicrovacServer({
+    configPath: resolveMicrovacConfigPath(),
+    createPluginWorkerManager,
+    startLegacyServer: startPaperclipServer,
+  });
+}
+
+async function startPaperclipServer(legacy: LegacyServerDeps): Promise<StartedServer> {
   const startupDatabase: StartupDatabaseTeardown = { close: null };
   try {
-    return await startServerWithDatabaseTeardown(startupDatabase);
+    return await startServerWithDatabaseTeardown(startupDatabase, legacy);
   } catch (error) {
     if (startupDatabase.close) {
       await startupDatabase.close().catch((closeError) => {
@@ -328,6 +341,7 @@ export async function startServer(): Promise<StartedServer> {
 
 async function startServerWithDatabaseTeardown(
   startupDatabase: StartupDatabaseTeardown,
+  legacy: LegacyServerDeps,
 ): Promise<StartedServer> {
   setStartupRecoveryPhase("starting");
   warnIfUnsupportedNodeVersion(process.versions.node, (message) => logger.warn(message));
@@ -976,7 +990,7 @@ async function startServerWithDatabaseTeardown(
     getRetention: async () => (await backupSettingsSvc.getGeneral()).backupRetention,
     logger,
   });
-  const pluginWorkerManager = createPluginWorkerManager();
+  const pluginWorkerManager = legacy.pluginWorkerManager;
   const heartbeat = config.heartbeatSchedulerEnabled
     ? heartbeatService(db as any, { pluginWorkerManager })
     : null;
@@ -1144,6 +1158,11 @@ async function startServerWithDatabaseTeardown(
   });
   // A failed startup closes the listener without the ordered shutdown path.
   server.once("close", () => eventLoopStallMonitor.stop());
+  // Microvac (ADR 0012): channel checks, admin-started updates and auto-update.
+  if (!isWarmStandby()) {
+    const coreUpdates = startMicrovacCoreUpdates({ db: db as any, backupDir: config.databaseBackupDir, localTrusted: config.deploymentMode === "local_trusted" });
+    server.once("close", () => coreUpdates.stop());
+  }
   // The factory publishes the verified numeric endpoint on listening. Native
   // recovery must never fall back to a configured/public URL if it is absent.
   resolveLocalRuntimeApiUrl();

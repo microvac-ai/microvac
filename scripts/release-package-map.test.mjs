@@ -140,3 +140,15 @@ test("guard ignores non-workspace specs, non-internal deps, and edges from off-t
 test("the live release manifest has no unpublishable workspace edges", () => {
   assert.deepEqual(findUnpublishableWorkspaceEdges(buildReleasePackagePlan()), []);
 });
+
+test("guard treats a workspace dep on a private @microvac package as unpublishable", () => {
+  const problems = findUnpublishableWorkspaceEdges([
+    pkg("@paperclipai/server", {
+      publishFromCi: true,
+      dependencies: { "@microvac/plugin-blocked": "workspace:*" },
+    }),
+  ]);
+
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /@microvac\/plugin-blocked/);
+});

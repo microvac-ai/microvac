@@ -27,6 +27,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { TaskRowColumnCells, useTaskListColumns, type TaskRowColumnValues } from "./TaskListColumns";
 import { CellMarquee, HoveredCellContext, useCellMarqueeHover } from "./CellMarquee";
 import { taskStatusIconProps } from "@/lib/task-status-presentation";
+import { BlockReasonBadge } from "@/microvac/block-reasons/BlockReasonBadge";
 
 export type IssueRowUnreadState = "hidden" | "visible" | "fading";
 export type IssueRowPresentation = "legacy" | "task";
@@ -406,6 +407,7 @@ export function IssueRow({
               >
                 {issue.title}{titleSuffix}
               </span>}
+              <BlockReasonBadge reason={issue.blockReason} />
               {stableLayout && recoveryIndicator ? (
                 <span data-slot="task-row-recovery">
                   <span className="hidden sm:inline">{recoveryIndicator}</span>

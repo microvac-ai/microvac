@@ -1342,6 +1342,7 @@ export type {
   ProposeResponsibilityBarInteraction,
   ProposeAutomationInteraction,
   ProposeDashboardChangesInteraction,
+  PluginCardInteraction,
   IssueThreadInteraction,
   IssueThreadInteractionPayload,
   IssueThreadInteractionResult,
@@ -2233,6 +2234,7 @@ export {
   skipIssueThreadInteractionSchema,
   withdrawIssueThreadInteractionSchema,
   respondIssueThreadInteractionSchema,
+  respondAnyIssueThreadInteractionSchema,
   submitIssueThreadInteractionVerdictsSchema,
   linkIssueApprovalSchema,
   createIssueAttachmentMetadataSchema,
@@ -3185,3 +3187,11 @@ export * from "./agent-setup-progress.js";
 export { antigravitySwarmAvailable, antigravitySwarmWorkModeAllows, isAntigravityAgent, parseLeadingUserCommand, SWARM_REQUEST_MAX_CHARS, type LeadingUserCommand } from "./leading-user-command.js";
 export * from "./cloud-inference.js";
 export * from "./upstream-failure-codes.js";
+export * from "./microvac/plugin-settings.js";
+export * from "./microvac/block-reasons.js";
+export * from "./microvac/push.js";
+export * from "./microvac/trust.js";
+export * from "./microvac/marketplace.js";
+export * from "./microvac/config.js";
+export * from "./microvac/plugin-card.js";
+export * from "./microvac/updates.js";

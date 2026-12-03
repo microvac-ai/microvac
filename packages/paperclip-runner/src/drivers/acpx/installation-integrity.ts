@@ -36,6 +36,7 @@ import {
   VERIFIED_RUNTIME_EXECUTABLE_ENV,
   verifiedRuntimeExecutableHandoff,
 } from "./verified-runtime-executable.js";
+import { isServerPackageName } from "../../microvac/package-identity.js";
 
 const MAX_PACKAGE_JSON_BYTES = 256 * 1024;
 const MAX_AGENT_COMMAND_BYTES = 16 * 1024 * 1024;
@@ -383,7 +384,7 @@ function hasPublishedProviderPlatformDeclaration(
   const selected = readResolverPackageJson(authority.manifest);
   const runtime = readResolverPackageJson(runtimeManifest);
   const declarations = selected.optionalDependencies as Record<string, unknown> | undefined;
-  return selected.name === "@paperclipai/server"
+  return isServerPackageName(selected.name)
     && runtime.name === qualified.runtimePackageName
     && runtime.version === qualified.runtimePackageVersion
     && runtime.optionalDependencies === undefined
@@ -407,7 +408,7 @@ function isDeclaredHoistedProviderPlatform(root: string, manifest: string, issue
     const selected = readResolverPackageJson(manifest);
     const runtime = readResolverPackageJson(issuer);
     const optional = (value: Record<string, unknown>) => value.optionalDependencies as Record<string, unknown> | undefined;
-    if (selected.name !== "@paperclipai/server" || runtime.name !== qualified.runtimePackageName
+    if (!isServerPackageName(selected.name) || runtime.name !== qualified.runtimePackageName
       || runtime.version !== qualified.runtimePackageVersion
       || optional(selected)?.[packageName] !== qualified.dependencyDeclaration
       || (runtime.optionalDependencies !== undefined && optional(runtime)?.[packageName] !== qualified.dependencyDeclaration)) return false;

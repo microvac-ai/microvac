@@ -17,6 +17,7 @@ import { ToolbarSearch } from "./ToolbarSearch";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { ATTENTION_CATEGORY_LABELS } from "../microvac/attention-categories";
 
 const SEVERITY_LABELS: Record<string, string> = {
   critical: "Critical",
@@ -192,6 +193,22 @@ function FilterMenu({
               label={sourceMeta(kind).label}
               checked={filters.sourceKinds.includes(kind)}
               onToggle={() => toggle("sourceKinds", kind)}
+            />
+          ))}
+        </FilterSection>
+      )}
+
+      {(options.categories?.length ?? 0) > 1 && (
+        <FilterSection title="Category">
+          {options.categories!.map((category) => (
+            <FilterRow
+              key={category}
+              label={ATTENTION_CATEGORY_LABELS[category]}
+              checked={filters.categories?.includes(category) ?? false}
+              onToggle={() => {
+                const list = filters.categories ?? [];
+                onChange({ ...filters, categories: list.includes(category) ? list.filter((v) => v !== category) : [...list, category] });
+              }}
             />
           ))}
         </FilterSection>

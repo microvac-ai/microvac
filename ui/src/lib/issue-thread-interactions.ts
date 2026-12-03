@@ -39,6 +39,7 @@ export type {
   SuggestTasksResult,
   SuggestTasksResultCreatedTask,
 } from "@paperclipai/shared";
+import { pluginCardSummary } from "@/microvac/plugin-cards/PluginCardBody";
 import type {
   AskUserQuestionsAnswer,
   AskUserQuestionsInteraction,
@@ -325,6 +326,8 @@ export function buildIssueThreadInteractionSummary(
     if (interaction.status !== "pending") return "Proposed dashboard changes closed";
     return "Proposed dashboard changes";
   }
+
+  if (interaction.kind === "plugin_card") return pluginCardSummary(interaction);
 
   const count = interaction.payload.questions.length;
   if (interaction.status === "answered") {

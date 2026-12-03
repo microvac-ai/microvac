@@ -44,6 +44,8 @@ import type {
   IssueStatus,
 } from "../constants.js";
 import type { ActivityEvent } from "./activity.js";
+import type { IssueBlockReason } from "../microvac/block-reasons.js";
+import type { PluginCardPayload, PluginCardResult } from "../microvac/plugin-card.js";
 import type { Goal } from "./goal.js";
 import type { Project, ProjectWorkspace } from "./project.js";
 import type { ExecutionWorkspace, IssueExecutionWorkspaceSettings } from "./workspace-runtime.js";
@@ -1009,6 +1011,8 @@ export interface Issue {
   blockerAttention?: IssueBlockerAttention;
   reviewAttention?: IssueReviewAttention;
   blockedInboxAttention?: IssueBlockedInboxAttention | null;
+  /** Microvac: highest-priority block reason, computed (absent when the kernel computes none). */
+  blockReason?: IssueBlockReason | null;
   unblockDescriptor?: IssueUnblockDescriptor | null;
   blockedTransitionAt?: Date | null;
   blockedOwnerNotifiedAt?: Date | null;
@@ -1100,6 +1104,7 @@ export type CompactIssue = Pick<
   blockerAttention?: IssueBlockerAttention;
   reviewAttention?: IssueReviewAttention;
   blockedInboxAttention?: IssueBlockedInboxAttention | null;
+  blockReason?: IssueBlockReason | null;
   scheduledRetry?: IssueScheduledRetry | null;
   liveDescendantCount?: number;
   /** Descendants whose run started; excludes runs still waiting for an agent slot. */
@@ -1876,6 +1881,13 @@ export interface ProposeDashboardChangesInteraction extends IssueThreadInteracti
   result?: ProposeDashboardChangesResult | null;
 }
 
+/** Microvac (ADR 0015): a card a plugin validates and draws; see `microvac/plugin-card.ts`. */
+export interface PluginCardInteraction extends IssueThreadInteractionBase {
+  kind: "plugin_card";
+  payload: PluginCardPayload;
+  result?: PluginCardResult | null;
+}
+
 export type IssueThreadInteraction =
   | SuggestTasksInteraction
   | AskUserQuestionsInteraction
@@ -1886,7 +1898,8 @@ export type IssueThreadInteraction =
   | SuggestRoutineInteraction
   | ProposeResponsibilityBarInteraction
   | ProposeAutomationInteraction
-  | ProposeDashboardChangesInteraction;
+  | ProposeDashboardChangesInteraction
+  | PluginCardInteraction;
 
 export type IssueThreadInteractionPayload =
   | SuggestTasksPayload
@@ -1898,7 +1911,8 @@ export type IssueThreadInteractionPayload =
   | SuggestRoutinePayload
   | ProposeResponsibilityBarPayload
   | ProposeAutomationPayload
-  | ProposeDashboardChangesPayload;
+  | ProposeDashboardChangesPayload
+  | PluginCardPayload;
 
 export type IssueThreadInteractionResult =
   | SuggestTasksResult
@@ -1910,7 +1924,8 @@ export type IssueThreadInteractionResult =
   | SuggestRoutineResult
   | ProposeResponsibilityBarResult
   | ProposeAutomationResult
-  | ProposeDashboardChangesResult;
+  | ProposeDashboardChangesResult
+  | PluginCardResult;
 
 export interface IssueAttachment {
   id: string;

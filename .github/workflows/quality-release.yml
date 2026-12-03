@@ -1,0 +1,98 @@
+name: quality-release
+# Microvac delivery pipeline. The upstream Paperclip workflows are removed from this fork:
+# they target Paperclip's own runners and release infrastructure (see UPSTREAM.md).
+# Policy: no CI artifacts (no Playwright reports, traces or screenshots); semgrep always runs.
+on:
+  pull_request: {branches: [rc, main]}
+  push: {branches: [rc, main]}
+permissions: {contents: write, packages: write, pull-requests: write, issues: write}
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  # Commit the change is measured against: the PR base, or the previous tip on push.
+  BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0}
+      # Only findings introduced by the change fail the build: the inherited
+      # Paperclip code base is not re-audited on every PR.
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          semgrep scan --config p/default --error --baseline-commit "$BASE_SHA"
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: {node-version: 24}
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Microvac script tests
+        run: node --test 'scripts/microvac/*.test.mjs'
+  tests:
+    # scripts/microvac/ci-tests.mjs plans the run: the whole suite on push; on a
+    # pull request, the changed test files and the tests that directly import a
+    # changed file (the whole suite when a config, manifest, lockfile, workflow or
+    # the test pipeline changes). Files are balanced across the 16 shards by
+    # recorded duration and run through the upstream lanes with parallel workers
+    # (scripts/run-vitest-stable.mjs). 16 shards + semgrep + quality = 18 jobs,
+    # under the 20 concurrent jobs of the GitHub free plan.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: {shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]}
+    name: tests (${{ matrix.shard }}/16)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: {node-version: 24}
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      # Same preparation as upstream test:run:general: link workspace packages
+      # and build the packages tests import through their dist exports.
+      - name: Prepare workspace packages
+        run: |
+          node scripts/ensure-workspace-package-links.mjs
+          node scripts/ensure-plugin-build-deps.mjs
+      # Test files listed in scripts/microvac/ci-test-exclusions.txt (with their
+      # reason) cannot run in this pipeline; the plan leaves them out.
+      - name: Tests
+        run: node scripts/microvac/ci-tests.mjs --shard ${{ matrix.shard }}/16 --event "${{ github.event_name }}" --base "$BASE_SHA"
+  release:
+    needs: [semgrep, quality, tests]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # id-token: npm provenance (ADR 0012).
+    permissions: {contents: write, packages: write, pull-requests: write, issues: write, id-token: write}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: {node-version: 24, registry-url: "https://registry.npmjs.org"}
+      # The npm publication (scripts/microvac/publish-npm.mjs) builds the workspace.
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Semantic release (rc = prerelease, main = stable)
+        run: >-
+          npx -y -p semantic-release@24 -p @semantic-release/changelog@6 -p @semantic-release/git@10
+          -p @semantic-release/exec@6 semantic-release
+        env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}", NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}"}

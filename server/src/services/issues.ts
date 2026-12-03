@@ -287,6 +287,7 @@ import { buildIssueChanges } from "./issue-change-receipt.js";
 import { ensurePersonalPrivateProject } from "./projects.js";
 import { projectSafeChatPublication } from "./chat-publication-projection.js";
 import { issueThreadInteractionAttentionAgentAllowed } from "./issue-thread-interaction-resolution.js";
+import { overridesAfterReassignment } from "../microvac/task-run-overrides.js";
 
 const ALL_ISSUE_STATUSES = [
   "backlog",
@@ -11878,6 +11879,24 @@ export function issueService(db: Db) {
             },
           );
         }
+      }
+      if (
+        issueData.assigneeAgentId &&
+        issueData.assigneeAgentId !== existing.assigneeAgentId &&
+        issueData.assigneeAdapterOverrides === undefined
+      ) {
+        const assigneeIds = [issueData.assigneeAgentId, existing.assigneeAgentId].filter((value): value is string => Boolean(value));
+        const adapterTypes = new Map((await dbOrTx
+          .select({ id: agents.id, adapterType: agents.adapterType })
+          .from(agents)
+          .where(and(eq(agents.companyId, existing.companyId), inArray(agents.id, assigneeIds))) as Array<{ id: string; adapterType: string }>)
+          .map((row) => [row.id, row.adapterType]));
+        const remaining = overridesAfterReassignment(
+          existing.assigneeAdapterOverrides,
+          existing.assigneeAgentId ? adapterTypes.get(existing.assigneeAgentId) ?? null : null,
+          adapterTypes.get(issueData.assigneeAgentId) ?? null,
+        );
+        if (remaining !== undefined) issueData.assigneeAdapterOverrides = remaining;
       }
       const isolatedWorkspacesEnabled = (
         await instanceSettings.getExperimental()

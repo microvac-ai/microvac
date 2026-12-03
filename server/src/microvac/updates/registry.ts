@@ -1,0 +1,79 @@
+// Microvac core updates (ADR 0012): the newest published version of a channel,
+// and its release notes.
+
+import type { MicrovacUpdateChannel } from "@paperclipai/shared";
+
+const DEFAULT_REGISTRY = "https://registry.npmjs.org";
+const DEFAULT_RELEASES_REPO = "microvac-ai/microvac";
+const CLI_PACKAGE = "@microvac/cli";
+const SERVER_PACKAGE = "@microvac/server";
+const REQUEST_TIMEOUT_MS = 20_000;
+
+/** npm dist-tag of each channel. */
+export const DIST_TAG_OF_CHANNEL: Record<MicrovacUpdateChannel, string> = { stable: "latest", beta: "beta" };
+
+export interface PublishedVersion {
+  version: string;
+  /**
+   * False while the server package of that version is not yet downloadable:
+   * npm moves the dist-tag of the CLI minutes before the large server tarball
+   * resolves, and installing it then fails.
+   */
+  installable: boolean;
+}
+
+export interface ReleaseNotes {
+  body: string | null;
+  url: string | null;
+}
+
+export interface UpdateRegistry {
+  latest(channel: MicrovacUpdateChannel): Promise<PublishedVersion | null>;
+  releaseNotes(version: string): Promise<ReleaseNotes>;
+}
+
+type Fetch = typeof fetch;
+
+function packageUrl(registry: string, name: string): string {
+  return `${registry.replace(/\/+$/, "")}/${name.replace("/", "%2f")}`;
+}
+
+/**
+ * Reads the public registry and GitHub releases. `MICROVAC_NPM_REGISTRY` and
+ * `MICROVAC_RELEASES_REPO` point a deployment at its own mirror or fork.
+ */
+export function createUpdateRegistry(options: { fetch?: Fetch; env?: NodeJS.ProcessEnv } = {}): UpdateRegistry {
+  const doFetch = options.fetch ?? fetch;
+  const env = options.env ?? process.env;
+  const registry = env.MICROVAC_NPM_REGISTRY?.trim() || DEFAULT_REGISTRY;
+  const repo = env.MICROVAC_RELEASES_REPO?.trim() || DEFAULT_RELEASES_REPO;
+  const get = (url: string, headers: Record<string, string> = {}) =>
+    doFetch(url, { headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+
+  return {
+    async latest(channel) {
+      const response = await get(packageUrl(registry, CLI_PACKAGE), { accept: "application/vnd.npm.install-v1+json" });
+      if (!response.ok) throw new Error(`npm registry answered ${response.status} for ${CLI_PACKAGE}`);
+      const body = (await response.json()) as { "dist-tags"?: Record<string, string> };
+      const version = body["dist-tags"]?.[DIST_TAG_OF_CHANNEL[channel]];
+      if (!version) return null;
+      const server = await get(`${packageUrl(registry, SERVER_PACKAGE)}/${encodeURIComponent(version)}`);
+      return { version, installable: server.ok };
+    },
+    async releaseNotes(version) {
+      try {
+        const response = await get(`https://api.github.com/repos/${repo}/releases/tags/microvac-v${encodeURIComponent(version)}`, {
+          accept: "application/vnd.github+json",
+        });
+        if (!response.ok) return { body: null, url: null };
+        const release = (await response.json()) as { body?: unknown; html_url?: unknown };
+        return {
+          body: typeof release.body === "string" && release.body.trim() ? release.body : null,
+          url: typeof release.html_url === "string" ? release.html_url : null,
+        };
+      } catch {
+        return { body: null, url: null };
+      }
+    },
+  };
+}

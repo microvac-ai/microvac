@@ -1,0 +1,42 @@
+{
+  "name": "@microvac/plugin-decisions-classic",
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "Microvac plugin: the upstream Decisions page and interaction card, unchanged, as page plugins.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "lib"
+  ],
+  "microvac": {
+    "ui": "^1.0.0"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "pages"
+      ],
+      "external": [
+        "@microvac/ui"
+      ],
+      "immediately": true
+    }
+  },
+  "scripts": {
+    "build:client": "node ../../scripts/microvac/build-client-plugin.mjs .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.20.0-alpha.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}

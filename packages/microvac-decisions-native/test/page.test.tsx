@@ -1,0 +1,185 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { DecisionsPage } from "../src/page.js";
+import type { AttentionItem } from "../src/types.js";
+import { fake } from "./fake-ui.js";
+import { installTextLayout } from "./layout.js";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | undefined;
+let container: HTMLElement;
+
+function card(id: string, createdAt: string, extra: Partial<AttentionItem> = {}): AttentionItem {
+  return {
+    id: `approval:${id}`,
+    sourceKind: "approval",
+    subject: { id, title: `Decide ${id}`, identifier: null, href: null },
+    whyNow: `Because ${id}`,
+    dismissalKey: `attention:approval:${id}`,
+    dismissal: null,
+    activityAt: createdAt,
+    createdAt,
+    relatedIssue: { id: `issue-${id}`, title: null, identifier: `MON-${id}`, href: `/MON/issues/MON-${id}` },
+    project: null,
+    originAgentName: "Hermes",
+    archivedAt: null,
+    snoozedUntil: null,
+    detail: { kind: "approval", approvalType: "hire_agent" },
+    ...extra,
+  };
+}
+
+async function render() {
+  await act(async () => {
+    root = createRoot(container);
+    root.render(createElement(DecisionsPage));
+  });
+}
+
+function openCard() {
+  return container.querySelector("article[data-open]")?.getAttribute("data-decision-key") ?? null;
+}
+
+async function press(key: string, target: EventTarget = window) {
+  await act(async () => {
+    target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+  });
+}
+
+beforeEach(() => {
+  fake.reset();
+  localStorage.clear();
+  container = document.body.appendChild(document.createElement("div"));
+});
+
+afterEach(() => {
+  act(() => root?.unmount());
+  root = undefined;
+  document.body.innerHTML = "";
+});
+
+describe("native Decisions page", () => {
+  it("lists every decision once, oldest first, marking the ones for the viewer, with a counter", async () => {
+    fake.feeds.mine = [card("2", "2026-12-02T10:00:00Z")];
+    fake.feeds.company = [card("1", "2026-12-02T09:00:00Z"), card("2", "2026-12-02T10:00:00Z")];
+    await render();
+    const keys = [...container.querySelectorAll("article")].map((article) => article.getAttribute("data-decision-key"));
+    expect(keys).toEqual(["approval:1", "approval:2"]);
+    expect(container.querySelector("[data-testid='decisions-left']")?.textContent).toBe("2 left");
+    expect(container.querySelector("[data-decision-key='approval:2']")?.textContent).toContain("For you");
+    expect(container.querySelector("[data-decision-key='approval:1']")?.textContent).toContain("Anyone");
+    expect(openCard()).toBe("approval:1");
+  });
+
+  it("opens the next card in place once a card is answered, then shows the empty state", async () => {
+    fake.feeds.company = [card("1", "2026-12-02T09:00:00Z"), card("2", "2026-12-02T10:00:00Z")];
+    await render();
+    await act(async () => (container.querySelector("[data-answer-form='approval:1'] [data-variant='default']") as HTMLElement).click());
+    expect(openCard()).toBe("approval:2");
+    expect(container.querySelector("[data-testid='decisions-left']")?.textContent).toBe("1 left");
+    await act(async () => (container.querySelector("[data-answer-form='approval:2'] [data-variant='default']") as HTMLElement).click());
+    expect(container.querySelector("[data-testid='decisions-empty']")).not.toBeNull();
+  });
+
+  it("answers from the keyboard: 1–9 pick, Enter sends, J/K move, ? toggles the help", async () => {
+    fake.feeds.company = [card("1", "2026-12-02T09:00:00Z"), card("2", "2026-12-02T10:00:00Z"), card("3", "2026-12-02T11:00:00Z")];
+    await render();
+    await press("j");
+    expect(openCard()).toBe("approval:2");
+    await press("k");
+    expect(openCard()).toBe("approval:1");
+    await press("2");
+    expect(container.querySelector("[data-answer-form='approval:1'] [aria-checked='true']")?.textContent).toBe("No");
+    expect(container.querySelector("[data-answer-form='approval:1'] [role='radio']")?.getAttribute("data-microvac-kbd")).toBe("1");
+    await press("Enter");
+    expect(openCard()).toBe("approval:2");
+    await press("?");
+    expect(container.querySelector("[role='dialog'][aria-label='Keyboard shortcuts']")).not.toBeNull();
+    await press("Escape");
+    expect(container.querySelector("[role='dialog'][aria-label='Keyboard shortcuts']")).toBeNull();
+  });
+
+  it("keeps shortcuts off while a text field has focus", async () => {
+    fake.feeds.company = [card("1", "2026-12-02T09:00:00Z"), card("2", "2026-12-02T10:00:00Z")];
+    await render();
+    const input = container.appendChild(document.createElement("textarea"));
+    await press("j", input);
+    expect(openCard()).toBe("approval:1");
+  });
+
+  it("snoozes from the card menu and wakes snoozed cards from their collapsed section", async () => {
+    fake.feeds.company = [
+      card("1", "2026-12-02T09:00:00Z"),
+      card("2", "2026-12-02T10:00:00Z", { snoozedUntil: "2999-01-01T09:00:00.000Z" }),
+    ];
+    await render();
+    await press("s");
+    expect(container.querySelector("[data-decision-key='approval:1'] [data-menu-open]")?.getAttribute("data-menu-open")).toBe("true");
+    const oneWeek = [...container.querySelectorAll("[data-decision-key='approval:1'] button")].find((button) => button.textContent === "One week");
+    await act(async () => (oneWeek as HTMLElement).click());
+    expect(fake.snoozed.map(([id]) => id)).toEqual(["approval:1"]);
+
+    expect(container.querySelector("[data-decision-key='approval:2']")).toBeNull();
+    const section = [...container.querySelectorAll("button")].find((button) => button.textContent?.includes("Snoozed"));
+    expect(section?.textContent).toContain("Snoozed 1");
+    await act(async () => (section as HTMLElement).click());
+    const wake = [...container.querySelectorAll("[data-decision-key='approval:2'] button")].find((button) => button.textContent === "Wake up");
+    await act(async () => (wake as HTMLElement).click());
+    expect(fake.woken).toEqual(["approval:2"]);
+  });
+
+  it("opens the card a notification points at, and says so when it was answered meanwhile", async () => {
+    fake.feeds.company = [card("1", "2026-12-02T09:00:00Z"), card("2", "2026-12-02T10:00:00Z")];
+    fake.search = new URLSearchParams("card=approval:2");
+    await render();
+    expect(openCard()).toBe("approval:2");
+    expect(fake.search.get("card")).toBeNull();
+    expect(fake.toasts).toEqual([]);
+
+    act(() => root?.unmount());
+    fake.search = new URLSearchParams("card=approval:9");
+    await render();
+    expect(fake.toasts.map((toast) => toast.title)).toEqual(["This decision was already answered"]);
+    expect(openCard()).toBe("approval:1");
+  });
+
+  it("groups by project with cards without a project last, and remembers the grouping", async () => {
+    const project = { id: "p1", name: "Microvac", color: "#f80", icon: null };
+    fake.feeds.company = [card("1", "2026-12-02T09:00:00Z"), card("2", "2026-12-02T10:00:00Z", { project })];
+    await render();
+    const headings = [...container.querySelectorAll("h2")].map((heading) => heading.textContent);
+    expect(headings[0]).toContain("Microvac");
+    expect(headings[1]).toContain("No project");
+    const select = container.querySelector("select") as HTMLSelectElement;
+    await act(async () => {
+      select.value = "none";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.querySelectorAll("h2")).toHaveLength(0);
+    expect(localStorage.getItem("microvac.decisions.grouping")).toBe("none");
+  });
+
+  it("folds a long question so the answer controls follow it, and unfolds it on Show more", async () => {
+    const restoreLayout = installTextLayout();
+    try {
+      const prompt = "Publier ces deux posts : ".concat("Texte complet du post LinkedIn. ".repeat(30));
+      fake.feeds.company = [card("1", "2026-12-02T09:00:00Z", { subject: { id: "1", title: "Publier 2 posts", identifier: null, href: null, metadata: { prompt } } })];
+      await render();
+      const form = container.querySelector("[data-answer-form='approval:1']")!;
+      const note = form.querySelector<HTMLElement>("[data-decision-note]")!;
+      expect(note.getAttribute("data-microvac-fold")).toBe("overflow");
+      const toggle = note.nextElementSibling as HTMLButtonElement;
+      expect(toggle.textContent).toBe("Show more");
+      expect(toggle.nextElementSibling?.getAttribute("role")).toBe("radio");
+      expect(form.querySelector("[data-variant='default']")?.textContent).toBe("Send");
+      await act(async () => toggle.click());
+      expect(note.getAttribute("data-microvac-fold")).toBe("expanded");
+      expect(toggle.textContent).toBe("Show less");
+    } finally {
+      restoreLayout();
+    }
+  });
+});

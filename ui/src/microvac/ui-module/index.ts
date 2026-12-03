@@ -1,0 +1,152 @@
+import { lazy } from "react";
+import * as ReactQuery from "@tanstack/react-query";
+import * as Router from "@/lib/router";
+import { api, ApiError } from "@/api/client";
+import { Badge } from "@/components/ui/badge";
+import { MarkdownBody } from "@/components/MarkdownBody";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { useOptionalCompany } from "@/context/CompanyContext";
+import { useOptionalToastActions } from "@/context/ToastContext";
+import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
+import { queryKeys } from "@/lib/queryKeys";
+import { cn, relativeTime } from "@/lib/utils";
+import { cards } from "./cards";
+import { decisions } from "./decisions";
+import { LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen } from "lucide-react";
+import { blockReasonDescription, blockReasonLabel } from "../block-reasons/BlockReasonBadge";
+import { AssigneePicker } from "./AssigneePicker";
+import { tasks } from "./tasks";
+import { MICROVAC_UI_VERSION, requireVersion, satisfies } from "./version";
+
+/**
+ * Microvac UI (ADR 0010): what a client plugin builds its pages from. Client
+ * plugin bundles `require("@microvac/ui")` and receive this object; they never
+ * import the host's source files, so upstream may move them freely as long as
+ * this facade keeps its shape. Its version follows SemVer
+ * (`MICROVAC_UI_VERSION`): removing or changing an export is a major bump.
+ */
+
+// Upstream components are loaded on first use, so Microvac UI adds nothing to the page's first load.
+const WhatNeedsMe = lazy(() => import("@/pages/WhatNeedsMe").then((module) => ({ default: module.WhatNeedsMe })));
+const IssueThreadInteractionCard = lazy(() =>
+  import("@/components/IssueThreadInteractionCard").then((module) => ({ default: module.IssueThreadInteractionCard })),
+);
+const AttentionInteractionResolver = lazy(() =>
+  import("@/components/AttentionInteractionResolver").then((module) => ({ default: module.AttentionInteractionResolver })),
+);
+
+/** The selected company, or `null` outside the company tree. */
+function useSelectedCompany() {
+  const company = useOptionalCompany();
+  return {
+    companyId: company?.selectedCompanyId ?? null,
+    company: company?.selectedCompany ?? null,
+  };
+}
+
+/** The signed-in board user's id, `null` while unknown. */
+function useViewerId(): string | null {
+  const client = ReactQuery.useQueryClient();
+  return useResolvedViewerId({ client }).userId ?? null;
+}
+
+/** Shows a toast when the page has a toast provider; does nothing otherwise. */
+function useToast() {
+  const actions = useOptionalToastActions();
+  return (input: { title: string; body?: string; tone?: "info" | "success" | "warn" | "error" }) => {
+    actions?.pushToast(input);
+  };
+}
+
+export const microvacUi = Object.freeze({
+  version: MICROVAC_UI_VERSION,
+  requireVersion,
+  satisfies,
+
+  /** Data access: the board API client and the page's query client (one cache with the host). */
+  api,
+  ApiError,
+  queryKeys,
+  useQuery: ReactQuery.useQuery,
+  useQueries: ReactQuery.useQueries,
+  useMutation: ReactQuery.useMutation,
+  useQueryClient: ReactQuery.useQueryClient,
+  useSelectedCompany,
+  useViewerId,
+  useToast,
+  /** Tasks: list (with block reasons), update, create, retry the last run (1.2). */
+  tasks,
+  /** Block reason labels and one-line descriptions, as the task rows show them (1.2). */
+  blockReasons: Object.freeze({ label: blockReasonLabel, description: blockReasonDescription }),
+
+  /** Navigation inside the board, company prefix included. */
+  Link: Router.Link,
+  useNavigate: Router.useNavigate,
+  useLocation: Router.useLocation,
+  useSearchParams: Router.useSearchParams,
+
+  /** Base components and helpers, styled with the host's tokens. */
+  Button,
+  Badge,
+  MarkdownBody,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  /** Form, tab and fold components (1.4). */
+  Input,
+  Textarea,
+  Checkbox,
+  Label,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+  cn,
+  relativeTime,
+  /** The upstream assignee selector: the company's agents, "Me", "No assignee" (1.2). */
+  AssigneePicker,
+  /** Icons of the host's icon set (1.2). */
+  icons: Object.freeze({ LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen }),
+
+  /** Decisions (since 1.1.0): attention feed, snooze, and an answer form per kind of decision. */
+  decisions,
+
+  /**
+   * Plugin cards (since 1.3.0, ADR 0015): the card body registry
+   * (`register`, `lookup`, `useRenderer`), the answer call and the host frame.
+   */
+  cards,
+
+  /**
+   * Upstream pages and cards, wrapped untouched: `classic` plugins show them as
+   * they are; `native` ones reach the upstream answer forms through the card's
+   * own props (`presentationVariant`, `onSubmitInteractionAnswers`, ...).
+   */
+  upstream: Object.freeze({
+    DecisionsPage: WhatNeedsMe,
+    InteractionCard: IssueThreadInteractionCard,
+    AttentionInteractionResolver,
+  }),
+});
+
+export type MicrovacUi = typeof microvacUi;

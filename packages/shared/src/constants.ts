@@ -306,6 +306,9 @@ export const ISSUE_THREAD_INTERACTION_KINDS = [
   // creatable through the generic interactions endpoint; see
   // server/src/services/responsibility-dashboard.ts.
   "propose_dashboard_changes",
+  // Microvac (ADR 0015): a card drawn and validated by a plugin; see
+  // packages/shared/src/microvac/plugin-card.ts.
+  "plugin_card",
 ] as const;
 export type IssueThreadInteractionKind = (typeof ISSUE_THREAD_INTERACTION_KINDS)[number];
 

@@ -1,4 +1,5 @@
 import { Children, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PluginCardBody } from "@/microvac/plugin-cards/PluginCardBody";
 import type { Agent } from "@paperclipai/shared";
 import { AlertTriangle, ArrowUpRight, Bot, Check, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Clock, ExternalLink, FileText, GitBranch, ImagePlus, KeyRound, Loader2, Lock, MessageSquareQuote, MinusCircle, ShieldAlert, ThumbsUp, TriangleAlert, Wrench, X, XCircle } from "lucide-react";
 import { Link } from "@/lib/router";
@@ -2542,7 +2543,7 @@ function ConfirmationActionRow({
   approveLabel,
   reviseLabel = CONFIRMATION_REVISE_LABEL,
   rejectLabel,
-  approveVariant = "default",
+  approveVariant = "success",
   primaryActionOnRight = false,
   allowRevise,
   rejectRequiresReason,
@@ -2632,7 +2633,7 @@ function ConfirmationActionRow({
   const approveButton = (
     <Button
       size="sm"
-      variant={revising ? "outline" : compact && approveVariant === "cta" ? "default" : approveVariant}
+      variant={revising ? "outline" : compact && approveVariant === "cta" ? "success" : approveVariant}
       className={stackActionsOnMobile && !compact ? "col-span-2 w-full sm:col-auto sm:w-auto" : undefined}
       disabled={!canApprove || working !== null || approveDisabled || preparingApproval}
       onClick={onApprove}
@@ -2664,8 +2665,11 @@ function ConfirmationActionRow({
   const rejectButton = !rejectRequiresReason && showReject ? (
     <Button
       size="sm"
-      variant="ghost"
-      className={stackActionsOnMobile && !compact ? "w-full sm:w-auto" : undefined}
+      variant="outline"
+      className={cn(
+        "border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive",
+        stackActionsOnMobile && !compact ? "w-full sm:w-auto" : undefined,
+      )}
       disabled={!canReject || working !== null}
       onClick={() => onReject(undefined)}
     >
@@ -4732,6 +4736,8 @@ export function IssueThreadInteractionCard({
               onSubmitInteractionVerdicts={onSubmitInteractionVerdicts}
               externalReferences={externalReferences}
             />
+          ) : interaction.kind === "plugin_card" ? (
+            <PluginCardBody interaction={interaction} />
           ) : (
             <RequestConfirmationCard
               footerSlot={footerSlot}

@@ -72,6 +72,14 @@ describe("isSecretSensitiveHttpRequest", () => {
     }
     expect(isSecretSensitiveHttpRequest("PUT", "/api/companies/company/observability-extra")).toBe(false);
   });
+  it("protects Cordis plugin configs on accepted and rejected paths", () => {
+    for (const method of ["GET", "PUT", "POST"]) {
+      for (const url of ["/api/microvac/plugins", "/api/microvac/plugins/mailer/config", "https://paperclip.test/API/MICROVAC/PLUGINS/x?ignored=private"]) {
+        expect(isSecretSensitiveHttpRequest(method, url)).toBe(true);
+      }
+    }
+    expect(isSecretSensitiveHttpRequest("PUT", "/api/microvac/plugins-extra")).toBe(false);
+  });
   it("protects Slack registration, installation, recovery, and all callback methods", () => {
     for (const suffix of ["registration", "install", "resume"]) expect(isSecretSensitiveHttpRequest("POST", `/api/chat-endpoints/id/slack/${suffix}`)).toBe(true);
     for (const method of ["GET", "POST", "DELETE"]) for (const path of ["/api/chat-slack/oauth/callback?code=canary", "/api/chat-slack/managed/oauth/callback?claim=canary", "/api/chat-slack/managed/oauth/callback?code=canary", "/api/chat-endpoints/endpoint/slack/managed/authorize", "/api/chat-endpoints/endpoint/slack/managed/provision", "https://paperclip.test/API/CHAT-SLACK/OAUTH/callback?code=canary"])

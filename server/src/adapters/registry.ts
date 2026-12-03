@@ -102,10 +102,6 @@ import {
   models as kimiModels,
 } from "@paperclipai/adapter-kimi-local";
 import {
-  createHermesGatewayServerAdapter,
-  createHermesLocalServerAdapter,
-} from "@paperclipai/hermes-paperclip-adapter";
-import {
   execute as openCodeExecute,
   listOpenCodeSkills,
   syncOpenCodeSkills,
@@ -948,16 +944,6 @@ const kimiLocalAdapter: ServerAdapterModule = {
   agentConfigurationDoc: kimiAgentConfigurationDoc,
 };
 
-const hermesGatewayAdapter: ServerAdapterModule = {
-  ...createHermesGatewayServerAdapter(),
-  runtimeToolDelivery: "invocation_context",
-};
-
-const hermesLocalAdapter: ServerAdapterModule = {
-  ...createHermesLocalServerAdapter(),
-  runtimeToolDelivery: "environment",
-};
-
 const openclawGatewayAdapter: ServerAdapterModule = {
   type: "openclaw_gateway",
   runtimeToolDelivery: "invocation_context",
@@ -1016,6 +1002,8 @@ const adaptersByType = new Map<string, ServerAdapterModule>();
 // For builtin types that are overridden by an external adapter, we keep the
 // original builtin so it can be restored when the override is deactivated.
 const builtinFallbacks = new Map<string, ServerAdapterModule>();
+/** Microvac: built-in adapters provided by kernel plugins. */
+const providedBuiltins = new WeakSet<ServerAdapterModule>();
 
 // Tracks which override types are currently deactivated (paused).  When
 // paused, `getServerAdapter()` returns the builtin fallback instead of the
@@ -1035,8 +1023,8 @@ function registerBuiltInAdapters() {
     geminiLocalAdapter,
     grokLocalAdapter,
     kimiLocalAdapter,
-    hermesGatewayAdapter,
-    hermesLocalAdapter,
+    // Microvac: hermes_local and hermes_gateway come from the Hermes Cordis
+    // plugin (provideBuiltinServerAdapter).
     openclawGatewayAdapter,
     processAdapter,
     httpAdapter,
@@ -1136,6 +1124,43 @@ export function registerServerAdapter(adapter: ServerAdapterModule): void {
     }
   }
   adaptersByType.set(adapter.type, adapter);
+}
+
+/**
+ * Microvac: registers a built-in adapter provided by a kernel plugin (see
+ * `server/src/microvac/kernel/adapters.ts`). An external override already
+ * registered for the type stays in front; the provided adapter becomes its
+ * fallback. Returns a function that removes the provided adapter and restores
+ * what the type pointed to before.
+ */
+export function provideBuiltinServerAdapter(adapter: ServerAdapterModule): () => void {
+  const { type } = adapter;
+  const current = adaptersByType.get(type);
+  const overridden = BUILTIN_ADAPTER_TYPES.has(type) && current !== undefined
+    && (builtinFallbacks.has(type) || !providedBuiltins.has(current));
+  providedBuiltins.add(adapter);
+  if (overridden) {
+    const previousFallback = builtinFallbacks.get(type);
+    builtinFallbacks.set(type, adapter);
+    return () => {
+      providedBuiltins.delete(adapter);
+      if (builtinFallbacks.get(type) !== adapter) return;
+      if (previousFallback) builtinFallbacks.set(type, previousFallback);
+      else builtinFallbacks.delete(type);
+    };
+  }
+  adaptersByType.set(type, adapter);
+  return () => {
+    providedBuiltins.delete(adapter);
+    // An external override registered after this adapter keeps it as its fallback.
+    if (builtinFallbacks.get(type) === adapter) {
+      if (current) builtinFallbacks.set(type, current);
+      else builtinFallbacks.delete(type);
+    }
+    if (adaptersByType.get(type) !== adapter) return;
+    if (current) adaptersByType.set(type, current);
+    else adaptersByType.delete(type);
+  };
 }
 
 export function unregisterServerAdapter(type: string): void {

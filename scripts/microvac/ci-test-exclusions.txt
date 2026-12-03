@@ -1,0 +1,19 @@
+# Test files the Microvac CI does not run, one glob per line (blank lines and
+# lines starting with # are ignored). scripts/microvac/ci-tests.mjs leaves every
+# matching file out of the CI test plan. Every entry needs a reason; remove an entry as soon as
+# the reason no longer holds.
+
+# These tests read upstream workflows that this fork deletes
+# (.github/workflows/docker.yml, release.yml, runner-image.yml; see UPSTREAM.md).
+server/src/__tests__/cloud-image-bundled-plugins.test.ts
+server/src/__tests__/cloud-image-sentry.test.ts
+server/src/__tests__/container-init-reaping.test.ts
+server/src/__tests__/docker-build-stamp.test.ts
+server/src/__tests__/docker-runner-workflows.test.ts
+server/src/__tests__/runner-image-workflow.test.ts
+server/src/__tests__/runner-lockfile-guards.test.ts
+
+# These tests start the Rust runner daemon (packages/paperclip-runner/runner,
+# target/debug/paperclip-runnerd), which the Microvac CI does not build.
+server/src/services/native-runtime/native-warm-checkpoint-ownership.integration.test.ts
+server/src/services/native-runtime/native-warm-successor-runner-release.integration.test.ts

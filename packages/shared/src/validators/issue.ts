@@ -49,6 +49,7 @@ import {
 } from "./trust-policy.js";
 import { objectWithoutDefaults } from "./partial.js";
 import { questionSetToAskUserQuestionsPayload } from "../question-set.js";
+import { createPluginCardPayloadSchema, respondPluginCardSchema } from "../microvac/plugin-card.js";
 
 export const issueSummariesQuerySchema = z.object({
   navigation: z.literal("true").optional(),
@@ -2262,6 +2263,20 @@ export const createIssueThreadInteractionSchema = z.discriminatedUnion("kind", [
       .default("wake_assignee"),
     payload: requestItemVerdictsPayloadSchema,
   }),
+  // Microvac (ADR 0015): the owning plugin validates the body on the server.
+  z.object({
+    ...createIssueThreadInteractionCommon,
+    kind: z.literal("plugin_card"),
+    idempotencyKey: z.string().trim().max(255).nullable().optional(),
+    sourceCommentId: z.string().guid().nullable().optional(),
+    sourceRunId: z.string().guid().nullable().optional(),
+    title: z.string().trim().min(1).max(240),
+    summary: z.string().trim().max(1000).nullable().optional(),
+    continuationPolicy: issueThreadInteractionContinuationPolicySchema
+      .optional()
+      .default("wake_assignee"),
+    payload: createPluginCardPayloadSchema,
+  }),
 ]);
 
 export type CreateIssueThreadInteraction = z.infer<
@@ -2372,6 +2387,12 @@ export const respondIssueThreadInteractionSchema = z.object({
 export type RespondIssueThreadInteraction = z.infer<
   typeof respondIssueThreadInteractionSchema
 >;
+
+/** `/respond` body: question answers, or a plugin card answer (Microvac, ADR 0015). */
+export const respondAnyIssueThreadInteractionSchema = z.union([
+  respondPluginCardSchema,
+  respondIssueThreadInteractionSchema,
+]);
 
 export const submitIssueThreadInteractionVerdictsSchema = z
   .object({

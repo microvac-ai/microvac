@@ -1,4 +1,4 @@
-import { access, lstat, mkdir, readFile, realpath, rmdir } from "node:fs/promises";
+import { access, chmod, lstat, mkdir, readFile, realpath, rmdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -6,11 +6,25 @@ import { COPILOT_DISTRIBUTIONS, materializePinnedCopilotBinary } from "./materia
 
 const packageRoot = await realpath(fileURLToPath(new URL("../", import.meta.url)));
 const owner = JSON.parse(await readFile(join(packageRoot, "package.json"), "utf8"));
-if (!["@paperclipai/paperclip-runner", "@paperclipai/server"].includes(owner.name)) {
+// Microvac hook point (ADR 0012): the published server is named @microvac/server.
+const SERVER_PACKAGE_NAMES = ["@paperclipai/server", "@microvac/server"];
+if (!["@paperclipai/paperclip-runner", ...SERVER_PACKAGE_NAMES].includes(owner.name)) {
   throw new Error("Copilot installer must belong to a runner package owner");
 }
-const vendored = owner.name === "@paperclipai/server";
+const vendored = SERVER_PACKAGE_NAMES.includes(owner.name);
 const runtimeRoot = vendored ? join(packageRoot, "dist/vendor/paperclip-runner") : join(packageRoot, "dist");
+
+/**
+ * Microvac hook point (ADR 0012): npm extracts package files under the
+ * installing user's umask, so a 002 umask leaves the native executable
+ * group-writable and the pinned reader refuses it. Tighten a regular file this
+ * user owns; never loosen anything. The reader still checks the final mode.
+ */
+async function dropGroupAndOtherWrite(file) {
+  const stat = await lstat(file);
+  if (!stat.isFile() || stat.uid !== process.getuid?.() || (stat.mode & 0o022) === 0) return;
+  await chmod(file, stat.mode & 0o755);
+}
 
 /** Install only the native npm package for this platform; never execute it. */
 export async function installCopilotAssets() {
@@ -62,6 +76,7 @@ export async function installCopilotAssets() {
       // Official native packages export their executable, not package.json.
       // Resolve that path without loading or executing the native module.
       const nativePackageRoot = dirname(createRequire(import.meta.url).resolve(COPILOT_DISTRIBUTIONS[target].packageName));
+      await dropGroupAndOtherWrite(join(nativePackageRoot, "copilot"));
       const materialized = materializePinnedCopilotBinary({ packageRoot: nativePackageRoot, platform, architecture, targetDirectory: destination });
       if (materialized.closureSha256 !== COPILOT_CLOSURE_SHA256[target]) {
         throw new Error("Copilot installation differs from the runtime closure pin");

@@ -80,7 +80,7 @@ describe("update command", () => {
       expect(readInstallManifest(paths)?.version).toBe("2.0.0");
       await updateCommand({ rollback: true }, { paths, executablePath, restartActiveService });
       expect(readInstallManifest(paths)?.version).toBe("1.0.0");
-      expect(restartActiveService).toHaveBeenCalledWith("1.0.0");
+      expect(restartActiveService).toHaveBeenCalledWith("1.0.0", { waitForDrain: true });
     } finally {
       Object.defineProperty(process.versions, "node", nodeVersion);
     }
@@ -109,6 +109,27 @@ describe("update command", () => {
     expect(resolveUpdateRequest(manifest, {})).toEqual({ spec: "1.2.3", channel: "pinned", explicit: false });
     expect(resolveUpdateRequest(manifest, { latest: true })).toEqual({ spec: "latest", channel: "latest", explicit: true });
     expect(() => resolveUpdateRequest(manifest, { latest: true, canary: true })).toThrow("only one");
+  });
+
+  it("keeps the channel when an exact version of that channel is installed (Microvac, ADR 0012)", () => {
+    const manifest: InstallManifest = { schemaVersion: 1, ...record("/tmp/payload", "1.2.3", "pinned"), previous: [] };
+    expect(resolveUpdateRequest(manifest, { canary: true, version: "1.3.0-rc.2" })).toEqual({ spec: "1.3.0-rc.2", channel: "canary", explicit: true });
+    expect(resolveUpdateRequest(manifest, { latest: true, version: "1.3.0" })).toEqual({ spec: "1.3.0", channel: "latest", explicit: true });
+  });
+
+  it("sets the channel of a managed install without updating it (Microvac, ADR 0012)", async () => {
+    const paths = resolveInstallStorePaths(); initializeInstallStore(paths);
+    const payload = payloadPathFor(paths, "npm", "1.2.3");
+    const executable = createPayload(payload, "1.2.3");
+    flipCurrentAtomic(payload, paths);
+    writeInstallManifestAtomic({ schemaVersion: 1, ...record(payload, "1.2.3", "pinned"), previous: [] }, paths);
+    const runCommand = vi.fn();
+    await updateCommand({ setChannel: "beta", json: true }, { paths, executablePath: executable, runCommand });
+    expect(readInstallManifest(paths)).toMatchObject({ version: "1.2.3", channel: "canary", payloadPath: payload });
+    await updateCommand({ setChannel: "stable", json: true }, { paths, executablePath: executable, runCommand });
+    expect(readInstallManifest(paths)?.channel).toBe("latest");
+    expect(runCommand).not.toHaveBeenCalled();
+    await expect(updateCommand({ setChannel: "nightly" }, { paths, executablePath: executable, runCommand })).rejects.toThrow("stable or beta");
   });
 
   it("re-resolves a moving git branch and activates the new SHA payload", async () => {
@@ -201,7 +222,7 @@ describe("update command", () => {
     await updateCommand({}, { paths, executablePath: executable, runCommand, backup, restartActiveService, hasInstanceData: () => true, now: () => new Date("2026-07-22T12:00:00Z") });
     expect(fs.readFileSync(paths.shimPath, "utf8")).toContain(`export PATH='${path.dirname(process.execPath)}'`);
     expect(backup).toHaveBeenCalledOnce();
-    expect(restartActiveService).toHaveBeenCalledWith("2.0.0");
+    expect(restartActiveService).toHaveBeenCalledWith("2.0.0", { waitForDrain: true });
     expect(readInstallManifest(paths)?.version).toBe("2.0.0");
     expect(fs.realpathSync(paths.currentPath)).toBe(fs.realpathSync(payloadPathFor(paths, "npm", "2.0.0")));
     const rolledBack = rollbackManagedInstall(paths);
@@ -291,7 +312,7 @@ describe("update command", () => {
     })).rejects.toThrow("rolled-back service also failed to restart");
     expect(readInstallManifest(paths)?.version).toBe("1.0.0");
     expect(fs.realpathSync(paths.currentPath)).toBe(fs.realpathSync(oldPayload));
-    expect(restartActiveService).toHaveBeenNthCalledWith(1, "2.0.0");
+    expect(restartActiveService).toHaveBeenNthCalledWith(1, "2.0.0", { waitForDrain: true });
     expect(restartActiveService).toHaveBeenNthCalledWith(2, "1.0.0");
   });
 

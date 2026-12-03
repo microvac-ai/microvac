@@ -48,6 +48,7 @@ import { useCloudInstance } from "./hooks/useCloudInstance";
 import { useStreamlinedUiEnabled } from "./hooks/useStreamlinedUiEnabled";
 import { cloudStackCreateUrl } from "./lib/cloudLinks";
 import { navigateTopLevel } from "@/lib/browserNavigation";
+import { PageSlot } from "./microvac/pages/PageSlot";
 
 const AuthPage = lazy(() => import("./pages/Auth").then((module) => ({ default: module.AuthPage })));
 const BoardClaimPage = lazy(() => import("./pages/BoardClaim").then((module) => ({ default: module.BoardClaimPage })));
@@ -133,6 +134,7 @@ const DesignGuide = lazy(() => import("./pages/DesignGuide").then((module) => ({
 const InstanceExperimentalSettings = lazy(() => import("./pages/InstanceExperimentalSettings").then((module) => ({ default: module.InstanceExperimentalSettings })));
 const InstanceAccess = lazy(() => import("./pages/InstanceAccess").then((module) => ({ default: module.InstanceAccess })));
 const ProfileSettings = lazy(() => import("./pages/ProfileSettings").then((module) => ({ default: module.ProfileSettings })));
+const CordisPluginSettings = lazy(() => import("./microvac/settings/CordisPluginSettings").then((module) => ({ default: module.CordisPluginSettings })));
 const PluginManager = lazy(() => import("./pages/PluginManager").then((module) => ({ default: module.PluginManager })));
 const PluginSettings = lazy(() => import("./pages/PluginSettings").then((module) => ({ default: module.PluginSettings })));
 const AdapterManager = lazy(() => import("./pages/AdapterManager").then((module) => ({ default: module.AdapterManager })));
@@ -278,6 +280,9 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       </Route>
       <Route element={<HiddenSettingsPageGate pageKey="instance.adapters" />}>
         <Route path="company/settings/instance/adapters" element={<AdapterManager />} />
+      </Route>
+      <Route element={<HiddenSettingsPageGate pageKey="instance.cordis-plugins" />}>
+        <Route path="company/settings/instance/cordis-plugins" element={<CordisPluginSettings />} />
       </Route>
       <Route path="company/settings/:settingsRoutePath/*" element={<CompanySettingsPluginPage />} />
       <Route path="skills/sources" element={<SkillSources />} />
@@ -427,8 +432,10 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       {import.meta.env.DEV ? (
         <Route path="dev/task-chat-lab" element={<TaskChatLab />} />
       ) : null}
-      <Route path="decisions" element={<WhatNeedsMe />} />
+      <Route path="decisions" element={<PageSlot slot="decisions" fallback={<WhatNeedsMe />} />} />
       <Route path="decisions/queues/:key" element={<DecisionQueuePage />} />
+      {/* Microvac: the Blocked page is a plugin's; without one, the upstream Blocked tab of the Inbox. */}
+      <Route path="blocked" element={<PageSlot slot="blocked" fallback={<Navigate to="/inbox/blocked" replace />} />} />
       {/* Combined Inbox + Task List: Inbox is a view inside Tasks. Every /inbox/* URL still
           resolves — it redirects into the matching view — and with the flag off
           (or in the legacy shell) the standalone pages stay. /inbox/requests
@@ -856,6 +863,7 @@ export function App() {
             </>
           ) : null}
           <Route path="decisions" element={<UnprefixedBoardRedirect />} />
+          <Route path="blocked" element={<UnprefixedBoardRedirect />} />
           <Route path="u/:userSlug" element={<UnprefixedBoardRedirect />} />
           <Route path="skills/studio" element={<UnprefixedBoardRedirect />} />
           <Route path="skills/studio/new" element={<UnprefixedBoardRedirect />} />

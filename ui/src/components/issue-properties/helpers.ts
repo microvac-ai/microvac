@@ -3,6 +3,7 @@ import type { Issue, Project } from "@paperclipai/shared";
 import { extractProviderIdWithFallback } from "../../lib/model-utils";
 import type { IssueModelLane } from "../../lib/issue-assignee-overrides";
 import { codexReasoningEffortOptions } from "../../lib/codex-reasoning-effort";
+import { catalogEffortOptions, runSettingsCatalogFor } from "../../microvac/run-settings/catalogs";
 
 export function defaultProjectWorkspaceIdForProject(project: {
   workspaces?: Array<{ id: string; isPrimary: boolean }>;
@@ -87,18 +88,24 @@ export function thinkingEffortOptionsFor(
   adapterType: string | null | undefined,
   model?: string | null,
 ) {
+  const runSettings = runSettingsCatalogFor(adapterType);
+  if (runSettings) return catalogEffortOptions(runSettings, model?.trim() ?? "");
   if (adapterType === "codex_local") return codexReasoningEffortOptions(model);
   if (adapterType === "opencode_local") return ISSUE_THINKING_EFFORT_OPTIONS.opencode_local;
   return ISSUE_THINKING_EFFORT_OPTIONS.claude_local;
 }
 
 export function thinkingEffortKeyFor(adapterType: string | null | undefined) {
+  const runSettings = runSettingsCatalogFor(adapterType);
+  if (runSettings) return runSettings.effortKey;
   if (adapterType === "codex_local") return "modelReasoningEffort";
   if (adapterType === "opencode_local") return "variant";
   return "effort";
 }
 
 export function thinkingEffortValueFor(adapterType: string | null | undefined, adapterConfig: Record<string, unknown>) {
+  const runSettings = runSettingsCatalogFor(adapterType);
+  if (runSettings) return String(adapterConfig[runSettings.effortKey] ?? "");
   if (adapterType === "codex_local") {
     return String(adapterConfig.modelReasoningEffort ?? adapterConfig.reasoningEffort ?? adapterConfig.effort ?? "");
   }

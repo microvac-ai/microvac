@@ -18,6 +18,10 @@ async function fixture() {
 it("locates the public server's setup entrypoint without importing its API server", async () => {
   const f = await fixture(); expect(await resolvePiProvisioner(f.url)).toBe(join(f.cli, "provision-pi.cjs"));
 });
+it("locates the setup entrypoint of the server published as @microvac/server", async () => {
+  const f = await fixture(); await writeFile(join(f.root, "package.json"), '{"name":"@microvac/server"}');
+  expect(await resolvePiProvisioner(f.url)).toBe(join(f.cli, "provision-pi.cjs"));
+});
 it("rejects foreign package identity and a setup entrypoint outside that package", async () => {
   const f = await fixture(); const other = await fixture();
   await writeFile(join(f.root, "package.json"), '{"name":"foreign"}');

@@ -10,6 +10,13 @@ import type {
   AttentionWorkspaceRef,
 } from "@paperclipai/shared";
 import { formatCents } from "./utils";
+import {
+  attentionCategory,
+  groupByAttentionCategory,
+  isAttentionCategory,
+  presentAttentionCategories,
+  type AttentionCategory,
+} from "../microvac/attention-categories";
 
 export type AttentionListOptions = AttentionFeedQuery;
 
@@ -522,7 +529,7 @@ export function resolveAttentionDateRange(
 // the logic is unit-tested independently of React.
 // ---------------------------------------------------------------------------
 
-export type AttentionGroupBy = "none" | "date" | "type" | "project" | "severity";
+export type AttentionGroupBy = "none" | "date" | "type" | "project" | "severity" | "category";
 export type AttentionSortOrder = "newest" | "oldest";
 
 /** Ordered list used to render the group-by picker (label + value). */
@@ -532,6 +539,7 @@ export const ATTENTION_GROUP_BY_OPTIONS: ReadonlyArray<[AttentionGroupBy, string
   ["type", "Type"],
   ["project", "Project"],
   ["severity", "Severity"],
+  ["category", "Category"],
 ];
 
 export const ATTENTION_SORT_OPTIONS: ReadonlyArray<[AttentionSortOrder, string]> = [
@@ -548,6 +556,8 @@ export interface AttentionFilterState {
   projectIds: string[];
   workspaceIds: string[];
   severities: AttentionSeverity[];
+  /** Microvac: Needs You categories (question, subtask, …); absent or empty shows every category. */
+  categories?: AttentionCategory[];
 }
 
 export const NO_GROUP_SENTINEL = "__none__";
@@ -570,6 +580,8 @@ export interface AttentionFilterOptions {
   projects: AttentionProjectRef[];
   workspaces: AttentionWorkspaceRef[];
   severities: AttentionSeverity[];
+  /** Microvac: categories present in the feed, in display order. */
+  categories?: AttentionCategory[];
   /** True when at least one row has no project (adds a "No project" option). */
   hasNoProject: boolean;
   /** True when at least one row has no workspace. */
@@ -582,7 +594,7 @@ export const ATTENTION_FILTERS_KEY_PREFIX = "paperclip:attention:filters";
 export const ATTENTION_COLLAPSED_GROUPS_KEY_PREFIX = "paperclip:attention:collapsed-groups";
 
 function isAttentionGroupBy(value: unknown): value is AttentionGroupBy {
-  return value === "none" || value === "date" || value === "type" || value === "project" || value === "severity";
+  return value === "none" || value === "date" || value === "type" || value === "project" || value === "severity" || value === "category";
 }
 
 export function loadAttentionGroupBy(): AttentionGroupBy {
@@ -636,6 +648,11 @@ function normalizeStringArray(value: unknown): string[] {
 
 const ALL_SEVERITIES: AttentionSeverity[] = ["critical", "high", "medium", "low"];
 
+function loadedAttentionCategories(value: unknown): { categories?: AttentionCategory[] } {
+  const categories = normalizeStringArray(value).filter(isAttentionCategory);
+  return categories.length > 0 ? { categories } : {};
+}
+
 export function loadAttentionFilters(companyId: string | null | undefined): AttentionFilterState {
   const storageKey = getAttentionFiltersStorageKey(companyId);
   if (!storageKey) return { ...defaultAttentionFilterState };
@@ -650,6 +667,7 @@ export function loadAttentionFilters(companyId: string | null | undefined): Atte
       severities: normalizeStringArray(parsed.severities).filter((s): s is AttentionSeverity =>
         (ALL_SEVERITIES as string[]).includes(s),
       ),
+      ...loadedAttentionCategories(parsed.categories),
     };
   } catch {
     return { ...defaultAttentionFilterState };
@@ -700,7 +718,8 @@ export function countActiveAttentionFilters(filters: AttentionFilterState): numb
     filters.sourceKinds.length +
     filters.projectIds.length +
     filters.workspaceIds.length +
-    filters.severities.length
+    filters.severities.length +
+    (filters.categories?.length ?? 0)
   );
 }
 
@@ -726,6 +745,7 @@ export function sortAttentionItems(items: AttentionItem[], order: AttentionSortO
 export function attentionItemMatchesFilters(item: AttentionItem, filters: AttentionFilterState): boolean {
   if (filters.sourceKinds.length > 0 && !filters.sourceKinds.includes(item.sourceKind)) return false;
   if (filters.severities.length > 0 && !filters.severities.includes(item.severity)) return false;
+  if (filters.categories?.length && !filters.categories.includes(attentionCategory(item))) return false;
   if (filters.projectIds.length > 0) {
     const projectId = item.project?.id ?? NO_GROUP_SENTINEL;
     if (!filters.projectIds.includes(projectId)) return false;
@@ -773,6 +793,7 @@ export function buildAttentionFilterOptions(items: AttentionItem[]): AttentionFi
     projects: [...projects.values()].sort((a, b) => a.name.localeCompare(b.name)),
     workspaces: [...workspaces.values()].sort((a, b) => a.name.localeCompare(b.name)),
     severities: ALL_SEVERITIES.filter((s) => severities.has(s)),
+    categories: presentAttentionCategories(items),
     hasNoProject,
     hasNoWorkspace,
   };
@@ -885,6 +906,8 @@ export function groupAttentionItems(
       items: buckets.get(bucket)!,
     }));
   }
+
+  if (groupBy === "category") return groupByAttentionCategory(items);
 
   if (groupBy === "severity") {
     const buckets = new Map<AttentionSeverity, AttentionItem[]>();

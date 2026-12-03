@@ -1,0 +1,40 @@
+import type {
+  ChangeMicrovacPluginVersion,
+  InstallMicrovacPlugin,
+  MicrovacBuiltInPlugin,
+  MicrovacMarketplaceSearch,
+  MicrovacMarketplaceSource,
+  MicrovacPluginUpdates,
+  MicrovacPluginInstallPolicy,
+  MicrovacPluginInstallPreview,
+  MicrovacPluginInstallSpec,
+  MicrovacPluginSettings,
+  RemovedMicrovacPlugin,
+  UpdateMicrovacPluginConfig,
+} from "@paperclipai/shared";
+import { api } from "./client";
+
+/** Settings of the Cordis plugins in `microvac.yml` (instance admins only). */
+export const microvacPluginsApi = {
+  list: () => api.get<MicrovacPluginSettings[]>("/microvac/plugins"),
+  listBuiltIns: () => api.get<MicrovacBuiltInPlugin[]>("/microvac/plugins/builtins"),
+  updateConfig: (id: string, body: UpdateMicrovacPluginConfig) =>
+    api.put<MicrovacPluginSettings>(`/microvac/plugins/${encodeURIComponent(id)}/config`, body),
+  installPolicy: () => api.get<MicrovacPluginInstallPolicy>("/microvac/plugins/install/policy"),
+  previewInstall: (body: MicrovacPluginInstallSpec) =>
+    api.post<MicrovacPluginInstallPreview>("/microvac/plugins/install/preview", body),
+  install: (body: InstallMicrovacPlugin) => api.post<MicrovacPluginSettings>("/microvac/plugins/install", body),
+  setDisabled: (id: string, disabled: boolean) =>
+    api.put<MicrovacPluginSettings>(`/microvac/plugins/${encodeURIComponent(id)}/disabled`, { disabled }),
+  remove: (id: string) => api.delete<RemovedMicrovacPlugin>(`/microvac/plugins/${encodeURIComponent(id)}`),
+  changeVersion: (id: string, body: ChangeMicrovacPluginVersion) =>
+    api.put<MicrovacPluginSettings>(`/microvac/plugins/${encodeURIComponent(id)}/version`, body),
+  searchMarketplace: (q: string, includeIncompatible = false) =>
+    api.get<MicrovacMarketplaceSearch>(
+      `/microvac/marketplace?${new URLSearchParams({ q, incompatible: String(includeIncompatible) })}`,
+    ),
+  marketplaceSources: () => api.get<MicrovacMarketplaceSource[]>("/microvac/marketplace/sources"),
+  saveMarketplaceSources: (sources: MicrovacMarketplaceSource[]) =>
+    api.put<MicrovacMarketplaceSource[]>("/microvac/marketplace/sources", { sources }),
+  updates: () => api.get<MicrovacPluginUpdates>("/microvac/marketplace/updates"),
+};

@@ -51,6 +51,12 @@ describe("current image plugin runtime loader", () => {
     expect(execFileSync(process.execPath, [bundled.outfile], { encoding: "utf8" })).toBe(loader);
   });
 
+  it("resolves the owning release of the server published as @microvac/server", () => {
+    const { root, loader } = fixture();
+    fs.writeFileSync(path.join(root, "server", "package.json"), JSON.stringify({ name: "@microvac/server", type: "module" }));
+    expect(resolveBundledPluginRuntimeLoader(path.join(root, "server", "dist-runtime"))).toBe(loader);
+  });
+
   it("accepts the baked pnpm target inside the current image node_modules", () => {
     const { root, loader } = fixture();
     const physical = path.join(root, "node_modules", ".pnpm", "tsx@1", "node_modules", "tsx", "dist", "loader.mjs");

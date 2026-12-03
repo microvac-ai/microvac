@@ -84,6 +84,9 @@ export function chatInteractionPresentation(interaction: IssueThreadInteraction,
       context.push(payload.changes.length === 1 ? "1 change to the dashboard" : `${payload.changes.length} changes to the dashboard`);
       return { title: interaction.title ?? "Proposed dashboard changes", body: context.join("\n\n") };
     }
+    // Microvac (ADR 0015): only the owning plugin draws the body; chat shows the title.
+    case "plugin_card":
+      return { title: interaction.title ?? "Card", body: context.join("\n\n") };
   }
 }
 

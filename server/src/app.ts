@@ -215,6 +215,12 @@ import { managedAgentProfileRoutes } from "./routes/managed-agent-profiles.js";
 import { remoteAgentProfileRoutes } from "./routes/remote-agent-profiles.js";
 import { pluginUiStaticRoutes } from "./routes/plugin-ui-static.js";
 import { readBrandedStaticIndexHtml } from "./static-index-html.js";
+import { injectKernelHtml, shellPeer } from "./microvac/kernel/web-carrier.js";
+import { webCarrierMiddleware } from "./microvac/kernel/web-carrier-express.js";
+import { microvacPluginSettingsRoutes } from "./microvac/settings/routes.js";
+import { microvacPushRoutes } from "./microvac/push/routes.js";
+import { microvacConfigRoutes } from "./microvac/config/routes.js";
+import { microvacUpdatesRoutes } from "./microvac/updates/routes.js";
 import { staticUiCacheControl } from "./static-ui-cache.js";
 import { staticUiCompression } from "./middleware/static-ui-compression.js";
 import { applyUiBranding } from "./ui-branding.js";
@@ -958,6 +964,10 @@ export async function createApp(
   api.use(inboxDismissalRoutes(db));
   api.use(instanceSettingsRoutes(db, workerManager, opts.prepareIdleDatabaseBackup, opts.idleDeadlineOwners,
     input => resourceLifecycleDelivery.prepareForIdleSleep(input)));
+  api.use(microvacPluginSettingsRoutes(db));
+  api.use(microvacPushRoutes(db));
+  api.use(microvacConfigRoutes(db));
+  api.use(microvacUpdatesRoutes(db));
   api.use(ephemeralEnrollmentRoutes(db));
   if (opts.databaseBackupService) {
     api.use(instanceDatabaseBackupRoutes(opts.databaseBackupService));
@@ -1177,6 +1187,7 @@ export async function createApp(
       resolvePackageRoot: bundledPackageResolver?.resolve,
     }),
   );
+  app.use(webCarrierMiddleware());
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   if (opts.uiMode === "static") {
@@ -1210,8 +1221,8 @@ export async function createApp(
         staticUi.use("/assets", retained.serve);
       }
       // Serve root/index through the same runtime HTML transform as SPA routes.
-      staticUi.get(["/", "/index.html"], (_req, res) => {
-        res.type("html").set("Cache-Control", "no-cache").send(readBrandedStaticIndexHtml(uiDist));
+      staticUi.get(["/", "/index.html"], (req, res) => {
+        res.type("html").set("Cache-Control", "no-cache").send(readBrandedStaticIndexHtml(uiDist, shellPeer(req.actor)));
       });
       // Non-hashed static files (favicon.ico, manifest, robots.txt, etc.):
       // short cache so operators who swap them out see the new version
@@ -1243,7 +1254,7 @@ export async function createApp(
           .status(200)
           .set("Content-Type", "text/html")
           .set("Cache-Control", "no-cache")
-          .end(readBrandedStaticIndexHtml(uiDist));
+          .end(readBrandedStaticIndexHtml(uiDist, shellPeer(req.actor)));
       });
     } else {
       console.warn("[paperclip] UI dist not found; running in API-only mode");
@@ -1334,7 +1345,7 @@ export async function createApp(
         return;
       }
       try {
-        const html = await renderViteHtml.render(req.originalUrl);
+        const html = injectKernelHtml(await renderViteHtml.render(req.originalUrl), shellPeer(req.actor));
         res.status(200).set({ "Content-Type": "text/html" }).end(html);
       } catch (err) {
         next(err);

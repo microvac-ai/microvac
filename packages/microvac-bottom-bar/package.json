@@ -1,0 +1,34 @@
+{
+  "name": "@microvac/plugin-bottom-bar",
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "Microvac plugin: the instance layout of the mobile bottom bar.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./src/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "bottomBar"
+      ],
+      "immediately": true
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.20.0-alpha.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}

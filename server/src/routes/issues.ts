@@ -154,7 +154,7 @@ import {
   ONBOARDING_FIRST_TASK_ORIGIN_KIND,
   rejectIssueThreadInteractionSchema,
   restoreIssueDocumentRevisionSchema,
-  respondIssueThreadInteractionSchema,
+  respondAnyIssueThreadInteractionSchema,
   stalledReviewDecisionSchema,
   submitIssueThreadInteractionVerdictsSchema,
   updateIssueWorkProductSchema,
@@ -431,6 +431,12 @@ import {
   buildQueuedCommentQueueSnapshot,
   queuedCommentIdsFromWakePayload,
 } from "../services/issue-queued-comment-queue.js";
+import {
+  BLOCK_REASON_QUERY_PARAM,
+  blockReasonIssueIds,
+  parseBlockReasonQuery,
+  withBlockReasons,
+} from "../microvac/block-reasons/registry.js";
 
 const MAX_ISSUE_COMMENT_LIMIT = 500;
 const updateIssueRouteSchema = updateIssueSchema.extend({
@@ -3110,6 +3116,7 @@ function toCompactIssue(issue: any): CompactIssue {
     ...(issue.blockedInboxAttention !== undefined
       ? { blockedInboxAttention: issue.blockedInboxAttention }
       : {}),
+    ...(issue.blockReason !== undefined ? { blockReason: issue.blockReason } : {}),
     ...(issue.scheduledRetry ? { scheduledRetry: issue.scheduledRetry } : {}),
     ...(issue.liveDescendantCount !== undefined
       ? { liveDescendantCount: issue.liveDescendantCount }
@@ -8645,7 +8652,11 @@ export function issueRoutes(
     const visibleRows = canReadCompanyScope
       ? rawResult
       : await filterIssuesForActor(req, rawResult);
-    const result = await redactIssueRelationEdgesOnRows(req, companyId, visibleRows);
+    const result = await withBlockReasons(
+      { db, companyId },
+      await redactIssueRelationEdgesOnRows(req, companyId, visibleRows),
+      { readableIssueIds: (ids) => readableIssueEdgeIds(req, companyId, ids) },
+    );
     if (view === "index") {
       const body = result.map((issue) => ({ ...toCompactIssue(issue), listProjection: "index" as const }));
       return { kind: "compact", body, etag: compactIssueListEtag(body), cacheControl: "private, must-revalidate", pagination };
@@ -9045,9 +9056,18 @@ export function issueRoutes(
     }
     const uuidFilters = uuidQuery.values;
     const offset = parsedOffset ?? 0;
+    const blockReasonIds = req.query[BLOCK_REASON_QUERY_PARAM] === undefined
+      ? undefined
+      : parseBlockReasonQuery(req.query[BLOCK_REASON_QUERY_PARAM]);
+    if (blockReasonIds === null) {
+      res.status(400).json({ error: "blockReason must be a comma-separated list of block reason ids" });
+      return;
+    }
 
     const listFilters: IssueFilters = {
-      issueIds,
+      issueIds: blockReasonIds
+        ? await blockReasonIssueIds({ db, companyId }, blockReasonIds, issueIds)
+        : issueIds,
       parentIds,
       oneChildPerParent,
       listProjection: view === "index" || view === "rows" ? view : undefined,
@@ -9948,10 +9968,15 @@ export function issueRoutes(
     const visibleMentionedProjects = mentionedProjects.filter((_, index) => mentionedProjectVisibility[index]);
     // Recovery revalidation may change the blocker; read it afterwards.
     const executionBlocker = await timing.time("execution_blocker", () => getExecutionBlocker(db, issue.companyId, issue.id));
+    const [withReason] = await withBlockReasons(
+      { db, companyId: issue.companyId },
+      [issue],
+      { readableIssueIds: (ids) => readableIssueEdgeIds(req, issue.companyId, ids) },
+    );
     await recordAgentChildTaskRead(db, req, issue);
     res.setHeader("Server-Timing", timing.header());
     res.json({
-      ...issue,
+      ...withReason,
       ...inboxArchiveFields,
       goalId: goal?.id ?? issue.goalId,
       ancestors,
@@ -18764,7 +18789,7 @@ export function issueRoutes(
 
   router.post(
     "/issues/:id/interactions/:interactionId/respond",
-    validate(respondIssueThreadInteractionSchema),
+    validate(respondAnyIssueThreadInteractionSchema),
     async (req, res) => {
       const id = req.params.id as string;
       const interactionId = req.params.interactionId as string;
@@ -18787,6 +18812,38 @@ export function issueRoutes(
         authorizedResolution;
 
       const actor = getActorInfo(req);
+      if ("pluginCard" in req.body) {
+        // Microvac (ADR 0015): the card's plugin validates the answer.
+        const answered = await interactionSvc.answerPluginCard(issue, interactionId, req.body, {
+          agentId: actor.agentId,
+          runId: actor.runId,
+          userId: actor.actorType === "user" ? actor.actorId : null,
+          resolverPolicyRestriction: resolutionAuthorization.resolverPolicyRestriction,
+        });
+        await logActivity(db, {
+          companyId: issue.companyId,
+          actorType: actor.actorType,
+          actorId: actor.actorId,
+          agentId: actor.agentId,
+          runId: actor.runId,
+          agentApiKeyId: actor.agentApiKeyId,
+          action: "issue.thread_interaction_answered",
+          entityType: "issue",
+          entityId: issue.id,
+          details: {
+            interactionId: answered.id,
+            interactionKind: answered.kind,
+            interactionStatus: answered.status,
+            resolutionActorKind: actor.actorType,
+            resolverAuthorizationReason: resolutionAuthorization.decision.reason,
+          },
+        });
+        await queueResolvedInteractionContinuationWakeup({
+          db, heartbeat, issue, interaction: answered, actor, source: "issue.interaction.respond",
+        });
+        res.json(answered);
+        return;
+      }
       if (current.kind === "ask_user_questions") {
         await validateNativeQuestionResponseInput(current, req.body);
       }

@@ -42,6 +42,8 @@ import { usePublishSharedQueryData, useSharedPollingQuery } from "../hooks/useSh
 import { PluginSlotOutlet } from "@/plugins/slots";
 import { PluginLauncherOutlet } from "@/plugins/launchers";
 import { SidebarCompanyMenu } from "./SidebarCompanyMenu.production";
+import { PageCount, PageNavEntry } from "@/microvac/pages/PageSlot";
+import { useCoreUpdateBadge } from "@/microvac/updates/useCoreUpdates";
 
 export function Sidebar() {
   const { openNewIssue } = useDialogActions();
@@ -50,6 +52,7 @@ export function Sidebar() {
   const [workOpen, setWorkOpen] = useState(true);
   const [companyOpen, setCompanyOpen] = useState(true);
   const { selectedCompanyId, selectedCompany } = useCompany();
+  const coreUpdateBadge = useCoreUpdateBadge();
   const inboxBadge = useInboxBadge(selectedCompanyId);
   const { data: experimentalSettings } = useQuery({
     queryKey: queryKeys.instance.experimentalSettings,
@@ -153,14 +156,23 @@ export function Sidebar() {
             alert={inboxBadge.failedRuns > 0}
           />
           {showDecisions ? (
-            <SidebarNavItem
-              to="/decisions"
-              label="Decisions"
-              icon={ListChecks}
-              badge={attentionCount}
-              badgeLabel="decisions"
-            />
+            <PageCount slot="decisions" fallback={attentionCount} companyId={selectedCompanyId}>
+              {(count) => (
+                <SidebarNavItem
+                  to="/decisions"
+                  label="Decisions"
+                  icon={ListChecks}
+                  badge={count}
+                  badgeLabel="decisions"
+                />
+              )}
+            </PageCount>
           ) : null}
+          <PageNavEntry slot="blocked" companyId={selectedCompanyId}>
+            {(entry, count) => (
+              <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} />
+            )}
+          </PageNavEntry>
           {showStatusCards ? (
             <SidebarNavItem to="/status" label="Status" icon={LayoutGrid} textBadge="beta" />
           ) : null}
@@ -223,7 +235,7 @@ export function Sidebar() {
           {/* One entry — /audit merged into the rich Activity feed (PAP-16302). */}
           <SidebarNavItem to="/activity" label="Activity" icon={History} />
           <SidebarNavItem to="/activity/commentary" label="Commentary" icon={History} />
-          <SidebarNavItem to="/company/settings" label="Settings" icon={Settings} />
+          <SidebarNavItem {...coreUpdateBadge} to="/company/settings" label="Settings" icon={Settings} />
         </SidebarSection>
 
         <PluginSlotOutlet

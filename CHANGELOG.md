@@ -1,0 +1,362 @@
+# [0.1.0-rc.25](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.24...microvac-v0.1.0-rc.25) (2026-12-03)
+
+
+### Features
+
+* **ui:** badge the settings entries for a core update notice ([a7abe6c](https://github.com/microvac-ai/microvac/commit/a7abe6c01a797a63ba802588936089878ca56a32))
+
+# [0.1.0-rc.24](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.23...microvac-v0.1.0-rc.24) (2026-12-03)
+
+
+### Bug Fixes
+
+* **microvac:** show the update log as the terminal shows it ([32d2eef](https://github.com/microvac-ai/microvac/commit/32d2eef258e70b0b18f671fcdcbafecb02c19ec9))
+
+# [0.1.0-rc.23](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.22...microvac-v0.1.0-rc.23) (2026-12-03)
+
+
+### Features
+
+* **ui:** update the instance from the board ([0370379](https://github.com/microvac-ai/microvac/commit/03703799bb7196f395107b35b4d2dc7b72d628da))
+
+# [0.1.0-rc.22](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.21...microvac-v0.1.0-rc.22) (2026-12-03)
+
+
+### Features
+
+* **cli:** restore a version with its pre-update backup and force adoption ([aeb263c](https://github.com/microvac-ai/microvac/commit/aeb263c9097c87fd34786a19aabdc3a5884e3dd5))
+* **cli:** set the update channel and install an exact version on a channel ([91c6714](https://github.com/microvac-ai/microvac/commit/91c6714d34dceabf3ff08ba678949fb67705ab40))
+* **server:** check, start and follow core updates from the instance ([7edefcc](https://github.com/microvac-ai/microvac/commit/7edefcc8b7d8609e650529781378da6603eb9124))
+
+# [0.1.0-rc.21](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.20...microvac-v0.1.0-rc.21) (2026-12-03)
+
+
+### Features
+
+* **microvac:** add the openui-cards plugin (card library, validation, renderer) ([b36f03f](https://github.com/microvac-ai/microvac/commit/b36f03f82e7e26930f3971a3979d4960b338bcb9))
+* **skills:** generate the openui-cards skill from the card library ([f17010a](https://github.com/microvac-ai/microvac/commit/f17010ac9da0ba1244f72c10d4fa59cc7f2a6b27))
+* **ui:** expose form, tab and fold components in Microvac UI 1.4.0 ([c302081](https://github.com/microvac-ai/microvac/commit/c302081afceb927d8a765634dea8099daf673e77))
+
+# [0.1.0-rc.20](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.19...microvac-v0.1.0-rc.20) (2026-12-03)
+
+
+### Bug Fixes
+
+* **runner:** install Copilot assets from an npm install under a 002 umask ([cd4ce8d](https://github.com/microvac-ai/microvac/commit/cd4ce8d21224394530bd998bace0f7727fd385dd))
+
+
+### Features
+
+* **decisions-native:** draw plugin cards through the card body registry ([393b6c8](https://github.com/microvac-ai/microvac/commit/393b6c8d9accf1414d93f85b67d933e9a6dfbd38))
+* **ui:** add the Microvac UI card body registry (1.3.0, ADR 0015) ([415a7c7](https://github.com/microvac-ai/microvac/commit/415a7c76767a828639b98f0494cd2bfbb7b1286d))
+
+# [0.1.0-rc.19](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.18...microvac-v0.1.0-rc.19) (2026-12-03)
+
+
+### Bug Fixes
+
+* **shared:** keep the plugin card result and payload assignable to the interaction unions ([3567c27](https://github.com/microvac-ai/microvac/commit/3567c271c4e70aa911930347611bba054e805f6e))
+
+
+### Features
+
+* **server:** keep plugin cards out of chat channel publications ([ad2a5c6](https://github.com/microvac-ai/microvac/commit/ad2a5c6828ea1cf943fd72bdb818c377259a7b90))
+* **server:** validate plugin cards through the interaction.pluginCard.validate hook ([fcdb3fb](https://github.com/microvac-ai/microvac/commit/fcdb3fba5095b097b7ddf1120ab48cd9a82ac974))
+* **shared:** add plugin_card interaction kind and contract (ADR 0015) ([b935ffc](https://github.com/microvac-ai/microvac/commit/b935ffcbdcbf9936cb4104ef7e5658ed143a0b7f))
+* **ui:** draw plugin cards through a Microvac card body slot ([6acb223](https://github.com/microvac-ai/microvac/commit/6acb223da83d8ab3e6effed6fd17ddc6326467ea))
+
+# [0.1.0-rc.18](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.17...microvac-v0.1.0-rc.18) (2026-12-03)
+
+
+### Bug Fixes
+
+* **microvac:** accept the server published as @microvac/server ([b973ea4](https://github.com/microvac-ai/microvac/commit/b973ea438d228359c4b07cd55ca8e58919f3418e))
+
+
+### Features
+
+* **microvac:** config tools for MCP with elicitation or standing-issue confirmation ([653f2bb](https://github.com/microvac-ai/microvac/commit/653f2bb23a23c143cbb17f72bfc8441c89081e22))
+* **microvac:** config.json keys in the configuration catalog ([33c4209](https://github.com/microvac-ai/microvac/commit/33c42092dd3ae903191596d8578d4f589f4ff316))
+* **microvac:** startup safety net window in the config policy ([21eeb9c](https://github.com/microvac-ai/microvac/commit/21eeb9ce6e7701f7fe8d613e10a5526e934ee575))
+* **microvac:** stateful MCP sessions on the personal endpoint through a hook point ([e715b4d](https://github.com/microvac-ai/microvac/commit/e715b4de2c84562b383ee9a24c0dbb88156e324f))
+* **microvac:** supervised restart and startup safety net for config.json writes ([d439739](https://github.com/microvac-ai/microvac/commit/d439739a5cef59e1aaf203fc63bd3af897236ce1))
+* **ui:** startup safety net banner in the configuration changes tab ([5d53b7c](https://github.com/microvac-ai/microvac/commit/5d53b7c7691406add96ed1590701573eccbbcac9))
+
+# [0.1.0-rc.17](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.16...microvac-v0.1.0-rc.17) (2026-12-03)
+
+
+### Bug Fixes
+
+* **microvac:** apply answered confirmations on activity events instead of a startup timer ([617ef5f](https://github.com/microvac-ai/microvac/commit/617ef5ffe568323b87bcd2855a9f303748208084))
+* **microvac:** publish [@microvac-named](https://github.com/microvac-named) workspace packages under their own name ([c3d974c](https://github.com/microvac-ai/microvac/commit/c3d974c6347a55913bee13053da6e74f978f6530))
+
+
+### Features
+
+* **microvac:** add Daneel from the guardrails tab and show its setup ([91ba902](https://github.com/microvac-ai/microvac/commit/91ba9021c7c58ebc82c429fb6be5c05311bde7e0))
+* **microvac:** Configure Microvac grants, risk-based confirmations, delegation mode and secret links (Daneel slice 2) ([818b7b5](https://github.com/microvac-ai/microvac/commit/818b7b59189effee02a892fe93a5687a6ff8187f))
+* **microvac:** Daneel plugin, one configuring agent per company with the Daneel skill (Daneel slice 3) ([5fdd8bd](https://github.com/microvac-ai/microvac/commit/5fdd8bdc2ce3ef79ef30800ea2d99cba1358c573))
+* **microvac:** guardrails tab for the delegation mode, grants and pending confirmations ([ddc7f46](https://github.com/microvac-ai/microvac/commit/ddc7f464b802663d0b8436400665af0142cd18e5))
+* **microvac:** Report to agent defaults to the company's Daneel on the Blocked page ([564a913](https://github.com/microvac-ai/microvac/commit/564a9135c71ffcfd986fc37d76777fcc92b06f0d))
+
+# [0.1.0-rc.16](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.15...microvac-v0.1.0-rc.16) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ci:** plan CI tests per event and balance them across shards by duration ([cee6047](https://github.com/microvac-ai/microvac/commit/cee604762d1eaf94a62e26b491a9f0e26fe719fc))
+* **ci:** prebuild the Runner with its pinned toolchain and every binary the suites use ([e6a6421](https://github.com/microvac-ai/microvac/commit/e6a64214b7d577bf132e1fe8935eb1e4627df5f4))
+* **ci:** retry a failed test once under the loaded parallel runner, as upstream PR CI does ([2a0f5d6](https://github.com/microvac-ai/microvac/commit/2a0f5d6eb3d53e1d9a6ce601d91fc7b23799846a))
+* **ci:** run 16 duration-balanced test shards selected per event ([3045723](https://github.com/microvac-ai/microvac/commit/3045723c27d120e3afdb56d89d5d246d2cc06a48))
+* **ci:** run native Runner suites together on one shard after one cargo build ([56513f0](https://github.com/microvac-ai/microvac/commit/56513f0f392a4fc172586e62191ae107d6f9f244))
+* **ci:** share one test PostgreSQL server only when the upstream wrapper is available ([257221f](https://github.com/microvac-ai/microvac/commit/257221f81f73fd5cb350cae58874dcd83a220286))
+* **microvac:** publish the bundled [@microvac](https://github.com/microvac) plugins the server depends on ([5e7b5fa](https://github.com/microvac-ai/microvac/commit/5e7b5faf565979a55027b7823f00983997630935))
+* **microvac:** refuse config paths that reach an object prototype ([c89e53e](https://github.com/microvac-ai/microvac/commit/c89e53e57f2d6e69f124f869f4b47588ac58b22b))
+
+
+### Features
+
+* **microvac:** config routes tests and a Changes tab with undo in the plugins settings ([08d89f6](https://github.com/microvac-ai/microvac/commit/08d89f6894100e473c9b9b6a4ac212960d7c4238))
+* **microvac:** configuration catalog, journal and config tools service (Daneel slice 1) ([4f8120b](https://github.com/microvac-ai/microvac/commit/4f8120b0c4d8fe64c6d46d3736041a4197b27c9a))
+
+# [0.1.0-rc.15](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.14...microvac-v0.1.0-rc.15) (2026-12-02)
+
+
+### Features
+
+* **microvac:** label pre-update backups, restore them on rollback, drain across minor versions ([909f1b6](https://github.com/microvac-ai/microvac/commit/909f1b6459421ab89aa37b2633f83d1062057427))
+* **microvac:** run the managed install and update under the Microvac names ([1fc67b7](https://github.com/microvac-ai/microvac/commit/1fc67b785c636e9a2383b27c5ae84d93e8a25ae0))
+
+# [0.1.0-rc.14](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.13...microvac-v0.1.0-rc.14) (2026-12-02)
+
+
+### Bug Fixes
+
+* **microvac:** know the Blocked board route on the server ([b599b25](https://github.com/microvac-ai/microvac/commit/b599b2502cfa266db1c1bfbe4d37a2eb3f42c9ef)), closes [#26](https://github.com/microvac-ai/microvac/issues/26)
+
+# [0.1.0-rc.13](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.12...microvac-v0.1.0-rc.13) (2026-12-02)
+
+
+### Bug Fixes
+
+* **microvac:** start the compatibility crawl from a marketplace search, never on an idle server ([fcd8b4b](https://github.com/microvac-ai/microvac/commit/fcd8b4beeb255aa4fc8e40adb54e550d046d02d9))
+
+
+### Features
+
+* **microvac:** crawl DSH packages for compatibility and hide the incompatible listings ([8cf0ed6](https://github.com/microvac-ai/microvac/commit/8cf0ed68f2264fd8f1cf41396146b96391412d8e))
+* **microvac:** publish the [@microvac](https://github.com/microvac) packages to npm on every release ([264b71a](https://github.com/microvac-ai/microvac/commit/264b71af90fb234d84486d3bc12c55b784b6c558))
+* **microvac:** show DSH compatibility in the Marketplace, incompatible plugins behind a toggle ([371cf04](https://github.com/microvac-ai/microvac/commit/371cf04c938ecb31409580e2445df7018be4da5f))
+
+# [0.1.0-rc.12](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.11...microvac-v0.1.0-rc.12) (2026-12-02)
+
+
+### Bug Fixes
+
+* **microvac:** Blocked in the coordinator sidebar, with a company-prefixed link ([1a49ac5](https://github.com/microvac-ai/microvac/commit/1a49ac50938dd1335cbf78800d3bfcbfa0ec15a7))
+* **microvac:** fold a long question so the answer controls stay in view ([8a25fe3](https://github.com/microvac-ai/microvac/commit/8a25fe3d72aae2429734b3d01f2fd5c0da7b12ea))
+* **microvac:** list microvac.yml entries in file order, all-digit ids included ([b162b2c](https://github.com/microvac-ai/microvac/commit/b162b2c3fa7f0c22632c77ac3fcb4e47677676e0))
+
+
+### Features
+
+* **microvac:** build the mobile bottom bar from a registry that plugins contribute to ([175e779](https://github.com/microvac-ai/microvac/commit/175e779464a00bf3348604da385061f10b378d45))
+* **microvac:** bundle a blocked plugin with the Blocked page and its actions ([20c7dc5](https://github.com/microvac-ai/microvac/commit/20c7dc5a9e20134b5c0e76882da2f0ca362ffae3))
+* **microvac:** bundle a bottom-bar plugin holding the instance layout ([e79e12f](https://github.com/microvac-ai/microvac/commit/e79e12fc6aa1f1b8216aada05f5d586d5df20e1b))
+* **microvac:** bundle a decisions-classic plugin showing the upstream page and card ([b51abcb](https://github.com/microvac-ai/microvac/commit/b51abcb45a531c505f128c854c119c38afb8b439))
+* **microvac:** bundle a decisions-native plugin with the answer-first Decisions page ([09dcb2a](https://github.com/microvac-ai/microvac/commit/09dcb2a0c0eb1f52af85d3f59cbd5381b0437f75))
+* **microvac:** disable, remove and change the version of a microvac.yml plugin ([f2e210f](https://github.com/microvac-ai/microvac/commit/f2e210f488702d003382464bea29ed3cd4302cc0))
+* **microvac:** give page plugins tasks, block reasons and the assignee picker in Microvac UI 1.2 ([5fe43a9](https://github.com/microvac-ai/microvac/commit/5fe43a94a858aa2534573dbcdd1304d29042897f))
+* **microvac:** give page plugins the decision building blocks in Microvac UI 1.1 ([f0985a0](https://github.com/microvac-ai/microvac/commit/f0985a0781a36484a136998a28e1f6cf27f6497f))
+* **microvac:** let a plugin provide the agent interaction card ([2cde4e2](https://github.com/microvac-ai/microvac/commit/2cde4e261bc79dac13547fa64e446d1f5340ddcf))
+* **microvac:** let the issue list filter by any registered block reason ([88aa698](https://github.com/microvac-ai/microvac/commit/88aa6986fd29d7f6f833b060229ecef1fef2a4a2))
+* **microvac:** list the Blocked page in the sidebar, under Decisions ([1517d96](https://github.com/microvac-ai/microvac/commit/1517d968efa69cfed5be5a73e1ec858d1974a8a8))
+* **microvac:** manage a plugin's lifecycle from its detail page ([fc88865](https://github.com/microvac-ai/microvac/commit/fc88865e82415c06ec4770bb9f6df9137dea8be7))
+* **microvac:** marketplace sources in microvac.yml, listings and update checks ([f1db815](https://github.com/microvac-ai/microvac/commit/f1db8154d7fd5b848cf53b0a6f707440edca8967))
+* **microvac:** Marketplace tab with one-click install behind a trust popup ([77a76a6](https://github.com/microvac-ai/microvac/commit/77a76a69298259d7ef5ef9a7877d599949501b08))
+* **microvac:** name the pending question in the awaiting-answer block reason ([7e3ba4e](https://github.com/microvac-ai/microvac/commit/7e3ba4e432219814184f830780d1b1d04a787c95))
+* **microvac:** open the question's card from a push notification ([cda4523](https://github.com/microvac-ai/microvac/commit/cda45230a20afb1eaf82e5d09f18b2864edb7cae))
+* **microvac:** route /blocked to the page a plugin provides, else the Inbox Blocked tab ([ee7e947](https://github.com/microvac-ai/microvac/commit/ee7e947c697f55b919bb4122713cd0519e4ab77e))
+* **microvac:** start new instances with the Blocked page ([e81ea77](https://github.com/microvac-ai/microvac/commit/e81ea7716dbd1057c6999c283ad29d2a20dfed62))
+* **microvac:** start new instances with the decisions-classic plugin ([a54717e](https://github.com/microvac-ai/microvac/commit/a54717e2d275748e97565cdc4bf1f219a938222e))
+* **microvac:** start new instances with the native Decisions page ([0c21867](https://github.com/microvac-ai/microvac/commit/0c21867ec1c332bf8bc47c434189778c6264d07d))
+* **microvac:** state the trust level of a reviewed package, official Microvac only with microvac-ai provenance ([163c335](https://github.com/microvac-ai/microvac/commit/163c335fb153c9f444347d416012bb454fbff491))
+* **microvac:** unified Installed list with trust levels and plugin detail page ([d316531](https://github.com/microvac-ai/microvac/commit/d316531cc52aa0b4ce22882630b97f57de83ca2a))
+
+# [0.1.0-rc.11](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.10...microvac-v0.1.0-rc.11) (2026-12-02)
+
+
+### Bug Fixes
+
+* **microvac:** log page plugin failures with a constant format ([6456465](https://github.com/microvac-ai/microvac/commit/645646532603466df9f386c4b39b9d6db53a641b))
+* **microvac:** match user-facing text without building regexes at runtime ([25ea383](https://github.com/microvac-ai/microvac/commit/25ea3838adbd482a92f3fff0557a907cdc072403))
+
+
+### Features
+
+* **microvac:** build plugin client faces with esbuild ([56090c0](https://github.com/microvac-ai/microvac/commit/56090c0fc9a39689948270e62cf0f73d7c56663c))
+* **microvac:** give client plugins the versioned Microvac UI module ([7288dec](https://github.com/microvac-ai/microvac/commit/7288decfa9d8368da472fa203b77490b84f7da98))
+* **microvac:** let plugins provide pages and their navigation counts ([fcb95cf](https://github.com/microvac-ai/microvac/commit/fcb95cf868f4b4eeb03d2458677c1cb7e4d1bd3e))
+* **microvac:** relabel connector catalog and unify Settings > Plugins entry ([8eba666](https://github.com/microvac-ai/microvac/commit/8eba6662cc1b4e24cbd3b789f6f2433d0e37b0d1))
+* **microvac:** show why a plugin's client face did not start ([45aa8ef](https://github.com/microvac-ai/microvac/commit/45aa8efaae01d761dbb5e8ca1351ae2d4d741cb2))
+
+# [0.1.0-rc.10](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.9...microvac-v0.1.0-rc.10) (2026-12-02)
+
+
+### Features
+
+* **ui:** give Microvac a 70s sci-fi planet icon ([bb722cd](https://github.com/microvac-ai/microvac/commit/bb722cdc6b6af46e5c00d282dd25dc7b996ccad6))
+* **ui:** recolour the constellation icon with the Baldur palette ([93d14b6](https://github.com/microvac-ai/microvac/commit/93d14b68981f97bd4a889c9ec0f58ce691b60a0c))
+* **ui:** redraw the icon as a constellation of orbiting planets ([0210531](https://github.com/microvac-ai/microvac/commit/021053113d086f103dd9d3435c2f0f7ac114c140))
+
+# [0.1.0-rc.9](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.8...microvac-v0.1.0-rc.9) (2026-12-02)
+
+
+### Bug Fixes
+
+* **server:** keep an idle server quiet with push notifications ([b42c6e0](https://github.com/microvac-ai/microvac/commit/b42c6e0fc7a35a8ca85eee43e8706de085bf80b0))
+
+
+### Features
+
+* **server:** push notifications plugin for block reasons ([c553d4c](https://github.com/microvac-ai/microvac/commit/c553d4ccdc97b97ae120f3a1b901f14d53f17a92))
+* **server:** web push encryption and VAPID on node crypto ([0e2d4c9](https://github.com/microvac-ai/microvac/commit/0e2d4c902cb88afb1113ad2ca39e5d6769106341))
+* **ui:** turn push notifications on from the profile settings ([b88bc55](https://github.com/microvac-ai/microvac/commit/b88bc55ad6c30ab97d1866e3ec89f24617b65d99))
+
+# [0.1.0-rc.8](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.7...microvac-v0.1.0-rc.8) (2026-12-02)
+
+
+### Features
+
+* **server:** add an entry to microvac.yml from the plugin settings ([1c482c6](https://github.com/microvac-ai/microvac/commit/1c482c6d0a6abd39961b1b3c4a7cc805726c7815))
+* **server:** install a Cordis plugin from npm after admin review ([c9c3426](https://github.com/microvac-ai/microvac/commit/c9c342613edd3cd06080a71dde5ddcd0298bddfa))
+* **ui:** review and install a Cordis plugin from the settings page ([899d5c3](https://github.com/microvac-ai/microvac/commit/899d5c3daef5c27b84e06803995850d70c5cc95e))
+
+# [0.1.0-rc.7](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.6...microvac-v0.1.0-rc.7) (2026-12-02)
+
+
+### Features
+
+* **server:** block reason registry with three default reasons ([a0aaf53](https://github.com/microvac-ai/microvac/commit/a0aaf536323fa94eddd19a7879315cdacd6e0ce3))
+* **shared:** derived block reason on issue reads ([d8dda08](https://github.com/microvac-ai/microvac/commit/d8dda08960ddd914ce47959e6f3712400ddf0a04))
+* **ui:** group and filter Needs You by category ([f7e91a6](https://github.com/microvac-ai/microvac/commit/f7e91a6aa613a055b172958562d786b9a53792c5))
+* **ui:** show and filter tasks by block reason ([b217a18](https://github.com/microvac-ai/microvac/commit/b217a180d47e4145f1d3ebcfbab476a3c517db2c))
+
+# [0.1.0-rc.6](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.5...microvac-v0.1.0-rc.6) (2026-12-02)
+
+
+### Bug Fixes
+
+* **adapter-utils:** export the run settings catalog type ([3b984a9](https://github.com/microvac-ai/microvac/commit/3b984a9747a27cb88275eefe7c1bb5b783ec7b2f))
+
+
+### Features
+
+* **adapters:** let an adapter declare its run settings catalog, starting with Hermes ([fc1eb85](https://github.com/microvac-ai/microvac/commit/fc1eb8528dc04215da2c2a6125bd4353f34b480a))
+* **hermes:** expose the adapter package as a Cordis plugin ([4b44196](https://github.com/microvac-ai/microvac/commit/4b44196813a104d8ae660166f395687fc48939a0))
+* **hermes:** pass the run's reasoning effort as --reasoning ([415b971](https://github.com/microvac-ai/microvac/commit/415b971a9e18e0599b4da49cf580c9fe30547b75))
+* **server:** drop run settings when an issue moves to another adapter ([0c3ed0e](https://github.com/microvac-ai/microvac/commit/0c3ed0eeec6520f0db616f38ed858c2ef0917b85))
+* **server:** load the Hermes adapter package as the first extracted Cordis plugin ([b0ffa6b](https://github.com/microvac-ai/microvac/commit/b0ffa6bce20fd78d0530c3de29b50c17f89f479f))
+* **server:** merge run settings through one module and record them on the run ([9db093a](https://github.com/microvac-ai/microvac/commit/9db093a57fd0213682af3bdbd06e6d9a5cb40acb))
+* **ui:** build Hermes run settings pickers from the adapter's catalog and show them on the run ([702f388](https://github.com/microvac-ai/microvac/commit/702f3884b5cf205f9bdf86712b00cb4ef9162136))
+
+# [0.1.0-rc.5](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.4...microvac-v0.1.0-rc.5) (2026-12-01)
+
+
+### Bug Fixes
+
+* **server:** keep Cordis plugin configs out of HTTP logs ([ce26d61](https://github.com/microvac-ai/microvac/commit/ce26d611fd59b9b5a57bd7cd92c3fa5e2236f737))
+
+
+### Features
+
+* **server:** describe a Cordis plugin's config schema as a form tree ([5ee1055](https://github.com/microvac-ai/microvac/commit/5ee1055438f5f2a293684b4acf30c3695dbb4e27))
+* **server:** read and write plugin configs in microvac.yml with hot reload ([16974dc](https://github.com/microvac-ai/microvac/commit/16974dc032d577dafeca44408edbb0094d626f24))
+* **server:** serve Cordis plugin settings to instance admins ([65e31af](https://github.com/microvac-ai/microvac/commit/65e31af84bf8014e0bf5e53c3c07a53a409b2e43))
+* **ui:** add the Cordis plugins settings screen ([5acd54c](https://github.com/microvac-ai/microvac/commit/5acd54cfa269b18eaccb4439a7c8c431daded07a))
+* **ui:** host Microvac slots next to Paperclip slot types ([037c1b9](https://github.com/microvac-ai/microvac/commit/037c1b9fc657bdde04379367e6a23a89c90af3f8))
+
+# [0.1.0-rc.4](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.3...microvac-v0.1.0-rc.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* **ui:** load client plugin bundles from the site root on deep routes ([96169ef](https://github.com/microvac-ai/microvac/commit/96169efaf020a3d6f08e1390af606480e9c32fd9))
+* **ui:** log hook handler failures with a constant message ([78b0edd](https://github.com/microvac-ai/microvac/commit/78b0eddb10211e210f4c0d1580e48bf6080482ca))
+
+
+### Features
+
+* add the issue-defaults plugin, which starts new issues unassigned ([2b49ac2](https://github.com/microvac-ai/microvac/commit/2b49ac286435d305e556d0de4fcdc46a13861d21))
+* apply the default assignee hook and render the shell for signed-in users as the owner ([adc2355](https://github.com/microvac-ai/microvac/commit/adc2355de9a679637c9ef7661ab8b1e39761a346))
+* **server:** mount microvac.yml under the loader and resolve the bundled plugins from the server package ([a13e8d8](https://github.com/microvac-ai/microvac/commit/a13e8d870373cb56452ee7e75d8a1cc27c7d11f0))
+* **ui:** give client plugins synchronous UI hook points ([c90f73a](https://github.com/microvac-ai/microvac/commit/c90f73a2c762bc4cf585faddf7469fbb0262546c))
+
+# [0.1.0-rc.3](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.2...microvac-v0.1.0-rc.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* **server:** serialize injected script sources as URLs instead of escaping them by hand ([f67eaff](https://github.com/microvac-ai/microvac/commit/f67eaff5e5532e61e538f07918582fdb6012899d))
+* **ui:** never serve client plugin bundles from the service worker cache ([9837226](https://github.com/microvac-ai/microvac/commit/9837226f578d00f02ee92339fc3d69defdd36551))
+
+
+### Features
+
+* **server:** serve client plugins under /plugins through the web carrier ([2128e8c](https://github.com/microvac-ai/microvac/commit/2128e8cf1e67a4d80726ddb54477f673a87e5626))
+* **ui:** boot the browser kernel from the served client plugins ([9d4c8f0](https://github.com/microvac-ai/microvac/commit/9d4c8f057c8746575a94ede3fa4137ecad0c01e4))
+* **ui:** render Paperclip slot outlets through the kernel slot registry ([b720ce5](https://github.com/microvac-ai/microvac/commit/b720ce5f853eb5c6afdc9ee07966060dc4569dc0))
+
+# [0.1.0-rc.2](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.1...microvac-v0.1.0-rc.2) (2026-12-01)
+
+
+### Features
+
+* **server:** add the kernel hook registry ([c883e51](https://github.com/microvac-ai/microvac/commit/c883e514ac8f8deb71fa094a60fb1c8898a81e68))
+* **server:** boot Paperclip as the legacy plugin of a Cordis kernel ([a88c24d](https://github.com/microvac-ai/microvac/commit/a88c24dac154d91cd7165ec14cc67568e42d6cb6))
+* **server:** start the server through the Microvac kernel ([7a47dd2](https://github.com/microvac-ai/microvac/commit/7a47dd2f7b556ec14417b52109ac86ed638583e4))
+
+# [0.1.0-rc.1](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.5...microvac-v0.1.0-rc.1) (2026-12-01)
+
+
+### Features
+
+* **release:** rename published packages to the [@microvac](https://github.com/microvac) scope ([2b5c08e](https://github.com/microvac-ai/microvac/commit/2b5c08e1475956c30ddd0df28ce66bb3670dc588))
+* **ui:** name the PWA manifest and HTML shell Microvac ([de69196](https://github.com/microvac-ai/microvac/commit/de69196581691747e807f08ca210756325e87cb1))
+* **ui:** rebrand user-facing text to Microvac at build time ([0df12a1](https://github.com/microvac-ai/microvac/commit/0df12a12a7ccab2e32327bb7f36656558209f589))
+* **ui:** ship Microvac app icons ([bdcd0bc](https://github.com/microvac-ai/microvac/commit/bdcd0bc80ce570e36de3996e423034aabdcc8a9f))
+
+## [0.0.1-rc.5](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.4...microvac-v0.0.1-rc.5) (2026-12-01)
+
+
+### Bug Fixes
+
+* **typecheck:** cap TypeScript 7 checkers at 2 in the base tsconfig ([bf1c691](https://github.com/microvac-ai/microvac/commit/bf1c691f8cc893c32343847520291ae792f13081))
+
+## [0.0.1-rc.4](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.3...microvac-v0.0.1-rc.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* **ci:** run the full suite on current Node 24 and skip tests that need removed infrastructure ([85cb2c1](https://github.com/microvac-ai/microvac/commit/85cb2c14927952360aa48a07a8ab166be9be596a))
+
+## [0.0.1-rc.3](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.2...microvac-v0.0.1-rc.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* **ci:** build the workspace packages tests import before the shards run ([b5d0e90](https://github.com/microvac-ai/microvac/commit/b5d0e9005ad314dff6f1f9c240d77e313595c46f))
+
+## [0.0.1-rc.2](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.1-rc.1...microvac-v0.0.1-rc.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **ci:** shard the related tests over eight runners ([f277cf0](https://github.com/microvac-ai/microvac/commit/f277cf0735935e01340612d3435541c9ceeaf88b)), closes [#2](https://github.com/microvac-ai/microvac/issues/2)
+
+## [0.0.1-rc.1](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.0...microvac-v0.0.1-rc.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **ci:** keep release notes out of the release commit message ([8a7b575](https://github.com/microvac-ai/microvac/commit/8a7b57554091b8455d9d5daf8ccecec9e95d6e27))

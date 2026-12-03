@@ -37,8 +37,8 @@ const builtInSuffixItems: readonly CompanySettingsNavItem[] = [
   { value: "export", label: "Export", href: "/company/export", hiddenKey: "company.export" },
   { value: "import", label: "Import", href: "/company/import", hiddenKey: "company.import", hideOnCloud: true },
   { value: "instance-experimental", label: "Experimental", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/experimental`, hiddenKey: "instance.experimental" },
-  { value: "instance-plugins", label: "System plugins", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/plugins`, hiddenKey: "instance.plugins" },
   { value: "instance-adapters", label: "Adapters", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/adapters`, hiddenKey: "instance.adapters" },
+  { value: "instance-cordis-plugins", label: "Plugins", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`, hiddenKey: "instance.cordis-plugins" },
 ];
 
 export type CompanySettingsTab =
@@ -54,6 +54,7 @@ export type CompanySettingsTab =
   | "instance-experimental"
   | "instance-plugins"
   | "instance-adapters"
+  | "instance-cordis-plugins"
   | `plugin:${string}:${string}`;
 
 function normalizePluginRoutePath(routePath: string | null | undefined): string {
@@ -90,12 +91,17 @@ export function getCompanySettingsTab(
     return "instance-experimental";
   }
 
+  // Microvac: the upstream isolated plugin pages belong to Settings > Plugins.
   if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/plugins`)) {
-    return "instance-plugins";
+    return "instance-cordis-plugins";
   }
 
   if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/adapters`)) {
     return "instance-adapters";
+  }
+
+  if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`)) {
+    return "instance-cordis-plugins";
   }
 
   if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/general`)) {

@@ -26,7 +26,8 @@ export async function provisionKimiPackageRoot(entrypoint) {
     if (!before.isFile() || before.nlink !== 1n || before.size < 1n || before.size > 64n * 1024n) throw new Error("Kimi setup package manifest is invalid");
     const bytes = await file.readFile(), after = await file.stat({ bigint: true }), named = await lstat(manifest, { bigint: true });
     if (bytes.length !== Number(before.size) || before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size || before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs || named.dev !== before.dev || named.ino !== before.ino || named.isSymbolicLink()) throw new Error("Kimi setup package manifest changed");
-    if (JSON.parse(bytes.toString("utf8")).name !== (vendored ? "@paperclipai/server" : "@paperclipai/paperclip-runner")) throw new Error("Kimi setup package identity does not match its layout");
+    // Microvac hook point (ADR 0012): the published server is named @microvac/server.
+    if (!(vendored ? ["@paperclipai/server", "@microvac/server"] : ["@paperclipai/paperclip-runner"]).includes(JSON.parse(bytes.toString("utf8")).name)) throw new Error("Kimi setup package identity does not match its layout");
   } finally { await file.close(); }
   return { root, manifest, cli, assetRoot: vendored ? resolve(cli, "..") : root };
 }

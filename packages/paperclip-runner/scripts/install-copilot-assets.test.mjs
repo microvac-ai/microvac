@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -29,7 +29,11 @@ function succeeded(result, status) {
   assert.match(result.stdout, new RegExp(status));
 }
 
-for (const owner of ["runner", "server"]) {
+// Microvac publishes the server as @microvac/server (ADR 0012); its installed
+// package.json carries that name.
+const packageNames = { runner: "@paperclipai/paperclip-runner", server: "@paperclipai/server", "microvac-server": "@microvac/server" };
+
+for (const owner of Object.keys(packageNames)) {
   test(`fresh ${owner} package installs verified assets without a workspace or qualification override`, {
     skip: !distribution && "Copilot does not advertise this platform", timeout: 180_000,
   }, async () => {
@@ -38,10 +42,9 @@ for (const owner of ["runner", "server"]) {
       const native = dirname(require.resolve(distribution.packageName));
       await mkdir(join(root, "node_modules/@github"), { recursive: true });
       await symlink(native, join(root, "node_modules", distribution.packageName), "dir");
-      await writeFile(join(root, "package.json"), JSON.stringify({
-        name: owner === "server" ? "@paperclipai/server" : "@paperclipai/paperclip-runner", type: "module",
-      }));
-      const runtimeRoot = owner === "server" ? join(root, "dist/vendor/paperclip-runner") : join(root, "dist");
+      await writeFile(join(root, "package.json"), JSON.stringify({ name: packageNames[owner], type: "module" }));
+      const vendored = owner !== "runner";
+      const runtimeRoot = vendored ? join(root, "dist/vendor/paperclip-runner") : join(root, "dist");
       // Compile the actual installation closure into a published package layout.
       // A clean static-check checkout has no prebuilt dist directory.
       await build({
@@ -51,17 +54,17 @@ for (const owner of ["runner", "server"]) {
         bundle: true, platform: "node", format: "esm", target: "node24",
         logLevel: "silent",
       });
-      if (owner === "server") {
+      if (vendored) {
         // The public server owns a compiled sidecar beside the vendored verifier.
         // This installer fixture does not execute the sidecar.
         await mkdir(join(runtimeRoot, "cli"), { recursive: true });
         await writeFile(join(runtimeRoot, "cli/acpx-runtime-sidecar.cjs"), "// installer fixture sidecar\n");
       }
-      const scriptRoot = owner === "server" ? join(root, "dist") : join(root, "scripts");
+      const scriptRoot = vendored ? join(root, "dist") : join(root, "scripts");
       await mkdir(scriptRoot, { recursive: true });
       for (const name of helpers) await cp(join(runnerRoot, "scripts", name), join(scriptRoot, name));
       let installer = join(scriptRoot, "install-copilot-assets.mjs");
-      if (owner === "server") {
+      if (vendored) {
         await mkdir(join(root, "scripts"));
         installer = join(root, "scripts/install-copilot-assets.mjs");
         await cp(join(serverRoot, "scripts/install-copilot-assets.mjs"), installer);
@@ -95,6 +98,41 @@ for (const owner of ["runner", "server"]) {
     } finally { await rm(root, { recursive: true, force: true }); }
   });
 }
+
+// Microvac (ADR 0012): npm extracts the native package under the installing
+// user's umask. With the common 002 umask the executable lands group-writable;
+// the installer drops that write bit on its own copy before verification.
+test("an npm install under a 002 umask installs verified assets", {
+  skip: !distribution && "Copilot does not advertise this platform", timeout: 180_000,
+}, async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "copilot-install-umask-")));
+  try {
+    const native = join(root, "node_modules", distribution.packageName);
+    await mkdir(dirname(native), { recursive: true });
+    // A private copy: the shared pnpm store file must keep its mode.
+    await cp(dirname(require.resolve(distribution.packageName)), native, { recursive: true, dereference: true });
+    await chmod(join(native, "copilot"), 0o775);
+    await writeFile(join(root, "package.json"), JSON.stringify({ name: "@microvac/server", type: "module" }));
+    const runtimeRoot = join(root, "dist/vendor/paperclip-runner");
+    await build({
+      entryPoints: [join(runnerRoot, "src/drivers/acpx/copilot-installation.ts"),
+        join(runnerRoot, "src/drivers/acpx/qualified-profiles.ts")],
+      outbase: join(runnerRoot, "src"), outdir: runtimeRoot,
+      bundle: true, platform: "node", format: "esm", target: "node24",
+      logLevel: "silent",
+    });
+    await mkdir(join(runtimeRoot, "cli"), { recursive: true });
+    await writeFile(join(runtimeRoot, "cli/acpx-runtime-sidecar.cjs"), "// installer fixture sidecar\n");
+    await mkdir(join(root, "dist"), { recursive: true });
+    for (const name of helpers) await cp(join(runnerRoot, "scripts", name), join(root, "dist", name));
+    await mkdir(join(root, "scripts"));
+    const installer = join(root, "scripts/install-copilot-assets.mjs");
+    await cp(join(serverRoot, "scripts/install-copilot-assets.mjs"), installer);
+    succeeded(invoke(installer), "installed");
+    assert.equal((await stat(join(native, "copilot"))).mode & 0o777, 0o755);
+    succeeded(invoke(installer), "verified-existing");
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
 
 test("an unbuilt source workspace defers installation; a published package with missing build output fails", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "copilot-install-bootstrap-")));

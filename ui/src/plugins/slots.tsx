@@ -49,6 +49,7 @@ import {
   PluginBridgeContext,
   type PluginHostContext,
 } from "./bridge";
+import { KernelSlotHost } from "@/microvac/kernel/paperclip-slots";
 
 export type PluginSlotContext = {
   companyId?: string | null;
@@ -954,20 +955,25 @@ export function PluginSlotOutlet({
     companyId: context.companyId,
   });
 
-  if (slots.length === 0) return null;
+  // Microvac: client plugins of the browser kernel fill the same slot types.
+  const kernelSlots = <KernelSlotHost slotTypes={slotTypes} context={context} />;
+  if (slots.length === 0) return kernelSlots;
 
   return (
-    <div className={className}>
-      {slots.map((slot) => (
-        <PluginSlotMount
-          key={`${slot.pluginKey}:${slot.id}`}
-          slot={slot}
-          context={context}
-          className={itemClassName}
-          missingBehavior={missingBehavior}
-        />
-      ))}
-    </div>
+    <>
+      <div className={className}>
+        {slots.map((slot) => (
+          <PluginSlotMount
+            key={`${slot.pluginKey}:${slot.id}`}
+            slot={slot}
+            context={context}
+            className={itemClassName}
+            missingBehavior={missingBehavior}
+          />
+        ))}
+      </div>
+      {kernelSlots}
+    </>
   );
 }
 
