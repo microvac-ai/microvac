@@ -1,3 +1,10 @@
+# [0.1.0-rc.27](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.26...microvac-v0.1.0-rc.27) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ui:** restaurer le point d'indicateur non-lu dans l'Inbox (MON-1153) ([#54](https://github.com/microvac-ai/microvac/issues/54)) ([ed06176](https://github.com/microvac-ai/microvac/commit/ed061766ce7038a315017604d918de68d066eb07))
+
 # [0.1.0-rc.26](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.25...microvac-v0.1.0-rc.26) (2026-12-03)
 
 
