@@ -214,6 +214,7 @@ import { createPluginWorkerManager } from "./services/plugin-worker-manager.js";
 import { resolveMicrovacConfigPath } from "./microvac/kernel/config-path.js";
 import type { LegacyServerDeps } from "./microvac/kernel/legacy-paperclip.js";
 import { startMicrovacServer } from "./microvac/kernel/start.js";
+import { startMicrovacCoreUpdates } from "./microvac/updates/start.js";
 import { createStorageServiceFromConfig } from "./storage/index.js";
 import { abortInFlightMultipartUploads } from "./storage/s3-multipart.js";
 import { printStartupBanner } from "./startup-banner.js";
@@ -1157,6 +1158,11 @@ async function startServerWithDatabaseTeardown(
   });
   // A failed startup closes the listener without the ordered shutdown path.
   server.once("close", () => eventLoopStallMonitor.stop());
+  // Microvac (ADR 0012): channel checks, admin-started updates and auto-update.
+  if (!isWarmStandby()) {
+    const coreUpdates = startMicrovacCoreUpdates({ db: db as any, backupDir: config.databaseBackupDir, localTrusted: config.deploymentMode === "local_trusted" });
+    server.once("close", () => coreUpdates.stop());
+  }
   // The factory publishes the verified numeric endpoint on listening. Native
   // recovery must never fall back to a configured/public URL if it is absent.
   resolveLocalRuntimeApiUrl();
