@@ -134,6 +134,8 @@ const DesignGuide = lazy(() => import("./pages/DesignGuide").then((module) => ({
 const InstanceExperimentalSettings = lazy(() => import("./pages/InstanceExperimentalSettings").then((module) => ({ default: module.InstanceExperimentalSettings })));
 const InstanceAccess = lazy(() => import("./pages/InstanceAccess").then((module) => ({ default: module.InstanceAccess })));
 const ProfileSettings = lazy(() => import("./pages/ProfileSettings").then((module) => ({ default: module.ProfileSettings })));
+const CompanyAppearanceSettings = lazy(() => import("./pages/CompanyAppearanceSettings").then((module) => ({ default: module.CompanyAppearanceSettings })));
+const InstanceUpdatesSettings = lazy(() => import("./pages/InstanceUpdatesSettings").then((module) => ({ default: module.InstanceUpdatesSettings })));
 const CordisPluginSettings = lazy(() => import("./microvac/settings/CordisPluginSettings").then((module) => ({ default: module.CordisPluginSettings })));
 const PluginManager = lazy(() => import("./pages/PluginManager").then((module) => ({ default: module.PluginManager })));
 const PluginSettings = lazy(() => import("./pages/PluginSettings").then((module) => ({ default: module.PluginSettings })));
@@ -175,6 +177,7 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route path="onboarding" element={<OnboardingRoutePage />} />
       <Route path="companies" element={<Companies />} />
       <Route path="company/settings" element={<CompanySettings />} />
+      <Route path="company/settings/appearance" element={<CompanyAppearanceSettings />} />
       <Route path="company/settings/connections" element={<CompanyConnections />} />
       <Route path="company/settings/environments" element={<Navigate to="/company/settings/instance/environments" replace />} />
       <Route path="company/settings/cloud-upstream" element={<Navigate to="/company/export" replace />} />
@@ -261,6 +264,7 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route element={<HiddenSettingsPageGate pageKey="instance.profile" />}>
         <Route path="company/settings/instance/profile" element={<ProfileSettings />} />
       </Route>
+      <Route path="company/settings/instance/updates" element={<InstanceUpdatesSettings />} />
       <Route path="company/settings/instance/general" element={<Navigate to="/company/settings" replace />} />
       <Route path="company/settings/instance/heartbeats" element={<Navigate to="/company/settings" replace />} />
       <Route element={<HiddenSettingsPageGate pageKey="instance.environments" />}>

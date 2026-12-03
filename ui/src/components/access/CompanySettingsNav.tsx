@@ -25,6 +25,8 @@ interface CompanySettingsNavItem {
 
 const builtInPrefixItems: readonly CompanySettingsNavItem[] = [
   { value: "general", label: "General", href: "/company/settings" },
+  { value: "appearance", label: "Appearance", href: "/company/settings/appearance" },
+  { value: "instance-updates", label: "Updates", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/updates` },
   { value: "instance-profile", label: "Profile", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/profile`, hiddenKey: "instance.profile" },
   { value: "members", label: "Members", href: "/company/settings/members", hiddenKey: "company.members" },
 ];
@@ -43,11 +45,13 @@ const builtInSuffixItems: readonly CompanySettingsNavItem[] = [
 
 export type CompanySettingsTab =
   | "general"
+  | "appearance"
   | "export"
   | "import"
   | "members"
   | "secrets"
   | "instance-profile"
+  | "instance-updates"
   | "instance-environments"
   | "connections"
   | "instance-access"
@@ -71,12 +75,20 @@ export function getCompanySettingsTab(
 ): CompanySettingsTab {
   const normalizedPath = pathname.replace(/\/+$/, "");
 
+  if (matchesSettingsPath(normalizedPath, "/company/settings/appearance")) {
+    return "appearance";
+  }
+
   if (matchesSettingsPath(normalizedPath, "/company/settings/connections")) {
     return "connections";
   }
 
   if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/profile`)) {
     return "instance-profile";
+  }
+
+  if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/updates`)) {
+    return "instance-updates";
   }
 
   if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/environments`)) {

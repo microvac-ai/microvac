@@ -1,5 +1,5 @@
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
-import { ChangeEvent, type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { AgentObservabilitySettingsSection } from "../components/observability/AgentObservabilitySettings";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,7 +16,6 @@ import { cloudPortfolioManageUrl } from "../lib/cloudLinks";
 import { navigateTopLevel } from "@/lib/browserNavigation";
 import { companiesApi } from "../api/companies";
 import { accessApi } from "../api/access";
-import { assetsApi } from "../api/assets";
 import { describeError } from "@/api/errors";
 import { queryKeys } from "../lib/queryKeys";
 import { Button } from "@/components/ui/button";
@@ -28,7 +27,6 @@ import {
   type GovernanceField,
   type GovernanceSelectValue,
 } from "../components/InteractionGovernancePanel";
-import { CompanyPatternIcon } from "../components/CompanyPatternIcon";
 import {
   Field,
   HintIcon,
@@ -54,17 +52,14 @@ export function CompanySettings() {
   // General settings local state
   const [companyName, setCompanyName] = useState("");
   const [description, setDescription] = useState("");
-  const [logoUrl, setLogoUrl] = useState("");
-  const [logoUploadError, setLogoUploadError] = useState<string | null>(null);
   const [governance, setGovernance] = useState<InteractionResolverGovernance>({});
 
   // Sync local state from the selected company. Keyed on the saved values, not
   // the company object: the sections that save on change (Hiring, Decisions,
-  // governance, logo) refetch the company list, and that fresh object must not
-  // wipe an unsaved name or description draft.
+  // governance) refetch the company list, and that fresh object must not wipe
+  // an unsaved name or description draft.
   const savedName = selectedCompany?.name ?? null;
   const savedDescription = selectedCompany?.description ?? "";
-  const savedLogoUrl = selectedCompany?.logoUrl ?? "";
   const savedGovernance = selectedCompany?.interactionResolverGovernance;
   useEffect(() => {
     if (savedName === null) return;
@@ -73,9 +68,8 @@ export function CompanySettings() {
   }, [selectedCompanyId, savedName, savedDescription]);
   useEffect(() => {
     if (savedName === null) return;
-    setLogoUrl(savedLogoUrl);
     setGovernance(savedGovernance ?? {});
-  }, [selectedCompanyId, savedName, savedLogoUrl, savedGovernance]);
+  }, [selectedCompanyId, savedName, savedGovernance]);
 
   const generalDirty =
     !!selectedCompany &&
@@ -154,42 +148,6 @@ export function CompanySettings() {
     const next = applyGovernanceChange(governance, kind, field, value);
     setGovernance(next);
     governanceMutation.mutate(next);
-  }
-
-  const syncLogoState = (nextLogoUrl: string | null) => {
-    setLogoUrl(nextLogoUrl ?? "");
-    void queryClient.invalidateQueries({ queryKey: queryKeys.companies.all });
-  };
-
-  const logoUploadMutation = useMutation({
-    mutationFn: (file: File) =>
-      assetsApi
-        .uploadCompanyLogo(selectedCompanyId!, file)
-        .then((asset) => companiesApi.update(selectedCompanyId!, { logoAssetId: asset.assetId })),
-    onSuccess: (company) => {
-      syncLogoState(company.logoUrl);
-      setLogoUploadError(null);
-    }
-  });
-
-  const clearLogoMutation = useMutation({
-    mutationFn: () => companiesApi.update(selectedCompanyId!, { logoAssetId: null }),
-    onSuccess: (company) => {
-      setLogoUploadError(null);
-      syncLogoState(company.logoUrl);
-    }
-  });
-
-  function handleLogoFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0] ?? null;
-    event.currentTarget.value = "";
-    if (!file) return;
-    setLogoUploadError(null);
-    logoUploadMutation.mutate(file);
-  }
-
-  function handleClearLogo() {
-    clearLogoMutation.mutate();
   }
 
   const archiveMutation = useMutation({
@@ -305,65 +263,7 @@ export function CompanySettings() {
         </div>
       </div>
 
-      {/* Appearance */}
-      <div className="max-w-2xl space-y-4">
-        <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          Appearance
-        </div>
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-start gap-4">
-            <div className="shrink-0">
-              <CompanyPatternIcon
-                companyName={companyName || selectedCompany.name}
-                logoUrl={logoUrl || null}
-                className="rounded-(--rad-14)"
-              />
-            </div>
-            <div className="min-w-0 flex-1 space-y-3">
-              <Field
-                label="Logo"
-                hint="Upload a PNG, JPEG, WEBP, GIF, or SVG logo image."
-              >
-                <div className="space-y-2">
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-                    onChange={handleLogoFileChange}
-                    className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none file:mr-4 file:rounded-md file:border-0 file:bg-muted file:px-2.5 file:py-1 file:text-xs"
-                  />
-                  {logoUrl && (
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={handleClearLogo}
-                        disabled={clearLogoMutation.isPending}
-                      >
-                        {clearLogoMutation.isPending ? "Removing..." : "Remove logo"}
-                      </Button>
-                    </div>
-                  )}
-                  {(logoUploadMutation.error || logoUploadError) && (
-                    <span className="text-xs text-destructive">
-                      {logoUploadError ?? describeError(logoUploadMutation.error).body}
-                    </span>
-                  )}
-                  {clearLogoMutation.error && (
-                    <span className="text-xs text-destructive">
-                      {describeError(clearLogoMutation.error).body}
-                    </span>
-                  )}
-                  {logoUploadMutation.isPending && (
-                    <span className="text-xs text-muted-foreground">Uploading logo...</span>
-                  )}
-                </div>
-              </Field>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Save button for General + Appearance */}
+      {/* Save button for General */}
       {generalDirty && (
         <div className="flex items-center gap-2">
           <Button
