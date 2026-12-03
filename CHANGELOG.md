@@ -1,3 +1,20 @@
+# [0.1.0-rc.18](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.17...microvac-v0.1.0-rc.18) (2026-12-03)
+
+
+### Bug Fixes
+
+* **microvac:** accept the server published as @microvac/server ([b973ea4](https://github.com/microvac-ai/microvac/commit/b973ea438d228359c4b07cd55ca8e58919f3418e))
+
+
+### Features
+
+* **microvac:** config tools for MCP with elicitation or standing-issue confirmation ([653f2bb](https://github.com/microvac-ai/microvac/commit/653f2bb23a23c143cbb17f72bfc8441c89081e22))
+* **microvac:** config.json keys in the configuration catalog ([33c4209](https://github.com/microvac-ai/microvac/commit/33c42092dd3ae903191596d8578d4f589f4ff316))
+* **microvac:** startup safety net window in the config policy ([21eeb9c](https://github.com/microvac-ai/microvac/commit/21eeb9ce6e7701f7fe8d613e10a5526e934ee575))
+* **microvac:** stateful MCP sessions on the personal endpoint through a hook point ([e715b4d](https://github.com/microvac-ai/microvac/commit/e715b4de2c84562b383ee9a24c0dbb88156e324f))
+* **microvac:** supervised restart and startup safety net for config.json writes ([d439739](https://github.com/microvac-ai/microvac/commit/d439739a5cef59e1aaf203fc63bd3af897236ce1))
+* **ui:** startup safety net banner in the configuration changes tab ([5d53b7c](https://github.com/microvac-ai/microvac/commit/5d53b7c7691406add96ed1590701573eccbbcac9))
+
 # [0.1.0-rc.17](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.16...microvac-v0.1.0-rc.17) (2026-12-03)
 
 
