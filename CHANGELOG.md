@@ -1,3 +1,18 @@
+# [0.1.0-rc.19](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.18...microvac-v0.1.0-rc.19) (2026-12-03)
+
+
+### Bug Fixes
+
+* **shared:** keep the plugin card result and payload assignable to the interaction unions ([3567c27](https://github.com/microvac-ai/microvac/commit/3567c271c4e70aa911930347611bba054e805f6e))
+
+
+### Features
+
+* **server:** keep plugin cards out of chat channel publications ([ad2a5c6](https://github.com/microvac-ai/microvac/commit/ad2a5c6828ea1cf943fd72bdb818c377259a7b90))
+* **server:** validate plugin cards through the interaction.pluginCard.validate hook ([fcdb3fb](https://github.com/microvac-ai/microvac/commit/fcdb3fba5095b097b7ddf1120ab48cd9a82ac974))
+* **shared:** add plugin_card interaction kind and contract (ADR 0015) ([b935ffc](https://github.com/microvac-ai/microvac/commit/b935ffcbdcbf9936cb4104ef7e5658ed143a0b7f))
+* **ui:** draw plugin cards through a Microvac card body slot ([6acb223](https://github.com/microvac-ai/microvac/commit/6acb223da83d8ab3e6effed6fd17ddc6326467ea))
+
 # [0.1.0-rc.18](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.17...microvac-v0.1.0-rc.18) (2026-12-03)
 
 
