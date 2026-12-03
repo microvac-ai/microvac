@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "packageName": "@paperclipai/skills-catalog",
   "packageVersion": "0.3.1",
-  "generatedAt": "2026-11-09T20:56:52.178Z",
+  "generatedAt": "2026-12-03T07:39:44.722Z",
   "skills": [
     {
       "id": "paperclipai:bundled:docs:doc-maintenance",
@@ -72,6 +72,41 @@
         }
       ],
       "contentHash": "sha256:88dc13560371fb364963782cb4f6eeb4090fcde92ee3774479428ed6b90e11c1"
+    },
+    {
+      "id": "paperclipai:bundled:paperclip-operations:openui-cards",
+      "key": "paperclipai/bundled/paperclip-operations/openui-cards",
+      "kind": "bundled",
+      "category": "paperclip-operations",
+      "slug": "openui-cards",
+      "name": "openui-cards",
+      "description": "Ask the board for a decision, or show it a report, with a rich card written in OpenUI Lang (options, charts, tables, form fields, answer buttons) instead of plain Markdown. Use when an issue needs a human answer that a plain question cannot carry well.",
+      "path": "catalog/bundled/paperclip-operations/openui-cards",
+      "entrypoint": "SKILL.md",
+      "trustLevel": "markdown_only",
+      "compatibility": "compatible",
+      "defaultInstall": false,
+      "recommendedForRoles": [
+        "general",
+        "manager"
+      ],
+      "requires": [],
+      "tags": [
+        "paperclip",
+        "microvac",
+        "decisions",
+        "cards",
+        "openui"
+      ],
+      "files": [
+        {
+          "path": "SKILL.md",
+          "kind": "skill",
+          "sizeBytes": 10012,
+          "sha256": "a97c752223fe9d76affc9540db620ef76b386e8d5451cc3427db9511634ddef6"
+        }
+      ],
+      "contentHash": "sha256:53d0479f60f10f27e9533fd2e7bde3b403873033c06dc3dc16e4c4761d2e14c8"
     },
     {
       "id": "paperclipai:bundled:paperclip-operations:reflection-coach",

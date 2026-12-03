@@ -67,6 +67,7 @@ COPY packages/microvac-bottom-bar/package.json packages/microvac-bottom-bar/
 COPY packages/microvac-decisions-classic/package.json packages/microvac-decisions-classic/
 COPY packages/microvac-decisions-native/package.json packages/microvac-decisions-native/
 COPY packages/microvac-blocked/package.json packages/microvac-blocked/
+COPY packages/microvac-openui-cards/package.json packages/microvac-openui-cards/
 COPY packages/adapters/claude-local/package.json packages/adapters/claude-local/
 COPY packages/adapters/codex-local/package.json packages/adapters/codex-local/
 COPY packages/adapters/cursor-cloud/package.json packages/adapters/cursor-cloud/

@@ -46,6 +46,7 @@ The loader resolves a plugin's package from `microvac.yml`'s directory, which ha
 | `decisions-classic` | `packages/microvac-decisions-classic` | Provides the upstream Decisions page and interaction card through the page slots, untouched. No setting. Not in the defaults; enable it instead of `decisions-native` to get the upstream page back. |
 | `decisions-native` | `packages/microvac-decisions-native` | The Microvac Decisions page (one answer-first list, grouping, snooze, answer session, keyboard) and the answer-first interaction card. No setting. See `decisions.md`. |
 | `blocked` | `packages/microvac-blocked` | The Blocked page (`/:prefix/blocked`): blocked tasks by block reason, with Retry run, Reassign, Unblock and Report to agent. `reportToAgentId`: the agent Report to agent assigns a subtask to (empty: the action is hidden). Adds a `blocked` bottom bar entry. See `decisions.md`. |
+| `openui-cards` | `packages/microvac-openui-cards` | Rich decision and presentation cards written by agents in OpenUI Lang (`plugin_card` kind, ADR 0015): validates the cards and their answers, draws them on every decision surface. No setting. Its skill is in the app skills catalog. See `openui-cards.md`. |
 
 ## Shutdown
 

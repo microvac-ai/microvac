@@ -198,5 +198,10 @@
     "dir": "packages/microvac-issue-defaults",
     "name": "@microvac/plugin-issue-defaults",
     "publishFromCi": true
+  },
+  {
+    "dir": "packages/microvac-openui-cards",
+    "name": "@microvac/plugin-openui-cards",
+    "publishFromCi": true
   }
 ]

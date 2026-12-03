@@ -65,6 +65,13 @@ The page's Tailwind build scans `packages/microvac-*/src` (`ui/src/index.css`,
 installed from elsewhere is not scanned: it uses the Microvac UI components, or
 classes the host already uses, or its own CSS.
 
+## Microvac UI form components (since 1.4.0)
+
+The host's own `Input`, `Textarea`, `Checkbox`, `Label`, `Tabs` (`TabsList`,
+`TabsTrigger`, `TabsContent`) and `Collapsible` (`CollapsibleTrigger`,
+`CollapsibleContent`), with the same props as in `ui/src/components/ui`. A card
+or a page built with them follows the host's tokens and dark mode.
+
 ## Microvac UI cards (since 1.3.0)
 
 The card body registry of ADR 0015 (`ui/src/microvac/ui-module/cards.tsx`):

@@ -1,0 +1,51 @@
+{
+  "name": "@microvac/plugin-openui-cards",
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "Microvac plugin: rich decision and presentation cards written by agents in OpenUI Lang (ADR 0015).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "lib"
+  ],
+  "microvac": {
+    "ui": "^1.4.0"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [],
+      "external": [
+        "@microvac/ui"
+      ],
+      "immediately": true,
+      "minify": true
+    }
+  },
+  "scripts": {
+    "build:client": "node ../../scripts/microvac/build-client-plugin.mjs .",
+    "build:skill": "node scripts/generate-skill.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.20.0-alpha.2",
+    "@openuidev/lang-core": "1.2.0",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@openuidev/react-lang": "1.2.0",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.5",
+    "jsdom": "^30.0.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "typescript": "^7.0.2"
+  }
+}

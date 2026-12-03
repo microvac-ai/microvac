@@ -14,6 +14,9 @@
  *     "microvac": { "ui": "^1.0.0" }          // Microvac UI range; checked when the bundle runs
  *     "dsh": { "client": { "external": ["@microvac/ui"], ... } }
  *
+ * `"dsh": { "client": { "minify": true } }` minifies the bundle (for plugins
+ * that bundle large libraries).
+ *
  * Usage: node scripts/microvac/build-client-plugin.mjs [packageDir]
  * Reads `src/client.{tsx,ts,jsx,js}`, writes `lib/client.js`.
  */
@@ -94,7 +97,7 @@ export async function buildClientPlugin(options) {
     target: "es2022",
     jsx: "automatic",
     external,
-    minify: options.minify ?? false,
+    minify: options.minify ?? manifest.dsh?.client?.minify === true,
     legalComments: "none",
     logLevel: "silent",
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
