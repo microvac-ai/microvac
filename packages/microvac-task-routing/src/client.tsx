@@ -18,7 +18,7 @@ interface SlotOwner {
 
 interface TaskRoutingContext {
   slots: {
-    register(options: { name: string }, component: (props: SlotOwner) => unknown): () => void;
+    register(options: { name: string; id: string }, component: (props: SlotOwner) => unknown): () => void;
   };
   effect(start: () => () => void, label?: string): unknown;
 }
@@ -28,6 +28,7 @@ export function SettingsOccupant(props: SlotOwner) {
   return props.owner?.context?.pluginName === name ? <TaskRoutingSettingsPanel /> : null;
 }
 
+/** The settings slot is a list: each occupant needs its own id. */
 export function apply(ctx: TaskRoutingContext) {
-  ctx.effect(() => ctx.slots.register({ name: PLUGIN_SETTINGS_SLOT }, SettingsOccupant), "task-routing: settings panel");
+  ctx.effect(() => ctx.slots.register({ name: PLUGIN_SETTINGS_SLOT, id: name }, SettingsOccupant), "task-routing: settings panel");
 }
