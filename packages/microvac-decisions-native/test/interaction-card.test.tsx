@@ -25,6 +25,13 @@ describe("answer-first interaction card", () => {
     expect(variant("answered", "coordinator-decision")).toBe("coordinator-decision");
   });
 
+  it("draws a plugin card through the card body registry, not the upstream card", () => {
+    const html = renderToStaticMarkup(
+      createElement(AnswerFirstInteractionCard, { interaction: { id: "c1", kind: "plugin_card", status: "pending", title: "Pick a plan" } }),
+    );
+    expect(html).toBe('<div data-plugin-card="c1">Pick a plan</div>');
+  });
+
   it("folds a long question in the issue thread too, keeping the answer buttons right under it", async () => {
     const restoreLayout = installTextLayout();
     const container = document.body.appendChild(document.createElement("div"));

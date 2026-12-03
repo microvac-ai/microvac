@@ -121,3 +121,9 @@ export const upstream = {
       createElement("button", { "data-slot": "button", "data-variant": "default" }, "Confirm"),
     ),
 };
+
+/** The card body registry's host frame, reduced to what the plugin passes it. */
+export const cards = {
+  PluginCard: (props: { interaction: { id: string; title?: string | null } }) =>
+    createElement("div", { "data-plugin-card": props.interaction.id }, props.interaction.title ?? "Card"),
+};

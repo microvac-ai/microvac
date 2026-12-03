@@ -5,7 +5,7 @@
  * upstream's, reached through Microvac UI (`decisions.AnswerForm`).
  */
 import { useRef } from "react";
-import { upstream } from "@microvac/ui";
+import { cards, upstream } from "@microvac/ui";
 import { useQuestionFold } from "./fold.js";
 import { DecisionsPage } from "./page.js";
 import type { InteractionCardProps } from "./types.js";
@@ -31,6 +31,8 @@ export function AnswerFirstInteractionCard(props: InteractionCardProps) {
   const pending = props.interaction?.status === "pending";
   const ref = useRef<HTMLDivElement>(null);
   useQuestionFold(ref, pending);
+  // A plugin card is drawn by its plugin, through the Microvac UI card body registry (ADR 0015).
+  if (props.interaction?.kind === "plugin_card") return <cards.PluginCard interaction={props.interaction} />;
   return (
     <div ref={ref} className="contents">
       <upstream.InteractionCard {...props} presentationVariant={pending ? "coordinator-decision" : props.presentationVariant} />
