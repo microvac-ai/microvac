@@ -12,7 +12,7 @@ import {
   nativeRunFinalizations,
   type Db,
 } from "@paperclipai/db";
-import type { ExecutionProjection } from "@paperclipai/shared";
+import type { ExecutionInstanceQueue, ExecutionProjection } from "@paperclipai/shared";
 import { EXECUTION_CONTROL_DEADLINE_MS } from "./execution-control-deadline.js";
 import { executionFailureRetryCount } from "./execution-recovery-attempt.js";
 import { retryIdempotentDatabaseOperation } from "../database-retry.js";
@@ -23,6 +23,7 @@ import { hasPendingRunCleanup } from "./execution-blocker.js";
 import { isAgentAwaitingSetup } from "../modules/agent-lifecycle/index.js";
 import { NATIVE_RESPONSE_WAKE_WAITING_REASON } from "./native-runtime/status-arbiter.js";
 import { agentQueueLinesForRuns } from "./heartbeat/queued-run-line.js";
+import { instanceQueueLinesForRuns, sharedProfileHoldersForRuns, type SharedProfileHolder } from "./heartbeat/instance-run-slots.js";
 import { isAcknowledgedLegacyUserStop, runStopPresentationJson } from "./run-cancellation.js";
 const MAX_PREDECESSOR_CLEANUP_CHECKS = 16;
 const ANOTHER_ROUTINE_TASK = "another task in this routine";
@@ -211,6 +212,14 @@ export async function executionProjectionsForRuns(
   const agentQueueByRun = queuedRuns.some(run => !run.startedAt)
     ? await read(() => agentQueueLinesForRuns(db, companyId, queuedRuns.filter(run => !run.startedAt), now))
     : new Map<string, NonNullable<ExecutionProjection["agentQueue"]>>();
+  // Runs not waiting on their own agent may still wait on the instance-wide cap.
+  const notAgentQueued = queuedRuns.filter(run => !run.startedAt && !agentQueueByRun.has(run.id));
+  const profileHolderByRun = notAgentQueued.length
+    ? await read(() => sharedProfileHoldersForRuns(db, notAgentQueued))
+    : new Map<string, SharedProfileHolder>();
+  const instanceQueueByRun = notAgentQueued.length
+    ? await read(() => instanceQueueLinesForRuns(db, notAgentQueued.filter(run => !profileHolderByRun.has(run.id)).map(run => run.id)))
+    : new Map<string, ExecutionInstanceQueue>();
   const issueIdOf = (run: Run) => run.nativeIssueId ?? text(run.contextSnapshot?.issueId);
   const queuedIssueIds = [...new Set(queuedRuns.map(issueIdOf).filter((id): id is string => !!id))];
   // A routine runs one execution at a time (issues_open_routine_execution_uq):
@@ -314,6 +323,8 @@ export async function executionProjectionsForRuns(
         currentResponseWait(run),
         agentQueueByRun.get(run.id),
         run.status === "queued" && !run.startedAt ? routineHolderByIssue.get(issueIdOf(run) ?? "") : undefined,
+        instanceQueueByRun.get(run.id),
+        profileHolderByRun.get(run.id),
       ),
     );
   }
@@ -344,6 +355,9 @@ export function projectExecution(
   agentQueue?: ExecutionProjection["agentQueue"],
   /** The open task of the same routine that holds the routine's one execution. */
   routineHolder?: string,
+  instanceQueue?: ExecutionInstanceQueue,
+  /** Another agent's running run holding the Hermes profile this agent shares. */
+  profileHolder?: SharedProfileHolder,
 ): ExecutionProjection {
   const detail = coordinator?.failureDetail ?? {};
   const successorRunId = text(detail.successorRunId);
@@ -608,6 +622,18 @@ export function projectExecution(
     projection.agentQueue = agentQueue;
     projection.nextAction = `${agentQueue.agentName} is running ${agentQueue.runningCount} of ${agentQueue.maxConcurrentRuns} tasks at once. This task is ${agentQueue.position} of ${agentQueue.queuedCount} in line and starts automatically when a slot frees.`;
     return set("queued", `Waiting for ${agentQueue.agentName}`);
+  }
+  if (run.status === "queued" && !run.startedAt && profileHolder) {
+    const holder = profileHolder.issueIdentifier ? `${profileHolder.agentName} (${profileHolder.issueIdentifier})` : profileHolder.agentName;
+    projection.cause = "shared_profile_busy";
+    projection.nextAction = `This agent shares its Hermes profile with ${holder}, which is running. This task starts automatically when that run finishes.`;
+    return set("queued", `Waiting for ${profileHolder.agentName} (shared profile)`);
+  }
+  if (run.status === "queued" && !run.startedAt && instanceQueue) {
+    projection.cause = "instance_at_capacity";
+    projection.instanceQueue = instanceQueue;
+    projection.nextAction = `This Microvac runs at most ${instanceQueue.maxConcurrentRuns} tasks at once and all slots are busy (${instanceQueue.holders}). This task is ${instanceQueue.position} of ${instanceQueue.queuedCount} in line and starts automatically when a slot frees.`;
+    return set("queued", `Waiting for a free run slot (${instanceQueue.position} of ${instanceQueue.queuedCount})`);
   }
   return projection;
 }
