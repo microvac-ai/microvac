@@ -24,10 +24,15 @@ const MICROVAC_BIN = "microvac";
 const MICROVAC_REPOSITORY = "https://github.com/microvac-ai/microvac";
 const DEPENDENCY_SECTIONS = ["dependencies", "optionalDependencies", "peerDependencies", "devDependencies"];
 
-/** Published name for an upstream package name, or null when it is not one. */
+/**
+ * Published name for a workspace package: upstream names move to the Microvac
+ * scope, Microvac's own packages keep theirs, anything else is null.
+ */
 export function publishName(name) {
   if (name === UPSTREAM_CLI) return MICROVAC_CLI;
-  if (typeof name === "string" && name.startsWith(UPSTREAM_SCOPE)) return MICROVAC_SCOPE + name.slice(UPSTREAM_SCOPE.length);
+  if (typeof name !== "string") return null;
+  if (name.startsWith(UPSTREAM_SCOPE)) return MICROVAC_SCOPE + name.slice(UPSTREAM_SCOPE.length);
+  if (name.startsWith(MICROVAC_SCOPE)) return name;
   return null;
 }
 
@@ -35,7 +40,7 @@ function rewriteDependencies(section, deps) {
   return Object.fromEntries(
     Object.entries(deps).map(([name, spec]) => {
       const target = publishName(name);
-      if (!target) return [name, spec];
+      if (!target || target === name) return [name, spec];
       if (typeof spec !== "string") return [name, spec];
       if (spec.startsWith("workspace:")) {
         throw new Error(`${section}: ${spec} for ${name} must be resolved before renaming (prepare the publish manifest first)`);
@@ -57,7 +62,7 @@ function rewriteBin(originalName, bin) {
 /** Returns a copy of a publish-ready upstream manifest renamed for Microvac. */
 export function rewritePublishManifest(pkg) {
   const name = publishName(pkg.name);
-  if (!name) throw new Error(`${pkg.name} is not an upstream package (expected ${UPSTREAM_SCOPE}* or ${UPSTREAM_CLI})`);
+  if (!name) throw new Error(`${pkg.name} is not a publishable package (expected ${UPSTREAM_SCOPE}*, ${MICROVAC_SCOPE}* or ${UPSTREAM_CLI})`);
   const out = structuredClone(pkg);
   out.name = name;
   for (const section of DEPENDENCY_SECTIONS) {
@@ -87,7 +92,7 @@ export function renamePackageDir(dir) {
 async function dryRun() {
   const { discoverPublicPackages } = await import("../release-package-map.mjs");
   for (const { dir, name } of discoverPublicPackages()) {
-    console.log(`${dir}\t${name} -> ${publishName(name) ?? "(unchanged: not an upstream package)"}`);
+    console.log(`${dir}\t${name} -> ${publishName(name) ?? "(not published)"}`);
   }
 }
 
