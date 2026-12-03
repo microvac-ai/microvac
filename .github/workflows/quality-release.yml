@@ -41,15 +41,19 @@ jobs:
       - name: Microvac script tests
         run: node --test 'scripts/microvac/*.test.mjs'
   tests:
-    # Every test related to the files the change touches runs (vitest --changed).
-    # A change to a config, manifest or lockfile selects the whole suite, which
-    # takes over an hour on one runner, so the selection is split into shards.
+    # scripts/microvac/ci-tests.mjs plans the run: the whole suite on push; on a
+    # pull request, the changed test files and the tests that directly import a
+    # changed file (the whole suite when a config, manifest, lockfile, workflow or
+    # the test pipeline changes). Files are balanced across the 16 shards by
+    # recorded duration and run through the upstream lanes with parallel workers
+    # (scripts/run-vitest-stable.mjs). 16 shards + semgrep + quality = 18 jobs,
+    # under the 20 concurrent jobs of the GitHub free plan.
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: {shard: [1, 2, 3, 4, 5, 6, 7, 8]}
-    name: tests (${{ matrix.shard }}/8)
+      matrix: {shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]}
+    name: tests (${{ matrix.shard }}/16)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {fetch-depth: 0}
@@ -66,15 +70,9 @@ jobs:
           node scripts/ensure-workspace-package-links.mjs
           node scripts/ensure-plugin-build-deps.mjs
       # Test files listed in scripts/microvac/ci-test-exclusions.txt (with their
-      # reason) cannot run in this pipeline.
-      - name: Tests related to the change
-        run: |
-          excludes=()
-          while IFS= read -r line; do
-            case "$line" in ''|'#'*) continue ;; esac
-            excludes+=(--exclude "$PWD/$line")
-          done < scripts/microvac/ci-test-exclusions.txt
-          pnpm exec vitest run --changed "$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/8 "${excludes[@]}"
+      # reason) cannot run in this pipeline; the plan leaves them out.
+      - name: Tests
+        run: node scripts/microvac/ci-tests.mjs --shard ${{ matrix.shard }}/16 --event "${{ github.event_name }}" --base "$BASE_SHA"
   release:
     needs: [semgrep, quality, tests]
     if: github.event_name == 'push'

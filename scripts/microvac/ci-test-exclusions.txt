@@ -1,6 +1,6 @@
 # Test files the Microvac CI does not run, one glob per line (blank lines and
-# lines starting with # are ignored). quality-release.yml passes each one to
-# `vitest run --exclude`. Every entry needs a reason; remove an entry as soon as
+# lines starting with # are ignored). scripts/microvac/ci-tests.mjs leaves every
+# matching file out of the CI test plan. Every entry needs a reason; remove an entry as soon as
 # the reason no longer holds.
 
 # These tests read upstream workflows that this fork deletes
