@@ -412,9 +412,9 @@ export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, dep
         .from(issueThreadInteractions)
         .where(and(eq(issueThreadInteractions.companyId, companyId), eq(issueThreadInteractions.id, interactionId)));
       if (!row || row.kind !== "ask_user_questions") return null;
-      const result = isRecord(row.result) ? row.result : {};
+      const result: Record<string, unknown> = isRecord(row.result) ? row.result : {};
       const answers = Array.isArray(result.answers)
-        ? result.answers.filter(isRecord).map((answer) => ({
+        ? result.answers.filter(isRecord).map((answer: Record<string, unknown>) => ({
             questionId: String(answer.questionId ?? ""),
             optionIds: Array.isArray(answer.optionIds) ? answer.optionIds.map(String) : [],
           }))
@@ -442,86 +442,96 @@ export function attachTaskRoutingDatabase(db: Db, deps: TaskRoutingDeps) {
   for (const listener of attachListeners) listener();
 }
 
+let portStore: TaskRoutingSettingsStore | null = null;
+
 /**
  * The `taskRoutingPort` Cordis service. Until the server attaches its
  * database, no company is listed, so the plugin's sweep does nothing.
  */
-export function taskRoutingPortPlugin(store: TaskRoutingSettingsStore) {
-  return class TaskRoutingPortService extends Service implements TaskRoutingPort {
-    private port: TaskRoutingPort | null = null;
+export class TaskRoutingPortService extends Service implements TaskRoutingPort {
+  private port: TaskRoutingPort | null = null;
+  private readonly store: TaskRoutingSettingsStore;
 
-    constructor(ctx: Context) {
-      super(ctx, "taskRoutingPort");
-      const connect = () => {
-        if (attached && !this.port) this.port = databaseTaskRouting(attached.db, store, attached.deps);
-      };
-      connect();
-      attachListeners.push(connect);
-      ctx.effect(
-        () => () => {
-          attachListeners = attachListeners.filter((listener) => listener !== connect);
-        },
-        "task-routing/attach",
-      );
-    }
+  constructor(ctx: Context) {
+    super(ctx, "taskRoutingPort");
+    if (!portStore) throw new Error("Task routing: load the port with taskRoutingPortPlugin(store)");
+    const store = portStore;
+    this.store = store;
+    const connect = () => {
+      if (attached && !this.port) this.port = databaseTaskRouting(attached.db, store, attached.deps);
+    };
+    connect();
+    attachListeners.push(connect);
+    ctx.effect(
+      () => () => {
+        attachListeners = attachListeners.filter((listener) => listener !== connect);
+      },
+      "task-routing/attach",
+    );
+  }
 
-    private need(): TaskRoutingPort {
-      if (!this.port) throw new Error("Task routing: the server database is not attached yet");
-      return this.port;
-    }
+  private need(): TaskRoutingPort {
+    if (!this.port) throw new Error("Task routing: the server database is not attached yet");
+    return this.port;
+  }
 
-    subscribe(listener: (event: RoutingEvent) => void) {
-      return subscribeAllCompanyLiveEvents((event) =>
-        listener({ companyId: event.companyId, type: event.type, payload: isRecord(event.payload) ? event.payload : {} }),
-      );
-    }
-    async companies() {
-      return this.port ? this.port.companies() : [];
-    }
-    settings(companyId: string) {
-      return store.get(companyId);
-    }
-    task(companyId: string, issueId: string) {
-      return this.need().task(companyId, issueId);
-    }
-    eligibleTaskIds(companyId: string, limit: number) {
-      return this.need().eligibleTaskIds(companyId, limit);
-    }
-    ancestorProjectId(companyId: string, issueId: string) {
-      return this.need().ancestorProjectId(companyId, issueId);
-    }
-    lastUnassignedAgentId(companyId: string, issueId: string) {
-      return this.need().lastUnassignedAgentId(companyId, issueId);
-    }
-    routedBefore(companyId: string, issueId: string) {
-      return this.need().routedBefore(companyId, issueId);
-    }
-    pendingCard(companyId: string, issueId: string) {
-      return this.need().pendingCard(companyId, issueId);
-    }
-    agents(companyId: string) {
-      return this.need().agents(companyId);
-    }
-    projects(companyId: string) {
-      return this.need().projects(companyId);
-    }
-    decide(companyId: string, issueId: string, request: unknown) {
-      return this.need().decide(companyId, issueId, request);
-    }
-    apply(companyId: string, issueId: string, patch: RoutingPatch, trace: RoutingTrace) {
-      return this.need().apply(companyId, issueId, patch, trace);
-    }
-    postCard(companyId: string, issueId: string, card: { idempotencyKey: string; title: string; payload: unknown }) {
-      return this.need().postCard(companyId, issueId, card);
-    }
-    card(companyId: string, interactionId: string) {
-      return this.need().card(companyId, interactionId);
-    }
-    hesitation(companyId: string, issueId: string, interactionId: string) {
-      return this.need().hesitation(companyId, issueId, interactionId);
-    }
-    log(companyId: string, issueId: string, action: string, details: Record<string, unknown>) {
-      return this.need().log(companyId, issueId, action, details);
-    }
-  };
+  subscribe(listener: (event: RoutingEvent) => void) {
+    return subscribeAllCompanyLiveEvents((event) =>
+      listener({ companyId: event.companyId, type: event.type, payload: isRecord(event.payload) ? event.payload : {} }),
+    );
+  }
+  async companies() {
+    return this.port ? this.port.companies() : [];
+  }
+  settings(companyId: string) {
+    return this.store.get(companyId);
+  }
+  task(companyId: string, issueId: string) {
+    return this.need().task(companyId, issueId);
+  }
+  eligibleTaskIds(companyId: string, limit: number) {
+    return this.need().eligibleTaskIds(companyId, limit);
+  }
+  ancestorProjectId(companyId: string, issueId: string) {
+    return this.need().ancestorProjectId(companyId, issueId);
+  }
+  lastUnassignedAgentId(companyId: string, issueId: string) {
+    return this.need().lastUnassignedAgentId(companyId, issueId);
+  }
+  routedBefore(companyId: string, issueId: string) {
+    return this.need().routedBefore(companyId, issueId);
+  }
+  pendingCard(companyId: string, issueId: string) {
+    return this.need().pendingCard(companyId, issueId);
+  }
+  agents(companyId: string) {
+    return this.need().agents(companyId);
+  }
+  projects(companyId: string) {
+    return this.need().projects(companyId);
+  }
+  decide(companyId: string, issueId: string, request: unknown) {
+    return this.need().decide(companyId, issueId, request);
+  }
+  apply(companyId: string, issueId: string, patch: RoutingPatch, trace: RoutingTrace) {
+    return this.need().apply(companyId, issueId, patch, trace);
+  }
+  postCard(companyId: string, issueId: string, card: { idempotencyKey: string; title: string; payload: unknown }) {
+    return this.need().postCard(companyId, issueId, card);
+  }
+  card(companyId: string, interactionId: string) {
+    return this.need().card(companyId, interactionId);
+  }
+  hesitation(companyId: string, issueId: string, interactionId: string) {
+    return this.need().hesitation(companyId, issueId, interactionId);
+  }
+  log(companyId: string, issueId: string, action: string, details: Record<string, unknown>) {
+    return this.need().log(companyId, issueId, action, details);
+  }
+}
+
+/** The `taskRoutingPort` service class, reading settings from `store`. */
+export function taskRoutingPortPlugin(store: TaskRoutingSettingsStore): typeof TaskRoutingPortService {
+  portStore = store;
+  return TaskRoutingPortService;
 }

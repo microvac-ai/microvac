@@ -31,7 +31,7 @@ describe("assertAgentRunSettingsAllowed", () => {
     root.hooks.register("issue.runSettings.check", (value, context) =>
       context.runSettings.model === "opus"
         ? value
-        : { status: "rejected", message: "not allowed", allowed: [{ model: "opus", effort: null }] },
+        : { status: "rejected" as const, message: "not allowed", allowed: [{ model: "opus", effort: null }] },
     );
   }
 
