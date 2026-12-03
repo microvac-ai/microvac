@@ -1,3 +1,12 @@
+# [0.1.0-rc.22](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.21...microvac-v0.1.0-rc.22) (2026-12-03)
+
+
+### Features
+
+* **cli:** restore a version with its pre-update backup and force adoption ([aeb263c](https://github.com/microvac-ai/microvac/commit/aeb263c9097c87fd34786a19aabdc3a5884e3dd5))
+* **cli:** set the update channel and install an exact version on a channel ([91c6714](https://github.com/microvac-ai/microvac/commit/91c6714d34dceabf3ff08ba678949fb67705ab40))
+* **server:** check, start and follow core updates from the instance ([7edefcc](https://github.com/microvac-ai/microvac/commit/7edefcc8b7d8609e650529781378da6603eb9124))
+
 # [0.1.0-rc.21](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.20...microvac-v0.1.0-rc.21) (2026-12-03)
 
 
