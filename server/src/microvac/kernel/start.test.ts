@@ -51,12 +51,14 @@ describe("startMicrovacServer", () => {
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-issue-defaults['"]/);
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-bottom-bar['"]/);
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]?cordis:microvac\/push-notifications['"]?/);
+    expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]?cordis:microvac\/daneel['"]?/);
     expect(activePluginSettings()!.list().map((plugin) => [plugin.id, plugin.state])).toEqual([
       ["issue-defaults", "running"],
       ["bottom-bar", "running"],
       ["decisions-native", "running"],
       ["blocked", "running"],
       ["push-notifications", "running"],
+      ["daneel", "running"],
     ]);
     await started.shutdown("SIGTERM");
   });

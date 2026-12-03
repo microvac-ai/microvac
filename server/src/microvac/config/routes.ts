@@ -26,6 +26,7 @@ import { activeConfigJournal } from "./journal.js";
 import { readPluginSkill } from "./plugin-skills.js";
 import { ConfigService, pluginSettingsPath, type ConfigServiceDeps, type InstanceSettingsAccess } from "./service.js";
 import { activeConfigStores, attachConfirmationCard } from "./stores.js";
+import { microvacDaneelRoutes } from "../daneel/routes.js";
 
 /**
  * REST face of the config tools (ADR 0013): describe, read, set, undo, the
@@ -123,6 +124,8 @@ export function microvacConfigRoutes(db: Db, deps: ConfigRouteDeps = {}) {
   const runs = deps.runs ?? databaseRunSource(db);
   if (!deps.service) attachConfirmationCard(db, issueConfirmationCard(db, runs), () => service.settleConfirmations());
   const router = Router();
+  // The Daneel plugin's routes ride on this router so app.ts mounts no other Microvac router.
+  if (!deps.service) router.use(microvacDaneelRoutes(db, { config: () => service }));
 
   /** Instance admins, or agents holding Configure Microvac. */
   async function assertConfigAccess(req: Request): Promise<void> {

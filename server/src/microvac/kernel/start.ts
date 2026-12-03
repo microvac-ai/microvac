@@ -11,6 +11,8 @@ import { BuiltInPlugins, CLIENT_BUILT_IN_DESCRIPTIONS, KERNEL_BUILT_INS, mountBu
 import * as defaultBlockReasons from "../block-reasons/defaults.js";
 import { BlockReasonRegistry } from "../block-reasons/registry.js";
 import { PUSH_PLUGIN_NAME, pushNotificationsPlugin } from "../push/notifier.js";
+import { DANEEL_PLUGIN_NAME, daneelPlugin } from "../daneel/plugin.js";
+import { DANEEL_REGISTRY_FILENAME } from "../daneel/registry.js";
 import { PUSH_STORE_FILENAME } from "../push/store.js";
 import { MICROVAC_MARKETPLACE_PLUGIN_NAME } from "@paperclipai/shared";
 import { mountMarketplaceCompatibility } from "../marketplace/compatibility.js";
@@ -41,6 +43,7 @@ export const DEFAULT_ENTRIES: unknown[] = [
   { id: "decisions-native", name: "@microvac/plugin-decisions-native" },
   { id: "blocked", name: "@microvac/plugin-blocked" },
   { id: "push-notifications", name: `cordis:${PUSH_PLUGIN_NAME}` },
+  { id: "daneel", name: `cordis:${DANEEL_PLUGIN_NAME}` },
 ];
 
 /** Loader builtin name under which `microvac.yml` is mounted. */
@@ -128,6 +131,9 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
         path.join(path.dirname(options.configPath), PUSH_STORE_FILENAME),
       );
       root.loader.builtins[MICROVAC_MARKETPLACE_PLUGIN_NAME] = marketplacePlugin();
+      root.loader.builtins[DANEEL_PLUGIN_NAME] = daneelPlugin(
+        path.join(path.dirname(options.configPath), DANEEL_REGISTRY_FILENAME),
+      );
       Object.assign(root.loader.builtins, options.builtins);
       for (const name of BUILTIN_CLIENT_PLUGINS) {
         const id = await root.loader.create({ name });

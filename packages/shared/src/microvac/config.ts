@@ -177,3 +177,16 @@ export interface MicrovacConfigGrantRequest {
 export interface MicrovacConfigUndoRequest {
   change: number;
 }
+
+/** Daneel's setup in one company (ADR 0013). */
+export interface MicrovacDaneelStatus {
+  /** Whether `microvac.yml` runs the Daneel plugin. */
+  enabled: boolean;
+  /** The company's Daneel agent, when provisioned and not terminated. */
+  agent: { id: string; name: string; status: string } | null;
+  /** The agent code change issues are assigned to (`codeChangeAssignee`), when it resolves in this company. */
+  codeChangeAssignee: { id: string; name: string } | null;
+  /** The agent "Report to agent" on the Blocked page assigns to: the setting, else Daneel. */
+  reportToAgentId: string | null;
+  reportToSource: "setting" | "daneel" | null;
+}
