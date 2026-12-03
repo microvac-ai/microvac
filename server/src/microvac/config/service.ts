@@ -1,11 +1,13 @@
 import type {
   MicrovacConfigActor,
   MicrovacConfigChange,
+  MicrovacConfigConfirmation,
   MicrovacConfigDescription,
   MicrovacConfigKey,
   MicrovacConfigOrigin,
   MicrovacConfigReadResult,
   MicrovacConfigWriteResult,
+  MicrovacConfirmationReason,
   MicrovacPluginSettings,
   PluginConfigNode,
 } from "@paperclipai/shared";
@@ -18,15 +20,27 @@ import {
   parseKey,
   pluginConfigKey,
   pluginKeys,
+  policyKeys,
+  riskOf,
   type InstanceSection,
+  type ParsedKey,
 } from "./catalog.js";
+import type { ConfirmationDesk } from "./confirmations.js";
 import type { ConfigJournal, NewConfigChange } from "./journal.js";
+import { isPolicyField, POLICY_FIELDS, type ConfigPolicyStore } from "./policy.js";
 
 /**
  * The config tools' service (ADR 0013): `describe`, `read`, `set` and
  * `undo` over the configuration catalog. Every write, from the settings
  * screens, an agent or an MCP client, goes through it and lands in the
  * configuration journal.
+ *
+ * Guardrails (ADR 0014), decided here and not by the caller: a write by an
+ * LLM caller (agent or MCP) that is risky, or delegated under the `confirm`
+ * mode, waits for a human answer as a configuration confirmation; the
+ * `refuse` mode turns delegated writes away; a secret answers with a link to
+ * the field where a human pastes it. A human writing from the settings screen
+ * is the confirmation.
  */
 
 /** Reads and writes one section of the instance settings (the upstream service). */
@@ -41,6 +55,8 @@ export interface ConfigWriteContext {
   actor: MicrovacConfigActor;
   origin: MicrovacConfigOrigin;
   confirmationId?: string | null;
+  /** Set when a human accepted the change: no new confirmation is asked. */
+  confirmed?: boolean;
 }
 
 export interface ConfigServiceDeps {
@@ -53,6 +69,17 @@ export interface ConfigServiceDeps {
   hiddenSettings?: () => ReadonlySet<string>;
   /** Activity log of a write made through the service: which keys changed, never their values. */
   recordActivity?: (actor: MicrovacConfigActor, keys: string[]) => Promise<void>;
+  /** Microvac policy settings (delegation mode). */
+  policy?: () => ConfigPolicyStore | null;
+  /** Pending changes waiting for a human answer. */
+  confirmations?: () => ConfirmationDesk | null;
+  /** Where a human pastes a secret's value. */
+  secretLink?: (key: MicrovacConfigKey, actor: MicrovacConfigActor) => Promise<string>;
+}
+
+/** Where a plugin's settings are, relative to the UI root. */
+export function pluginSettingsPath(pluginId: string): string {
+  return `/company/settings/instance/cordis-plugins?plugin=${encodeURIComponent(pluginId)}`;
 }
 
 function sameJson(a: unknown, b: unknown): boolean {
@@ -172,6 +199,8 @@ export class ConfigService {
       this.deps.instance.get("experimental"),
     ]);
     const keys = [...instanceKeys("general", general), ...instanceKeys("experimental", experimental)];
+    const policy = this.deps.policy?.();
+    if (policy) keys.push(...policyKeys(await policy.get()));
     for (const plugin of this.plugins()?.list() ?? []) keys.push(...pluginKeys(plugin));
     return keys;
   }
@@ -209,7 +238,11 @@ export class ConfigService {
     return entry;
   }
 
-  /** Writes `value` to `key` and journals the change. */
+  /**
+   * Writes `value` to `key` and journals the change, or holds it as a
+   * configuration confirmation, or answers with the link where a human sets
+   * a secret.
+   */
   async set(
     key: string,
     value: unknown,
@@ -217,28 +250,42 @@ export class ConfigService {
   ): Promise<MicrovacConfigWriteResult> {
     const entry = await this.key(key);
     if (entry.secret) {
-      throw unprocessable(`"${key}" is a secret: paste its value in Microvac, it never goes through the config tools`, {
-        code: "config_secret",
-      });
+      const url = this.deps.secretLink
+        ? await this.deps.secretLink(entry, context.actor)
+        : pluginSettingsPath(entry.pluginId ?? "");
+      return { status: "secret_link", changes: [], key: entry, url };
     }
     const parsed = parseKey(key)!;
+    const checked = this.validate(parsed, key, value);
+    if (!context.confirmed) {
+      const reason = await this.confirmationReason(entry, checked, context);
+      if (reason) {
+        const confirmation = await this.desk().request({
+          key: entry,
+          value: checked,
+          reason,
+          actor: context.actor,
+          origin: context.origin,
+          undoOf: context.undoOf ?? null,
+        });
+        return { status: "pending", changes: [], key: entry, confirmation };
+      }
+    }
     const journal = this.journal();
     let before: MicrovacConfigKey[];
     let after: MicrovacConfigKey[];
     if (parsed.kind === "instance") {
       this.assertInstanceWritable(parsed.section, parsed.field);
-      const patch = { [parsed.field]: value };
-      const check = INSTANCE_SECTION_SCHEMAS[parsed.section].safeParse(patch);
-      if (!check.success) {
-        throw unprocessable(`Invalid value for "${key}"`, {
-          code: "config_value_invalid",
-          issues: check.error.issues.map((issue) => issue.message),
-        });
-      }
       const previous = await this.deps.instance.get(parsed.section);
-      const next = await this.deps.instance.update(parsed.section, check.data as Record<string, unknown>);
+      const next = await this.deps.instance.update(parsed.section, { [parsed.field]: checked });
       before = instanceKeys(parsed.section, previous).filter((candidate) => candidate.key === key);
       after = instanceKeys(parsed.section, next).filter((candidate) => candidate.key === key);
+    } else if (parsed.kind === "policy") {
+      const store = this.policyStore();
+      const previous = await store.get();
+      const next = await store.set(parsed.field as keyof typeof previous, checked as never);
+      before = policyKeys(previous).filter((candidate) => candidate.key === key);
+      after = policyKeys(next).filter((candidate) => candidate.key === key);
     } else {
       const settings = this.runningPlugins();
       this.assertPluginsWritable();
@@ -246,12 +293,9 @@ export class ConfigService {
       let next: MicrovacPluginSettings;
       try {
         if (parsed.kind === "plugin-disabled") {
-          if (typeof value !== "boolean") {
-            throw unprocessable(`"${key}" takes true or false`, { code: "config_value_invalid", issues: ["expected a boolean"] });
-          }
-          next = await settings.setDisabled(parsed.pluginId, value);
+          next = await settings.setDisabled(parsed.pluginId, checked as boolean);
         } else {
-          const config = setAt(settings.fileConfig(parsed.pluginId), parsed.path, value === null ? undefined : value);
+          const config = setAt(settings.fileConfig(parsed.pluginId), parsed.path, checked === null ? undefined : checked);
           next = await settings.update(parsed.pluginId, config);
         }
       } catch (error) {
@@ -269,6 +313,74 @@ export class ConfigService {
     return { status: changes.length > 0 ? "applied" : "unchanged", changes, key: after[0] ?? entry };
   }
 
+  /**
+   * Applies the confirmations humans answered, closes the refused and
+   * expired ones. A change applies with the asker as actor and the
+   * confirmation id in the journal.
+   */
+  settleConfirmations(): Promise<void> {
+    const desk = this.deps.confirmations?.();
+    if (!desk) return Promise.resolve();
+    return desk.settle(async (confirmation) => {
+      const result = await this.set(confirmation.key, confirmation.value, {
+        actor: confirmation.actor,
+        origin: confirmation.origin,
+        confirmationId: confirmation.id,
+        undoOf: confirmation.undoOf,
+        confirmed: true,
+      });
+      return result.changes.map((change) => change.number);
+    });
+  }
+
+  /** Configuration confirmations, newest first. */
+  confirmationList(options: { status?: MicrovacConfigConfirmation["status"]; limit?: number } = {}) {
+    return this.desk().list(options);
+  }
+
+  /**
+   * Why a write must wait for a human, or null when it applies at once.
+   * Throws when the delegation mode refuses it.
+   */
+  private async confirmationReason(
+    entry: MicrovacConfigKey,
+    value: unknown,
+    context: ConfigWriteContext,
+  ): Promise<MicrovacConfirmationReason | null> {
+    if (context.actor.type === "user" || context.actor.type === "system") return null;
+    if (context.origin === "delegated") {
+      const mode = (await this.policyStore().get()).delegationMode;
+      if (mode === "refuse") {
+        throw forbidden(
+          "Delegated configuration requests are refused on this instance: ask the instance admin to make the change",
+          { code: "config_delegation_refused" },
+        );
+      }
+      if (mode === "confirm") return "delegated";
+    }
+    return riskOf(entry, value) === "risky" ? "risky" : null;
+  }
+
+  /** The value to write, checked against the key's type; 422 when invalid. */
+  private validate(parsed: ParsedKey, key: string, value: unknown): unknown {
+    const invalid = (issues: string[]) => unprocessable(`Invalid value for "${key}"`, { code: "config_value_invalid", issues });
+    if (parsed.kind === "instance") {
+      const check = INSTANCE_SECTION_SCHEMAS[parsed.section].safeParse({ [parsed.field]: value });
+      if (!check.success) throw invalid(check.error.issues.map((issue) => issue.message));
+      return (check.data as Record<string, unknown>)[parsed.field];
+    }
+    if (parsed.kind === "policy") {
+      const field = isPolicyField(parsed.field) ? POLICY_FIELDS[parsed.field] : null;
+      const checked = field?.parse(value) ?? null;
+      if (checked === null) throw invalid([`expected one of ${field?.options.join(", ") ?? "nothing"}`]);
+      return checked;
+    }
+    if (parsed.kind === "plugin-disabled" && typeof value !== "boolean") {
+      throw unprocessable(`"${key}" takes true or false`, { code: "config_value_invalid", issues: ["expected a boolean"] });
+    }
+    return value;
+  }
+
   /** Restores the value change `number` replaced; the undo is a journal entry of its own. */
   async undo(number: number, context: ConfigWriteContext): Promise<MicrovacConfigWriteResult> {
     const change = await this.journal().get(number);
@@ -284,6 +396,18 @@ export class ConfigService {
   /** Journal entries, newest first. */
   history(options: { limit?: number; before?: number } = {}): Promise<MicrovacConfigChange[]> {
     return this.journal().list(options);
+  }
+
+  private desk(): ConfirmationDesk {
+    const desk = this.deps.confirmations?.();
+    if (!desk) throw new HttpError(503, "Configuration confirmations are not available: the Microvac kernel is not running");
+    return desk;
+  }
+
+  private policyStore(): ConfigPolicyStore {
+    const store = this.deps.policy?.();
+    if (!store) throw new HttpError(503, "The Microvac kernel is not running");
+    return store;
   }
 
   private runningPlugins(): PluginSettings {

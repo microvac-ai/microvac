@@ -43,7 +43,7 @@ One branch and PR per slice, each merged into `rc` with green CI before the next
 
 | Assumption | Why it matters | Blocks |
 | --- | --- | --- |
-| The run context tells reliably whether a Daneel run was woken by the admin or by an agent | Delegation mode depends on it | Slice 2 |
+| The run context tells reliably whether a Daneel run was woken by the admin or by an agent | Delegation mode depends on it | Slice 2 (proven: the run's wake request records its requester, ADR 0014 notes) |
 | Hermes' form elicitation works over Microvac's streaming HTTP transport (only tested with other servers) | Confirming from Hermes Desktop | Slice 4 |
 | A device-login MCP session over loopback authenticates as the admin, not as `local_implicit` | Journal actor, confirmation routing | Slice 4 |
 | Upstream settings routes can be routed through the catalog with hook points only | Journal completeness without editing upstream files | Slice 1 |

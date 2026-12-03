@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import type {
   InstanceSettings,
@@ -10,6 +11,11 @@ import type { getActorInfo } from "../../routes/authz.js";
 import { instanceKeys, type InstanceSection } from "./catalog.js";
 import { ConfigJournal, mountConfigJournal } from "./journal.js";
 import { diffKeys } from "./service.js";
+import { subscribeAllCompanyLiveEvents } from "../../services/live-events.js";
+import { createConfigStores, mountConfigStores, settleConfirmations } from "./stores.js";
+
+/** Delay between an activity (such as an answered card) and applying answered confirmations. */
+export const CONFIRMATION_SETTLE_DELAY_MS = 1000;
 
 /**
  * Hook points through which the upstream instance settings routes write, so
@@ -81,16 +87,37 @@ export function journaledInstanceWrite<P>(
 }
 
 /**
- * Kernel plugin owning the configuration journal: mounts it for the config
- * routes and journals the upstream instance settings writes.
+ * Kernel plugin owning the configuration journal and its private stores
+ * (policy, grants, confirmations): mounts them for the config routes,
+ * journals the upstream instance settings writes, and applies answered
+ * confirmations after each logged activity (an answered card logs one),
+ * without a polling timer.
  */
-export function configJournalPlugin(filename: string) {
+export function configJournalPlugin(filename: string, options: { settleDelayMs?: number } = {}) {
   return {
     name: "microvac/config-journal",
     inject: ["hooks"],
     apply(ctx: Context) {
       const journal = new ConfigJournal(filename);
       ctx.effect(() => mountConfigJournal(journal), "microvac/config-journal");
+      const stores = createConfigStores(path.dirname(filename));
+      ctx.effect(() => mountConfigStores(stores), "microvac/config-stores");
+      ctx.effect(() => {
+        // An answered card logs an activity: apply the answers shortly after.
+        let debounce: NodeJS.Timeout | null = null;
+        const unsubscribe = subscribeAllCompanyLiveEvents((event) => {
+          if (event.type !== "activity.logged" || debounce) return;
+          debounce = setTimeout(() => {
+            debounce = null;
+            settleConfirmations().catch((error) => logger.warn({ err: error }, "configuration confirmations could not be settled"));
+          }, options.settleDelayMs ?? CONFIRMATION_SETTLE_DELAY_MS);
+          debounce.unref?.();
+        });
+        return () => {
+          if (debounce) clearTimeout(debounce);
+          unsubscribe();
+        };
+      }, "microvac/config-confirmations");
       const current = () => journal;
       ctx.hooks.register("instance-settings/general-write", (write, context) =>
         journaledInstanceWrite(current, "general", write, context),

@@ -239,7 +239,8 @@ describe("config service", () => {
     const { svc } = service();
     const off = await svc.set("plugins.abc123.disabled", true, user);
     expect(off.changes[0]).toMatchObject({ before: false, after: true });
-    await expect(svc.set("plugins.abc123.config.token", "leak", user)).rejects.toMatchObject({ status: 422 });
+    const secret = await svc.set("plugins.abc123.config.token", "leak", user);
+    expect(secret).toMatchObject({ status: "secret_link", changes: [], url: "/company/settings/instance/cordis-plugins?plugin=abc123" });
     const raw = await readFile(path.join(dir, "journal.json"), "utf8");
     expect(raw).not.toContain("leak");
     expect(raw).not.toContain("s3cret");

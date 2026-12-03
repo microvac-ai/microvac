@@ -23,6 +23,7 @@ import { PluginLifecycleCard } from "./PluginLifecycleCard";
 import { InstalledPluginList } from "./InstalledPluginList";
 import { MarketplaceTab } from "./MarketplaceTab";
 import { ConfigJournalTab } from "./ConfigJournalTab";
+import { ConfigGuardrailsTab } from "./ConfigGuardrailsTab";
 import { installedRows, SETTINGS_PLUGINS_PATH } from "./installed";
 import { TrustBadge } from "./TrustBadge";
 
@@ -215,7 +216,7 @@ export function CordisPluginSettings() {
     staleTime: 10 * 60_000,
   });
   const requestedTab = searchParams.get("tab");
-  const tab = requestedTab === "marketplace" || requestedTab === "changes" ? requestedTab : "installed";
+  const tab = requestedTab === "marketplace" || requestedTab === "changes" || requestedTab === "guardrails" ? requestedTab : "installed";
   const setTab = (next: string) => setSearchParams(next === "installed" ? {} : { tab: next }, { replace: true });
   const view = useQueryView(pluginsQuery);
   const selected = selectedId ? pluginsQuery.data?.find((plugin) => plugin.id === selectedId) : undefined;
@@ -286,6 +287,7 @@ export function CordisPluginSettings() {
             <TabsTrigger value="installed">Installed</TabsTrigger>
             <TabsTrigger value="marketplace">Marketplace</TabsTrigger>
             <TabsTrigger value="changes">Changes</TabsTrigger>
+            <TabsTrigger value="guardrails">Guardrails</TabsTrigger>
           </TabsList>
           <TabsContent value="installed" className="space-y-4">
             {rows.length === 0 ? (
@@ -301,6 +303,9 @@ export function CordisPluginSettings() {
           </TabsContent>
           <TabsContent value="changes" className="space-y-4">
             <ConfigJournalTab />
+          </TabsContent>
+          <TabsContent value="guardrails" className="space-y-4">
+            <ConfigGuardrailsTab />
           </TabsContent>
         </Tabs>
       )}
