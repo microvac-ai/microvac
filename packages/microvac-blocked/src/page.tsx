@@ -10,6 +10,7 @@ import {
   Badge,
   blockReasons,
   Button,
+  cn,
   icons,
   Link,
   relativeTime,
@@ -19,7 +20,7 @@ import {
   useSelectedCompany,
   useToast,
 } from "@microvac/ui";
-import { blockedDetail, reportSubtask, type BlockedGroup } from "./model.js";
+import { blockedDetail, blockStatus, reportSubtask, waitingOnText, type BlockedGroup } from "./model.js";
 import type { AssigneeValue, BlockedTask } from "./types.js";
 import { blockedTasksQueryKey, useBlockedTasks } from "./useBlockedTasks.js";
 
@@ -141,7 +142,7 @@ function BlockedList({ companyId, reportAgentId }: { companyId: string; reportAg
         <h1 className="text-xl font-bold">Blocked</h1>
         {!state.isLoading && !state.error ? (
           <span className="text-sm text-muted-foreground" data-testid="blocked-total">
-            {state.total} {state.total === 1 ? "task" : "tasks"}
+            <span data-testid="blocked-stuck-total">{state.stuckTotal} stuck</span>, {state.total} {state.total === 1 ? "task" : "tasks"} total
           </span>
         ) : null}
       </div>
@@ -210,16 +211,31 @@ function TaskRow({
   busy: string | undefined;
   actions: TaskActions;
 }) {
-  const detail = blockedDetail(task);
+  const status = blockStatus(task);
+  const stuck = status === "stuck";
+  const detail = stuck ? blockedDetail(task) : (waitingOnText(task) ?? blockedDetail(task));
   const disabled = Boolean(busy);
   const { RotateCcw, LockOpen, MessageSquareWarning } = icons;
   return (
-    <li className="rounded-lg border bg-card p-3" data-blocked-task={task.id}>
+    <li
+      className={cn(
+        "rounded-lg border-l-4 border bg-card p-3",
+        stuck ? "border-l-destructive" : "border-l-blue-500 dark:border-l-blue-400",
+      )}
+      data-blocked-task={task.id}
+      data-block-status={status}
+    >
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <Link to={`/issues/${task.identifier ?? task.id}`} className="min-w-0 break-words font-medium hover:underline">
           {task.identifier ? <span className="mr-1.5 font-mono text-xs text-muted-foreground">{task.identifier}</span> : null}
           {task.title}
         </Link>
+        <Badge
+          variant={stuck ? "destructive" : "secondary"}
+          className={stuck ? undefined : "text-blue-700 dark:text-blue-300"}
+        >
+          {stuck ? "Stuck" : "Waiting"}
+        </Badge>
         <span className="text-xs text-muted-foreground">{relativeTime(task.updatedAt)}</span>
       </div>
       {detail ? <p className="mt-1 text-sm text-muted-foreground">{detail}</p> : null}
