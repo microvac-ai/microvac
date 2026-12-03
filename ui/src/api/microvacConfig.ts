@@ -6,6 +6,7 @@ import type {
   MicrovacConfigReadResult,
   MicrovacConfigWriteResult,
   MicrovacDaneelStatus,
+  MicrovacStartupStatus,
 } from "@paperclipai/shared";
 import { api } from "./client";
 
@@ -27,6 +28,9 @@ export const microvacConfigApi = {
     const query = params.toString();
     return api.get<MicrovacConfigChange[]>(`/microvac/config/journal${query ? `?${query}` : ""}`);
   },
+  startup: () => api.get<MicrovacStartupStatus>("/microvac/config/startup"),
+  decideStartup: (decision: "keep" | "restore") =>
+    api.post<MicrovacStartupStatus>("/microvac/config/startup/decision", { decision }),
   confirmations: (status?: MicrovacConfigConfirmation["status"]) =>
     api.get<MicrovacConfigConfirmation[]>(`/microvac/config/confirmations${status ? `?status=${status}` : ""}`),
   grants: () => api.get<MicrovacConfigGrant[]>("/microvac/config/grants"),
