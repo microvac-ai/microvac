@@ -44,3 +44,16 @@ Not allowed: raw HTML, external images, links that run scripts.
 2. Microvac UI: card body registry; `decisions-native` uses it for unknown `plugin_card` types (Decisions page, thread, answer session).
 3. Plugin `openui-cards`: library, server validation, client renderer, generated skill.
 4. Live check: an agent posts a decision card and a presentation card on a test issue; answer from a phone width, dark mode.
+
+## Core contract (as built)
+
+Choices made while building step 1, within ADR 0015:
+
+- **Create**: `POST /issues/:id/interactions` with `kind: "plugin_card"`, a required `title` and `payload: { plugin, type, body }`. The body is opaque text, at most 64 KB of UTF-8.
+- **Actions are declared by the plugin, not the agent**: at creation the hook returns `{ status: "valid", actions }`, and the server stores `payload.actions`. An empty list makes a presentation card. An `actions` field sent by the agent is dropped.
+- **Hook**: `interaction.pluginCard.validate` (`server/src/microvac/plugin-cards/validation.ts`). A handler answers only for its own `payload.plugin` and returns the value unchanged otherwise. When nobody answers, the server returns 422 with `code: "plugin_card_plugin_inactive"` and the plugin key. A rejection returns 422 with `code: "plugin_card_invalid"` and the plugin's `errors`.
+- **Answer**: `POST /issues/:id/interactions/:interactionId/respond` with `{ pluginCard: { actionId, values, note? } }`. The server checks `actionId` against the stored actions, then asks the plugin to validate the values. The stored result is `{ version: 1, actionId, values, note, summaryMarkdown }`. The summary is the plugin's, or a generic « action · key = value » line.
+- **Presentation card**: stored with `continuationPolicy: "none"`. It is not an active decision, so it does not hold the conversation, does not show « Awaiting your answer » and is not listed as an open decision in the attention feed (it stays on the task). "Seen" is `{ pluginCard: { actionId: null } }`. It needs no plugin, so a card can be acknowledged even after its plugin is disabled.
+- **Decision card**: `continuationPolicy` defaults to `wake_assignee`. Answering wakes the assignee like any resolved interaction.
+- **Chat channels** (Slack and others) do not receive plugin cards, because only the plugin can draw them.
+- **Upstream surfaces**: the upstream thread cards draw a plugin card through `ui/src/microvac/plugin-cards/PluginCardBody.tsx`. That component shows the title and « Plugin X disabled » until a renderer is registered (step 2).
