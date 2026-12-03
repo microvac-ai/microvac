@@ -249,7 +249,7 @@ function RunProgress({ run }: { run: MicrovacUpdateRun }) {
         {run.state === "running" ? " The board reconnects when the server has restarted." : null}
       </p>
       {run.error ? <p className="text-sm text-destructive">{run.error}</p> : null}
-      {run.log.length > 0 ? (
+      {run.log.length > 0 && run.state !== "succeeded" && run.state !== "cancelled" ? (
         <pre className="max-h-(--sz-240px) overflow-auto rounded-md bg-muted p-3 font-mono text-xs">{run.log.join("\n")}</pre>
       ) : null}
     </div>

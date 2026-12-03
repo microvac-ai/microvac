@@ -52,14 +52,21 @@ export interface UpdateProcessLauncher {
 
 // Spinner frames and colours of the CLI's interactive output.
 const ANSI = /\u001b\[[0-9;?]*[A-Za-z]/g;
+/** A spinner redraws its line: carriage return, or cursor to column 1 (`ESC[1G`, `ESC[G`). */
+const LINE_REDRAW = /\r(?!\n)|\u001b\[1?G/g;
 const SPINNER_ONLY = /^[\s◒◐◓◑│]*$/u;
+/** The CLI banner: block and box-drawing characters only. */
+const BANNER_ART = /^[\s█╗╔╝╚═║─]+$/u;
 
+/** Last lines of the CLI output as a terminal would show them, without colours, spinner frames or banner. */
 export function tailOfLog(text: string, lines: number): string[] {
   return text
-    .replace(ANSI, "")
-    .split(/\r?\n|\r/)
-    .map((line) => line.trimEnd())
-    .filter((line) => line && !SPINNER_ONLY.test(line))
+    .split(/\r?\n/)
+    .map((line) => {
+      const redraws = line.split(LINE_REDRAW);
+      return redraws[redraws.length - 1]!.replace(ANSI, "").trimEnd();
+    })
+    .filter((line) => line && !SPINNER_ONLY.test(line) && !BANNER_ART.test(line))
     .slice(-lines);
 }
 
