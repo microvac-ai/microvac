@@ -24,6 +24,38 @@ const EXCLUDED_STATUS = "backlog";
 export type BlockStatus = "stuck" | "waiting";
 
 /**
+ * The page's sort choice (MON-1157): grouped by reason (default), or one flat
+ * list by recency. Persisted per company, see `sortModeStorageKey`.
+ */
+export type SortMode = "by_type" | "chronological";
+export const DEFAULT_SORT_MODE: SortMode = "by_type";
+
+const SORT_MODE_STORAGE_PREFIX = "paperclip:microvac-blocked:sort-mode";
+
+/** Browser storage key for the sort mode, namespaced by company (MON-1157). */
+export function sortModeStorageKey(companyId: string): string {
+  return `${SORT_MODE_STORAGE_PREFIX}:${companyId}`;
+}
+
+/** The saved sort mode for `companyId`, else `DEFAULT_SORT_MODE`; never throws. */
+export function readSortMode(companyId: string): SortMode {
+  try {
+    return localStorage.getItem(sortModeStorageKey(companyId)) === "chronological" ? "chronological" : DEFAULT_SORT_MODE;
+  } catch {
+    return DEFAULT_SORT_MODE;
+  }
+}
+
+/** Saves the sort mode for `companyId`; a storage failure (quota, private mode) is silent. */
+export function writeSortMode(companyId: string, mode: SortMode): void {
+  try {
+    localStorage.setItem(sortModeStorageKey(companyId), mode);
+  } catch {
+    // Storage denied or full: the choice just does not survive a reload.
+  }
+}
+
+/**
  * Stuck (red, Agent Ops should act) or waiting (its blockers are active work
  * already, no alarm): the Blocked page distinction (`docs/microvac/decisions.md`).
  * - `agent_failed` (own run, or `blocked_by_child` whose leaf is `agent_failed`): stuck.
@@ -59,23 +91,30 @@ export function countStuckTasks(groups: readonly BlockedGroup[]): number {
 }
 
 /**
- * The Blocked page's list: tasks with a block reason other than
- * `awaiting_human_answer` and tasks set to `blocked`, each once, grouped by reason (`docs/microvac/decisions.md`).
- * A task moved to `backlog` is excluded, even if a stale reason still clings to it.
- * Groups follow the reason priority; inside a group, stuck tasks come first, then
- * the task blocked the longest (oldest `updatedAt`).
+ * The tasks the Blocked page lists, deduped and filtered: a block reason
+ * other than `awaiting_human_answer`, or set to `blocked` (and not shelved
+ * to `backlog`). Shared by the grouped and the chronological views so they
+ * never disagree on which tasks belong on the page.
  */
-export function groupBlockedTasks(
-  lists: readonly (readonly BlockedTask[] | undefined)[],
-  label: (reasonId: string, fallback?: string) => string,
-): BlockedGroup[] {
+function collectBlockedTasks(lists: readonly (readonly BlockedTask[] | undefined)[]): BlockedTask[] {
   const tasks = new Map<string, BlockedTask>();
   for (const list of lists) for (const task of list ?? []) if (!tasks.has(task.id) || task.blockReason) tasks.set(task.id, task);
-  const groups = new Map<string, BlockedGroup & { rank: number }>();
+  const out: BlockedTask[] = [];
   for (const task of tasks.values()) {
     if (task.status === EXCLUDED_STATUS) continue;
     if (!task.blockReason && task.status !== "blocked") continue;
     if (task.blockReason?.id === DECISION_REASON) continue;
+    out.push(task);
+  }
+  return out;
+}
+
+export function groupBlockedTasks(
+  lists: readonly (readonly BlockedTask[] | undefined)[],
+  label: (reasonId: string, fallback?: string) => string,
+): BlockedGroup[] {
+  const groups = new Map<string, BlockedGroup & { rank: number }>();
+  for (const task of collectBlockedTasks(lists)) {
     const id = task.blockReason?.id ?? STATUS_BLOCKED_GROUP;
     let group = groups.get(id);
     if (!group) {
@@ -94,6 +133,15 @@ export function groupBlockedTasks(
         return statusOrder || Date.parse(a.updatedAt) - Date.parse(b.updatedAt) || a.id.localeCompare(b.id);
       }),
     }));
+}
+
+/**
+ * The chronological view (MON-1157): the same tasks as `groupBlockedTasks`,
+ * one flat list with no groups, most recently updated (`updatedAt`) first.
+ * Each card's own stuck/waiting color is what marks its type.
+ */
+export function sortBlockedTasksChronologically(lists: readonly (readonly BlockedTask[] | undefined)[]): BlockedTask[] {
+  return collectBlockedTasks(lists).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.id.localeCompare(b.id));
 }
 
 /** What the task waits on, in a few words: "blocked by MON-965", the reason's text, ... */

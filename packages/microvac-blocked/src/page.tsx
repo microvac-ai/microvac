@@ -3,7 +3,7 @@
  * one group per block reason, each with its detail, a link to the issue and
  * the actions Retry run, Reassign, Unblock and Report to agent.
  */
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
   api,
   AssigneePicker,
@@ -20,7 +20,16 @@ import {
   useSelectedCompany,
   useToast,
 } from "@microvac/ui";
-import { blockedDetail, blockStatus, reportSubtask, waitingOnText, type BlockedGroup } from "./model.js";
+import {
+  blockedDetail,
+  blockStatus,
+  readSortMode,
+  reportSubtask,
+  waitingOnText,
+  writeSortMode,
+  type BlockedGroup,
+  type SortMode,
+} from "./model.js";
 import type { AssigneeValue, BlockedTask } from "./types.js";
 import { blockedTasksQueryKey, useBlockedTasks } from "./useBlockedTasks.js";
 
@@ -41,6 +50,26 @@ export function useReportAgentId(target: ReportTarget): string | null {
 
 function errorMessage(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
+}
+
+/**
+ * The page's sort mode (MON-1157), persisted per company (`sortModeStorageKey`
+ * in `model.ts`) so it survives a reload; defaults to `by_type` until a choice
+ * is saved.
+ */
+function useSortMode(companyId: string): [SortMode, (mode: SortMode) => void] {
+  const [mode, setMode] = useState<SortMode>(() => readSortMode(companyId));
+  useEffect(() => {
+    setMode(readSortMode(companyId));
+  }, [companyId]);
+  const update = useCallback(
+    (next: SortMode) => {
+      writeSortMode(companyId, next);
+      setMode(next);
+    },
+    [companyId],
+  );
+  return [mode, update];
 }
 
 /**
@@ -75,6 +104,7 @@ function BlockedList({ companyId, reportAgentId }: { companyId: string; reportAg
   const queryClient = useQueryClient();
   const toast = useToast();
   const [busy, setBusy] = useState<Record<string, string | undefined>>({});
+  const [sortMode, setSortMode] = useSortMode(companyId);
 
   const refresh = useCallback(
     () => queryClient.invalidateQueries({ queryKey: ["issues", companyId] }),
@@ -138,13 +168,16 @@ function BlockedList({ companyId, reportAgentId }: { companyId: string; reportAg
 
   return (
     <div className="max-w-3xl space-y-4" data-microvac-blocked="">
-      <div className="flex items-baseline gap-2">
-        <h1 className="text-xl font-bold">Blocked</h1>
-        {!state.isLoading && !state.error ? (
-          <span className="text-sm text-muted-foreground" data-testid="blocked-total">
-            <span data-testid="blocked-stuck-total">{state.stuckTotal} stuck</span>, {state.total} {state.total === 1 ? "task" : "tasks"} total
-          </span>
-        ) : null}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h1 className="text-xl font-bold">Blocked</h1>
+          {!state.isLoading && !state.error ? (
+            <span className="text-sm text-muted-foreground" data-testid="blocked-total">
+              <span data-testid="blocked-stuck-total">{state.stuckTotal} stuck</span>, {state.total} {state.total === 1 ? "task" : "tasks"} total
+            </span>
+          ) : null}
+        </div>
+        <SortModeToggle mode={sortMode} onChange={setSortMode} />
       </div>
 
       {state.error ? (
@@ -156,8 +189,14 @@ function BlockedList({ companyId, reportAgentId }: { companyId: string; reportAg
         </div>
       ) : state.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading blocked tasks…</p>
-      ) : state.groups.length === 0 ? (
+      ) : state.total === 0 ? (
         <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">Nothing is blocked.</p>
+      ) : sortMode === "chronological" ? (
+        <ul className="space-y-2" data-testid="blocked-chronological-list">
+          {state.chronological.map((task) => (
+            <TaskRow key={task.id} task={task} companyId={companyId} busy={busy[task.id]} actions={actions} />
+          ))}
+        </ul>
       ) : (
         state.groups.map((group) => (
           <Group key={group.id} group={group} companyId={companyId} busy={busy} actions={actions} />
@@ -172,6 +211,36 @@ interface TaskActions {
   reassign(task: BlockedTask, next: AssigneeValue): Promise<void>;
   unblock(task: BlockedTask): Promise<void>;
   report: ((task: BlockedTask) => Promise<void>) | null;
+}
+
+const SORT_MODES: Array<{ value: SortMode; label: string }> = [
+  { value: "by_type", label: "By type" },
+  { value: "chronological", label: "Chronological" },
+];
+
+/**
+ * By type (default, grouped by reason) or chronological (one flat list, most
+ * recent first): the page's sort choice (MON-1157), same segmented control
+ * pattern as the notification position setting (MON-1161).
+ */
+function SortModeToggle({ mode, onChange }: { mode: SortMode; onChange: (mode: SortMode) => void }) {
+  return (
+    <div className="inline-flex rounded-md border p-1" role="group" aria-label="Sort" data-testid="blocked-sort-mode">
+      {SORT_MODES.map((option) => (
+        <Button
+          key={option.value}
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-pressed={mode === option.value}
+          onClick={() => onChange(option.value)}
+          className={cn("min-w-28", mode === option.value && "bg-accent text-accent-foreground")}
+        >
+          {option.label}
+        </Button>
+      ))}
+    </div>
+  );
 }
 
 function Group({
