@@ -73,6 +73,12 @@ describe("update process", () => {
   });
 
   it("drops colours and bare spinner frames from the log", () => {
-    expect(tailOfLog("\u001b[32m✔\u001b[0m done\r◒\n◐  \n\nlast", 2)).toEqual(["✔ done", "last"]);
+    expect(tailOfLog("\u001b[32m✔\u001b[0m done\n◐  \n\nlast", 2)).toEqual(["✔ done", "last"]);
+  });
+
+  it("keeps the last redraw of a spinner line and drops the banner", () => {
+    const spinner = ["◒  Creating database backup", "◐  Creating database backup.", "◇  Backup saved (97.9K)"].join("\u001b[1G\u001b[J");
+    const log = ["██████╗  █████╗", "╚═╝     ╚═╝", "  ───────", "  The app", spinner, "◒  Installing\r◇  Installed", "Done"].join("\n");
+    expect(tailOfLog(log, 10)).toEqual(["  The app", "◇  Backup saved (97.9K)", "◇  Installed", "Done"]);
   });
 });
