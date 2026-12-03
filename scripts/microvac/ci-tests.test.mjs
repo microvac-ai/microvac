@@ -11,8 +11,19 @@ import {
   parseShard,
   partitionShards,
   resolveImport,
+  runnerEnv,
   selectDirectTests,
 } from "./ci-tests.mjs";
+
+test("runs the upstream runner on the planned files with one retry unless configured", () => {
+  const env = runnerEnv({ PATH: "/bin", PAPERCLIP_CI_TEST_SELECTION: "/tmp/x.json", PAPERCLIP_CI_SELECTION_HASH: "h" });
+  assert.equal(env.PATH, "/bin");
+  assert.equal(env.PAPERCLIP_CI_FULL, "1");
+  assert.equal(env.PAPERCLIP_VITEST_RETRY, "1");
+  assert.equal("PAPERCLIP_CI_TEST_SELECTION" in env, false);
+  assert.equal("PAPERCLIP_CI_SELECTION_HASH" in env, false);
+  assert.equal(runnerEnv({ PAPERCLIP_VITEST_RETRY: "0" }).PAPERCLIP_VITEST_RETRY, "0");
+});
 
 test("reads exclusion globs, skipping blank lines and comments", () => {
   assert.deepEqual(parseExclusions("# why\n\nserver/src/a.test.ts\n  # indented comment\nui/src/**/*.test.tsx\n"), [

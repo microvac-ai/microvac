@@ -334,13 +334,18 @@ function parseArgs(argv) {
   return options;
 }
 
-const runnerEnv = () => {
-  // A push run is the whole suite: never let the upstream PR-only nightly exclusion apply.
-  const env = { ...process.env, PAPERCLIP_CI_FULL: "1" };
+// Environment of the upstream runner. The planner selects every file, so the
+// upstream PR-only nightly exclusion never applies (PAPERCLIP_CI_FULL). Vitest
+// retries a failed test once (scripts/ci/vitest-retry.mjs): parallel workers
+// load the runner, and upstream PR CI uses the same net for contention flakes;
+// scripts/ci/retry-reporter.mjs lists every pass that needed it.
+export function runnerEnv(base = process.env) {
+  const env = { ...base, PAPERCLIP_CI_FULL: "1" };
+  if (!env.PAPERCLIP_VITEST_RETRY?.trim()) env.PAPERCLIP_VITEST_RETRY = "1";
   delete env.PAPERCLIP_CI_TEST_SELECTION;
   delete env.PAPERCLIP_CI_SELECTION_HASH;
   return env;
-};
+}
 
 function upstreamInventory(args) {
   return JSON.parse(execFileSync(process.execPath, ["scripts/run-vitest-stable.mjs", ...args, "--dry-run"],
