@@ -1,3 +1,20 @@
+# [0.1.0-rc.31](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.30...microvac-v0.1.0-rc.31) (2026-12-03)
+
+
+### Bug Fixes
+
+* **microvac:** give the task routing settings panel its list slot id ([febc36a](https://github.com/microvac-ai/microvac/commit/febc36a338b5ef0eea2cc1531a4567c892972b88))
+* **ui:** bring the MON-1142 decision card fix from main into rc ([ef35151](https://github.com/microvac-ai/microvac/commit/ef3515113471d6a91b9534d4a5cccf946971de54)), closes [#52](https://github.com/microvac-ai/microvac/issues/52)
+* **ui:** Cmd/Ctrl+Enter submits a question card from anywhere (MON-1162) ([#62](https://github.com/microvac-ai/microvac/issues/62)) ([d43cf06](https://github.com/microvac-ai/microvac/commit/d43cf06699afda3e75227cdbf6a2ec3e687ca5ef))
+* **ui:** couleur des boutons de décision + liens cross-issue cliquables (MON-1142) ([#52](https://github.com/microvac-ai/microvac/issues/52)) ([ba6050b](https://github.com/microvac-ai/microvac/commit/ba6050b2cb4be65ec1420c09f117a22aadabe793)), closes [#26](https://github.com/microvac-ai/microvac/issues/26)
+* **ui:** declare Microvac slots before client plugins register into them ([e0867eb](https://github.com/microvac-ai/microvac/commit/e0867eb822ad69c4170760f2fa6aa011c2ac15fd))
+
+
+### Features
+
+* **blocked:** choisir le tri de la page Blocked (par type ou chronologique) ([ad73fb2](https://github.com/microvac-ai/microvac/commit/ad73fb2a7aed1093169a0b464fdb1d1acc9f9035))
+* **ui:** réglage de position gauche/droite des notifications (MON-1161) ([#61](https://github.com/microvac-ai/microvac/issues/61)) ([db9c351](https://github.com/microvac-ai/microvac/commit/db9c351b02d4cd27e3bb3675849016cd8220282d))
+
 # [0.1.0-rc.30](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.29...microvac-v0.1.0-rc.30) (2026-12-03)
 
 
