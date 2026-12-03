@@ -25,7 +25,7 @@ Changing Microvac means knowing which screen, which plugin, which flag. The admi
 | Configuration confirmation | Pending change stored server-side. Asked as an MCP elicitation card when the caller supports it, otherwise as a confirmation card on the run's issue (or a standing Daneel issue for MCP calls) with a push notification. Expires after 24 h. Install cards show the trust level and the ADR 0011 acknowledgement. |
 | Secrets | `set` on a secret key returns a link to the field in Microvac; the value never goes through the LLM. |
 | Delegation mode | Daneel plugin setting, values `confirm` (default), `refuse`, `execute`. Applies to delegated requests: issue assigned or commented by an agent, or any run not woken by the admin. |
-| Startup safety net | Daneel plugin setting, `confirmWindowMinutes` default 15, `0` = off. After a `config.json` change the server restarts through a supervised process; without a confirmation in the window, or if the server fails to start, the previous file is restored and the server restarted. |
+| Startup safety net | Microvac policy setting `microvac.confirmWindowMinutes` (ADR 0014 notes, slice 5), default 15, `0` = off. After a `config.json` change the server restarts through a supervised process; without a confirmation in the window, or if the server fails to start, the previous file is restored and the server restarted. |
 | MCP endpoint | Moves to stateful streaming sessions so the server can send elicitation requests. Hermes connects over loopback (`http://127.0.0.1:3100/mcp`) after a device login, so its calls are the admin's. |
 | Upstream chat | Experimental flag `enableConferenceRoomChat` set to false by default; `board-chat.ts` untouched. |
 
@@ -48,7 +48,7 @@ One branch and PR per slice, each merged into `rc` with green CI before the next
 | Hermes' form elicitation works over Microvac's streaming HTTP transport (only tested with other servers) | Confirming from Hermes Desktop | Slice 4 (proven with Hermes' Python MCP SDK, ADR 0014 notes) |
 | A device-login MCP session over loopback authenticates as the admin, not as `local_implicit` | Journal actor, confirmation routing | Slice 4 (proven for `authenticated` instances: the grant holds the signed-in user; a `local_trusted` instance cannot consent to MCP at all, ADR 0014 notes) |
 | Upstream settings routes can be routed through the catalog with hook points only | Journal completeness without editing upstream files | Slice 1 |
-| A supervised restart process can outlive the server, as ADR 0012's update path does | Startup safety net | Slice 5 |
+| A supervised restart process can outlive the server, as ADR 0012's update path does | Startup safety net | Slice 5 (proven under systemd with a transient unit and with a detached process, ADR 0014 notes) |
 | The built-in agent registry accepts a definition from a hook point without a migration | Daneel provisioning | Slice 3 |
 
 ## Guardrails for the implementation
@@ -69,5 +69,5 @@ One branch and PR per slice, each merged into `rc` with green CI before the next
 
 ## After delivery (admin's instance, by hand)
 
-- Set the startup safety net to off (`confirmWindowMinutes: 0`).
+- Set the startup safety net to off (`microvac.confirmWindowMinutes` = 0, in Settings or through Daneel).
 - Connect Hermes Desktop to Microvac's MCP endpoint (device login in the browser, consent with "allow configuration"). This needs the instance in `authenticated` mode with `PAPERCLIP_PUBLIC_URL` set; a `local_trusted` instance refuses MCP consent.
