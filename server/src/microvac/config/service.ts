@@ -333,6 +333,11 @@ export class ConfigService {
     });
   }
 
+  /** One configuration confirmation, or null. */
+  confirmation(id: string): Promise<MicrovacConfigConfirmation | null> {
+    return this.desk().get(id);
+  }
+
   /** Configuration confirmations, newest first. */
   confirmationList(options: { status?: MicrovacConfigConfirmation["status"]; limit?: number } = {}) {
     return this.desk().list(options);
