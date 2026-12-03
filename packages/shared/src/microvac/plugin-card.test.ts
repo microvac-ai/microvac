@@ -19,7 +19,7 @@ describe("plugin card contract (ADR 0015)", () => {
       payload: { ...card.payload, actions: ["forged"] },
     });
     expect(parsed).toMatchObject({ kind: "plugin_card", title: "Pick a plan", continuationPolicy: "wake_assignee" });
-    expect(parsed.payload).toEqual(card.payload);
+    expect(parsed.payload).toEqual({ ...card.payload, actions: [] });
     expect(createIssueThreadInteractionSchema.safeParse({ ...card, title: undefined }).success).toBe(false);
     expect(createIssueThreadInteractionSchema.safeParse({ ...card, title: "  " }).success).toBe(false);
     expect(createIssueThreadInteractionSchema.safeParse({ ...card, payload: { ...card.payload, body: "" } }).success)

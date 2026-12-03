@@ -11,18 +11,26 @@ export const PLUGIN_CARD_MAX_BYTES = 64 * 1024;
 
 const pluginCardKeySchema = z.string().trim().min(1).max(120);
 
-/** What the agent sends: owning plugin key, card type, opaque body. */
-export const createPluginCardPayloadSchema = z.object({
+const pluginCardBaseSchema = z.object({
   plugin: pluginCardKeySchema,
   type: pluginCardKeySchema,
   body: z.string().min(1).max(PLUGIN_CARD_MAX_BYTES),
 });
 
 /**
- * What is stored. `actions` is set by the server from the plugin's validation,
- * never by the agent: an empty list makes a presentation card.
+ * What the agent sends: owning plugin key, card type, opaque body. Actions are
+ * never taken from the agent: they start empty and the plugin declares them.
  */
-export const pluginCardPayloadSchema = createPluginCardPayloadSchema.extend({
+export const createPluginCardPayloadSchema = pluginCardBaseSchema.transform((payload) => ({
+  ...payload,
+  actions: [] as string[],
+}));
+
+/**
+ * What is stored. `actions` is set by the server from the plugin's validation:
+ * an empty list makes a presentation card.
+ */
+export const pluginCardPayloadSchema = pluginCardBaseSchema.extend({
   actions: z.array(pluginCardKeySchema).max(64).default([]),
 });
 
@@ -37,14 +45,17 @@ export const respondPluginCardSchema = z.object({
 
 export const pluginCardResultSchema = z.object({
   version: z.literal(1),
-  actionId: z.string().nullable(),
-  values: z.record(z.string(), z.unknown()),
-  note: z.string().nullable(),
+  /** Set only when the card closed without an answer (skipped, withdrawn, issue closed). */
+  outcome: z.enum(["skipped", "withdrawn", "issue_closed", "addressee_deleted"]).optional(),
+  reason: z.string().nullable().optional(),
+  actionId: z.string().nullable().default(null),
+  values: z.record(z.string(), z.unknown()).default({}),
+  note: z.string().nullable().default(null),
   /** Readable summary written to the thread (« Option B · budget = 300 »). */
-  summaryMarkdown: z.string().nullable(),
+  summaryMarkdown: z.string().nullable().default(null),
 });
 
-export type CreatePluginCardPayload = z.infer<typeof createPluginCardPayloadSchema>;
+export type CreatePluginCardPayload = z.input<typeof createPluginCardPayloadSchema>;
 export type PluginCardPayload = z.infer<typeof pluginCardPayloadSchema>;
 export type RespondPluginCard = z.infer<typeof respondPluginCardSchema>;
 export type PluginCardResult = z.infer<typeof pluginCardResultSchema>;

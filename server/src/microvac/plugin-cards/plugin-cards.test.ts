@@ -21,6 +21,7 @@ import { issueThreadInteractionService } from "../../services/issue-thread-inter
 import { activeIssueInteractionCondition } from "../../services/issue-question-context.js";
 import { awaitingHumanAnswer } from "../block-reasons/defaults.js";
 import { HookRegistry } from "../kernel/hooks.js";
+import type { PluginCardValidation } from "./validation.js";
 
 const externalUrl = resolveExternalTestDatabaseUrl("PAPERCLIP_INTERACTIONS_TEST_DATABASE_URL");
 const embeddedPostgresSupport = externalUrl ? { supported: true } : await getEmbeddedPostgresTestSupport();
@@ -73,7 +74,7 @@ describeEmbeddedPostgres("plugin_card interactions (ADR 0015)", () => {
   async function bootPlugin(actions: string[]) {
     const root = new Context();
     fibers.push(await root.plugin(HookRegistry));
-    root.hooks.register("interaction.pluginCard.validate", (value, context) => {
+    root.hooks.register("interaction.pluginCard.validate", (value, context): PluginCardValidation => {
       if (context.payload.plugin !== "openui-cards") return value;
       return context.phase === "create" ? { status: "valid", actions } : { status: "valid" };
     });
