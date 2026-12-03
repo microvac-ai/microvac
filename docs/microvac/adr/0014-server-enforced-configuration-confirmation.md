@@ -24,3 +24,13 @@ Measured 2026-12-02: Hermes supports MCP form elicitation and shows it as a Desk
 - A client without elicitation support (or a phone) gets the Microvac card instead; confirming from Hermes Desktop depends on Hermes keeping its form-elicitation support.
 - Turning the delegation mode to "execute" or the safety net off removes a guard; both changes are themselves risky and need a confirmation.
 - The admin's production instance runs without the startup safety net by his choice (SSH and Hermes can repair it); other instances keep the default.
+
+## Notes
+
+- 2026-12-03, slice 2:
+  - **Delegation mode** is a Microvac policy setting, catalog key `microvac.delegationMode` (risky to change), kept in a private file next to `microvac.yml` (`microvac-config-policy.json`). The Daneel plugin arrives in slice 3, so the setting cannot live in its config yet; the plugin's settings screen can show it later.
+  - **Origin of an agent request**: direct only when the run's wake request was made by a user who is an instance admin (`agent_wakeup_requests.requested_by_actor_type/id`, linked from the run); a wake by an agent, a routine, the system or an unknown source is delegated. Every upstream wake path records its requester, which proves the slice 2 assumption; a run that coalesced several wakes keeps the first requester.
+  - **Who must confirm**: writes by an LLM caller (an agent run, later an MCP client). A human instance admin saving on the settings screen or calling the REST route is the confirmation.
+  - **Configuration confirmation**: stored in `microvac-config-confirmations.json` (0600, last 500 resolved kept) and asked as a `request_confirmation` card on the issue of the asking run, resolvable by a human only, created by the system actor `microvac-config`. The existing push notifications of issues awaiting a human cover the card. The server applies the change when an instance admin accepts (checked every 15 seconds and on each confirmation list), journaled with the asker as actor and the confirmation id; a refusal, an answer by a non-admin or 24 hours without an answer close it. A run without an issue (MCP) gets a 422 until slice 4 adds the elicitation card and the standing Daneel issue.
+  - **Configure Microvac** grants are kept in `microvac-config-grants.json`; implicit holders (Daneel, slice 3) register from their plugin. Attaching the config skill to a granted agent comes with the Daneel skill in slice 3.
+  - **Secrets**: `set` on a secret key answers `secret_link` with the URL of the plugin's settings, where the admin pastes the value.
