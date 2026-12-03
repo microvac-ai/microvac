@@ -1,3 +1,10 @@
+# [0.1.0-rc.23](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.22...microvac-v0.1.0-rc.23) (2026-12-03)
+
+
+### Features
+
+* **ui:** update the instance from the board ([0370379](https://github.com/microvac-ai/microvac/commit/03703799bb7196f395107b35b4d2dc7b72d628da))
+
 # [0.1.0-rc.22](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.21...microvac-v0.1.0-rc.22) (2026-12-03)
 
 
