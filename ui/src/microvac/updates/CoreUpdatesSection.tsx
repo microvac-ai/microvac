@@ -140,7 +140,7 @@ export function CoreUpdatesSection() {
             <Button variant="outline" disabled={busy} onClick={() => action.mutate(microvacUpdatesApi.check)}>
               Check now
             </Button>
-            {status.updateAvailable ? (
+            {status.updateAvailable && !live ? (
               <Button disabled={busy} onClick={() => action.mutate(microvacUpdatesApi.apply)}>
                 Update to {status.latestVersion}
               </Button>

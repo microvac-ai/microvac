@@ -314,7 +314,7 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
       "Updated payload",
     );
   }
-  emit(options, { mode, currentVersion, targetVersion, changed: true, reused: installed.reused, restarted }, pc.green(`Updated paperclipai ${currentVersion} → ${targetVersion}${restarted ? " and restarted the active service" : ""}. Run \`${distribution.binName} update --rollback\` to go back with the pre-update backup.`));
+  emit(options, { mode, currentVersion, targetVersion, changed: true, reused: installed.reused, restarted }, pc.green(`Updated ${distribution.productName} ${currentVersion} → ${targetVersion}${restarted ? " and restarted the active service" : ""}. Run \`${distribution.binName} update --rollback\` to go back with the pre-update backup.`));
 }
 
 /** Microvac (ADR 0012): the channel the admin chose in Settings > Instance, kept in the manifest so the CLI and the UI agree. */

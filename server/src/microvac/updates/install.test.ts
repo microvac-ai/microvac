@@ -57,6 +57,16 @@ describe("update registry", () => {
     const registry = createUpdateRegistry({ fetch: (async () => new Response("", { status: 404 })) as typeof fetch, env: {} });
     expect(await registry.releaseNotes("0.1.0")).toEqual({ body: null, url: null });
   });
+
+  it("still links the release when GitHub refuses to answer (rate limit, outage)", async () => {
+    const limited = createUpdateRegistry({ fetch: (async () => new Response("{}", { status: 403 })) as typeof fetch, env: {} });
+    expect(await limited.releaseNotes("0.1.0-rc.27")).toEqual({
+      body: null,
+      url: "https://github.com/microvac-ai/microvac/releases/tag/microvac-v0.1.0-rc.27",
+    });
+    const offline = createUpdateRegistry({ fetch: (async () => { throw new Error("offline"); }) as typeof fetch, env: { MICROVAC_RELEASES_REPO: "acme/fork" } });
+    expect((await offline.releaseNotes("0.2.0")).url).toBe("https://github.com/acme/fork/releases/tag/microvac-v0.2.0");
+  });
 });
 
 describe("update process", () => {

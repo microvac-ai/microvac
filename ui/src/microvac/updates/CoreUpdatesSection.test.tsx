@@ -105,6 +105,14 @@ describe("CoreUpdatesSection", () => {
     expect(container.textContent).toContain("Update 0.1.0-rc.20 → 0.1.0-rc.21: In progress.");
     expect(container.textContent).toContain("Installing");
     expect(button("Check now").disabled).toBe(true);
+    expect(container.textContent).not.toContain("Update to 0.1.0-rc.21");
+  });
+
+  it("links the release page when GitHub gave no notes", async () => {
+    mocks.api.status.mockResolvedValue(baseStatus({ releaseNotes: null }));
+    await render();
+    const link = Array.from(container.querySelectorAll("a")).find((element) => element.textContent?.includes("Release notes on GitHub"));
+    expect(link?.getAttribute("href")).toBe("https://github.com/microvac-ai/microvac/releases/tag/microvac-v0.1.0-rc.21");
   });
 
   it("offers Force and Cancel when the drain times out", async () => {
