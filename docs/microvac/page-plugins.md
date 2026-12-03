@@ -65,6 +65,31 @@ The page's Tailwind build scans `packages/microvac-*/src` (`ui/src/index.css`,
 installed from elsewhere is not scanned: it uses the Microvac UI components, or
 classes the host already uses, or its own CSS.
 
+## Microvac UI cards (since 1.3.0)
+
+The card body registry of ADR 0015 (`ui/src/microvac/ui-module/cards.tsx`):
+
+- `cards.register(plugin, type, Renderer)`: the renderer of one plugin card
+  type, or `"*"` for all the plugin's types. Returns the function that removes
+  it; call it when the plugin stops.
+- `cards.lookup(plugin, type)` / `cards.useRenderer(plugin, type)`: the
+  renderer, or `null` when the plugin is not running.
+- `cards.respond(issueId, interactionId, { actionId, values, note })`: the
+  `/respond` call of a plugin card.
+- `<cards.PluginCard interaction>`: the host frame. It shows the title, then the
+  body drawn by the renderer, or « Plugin X disabled » when no renderer is
+  registered. It adds « Seen » on a pending presentation card, the answer
+  summary, and the error of a refused answer.
+
+A renderer receives `{ card, answerable, answer }`. `card` holds the title, the
+plugin, the type, the opaque body, the declared actions, `presentation`, the
+status and the result. `answer({ actionId, values })` sends the answer. It
+rejects with the server's message, which the frame also shows. Keep the state of
+inputs inside the renderer, and make no network calls of your own.
+
+The upstream thread cards and `decisions-native` (Decisions page, thread, answer
+session) draw every `plugin_card` through `cards.PluginCard`.
+
 ## Microvac UI tasks (since 1.2.0)
 
 For pages that act on tasks without importing upstream files:

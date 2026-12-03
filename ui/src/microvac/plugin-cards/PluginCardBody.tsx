@@ -1,17 +1,12 @@
 import type { PluginCardInteraction } from "@paperclipai/shared";
+import { PluginCard } from "../ui-module/cards";
 
 /**
- * Where the host draws a plugin card (ADR 0015). The card's plugin draws its
- * body; without it, the card shows only its title and says the plugin is
- * disabled — there is no fallback rendering.
+ * Where the upstream cards draw a plugin card (ADR 0015): the Microvac UI
+ * frame, whose body comes from the card body registry.
  */
 export function PluginCardBody({ interaction }: { interaction: PluginCardInteraction }) {
-  return (
-    <div className="grid gap-1" data-plugin-card={interaction.payload.plugin}>
-      <p className="text-sm font-medium text-foreground">{interaction.title ?? "Card"}</p>
-      <p className="text-sm text-muted-foreground">Plugin {interaction.payload.plugin} disabled</p>
-    </div>
-  );
+  return <PluginCard interaction={interaction} />;
 }
 
 /** One-line summary of a plugin card for thread rows and receipts. */
