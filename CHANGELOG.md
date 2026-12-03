@@ -1,3 +1,16 @@
+# [0.1.0-rc.20](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.19...microvac-v0.1.0-rc.20) (2026-12-03)
+
+
+### Bug Fixes
+
+* **runner:** install Copilot assets from an npm install under a 002 umask ([cd4ce8d](https://github.com/microvac-ai/microvac/commit/cd4ce8d21224394530bd998bace0f7727fd385dd))
+
+
+### Features
+
+* **decisions-native:** draw plugin cards through the card body registry ([393b6c8](https://github.com/microvac-ai/microvac/commit/393b6c8d9accf1414d93f85b67d933e9a6dfbd38))
+* **ui:** add the Microvac UI card body registry (1.3.0, ADR 0015) ([415a7c7](https://github.com/microvac-ai/microvac/commit/415a7c76767a828639b98f0494cd2bfbb7b1286d))
+
 # [0.1.0-rc.19](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.18...microvac-v0.1.0-rc.19) (2026-12-03)
 
 
