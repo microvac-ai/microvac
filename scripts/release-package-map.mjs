@@ -102,7 +102,8 @@ function findUnpublishableWorkspaceEdges(packages) {
       if (!deps) continue;
 
       for (const [depName, spec] of Object.entries(deps)) {
-        if (!depName.startsWith("@paperclipai/")) continue;
+        // Microvac (ADR 0012): its own @microvac workspace packages ship on the same train.
+        if (!depName.startsWith("@paperclipai/") && !depName.startsWith("@microvac/")) continue;
         if (typeof spec !== "string" || !spec.startsWith("workspace:")) continue;
         if (publishFromCiByName.get(depName) === true) continue;
 

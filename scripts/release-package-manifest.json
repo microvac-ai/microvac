@@ -173,5 +173,30 @@
     "dir": "ui",
     "name": "@paperclipai/ui",
     "publishFromCi": true
+  },
+  {
+    "dir": "packages/microvac-blocked",
+    "name": "@microvac/plugin-blocked",
+    "publishFromCi": true
+  },
+  {
+    "dir": "packages/microvac-bottom-bar",
+    "name": "@microvac/plugin-bottom-bar",
+    "publishFromCi": true
+  },
+  {
+    "dir": "packages/microvac-decisions-classic",
+    "name": "@microvac/plugin-decisions-classic",
+    "publishFromCi": true
+  },
+  {
+    "dir": "packages/microvac-decisions-native",
+    "name": "@microvac/plugin-decisions-native",
+    "publishFromCi": true
+  },
+  {
+    "dir": "packages/microvac-issue-defaults",
+    "name": "@microvac/plugin-issue-defaults",
+    "publishFromCi": true
   }
 ]

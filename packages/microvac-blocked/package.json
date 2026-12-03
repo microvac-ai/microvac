@@ -1,7 +1,7 @@
 {
   "name": "@microvac/plugin-blocked",
   "version": "0.0.0",
-  "private": true,
+  "license": "MIT",
   "description": "Microvac plugin: the Blocked page, blocked tasks grouped by reason with their actions.",
   "type": "module",
   "exports": {
