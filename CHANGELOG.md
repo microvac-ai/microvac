@@ -1,3 +1,18 @@
+# [0.1.0-rc.29](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.28...microvac-v0.1.0-rc.29) (2026-12-03)
+
+
+### Bug Fixes
+
+* **cli:** keep agent runs alive across a Microvac service restart ([8827f71](https://github.com/microvac-ai/microvac/commit/8827f71639a11a64d3003923a0fd7c8b4f43f800))
+* **server:** link the release notes when GitHub does not answer ([8269786](https://github.com/microvac-ai/microvac/commit/82697867360a05aaf7862d28796cc4694076927d))
+* **ui:** hide the Update button while an update runs ([9b9f94f](https://github.com/microvac-ai/microvac/commit/9b9f94ff349d12572bb48dbda57a0a9256640038))
+
+
+### Features
+
+* **blocked:** distinguish stuck tasks from merely waiting ones ([c1da935](https://github.com/microvac-ai/microvac/commit/c1da935d525337305e724fcc11fca23bb34a6311))
+* **ui:** one-click task prioritize action (MON-1155) ([#56](https://github.com/microvac-ai/microvac/issues/56)) ([a16e427](https://github.com/microvac-ai/microvac/commit/a16e427b195e988b98bcaa87622e26b6548ee7a4))
+
 # [0.1.0-rc.28](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.27...microvac-v0.1.0-rc.28) (2026-12-03)
 
 
