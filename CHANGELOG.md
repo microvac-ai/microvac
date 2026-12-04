@@ -1,3 +1,10 @@
+# [0.1.0-rc.37](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.36...microvac-v0.1.0-rc.37) (2026-12-04)
+
+
+### Bug Fixes
+
+* **ui:** give kernel slot occupants the page contexts around their outlet ([48dda69](https://github.com/microvac-ai/microvac/commit/48dda69405c1476eccd96697882c8a221813bd36))
+
 # [0.1.0-rc.36](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.35...microvac-v0.1.0-rc.36) (2026-12-04)
 
 
