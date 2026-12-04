@@ -40,6 +40,8 @@ describe("Wayfinder plugin in the kernel", () => {
     const root = await start();
     const ids = (await root.taskModes.list("c1")).map((mode) => mode.id);
     expect(ids).toEqual(["standard", "planning", "ask", "wayfinder.map", "wayfinder.grilling", "wayfinder.research", "wayfinder.delivery"]);
+    const tabs = (await root.taskModes.list("c1")).filter((mode) => mode.tab).map((mode) => [mode.id, mode.tab?.label]);
+    expect(tabs).toEqual([["wayfinder.map", "Map"]]);
   });
 
   it("runs a Grilling task as an Ask task whose plan goes through the core plan card", async () => {

@@ -18,7 +18,7 @@
  *   planReview?(task: Task): boolean,
  *   childAssignee?(child: Child): { assigneeAgentId: string | null } | undefined,
  * }} ModeHooks
- * @typedef {{ id: string, label: string, baseMode: BaseMode, description?: string, skill?: string, hooks?: ModeHooks }} ModeDefinition
+ * @typedef {{ id: string, label: string, baseMode: BaseMode, description?: string, skill?: string, tab?: { label: string }, hooks?: ModeHooks }} ModeDefinition
  */
 
 /** The modes a Wayfinder task's children take; the Plan child is the core Plan mode. */
@@ -32,6 +32,8 @@ export const MODES = [
     baseMode: "standard",
     skill: "wayfinder",
     description: "Maps an initiative and creates its children: Grilling, Research, Plan, Delivery.",
+    // The Map tab; the client face fills it (`src/client.tsx`).
+    tab: { label: "Map" },
     hooks: {
       promptSection: () => [
         "Wayfinder mode directive:",

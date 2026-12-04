@@ -36,6 +36,7 @@ export type TaskSidePanelTabPayload =
   | { kind: "subtasks" }
   | { kind: "artifacts" }
   | { kind: "agent-tasks" }
+  | { kind: "mode-tab" }
   | { kind: "attachment"; attachmentId: string }
   | { kind: "skill"; skillId: string }
   | { kind: "issue-document"; documentKey: string; revisionId?: string; documentIssueId?: string }
@@ -99,6 +100,7 @@ function parsePayload(value: unknown): TaskSidePanelTabPayload | null {
   if (kind === "subtasks") return { kind };
   if (kind === "artifacts") return { kind };
   if (kind === "agent-tasks") return { kind };
+  if (kind === "mode-tab") return { kind };
   if (kind === "attachment") {
     return typeof input.attachmentId === "string" && input.attachmentId.length > 0 ? { kind, attachmentId: input.attachmentId } : null;
   }

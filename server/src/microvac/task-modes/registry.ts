@@ -102,6 +102,7 @@ export class TaskModeRegistry extends Service {
         baseMode: definition.baseMode,
         description: definition.description ?? null,
         skill: definition.skill ?? null,
+        tab: definition.tab ?? null,
         pluginName,
       });
     }
