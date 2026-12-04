@@ -242,6 +242,7 @@ import type { TaskChatIssueBrief } from "../components/task-chat/TaskChatDescrip
 import { useClassicTaskInterfaceEnabled } from "../hooks/useClassicTaskInterfaceEnabled";
 import { useStreamlinedUiEnabled } from "../hooks/useStreamlinedUiEnabled";
 import { workModeMetaFor } from "../lib/work-mode-meta";
+import { TaskModeBadge } from "../microvac/task-modes/TaskModePicker";
 import { IssueContinuationHandoff } from "../components/IssueContinuationHandoff";
 import { IssueAttachmentsSection } from "../components/IssueAttachmentsSection";
 import { IssueDocumentsSection } from "../components/IssueDocumentsSection";
@@ -418,6 +419,7 @@ import {
   type IssueWorkMode,
   type TaskModeId,
   resolveBaseMode,
+  isPluginTaskModeId,
   type IssueThreadInteraction,
   type RequestCheckboxConfirmationInteraction,
   type RequestConfirmationInteraction,
@@ -7996,6 +7998,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
               );
             })()
           : null}
+        {isPluginTaskModeId(issue.workMode) ? <TaskModeBadge companyId={issue.companyId} mode={issue.workMode} /> : null}
 
         {hasAssignedBacklogBlocker(issue.blockedBy) ? (
           <Badge

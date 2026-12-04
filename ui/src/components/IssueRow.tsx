@@ -1,4 +1,4 @@
-import { requiresExecutionReconciliation } from "@paperclipai/shared";
+import { isPluginTaskModeId, requiresExecutionReconciliation } from "@paperclipai/shared";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { ExternalObjectSummary, Issue, IssueRecoveryAction } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
@@ -28,6 +28,7 @@ import { TaskRowColumnCells, useTaskListColumns, type TaskRowColumnValues } from
 import { CellMarquee, HoveredCellContext, useCellMarqueeHover } from "./CellMarquee";
 import { taskStatusIconProps } from "@/lib/task-status-presentation";
 import { BlockReasonBadge } from "@/microvac/block-reasons/BlockReasonBadge";
+import { TaskModeBadge } from "@/microvac/task-modes/TaskModePicker";
 
 export type IssueRowUnreadState = "hidden" | "visible" | "fading";
 export type IssueRowPresentation = "legacy" | "task";
@@ -408,6 +409,7 @@ export function IssueRow({
                 {issue.title}{titleSuffix}
               </span>}
               <BlockReasonBadge reason={issue.blockReason} />
+              {isPluginTaskModeId(issue.workMode) ? <TaskModeBadge companyId={issue.companyId} mode={issue.workMode} /> : null}
               {stableLayout && recoveryIndicator ? (
                 <span data-slot="task-row-recovery">
                   <span className="hidden sm:inline">{recoveryIndicator}</span>
