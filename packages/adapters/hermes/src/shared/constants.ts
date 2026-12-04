@@ -18,6 +18,22 @@ export const DEFAULT_TIMEOUT_SEC = 1800;
 export const DEFAULT_GRACE_SEC = 10;
 
 /**
+ * Max prompt size (bytes) passed as a `-q` argv argument before switching to
+ * `--query-file` (temp file on disk, read by the Hermes CLI instead of argv).
+ *
+ * Linux caps a single argv/envp string at `MAX_ARG_STRLEN` (128 KiB,
+ * independent of the much larger total `ARG_MAX`). A prompt built from a long
+ * issue history (full description + accumulated comments) can exceed that,
+ * which makes Node's `spawn()`/`execFile()` fail with `E2BIG` before the
+ * child process even starts (empty stdout/stderr — see MON-1188).
+ *
+ * 64 KiB keeps a safe margin under the 128 KiB limit for the rest of argv
+ * (model, provider, toolsets, etc. all share the same per-string limit, but
+ * this constant only bounds the prompt itself).
+ */
+export const MAX_PROMPT_ARG_BYTES = 64 * 1024;
+
+/**
  * Default model to use if none specified.
  *
  * Use "auto" so that Hermes resolves the model from the user's local
