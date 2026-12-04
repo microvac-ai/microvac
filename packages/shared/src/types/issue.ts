@@ -57,6 +57,7 @@ import type {
 } from "../trust-policy.js";
 
 export type { IssueWorkMode };
+import type { TaskModeId } from "../microvac/task-modes.js";
 
 export type IssueVisibility = "open" | "private";
 /** Management hints for this task; never includes protected project/parent identity. */
@@ -251,7 +252,7 @@ export interface AcceptedPlanDecompositionChild {
   title: string;
   description?: string | null;
   status: IssueStatus;
-  workMode: IssueWorkMode;
+  workMode: TaskModeId;
   harnessKind?: IssueHarnessKind | null;
   priority: IssuePriority;
   reviewPolicy?: IssueReviewPolicy | null;
@@ -961,7 +962,7 @@ export interface Issue {
   descriptionTruncated?: boolean;
   status: IssueStatus;
   scope?: IssueScope;
-  workMode: IssueWorkMode;
+  workMode: TaskModeId;
   priority: IssuePriority;
   reviewPolicy: IssueReviewPolicy | null;
   assigneeAgentId: string | null;
@@ -1337,7 +1338,7 @@ export interface SuggestedTaskDraft {
   initialPlan?: string | null;
   requiredQualityReview?: RequiredQualityReview;
   priority?: IssuePriority | null;
-  workMode?: IssueWorkMode | null;
+  workMode?: TaskModeId | null;
   assigneeAgentId?: string | null;
   assigneeUserId?: string | null;
   projectId?: string | null;

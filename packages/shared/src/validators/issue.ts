@@ -28,7 +28,6 @@ import {
   ISSUE_RECOVERY_ACTION_STATUSES,
   ISSUE_REVIEW_POLICIES,
   ISSUE_SCOPES,
-  ISSUE_WORK_MODES,
   clampIssueRequestDepth,
   ISSUE_STATUSES,
   ISSUE_THREAD_INTERACTION_CONTINUATION_POLICIES,
@@ -48,6 +47,7 @@ import {
   trustAuthorizationPolicySchema,
 } from "./trust-policy.js";
 import { objectWithoutDefaults } from "./partial.js";
+import { taskModeIdSchema } from "../microvac/task-modes.js";
 import { questionSetToAskUserQuestionsPayload } from "../question-set.js";
 import { createPluginCardPayloadSchema, respondPluginCardSchema } from "../microvac/plugin-card.js";
 
@@ -842,7 +842,7 @@ const createIssueBaseSchema = z.object({
   description: multilineTextSchema.optional().nullable(),
   status: z.enum(ISSUE_STATUSES),
   scope: z.enum(ISSUE_SCOPES).optional(),
-  workMode: z.enum(ISSUE_WORK_MODES).optional().default("standard"),
+  workMode: taskModeIdSchema.optional().default("standard"),
   harnessKind: z.enum(ISSUE_HARNESS_KINDS).optional().nullable(),
   priority: z.enum(ISSUE_PRIORITIES).optional().default("medium"),
   reviewPolicy: z.enum(ISSUE_REVIEW_POLICIES).optional().nullable(),
@@ -1387,7 +1387,7 @@ export const suggestedTaskDraftSchema = z
     initialPlan: z.string().trim().min(1).max(200000).nullable().optional(),
     requiredQualityReview: requiredQualityReviewSchema.optional(),
     priority: z.enum(ISSUE_PRIORITIES).nullable().optional(),
-    workMode: z.enum(ISSUE_WORK_MODES).nullable().optional(),
+    workMode: taskModeIdSchema.nullable().optional(),
     assigneeAgentId: z.string().guid().nullable().optional(),
     assigneeUserId: z.string().trim().min(1).nullable().optional(),
     projectId: z.string().guid().nullable().optional(),
