@@ -42,6 +42,32 @@ export interface TaskModeDescriptor {
   description?: string | null;
   /** Skill attached to every run of a task in this mode, whatever the agent. */
   skill?: string | null;
+  /** A tab the task page shows on tasks in this mode; a client plugin fills it (`MICROVAC_TASK_MODE_TAB_SLOT`). */
+  tab?: TaskModeTab | null;
+}
+
+/** The tab a mode adds to its tasks' page. */
+export interface TaskModeTab {
+  /** English tab label. */
+  label: string;
+}
+
+/**
+ * Slot of the task page's mode tab. The occupant receives
+ * `{ context: TaskModeTabContext }` and renders only for its own modes.
+ */
+export const MICROVAC_TASK_MODE_TAB_SLOT = "microvac.task-mode-tab";
+
+/** What the task page hands the mode tab's occupant. */
+export interface TaskModeTabContext {
+  companyId: string;
+  issueId: string;
+  identifier: string | null;
+  workMode: string;
+  /** Board path of a task, company prefix included. */
+  taskHref(ref: string): string;
+  /** Opens a task in the board (router navigation). */
+  openTask(ref: string): void;
 }
 
 /** A mode as listed by the API: core modes included. */
@@ -51,6 +77,7 @@ export interface TaskModeListing {
   baseMode: IssueWorkMode;
   description?: string | null;
   skill?: string | null;
+  tab?: TaskModeTab | null;
   /** Name of the plugin that registered it; null for core modes. */
   pluginName: string | null;
 }

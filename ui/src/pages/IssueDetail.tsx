@@ -243,6 +243,7 @@ import { useClassicTaskInterfaceEnabled } from "../hooks/useClassicTaskInterface
 import { useStreamlinedUiEnabled } from "../hooks/useStreamlinedUiEnabled";
 import { workModeMetaFor } from "../lib/work-mode-meta";
 import { TaskModeBadge } from "../microvac/task-modes/TaskModePicker";
+import { TaskModeTabPanel, useTaskModeTab } from "../microvac/task-modes/ModeTab";
 import { IssueContinuationHandoff } from "../components/IssueContinuationHandoff";
 import { IssueAttachmentsSection } from "../components/IssueAttachmentsSection";
 import { IssueDocumentsSection } from "../components/IssueDocumentsSection";
@@ -3968,6 +3969,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
   );
   const activePluginTab =
     issuePluginTabItems.find((item) => item.value === detailTab) ?? null;
+  const taskModeTab = useTaskModeTab(resolvedCompanyId, issue?.workMode);
   const {
     data: treeControlPreview,
     isFetching: treeControlPreviewLoading,
@@ -8746,6 +8748,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
                     {item.label}
                   </TabsTrigger>
                 ))}
+                {taskModeTab ? <TabsTrigger value={taskModeTab.value}>{taskModeTab.label}</TabsTrigger> : null}
               </TabsList>
             )}
 
@@ -9097,6 +9100,12 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
                 />
               ) : null}
             </TabsContent>
+
+            {taskModeTab && issue.companyId ? (
+              <TabsContent value={taskModeTab.value} className={shellSectionClass}>
+                <TaskModeTabPanel companyId={issue.companyId} issueId={issue.id} identifier={issue.identifier ?? null} workMode={issue.workMode} />
+              </TabsContent>
+            ) : null}
 
             <TabsContent value="related-work" className={shellSectionClass}>
               <IssueRelatedWorkPanel

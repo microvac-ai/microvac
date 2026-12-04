@@ -1,7 +1,7 @@
 import { Fragment, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Context } from "@deepseek-ai/cordis";
-import { MICROVAC_PLUGIN_SETTINGS_SLOT, PLUGIN_UI_SLOT_TYPES, type PluginUiSlotType } from "@paperclipai/shared";
+import { MICROVAC_PLUGIN_SETTINGS_SLOT, MICROVAC_TASK_MODE_TAB_SLOT, PLUGIN_UI_SLOT_TYPES, type PluginUiSlotType } from "@paperclipai/shared";
 import { HostBridgeProvider, useCaptureHostBridge, type HostBridge } from "./host-bridge";
 
 /**
@@ -16,7 +16,7 @@ import { HostBridgeProvider, useCaptureHostBridge, type HostBridge } from "./hos
  */
 
 /** Slots Microvac screens host, besides Paperclip's slot types. */
-export const MICROVAC_SLOTS: readonly string[] = [MICROVAC_PLUGIN_SETTINGS_SLOT];
+export const MICROVAC_SLOTS: readonly string[] = [MICROVAC_PLUGIN_SETTINGS_SLOT, MICROVAC_TASK_MODE_TAB_SLOT];
 
 /** The `dsh-client-ui-slots` key of a Paperclip slot type. */
 export function paperclipSlotKey(slotType: PluginUiSlotType): string {
