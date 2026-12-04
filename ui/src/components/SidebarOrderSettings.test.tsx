@@ -64,3 +64,41 @@ it("pinning a page from the list surfaces it in the pinned, ordered section", as
   expect(unpinButton).toBeTruthy();
   await unmount();
 });
+
+it("hiding a main row moves it to the hidden list with a Show control", async () => {
+  const { host, unmount } = await mount();
+  const hideButton = Array.from(host.querySelectorAll("button")).find(button => button.getAttribute("aria-label") === "Hide Chat");
+  expect(hideButton).toBeTruthy();
+  await act(async () => hideButton!.click());
+  expect(host.querySelector("button[aria-label='Hide Chat']")).toBeNull();
+  expect(host.querySelector("button[aria-label='Show Chat']")).toBeTruthy();
+  await unmount();
+});
+
+it("showing a hidden page from the available pages list stops hiding it", async () => {
+  const { host, unmount } = await mount();
+  const hideButton = Array.from(host.querySelectorAll("button")).find(button => button.getAttribute("aria-label") === "Hide Routines");
+  expect(hideButton).toBeTruthy();
+  await act(async () => hideButton!.click());
+  expect(host.querySelector("button[aria-label='Hide Routines']")).toBeNull();
+  const showButton = host.querySelector("button[aria-label='Show Routines']");
+  expect(showButton).toBeTruthy();
+  await act(async () => (showButton as HTMLButtonElement).click());
+  expect(host.querySelector("button[aria-label='Hide Routines']")).toBeTruthy();
+  await unmount();
+});
+
+it("reset to default order clears both the stored order and hidden entries", async () => {
+  const { host, unmount } = await mount();
+  const hideChat = Array.from(host.querySelectorAll("button")).find(button => button.getAttribute("aria-label") === "Hide Chat");
+  await act(async () => hideChat!.click());
+  expect(host.querySelector("button[aria-label='Show Chat']")).toBeTruthy();
+  const resetButton = Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Reset to default order"));
+  expect(resetButton).toBeTruthy();
+  await act(async () => resetButton!.click());
+  expect(host.querySelector("button[aria-label='Show Chat']")).toBeNull();
+  expect(host.querySelector("button[aria-label='Hide Chat']")).toBeTruthy();
+  expect(localStorage.getItem("paperclip.coordinator.hidden-nav.v1:user-settings-1")).toBeNull();
+  expect(localStorage.getItem("paperclip.coordinator.primary-nav-order.v1:user-settings-1")).toBeNull();
+  await unmount();
+});
