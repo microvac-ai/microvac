@@ -4,6 +4,18 @@
       "title": "最初の会社を作成",
       "description": "会社を作成して始めましょう。",
       "newCompany": "新しい会社"
+    },
+    "cloudCreateUnavailable": "Organizations are created in Paperclip Cloud. This instance can't reach it right now — try again from your Cloud portfolio."
+  },
+  "settings": {
+    "profile": {
+      "language": {
+        "label": "Language",
+        "description": "Follows your account across devices. Save to keep this choice.",
+        "browserDefault": "Match my browser",
+        "english": "English",
+        "french": "Français"
+      }
     }
   }
 }

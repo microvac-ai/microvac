@@ -18,7 +18,19 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/select";
 import { describeError } from "@/api/errors";
+import { setLocale, useTranslation } from "@/i18n";
+
+type LocaleSelection = "browser" | "en" | "fr";
+
+function toLocaleSelection(locale: string | null): LocaleSelection {
+  return locale === "en" || locale === "fr" ? locale : "browser";
+}
+
+function toStoredLocale(selection: LocaleSelection): "en" | "fr" | null {
+  return selection === "browser" ? null : selection;
+}
 
 function deriveInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -31,11 +43,14 @@ export function ProfileSettings() {
   const { selectedCompanyId, selectedCompany } = useCompany();
   const queryClient = useQueryClient();
   const avatarInputId = useId();
+  const localeSelectId = useId();
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const { t } = useTranslation();
   // Unedited fields show the session's saved values from the first frame; a
   // restored session must not render an empty name until an effect fills it.
   const [nameDraft, setName] = useState<string | null>(null);
   const [imageDraft, setImage] = useState<string | null>(null);
+  const [localeDraft, setLocaleDraft] = useState<LocaleSelection | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const sessionQuery = useQuery({
     queryKey: queryKeys.auth.session,
@@ -44,6 +59,7 @@ export function ProfileSettings() {
   const sessionView = useQueryView(sessionQuery);
   const name = nameDraft ?? sessionQuery.data?.user.name ?? "";
   const image = imageDraft ?? sessionQuery.data?.user.image ?? "";
+  const locale = localeDraft ?? toLocaleSelection(sessionQuery.data?.user.locale ?? null);
 
   useEffect(() => {
     setBreadcrumbs([
@@ -55,6 +71,7 @@ export function ProfileSettings() {
   useEffect(() => {
     setName(null);
     setImage(null);
+    setLocaleDraft(null);
   }, [sessionQuery.data]);
 
   function syncSessionProfile(profile: CurrentUserProfile) {
@@ -68,6 +85,7 @@ export function ProfileSettings() {
         },
       };
     });
+    setLocale(profile.locale);
   }
 
   // A restored session can show one account while the cookie belongs to
@@ -253,7 +271,11 @@ export function ProfileSettings() {
           className="grid min-w-0 gap-6 md:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault();
-            updateMutation.mutate({ name: resolveProfileName(), image: image.trim() || null });
+            updateMutation.mutate({
+              name: resolveProfileName(),
+              image: image.trim() || null,
+              locale: toStoredLocale(locale),
+            });
           }}
         >
           <div className="min-w-0 space-y-2">
@@ -280,6 +302,30 @@ export function ProfileSettings() {
             />
             <p className="text-xs text-muted-foreground">
               Email is managed by your auth session and is read-only here.
+            </p>
+          </div>
+
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor={localeSelectId}>{t("settings.profile.language.label", { defaultValue: "Language" })}</Label>
+            <NativeSelect
+              id={localeSelectId}
+              value={locale}
+              onChange={(event) => {
+                const next = event.target.value as LocaleSelection;
+                setLocaleDraft(next);
+                setLocale(toStoredLocale(next));
+              }}
+            >
+              <option value="browser">
+                {t("settings.profile.language.browserDefault", { defaultValue: "Match my browser" })}
+              </option>
+              <option value="en">{t("settings.profile.language.english", { defaultValue: "English" })}</option>
+              <option value="fr">{t("settings.profile.language.french", { defaultValue: "Français" })}</option>
+            </NativeSelect>
+            <p className="text-xs text-muted-foreground">
+              {t("settings.profile.language.description", {
+                defaultValue: "Follows your account across devices. Save to keep this choice.",
+              })}
             </p>
           </div>
 

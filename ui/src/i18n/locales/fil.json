@@ -4,6 +4,18 @@
       "title": "Gumawa ng iyong unang kumpanya",
       "description": "Magsimula sa paggawa ng kumpanya.",
       "newCompany": "Bagong Kumpanya"
+    },
+    "cloudCreateUnavailable": "Organizations are created in Paperclip Cloud. This instance can't reach it right now — try again from your Cloud portfolio."
+  },
+  "settings": {
+    "profile": {
+      "language": {
+        "label": "Language",
+        "description": "Follows your account across devices. Save to keep this choice.",
+        "browserDefault": "Match my browser",
+        "english": "English",
+        "french": "Français"
+      }
     }
   }
 }

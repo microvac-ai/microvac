@@ -4,6 +4,18 @@
       "title": "உங்கள் முதல் நிறுவனத்தை உருவாக்குங்கள்",
       "description": "ஒரு நிறுவனத்தை உருவாக்கி தொடங்குங்கள்.",
       "newCompany": "புதிய நிறுவனம்"
+    },
+    "cloudCreateUnavailable": "Organizations are created in Paperclip Cloud. This instance can't reach it right now — try again from your Cloud portfolio."
+  },
+  "settings": {
+    "profile": {
+      "language": {
+        "label": "Language",
+        "description": "Follows your account across devices. Save to keep this choice.",
+        "browserDefault": "Match my browser",
+        "english": "English",
+        "french": "Français"
+      }
     }
   }
 }
