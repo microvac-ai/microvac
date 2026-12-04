@@ -1,3 +1,17 @@
+# [0.1.0-rc.39](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.38...microvac-v0.1.0-rc.39) (2026-12-04)
+
+
+### Bug Fixes
+
+* **microvac:** resolveBaseMode leaves non-plugin values unchanged so upstream checks keep their meaning (MON-1206) ([8e53407](https://github.com/microvac-ai/microvac/commit/8e534073a4992eec555996dec72a4ccdbf38f34e))
+
+
+### Features
+
+* **server:** resolve plugin task modes to their base at ~25 upstream call sites (MON-1206) ([d0785db](https://github.com/microvac-ai/microvac/commit/d0785db1a8f8be4de26a9274e7a7d6eb52e01f3b))
+* **server:** task mode registry, base-mode resolution in upstream checks, 422 on unavailable modes (MON-1206) ([fbe5c1f](https://github.com/microvac-ai/microvac/commit/fbe5c1f0750cb8a78a681f83c7e4aef0347f41da))
+* **shared:** task mode ids, base-mode resolver and open workMode validation (MON-1206) ([dc46ac8](https://github.com/microvac-ai/microvac/commit/dc46ac82a61b1bd4bbac084c9033071cc8976bee))
+
 # [0.1.0-rc.38](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.37...microvac-v0.1.0-rc.38) (2026-12-04)
 
 
