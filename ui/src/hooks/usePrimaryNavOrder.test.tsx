@@ -49,6 +49,19 @@ it("drops unknown ids and appends missing known ids in default order", async () 
   await harness.unmount();
 });
 
+it("reset clears the stored order, falling back to the default", async () => {
+  const harness = mount("order-reset");
+  let navigation = await harness.render();
+  await act(async () => navigation.reorder(["blocked", "chat", "dashboard", "tasks", "inbox"]));
+  navigation = await harness.render();
+  expect(navigation.order).toEqual(["blocked", "chat", "dashboard", "tasks", "inbox"]);
+  await act(async () => navigation.reset());
+  navigation = await harness.render();
+  expect(navigation.order).toEqual([...DEFAULT_ORDER]);
+  expect(localStorage.getItem("paperclip.coordinator.primary-nav-order.v1:order-reset")).toBeNull();
+  await harness.unmount();
+});
+
 it("does nothing when there is no user id", async () => {
   const harness = mount(null);
   const navigation = await harness.render();

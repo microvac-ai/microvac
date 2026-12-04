@@ -62,5 +62,16 @@ export function usePrimaryNavOrder(userId: string | null | undefined, defaultOrd
     }
   }
 
-  return { order, reorder, canCustomize: !!key, error: failure?.key === key ? failure.message : null };
+  function reset() {
+    if (!key) return;
+    try {
+      localStorage.removeItem(key);
+      setFailure(null);
+      window.dispatchEvent(new CustomEvent(UPDATED, { detail: key }));
+    } catch {
+      setFailure({ key, message: "Couldn’t reset the menu order. Allow browser storage and try again." });
+    }
+  }
+
+  return { order, reorder, reset, canCustomize: !!key, error: failure?.key === key ? failure.message : null };
 }
