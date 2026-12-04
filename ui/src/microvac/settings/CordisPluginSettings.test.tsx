@@ -44,7 +44,7 @@ vi.mock("@/api/microvacPlugins", () => ({
 }));
 vi.mock("@/api/plugins", () => ({ pluginsApi: { list: mocks.listIsolated, listBundled: mocks.listBundled } }));
 vi.mock("@/api/adapters", () => ({ adaptersApi: { list: mocks.listAdapters } }));
-vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompany: null }) }));
+vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompany: null }), useOptionalCompany: () => null }));
 vi.mock("@/context/BreadcrumbContext", () => ({ useBreadcrumbs: () => ({ setBreadcrumbs: mocks.setBreadcrumbs }) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

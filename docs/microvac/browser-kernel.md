@@ -35,6 +35,8 @@ An entry in a `list` slot needs an `id` (`ctx.slots.register({ name, id }, compo
 
 Paperclip still renders its pages in its own React root. Each `PluginSlotOutlet` (`ui/src/plugins/slots.tsx`) mounts a `KernelSlotHost` next to the isolated plugins' slots; the root occupant renders the matching `paperclip.<type>` slots into that host through a portal. Isolated plugins keep working unchanged.
 
+A portal keeps the contexts of the root that renders it, so the host captures the page contexts the Microvac UI hooks read (query client, selected company, toasts) and the root occupant provides them again around its portal (`ui/src/microvac/kernel/host-bridge.tsx`): `useQuery`, `useSelectedCompany` and `useToast` work in a slot occupant as on a page. Router hooks are not bridged.
+
 ## Service worker
 
 `ui/public/sw.js` never caches `/plugins/*`: the bundle URLs carry their revision, and the browser fetches them from the network, so a client plugin is never served stale.

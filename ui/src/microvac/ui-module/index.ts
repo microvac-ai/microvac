@@ -31,6 +31,7 @@ import { blockReasonDescription, blockReasonLabel } from "../block-reasons/Block
 import { AssigneePicker } from "./AssigneePicker";
 import { tasks } from "./tasks";
 import { MICROVAC_UI_VERSION, requireVersion, satisfies } from "./version";
+import { useHostBridge } from "../kernel/host-bridge";
 
 /**
  * Microvac UI (ADR 0010): what a client plugin builds its pages from. Client
@@ -51,7 +52,8 @@ const AttentionInteractionResolver = lazy(() =>
 
 /** The selected company, or `null` outside the company tree. */
 function useSelectedCompany() {
-  const company = useOptionalCompany();
+  const bridge = useHostBridge();
+  const company = useOptionalCompany() ?? bridge?.company ?? null;
   return {
     companyId: company?.selectedCompanyId ?? null,
     company: company?.selectedCompany ?? null,
@@ -66,7 +68,8 @@ function useViewerId(): string | null {
 
 /** Shows a toast when the page has a toast provider; does nothing otherwise. */
 function useToast() {
-  const actions = useOptionalToastActions();
+  const bridge = useHostBridge();
+  const actions = useOptionalToastActions() ?? bridge?.toast ?? null;
   return (input: { title: string; body?: string; tone?: "info" | "success" | "warn" | "error" }) => {
     actions?.pushToast(input);
   };

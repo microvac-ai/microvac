@@ -11,7 +11,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { PluginLauncherOutlet, PluginLauncherProvider, usePluginLaunchers } from "./launchers";
 import { _resetPluginModuleLoader, PluginSlotOutlet, registerPluginReactComponent, usePluginSlots } from "./slots";
 
-vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompany: null }) }));
+vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompany: null }), useOptionalCompany: () => null }));
 
 const contribution: PluginUiContribution = {
   pluginId: "fixture", pluginKey: "fixture.sidebar", displayName: "Fixture", version: "1",
