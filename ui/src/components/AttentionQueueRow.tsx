@@ -59,6 +59,25 @@ import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
 // the row also reflows correctly inside narrow side panels, not just on phones.
 const ACTION_BTN = "h-9 gap-1.5 px-3 text-sm @xl:h-6 @xl:gap-1 @xl:px-2 @xl:text-xs";
 
+/**
+ * Row tone for the two borrowed task statuses (DESIGN.md principle 5: colour
+ * stays unified to `blocked`/`in_review`, never a per-source-kind palette).
+ * MON-1205 borrows the question cards' (IssueThreadInteractionCard) own
+ * tinted-border + pill treatment for these same two hues, instead of the flat
+ * neutral `border-border` the queue used before — so a Décisions row reads
+ * with the same colour and badge language as the cards it resolves into.
+ */
+const ATTENTION_ROW_TONE: Record<"blocked" | "in_review", { shell: string; badge: string }> = {
+  blocked: {
+    shell: "border-red-400/70 dark:border-red-500/50",
+    badge: "border-red-500/60 bg-red-500/10 text-red-900 dark:bg-red-500/15 dark:text-red-100",
+  },
+  in_review: {
+    shell: "border-violet-400/70 dark:border-violet-500/50",
+    badge: "border-violet-500/60 bg-violet-500/10 text-violet-900 dark:bg-violet-500/15 dark:text-violet-100",
+  },
+};
+
 interface AttentionQueueRowProps {
   item: AttentionItem;
   companyId: string;
@@ -233,15 +252,17 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
     );
   };
 
+  const tone = ATTENTION_ROW_TONE[status];
   return (
     <div
       className={cn(
-        "@container relative flex flex-col gap-4 overflow-hidden rounded-xl border border-border bg-card px-4 pt-3 pb-4",
+        "@container relative flex flex-col gap-4 overflow-hidden rounded-xl border bg-card px-4 pt-3 pb-4",
+        tone.shell,
         // The feed is uncapped, so off-screen rows must not cost layout/paint
         // while scrolling. The intrinsic-size estimate only matters before a
         // row's first paint; `auto` keeps the real measured height afterwards.
         "[content-visibility:auto] [contain-intrinsic-size:auto_104px]",
-        "motion-safe:transition-[opacity,transform,border-color,background-color] motion-safe:duration-200 motion-safe:ease-out hover:border-border/80",
+        "motion-safe:transition-[opacity,transform,border-color,background-color] motion-safe:duration-200 motion-safe:ease-out hover:opacity-90",
         selected && "border-ring ring-1 ring-ring",
       )}
       id={`attention-row-${item.id}`}
@@ -255,8 +276,13 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
           headline, so the menu never toggles it. */}
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1">
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-            <StatusGlyph status={status} size="md" />
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-(length:--text-nano) font-medium uppercase tracking-(--tracking-eyebrow)",
+              tone.badge,
+            )}
+          >
+            <StatusGlyph status={status} size="sm" />
             {meta.label}
           </span>
           {taskRef && (
