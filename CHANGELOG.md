@@ -1,3 +1,10 @@
+## [0.1.1](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0...microvac-v0.1.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **hermes-adapter:** route oversized prompts via --query-file (MON-1188) ([#78](https://github.com/microvac-ai/microvac/issues/78)) ([dc7eb59](https://github.com/microvac-ai/microvac/commit/dc7eb596c25515917e6113cdaa38ae1b7ce3dee2))
+
 # [0.1.0](https://github.com/microvac-ai/microvac/compare/microvac-v0.0.0...microvac-v0.1.0) (2026-12-04)
 
 
