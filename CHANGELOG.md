@@ -1,3 +1,15 @@
+# [0.1.0-rc.32](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.31...microvac-v0.1.0-rc.32) (2026-12-04)
+
+
+### Bug Fixes
+
+* **heartbeat:** type the Hermes profile key over an aliased agents table ([64334e7](https://github.com/microvac-ai/microvac/commit/64334e7def69b89374d105b16e0a0b91db0b4472))
+
+
+### Features
+
+* **heartbeat:** runs wait for an instance slot or a shared Hermes profile inside Microvac (MON-1176) ([b6781fb](https://github.com/microvac-ai/microvac/commit/b6781fb941997ab15b81b87f359ecccd4b8320a4))
+
 # [0.1.0-rc.31](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.30...microvac-v0.1.0-rc.31) (2026-12-03)
 
 
