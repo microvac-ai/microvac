@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { assertPaperclipRunnerBinaryConfiguration } from "../native-runtime/native-codex-runner.js";
 import { resolveAntigravitySwarmRun } from "../antigravity-swarm.js";
 import { antigravityForcesSameSessionRecovery } from "../native-runtime/antigravity-release.js";
@@ -757,7 +758,7 @@ export async function selectHeartbeatRuntime(db: Db, input: HeartbeatRuntimeSele
         }
       }
       const executionMode =
-        issueRef.workMode === "planning" && !isConversation(issueContext) && !acceptedPlanContinuationWake
+        resolveBaseMode(issueRef.workMode) === "planning" && !isConversation(issueContext) && !acceptedPlanContinuationWake
           ? ("plan" as const)
           : ("default" as const);
       const pinnedPlan =

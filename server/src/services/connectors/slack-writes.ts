@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { notifyChatPublicationWork } from "../chat-work-notifications.js";
 import { authorizeSlackDocument } from "./slack-document.js";
 import { slackMessage } from "./slack-message.js";
@@ -50,7 +51,7 @@ export async function executeSlackWrite(
 ) {
   const tool = SLACK_TOOLS.find((t) => t.name === name)!;
   let authority = await resolveSlackTaskAuthority(db, binding);
-  if (authority.workMode !== "standard")
+  if (resolveBaseMode(authority.workMode) !== "standard")
     throw forbidden("Slack writes require standard work mode");
   const [invocation] = invocationId
     ? await db
@@ -168,7 +169,7 @@ export async function executeSlackWrite(
   if (!claimed) return { actionId: action.id, state: "processing" };
   try {
     authority = await resolveSlackTaskAuthority(db, binding);
-    if (authority.workMode !== "standard")
+    if (resolveBaseMode(authority.workMode) !== "standard")
       throw forbidden("Slack writes require standard work mode");
     if (authority.revision !== action.payload.revision)
       throw forbidden(
@@ -280,7 +281,7 @@ export async function executeSlackWrite(
       if (!uploaded.ok) throw unprocessable("Slack upload did not complete");
       authority = await resolveSlackTaskAuthority(db, binding);
       if (
-        authority.workMode !== "standard" ||
+        resolveBaseMode(authority.workMode) !== "standard" ||
         authority.revision !== action.payload.revision
       )
         throw forbidden("Slack authorization changed during upload");

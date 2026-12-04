@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { createHash, randomUUID } from "node:crypto";
 import { assertAgentInteraction } from "./agent-interaction-policy.js";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
@@ -184,7 +185,7 @@ async function eligible(tx: Db, issue: IssueRow) {
     .where(and(eq(chatConversations.companyId, issue.companyId), eq(chatConversations.issueId, issue.id))).limit(1)).length) {
     throw unprocessable("Case handoffs require an ordinary work task");
   }
-  if (issue.workMode !== "standard" || !["todo", "in_progress"].includes(issue.status) || issue.executionState?.status === "pending") {
+  if (resolveBaseMode(issue.workMode) !== "standard" || !["todo", "in_progress"].includes(issue.status) || issue.executionState?.status === "pending") {
     throw unprocessable("Resolve task mode, blockers, or review before handing off");
   }
   const readiness = await issueService(tx).getDependencyReadiness(issue.id, tx);
@@ -323,7 +324,7 @@ export function caseHandoffService(db: Db) {
     await authorizeTerminalTask(tx, actor, issue);
     if (issue.statusVersion !== input.expectedIssueStatusVersion) throw conflict("Task changed; reload before handing off");
     if (issue.assigneeUserId) throw unprocessable("Terminal case handoff requires agent-assigned or unassigned work");
-    if (issue.workMode !== "standard" || !["todo", "in_progress", "in_review", "blocked", "done"].includes(issue.status)
+    if (resolveBaseMode(issue.workMode) !== "standard" || !["todo", "in_progress", "in_review", "blocked", "done"].includes(issue.status)
       || issue.conversationAgentId || (await tx.select({ id: chatConversations.id }).from(chatConversations)
         .where(and(eq(chatConversations.companyId, companyId), eq(chatConversations.issueId, issue.id))).limit(1)).length) {
       throw unprocessable("Terminal handoff requires an ordinary standard work task");
@@ -409,7 +410,7 @@ export function caseHandoffService(db: Db) {
           const [sourceAgent] = await tx.select({ status: agents.status }).from(agents).where(and(eq(agents.id, actor.agentId!), eq(agents.companyId, companyId)));
           if (!sourceAgent || ["paused", "terminated", "pending_approval", "error"].includes(sourceAgent.status)) throw forbidden("Source agent no longer has execution authority");
           if (!sourceIssue || sourceIssue.assigneeAgentId !== actor.agentId || sourceIssue.assigneeUserId || sourceIssue.executionRunId !== source.id) throw conflict("Source run no longer owns its task");
-          if (sourceIssue && sourceIssue.workMode !== "standard") throw unprocessable("Case handoff is available in standard work mode");
+          if (sourceIssue && resolveBaseMode(sourceIssue.workMode) !== "standard") throw unprocessable("Case handoff is available in standard work mode");
         }
         if (input.to === "done") return acceptTerminal(tx, companyId, actor, input, source, sourceIssue, fingerprint, publications);
         let caseRow = "id" in input.case ? await visible(actor, input.case.id, tx) : null;

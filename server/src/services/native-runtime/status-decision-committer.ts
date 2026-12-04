@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { NativePullRequestCompletionError, verifyNativePullRequestCompletion } from "./native-pull-request-completion.js";
 import { nativeEffectiveTerminal } from "./native-accepted-outcome.js";
 import { notifyNativeStatusWakeWork } from "../deferred-execution-notifications.js";
@@ -2003,7 +2004,7 @@ export async function commitNativeStatusDecision(input: {
         publishedReviewWait = !!run && (await readInheritedGitHubReviewWait(tx as unknown as Db,
           { ...run, contextSnapshot: null }))?.kind === "published";
       }
-      if (!expected || issue.workMode !== "standard" || issue.executionRunId !== input.runId ||
+      if (!expected || resolveBaseMode(issue.workMode) !== "standard" || issue.executionRunId !== input.runId ||
           (input.decision.statusAction !== "preserve" && !publishedReviewWait) || input.decision.effects.length !== 1 ||
           input.decision.effects[0]?.kind !== "release_checkout" ||
           scheduledIssueMonitorWait(issue, expected.agentId) !== expected.nextCheckAt) {

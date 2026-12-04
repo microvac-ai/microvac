@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { and, eq } from "drizzle-orm";
 import { cases, heartbeatRuns, issues, type Db } from "@paperclipai/db";
 import { isUuidLike } from "@paperclipai/shared";
@@ -25,7 +26,7 @@ async function authorizeCaseRunMutation(tx: Db, actor: AuthorizationActor, compa
     const run = await assertAgentRunWriteAllowed(tx, companyId, { agentId: actor.agentId, runId: actor.runId });
     if (!run) throw forbidden("Run binding unavailable");
     if (source.runtimeMode === "native" && (!task || task.executionRunId !== actor.runId
-      || task.assigneeAgentId !== actor.agentId || run.status !== "running" || task.workMode !== "standard")) {
+      || task.assigneeAgentId !== actor.agentId || run.status !== "running" || resolveBaseMode(task.workMode) !== "standard")) {
       throw forbidden("The task is no longer writable by this run");
     }
   }

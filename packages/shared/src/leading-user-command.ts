@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "./microvac/task-modes.js";
 /**
  * The one rule for reading a slash command as a real user request.
  *
@@ -50,7 +51,7 @@ export function isAntigravityAgent(agent: { adapterType: string; adapterConfig: 
 
 /** Helpers change files, so only a standard task runs a swarm (an allow-list; Plan, Ask and others never do). */
 export function antigravitySwarmWorkModeAllows(workMode: string | null | undefined): boolean {
-  return workMode === "standard";
+  return resolveBaseMode(workMode) === "standard";
 }
 
 /**

@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import {
@@ -147,7 +148,7 @@ export async function buildPlanReviewContext(input: BuildPlanReviewContextInput)
     interactionId: nonEmptyString(input.interactionId),
   });
   const shouldInclude =
-    input.issueWorkMode === "planning" ||
+    resolveBaseMode(input.issueWorkMode) === "planning" ||
     input.includeForIssueComment === true ||
     input.includeForAnnotationDelta === true ||
     interaction !== null;

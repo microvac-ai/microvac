@@ -43,6 +43,12 @@ export const KERNEL_BUILT_INS = {
     displayName: "Task routing port",
     description: "Reads and assigns tasks for the task routing plugin.",
   },
+  taskModes: {
+    id: "task-modes",
+    name: "cordis:microvac/task-modes",
+    displayName: "Task modes",
+    description: "Registry of the task modes plugins add to the core modes (ADR 0018).",
+  },
   isolatedHost: {
     id: "isolated-plugin-host",
     name: "cordis:microvac/isolated-plugin-host",

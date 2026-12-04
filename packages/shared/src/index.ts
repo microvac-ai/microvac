@@ -3195,3 +3195,4 @@ export * from "./microvac/marketplace.js";
 export * from "./microvac/config.js";
 export * from "./microvac/plugin-card.js";
 export * from "./microvac/updates.js";
+export * from "./microvac/task-modes.js";

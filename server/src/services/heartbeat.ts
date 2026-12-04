@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { registerHeldPreparationResumer } from "./interrupted-preparation-hold-settlement.js";
 import { antigravitySwarmQuotaScope } from "./antigravity-swarm.js";
 import { registerCompletedTurnCleanupResumer } from "./native-runtime/completed-turn-cleanup-hold-settlement.js";
@@ -2596,7 +2597,7 @@ export function heartbeatService(
       const acceptedPlanContinuationWake = issueContext && !isConversation(issueContext)
         ? readNonEmptyString(context.workspaceRefreshReason) ===
             "accepted_plan_confirmation" ||
-          (issueContext.workMode === "planning" &&
+          (resolveBaseMode(issueContext.workMode) === "planning" &&
             readNonEmptyString(context.interactionKind) ===
               "request_confirmation" &&
             readNonEmptyString(context.interactionStatus) === "accepted")

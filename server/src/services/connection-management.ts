@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { assertAgentInteraction } from "./agent-interaction-policy.js";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { isUuidLike } from "@paperclipai/shared";
@@ -107,7 +108,7 @@ export function connectionManagementService(db: Db) {
         workContext = { runId: run.id, issueId, projectId: issue?.projectId ?? null };
         if (issueId && (!issue || issue.assigneeAgentId !== actor.agentId || ["cancelled", "done"].includes(issue.status))) throw forbidden("Run no longer owns an eligible task");
         if (snapshot.paperclipSkillTest || issue?.workMode === "skill_test") throw forbidden("Skill tests cannot administer connections");
-        if ((options.mutation ?? action !== "connections:read") && issue && issue.workMode !== "standard") throw forbidden("Connection changes are unavailable in Ask and Plan modes");
+        if ((options.mutation ?? action !== "connections:read") && issue && resolveBaseMode(issue.workMode) !== "standard") throw forbidden("Connection changes are unavailable in Ask and Plan modes");
       }
     }
     const expandedTargets = new Set(options.targetAgentIds ?? []);
@@ -262,7 +263,7 @@ export function connectionManagementService(db: Db) {
           if (!project || !(await canActorReadProjectPrivacy(db, actor, project))) throw forbidden("Task project is unavailable to this delegated principal");
         }
         resource = { ...resource, projectId: resource.projectId ?? issue.projectId };
-        if (issue.workMode === "skill_test" || ((options.mutation ?? action !== "connections:read") && issue.workMode !== "standard")) throw forbidden("Connection changes require a standard task");
+        if (issue.workMode === "skill_test" || ((options.mutation ?? action !== "connections:read") && resolveBaseMode(issue.workMode) !== "standard")) throw forbidden("Connection changes require a standard task");
       }
     }
     return { actor, action, resource, options, responsibleUserId, workContext, capturedRun,

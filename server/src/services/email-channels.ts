@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { budgetServiceInTransaction } from "./budgets.js";
 import { notifyToolConnectionHealth, writeToolConnectionHealthChange } from "./tool-connection-health-notifications.js";
 import type { ConnectionManagementContext } from "./connection-management.js";
@@ -582,7 +583,7 @@ export function emailChannelService(db: Db, options: EmailChannelOptions) {
           ),
         )
         .limit(1);
-      if (restrictedSource || task.workMode !== "standard")
+      if (restrictedSource || resolveBaseMode(task.workMode) !== "standard")
         throw forbidden("Email sends require normal task execution authority");
       if (
         !run ||

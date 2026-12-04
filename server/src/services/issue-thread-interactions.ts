@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { randomUUID } from "node:crypto";
 import { completionReviewStageEntry } from "./issue-execution-policy.js";
 import { agentConfigurationChangeTargetId } from "./change-consent-gate.js";
@@ -2863,7 +2864,7 @@ export function issueThreadInteractionService(
         lockedCurrent.kind === "request_confirmation" &&
         acceptedPlanTarget?.issueId === issueContext.id &&
         acceptedPlanTarget.key === "plan" &&
-        issueContext.workMode === "planning";
+        resolveBaseMode(issueContext.workMode) === "planning";
       if (lockedCurrent.kind === "request_confirmation" && acceptedPlanTarget?.issueId === issueContext.id
         && acceptedPlanTarget.key === "plan") {
         emitPlanApprovedAfterCommit({
