@@ -1,3 +1,16 @@
+# [0.1.0-rc.38](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.37...microvac-v0.1.0-rc.38) (2026-12-04)
+
+
+### Bug Fixes
+
+* **sidebar:** point share feedback link to GitHub issues (MON-1196) ([#79](https://github.com/microvac-ai/microvac/issues/79)) ([3d0f657](https://github.com/microvac-ai/microvac/commit/3d0f6576cc13d2b32136b16ea683ef7ffeb256e0))
+
+
+### Features
+
+* **microvac:** group the Blocked page by root cause (MON-1195) ([#80](https://github.com/microvac-ai/microvac/issues/80)) ([c3051c2](https://github.com/microvac-ai/microvac/commit/c3051c250d652fe4742279defc66db68b064d8ae))
+* **sidebar:** hide menu entries and drag-reorder in place (MON-1197) ([#82](https://github.com/microvac-ai/microvac/issues/82)) ([1c3aed9](https://github.com/microvac-ai/microvac/commit/1c3aed92a7ad564572a8f6d088a561e8343ce41f))
+
 # [0.1.0-rc.37](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.36...microvac-v0.1.0-rc.37) (2026-12-04)
 
 
