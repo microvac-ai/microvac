@@ -2,6 +2,7 @@ import { Fragment, useLayoutEffect, useMemo, useState, useSyncExternalStore, typ
 import { createPortal } from "react-dom";
 import type { Context } from "@deepseek-ai/cordis";
 import { MICROVAC_PLUGIN_SETTINGS_SLOT, PLUGIN_UI_SLOT_TYPES, type PluginUiSlotType } from "@paperclipai/shared";
+import { HostBridgeProvider, useCaptureHostBridge, type HostBridge } from "./host-bridge";
 
 /**
  * Paperclip's slot outlets as `dsh-client-ui-slots` slots. The slot registry
@@ -9,7 +10,8 @@ import { MICROVAC_PLUGIN_SETTINGS_SLOT, PLUGIN_UI_SLOT_TYPES, type PluginUiSlotT
  * and declares one `list` slot per Paperclip slot type (`paperclip.<type>`).
  * Paperclip renders its pages in its own React root, so each mounted
  * `PluginSlotOutlet` publishes a host element here and the root occupant
- * renders the matching slot into it through a portal. Microvac's own slots
+ * renders the matching slot into it through a portal, inside the page
+ * contexts the outlet captured (`host-bridge.tsx`). Microvac's own slots
  * (`MICROVAC_SLOTS`) are declared and hosted the same way.
  */
 
@@ -34,6 +36,7 @@ interface OutletHost {
   id: number;
   slotKeys: readonly string[];
   context: unknown;
+  bridge: HostBridge;
   element: HTMLElement;
 }
 
@@ -64,16 +67,17 @@ export interface KernelSlotHostProps {
 function SlotHost({ slotKeys, context, className }: { slotKeys: readonly string[]; context: unknown; className?: string }) {
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [id] = useState(() => ++nextHostId);
+  const bridge = useCaptureHostBridge();
   // Callers pass slot lists as fresh arrays: rebuild the list from its content
   // so the host is only republished when the slots really change.
   const slotKeysKey = slotKeys.join("\n");
   const stableSlotKeys = useMemo(() => (slotKeysKey === "" ? [] : slotKeysKey.split("\n")), [slotKeysKey]);
   useLayoutEffect(() => {
     if (element === null) return;
-    const host: OutletHost = { id, slotKeys: stableSlotKeys, context, element };
+    const host: OutletHost = { id, slotKeys: stableSlotKeys, context, bridge, element };
     publish([...hosts.filter((entry) => entry.id !== id), host]);
     return () => publish(hosts.filter((entry) => entry !== host));
-  }, [element, id, stableSlotKeys, context]);
+  }, [element, id, stableSlotKeys, context, bridge]);
   return <div ref={setElement} className={className} style={className ? undefined : { display: "contents" }} />;
 }
 
@@ -100,9 +104,11 @@ function PaperclipRoot({ renderSlot }: PaperclipRootProps) {
     <>
       {mounted.map((host) =>
         createPortal(
-          host.slotKeys.map((slotKey) => (
-            <Fragment key={slotKey}>{renderSlot(slotKey, { context: host.context })}</Fragment>
-          )),
+          <HostBridgeProvider bridge={host.bridge}>
+            {host.slotKeys.map((slotKey) => (
+              <Fragment key={slotKey}>{renderSlot(slotKey, { context: host.context })}</Fragment>
+            ))}
+          </HostBridgeProvider>,
           host.element,
           String(host.id),
         ),

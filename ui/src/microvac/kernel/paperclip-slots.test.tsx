@@ -3,7 +3,10 @@ import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Context, Service } from "@deepseek-ai/cordis";
 import { MICROVAC_PLUGIN_SETTINGS_SLOT, PLUGIN_UI_SLOT_TYPES } from "@paperclipai/shared";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it } from "vitest";
+import { ToastProvider } from "@/context/ToastContext";
+import { microvacUi } from "../ui-module";
 import {
   KernelSlotHost,
   MicrovacSlotHost,
@@ -145,5 +148,28 @@ describe("PaperclipSlotsPlugin", () => {
     act(() => roots[0]!.render(createElement(registration.component, { renderSlot })));
     expect(renders).toBe(0);
     expect(kernelRoot).toBeDefined();
+  });
+
+  it("gives what it renders into an outlet the page contexts around that outlet", async () => {
+    const { registration } = await rootRegistration();
+    const client = new QueryClient();
+    const outlet = mount(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(ToastProvider, null, createElement(MicrovacSlotHost, { slotKey: MICROVAC_PLUGIN_SETTINGS_SLOT, context: {} })),
+      ),
+    );
+    let seen: { client?: unknown; toast?: unknown; company?: unknown } = {};
+    function Occupant() {
+      seen = { client: useQueryClient(), toast: microvacUi.useToast(), company: microvacUi.useSelectedCompany() };
+      return createElement("span", null, "occupant");
+    }
+    mount(createElement(registration.component, { renderSlot: () => createElement(Occupant) }));
+
+    expect(outlet.textContent).toBe("occupant");
+    expect(seen.client).toBe(client);
+    expect(typeof seen.toast).toBe("function");
+    expect(seen.company).toEqual({ companyId: null, company: null });
   });
 });
