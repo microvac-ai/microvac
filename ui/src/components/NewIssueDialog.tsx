@@ -4,7 +4,8 @@ import { useWorkspaceIsolationControls } from "@/hooks/useWorkspaceIsolationCont
 import { useState, useEffect, useRef, useCallback, useMemo, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountBoundMutation } from "@/hooks/useAccountBoundMutation";
-import type { AgentEnvConfig, EnvBinding, IssueWorkMode } from "@paperclipai/shared";
+import { isPluginTaskModeId, type AgentEnvConfig, type EnvBinding, type IssueWorkMode, type TaskModeId } from "@paperclipai/shared";
+import { TaskModePicker } from "@/microvac/task-modes/TaskModePicker";
 import { useDialog } from "../context/DialogContext";
 import { useCompany } from "../context/CompanyContext";
 import { executionWorkspacesApi } from "../api/execution-workspaces";
@@ -205,7 +206,7 @@ interface IssueDraft {
   executionWorkspaceMode?: string;
   selectedExecutionWorkspaceId?: string;
   useIsolatedExecutionWorkspace?: boolean;
-  workMode?: IssueWorkMode;
+  workMode?: TaskModeId;
   composerSettings?: ComposerRunSettings | null;
 }
 
@@ -486,6 +487,8 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
   const [executionWorkspaceMode, setExecutionWorkspaceMode] = useState<string>("shared_workspace");
   const [selectedExecutionWorkspaceId, setSelectedExecutionWorkspaceId] = useState("");
   const [workMode, setWorkMode] = useState<IssueWorkMode>("standard");
+  // A plugin task mode (ADR 0018); the composer keeps the core modes.
+  const [pluginMode, setPluginMode] = useState<TaskModeId | null>(null);
   const [isPrivate, setIsPrivate] = useState(false);
   const { isMobile } = useSidebar();
   const [composerSettings, setComposerSettings] = useState<ComposerRunSettings | null>(null);
@@ -940,6 +943,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
     defaultAssigneePendingRef.current = false;
     defaultProjectPendingRef.current = false;
     const nextWorkMode = isIssueWorkMode(draft.workMode) ? draft.workMode : "standard";
+    setPluginMode(isPluginTaskModeId(draft.workMode) ? draft.workMode : null);
     const restoredProjectId = defaults.projectId ?? draft.projectId;
     const restoredProject = orderedProjects.find((project) => project.id === restoredProjectId);
     const hasExplicitProjectWorkspaceId = defaults.projectWorkspaceId !== undefined;
@@ -1147,6 +1151,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
     setExecutionWorkspaceMode("shared_workspace");
     setSelectedExecutionWorkspaceId("");
     setWorkMode("standard");
+    setPluginMode(null);
 
     setComposerSettings(null);
     setIsPrivate(false);
@@ -1160,6 +1165,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
   async function handleSubmit(body: string, mode: IssueWorkMode, settings: ComposerRunSettings | null) {
     const currentTitle = titleRef.current.trim();
     const currentDescription = body.trim();
+    const submittedMode: TaskModeId = mode === "standard" && pluginMode ? pluginMode : mode;
     if (!effectiveCompanyId || filesRestoring || (!currentTitle && !currentDescription) || visiblePending || worktreeSelectionIncomplete || parentPrivacyUnresolved) return;
     const inheritedOverrides = buildAssigneeAdapterOverrides({
       adapterType: assigneeAdapterType,
@@ -1209,7 +1215,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
       description: currentDescription || undefined,
       status,
       priority: priority || "medium",
-      workMode: mode,
+      workMode: submittedMode,
       ...(effectivePrivate ? { visibility: "private" } : {}),
       ...(selectedAssigneeAgentId ? { assigneeAgentId: selectedAssigneeAgentId } : {}),
       ...(selectedAssigneeUserId ? { assigneeUserId: selectedAssigneeUserId } : {}),
@@ -1251,7 +1257,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
       draft: { title: currentTitle, description: currentDescription, status, priority, assigneeValue,
         reviewerValue, approverValue, watchdogAgentId, watchdogInstructions, projectId, projectWorkspaceId,
         assigneeModelLane, assigneeModelOverride, assigneeThinkingEffort, assigneeChrome,
-        executionWorkspaceMode, selectedExecutionWorkspaceId, workMode: mode, isPrivate: effectivePrivate, composerSettings: settings },
+        executionWorkspaceMode, selectedExecutionWorkspaceId, workMode: submittedMode, isPrivate: effectivePrivate, composerSettings: settings },
       ...(stagedFiles.length ? { stagedFileNames: stagedFiles.map(file => file.file.name) } : {}),
     };
     if (request.recovering) {
@@ -1533,9 +1539,17 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
         >
           {filesStorageError ? <p className="mb-2 text-sm text-destructive" role="alert">{filesStorageError}</p> : null}
           <TaskChatPresentationProvider mode={streamlinedUiEnabled || coordinatorEnabled ? "streamlined" : "production"}>
+            <TaskModePicker companyId={effectiveCompanyId} value={pluginMode} disabled={Boolean(visiblePending)}
+              onChange={(mode) => {
+                setPluginMode(mode?.id ?? null);
+                if (mode) setWorkMode("standard");
+              }} />
             <TaskChatComposer
               workMode={workMode}
-              onWorkModeChange={setWorkMode}
+              onWorkModeChange={(mode) => {
+                setWorkMode(mode);
+                if (mode !== "standard") setPluginMode(null);
+              }}
               disabled={Boolean(visiblePending) || !effectiveCompanyId}
               placeholder="Describe a task…"
               mobile={isMobile}
