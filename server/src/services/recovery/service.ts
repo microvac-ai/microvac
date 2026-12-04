@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { wakeWaitersOfStalledIssues, type BlockerStallWakeup } from "./blocker-stall-wakeups.js";
 import { ANTIGRAVITY_SWARM_UNAVAILABLE } from "../antigravity-swarm-refusal.js";
 import { DEPENDENCY_WAKE_REPEATED_FAILURE_STREAK, readDependencyWakeCircuit } from "./dependency-wake-circuit-breaker.js";
@@ -5171,7 +5172,7 @@ export function recoveryService(
       // review cards on settle (or whose card opening was interrupted) gets
       // its card here; the card is then its next action.
       if (
-        issue.workMode === "planning" &&
+        resolveBaseMode(issue.workMode) === "planning" &&
         issue.status === "in_progress" &&
         latestRun?.status === "succeeded" &&
         latestRun.agentId === agentId &&

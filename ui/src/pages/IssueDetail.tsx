@@ -416,6 +416,8 @@ import {
   type IssueWorkProduct,
   type Project,
   type IssueWorkMode,
+  type TaskModeId,
+  resolveBaseMode,
   type IssueThreadInteraction,
   type RequestCheckboxConfirmationInteraction,
   type RequestConfirmationInteraction,
@@ -8851,7 +8853,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
                   issueStatus={issue.status}
                   issueAssigneeAgentId={issue.assigneeAgentId}
                   assigneeAdapterOverrides={issue.assigneeAdapterOverrides}
-                  issueWorkMode={issue.workMode ?? "standard"}
+                  issueWorkMode={resolveBaseMode(issue.workMode)}
                   executionRunId={issue.executionRunId ?? null}
                   blockedBy={issue.blockedBy ?? []}
                   liveIssueIds={liveIssueIds}
@@ -9005,7 +9007,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
                   }
                   runFinalizationActions={runFinalizationActions}
                   onWorkModeChange={(nextMode) => {
-                    const currentMode: IssueWorkMode =
+                    const currentMode: TaskModeId =
                       issue.workMode ?? "standard";
                     if (currentMode === nextMode) return;
                     if (conversation && (!conversation.issue || pendingDraftWorkMode.current !== null)) { pendingDraftWorkMode.current = nextMode; setDraftWorkMode(nextMode); return; }

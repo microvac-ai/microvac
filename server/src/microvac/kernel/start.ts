@@ -10,6 +10,7 @@ import { AdapterHost } from "./adapters.js";
 import { BuiltInPlugins, CLIENT_BUILT_IN_DESCRIPTIONS, KERNEL_BUILT_INS, mountBuiltInPlugins } from "./builtins.js";
 import * as defaultBlockReasons from "../block-reasons/defaults.js";
 import { BlockReasonRegistry } from "../block-reasons/registry.js";
+import { TaskModeRegistry } from "../task-modes/registry.js";
 import { PUSH_PLUGIN_NAME, pushNotificationsPlugin } from "../push/notifier.js";
 import { DANEEL_PLUGIN_NAME, daneelPlugin } from "../daneel/plugin.js";
 import { DANEEL_REGISTRY_FILENAME } from "../daneel/registry.js";
@@ -124,6 +125,7 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     builtIns.add(KERNEL_BUILT_INS.hermes, root.plugin(hermesAdapterPlugin));
     builtIns.add(KERNEL_BUILT_INS.blockReasons, root.plugin(BlockReasonRegistry));
     root.plugin(defaultBlockReasons);
+    builtIns.add(KERNEL_BUILT_INS.taskModes, root.plugin(TaskModeRegistry));
     builtIns.add(KERNEL_BUILT_INS.isolatedHost, root.plugin(isolatedPluginHostPlugin(options.createPluginWorkerManager)));
     builtIns.add(
       KERNEL_BUILT_INS.paperclip,

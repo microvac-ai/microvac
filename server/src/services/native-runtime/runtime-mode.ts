@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import {
   NATIVE_STATUS_ARBITER_POLICY_VERSION,
   type NativeAuthoritativeIssueStatus,
@@ -159,7 +160,7 @@ export function resolveNativeRuntimeMode(input: {
     );
   }
   const allowedWorkModes = ["standard", "planning", "ask", "skill_test"];
-  if (!allowedWorkModes.includes(input.issue.workMode)) {
+  if (!allowedWorkModes.includes(resolveBaseMode(input.issue.workMode))) {
     throw ineligible(
       "paperclip_runner_issue_ineligible",
       "Paperclip Runner requires a standard, planning, ask, or skill test task.",

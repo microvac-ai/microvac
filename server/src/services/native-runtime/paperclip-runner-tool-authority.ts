@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { assertAgentInteraction } from "../agent-interaction-policy.js";
 import { authorizationDeniedDetails } from "../authorization.js";
 import { budgetServiceInTransaction } from "../budgets.js";
@@ -199,7 +200,7 @@ const TRANSACTIONAL_RECOVERY_REFUSALS = new Set([
 ]);
 function nativeToolAllowedInMode(operationId: string, workMode: string): boolean {
   return CAPABILITY_SEMANTIC_TOOL_CATALOG.some(candidate => candidate.operationId === operationId
-    && candidate.allowedModes.includes(workMode as "standard" | "planning" | "ask"));
+    && candidate.allowedModes.includes(resolveBaseMode(workMode) as "standard" | "planning" | "ask"));
 }
 const RECOVERABLE_READ_ERRORS = new Set([
   "paperclip_runner_document_not_found", "paperclip_runner_agent_not_found",
@@ -414,7 +415,7 @@ export class PaperclipRunnerToolAuthority {
         },
       ];
     }
-    const workMode = this.binding.workMode ?? "standard";
+    const workMode = resolveBaseMode(this.binding.workMode);
     const definitions: Array<Record<string, unknown>> =
       CAPABILITY_SEMANTIC_TOOL_CATALOG.filter(
         (descriptor) =>
@@ -679,7 +680,7 @@ export class PaperclipRunnerToolAuthority {
       if (variantError) throw unprocessable(variantError);
     }
     if ((call.tool === "handoff_case" || call.tool === "create_case") && !this.binding.nativeReview) {
-      if (this.binding.workMode && this.binding.workMode !== "standard") throw forbidden("Case tools require standard work mode");
+      if (this.binding.workMode && resolveBaseMode(this.binding.workMode) !== "standard") throw forbidden("Case tools require standard work mode");
       const create = call.tool === "create_case" ? createNativeCaseSchema.parse(call.arguments) : null;
       if (this.binding.casesEnabled !== true) throw casesDisabledError({ inlineRemediation: true });
       if (this.binding.museRuntime) await this.binding.assertBridgeAuthority?.();
@@ -741,7 +742,7 @@ export class PaperclipRunnerToolAuthority {
         const authorize = async () => { const current = await this.#boundContext({ tool: call.tool });
           if (current.actor.adapterConfig?.dotWorkspaceAccess !== true) throw forbidden("Dot workspace access was disabled");
           await this.binding.assertBridgeAuthority?.();
-          if (["workspace_write", "workspace_run"].includes(call.tool) && current.issue.workMode !== "standard") throw forbidden("This work mode cannot change files or run commands");
+          if (["workspace_write", "workspace_run"].includes(call.tool) && resolveBaseMode(current.issue.workMode) !== "standard") throw forbidden("This work mode cannot change files or run commands");
         };
         await authorize();
         const execute = () => executeWorkspaceTool(this.binding.workspaceRoot!, call.tool, input, authorize);
@@ -786,7 +787,7 @@ export class PaperclipRunnerToolAuthority {
     }
     if (this.binding.assignedMcpTools?.has(call.tool)) {
       const current = await this.#boundContext({ tool: call.tool });
-      const result = await this.binding.assignedMcpTools.execute(call, current.issue.workMode as "standard" | "planning" | "ask");
+      const result = await this.binding.assignedMcpTools.execute(call, resolveBaseMode(current.issue.workMode) as "standard" | "planning" | "ask");
       return captureRunnerToolResult(result, this.#responseCaptureIo("runner.assigned_tool"));
     }
     if (isConnectorTool(call.tool)) {
@@ -900,7 +901,7 @@ export class PaperclipRunnerToolAuthority {
     if (
       !descriptor ||
       !descriptor.allowedModes.includes(
-        context.issue.workMode as "standard" | "planning" | "ask",
+        resolveBaseMode(context.issue.workMode) as "standard" | "planning" | "ask",
       )
     ) {
       throw new Error("paperclip_runner_tool_mode_denied");
@@ -914,7 +915,7 @@ export class PaperclipRunnerToolAuthority {
           callApi: (receiptKey, request) => this.#callApi(receiptKey, request, { dedicatedCaseTool: call.tool }) });
       case "read_case":
       case "update_case":
-        if (context.issue.workMode !== "standard") throw forbidden("Case tools require standard work mode");
+        if (resolveBaseMode(context.issue.workMode) !== "standard") throw forbidden("Case tools require standard work mode");
         return executeNativeCaseTool({ db: this.db, binding: this.binding, actor: this.#privacyActor(context.run),
           tool: call.tool, arguments: call.arguments,
           callApi: (receiptKey, request) => this.#callApi(receiptKey, request, { dedicatedCaseTool: call.tool, caseId: request.pathParams?.id }),
@@ -1014,7 +1015,7 @@ export class PaperclipRunnerToolAuthority {
           activeTask: redactedTask(context.issue), childTasks: [], childReviewOutcomes: [],
           run: { id: context.run.id, status: context.run.status, invocationSource: context.run.invocationSource },
         };
-        const monitorCheckAt = !this.binding.nativeReview && context.issue.workMode === "standard" &&
+        const monitorCheckAt = !this.binding.nativeReview && resolveBaseMode(context.issue.workMode) === "standard" &&
           context.issue.executionRunId === this.binding.runId
           ? eligibleIssueMonitorWait(context.issue, this.binding.agentId) : null;
         const childTasks = await this.db.select().from(issues)
@@ -1043,7 +1044,7 @@ export class PaperclipRunnerToolAuthority {
             kind: "monitor",
             summary: "Wait for the saved task monitor.",
             idempotencyKey: `task-monitor:${context.issue.id}:${monitorCheckAt}`,
-          } : !this.binding.nativeReview && context.issue.workMode === "standard" && context.issue.executionRunId === this.binding.runId
+          } : !this.binding.nativeReview && resolveBaseMode(context.issue.workMode) === "standard" && context.issue.executionRunId === this.binding.runId
             ? await pendingTaskRepositoryContinuation(this.db, { companyId: this.binding.companyId, issueId: this.binding.issueId,
                 runId: this.binding.runId, workspaceId: context.issue.executionWorkspaceId })
               ?? await readPublishedGitHubReviewCompletionContinuation({ db: this.db, binding: this.binding })
@@ -1260,9 +1261,9 @@ export class PaperclipRunnerToolAuthority {
     const dedicatedCaseRoute = options && NATIVE_CASE_OPERATIONS.has(options.dedicatedCaseTool)
       && operation.dedicatedTools.includes(options.dedicatedCaseTool)
       && (options.dedicatedCaseTool.endsWith("workflow") || options.dedicatedCaseTool === "list_workflows" || input.pathParams?.id === options.caseId)
-      && this.binding.casesEnabled === true && bound.issue.workMode === "standard";
+      && this.binding.casesEnabled === true && resolveBaseMode(bound.issue.workMode) === "standard";
     const assertAvailable = (workMode: string) => {
-      if (options && workMode !== "standard") throw forbidden("Case tools require standard work mode");
+      if (options && resolveBaseMode(workMode) !== "standard") throw forbidden("Case tools require standard work mode");
       if (!dedicatedCaseRoute && !runnerApiToolsEnabled(this.binding.companyId, this.binding.apiToolsEnabled)) {
         throw new Error("paperclip_runner_tool_not_advertised");
       }
@@ -1354,13 +1355,13 @@ export class PaperclipRunnerToolAuthority {
   async #downloadArtifact(value: unknown, verifyOnly = false): Promise<unknown> {
     const input = downloadArtifactSchema.parse(value);
     const initial = await this.#boundContext({ tool: DOWNLOAD_ARTIFACT });
-    if (!this.definitions().some(tool => tool.name === DOWNLOAD_ARTIFACT) || initial.issue.workMode !== "standard") throw forbidden("Artifact installation is unavailable to this run or provider");
+    if (!this.definitions().some(tool => tool.name === DOWNLOAD_ARTIFACT) || resolveBaseMode(initial.issue.workMode) !== "standard") throw forbidden("Artifact installation is unavailable to this run or provider");
     const asset = await assetService(this.db).getById(input.artifactId);
     if (!asset || asset.companyId !== this.binding.companyId) throw forbidden("Artifact is not available in this company");
     if (asset.byteSize !== input.byteSize || asset.sha256 !== input.sha256) throw badRequest("Artifact size or hash does not match its saved identity");
     const authorize = async () => {
       const current = await this.#boundContext({ tool: DOWNLOAD_ARTIFACT });
-      if (!this.definitions().some(tool => tool.name === DOWNLOAD_ARTIFACT) || current.issue.workMode !== "standard") throw forbidden("Artifact installation is unavailable to this run or provider");
+      if (!this.definitions().some(tool => tool.name === DOWNLOAD_ARTIFACT) || resolveBaseMode(current.issue.workMode) !== "standard") throw forbidden("Artifact installation is unavailable to this run or provider");
       const decision = await authorizationService(this.db).decide({ actor: this.#privacyActor(current.run), action: "issue:mutate",
         resource: { type: "issue", companyId: this.binding.companyId, issueId: current.issue.id } });
       if (!decision.allowed) throw forbidden(decision.explanation, authorizationDeniedDetails(decision));
@@ -1391,7 +1392,7 @@ export class PaperclipRunnerToolAuthority {
 
   #imageGenerationAdvertised(workMode: string) {
     return Boolean(this.binding.imageGeneration) && !this.binding.firstPartyOnly && !this.binding.museRuntime && !this.binding.dotRuntime
-      && !this.binding.nativeReview && workMode === "standard" && Boolean(this.binding.workspaceRoot)
+      && !this.binding.nativeReview && resolveBaseMode(workMode) === "standard" && Boolean(this.binding.workspaceRoot)
       && (this.binding.executionTargetKind !== "remote" || Boolean(this.binding.installRemoteArtifact));
   }
 
@@ -1405,7 +1406,7 @@ export class PaperclipRunnerToolAuthority {
     const input = generateImageSchema.parse(value);
     const binding = this.binding.imageGeneration;
     const initial = await this.#boundContext({ tool: GENERATE_IMAGE });
-    if (!binding || !this.#imageGenerationAdvertised(initial.issue.workMode) || initial.issue.workMode !== "standard") {
+    if (!binding || !this.#imageGenerationAdvertised(initial.issue.workMode) || resolveBaseMode(initial.issue.workMode) !== "standard") {
       throw forbidden("Image generation is unavailable to this run or provider");
     }
     const key = toolCallKey(callId);
@@ -2462,7 +2463,7 @@ export class PaperclipRunnerToolAuthority {
     // A second locked check below prevents any intervening ownership/version change.
     const prepared = receiptOnly ? null : await this.db.transaction(async (tx) => {
       const context = await this.#lockAuthorizedMutationContext(tx as unknown as Db);
-      if (context.issue.workMode !== "standard") throw new Error("paperclip_runner_tool_mode_denied");
+      if (resolveBaseMode(context.issue.workMode) !== "standard") throw new Error("paperclip_runner_tool_mode_denied");
       const target = await authorize(tx as unknown as Db, context.run);
       if (await priorReceipt(tx as unknown as Db)) return null;
       validate(target);
@@ -2515,7 +2516,7 @@ export class PaperclipRunnerToolAuthority {
     }
     let publication: Awaited<ReturnType<typeof persistActivity>>["publication"] | null = null;
     const result = await this.#withMutationReceipt("reassign_task", key, input, async (tx, context) => {
-      if (context.issue.workMode !== "standard") throw new Error("paperclip_runner_tool_mode_denied");
+      if (resolveBaseMode(context.issue.workMode) !== "standard") throw new Error("paperclip_runner_tool_mode_denied");
       const target = await authorize(tx, context.run);
       const prior = await priorReceipt(tx);
       if (prior) return prior;
@@ -2844,7 +2845,7 @@ export class PaperclipRunnerToolAuthority {
       idempotencyKey,
       input,
       async (tx, context) => {
-        if (context.issue.workMode === "ask") {
+        if (resolveBaseMode(context.issue.workMode) === "ask") {
           throw new Error("paperclip_runner_tool_mode_denied");
         }
         await authorize(tx, context.run.contextSnapshot);
@@ -2896,7 +2897,7 @@ export class PaperclipRunnerToolAuthority {
       },
       {
         beforeReceiptReplay: async (tx, context) => {
-          if (context.issue.workMode === "ask") {
+          if (resolveBaseMode(context.issue.workMode) === "ask") {
             throw new Error("paperclip_runner_tool_mode_denied");
           }
           await authorize(tx, context.run.contextSnapshot);
@@ -3388,7 +3389,7 @@ export class PaperclipRunnerToolAuthority {
         const inferredPlanningTarget = targetRevisionId !== null
           && suppliedPayload.target === undefined
           && kind === "request_confirmation"
-          && context.issue.workMode === "planning"
+          && resolveBaseMode(context.issue.workMode) === "planning"
           ? {
               type: "issue_document",
               issueId: context.issue.id,

@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { REQUIRED_QUALITY_REVIEW_GUIDANCE, requiredQualityReview } from "../required-quality-review.js";
 import { AGENT_CHAT_DIRECTIVE, CASES_CHAT_DIRECTIVE, CONFERENCE_ROOM_CHAT_DIRECTIVE, COORDINATOR_CHAT_HANDOFF_DIRECTIVE, RESPONSIBILITIES_CHAT_DIRECTIVE, RESPONSIBILITIES_OFF_CHAT_DIRECTIVE, STATUS_CARDS_CHAT_DIRECTIVE } from "../agent-conversations.js";
 import { publicChatTaskUrl } from "../chat-task-url.js";
@@ -144,10 +145,10 @@ export function buildPaperclipTaskMarkdown(input: {
     (input.acceptedPlanContinuation ||
       (input.interaction?.kind === "request_confirmation" &&
         input.interaction.status === "accepted" &&
-        issue?.workMode === "planning"));
+        resolveBaseMode(issue?.workMode) === "planning"));
   const acceptedChatPlan = Boolean(
     !rejectedPlan && issue?.conversationAgentId &&
-    issue.workMode !== "ask" &&
+    resolveBaseMode(issue.workMode) !== "ask" &&
     !wakeComment &&
     input.interaction?.kind === "request_confirmation" &&
     input.interaction.status === "accepted" &&
@@ -240,7 +241,7 @@ export function buildPaperclipTaskMarkdown(input: {
         "Reuse an existing relevant pending question instead of creating another. Follow the task question guidance above for answered, historical, or dismissed requests. Continue independent work, but wait for the missing answer before dependent work; an unanswered question is not consent to your proposed default. When the answer arrives, incorporate it into this task and continue without asking for the same information again.",
       );
     }
-    if (input.routineSuggestionsEnabled && !issue.conversationAgentId && (issue.workMode ?? "standard") === "standard") {
+    if (input.routineSuggestionsEnabled && !issue.conversationAgentId && resolveBaseMode(issue.workMode) === "standard") {
       lines.push("", "Routine offer:", routineSuggestionAgentGuidance(issue.id));
     }
     if (input.responsibilityBarGuidance) {
@@ -307,14 +308,14 @@ export function buildPaperclipTaskMarkdown(input: {
           "The user has approved the plan for handoff. Perform that handoff now: select or create a suitable project, then create the ordinary assigned execution tasks with the relevant approved plan in initialPlan before execution starts. Do not stop at acknowledging approval or ask for another confirmation. Keep the original plan here, link the created tasks, and leave this conversation available for discussion. Do not implement here or create subtasks of this conversation.",
         );
       }
-    } else if (issue.workMode === "ask") {
+    } else if (resolveBaseMode(issue.workMode) === "ask") {
       lines.push(
         `- Work mode: ${quoteTaskScalar("ask")}`,
         "",
         "Ask mode directive:",
         "Answer the question directly in the issue thread. Do not write implementation code, and do not produce an implementation plan. Use tools only for investigation or temporary scratch work when needed; the deliverable is the answer.",
       );
-    } else if (issue.workMode === "planning") {
+    } else if (resolveBaseMode(issue.workMode) === "planning") {
       let directive =
         "Make the plan only. Do not write code or perform implementation work.";
       if (wakeComment) {

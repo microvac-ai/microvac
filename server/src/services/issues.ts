@@ -288,6 +288,7 @@ import { ensurePersonalPrivateProject } from "./projects.js";
 import { projectSafeChatPublication } from "./chat-publication-projection.js";
 import { issueThreadInteractionAttentionAgentAllowed } from "./issue-thread-interaction-resolution.js";
 import { overridesAfterReassignment } from "../microvac/task-run-overrides.js";
+import { assertTaskModeAvailable } from "../microvac/task-modes/registry.js";
 
 const ALL_ISSUE_STATUSES = [
   "backlog",
@@ -10694,6 +10695,7 @@ export function issueService(db: Db) {
       if (data.assigneeAgentId && data.assigneeUserId) {
         throw unprocessable("Issue can only have one assignee");
       }
+      await assertTaskModeAvailable(companyId, issueData.workMode);
       if (issueData.conversationAgentId != null && issueData.scope !== undefined && issueData.scope !== null && issueData.scope !== "chat") {
         throw unprocessable("Conversation issues must have scope 'chat'");
       }
@@ -11777,6 +11779,7 @@ export function issueService(db: Db) {
         .where(idPredicate)
         .then((rows: Array<typeof issues.$inferSelect>) => rows[0] ?? null);
       if (!existing) return null;
+      if (data.workMode != null && data.workMode !== existing.workMode) await assertTaskModeAvailable(existing.companyId, data.workMode);
       let parentAdjustment: IssueParentAdjustment | null = null;
       // A move placed beside its requested parent still inherits that parent's privacy.
       let privacySourceParentId: string | null = null;

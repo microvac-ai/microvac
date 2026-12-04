@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { authorizeSlackDocument } from "./slack-document.js";
 import { slackDelivery } from "./slack-delivery.js";
 import { slackMessage } from "./slack-message.js";
@@ -498,7 +499,7 @@ export async function executeGovernedSlackTool(
   binding = { ...binding, endpointId: authority.endpoint.id };
   if (
     binding.workMode &&
-    binding.workMode !== "standard" &&
+    resolveBaseMode(binding.workMode) !== "standard" &&
     tool.risk !== "read"
   )
     throw forbidden("Slack writes require standard work mode");

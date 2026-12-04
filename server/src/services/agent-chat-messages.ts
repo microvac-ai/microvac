@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { createHash } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { agentApiKeys, agents, companies, companyMemberships, heartbeatRuns, issueComments, issues, nativeRunResults, type Db } from "@paperclipai/db";
@@ -70,7 +71,7 @@ export async function sendAgentChatMessage(
       if (nativeRunKeyScope({ contextSnapshot: context.run.contextSnapshot, issueId: source.id, workMode: source.workMode }).kind === "skill_test") {
         throw forbidden("Skill-test runs cannot publish agent chat messages");
       }
-      if (source.workMode !== "standard" || ["done", "cancelled"].includes(source.status)
+      if (resolveBaseMode(source.workMode) !== "standard" || ["done", "cancelled"].includes(source.status)
         || readNativeReviewAssignmentContext(context.run.contextSnapshot)) {
         throw forbidden("Chat delivery requires an ordinary task in standard execution mode");
       }

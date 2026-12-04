@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import type { Request } from "express";
 import { and, eq } from "drizzle-orm";
 import { issues, type Db } from "@paperclipai/db";
@@ -26,7 +27,7 @@ export async function projectToolContext(db: Db, actor: Request["actor"], write 
   if (issue.conversationAgentId && Number(snapshot.conversationSessionGeneration ?? 0) !== issue.conversationSessionGeneration) {
     throw forbidden("Conversation session has changed");
   }
-  if (write && !["standard", "skill_test"].includes(issue.workMode)) throw forbidden(`${resource} creation is unavailable in Ask or Plan mode`);
+  if (write && !["standard", "skill_test"].includes(resolveBaseMode(issue.workMode))) throw forbidden(`${resource} creation is unavailable in Ask or Plan mode`);
   const userId = identity.run.responsibleUserId;
   // local-board is a server-owned identity; never accepted from tool arguments.
   return { run, issue, userId, localTrusted: userId === "local-board" };

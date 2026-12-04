@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { budgetServiceInTransaction } from "../../services/budgets.js";
 import { DELIVERY_QUEUES, notifyDeliveryWork } from "../../services/delivery-work-notifications.js";
 import { withExternalAdmissionGuard, withExternalExecutionAdmission } from "./admission.js";
@@ -263,7 +264,7 @@ function createBroker(db: Db) {
           if (readNativeReviewAssignmentContext(run.contextSnapshot)) throw fail("Completion review sessions cannot upload deliverables.");
           const [task] = await queryDb.select().from(issues).where(and(eq(issues.id, taskId), eq(issues.companyId, binding.companyId)));
           const deliverable = CAPABILITY_SEMANTIC_TOOL_CATALOG.find(tool => tool.operationId === "register_deliverable");
-          if (!task || !deliverable?.allowedModes.includes(task.workMode as "standard" | "planning" | "ask")) {
+          if (!task || !deliverable?.allowedModes.includes(resolveBaseMode(task.workMode) as "standard" | "planning" | "ask")) {
             throw fail("This task's work mode does not permit deliverable uploads.");
           }
         }

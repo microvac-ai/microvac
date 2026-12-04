@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { z } from "zod";
 import type { Db } from "@paperclipai/db";
 import { emailSendSchema } from "@paperclipai/shared";
@@ -155,7 +156,7 @@ export async function executeAgentmailTool(
       throw notFound("Email delivery not found");
     return delivery;
   }
-  if (binding.workMode && binding.workMode !== "standard")
+  if (binding.workMode && resolveBaseMode(binding.workMode) !== "standard")
     throw forbidden("Email sends require standard work mode");
   if (
     !input.request ||

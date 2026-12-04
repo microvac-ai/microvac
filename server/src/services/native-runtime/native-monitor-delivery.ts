@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { agentWakeupRequests, heartbeatRuns, issueComments, nativeRunFinalizations, nativeRunResults, type Db, type issues } from "@paperclipai/db";
 import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -17,7 +18,7 @@ export async function readNativePreservedMonitorWait(
   binding: { companyId: string; issueId: string; runId: string; agentId: string },
   issue: typeof issues.$inferSelect,
 ): Promise<NativePreservedMonitorWait | null> {
-  if (issue.companyId !== binding.companyId || issue.id !== binding.issueId || issue.workMode !== "standard" ||
+  if (issue.companyId !== binding.companyId || issue.id !== binding.issueId || resolveBaseMode(issue.workMode) !== "standard" ||
       issue.executionRunId !== null || issue.checkoutRunId !== null) return null;
   const nextCheckAt = scheduledIssueMonitorWait(issue, binding.agentId);
   if (!nextCheckAt) return null;

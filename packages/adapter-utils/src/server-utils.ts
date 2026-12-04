@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import type { ExecutionContinuationEnvelope } from "@paperclipai/shared";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -2032,8 +2033,8 @@ function hasNormalizedPaperclipExternalChatContext(
   }
 
   if (
-    normalized.issue.workMode !== "standard" &&
-    normalized.issue.workMode !== "ask"
+    resolveBaseMode(normalized.issue.workMode) !== "standard" &&
+    resolveBaseMode(normalized.issue.workMode) !== "ask"
   ) {
     return false;
   }
@@ -2108,8 +2109,8 @@ function isNormalizedPaperclipExternalChatQuestionResponseTurn(
     (!normalized.checkedOutByHarness &&
       !normalized.externalChatExecutionBound) ||
     !normalized.issue?.id ||
-    (normalized.issue.workMode !== "standard" &&
-      normalized.issue.workMode !== "ask") ||
+    (resolveBaseMode(normalized.issue.workMode) !== "standard" &&
+      resolveBaseMode(normalized.issue.workMode) !== "ask") ||
     normalized.reason !== "issue_commented" ||
     normalized.interactionId !== marker.interactionId ||
     normalized.sourceRunId !== marker.sourceRunId ||
@@ -2192,9 +2193,9 @@ export function readPaperclipIssueWorkModeFromContext(
   const context = parseObject(value);
   const issue = parseObject(context.paperclipIssue);
   const direct = asString(issue.workMode, "").trim();
-  if (direct) return direct;
+  if (direct) return resolveBaseMode(direct);
   const wake = normalizePaperclipWakePayload(context.paperclipWake);
-  return wake?.issue?.workMode ?? null;
+  return wake?.issue?.workMode ? resolveBaseMode(wake.issue.workMode) : null;
 }
 
 // Wake reasons that (re)start work on an issue, where the session may not have
@@ -2707,7 +2708,7 @@ function renderPaperclipWakePromptBody(
     lines.push(`- checkbox selection ids: ${selectedOptionIds}`);
     lines.push(`- checkbox selection options: ${selectedOptions}`);
   }
-  if (normalized.issue?.workMode === "planning" && !normalized.taskWatchdog && options.conversationMode !== true) {
+  if (resolveBaseMode(normalized.issue?.workMode) === "planning" && !normalized.taskWatchdog && options.conversationMode !== true) {
     const hasWakeComments = normalized.comments.length > 0;
     const acceptedPlanContinuation =
       !hasWakeComments &&

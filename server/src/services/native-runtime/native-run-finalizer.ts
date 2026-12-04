@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { notifyNativeEnvironmentSettlement } from "../native-environment-settlement-notifications.js";
 import { isContextCompactionRun } from "../context-compaction.js";
 import { isWorkspaceGitOperationInProgress, workspaceSaveRestCause } from "./native-workspace-failure.js";
@@ -1717,7 +1718,7 @@ export async function finalizeNativeRun(input: {
     // review gets its review card here, whichever harness ran it and whether
     // or not the agent remembered to open it. The card is the review gate below.
     const planReview = terminalState === "succeeded" && input.workspaceFinalizeStatus === "succeeded" &&
-      authoritativeIssue.workMode === "planning" && result.reportedWorkDisposition !== "done" &&
+      resolveBaseMode(authoritativeIssue.workMode) === "planning" && result.reportedWorkDisposition !== "done" &&
       !isNativePlanWaitResult(result) &&
       !readNativeReviewAssignmentContext(run.contextSnapshot)
       ? await ensureNativePlanReviewCard(input.db, {
@@ -1844,7 +1845,7 @@ export async function finalizeNativeRun(input: {
       monitorWaitDispatched: monitorDelivery !== null,
       monitorWaitPreserved: preservedMonitorWait !== null,
       monitorWaitSuperseded: supersededMonitorWait !== null,
-      monitorWaitAuthorized: authoritativeIssue.workMode === "standard" && authoritativeIssue.executionRunId === run.id && monitorWaitAt !== null,
+      monitorWaitAuthorized: resolveBaseMode(authoritativeIssue.workMode) === "standard" && authoritativeIssue.executionRunId === run.id && monitorWaitAt !== null,
       planWaitAuthorized: planWait !== null,
       planNotProduced: planReview?.kind === "no_plan" || planReview?.kind === "reviewed",
       hasPendingChildCompletion,

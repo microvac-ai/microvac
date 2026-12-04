@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { readRequiredQualityReview } from "../required-quality-review.js";
 import { pendingTaskRepository } from "../task-workspace-tools.js";
 import { onboardingFirstTaskCompletionAllowed } from "../onboarding-first-task-admission.js";
@@ -170,7 +171,7 @@ export async function nativeCompletionFeedback(
 
   }
   if (result.reportedWorkDisposition === "yielded" && result.continuation?.kind === "monitor") {
-    if (issue.workMode !== "standard" || issue.executionRunId !== run.id ||
+    if (resolveBaseMode(issue.workMode) !== "standard" || issue.executionRunId !== run.id ||
         !eligibleIssueMonitorWait(issue, run.agentId)) {
       throw new Error("A monitor wait requires a persisted, eligible monitor on this task. Call set_task_monitor for the current task, confirm its schedule, then report yielded with continuation.kind monitor.");
     }
@@ -382,7 +383,7 @@ export async function nativeCompletionFeedback(
   if (result.reportedWorkDisposition === "blocked" && result.blocker?.owner.kind === "system" &&
       result.blocker.scope === "current_track" && result.blocker.reasonCode === "repository_checkout_pending" &&
       unfinishedWork &&
-      signals.actionableAttentionRequests.length === 0 && issue.workMode === "standard" &&
+      signals.actionableAttentionRequests.length === 0 && resolveBaseMode(issue.workMode) === "standard" &&
       issue.executionRunId === run.id && run.status === "running") {
     const repositoryIds = result.evidence.flatMap(evidence => {
       if (typeof evidence.ref !== "string") return [];
