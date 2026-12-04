@@ -23,3 +23,11 @@ Agents can only **propose** a secret whose value they already have (`company_sec
 
 - Tests: the value never appears in run logs, comments or interaction payloads (redaction test), scope `all` reaches an agent created after the secret.
 - Dark-mode screenshots of the card, desktop and mobile.
+
+## Implementation
+
+- Contract: `packages/shared/src/microvac/secret-request.ts`. The agent posts an interaction of kind `request_secret` (`POST /api/issues/:id/interactions`, skill `request-secret`); the requester comes from the run actor, the env key from the name (`openai/api-key` → `OPENAI_API_KEY`) unless given. The kind is `human_only` and never published to chat.
+- The human answers through `POST /api/microvac/issues/:issueId/secret-requests/:id/fulfil` (`{ value, scope }`) or `/refuse`; the generic `/respond` refuses the kind. These paths are in the secret-sensitive HTTP log family. The value goes to `secretService.create` and nowhere else; the card result holds the secret id, env key, scope, bound and conflicting agents.
+- Scope: `microvac_secret_scopes` (one row per secret). Setting it creates `company_secret_bindings` rows (`env.<KEY>`, label `microvac-secret-scope`) for the agents in scope and drops the ones it no longer covers. Each run adds the env bindings of the scopes that reach its agent (`withSecretScopeEnv`, a hook in run preparation), so `all` reaches agents hired later. An agent's own value for the same variable wins and is reported as a conflict. Low-trust review runs get nothing extra.
+- Expiry: an hourly sweep closes pending requests older than 14 days.
+- Secrets page: a Scope section on each company secret (`GET/PUT /api/microvac/companies/:companyId/secret-scopes`).
