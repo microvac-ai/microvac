@@ -80,13 +80,15 @@ export function rememberTaskModeBase(id: string, baseMode: BaseTaskMode): () => 
 }
 
 /**
- * The core mode every core check reads. A core mode is returned as is; a
- * plugin mode returns its base; an unknown mode (plugin never loaded in this
- * process) and an empty value return `standard`.
+ * The mode every core check reads. A plugin mode returns its base; a plugin
+ * mode whose plugin never loaded in this process returns `standard`. Any other
+ * value (core modes, null, values that are not plugin ids) is returned
+ * unchanged, so upstream checks keep their exact meaning for them.
  */
-export function resolveBaseMode(workMode: string | null | undefined): IssueWorkMode {
-  if (!workMode) return "standard";
-  if (isCoreTaskMode(workMode)) return workMode;
+export function resolveBaseMode(workMode: TaskModeId): IssueWorkMode;
+export function resolveBaseMode<T extends string | null | undefined>(workMode: T): T | BaseTaskMode;
+export function resolveBaseMode(workMode: string | null | undefined): string | null | undefined {
+  if (!isPluginTaskModeId(workMode)) return workMode;
   return table().get(workMode) ?? "standard";
 }
 

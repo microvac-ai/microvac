@@ -8853,7 +8853,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
                   issueStatus={issue.status}
                   issueAssigneeAgentId={issue.assigneeAgentId}
                   assigneeAdapterOverrides={issue.assigneeAdapterOverrides}
-                  issueWorkMode={resolveBaseMode(issue.workMode)}
+                  issueWorkMode={resolveBaseMode(issue.workMode ?? "standard")}
                   executionRunId={issue.executionRunId ?? null}
                   blockedBy={issue.blockedBy ?? []}
                   liveIssueIds={liveIssueIds}

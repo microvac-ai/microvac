@@ -415,7 +415,7 @@ export class PaperclipRunnerToolAuthority {
         },
       ];
     }
-    const workMode = resolveBaseMode(this.binding.workMode);
+    const workMode = resolveBaseMode(this.binding.workMode ?? "standard");
     const definitions: Array<Record<string, unknown>> =
       CAPABILITY_SEMANTIC_TOOL_CATALOG.filter(
         (descriptor) =>

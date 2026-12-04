@@ -356,7 +356,7 @@ export async function prepareHeartbeatTaskContext(db: Db, input: HeartbeatTaskCo
       : null,
     // On other work under a responsibility this agent reports on: a short reminder to refresh its status.
     responsibilityStatusReminder: experimentalInstanceSettings.enableResponsibilities === true && issueRef && issueContext
-      && !isConversation(issueContext) && resolveBaseMode(issueRef.workMode) === "standard"
+      && !isConversation(issueContext) && resolveBaseMode(issueRef.workMode ?? "standard") === "standard"
       && issueContext.originKind !== RESPONSIBILITY_STATUS_UPDATE_ORIGIN_KIND
       ? await loadStatusRefreshReminder(db, {
         issue: {

@@ -20,11 +20,15 @@ describe("resolveBaseMode", () => {
     expect(resolveBaseMode("wayfinder.grilling")).toBe("ask");
   });
 
-  it("resolves an unknown mode (plugin removed) and an empty value to standard", () => {
+  it("resolves a plugin mode whose plugin never loaded to standard", () => {
     expect(resolveBaseMode("gone.mode")).toBe("standard");
-    expect(resolveBaseMode(null)).toBe("standard");
-    expect(resolveBaseMode(undefined)).toBe("standard");
-    expect(resolveBaseMode("")).toBe("standard");
+  });
+
+  it("returns values that are not plugin ids unchanged, so upstream checks keep their meaning", () => {
+    expect(resolveBaseMode(null)).toBeNull();
+    expect(resolveBaseMode(undefined)).toBeUndefined();
+    expect(resolveBaseMode("")).toBe("");
+    expect(resolveBaseMode("something_new")).toBe("something_new");
   });
 
   it("keeps a plugin mode's base after its plugin stops", () => {

@@ -241,7 +241,7 @@ export function buildPaperclipTaskMarkdown(input: {
         "Reuse an existing relevant pending question instead of creating another. Follow the task question guidance above for answered, historical, or dismissed requests. Continue independent work, but wait for the missing answer before dependent work; an unanswered question is not consent to your proposed default. When the answer arrives, incorporate it into this task and continue without asking for the same information again.",
       );
     }
-    if (input.routineSuggestionsEnabled && !issue.conversationAgentId && resolveBaseMode(issue.workMode) === "standard") {
+    if (input.routineSuggestionsEnabled && !issue.conversationAgentId && resolveBaseMode(issue.workMode ?? "standard") === "standard") {
       lines.push("", "Routine offer:", routineSuggestionAgentGuidance(issue.id));
     }
     if (input.responsibilityBarGuidance) {

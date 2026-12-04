@@ -25,6 +25,7 @@ describe("upstream checks on a plugin task mode", () => {
     expect(buildPaperclipTaskMarkdown({ issue: { ...issue, workMode: "gone.mode" }, routineSuggestionsEnabled: true }))
       .toContain("Routine offer:");
     expect(antigravitySwarmWorkModeAllows("gone.mode")).toBe(true);
+    expect(antigravitySwarmWorkModeAllows(null)).toBe(false);
     rememberTaskModeBase("wayfinder.grilling", "ask");
     expect(antigravitySwarmWorkModeAllows("wayfinder.grilling")).toBe(false);
   });
