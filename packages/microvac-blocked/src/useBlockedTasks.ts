@@ -1,6 +1,13 @@
 import { useMemo } from "react";
-import { blockReasons, tasks, useQuery } from "@microvac/ui";
-import { countStuckTasks, groupBlockedTasks, sortBlockedTasksChronologically, type BlockedGroup } from "./model.js";
+import { tasks, useQuery } from "@microvac/ui";
+import {
+  buildCauseCards,
+  countStuckCauses,
+  groupCauseCardsByBadge,
+  sortCauseCardsChronologically,
+  type CauseCard,
+  type CauseCardGroup,
+} from "./model.js";
 import type { BlockedTask } from "./types.js";
 
 /** The list refreshes on its own every minute and when the tab regains focus. */
@@ -12,12 +19,13 @@ export function blockedTasksQueryKey(companyId: string) {
 }
 
 export interface BlockedTasksState {
-  groups: BlockedGroup[];
-  /** The chronological view (MON-1157): same tasks, one flat list, most recently updated first. */
-  chronological: BlockedTask[];
-  /** Every task listed on the page: stuck and waiting tasks both. */
+  /** By type (MON-1195): one section per badge, most urgent first. */
+  groups: CauseCardGroup[];
+  /** The chronological view (MON-1157): same causes, one flat list, most recently updated first. */
+  chronological: CauseCard[];
+  /** Every cause listed on the page. */
   total: number;
-  /** Stuck tasks only: what the sidebar pastille counts. */
+  /** Causes genuinely needing Agent Ops (`agent_failed` badge): what the sidebar pastille counts. */
   stuckTotal: number;
   isLoading: boolean;
   error: Error | null;
@@ -26,7 +34,8 @@ export interface BlockedTasksState {
 
 /**
  * Tasks with any registered block reason, plus tasks set to `blocked`
- * without one, grouped. The page and its count both read it.
+ * without one, collapsed into one card per root cause (MON-1195). The page
+ * and its count both read it.
  */
 export function useBlockedTasks(companyId: string | null): BlockedTasksState {
   const query = useQuery({
@@ -40,13 +49,14 @@ export function useBlockedTasks(companyId: string | null): BlockedTasksState {
     refetchInterval: REFRESH_MS,
     refetchOnWindowFocus: true,
   });
-  const groups = useMemo(() => groupBlockedTasks(query.data ?? [], blockReasons.label), [query.data]);
-  const chronological = useMemo(() => sortBlockedTasksChronologically(query.data ?? []), [query.data]);
+  const cards = useMemo(() => buildCauseCards(query.data ?? []), [query.data]);
+  const groups = useMemo(() => groupCauseCardsByBadge(cards), [cards]);
+  const chronological = useMemo(() => sortCauseCardsChronologically(cards), [cards]);
   return {
     groups,
     chronological,
-    total: groups.reduce((sum, group) => sum + group.tasks.length, 0),
-    stuckTotal: countStuckTasks(groups),
+    total: cards.length,
+    stuckTotal: countStuckCauses(cards),
     isLoading: Boolean(companyId) && query.isPending,
     error: query.error instanceof Error ? query.error : query.error ? new Error(String(query.error)) : null,
     refetch: () => void query.refetch(),
@@ -55,9 +65,10 @@ export function useBlockedTasks(companyId: string | null): BlockedTasksState {
 
 /**
  * Navigation count of the Blocked page; `undefined` until loaded. Counts
- * stuck tasks only — a task merely waiting on active work is not an alarm
- * (`docs/microvac/decisions.md`); the badge disappears rather than turning
- * neutral when only waiting tasks remain (`SidebarNavItem` hides a 0 badge).
+ * causes needing Agent Ops only — a cause merely waiting on active work or
+ * on a human is not an alarm (`docs/microvac/decisions.md`); the badge
+ * disappears rather than turning neutral when none remain (`SidebarNavItem`
+ * hides a 0 badge).
  */
 export function useBlockedCount({ companyId }: { companyId: string | null }): number | undefined {
   const state = useBlockedTasks(companyId);

@@ -1,30 +1,13 @@
 import type { BlockedTask } from "./types.js";
 
-/** Group of tasks set to `blocked` with no computed block reason. */
-export const STATUS_BLOCKED_GROUP = "status_blocked";
-
 /** Tasks waiting on a human answer are on the Decisions page, not here. */
 export const DECISION_REASON = "awaiting_human_answer";
-
-export interface BlockedGroup {
-  /** Block reason id, or `STATUS_BLOCKED_GROUP`. */
-  id: string;
-  label: string;
-  tasks: BlockedTask[];
-}
-
-/** Order of the groups: the reason's priority (lower first), "Status: blocked" last. */
-function groupRank(task: BlockedTask): number {
-  return task.blockReason ? task.blockReason.priority : Number.POSITIVE_INFINITY;
-}
 
 /** A task set to `backlog` was deliberately shelved: never on the Blocked page. */
 const EXCLUDED_STATUS = "backlog";
 
-export type BlockStatus = "stuck" | "waiting";
-
 /**
- * The page's sort choice (MON-1157): grouped by reason (default), or one flat
+ * The page's sort choice (MON-1157): grouped by badge (default), or one flat
  * list by recency. Persisted per company, see `sortModeStorageKey`.
  */
 export type SortMode = "by_type" | "chronological";
@@ -56,45 +39,10 @@ export function writeSortMode(companyId: string, mode: SortMode): void {
 }
 
 /**
- * Stuck (red, Agent Ops should act) or waiting (its blockers are active work
- * already, no alarm): the Blocked page distinction (`docs/microvac/decisions.md`).
- * - `agent_failed` (own run, or `blocked_by_child` whose leaf is `agent_failed`): stuck.
- * - `blocked_by_child` whose leaf awaits a human answer: waiting.
- * - Otherwise, `blockerAttention.state === "covered"` is waiting, anything else
- *   (including no `blockerAttention` at all — blocked with no open blocker) is stuck.
- */
-export function blockStatus(task: BlockedTask): BlockStatus {
-  const reason = task.blockReason;
-  if (reason?.id === "agent_failed") return "stuck";
-  if (reason?.id === "blocked_by_child") {
-    const leaf = reason.detail?.reasonId;
-    if (leaf === "agent_failed") return "stuck";
-    if (leaf === "awaiting_human_answer") return "waiting";
-  }
-  if (task.blockerAttention) return task.blockerAttention.state === "covered" ? "waiting" : "stuck";
-  return "stuck";
-}
-
-/** What a waiting task is waiting on, in a few words ("waiting on MON-1148"). */
-export function waitingOnText(task: BlockedTask): string | null {
-  const reason = task.blockReason;
-  const where = reason?.detail?.identifier ?? reason?.detail?.title;
-  if (where) return `waiting on ${where}`;
-  const terminal = task.blockerAttention?.terminalBlocker;
-  if (terminal) return `waiting on ${terminal.identifier ?? terminal.title ?? "another task"}`;
-  return null;
-}
-
-/** Tasks genuinely stuck among `groups`: what the sidebar pastille counts. */
-export function countStuckTasks(groups: readonly BlockedGroup[]): number {
-  return groups.reduce((sum, group) => sum + group.tasks.filter((task) => blockStatus(task) === "stuck").length, 0);
-}
-
-/**
  * The tasks the Blocked page lists, deduped and filtered: a block reason
  * other than `awaiting_human_answer`, or set to `blocked` (and not shelved
- * to `backlog`). Shared by the grouped and the chronological views so they
- * never disagree on which tasks belong on the page.
+ * to `backlog`). Shared by every view so they never disagree on which tasks
+ * belong on the page.
  */
 function collectBlockedTasks(lists: readonly (readonly BlockedTask[] | undefined)[]): BlockedTask[] {
   const tasks = new Map<string, BlockedTask>();
@@ -109,49 +57,177 @@ function collectBlockedTasks(lists: readonly (readonly BlockedTask[] | undefined
   return out;
 }
 
-export function groupBlockedTasks(
-  lists: readonly (readonly BlockedTask[] | undefined)[],
-  label: (reasonId: string, fallback?: string) => string,
-): BlockedGroup[] {
-  const groups = new Map<string, BlockedGroup & { rank: number }>();
-  for (const task of collectBlockedTasks(lists)) {
-    const id = task.blockReason?.id ?? STATUS_BLOCKED_GROUP;
-    let group = groups.get(id);
-    if (!group) {
-      const name = task.blockReason ? label(task.blockReason.id, task.blockReason.label) : "Status: blocked";
-      group = { id, label: name, tasks: [], rank: groupRank(task) };
-      groups.set(id, group);
-    }
-    group.tasks.push(task);
-  }
-  return [...groups.values()]
-    .sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label))
-    .map(({ rank: _rank, ...group }) => ({
-      ...group,
-      tasks: group.tasks.sort((a, b) => {
-        const statusOrder = (blockStatus(a) === "stuck" ? 0 : 1) - (blockStatus(b) === "stuck" ? 0 : 1);
-        return statusOrder || Date.parse(a.updatedAt) - Date.parse(b.updatedAt) || a.id.localeCompare(b.id);
-      }),
-    }));
+/**
+ * Three values minimum (MON-1195): who (if anyone) has to act next on a
+ * cause. `agent_failed` is the alarm (red, Agent Ops should act); the other
+ * two are informational, no alarm.
+ */
+export type CauseBadge = "awaiting_human" | "agent_running" | "agent_failed";
+
+/** Most actionable first: a human or Agent Ops reading top-to-bottom sees the alarms first. */
+export const CAUSE_BADGE_ORDER: readonly CauseBadge[] = ["agent_failed", "awaiting_human", "agent_running"];
+
+export const CAUSE_BADGE_LABELS: Record<CauseBadge, string> = {
+  agent_failed: "Agent failed",
+  awaiting_human: "Waiting on human",
+  agent_running: "Agent working",
+};
+
+/** One link of a cause's breadcrumb; the last link may not itself be a blocked task. */
+export interface ChainLink {
+  id: string;
+  identifier: string | null;
+  title: string | null;
+}
+
+export interface CauseCard {
+  /** Stable id for the card: the root cause issue's id, or the lone task's id. */
+  id: string;
+  identifier: string | null;
+  title: string | null;
+  badge: CauseBadge;
+  /** Root first, root cause last; every link is clickable, including a non-blocked terminal. */
+  chain: ChainLink[];
+  /** The blocked tasks behind this cause, same root-first order as `chain` (minus a non-blocked terminal). */
+  tasks: BlockedTask[];
+  /** Most recent `updatedAt` among `tasks`, for recency sort. */
+  updatedAtMs: number;
+}
+
+/** The next task down the chain (the child this task is blocked on), when known. */
+function directBlockerId(task: BlockedTask): string | null {
+  return task.blockReason?.id === "blocked_by_child" ? (task.blockReason.detail?.issueId ?? null) : null;
 }
 
 /**
- * The chronological view (MON-1157): the same tasks as `groupBlockedTasks`,
- * one flat list with no groups, most recently updated (`updatedAt`) first.
- * Each card's own stuck/waiting color is what marks its type.
+ * The reason that actually explains a chain's end: a task's own reason, or
+ * (for `blocked_by_child`) the reason found on the descendant it inherited
+ * from — already computed server-side, never reclassified here.
  */
-export function sortBlockedTasksChronologically(lists: readonly (readonly BlockedTask[] | undefined)[]): BlockedTask[] {
-  return collectBlockedTasks(lists).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.id.localeCompare(b.id));
+function effectiveReasonId(task: BlockedTask): string | null {
+  if (task.blockReason?.id === "blocked_by_child") return task.blockReason.detail?.reasonId ?? null;
+  return task.blockReason?.id ?? null;
 }
 
-/** What the task waits on, in a few words: "blocked by MON-965", the reason's text, ... */
-export function blockedDetail(task: BlockedTask): string | null {
-  const detail = task.blockReason?.detail;
-  const where = detail?.identifier ?? detail?.title;
-  if (where) return `blocked by ${where}`;
-  if (detail?.text) return detail.text;
-  const blockers = (task.blockedBy ?? []).map((blocker) => blocker.identifier ?? blocker.title);
-  return blockers.length > 0 ? `blocked by ${blockers.join(", ")}` : null;
+/**
+ * The cause's badge (MON-1195), derived from the deepest task's own
+ * `blockReason.id` (or its inherited leaf reason) and, failing that, from
+ * `blockerAttention.state` — no new classification, same signals `blockStatus`
+ * used before, split into three values instead of two.
+ */
+function causeBadgeFor(orderedTasks: readonly BlockedTask[]): CauseBadge {
+  const last = orderedTasks[orderedTasks.length - 1];
+  const leaf = last ? effectiveReasonId(last) : null;
+  if (leaf === "agent_failed") return "agent_failed";
+  if (leaf === DECISION_REASON) return "awaiting_human";
+  const attention = orderedTasks.map((task) => task.blockerAttention).find((value) => value);
+  if (attention?.state === "covered") return "agent_running";
+  return "agent_failed";
+}
+
+/** The root cause a task's chain ends at: the sampled terminal blocker, else the task itself. */
+function causeKeyFor(task: BlockedTask): string {
+  return task.blockerAttention?.terminalBlocker?.id ?? task.id;
+}
+
+/**
+ * Orders a cause's tasks root first, following each task's direct blocker to
+ * the next (`directBlockerId`). Defensive against cycles or a missing link:
+ * every task is kept, orphans are appended at the end rather than dropped.
+ */
+function orderChain(tasks: readonly BlockedTask[]): BlockedTask[] {
+  const byId = new Map(tasks.map((task) => [task.id, task] as const));
+  const pointedTo = new Set(
+    tasks.map((task) => directBlockerId(task)).filter((id): id is string => id !== null && byId.has(id)),
+  );
+  const root = tasks.find((task) => !pointedTo.has(task.id)) ?? tasks[0];
+  const ordered: BlockedTask[] = [];
+  const visited = new Set<string>();
+  let current: BlockedTask | undefined = root;
+  while (current && !visited.has(current.id)) {
+    ordered.push(current);
+    visited.add(current.id);
+    const nextId = directBlockerId(current);
+    current = nextId ? byId.get(nextId) : undefined;
+  }
+  for (const task of tasks) if (!visited.has(task.id)) ordered.push(task);
+  return ordered;
+}
+
+/**
+ * One card per root cause (MON-1195): a chain of N blocked tickets leading to
+ * the same cause collapses into a single `CauseCard`, titled by the ticket at
+ * the end of the chain (even when it is not itself blocked), with its badge,
+ * and the full breadcrumb. A blocked task outside any chain keeps its own
+ * card (a chain of one).
+ */
+export function buildCauseCards(lists: readonly (readonly BlockedTask[] | undefined)[]): CauseCard[] {
+  const byCause = new Map<string, BlockedTask[]>();
+  for (const task of collectBlockedTasks(lists)) {
+    const key = causeKeyFor(task);
+    const members = byCause.get(key) ?? [];
+    members.push(task);
+    byCause.set(key, members);
+  }
+
+  const cards: CauseCard[] = [];
+  for (const [causeKey, members] of byCause) {
+    const ordered = orderChain(members);
+    const chain: ChainLink[] = ordered.map((task) => ({ id: task.id, identifier: task.identifier, title: task.title }));
+    const lastOrdered = ordered[ordered.length - 1]!;
+    const terminal = lastOrdered.blockerAttention?.terminalBlocker;
+    if (terminal && terminal.id !== lastOrdered.id) {
+      chain.push({ id: terminal.id, identifier: terminal.identifier ?? null, title: terminal.title ?? null });
+    }
+    const tip = chain[chain.length - 1]!;
+    cards.push({
+      id: causeKey,
+      identifier: tip.identifier,
+      title: tip.title,
+      badge: causeBadgeFor(ordered),
+      chain,
+      tasks: ordered,
+      updatedAtMs: Math.max(...ordered.map((task) => Date.parse(task.updatedAt || "") || 0)),
+    });
+  }
+  return cards;
+}
+
+/** Causes genuinely needing Agent Ops: what the sidebar pastille counts. */
+export function countStuckCauses(cards: readonly CauseCard[]): number {
+  return cards.filter((card) => card.badge === "agent_failed").length;
+}
+
+function compareCauseCardsByRecency(a: CauseCard, b: CauseCard): number {
+  return b.updatedAtMs - a.updatedAtMs || a.id.localeCompare(b.id);
+}
+
+export interface CauseCardGroup {
+  badge: CauseBadge;
+  label: string;
+  cards: CauseCard[];
+}
+
+/** By type (default, MON-1157 now reinterpreted for cards): one section per badge, most urgent first. */
+export function groupCauseCardsByBadge(cards: readonly CauseCard[]): CauseCardGroup[] {
+  const buckets = new Map<CauseBadge, CauseCard[]>();
+  for (const card of cards) {
+    const list = buckets.get(card.badge) ?? [];
+    list.push(card);
+    buckets.set(card.badge, list);
+  }
+  const groups: CauseCardGroup[] = [];
+  for (const badge of CAUSE_BADGE_ORDER) {
+    const list = buckets.get(badge);
+    if (!list || list.length === 0) continue;
+    groups.push({ badge, label: CAUSE_BADGE_LABELS[badge], cards: [...list].sort(compareCauseCardsByRecency) });
+  }
+  return groups;
+}
+
+/** Chronological (MON-1157): the same causes, one flat list, most recently updated first. */
+export function sortCauseCardsChronologically(cards: readonly CauseCard[]): CauseCard[] {
+  return [...cards].sort(compareCauseCardsByRecency);
 }
 
 /** The subtask "Report to agent" creates for `task`. */

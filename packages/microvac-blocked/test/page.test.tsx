@@ -25,7 +25,9 @@ function task(id: string, extra: Partial<BlockedTask> = {}): BlockedTask {
 }
 
 const FAILED = { id: "agent_failed", label: "Agent failed", priority: 20 };
-const CHILD = { id: "blocked_by_child", label: "Blocked by a subtask", priority: 30, detail: { identifier: "MON-965" } };
+function CHILD(nextId: string, reasonId?: string) {
+  return { id: "blocked_by_child", label: "Blocked by a subtask", priority: 30, detail: { issueId: nextId, identifier: `MON-${nextId}`, reasonId } };
+}
 
 async function flush() {
   for (let i = 0; i < 4; i += 1) await act(async () => await Promise.resolve());
@@ -38,8 +40,8 @@ async function render(target?: ReportTarget) {
   await flush();
 }
 
-function row(id: string) {
-  return container.querySelector<HTMLElement>(`[data-blocked-task="${id}"]`)!;
+function cause(id: string) {
+  return container.querySelector<HTMLElement>(`[data-blocked-cause="${id}"]`)!;
 }
 
 function button(scope: HTMLElement, text: string) {
@@ -66,17 +68,50 @@ afterEach(() => {
 });
 
 describe("Blocked page", () => {
-  it("lists blocked tasks by reason, with their detail and a link to the issue", async () => {
-    fake.tasks = [task("1", { blockReason: CHILD }), task("2", { blockReason: FAILED }), task("3", { status: "blocked" })];
+  it("collapses a chain into one card, titled by the end of the chain, with a clickable breadcrumb", async () => {
+    const attention = { state: "needs_attention" as const, terminalBlocker: { id: "1192", identifier: "MON-1192", title: "Relaunch ArgoCD sync" } };
+    fake.tasks = [
+      task("970", { blockReason: CHILD("1164", "awaiting_human_answer"), blockerAttention: attention }),
+      task("1164", { blockReason: CHILD("1169", "awaiting_human_answer"), blockerAttention: attention }),
+      task("1169", { blockReason: CHILD("1170", "awaiting_human_answer"), blockerAttention: attention }),
+      task("1170", { blockReason: CHILD("1192", "awaiting_human_answer"), blockerAttention: attention }),
+    ];
     await render();
-    const groups = [...container.querySelectorAll<HTMLElement>("[data-blocked-group]")];
-    expect(groups.map((group) => group.dataset.blockedGroup)).toEqual(["agent_failed", "blocked_by_child", "status_blocked"]);
-    expect(groups[2]!.querySelector("h2")!.textContent).toContain("Status: blocked");
-    expect(row("1").textContent).toContain("blocked by MON-965");
-    expect(row("1").querySelector("a")!.getAttribute("href")).toBe("/issues/MON-1");
-    expect(container.querySelector("[data-testid=blocked-total]")!.textContent).toBe("3 stuck, 3 tasks total");
-    expect(fake.calls).toContainEqual(["list", "c1", { blockReason: "*", includeBlockedBy: true }]);
-    expect(fake.calls).toContainEqual(["list", "c1", { status: "blocked", includeBlockedBy: true }]);
+    const cards = [...container.querySelectorAll<HTMLElement>("[data-blocked-cause]")];
+    expect(cards).toHaveLength(1);
+    const card = cards[0]!;
+    expect(card.dataset.blockedCause).toBe("1192");
+    expect(card.textContent).toContain("Relaunch ArgoCD sync");
+    expect(card.querySelector("a")!.getAttribute("href")).toBe("/issues/MON-1192");
+    const chain = [...card.querySelectorAll<HTMLAnchorElement>("[data-testid=blocked-cause-chain] a")].map((a) => a.textContent);
+    expect(chain).toEqual(["MON-970", "MON-1164", "MON-1169", "MON-1170", "MON-1192"]);
+    expect(container.querySelector("[data-testid=blocked-total]")!.textContent).toBe("0 stuck, 1 cause total");
+  });
+
+  it("gives an out-of-chain blocked task its own card, with the same badge and tint", async () => {
+    fake.tasks = [task("1", { blockReason: FAILED }), task("2", { status: "blocked" })];
+    await render();
+    const cards = [...container.querySelectorAll<HTMLElement>("[data-blocked-cause]")];
+    expect(cards.map((c) => c.dataset.blockedCause).sort()).toEqual(["1", "2"]);
+    for (const card of cards) {
+      expect(card.dataset.causeBadge).toBe("agent_failed");
+      expect(card.className).toContain("border-l-destructive");
+    }
+    expect(container.querySelector("[data-testid=blocked-total]")!.textContent).toBe("2 stuck, 2 causes total");
+  });
+
+  it("badges and tints awaiting_human and agent_running distinctly from agent_failed", async () => {
+    fake.tasks = [
+      task("human", { blockReason: CHILD("x", "awaiting_human_answer") }),
+      task("running", { blockReason: { id: "waiting_on_ci", label: "Waiting on CI", priority: 50 }, blockerAttention: { state: "covered" } }),
+    ];
+    await render();
+    expect(cause("human").dataset.causeBadge).toBe("awaiting_human");
+    expect(cause("human").textContent).toContain("Waiting on human");
+    expect(cause("human").className).toContain("border-l-amber-500");
+    expect(cause("running").dataset.causeBadge).toBe("agent_running");
+    expect(cause("running").textContent).toContain("Agent working");
+    expect(cause("running").className).toContain("border-l-blue-500");
   });
 
   it("says when nothing is blocked", async () => {
@@ -84,31 +119,31 @@ describe("Blocked page", () => {
     expect(container.textContent).toContain("Nothing is blocked.");
   });
 
-  it("retries the run, and says why nothing started", async () => {
+  it("retries the run on the deepest task of the chain, and says why nothing started", async () => {
     fake.tasks = [task("2", { blockReason: FAILED })];
     await render();
-    await click(button(row("2"), "Retry run"));
+    await click(button(cause("2"), "Retry run"));
     expect(fake.calls).toContainEqual(["retry", "2"]);
     expect(fake.toasts.at(-1)).toMatchObject({ title: "Run restarted" });
 
     fake.retryOutcome = { started: false, message: "The agent is paused." };
-    await click(button(row("2"), "Retry run"));
+    await click(button(cause("2"), "Retry run"));
     expect(fake.toasts.at(-1)).toMatchObject({ title: "Nothing started", body: "The agent is paused." });
   });
 
   it("unblocks a task by moving it to To do, and it leaves the page", async () => {
     fake.tasks = [task("3", { status: "blocked" })];
     await render();
-    await click(button(row("3"), "Unblock"));
+    await click(button(cause("3"), "Unblock"));
     expect(fake.calls).toContainEqual(["update", "3", { status: "todo" }]);
-    expect(row("3")).toBeNull();
+    expect(cause("3")).toBeNull();
     expect(container.textContent).toContain("Nothing is blocked.");
   });
 
   it("reassigns through the assignee picker", async () => {
     fake.tasks = [task("2", { blockReason: FAILED })];
     await render();
-    const select = row("2").querySelector<HTMLSelectElement>("[data-testid=assignee]")!;
+    const select = cause("2").querySelector<HTMLSelectElement>("[data-testid=assignee]")!;
     await act(async () => {
       select.value = "agent-2";
       select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -121,20 +156,20 @@ describe("Blocked page", () => {
   it("hides Report to agent while no agent is set", async () => {
     fake.tasks = [task("2", { blockReason: FAILED })];
     await render({ get: () => "  " });
-    expect(button(row("2"), "Report to agent")).toBeUndefined();
+    expect(button(cause("2"), "Report to agent")).toBeUndefined();
   });
 
   it("reports to the configured agent with a subtask, and follows a config change", async () => {
     let agent = "";
     const listeners = new Set<() => void>();
     const target: ReportTarget = { get: () => agent, subscribe: (listener) => (listeners.add(listener), () => void listeners.delete(listener)) };
-    fake.tasks = [task("1", { blockReason: CHILD })];
+    fake.tasks = [task("1", { blockReason: CHILD("965") })];
     await render(target);
-    expect(button(row("1"), "Report to agent")).toBeUndefined();
+    expect(button(cause("1"), "Report to agent")).toBeUndefined();
 
     agent = "agent-9";
     await act(async () => listeners.forEach((listener) => listener()));
-    await click(button(row("1"), "Report to agent"));
+    await click(button(cause("1"), "Report to agent"));
     const create = fake.calls.find((call) => call[0] === "create")!;
     expect(create[1]).toBe("c1");
     expect(create[2]).toMatchObject({ parentId: "1", assigneeAgentId: "agent-9", status: "todo", title: "Unblock MON-1: Task 1" });
@@ -146,7 +181,7 @@ describe("Blocked page", () => {
     fake.tasks = [task("2", { blockReason: FAILED })];
     await render({ get: () => "" });
     expect(fake.calls).toContainEqual(["get", "/microvac/daneel/companies/c1"]);
-    await click(button(row("2"), "Report to agent"));
+    await click(button(cause("2"), "Report to agent"));
     const create = fake.calls.find((call) => call[0] === "create")!;
     expect(create[2]).toMatchObject({ parentId: "2", assigneeAgentId: "daneel-1" });
   });
@@ -156,7 +191,7 @@ describe("Blocked page", () => {
     fake.tasks = [task("2", { blockReason: FAILED })];
     await render({ get: () => "agent-9" });
     expect(fake.calls.some((call) => call[0] === "get")).toBe(false);
-    await click(button(row("2"), "Report to agent"));
+    await click(button(cause("2"), "Report to agent"));
     expect(fake.calls.find((call) => call[0] === "create")![2]).toMatchObject({ assigneeAgentId: "agent-9" });
   });
 
@@ -164,39 +199,18 @@ describe("Blocked page", () => {
     fake.tasks = [task("3", { status: "blocked" })];
     await render();
     fake.failNext = "update";
-    await click(button(row("3"), "Unblock"));
+    await click(button(cause("3"), "Unblock"));
     expect(fake.toasts.at(-1)).toMatchObject({ title: "Unblock failed", body: "update refused", tone: "error" });
-    expect(row("3")).not.toBeNull();
-    expect(button(row("3"), "Unblock")!.disabled).toBe(false);
-  });
-
-  it("marks a task waiting on active work blue, not red, and says what it waits on", async () => {
-    fake.tasks = [
-      task("1", { blockReason: CHILD, blockerAttention: { state: "stalled" } }),
-      task("2", { blockReason: FAILED, blockerAttention: { state: "covered" } }),
-    ];
-    await render();
-    expect(row("1").dataset.blockStatus).toBe("stuck");
-    expect(row("1").textContent).toContain("Stuck");
-    // FAILED is the task's own agent_failed, so it stays stuck regardless of blockerAttention.
-    expect(row("2").dataset.blockStatus).toBe("stuck");
-    act(() => root!.unmount());
-
-    fake.reset();
-    fake.tasks = [task("3", { blockReason: CHILD, blockerAttention: { state: "covered" } })];
-    await render();
-    expect(row("3").dataset.blockStatus).toBe("waiting");
-    expect(row("3").textContent).toContain("Waiting");
-    expect(row("3").textContent).toContain("waiting on MON-965");
-    expect(container.querySelector("[data-testid=blocked-total]")!.textContent).toBe("0 stuck, 1 task total");
+    expect(cause("3")).not.toBeNull();
+    expect(button(cause("3"), "Unblock")!.disabled).toBe(false);
   });
 
   it("excludes a task deliberately moved to backlog, even with a stale block reason", async () => {
     fake.tasks = [task("1", { blockReason: FAILED }), task("2", { status: "backlog", blockReason: FAILED })];
     await render();
-    expect(row("1")).not.toBeNull();
-    expect(row("2")).toBeNull();
-    expect(container.querySelector("[data-testid=blocked-total]")!.textContent).toBe("1 stuck, 1 task total");
+    expect(cause("1")).not.toBeNull();
+    expect(cause("2")).toBeNull();
+    expect(container.querySelector("[data-testid=blocked-total]")!.textContent).toBe("1 stuck, 1 cause total");
   });
 
   describe("sort mode", () => {
@@ -204,7 +218,7 @@ describe("Blocked page", () => {
       return button(container.querySelector<HTMLElement>("[data-testid=blocked-sort-mode]")!, label)!;
     }
 
-    it("defaults to By type: grouped, stuck tasks ahead of waiting ones", async () => {
+    it("defaults to By type: grouped by badge, agent_failed ahead of the rest", async () => {
       fake.tasks = [task("1", { blockReason: FAILED })];
       await render();
       expect(container.querySelector("[data-blocked-group]")).not.toBeNull();
@@ -222,7 +236,7 @@ describe("Blocked page", () => {
       await click(sortButton("Chronological"));
       expect(container.querySelector("[data-blocked-group]")).toBeNull();
       const list = container.querySelector("[data-testid=blocked-chronological-list]")!;
-      expect([...list.querySelectorAll("[data-blocked-task]")].map((el) => el.getAttribute("data-blocked-task"))).toEqual(["new", "old"]);
+      expect([...list.querySelectorAll("[data-blocked-cause]")].map((el) => el.getAttribute("data-blocked-cause"))).toEqual(["new", "old"]);
       expect(sortButton("Chronological").getAttribute("aria-pressed")).toBe("true");
     });
 
