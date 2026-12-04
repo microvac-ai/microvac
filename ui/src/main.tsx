@@ -9,6 +9,7 @@ import { App } from "./App";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { SentryGate } from "./components/SentryGate";
 import { ProductAnalyticsGate } from "./components/ProductAnalyticsGate";
+import { LocaleGate } from "./components/LocaleGate";
 import { CompanyProvider, useCompany } from "./context/CompanyContext";
 import { LinkPreviewProvider } from "./context/LinkPreviewContext";
 import { LiveUpdatesProvider } from "./context/LiveUpdatesProvider";
@@ -137,6 +138,7 @@ getOrCreatePaperclipReactRoot(window, rootElement).render(
       <QueryClientProvider client={queryClient}>
         <SentryGate />
         <ProductAnalyticsGate />
+        <LocaleGate />
         <ThemeProvider>
           <BrowserRouter>
             <CompanyProvider>

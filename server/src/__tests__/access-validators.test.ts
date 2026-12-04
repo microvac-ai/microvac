@@ -30,4 +30,23 @@ describe("access validators", () => {
 
     expect(result.grants).toEqual([]);
   });
+
+  it("accepts a supported locale or null, omitted locale leaves it untouched", () => {
+    expect(updateCurrentUserProfileSchema.safeParse({
+      name: "Ada Lovelace",
+      locale: "fr",
+    }).success).toBe(true);
+    expect(updateCurrentUserProfileSchema.safeParse({
+      name: "Ada Lovelace",
+      locale: null,
+    }).success).toBe(true);
+    expect(updateCurrentUserProfileSchema.parse({ name: "Ada Lovelace" }).locale).toBeUndefined();
+  });
+
+  it("rejects a locale outside the supported UI set", () => {
+    expect(updateCurrentUserProfileSchema.safeParse({
+      name: "Ada Lovelace",
+      locale: "de",
+    }).success).toBe(false);
+  });
 });

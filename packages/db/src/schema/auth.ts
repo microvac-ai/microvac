@@ -6,6 +6,10 @@ export const authUsers = pgTable("user", {
   email: text("email").notNull(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  // UI language (BCP-47-ish locale code, e.g. "en", "fr"). Null means no
+  // explicit choice: the browser's language decides (ui/src/i18n). Set from
+  // Settings > Profile; follows the user across devices. See ADR 0020.
+  locale: text("locale"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
 });

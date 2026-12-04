@@ -1,3 +1,12 @@
+/**
+ * UI locales a user can explicitly pick in Settings > Profile (ADR 0020).
+ * `ui/src/i18n/locales` ships more locale files than this, but only these
+ * are complete and offered as a choice; `null` leaves the browser language
+ * in charge (see `ui/src/i18n`).
+ */
+export const SUPPORTED_UI_LOCALES = ["en", "fr"] as const;
+export type SupportedUiLocale = (typeof SUPPORTED_UI_LOCALES)[number];
+
 export const COMPANY_STATUSES = ["active", "paused", "archived"] as const;
 /**
  * IDs per `/issues/summaries` request. Large enough that a typical recent-task
