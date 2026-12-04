@@ -91,11 +91,18 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Count release tags
+        id: tags
+        run: echo "before=$(git tag -l 'microvac-v*' | wc -l)" >> "$GITHUB_OUTPUT"
       - name: Semantic release (rc = prerelease, main = stable)
         run: >-
           npx -y -p semantic-release@24 -p @semantic-release/changelog@6 -p @semantic-release/git@10
           -p @semantic-release/exec@6 semantic-release
         env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}", NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}"}
+      # semantic-release exits 0 without publishing when the branch moved during the
+      # run: fail when releasable commits are left unreleased on an unchanged branch.
+      - name: Check the release outcome
+        run: node scripts/microvac/release-outcome.mjs "${{ github.ref_name }}" "${{ steps.tags.outputs.before }}"
   back-merge:
     # After a stable release, merge main back into rc (merge commit) so the stable tag is
     # reachable from rc: otherwise rc keeps releasing X.Y.Z-rc.N below the stable and Beta
