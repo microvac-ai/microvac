@@ -1,3 +1,10 @@
+# [0.1.0-rc.35](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.34...microvac-v0.1.0-rc.35) (2026-12-04)
+
+
+### Bug Fixes
+
+* **microvac:** read the settings slot owner props where the renderer puts them ([6bf48f8](https://github.com/microvac-ai/microvac/commit/6bf48f8605f6b16e44b05ceff93389ea8d85aa9d))
+
 # [0.1.0-rc.34](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.33...microvac-v0.1.0-rc.34) (2026-12-04)
 
 
