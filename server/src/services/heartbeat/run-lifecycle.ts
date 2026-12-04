@@ -219,6 +219,7 @@ import type { companySkillService } from "../company-skills.js";
 import type { budgetService, BudgetServiceHooks } from "../budgets.js";
 import type { issueTreeControlService } from "../issue-tree-control.js";
 import { presentStorageFailureMessage } from "../../storage/storage-unavailable.js";
+import { notifyTaskModeRunEnd } from "../../microvac/task-modes/hooks.js";
 
 type HeartbeatRun = typeof heartbeatRuns.$inferSelect;
 
@@ -1542,6 +1543,7 @@ export function createHeartbeatLifecycle(db: Db, dependencies: HeartbeatLifecycl
               ? "agent.run.cancelled"
               : null;
     if (!eventType) return;
+    void notifyTaskModeRunEnd(db, run);
     publishPluginDomainEvent({
       eventId: randomUUID(),
       eventType,

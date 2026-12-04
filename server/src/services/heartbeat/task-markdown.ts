@@ -7,6 +7,7 @@ import type { ConversationConfirmationContext } from "../conversation-confirmati
 import { TASK_QUESTION_GUIDANCE } from "../issue-question-context.js";
 import { routineSuggestionAgentGuidance } from "@paperclipai/shared";
 import { ONBOARDING_CAPABILITIES_DIRECTIVE, ONBOARDING_CHAT_DIRECTIVE, ONBOARDING_CHAT_GREETING_DIRECTIVE } from "../onboarding-chat-prompt.js";
+import { taskModePromptSection } from "../../microvac/task-modes/hooks.js";
 
 export const NATIVE_PLAN_REVIEW_DIRECTIVE =
   "Paperclip asks the user to approve the plan once it is saved as this task's Plan document (key \"plan\"), so do not open your own approval or confirmation card for it.";
@@ -232,6 +233,7 @@ export function buildPaperclipTaskMarkdown(input: {
   };
   if (issue) {
     lines.push("", "Task question guidance:", TASK_QUESTION_GUIDANCE);
+    const modeSection = taskModePromptSection(issue);
     if (input.nativeRunner && !issue.conversationAgentId) {
       lines.push(
         "",
@@ -308,6 +310,9 @@ export function buildPaperclipTaskMarkdown(input: {
           "The user has approved the plan for handoff. Perform that handoff now: select or create a suitable project, then create the ordinary assigned execution tasks with the relevant approved plan in initialPlan before execution starts. Do not stop at acknowledging approval or ask for another confirmation. Keep the original plan here, link the created tasks, and leave this conversation available for discussion. Do not implement here or create subtasks of this conversation.",
         );
       }
+    } else if (modeSection) {
+      // A plugin mode's directive (ADR 0018) in place of its base mode's.
+      lines.push(`- Work mode: ${quoteTaskScalar(issue.workMode ?? "standard")}`, "", ...modeSection);
     } else if (resolveBaseMode(issue.workMode) === "ask") {
       lines.push(
         `- Work mode: ${quoteTaskScalar("ask")}`,
