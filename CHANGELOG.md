@@ -1,3 +1,14 @@
+# [0.1.0-rc.40](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.39...microvac-v0.1.0-rc.40) (2026-12-04)
+
+
+### Features
+
+* **decisions:** harmoniser le design des cartes Décisions avec les cartes de questions ([#87](https://github.com/microvac-ai/microvac/issues/87)) ([da7ef4d](https://github.com/microvac-ai/microvac/commit/da7ef4dd86ef4ffc07a8b38d8125aea2315e4e5b))
+* **server:** attach a task mode's skill to every run of the task (MON-1206) ([f98abab](https://github.com/microvac-ai/microvac/commit/f98ababe801b3172e3512ee3e2c7adcad365dc72))
+* **server:** list the task modes a company can use (MON-1206) ([192c1d6](https://github.com/microvac-ai/microvac/commit/192c1d61f68f0cf38c2e91bd40486f9cef26f58e))
+* **server:** task mode hooks for prompt, run liveness, plan review and run end (MON-1206) ([3ba3f6d](https://github.com/microvac-ai/microvac/commit/3ba3f6de0ab0e0967b32b205e1192f81ac0831bb))
+* **ui:** plugin task mode picker in the new-task dialog and mode badges (MON-1206) ([1c0f137](https://github.com/microvac-ai/microvac/commit/1c0f137cc2ecadd81580f39cd9f0ce10f53790db))
+
 # [0.1.0-rc.39](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.38...microvac-v0.1.0-rc.39) (2026-12-04)
 
 
