@@ -1,3 +1,31 @@
+# [0.2.0-rc.1](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.1...microvac-v0.2.0-rc.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **microvac:** resolveBaseMode leaves non-plugin values unchanged so upstream checks keep their meaning (MON-1206) ([8e53407](https://github.com/microvac-ai/microvac/commit/8e534073a4992eec555996dec72a4ccdbf38f34e))
+* **sidebar:** point share feedback link to GitHub issues (MON-1196) ([#79](https://github.com/microvac-ai/microvac/issues/79)) ([3d0f657](https://github.com/microvac-ai/microvac/commit/3d0f6576cc13d2b32136b16ea683ef7ffeb256e0))
+* **ui:** give kernel slot occupants the page contexts around their outlet ([48dda69](https://github.com/microvac-ai/microvac/commit/48dda69405c1476eccd96697882c8a221813bd36))
+* **ui:** render images in answered question-card responses ([#84](https://github.com/microvac-ai/microvac/issues/84)) ([f5418c9](https://github.com/microvac-ai/microvac/commit/f5418c9b09a24d1ddffa9e09de7aa9e98e3cb8fc)), closes [#79](https://github.com/microvac-ai/microvac/issues/79) [#80](https://github.com/microvac-ai/microvac/issues/80) [#82](https://github.com/microvac-ai/microvac/issues/82)
+
+
+### Features
+
+* **decisions:** harmoniser le design des cartes Décisions avec les cartes de questions ([#87](https://github.com/microvac-ai/microvac/issues/87)) ([da7ef4d](https://github.com/microvac-ai/microvac/commit/da7ef4dd86ef4ffc07a8b38d8125aea2315e4e5b))
+* **microvac:** bundled Wayfinder plugin with task modes and child assignment, off by default (MON-1206) ([c12cd69](https://github.com/microvac-ai/microvac/commit/c12cd695662b26fc5d2c211d18ea32951191a737))
+* **microvac:** group the Blocked page by root cause (MON-1195) ([#80](https://github.com/microvac-ai/microvac/issues/80)) ([c3051c2](https://github.com/microvac-ai/microvac/commit/c3051c250d652fe4742279defc66db68b064d8ae))
+* **microvac:** Wayfinder Map tab, client face of the plugin (MON-1206) ([fbbb1bb](https://github.com/microvac-ai/microvac/commit/fbbb1bbaa1a135e7de31bbbd5f20b93f28b46ab5))
+* **server:** attach a task mode's skill to every run of the task (MON-1206) ([f98abab](https://github.com/microvac-ai/microvac/commit/f98ababe801b3172e3512ee3e2c7adcad365dc72))
+* **server:** list the task modes a company can use (MON-1206) ([192c1d6](https://github.com/microvac-ai/microvac/commit/192c1d61f68f0cf38c2e91bd40486f9cef26f58e))
+* **server:** resolve plugin task modes to their base at ~25 upstream call sites (MON-1206) ([d0785db](https://github.com/microvac-ai/microvac/commit/d0785db1a8f8be4de26a9274e7a7d6eb52e01f3b))
+* **server:** task mode hooks for prompt, run liveness, plan review and run end (MON-1206) ([3ba3f6d](https://github.com/microvac-ai/microvac/commit/3ba3f6de0ab0e0967b32b205e1192f81ac0831bb))
+* **server:** task mode registry, base-mode resolution in upstream checks, 422 on unavailable modes (MON-1206) ([fbe5c1f](https://github.com/microvac-ai/microvac/commit/fbe5c1f0750cb8a78a681f83c7e4aef0347f41da))
+* **shared:** task mode ids, base-mode resolver and open workMode validation (MON-1206) ([dc46ac8](https://github.com/microvac-ai/microvac/commit/dc46ac82a61b1bd4bbac084c9033071cc8976bee))
+* **sidebar:** hide menu entries and drag-reorder in place (MON-1197) ([#82](https://github.com/microvac-ai/microvac/issues/82)) ([1c3aed9](https://github.com/microvac-ai/microvac/commit/1c3aed92a7ad564572a8f6d088a561e8343ce41f))
+* **ui:** offer the task mode tab in the task side panel (MON-1206) ([628210b](https://github.com/microvac-ai/microvac/commit/628210b6668ce649f5864a27dd9e27b0edd05fe5))
+* **ui:** plugin task mode picker in the new-task dialog and mode badges (MON-1206) ([1c0f137](https://github.com/microvac-ai/microvac/commit/1c0f137cc2ecadd81580f39cd9f0ce10f53790db))
+* **ui:** task mode tab hook point on the task page (MON-1206) ([0662705](https://github.com/microvac-ai/microvac/commit/06627059609d5bca33fcb77a47faf9bfd006fc33))
+
 ## [0.1.1](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0...microvac-v0.1.1) (2026-12-04)
 
 
