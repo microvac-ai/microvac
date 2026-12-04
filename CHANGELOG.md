@@ -1,3 +1,16 @@
+# [0.1.0-rc.33](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.32...microvac-v0.1.0-rc.33) (2026-12-04)
+
+
+### Bug Fixes
+
+* **microvac:** rebuild the task routing client bundle ([3dd7b0e](https://github.com/microvac-ai/microvac/commit/3dd7b0e6d529060976e2cbf719060c41942e52d0)), closes [#64](https://github.com/microvac-ai/microvac/issues/64)
+* **microvac:** rebuild the task routing client bundle with its slot id ([4dd01f0](https://github.com/microvac-ai/microvac/commit/4dd01f05f24b3d58dd6580df969ac5081370aa51))
+
+
+### Features
+
+* **server:** native PR CI watch frees the run slot (MON-1168) ([608f927](https://github.com/microvac-ai/microvac/commit/608f927a27f795bf4c617bf6bd4cf4740e68c076))
+
 # [0.1.0-rc.32](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.31...microvac-v0.1.0-rc.32) (2026-12-04)
 
 
