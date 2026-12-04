@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, ne } from "drizzle-orm";
+import { and, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import {
   agents,
@@ -227,13 +227,14 @@ export function secretRequestService(db: Db) {
     },
 
     /** Closes pending requests older than the proposal expiry; returns the closed cards. */
-    async expireDue(now = new Date()) {
+    async expireDue(now = new Date(), companyId?: string) {
       const cutoff = new Date(now.getTime() - SECRET_REQUEST_EXPIRY_MS);
       const due = await db.select({ id: issueThreadInteractions.id, issueId: issueThreadInteractions.issueId, companyId: issueThreadInteractions.companyId })
         .from(issueThreadInteractions).where(and(
           eq(issueThreadInteractions.kind, "request_secret"),
           eq(issueThreadInteractions.status, "pending"),
           lt(issueThreadInteractions.createdAt, cutoff),
+          ...(companyId ? [eq(issueThreadInteractions.companyId, companyId)] : []),
         )).limit(200);
       const closed: SecretRequestInteraction[] = [];
       for (const card of due) {
@@ -244,6 +245,19 @@ export function secretRequestService(db: Db) {
         }
       }
       return closed;
+    },
+
+    /** Earliest expiry of the pending requests, per company. */
+    async expiryDeadlines(companyId?: string) {
+      const rows = await db.select({
+        companyId: issueThreadInteractions.companyId,
+        at: sql<string | Date>`min(${issueThreadInteractions.createdAt})`,
+      }).from(issueThreadInteractions).where(and(
+        eq(issueThreadInteractions.kind, "request_secret"),
+        eq(issueThreadInteractions.status, "pending"),
+        ...(companyId ? [eq(issueThreadInteractions.companyId, companyId)] : []),
+      )).groupBy(issueThreadInteractions.companyId);
+      return rows.map((row) => ({ companyId: row.companyId, dueAt: new Date(row.at).getTime() + SECRET_REQUEST_EXPIRY_MS }));
     },
 
     /** Scope of every company secret: Microvac's when it manages it, else the current agent bindings. */

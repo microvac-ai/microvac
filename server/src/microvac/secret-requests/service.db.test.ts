@@ -186,6 +186,9 @@ describeEmbeddedPostgres("secret requests (ADR 0019)", () => {
     expect(refused).toMatchObject({ status: "rejected", result: { outcome: "refused", reason: "Not now", secretId: null } });
 
     const pending = await request(issue, requester);
+    const [deadline] = await svc.expiryDeadlines(issue.companyId);
+    expect(deadline.companyId).toBe(issue.companyId);
+    expect(Math.abs(deadline.dueAt - (Date.now() + SECRET_REQUEST_EXPIRY_MS))).toBeLessThan(60_000);
     expect(await svc.expireDue(new Date(Date.now() + SECRET_REQUEST_EXPIRY_MS - 60_000))).toEqual([]);
     const expired = await svc.expireDue(new Date(Date.now() + SECRET_REQUEST_EXPIRY_MS + 60_000));
     expect(expired.map((row) => [row.id, row.status, row.result?.outcome])).toEqual([[pending.id, "expired", "expired"]]);

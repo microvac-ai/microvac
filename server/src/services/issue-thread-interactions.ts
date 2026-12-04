@@ -5351,6 +5351,8 @@ export function issueThreadInteractionService(
             await notifyNativeStatusReassessment(tx, { companyId: issue.companyId, issueId: issue.id });
           }
           if (data.kind === "request_confirmation") await notifyMergeConfirmationWork(tx, { companyId: issue.companyId, issueId: issue.id });
+          // Microvac (ADR 0019): wake the expiry queue for the new deadline.
+          if (data.kind === "request_secret") await notifyDeliveryWork(tx, DELIVERY_QUEUES.microvacSecretRequestExpiry, issue.companyId);
           const [row] = await tx
             .insert(issueThreadInteractions)
             .values({
