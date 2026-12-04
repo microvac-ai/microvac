@@ -217,6 +217,7 @@ import { resolveMicrovacConfigPath } from "./microvac/kernel/config-path.js";
 import type { LegacyServerDeps } from "./microvac/kernel/legacy-paperclip.js";
 import { startMicrovacServer } from "./microvac/kernel/start.js";
 import { startMicrovacCoreUpdates } from "./microvac/updates/start.js";
+import { startSecretRequestExpiry } from "./microvac/secret-requests/expiry.js";
 import { createStorageServiceFromConfig } from "./storage/index.js";
 import { abortInFlightMultipartUploads } from "./storage/s3-multipart.js";
 import { printStartupBanner } from "./startup-banner.js";
@@ -1164,6 +1165,9 @@ async function startServerWithDatabaseTeardown(
   if (!isWarmStandby()) {
     const coreUpdates = startMicrovacCoreUpdates({ db: db as any, backupDir: config.databaseBackupDir, localTrusted: config.deploymentMode === "local_trusted" });
     server.once("close", () => coreUpdates.stop());
+    // Microvac (ADR 0019): pending secret requests expire after 14 days.
+    const secretRequestExpiry = startSecretRequestExpiry(db as any);
+    server.once("close", () => secretRequestExpiry.stop());
   }
   // The factory publishes the verified numeric endpoint on listening. Native
   // recovery must never fall back to a configured/public URL if it is absent.

@@ -2633,7 +2633,8 @@ function buildRequestItemVerdictsWakeIdempotencyKey(args: {
   return `request_item_verdicts:${args.issueId}:${args.interactionId}:${bucket}`;
 }
 
-async function queueResolvedInteractionContinuationWakeup(input: {
+// Microvac (ADR 0019): exported for the secret request routes.
+export async function queueResolvedInteractionContinuationWakeup(input: {
   db: Db;
   heartbeat: ReturnType<typeof heartbeatService>;
   issue: {
