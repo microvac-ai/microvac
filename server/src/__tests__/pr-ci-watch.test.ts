@@ -58,10 +58,10 @@ describe("prCiWatchBackoffMs", () => {
 
 describe("registerPrCiWatchWork", () => {
   it("drives due watches through the scoped deadline scheduler without any agent run", async () => {
-    let registered: { queue: string; task: { run(signal: AbortSignal): Promise<void>; nextRunAt(): number | null } } | null = null;
+    const registered: { current: { queue: string; task: { run(signal: AbortSignal): Promise<void>; nextRunAt(): number | null } } | null } = { current: null };
     const coordinator = {
       register: vi.fn((queue: string, task: never) => {
-        registered = { queue, task };
+        registered.current = { queue, task };
         return { wake: vi.fn(), stop: vi.fn(), runNow: vi.fn() };
       }),
     };
@@ -74,11 +74,11 @@ describe("registerPrCiWatchWork", () => {
       checkWatch: vi.fn(async () => later + 1),
     };
     registerPrCiWatchWork(coordinator as never, service, () => true);
-    expect(registered!.queue).toBe(DELIVERY_QUEUES.prCiWatches);
-    await registered!.task.run(new AbortController().signal);
+    expect(registered.current!.queue).toBe(DELIVERY_QUEUES.prCiWatches);
+    await registered.current!.task.run(new AbortController().signal);
     expect(service.schedule).toHaveBeenCalledWith(undefined);
     expect(service.checkWatch.mock.calls).toEqual([["due"]]);
-    expect(registered!.task.nextRunAt()).toBeGreaterThanOrEqual(later);
+    expect(registered.current!.task.nextRunAt()).toBeGreaterThanOrEqual(later);
   });
 });
 
