@@ -71,6 +71,7 @@ import {
 import { ApiError } from "../api/client";
 import { accessApi, type CompanyUserDirectoryEntry } from "../api/access";
 import { agentsApi } from "../api/agents";
+import { SecretScopeSection } from "@/microvac/secret-requests/SecretScope";
 import { envKeyFromSecretName } from "../components/environment-variables-editor/model";
 import {
   AGENT_ACCESS_CONFIG_PATH_PREFIX,
@@ -2639,6 +2640,8 @@ export function Secrets() {
                   companyId={selectedCompanyId}
                   reference={selectedSecretAccessReference!}
                 />
+                {/* Microvac (ADR 0019): who receives the secret. */}
+                <SecretScopeSection companyId={selectedCompanyId} secretId={selectedSecret.id} />
                 {otherSecretUses.length > 0 ? (
                   <DetailSection title="Also set in">
                     <SecretUsageTab loading={false} bindings={otherSecretUses} />

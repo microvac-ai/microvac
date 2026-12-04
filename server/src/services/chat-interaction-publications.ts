@@ -313,6 +313,8 @@ export async function enqueueIssueInteractionChatPublications(
     if (interaction.kind === "propose_dashboard_changes") continue;
     // Microvac (ADR 0015): only the card's plugin can draw it, so it is answered in Microvac.
     if (interaction.kind === "plugin_card") continue;
+    // Microvac (ADR 0019): a secret value is typed in Microvac's masked field, never in chat.
+    if (interaction.kind === "request_secret") continue;
     if (endpoint.provider !== "slack" && interaction.kind !== "ask_user_questions" && interaction.kind !== "request_confirmation") continue;
     let connectionDecline = endpoint.provider === "slack" && endpoint.capabilities.actions && interaction.kind === "connection_intent" ? interaction : null;
     let suggestions = endpoint.provider === "slack" && endpoint.capabilities.actions ? nativeChatSuggestions(interaction) : null;

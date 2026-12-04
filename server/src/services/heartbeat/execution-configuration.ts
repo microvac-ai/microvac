@@ -43,6 +43,7 @@ import {
 } from "./run-preparation.js";
 import { buildExecutionWorkspaceConfigSnapshot, stripWorkspaceRuntimeFromExecutionRunConfig } from "./workspaces.js";
 import type { HeartbeatWorkspacePreparationInput } from "./workspace-preparation.js";
+import { withSecretScopeEnv } from "../../microvac/secret-requests/service.js";
 
 const ACCEPTED_PLAN_CONVERSION_SKILL_KEY =
   "paperclipai/paperclip/paperclip-converting-plans-to-tasks";
@@ -205,6 +206,10 @@ export async function prepareHeartbeatExecutionConfiguration(db: Db, input: Hear
       selectedEnvironmentForConfig?.driver ?? "local",
     );
 
+  // Microvac (ADR 0019): secrets whose scope reaches this agent, as env bindings.
+  const scopedRunConfig = await withSecretScopeEnv(db, {
+    companyId: agent.companyId, agentId: agent.id, lowTrust: trustPreset.kind === "low_trust_review",
+  }, executionRunConfig, (err) => logger.warn({ err, runId: run.id }, "Scoped secrets could not be added; the run continues without them"));
   const isCloudTrial = !aiBinding && isAgentUsingCloudTrialInference(agent.runtimeConfig);
   const stripAiEnv = Boolean(aiBinding) || isCloudTrial;
   const { resolvedConfig, configuredTaskEnvironment, secretKeys, secretManifest } =
@@ -222,7 +227,7 @@ export async function prepareHeartbeatExecutionConfiguration(db: Db, input: Hear
       projectId: taskProjectContext?.id ?? null,
       routineId: routineEnvContext.routineId,
       responsibleUserId,
-      executionRunConfig: stripAiEnv ? { ...executionRunConfig, env: stripAiAuthBindings(executionRunConfig.env) } : executionRunConfig,
+      executionRunConfig: stripAiEnv ? { ...scopedRunConfig, env: stripAiAuthBindings(scopedRunConfig.env) } : scopedRunConfig,
       projectEnv: stripAiEnv ? stripAiAuthBindings(taskProjectContext?.env) : taskProjectContext?.env ?? null,
       routineEnv: stripAiEnv ? stripAiAuthBindings(routineEnvContext.env) : routineEnvContext.env,
       secretsSvc,

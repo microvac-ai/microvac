@@ -40,6 +40,7 @@ export type {
   SuggestTasksResultCreatedTask,
 } from "@paperclipai/shared";
 import { pluginCardSummary } from "@/microvac/plugin-cards/PluginCardBody";
+import { secretRequestSummary } from "@/microvac/secret-requests/SecretRequestCard";
 import type {
   AskUserQuestionsAnswer,
   AskUserQuestionsInteraction,
@@ -328,6 +329,7 @@ export function buildIssueThreadInteractionSummary(
   }
 
   if (interaction.kind === "plugin_card") return pluginCardSummary(interaction);
+  if (interaction.kind === "request_secret") return secretRequestSummary(interaction);
 
   const count = interaction.payload.questions.length;
   if (interaction.status === "answered") {

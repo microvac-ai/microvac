@@ -309,6 +309,10 @@ export const ISSUE_THREAD_INTERACTION_KINDS = [
   // Microvac (ADR 0015): a card drawn and validated by a plugin; see
   // packages/shared/src/microvac/plugin-card.ts.
   "plugin_card",
+  // Microvac (ADR 0019): an agent asks for a secret; the human types the value
+  // in a masked field, sent only to the Microvac fulfil route; see
+  // packages/shared/src/microvac/secret-request.ts.
+  "request_secret",
 ] as const;
 export type IssueThreadInteractionKind = (typeof ISSUE_THREAD_INTERACTION_KINDS)[number];
 

@@ -87,6 +87,10 @@ export function chatInteractionPresentation(interaction: IssueThreadInteraction,
     // Microvac (ADR 0015): only the owning plugin draws the body; chat shows the title.
     case "plugin_card":
       return { title: interaction.title ?? "Card", body: context.join("\n\n") };
+    // Microvac (ADR 0019): the value is typed in Microvac only; chat shows what is asked.
+    case "request_secret":
+      context.push(interaction.payload.justification);
+      return { title: interaction.title ?? `Secret requested: ${interaction.payload.name}`, body: context.join("\n\n") };
   }
 }
 

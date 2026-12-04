@@ -88,6 +88,8 @@ export const DELIVERY_QUEUES = {
   toolReviewExpiry: "tool-review-expiry",
   gatewayCredentialExpiry: "gateway-credential-expiry",
   secretProposalExpiry: "secret-proposal-expiry",
+  // Microvac (ADR 0019).
+  microvacSecretRequestExpiry: "microvac-secret-request-expiry",
   customImageExpiry: "custom-image-expiry",
   historicalCleanup: "historical-cleanup",
   adapterLoginCleanup: "adapter-login-cleanup",

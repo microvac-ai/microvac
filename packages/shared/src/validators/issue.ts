@@ -50,6 +50,7 @@ import { objectWithoutDefaults } from "./partial.js";
 import { taskModeIdSchema } from "../microvac/task-modes.js";
 import { questionSetToAskUserQuestionsPayload } from "../question-set.js";
 import { createPluginCardPayloadSchema, respondPluginCardSchema } from "../microvac/plugin-card.js";
+import { createSecretRequestPayloadSchema } from "../microvac/secret-request.js";
 
 export const issueSummariesQuerySchema = z.object({
   navigation: z.literal("true").optional(),
@@ -2281,6 +2282,21 @@ export const createIssueThreadInteractionSchema = z.discriminatedUnion("kind", [
       .optional()
       .default("wake_assignee"),
     payload: createPluginCardPayloadSchema,
+  }),
+  // Microvac (ADR 0019): the value is typed in the card and sent to the
+  // Microvac fulfil route, never through this payload or /respond.
+  z.object({
+    ...createIssueThreadInteractionCommon,
+    kind: z.literal("request_secret"),
+    idempotencyKey: z.string().trim().max(255).nullable().optional(),
+    sourceCommentId: z.string().guid().nullable().optional(),
+    sourceRunId: z.string().guid().nullable().optional(),
+    title: z.string().trim().max(240).nullable().optional(),
+    summary: z.string().trim().max(1000).nullable().optional(),
+    continuationPolicy: issueThreadInteractionContinuationPolicySchema
+      .optional()
+      .default("wake_assignee"),
+    payload: createSecretRequestPayloadSchema,
   }),
 ]);
 
