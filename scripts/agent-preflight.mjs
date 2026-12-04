@@ -35,6 +35,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertNodeVersion } from "./microvac/node-version.mjs";
 import {
   cacheRoot, cloneInto, EVAL_KERNEL_PACKAGE, globFiles, hashFiles, makeKey, publishEntry, readEntry, removeTree,
   RUNNER_PACKAGE, scrubSeed, seedIsScrubbed, toolchainIdentity,
@@ -347,6 +348,7 @@ export function preflight({ root, options, env = process.env }) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   try {
+    assertNodeVersion();
     preflight({ root, options: parseArguments(process.argv.slice(2)) });
   } catch (error) {
     console.error(`[agent:preflight] ${error.message}`);

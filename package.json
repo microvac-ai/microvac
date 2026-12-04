@@ -22,7 +22,7 @@
     "build-storybook": "pnpm --filter @paperclipai/ui build-storybook",
     "build": "pnpm run preflight:workspace-links && pnpm -r build",
     "build:feature-catalog": "node cli/node_modules/tsx/dist/cli.mjs scripts/generate-feature-catalog.ts",
-    "typecheck": "pnpm run preflight:workspace-links && pnpm -r typecheck",
+    "typecheck": "node scripts/microvac/node-version.mjs && pnpm run preflight:workspace-links && pnpm -r typecheck",
     "typecheck:build-gaps": "pnpm run preflight:workspace-links && pnpm --filter @paperclipai/plugin-sdk ensure-build-deps && pnpm --filter @paperclipai/server build && node scripts/run-typecheck-build-gaps.mjs",
     "test": "pnpm run test:run",
     "test:watch": "pnpm run preflight:workspace-links && vitest",
@@ -96,7 +96,7 @@
     "test:lifecycle-baseline": "node tests/lifecycle-baseline/run.mjs",
     "test:lifecycle-baseline:support": "node --test tests/lifecycle-baseline/report.test.mjs",
     "test:lifecycle-baseline:typecheck": "node scripts/typecheck-test-projects.mjs tests/lifecycle-baseline",
-    "verify": "node scripts/ensure-workspace-package-links.mjs && node scripts/local-verify.mjs"
+    "verify": "node scripts/microvac/node-version.mjs && node scripts/ensure-workspace-package-links.mjs && node scripts/local-verify.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
