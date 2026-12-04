@@ -46,6 +46,7 @@ import type {
 import type { ActivityEvent } from "./activity.js";
 import type { IssueBlockReason } from "../microvac/block-reasons.js";
 import type { PluginCardPayload, PluginCardResult } from "../microvac/plugin-card.js";
+import type { SecretRequestPayload, SecretRequestResult } from "../microvac/secret-request.js";
 import type { Goal } from "./goal.js";
 import type { Project, ProjectWorkspace } from "./project.js";
 import type { ExecutionWorkspace, IssueExecutionWorkspaceSettings } from "./workspace-runtime.js";
@@ -1889,6 +1890,13 @@ export interface PluginCardInteraction extends IssueThreadInteractionBase {
   result?: PluginCardResult | null;
 }
 
+/** Microvac (ADR 0019): an agent asks for a secret; the value never enters the interaction. */
+export interface SecretRequestInteraction extends IssueThreadInteractionBase {
+  kind: "request_secret";
+  payload: SecretRequestPayload;
+  result?: SecretRequestResult | null;
+}
+
 export type IssueThreadInteraction =
   | SuggestTasksInteraction
   | AskUserQuestionsInteraction
@@ -1900,7 +1908,8 @@ export type IssueThreadInteraction =
   | ProposeResponsibilityBarInteraction
   | ProposeAutomationInteraction
   | ProposeDashboardChangesInteraction
-  | PluginCardInteraction;
+  | PluginCardInteraction
+  | SecretRequestInteraction;
 
 export type IssueThreadInteractionPayload =
   | SuggestTasksPayload
@@ -1913,7 +1922,8 @@ export type IssueThreadInteractionPayload =
   | ProposeResponsibilityBarPayload
   | ProposeAutomationPayload
   | ProposeDashboardChangesPayload
-  | PluginCardPayload;
+  | PluginCardPayload
+  | SecretRequestPayload;
 
 export type IssueThreadInteractionResult =
   | SuggestTasksResult
@@ -1926,7 +1936,8 @@ export type IssueThreadInteractionResult =
   | ProposeResponsibilityBarResult
   | ProposeAutomationResult
   | ProposeDashboardChangesResult
-  | PluginCardResult;
+  | PluginCardResult
+  | SecretRequestResult;
 
 export interface IssueAttachment {
   id: string;

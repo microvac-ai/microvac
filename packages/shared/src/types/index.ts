@@ -883,6 +883,7 @@ export type {
   ProposeAutomationInteraction,
   ProposeDashboardChangesInteraction,
   PluginCardInteraction,
+  SecretRequestInteraction,
   IssueThreadInteraction,
   IssueThreadInteractionPayload,
   IssueThreadInteractionResult,
