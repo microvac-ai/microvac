@@ -111,6 +111,11 @@ export async function bootBrowserKernel(options: BootBrowserKernelOptions): Prom
     await ctx.plugin(BrowserHooks);
     await ctx.plugin(PageRegistry);
     await ctx.plugin(BottomBarRegistry);
+    // Declares Paperclip's and Microvac's slots (root occupant) as soon as the
+    // `slots` entry provides its service, before any later client entry can
+    // register into one of them. Plugged before the Loader, it waits for that
+    // service and activates ahead of the entries waiting for it too.
+    await ctx.plugin(PaperclipSlotsPlugin);
     await ctx.plugin(Loader);
     ctx.loader.internal = modules as never;
     await modules.entries.start(ctx.loader, modules.manifest);
@@ -120,8 +125,6 @@ export async function bootBrowserKernel(options: BootBrowserKernelOptions): Prom
     if (failures.length > 0) {
       throw new Error(`microvac: client plugins did not activate\n${failures.map(({ name, reason }) => `${name}: ${reason}`).join("\n")}`);
     }
-    // Occupies the `root` slot the renderer mounts, so it must be in place first.
-    await ctx.plugin(PaperclipSlotsPlugin);
     await ctx.inject(["uiRenderer"], (scope) => {
       scope.effect(() => (scope.get("uiRenderer") as UiRenderer).mount(options.container), "microvac: slot renderer mount");
     });

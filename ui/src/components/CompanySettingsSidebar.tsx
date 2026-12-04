@@ -8,7 +8,9 @@ import {
   KeyRound,
   Link2,
   MonitorCog,
+  Palette,
   Puzzle,
+  RefreshCw,
   Shield,
   SlidersHorizontal,
   Upload,
@@ -105,7 +107,9 @@ export function CompanySettingsSidebar() {
         className={primarySidebarStyles.nav}
       >
         <div data-slot="contextual-sidebar-group" className={primarySidebarStyles.group}>
-          <SidebarNavItem {...coreUpdateBadge} to="/company/settings" label="General" icon={SlidersHorizontal} end />
+          <SidebarNavItem to="/company/settings" label="General" icon={SlidersHorizontal} end />
+          <SidebarNavItem to="/company/settings/appearance" label="Appearance" icon={Palette} end />
+          <SidebarNavItem {...coreUpdateBadge} to="/company/settings/instance/updates" label="Updates" icon={RefreshCw} end />
           {showPage("instance.profile") && (
             <SidebarNavItem
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/profile`}

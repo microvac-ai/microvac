@@ -679,15 +679,21 @@ function QuestionFormForRequest({
       key={question.id}
       className="tc-question-page"
       onKeyDown={(event) => {
-        if (
-          disabled ||
-          working ||
-          event.repeat ||
-          question.answerMode === "text" ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.altKey
-        )
+        if (disabled || working || event.repeat) return;
+        if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.altKey) {
+          // The rich text editors (answer + "Other") already submit on
+          // Cmd/Ctrl+Enter themselves and stop this event from bubbling here.
+          // This branch only catches the shortcut when focus sits elsewhere on
+          // the card — an option button, the choice filter, nothing at all —
+          // so finishing an answer and hitting Cmd/Ctrl+Enter always presses
+          // Submit (or Next) instead of doing nothing.
+          const target = event.target as HTMLElement;
+          if (target.matches("textarea, [contenteditable='true']")) return;
+          event.preventDefault();
+          progressOrSubmit();
+          return;
+        }
+        if (question.answerMode === "text" || event.metaKey || event.ctrlKey || event.altKey)
           return;
         const target = event.target as HTMLElement;
         if (target.matches("input, textarea, [contenteditable='true']")) return;

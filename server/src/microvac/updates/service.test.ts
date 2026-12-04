@@ -120,6 +120,23 @@ describe("Microvac core updates", () => {
     expect(updates.nextWakeAt()).toBe(new Date("2026-12-03T16:00:00").getTime());
   });
 
+  it("fetches the release notes again while it has only the link", async () => {
+    let answers = 0;
+    const registry = {
+      ...fakeRegistry({ beta: { version: "0.1.0-rc.21", installable: true } }),
+      async releaseNotes(version: string) {
+        answers += 1;
+        const url = `https://github.com/microvac-ai/microvac/releases/tag/microvac-v${version}`;
+        return answers === 1 ? { body: null, url } : { body: `Notes of ${version}`, url };
+      },
+    };
+    const { updates } = makeUpdates({ registry });
+    expect(await updates.check()).toMatchObject({ releaseNotes: null, releaseUrl: expect.stringContaining("microvac-v0.1.0-rc.21") });
+    expect(await updates.check()).toMatchObject({ releaseNotes: "Notes of 0.1.0-rc.21" });
+    await updates.check();
+    expect(answers).toBe(2);
+  });
+
   it("does not offer a version whose server package is not downloadable yet, and checks again sooner", async () => {
     const { updates } = makeUpdates({ registry: fakeRegistry({ beta: { version: "0.1.0-rc.21", installable: false } }) });
     updates.start();

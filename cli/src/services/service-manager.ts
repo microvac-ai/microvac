@@ -5,7 +5,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { resolvePaperclipHomeDir, resolvePaperclipInstanceId } from "../config/home.js";
-import { distribution } from "../distribution.js";
+import { distribution, type Distribution } from "../distribution.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -125,9 +125,9 @@ export function launchdServiceName(instanceId: string): string {
   return instanceId === "default" ? "ing.paperclip.paperclipai" : `ing.paperclip.paperclipai.${instanceId}`;
 }
 
-export function renderSystemdUnit(input: { instanceId: string; shimPath: string; homeDir: string }): string {
+export function renderSystemdUnit(input: { instanceId: string; shimPath: string; homeDir: string }, dist: Distribution = distribution): string {
   return `[Unit]
-Description=Paperclip AI (${escapeSystemd(input.instanceId)})
+Description=${dist.serviceDescription} (${escapeSystemd(input.instanceId)})
 After=network.target
 StartLimitIntervalSec=60
 StartLimitBurst=5
@@ -135,7 +135,7 @@ StartLimitBurst=5
 [Service]
 Type=notify
 NotifyAccess=all
-KillMode=mixed
+KillMode=${dist.serviceKillMode}
 ExecStart="${escapeSystemd(input.shimPath)}" run --instance "${escapeSystemd(input.instanceId)}"
 Environment="PAPERCLIP_SERVICE_MANAGED=1"
 Environment="PAPERCLIP_INSTANCE_ID=${escapeSystemd(input.instanceId)}"
@@ -147,7 +147,7 @@ TimeoutStopSec=300
 
 [Install]
 WantedBy=default.target
-${input.instanceId === "default" ? distribution.serviceAliases.map((alias) => `Alias=${alias}\n`).join("") : ""}`;
+${input.instanceId === "default" ? dist.serviceAliases.map((alias) => `Alias=${alias}\n`).join("") : ""}`;
 }
 
 export function renderLaunchdPlist(input: { instanceId: string; shimPath: string; homeDir: string; stdoutPath: string; stderrPath: string }): string {

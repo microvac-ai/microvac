@@ -273,7 +273,7 @@ export class MicrovacCoreUpdates {
       const published = await this.options.registry.latest(channel);
       const previous = this.state.check;
       const sameVersion = previous?.latestVersion === published?.version && previous?.channel === channel;
-      const notes = published && !(sameVersion && (previous?.releaseNotes || previous?.releaseUrl))
+      const notes = published && !(sameVersion && previous?.releaseNotes)
         ? await this.options.registry.releaseNotes(published.version)
         : { body: previous?.releaseNotes ?? null, url: previous?.releaseUrl ?? null };
       this.state.check = {

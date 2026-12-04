@@ -54,6 +54,7 @@ async function click(element: HTMLElement | undefined) {
 
 beforeEach(() => {
   fake.reset();
+  localStorage.clear();
   container = document.createElement("div");
   document.body.append(container);
 });
@@ -73,7 +74,7 @@ describe("Blocked page", () => {
     expect(groups[2]!.querySelector("h2")!.textContent).toContain("Status: blocked");
     expect(row("1").textContent).toContain("blocked by MON-965");
     expect(row("1").querySelector("a")!.getAttribute("href")).toBe("/issues/MON-1");
-    expect(container.querySelector("[data-testid=blocked-total]")!.textContent).toBe("3 tasks");
+    expect(container.querySelector("[data-testid=blocked-total]")!.textContent).toBe("3 stuck, 3 tasks total");
     expect(fake.calls).toContainEqual(["list", "c1", { blockReason: "*", includeBlockedBy: true }]);
     expect(fake.calls).toContainEqual(["list", "c1", { status: "blocked", includeBlockedBy: true }]);
   });
@@ -167,5 +168,77 @@ describe("Blocked page", () => {
     expect(fake.toasts.at(-1)).toMatchObject({ title: "Unblock failed", body: "update refused", tone: "error" });
     expect(row("3")).not.toBeNull();
     expect(button(row("3"), "Unblock")!.disabled).toBe(false);
+  });
+
+  it("marks a task waiting on active work blue, not red, and says what it waits on", async () => {
+    fake.tasks = [
+      task("1", { blockReason: CHILD, blockerAttention: { state: "stalled" } }),
+      task("2", { blockReason: FAILED, blockerAttention: { state: "covered" } }),
+    ];
+    await render();
+    expect(row("1").dataset.blockStatus).toBe("stuck");
+    expect(row("1").textContent).toContain("Stuck");
+    // FAILED is the task's own agent_failed, so it stays stuck regardless of blockerAttention.
+    expect(row("2").dataset.blockStatus).toBe("stuck");
+    act(() => root!.unmount());
+
+    fake.reset();
+    fake.tasks = [task("3", { blockReason: CHILD, blockerAttention: { state: "covered" } })];
+    await render();
+    expect(row("3").dataset.blockStatus).toBe("waiting");
+    expect(row("3").textContent).toContain("Waiting");
+    expect(row("3").textContent).toContain("waiting on MON-965");
+    expect(container.querySelector("[data-testid=blocked-total]")!.textContent).toBe("0 stuck, 1 task total");
+  });
+
+  it("excludes a task deliberately moved to backlog, even with a stale block reason", async () => {
+    fake.tasks = [task("1", { blockReason: FAILED }), task("2", { status: "backlog", blockReason: FAILED })];
+    await render();
+    expect(row("1")).not.toBeNull();
+    expect(row("2")).toBeNull();
+    expect(container.querySelector("[data-testid=blocked-total]")!.textContent).toBe("1 stuck, 1 task total");
+  });
+
+  describe("sort mode", () => {
+    function sortButton(label: string) {
+      return button(container.querySelector<HTMLElement>("[data-testid=blocked-sort-mode]")!, label)!;
+    }
+
+    it("defaults to By type: grouped, stuck tasks ahead of waiting ones", async () => {
+      fake.tasks = [task("1", { blockReason: FAILED })];
+      await render();
+      expect(container.querySelector("[data-blocked-group]")).not.toBeNull();
+      expect(container.querySelector("[data-testid=blocked-chronological-list]")).toBeNull();
+      expect(sortButton("By type").getAttribute("aria-pressed")).toBe("true");
+      expect(sortButton("Chronological").getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("switches to Chronological: one flat list, most recent first, no groups", async () => {
+      fake.tasks = [
+        task("old", { blockReason: FAILED, updatedAt: "2026-12-01T09:00:00.000Z" }),
+        task("new", { status: "blocked", updatedAt: "2026-12-03T09:00:00.000Z" }),
+      ];
+      await render();
+      await click(sortButton("Chronological"));
+      expect(container.querySelector("[data-blocked-group]")).toBeNull();
+      const list = container.querySelector("[data-testid=blocked-chronological-list]")!;
+      expect([...list.querySelectorAll("[data-blocked-task]")].map((el) => el.getAttribute("data-blocked-task"))).toEqual(["new", "old"]);
+      expect(sortButton("Chronological").getAttribute("aria-pressed")).toBe("true");
+    });
+
+    it("persists the chosen mode across a reload (same company, a fresh page instance)", async () => {
+      fake.tasks = [task("1", { blockReason: FAILED })];
+      await render();
+      await click(sortButton("Chronological"));
+      expect(container.querySelector("[data-testid=blocked-chronological-list]")).not.toBeNull();
+
+      act(() => root!.unmount());
+      fake.reset();
+      fake.tasks = [task("1", { blockReason: FAILED })];
+      await render();
+      expect(container.querySelector("[data-testid=blocked-chronological-list]")).not.toBeNull();
+      expect(container.querySelector("[data-blocked-group]")).toBeNull();
+      expect(sortButton("Chronological").getAttribute("aria-pressed")).toBe("true");
+    });
   });
 });

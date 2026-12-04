@@ -170,7 +170,7 @@ export function Sidebar() {
           ) : null}
           <PageNavEntry slot="blocked" companyId={selectedCompanyId}>
             {(entry, count) => (
-              <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} />
+              <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} badgeTone="danger" />
             )}
           </PageNavEntry>
           {showStatusCards ? (

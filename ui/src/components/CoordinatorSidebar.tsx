@@ -9,6 +9,7 @@ import { useResponsibilitiesEnabled } from "@/hooks/useResponsibilitiesEnabled";
 import { useRecentTasks } from "@/hooks/useRecentTasks";
 import { useRecentTaskOpenWarmup } from "@/hooks/useRecentTaskOpenWarmup";
 import { projectPinKey, usePinnedNavigation } from "@/hooks/usePinnedNavigation";
+import { usePrimaryNavOrder } from "@/hooks/usePrimaryNavOrder";
 import { useDialogActions } from "@/context/DialogContext";
 import { useSidebar } from "@/context/SidebarContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -38,7 +39,7 @@ const NO_RECENT_TASKS: never[] = [];
 const TASK_PIN_ID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const taskPinKey = (companyId: string, id: string) => `task:${companyId}:${id}`;
 
-const moreDestinations = [
+export const moreDestinations = [
   { label: "Search", to: "/search", icon: Search },
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
   { label: "Projects", to: "/projects", icon: Folder },
@@ -50,6 +51,20 @@ const moreDestinations = [
   { label: "Audit", to: "/activity", icon: History },
   { label: "Settings", to: "/settings", icon: Settings },
 ] as const;
+
+/** Ids of the sidebar's always-on primary rows, in their built-in default
+ * order. `Dashboard` only renders while Responsibilities (experimental) is
+ * on; the others are unconditional. Exported so Settings can present and
+ * reorder the exact same set the sidebar renders. */
+export const PRIMARY_NAV_ORDER = ["dashboard", "chat", "tasks", "inbox", "blocked"] as const;
+export type PrimaryNavId = (typeof PRIMARY_NAV_ORDER)[number];
+export const PRIMARY_NAV_LABELS: Record<PrimaryNavId, string> = {
+  dashboard: "Dashboard",
+  chat: "Chat",
+  tasks: "Tasks",
+  inbox: "Inbox",
+  blocked: "Blocked",
+};
 
 export function buildPinnedNavigationItems(
   pins: readonly string[],
@@ -124,6 +139,7 @@ export function CoordinatorSidebar({ children }: { children?: ReactNode }) {
   const { companyId, userId, agents, chats, session } = useAgentChatNavigation();
   const unreadChatCount = chats.data?.filter(chat => chat.isUnreadForMe).length ?? 0;
   const pinnedNavigation = usePinnedNavigation(userId);
+  const primaryNavOrder = usePrimaryNavOrder(userId, PRIMARY_NAV_ORDER);
   const pinnedTaskIds = useMemo(() => {
     if (!companyId || !session.isSuccess) return [];
     const prefix = taskPinKey(companyId, "");
@@ -193,19 +209,24 @@ export function CoordinatorSidebar({ children }: { children?: ReactNode }) {
       <div className="design-sidebar-primary">
         {newTaskButton}
         <div className="design-sidebar-primary my-2">
-          {responsibilitiesHome && <SidebarNavItem className="design-sidebar-item" to="/responsibilities" label="Dashboard" icon={Compass} />}
-          <SidebarNavItem className="design-sidebar-item" to="/chats" label="Chat" icon={MessageCircle} badge={unreadChatCount} badgeLabel="unread chats" />
-          <div className="group/coordinator-new relative">
-            <SidebarNavItem to="/issues" label="Tasks" icon={CircleCheck} className="design-sidebar-item pr-9" />
-            <button type="button" aria-label="New task" title="New task" onClick={() => openNewIssue()}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover/coordinator-new:opacity-100 group-focus-within/coordinator-new:opacity-100 pointer-coarse:opacity-100 hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring"><Plus className="size-4" /></button>
-          </div>
-          <PageCount slot="decisions" fallback={attentionCount} companyId={companyId ?? null}>
-            {(count) => <SidebarNavItem className="design-sidebar-item" to="/decisions" label="Inbox" icon={Inbox} badge={count} badgeLabel="decisions" />}
-          </PageCount>
-          <PageNavEntry slot="blocked" companyId={companyId ?? null}>
-            {(entry, count) => <SidebarNavItem className="design-sidebar-item" to={entry.to} label={entry.label} iconNode={<entry.icon className="size-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} />}
-          </PageNavEntry>
+          {primaryNavOrder.order.map(id => {
+            if (id === "dashboard") return responsibilitiesHome
+              ? <SidebarNavItem key="dashboard" className="design-sidebar-item" to="/responsibilities" label="Dashboard" icon={Compass} />
+              : null;
+            if (id === "chat") return <SidebarNavItem key="chat" className="design-sidebar-item" to="/chats" label="Chat" icon={MessageCircle} badge={unreadChatCount} badgeLabel="unread chats" />;
+            if (id === "tasks") return <div key="tasks" className="group/coordinator-new relative">
+              <SidebarNavItem to="/issues" label="Tasks" icon={CircleCheck} className="design-sidebar-item pr-9" />
+              <button type="button" aria-label="New task" title="New task" onClick={() => openNewIssue()}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover/coordinator-new:opacity-100 group-focus-within/coordinator-new:opacity-100 pointer-coarse:opacity-100 hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring"><Plus className="size-4" /></button>
+            </div>;
+            if (id === "inbox") return <PageCount key="inbox" slot="decisions" fallback={attentionCount} companyId={companyId ?? null}>
+              {(count) => <SidebarNavItem className="design-sidebar-item" to="/decisions" label="Inbox" icon={Inbox} badge={count} badgeLabel="decisions" />}
+            </PageCount>;
+            if (id === "blocked") return <PageNavEntry key="blocked" slot="blocked" companyId={companyId ?? null}>
+              {(entry, count) => <SidebarNavItem className="design-sidebar-item" to={entry.to} label={entry.label} iconNode={<entry.icon className="size-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} badgeTone="danger" />}
+            </PageNavEntry>;
+            return null;
+          })}
           {orderedPins.length > 0 && <PinnedNavigationList key={`${companyId}:${userId}`} items={orderedPins} userId={userId} onReorder={pinnedNavigation.reorder} onUnpin={pinnedNavigation.toggle} />}
         </div>
         <Flyout open={moreOpen} onOpenChange={setMoreOpen}>

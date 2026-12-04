@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@/lib/router";
 import { needsAttention, useCoreUpdates } from "./useCoreUpdates";
 
-export const CORE_UPDATES_SETTINGS_PATH = "/instance/settings/general#updates";
+export const CORE_UPDATES_SETTINGS_PATH = "/company/settings/instance/updates";
 
 /**
  * Admin notice for a new core version or an update that did not complete

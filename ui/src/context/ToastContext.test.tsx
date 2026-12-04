@@ -3,7 +3,9 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ToastProvider, useToastActions, useToastState } from "./ToastContext";
+import { ToastProvider, useToastActions, useToastState, useToastPosition } from "./ToastContext";
+
+const TOAST_POSITION_STORAGE_KEY = "paperclip.toast-position";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -94,6 +96,72 @@ describe("ToastContext", () => {
     expect(results[1]).toBeNull();
     expect(results[2]).not.toBeNull();
     expect(container.querySelector('[data-testid="toast-count"]')?.textContent).toBe("2");
+
+    act(() => {
+      root.unmount();
+    });
+  });
+});
+
+describe("ToastContext toast position", () => {
+  let container: HTMLDivElement;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("defaults to left and persists an explicit choice", () => {
+    const root = createRoot(container);
+    let observedPosition: string | null = null;
+    let setPositionRef: ((position: "left" | "right") => void) | null = null;
+
+    function Probe() {
+      const { position, setPosition } = useToastPosition();
+      observedPosition = position;
+      setPositionRef = setPosition;
+      return null;
+    }
+
+    act(() => {
+      root.render(<ToastProvider><Probe /></ToastProvider>);
+    });
+
+    expect(observedPosition).toBe("left");
+    expect(window.localStorage.getItem(TOAST_POSITION_STORAGE_KEY)).toBeNull();
+
+    act(() => {
+      setPositionRef?.("right");
+    });
+
+    expect(observedPosition).toBe("right");
+    expect(window.localStorage.getItem(TOAST_POSITION_STORAGE_KEY)).toBe("right");
+
+    act(() => {
+      root.unmount();
+    });
+  });
+
+  it("restores a previously saved position on mount", () => {
+    window.localStorage.setItem(TOAST_POSITION_STORAGE_KEY, "right");
+    const root = createRoot(container);
+    let observedPosition: string | null = null;
+
+    function Probe() {
+      observedPosition = useToastPosition().position;
+      return null;
+    }
+
+    act(() => {
+      root.render(<ToastProvider><Probe /></ToastProvider>);
+    });
+
+    expect(observedPosition).toBe("right");
 
     act(() => {
       root.unmount();

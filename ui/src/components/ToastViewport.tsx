@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import {
   useToastActions,
   useToastState,
+  useOptionalToastPosition,
   type ToastItem,
   type ToastTone,
 } from "../context/ToastContext";
@@ -107,6 +108,8 @@ function AnimatedToast({
 export function ToastViewport() {
   const toasts = useToastState();
   const { dismissToast } = useToastActions();
+  const position = useOptionalToastPosition()?.position ?? "left";
+  const isRight = position === "right";
 
   if (toasts.length === 0) return null;
 
@@ -114,7 +117,10 @@ export function ToastViewport() {
     <aside
       aria-live="polite"
       aria-atomic="false"
-      className="pointer-events-none fixed inset-x-3 bottom-(--mobile-nav-overlay-bottom) z-(--z-120) max-w-sm px-1 sm:inset-x-auto sm:left-3 sm:w-full md:bottom-3"
+      className={cn(
+        "pointer-events-none fixed inset-x-3 bottom-(--mobile-nav-overlay-bottom) z-(--z-120) max-w-sm px-1 md:bottom-3",
+        isRight ? "sm:inset-x-auto sm:right-3 sm:w-full" : "sm:inset-x-auto sm:left-3 sm:w-full",
+      )}
     >
       <ol className="flex w-full flex-col-reverse gap-2">
         {toasts.map((toast) => (

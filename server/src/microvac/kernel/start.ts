@@ -14,6 +14,8 @@ import { PUSH_PLUGIN_NAME, pushNotificationsPlugin } from "../push/notifier.js";
 import { DANEEL_PLUGIN_NAME, daneelPlugin } from "../daneel/plugin.js";
 import { DANEEL_REGISTRY_FILENAME } from "../daneel/registry.js";
 import { PUSH_STORE_FILENAME } from "../push/store.js";
+import { taskRoutingPortPlugin } from "../task-routing/port.js";
+import { mountTaskRoutingStore, TASK_ROUTING_STORE_FILENAME, TaskRoutingSettingsStore } from "../task-routing/settings-store.js";
 import { MICROVAC_MARKETPLACE_PLUGIN_NAME } from "@paperclipai/shared";
 import { mountMarketplaceCompatibility } from "../marketplace/compatibility.js";
 import { marketplacePlugin, readMarketplaceSources } from "../marketplace/sources.js";
@@ -46,6 +48,7 @@ export const DEFAULT_ENTRIES: unknown[] = [
   { id: "openui-cards", name: "@microvac/plugin-openui-cards" },
   { id: "push-notifications", name: `cordis:${PUSH_PLUGIN_NAME}` },
   { id: "daneel", name: `cordis:${DANEEL_PLUGIN_NAME}` },
+  { id: "task-routing", name: "@microvac/plugin-task-routing" },
 ];
 
 /** Loader builtin name under which `microvac.yml` is mounted. */
@@ -112,6 +115,10 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     root.plugin(configJournalPlugin(path.join(path.dirname(options.configPath), CONFIG_JOURNAL_FILENAME)));
     root.plugin(mcpSessionsPlugin());
     root.plugin(AdapterHost);
+    // The task routing port (ADR 0016): the server side the bundled task routing plugin injects.
+    const taskRoutingStore = new TaskRoutingSettingsStore(path.join(path.dirname(options.configPath), TASK_ROUTING_STORE_FILENAME));
+    root.effect(() => mountTaskRoutingStore(taskRoutingStore), "microvac/task-routing-store");
+    builtIns.add(KERNEL_BUILT_INS.taskRouting, root.plugin(taskRoutingPortPlugin(taskRoutingStore)));
     // The first plugin extracted from upstream: applied before the legacy
     // server so its adapters are registered before any run starts.
     builtIns.add(KERNEL_BUILT_INS.hermes, root.plugin(hermesAdapterPlugin));

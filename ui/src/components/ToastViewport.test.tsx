@@ -2,7 +2,7 @@
 import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { ToastProvider, useToastActions, type ToastInput } from "../context/ToastContext";
+import { ToastProvider, useToastActions, useToastPosition, type ToastInput } from "../context/ToastContext";
 import { ToastViewport } from "./ToastViewport";
 import { replayLeaks } from "@/lib/analytics/replay-recording.test-utils";
 
@@ -54,6 +54,38 @@ describe("mobile bottom nav clearance and viewport fit", () => {
       expect(classes).toContain("bottom-(--mobile-nav-overlay-bottom)");
       expect(classes).toContain("md:bottom-3");
       expect(classes).not.toContain("w-full");
+    } finally { act(() => root.unmount()); }
+  });
+});
+
+describe("notification position preference", () => {
+  function NotifyWithPositionControl({ toast }: { toast: ToastInput }) {
+    const { pushToast } = useToastActions();
+    const { setPosition } = useToastPosition();
+    useEffect(() => { pushToast(toast); }, [pushToast, toast]);
+    useEffect(() => { setPosition("right"); }, [setPosition]);
+    return <ToastViewport />;
+  }
+
+  it("defaults the viewport to the left", () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    try {
+      act(() => root.render(<ToastProvider><Notify toast={{ title: "Saved" }} /></ToastProvider>));
+      const classes = container.querySelector("aside")!.className.split(/\s+/);
+      expect(classes).toContain("sm:left-3");
+      expect(classes).not.toContain("sm:right-3");
+    } finally { act(() => root.unmount()); }
+  });
+
+  it("moves the viewport to the right when the preference is set to right", () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    try {
+      act(() => root.render(<ToastProvider><NotifyWithPositionControl toast={{ title: "Saved" }} /></ToastProvider>));
+      const classes = container.querySelector("aside")!.className.split(/\s+/);
+      expect(classes).toContain("sm:right-3");
+      expect(classes).not.toContain("sm:left-3");
     } finally { act(() => root.unmount()); }
   });
 });

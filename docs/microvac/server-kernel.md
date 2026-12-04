@@ -19,7 +19,7 @@ The built-in plugins always run and start first, without waiting for `microvac.y
 
 - Location: next to the instance's `config.json` (`resolvePaperclipConfigPath()`), so `~/.paperclip/instances/<id>/microvac.yml` by default.
 - Format: the Cordis loader's (a list of `{ id, name, config, disabled }` entries).
-- Written with `DEFAULT_ENTRIES` (`start.ts`) when it does not exist: Microvac's own plugins, today `issue-defaults`, `bottom-bar`, `decisions-native`, `blocked` and the push notifications plugin. It lists the plugins added on top of the built-ins. A file written before a plugin joined the defaults does not get it; add its entry by hand.
+- Written with `DEFAULT_ENTRIES` (`start.ts`) when it does not exist: Microvac's own plugins, today `issue-defaults`, `bottom-bar`, `decisions-native`, `blocked`, `openui-cards`, the push notifications plugin, `daneel` and `task-routing`. It lists the plugins added on top of the built-ins. A file written before a plugin joined the defaults does not get it; add its entry by hand.
 - Its entries are children of a loader entry, so `dsh-client-modules` sees them: it serves their client faces and syncs their volatile configuration to the page.
 - Hot-reloaded: the kernel watches the file's directory and applies a hand edit without a restart. A file that cannot be reloaded leaves the running plugins as they were and logs a warning.
 - An unreadable or invalid file stops the server at startup with the loader error.
@@ -47,6 +47,7 @@ The loader resolves a plugin's package from `microvac.yml`'s directory, which ha
 | `decisions-native` | `packages/microvac-decisions-native` | The Microvac Decisions page (one answer-first list, grouping, snooze, answer session, keyboard) and the answer-first interaction card. No setting. See `decisions.md`. |
 | `blocked` | `packages/microvac-blocked` | The Blocked page (`/:prefix/blocked`): blocked tasks by block reason, with Retry run, Reassign, Unblock and Report to agent. `reportToAgentId`: the agent Report to agent assigns a subtask to (empty: the action is hidden). Adds a `blocked` bottom bar entry. See `decisions.md`. |
 | `openui-cards` | `packages/microvac-openui-cards` | Rich decision and presentation cards written by agents in OpenUI Lang (`plugin_card` kind, ADR 0015): validates the cards and their answers, draws them on every decision surface. No setting. Its skill is in the app skills catalog. See `openui-cards.md`. |
+| `task-routing` | `packages/microvac-task-routing` | Routes `todo` tasks without assignee to an agent, a project and run settings through the company's decision model (ADR 0016). `sweepMinutes` (default 10). Per-company settings (on/off, thresholds, hesitation policy, model allowlist) in its panel; fills the `issue.runSettings.check` hook point. Server side: `server/src/microvac/task-routing/` (port, settings store, routes). See `task-routing.md`. |
 
 ## Shutdown
 

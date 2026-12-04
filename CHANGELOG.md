@@ -1,3 +1,70 @@
+# [0.1.0-rc.31](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.30...microvac-v0.1.0-rc.31) (2026-12-03)
+
+
+### Bug Fixes
+
+* **microvac:** give the task routing settings panel its list slot id ([febc36a](https://github.com/microvac-ai/microvac/commit/febc36a338b5ef0eea2cc1531a4567c892972b88))
+* **ui:** bring the MON-1142 decision card fix from main into rc ([ef35151](https://github.com/microvac-ai/microvac/commit/ef3515113471d6a91b9534d4a5cccf946971de54)), closes [#52](https://github.com/microvac-ai/microvac/issues/52)
+* **ui:** Cmd/Ctrl+Enter submits a question card from anywhere (MON-1162) ([#62](https://github.com/microvac-ai/microvac/issues/62)) ([d43cf06](https://github.com/microvac-ai/microvac/commit/d43cf06699afda3e75227cdbf6a2ec3e687ca5ef))
+* **ui:** couleur des boutons de décision + liens cross-issue cliquables (MON-1142) ([#52](https://github.com/microvac-ai/microvac/issues/52)) ([ba6050b](https://github.com/microvac-ai/microvac/commit/ba6050b2cb4be65ec1420c09f117a22aadabe793)), closes [#26](https://github.com/microvac-ai/microvac/issues/26)
+* **ui:** declare Microvac slots before client plugins register into them ([e0867eb](https://github.com/microvac-ai/microvac/commit/e0867eb822ad69c4170760f2fa6aa011c2ac15fd))
+
+
+### Features
+
+* **blocked:** choisir le tri de la page Blocked (par type ou chronologique) ([ad73fb2](https://github.com/microvac-ai/microvac/commit/ad73fb2a7aed1093169a0b464fdb1d1acc9f9035))
+* **ui:** réglage de position gauche/droite des notifications (MON-1161) ([#61](https://github.com/microvac-ai/microvac/issues/61)) ([db9c351](https://github.com/microvac-ai/microvac/commit/db9c351b02d4cd27e3bb3675849016cd8220282d))
+
+# [0.1.0-rc.30](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.29...microvac-v0.1.0-rc.30) (2026-12-03)
+
+
+### Bug Fixes
+
+* **microvac:** keep an idle server quiet with task routing ([fabe7d6](https://github.com/microvac-ai/microvac/commit/fabe7d61aaf1a98946e0df8b2928fd7e387c4da0))
+* **microvac:** type the task routing port for declaration emit ([bf1065d](https://github.com/microvac-ai/microvac/commit/bf1065d96d2be15607e63fef56ed5f944edad7fb))
+
+
+### Features
+
+* **microvac:** task routing plugin ([1a6eae7](https://github.com/microvac-ai/microvac/commit/1a6eae76f9c8fe949eb81da2b3b5913d4d3218cd))
+* **settings:** catégories Apparence et Mise à jour (MON-1158) ([#60](https://github.com/microvac-ai/microvac/issues/60)) ([afc1615](https://github.com/microvac-ai/microvac/commit/afc16158a0b8b33d59aa4510d515e20537ce6bdc))
+
+# [0.1.0-rc.29](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.28...microvac-v0.1.0-rc.29) (2026-12-03)
+
+
+### Bug Fixes
+
+* **cli:** keep agent runs alive across a Microvac service restart ([8827f71](https://github.com/microvac-ai/microvac/commit/8827f71639a11a64d3003923a0fd7c8b4f43f800))
+* **server:** link the release notes when GitHub does not answer ([8269786](https://github.com/microvac-ai/microvac/commit/82697867360a05aaf7862d28796cc4694076927d))
+* **ui:** hide the Update button while an update runs ([9b9f94f](https://github.com/microvac-ai/microvac/commit/9b9f94ff349d12572bb48dbda57a0a9256640038))
+
+
+### Features
+
+* **blocked:** distinguish stuck tasks from merely waiting ones ([c1da935](https://github.com/microvac-ai/microvac/commit/c1da935d525337305e724fcc11fca23bb34a6311))
+* **ui:** one-click task prioritize action (MON-1155) ([#56](https://github.com/microvac-ai/microvac/issues/56)) ([a16e427](https://github.com/microvac-ai/microvac/commit/a16e427b195e988b98bcaa87622e26b6548ee7a4))
+
+# [0.1.0-rc.28](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.27...microvac-v0.1.0-rc.28) (2026-12-03)
+
+
+### Features
+
+* **ui:** reorder the left sidebar menu from Settings (MON-1154) ([#55](https://github.com/microvac-ai/microvac/issues/55)) ([733ce61](https://github.com/microvac-ai/microvac/commit/733ce61cb40ab6f0e6ce6a64f58670957340b980))
+
+# [0.1.0-rc.27](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.26...microvac-v0.1.0-rc.27) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ui:** restaurer le point d'indicateur non-lu dans l'Inbox (MON-1153) ([#54](https://github.com/microvac-ai/microvac/issues/54)) ([ed06176](https://github.com/microvac-ai/microvac/commit/ed061766ce7038a315017604d918de68d066eb07))
+
+# [0.1.0-rc.26](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.25...microvac-v0.1.0-rc.26) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ui:** badge rouge pour le compteur de tâches bloquées (MON-1147) ([7b62c01](https://github.com/microvac-ai/microvac/commit/7b62c01b7953d49e407311836f3a83456a2040ff))
+
 # [0.1.0-rc.25](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.24...microvac-v0.1.0-rc.25) (2026-12-03)
 
 

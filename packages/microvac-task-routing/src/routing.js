@@ -1,0 +1,298 @@
+// @ts-check
+/**
+ * Pure routing rules of the `task-routing` plugin (`docs/microvac/task-routing.md`):
+ * eligibility, candidates, the decider request, reading its answers against
+ * the thresholds, and the English trace. No I/O here: `router.js` drives it.
+ */
+
+/**
+ * @typedef {{ model: string, effort: string | null, whenToUse?: string }} AllowlistEntry
+ * @typedef {{
+ *   enabled: boolean,
+ *   minProbability: number,
+ *   minMargin: number,
+ *   hesitation: "decision-card" | "fallback-agent",
+ *   fallbackAgentId: string | null,
+ *   allowlist: AllowlistEntry[],
+ *   projectRouting: boolean,
+ * }} CompanySettings
+ * @typedef {{
+ *   id: string, companyId: string, identifier: string | null, title: string, description: string | null,
+ *   status: string, assigneeAgentId: string | null, assigneeUserId: string | null,
+ *   projectId: string | null, parentId: string | null, originKind: string, labels: string[],
+ *   hidden: boolean, runSettingsSetByHuman: boolean,
+ * }} Task
+ * @typedef {{ id: string, name: string, title: string | null, capabilities: string | null, status: string, model: string | null, effort: string | null }} Agent
+ * @typedef {{ id: string, name: string, description: string | null }} Project
+ * @typedef {{ assignee: boolean, project: boolean, runSettings: boolean }} Questions
+ */
+
+export const NO_AUTO_ROUTE_LABEL = "no-auto-route";
+export const ROUTINE_EXECUTION = "routine_execution";
+export const NO_PROJECT = "none";
+export const KEEP_MODEL = "keep";
+/** Decision model service limit on the serialized request. */
+export const MAX_REQUEST_BYTES = 32_000;
+/** Service limits on one `choice` question. */
+const MAX_OPTIONS = 20;
+const MAX_CRITERION_CHARS = 2000;
+const MAX_OPTION_KEY_CHARS = 100;
+const MAX_STATE_TEXT_CHARS = 6000;
+
+/** @type {CompanySettings} */
+export const DEFAULT_SETTINGS = Object.freeze({
+  enabled: false,
+  minProbability: 0.7,
+  minMargin: 0.15,
+  hesitation: "decision-card",
+  fallbackAgentId: null,
+  allowlist: [],
+  projectRouting: true,
+});
+
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** @param {unknown} value @param {number} fallback */
+function unitInterval(value, fallback) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1 ? value : fallback;
+}
+
+/** @param {unknown} value @returns {string | null} */
+function text(value) {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/**
+ * A company's stored settings with defaults filled in; anything malformed
+ * falls back to its default.
+ * @param {unknown} raw
+ * @returns {CompanySettings}
+ */
+export function normalizeSettings(raw) {
+  const value = isRecord(raw) ? raw : {};
+  /** @type {AllowlistEntry[]} */
+  const allowlist = [];
+  if (Array.isArray(value.allowlist)) {
+    for (const entry of value.allowlist) {
+      if (!isRecord(entry)) continue;
+      const model = text(entry.model);
+      if (!model) continue;
+      const whenToUse = text(entry.whenToUse);
+      allowlist.push({ model, effort: text(entry.effort), ...(whenToUse ? { whenToUse } : {}) });
+    }
+  }
+  return {
+    enabled: value.enabled === true,
+    minProbability: unitInterval(value.minProbability, DEFAULT_SETTINGS.minProbability),
+    minMargin: unitInterval(value.minMargin, DEFAULT_SETTINGS.minMargin),
+    hesitation: value.hesitation === "fallback-agent" ? "fallback-agent" : "decision-card",
+    fallbackAgentId: text(value.fallbackAgentId),
+    allowlist,
+    projectRouting: value.projectRouting !== false,
+  };
+}
+
+/**
+ * Which questions a task needs, or null when routing leaves it alone.
+ * `alreadyTriedProject`: the project-only question is asked once per task.
+ * @param {Task} task
+ * @param {{ settings: CompanySettings, alreadyTriedProject: boolean }} options
+ * @returns {Questions | null}
+ */
+export function questionsFor(task, { settings, alreadyTriedProject }) {
+  if (task.hidden || task.originKind === ROUTINE_EXECUTION) return null;
+  if (task.labels.some((label) => label.trim().toLowerCase() === NO_AUTO_ROUTE_LABEL)) return null;
+  if (task.status !== "todo") return null;
+  const askProject = settings.projectRouting && !task.projectId && !task.parentId;
+  if (task.assigneeAgentId || task.assigneeUserId) {
+    // A root task already assigned but without project: only the project question, once.
+    return askProject && !alreadyTriedProject ? { assignee: false, project: true, runSettings: false } : null;
+  }
+  return {
+    assignee: true,
+    project: askProject,
+    runSettings: settings.allowlist.length > 0 && !task.runSettingsSetByHuman,
+  };
+}
+
+/**
+ * Agents a task can go to: every company agent but paused, terminated or
+ * pending approval ones (agents in error stay), minus the excluded ones.
+ * @param {Agent[]} agents
+ * @param {Iterable<string>} excluded
+ */
+export function candidatesFor(agents, excluded) {
+  const skip = new Set(excluded);
+  return agents.filter(
+    (agent) => !skip.has(agent.id) && agent.status !== "paused" && agent.status !== "terminated" && agent.status !== "pending_approval",
+  );
+}
+
+/** @param {string} value @param {number} max */
+function truncate(value, max) {
+  return value.length <= max ? value : `${value.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
+}
+
+/** @param {Agent} agent @param {number} cap */
+export function routingCard(agent, cap) {
+  const head = agent.title ? `${agent.name} — ${agent.title}` : agent.name;
+  const body = agent.capabilities?.trim() || "No routing card.";
+  return truncate(`${head}. ${body}`, cap);
+}
+
+/** @param {AllowlistEntry} entry */
+export function allowlistKey(entry) {
+  return truncate(entry.effort ? `${entry.model}@${entry.effort}` : entry.model, MAX_OPTION_KEY_CHARS);
+}
+
+/** @param {AllowlistEntry} entry */
+export function allowlistLabel(entry) {
+  return entry.effort ? `${entry.model} · ${entry.effort}` : entry.model;
+}
+
+/**
+ * The decider request: one `choice` question per needed decision, routing
+ * cards capped so the whole request stays under the service limit.
+ * @param {{ task: Task, questions: Questions, candidates: Agent[], projects: Project[], allowlist: AllowlistEntry[] }} input
+ */
+export function buildRequest({ task, questions, candidates, projects, allowlist }) {
+  const state = {
+    task: {
+      identifier: task.identifier,
+      title: task.title,
+      description: truncate(task.description ?? "", MAX_STATE_TEXT_CHARS),
+    },
+  };
+  /** @param {number} cardCap */
+  const build = (cardCap) => {
+    /** @type {Record<string, { type: "choice", instructions: string, criteria: Record<string, string> }>} */
+    const decisionQuestions = {};
+    if (questions.assignee) {
+      decisionQuestions.assignee = {
+        type: "choice",
+        instructions:
+          "Pick the agent best suited to do this task, from their routing cards. Prefer the agent whose mission covers the request; answer with the agent's key.",
+        criteria: Object.fromEntries(candidates.slice(0, MAX_OPTIONS).map((agent) => [agent.id, routingCard(agent, cardCap)])),
+      };
+    }
+    if (questions.project) {
+      const listed = projects.slice(0, MAX_OPTIONS - 1);
+      decisionQuestions.project = {
+        type: "choice",
+        instructions: `Pick the project this task belongs to. Answer "${NO_PROJECT}" when no project clearly matches.`,
+        criteria: {
+          ...Object.fromEntries(
+            listed.map((project) => [
+              project.id,
+              truncate(project.description ? `${project.name}: ${project.description}` : project.name, Math.min(cardCap, MAX_CRITERION_CHARS)),
+            ]),
+          ),
+          [NO_PROJECT]: "No listed project matches this task.",
+        },
+      };
+    }
+    if (questions.runSettings) {
+      const listed = allowlist.slice(0, MAX_OPTIONS - 1);
+      decisionQuestions.runSettings = {
+        type: "choice",
+        instructions: `Pick the model and reasoning effort this task needs. Answer "${KEEP_MODEL}" when the agent's own model fits.`,
+        criteria: {
+          ...Object.fromEntries(
+            listed.map((entry) => [
+              allowlistKey(entry),
+              truncate(`${allowlistLabel(entry)}${entry.whenToUse ? `: ${entry.whenToUse}` : ""}`, MAX_CRITERION_CHARS),
+            ]),
+          ),
+          [KEEP_MODEL]: "Keep the agent's model and effort.",
+        },
+      };
+    }
+    return { state, questions: decisionQuestions };
+  };
+  let cap = MAX_CRITERION_CHARS;
+  let request = build(cap);
+  while (byteLength(request) > MAX_REQUEST_BYTES && cap > 80) {
+    cap = Math.floor(cap * 0.75);
+    request = build(cap);
+  }
+  if (byteLength(request) > MAX_REQUEST_BYTES) {
+    state.task.description = truncate(state.task.description, 500);
+    request = build(cap);
+  }
+  return request;
+}
+
+/** @param {unknown} value */
+export function byteLength(value) {
+  return new TextEncoder().encode(JSON.stringify(value)).length;
+}
+
+/**
+ * @typedef {{ type: string, choice?: string, probabilities?: Record<string, number>, confidence?: number }} Answer
+ * @typedef {{ choice: string, top: number, ranked: { key: string, probability: number }[] }} Reading
+ */
+
+/**
+ * Reads a `choice` answer: the chosen key must be one of the options;
+ * probabilities rank the options (missing ones: the confidence, else 0).
+ * Returns null for an invalid answer.
+ * @param {Answer | undefined} answer
+ * @param {string[]} options
+ * @returns {Reading | null}
+ */
+export function readChoice(answer, options) {
+  if (!answer || answer.type !== "choice" || typeof answer.choice !== "string" || !options.includes(answer.choice)) return null;
+  const probabilities = isRecord(answer.probabilities) ? answer.probabilities : {};
+  const ranked = options
+    .map((key) => ({ key, probability: typeof probabilities[key] === "number" ? probabilities[key] : 0 }))
+    .sort((a, b) => b.probability - a.probability);
+  const chosen = ranked.find((entry) => entry.key === answer.choice);
+  let top = chosen?.probability ?? 0;
+  if (top === 0 && typeof answer.confidence === "number") top = answer.confidence;
+  return { choice: answer.choice, top, ranked };
+}
+
+/**
+ * Whether an answer clears the thresholds: top probability and margin over
+ * the best other option.
+ * @param {Reading} reading
+ * @param {Pick<CompanySettings, "minProbability" | "minMargin">} thresholds
+ */
+export function isConfident(reading, thresholds) {
+  const second = reading.ranked.find((entry) => entry.key !== reading.choice)?.probability ?? 0;
+  return reading.top >= thresholds.minProbability && reading.top - second >= thresholds.minMargin;
+}
+
+/**
+ * The run settings an allowlist answer puts in `assigneeAdapterOverrides.adapterConfig`.
+ * The Hermes adapter reads `reasoningEffort`.
+ * @param {AllowlistEntry} entry
+ */
+export function adapterConfigFor(entry) {
+  return { model: entry.model, ...(entry.effort ? { reasoningEffort: entry.effort } : {}) };
+}
+
+/** @param {number} value */
+export function percent(value) {
+  return `${Math.round(value * 100)} %`;
+}
+
+/**
+ * The short English comment left on a routed task.
+ * @param {{ agent?: { name: string, probability: number } | null, next?: { name: string, probability: number } | null, project?: string | null, runSettings?: AllowlistEntry | null, fallback?: boolean }} trace
+ */
+export function routedComment(trace) {
+  const parts = [];
+  if (trace.agent) {
+    const head = trace.fallback
+      ? `Routed to ${trace.agent.name} (fallback: no confident match)`
+      : `Routed to ${trace.agent.name} (${percent(trace.agent.probability)}${trace.next ? `, next: ${trace.next.name} ${percent(trace.next.probability)}` : ""})`;
+    parts.push(head);
+  }
+  if (trace.project) parts.push(trace.agent ? `project ${trace.project}` : `Routed to project ${trace.project}`);
+  if (trace.runSettings) parts.push(allowlistLabel(trace.runSettings));
+  return parts.join(" · ");
+}
