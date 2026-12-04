@@ -1157,6 +1157,10 @@ export function heartbeatService(
     getAgent,
     scheduleInteractionContinuationInfrastructureRetryIfEligible,
     startNextQueuedRunForAgent,
+    issuesSvc,
+    // Run lifecycle is constructed below; recovery calls these only later.
+    findRunIssueComment: (...args) => runLifecycle.findRunIssueComment(...args),
+    finalizeIssueCommentPolicy: (run, agent) => runLifecycle.finalizeIssueCommentPolicy(run, agent),
   });
 
   // Applies the post-commit effects a run-dispatch operation returns, on a

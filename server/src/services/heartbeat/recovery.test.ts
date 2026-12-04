@@ -2,14 +2,18 @@ import { retireInheritedRemoteRunnerIdentity } from "../native-runtime/native-in
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { connect, createServer, type AddressInfo, type Socket } from "node:net";
 import type { Db } from "@paperclipai/db";
-import { activityLog, agents, applyPendingMigrations, companies, createDb, EMBEDDED_POSTGRES_TEST_TIMEOUT_MS, environments, environmentLeases, heartbeatRunEvents, heartbeatRuns, issueRecoveryActions, issues, nativeRunFinalizations, nativeRunnerCheckpoints } from "@paperclipai/db";
+import { activityLog, agents, applyPendingMigrations, companies, createDb, EMBEDDED_POSTGRES_TEST_TIMEOUT_MS, environments, environmentLeases, heartbeatRunEvents, heartbeatRuns, issueComments, issueRecoveryActions, issues, nativeRunFinalizations, nativeRunnerCheckpoints } from "@paperclipai/db";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "../../__tests__/helpers/embedded-postgres.js";
 import { classifyEnvironmentCapabilities, environmentRuntimeService } from "../environment-runtime.js";
 import { environmentService } from "../environments.js";
+import { issueService } from "../issues.js";
 import { createHeartbeatRecovery, type HeartbeatRecoveryDependencies } from "./recovery.js";
 import { createHeartbeatRunState } from "./run-state.js";
 import type { HotRestartIntent } from "../hot-restart.js";
@@ -104,6 +108,9 @@ function callbacks(db: Db) {
     dispatchPendingNativeStatusWakeups: vi.fn(async () => undefined),
     cancelRunInternal: vi.fn(async () => undefined),
     startNextQueuedRunForAgent: vi.fn(async () => undefined),
+    issuesSvc: { addComment: vi.fn<HeartbeatRecoveryDependencies["issuesSvc"]["addComment"]>(async () => { throw new Error("Unexpected comment"); }) },
+    findRunIssueComment: vi.fn<HeartbeatRecoveryDependencies["findRunIssueComment"]>(async () => null),
+    finalizeIssueCommentPolicy: vi.fn<HeartbeatRecoveryDependencies["finalizeIssueCommentPolicy"]>(async () => undefined),
   } satisfies HeartbeatRecoveryDependencies;
 }
 
@@ -434,6 +441,161 @@ describePostgres("heartbeat recovery module ownership", () => {
       expect(deps.setRunStatusFromLive).not.toHaveBeenCalled();
     } finally {
       await db.delete(heartbeatRuns).where(eq(heartbeatRuns.id, run.id));
+    }
+  });
+
+  // MON-1175: a hot restart adopts the wrapper process but not its pipes; the
+  // run-slot wrapper spools the output and writes an exit sentinel instead.
+  async function adoptedDeadRunFixture() {
+    const run = await seedLostLegacyRun({
+      contextSnapshot: {},
+      runnerProfileJson: {},
+      adapterConfig: {},
+      controllerLeaseExpiresAt: new Date(0),
+    });
+    const child = spawn(process.execPath, ["-e", ""], { stdio: "ignore" });
+    await once(child, "exit");
+    await db.update(agents).set({ adapterType: "hermes_local" }).where(eq(agents.id, run.agentId));
+    await persistHeartbeatRunProcessMetadata(db, run.id, { pid: child.pid!, processGroupId: null,
+      startedAt: new Date().toISOString(), targetKind: "local" });
+    await db.update(heartbeatRuns).set({
+      contextSnapshot: { issueId: run.issueId, wakeReason: "issue_assigned" },
+      resultJson: { hotRestart: { adopted: true, adoptedAt: new Date().toISOString(), processPid: child.pid } },
+    }).where(eq(heartbeatRuns.id, run.id));
+    const spoolDir = await mkdtemp(path.join(os.tmpdir(), "adopted-run-spool-"));
+    const [agent] = await db.select().from(agents).where(eq(agents.id, run.agentId));
+    const deps = {
+      ...callbacks(db),
+      runtimeEnv: { PAPERCLIP_RUN_SPOOL_DIR: spoolDir },
+      issuesSvc: issueService(db),
+    };
+    deps.getAgent.mockResolvedValue(agent);
+    deps.getRun.mockImplementation(async id => (await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, id)))[0] ?? null);
+    deps.setRunStatusFromLive.mockImplementation(async (id, nextStatus, fromStatuses, patch) => {
+      const [current] = await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, id));
+      if (!current || !fromStatuses.includes(current.status)) return { updated: false, run: current ?? null };
+      const [updated] = await db.update(heartbeatRuns).set({ ...patch, status: nextStatus })
+        .where(eq(heartbeatRuns.id, id)).returning();
+      return { updated: true, run: updated };
+    });
+    const sentinel = (value: Record<string, unknown>) =>
+      writeFile(path.join(spoolDir, `${run.id}.exit.json`), JSON.stringify(value));
+    const spool = (stream: "stdout" | "stderr", content: string) =>
+      writeFile(path.join(spoolDir, `${run.id}.${stream}.log`), content);
+    return {
+      run, deps, sentinel, spool,
+      recover: () => createHeartbeatRecovery(db, deps).recoverActiveExecutions({ companyId: run.companyId, runId: run.id },
+        { staleThresholdMs: 0 }),
+      current: async () => (await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, run.id)))[0],
+      comments: () => db.select().from(issueComments).where(eq(issueComments.issueId, run.issueId!)),
+      async cleanup() {
+        await rm(spoolDir, { recursive: true, force: true });
+        await db.delete(issueComments).where(eq(issueComments.issueId, run.issueId!));
+        await db.delete(activityLog).where(eq(activityLog.companyId, run.companyId));
+        await db.delete(heartbeatRunEvents).where(eq(heartbeatRunEvents.runId, run.id));
+        await db.delete(heartbeatRuns).where(eq(heartbeatRuns.id, run.id));
+      },
+    };
+  }
+
+  it("settles an adopted run from its spooled output instead of declaring it lost", async () => {
+    const f = await adoptedDeadRunFixture();
+    try {
+      await f.sentinel({ runId: f.run.id, exitCode: 0, finishedAt: "2026-12-04T10:00:00.000000+00:00" });
+      await f.spool("stdout", "[hermes] [run-slot] Profil libéré.\n[tool] │ + line\nThe fix is merged.\n\nsession_id: s-1\n");
+      await f.spool("stderr", "warning: slow tool\n");
+      expect(await f.recover()).toEqual([f.run.id]);
+      expect(await f.current()).toMatchObject({ status: "succeeded", errorCode: null, exitCode: 0,
+        finishedAt: new Date("2026-12-04T10:00:00.000Z") });
+      expect((await f.current())?.resultJson).toMatchObject({ result: "The fix is merged.", session_id: "s-1" });
+      expect(f.deps.setRunStatusFromLive).toHaveBeenCalledExactlyOnceWith(f.run.id, "succeeded", ["running"], expect.anything());
+      expect(await f.comments()).toEqual([expect.objectContaining({
+        body: "The fix is merged.", authorAgentId: f.run.agentId, createdByRunId: f.run.id,
+      })]);
+      expect(f.deps.scheduleBoundedRetryForRun).not.toHaveBeenCalled();
+      expect(f.deps.scheduleInteractionContinuationInfrastructureRetryIfEligible).not.toHaveBeenCalled();
+      expect(f.deps.finalizeIssueCommentPolicy).toHaveBeenCalledOnce();
+      expect(f.deps.releaseIssueExecutionAndPromote).toHaveBeenCalledOnce();
+      expect(f.deps.finalizeAgentStatus).toHaveBeenCalledWith(f.run.agentId, "succeeded", null, expect.anything());
+      expect(f.deps.appendRunEvent).toHaveBeenCalledWith(expect.objectContaining({ id: f.run.id }), expect.objectContaining({
+        stream: "stdout", message: expect.stringContaining("[tool] │ + line"),
+      }));
+      expect(f.deps.appendRunEvent).toHaveBeenCalledWith(expect.objectContaining({ id: f.run.id }), expect.objectContaining({
+        stream: "stderr", message: "warning: slow tool\n",
+      }));
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it("fails an adopted run that exited non-zero without a process-loss retry", async () => {
+    const f = await adoptedDeadRunFixture();
+    try {
+      await f.sentinel({ runId: f.run.id, exitCode: 2, finishedAt: "2026-12-04T10:00:00+00:00" });
+      await f.spool("stdout", "I could not finish: the build is broken.\n");
+      expect(await f.recover()).toEqual([f.run.id]);
+      expect(await f.current()).toMatchObject({ status: "failed", errorCode: "adopted_process_exited_nonzero", exitCode: 2 });
+      expect(await f.comments()).toEqual([expect.objectContaining({ body: "I could not finish: the build is broken." })]);
+      expect(f.deps.scheduleBoundedRetryForRun).not.toHaveBeenCalled();
+      expect(f.deps.finalizeAgentStatus).toHaveBeenCalledWith(f.run.agentId, "failed", expect.any(String), expect.anything());
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it("does not post a second comment for an adopted run that already has one", async () => {
+    const f = await adoptedDeadRunFixture();
+    try {
+      await f.sentinel({ runId: f.run.id, exitCode: 0, finishedAt: "2026-12-04T10:00:00+00:00" });
+      await f.spool("stdout", "The fix is merged.\n");
+      f.deps.findRunIssueComment.mockResolvedValue({ id: randomUUID() });
+      expect(await f.recover()).toEqual([f.run.id]);
+      expect(await f.current()).toMatchObject({ status: "succeeded" });
+      expect(f.deps.findRunIssueComment).toHaveBeenCalledWith(f.run.id, f.run.companyId, f.run.issueId, expect.anything());
+      expect(await f.comments()).toEqual([]);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it("posts nothing when another writer finalized the adopted run first", async () => {
+    const f = await adoptedDeadRunFixture();
+    try {
+      await f.sentinel({ runId: f.run.id, exitCode: 0, finishedAt: "2026-12-04T10:00:00+00:00" });
+      await f.spool("stdout", "The fix is merged.\n");
+      f.deps.setRunStatusFromLive.mockResolvedValue({ updated: false, run: null });
+      expect(await f.recover()).toEqual([]);
+      expect(f.deps.setRunStatusFromLive).toHaveBeenCalledExactlyOnceWith(f.run.id, "succeeded", ["running"], expect.anything());
+      expect(await f.comments()).toEqual([]);
+      expect(f.deps.releaseIssueExecutionAndPromote).not.toHaveBeenCalled();
+      expect(f.deps.scheduleBoundedRetryForRun).not.toHaveBeenCalled();
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it.each([
+    ["no exit sentinel", async () => undefined],
+    ["a sentinel without a reply", async (f: Awaited<ReturnType<typeof adoptedDeadRunFixture>>) => {
+      await f.sentinel({ runId: f.run.id, exitCode: 0, finishedAt: "2026-12-04T10:00:00+00:00" });
+      await f.spool("stdout", "[hermes] [run-slot] waiting\nsession_id: s-1\n");
+    }],
+    ["another run's sentinel", async (f: Awaited<ReturnType<typeof adoptedDeadRunFixture>>) => {
+      await f.sentinel({ runId: randomUUID(), exitCode: 0, finishedAt: "2026-12-04T10:00:00+00:00" });
+      await f.spool("stdout", "The fix is merged.\n");
+    }],
+  ])("keeps the process_lost retry for an adopted run with %s", async (_label, arrange) => {
+    const f = await adoptedDeadRunFixture();
+    try {
+      await arrange(f);
+      expect(await f.recover()).toEqual([f.run.id]);
+      expect(f.deps.setRunStatusFromLive).toHaveBeenCalledExactlyOnceWith(f.run.id, "failed", ["running"],
+        expect.objectContaining({ errorCode: "process_lost", error: expect.stringMatching(/; retrying once$/) }));
+      expect(await f.current()).toMatchObject({ status: "failed", errorCode: "process_lost" });
+      expect(await f.comments()).toEqual([]);
+      expect(f.deps.findRunIssueComment).not.toHaveBeenCalled();
+    } finally {
+      await f.cleanup();
     }
   });
 
