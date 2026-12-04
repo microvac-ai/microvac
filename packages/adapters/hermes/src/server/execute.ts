@@ -19,6 +19,7 @@
  */
 
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 import type {
@@ -45,6 +46,7 @@ import {
   DEFAULT_TIMEOUT_SEC,
   DEFAULT_GRACE_SEC,
   DEFAULT_MODEL,
+  MAX_PROMPT_ARG_BYTES,
   VALID_PROVIDERS,
 } from "../shared/constants.js";
 
@@ -459,7 +461,28 @@ export async function execute(
   // ── Build command args ─────────────────────────────────────────────────
   // Use -Q (quiet) to get clean output: just response + session_id line
   const useQuiet = cfgBoolean(config.quiet) === true; // default false
-  const args: string[] = ["chat", "-q", prompt];
+
+  // A prompt built from a long issue history (full description + accumulated
+  // comments) can exceed Linux's per-argv-string limit (MAX_ARG_STRLEN,
+  // 128 KiB), which makes Node's spawn() fail with E2BIG before the child
+  // process even starts (see MON-1188, MON-736, MON-1128). Route large
+  // prompts through a temp file read by `--query-file` instead of passing
+  // them as a `-q` argv argument.
+  const promptBytes = Buffer.byteLength(prompt, "utf8");
+  let promptFilePath: string | undefined;
+  if (promptBytes > MAX_PROMPT_ARG_BYTES) {
+    const promptDir = await fs.mkdtemp(path.join(os.tmpdir(), "paperclip-hermes-prompt-"));
+    promptFilePath = path.join(promptDir, "prompt.txt");
+    await fs.writeFile(promptFilePath, prompt, "utf8");
+    await ctx.onLog(
+      "stdout",
+      `[hermes] Prompt is ${promptBytes} bytes (> ${MAX_PROMPT_ARG_BYTES}-byte argv limit): passing it via --query-file instead of -q\n`,
+    );
+  }
+
+  const args: string[] = promptFilePath
+    ? ["chat", "--query-file", promptFilePath]
+    : ["chat", "-q", prompt];
   if (useQuiet) args.push("-Q");
 
   if (model) {
@@ -588,14 +611,25 @@ export async function execute(
     return ctx.onLog(stream, chunk);
   };
 
-  const result = await runChildProcess(ctx.runId, hermesCmd, args, {
-    cwd,
-    env,
-    timeoutSec,
-    graceSec,
-    onLog: wrappedOnLog,
-    onSpawn: ctx.onSpawn,
-  });
+  let result: Awaited<ReturnType<typeof runChildProcess>>;
+  try {
+    result = await runChildProcess(ctx.runId, hermesCmd, args, {
+      cwd,
+      env,
+      timeoutSec,
+      graceSec,
+      onLog: wrappedOnLog,
+      onSpawn: ctx.onSpawn,
+    });
+  } finally {
+    if (promptFilePath) {
+      try {
+        await fs.rm(path.dirname(promptFilePath), { recursive: true, force: true });
+      } catch {
+        // Non-fatal — a leftover temp file does not affect the result.
+      }
+    }
+  }
 
   // ── Parse output ───────────────────────────────────────────────────────
   const parsed = parseHermesOutput(result.stdout || "", result.stderr || "");
