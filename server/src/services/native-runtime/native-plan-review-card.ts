@@ -1,4 +1,3 @@
-import { resolveBaseMode } from "@paperclipai/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import { documentRevisions, documents, issueThreadInteractions, issues, type Db } from "@paperclipai/db";
 import { logActivity, publishActivity } from "../activity-log.js";
@@ -8,6 +7,7 @@ import { logger } from "../../middleware/logger.js";
 import { issueThreadInteractionService } from "../issue-thread-interactions.js";
 import { activeIssueInteractionCondition, hasGovernedPayload } from "../issue-question-context.js";
 import { isConversation } from "../../lib/conversation-wake-policy.js";
+import { taskModeReviewsPlan } from "../../microvac/task-modes/hooks.js";
 
 /**
  * The Plan-mode review card for the current plan revision.
@@ -161,7 +161,7 @@ export async function ensureNativePlanReviewCard(db: Db, binding: Binding): Prom
       assigneeUserId: issues.assigneeUserId, hiddenAt: issues.hiddenAt,
       conversationAgentId: issues.conversationAgentId, conversationUserId: issues.conversationUserId,
     }).from(issues).where(and(eq(issues.id, binding.issueId), eq(issues.companyId, binding.companyId))).limit(1).for("update");
-    if (!issue || resolveBaseMode(issue.workMode) !== "planning" || issue.hiddenAt || issue.assigneeUserId ||
+    if (!issue || !taskModeReviewsPlan(issue.workMode, { id: binding.issueId }) || issue.hiddenAt || issue.assigneeUserId ||
       issue.assigneeAgentId !== binding.agentId || ["done", "cancelled"].includes(issue.status)) {
       return { kind: "not_applicable" } as const;
     }

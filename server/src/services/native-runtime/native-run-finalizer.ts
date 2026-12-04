@@ -128,6 +128,7 @@ import {
   nativeRunnerOwnershipNotHeldCondition,
 } from "./native-runner-ownership.js";
 import { crashPoint } from "@paperclipai/shared/crash-points";
+import { taskModeReviewsPlan } from "../../microvac/task-modes/hooks.js";
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -1718,7 +1719,7 @@ export async function finalizeNativeRun(input: {
     // review gets its review card here, whichever harness ran it and whether
     // or not the agent remembered to open it. The card is the review gate below.
     const planReview = terminalState === "succeeded" && input.workspaceFinalizeStatus === "succeeded" &&
-      resolveBaseMode(authoritativeIssue.workMode) === "planning" && result.reportedWorkDisposition !== "done" &&
+      taskModeReviewsPlan(authoritativeIssue.workMode, authoritativeIssue) && result.reportedWorkDisposition !== "done" &&
       !isNativePlanWaitResult(result) &&
       !readNativeReviewAssignmentContext(run.contextSnapshot)
       ? await ensureNativePlanReviewCard(input.db, {

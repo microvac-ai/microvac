@@ -6,6 +6,7 @@ import {
   type TaskModeListing,
 } from "@paperclipai/shared";
 import { unprocessable } from "../../errors.js";
+import type { TaskModeHooks } from "./hooks.js";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -20,6 +21,8 @@ export interface TaskModeDefinition extends TaskModeDescriptor {
    * enabled per company). Default: available everywhere while registered.
    */
   isAvailable?(companyId: string): boolean | Promise<boolean>;
+  /** Hook points the mode fills; each unfilled one falls back to the base mode. */
+  hooks?: TaskModeHooks;
 }
 
 /** The core modes offered for new tasks, in picker order. `skill_test` is internal and never listed. */
@@ -69,6 +72,12 @@ export class TaskModeRegistry extends Service {
       };
     }, `task-modes/${definition.id}`);
     return () => void dispose();
+  }
+
+  /** Whether some registered mode fills the hook. */
+  hasHook(name: keyof TaskModeHooks): boolean {
+    for (const { definition } of this.modes.values()) if (definition.hooks?.[name]) return true;
+    return false;
   }
 
   get(id: string): TaskModeDefinition | null {
