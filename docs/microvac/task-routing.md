@@ -93,6 +93,6 @@ All six held; none needed an alternative.
 ## Out of scope (later topics)
 
 - ~~**Run concurrency plugin**: instance-wide and per-provider limits on parallel agent runs (replaces the wrapper's slots). Next grill.~~ Built in the core instead, without a grill (MON-1176, `server/src/services/heartbeat/instance-run-slots.ts`): runs wait in Microvac for an instance slot or a shared Hermes profile. It stays in the core (decision of 2026-12-04).
-- **Task types plugin** (open `workMode`, Wayfinder as a task type). Being grilled on 2026-12-04.
-- **i18n** of system texts.
+- **Task types plugin**: decided 2026-12-04 as plugin task modes, see `task-modes.md` (ADR 0018).
+- **i18n**: decided 2026-12-04 for the whole UI, see `i18n.md` (ADR 0020). Text agents write stays out of scope.
 - Agent decider.
