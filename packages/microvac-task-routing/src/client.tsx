@@ -12,8 +12,9 @@ export const inject = ["slots"];
 /** `MICROVAC_PLUGIN_SETTINGS_SLOT` in `@paperclipai/shared`. */
 export const PLUGIN_SETTINGS_SLOT = "microvac.plugin-settings";
 
+/** Owner props the renderer spreads on the occupant (`MicrovacSlotHost` context). */
 interface SlotOwner {
-  owner?: { context?: { pluginName?: string } };
+  context?: { pluginName?: string };
 }
 
 interface TaskRoutingContext {
@@ -25,7 +26,7 @@ interface TaskRoutingContext {
 
 /** Renders the panel only under this plugin's own entry. */
 export function SettingsOccupant(props: SlotOwner) {
-  return props.owner?.context?.pluginName === name ? <TaskRoutingSettingsPanel /> : null;
+  return props.context?.pluginName === name ? <TaskRoutingSettingsPanel /> : null;
 }
 
 /** The settings slot is a list: each occupant needs its own id. */
