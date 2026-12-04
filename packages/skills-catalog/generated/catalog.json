@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "packageName": "@paperclipai/skills-catalog",
   "packageVersion": "0.3.1",
-  "generatedAt": "2026-12-03T07:39:44.722Z",
+  "generatedAt": "2026-12-04T22:58:32.874Z",
   "skills": [
     {
       "id": "paperclipai:bundled:docs:doc-maintenance",
@@ -142,6 +142,40 @@
         }
       ],
       "contentHash": "sha256:f2592d81f616628a3eba92636616424f2eed82ec22bb504240a58f6be115e407"
+    },
+    {
+      "id": "paperclipai:bundled:paperclip-operations:request-secret",
+      "key": "paperclipai/bundled/paperclip-operations/request-secret",
+      "kind": "bundled",
+      "category": "paperclip-operations",
+      "slug": "request-secret",
+      "name": "request-secret",
+      "description": "Ask the board for a credential (API key, token, password) through a masked card, so the value goes straight to the company vault and never through you. Use when a task needs a secret the company does not have yet.",
+      "path": "catalog/bundled/paperclip-operations/request-secret",
+      "entrypoint": "SKILL.md",
+      "trustLevel": "markdown_only",
+      "compatibility": "compatible",
+      "defaultInstall": false,
+      "recommendedForRoles": [
+        "general",
+        "engineer"
+      ],
+      "requires": [],
+      "tags": [
+        "paperclip",
+        "microvac",
+        "secrets",
+        "cards"
+      ],
+      "files": [
+        {
+          "path": "SKILL.md",
+          "kind": "skill",
+          "sizeBytes": 2304,
+          "sha256": "00f2d75a606c74e5654f49b603f31e5c3b8ded5ba31a2364f2c1471434c54d9d"
+        }
+      ],
+      "contentHash": "sha256:76f36e56bcb7b4a153dc4d325bd252f9f9765cc6bbb8b0d7eba1a533b10b8141"
     },
     {
       "id": "paperclipai:bundled:paperclip-operations:status-card-query",
