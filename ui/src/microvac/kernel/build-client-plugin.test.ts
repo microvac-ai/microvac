@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { afterAll, describe, expect, it } from "vitest";
 import { buildClientPlugin, PLATFORM_MODULES, wrapForModuleLoader } from "../../../../scripts/microvac/build-client-plugin.mjs";
@@ -100,5 +101,22 @@ describe("build-client-plugin", () => {
   it("wraps CommonJS output so the factory returns module.exports", () => {
     const code = wrapForModuleLoader("x", "module.exports = { a: 1 };");
     expect(JSON.stringify(run(code, {}).exports)).toBe('{"a":1}');
+  });
+});
+
+// The published packages ship the committed `lib/client.js`: a source fix
+// without a rebuild never reaches the browser (task-routing, rc.31).
+describe("committed client bundles", () => {
+  const packagesDir = fileURLToPath(new URL("../../../../packages/", import.meta.url));
+  const bundled = readdirSync(packagesDir).filter(
+    (name) => existsSync(path.join(packagesDir, name, "lib/client.js")) && existsSync(path.join(packagesDir, name, "package.json")),
+  );
+
+  it.each(bundled)("packages/%s/lib/client.js matches its source", async (name) => {
+    const packageDir = path.join(packagesDir, name);
+    const { code } = await buildClientPlugin({ packageDir, write: false });
+    expect(code, "run `node scripts/microvac/build-client-plugin.mjs <package>` and commit lib/client.js").toBe(
+      readFileSync(path.join(packageDir, "lib/client.js"), "utf8"),
+    );
   });
 });
