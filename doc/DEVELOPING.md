@@ -434,13 +434,13 @@ Use the local verification entry point for ordinary issue work:
 ```sh
 pnpm verify
 pnpm verify --explain
-pnpm verify --base origin/master
+pnpm verify --base origin/main
 ```
 
 The command compares the actual working tree with the merge base of the supplied
 local ref, including committed, staged, unstaged, deleted, renamed, and untracked
-paths. The default ref is local `origin/master`, falling back to `master`; it does
-not fetch. Tests read the current working-tree bytes. CI must still verify the
+paths. The default ref is local `origin/rc` (Microvac's integration branch), falling
+back to `rc`, `origin/master` and `master`; it does not fetch. Tests read the current working-tree bytes. CI must still verify the
 final committed revision. The task/input policy, conservative import and file-read
 graph, exact Vitest specifications, and stable test runner are shared with CI.
 Serialized server tests retain their owner. Native server tests remain in local
