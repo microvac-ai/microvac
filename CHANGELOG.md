@@ -1,3 +1,10 @@
+# [0.1.0-rc.36](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.35...microvac-v0.1.0-rc.36) (2026-12-04)
+
+
+### Bug Fixes
+
+* **heartbeat:** reconnect adopted runs' output after a hot restart (MON-1175) ([#74](https://github.com/microvac-ai/microvac/issues/74)) ([f28cfa6](https://github.com/microvac-ai/microvac/commit/f28cfa6db2132d21aaa60257a71b8206dbfc51ed)), closes [#26](https://github.com/microvac-ai/microvac/issues/26) [#54](https://github.com/microvac-ai/microvac/issues/54) [#55](https://github.com/microvac-ai/microvac/issues/55) [#56](https://github.com/microvac-ai/microvac/issues/56) [#60](https://github.com/microvac-ai/microvac/issues/60) [#61](https://github.com/microvac-ai/microvac/issues/61)
+
 # [0.1.0-rc.35](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.34...microvac-v0.1.0-rc.35) (2026-12-04)
 
 
