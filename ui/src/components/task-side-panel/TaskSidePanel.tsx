@@ -34,6 +34,7 @@ import {
   Lightbulb,
   ListChecks,
   ListTree,
+  Map as MapIcon,
   Plus,
   SlidersHorizontal,
   X,
@@ -101,6 +102,7 @@ import { TaskDocumentPanel, TaskDocumentSourceLink } from "./TaskDocumentPanel";
 import { parseDocumentAnnotationHash } from "@/lib/document-annotation-hash";
 import { TaskWorkspaceFilePanel } from "./TaskWorkspaceFilePanel";
 import { TaskSkillPanel } from "./TaskSkillPanel";
+import { taskPanelModeTab, TaskModeTabPanel, TASK_MODE_TAB_VALUE, useTaskModeTab } from "@/microvac/task-modes/ModeTab";
 
 export interface TaskSidePanelProps {
   issue: Issue;
@@ -155,6 +157,7 @@ function tabIcon(tab: SidePanelTabRecord<TaskSidePanelTabPayload>): ReactNode {
     case "subtasks": return <ListTree />;
     case "artifacts": return <Box />;
     case "agent-tasks": return <ListChecks />;
+    case "mode-tab": return <MapIcon />;
     case "attachment": return <FileText />;
     case "files-browser": return <FolderOpen />;
     case "workspace-file": return <FileCode2 />;
@@ -427,6 +430,7 @@ function TaskSidePanelForScope({
   const hasArtifactUploadSlot = !conversationAgentId && !issue.id.startsWith("chat:")
     && controller.tabs.some((tab) => tab.payload.kind === "artifacts");
   const canUploadArtifacts = hasArtifactUploadSlot && activeTab?.payload.kind === "artifacts";
+  const modeTab = useTaskModeTab(issue.companyId, issue.workMode);
   const subtasksAvailable = showRelatedTasks && (taskCount > 0 || tasksTab?.hasError === true);
   const hasSubtasksTab = controller.tabs.some((tab) => tab.id === "subtasks");
 
@@ -676,6 +680,7 @@ function TaskSidePanelForScope({
     for (const [index, browser] of (browsersQuery.data ?? []).entries()) {
       primary.push({ id: `browser:${browser.id}`, label: (browsersQuery.data?.length ?? 0) > 1 ? `Browser ${index + 1}` : "Browser", description: browser.status, icon: <Globe />, alreadyOpen: controller.tabs.some(tab => tab.id === `browser:${browser.id}`) });
     }
+    if (modeTab) primary.push({ id: TASK_MODE_TAB_VALUE, label: modeTab.label, icon: <MapIcon />, alreadyOpen: controller.tabs.some(tab => tab.id === TASK_MODE_TAB_VALUE) });
     for (const panel of pluginPanels) primary.push({ id: taskPluginPanelId(panel), label: panel.slot.displayName, icon: <AppWindow />, alreadyOpen: controller.tabs.some(tab => tab.id === taskPluginPanelId(panel)) });
     if (fileTabsEnabled) {
       primary.push({ id: "files", label: "Files", icon: <FolderOpen />, shortcut: "G F", alreadyOpen: controller.tabs.some((tab) => tab.id === "files") });
@@ -724,7 +729,7 @@ function TaskSidePanelForScope({
       });
     }
     return sections;
-  }, [pluginPanels, browsersQuery.data, conversationAgentId, taskCount, taskLabel, tasksTab?.hasError, controller.tabs, documents, fileTabsEnabled, planDocument, recentFilesQuery.data, recentFilesView.kind, recentFilesQuery.isLoading, subtasksAvailable]);
+  }, [modeTab, pluginPanels, browsersQuery.data, conversationAgentId, taskCount, taskLabel, tasksTab?.hasError, controller.tabs, documents, fileTabsEnabled, planDocument, recentFilesQuery.data, recentFilesView.kind, recentFilesQuery.isLoading, subtasksAvailable]);
 
   function selectLauncherItem(item: SidePanelLauncherItem) {
     markInteracted();
@@ -736,6 +741,7 @@ function TaskSidePanelForScope({
         controller.openTab(taskPanelPluginTab(panel));
       }
     }
+    else if (item.id === TASK_MODE_TAB_VALUE && modeTab) controller.openTab(taskPanelModeTab(modeTab.label));
     else if (item.id === "properties") controller.openTab(taskPanelPropertiesTab());
     else if (item.id === "subtasks") {
       subtasksDismissedRef.current = false;
@@ -827,6 +833,8 @@ function TaskSidePanelForScope({
     content = panel ? (
       <PluginSlotMount key={taskPluginPanelId(panel)} slot={panel.slot} context={{ companyId: issue.companyId, projectId: issue.projectId, entityId: panel.entityId, entityType: "agent" }} />
     ) : null;
+  } else if (activeTab.payload.kind === "mode-tab") {
+    content = <TaskModeTabPanel companyId={issue.companyId} issueId={issue.id} identifier={issue.identifier ?? null} workMode={issue.workMode} />;
   } else if (activeTab.payload.kind === "properties") {
     content = (
       <IssueProperties
