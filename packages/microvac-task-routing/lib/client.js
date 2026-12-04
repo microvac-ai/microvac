@@ -252,10 +252,10 @@ var name = "@microvac/plugin-task-routing";
 var inject = ["slots"];
 var PLUGIN_SETTINGS_SLOT = "microvac.plugin-settings";
 function SettingsOccupant(props) {
-  return props.owner?.context?.pluginName === name ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(TaskRoutingSettingsPanel, {}) : null;
+  return props.context?.pluginName === name ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(TaskRoutingSettingsPanel, {}) : null;
 }
 function apply(ctx) {
-  ctx.effect(() => ctx.slots.register({ name: PLUGIN_SETTINGS_SLOT }, SettingsOccupant), "task-routing: settings panel");
+  ctx.effect(() => ctx.slots.register({ name: PLUGIN_SETTINGS_SLOT, id: name }, SettingsOccupant), "task-routing: settings panel");
 }
 
     return module.exports;

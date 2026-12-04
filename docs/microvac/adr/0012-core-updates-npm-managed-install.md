@@ -40,3 +40,5 @@ Decision: the Microvac unit uses `KillMode=process`. SIGTERM still reaches the s
 Rejected: moving each run into its own transient unit (`systemd-run --scope`), which changes the adapters' process model and the upstream recovery code; a drain on every update, which makes every update wait for the longest run.
 
 Consequence: the update command restarts the service with the CLI of the version being replaced, and that CLI rewrites the unit from its own template first. Until every instance runs a CLI with the new template, a drop-in (`KillMode=process`) carries the setting; production keeps it versioned with its other drop-ins.
+
+Verified on production (2026-12-03/04), with the drop-in installed: the update from rc.29 to rc.30 adopted 4 running `hermes_local` runs and the update from rc.30 to rc.31 adopted 1; `lostRunIds` was empty both times (`hot-restart-report.json`). An adopted child still writes its stdout to a pipe owned by the old server. The new server reads the run's output back from the spool files of the company-os run-slot wrapper when the child exits (MON-1175). Without that wrapper, the run ends `process_lost` and is retried once.

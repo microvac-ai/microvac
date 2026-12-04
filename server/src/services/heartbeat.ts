@@ -1423,8 +1423,11 @@ export function heartbeatService(
     return heartbeatQueue.enqueueWakeup(...args);
   }
 
+  // Every "this agent may start its next run" request goes through the fair
+  // dispatcher: under the instance-wide cap (MON-1176) the free slot goes to the
+  // longest-waiting run of any agent, not to the agent that asked.
   function startNextQueuedRunForAgent(...args: Parameters<typeof heartbeatQueue.startNextQueuedRunForAgent>) {
-    return heartbeatQueue.startNextQueuedRunForAgent(...args);
+    return heartbeatQueue.startQueuedRunsFairly(...args);
   }
 
   function dispatchPendingNativeStatusWakeups(...args: Parameters<typeof heartbeatQueue.dispatchPendingNativeStatusWakeups>) {

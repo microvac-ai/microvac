@@ -1,7 +1,7 @@
 // Microvac core updates (ADR 0012): the newest published version of a channel,
 // and its release notes.
 
-import type { MicrovacUpdateChannel } from "@paperclipai/shared";
+import { compareMicrovacVersions, type MicrovacUpdateChannel } from "@paperclipai/shared";
 
 const DEFAULT_REGISTRY = "https://registry.npmjs.org";
 const DEFAULT_RELEASES_REPO = "microvac-ai/microvac";
@@ -39,6 +39,18 @@ function packageUrl(registry: string, name: string): string {
 }
 
 /**
+ * The version a channel offers. Beta also follows stable: right after a stable
+ * release, `beta` still names the last rc, which is older than that release.
+ */
+function newestOfChannel(distTags: Record<string, string>, channel: MicrovacUpdateChannel): string | null {
+  const own = distTags[DIST_TAG_OF_CHANNEL[channel]] ?? null;
+  if (channel !== "beta") return own;
+  const stable = distTags[DIST_TAG_OF_CHANNEL.stable] ?? null;
+  if (!own || !stable) return own ?? stable;
+  return compareMicrovacVersions(stable, own) > 0 ? stable : own;
+}
+
+/**
  * Reads the public registry and GitHub releases. `MICROVAC_NPM_REGISTRY` and
  * `MICROVAC_RELEASES_REPO` point a deployment at its own mirror or fork.
  */
@@ -55,7 +67,7 @@ export function createUpdateRegistry(options: { fetch?: Fetch; env?: NodeJS.Proc
       const response = await get(packageUrl(registry, CLI_PACKAGE), { accept: "application/vnd.npm.install-v1+json" });
       if (!response.ok) throw new Error(`npm registry answered ${response.status} for ${CLI_PACKAGE}`);
       const body = (await response.json()) as { "dist-tags"?: Record<string, string> };
-      const version = body["dist-tags"]?.[DIST_TAG_OF_CHANNEL[channel]];
+      const version = newestOfChannel(body["dist-tags"] ?? {}, channel);
       if (!version) return null;
       const server = await get(`${packageUrl(registry, SERVER_PACKAGE)}/${encodeURIComponent(version)}`);
       return { version, installable: server.ok };

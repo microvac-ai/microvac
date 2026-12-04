@@ -72,6 +72,19 @@ export interface ExecutionProjection {
   successorRunId: string | null;
   /** Set when phase is "queued" because the agent's concurrency limit is full (cause "agent_at_capacity"). */
   agentQueue?: ExecutionAgentQueue | null;
+  /** Set when phase is "queued" because the instance-wide run cap is full (cause "instance_at_capacity"). */
+  instanceQueue?: ExecutionInstanceQueue | null;
+}
+
+/** Why a never-started run waits on the instance-wide cap (MICROVAC_MAX_CONCURRENT_RUNS). */
+export interface ExecutionInstanceQueue {
+  maxConcurrentRuns: number;
+  runningCount: number;
+  /** "Takumi (MON-1157), Kōsuke (MON-736)": who holds the slots. */
+  holders: string;
+  /** 1-based place among never-started queued runs of the instance, oldest first. */
+  position: number;
+  queuedCount: number;
 }
 
 /** These incidents require an explicit reconciliation, never a generic Retry. */

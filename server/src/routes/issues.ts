@@ -1,3 +1,4 @@
+import { parsePullRequestReference, prCiWatchService, pullRequestUrl as pullRequestUrlFor } from "../services/pr-ci-watch.js";
 import { assertAgentInteraction } from "../services/agent-interaction-policy.js";
 import { isAppQuestionCardKey } from "../services/mcp-elicitation.js";
 import { listStalledDependencies } from "../services/recovery/blocker-stall-wakeups.js";
@@ -15033,6 +15034,7 @@ export function issueRoutes(
         expectedExecutionPolicy,
         expectedStatusVersion,
         onBehalfOfUserId: _requestedOnBehalfOfUserId,
+        pullRequestUrl,
         ...updateFields
       } = req.body;
       if (commentBody && req.actor.type === "agent") {
@@ -15147,6 +15149,13 @@ export function issueRoutes(
       }
       if (commentAttachmentIds !== undefined && !commentBody) {
         res.status(400).json({ error: "Attachment ids require a comment" });
+        return;
+      }
+      const watchedPullRequest = pullRequestUrl === undefined ? null : parsePullRequestReference(pullRequestUrl);
+      if (pullRequestUrl !== undefined && !watchedPullRequest) {
+        res.status(400).json({
+          error: "pullRequestUrl must be https://github.com/{owner}/{repo}/pull/{number} or {owner}/{repo}#{number}",
+        });
         return;
       }
       const reviewPolicyChangeRequested =
@@ -17336,6 +17345,26 @@ export function issueRoutes(
       })();
 
       await queueTaskWatchdogEvaluation(issue, actor.runId);
+      // MON-1168: the PR's CI is watched natively once the update committed;
+      // the agent can end its run, the watch wakes it when the CI finishes.
+      const prCiWatch = watchedPullRequest
+        ? await prCiWatchService(db).watchPullRequest({
+          companyId: issue.companyId,
+          issueId: issue.id,
+          reference: watchedPullRequest,
+          requestedByAgentId: actor.agentId,
+          requestedByUserId: actor.actorType === "user" ? actor.actorId : null,
+        })
+        : null;
+      const prCiWatchResponse = prCiWatch
+        ? {
+          prCiWatch: {
+            id: prCiWatch.id,
+            status: prCiWatch.status,
+            pullRequestUrl: pullRequestUrlFor({ owner: prCiWatch.owner, repo: prCiWatch.repo, number: prCiWatch.prNumber }),
+          },
+        }
+        : {};
       const changes = issueResponse.changes ?? {};
       if (prefersMinimalIssueUpdateResponse(req)) {
         res.setHeader("Preference-Applied", "return=minimal");
@@ -17346,10 +17375,11 @@ export function issueRoutes(
           changes,
           comment,
           ...(parentAdjusted ? { parentAdjusted } : {}),
+          ...prCiWatchResponse,
         });
         return;
       }
-      res.json({ ...issueResponse, changes, comment, ...(parentAdjusted ? { parentAdjusted } : {}) });
+      res.json({ ...issueResponse, changes, comment, ...(parentAdjusted ? { parentAdjusted } : {}), ...prCiWatchResponse });
     },
   );
 
