@@ -108,11 +108,11 @@ describe("build-client-plugin", () => {
 // without a rebuild never reaches the browser (task-routing, rc.31).
 describe("committed client bundles", () => {
   const packagesDir = fileURLToPath(new URL("../../../../packages/", import.meta.url));
-  const bundled = readdirSync(packagesDir).filter(
-    (name) => existsSync(path.join(packagesDir, name, "lib/client.js")) && existsSync(path.join(packagesDir, name, "package.json")),
+  const bundled: string[] = readdirSync(packagesDir).filter(
+    (name: string) => existsSync(path.join(packagesDir, name, "lib/client.js")) && existsSync(path.join(packagesDir, name, "package.json")),
   );
 
-  it.each(bundled)("packages/%s/lib/client.js matches its source", async (name) => {
+  it.each(bundled)("packages/%s/lib/client.js matches its source", async (name: string) => {
     const packageDir = path.join(packagesDir, name);
     const { code } = await buildClientPlugin({ packageDir, write: false });
     expect(code, "run `node scripts/microvac/build-client-plugin.mjs <package>` and commit lib/client.js").toBe(
