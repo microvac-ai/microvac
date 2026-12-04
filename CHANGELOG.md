@@ -1,3 +1,20 @@
+# [0.2.0-rc.2](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.1...microvac-v0.2.0-rc.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **server:** secret request expiry uses a saved deadline queue (MON-1207) ([04e056d](https://github.com/microvac-ai/microvac/commit/04e056da2a2e213e6cd358f5a84588f9163181d2))
+
+
+### Features
+
+* **db:** microvac_secret_scopes table for secret request scopes (MON-1207) ([d0e2f90](https://github.com/microvac-ai/microvac/commit/d0e2f90a3195885f0b42fdb3d5dce36882cabf54))
+* **server:** secret requests fill the vault from a masked card (MON-1207) ([ab14f42](https://github.com/microvac-ai/microvac/commit/ab14f427537d00180cbf6febca49ba2dd07c791d))
+* **shared:** secret request contract (MON-1207) ([e249d50](https://github.com/microvac-ai/microvac/commit/e249d5081f0638e2ec5b6cb882cb3e2d4d2ac479))
+* **skills:** request-secret skill for agents (MON-1207) ([58bd92e](https://github.com/microvac-ai/microvac/commit/58bd92e8e5131499b01c7e70c8325fe05e7fc073))
+* **ui:** secret request card and secret scope on the Secrets page (MON-1207) ([de655a7](https://github.com/microvac-ai/microvac/commit/de655a76bf295cc3e3fdd5d96870ab92cc62404a))
+* **ui:** secret request receipt, key icon and scope hint (MON-1207) ([dc9dabe](https://github.com/microvac-ai/microvac/commit/dc9dabee3225da808333682ba9ab8f5602a37013))
+
 # [0.2.0-rc.1](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.1...microvac-v0.2.0-rc.1) (2026-12-04)
 
 
