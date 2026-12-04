@@ -29,6 +29,7 @@ Official, bundled, **off by default**. Follows Matt Pocock's skills `wayfinder` 
 
 - **Map tab** on a Wayfinder task: children grouped by mode, open questions (pending cards of its Grilling children), the plan, progress. Children also show their mode badge in the normal sub-task list.
 - **Child assignment** (plugin setting, per company): `parent` (the Wayfinder task's agent, default), `none` (left unassigned, task routing's decider assigns them, ADR 0016), `perMode` (a fixed agent per mode).
+- Enabling: package `packages/microvac-wayfinder` (`@microvac/plugin-wayfinder`), bundled with the server, not in the default `microvac.yml`; add `- id: wayfinder` / `name: "@microvac/plugin-wayfinder"` to turn it on. Child assignment applies to a sub-task created without assignee under a Wayfinder task (the `childAssignee` mode hook in issue creation); an explicit assignee always wins. Grilling fills the prompt, liveness (asking is progress) and plan review hooks.
 - Existing tasks keep their `wayfinder:*` labels; no migration. The company-os skill `wayfinder-paperclip` switches to modes when the plugin is active.
 
 ## Delivery order

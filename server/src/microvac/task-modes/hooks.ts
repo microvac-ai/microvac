@@ -29,6 +29,17 @@ export interface TaskModeHooks {
   planReview?(task: TaskModeTask): boolean;
   /** End of run: called once a run of the task has settled. Errors are logged, never raised. */
   runEnd?(run: TaskModeRunEnd): void | Promise<void>;
+  /**
+   * Child assignment, filled on the parent's mode: the agent a sub-task created
+   * without assignee gets. Return undefined to leave the choice to the core.
+   */
+  childAssignee?(child: TaskModeChild): { assigneeAgentId: string | null } | undefined;
+}
+
+export interface TaskModeChild {
+  companyId: string;
+  workMode: string;
+  parent: { id: string; workMode: string; assigneeAgentId: string | null };
 }
 
 export interface TaskModeTask {
@@ -112,5 +123,29 @@ export async function notifyTaskModeRunEnd(
     await hook({ companyId, runId, agentId, issueId, workMode: issue.workMode, status: run.status as TaskModeRunEnd["status"] });
   } catch (error) {
     logger.warn({ runId: run.runId, issueId: run.issueId, error }, "Task mode run-end hook failed");
+  }
+}
+
+/**
+ * Hook point of task creation: a sub-task created without assignee takes the
+ * agent its parent's mode chooses. Reads the parent only while some mode fills
+ * `childAssignee`. Returns the agent, or undefined to keep the input.
+ */
+export async function taskModeChildAssignee(
+  db: Db,
+  companyId: string,
+  input: { parentId?: string | null; workMode?: string | null; assigneeAgentId?: string | null; assigneeUserId?: string | null },
+): Promise<string | null | undefined> {
+  if (!input.parentId || input.assigneeAgentId || input.assigneeUserId) return undefined;
+  if (!activeTaskModeRegistry()?.hasHook("childAssignee")) return undefined;
+  const [parent] = await db.select({ id: issues.id, workMode: issues.workMode, assigneeAgentId: issues.assigneeAgentId })
+    .from(issues).where(and(eq(issues.id, input.parentId), eq(issues.companyId, companyId))).limit(1);
+  const hook = hooksOf(parent?.workMode)?.childAssignee;
+  if (!parent || !hook) return undefined;
+  try {
+    return hook({ companyId, workMode: input.workMode ?? "standard", parent })?.assigneeAgentId;
+  } catch (error) {
+    logger.warn({ parentId: parent.id, error }, "Task mode child assignment failed; the sub-task keeps its input");
+    return undefined;
   }
 }

@@ -1,0 +1,24 @@
+{
+  "name": "@microvac/plugin-wayfinder",
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "Microvac plugin: Wayfinder, Grilling, Research and Delivery task modes, off by default.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.20.0-alpha.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}

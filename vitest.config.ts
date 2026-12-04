@@ -38,6 +38,7 @@ export default defineConfig({
       "packages/microvac-blocked",
       "packages/microvac-openui-cards",
       "packages/microvac-task-routing",
+      "packages/microvac-wayfinder",
       "server",
       "ui",
       "cli",

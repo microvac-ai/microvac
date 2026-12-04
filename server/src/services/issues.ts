@@ -289,6 +289,7 @@ import { projectSafeChatPublication } from "./chat-publication-projection.js";
 import { issueThreadInteractionAttentionAgentAllowed } from "./issue-thread-interaction-resolution.js";
 import { overridesAfterReassignment } from "../microvac/task-run-overrides.js";
 import { assertTaskModeAvailable } from "../microvac/task-modes/registry.js";
+import { taskModeChildAssignee } from "../microvac/task-modes/hooks.js";
 
 const ALL_ISSUE_STATUSES = [
   "backlog",
@@ -10696,6 +10697,11 @@ export function issueService(db: Db) {
         throw unprocessable("Issue can only have one assignee");
       }
       await assertTaskModeAvailable(companyId, issueData.workMode);
+      const modeAssignee = await taskModeChildAssignee(db, companyId, issueData);
+      if (modeAssignee) {
+        issueData.assigneeAgentId = modeAssignee;
+        data = { ...data, assigneeAgentId: modeAssignee };
+      }
       if (issueData.conversationAgentId != null && issueData.scope !== undefined && issueData.scope !== null && issueData.scope !== "chat") {
         throw unprocessable("Conversation issues must have scope 'chat'");
       }

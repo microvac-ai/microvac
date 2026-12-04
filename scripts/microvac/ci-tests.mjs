@@ -49,6 +49,7 @@ const workspacesBProjects = new Set([
   "@paperclipai/plugin-sdk", "@paperclipai/create-paperclip-plugin", "@microvac/plugin-issue-defaults",
   "@microvac/plugin-blocked", "@microvac/plugin-bottom-bar", "@microvac/plugin-decisions-classic",
   "@microvac/plugin-decisions-native", "@microvac/plugin-openui-cards", "@microvac/plugin-task-routing",
+  "@microvac/plugin-wayfinder",
 ]);
 // Native Runner suites build the Rust Runner with cargo in beforeAll, under a
 // timeout. They run together on one shard, after one cargo build of the binaries
