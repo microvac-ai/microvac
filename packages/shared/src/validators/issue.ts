@@ -1035,6 +1035,11 @@ export const updateIssueSchema = objectWithoutDefaults(
     /** Assignment-only handoff; the following structured goal action owns the wake. */
     deferWakeForGoal: z.boolean().optional(),
     hiddenAt: z.string().datetime().nullable().optional(),
+    /**
+     * Attach a GitHub pull request; Microvac then watches its CI natively and
+     * wakes the assignee when it finishes. URL or `owner/repo#number`.
+     */
+    pullRequestUrl: z.string().trim().min(1).max(500).optional(),
   });
 
 export type UpdateIssue = z.infer<typeof updateIssueSchema>;

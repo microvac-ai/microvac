@@ -137,6 +137,7 @@ export const DELIVERY_QUEUES = {
   email: "email-channels",
   museMaintenance: "muse-maintenance",
   mergedPullRequestConfirmations: "merged-pull-request-confirmations",
+  prCiWatches: "pr-ci-watches",
   mcpEvents: "mcp-events",
   mcpTasks: "mcp-tasks",
   dotEvents: "dot-events",
