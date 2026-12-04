@@ -63,6 +63,10 @@ import { randomUUID } from "node:crypto";
 import os from "node:os";
 import { sweepOrphanedRunScratch, type RunScratchSweepRunState } from "../run-scratch.js";
 import { isHeartbeatRunTerminalStatus } from "./run-lifecycle.js";
+import { adoptedRunChildEnv, extractAdoptedRunReply, extractAdoptedRunSessionId, readRecoveredAdoptedRunOutcome, resolveRunSpoolDir } from "./adopted-run-output-recovery.js";
+import { appendExcerpt } from "./run-log.js";
+import { resolveChatRunPresentationAuthorizationReason } from "../chat-run-publications.js";
+import type { issueService } from "../issues.js";
 import {
   and,
   asc,
@@ -225,9 +229,15 @@ export interface HeartbeatRecoveryDependencies extends Pick<HeartbeatRetryDepend
   dispatchPendingNativeStatusWakeups: () => Promise<unknown>;
   cancelRunInternal: (runId: string, reason?: string, options?: Pick<CancelRunOptions, "resultJson" | "expectedStatus" | "errorCode">) => Promise<unknown>;
   startNextQueuedRunForAgent: (agentId: string) => Promise<unknown>;
+  issuesSvc: Pick<ReturnType<typeof issueService>, "addComment">;
+  findRunIssueComment: (runId: string, companyId: string, issueId: string,
+    resultJson?: Record<string, unknown> | null) => Promise<{ id: string } | null>;
+  finalizeIssueCommentPolicy: (run: HeartbeatRun, agent: typeof agents.$inferSelect) => Promise<unknown>;
 }
 
 export const DETACHED_PROCESS_ERROR_CODE = "process_detached";
+
+export const ADOPTED_PROCESS_EXITED_NONZERO_ERROR_CODE = "adopted_process_exited_nonzero";
 
 const NATIVE_OWNERSHIP_UNVERIFIED_MESSAGE =
   "Native execution ownership could not be verified; automatic recovery is blocked";
@@ -436,6 +446,9 @@ export function createHeartbeatRecovery(db: Db, dependencies: HeartbeatRecoveryD
     getAgent,
     scheduleInteractionContinuationInfrastructureRetryIfEligible,
     startNextQueuedRunForAgent,
+    issuesSvc,
+    findRunIssueComment,
+    finalizeIssueCommentPolicy,
   } = dependencies;
   const scheduledRetryCancellation = createScheduledRetryCancellationRecovery(db, cancelRunInternal);
 
@@ -2531,6 +2544,143 @@ export function createHeartbeatRecovery(db: Db, dependencies: HeartbeatRecoveryD
     return settlement ?? null;
   }
 
+  /**
+   * Settles a hot-restart-adopted legacy run whose process is proven gone from
+   * the output the run-slot wrapper spooled once the old server's pipes broke
+   * (MON-1175), instead of declaring it lost.
+   *
+   * Returns null, before any write, when the spool proves no final reply: no
+   * valid sentinel for this run, or stdout that holds only wrapper, tool or
+   * session lines. The run then takes the unchanged process_lost path and its
+   * retry. An exit code alone does not prove the agent answered, so a retry
+   * stays the safer outcome there (accepted trade-off).
+   *
+   * Returns "settled" once the run is settled here, or "superseded" when
+   * another writer settled it first (the status CAS failed): nothing is then
+   * logged or posted. A non-zero exit fails the run without a process-loss
+   * retry; its reply is still posted.
+   */
+  async function settleAdoptedRunFromSpool(input: {
+    run: HeartbeatRun;
+    settledRun: HeartbeatRun;
+    adapterType: string;
+    adapterConfig: typeof agents.$inferSelect["adapterConfig"];
+  }): Promise<"settled" | "superseded" | null> {
+    const { run, settledRun } = input;
+    const outcome = await readRecoveredAdoptedRunOutcome(run.id,
+      resolveRunSpoolDir(adoptedRunChildEnv(runtimeEnv, input.adapterConfig)));
+    if (!outcome) return null;
+    const reply = extractAdoptedRunReply(outcome.stdout);
+    if (!reply) return null;
+    const sessionId = extractAdoptedRunSessionId(outcome.stdout);
+    const status = outcome.exitCode === 0 ? "succeeded" : "failed";
+    const errorCode = status === "failed" ? ADOPTED_PROCESS_EXITED_NONZERO_ERROR_CODE : null;
+    const errorMessage = status === "failed"
+      ? `Adopted process exited with code ${outcome.exitCode} after a server restart`
+      : null;
+    const write = await setRunStatusFromLive(run.id, status, ["running"], {
+      error: errorMessage,
+      errorCode,
+      exitCode: outcome.exitCode,
+      finishedAt: outcome.finishedAt,
+      stdoutExcerpt: appendExcerpt("", outcome.stdout),
+      stderrExcerpt: appendExcerpt("", outcome.stderr),
+      resultJson: mergeRunStopMetadataForAgent(
+        { adapterType: input.adapterType, adapterConfig: input.adapterConfig },
+        status,
+        {
+          conversationContinuationEligible: await runUsedConversationAdapter(db, settledRun),
+          resultJson: {
+            ...parseObject(run.resultJson),
+            result: reply,
+            session_id: sessionId,
+            adoptedRunOutput: { exitCode: outcome.exitCode, finishedAt: outcome.finishedAt.toISOString() },
+          },
+          errorCode,
+          errorMessage,
+        },
+      ),
+    });
+    if (!write.updated || !write.run) return "superseded";
+    let finalizedRun = write.run;
+    // The full spooled output joins the run log; only the reply is filtered.
+    for (const [stream, text] of [["stdout", outcome.stdout], ["stderr", outcome.stderr]] as const) {
+      if (!text) continue;
+      await appendRunEvent(finalizedRun, {
+        eventType: "adopted_run.output",
+        stream,
+        level: "info",
+        message: appendExcerpt("", text),
+      });
+    }
+    await setWakeupStatus(run.wakeupRequestId, status === "succeeded" ? "completed" : "failed", {
+      finishedAt: outcome.finishedAt,
+      ...(errorMessage ? { error: errorMessage } : {}),
+    });
+    finalizedRun = (await classifyAndPersistRunLiveness(finalizedRun, parseObject(finalizedRun.resultJson))) ?? finalizedRun;
+    await releaseEnvironmentLeasesForRun({
+      runId: finalizedRun.id,
+      companyId: finalizedRun.companyId,
+      agentId: finalizedRun.agentId,
+      status: finalizedRun.status,
+      failureReason: finalizedRun.error ?? undefined,
+    });
+    const context = parseObject(settledRun.contextSnapshot);
+    const issueId = readNonEmptyString(context.issueId);
+    // The agent may already have answered on the issue itself (or a replay of
+    // this pass may have): one comment per run.
+    if (issueId && context.skipIssueComment !== true
+      && !await findRunIssueComment(run.id, run.companyId, issueId, parseObject(finalizedRun.resultJson))) {
+      try {
+        const authorizationReason = await resolveChatRunPresentationAuthorizationReason(db, {
+          companyId: run.companyId, issueId, runId: run.id,
+        });
+        const comment = await issuesSvc.addComment(issueId, reply, { agentId: run.agentId, runId: run.id },
+          { authorizationReason, completionReply: true });
+        await logActivity(db, {
+          companyId: run.companyId,
+          actorType: "agent",
+          actorId: run.agentId,
+          agentId: run.agentId,
+          runId: run.id,
+          issueId,
+          action: "issue.comment_added",
+          entityType: "issue",
+          entityId: issueId,
+          details: {
+            commentId: comment.id,
+            bodySnippet: comment.body.slice(0, 120),
+            authorizationReason,
+            source: "adopted_run_output_recovery",
+          },
+        });
+      } catch (error) {
+        // The run stays settled; the comment policy below records the gap.
+        logger.error({ err: error, runId: run.id, issueId }, "failed to post the recovered reply of an adopted run");
+      }
+    }
+    const agent = await getAgent(run.agentId);
+    if (agent) await finalizeIssueCommentPolicy(finalizedRun, agent);
+    await releaseIssueExecutionAndPromote(finalizedRun);
+    await appendRunEvent(finalizedRun, {
+      eventType: "lifecycle",
+      stream: "system",
+      level: status === "succeeded" ? "info" : "error",
+      message: `Adopted process finished after a server restart (exit code ${outcome.exitCode}); output recovered from the run-slot spool`,
+      payload: {
+        ...(run.processPid ? { processPid: run.processPid } : {}),
+        ...(run.processGroupId ? { processGroupId: run.processGroupId } : {}),
+        exitCode: outcome.exitCode,
+      },
+    });
+    await finalizeAgentStatus(run.agentId, status, errorMessage, {
+      wasFirstHeartbeat: timerClaimWasFirstHeartbeat(settledRun),
+    });
+    await startNextQueuedRunForAgent(run.agentId);
+    runningProcesses.delete(run.id);
+    return "settled";
+  }
+
   async function recoverActiveExecutions(scope: RecoveryScope = {}, options: {
     staleThresholdMs?: number; resumedRunIds?: Set<string>;
   } = {}) {
@@ -2904,6 +3054,13 @@ export function createHeartbeatRecovery(db: Db, dependencies: HeartbeatRecoveryD
       const settlement = await readActiveRecoverySettlement(run);
       if (!settlement) continue;
       const settledRun = { ...run, contextSnapshot: settlement.contextSnapshot, runnerProfileJson: settlement.runnerProfileJson };
+      // A hot-restart-adopted legacy child that is proven gone may have left its
+      // outcome in the run-slot spool. Without a usable one, it is lost below.
+      if (!nativeRun && legacyProcessProof?.verdict === "gone" && readHotRestartAdoptionMetadata(parseObject(run.resultJson))) {
+        const adopted = await settleAdoptedRunFromSpool({ run, settledRun, adapterType, adapterConfig: settlement.adapterConfig });
+        if (adopted === "settled") reaped.push(run.id);
+        if (adopted) continue;
+      }
       // A legacy controller persists "dispatching" in the same lease renewal
       // that admits the adapter. An expired lease that is still "preparing"
       // proves setup stopped before provider work.
