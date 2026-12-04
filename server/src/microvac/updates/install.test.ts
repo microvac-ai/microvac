@@ -44,13 +44,33 @@ describe("update registry", () => {
     const urls: string[] = [];
     const fetchStub = (async (url: string) => {
       urls.push(url);
-      if (url.endsWith("/@microvac%2fcli")) return new Response(JSON.stringify({ "dist-tags": { latest: "0.1.0", beta: "0.1.0-rc.21" } }));
-      return new Response("", { status: url.includes("0.1.0-rc.21") ? 404 : 200 });
+      if (url.endsWith("/@microvac%2fcli")) return new Response(JSON.stringify({ "dist-tags": { latest: "0.1.0", beta: "0.2.0-rc.21" } }));
+      return new Response("", { status: url.includes("0.2.0-rc.21") ? 404 : 200 });
     }) as typeof fetch;
     const registry = createUpdateRegistry({ fetch: fetchStub, env: {} });
-    expect(await registry.latest("beta")).toEqual({ version: "0.1.0-rc.21", installable: false });
+    expect(await registry.latest("beta")).toEqual({ version: "0.2.0-rc.21", installable: false });
     expect(await registry.latest("stable")).toEqual({ version: "0.1.0", installable: true });
     expect(urls).toContain("https://registry.npmjs.org/@microvac%2fserver/0.1.0");
+  });
+
+  it("offers a newer stable release on the beta channel", async () => {
+    // Right after a stable release, `beta` still names the last rc, which is older.
+    const fetchStub = (async (url: string) => {
+      if (url.endsWith("/@microvac%2fcli")) return new Response(JSON.stringify({ "dist-tags": { latest: "0.1.0", beta: "0.1.0-rc.31" } }));
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+    const registry = createUpdateRegistry({ fetch: fetchStub, env: {} });
+    expect(await registry.latest("beta")).toEqual({ version: "0.1.0", installable: true });
+    expect(await registry.latest("stable")).toEqual({ version: "0.1.0", installable: true });
+  });
+
+  it("keeps the stable channel on the latest dist-tag, never on beta", async () => {
+    const fetchStub = (async (url: string) => {
+      if (url.endsWith("/@microvac%2fcli")) return new Response(JSON.stringify({ "dist-tags": { latest: "0.1.0-rc.14", beta: "0.1.0-rc.31" } }));
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+    const registry = createUpdateRegistry({ fetch: fetchStub, env: {} });
+    expect(await registry.latest("stable")).toEqual({ version: "0.1.0-rc.14", installable: true });
   });
 
   it("returns no release notes when GitHub has none", async () => {

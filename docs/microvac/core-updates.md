@@ -12,6 +12,7 @@ How an installed Microvac instance learns about, applies and reverts a new versi
 
 - Stable and Beta. Chosen by the instance admin in Settings > Instance; stored in the managed install manifest so the CLI and the UI agree.
 - First install: Stable by default; Beta while no stable release exists.
+- Beta also follows Stable: Beta offers the newer of the `beta` and `latest` dist-tags, so a beta instance on the last rc gets the stable release cut from it.
 - Changing channel changes which versions are offered next. It never downgrades: an instance on `0.2.0-rc.4` switched to Stable is offered nothing until a stable `>= 0.2.0` exists.
 
 ## Detection and notice
@@ -88,6 +89,6 @@ Each slice is one PR to `rc`; the next slice starts once the previous one is mer
 | --- | --- | --- |
 | The published packages run Microvac with plain `node dist/index.js`. Production starts the server with `--import tsx` today, reason unknown. | The managed install starts the published CLI, not a source tree. | Production migration |
 | The upstream managed install works with the `@microvac/cli` name and `microvac` bin once the hard-coded `paperclipai` names go through hook points. | Install, update, shim and service all name the package. | Every step |
-| Hot restart adopts runs started by the Hermes adapter and other Microvac plugins. | Default restart mode. | Run adoption. Disproved under `KillMode=mixed` (2026-12-03), fixed with `KillMode=process` (ADR 0012 amendment); proven on a scratch instance for `claude_local`. |
+| Hot restart adopts runs started by the Hermes adapter and other Microvac plugins. | Default restart mode. | Run adoption. Disproved under `KillMode=mixed` (2026-12-03), fixed with `KillMode=process` (ADR 0012 amendment); proven on a scratch instance for `claude_local`, then on production for the Hermes adapter (`hermes_local`): rc.29 to rc.30 adopted 4 running runs and rc.30 to rc.31 adopted 1, none lost (2026-12-03/04). An adopted run's stdout pipe belonged to the old server: its output is read back from the run-slot wrapper's spool files when it exits (MON-1175); without that wrapper the run ends `process_lost` and is retried once. |
 | npm caps granular write tokens at 90 days. | Token rotation cadence. | Nothing (reminder only) |
 | The upstream systemd unit written by `service install` keeps the existing drop-ins working. | Production memory cap, OAuth proxy, skill links. | Production migration |
