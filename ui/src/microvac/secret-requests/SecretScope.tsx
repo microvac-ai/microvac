@@ -137,6 +137,11 @@ export function SecretScopeSection({ companyId, secretId }: { companyId: string;
           {saved ? SCOPE_LABELS[saved.kind] : "Not managed by a scope yet: set one to give this secret to agents automatically."}
           {current?.envKey ? ` · ${current.envKey}` : ""}
         </p>
+        {saved ? (
+          <p className="text-xs text-muted-foreground">
+            Added to each run of the agents in scope, unless an agent sets this variable itself.
+          </p>
+        ) : null}
       </div>
       <ScopePicker companyId={companyId} value={value} onChange={setDraft} kinds={kinds} disabled={save.isPending} />
       {save.error ? <p className="text-sm text-destructive">{apiErrorText(save.error, "The scope was not saved.")}</p> : null}

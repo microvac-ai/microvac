@@ -3,13 +3,15 @@ import type { IssueThreadInteraction } from "@/lib/issue-thread-interactions";
 import { Link } from "@/lib/router";
 import { CoordinatorRelativeTime } from "./CoordinatorRelativeTime";
 import { decisionReceiptHref } from "@/lib/decision-receipt-navigation";
+import { secretRequestOutcome } from "@/microvac/secret-requests/SecretRequestCard";
 
 /** Compact notification; the original request and its full result stay in the task. */
 export function CoordinatorInteractionReceipt({ interaction }: { interaction: IssueThreadInteraction }) {
   const target = "target" in interaction.payload ? interaction.payload.target : null;
   const accepted = interaction.status === "accepted";
   const answered = interaction.status === "answered";
-  const label = answered ? "Answers recorded" : accepted ? "Approved" : interaction.status === "rejected" ? "Changes requested" : interaction.status.replaceAll("_", " ");
+  // Microvac (ADR 0019): a secret request says what happened to the secret.
+  const label = interaction.kind === "request_secret" ? secretRequestOutcome(interaction) : answered ? "Answers recorded" : accepted ? "Approved" : interaction.status === "rejected" ? "Changes requested" : interaction.status.replaceAll("_", " ");
   const Icon = answered ? MessageSquare : accepted ? Check : X;
   const answerAnchor = `comment-interaction-response:${interaction.id}`;
   const href = answered ? `#${answerAnchor}` : decisionReceiptHref({ issueHref: `/issues/${interaction.issueId}`, interactionId: interaction.id, target });

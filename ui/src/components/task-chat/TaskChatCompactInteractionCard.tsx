@@ -24,6 +24,7 @@ import {
   Plug,
   Repeat,
   LayoutList,
+  KeyRound,
   Search,
   Target,
   X,
@@ -167,7 +168,7 @@ const KIND_COPY = {
   request_secret: {
     fallbackTitle: "Secret requested",
     label: "Secret",
-    icon: LayoutList,
+    icon: KeyRound,
   },
 } as const;
 
