@@ -63,7 +63,7 @@ One branch and PR per slice, each merged into `rc` with green CI before the next
 ## Out of scope
 
 - Other humans and company-scoped self-service.
-- Secret vault fillable from cards.
+- ~~Secret vault fillable from cards.~~ Decided 2026-12-04: see `secret-requests.md` (ADR 0019).
 - Replacing the chat with a chat plugin.
 - Daneel writing or loading code.
 

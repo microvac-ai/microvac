@@ -1,22 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  blockedDetail,
-  blockStatus,
-  countStuckTasks,
+  buildCauseCards,
+  CAUSE_BADGE_LABELS,
+  countStuckCauses,
   DEFAULT_SORT_MODE,
-  groupBlockedTasks,
+  groupCauseCardsByBadge,
   readSortMode,
   reportSubtask,
-  sortBlockedTasksChronologically,
+  sortCauseCardsChronologically,
   sortModeStorageKey,
-  STATUS_BLOCKED_GROUP,
-  waitingOnText,
   writeSortMode,
 } from "../src/model.js";
 import type { BlockedTask, BlockReason } from "../src/types.js";
-
-const label = (id: string, fallback?: string) => ({ agent_failed: "Agent failed", blocked_by_child: "Blocked by a subtask" })[id] ?? fallback ?? id;
 
 function task(id: string, extra: Partial<BlockedTask> = {}): BlockedTask {
   return {
@@ -32,134 +28,132 @@ function task(id: string, extra: Partial<BlockedTask> = {}): BlockedTask {
 }
 
 const failed: BlockReason = { id: "agent_failed", label: "Agent failed", priority: 20 };
-const child: BlockReason = { id: "blocked_by_child", label: "Blocked by a subtask", priority: 30, detail: { identifier: "MON-965" } };
 const plugin: BlockReason = { id: "waiting_on_ci", label: "Waiting on CI", priority: 50, detail: { text: "CI is red on rc" } };
 
-describe("groupBlockedTasks", () => {
-  it("groups by block reason in priority order, with tasks set to blocked without one last", () => {
-    const groups = groupBlockedTasks(
+function childOf(nextId: string, reasonId?: string): BlockReason {
+  return { id: "blocked_by_child", label: "Blocked by a subtask", priority: 30, detail: { issueId: nextId, reasonId } };
+}
+
+describe("buildCauseCards", () => {
+  it("collapses a chain of N blocked tickets leading to the same cause into one card (MON-1195 real case)", () => {
+    const terminal = { id: "1192", identifier: "MON-1192", title: "Relaunch Tsuzuri staging ArgoCD sync" };
+    const chainAttention = { state: "needs_attention" as const, terminalBlocker: terminal };
+    const cards = buildCauseCards([
       [
-        [task("1", { blockReason: child }), task("2", { blockReason: failed }), task("3", { blockReason: plugin })],
-        [task("4", { status: "blocked" })],
+        task("1170", { identifier: "MON-1170", title: "Four", blockReason: childOf("1192", "awaiting_human_answer"), blockerAttention: chainAttention }),
+        task("970", { identifier: "MON-970", title: "One", blockReason: childOf("1164", "awaiting_human_answer"), blockerAttention: chainAttention }),
+        task("1164", { identifier: "MON-1164", title: "Two", blockReason: childOf("1169", "awaiting_human_answer"), blockerAttention: chainAttention }),
+        task("1169", { identifier: "MON-1169", title: "Three", blockReason: childOf("1170", "awaiting_human_answer"), blockerAttention: chainAttention }),
       ],
-      label,
-    );
-    expect(groups.map((group) => [group.id, group.label, group.tasks.map((t) => t.id)])).toEqual([
-      ["agent_failed", "Agent failed", ["2"]],
-      ["blocked_by_child", "Blocked by a subtask", ["1"]],
-      ["waiting_on_ci", "Waiting on CI", ["3"]],
-      [STATUS_BLOCKED_GROUP, "Status: blocked", ["4"]],
     ]);
+    expect(cards).toHaveLength(1);
+    const card = cards[0]!;
+    expect(card.id).toBe("1192");
+    expect(card.identifier).toBe("MON-1192");
+    expect(card.title).toBe("Relaunch Tsuzuri staging ArgoCD sync");
+    expect(card.badge).toBe("awaiting_human");
+    expect(card.chain.map((link) => link.identifier)).toEqual(["MON-970", "MON-1164", "MON-1169", "MON-1170", "MON-1192"]);
+    expect(card.tasks.map((t) => t.id)).toEqual(["970", "1164", "1169", "1170"]);
   });
 
-  it("leaves tasks waiting on a human answer to the Decisions page", () => {
+  it("keeps a blocked task outside any chain as its own card", () => {
+    const cards = buildCauseCards([[task("1", { blockReason: failed })]]);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.chain).toHaveLength(1);
+    expect(cards[0]!.id).toBe("1");
+    expect(cards[0]!.badge).toBe("agent_failed");
+  });
+
+  it("badges agent_failed for a task's own agent_failed, or a chain's inherited leaf agent_failed", () => {
+    expect(buildCauseCards([[task("1", { blockReason: failed })]])[0]!.badge).toBe("agent_failed");
+    expect(buildCauseCards([[task("1", { blockReason: childOf("2", "agent_failed") })]])[0]!.badge).toBe("agent_failed");
+  });
+
+  it("badges awaiting_human for a chain's inherited leaf awaiting_human_answer", () => {
+    expect(buildCauseCards([[task("1", { blockReason: childOf("2", "awaiting_human_answer") })]])[0]!.badge).toBe("awaiting_human");
+  });
+
+  it("badges agent_running when the blocker chain is covered (active work, no action needed)", () => {
+    const cards = buildCauseCards([[task("1", { blockReason: plugin, blockerAttention: { state: "covered" } })]]);
+    expect(cards[0]!.badge).toBe("agent_running");
+  });
+
+  it("badges agent_failed as the default (stalled/needs_attention, or no blockerAttention at all)", () => {
+    expect(buildCauseCards([[task("1", { blockReason: plugin, blockerAttention: { state: "stalled" } })]])[0]!.badge).toBe("agent_failed");
+    expect(buildCauseCards([[task("1", { status: "blocked" })]])[0]!.badge).toBe("agent_failed");
+  });
+
+  it("leaves tasks waiting on a human answer themselves to the Decisions page", () => {
     const answer: BlockReason = { id: "awaiting_human_answer", label: "Awaiting your answer", priority: 10 };
-    const groups = groupBlockedTasks([[task("1", { status: "blocked", blockReason: answer }), task("2", { blockReason: failed })]], label);
-    expect(groups.flatMap((group) => group.tasks.map((t) => t.id))).toEqual(["2"]);
-  });
-
-  it("lists a task in both lists once, under its reason", () => {
-    const blocked = task("1", { status: "blocked", blockReason: child });
-    const groups = groupBlockedTasks([[blocked], [task("1", { status: "blocked" })]], label);
-    expect(groups.map((group) => [group.id, group.tasks.length])).toEqual([["blocked_by_child", 1]]);
-  });
-
-  it("puts the task blocked the longest first, and skips tasks that are neither", () => {
-    const groups = groupBlockedTasks(
-      [
-        [
-          task("new", { blockReason: failed, updatedAt: "2026-12-02T11:00:00.000Z" }),
-          task("old", { blockReason: failed, updatedAt: "2026-12-01T11:00:00.000Z" }),
-        ],
-        [task("done", { status: "done" })],
-        undefined,
-      ],
-      label,
-    );
-    expect(groups).toHaveLength(1);
-    expect(groups[0]!.tasks.map((t) => t.id)).toEqual(["old", "new"]);
+    const cards = buildCauseCards([[task("1", { status: "blocked", blockReason: answer }), task("2", { blockReason: failed })]]);
+    expect(cards.flatMap((card) => card.tasks.map((t) => t.id))).toEqual(["2"]);
   });
 
   it("excludes tasks deliberately moved to backlog, even if a stale reason still clings to them", () => {
-    const groups = groupBlockedTasks(
-      [[task("1", { status: "backlog", blockReason: failed }), task("2", { status: "backlog" }), task("3", { blockReason: failed })]],
-      label,
-    );
-    expect(groups.flatMap((group) => group.tasks.map((t) => t.id))).toEqual(["3"]);
+    const cards = buildCauseCards([[task("1", { status: "backlog", blockReason: failed }), task("2", { status: "backlog" }), task("3", { blockReason: failed })]]);
+    expect(cards.flatMap((card) => card.tasks.map((t) => t.id))).toEqual(["3"]);
   });
 
-  it("sorts stuck tasks before waiting tasks within a group", () => {
-    const covered = { state: "covered" as const };
-    const groups = groupBlockedTasks(
+  it("lists a task once when it appears in both lists", () => {
+    const blocked = task("1", { status: "blocked", blockReason: failed });
+    const cards = buildCauseCards([[blocked], [task("1", { status: "blocked" })]]);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.tasks).toHaveLength(1);
+  });
+
+  it("never drops a task even if the chain has a gap or a cycle", () => {
+    // '1' points to '2', '2' points back to '1': a cycle with no clean root.
+    const cards = buildCauseCards([[task("1", { blockReason: childOf("2", "agent_failed") }), task("2", { blockReason: childOf("1", "agent_failed") })]]);
+    const ids = cards.flatMap((card) => card.tasks.map((t) => t.id));
+    expect(new Set(ids)).toEqual(new Set(["1", "2"]));
+  });
+});
+
+describe("groupCauseCardsByBadge", () => {
+  it("orders groups agent_failed, then awaiting_human, then agent_running, sorted by recency within a group", () => {
+    const cards = buildCauseCards([
       [
-        [
-          task("waiting", { blockReason: child, updatedAt: "2026-12-01T09:00:00.000Z", blockerAttention: covered }),
-          task("stuck", { blockReason: child, updatedAt: "2026-12-02T09:00:00.000Z", blockerAttention: { state: "stalled" } }),
-        ],
+        task("running", { blockReason: plugin, blockerAttention: { state: "covered" }, updatedAt: "2026-12-01T00:00:00.000Z" }),
+        task("human", { blockReason: childOf("x", "awaiting_human_answer"), updatedAt: "2026-12-02T00:00:00.000Z" }),
+        task("failed-old", { blockReason: failed, updatedAt: "2026-12-01T00:00:00.000Z" }),
+        task("failed-new", { blockReason: failed, updatedAt: "2026-12-03T00:00:00.000Z" }),
       ],
-      label,
-    );
-    expect(groups[0]!.tasks.map((t) => t.id)).toEqual(["stuck", "waiting"]);
+    ]);
+    const groups = groupCauseCardsByBadge(cards);
+    expect(groups.map((group) => group.badge)).toEqual(["agent_failed", "awaiting_human", "agent_running"]);
+    expect(groups[0]!.label).toBe(CAUSE_BADGE_LABELS.agent_failed);
+    expect(groups[0]!.cards.map((card) => card.id)).toEqual(["failed-new", "failed-old"]);
+  });
+
+  it("omits a badge with no causes", () => {
+    const cards = buildCauseCards([[task("1", { blockReason: failed })]]);
+    expect(groupCauseCardsByBadge(cards).map((group) => group.badge)).toEqual(["agent_failed"]);
   });
 });
 
-describe("blockStatus", () => {
-  it("is stuck for a task's own agent_failed", () => {
-    expect(blockStatus(task("1", { blockReason: failed }))).toBe("stuck");
-  });
-
-  it("is stuck for blocked_by_child whose leaf failed, waiting when the leaf awaits a human answer", () => {
-    expect(blockStatus(task("1", { blockReason: { ...child, detail: { ...child.detail, reasonId: "agent_failed" } } }))).toBe("stuck");
-    expect(blockStatus(task("1", { blockReason: { ...child, detail: { ...child.detail, reasonId: "awaiting_human_answer" } } }))).toBe(
-      "waiting",
-    );
-  });
-
-  it("follows blockerAttention.state when no own or child failure applies", () => {
-    expect(blockStatus(task("1", { blockReason: child, blockerAttention: { state: "covered" } }))).toBe("waiting");
-    expect(blockStatus(task("1", { blockReason: child, blockerAttention: { state: "stalled" } }))).toBe("stuck");
-    expect(blockStatus(task("1", { blockReason: child, blockerAttention: { state: "needs_attention" } }))).toBe("stuck");
-  });
-
-  it("is stuck when blocked with no open blocker at all (no blockerAttention)", () => {
-    expect(blockStatus(task("1", { status: "blocked" }))).toBe("stuck");
-  });
-});
-
-describe("waitingOnText", () => {
-  it("names what is blocking, else the terminal blocker from blockerAttention", () => {
-    expect(waitingOnText(task("1", { blockReason: child }))).toBe("waiting on MON-965");
-    expect(waitingOnText(task("1", { blockerAttention: { state: "covered", terminalBlocker: { id: "x", identifier: "MON-1148" } } }))).toBe(
-      "waiting on MON-1148",
-    );
-    expect(waitingOnText(task("1", { status: "blocked" }))).toBeNull();
-  });
-});
-
-describe("countStuckTasks", () => {
-  it("counts only stuck tasks across groups", () => {
-    const groups = groupBlockedTasks(
+describe("sortCauseCardsChronologically", () => {
+  it("is one flat list, most recently updated first", () => {
+    const cards = buildCauseCards([
       [
-        [
-          task("1", { blockReason: failed }),
-          task("2", { blockReason: child, blockerAttention: { state: "covered" } }),
-          task("3", { blockReason: child, blockerAttention: { state: "stalled" } }),
-        ],
+        task("old", { blockReason: failed, updatedAt: "2026-12-01T09:00:00.000Z" }),
+        task("new", { status: "blocked", updatedAt: "2026-12-03T09:00:00.000Z" }),
+        task("mid", { blockReason: failed, updatedAt: "2026-12-02T09:00:00.000Z" }),
       ],
-      label,
-    );
-    expect(countStuckTasks(groups)).toBe(2);
+    ]);
+    expect(sortCauseCardsChronologically(cards).map((card) => card.id)).toEqual(["new", "mid", "old"]);
   });
 });
 
-describe("blockedDetail", () => {
-  it("names the blocking task, else the reason text, else the blockers", () => {
-    expect(blockedDetail(task("1", { blockReason: child }))).toBe("blocked by MON-965");
-    expect(blockedDetail(task("1", { blockReason: plugin }))).toBe("CI is red on rc");
-    expect(blockedDetail(task("1", { status: "blocked", blockedBy: [{ id: "x", identifier: "MON-7", title: "Seven" }, { id: "y", identifier: null, title: "Why" }] }))).toBe(
-      "blocked by MON-7, Why",
-    );
-    expect(blockedDetail(task("1", { status: "blocked" }))).toBeNull();
+describe("countStuckCauses", () => {
+  it("counts only agent_failed causes", () => {
+    const cards = buildCauseCards([
+      [
+        task("1", { blockReason: failed }),
+        task("2", { blockReason: plugin, blockerAttention: { state: "covered" } }),
+        task("3", { blockReason: childOf("x", "awaiting_human_answer") }),
+      ],
+    ]);
+    expect(countStuckCauses(cards)).toBe(1);
   });
 });
 
@@ -168,32 +162,6 @@ describe("reportSubtask", () => {
     const sub = reportSubtask(task("5", { title: "Ship it" }), "agent-9", "Agent failed");
     expect(sub).toMatchObject({ parentId: "5", status: "todo", assigneeAgentId: "agent-9", title: "Unblock MON-5: Ship it" });
     expect(sub.description).toContain("MON-5 is blocked: Agent failed");
-  });
-});
-
-describe("sortBlockedTasksChronologically", () => {
-  it("is one flat list, most recently updated first, with no groups", () => {
-    const tasks = sortBlockedTasksChronologically([
-      [
-        task("old", { blockReason: failed, updatedAt: "2026-12-01T09:00:00.000Z" }),
-        task("new", { status: "blocked", updatedAt: "2026-12-03T09:00:00.000Z" }),
-      ],
-      [task("mid", { blockReason: child, updatedAt: "2026-12-02T09:00:00.000Z" })],
-    ]);
-    expect(tasks.map((t) => t.id)).toEqual(["new", "mid", "old"]);
-  });
-
-  it("applies the same filtering as groupBlockedTasks: no decisions, no backlog, no duplicates", () => {
-    const answer: BlockReason = { id: "awaiting_human_answer", label: "Awaiting your answer", priority: 10 };
-    const tasks = sortBlockedTasksChronologically([
-      [
-        task("1", { status: "blocked", blockReason: answer }),
-        task("2", { status: "backlog", blockReason: failed }),
-        task("3", { blockReason: failed, updatedAt: "2026-12-01T09:00:00.000Z" }),
-      ],
-      [task("3", { status: "blocked" })],
-    ]);
-    expect(tasks.map((t) => t.id)).toEqual(["3"]);
   });
 });
 

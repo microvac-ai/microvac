@@ -210,11 +210,15 @@ export function QuestionResponseSummary({
             question.options?.find((option) => option.id === optionId)?.label ??
             optionId,
         );
-        const values = [
-          ...selectedLabels,
-          answer?.text,
-          answer?.customText,
-        ].filter((value): value is string => Boolean(value));
+        // Free text can carry a pasted image (see TaskChatRichInput's
+        // imageUploadHandler, which inserts `![alt](url)`). Rendering it as
+        // Markdown (rather than joining it into a plain string) turns that
+        // back into a real <img>, so the reader can view and copy it — a
+        // joined string only ever shows the literal `![alt](url)` source.
+        const freeTextValues = [answer?.text, answer?.customText].filter(
+          (value): value is string => Boolean(value),
+        );
+        const hasAnswer = selectedLabels.length > 0 || freeTextValues.length > 0;
         return (
           <div key={question.id}>
             <dt>
@@ -228,7 +232,18 @@ export function QuestionResponseSummary({
               </span>
             </dt>
             <dd className="mt-0.5 text-foreground">
-              {values.length > 0 ? values.join(", ") : "No answer"}
+              {!hasAnswer ? (
+                "No answer"
+              ) : (
+                <>
+                  {selectedLabels.length > 0 ? <p>{selectedLabels.join(", ")}</p> : null}
+                  {freeTextValues.map((value, index) => (
+                    <MarkdownBody key={index} className="min-w-0">
+                      {value}
+                    </MarkdownBody>
+                  ))}
+                </>
+              )}
             </dd>
           </div>
         );

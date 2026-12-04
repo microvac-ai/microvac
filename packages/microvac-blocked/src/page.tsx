@@ -1,7 +1,10 @@
 /**
- * The Microvac Blocked page (`docs/microvac/decisions.md`): blocked tasks,
- * one group per block reason, each with its detail, a link to the issue and
- * the actions Retry run, Reassign, Unblock and Report to agent.
+ * The Microvac Blocked page (`docs/microvac/decisions.md`): one card per
+ * root cause (MON-1195) — a chain of N blocked tickets leading to the same
+ * cause collapses into a single card, titled by the ticket at the end of the
+ * chain, with a badge, a tinted background and a clickable breadcrumb — each
+ * with its detail and the actions Retry run, Reassign, Unblock and Report to
+ * agent (applied to the deepest blocked ticket in the chain).
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
@@ -21,13 +24,13 @@ import {
   useToast,
 } from "@microvac/ui";
 import {
-  blockedDetail,
-  blockStatus,
+  CAUSE_BADGE_LABELS,
   readSortMode,
   reportSubtask,
-  waitingOnText,
   writeSortMode,
-  type BlockedGroup,
+  type CauseBadge,
+  type CauseCard,
+  type CauseCardGroup,
   type SortMode,
 } from "./model.js";
 import type { AssigneeValue, BlockedTask } from "./types.js";
@@ -156,7 +159,7 @@ function BlockedList({ companyId, reportAgentId }: { companyId: string; reportAg
       ? (task) =>
           run(task, "report", async () => {
             try {
-              const reason = task.blockReason ? blockReasons.description(task.blockReason) : blockedDetail(task);
+              const reason = task.blockReason ? blockReasons.description(task.blockReason) : null;
               const created = await tasks.create(companyId, reportSubtask(task, reportAgentId, reason));
               toast({ title: `Reported in ${created.identifier ?? "a subtask"}`, tone: "success" });
             } catch (error) {
@@ -173,7 +176,7 @@ function BlockedList({ companyId, reportAgentId }: { companyId: string; reportAg
           <h1 className="text-xl font-bold">Blocked</h1>
           {!state.isLoading && !state.error ? (
             <span className="text-sm text-muted-foreground" data-testid="blocked-total">
-              <span data-testid="blocked-stuck-total">{state.stuckTotal} stuck</span>, {state.total} {state.total === 1 ? "task" : "tasks"} total
+              <span data-testid="blocked-stuck-total">{state.stuckTotal} stuck</span>, {state.total} {state.total === 1 ? "cause" : "causes"} total
             </span>
           ) : null}
         </div>
@@ -193,13 +196,13 @@ function BlockedList({ companyId, reportAgentId }: { companyId: string; reportAg
         <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">Nothing is blocked.</p>
       ) : sortMode === "chronological" ? (
         <ul className="space-y-2" data-testid="blocked-chronological-list">
-          {state.chronological.map((task) => (
-            <TaskRow key={task.id} task={task} companyId={companyId} busy={busy[task.id]} actions={actions} />
+          {state.chronological.map((card) => (
+            <CauseCardItem key={card.id} card={card} companyId={companyId} busy={busy} actions={actions} />
           ))}
         </ul>
       ) : (
         state.groups.map((group) => (
-          <Group key={group.id} group={group} companyId={companyId} busy={busy} actions={actions} />
+          <Group key={group.badge} group={group} companyId={companyId} busy={busy} actions={actions} />
         ))
       )}
     </div>
@@ -219,7 +222,7 @@ const SORT_MODES: Array<{ value: SortMode; label: string }> = [
 ];
 
 /**
- * By type (default, grouped by reason) or chronological (one flat list, most
+ * By type (default, grouped by badge) or chronological (one flat list, most
  * recent first): the page's sort choice (MON-1157), same segmented control
  * pattern as the notification position setting (MON-1161).
  */
@@ -249,78 +252,104 @@ function Group({
   busy,
   actions,
 }: {
-  group: BlockedGroup;
+  group: CauseCardGroup;
   companyId: string;
   busy: Record<string, string | undefined>;
   actions: TaskActions;
 }) {
   return (
-    <section className="space-y-2" data-blocked-group={group.id}>
+    <section className="space-y-2" data-blocked-group={group.badge}>
       <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
         {group.label}
-        <Badge variant="secondary">{group.tasks.length}</Badge>
+        <Badge variant="secondary">{group.cards.length}</Badge>
       </h2>
       <ul className="space-y-2">
-        {group.tasks.map((task) => (
-          <TaskRow key={task.id} task={task} companyId={companyId} busy={busy[task.id]} actions={actions} />
+        {group.cards.map((card) => (
+          <CauseCardItem key={card.id} card={card} companyId={companyId} busy={busy} actions={actions} />
         ))}
       </ul>
     </section>
   );
 }
 
-function TaskRow({
-  task,
+/** Background/border tint per badge (MON-1195): discrete, reusing the theme's existing status tokens. */
+const CARD_TINT_CLASS: Record<CauseBadge, string> = {
+  agent_failed: "border-l-destructive bg-destructive/5 dark:bg-destructive/10",
+  awaiting_human: "border-l-amber-500 bg-amber-50/60 dark:border-l-amber-400 dark:bg-amber-500/10",
+  agent_running: "border-l-blue-500 bg-blue-50/60 dark:border-l-blue-400 dark:bg-blue-500/10",
+};
+
+const BADGE_TEXT_CLASS: Partial<Record<CauseBadge, string>> = {
+  awaiting_human: "text-amber-700 dark:text-amber-300",
+  agent_running: "text-blue-700 dark:text-blue-300",
+};
+
+function CauseCardItem({
+  card,
   companyId,
   busy,
   actions,
 }: {
-  task: BlockedTask;
+  card: CauseCard;
   companyId: string;
-  busy: string | undefined;
+  busy: Record<string, string | undefined>;
   actions: TaskActions;
 }) {
-  const status = blockStatus(task);
-  const stuck = status === "stuck";
-  const detail = stuck ? blockedDetail(task) : (waitingOnText(task) ?? blockedDetail(task));
-  const disabled = Boolean(busy);
+  // The deepest blocked ticket in the chain is the one the actions apply to:
+  // it is the one still open in the system, closest to the root cause.
+  const actionTask = card.tasks[card.tasks.length - 1]!;
+  const disabled = Boolean(busy[actionTask.id]);
+  const busyAction = busy[actionTask.id];
   const { RotateCcw, LockOpen, MessageSquareWarning } = icons;
   return (
     <li
-      className={cn(
-        "rounded-lg border-l-4 border bg-card p-3",
-        stuck ? "border-l-destructive" : "border-l-blue-500 dark:border-l-blue-400",
-      )}
-      data-blocked-task={task.id}
-      data-block-status={status}
+      className={cn("rounded-lg border-l-4 border bg-card p-3", CARD_TINT_CLASS[card.badge])}
+      data-blocked-cause={card.id}
+      data-cause-badge={card.badge}
     >
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <Link to={`/issues/${task.identifier ?? task.id}`} className="min-w-0 break-words font-medium hover:underline">
-          {task.identifier ? <span className="mr-1.5 font-mono text-xs text-muted-foreground">{task.identifier}</span> : null}
-          {task.title}
+        <Link to={`/issues/${card.identifier ?? card.id}`} className="min-w-0 break-words font-medium hover:underline">
+          {card.identifier ? <span className="mr-1.5 font-mono text-xs text-muted-foreground">{card.identifier}</span> : null}
+          {card.title}
         </Link>
         <Badge
-          variant={stuck ? "destructive" : "secondary"}
-          className={stuck ? undefined : "text-blue-700 dark:text-blue-300"}
+          variant={card.badge === "agent_failed" ? "destructive" : "secondary"}
+          className={BADGE_TEXT_CLASS[card.badge]}
+          data-testid="blocked-cause-badge"
         >
-          {stuck ? "Stuck" : "Waiting"}
+          {CAUSE_BADGE_LABELS[card.badge]}
         </Badge>
-        <span className="text-xs text-muted-foreground">{relativeTime(task.updatedAt)}</span>
+        <span className="text-xs text-muted-foreground">{relativeTime(new Date(card.updatedAtMs))}</span>
       </div>
-      {detail ? <p className="mt-1 text-sm text-muted-foreground">{detail}</p> : null}
+      {card.chain.length > 1 ? (
+        <nav
+          className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs text-muted-foreground"
+          aria-label="Blocked chain"
+          data-testid="blocked-cause-chain"
+        >
+          {card.chain.map((link, index) => (
+            <span key={link.id} className="flex items-center gap-1">
+              {index > 0 ? <span aria-hidden="true">→</span> : null}
+              <Link to={`/issues/${link.identifier ?? link.id}`} className="hover:underline">
+                {link.identifier ?? link.title ?? link.id}
+              </Link>
+            </span>
+          ))}
+        </nav>
+      ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" disabled={disabled} onClick={() => void actions.retry(task)}>
+        <Button variant="outline" size="sm" disabled={disabled} onClick={() => void actions.retry(actionTask)}>
           <RotateCcw className="size-3.5" />
-          {busy === "retry" ? "Retrying…" : "Retry run"}
+          {busyAction === "retry" ? "Retrying…" : "Retry run"}
         </Button>
-        <Button variant="outline" size="sm" disabled={disabled} onClick={() => void actions.unblock(task)}>
+        <Button variant="outline" size="sm" disabled={disabled} onClick={() => void actions.unblock(actionTask)}>
           <LockOpen className="size-3.5" />
-          {busy === "unblock" ? "Unblocking…" : "Unblock"}
+          {busyAction === "unblock" ? "Unblocking…" : "Unblock"}
         </Button>
         {actions.report ? (
-          <Button variant="outline" size="sm" disabled={disabled} onClick={() => void actions.report!(task)}>
+          <Button variant="outline" size="sm" disabled={disabled} onClick={() => void actions.report!(actionTask)}>
             <MessageSquareWarning className="size-3.5" />
-            {busy === "report" ? "Reporting…" : "Report to agent"}
+            {busyAction === "report" ? "Reporting…" : "Report to agent"}
           </Button>
         ) : null}
         <span className="flex items-center gap-1 text-xs text-muted-foreground" aria-label="Reassign">
@@ -328,8 +357,8 @@ function TaskRow({
           <AssigneePicker
             companyId={companyId}
             disabled={disabled}
-            value={{ assigneeAgentId: task.assigneeAgentId, assigneeUserId: task.assigneeUserId }}
-            onChange={(next) => void actions.reassign(task, next)}
+            value={{ assigneeAgentId: actionTask.assigneeAgentId, assigneeUserId: actionTask.assigneeUserId }}
+            onChange={(next) => void actions.reassign(actionTask, next)}
           />
         </span>
       </div>

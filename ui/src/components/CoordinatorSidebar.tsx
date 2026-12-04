@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Inbox, Boxes, CircleCheck, Compass, Folder, History, LayoutDashboard, MessageCircle, MoreHorizontal, Network, Plus, Repeat, Search, Settings, SquarePen, Unplug, type LucideIcon } from "lucide-react";
+import { Inbox, Boxes, CircleCheck, Compass, EyeOff, Folder, History, LayoutDashboard, MessageCircle, MoreHorizontal, Network, Plus, Repeat, Search, Settings, SquarePen, Unplug, type LucideIcon } from "lucide-react";
 import type { Agent, IssueSummary, Project } from "@paperclipai/shared";
 import { useCoordinatorAttentionCount } from "@/hooks/useCoordinatorAttentionCount";
 import { instanceSettingsApi } from "@/api/instanceSettings";
@@ -10,12 +10,13 @@ import { useRecentTasks } from "@/hooks/useRecentTasks";
 import { useRecentTaskOpenWarmup } from "@/hooks/useRecentTaskOpenWarmup";
 import { projectPinKey, usePinnedNavigation } from "@/hooks/usePinnedNavigation";
 import { usePrimaryNavOrder } from "@/hooks/usePrimaryNavOrder";
+import { useHiddenNavigation } from "@/hooks/useHiddenNavigation";
 import { useDialogActions } from "@/context/DialogContext";
 import { useSidebar } from "@/context/SidebarContext";
 import { queryKeys } from "@/lib/queryKeys";
 import type { RecentTaskEntry } from "@/lib/recent-tasks";
 import { Link, useLocation } from "@/lib/router";
-import { agentRouteRef, projectRouteRef } from "@/lib/utils";
+import { agentRouteRef, cn, projectRouteRef } from "@/lib/utils";
 import { SidebarCompanyMenu } from "./SidebarCompanyMenu";
 import { SidebarNavItem } from "./SidebarNavItem";
 import { RecentTaskNavItem, recentTaskPathRef } from "./RecentTaskNavItem";
@@ -29,7 +30,7 @@ import { StatusIcon } from "./StatusIcon";
 import { taskStatusIconProps } from "@/lib/task-status-presentation";
 import { AgentAvatar } from "./AgentAvatar";
 import { agentChatPinKey } from "./AgentChatPin";
-import { PinnedNavigationList, type PinnedNavigationItem } from "./PinnedNavigationList";
+import { PinnedNavigationList, SortablePinnedList, SortablePinnedRow, type PinnedNavigationItem } from "./PinnedNavigationList";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
 import { NavigationPinButton, type PinControls } from "./NavigationPinButton";
 import { SidebarProjectTasks } from "./SidebarProjectTasks";
@@ -65,6 +66,51 @@ export const PRIMARY_NAV_LABELS: Record<PrimaryNavId, string> = {
   inbox: "Inbox",
   blocked: "Blocked",
 };
+
+/**
+ * The ids actually rendered in the sidebar, in order: `order` filtered down
+ * to rows the account chose to keep. `dashboard` only ever renders while
+ * Responsibilities is on, independent of whether the account hid it; a
+ * hidden entry stays reachable by its URL and reappears from Settings.
+ */
+export function getVisiblePrimaryNavIds(
+  order: readonly string[],
+  hidden: ReadonlySet<string>,
+  responsibilitiesHome: boolean,
+): PrimaryNavId[] {
+  return order.filter(
+    (id): id is PrimaryNavId => (id !== "dashboard" || responsibilitiesHome) && !hidden.has(id),
+  );
+}
+
+/** Reinserts a reordered visible subsequence into the full order, leaving
+ * entries outside that subsequence (hidden, or gated off) in their slot. */
+export function mergeVisibleOrder(fullOrder: readonly string[], visibleIds: readonly string[], nextVisibleOrder: readonly string[]): string[] {
+  const visible = new Set(visibleIds);
+  let index = 0;
+  return fullOrder.map(id => (visible.has(id) ? nextVisibleOrder[index++]! : id));
+}
+
+/** Drag handle + hide button for a primary row, mounted directly in the
+ * sidebar (not only in Settings). Reuses the pinned list's drag mechanics and
+ * hover-reveal styling. */
+function PrimaryNavRow({ id, label, canCustomize, wide, onHide, children }: {
+  id: string; label: string; canCustomize: boolean; wide?: boolean; onHide: () => void; children: ReactNode;
+}) {
+  if (!canCustomize) return <>{children}</>;
+  return <SortablePinnedRow id={id} label={label} className="design-sidebar-pinned-row relative"
+    handleClassName={wide ? "right-[4.25rem] size-7" : "right-10 size-7"} handleIconClassName="size-3.5">
+    {handle => <>
+      {children}
+      <button type="button" aria-label={`Hide ${label}`} title={`Hide ${label} from the sidebar`}
+        onMouseDown={event => event.stopPropagation()} onClick={onHide}
+        className={cn("absolute top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:opacity-100", wide ? "right-10" : "right-3")}>
+        <EyeOff className="size-3.5" />
+      </button>
+      {handle}
+    </>}
+  </SortablePinnedRow>;
+}
 
 export function buildPinnedNavigationItems(
   pins: readonly string[],
@@ -140,6 +186,7 @@ export function CoordinatorSidebar({ children }: { children?: ReactNode }) {
   const unreadChatCount = chats.data?.filter(chat => chat.isUnreadForMe).length ?? 0;
   const pinnedNavigation = usePinnedNavigation(userId);
   const primaryNavOrder = usePrimaryNavOrder(userId, PRIMARY_NAV_ORDER);
+  const hiddenNavigation = useHiddenNavigation(userId);
   const pinnedTaskIds = useMemo(() => {
     if (!companyId || !session.isSuccess) return [];
     const prefix = taskPinKey(companyId, "");
@@ -162,6 +209,10 @@ export function CoordinatorSidebar({ children }: { children?: ReactNode }) {
       : moreDestinations;
     return experimental?.enableCases ? [...base, { label: "Cases", to: "/cases", icon: Boxes }] : base;
   }, [experimental?.enableCases, responsibilitiesHome]);
+  const visiblePrimaryIds = useMemo(
+    () => getVisiblePrimaryNavIds(primaryNavOrder.order, hiddenNavigation.hidden, responsibilitiesHome),
+    [primaryNavOrder.order, hiddenNavigation.hidden, responsibilitiesHome],
+  );
   const [moreOpen, setMoreOpen] = useState(false);
   const [recentsOpen, setRecentsOpen] = useState(true);
   const moreContentRef = useRef<HTMLDivElement>(null);
@@ -209,35 +260,54 @@ export function CoordinatorSidebar({ children }: { children?: ReactNode }) {
       <div className="design-sidebar-primary">
         {newTaskButton}
         <div className="design-sidebar-primary my-2">
-          {primaryNavOrder.order.map(id => {
-            if (id === "dashboard") return responsibilitiesHome
-              ? <SidebarNavItem key="dashboard" className="design-sidebar-item" to="/responsibilities" label="Dashboard" icon={Compass} />
-              : null;
-            if (id === "chat") return <SidebarNavItem key="chat" className="design-sidebar-item" to="/chats" label="Chat" icon={MessageCircle} badge={unreadChatCount} badgeLabel="unread chats" />;
-            if (id === "tasks") return <div key="tasks" className="group/coordinator-new relative">
-              <SidebarNavItem to="/issues" label="Tasks" icon={CircleCheck} className="design-sidebar-item pr-9" />
-              <button type="button" aria-label="New task" title="New task" onClick={() => openNewIssue()}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover/coordinator-new:opacity-100 group-focus-within/coordinator-new:opacity-100 pointer-coarse:opacity-100 hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring"><Plus className="size-4" /></button>
-            </div>;
-            if (id === "inbox") return <PageCount key="inbox" slot="decisions" fallback={attentionCount} companyId={companyId ?? null}>
-              {(count) => <SidebarNavItem className="design-sidebar-item" to="/decisions" label="Inbox" icon={Inbox} badge={count} badgeLabel="decisions" />}
-            </PageCount>;
-            if (id === "blocked") return <PageNavEntry key="blocked" slot="blocked" companyId={companyId ?? null}>
-              {(entry, count) => <SidebarNavItem className="design-sidebar-item" to={entry.to} label={entry.label} iconNode={<entry.icon className="size-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} badgeTone="danger" />}
-            </PageNavEntry>;
-            return null;
-          })}
+          <SortablePinnedList keys={visiblePrimaryIds} onReorder={next => primaryNavOrder.reorder(mergeVisibleOrder(primaryNavOrder.order, visiblePrimaryIds, next))}>
+            {visiblePrimaryIds.map(id => {
+              const label = PRIMARY_NAV_LABELS[id];
+              const onHide = () => hiddenNavigation.toggle(id);
+              const canCustomize = primaryNavOrder.canCustomize;
+              if (id === "dashboard") return <PrimaryNavRow key="dashboard" id={id} label={label} canCustomize={canCustomize} onHide={onHide}>
+                <SidebarNavItem className="design-sidebar-item design-sidebar-pinned-item" to="/responsibilities" label="Dashboard" icon={Compass} />
+              </PrimaryNavRow>;
+              if (id === "chat") return <PrimaryNavRow key="chat" id={id} label={label} canCustomize={canCustomize} onHide={onHide}>
+                <SidebarNavItem className="design-sidebar-item design-sidebar-pinned-item" to="/chats" label="Chat" icon={MessageCircle} badge={unreadChatCount} badgeLabel="unread chats" />
+              </PrimaryNavRow>;
+              if (id === "tasks") return <PrimaryNavRow key="tasks" id={id} label={label} canCustomize={canCustomize} wide onHide={onHide}>
+                <div className="group/coordinator-new relative">
+                  <SidebarNavItem to="/issues" label="Tasks" icon={CircleCheck} className="design-sidebar-item design-sidebar-pinned-item-wide pr-9" />
+                  <button type="button" aria-label="New task" title="New task" onClick={() => openNewIssue()}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover/coordinator-new:opacity-100 group-focus-within/coordinator-new:opacity-100 pointer-coarse:opacity-100 hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring"><Plus className="size-4" /></button>
+                </div>
+              </PrimaryNavRow>;
+              if (id === "inbox") return <PrimaryNavRow key="inbox" id={id} label={label} canCustomize={canCustomize} onHide={onHide}>
+                <PageCount slot="decisions" fallback={attentionCount} companyId={companyId ?? null}>
+                  {(count) => <SidebarNavItem className="design-sidebar-item design-sidebar-pinned-item" to="/decisions" label="Inbox" icon={Inbox} badge={count} badgeLabel="decisions" />}
+                </PageCount>
+              </PrimaryNavRow>;
+              if (id === "blocked") return <PrimaryNavRow key="blocked" id={id} label={label} canCustomize={canCustomize} onHide={onHide}>
+                <PageNavEntry slot="blocked" companyId={companyId ?? null}>
+                  {(entry, count) => <SidebarNavItem className="design-sidebar-item design-sidebar-pinned-item" to={entry.to} label={entry.label} iconNode={<entry.icon className="size-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} badgeTone="danger" />}
+                </PageNavEntry>
+              </PrimaryNavRow>;
+              return null;
+            })}
+          </SortablePinnedList>
+          {hiddenNavigation.error && <p role="alert" className="px-4 py-2 text-xs text-destructive">{hiddenNavigation.error}</p>}
           {orderedPins.length > 0 && <PinnedNavigationList key={`${companyId}:${userId}`} items={orderedPins} userId={userId} onReorder={pinnedNavigation.reorder} onUnpin={pinnedNavigation.toggle} />}
         </div>
         <Flyout open={moreOpen} onOpenChange={setMoreOpen}>
           <FlyoutTrigger asChild><button type="button" aria-label="More workspace pages" className="design-sidebar-item flex w-auto items-center gap-2.5 rounded-lg py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring"><MoreHorizontal className="size-4 shrink-0" /><span>More</span></button></FlyoutTrigger>
           <FlyoutContent ref={moreContentRef} tabIndex={-1} onOpenAutoFocus={(event) => { event.preventDefault(); moreContentRef.current?.focus(); }} side={isMobile ? "bottom" : "right"} align="start" className="w-56 p-1" aria-label="More workspace pages">
-            {destinations.map(({ label, to, icon: Icon }, index) => <div key={to}>
+            {destinations.map(({ label, to, icon: Icon }, index) => hiddenNavigation.hidden.has(to) ? null : <div key={to}>
                 {index === 6 || index === 10 ? <div role="separator" className="my-1 border-t border-border" /> : null}
                 <div className="group/navigation-pin relative flex items-center rounded-sm transition-colors hover:bg-accent">
-                  <Link to={to} onClick={() => { setMoreOpen(false); if (isMobile) setSidebarOpen(false); }} className="flex min-w-0 flex-1 items-center gap-2 rounded-sm px-2 py-1.5 pr-10 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Link to={to} onClick={() => { setMoreOpen(false); if (isMobile) setSidebarOpen(false); }} className="flex min-w-0 flex-1 items-center gap-2 rounded-sm px-2 py-1.5 pr-16 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <Icon className="size-4 shrink-0 text-muted-foreground" />{label}
                   </Link>
+                  <button type="button" aria-label={`Hide ${label}`} title={`Hide ${label} from the sidebar`}
+                    onClick={() => hiddenNavigation.toggle(to)}
+                    className="absolute right-8 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-foreground group-hover/navigation-pin:opacity-100 group-focus-within/navigation-pin:opacity-100 pointer-coarse:opacity-100">
+                    <EyeOff className="size-3.5" />
+                  </button>
                   <NavigationPinButton pinKey={to} label={label} pins={pinnedNavigation} className="absolute right-0.5 top-1/2 size-8 -translate-y-1/2 rounded-sm opacity-0 transition-opacity group-hover/navigation-pin:opacity-100 group-focus-within/navigation-pin:opacity-100 pointer-coarse:opacity-100" />
                 </div>
               </div>)}
