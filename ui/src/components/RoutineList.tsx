@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { AgentAppearance } from "@paperclipai/shared";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import type { MouseEvent, ReactNode } from "react";
@@ -119,11 +120,11 @@ function routineRowParts<TRoutine extends RoutineListRowItem>({
   const runDisabled = runningRoutineId === routine.id || isArchived || disableRunNow;
 
   const user = routine.responsibleUserId ? userById?.get(routine.responsibleUserId) : null;
-  const projectCell = <span className="flex min-w-0 items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: project?.color ?? "var(--project-none)" }} /><span className="truncate">{routine.projectId ? project?.name ?? "Unknown project" : "No project"}</span></span>;
-  const agentCell = <span className="flex min-w-0 items-center gap-2">{routine.assigneeAgentId ? <AgentAvatar agent={{ ...agent, id: routine.assigneeAgentId }} size={16} className="h-3.5 w-3.5 shrink-0" /> : null}<span className="truncate">{routine.assigneeAgentId ? agent?.name ?? "Unknown agent" : "No default agent"}</span></span>;
-  const userCell = user ? <Identity name={user.label} avatarUrl={user.image} size="sm" /> : <span>{routine.responsibleUserId ? "Unavailable user" : "No responsible user"}</span>;
+  const projectCell = <span className="flex min-w-0 items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: project?.color ?? "var(--project-none)" }} /><span className="truncate">{routine.projectId ? project?.name ?? T("components.RoutineList.unknownProject") : T("components.RoutineList.noProject")}</span></span>;
+  const agentCell = <span className="flex min-w-0 items-center gap-2">{routine.assigneeAgentId ? <AgentAvatar agent={{ ...agent, id: routine.assigneeAgentId }} size={16} className="h-3.5 w-3.5 shrink-0" /> : null}<span className="truncate">{routine.assigneeAgentId ? agent?.name ?? T("components.RoutineList.unknownAgent") : T("components.RoutineList.noDefaultAgent")}</span></span>;
+  const userCell = user ? <Identity name={user.label} avatarUrl={user.image} size="sm" /> : <span>{routine.responsibleUserId ? T("components.RoutineList.unavailableUser") : T("components.RoutineList.noResponsibleUser")}</span>;
   const lastRunCell = <span>{formatLastRunTimestamp(routine.lastRun?.triggeredAt)}{routine.lastRun ? ` · ${formatRoutineRunStatus(routine.lastRun.status)}` : ""}</span>;
-  const enabledCell = <div className="flex items-center gap-2" onClick={event => { event.preventDefault(); event.stopPropagation(); }}><ToggleSwitch size="lg" checked={enabled} onCheckedChange={() => onToggleEnabled(routine, enabled)} disabled={isStatusPending || isArchived || disableToggle} aria-label={enabled ? `Disable ${routine.title}` : `Enable ${routine.title}`} /><span className="text-xs text-muted-foreground">{isArchived ? "Archived" : isDraft ? "Draft" : enabled ? "On" : "Off"}</span></div>;
+  const enabledCell = <div className="flex items-center gap-2" onClick={event => { event.preventDefault(); event.stopPropagation(); }}><ToggleSwitch size="lg" checked={enabled} onCheckedChange={() => onToggleEnabled(routine, enabled)} disabled={isStatusPending || isArchived || disableToggle} aria-label={enabled ? T("components.RoutineList.disableTitle", { title: routine.title }) : T("components.RoutineList.enableTitle", { title: routine.title })} /><span className="text-xs text-muted-foreground">{isArchived ? T("components.RoutineList.archived") : isDraft ? T("components.RoutineList.draft") : enabled ? T("components.RoutineList.on") : T("components.RoutineList.off")}</span></div>;
   const cellByColumn = { project: projectCell, assignee: agentCell, responsibleUser: userCell, lastRun: lastRunCell, enabled: enabledCell };
   const title = (
       <div className="min-w-0 flex-1 space-y-1.5">
@@ -154,7 +155,7 @@ function routineRowParts<TRoutine extends RoutineListRowItem>({
             type="checkbox"
             className="h-4 w-4 rounded border-border"
             checked={selected}
-            aria-label={`Select ${routine.title}`}
+            aria-label={T("components.RoutineList.selectTitle", { title: routine.title })}
             onChange={(event) => onSelectChange?.(routine, event.target.checked)}
           />
         </div>
@@ -165,8 +166,8 @@ function routineRowParts<TRoutine extends RoutineListRowItem>({
           <Button
             variant="outline"
             size="icon-sm"
-            aria-label={runningRoutineId === routine.id ? `Running ${routine.title}` : `Run now: ${routine.title}`}
-            title={runningRoutineId === routine.id ? "Running…" : "Run now"}
+            aria-label={runningRoutineId === routine.id ? T("components.RoutineList.runningTitle", { title: routine.title }) : T("components.RoutineList.runNowTitle", { title: routine.title })}
+            title={runningRoutineId === routine.id ? T("components.RoutineList.running") : T("components.RoutineList.runNow")}
             disabled={runDisabled}
             onClick={() => onRunNow(routine)}
           >
@@ -178,7 +179,7 @@ function routineRowParts<TRoutine extends RoutineListRowItem>({
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label={`More actions for ${routine.title}`}>
+            <Button variant="ghost" size="icon-sm" aria-label={T("components.RoutineList.moreActionsForTitle", { title: routine.title })}>
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -190,7 +191,7 @@ function routineRowParts<TRoutine extends RoutineListRowItem>({
               disabled={runDisabled}
               onClick={() => onRunNow(routine)}
             >
-              {runningRoutineId === routine.id ? "Running..." : "Run now"}
+              {runningRoutineId === routine.id ? T("components.RoutineList.running2") : T("components.RoutineList.runNow")}
             </DropdownMenuItem>
             {extraMenuItems ? (
               <>
@@ -203,14 +204,14 @@ function routineRowParts<TRoutine extends RoutineListRowItem>({
               onClick={() => onToggleEnabled(routine, enabled)}
               disabled={isStatusPending || isArchived || disableToggle}
             >
-              {enabled ? "Pause" : "Enable"}
+              {enabled ? T("components.RoutineList.pause") : T("components.RoutineList.enable")}
             </DropdownMenuItem>
             {!hideArchiveAction && onToggleArchived ? (
               <DropdownMenuItem
                 onClick={() => onToggleArchived(routine)}
                 disabled={isStatusPending}
               >
-                {routine.status === "archived" ? "Restore" : "Archive"}
+                {routine.status === "archived" ? T("components.RoutineList.restore") : T("components.RoutineList.archive")}
               </DropdownMenuItem>
             ) : null}
           </DropdownMenuContent>

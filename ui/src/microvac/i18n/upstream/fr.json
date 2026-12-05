@@ -470,6 +470,14 @@
       "providerOrBillerWindows": "Fenêtres du fournisseur ou du facturateur qui peuvent couper le trafic en temps réel.",
       "requestScopedUsageAnd": "Utilisation par requête et runs facturés issus de cost_events."
     },
+    "ActiveAgentsPanel": {
+      "agentnameStatuslabelViewRun": "{{agentName}} — {{statusLabel}}. Voir le run",
+      "hiddenruncountMoreActiveRecent": "{{hiddenRunCount}} run{{value}} actif ou récent de plus",
+      "noLinkedTask": "Aucune tâche liée",
+      "scheduledHeartbeat": "Heartbeat planifié",
+      "taskValue": "Tâche {{value}}",
+      "viewAllRuns": "Voir tous les runs"
+    },
     "ActivityCharts": {
       "dayTotalIssues": "{{day}} : {{total}} tâches",
       "failed": "Échec",
@@ -4381,6 +4389,7 @@
       "restoreRevRevisionnumberAs": "Restaurer la rév. {{revisionNumber}} comme nouvelle révision",
       "restoreRevisionRevisionnumber": "Restaurer la révision {{revisionNumber}} ?",
       "restoreTheRevision": "restaurer la révision",
+      "restoreThisRevision": "Restaurer cette révision",
       "restored": "Restaurée",
       "restoredRevisionRestoredfromnumberAs": "Révision {{restoredFromNumber}} restaurée comme révision {{newNumber}}",
       "restoring": "Restauration…",
@@ -4408,6 +4417,31 @@
       "webhookSecretsAreNot": "Les secrets de webhook ne sont pas stockés dans les révisions. Si un déclencheur webhook restauré doit être recréé, {{product}} génère un nouveau secret lors de la restauration.",
       "whyAreYouRestoring": "Pourquoi restaurez-vous ? Visible dans l'historique.",
       "youChanged": "Vous avez modifié"
+    },
+    "RoutineList": {
+      "archive": "Archiver",
+      "archived": "Archivé",
+      "disableTitle": "Désactiver {{title}}",
+      "draft": "Brouillon",
+      "enable": "Activer",
+      "enableTitle": "Activer {{title}}",
+      "moreActionsForTitle": "Plus d'actions pour {{title}}",
+      "noDefaultAgent": "Aucun agent par défaut",
+      "noProject": "Aucun projet",
+      "noResponsibleUser": "Aucun utilisateur responsable",
+      "off": "Désactivé",
+      "on": "Activé",
+      "pause": "Mettre en pause",
+      "restore": "Restaurer",
+      "runNow": "Lancer maintenant",
+      "runNowTitle": "Lancer maintenant : {{title}}",
+      "running": "En cours…",
+      "running2": "En cours...",
+      "runningTitle": "{{title}} en cours",
+      "selectTitle": "Sélectionner {{title}}",
+      "unavailableUser": "Utilisateur indisponible",
+      "unknownAgent": "Agent inconnu",
+      "unknownProject": "Projet inconnu"
     },
     "RoutineRunVariablesDialog": {
       "agent": "Agent *",
@@ -6501,6 +6535,9 @@
         "thisTask": "cette tâche",
         "yourAgent": "Votre agent"
       },
+      "CoordinatorChatReferences": {
+        "chatWithName": "Discuter avec {{name}}"
+      },
       "CoordinatorChatTaskHandoffs": {
         "createdTasksCouldnT": "Impossible de charger les tâches créées.",
         "loadEarlierTasks": "Charger les tâches précédentes",
@@ -6536,6 +6573,12 @@
       "CoordinatorDecisionReceipt": {
         "for": "· pour @",
         "reasonReason": "Raison : {{reason}}"
+      },
+      "CoordinatorInteractionReceipt": {
+        "answersRecorded": "Réponses enregistrées",
+        "approved": "Approuvée",
+        "changesRequested": "Modifications demandées",
+        "viewDecisionInTask": "Voir la décision dans la tâche"
       },
       "CoordinatorNeedsYou": {
         "agents": "Agents",
@@ -6613,6 +6656,9 @@
         "thisIsNoLonger": "Ceci ne vous attend plus.",
         "waitingOnYou": "Vous attend"
       },
+      "CoordinatorRelativeTime": {
+        "justNow": "À l'instant"
+      },
       "CoordinatorReviewPanel": {
         "answerOnTheInbox": "Répondez sur la carte de la boîte de réception pendant la revue de cet artefact.",
         "approval": "Approbation",
@@ -6635,15 +6681,19 @@
       },
       "InboxProviderLimit": {
         "agentnameRunLog": "Journal du run de {{agentName}}",
+        "manualcountValueARetry": "{{manualCount}} {{value}} une nouvelle tentative après la limite d'usage",
+        "needsRetry": "À relancer",
         "openTaskToRetry": "Ouvrir la tâche pour réessayer",
         "openTheAffectedTask": "Ouvrez la tâche concernée pour la relancer quand de la capacité sera disponible.",
         "providerResetAt": "Réinitialisation du fournisseur à",
         "resetTimeUnknown": "Heure de réinitialisation inconnue",
+        "retryRequested": "Relance demandée",
         "retryRequestedWaitingFor": "Nouvelle tentative demandée. En attente de la reprise du travail.",
         "retryScheduled": "Nouvelle tentative planifiée",
         "retryScheduledForScheduledcount": "Nouvelle tentative planifiée pour {{scheduledCount}}",
         "runLog": "Journal du run",
         "taskcountTasksHitUsage": "{{taskCount}} tâches ont atteint les limites d'usage",
+        "taskscountValueByThe": "{{tasksCount}} {{value}} par la limite d'usage du fournisseur",
         "viewTaskscount": "Voir {{tasksCount}}"
       },
       "InboxRunHistory": {
@@ -6681,6 +6731,32 @@
         "taskStranded": "Tâche bloquée",
         "waitingOnNothing": "N'attend rien",
         "workspaceUnavailable": "Espace de travail indisponible"
+      },
+      "NeedsYouCardKit": {
+        "acceptSuggestedTasks": "Accepter les tâches suggérées",
+        "answerQuestions": "Répondre aux questions",
+        "approveABudgetOverride": "Approuver un dépassement de budget",
+        "approveARequest": "Approuver une demande",
+        "approveAStrategy": "Approuver une stratégie",
+        "approveAnAgentHire": "Approuver le recrutement d'un agent",
+        "approveToolOrSecret": "Approuver l'accès à un outil ou à un secret",
+        "confirmOrDecline": "Confirmer ou refuser",
+        "connectAService": "Connecter un service",
+        "decisions": "Décisions",
+        "fixAFailedRun": "Réparer un run échoué",
+        "fixAnAgentError": "Corriger une erreur d'agent",
+        "makeAChoice": "Faire un choix",
+        "problems": "Problèmes",
+        "recoverARun": "Récupérer un run",
+        "resolveABudgetStop": "Lever un arrêt budgétaire",
+        "reviewABudgetWarning": "Examiner une alerte de budget",
+        "reviewADeliverable": "Examiner un livrable",
+        "reviewAJoinRequest": "Examiner une demande d'adhésion",
+        "reviewAPlan": "Examiner un plan",
+        "reviewATask": "Examiner une tâche",
+        "reviewItems": "Éléments à examiner",
+        "unblockATask": "Débloquer une tâche",
+        "updates": "Mises à jour"
       },
       "NeedsYouCardParts": {
         "aTeammate": "Un coéquipier",
@@ -6879,6 +6955,16 @@
         "unsavedChanges": "Modifications non enregistrées",
         "userSecretsResolveFrom": "Les secrets utilisateur se résolvent depuis l'utilisateur responsable du run. Les liaisons obligatoires échouent tant que cet utilisateur n'a pas défini sa valeur dans Secrets → Mes secrets.",
         "value": "Valeur"
+      },
+      "model": {
+        "duplicateName": "Nom en double",
+        "invalidNameUseLetters": "Nom invalide : utilisez des lettres, des chiffres et _",
+        "looksLikeASecret": "Ceci ressemble à une valeur secrète : mettez ici le nom de la variable (par ex. GH_TOKEN) et le jeton dans Valeur",
+        "reservedPrefixProvidedAutomatically": "Préfixe réservé : fourni automatiquement et peut être remplacé",
+        "runsWillFailUntil": "Les runs échoueront tant qu'il n'est pas réactivé ou relié.",
+        "runsWillFailUntil2": "Les runs échoueront tant que cette définition de secret utilisateur n'est pas réactivée ou reliée.",
+        "thisSecretNoLonger": "Ce secret n'existe plus : les runs échoueront tant que vous ne le reliez pas.",
+        "thisUserSecretDefinition": "Cette définition de secret utilisateur n'existe plus : les runs échoueront tant que vous ne la reliez pas."
       }
     },
     "fastResponses": {
@@ -7493,6 +7579,15 @@
         "yourDotIsSubscribed": "Votre Dot est abonné aux nouvelles assignations et aux messages.",
         "yourDotReceivedOur": "Votre Dot a reçu notre test et a répondu à {{product}}.",
         "yourPersonalMuseAt": "Votre Muse personnel sur muse.ai"
+      },
+      "ExternalAgentInviteDialog": {
+        "enableGrokBotAnd": "Activez Grok Bot et {{product}} Runner dans les réglages expérimentaux.",
+        "enableOpenaiDotIn": "Activez OpenAI Dot dans les réglages expérimentaux.",
+        "loadingAvailableAgents": "Chargement des agents disponibles…",
+        "thisInstanceHasNo": "Cette instance n'a pas d'URL HTTPS publique pour Muse. Demandez à l'administrateur de l'instance de configurer une adresse HTTPS publique stable, puis actualisez la configuration. Muse ne peut pas se connecter via une adresse locale.",
+        "unableToLoadExperimental": "Impossible de charger les réglages expérimentaux. Réessayez après avoir actualisé.",
+        "unableToLoadExperimental2": "Impossible de charger les réglages expérimentaux.",
+        "useAnAuthenticatedProduct": "Utilisez une instance {{product}} authentifiée, avec une URL HTTPS publique et un compte opérateur de la company. Un accès local de confiance ne suffit pas pour connecter Muse."
       },
       "GrokBotSetupContent": {
         "agentAccessConnected": "Accès des agents connecté.",
@@ -8642,9 +8737,18 @@
         "onlyTheFirstResponsibility": "Seules les {{RESPONSIBILITY_DETAIL_TASK_LIMIT}} premières tâches sont listées.",
         "theWork": "Le travail",
         "whatSMoving": "Ce qui avance"
+      },
+      "WorkSignalList": {
+        "goingWell": "Tout va bien",
+        "needsAttention": "Demande de l'attention"
       }
     },
     "routinePage": {
+      "RoutineCreateDialog": {
+        "couldnTSaveValue": "Impossible d'enregistrer {{value}}. Ouvrez Modifier pour réessayer.",
+        "createTheRoutine": "créer la routine",
+        "routineCreated": "Routine créée"
+      },
       "RoutineEditDialog": {
         "addSchedule": "Ajouter un planning",
         "addSecret": "Ajouter un secret",
@@ -8787,6 +8891,44 @@
         "thisWebhookHasNo": "Ce webhook n'a pas de clé. Son URL fait office de secret partagé : gardez-la privée.",
         "webhookUrl": "URL du webhook",
         "whatSSendingThe": "Qu'est-ce qui envoie le webhook ?"
+      },
+      "routineForm": {
+        "theResponsibility": "la responsabilité",
+        "theRoutineSDetails": "les détails de la routine",
+        "theSchedule": "le planning"
+      },
+      "routineSummary": {
+        "active": "Actives",
+        "archived": "Archivé",
+        "checkedEachTimeThe": "Vérifié à chaque réveil de l'agent",
+        "draft": "Brouillon",
+        "ignoringEventsWhileThe": "Événements ignorés tant que la routine est en pause",
+        "keyRejected": "Clé refusée",
+        "nextRunValue": "Prochain run {{value}}",
+        "noLongerRuns": "Ne s'exécute plus",
+        "onlyRunsWhenYou": "S'exécute seulement quand vous la lancez",
+        "paused": "En pause",
+        "ready": "Prêt",
+        "receivingEvents": "Réception d'événements",
+        "runNowStillWorks": "« Lancer maintenant » fonctionne toujours",
+        "runsWhenAWebhook": "S'exécute à l'arrivée d'un webhook",
+        "scheduledRunsAreSkipped": "Les runs planifiés sont sautés et les événements de webhook ignorés tant que cette routine n'est pas active.",
+        "scheduledRunsAreSkipped2": "Les runs planifiés sont sautés tant que cette routine n'est pas active.",
+        "setupUnfinished": "Configuration inachevée",
+        "testEventReceived": "Événement de test reçu",
+        "testing": "Test",
+        "testingEventsDonT": "Test · les événements ne s'exécutent pas",
+        "theLastEventWas": "Le dernier événement a été refusé",
+        "waitingForATest": "En attente d'un événement de test",
+        "waitingForTheFirst": "En attente du premier événement",
+        "webhookEventsAreIgnored": "Les événements de webhook sont ignorés tant que cette routine n'est pas active. L'app émettrice reçoit une erreur."
+      },
+      "useRoutineFormOptions": {
+        "loadAgents": "charger les agents",
+        "loadPeople": "charger les personnes",
+        "loadProjects": "charger les projets",
+        "loadResponsibilities": "charger les responsabilités",
+        "loadSecrets": "charger les secrets"
       }
     },
     "routineTriggers": {
@@ -8994,6 +9136,18 @@
         "theseAgentsWillRun": "Ces agents exécuteront votre copie au lieu de l'original.",
         "youAlreadyHaveA": "Vous avez déjà une copie"
       },
+      "ProjectSkillRepositoryRow": {
+        "checkingRepositoryForSkills": "Recherche de compétences dans le dépôt… Cela peut prendre quelques minutes pour les gros dépôts.",
+        "defaultBranch": "Branche par défaut",
+        "importQueuedSkillsWill": "Import en file d'attente. Les compétences apparaîtront ici une fois prêtes.",
+        "importRemainingSkills": "Importer les compétences restantes",
+        "importSkills": "Importer des compétences",
+        "importing": "Import…",
+        "projectAccess": " · Accès au projet",
+        "retryImport": "Relancer l'import",
+        "skillsFromProjectname": "Compétences de {{projectName}}",
+        "startingImport": "Démarrage de l'import…"
+      },
       "SkillPolicySurfaces": {
         "dismiss": "Ignorer"
       },
@@ -9002,6 +9156,7 @@
         "forkedFrom": "Forkée depuis",
         "forkedFromLabel": "Forkée depuis {{label}}",
         "savesWriteToThe": ". Les enregistrements écrivent dans l'arbre de travail du projet et ne sont pas commités.",
+        "theOriginalSkill": "la compétence d'origine",
         "thisSkillLivesIn": "Cette compétence se trouve dans"
       },
       "SkillSourceBranchRepairDialog": {
@@ -9018,6 +9173,7 @@
         "chooseANewBranch": "Choisir une nouvelle branche",
         "chooseGithubConnection": "Choisir la connexion GitHub",
         "connectGithubToContinue": "Connectez GitHub pour continuer.",
+        "githubConnection": "Connexion GitHub",
         "loadingConnections": "Chargement des connexions…",
         "manageGithubConnections": "Gérer les connexions GitHub",
         "saveConnection": "Enregistrer la connexion",
@@ -12792,8 +12948,14 @@
       "responsibilities": "responsabilités",
       "responsibility": "responsabilité",
       "sharedDefinitionSuffix": " (définition partagée)",
+      "skill": "compétence",
+      "skills": "compétences",
       "task": "tâche",
+      "taskNeeds": "tâche attend",
+      "taskPaused": "tâche mise en pause",
       "tasks": "tâches",
+      "tasksNeed": "tâches attendent",
+      "tasksPaused": "tâches mises en pause",
       "theAddressedAgent": "L'agent destinataire",
       "theAddressedPerson": "la personne destinataire",
       "theAgentThatAsked": "l'agent qui a demandé",
@@ -14186,6 +14348,7 @@
       "all": "Tout",
       "allCategories": "Toutes les catégories",
       "allCategorytotal": "Toutes ({{categoryTotal}})",
+      "allSkills": "Toutes les compétences",
       "anExistingSkillWith": "Une compétence existante avec la clé",
       "availableToInstall": "Disponible à l'installation",
       "back": "Retour",
@@ -14216,6 +14379,8 @@
       "compatibility": "Compatibilité",
       "compatible": "Compatible",
       "copied": "Copié",
+      "copiedHash": "Hash copié",
+      "copiedPath": "Chemin copié",
       "copyContentHash": "Copier l'empreinte du contenu",
       "copyFailed": "La copie a échoué",
       "copyPath": "Copier le chemin",
@@ -14494,6 +14659,7 @@
       "all": "Tout",
       "allCategories": "Toutes les catégories",
       "allCategorytotal": "Toutes ({{categoryTotal}})",
+      "allSkills": "Toutes les compétences",
       "allSources": "Toutes les sources",
       "alphabetical": "Alphabétique",
       "anExistingSkillWith": "Une compétence existante avec la clé",
@@ -14525,6 +14691,8 @@
       "compatibility": "Compatibilité",
       "compatible": "Compatible",
       "copied": "Copié",
+      "copiedHash": "Hash copié",
+      "copiedPath": "Chemin copié",
       "copyContentHash": "Copier l'empreinte du contenu",
       "copyFailed": "La copie a échoué",
       "copyPath": "Copier le chemin",
@@ -16206,7 +16374,28 @@
       "thisResponsibilityIsNot": "Cette responsabilité n'est pas disponible",
       "undo": "Annuler"
     },
+    "RoutineDetail": {
+      "auditLog": "Journal d'audit",
+      "loadThisRoutine": "charger cette routine",
+      "loadThisRoutineS": "charger les responsabilités de cette routine",
+      "loadThisRoutineS2": "charger les tâches de cette routine",
+      "refreshThisRoutine": "actualiser cette routine",
+      "reloadTheRoutine": "recharger la routine",
+      "removeTheWebhook": "supprimer le webhook",
+      "restoreTheWebhook": "restaurer le webhook",
+      "routineArchived": "Routine archivée",
+      "routineIsOn": "La routine est active",
+      "routinePaused": "Routine en pause",
+      "routineRunStarted": "Run de la routine démarré",
+      "routineSaved": "Routine enregistrée",
+      "routines": "Routines",
+      "saveTheRoutine": "enregistrer la routine",
+      "selectAnOrganizationTo": "Sélectionnez une organisation pour voir les routines.",
+      "versionHistory": "Historique des versions",
+      "weCouldnTLoad": "Impossible de charger cette routine."
+    },
     "Routines": {
+      "allRoutines": "Toutes les routines",
       "builtInRoutines": "Routines intégrées",
       "createRoutine": "Créer la routine",
       "customRoutines": "Routines personnalisées",
@@ -18589,6 +18778,10 @@
           "offFor": "Désactivé pour"
         }
       },
+      "appTabs": {
+        "permissions": "Permissions",
+        "review": "Revue"
+      },
       "chat": {
         "ChatCommunicationInstructions": {
           "additionalCommunicationInstructions": "Instructions de communication supplémentaires",
@@ -19925,6 +20118,13 @@
           "revoked": "Révoqué",
           "signInExpiredReconnect": "Connexion expirée : reconnectez-vous pour rétablir l'accès."
         },
+        "gatewayTabs": {
+          "activity": "Activité",
+          "advanced": "Avancé",
+          "appsTools": "Apps et outils",
+          "overview": "Présentation",
+          "tokens": "Jetons"
+        },
         "panels": {
           "AppsToolsPanel": {
             "app": "App",
@@ -20598,6 +20798,20 @@
         "setInOtherusecountValue": "Défini dans {{otherUseCount}} {{value}}",
         "theValueIsNever": ". La valeur n'est plus jamais affichée.",
         "whenARunStarts": "Au démarrage d'un run, l'agent le trouve sous forme de variable d'environnement, comme"
+      },
+      "secretOrigin": {
+        "agentObservability": "Observabilité de l'agent",
+        "chatChannels": "Canaux de chat",
+        "connections": "Connexions",
+        "modelProviderKey": "Clé du fournisseur de modèle",
+        "modelSignIns": "Connexions aux modèles",
+        "routineWebhookSecret": "Secret du webhook de la routine",
+        "routineWebhooks": "Webhooks de routine",
+        "traceExporterHeaders": "En-têtes de l'exportateur de traces"
+      },
+      "userSecretPresentation": {
+        "notSet": "Non défini",
+        "valueSet": "Valeur définie"
       }
     },
     "skills": {
@@ -20673,8 +20887,15 @@
         "yourAccountDoesnT": "Votre compte n'a pas la permission d'ajouter des compétences à cette organisation. Demandez à un propriétaire de vous accorder la permission sur les compétences, puis réessayez."
       },
       "SkillImportProgress": {
+        "checkingPackageFilesAnd": "Vérification des fichiers du paquet et enregistrement de copies locales…",
+        "connectingToGithubAnd": "Connexion à GitHub et résolution de la branche…",
+        "downloadingRepository": "Téléchargement du dépôt",
+        "findingSkills": "Recherche de compétences",
         "importProgress": "Progression de l'import",
+        "importingCountValue": "Import de {{count}} {{value}}",
+        "openingRepository": "Ouverture du dépôt",
         "preparingRepository": "Préparation du dépôt",
+        "receivingTheRepositoryFrom": "Réception du dépôt depuis GitHub…",
         "recentlyChecked": "Vérifiées récemment",
         "repositoryDownload": "Téléchargement du dépôt",
         "repositoryScanProgress": "Progression de l'analyse du dépôt",
@@ -20682,12 +20903,14 @@
         "savingSkillSnapshots": "Enregistrement des instantanés de compétences",
         "scanStages": "Étapes de l'analyse",
         "scanningRepository": "Analyse du dépôt",
+        "searchingEveryFolderFor": "Recherche de SKILL.md dans tous les dossiers…",
         "selectedSkills": "Compétences sélectionnées",
         "skillsBeingImported": "Compétences en cours d'import",
         "skillsChecked": "Compétences vérifiées",
         "skillsCheckedSoFar": "Compétences vérifiées jusqu'ici",
         "thisMayTakeA": "Cela peut prendre un moment pour les gros paquets.",
         "validationIssue": "Problème de validation",
+        "valueOfTotalChecked": "{{value}} sur {{total}} cochés",
         "waitingForRepositoryContents": "En attente du contenu du dépôt…",
         "youLlChooseWhat": "Vous choisirez quoi importer une fois chaque paquet vérifié."
       },
@@ -20700,6 +20923,7 @@
         "contentAuditWarningscount": "Audit du contenu · {{warningsCount}}",
         "executable": " · exécutable",
         "filesNotIncluded": "Fichiers non inclus",
+        "includedPackageFiles": "Fichiers du paquet inclus",
         "includedRepositoryFiles": "Fichiers du dépôt inclus",
         "loadThePreview": "charger l'aperçu",
         "loadingPreview": "Chargement de l'aperçu…",
@@ -20719,11 +20943,16 @@
       },
       "SkillSourceTree": {
         "collapseAll": "Tout replier",
+        "discoveredSkills": "Compétences détectées",
         "expandAll": "Tout déplier",
         "importFolderRepository": "Importer un dossier Dépôt",
         "included": "Inclus",
         "inspectName": "Inspecter {{name}}",
+        "installed": "Installée",
+        "needsSetup": "À configurer",
+        "new": "Nouveau",
         "noMatchingSkillsFound": "Aucune compétence correspondante trouvée.",
+        "removed": "Retiré",
         "searchDiscoveredSkills": "Rechercher dans les compétences détectées",
         "searchSkillsOrFiles": "Rechercher des compétences ou des fichiers…",
         "selectWholeSkillPackages": "Sélectionnez des paquets de compétences entiers. Dépliez une compétence pour voir ses fichiers inclus. Les compétences imbriquées se sélectionnent séparément.",
@@ -21356,6 +21585,31 @@
           "toolId": "ID d'outil",
           "toolNamePattern": "Motif de nom d'outil",
           "verbToolsMatchingValue": "{{verb}} outils correspondant à {{value}}"
+        },
+        "profileModel": {
+          "allNameExceptN": "Tous les {{name}} sauf {{n}}",
+          "allNameToolsTotal": "Tous les outils {{name}} ({{total}})",
+          "anEmptyProfileYou": "Un profil vide, que vous construisez outil par outil.",
+          "copyAnExistingProfile": "Copier un profil existant",
+          "destructive": "Destructive",
+          "everydayWork": "Travail courant",
+          "everythingEveryConnectedApp": "Tout ce que proposent les apps connectées.",
+          "fullAccess": "Accès complet",
+          "makesChanges": "Fait des modifications",
+          "noneSelected": "Aucune sélection",
+          "readAndMakeRoutine": "Lire et modifier normalement, sans outils destructifs.",
+          "readOnly": "Lecture seule",
+          "seeAndFetchBut": "Voir et récupérer, sans jamais rien modifier.",
+          "startFromAProfile": "Partir d'un profil existant.",
+          "startFromScratch": "Partir de zéro"
+        },
+        "profileSummary": {
+          "active": "Actives",
+          "archived": "Archivé",
+          "draft": "Brouillon",
+          "notAssignedYet": "Pas encore assigné",
+          "off": "Désactivé",
+          "organizationDefault": "Profil par défaut de l'organisation"
         }
       },
       "shared": {
@@ -21363,6 +21617,29 @@
         "rateLimited": "limité en débit",
         "requireApproval": "exiger une approbation",
         "trackedIn": "Suivi dans"
+      },
+      "smokeLabMatrix": {
+        "allowedRead": "Lecture autorisée",
+        "askFirstWrite": "Écriture sur demande",
+        "auditEvidence": "Preuves d'audit",
+        "connect": "Connecter",
+        "deniedCall": "Appel refusé",
+        "discoverCatalog": "Explorer le catalogue",
+        "governanceSurfaces": "Surfaces de gouvernance",
+        "localStdioTemplate": "Stdio local (modèle)",
+        "pasteAConfigImport": "Import par collage de configuration",
+        "pluginIntegration": "Intégration de plugin",
+        "remoteHttpApiKey": "HTTP distant · clé d'API",
+        "remoteHttpOauth": "HTTP distant · OAuth",
+        "revoke": "Révoquer",
+        "schemaChangeQuarantine": "Quarantaine sur changement de schéma",
+        "tokenBrokerGateway": "Courtier de jetons / passerelle"
+      },
+      "toolTabs": {
+        "gateways": "Passerelles",
+        "pasteAConfig": "Coller une configuration",
+        "profiles": "Profils",
+        "smokeLab": "Smoke Lab"
       }
     }
   },

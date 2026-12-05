@@ -6,8 +6,8 @@ import { formatDateTime } from "@/lib/utils";
 import { t as T } from "@/i18n";
 
 function RetryStatus({ limit }: { limit: AttentionProviderLimit }) {
-  if (limit.state === "needs_retry") return "Needs retry";
-  if (limit.state === "retry_requested") return "Retry requested";
+  if (limit.state === "needs_retry") return T("components.coordinator.InboxProviderLimit.needsRetry");
+  if (limit.state === "retry_requested") return T("components.coordinator.InboxProviderLimit.retryRequested");
   return <>{T("components.coordinator.InboxProviderLimit.retryScheduled")}
     {limit.retryAt && <> for <time dateTime={limit.retryAt}>{formatDateTime(limit.retryAt)}</time></>}
   </>;
@@ -52,8 +52,8 @@ export function InboxProviderLimit({ item, evidence }: { item: AttentionItem; ev
   const tasks = [...new Map(members.map(member => [member.relatedIssue!.id, member])).values()];
   const manual = tasks.filter(task => task.providerLimit!.state === "needs_retry");
   const title = manual.length
-    ? `${manual.length} ${manual.length === 1 ? "task needs" : "tasks need"} a retry after the usage limit`
-    : `${tasks.length} ${tasks.length === 1 ? "task paused" : "tasks paused"} by the provider usage limit`;
+    ? T("components.coordinator.InboxProviderLimit.manualcountValueARetry", { manualCount: manual.length, value: manual.length === 1 ? T("lib.words.taskNeeds") : T("lib.words.tasksNeed") })
+    : T("components.coordinator.InboxProviderLimit.taskscountValueByThe", { tasksCount: tasks.length, value: tasks.length === 1 ? T("lib.words.taskPaused") : T("lib.words.tasksPaused") });
   const taskLabel = (count: number) => count === 1 ? "task" : "tasks";
   const scheduled = tasks.filter(task => task.providerLimit!.state === "scheduled");
   const firstRetry = scheduled[0]?.providerLimit?.retryAt;

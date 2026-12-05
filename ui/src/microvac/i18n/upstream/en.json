@@ -470,6 +470,14 @@
       "providerOrBillerWindows": "Provider or biller windows that can stop traffic in real time.",
       "requestScopedUsageAnd": "Request-scoped usage and billed runs from cost_events."
     },
+    "ActiveAgentsPanel": {
+      "agentnameStatuslabelViewRun": "{{agentName}} — {{statusLabel}}. View run",
+      "hiddenruncountMoreActiveRecent": "{{hiddenRunCount}} more active/recent run{{value}}",
+      "noLinkedTask": "No linked task",
+      "scheduledHeartbeat": "Scheduled heartbeat",
+      "taskValue": "Task {{value}}",
+      "viewAllRuns": "View all runs"
+    },
     "ActivityCharts": {
       "dayTotalIssues": "{{day}}: {{total}} issues",
       "failed": "Failed",
@@ -4381,6 +4389,7 @@
       "restoreRevRevisionnumberAs": "Restore rev {{revisionNumber}} as new revision",
       "restoreRevisionRevisionnumber": "Restore revision {{revisionNumber}}?",
       "restoreTheRevision": "restore the revision",
+      "restoreThisRevision": "Restore this revision",
       "restored": "Restored",
       "restoredRevisionRestoredfromnumberAs": "Restored revision {{restoredFromNumber}} as revision {{newNumber}}",
       "restoring": "Restoring…",
@@ -4408,6 +4417,31 @@
       "webhookSecretsAreNot": "Webhook secrets are not stored in revisions. If a restored webhook trigger needs re-creation, {{product}} mints fresh secret material at restore time.",
       "whyAreYouRestoring": "Why are you restoring? Visible in history.",
       "youChanged": "You changed"
+    },
+    "RoutineList": {
+      "archive": "Archive",
+      "archived": "Archived",
+      "disableTitle": "Disable {{title}}",
+      "draft": "Draft",
+      "enable": "Enable",
+      "enableTitle": "Enable {{title}}",
+      "moreActionsForTitle": "More actions for {{title}}",
+      "noDefaultAgent": "No default agent",
+      "noProject": "No project",
+      "noResponsibleUser": "No responsible user",
+      "off": "Off",
+      "on": "On",
+      "pause": "Pause",
+      "restore": "Restore",
+      "runNow": "Run now",
+      "runNowTitle": "Run now: {{title}}",
+      "running": "Running…",
+      "running2": "Running...",
+      "runningTitle": "Running {{title}}",
+      "selectTitle": "Select {{title}}",
+      "unavailableUser": "Unavailable user",
+      "unknownAgent": "Unknown agent",
+      "unknownProject": "Unknown project"
     },
     "RoutineRunVariablesDialog": {
       "agent": "Agent *",
@@ -6501,6 +6535,9 @@
         "thisTask": "this task",
         "yourAgent": "Your agent"
       },
+      "CoordinatorChatReferences": {
+        "chatWithName": "Chat with {{name}}"
+      },
       "CoordinatorChatTaskHandoffs": {
         "createdTasksCouldnT": "Created tasks couldn’t load.",
         "loadEarlierTasks": "Load earlier tasks",
@@ -6536,6 +6573,12 @@
       "CoordinatorDecisionReceipt": {
         "for": "· for @",
         "reasonReason": "Reason: {{reason}}"
+      },
+      "CoordinatorInteractionReceipt": {
+        "answersRecorded": "Answers recorded",
+        "approved": "Approved",
+        "changesRequested": "Changes requested",
+        "viewDecisionInTask": "View decision in task"
       },
       "CoordinatorNeedsYou": {
         "agents": "Agents",
@@ -6613,6 +6656,9 @@
         "thisIsNoLonger": "This is no longer waiting on you.",
         "waitingOnYou": "Waiting on you"
       },
+      "CoordinatorRelativeTime": {
+        "justNow": "Just now"
+      },
       "CoordinatorReviewPanel": {
         "answerOnTheInbox": "Answer on the inbox card while reviewing this artifact.",
         "approval": "Approval",
@@ -6635,15 +6681,19 @@
       },
       "InboxProviderLimit": {
         "agentnameRunLog": "{{agentName}} run log",
+        "manualcountValueARetry": "{{manualCount}} {{value}} a retry after the usage limit",
+        "needsRetry": "Needs retry",
         "openTaskToRetry": "Open task to retry",
         "openTheAffectedTask": "Open the affected task to retry it when capacity is available.",
         "providerResetAt": "Provider reset at",
         "resetTimeUnknown": "Reset time unknown",
+        "retryRequested": "Retry requested",
         "retryRequestedWaitingFor": "Retry requested. Waiting for work to resume.",
         "retryScheduled": "Retry scheduled",
         "retryScheduledForScheduledcount": "Retry scheduled for {{scheduledCount}}",
         "runLog": "Run log",
         "taskcountTasksHitUsage": "{{taskCount}} tasks hit usage limits",
+        "taskscountValueByThe": "{{tasksCount}} {{value}} by the provider usage limit",
         "viewTaskscount": "View {{tasksCount}}"
       },
       "InboxRunHistory": {
@@ -6681,6 +6731,32 @@
         "taskStranded": "Task stranded",
         "waitingOnNothing": "Waiting on nothing",
         "workspaceUnavailable": "Workspace unavailable"
+      },
+      "NeedsYouCardKit": {
+        "acceptSuggestedTasks": "Accept suggested tasks",
+        "answerQuestions": "Answer questions",
+        "approveABudgetOverride": "Approve a budget override",
+        "approveARequest": "Approve a request",
+        "approveAStrategy": "Approve a strategy",
+        "approveAnAgentHire": "Approve an agent hire",
+        "approveToolOrSecret": "Approve tool or secret access",
+        "confirmOrDecline": "Confirm or decline",
+        "connectAService": "Connect a service",
+        "decisions": "Decisions",
+        "fixAFailedRun": "Fix a failed run",
+        "fixAnAgentError": "Fix an agent error",
+        "makeAChoice": "Make a choice",
+        "problems": "Problems",
+        "recoverARun": "Recover a run",
+        "resolveABudgetStop": "Resolve a budget stop",
+        "reviewABudgetWarning": "Review a budget warning",
+        "reviewADeliverable": "Review a deliverable",
+        "reviewAJoinRequest": "Review a join request",
+        "reviewAPlan": "Review a plan",
+        "reviewATask": "Review a task",
+        "reviewItems": "Review items",
+        "unblockATask": "Unblock a task",
+        "updates": "Updates"
       },
       "NeedsYouCardParts": {
         "aTeammate": "A teammate",
@@ -6879,6 +6955,16 @@
         "unsavedChanges": "Unsaved changes",
         "userSecretsResolveFrom": "User secrets resolve from the user responsible for the run. Required bindings fail until that user sets their value under Secrets → My secrets.",
         "value": "Value"
+      },
+      "model": {
+        "duplicateName": "Duplicate name",
+        "invalidNameUseLetters": "Invalid name — use letters, digits and _",
+        "looksLikeASecret": "Looks like a secret value — put the variable name here (e.g. GH_TOKEN) and store the token in Value",
+        "reservedPrefixProvidedAutomatically": "Reserved prefix — provided automatically and may be overridden",
+        "runsWillFailUntil": "Runs will fail until re-enabled or rebound.",
+        "runsWillFailUntil2": "Runs will fail until this user secret definition is re-enabled or rebound.",
+        "thisSecretNoLonger": "This secret no longer exists — runs will fail until you rebind.",
+        "thisUserSecretDefinition": "This user secret definition no longer exists — runs will fail until you rebind."
       }
     },
     "fastResponses": {
@@ -7493,6 +7579,15 @@
         "yourDotIsSubscribed": "Your Dot is subscribed to new assignments and messages.",
         "yourDotReceivedOur": "Your Dot received our test and replied to {{product}}.",
         "yourPersonalMuseAt": "Your personal Muse at muse.ai"
+      },
+      "ExternalAgentInviteDialog": {
+        "enableGrokBotAnd": "Enable Grok Bot and {{product}} Runner in experimental settings.",
+        "enableOpenaiDotIn": "Enable OpenAI Dot in experimental settings.",
+        "loadingAvailableAgents": "Loading available agents…",
+        "thisInstanceHasNo": "This instance has no public HTTPS URL for Muse. Ask your instance administrator to configure a stable public HTTPS address, then refresh setup. Muse cannot connect through a local-only address.",
+        "unableToLoadExperimental": "Unable to load experimental settings. Try again after refreshing.",
+        "unableToLoadExperimental2": "Unable to load experimental settings.",
+        "useAnAuthenticatedProduct": "Use an authenticated {{product}} instance with a public HTTPS URL and a company operator account. Local trusted access alone cannot connect Muse."
       },
       "GrokBotSetupContent": {
         "agentAccessConnected": "Agent access connected.",
@@ -8642,9 +8737,18 @@
         "onlyTheFirstResponsibility": "Only the first {{RESPONSIBILITY_DETAIL_TASK_LIMIT}} tasks are listed.",
         "theWork": "The work",
         "whatSMoving": "What's moving"
+      },
+      "WorkSignalList": {
+        "goingWell": "Going well",
+        "needsAttention": "Needs attention"
       }
     },
     "routinePage": {
+      "RoutineCreateDialog": {
+        "couldnTSaveValue": "Couldn’t save {{value}}. Open Edit to try again.",
+        "createTheRoutine": "create the routine",
+        "routineCreated": "Routine created"
+      },
       "RoutineEditDialog": {
         "addSchedule": "Add schedule",
         "addSecret": "Add secret",
@@ -8787,6 +8891,44 @@
         "thisWebhookHasNo": "This webhook has no key. Its URL is the shared secret, so keep it private.",
         "webhookUrl": "Webhook URL",
         "whatSSendingThe": "What’s sending the webhook?"
+      },
+      "routineForm": {
+        "theResponsibility": "the responsibility",
+        "theRoutineSDetails": "the routine’s details",
+        "theSchedule": "the schedule"
+      },
+      "routineSummary": {
+        "active": "Active",
+        "archived": "Archived",
+        "checkedEachTimeThe": "Checked each time the agent wakes up",
+        "draft": "Draft",
+        "ignoringEventsWhileThe": "Ignoring events while the routine is paused",
+        "keyRejected": "Key rejected",
+        "nextRunValue": "Next run {{value}}",
+        "noLongerRuns": "No longer runs",
+        "onlyRunsWhenYou": "Only runs when you start it",
+        "paused": "Paused",
+        "ready": "Ready",
+        "receivingEvents": "Receiving events",
+        "runNowStillWorks": "Run now still works",
+        "runsWhenAWebhook": "Runs when a webhook arrives",
+        "scheduledRunsAreSkipped": "Scheduled runs are skipped and webhook events are ignored until this routine is on.",
+        "scheduledRunsAreSkipped2": "Scheduled runs are skipped until this routine is on.",
+        "setupUnfinished": "Setup unfinished",
+        "testEventReceived": "Test event received",
+        "testing": "Testing",
+        "testingEventsDonT": "Testing · events don’t run",
+        "theLastEventWas": "The last event was rejected",
+        "waitingForATest": "Waiting for a test event",
+        "waitingForTheFirst": "Waiting for the first event",
+        "webhookEventsAreIgnored": "Webhook events are ignored until this routine is on. The sending app gets an error."
+      },
+      "useRoutineFormOptions": {
+        "loadAgents": "load agents",
+        "loadPeople": "load people",
+        "loadProjects": "load projects",
+        "loadResponsibilities": "load responsibilities",
+        "loadSecrets": "load secrets"
       }
     },
     "routineTriggers": {
@@ -8994,6 +9136,18 @@
         "theseAgentsWillRun": "These agents will run your copy instead of the original.",
         "youAlreadyHaveA": "You already have a copy"
       },
+      "ProjectSkillRepositoryRow": {
+        "checkingRepositoryForSkills": "Checking repository for skills… This can take a few minutes for large repositories.",
+        "defaultBranch": "Default branch",
+        "importQueuedSkillsWill": "Import queued. Skills will appear here when ready.",
+        "importRemainingSkills": "Import remaining skills",
+        "importSkills": "Import skills",
+        "importing": "Importing…",
+        "projectAccess": " · Project access",
+        "retryImport": "Retry import",
+        "skillsFromProjectname": "Skills from {{projectName}}",
+        "startingImport": "Starting import…"
+      },
       "SkillPolicySurfaces": {
         "dismiss": "Dismiss"
       },
@@ -9002,6 +9156,7 @@
         "forkedFrom": "Forked from",
         "forkedFromLabel": "Forked from {{label}}",
         "savesWriteToThe": ". Saves write to the project working tree and are not committed.",
+        "theOriginalSkill": "the original skill",
         "thisSkillLivesIn": "This skill lives in"
       },
       "SkillSourceBranchRepairDialog": {
@@ -9018,6 +9173,7 @@
         "chooseANewBranch": "Choose a new branch",
         "chooseGithubConnection": "Choose GitHub connection",
         "connectGithubToContinue": "Connect GitHub to continue.",
+        "githubConnection": "GitHub connection",
         "loadingConnections": "Loading connections…",
         "manageGithubConnections": "Manage GitHub connections",
         "saveConnection": "Save connection",
@@ -12792,8 +12948,14 @@
       "responsibilities": "responsibilities",
       "responsibility": "responsibility",
       "sharedDefinitionSuffix": " (shared definition)",
+      "skill": "skill",
+      "skills": "skills",
       "task": "task",
+      "taskNeeds": "task needs",
+      "taskPaused": "task paused",
       "tasks": "tasks",
+      "tasksNeed": "tasks need",
+      "tasksPaused": "tasks paused",
       "theAddressedAgent": "The addressed agent",
       "theAddressedPerson": "the addressed person",
       "theAgentThatAsked": "the agent that asked",
@@ -14186,6 +14348,7 @@
       "all": "All",
       "allCategories": "All categories",
       "allCategorytotal": "All ({{categoryTotal}})",
+      "allSkills": "All skills",
       "anExistingSkillWith": "An existing skill with key",
       "availableToInstall": "Available to install",
       "back": "Back",
@@ -14216,6 +14379,8 @@
       "compatibility": "Compatibility",
       "compatible": "Compatible",
       "copied": "Copied",
+      "copiedHash": "Copied hash",
+      "copiedPath": "Copied path",
       "copyContentHash": "Copy content hash",
       "copyFailed": "Copy failed",
       "copyPath": "Copy path",
@@ -14494,6 +14659,7 @@
       "all": "All",
       "allCategories": "All categories",
       "allCategorytotal": "All ({{categoryTotal}})",
+      "allSkills": "All skills",
       "allSources": "All sources",
       "alphabetical": "Alphabetical",
       "anExistingSkillWith": "An existing skill with key",
@@ -14525,6 +14691,8 @@
       "compatibility": "Compatibility",
       "compatible": "Compatible",
       "copied": "Copied",
+      "copiedHash": "Copied hash",
+      "copiedPath": "Copied path",
       "copyContentHash": "Copy content hash",
       "copyFailed": "Copy failed",
       "copyPath": "Copy path",
@@ -16206,7 +16374,28 @@
       "thisResponsibilityIsNot": "This responsibility is not available",
       "undo": "Undo"
     },
+    "RoutineDetail": {
+      "auditLog": "Audit log",
+      "loadThisRoutine": "load this routine",
+      "loadThisRoutineS": "load this routine’s responsibilities",
+      "loadThisRoutineS2": "load this routine’s tasks",
+      "refreshThisRoutine": "refresh this routine",
+      "reloadTheRoutine": "reload the routine",
+      "removeTheWebhook": "remove the webhook",
+      "restoreTheWebhook": "restore the webhook",
+      "routineArchived": "Routine archived",
+      "routineIsOn": "Routine is on",
+      "routinePaused": "Routine paused",
+      "routineRunStarted": "Routine run started",
+      "routineSaved": "Routine saved",
+      "routines": "Routines",
+      "saveTheRoutine": "save the routine",
+      "selectAnOrganizationTo": "Select an organization to view routines.",
+      "versionHistory": "Version history",
+      "weCouldnTLoad": "We couldn't load this routine."
+    },
     "Routines": {
+      "allRoutines": "All routines",
       "builtInRoutines": "Built-in routines",
       "createRoutine": "Create routine",
       "customRoutines": "Custom routines",
@@ -18589,6 +18778,10 @@
           "offFor": "Off for"
         }
       },
+      "appTabs": {
+        "permissions": "Permissions",
+        "review": "Review"
+      },
       "chat": {
         "ChatCommunicationInstructions": {
           "additionalCommunicationInstructions": "Additional communication instructions",
@@ -19925,6 +20118,13 @@
           "revoked": "Revoked",
           "signInExpiredReconnect": "Sign-in expired — reconnect to restore access."
         },
+        "gatewayTabs": {
+          "activity": "Activity",
+          "advanced": "Advanced",
+          "appsTools": "Apps & tools",
+          "overview": "Overview",
+          "tokens": "Tokens"
+        },
         "panels": {
           "AppsToolsPanel": {
             "app": "App",
@@ -20598,6 +20798,20 @@
         "setInOtherusecountValue": "Set in {{otherUseCount}} {{value}}",
         "theValueIsNever": ". The value is never shown again.",
         "whenARunStarts": "When a run starts, the agent finds it as an environment variable, such as"
+      },
+      "secretOrigin": {
+        "agentObservability": "Agent observability",
+        "chatChannels": "Chat channels",
+        "connections": "Connections",
+        "modelProviderKey": "Model provider key",
+        "modelSignIns": "Model sign-ins",
+        "routineWebhookSecret": "Routine webhook secret",
+        "routineWebhooks": "Routine webhooks",
+        "traceExporterHeaders": "Trace exporter headers"
+      },
+      "userSecretPresentation": {
+        "notSet": "Not set",
+        "valueSet": "Value set"
       }
     },
     "skills": {
@@ -20673,8 +20887,15 @@
         "yourAccountDoesnT": "Your account doesn't have permission to add skills to this organization. Ask an owner to grant the skills permission, then try again."
       },
       "SkillImportProgress": {
+        "checkingPackageFilesAnd": "Checking package files and saving local copies…",
+        "connectingToGithubAnd": "Connecting to GitHub and resolving the branch…",
+        "downloadingRepository": "Downloading repository",
+        "findingSkills": "Finding skills",
         "importProgress": "Import progress",
+        "importingCountValue": "Importing {{count}} {{value}}",
+        "openingRepository": "Opening repository",
         "preparingRepository": "Preparing repository",
+        "receivingTheRepositoryFrom": "Receiving the repository from GitHub…",
         "recentlyChecked": "Recently checked",
         "repositoryDownload": "Repository download",
         "repositoryScanProgress": "Repository scan progress",
@@ -20682,12 +20903,14 @@
         "savingSkillSnapshots": "Saving skill snapshots",
         "scanStages": "Scan stages",
         "scanningRepository": "Scanning repository",
+        "searchingEveryFolderFor": "Searching every folder for SKILL.md…",
         "selectedSkills": "Selected skills",
         "skillsBeingImported": "Skills being imported",
         "skillsChecked": "Skills checked",
         "skillsCheckedSoFar": "Skills checked so far",
         "thisMayTakeA": "This may take a moment for larger packages.",
         "validationIssue": "Validation issue",
+        "valueOfTotalChecked": "{{value}} of {{total}} checked",
         "waitingForRepositoryContents": "Waiting for repository contents…",
         "youLlChooseWhat": "You’ll choose what to import after every package has been checked."
       },
@@ -20700,6 +20923,7 @@
         "contentAuditWarningscount": "Content audit · {{warningsCount}}",
         "executable": " · executable",
         "filesNotIncluded": "Files not included",
+        "includedPackageFiles": "Included package files",
         "includedRepositoryFiles": "Included repository files",
         "loadThePreview": "load the preview",
         "loadingPreview": "Loading preview…",
@@ -20719,11 +20943,16 @@
       },
       "SkillSourceTree": {
         "collapseAll": "Collapse all",
+        "discoveredSkills": "Discovered skills",
         "expandAll": "Expand all",
         "importFolderRepository": "Import folder Repository",
         "included": "Included",
         "inspectName": "Inspect {{name}}",
+        "installed": "Installed",
+        "needsSetup": "Needs setup",
+        "new": "New",
         "noMatchingSkillsFound": "No matching skills found.",
+        "removed": "Removed",
         "searchDiscoveredSkills": "Search discovered skills",
         "searchSkillsOrFiles": "Search skills or files…",
         "selectWholeSkillPackages": "Select whole skill packages. Expand a skill to see its included files. Nested skills are selected separately.",
@@ -21356,6 +21585,31 @@
           "toolId": "tool ID",
           "toolNamePattern": "Tool name pattern",
           "verbToolsMatchingValue": "{{verb}} tools matching {{value}}"
+        },
+        "profileModel": {
+          "allNameExceptN": "All {{name}} except {{n}}",
+          "allNameToolsTotal": "All {{name}} tools ({{total}})",
+          "anEmptyProfileYou": "An empty profile you build up tool by tool.",
+          "copyAnExistingProfile": "Copy an existing profile",
+          "destructive": "Destructive",
+          "everydayWork": "Everyday work",
+          "everythingEveryConnectedApp": "Everything every connected app offers.",
+          "fullAccess": "Full access",
+          "makesChanges": "Makes changes",
+          "noneSelected": "None selected",
+          "readAndMakeRoutine": "Read and make routine changes — no destructive tools.",
+          "readOnly": "Read-only",
+          "seeAndFetchBut": "See and fetch, but never change anything.",
+          "startFromAProfile": "Start from a profile you already have.",
+          "startFromScratch": "Start from scratch"
+        },
+        "profileSummary": {
+          "active": "Active",
+          "archived": "Archived",
+          "draft": "Draft",
+          "notAssignedYet": "Not assigned yet",
+          "off": "Off",
+          "organizationDefault": "Organization default"
         }
       },
       "shared": {
@@ -21363,6 +21617,29 @@
         "rateLimited": "rate limited",
         "requireApproval": "require approval",
         "trackedIn": "Tracked in"
+      },
+      "smokeLabMatrix": {
+        "allowedRead": "Allowed read",
+        "askFirstWrite": "Ask-first write",
+        "auditEvidence": "Audit evidence",
+        "connect": "Connect",
+        "deniedCall": "Denied call",
+        "discoverCatalog": "Discover catalog",
+        "governanceSurfaces": "Governance surfaces",
+        "localStdioTemplate": "Local stdio (template)",
+        "pasteAConfigImport": "Paste-a-config import",
+        "pluginIntegration": "Plugin integration",
+        "remoteHttpApiKey": "Remote HTTP · API key",
+        "remoteHttpOauth": "Remote HTTP · OAuth",
+        "revoke": "Revoke",
+        "schemaChangeQuarantine": "Schema-change quarantine",
+        "tokenBrokerGateway": "Token broker / gateway"
+      },
+      "toolTabs": {
+        "gateways": "Gateways",
+        "pasteAConfig": "Paste a config",
+        "profiles": "Profiles",
+        "smokeLab": "Smoke Lab"
       }
     }
   },

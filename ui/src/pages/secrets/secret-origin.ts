@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { LucideIcon } from "lucide-react";
 import { Activity, Bot, MessageSquare, Plug, Repeat } from "lucide-react";
 
@@ -20,11 +21,11 @@ export interface SecretOriginGroup {
 }
 
 export const SECRET_ORIGIN_GROUPS: SecretOriginGroup[] = [
-  { id: "models", label: "Model sign-ins", detail: "Accounts and keys for the models your agents run on", icon: Bot },
-  { id: "connections", label: "Connections", detail: "Tokens for the apps you connected", icon: Plug },
-  { id: "chat", label: "Chat channels", detail: "Credentials for chat apps your agents answer in", icon: MessageSquare },
-  { id: "routines", label: "Routine webhooks", detail: "Signing secrets for routine triggers", icon: Repeat },
-  { id: "observability", label: "Agent observability", detail: "Headers for your trace exporter", icon: Activity },
+  { id: "models", get label() { return T("pages.secrets.secretOrigin.modelSignIns"); }, detail: "Accounts and keys for the models your agents run on", icon: Bot },
+  { id: "connections", get label() { return T("pages.secrets.secretOrigin.connections"); }, detail: "Tokens for the apps you connected", icon: Plug },
+  { id: "chat", get label() { return T("pages.secrets.secretOrigin.chatChannels"); }, detail: "Credentials for chat apps your agents answer in", icon: MessageSquare },
+  { id: "routines", get label() { return T("pages.secrets.secretOrigin.routineWebhooks"); }, detail: "Signing secrets for routine triggers", icon: Repeat },
+  { id: "observability", get label() { return T("pages.secrets.secretOrigin.agentObservability"); }, detail: "Headers for your trace exporter", icon: Activity },
 ];
 
 const UUID = "[0-9a-f]{8}[-_][0-9a-f]{4}[-_][0-9a-f]{4}[-_][0-9a-f]{4}[-_][0-9a-f]{12}";
@@ -66,9 +67,9 @@ export function managedSecretLabel(input: { key: string; name: string }, origin:
     const [, platform, , field] = name.split(".");
     if (platform && field) return `${platformName(platform)} ${words(field)}`;
   }
-  if (origin === "routines") return "Routine webhook secret";
-  if (origin === "observability") return "Trace exporter headers";
-  if (origin === "models" && MODEL_KEY.test(name)) return "Model provider key";
+  if (origin === "routines") return T("pages.secrets.secretOrigin.routineWebhookSecret");
+  if (origin === "observability") return T("pages.secrets.secretOrigin.traceExporterHeaders");
+  if (origin === "models" && MODEL_KEY.test(name)) return T("pages.secrets.secretOrigin.modelProviderKey");
   if (origin === "connections") return name.replace(/\s+[0-9a-f]{8}$/i, "");
   return name;
 }

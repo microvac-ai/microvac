@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { SecretStatus, UserSecretCoverageSummary } from "@paperclipai/shared";
 import { UserRound } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -61,9 +62,9 @@ export function myValueTone(state: MyValueState): string {
 export function myValueLabel(state: MyValueState): string {
   switch (state) {
     case "set":
-      return "Value set";
+      return T("pages.secrets.userSecretPresentation.valueSet");
     case "not_set":
-      return "Not set";
+      return T("pages.secrets.userSecretPresentation.notSet");
     case "inactive":
       return "Disabled";
   }

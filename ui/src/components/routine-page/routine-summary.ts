@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { RoutineDetail, RoutineTrigger } from "@paperclipai/shared";
 import { describeSchedule } from "@/components/ScheduleEditor";
 
@@ -11,10 +12,10 @@ export function routineAutomationState(routine: Pick<RoutineDetail, "status" | "
 }
 
 export const ROUTINE_STATE_LABELS: Record<RoutineAutomationState, string> = {
-  active: "Active",
-  paused: "Paused",
-  draft: "Draft",
-  archived: "Archived",
+  get active() { return T("components.routinePage.routineSummary.active"); },
+  get paused() { return T("components.routinePage.routineSummary.paused"); },
+  get draft() { return T("components.routinePage.routineSummary.draft"); },
+  get archived() { return T("components.routinePage.routineSummary.archived"); },
 };
 
 /** What a paused or draft routine skips; null when it would not run on its own anyway. */
@@ -28,9 +29,9 @@ export function routinePausedNotice({
   hasSchedule: boolean;
 }): string | null {
   if (state !== "paused" && state !== "draft") return null;
-  if (hasWebhooks && hasSchedule) return "Scheduled runs are skipped and webhook events are ignored until this routine is on.";
-  if (hasWebhooks) return "Webhook events are ignored until this routine is on. The sending app gets an error.";
-  if (hasSchedule) return "Scheduled runs are skipped until this routine is on.";
+  if (hasWebhooks && hasSchedule) return T("components.routinePage.routineSummary.scheduledRunsAreSkipped");
+  if (hasWebhooks) return T("components.routinePage.routineSummary.webhookEventsAreIgnored");
+  if (hasSchedule) return T("components.routinePage.routineSummary.scheduledRunsAreSkipped2");
   return null;
 }
 
@@ -49,12 +50,12 @@ export function routineStatusDetail({
   now?: Date;
 }): string | null {
   if (state === "draft") return null;
-  if (state === "archived") return "No longer runs";
-  if (state === "paused") return "Run now still works";
-  if (nextRun) return `Next run ${formatNextRun(nextRun, now)}`;
-  if (hasEnabledWebhook) return "Runs when a webhook arrives";
-  if (hasStandingCheck) return "Checked each time the agent wakes up";
-  return "Only runs when you start it";
+  if (state === "archived") return T("components.routinePage.routineSummary.noLongerRuns");
+  if (state === "paused") return T("components.routinePage.routineSummary.runNowStillWorks");
+  if (nextRun) return T("components.routinePage.routineSummary.nextRunValue", { value: formatNextRun(nextRun, now) });
+  if (hasEnabledWebhook) return T("components.routinePage.routineSummary.runsWhenAWebhook");
+  if (hasStandingCheck) return T("components.routinePage.routineSummary.checkedEachTimeThe");
+  return T("components.routinePage.routineSummary.onlyRunsWhenYou");
 }
 
 export function nextScheduledRun(triggers: readonly RoutineTrigger[]): Date | null {
@@ -103,12 +104,12 @@ export function webhookHealth(trigger: RoutineTrigger): WebhookHealth {
 }
 
 export const WEBHOOK_HEALTH_LABELS: Record<WebhookHealth, string> = {
-  setup: "Setup unfinished",
-  testing: "Testing · events don’t run",
-  paused: "Paused",
-  rejected: "Key rejected",
-  receiving: "Receiving events",
-  waiting: "Waiting for the first event",
+  get setup() { return T("components.routinePage.routineSummary.setupUnfinished"); },
+  get testing() { return T("components.routinePage.routineSummary.testingEventsDonT"); },
+  get paused() { return T("components.routinePage.routineSummary.paused"); },
+  get rejected() { return T("components.routinePage.routineSummary.keyRejected"); },
+  get receiving() { return T("components.routinePage.routineSummary.receivingEvents"); },
+  get waiting() { return T("components.routinePage.routineSummary.waitingForTheFirst"); },
 };
 
 /** Which status the webhook dialog shows; each key has one entry in WEBHOOK_STATUS_COPY. */
@@ -134,31 +135,31 @@ export function webhookStatusKey(
 }
 
 export const WEBHOOK_STATUS_COPY: Record<WebhookStatusKey, { title: string; detail: string }> = {
-  setup: { title: "Waiting for a test event", detail: "Send one from your app. Test events never start the routine." },
+  setup: { get title() { return T("components.routinePage.routineSummary.waitingForATest"); }, detail: "Send one from your app. Test events never start the routine." },
   setup_testing: {
-    title: "Waiting for a test event",
+    get title() { return T("components.routinePage.routineSummary.waitingForATest"); },
     detail: "Send one from your app. It won’t start the routine. Real events are ignored until you finish testing.",
   },
   testing: {
-    title: "Testing",
+    get title() { return T("components.routinePage.routineSummary.testing"); },
     detail: "Send an event from your app. It won’t start the routine. Real events are ignored until you finish testing.",
   },
-  waiting: { title: "Ready", detail: "The next event starts this routine." },
-  receiving: { title: "Receiving events", detail: "Each event starts this routine." },
+  waiting: { get title() { return T("components.routinePage.routineSummary.ready"); }, detail: "The next event starts this routine." },
+  receiving: { get title() { return T("components.routinePage.routineSummary.receivingEvents"); }, detail: "Each event starts this routine." },
   rejected: {
-    title: "The last event was rejected",
+    get title() { return T("components.routinePage.routineSummary.theLastEventWas"); },
     detail: "The key didn’t match. Replace the key, then paste the new one into your app.",
   },
   test_rejected: {
-    title: "The last event was rejected",
+    get title() { return T("components.routinePage.routineSummary.theLastEventWas"); },
     detail: "The key didn’t match. Replace the key, then paste the new one into your app.",
   },
-  test_received: { title: "Test event received", detail: "The connection works. No task was created." },
+  test_received: { get title() { return T("components.routinePage.routineSummary.testEventReceived"); }, detail: "The connection works. No task was created." },
   ignored_while_paused: {
-    title: "Ignoring events while the routine is paused",
+    get title() { return T("components.routinePage.routineSummary.ignoringEventsWhileThe"); },
     detail: "Turn the routine on to start it from this webhook. Until then the sending app gets an error.",
   },
-  paused: { title: "Paused", detail: "Events are ignored until you resume this webhook." },
+  paused: { get title() { return T("components.routinePage.routineSummary.paused"); }, detail: "Events are ignored until you resume this webhook." },
 };
 
 /** Plain-language lines for saved run rules that differ from the defaults. Empty for most routines. */

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ResponsibilityLinkLookupEntry, RoutineDetail, RoutineEnvConfig, RoutineTrigger } from "@paperclipai/shared";
 import { routinesApi } from "@/api/routines";
 import { responsibilitiesApi } from "@/api/responsibilities";
@@ -108,9 +109,9 @@ export async function syncRoutineResponsibility(routineId: string, from: string,
 export type RoutineSavePart = "details" | "schedule" | "responsibility";
 
 const SAVE_PART_LABELS: Record<RoutineSavePart, string> = {
-  details: "the routine’s details",
-  schedule: "the schedule",
-  responsibility: "the responsibility",
+  get details() { return T("components.routinePage.routineForm.theRoutineSDetails"); },
+  get schedule() { return T("components.routinePage.routineForm.theSchedule"); },
+  get responsibility() { return T("components.routinePage.routineForm.theResponsibility"); },
 };
 
 /** A save that partly went through: says what was saved, what was not, and that saving again finishes it. */
