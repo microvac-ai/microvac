@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   distribution,
@@ -10,6 +11,11 @@ import {
 import { renderSystemdUnit } from "../services/service-manager.js";
 
 describe("Microvac distribution hook", () => {
+  it("declares the microvac bin with paperclipai as a compatibility alias", () => {
+    const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { bin: Record<string, string> };
+    expect(pkg.bin).toEqual({ microvac: "./dist/index.js", paperclipai: "./dist/index.js" });
+  });
+
   it("keeps upstream names in a source checkout", () => {
     expect(distribution).toBe(UPSTREAM_DISTRIBUTION);
     expect(distributionForPackage("paperclipai")).toBe(UPSTREAM_DISTRIBUTION);

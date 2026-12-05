@@ -27,6 +27,7 @@ import { buildPaperclipWakePayload, ConfigurationIncompleteFailure, readHeartbea
 import { buildPaperclipTaskMarkdown } from "./task-markdown.js";
 import { deriveCommentId, extractWakeCommentIds } from "../../modules/run-dispatch/index.js";
 import { workspacePreferenceService } from "../workspace-preferences.js";
+import { loadRecentIssueRunsSafely } from "../../microvac/recent-runs/load.js";
 
 type RunPreparation = ReturnType<typeof createHeartbeatRunPreparation>;
 type IssueContext = NonNullable<Awaited<ReturnType<RunPreparation["getIssueExecutionContext"]>>>;
@@ -388,6 +389,9 @@ export async function prepareHeartbeatTaskContext(db: Db, input: HeartbeatTaskCo
         }
       : null,
     ancestors: issueAncestors,
+    recentRuns: issueRef && !isConversation(issueContext)
+      ? await loadRecentIssueRunsSafely(db, { companyId: agent.companyId, issueId: issueRef.id, currentRunId: run.id, exposeLowTrustRaw })
+      : null,
     wakeComment: safeWakeCommentContext,
     wakeComments: safeWakeComments,
     attachmentOmissions: paperclipWakePayload?.attachmentOmissions,

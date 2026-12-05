@@ -69,7 +69,7 @@ program.enablePositionalOptions();
 
 program
   .name(distribution.binName)
-  .description("Paperclip CLI — setup, diagnose, and configure your instance")
+  .description(`${distribution.productName} CLI — setup, diagnose, and configure your instance`)
   .version(cliVersion);
 
 program

@@ -8,6 +8,7 @@ import { TASK_QUESTION_GUIDANCE } from "../issue-question-context.js";
 import { routineSuggestionAgentGuidance } from "@paperclipai/shared";
 import { ONBOARDING_CAPABILITIES_DIRECTIVE, ONBOARDING_CHAT_DIRECTIVE, ONBOARDING_CHAT_GREETING_DIRECTIVE } from "../onboarding-chat-prompt.js";
 import { taskModePromptSection } from "../../microvac/task-modes/hooks.js";
+import { recentRunsPromptSection, type RecentIssueRunsContext } from "../../microvac/recent-runs/render.js";
 
 export const NATIVE_PLAN_REVIEW_DIRECTIVE =
   "Paperclip asks the user to approve the plan once it is saved as this task's Plan document (key \"plan\"), so do not open your own approval or confirmation card for it.";
@@ -109,6 +110,8 @@ export function buildPaperclipTaskMarkdown(input: {
   // Current wake events are rendered by the structured wake prompt on
   // adapter lanes. Keep the legacy default for standalone callers.
   includeWakeComments?: boolean;
+  // Microvac: the task's last runs and linked pull requests (microvac/recent-runs).
+  recentRuns?: RecentIssueRunsContext | null;
 }) {
   const quoteTaskScalar = (value: string) => JSON.stringify(value);
   const fenceTaskText = (value: string) => {
@@ -391,6 +394,7 @@ export function buildPaperclipTaskMarkdown(input: {
         fenceTaskText(input.taskPlan.body.trim()),
       );
     }
+    if (!issue.conversationAgentId) lines.push(...(recentRunsPromptSection(input.recentRuns) ?? []));
   }
   if (ancestors.length > 0) {
     lines.push("", "Authoritative parent / ancestor context:");
