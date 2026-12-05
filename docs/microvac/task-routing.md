@@ -101,13 +101,17 @@ All six held; none needed an alternative.
 - **Setting**: per company, "Reserved projects" on by default in the task routing panel.
 - **Trace**: activity `task_routing.hesitated` with reason `inconsistent_project` or `refused_twice`.
 
-### Unproven assumptions
+### Assumptions checked (2026-12-05)
 
-| Assumption | Why it matters | Blocks |
-| --- | --- | --- |
-| The agent page can host a Microvac field next to `capabilities` (plugin slot or core field) | where reserved projects are edited and stored | storage choice, UI |
-| The routed task's wake prompt can carry an extra instruction from the plugin for every adapter | routing refusal | refusal instruction |
-| Unassignments by the assignee after `task_routing.applied` are readable from the activity log | refusal counter | hesitation after 2 refusals |
+All three held, each with one new outlet in the core (hook points only, no migration).
+
+| Assumption | Result |
+| --- | --- |
+| The agent page can host a Microvac field next to `capabilities` (plugin slot or core field) | Held with a new slot. The routing card (`capabilities`) has no editor in the UI; the closest place is the agent's Settings › Permissions view, whose "Capabilities" panel lists what the agent may do. A Microvac slot `microvac.agent-settings` (context: company id, agent id, agent name) now follows that panel; the task routing plugin fills it with the reserved projects field. Storage: the plugin's settings store (`microvac-task-routing.json`), per company `reservations: { agentId: projectId[] }`, written by `PUT /api/companies/:companyId/microvac/task-routing/agents/:agentId/reserved-projects`. No database migration. |
+| The routed task's wake prompt can carry an extra instruction from the plugin for every adapter | Held with a new hook point `issue.wakePrompt.sections` (`server/src/microvac/wake-prompt.ts`), applied in `services/heartbeat/task-context.ts`. Its sections are appended to `paperclipTaskMarkdown` and its assignment / compact variants, which every adapter renders: `renderPaperclipWakePrompt` in `adapter-utils` (Claude, Codex, Cursor, Gemini, Grok, Kimi, OpenCode, Pi, OpenClaw), the Hermes adapter (reads `paperclipTaskMarkdown`) and the native runner (`native-execution-input.ts`). |
+| Unassignments by the assignee after `task_routing.applied` are readable from the activity log | Held. `PATCH /api/issues/:id` by an agent logs `issue.updated` with the agent as actor, `assigneeAgentId: null` and `_previous.assigneeAgentId`; `POST /api/issues/:id/release` logs `issue.released` with the agent as actor. Routing traces carry `agentId`. A refusal is such an unassignment by the agent the last routing trace named. |
+
+The 422 for agents uses a sibling hook point, `issue.assignment.check` (`server/src/microvac/assignment-policy.ts`), called from the route's `assertCanAssignTasks` after the access check. The model allowlist hook runs before the assignee reference is resolved and the project inherited; the assignment check needs both. It covers task create, child create, the children batch, update, suggested-task creation and checkout.
 
 ### Reference instance (MON)
 

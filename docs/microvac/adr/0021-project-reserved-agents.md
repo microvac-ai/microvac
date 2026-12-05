@@ -36,3 +36,10 @@ Three causes:
 - The routing refusal instruction ships with Microvac, so every adapter's wake prompt for a routed task carries it.
 - The refusal counter is read from the activity log (unassignments by the assignee after a `task_routing.applied`), like the excluded agent today.
 - Routing cards still matter: a vague card ("Plugins") keeps misleading the decider on tasks without a project.
+
+## Implementation notes (2026-12-05)
+
+- Storage: reserved projects live in the task routing plugin's store (`microvac-task-routing.json`, per company `reservations`), not in the agents table. No migration; the field reaches the agent page through a new Microvac slot `microvac.agent-settings`.
+- "Same hook point as the model allowlist" became a sibling hook point at the same place in the flow: `issue.assignment.check`, called from `assertCanAssignTasks`, because the assignee reference and the inherited project are resolved only there.
+- One per-company switch, "Reserved projects" (`reservedProjects`, on by default), governs the candidate filter, the consistency check, the 422 and the refusal instruction.
+- The refusal instruction is offered on the routed agent's wakes until it comments on the task after the routing.
