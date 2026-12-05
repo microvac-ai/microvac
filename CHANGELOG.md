@@ -1,3 +1,10 @@
+# [0.2.0-rc.8](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.7...microvac-v0.2.0-rc.8) (2026-12-05)
+
+
+### Features
+
+* **question-form:** Shift+Enter valide la carte de questions (MON-1226) ([8421d98](https://github.com/microvac-ai/microvac/commit/8421d98edcd863603369b1a36570d72eec7e27f6))
+
 # [0.2.0-rc.7](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.6...microvac-v0.2.0-rc.7) (2026-12-05)
 
 
