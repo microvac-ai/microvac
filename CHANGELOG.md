@@ -1,3 +1,10 @@
+# [0.2.0-rc.7](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.6...microvac-v0.2.0-rc.7) (2026-12-05)
+
+
+### Features
+
+* **pr-ci-monitor:** check CI with the company's GitHub connection first ([5b19bc2](https://github.com/microvac-ai/microvac/commit/5b19bc2639abf20e7912b1dd710b4eef5326f57f))
+
 # [0.2.0-rc.6](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.5...microvac-v0.2.0-rc.6) (2026-12-05)
 
 
