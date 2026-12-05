@@ -69,6 +69,7 @@ import {
 } from "../components/agent-config-primitives";
 import { ANALYTICS_NO_CAPTURE_CLASS } from "@/lib/analytics/privacy";
 import { cn } from "@/lib/utils";
+import { t as T } from "@/i18n";
 
 type EnvironmentFormState = {
   name: string;
@@ -109,19 +110,19 @@ function environmentEditPath(environmentId: string) {
 // the block before the user hits it.
 function environmentDeleteBlockMessage(impact: EnvironmentDeleteBlastRadius): string | null {
   if (impact.staticReferences.isManagedLocal) {
-    return "Cannot delete the managed local environment.";
+    return T("pages.CompanyEnvironments.cannotDeleteTheManaged");
   }
   if (impact.staticReferences.isInstanceDefault) {
-    return "Cannot delete the current instance default environment. Set a new default environment before deleting this one.";
+    return T("pages.CompanyEnvironments.cannotDeleteTheCurrent");
   }
   if (impact.pendingCleanupLeaseCount > 0) {
-    return "Cannot delete this environment while a sandbox cleanup is pending. Wait for the cleanup sweep to destroy the orphan sandbox, then retry.";
+    return T("pages.CompanyEnvironments.cannotDeleteThisEnvironment");
   }
   if (impact.reusableSandboxLeaseCount > 0) {
     if (impact.reusableSandboxLeaseHolders.some(holder => holder.leasePolicy === "retain_on_failure")) {
-      return "Cannot delete this environment while it keeps a failed run's workspace copy (a stopped sandbox kept for file recovery). Deleting the environment with consent destroys that sandbox and the files only it holds.";
+      return T("pages.CompanyEnvironments.cannotDeleteThisEnvironment2");
     }
-    return "Cannot delete this environment while it has a reusable sandbox lease. Remove the associated execution workspace or issue so Paperclip can destroy the sandbox, then retry.";
+    return T("pages.CompanyEnvironments.cannotDeleteThisEnvironment3", { product: "Paperclip" });
   }
   return null;
 }
@@ -381,7 +382,7 @@ function formatBootSourceDriftSummary(
         `${entry.path} \`${formatBootSourceDriftValue(entry.from)}\` -> \`${formatBootSourceDriftValue(entry.to)}\``,
     );
   if (parts.length === 0) return null;
-  return `Base image changed: ${parts.join("; ")}`;
+  return T("pages.CompanyEnvironments.baseImageChangedValue", { value: parts.join("; ") });
 }
 
 function readConnectionCommand(payload: EnvironmentCustomImageConnectionPayload | null | undefined): string | null {
@@ -396,17 +397,17 @@ function setupConnectionFallbackMessage(input: {
   isLoading: boolean;
 }): string | null {
   if (input.refreshError) {
-    return "Setup connection details could not be refreshed. You can still finish or cancel this setup.";
+    return T("pages.CompanyEnvironments.setupConnectionDetailsCould");
   }
   if (input.isLoading) return null;
   if (!input.payload) {
-    return "Connection details are not available yet. You can still finish or cancel this setup.";
+    return T("pages.CompanyEnvironments.connectionDetailsAreNot");
   }
   if (input.payload.type !== "ssh") {
-    return "Browser terminal is not available for this provider connection. Use the provider setup instructions, then finish or cancel here.";
+    return T("pages.CompanyEnvironments.browserTerminalIsNot");
   }
   if (!readConnectionCommand(input.payload)) {
-    return "Connection details are not available yet. You can still finish or cancel this setup.";
+    return T("pages.CompanyEnvironments.connectionDetailsAreNot");
   }
   return null;
 }
@@ -463,10 +464,10 @@ function customImageTerminalStatusCopy(state: CustomImageTerminalConnectionState
     case "closed":
       return "Closed";
     case "error":
-      return "Connection failed";
+      return T("pages.CompanyEnvironments.connectionFailed");
     case "idle":
     default:
-      return "Ready to connect";
+      return T("pages.CompanyEnvironments.readyToConnect");
   }
 }
 
@@ -483,15 +484,15 @@ function customImageTerminalCloseReasonCopy(reason: unknown) {
 
   switch (reason) {
     case "expired":
-      return "Setup session expired.";
+      return T("pages.CompanyEnvironments.setupSessionExpired");
     case "ssh_closed":
       return "SSH session closed.";
     case "server_shutdown":
-      return "Terminal server shut down.";
+      return T("pages.CompanyEnvironments.terminalServerShutDown");
     case "setup_finished":
-      return "Setup session finished.";
+      return T("pages.CompanyEnvironments.setupSessionFinished");
     case "setup_cancelled":
-      return "Setup session cancelled.";
+      return T("pages.CompanyEnvironments.setupSessionCancelled");
     default:
       return null;
   }
@@ -770,13 +771,13 @@ function EnvironmentCustomImageBrowserTerminal({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2 text-xs">
           <Terminal className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="font-medium">Browser terminal</span>
+          <span className="font-medium">{T("pages.CompanyEnvironments.browserTerminal")}</span>
           <span className="text-muted-foreground">{customImageTerminalStatusCopy(connectionState)}</span>
         </div>
         <div className="flex items-center gap-2">
           {terminalInteractive ? (
             <Button size="sm" variant="ghost" onClick={disconnectTerminal}>
-              Disconnect
+              {T("pages.CompanyEnvironments.disconnect")}
             </Button>
           ) : (
             <Button
@@ -786,7 +787,7 @@ function EnvironmentCustomImageBrowserTerminal({
               disabled={connectionState === "connecting"}
             >
               <Terminal className="mr-1.5 h-3.5 w-3.5" />
-              {connectionState === "closed" || connectionState === "error" ? "Reconnect" : "Open terminal"}
+              {connectionState === "closed" || connectionState === "error" ? T("pages.CompanyEnvironments.reconnect") : T("pages.CompanyEnvironments.openTerminal")}
             </Button>
           )}
         </div>
@@ -795,7 +796,7 @@ function EnvironmentCustomImageBrowserTerminal({
         <div
           ref={terminalElementRef}
           data-testid={`custom-image-terminal-screen-${sessionId}`}
-          aria-label="Custom image browser terminal"
+          aria-label={T("pages.CompanyEnvironments.customImageBrowserTerminal")}
           role="application"
           tabIndex={0}
           onFocus={() => xtermRef.current?.focus()}
@@ -816,7 +817,7 @@ function capabilityState(capability: EnvironmentProviderCapability | null | unde
   if (!capability || capability.status !== "supported" || !capability.supportsInteractiveSetup) {
     return {
       kind: "unsupported" as const,
-      label: "Unsupported provider",
+      label: T("pages.CompanyEnvironments.unsupportedProvider"),
       reason: "This provider does not advertise interactive template setup.",
     };
   }
@@ -824,14 +825,14 @@ function capabilityState(capability: EnvironmentProviderCapability | null | unde
   if (!capability.supportsTemplateCapture) {
     return {
       kind: "capture_unavailable" as const,
-      label: "Setup capture unavailable",
+      label: T("pages.CompanyEnvironments.setupCaptureUnavailable"),
       reason: "This provider advertises setup, but image capture is unavailable.",
     };
   }
 
   return {
     kind: "supported" as const,
-    label: "Template setup",
+    label: T("pages.CompanyEnvironments.templateSetup"),
     reason: null,
   };
 }
@@ -839,21 +840,21 @@ function capabilityState(capability: EnvironmentProviderCapability | null | unde
 function sessionStatusCopy(status: EnvironmentCustomImageSetupSession["status"]) {
   switch (status) {
     case "starting":
-      return "Setup starting";
+      return T("pages.CompanyEnvironments.setupStarting");
     case "waiting_for_user":
-      return "Setup running";
+      return T("pages.CompanyEnvironments.setupRunning");
     case "capturing":
-      return "Capturing template";
+      return T("pages.CompanyEnvironments.capturingTemplate");
     case "promoted":
-      return "Template captured";
+      return T("pages.CompanyEnvironments.templateCaptured");
     case "cancelled":
-      return "Setup cancelled";
+      return T("pages.CompanyEnvironments.setupCancelled");
     case "timed_out":
-      return "Setup expired";
+      return T("pages.CompanyEnvironments.setupExpired");
     case "failed":
-      return "Setup failed";
+      return T("pages.CompanyEnvironments.setupFailed");
     default:
-      return "Setup status";
+      return T("pages.CompanyEnvironments.setupStatus");
   }
 }
 
@@ -947,14 +948,14 @@ function EnvironmentImageTemplatePanel({
       }));
       setSessionResult(result);
       pushToast({
-        title: "Setup session started",
-        body: "Connect details are available while the session is active.",
+        title: T("pages.CompanyEnvironments.setupSessionStarted"),
+        body: T("pages.CompanyEnvironments.connectDetailsAreAvailable"),
         tone: "success",
       });
     },
     onError: (error) => {
       pushToast({
-        title: "Failed to start setup",
+        title: T("pages.CompanyEnvironments.failedToStartSetup"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -972,14 +973,14 @@ function EnvironmentImageTemplatePanel({
       setSessionResult({ session: result.session, connectionPayload: null });
       invalidateOverview();
       pushToast({
-        title: "Template captured",
-        body: "Future runs can use the promoted template.",
+        title: T("pages.CompanyEnvironments.templateCaptured"),
+        body: T("pages.CompanyEnvironments.futureRunsCanUse"),
         tone: "success",
       });
     },
     onError: (error) => {
       pushToast({
-        title: "Failed to capture template",
+        title: T("pages.CompanyEnvironments.failedToCaptureTemplate"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -998,14 +999,14 @@ function EnvironmentImageTemplatePanel({
       setSessionResult({ session, connectionPayload: null });
       invalidateOverview();
       pushToast({
-        title: "Setup cancelled",
-        body: "The active template was not changed.",
+        title: T("pages.CompanyEnvironments.setupCancelled"),
+        body: T("pages.CompanyEnvironments.theActiveTemplateWas"),
         tone: "success",
       });
     },
     onError: (error) => {
       pushToast({
-        title: "Failed to cancel setup",
+        title: T("pages.CompanyEnvironments.failedToCancelSetup"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -1022,14 +1023,14 @@ function EnvironmentImageTemplatePanel({
       }));
       invalidateOverview();
       pushToast({
-        title: "Template rolled back",
-        body: "Future runs will use the previous template.",
+        title: T("pages.CompanyEnvironments.templateRolledBack"),
+        body: T("pages.CompanyEnvironments.futureRunsWillUse"),
         tone: "success",
       });
     },
     onError: (error) => {
       pushToast({
-        title: "Failed to roll back template",
+        title: T("pages.CompanyEnvironments.failedToRollBack"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -1046,7 +1047,7 @@ function EnvironmentImageTemplatePanel({
         if (error instanceof ApiError && error.status === 409) {
           const conflict = (error.body as { details?: EnvironmentCustomImageRelinkConflict } | null)?.details;
           const warning = conflict ? relinkDriftWarning(conflict) : describeError(error).body;
-          if (!window.confirm(`${warning}\n\nRelink this image anyway?`)) {
+          if (!window.confirm(T("pages.CompanyEnvironments.warningRelinkThisImage", { warning }))) {
             throw new RelinkConfirmationDeclined();
           }
           return await environmentsApi.relinkCustomImageTemplate(environment.id, companyId, {
@@ -1065,15 +1066,15 @@ function EnvironmentImageTemplatePanel({
       }));
       invalidateOverview();
       pushToast({
-        title: "Template relinked",
-        body: "Runs use the captured image again.",
+        title: T("pages.CompanyEnvironments.templateRelinked"),
+        body: T("pages.CompanyEnvironments.runsUseTheCaptured"),
         tone: "success",
       });
     },
     onError: (error) => {
       if (error instanceof RelinkConfirmationDeclined) return;
       pushToast({
-        title: "Failed to relink template",
+        title: T("pages.CompanyEnvironments.failedToRelinkTemplate"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -1090,14 +1091,14 @@ function EnvironmentImageTemplatePanel({
       }));
       invalidateOverview();
       pushToast({
-        title: "Template disabled",
-        body: "Future runs will use the base provider configuration.",
+        title: T("pages.CompanyEnvironments.templateDisabled"),
+        body: T("pages.CompanyEnvironments.futureRunsWillUse2"),
         tone: "success",
       });
     },
     onError: (error) => {
       pushToast({
-        title: "Failed to disable template",
+        title: T("pages.CompanyEnvironments.failedToDisableTemplate"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -1116,7 +1117,7 @@ function EnvironmentImageTemplatePanel({
   if (overviewQuery.isLoading || overviewView.kind === "reconnecting") {
     return (
       <div className="mt-3 border-t border-border/60 pt-3 text-xs text-muted-foreground">
-        Loading template setup...
+        {T("pages.CompanyEnvironments.loadingTemplateSetup")}
       </div>
     );
   }
@@ -1127,7 +1128,7 @@ function EnvironmentImageTemplatePanel({
         <QueryErrorState
           size="inline"
           error={overviewQuery.error}
-          action="load the template setup"
+          action={T("pages.CompanyEnvironments.loadTheTemplateSetup")}
           onRetry={overviewView.retry}
           retrying={overviewView.isFetching}
         />
@@ -1183,7 +1184,7 @@ function EnvironmentImageTemplatePanel({
               disabled={isMutating || session.status !== "waiting_for_user"}
             >
               <Check className="mr-1.5 h-3.5 w-3.5" />
-              Finished
+              {T("pages.CompanyEnvironments.finished")}
             </Button>
             <Button
               size="sm"
@@ -1192,13 +1193,13 @@ function EnvironmentImageTemplatePanel({
               disabled={isMutating}
             >
               <X className="mr-1.5 h-3.5 w-3.5" />
-              Cancel
+              {T("pages.CompanyEnvironments.cancel")}
             </Button>
           </div>
         </div>
         {isCapturing ? (
           <div className="mt-2 text-xs text-muted-foreground">
-            Capture is in progress. If this state remains after a refresh or interrupted request, cancel it to return to the active template controls.
+            {T("pages.CompanyEnvironments.captureIsInProgress")}
           </div>
         ) : null}
         {session.status === "waiting_for_user" && connectionPayload?.type === "ssh" ? (
@@ -1207,7 +1208,7 @@ function EnvironmentImageTemplatePanel({
         {session.status === "waiting_for_user" && connectionCommand ? (
           <details className="mt-2 rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
             <summary className="cursor-pointer select-none font-medium text-foreground">
-              SSH command fallback
+              {T("pages.CompanyEnvironments.sshCommandFallback")}
             </summary>
             <code className={cn("mt-2 block overflow-x-auto whitespace-nowrap text-(length:--text-micro) leading-5", ANALYTICS_NO_CAPTURE_CLASS)}>
               {connectionCommand}
@@ -1234,14 +1235,14 @@ function EnvironmentImageTemplatePanel({
       <div className="mt-3 border-t border-border/60 pt-3" data-testid={`custom-image-template-state-${environment.id}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <div className="text-xs font-medium">Active template</div>
+            <div className="text-xs font-medium">{T("pages.CompanyEnvironments.activeTemplate")}</div>
             <div className="text-xs text-muted-foreground">
               {providerDisplayName} · {activeTemplate.templateKind}
               {" · "}
               <span
                 className="break-all font-mono text-foreground"
                 title={templateRef
-                  ? `Provider ${activeTemplate.templateKind} ref ${templateRef} (Paperclip template ${activeTemplate.id})`
+                  ? T("pages.CompanyEnvironments.providerTemplatekindRefTemplateref", { templateKind: activeTemplate.templateKind, templateRef, id: activeTemplate.id, product: "Paperclip" })
                   : activeTemplate.id}
               >
                 {templateRef ?? `id ${formatShortId(activeTemplate.id)}`}
@@ -1255,8 +1256,8 @@ function EnvironmentImageTemplatePanel({
                 data-testid={`custom-image-template-out-of-sync-${environment.id}`}
               >
                 {bootSourceDriftSummary
-                  ? `Not in use — ${bootSourceDriftSummary}. Runs fall back to the base configuration until you relink this image or capture a new one.`
-                  : "Not in use — the environment configuration changed since this image was captured. Runs fall back to the base configuration until you relink this image or capture a new one."}
+                  ? T("pages.CompanyEnvironments.notInUseBootsourcedriftsummary", { bootSourceDriftSummary })
+                  : T("pages.CompanyEnvironments.notInUseThe")}
               </div>
             ) : null}
           </div>
@@ -1268,7 +1269,7 @@ function EnvironmentImageTemplatePanel({
               disabled={isMutating}
             >
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-              Refresh
+              {T("pages.CompanyEnvironments.refresh")}
             </Button>
             <Button
               size="sm"
@@ -1278,7 +1279,7 @@ function EnvironmentImageTemplatePanel({
               data-testid={`custom-image-template-relink-${environment.id}`}
             >
               <Link2 className="mr-1.5 h-3.5 w-3.5" />
-              Relink
+              {T("pages.CompanyEnvironments.relink")}
             </Button>
             <Button
               size="sm"
@@ -1287,7 +1288,7 @@ function EnvironmentImageTemplatePanel({
               disabled={isMutating}
             >
               <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-              Rollback
+              {T("pages.CompanyEnvironments.rollback")}
             </Button>
             <Button
               size="sm"
@@ -1296,7 +1297,7 @@ function EnvironmentImageTemplatePanel({
               disabled={isMutating}
             >
               <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-              Disable
+              {T("pages.CompanyEnvironments.disable")}
             </Button>
           </div>
         </div>
@@ -1308,11 +1309,11 @@ function EnvironmentImageTemplatePanel({
     <div className="mt-3 border-t border-border/60 pt-3" data-testid={`custom-image-template-state-${environment.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <div className="text-xs font-medium">Not configured</div>
+          <div className="text-xs font-medium">{T("pages.CompanyEnvironments.notConfigured")}</div>
           <div className="text-xs text-muted-foreground">
             {latestSession
               ? sessionStatusCopy(latestSession.status)
-              : `Capture a custom ${providerDisplayName} image with your tools already logged in.`}
+              : T("pages.CompanyEnvironments.captureACustomProviderdisplayname", { providerDisplayName })}
           </div>
           {latestSession?.failureReason ? (
             <div className="text-xs text-destructive">{latestSession.failureReason}</div>
@@ -1325,7 +1326,7 @@ function EnvironmentImageTemplatePanel({
           disabled={isMutating}
         >
           <Play className="mr-1.5 h-3.5 w-3.5" />
-          Configure image
+          {T("pages.CompanyEnvironments.configureImage")}
         </Button>
       </div>
     </div>
@@ -1362,13 +1363,13 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
 
   useEffect(() => {
     const crumbs = [
-      { label: "Settings", href: "/company/settings" },
+      { label: T("pages.CompanyEnvironments.settings"), href: "/company/settings" },
       isEnvironmentFormPage
-        ? { label: "Environments", href: ENVIRONMENTS_PATH }
-        : { label: "Environments" },
+        ? { label: T("pages.CompanyEnvironments.environments"), href: ENVIRONMENTS_PATH }
+        : { label: T("pages.CompanyEnvironments.environments") },
     ];
-    if (mode === "create") crumbs.push({ label: "Add environment" });
-    if (mode === "edit") crumbs.push({ label: "Edit environment" });
+    if (mode === "create") crumbs.push({ label: T("pages.CompanyEnvironments.addEnvironment") });
+    if (mode === "edit") crumbs.push({ label: T("pages.CompanyEnvironments.editEnvironment") });
     setBreadcrumbs(crumbs);
   }, [isEnvironmentFormPage, mode, setBreadcrumbs]);
 
@@ -1491,14 +1492,14 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
       setEnvironmentVariablesDirty(false);
       navigate(ENVIRONMENTS_PATH, { replace: true });
       pushToast({
-        title: "Environment variables updated",
-        body: `${environment.name} will inject the updated variables into future runs.`,
+        title: T("pages.CompanyEnvironments.environmentVariablesUpdated"),
+        body: T("pages.CompanyEnvironments.nameWillInjectThe", { name: environment.name }),
         tone: "success",
       });
     },
     onError: (error) => {
       pushToast({
-        title: "Failed to save environment variables",
+        title: T("pages.CompanyEnvironments.failedToSaveEnvironment"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -1534,28 +1535,28 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
       draftEnvironmentProbeMutation.reset();
       navigate(ENVIRONMENTS_PATH, { replace: true });
       pushToast({
-        title: wasEditing ? "Environment updated" : "Environment created",
-        body: `${environment.name} is ready.`,
+        title: wasEditing ? T("pages.CompanyEnvironments.environmentUpdated") : T("pages.CompanyEnvironments.environmentCreated"),
+        body: T("pages.CompanyEnvironments.nameIsReady", { name: environment.name }),
         tone: "success",
       });
       const reconciliation = (environment as EnvironmentUpdateResult).customImageReconciliation;
       if (reconciliation?.action === "relinked") {
         pushToast({
-          title: "Custom image kept active",
-          body: "The captured image was re-linked to the updated configuration automatically.",
+          title: T("pages.CompanyEnvironments.customImageKeptActive"),
+          body: T("pages.CompanyEnvironments.theCapturedImageWas"),
           tone: "info",
         });
       } else if (reconciliation?.action === "detached") {
         pushToast({
-          title: "Custom image no longer applies",
-          body: "This change alters what the captured image was built from. Runs use the base configuration until you capture a new image.",
+          title: T("pages.CompanyEnvironments.customImageNoLonger"),
+          body: T("pages.CompanyEnvironments.thisChangeAltersWhat"),
           tone: "warn",
         });
       }
     },
     onError: (error) => {
       pushToast({
-        title: "Failed to save environment",
+        title: T("pages.CompanyEnvironments.failedToSaveEnvironment2"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -1568,14 +1569,14 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.instance.settings });
       pushToast({
-        title: "Default environment updated",
-        body: "Agent inheritance now follows the updated instance default.",
+        title: T("pages.CompanyEnvironments.defaultEnvironmentUpdated"),
+        body: T("pages.CompanyEnvironments.agentInheritanceNowFollows"),
         tone: "success",
       });
     },
     onError: (error) => {
       pushToast({
-        title: "Failed to update default environment",
+        title: T("pages.CompanyEnvironments.failedToUpdateDefault"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -1619,11 +1620,11 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
       navigate(ENVIRONMENTS_PATH, { replace: true });
       const destroyedCount = environment.destroyedReusableSandboxLeaseCount ?? 0;
       pushToast({
-        title: "Environment deleted",
+        title: T("pages.CompanyEnvironments.environmentDeleted"),
         body:
           destroyedCount > 0
-            ? `${environment.name} was deleted. Destroyed ${destroyedCount === 1 ? "1 reusable sandbox" : `${destroyedCount} reusable sandboxes`}.`
-            : `${environment.name} was deleted.`,
+            ? T("pages.CompanyEnvironments.nameWasDeletedDestroyed", { name: environment.name, value: destroyedCount === 1 ? "1 reusable sandbox" : `${destroyedCount} reusable sandboxes` })
+            : T("pages.CompanyEnvironments.nameWasDeleted", { name: environment.name }),
         tone: "success",
       });
     },
@@ -1637,7 +1638,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
         queryKey: ["environment-delete-blast-radius", input.environment.id],
       });
       pushToast({
-        title: "Failed to delete environment",
+        title: T("pages.CompanyEnvironments.failedToDeleteEnvironment"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -1658,7 +1659,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
         [environmentId]: probe,
       }));
       pushToast({
-        title: probe.ok ? "Environment probe passed" : "Environment probe failed",
+        title: probe.ok ? T("pages.CompanyEnvironments.environmentProbePassed") : T("pages.CompanyEnvironments.environmentProbeFailed"),
         body: probe.summary,
         tone: probe.ok ? "success" : "error",
       });
@@ -1675,7 +1676,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
         },
       }));
       pushToast({
-        title: "Environment probe failed",
+        title: T("pages.CompanyEnvironments.environmentProbeFailed"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -1690,14 +1691,14 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
     },
     onSuccess: (probe) => {
       pushToast({
-        title: probe.ok ? "Draft probe passed" : "Draft probe failed",
+        title: probe.ok ? T("pages.CompanyEnvironments.draftProbePassed") : T("pages.CompanyEnvironments.draftProbeFailed"),
         body: probe.summary,
         tone: probe.ok ? "success" : "error",
       });
     },
     onError: (error) => {
       pushToast({
-        title: "Draft probe failed",
+        title: T("pages.CompanyEnvironments.draftProbeFailed"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -2002,14 +2003,14 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
   })();
 
   if (!selectedCompanyId) {
-    return <div className="text-sm text-muted-foreground">Select an organization context to manage environment secrets and bindings.</div>;
+    return <div className="text-sm text-muted-foreground">{T("pages.CompanyEnvironments.selectAnOrganizationContext")}</div>;
   }
 
   if (!environmentsEnabled) {
     return (
       <div className="max-w-6xl space-y-4">
         <div className="text-sm text-muted-foreground">
-          Enable Environments in instance experimental settings to manage shared execution targets.
+          {T("pages.CompanyEnvironments.enableEnvironmentsInInstance")}
         </div>
       </div>
     );
@@ -2021,10 +2022,10 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex flex-wrap items-center gap-3 text-sm font-medium">
-            <span>Default</span>
+            <span>{T("pages.CompanyEnvironments.default")}</span>
             <span>
               <select
-                aria-label="Default environment"
+                aria-label={T("pages.CompanyEnvironments.defaultEnvironment")}
                 className="min-w-(--sz-12rem) max-w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm font-normal outline-none"
                 value={instanceDefaultEnvironmentId}
                 onChange={(event) =>
@@ -2037,11 +2038,11 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                   // placeholder only renders while no default is stamped yet.
                   instanceDefaultEnvironmentId === "" ? (
                     <option value="" disabled>
-                      Select environment
+                      {T("pages.CompanyEnvironments.selectEnvironment")}
                     </option>
                   ) : null
                 ) : (
-                  <option value="">Local</option>
+                  <option value="">{T("pages.CompanyEnvironments.local")}</option>
                 )}
                 {nonLocalEnvironments.map((environment) => (
                   <option key={environment.id} value={environment.id}>
@@ -2052,18 +2053,18 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
             </span>
           </label>
           <Button size="icon-sm" variant="ghost" asChild>
-            <Link to={`${ENVIRONMENTS_PATH}/new`} aria-label="Add environment" title="Add environment">
+            <Link to={`${ENVIRONMENTS_PATH}/new`} aria-label={T("pages.CompanyEnvironments.addEnvironment")} title={T("pages.CompanyEnvironments.addEnvironment")}>
               <Plus className="h-4 w-4" />
             </Link>
           </Button>
         </div>
 
         {environmentsQuery.isLoading || environmentsView.kind === "reconnecting" ? (
-          <QueryPlaceholder label="Loading environments" />
+          <QueryPlaceholder label={T("pages.CompanyEnvironments.loadingEnvironments")} />
         ) : environmentsView.kind === "error" ? (
           <QueryErrorState
             error={environmentsQuery.error}
-            action="load environments"
+            action={T("pages.CompanyEnvironments.loadEnvironments")}
             onRetry={environmentsView.retry}
             retrying={environmentsView.isFetching}
           />
@@ -2088,13 +2089,13 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                       <span>
                         {environment.name}
                         {isPlatformManagedEnvironment(environment) ? null : (
-                          <span className="text-muted-foreground"> · {environment.driver === "ssh" && environment.config.network === "tailscale" ? "ssh via Tailscale" : environment.driver}</span>
+                          <span className="text-muted-foreground"> · {environment.driver === "ssh" && environment.config.network === "tailscale" ? T("pages.CompanyEnvironments.sshViaTailscale") : environment.driver}</span>
                         )}
                       </span>
                       {isPlatformManagedEnvironment(environment) ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
                           <Lock className="h-3 w-3" aria-hidden />
-                          Managed by Paperclip
+                          {T("pages.CompanyEnvironments.managedByProduct", { product: "Paperclip" })}
                         </span>
                       ) : null}
                     </div>
@@ -2103,7 +2104,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                     ) : null}
                     {environment.driver === "ssh" ? (
                       <div className="text-xs text-muted-foreground">
-                        {typeof environment.config.host === "string" ? environment.config.host : "SSH host"} ·{" "}
+                        {typeof environment.config.host === "string" ? environment.config.host : T("pages.CompanyEnvironments.sshHost")} ·{" "}
                         {typeof environment.config.username === "string" ? environment.config.username : "user"}
                       </div>
                     ) : environment.driver === "sandbox" ? (
@@ -2121,7 +2122,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                         })()}
                       </div>
                     ) : (
-                      <div className="text-xs text-muted-foreground">Runs on this Paperclip host.</div>
+                      <div className="text-xs text-muted-foreground">{T("pages.CompanyEnvironments.runsOnThisProduct", { product: "Paperclip" })}</div>
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -2133,14 +2134,14 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                         disabled={testingEnvironmentId === environment.id}
                       >
                         {testingEnvironmentId === environment.id
-                          ? "Testing..."
+                          ? T("pages.CompanyEnvironments.testing")
                           : environment.driver === "ssh"
-                            ? "Test connection"
-                            : "Test provider"}
+                            ? T("pages.CompanyEnvironments.testConnection")
+                            : T("pages.CompanyEnvironments.testProvider")}
                       </Button>
                     ) : null}
                     <Button size="sm" variant="ghost" asChild>
-                      <Link to={environmentEditPath(environment.id)}>Edit</Link>
+                      <Link to={environmentEditPath(environment.id)}>{T("pages.CompanyEnvironments.edit")}</Link>
                     </Button>
                   </div>
                 </div>
@@ -2170,23 +2171,23 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
         environmentsView.kind === "error" ? (
           <QueryErrorState
             error={environmentsQuery.error}
-            action="load the environment"
+            action={T("pages.CompanyEnvironments.loadTheEnvironment")}
             onRetry={environmentsView.retry}
             retrying={environmentsView.isFetching}
           />
         ) : (
           <div className="text-sm text-muted-foreground">
-            Loading environment...
+            {T("pages.CompanyEnvironments.loadingEnvironment")}
           </div>
         )
       ) : null}
 
       {isEnvironmentFormPage && mode === "edit" && environments !== undefined && !editingEnvironment ? (
         <div className="space-y-3 text-sm">
-          <div className="font-medium">Environment not found</div>
-          <div className="text-muted-foreground">The environment may have been removed or is not available in this organization.</div>
+          <div className="font-medium">{T("pages.CompanyEnvironments.environmentNotFound")}</div>
+          <div className="text-muted-foreground">{T("pages.CompanyEnvironments.theEnvironmentMayHave")}</div>
           <Button size="sm" variant="outline" asChild>
-            <Link to={ENVIRONMENTS_PATH}>Back to environments</Link>
+            <Link to={ENVIRONMENTS_PATH}>{T("pages.CompanyEnvironments.backToEnvironments")}</Link>
           </Button>
         </div>
       ) : null}
@@ -2199,7 +2200,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
               <Button size="sm" variant="ghost" asChild>
                 <Link to={ENVIRONMENTS_PATH}>
                   <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-                  Environments
+                  {T("pages.CompanyEnvironments.environments")}
                 </Link>
               </Button>
             </div>
@@ -2207,21 +2208,20 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
               <h1 className="text-lg font-semibold">{editingEnvironment.name}</h1>
               <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                 <Lock className="h-3 w-3" aria-hidden />
-                Managed by Paperclip
+                {T("pages.CompanyEnvironments.managedByProduct", { product: "Paperclip" })}
               </span>
             </div>
             <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-              {editingEnvironment.description ?? "Your agent runs on a computer managed by Paperclip."}
+              {editingEnvironment.description ?? T("pages.CompanyEnvironments.yourAgentRunsOn", { product: "Paperclip" })}
             </p>
             <p className="mt-1 max-w-3xl text-xs text-muted-foreground">
-              This environment is provisioned and maintained for you. You can add environment
-              variables for your agents; its name and configuration are managed by Paperclip.
+              {T("pages.CompanyEnvironments.thisEnvironmentIsProvisioned", { product: "Paperclip" })}
             </p>
           </div>
           <div className="py-4">
             <Field
-              label="Environment variables"
-              hint="Injected into runs that resolve through this environment. Use plain values or organization secrets."
+              label={T("pages.CompanyEnvironments.environmentVariables")}
+              hint={T("pages.CompanyEnvironments.injectedIntoRunsThat")}
             >
               <EnvironmentVariablesEditor
                 ref={environmentVariablesEditorRef}
@@ -2247,7 +2247,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
               onClick={closeEnvironmentForm}
               disabled={managedEnvironmentEnvVarsMutation.isPending}
             >
-              Cancel
+              {T("pages.CompanyEnvironments.cancel")}
             </Button>
             <Button
               onClick={() => {
@@ -2256,7 +2256,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
               }}
               disabled={managedEnvironmentEnvVarsMutation.isPending}
             >
-              {managedEnvironmentEnvVarsMutation.isPending ? "Saving..." : "Save environment variables"}
+              {managedEnvironmentEnvVarsMutation.isPending ? T("pages.CompanyEnvironments.saving") : T("pages.CompanyEnvironments.saveEnvironmentVariables")}
             </Button>
           </div>
         </div>
@@ -2272,7 +2272,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
               <Button size="sm" variant="ghost" asChild>
                 <Link to={ENVIRONMENTS_PATH}>
                   <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-                  Environments
+                  {T("pages.CompanyEnvironments.environments")}
                 </Link>
               </Button>
               {editingEnvironment ? (
@@ -2280,8 +2280,8 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                   size="icon-sm"
                   variant="ghost"
                   className="text-muted-foreground hover:text-destructive"
-                  aria-label={`Delete ${editingEnvironment.name}`}
-                  title="Delete environment"
+                  aria-label={T("pages.CompanyEnvironments.deleteName", { name: editingEnvironment.name })}
+                  title={T("pages.CompanyEnvironments.deleteEnvironment")}
                   data-testid="environment-delete-button"
                   onClick={() => {
                     setReassignEnvironmentTargetId("");
@@ -2292,12 +2292,12 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                 </Button>
               ) : null}
             </div>
-            <h1 className="text-lg font-semibold">{editingEnvironmentId ? "Edit environment" : "Add environment"}</h1>
+            <h1 className="text-lg font-semibold">{editingEnvironmentId ? T("pages.CompanyEnvironments.editEnvironment") : T("pages.CompanyEnvironments.addEnvironment")}</h1>
           </div>
 
           <div className="py-4">
             <div className="space-y-4">
-              <Field label="Name" hint="Operator-facing name for this execution target.">
+              <Field label={T("pages.CompanyEnvironments.name")} hint={T("pages.CompanyEnvironments.operatorFacingNameFor")}>
                 <input
                   className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none"
                   type="text"
@@ -2305,7 +2305,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                   onChange={(e) => setEnvironmentForm((current) => ({ ...current, name: e.target.value }))}
                 />
               </Field>
-              <Field label="Description" hint="Optional note about what this machine is for.">
+              <Field label={T("pages.CompanyEnvironments.description")} hint={T("pages.CompanyEnvironments.optionalNoteAboutWhat")}>
                 <input
                   className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none"
                   type="text"
@@ -2313,7 +2313,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                   onChange={(e) => setEnvironmentForm((current) => ({ ...current, description: e.target.value }))}
                 />
               </Field>
-              <Field label="Driver" hint="Choose where agent tasks run. SSH connects to a machine you own.">
+              <Field label={T("pages.CompanyEnvironments.driver")} hint={T("pages.CompanyEnvironments.chooseWhereAgentTasks")}>
                 <select
                   className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none"
                   value={environmentForm.driver}
@@ -2338,11 +2338,11 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                     }))}
                 >
                   {sandboxCreationEnabled || environmentForm.driver === "sandbox" ? (
-                    <option value="sandbox">Sandbox</option>
+                    <option value="sandbox">{T("pages.CompanyEnvironments.sandbox")}</option>
                   ) : null}
                   <option value="ssh">SSH</option>
                   {environmentForm.driver === "local" ? (
-                    <option value="local">Local</option>
+                    <option value="local">{T("pages.CompanyEnvironments.local")}</option>
                   ) : null}
                 </select>
               </Field>
@@ -2350,17 +2350,17 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
               {environmentForm.driver === "ssh" ? (
                 <div className="grid gap-3 md:grid-cols-2">
                   <div className="md:col-span-2">
-                    {environmentForm.sshNetwork === "tailscale" || hasConnectedTailnet ? <Field label="Network" hint="Choose how Paperclip reaches this SSH server.">
-                      <select aria-label="SSH network" className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm" value={environmentForm.sshNetwork}
+                    {environmentForm.sshNetwork === "tailscale" || hasConnectedTailnet ? <Field label={T("pages.CompanyEnvironments.network")} hint={T("pages.CompanyEnvironments.chooseHowProductReaches", { product: "Paperclip" })}>
+                      <select aria-label={T("pages.CompanyEnvironments.sshNetwork")} className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm" value={environmentForm.sshNetwork}
                         onChange={event => setEnvironmentForm(current => ({ ...current, sshNetwork: event.target.value === "tailscale" ? "tailscale" : "direct",
                           tailscaleConnectionId: "", tailscaleDeviceId: "", tailscaleAuthKeySecretId: "", sshHost: "", sshPrivateKey: "", sshPrivateKeySecretId: "", sshKnownHosts: "" }))}>
-                        <option value="direct">Direct connection</option>
-                        <option value="tailscale">Tailscale</option>
+                        <option value="direct">{T("pages.CompanyEnvironments.directConnection")}</option>
+                        <option value="tailscale">{T("pages.CompanyEnvironments.tailscale")}</option>
                       </select>
                     </Field> : null}
-                    {tailscaleConnections.error ? <p role="alert" className="text-sm text-destructive">{describeError(tailscaleConnections.error, { action: "load Tailscale connections" }).body}</p> : null}
+                    {tailscaleConnections.error ? <p role="alert" className="text-sm text-destructive">{describeError(tailscaleConnections.error, { action: T("pages.CompanyEnvironments.loadTailscaleConnections") }).body}</p> : null}
                     {tailscaleConnections.data !== undefined && !hasConnectedTailnet && environmentForm.sshNetwork === "direct" ?
-                      <p className="text-sm text-muted-foreground"><Link className="underline" to="/apps/tailscale">Connect Tailscale Network</Link> to choose machines from your tailnet.</p> : null}
+                      <p className="text-sm text-muted-foreground"><Link className="underline" to="/apps/tailscale">{T("pages.CompanyEnvironments.connectTailscaleNetwork")}</Link> {T("pages.CompanyEnvironments.toChooseMachinesFrom")}</p> : null}
                   </div>
                   {environmentForm.sshNetwork === "tailscale" && selectedCompanyId ? (
                     <div className="md:col-span-2">
@@ -2372,7 +2372,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                         onChange={selection => setEnvironmentForm(current => ({ ...current, tailscaleConnectionId: selection.connectionId, tailscaleDeviceId: selection.deviceId, sshHost: selection.host, sshPrivateKey: "", sshPrivateKeySecretId: "", sshKnownHosts: "" }))} />
                     </div>
                   ) : null}
-                  <Field label="Host" hint={environmentForm.sshNetwork === "tailscale" ? "Tailscale IP address or MagicDNS name of your machine." : "DNS name or IP address for the remote machine."}>
+                  <Field label={T("pages.CompanyEnvironments.host")} hint={environmentForm.sshNetwork === "tailscale" ? T("pages.CompanyEnvironments.tailscaleIpAddressOr") : T("pages.CompanyEnvironments.dnsNameOrIp")}>
                     <input
                       className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none"
                       type="text"
@@ -2381,7 +2381,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                       onChange={(e) => setEnvironmentForm((current) => ({ ...current, sshHost: e.target.value }))}
                     />
                   </Field>
-                  <Field label="Port" hint="Defaults to 22.">
+                  <Field label={T("pages.CompanyEnvironments.port")} hint={T("pages.CompanyEnvironments.defaultsTo22")}>
                     <input
                       className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none"
                       type="number"
@@ -2391,7 +2391,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                       onChange={(e) => setEnvironmentForm((current) => ({ ...current, sshPort: e.target.value }))}
                     />
                   </Field>
-                  <Field label="Username" hint="SSH username.">
+                  <Field label={T("pages.CompanyEnvironments.username")} hint={T("pages.CompanyEnvironments.sshUsername")}>
                     <input
                       className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none"
                       type="text"
@@ -2406,7 +2406,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                     the platform-managed environment owns; an SSH environment the
                     user configured is outside that contract.
                   */}
-                  <Field label="Remote workspace path" hint="Absolute path that Paperclip will verify during SSH connection tests.">
+                  <Field label={T("pages.CompanyEnvironments.remoteWorkspacePath")} hint={T("pages.CompanyEnvironments.absolutePathThatProduct", { product: "Paperclip" })}>
                     <input
                       className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none"
                       type="text"
@@ -2416,7 +2416,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                         setEnvironmentForm((current) => ({ ...current, sshRemoteWorkspacePath: e.target.value }))}
                     />
                   </Field>
-                  <Field label="Private key" hint="Optional PEM private key. Leave blank to rely on the server's SSH agent or default keychain.">
+                  <Field label={T("pages.CompanyEnvironments.privateKey")} hint={T("pages.CompanyEnvironments.optionalPemPrivateKey")}>
                     <div className="space-y-2">
                       <select
                         className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none"
@@ -2428,7 +2428,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                             sshPrivateKey: e.target.value ? "" : current.sshPrivateKey,
                           }))}
                       >
-                        <option value="">No saved secret</option>
+                        <option value="">{T("pages.CompanyEnvironments.noSavedSecret")}</option>
                         {(secrets ?? []).map((secret) => (
                           <option key={secret.id} value={secret.id}>{secret.name}</option>
                         ))}
@@ -2441,7 +2441,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                       />
                     </div>
                   </Field>
-                  <Field label="Known hosts" hint="Optional known_hosts block used when strict host key checking is enabled.">
+                  <Field label={T("pages.CompanyEnvironments.knownHosts")} hint={T("pages.CompanyEnvironments.optionalKnownHostsBlock")}>
                     <textarea
                       className="h-32 w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-xs font-mono outline-none"
                       value={environmentForm.sshKnownHosts}
@@ -2449,11 +2449,11 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                     />
                   </Field>
                   <details className="md:col-span-2">
-                    <summary className="cursor-pointer text-sm font-medium">Advanced</summary>
+                    <summary className="cursor-pointer text-sm font-medium">{T("pages.CompanyEnvironments.advanced")}</summary>
                     <div className="pt-3">
                       <ToggleField
-                        label="Use authentication configured on the remote machine"
-                        hint="Use the remote user's provider login instead of the agent's Paperclip AI account."
+                        label={T("pages.CompanyEnvironments.useAuthenticationConfiguredOn")}
+                        hint={T("pages.CompanyEnvironments.useTheRemoteUser", { product: "Paperclip" })}
                         checked={environmentForm.sshUseHostAuth}
                         onChange={(checked) => setEnvironmentForm((current) => ({ ...current, sshUseHostAuth: checked }))}
                       />
@@ -2461,8 +2461,8 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                   </details>
                   <div className="md:col-span-2">
                     <ToggleField
-                      label="Strict host key checking"
-                      hint="Keep this on unless you deliberately want probe-time host key acceptance disabled."
+                      label={T("pages.CompanyEnvironments.strictHostKeyChecking")}
+                      hint={T("pages.CompanyEnvironments.keepThisOnUnless")}
                       checked={environmentForm.sshStrictHostKeyChecking}
                       onChange={(checked) =>
                         setEnvironmentForm((current) => ({ ...current, sshStrictHostKeyChecking: checked }))}
@@ -2473,7 +2473,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
 
               {environmentForm.driver === "sandbox" ? (
                 <div className="space-y-3">
-                  <Field label="Provider" hint="Installed run-capable sandbox provider plugins appear here.">
+                  <Field label={T("pages.CompanyEnvironments.provider")} hint={T("pages.CompanyEnvironments.installedRunCapableSandbox")}>
                     <select
                       className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none"
                       value={environmentForm.sandboxProvider}
@@ -2514,12 +2514,12 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                     />
                   ) : (
                     <div className="text-xs text-muted-foreground">
-                      This provider does not declare additional configuration fields.
+                      {T("pages.CompanyEnvironments.thisProviderDoesNot")}
                     </div>
                   )}
                   <ToggleField
-                    label="Stream run logs"
-                    hint="Stream the agent CLI's output live while runs execute (recommended). Turn off to deliver output only when the run finishes."
+                    label={T("pages.CompanyEnvironments.streamRunLogs")}
+                    hint={T("pages.CompanyEnvironments.streamTheAgentCli")}
                     checked={environmentForm.sandboxConfig.streamRunLogs !== false}
                     onChange={(checked) =>
                       setEnvironmentForm((current) => ({
@@ -2535,10 +2535,9 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
               environmentForm.driver === "sandbox" &&
               selectedCompanyId ? (
                 <div className="space-y-2 py-3">
-                  <div className="text-sm font-medium">Custom image</div>
+                  <div className="text-sm font-medium">{T("pages.CompanyEnvironments.customImage")}</div>
                   <div className="text-xs text-muted-foreground">
-                    Start a setup sandbox, SSH in to customize the instance, then capture the
-                    running machine as a reusable image for future runs.
+                    {T("pages.CompanyEnvironments.startASetupSandbox")}
                   </div>
                   <EnvironmentImageTemplatePanel
                     environment={editingEnvironment}
@@ -2550,8 +2549,8 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
               ) : null}
 
               <Field
-                label="Environment variables"
-                hint="Injected into runs that resolve through this environment. Use plain values or organization secrets."
+                label={T("pages.CompanyEnvironments.environmentVariables")}
+                hint={T("pages.CompanyEnvironments.injectedIntoRunsThat")}
               >
                 <EnvironmentVariablesEditor
                   ref={environmentVariablesEditorRef}
@@ -2585,7 +2584,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
               onClick={closeEnvironmentForm}
               disabled={environmentMutation.isPending}
             >
-              Cancel
+              {T("pages.CompanyEnvironments.cancel")}
             </Button>
             {environmentForm.driver !== "local" ? (
               <Button
@@ -2595,9 +2594,9 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                   if (flushed) draftEnvironmentProbeMutation.mutate(flushed);
                 }}
                 disabled={draftEnvironmentProbeMutation.isPending || !environmentFormValid || (environmentForm.driver === "ssh" && environmentForm.sshNetwork === "tailscale")}
-                title={environmentForm.driver === "ssh" && environmentForm.sshNetwork === "tailscale" ? "Save this environment, then test its connection from the list." : undefined}
+                title={environmentForm.driver === "ssh" && environmentForm.sshNetwork === "tailscale" ? T("pages.CompanyEnvironments.saveThisEnvironmentThen") : undefined}
               >
-                {draftEnvironmentProbeMutation.isPending ? "Testing..." : "Test"}
+                {draftEnvironmentProbeMutation.isPending ? T("pages.CompanyEnvironments.testing") : T("pages.CompanyEnvironments.test")}
               </Button>
             ) : null}
             <Button
@@ -2609,11 +2608,11 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
             >
               {environmentMutation.isPending
                 ? editingEnvironmentId
-                  ? "Saving..."
-                  : "Creating..."
+                  ? T("pages.CompanyEnvironments.saving")
+                  : T("pages.CompanyEnvironments.creating")
                 : editingEnvironmentId
-                  ? "Save environment"
-                  : "Create environment"}
+                  ? T("pages.CompanyEnvironments.saveEnvironment")
+                  : T("pages.CompanyEnvironments.createEnvironment")}
             </Button>
           </div>
 
@@ -2627,12 +2626,12 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
             >
               <AlertDialogContent data-testid="environment-delete-dialog">
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Delete {editingEnvironment.name}?</AlertDialogTitle>
+                  <AlertDialogTitle>{T("pages.CompanyEnvironments.deleteName2", { name: editingEnvironment.name })}</AlertDialogTitle>
                   <AlertDialogDescription>
                     {deleteUsageLoading
-                      ? "Checking what uses this environment..."
+                      ? T("pages.CompanyEnvironments.checkingWhatUsesThis")
                       : deleteUsageError
-                        ? "Could not check what uses this environment. Close this dialog and retry."
+                        ? T("pages.CompanyEnvironments.couldNotCheckWhat")
                         : deleteBlockMessage
                           ?? ([
                             reusableLeaseOnlyBlock && deleteBlastRadius
@@ -2647,12 +2646,12 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                           ]
                             .filter(Boolean)
                             .join(" ")
-                            || "This environment will be permanently deleted and future runs stop resolving to it.")}
+                            || T("pages.CompanyEnvironments.thisEnvironmentWillBe"))}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 {reusableLeaseHolderGroups.length > 0 ? (
                   <div className="space-y-1.5" data-testid="environment-delete-lease-holders">
-                    <div className="text-xs font-medium text-muted-foreground">Sandbox leases held by</div>
+                    <div className="text-xs font-medium text-muted-foreground">{T("pages.CompanyEnvironments.sandboxLeasesHeldBy")}</div>
                     <ul className="space-y-1">
                       {reusableLeaseHolderGroups.map((group) => (
                         <li key={group.workspaceId ?? group.label} className="text-sm">
@@ -2668,7 +2667,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                           )}
                           <span className="text-xs text-muted-foreground">
                             {" "}
-                            · {group.leaseCount === 1 ? "1 sandbox lease" : `${group.leaseCount} sandbox leases`}
+                            · {group.leaseCount === 1 ? T("pages.CompanyEnvironments.n1SandboxLease") : T("pages.CompanyEnvironments.leasecountSandboxLeases", { leaseCount: group.leaseCount })}
                             {group.issueLabels.length > 0 ? ` · ${group.issueLabels.join(", ")}` : ""}
                           </span>
                         </li>
@@ -2676,8 +2675,8 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                     </ul>
                     <div className="text-xs text-muted-foreground">
                       {reusableLeaseOnlyBlock
-                        ? "Deleting destroys these sandboxes; the workspaces stay open."
-                        : "Close these workspaces to let Paperclip destroy their sandboxes, then retry the delete."}
+                        ? T("pages.CompanyEnvironments.deletingDestroysTheseSandboxes")
+                        : T("pages.CompanyEnvironments.closeTheseWorkspacesTo", { product: "Paperclip" })}
                     </div>
                   </div>
                 ) : null}
@@ -2686,19 +2685,19 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                     {agentsUsingEnvironment.length > 0 ? (
                       <label className="block space-y-1.5 text-sm">
                         <span className="font-medium">
-                          Reassign {agentsUsingEnvironment.length === 1 ? "agent" : "agents"} to
+                          {T("pages.CompanyEnvironments.reassign")} {agentsUsingEnvironment.length === 1 ? "agent" : "agents"} {T("pages.CompanyEnvironments.w.to")}
                         </span>
                         <select
-                          aria-label="Reassign agents to environment"
+                          aria-label={T("pages.CompanyEnvironments.reassignAgentsToEnvironment")}
                           data-testid="environment-delete-reassign-select"
                           className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm font-normal outline-none"
                           value={reassignEnvironmentTargetId}
                           onChange={(event) => setReassignEnvironmentTargetId(event.target.value)}
                         >
                           <option value="">
-                            Default: {instanceDefaultEnvironment
+                            {T("pages.CompanyEnvironments.default2")} {instanceDefaultEnvironment
                               ? `${instanceDefaultEnvironment.name} · ${instanceDefaultEnvironment.driver}`
-                              : "Local"}
+                              : T("pages.CompanyEnvironments.local")}
                           </option>
                           {reassignTargetEnvironments.map((environment) => (
                             <option key={environment.id} value={environment.id}>
@@ -2707,7 +2706,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                           ))}
                         </select>
                         <span className="block text-xs text-muted-foreground">
-                          Affected: {agentsUsingEnvironment.map((agent) => agent.name).join(", ")}
+                          {T("pages.CompanyEnvironments.affected")} {agentsUsingEnvironment.map((agent) => agent.name).join(", ")}
                         </span>
                       </label>
                     ) : null}
@@ -2721,7 +2720,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                   </div>
                 ) : null}
                 <AlertDialogFooter>
-                  <AlertDialogCancel disabled={deleteEnvironmentMutation.isPending}>Cancel</AlertDialogCancel>
+                  <AlertDialogCancel disabled={deleteEnvironmentMutation.isPending}>{T("pages.CompanyEnvironments.cancel")}</AlertDialogCancel>
                   <AlertDialogAction
                     className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                     data-testid="environment-delete-confirm"
@@ -2742,10 +2741,10 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                     }}
                   >
                     {deleteEnvironmentMutation.isPending
-                      ? "Deleting..."
+                      ? T("pages.CompanyEnvironments.deleting")
                       : reusableLeaseOnlyBlock && deleteBlastRadius
-                        ? `Destroy ${deleteBlastRadius.reusableSandboxLeaseCount === 1 ? "1 sandbox" : `${deleteBlastRadius.reusableSandboxLeaseCount} sandboxes`} and delete`
-                        : "Delete environment"}
+                        ? T("pages.CompanyEnvironments.destroyValueAndDelete", { value: deleteBlastRadius.reusableSandboxLeaseCount === 1 ? "1 sandbox" : `${deleteBlastRadius.reusableSandboxLeaseCount} sandboxes` })
+                        : T("pages.CompanyEnvironments.deleteEnvironment")}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>

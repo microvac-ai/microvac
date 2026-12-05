@@ -55,13 +55,13 @@ const NARROWING_POLICIES: readonly IssueThreadInteractionCanonicalResolverPolicy
 ];
 
 const UNSET_LABELS: Record<GovernanceField, string> = {
-  defaultPolicy: "Anyone (default)",
-  cap: "No cap",
+  get defaultPolicy() { return T("components.InteractionGovernancePanel.anyoneDefault"); },
+  get cap() { return T("components.InteractionGovernancePanel.noCap"); },
 };
 
 const UNSET_EFFECTS: Record<GovernanceField, string> = {
-  defaultPolicy: "New cards are open — the board or any agent can respond, including the one that asked.",
-  cap: "A request keeps whatever audience it asks for.",
+  get defaultPolicy() { return T("components.InteractionGovernancePanel.newCardsAreOpen"); },
+  get cap() { return T("components.InteractionGovernancePanel.aRequestKeepsWhatever"); },
 };
 
 const DEFAULT_POLICY_EFFECTS: Record<IssueThreadInteractionCanonicalResolverPolicy, string> = {
@@ -282,8 +282,8 @@ export function InteractionGovernancePanel({
                 <GovernanceSelect
                   field="defaultPolicy"
                   testId={`governance-${kind}-default`}
-                  ariaLabel={`Default resolver audience for ${kindLabel}`}
-                  mobileLabel="Default policy"
+                  ariaLabel={T("components.InteractionGovernancePanel.defaultResolverAudienceFor", { kindLabel })}
+                  mobileLabel={T("components.InteractionGovernancePanel.defaultPolicy")}
                   value={toGovernanceSelectValue(entry.defaultPolicy)}
                   disabled={isPending}
                   onChange={(v) => onChange(kind, "defaultPolicy", v)}
@@ -291,8 +291,8 @@ export function InteractionGovernancePanel({
                 <GovernanceSelect
                   field="cap"
                   testId={`governance-${kind}-cap`}
-                  ariaLabel={`Resolver cap for ${kindLabel}`}
-                  mobileLabel="Cap"
+                  ariaLabel={T("components.InteractionGovernancePanel.resolverCapForKindlabel", { kindLabel })}
+                  mobileLabel={T("components.InteractionGovernancePanel.cap")}
                   value={toGovernanceSelectValue(entry.cap)}
                   disabled={isPending}
                   onChange={(v) => onChange(kind, "cap", v)}

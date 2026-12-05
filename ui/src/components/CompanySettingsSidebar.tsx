@@ -33,6 +33,7 @@ import { SidebarNavItem } from "./SidebarNavItem";
 import { ContextualSidebarFrame } from "./ContextualSidebarFrame";
 import { primarySidebarStyles } from "./primary-sidebar-styles";
 import { useCoreUpdateBadge } from "@/microvac/updates/useCoreUpdates";
+import { t as T } from "@/i18n";
 
 /**
  * Sandbox-provider-only plugins (e.g. E2B, exe.dev, Modal) have no per-plugin
@@ -89,7 +90,7 @@ export function CompanySettingsSidebar() {
   return (
     <ContextualSidebarFrame
       surface="settings"
-      title="Settings"
+      title={T("components.CompanySettingsSidebar.settings")}
       showHeader={false}
       className={primarySidebarStyles.surface}
     >
@@ -98,22 +99,22 @@ export function CompanySettingsSidebar() {
         className="flex h-(--sz-60px) shrink-0 items-center px-3"
       >
         <div data-slot="settings-back-group" className={`${primarySidebarStyles.group} w-full`}>
-          <SidebarNavItem to="/dashboard" label="Back to app" icon={ArrowLeft} />
+          <SidebarNavItem to="/dashboard" label={T("components.CompanySettingsSidebar.backToApp")} icon={ArrowLeft} />
         </div>
       </div>
       <nav
-        aria-label="Settings"
+        aria-label={T("components.CompanySettingsSidebar.settings")}
         data-slot="contextual-sidebar-nav"
         className={primarySidebarStyles.nav}
       >
         <div data-slot="contextual-sidebar-group" className={primarySidebarStyles.group}>
-          <SidebarNavItem to="/company/settings" label="General" icon={SlidersHorizontal} end />
-          <SidebarNavItem to="/company/settings/appearance" label="Appearance" icon={Palette} end />
-          <SidebarNavItem {...coreUpdateBadge} to="/company/settings/instance/updates" label="Updates" icon={RefreshCw} end />
+          <SidebarNavItem to="/company/settings" label={T("components.CompanySettingsSidebar.general")} icon={SlidersHorizontal} end />
+          <SidebarNavItem to="/company/settings/appearance" label={T("components.CompanySettingsSidebar.appearance")} icon={Palette} end />
+          <SidebarNavItem {...coreUpdateBadge} to="/company/settings/instance/updates" label={T("components.CompanySettingsSidebar.updates")} icon={RefreshCw} end />
           {showPage("instance.profile") && (
             <SidebarNavItem
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/profile`}
-              label="Profile"
+              label={T("components.CompanySettingsSidebar.profile")}
               icon={UserRoundPen}
               end
             />
@@ -121,7 +122,7 @@ export function CompanySettingsSidebar() {
           {showPage("company.members") && (
             <SidebarNavItem
               to="/company/settings/members"
-              label="Members"
+              label={T("components.CompanySettingsSidebar.members")}
               icon={Users}
               badge={badges?.joinRequests ?? 0}
               end
@@ -139,42 +140,42 @@ export function CompanySettingsSidebar() {
               />
             ))}
           {showPage("company.secrets") && (
-            <SidebarNavItem to="/company/settings/secrets" label="Secrets" icon={KeyRound} end />
+            <SidebarNavItem to="/company/settings/secrets" label={T("components.CompanySettingsSidebar.secrets")} icon={KeyRound} end />
           )}
           {showPage("instance.environments") && (
             <SidebarNavItem
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/environments`}
-              label="Environments"
+              label={T("components.CompanySettingsSidebar.environments")}
               icon={MonitorCog}
               end
             />
           )}
-          <SidebarNavItem to="/company/settings/connections" label="Connections" icon={Link2} end />
+          <SidebarNavItem to="/company/settings/connections" label={T("components.CompanySettingsSidebar.connections")} icon={Link2} end />
           {showPage("instance.access") && (
             <SidebarNavItem
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/access`}
-              label="Access"
+              label={T("components.CompanySettingsSidebar.access")}
               icon={Shield}
               end
             />
           )}
           {showPage("company.export") && (
-            <SidebarNavItem to="/company/export" label="Export" icon={Download} />
+            <SidebarNavItem to="/company/export" label={T("components.CompanySettingsSidebar.export")} icon={Download} />
           )}
           {!isCloud && showPage("company.import") && (
-            <SidebarNavItem to="/company/import" label="Import" icon={Upload} end />
+            <SidebarNavItem to="/company/import" label={T("components.CompanySettingsSidebar.import")} icon={Upload} end />
           )}
           {showPage("instance.experimental") && (
             <SidebarNavItem
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/experimental`}
-              label="Experimental"
+              label={T("components.CompanySettingsSidebar.experimental")}
               icon={FlaskConical}
             />
           )}
           {showPage("instance.cordis-plugins") && (
             <SidebarNavItem
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`}
-              label="Plugins"
+              label={T("components.CompanySettingsSidebar.plugins")}
               icon={Blocks}
             />
           )}
@@ -202,7 +203,7 @@ export function CompanySettingsSidebar() {
           {showPage("instance.adapters") && (
             <SidebarNavItem
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/adapters`}
-              label="Adapters"
+              label={T("components.CompanySettingsSidebar.adapters")}
               icon={Cpu}
             />
           )}

@@ -23,6 +23,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Link } from "@/lib/router";
+import { t as T } from "@/i18n";
 
 const editable = (s: FastResponseSettings): UpdateFastResponse => ({
   enabled: s.enabled,
@@ -98,21 +99,20 @@ export function FastResponseSettingsView({
     draft.model !== settings.model ||
     draft.allowSponsored !== settings.allowSponsored;
   return (
-    <section className="max-w-2xl space-y-4" aria-label="Fast response">
+    <section className="max-w-2xl space-y-4" aria-label={T("components.fastResponses.FastResponseSettings.fastResponse")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">
-          Fast response
+          {T("components.fastResponses.FastResponseSettings.fastResponse")}
         </h2>
         <Link
           to="/activity/costs?tab=fast-responses"
           className="text-sm underline underline-offset-4"
         >
-          View usage
+          {T("components.fastResponses.FastResponseSettings.viewUsage")}
         </Link>
       </div>
       <p className="text-sm text-muted-foreground">
-        Send a short acknowledgement while your agent starts work. Usage is
-        charged to the selected shared API connection.
+        {T("components.fastResponses.FastResponseSettings.sendAShortAcknowledgement")}
       </p>
       <ConnectionChoiceList
         selectedId={draft.grantId ?? undefined}
@@ -121,7 +121,7 @@ export function FastResponseSettingsView({
           id: c.grantId,
           name: c.name,
           description:
-            c.status === "connected" ? "Connected" : "Needs attention",
+            c.status === "connected" ? T("components.fastResponses.FastResponseSettings.connected") : T("components.fastResponses.FastResponseSettings.needsAttention"),
           icon: <AppLogo name={c.provider} brandKey={c.provider} size={24} />,
         }))}
         onSelect={(grantId) => {
@@ -141,25 +141,24 @@ export function FastResponseSettingsView({
       />
       {!choices.length && (
         <p className="text-sm text-muted-foreground">
-          Add a shared API connection in Apps to get started.
+          {T("components.fastResponses.FastResponseSettings.addASharedApi")}
         </p>
       )}
       <div className="flex items-center gap-3">
         {onAdd && (
           <Button variant="outline" size="sm" onClick={onAdd}>
-            Add connection
+            {T("components.fastResponses.FastResponseSettings.addConnection")}
           </Button>
         )}
         <Link to="/apps" className="text-sm underline underline-offset-4">
-          Manage connections
+          {T("components.fastResponses.FastResponseSettings.manageConnections")}
         </Link>
       </div>
       {draft.connectionId && (
         <fieldset disabled={saving || testing} className="space-y-4">
           {!selected && (
             <p role="status" className="text-sm text-muted-foreground">
-              The saved connection is unavailable. Disable fast responses or
-              choose another connection.
+              {T("components.fastResponses.FastResponseSettings.theSavedConnectionIs")}
             </p>
           )}
           <div className="space-y-2">
@@ -167,13 +166,13 @@ export function FastResponseSettingsView({
               htmlFor={`${modelListId}-input`}
               className="text-sm font-medium"
             >
-              Model
+              {T("components.fastResponses.FastResponseSettings.model")}
             </label>
             <Input
               id={`${modelListId}-input`}
               list={modelListId}
               value={draft.model ?? ""}
-              placeholder="Choose or enter a model ID"
+              placeholder={T("components.fastResponses.FastResponseSettings.chooseOrEnterA")}
               onChange={(e) =>
                 setDraft((d) => ({ ...d, model: e.target.value || null }))
               }
@@ -187,21 +186,20 @@ export function FastResponseSettingsView({
             </datalist>
           </div>
           <ToggleField
-            label="Enable fast responses"
+            label={T("components.fastResponses.FastResponseSettings.enableFastResponses")}
             checked={draft.enabled}
             onChange={(enabled) => setDraft((d) => ({ ...d, enabled }))}
           />
           <div className="space-y-2">
             <ToggleField
-              label="Allow company-sponsored fast responses"
+              label={T("components.fastResponses.FastResponseSettings.allowCompanySponsoredFast")}
               checked={draft.allowSponsored}
               onChange={(allowSponsored) =>
                 setDraft((d) => ({ ...d, allowSponsored }))
               }
             />
             <p className="text-xs text-muted-foreground">
-              Covers accepted external messages from people without a linked
-              Paperclip account.
+              {T("components.fastResponses.FastResponseSettings.coversAcceptedExternalMessages", { product: "Paperclip" })}
             </p>
           </div>
         </fieldset>
@@ -217,17 +215,16 @@ export function FastResponseSettingsView({
           <div role="status" className="space-y-2 text-sm">
             <p>{result.text}</p>
             <p className="text-xs text-muted-foreground">
-              {(result.durationMs / 1000).toFixed(2)} seconds ·{" "}
-              {result.usage.inputTokens ?? "—"} input /{" "}
-              {result.usage.outputTokens ?? "—"} output tokens · Usage recorded
-              in Costs.
+              {(result.durationMs / 1000).toFixed(2)} {T("components.fastResponses.FastResponseSettings.seconds")}{" "}
+              {result.usage.inputTokens ?? "—"} {T("components.fastResponses.FastResponseSettings.input")}{" "}
+              {result.usage.outputTokens ?? "—"} {T("components.fastResponses.FastResponseSettings.outputTokensUsageRecorded")}
             </p>
           </div>
         ) : (
           <p role="alert" className="text-sm text-destructive">
             {result.reason === "timeout"
-              ? "The model did not respond within three seconds. Try a faster model."
-              : "Could not generate a response. Check the connection and model, then try again."}
+              ? T("components.fastResponses.FastResponseSettings.theModelDidNot")
+              : T("components.fastResponses.FastResponseSettings.couldNotGenerateA")}
           </p>
         ))}
       <div className="flex items-center justify-between gap-3">
@@ -238,12 +235,12 @@ export function FastResponseSettingsView({
             onClick={onTest}
             disabled={dirty || !settings.enabled || saving || testing}
           >
-            {testing ? "Testing…" : "Test response"}
+            {testing ? T("components.fastResponses.FastResponseSettings.testing") : T("components.fastResponses.FastResponseSettings.testResponse")}
           </Button>
           <p className="text-xs text-muted-foreground">
             {dirty
-              ? "Save changes before testing."
-              : "Runs a small sample with an API charge."}
+              ? T("components.fastResponses.FastResponseSettings.saveChangesBeforeTesting")
+              : T("components.fastResponses.FastResponseSettings.runsASmallSample")}
           </p>
         </div>
         {dirty && (
@@ -256,7 +253,7 @@ export function FastResponseSettingsView({
             }
             onClick={() => onSave(draft)}
           >
-            {saving ? "Saving…" : "Save fast response"}
+            {saving ? T("components.fastResponses.FastResponseSettings.saving") : T("components.fastResponses.FastResponseSettings.saveFastResponse")}
           </Button>
         )}
       </div>
@@ -311,16 +308,16 @@ export function FastResponseSettingsSection({
   });
   if (query.isPending)
     return (
-      <p className="text-sm text-muted-foreground">Loading fast response…</p>
+      <p className="text-sm text-muted-foreground">{T("components.fastResponses.FastResponseSettings.loadingFastResponse")}</p>
     );
   if (query.error)
     return (
       <div role="alert">
         <p className="text-sm text-destructive">
-          Could not load fast response settings.
+          {T("components.fastResponses.FastResponseSettings.couldNotLoadFast")}
         </p>
         <Button variant="outline" onClick={() => void query.refetch()}>
-          Try again
+          {T("components.fastResponses.FastResponseSettings.tryAgain")}
         </Button>
       </div>
     );
@@ -354,9 +351,9 @@ export function FastResponseSettingsSection({
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent className="sm:max-w-2xl max-h-(--sz-85vh) overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Add a fast response connection</DialogTitle>
+            <DialogTitle>{T("components.fastResponses.FastResponseSettings.addAFastResponse")}</DialogTitle>
             <DialogDescription>
-              Use a shared API connection for short acknowledgements.
+              {T("components.fastResponses.FastResponseSettings.useASharedApi")}
             </DialogDescription>
           </DialogHeader>
           {provider ? (
@@ -390,7 +387,7 @@ export function FastResponseSettingsSection({
                 "xai",
               ].map((id) => ({
                 id,
-                description: "Shared API connection",
+                description: T("components.fastResponses.FastResponseSettings.sharedApiConnection"),
                 name:
                   id === "openrouter"
                     ? "OpenRouter"

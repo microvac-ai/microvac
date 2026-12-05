@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import type { ToolOAuthStartResult } from "@paperclipai/shared";
 import { prepareOAuthNavigation, savePendingCloudHandoff } from "@/lib/oauthHandoff";
 import { Button } from "@/components/ui/button";
+import { t as T } from "@/i18n";
 
 /** Reserve during the click, before any request, and keep the connector page open. */
 export function useAuthorizationWindow() {
@@ -40,7 +41,7 @@ export function useAuthorizationWindow() {
     } catch (error) { cancel(); throw error; }
   }, [cancel]);
   const fallback = fallbackUrl ? <Button variant="outline" asChild>
-    <a href={fallbackUrl} target="_blank" rel="noopener noreferrer">Open sign-in in a new tab</a>
+    <a href={fallbackUrl} target="_blank" rel="noopener noreferrer">{T("hooks.useAuthorizationWindow.openSignInIn")}</a>
   </Button> : null;
   return { reserve, open, cancel, fallback, windowRef: popup };
 }
