@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import type { AttentionItem, AttentionProjectRef, AttentionSourceKind } from "./types.js";
 
 /**
@@ -120,41 +121,42 @@ export function collectDecisions(
 
 // --- Labels ---------------------------------------------------------------
 
-const INTERACTION_TYPE_LABELS: Record<string, string> = {
-  ask_user_questions: "Question",
-  request_confirmation: "Confirmation",
-  request_checkbox_confirmation: "Confirmation",
-  request_item_verdicts: "Verdicts",
-  suggest_tasks: "Suggested tasks",
-  connection_intent: "Connection",
-  plugin_card: "Card",
+/** Message keys of the interaction kinds, under `type.`. */
+const INTERACTION_TYPE_KEYS: Record<string, string> = {
+  ask_user_questions: "question",
+  request_confirmation: "confirmation",
+  request_checkbox_confirmation: "confirmation",
+  request_item_verdicts: "verdicts",
+  suggest_tasks: "suggestedTasks",
+  connection_intent: "connection",
+  plugin_card: "card",
 };
 
-const APPROVAL_TYPE_LABELS: Record<string, string> = {
-  hire_agent: "Hire",
-  budget_override_required: "Budget",
+const APPROVAL_TYPE_KEYS: Record<string, string> = {
+  hire_agent: "hire",
+  budget_override_required: "budget",
 };
 
 /** The card's type, shown on the card and used by the "Type" grouping. */
 export function decisionTypeLabel(item: AttentionItem): string {
   switch (item.sourceKind) {
     case "issue_thread_interaction": {
-      if (item.detail?.kind === "plan_approval") return "Plan review";
+      if (item.detail?.kind === "plan_approval") return t("type.planReview");
       const kind = item.subject.metadata?.kind;
-      return (typeof kind === "string" && INTERACTION_TYPE_LABELS[kind]) || "Question";
+      return t(`type.${(typeof kind === "string" && INTERACTION_TYPE_KEYS[kind]) || "question"}`);
     }
     case "decision":
-      return "Choice";
+      return t("type.choice");
     case "approval": {
       const type = item.detail?.kind === "approval" ? item.detail.approvalType : item.subject.metadata?.type;
-      return (typeof type === "string" && APPROVAL_TYPE_LABELS[type]) || "Approval";
+      return t(`type.${(typeof type === "string" && APPROVAL_TYPE_KEYS[type]) || "approval"}`);
     }
     case "budget_alert":
-      return "Budget";
+      return t("type.budget");
     case "join_request":
-      return "Join request";
+      return t("type.joinRequest");
     default:
-      return "Decision";
+      return t("type.decision");
   }
 }
 
@@ -174,12 +176,10 @@ export const DECISION_SORTS = ["oldest", "newest"] as const;
 export type DecisionSort = (typeof DECISION_SORTS)[number];
 export const DEFAULT_SORT: DecisionSort = "oldest";
 
-export const GROUPING_LABELS: Record<DecisionGrouping, string> = {
-  project: "Project",
-  type: "Type",
-  agent: "Agent",
-  none: "None",
-};
+/** The grouping's label in the UI language. */
+export function groupingLabel(grouping: DecisionGrouping): string {
+  return t(`grouping.${grouping}`);
+}
 
 export interface DecisionGroup {
   key: string;
@@ -190,8 +190,6 @@ export interface DecisionGroup {
 }
 
 const NO_GROUP_KEY = "__none__";
-const NO_PROJECT_LABEL = "No project";
-const NO_AGENT_LABEL = "No agent";
 
 /** When the card started waiting: its creation, else its last activity. */
 export function decisionAskedAt(decision: NativeDecision): string {
@@ -211,14 +209,14 @@ function groupOf(decision: NativeDecision, grouping: DecisionGrouping): Omit<Dec
     case "project":
       return item.project
         ? { key: item.project.id, label: item.project.name, project: item.project }
-        : { key: NO_GROUP_KEY, label: NO_PROJECT_LABEL, project: null };
+        : { key: NO_GROUP_KEY, label: t("grouping.noProject"), project: null };
     case "type": {
       const label = decisionTypeLabel(item);
       return { key: label, label, project: null };
     }
     case "agent": {
       const name = decisionAgentName(item);
-      return name ? { key: name, label: name, project: null } : { key: NO_GROUP_KEY, label: NO_AGENT_LABEL, project: null };
+      return name ? { key: name, label: name, project: null } : { key: NO_GROUP_KEY, label: t("grouping.noAgent"), project: null };
     }
     default:
       return { key: NO_GROUP_KEY, label: "", project: null };
@@ -293,9 +291,9 @@ export function snoozePresets(now: Date): SnoozePreset[] {
   monday.setHours(9, 0, 0, 0);
   const week = new Date(now.getTime() + 7 * 24 * HOUR_MS);
   return [
-    { key: "3h", label: "3 hours", until: inThreeHours },
-    { key: "tomorrow", label: "Tomorrow 9:00", until: tomorrow },
-    { key: "monday", label: "Monday 9:00", until: monday },
-    { key: "week", label: "One week", until: week },
+    { key: "3h", label: t("snooze.3h"), until: inThreeHours },
+    { key: "tomorrow", label: t("snooze.tomorrow"), until: tomorrow },
+    { key: "monday", label: t("snooze.monday"), until: monday },
+    { key: "week", label: t("snooze.week"), until: week },
   ];
 }
