@@ -12096,9 +12096,6 @@
       "workedForDurationtext": "Worked for {{durationText}}",
       "working": "Working..."
     },
-    "issueExecutionPolicy": {
-      "executionPolicyIsUnavailable": "Execution policy is unavailable"
-    },
     "issueFilters": {
       "active": "Active",
       "all": "All",

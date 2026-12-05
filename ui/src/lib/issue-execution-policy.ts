@@ -1,4 +1,3 @@
-import { t as T } from "@/i18n";
 import type { IssueExecutionPolicy, IssueExecutionStageParticipant, IssueExecutionStagePrincipal } from "@paperclipai/shared";
 import { issueExecutionPolicySchema } from "@paperclipai/shared";
 import { parseAssigneeValue } from "./assignees.js";
@@ -65,7 +64,7 @@ export function buildExecutionPolicy(input: {
   approverValues: string[];
 }): IssueExecutionPolicy | null {
   const parsed = readExecutionPolicy(input.existingPolicy);
-  if (!parsed.success) throw new Error(T("lib.issueExecutionPolicy.executionPolicyIsUnavailable"));
+  if (!parsed.success) throw new Error("Execution policy is unavailable");
   const existingPolicy = parsed.data;
   const mode = existingPolicy?.mode ?? "normal";
   const stages: IssueExecutionPolicy["stages"] = [];
