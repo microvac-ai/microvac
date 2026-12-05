@@ -139,6 +139,14 @@ export {
   type UpdateResourceMembership,
 } from "./resource-memberships.js";
 export {
+  createProjectFutureMilestoneSchema,
+  updateProjectFutureMilestoneSchema,
+  reorderProjectFutureMilestonesSchema,
+  type CreateProjectFutureMilestoneInput,
+  type UpdateProjectFutureMilestoneInput,
+  type ReorderProjectFutureMilestonesInput,
+} from "./project-future-milestone.js";
+export {
   generateSummarySlotSchema,
   summarySlotKeySchema,
   summarySlotQuerySchema,

@@ -130,6 +130,7 @@ import {
 import { environmentService } from "./services/environments.js";
 import { environmentRuntimeService } from "./services/environment-runtime.js";
 import { projectRoutes } from "./routes/projects.js";
+import { projectFutureMilestoneRoutes } from "./routes/project-future-milestones.js";
 import { issueRoutes } from "./routes/issues.js";
 import { linkPreviewRoutes } from "./routes/link-previews.js";
 import { issueTreeControlRoutes } from "./routes/issue-tree-control.js";
@@ -889,6 +890,7 @@ export async function createApp(
   api.use(projectToolRoutes(db));
   api.use(taskWorkspaceRoutes(db));
   api.use(projectRoutes(db));
+  api.use(projectFutureMilestoneRoutes(db));
   api.use(caseRoutes(db, opts.storageService));
   api.use(caseHandoffRoutes(db));
   api.use(workflowRoutes(db));

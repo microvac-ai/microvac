@@ -1,6 +1,7 @@
 import type {
   Project,
   ProjectAccessMember,
+  ProjectFutureMilestone,
   ProjectRepositoryOptions,
   ProjectEnvironmentOptions,
   ProjectGitAuthorization,
@@ -83,4 +84,30 @@ export const projectsApi = {
   removeWorkspace: (projectId: string, workspaceId: string, companyId?: string) =>
     api.delete<ProjectWorkspace>(projectPath(projectId, companyId, `/workspaces/${encodeURIComponent(workspaceId)}`)),
   remove: (id: string, companyId?: string) => api.delete<Project>(projectPath(id, companyId)),
+  listFutureMilestones: (projectId: string, companyId?: string) =>
+    api.get<ProjectFutureMilestone[]>(projectPath(projectId, companyId, "/future-milestones")),
+  createFutureMilestone: (
+    projectId: string,
+    data: { label: string; dueApprox?: string | null },
+    companyId?: string,
+  ) => api.post<ProjectFutureMilestone>(projectPath(projectId, companyId, "/future-milestones"), data),
+  updateFutureMilestone: (
+    projectId: string,
+    milestoneId: string,
+    data: { label?: string; dueApprox?: string | null },
+    companyId?: string,
+  ) =>
+    api.patch<ProjectFutureMilestone>(
+      projectPath(projectId, companyId, `/future-milestones/${encodeURIComponent(milestoneId)}`),
+      data,
+    ),
+  removeFutureMilestone: (projectId: string, milestoneId: string, companyId?: string) =>
+    api.delete<void>(
+      projectPath(projectId, companyId, `/future-milestones/${encodeURIComponent(milestoneId)}`),
+    ),
+  reorderFutureMilestones: (projectId: string, orderedIds: string[], companyId?: string) =>
+    api.put<ProjectFutureMilestone[]>(
+      projectPath(projectId, companyId, "/future-milestones/reorder"),
+      { orderedIds },
+    ),
 };

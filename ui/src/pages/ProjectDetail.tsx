@@ -28,6 +28,7 @@ import { QueryErrorState, useQueryView } from "../components/QueryView";
 import { PageTabBar } from "../components/PageTabBar";
 import { ProjectWorkspacesContent } from "../components/ProjectWorkspacesContent";
 import { SummarySlotCard } from "../components/SummarySlotCard";
+import { ProjectFutureMilestonesCard } from "../components/ProjectFutureMilestonesCard";
 import { MembershipAction } from "../components/MembershipAction";
 import { useCoordinatorWorkspaceEnabled } from "../hooks/useCoordinatorWorkspaceEnabled";
 import { StarToggle } from "../components/StarToggle";
@@ -841,6 +842,8 @@ export function ProjectDetail() {
         title={T("pages.ProjectDetail.projectSummary")}
         description={T("pages.ProjectDetail.summarizerKeepsTheLatest")}
       />
+
+      <ProjectFutureMilestonesCard projectId={project.id} companyId={resolvedCompanyId ?? undefined} />
 
       <PluginSlotOutlet
         slotTypes={["toolbarButton", "contextMenuItem"]}
