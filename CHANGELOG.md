@@ -1,3 +1,25 @@
+# [0.2.0-rc.13](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.12...microvac-v0.2.0-rc.13) (2026-12-05)
+
+
+### Bug Fixes
+
+* **i18n:** drop the unused microvac.taskModes.mode key ([f9dc198](https://github.com/microvac-ai/microvac/commit/f9dc198f06eb8ac5b9b2aa516cd94cb32dc9a7e3))
+* **plugins:** allow enabling installed plugins and scope toggle pending state per row ([#124](https://github.com/microvac-ai/microvac/issues/124)) ([bed796b](https://github.com/microvac-ai/microvac/commit/bed796bb431245d1e1a4595134644e193f5518d5))
+* **task-routing:** refusal instruction puts the task back to todo ([e7d63db](https://github.com/microvac-ai/microvac/commit/e7d63dbe8d05847026aa546abfe05876da1e9890))
+
+
+### Features
+
+* **decisions:** restaurer le vocabulaire 5 tons / rail 4px (MON-1238) ([81a795f](https://github.com/microvac-ai/microvac/commit/81a795fb46c267ac0ace9c9cdd0b5edb6ee398aa))
+* **microvac:** issue.assignment.check and issue.wakePrompt.sections hook points ([cbce311](https://github.com/microvac-ai/microvac/commit/cbce31171a6d7b03da559a4816fdd85e071d4707))
+* **task-modes:** sélecteur de mode unifié dans la création de tâche (MON-1236) ([#122](https://github.com/microvac-ai/microvac/issues/122)) ([53fd73e](https://github.com/microvac-ai/microvac/commit/53fd73eb3f2379bb2b801c5f5335d1faab2e82c6))
+* **task-routing:** project-aware routing, consistency check and refusal counter in the router ([d925579](https://github.com/microvac-ai/microvac/commit/d925579fa1d0887bdc60d3d025e7a6769950c315))
+* **task-routing:** read routing refusals from the activity log ([07dc4e9](https://github.com/microvac-ai/microvac/commit/07dc4e9d218325f5a1ba40967e226d019d15fef7))
+* **task-routing:** reserved projects 422 and routing refusal instruction ([ee723cc](https://github.com/microvac-ai/microvac/commit/ee723cca3dac2fc4d9ae235000c96556e7419196))
+* **task-routing:** reserved projects panel on the agent page (microvac.agent-settings slot) ([6f6127c](https://github.com/microvac-ai/microvac/commit/6f6127ca2c8d2ba643f4b438732e68dc31d8c10c))
+* **task-routing:** reserved projects rules and project in the decider state ([a39a0f5](https://github.com/microvac-ai/microvac/commit/a39a0f55e9695a2b5fd020e4c45e0fe8dbc8a1f0))
+* **task-routing:** store and expose per-agent reserved projects ([1cfa3d3](https://github.com/microvac-ai/microvac/commit/1cfa3d3a14c6d521ac8ffdcc2999cc41e009ead3))
+
 # [0.2.0-rc.12](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.11...microvac-v0.2.0-rc.12) (2026-12-05)
 
 
