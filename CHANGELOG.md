@@ -1,3 +1,10 @@
+# [0.2.0-rc.9](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.8...microvac-v0.2.0-rc.9) (2026-12-05)
+
+
+### Features
+
+* **microvac-plugins:** list bundled-but-not-enabled plugins in Installed (MON-1227) ([908195b](https://github.com/microvac-ai/microvac/commit/908195bb42a1c5bfa359530cbe633bdc9183b255))
+
 # [0.2.0-rc.8](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.7...microvac-v0.2.0-rc.8) (2026-12-05)
 
 
