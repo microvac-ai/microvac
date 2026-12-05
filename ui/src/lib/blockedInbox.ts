@@ -4,6 +4,7 @@ import type {
   IssueBlockedInboxReason,
   IssueBlockedInboxSeverity,
 } from "@paperclipai/shared";
+import { t as T } from "@/i18n";
 
 export type BlockedReasonVariant =
   | "needs_decision"
@@ -38,27 +39,27 @@ export const BLOCKED_REASON_VARIANT_ORDER: BlockedReasonVariant[] = [
 ];
 
 export const BLOCKED_VARIANT_LABELS: Record<BlockedReasonVariant, string> = {
-  needs_decision: "Needs decision",
-  stalled: "Blocked chain stalled",
-  needs_attention: "Needs attention",
-  recovery_required: "Recovery required",
-  external_wait: "External wait",
-  owner_paused: "Owner paused",
+  get needs_decision() { return T("lib.blockedInbox.needsDecision"); },
+  get stalled() { return T("lib.blockedInbox.blockedChainStalled"); },
+  get needs_attention() { return T("lib.blockedInbox.needsAttention"); },
+  get recovery_required() { return T("lib.blockedInbox.recoveryRequired"); },
+  get external_wait() { return T("lib.blockedInbox.externalWait"); },
+  get owner_paused() { return T("lib.blockedInbox.ownerPaused"); },
 };
 
 const REASON_LABELS: Record<IssueBlockedInboxReason, string> = {
-  pending_board_decision: "Pending board decision",
-  pending_user_decision: "Pending user decision",
-  missing_successful_run_disposition: "Pick disposition",
-  blocked_chain_stalled: "Blocked chain stalled",
-  blocked_by_unassigned_issue: "Unassigned blocker",
-  blocked_by_assigned_backlog_issue: "Parked blocker",
-  blocked_by_cancelled_issue: "Cancelled blocker",
-  in_review_without_action_path: "Review without action path",
-  invalid_review_participant: "Invalid review participant",
-  open_recovery_issue: "Recovery in progress",
-  external_owner_action: "External owner action",
-  blocked_by_uninvokable_assignee: "Owner paused",
+  get pending_board_decision() { return T("lib.blockedInbox.pendingBoardDecision"); },
+  get pending_user_decision() { return T("lib.blockedInbox.pendingUserDecision"); },
+  get missing_successful_run_disposition() { return T("lib.blockedInbox.pickDisposition"); },
+  get blocked_chain_stalled() { return T("lib.blockedInbox.blockedChainStalled"); },
+  get blocked_by_unassigned_issue() { return T("lib.blockedInbox.unassignedBlocker"); },
+  get blocked_by_assigned_backlog_issue() { return T("lib.blockedInbox.parkedBlocker"); },
+  get blocked_by_cancelled_issue() { return T("lib.blockedInbox.cancelledBlocker"); },
+  get in_review_without_action_path() { return T("lib.blockedInbox.reviewWithoutActionPath"); },
+  get invalid_review_participant() { return T("lib.blockedInbox.invalidReviewParticipant"); },
+  get open_recovery_issue() { return T("lib.blockedInbox.recoveryInProgress"); },
+  get external_owner_action() { return T("lib.blockedInbox.externalOwnerAction"); },
+  get blocked_by_uninvokable_assignee() { return T("lib.blockedInbox.ownerPaused"); },
 };
 
 const SEVERITY_RANK: Record<IssueBlockedInboxSeverity, number> = {
