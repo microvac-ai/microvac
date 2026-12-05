@@ -184,7 +184,6 @@
     },
     "taskModes": {
       "label": "Mode de la tâche",
-      "mode": "Mode",
       "badgeTitle": "Mode : {{label}}"
     },
     "safetyNet": {
