@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { connectionInstructionsConfig, type ToolConnection } from "@paperclipai/shared";
@@ -19,14 +20,14 @@ export function HonchoWorkspaceSettings({ connection, canConfigure }: { connecti
     mutationFn: () => toolsApi.updateConnection(connection.id, { config: { ...connectionConfig, methodConfig: { ...config, workspaceId: value.trim() } } }),
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ["tools"] }); setDraft(null); },
   });
-  return <section className="space-y-3" aria-label="Honcho workspace">
-    <label htmlFor={id} className="text-sm font-medium">Honcho workspace</label>
-    <Input id={id} value={value} maxLength={512} disabled={!canConfigure || mutation.isPending} placeholder="Workspace ID" onChange={(event) => setDraft(event.target.value)} />
-    {!value.trim() && <InlineBanner tone="warning">Enter a workspace to include Honcho instructions. Existing tools remain available.</InlineBanner>}
+  return <section className="space-y-3" aria-label={T("features.connections.HonchoWorkspaceSettings.honchoWorkspace")}>
+    <label htmlFor={id} className="text-sm font-medium">{T("features.connections.HonchoWorkspaceSettings.honchoWorkspace")}</label>
+    <Input id={id} value={value} maxLength={512} disabled={!canConfigure || mutation.isPending} placeholder={T("features.connections.HonchoWorkspaceSettings.workspaceId")} onChange={(event) => setDraft(event.target.value)} />
+    {!value.trim() && <InlineBanner tone="warning">{T("features.connections.HonchoWorkspaceSettings.enterAWorkspaceTo")}</InlineBanner>}
     {mutation.error && <div role="alert"><InlineBanner tone="danger">{describeError(mutation.error).body}</InlineBanner></div>}
     {draft !== null && draft !== saved && <div className="flex items-center justify-between">
-      <Button variant="ghost" disabled={mutation.isPending} onClick={() => { setDraft(null); mutation.reset(); }}>Cancel</Button>
-      <Button disabled={!canConfigure || mutation.isPending || !value.trim()} onClick={() => mutation.mutate()}>{mutation.isPending ? "Saving…" : "Save workspace"}</Button>
+      <Button variant="ghost" disabled={mutation.isPending} onClick={() => { setDraft(null); mutation.reset(); }}>{T("features.connections.HonchoWorkspaceSettings.cancel")}</Button>
+      <Button disabled={!canConfigure || mutation.isPending || !value.trim()} onClick={() => mutation.mutate()}>{mutation.isPending ? T("features.connections.HonchoWorkspaceSettings.saving") : T("features.connections.HonchoWorkspaceSettings.saveWorkspace")}</Button>
     </div>}
   </section>;
 }

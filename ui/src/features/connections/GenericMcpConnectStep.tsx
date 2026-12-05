@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, Copy, Loader2, Plus, X } from "lucide-react";
 import type { AppDefinition, ConnectToolAppResult } from "@paperclipai/shared";
@@ -29,28 +30,28 @@ import {
 const AUTH_OPTIONS: Array<{ mode: GenericMcpAuthMode; title: string; description: string }> = [
   {
     mode: "auto",
-    title: "Let Paperclip check",
-    description: "Paperclip asks the server what it needs and walks you through it.",
+    get title() { return T("features.connections.GenericMcpConnectStep.letProductCheck", { product: "Paperclip" }); },
+    get description() { return T("features.connections.GenericMcpConnectStep.productAsksTheServer", { product: "Paperclip" }); },
   },
   {
     mode: "bearer",
-    title: "Key or token",
-    description: "Paperclip sends your key as an Authorization header.",
+    get title() { return T("features.connections.GenericMcpConnectStep.keyOrToken"); },
+    get description() { return T("features.connections.GenericMcpConnectStep.productSendsYourKey", { product: "Paperclip" }); },
   },
   {
     mode: "oauth",
-    title: "Browser sign-in",
-    description: "You’ll sign in at the provider.",
+    get title() { return T("features.connections.GenericMcpConnectStep.browserSignIn"); },
+    get description() { return T("features.connections.GenericMcpConnectStep.youLlSignIn"); },
   },
   {
     mode: "custom_headers",
-    title: "Custom headers",
-    description: "For servers that name their own headers.",
+    get title() { return T("features.connections.GenericMcpConnectStep.customHeaders"); },
+    get description() { return T("features.connections.GenericMcpConnectStep.forServersThatName"); },
   },
   {
     mode: "none",
-    title: "No sign-in needed",
-    description: "The server is open to anyone with the address.",
+    get title() { return T("features.connections.GenericMcpConnectStep.noSignInNeeded"); },
+    get description() { return T("features.connections.GenericMcpConnectStep.theServerIsOpen"); },
   },
 ];
 
@@ -62,21 +63,21 @@ export function genericMcpAuthSummary(input: {
 }): string {
   switch (input.authMode) {
     case "none":
-      return "No sign-in. The server is open to anyone with the address.";
+      return T("features.connections.GenericMcpConnectStep.noSignInThe");
     case "bearer":
-      return "Signs in with a key or token.";
+      return T("features.connections.GenericMcpConnectStep.signsInWithA");
     case "custom_headers": {
       const count = input.headers.filter((row) => row.name.trim() && row.value.trim()).length;
       return count === 0
-        ? "Signs in with custom headers."
-        : `Signs in with ${count} custom ${count === 1 ? "header" : "headers"}.`;
+        ? T("features.connections.GenericMcpConnectStep.signsInWithCustom")
+        : T("features.connections.GenericMcpConnectStep.signsInWithCount", { count, value: count === 1 ? T("words.header") : T("words.headers") });
     }
     case "oauth":
       return input.oauthClientId.trim()
-        ? "You’ll sign in at the provider, using your own client ID."
-        : "You’ll sign in at the provider.";
+        ? T("features.connections.GenericMcpConnectStep.youLlSignIn")
+        : T("features.connections.GenericMcpConnectStep.youLlSignIn2");
     default:
-      return "Paperclip asks the server how to sign in.";
+      return T("features.connections.GenericMcpConnectStep.productAsksTheServer2", { product: "Paperclip" });
   }
 }
 
@@ -212,14 +213,14 @@ export function GenericMcpConnectStep({
         id="generic-mcp-key"
         type="password"
         autoComplete="off"
-        aria-label={label ? undefined : "Key or token"}
+        aria-label={label ? undefined : T("features.connections.GenericMcpConnectStep.keyOrToken")}
         value={keyValue}
         onChange={(event) => onKeyChange(event.target.value)}
-        placeholder="Paste the key or token"
+        placeholder={T("features.connections.GenericMcpConnectStep.pasteTheKeyOr")}
         className={label ? "mt-2 h-11 font-mono" : "h-11 font-mono"}
       />
       <p className="mt-2 text-xs text-muted-foreground">
-        Grant this key access to what your agents need. Paperclip can’t increase its permissions.
+        {T("features.connections.GenericMcpConnectStep.grantThisKeyAccess", { product: "Paperclip" })}
       </p>
     </div>
   );
@@ -234,8 +235,8 @@ export function GenericMcpConnectStep({
               <Input
                 value={row.name}
                 onChange={(event) => updateHeader(row.id, { name: event.target.value })}
-                placeholder="Header name"
-                aria-label="Header name"
+                placeholder={T("features.connections.GenericMcpConnectStep.headerName")}
+                aria-label={T("features.connections.GenericMcpConnectStep.headerName")}
                 autoComplete="off"
                 spellCheck={false}
                 className="h-10 font-mono"
@@ -245,8 +246,8 @@ export function GenericMcpConnectStep({
                 autoComplete="off"
                 value={row.value}
                 onChange={(event) => updateHeader(row.id, { value: event.target.value })}
-                placeholder="Value"
-                aria-label={row.name.trim() ? `Value for ${row.name.trim()}` : "Header value"}
+                placeholder={T("features.connections.GenericMcpConnectStep.value")}
+                aria-label={row.name.trim() ? T("features.connections.GenericMcpConnectStep.valueForValue", { value: row.name.trim() }) : T("features.connections.GenericMcpConnectStep.headerValue")}
                 className="h-10 font-mono"
               />
               <Button
@@ -254,7 +255,7 @@ export function GenericMcpConnectStep({
                 variant="ghost"
                 size="icon"
                 className="shrink-0 text-muted-foreground"
-                aria-label={row.name.trim() ? `Remove ${row.name.trim()}` : "Remove header"}
+                aria-label={row.name.trim() ? T("features.connections.GenericMcpConnectStep.removeValue", { value: row.name.trim() }) : T("features.connections.GenericMcpConnectStep.removeHeader")}
                 onClick={() => onHeadersChange(headers.filter((candidate) => candidate.id !== row.id))}
                 disabled={headers.length === 1}
               >
@@ -271,9 +272,9 @@ export function GenericMcpConnectStep({
               onClick={() => onHeadersChange([...headers, newCustomHeaderRow()])}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Add header
+              {T("features.connections.GenericMcpConnectStep.addHeader")}
             </Button>
-            <p className="text-xs text-muted-foreground">Values are stored as secrets and can’t be read back.</p>
+            <p className="text-xs text-muted-foreground">{T("features.connections.GenericMcpConnectStep.valuesAreStoredAs")}</p>
           </div>
           {headerError ? <p role="alert" className="text-xs text-destructive">{headerError}</p> : null}
         </div>
@@ -288,19 +289,18 @@ export function GenericMcpConnectStep({
             className="h-auto p-0 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
             onClick={() => setClientFieldsOpen(true)}
           >
-            Use your own client ID
+            {T("features.connections.GenericMcpConnectStep.useYourOwnClient")}
           </Button>
         );
       }
       return (
         <div className="space-y-4">
           <p className="text-xs text-muted-foreground">
-            Paperclip sets sign-in up on its own whenever the server allows it. Fill these in only when the
-            server’s docs tell you to register Paperclip yourself first.
+            {T("features.connections.GenericMcpConnectStep.productSetsSignIn", { product: "Paperclip" })}
           </p>
           {callbackUrl ? (
             <div>
-              <label className="text-sm font-medium text-foreground">Paperclip callback URL</label>
+              <label className="text-sm font-medium text-foreground">{T("features.connections.GenericMcpConnectStep.productCallbackUrl", { product: "Paperclip" })}</label>
               <div className="mt-2 flex min-w-0 flex-col gap-2 sm:flex-row">
                 <div
                   title={callbackUrl}
@@ -312,22 +312,22 @@ export function GenericMcpConnectStep({
                   type="button"
                   variant="outline"
                   className="shrink-0"
-                  aria-label="Copy callback URL"
+                  aria-label={T("features.connections.GenericMcpConnectStep.copyCallbackUrl")}
                   onClick={() => void copyCallbackUrl(callbackUrl)}
                 >
                   {callbackCopied ? <Check className="mr-2 h-4 w-4" aria-hidden="true" /> : <Copy className="mr-2 h-4 w-4" aria-hidden="true" />}
-                  {callbackCopied ? "Copied" : callbackCopyFailed ? "Copy failed" : "Copy"}
+                  {callbackCopied ? T("features.connections.GenericMcpConnectStep.copied") : callbackCopyFailed ? T("features.connections.GenericMcpConnectStep.copyFailed") : T("features.connections.GenericMcpConnectStep.copy")}
                 </Button>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                Share this exact URL with the provider if it allowlists clients, or add it when registering your own app.
+                {T("features.connections.GenericMcpConnectStep.shareThisExactUrl")}
               </p>
             </div>
           ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="text-sm font-medium text-foreground" htmlFor="generic-mcp-client-id">
-                Client ID
+                {T("features.connections.GenericMcpConnectStep.clientId")}
               </label>
               <Input
                 id="generic-mcp-client-id"
@@ -335,13 +335,13 @@ export function GenericMcpConnectStep({
                 onChange={(event) => onOAuthClientIdChange(event.target.value)}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="Optional"
+                placeholder={T("features.connections.GenericMcpConnectStep.optional")}
                 className="mt-2 h-10 font-mono"
               />
             </div>
             <div>
               <label className="text-sm font-medium text-foreground" htmlFor="generic-mcp-client-secret">
-                Client secret
+                {T("features.connections.GenericMcpConnectStep.clientSecret")}
               </label>
               <Input
                 id="generic-mcp-client-secret"
@@ -349,7 +349,7 @@ export function GenericMcpConnectStep({
                 autoComplete="off"
                 value={oauthClientSecret}
                 onChange={(event) => onOAuthClientSecretChange(event.target.value)}
-                placeholder="Optional"
+                placeholder={T("features.connections.GenericMcpConnectStep.optional")}
                 className="mt-2 h-10 font-mono"
               />
             </div>
@@ -369,10 +369,10 @@ export function GenericMcpConnectStep({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2">
             <div className="flex min-w-0 items-center gap-2 text-sm">
               <AppLogo name={matchedEntry.name} logoUrl={matchedEntry.branding.logoUrl} darkLogoUrl={matchedEntry.branding.darkLogoUrl} size={24} />
-              <span className="truncate">Paperclip has a guided setup for {matchedEntry.name}.</span>
+              <span className="truncate">{T("features.connections.GenericMcpConnectStep.productHasAGuided", { name: matchedEntry.name, product: "Paperclip" })}</span>
             </div>
             <Button type="button" size="sm" variant="outline" onClick={onUseMatchedEntry}>
-              Use {matchedEntry.name}
+              {T("features.connections.GenericMcpConnectStep.useName", { name: matchedEntry.name })}
             </Button>
           </div>
         ) : null}
@@ -383,7 +383,7 @@ export function GenericMcpConnectStep({
           </InlineBanner>
         ) : null}
 
-        {probedKey ? keyField("App key") : null}
+        {probedKey ? keyField(T("features.connections.GenericMcpConnectStep.appKey")) : null}
       </div>
 
       <Collapsible
@@ -393,7 +393,7 @@ export function GenericMcpConnectStep({
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <p className="text-sm text-muted-foreground">
-            {expanded ? "How does this server sign in?" : genericMcpAuthSummary({ authMode, headers, oauthClientId })}
+            {expanded ? T("features.connections.GenericMcpConnectStep.howDoesThisServer") : genericMcpAuthSummary({ authMode, headers, oauthClientId })}
           </p>
           <CollapsibleTrigger asChild>
             <Button
@@ -403,14 +403,14 @@ export function GenericMcpConnectStep({
               disabled={submitting || choiceNeedsInput || machine}
               data-testid="generic-mcp-sign-in-toggle"
             >
-              {expanded ? "Done" : "Change"}
+              {expanded ? T("features.connections.GenericMcpConnectStep.done") : T("features.connections.GenericMcpConnectStep.change")}
             </Button>
           </CollapsibleTrigger>
         </div>
         <CollapsibleContent>
           <div
             role="radiogroup"
-            aria-label="How this server signs in"
+            aria-label={T("features.connections.GenericMcpConnectStep.howThisServerSigns")}
             className="mt-3 grid gap-2 pb-1"
             onKeyDown={moveSelection}
           >
@@ -439,8 +439,8 @@ export function GenericMcpConnectStep({
               <div>
                 <RadioCard
                   selected={machine}
-                  title="Machine sign-in"
-                  description="Your organization’s automation signs in as its own registered client. No person signs in."
+                  title={T("features.connections.GenericMcpConnectStep.machineSignIn")}
+                  description={T("features.connections.GenericMcpConnectStep.yourOrganizationSAutomation")}
                   tabIndex={machine ? 0 : -1}
                   disabled={submitting}
                   className="bg-background"
@@ -472,11 +472,11 @@ export function GenericMcpConnectStep({
 
           <div className="mt-8 flex items-center justify-between">
             <Button variant="ghost" onClick={onBack} disabled={submitting}>
-              Back
+              {T("features.connections.GenericMcpConnectStep.back")}
             </Button>
             <Button onClick={onConnect} disabled={submitting || !canSubmit || Boolean(headerError)}>
               {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {submitting ? "Checking…" : "Check link"}
+              {submitting ? T("features.connections.GenericMcpConnectStep.checking") : T("features.connections.GenericMcpConnectStep.checkLink")}
             </Button>
           </div>
         </>

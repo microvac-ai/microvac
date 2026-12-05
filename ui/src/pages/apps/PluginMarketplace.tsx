@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ReactNode } from "react";
 import {
   BarChart3,
@@ -127,8 +128,8 @@ export function PluginShelf({ id, title, count, onSeeAll, children }: { id: stri
           {count === undefined ? null : <span className="font-normal text-muted-foreground tabular-nums"> ({count.toLocaleString()})</span>}
         </h2>
         {onSeeAll ? (
-          <Button type="button" variant="ghost" size="sm" className="-mr-3 h-8 text-muted-foreground" aria-label={`See all ${title}`} onClick={onSeeAll}>
-            See all
+          <Button type="button" variant="ghost" size="sm" className="-mr-3 h-8 text-muted-foreground" aria-label={T("pages.apps.PluginMarketplace.seeAllTitle", { title })} onClick={onSeeAll}>
+            {T("pages.apps.PluginMarketplace.seeAll")}
           </Button>
         ) : null}
       </div>
@@ -141,15 +142,15 @@ export const PLUGIN_CATEGORY_ORDER = ["productivity", "developer", "communicatio
 export type PluginCategoryId = (typeof PLUGIN_CATEGORY_ORDER)[number];
 
 export const PLUGIN_CATEGORIES: Record<PluginCategoryId, { label: string; icon: LucideIcon }> = {
-  productivity: { label: "Productivity", icon: SquareCheck },
-  developer: { label: "Developer tools", icon: Code },
-  communication: { label: "Communication", icon: MessageCircle },
-  ai: { label: "AI models & agents", icon: Bot },
-  data: { label: "Data", icon: Database },
-  analytics: { label: "Analytics", icon: BarChart3 },
-  content: { label: "Content", icon: FileText },
-  commerce: { label: "Commerce", icon: ShoppingBag },
-  other: { label: "Other", icon: LayoutGrid },
+  productivity: { get label() { return T("pages.apps.PluginMarketplace.productivity"); }, icon: SquareCheck },
+  developer: { get label() { return T("pages.apps.PluginMarketplace.developerTools"); }, icon: Code },
+  communication: { get label() { return T("pages.apps.PluginMarketplace.communication"); }, icon: MessageCircle },
+  ai: { get label() { return T("pages.apps.PluginMarketplace.aiModelsAgents"); }, icon: Bot },
+  data: { get label() { return T("pages.apps.PluginMarketplace.data"); }, icon: Database },
+  analytics: { get label() { return T("pages.apps.PluginMarketplace.analytics"); }, icon: BarChart3 },
+  content: { get label() { return T("pages.apps.PluginMarketplace.content"); }, icon: FileText },
+  commerce: { get label() { return T("pages.apps.PluginMarketplace.commerce"); }, icon: ShoppingBag },
+  other: { get label() { return T("pages.apps.PluginMarketplace.other"); }, icon: LayoutGrid },
 };
 
 export const pluginCategoryId = (categories: readonly string[] | undefined): PluginCategoryId => {
@@ -167,7 +168,7 @@ export function PluginCategories({ categories, onOpen }: { categories: PluginCat
   return (
     <nav aria-labelledby="plugins-categories-title" className="flex flex-col gap-3">
       <h2 id="plugins-categories-title" className="text-base font-semibold text-foreground">
-        Categories
+        {T("pages.apps.PluginMarketplace.categories")}
       </h2>
       <ul className="-mx-2 grid gap-x-6 sm:grid-cols-2 lg:grid-cols-4">
         {categories.map((id) => {

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { connectionIntentsApi } from "@/api/connection-intents";
 import { useAwsRoleSetupStep } from "./useAwsRoleSetupStep";
 import { readOAuthWindowFailureDetails, readOAuthWindowOutcome } from "@/lib/oauthWindowOutcome";
@@ -369,7 +370,7 @@ type AppAccessSelection = "all_agents" | { agentIds: string[] };
 // PAP-659: identity and agent reach are no longer a step. They are resolved to
 // a default, stated in one line above the primary action, and changed either in
 // the Advanced disclosure on this screen or on the Permissions tab afterwards.
-const STEP_LABELS = ["Pick app", "Connect"];
+const STEP_LABELS = [T("features.connections.ConnectionSetupFlow.pickApp"), T("features.connections.ConnectionSetupFlow.connect")];
 const STEP_INDEX: Record<Exclude<Step, "success">, number> = {
   gallery: 0,
   key: 1,
@@ -377,12 +378,12 @@ const STEP_INDEX: Record<Exclude<Step, "success">, number> = {
 const SELECTED_APP_STEP_INDEX: Record<Exclude<Step, "gallery" | "success">, number> = {
   key: 0,
 };
-const ZAPIER_STEP_LABELS = ["Add MCP URL"];
+const ZAPIER_STEP_LABELS = [T("features.connections.ConnectionSetupFlow.addMcpUrl")];
 // Waiting for browser sign-in happens *inside* the flow's last step, so the
 // waiting screen reuses the step model of the flow that opened it. It must not
 // append a trailing step the flow never lands on: a stepper that grows from one
 // dot to two the moment you press Connect reads as a step you missed.
-const OAUTH_SIGN_IN_STEP_LABELS = ["Sign in"];
+const OAUTH_SIGN_IN_STEP_LABELS = [T("features.connections.ConnectionSetupFlow.signIn")];
 
 /**
  * Which identity a fresh connection should default to (PAP-17835).
@@ -645,17 +646,17 @@ export function ConnectionSetupFlow(props: ConnectionSetupFlowProps = {}) {
   const existingView = useQueryView(existing);
   const provider = source || existing.data?.config?.sourceTemplateKey;
   const method = searchParams.get("method") || existing.data?.config?.connectionMethodKey;
-  if (lookup && (existingView.kind === "loading" || existingView.kind === "reconnecting")) return <p className="p-6 text-sm text-muted-foreground">Loading connection…</p>;
-  if (lookup && existingView.kind === "error") return <div role="alert" className="space-y-3 p-6"><p>Could not load this connection. Your saved access and credentials have not changed.</p><Button variant="outline" onClick={() => void existing.refetch()}>Try again</Button></div>;
+  if (lookup && (existingView.kind === "loading" || existingView.kind === "reconnecting")) return <p className="p-6 text-sm text-muted-foreground">{T("features.connections.ConnectionSetupFlow.loadingConnection")}</p>;
+  if (lookup && existingView.kind === "error") return <div role="alert" className="space-y-3 p-6"><p>{T("features.connections.ConnectionSetupFlow.couldNotLoadThis")}</p><Button variant="outline" onClick={() => void existing.refetch()}>{T("features.connections.ConnectionSetupFlow.tryAgain")}</Button></div>;
   if (gatedDefinitions.length) {
-    if (!availability.loaded) return <p role="status" className="p-6 text-sm text-muted-foreground">Loading connection settings…</p>;
-    if (availability.failed) return <p role="alert" className="p-6 text-destructive text-sm">Could not load connector availability. Refresh to try again.</p>;
+    if (!availability.loaded) return <p role="status" className="p-6 text-sm text-muted-foreground">{T("features.connections.ConnectionSetupFlow.loadingConnectionSettings")}</p>;
+    if (availability.failed) return <p role="alert" className="p-6 text-destructive text-sm">{T("features.connections.ConnectionSetupFlow.couldNotLoadConnector")}</p>;
     const disabled = gatedDefinitions.find(app => !availability.enabled(app));
-    if (disabled) return <p role="status" className="p-6 text-sm text-muted-foreground">{disabled.name} is not available on this instance.</p>;
+    if (disabled) return <p role="status" className="p-6 text-sm text-muted-foreground">{T("features.connections.ConnectionSetupFlow.nameIsNotAvailable", { name: disabled.name })}</p>;
   }
   if (isMemoryConnectorId(provider) && !(existing.data && existing.data.status !== "draft" && existing.data.config?.sourceTemplateKey === provider)) {
-    if (!memory.loaded) return <p className="p-6 text-sm text-muted-foreground">Loading connection settings…</p>;
-    if (!memory.enabled) return <p role="status" className="p-6 text-sm text-muted-foreground">Enable memory connectors in Settings → Experimental to set up this connection.</p>;
+    if (!memory.loaded) return <p className="p-6 text-sm text-muted-foreground">{T("features.connections.ConnectionSetupFlow.loadingConnectionSettings")}</p>;
+    if (!memory.enabled) return <p role="status" className="p-6 text-sm text-muted-foreground">{T("features.connections.ConnectionSetupFlow.enableMemoryConnectorsIn")}</p>;
   }
   if (!props.byoOnly && (props.credentialSource ?? "paperclip_vault") === "paperclip_vault"
     && isRemoteMcpConnectorId(provider) && (!method || isRemoteMcpConnectorMethod(provider, method))) {
@@ -865,7 +866,7 @@ function StandardConnectionSetupFlow({
     try {
       await toolsApi.cancelFirstSignIn(connectionId);
     } catch (error) {
-      pushToast({ title: "Couldn’t cancel sign-in", body: `${describeError(error).body} Click Cancel to try again.`, tone: "error" });
+      pushToast({ title: T("features.connections.ConnectionSetupFlow.couldnTCancelSign"), body: T("features.connections.ConnectionSetupFlow.bodyClickCancelTo", { body: describeError(error).body }), tone: "error" });
       return false;
     } finally {
       setCancellingSignIn(false);
@@ -932,7 +933,7 @@ function StandardConnectionSetupFlow({
     const popup = oauthPopupRef.current;
     if (!popup || popup.closed) {
       setOAuthPhase("error");
-      setOAuthError("Paperclip couldn’t open the sign-in window. Open sign-in in a new tab to continue.");
+      setOAuthError(T("features.connections.ConnectionSetupFlow.productCouldnTOpen", { product: "Paperclip" }));
       onPhaseChange?.("needs_retry");
       return;
     }
@@ -955,7 +956,7 @@ function StandardConnectionSetupFlow({
     const timer = window.setInterval(() => {
       if (!oauthPopupRef.current?.closed) return;
       setOAuthPhase("error");
-      setOAuthError("The sign-in window closed. If authorization did not finish, try again.");
+      setOAuthError(T("features.connections.ConnectionSetupFlow.theSignInWindow"));
       setAuthorizationFallbackUrl(null);
       onPhaseChange?.("needs_retry");
     }, 1_000);
@@ -974,7 +975,7 @@ function StandardConnectionSetupFlow({
       if (target.kind === "reauthentication") {
         const destination = oauthPopupRef.current;
         if (!destination || destination.closed || !start.handoff) {
-          throw new Error("Paperclip couldn’t preserve this sign-in while refreshing your account.");
+          throw new Error(T("features.connections.ConnectionSetupFlow.productCouldnTPreserve", { product: "Paperclip" }));
         }
         savePendingCloudHandoff(start.handoff.session, destination.sessionStorage);
         setOAuthPhase("starting");
@@ -1017,7 +1018,7 @@ function StandardConnectionSetupFlow({
           try {
             const verified = await connectionIntentsApi.setupOptions(connectionIntentId);
             if (disposed || !account.isCurrentScope()) return;
-            if (verified.interaction.status !== "accepted") throw new Error("Authorization has not been confirmed yet. Try again.");
+            if (verified.interaction.status !== "accepted") throw new Error(T("features.connections.ConnectionSetupFlow.authorizationHasNotBeen"));
             navigate(`/issues/${verified.interaction.issueId}`);
           } catch (error) {
             if (disposed || !account.isCurrentScope()) return;
@@ -1034,7 +1035,7 @@ function StandardConnectionSetupFlow({
         setOAuthError(
           providerError && providerError !== "access_denied"
             ? oauthFailureMessage(readConnectionIntentOAuthFailureCode(event.data), providerError)
-            : "Authorization was cancelled. You can try again.",
+            : T("features.connections.ConnectionSetupFlow.authorizationWasCancelledYou"),
         );
         onPhaseChange?.("needs_retry");
         return;
@@ -1068,7 +1069,7 @@ function StandardConnectionSetupFlow({
         setDialogOAuthConnectionId(null);
         setAuthorizationFallbackUrl(null);
         setOAuthPhase("error");
-        setOAuthError("The sign-in window closed. Try again to finish connecting.");
+        setOAuthError(T("features.connections.ConnectionSetupFlow.theSignInWindow2"));
         return;
       }
       const outcome = readOAuthWindowOutcome(popup, dialogOAuthConnectionId);
@@ -1081,7 +1082,7 @@ function StandardConnectionSetupFlow({
         setOAuthError(
           outcome === "denied" || outcome === "failed"
             ? oauthCallbackErrorMessage(outcome, failure?.code ?? null, failure?.providerError ?? null)
-            : "Authorization did not complete. Finish setup in the sign-in window or try again.",
+            : T("features.connections.ConnectionSetupFlow.authorizationDidNotComplete"),
         );
         return;
       }
@@ -1098,7 +1099,7 @@ function StandardConnectionSetupFlow({
         if (!cancelled) {
           setDialogOAuthConnectionId(null);
           setOAuthPhase("error");
-          setOAuthError("Could not confirm the connection. Try again.");
+          setOAuthError(T("features.connections.ConnectionSetupFlow.couldNotConfirmThe"));
         }
       } finally { checking = false; }
     }, 1000);
@@ -1189,7 +1190,7 @@ function StandardConnectionSetupFlow({
     if (host !== "page") return;
     setBreadcrumbs([
       { label: "Plugins", href: "/apps" },
-      { label: vercelConnectMode ? "Vercel Connect" : byoOnly ? "Connect your own tool" : "Connect an app" },
+      { label: vercelConnectMode ? T("features.connections.ConnectionSetupFlow.vercelConnect") : byoOnly ? T("features.connections.ConnectionSetupFlow.connectYourOwnTool") : T("features.connections.ConnectionSetupFlow.connectAnApp") },
     ]);
     return () => setBreadcrumbs([]);
   }, [byoOnly, host, setBreadcrumbs, vercelConnectMode]);
@@ -1296,7 +1297,7 @@ function StandardConnectionSetupFlow({
       popup.location.assign(target.url);
       popup.focus();
     } else {
-      setConnectorEnrollmentError("Open authorization in a new tab to continue.");
+      setConnectorEnrollmentError(T("features.connections.ConnectionSetupFlow.openAuthorizationInA"));
     }
   }, [host, closeEnrollmentPopup]);
   useEffect(() => {
@@ -1322,7 +1323,7 @@ function StandardConnectionSetupFlow({
     onSuccess: (status) => {
       if (!status.verificationUrl) {
         closeEnrollmentPopup();
-        setConnectorEnrollmentError("Paperclip Cloud did not return an enrollment link. Try again.");
+        setConnectorEnrollmentError(T("features.connections.ConnectionSetupFlow.productCloudDidNot", { product: "Paperclip" }));
         return;
       }
       openConnectorEnrollment(status.verificationUrl);
@@ -1513,7 +1514,7 @@ function StandardConnectionSetupFlow({
       // Leave the durable selection untouched instead of saving form defaults.
       if (connectionIntentId && !aiConnection && !resumeConnectionId && !reconnectConnection && !resumableOAuthConnection) {
         if (requiredAgentId && installChoice !== "all" && !installAgentIds.has(requiredAgentId)) {
-          throw new Error("Include the requesting agent or choose all agents to continue this task.");
+          throw new Error(T("features.connections.ConnectionSetupFlow.includeTheRequestingAgent"));
         }
         await connectionIntentsApi.setPhase(connectionIntentId, "authorizing", {
           connectionId: connection.id,
@@ -1621,7 +1622,7 @@ function StandardConnectionSetupFlow({
     mutationFn: async (entryOverride?: AppDefinition) => {
       if (requiredAgentId && !resumeConnectionId && !reconnectConnectionId
         && installChoice !== "all" && !installAgentIds.has(requiredAgentId)) {
-        throw new Error("Include the requesting agent or choose all agents to continue this task.");
+        throw new Error(T("features.connections.ConnectionSetupFlow.includeTheRequestingAgent"));
       }
       const connectEntry = entryOverride ?? entry;
       let result: ConnectToolAppResult;
@@ -1688,7 +1689,7 @@ function StandardConnectionSetupFlow({
           oauthClientSecret: linkOAuthClientSecret,
         });
         const connectionName = connectionNameForGrantKind(
-          genericPayload.name ?? defaultGenericMcpName(linkUrl) ?? "Custom app",
+          genericPayload.name ?? defaultGenericMcpName(linkUrl) ?? T("features.connections.ConnectionSetupFlow.customApp"),
           effectiveGrantKind,
         );
         const genericResumeId = genericDraftResume.resolve({
@@ -1803,7 +1804,7 @@ function StandardConnectionSetupFlow({
         return;
       }
       pushToast({
-        title: "Couldn’t connect",
+        title: T("features.connections.ConnectionSetupFlow.couldnTConnect"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -1979,7 +1980,7 @@ function StandardConnectionSetupFlow({
     if (automaticOAuth && directOAuthRetryingRef.current) return;
     if (automaticOAuth && (applicationsView.kind === "error" || connectionsView.kind === "error")) {
       setOAuthPhase("error");
-      setOAuthError("Paperclip couldn’t check for an existing connection. Try again.");
+      setOAuthError(T("features.connections.ConnectionSetupFlow.productCouldnTCheck", { product: "Paperclip" }));
       setStep("key");
       return;
     }
@@ -2117,7 +2118,7 @@ function StandardConnectionSetupFlow({
         (catalogEntryId) => enabledIds.includes(catalogEntryId),
       );
       if (requiredAgentId && installChoice !== "all" && !installAgentIds.has(requiredAgentId)) {
-        throw new Error("Include the requesting agent or choose all agents to continue this task.");
+        throw new Error(T("features.connections.ConnectionSetupFlow.includeTheRequestingAgent"));
       }
       // The Access step asks one question about agent reach, so profile access
       // and installs are committed to the same target set instead of drifting
@@ -2150,7 +2151,7 @@ function StandardConnectionSetupFlow({
       // rather than stranding them on a half-made connection.
       setAppStep("key");
       pushToast({
-        title: "Couldn’t finish setup",
+        title: T("features.connections.ConnectionSetupFlow.couldnTFinishSetup"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -2158,7 +2159,7 @@ function StandardConnectionSetupFlow({
   });
 
   if (!selectedCompanyId) {
-    return <div className="p-6 text-sm text-muted-foreground">Select an organization to connect apps.</div>;
+    return <div className="p-6 text-sm text-muted-foreground">{T("features.connections.ConnectionSetupFlow.selectAnOrganizationTo")}</div>;
   }
 
   if (
@@ -2167,9 +2168,9 @@ function StandardConnectionSetupFlow({
   ) {
     return (
       <div className="mx-auto max-w-xl rounded-xl border border-border bg-card p-6">
-        <h2 className="text-lg font-semibold text-foreground">Couldn’t load connection setup</h2>
+        <h2 className="text-lg font-semibold text-foreground">{T("features.connections.ConnectionSetupFlow.couldnTLoadConnection")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Paperclip couldn’t check the retained connection. The retained connection was not changed.
+          {T("features.connections.ConnectionSetupFlow.productCouldnTCheck", { product: "Paperclip" })}
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
           <Button
@@ -2185,10 +2186,10 @@ function StandardConnectionSetupFlow({
               }
             }}
           >
-            Try again
+            {T("features.connections.ConnectionSetupFlow.tryAgain")}
           </Button>
           <Button type="button" variant="outline" onClick={() => navigate("/apps")}>
-            Back to apps
+            {T("features.connections.ConnectionSetupFlow.backToApps")}
           </Button>
         </div>
       </div>
@@ -2202,7 +2203,7 @@ function StandardConnectionSetupFlow({
     && [connectionsView, applicationsView, galleryView].some((view) => view.kind === "reconnecting")
   ) {
     return (
-      <div className="mx-auto max-w-xl space-y-4" aria-label={resumeConnectionId ? "Loading saved connection setup" : "Loading retained connection setup"}>
+      <div className="mx-auto max-w-xl space-y-4" aria-label={resumeConnectionId ? T("features.connections.ConnectionSetupFlow.loadingSavedConnectionSetup") : T("features.connections.ConnectionSetupFlow.loadingRetainedConnectionSetup")}>
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-40 w-full rounded-xl" />
       </div>
@@ -2212,12 +2213,12 @@ function StandardConnectionSetupFlow({
   if (resumeConnectionId && connectionsQuery.isFetchedAfterMount && !resumeConnection) {
     return (
       <div className="mx-auto max-w-xl rounded-xl border border-border bg-card p-6">
-        <h2 className="text-lg font-semibold text-foreground">This setup can’t be resumed</h2>
+        <h2 className="text-lg font-semibold text-foreground">{T("features.connections.ConnectionSetupFlow.thisSetupCanT")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          The saved connection no longer exists or is not available to this organization.
+          {T("features.connections.ConnectionSetupFlow.theSavedConnectionNo")}
         </p>
         <Button type="button" variant="outline" className="mt-5" onClick={() => navigate("/apps")}>
-          Back to apps
+          {T("features.connections.ConnectionSetupFlow.backToApps")}
         </Button>
       </div>
     );
@@ -2232,12 +2233,12 @@ function StandardConnectionSetupFlow({
   ) {
     return (
       <div className="mx-auto max-w-xl rounded-xl border border-border bg-card p-6">
-        <h2 className="text-lg font-semibold text-foreground">This setup can’t be resumed</h2>
+        <h2 className="text-lg font-semibold text-foreground">{T("features.connections.ConnectionSetupFlow.thisSetupCanT")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          This saved draft does not match the requested provider. The connection was not changed.
+          {T("features.connections.ConnectionSetupFlow.thisSavedDraftDoes")}
         </p>
         <Button type="button" variant="outline" className="mt-5" onClick={() => navigate("/apps")}>
-          Back to apps
+          {T("features.connections.ConnectionSetupFlow.backToApps")}
         </Button>
       </div>
     );
@@ -2251,14 +2252,14 @@ function StandardConnectionSetupFlow({
   ) {
     return (
       <div className="mx-auto max-w-xl rounded-xl border border-border bg-card p-6">
-        <h2 className="text-lg font-semibold text-foreground">This connection can’t be reconnected</h2>
+        <h2 className="text-lg font-semibold text-foreground">{T("features.connections.ConnectionSetupFlow.thisConnectionCanT")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           {!reconnectConnection
-            ? "The retained connection no longer exists or is not available to this organization."
-            : "This reconnect link does not match the retained connection's provider."}
+            ? T("features.connections.ConnectionSetupFlow.theRetainedConnectionNo")
+            : T("features.connections.ConnectionSetupFlow.thisReconnectLinkDoes")}
         </p>
         <Button type="button" variant="outline" className="mt-5" onClick={() => navigate("/apps")}>
-          Back to apps
+          {T("features.connections.ConnectionSetupFlow.backToApps")}
         </Button>
       </div>
     );
@@ -2267,16 +2268,16 @@ function StandardConnectionSetupFlow({
   if ((resumeConnectionId || reconnectConnectionId) && galleryView.kind === "error") {
     return (
       <div className="mx-auto max-w-xl rounded-xl border border-border bg-card p-6">
-        <h2 className="text-lg font-semibold text-foreground">Couldn’t load connection setup</h2>
+        <h2 className="text-lg font-semibold text-foreground">{T("features.connections.ConnectionSetupFlow.couldnTLoadConnection")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Paperclip couldn’t load the provider details needed to restore this connection. The retained connection was not changed.
+          {T("features.connections.ConnectionSetupFlow.productCouldnTLoad", { product: "Paperclip" })}
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
           <Button type="button" onClick={galleryView.retry} disabled={galleryView.isFetching}>
-            Try again
+            {T("features.connections.ConnectionSetupFlow.tryAgain")}
           </Button>
           <Button type="button" variant="outline" onClick={() => navigate("/apps")}>
-            Back to apps
+            {T("features.connections.ConnectionSetupFlow.backToApps")}
           </Button>
         </div>
       </div>
@@ -2286,12 +2287,12 @@ function StandardConnectionSetupFlow({
   if (reconnectConnectionId && unavailableReconnectId === reconnectConnectionId) {
     return (
       <div className="mx-auto max-w-xl rounded-xl border border-border bg-card p-6">
-        <h2 className="text-lg font-semibold text-foreground">This connection can’t be reconnected</h2>
+        <h2 className="text-lg font-semibold text-foreground">{T("features.connections.ConnectionSetupFlow.thisConnectionCanT")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Paperclip no longer has a supported setup method for this retained connection. The retained connection was not changed.
+          {T("features.connections.ConnectionSetupFlow.productNoLongerHas", { product: "Paperclip" })}
         </p>
         <Button type="button" variant="outline" className="mt-5" onClick={() => navigate("/apps")}>
-          Back to apps
+          {T("features.connections.ConnectionSetupFlow.backToApps")}
         </Button>
       </div>
     );
@@ -2304,7 +2305,7 @@ function StandardConnectionSetupFlow({
     || hydratedResumeConnectionId !== resumeConnection?.id
   )) {
     return (
-      <div className="mx-auto max-w-xl space-y-4" aria-label="Loading saved connection setup">
+      <div className="mx-auto max-w-xl space-y-4" aria-label={T("features.connections.ConnectionSetupFlow.loadingSavedConnectionSetup")}>
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-40 w-full rounded-xl" />
       </div>
@@ -2318,7 +2319,7 @@ function StandardConnectionSetupFlow({
     || Boolean(requestedAppKey && !entry)
   )) {
     return (
-      <div className="mx-auto max-w-xl space-y-4" aria-label="Loading retained connection setup">
+      <div className="mx-auto max-w-xl space-y-4" aria-label={T("features.connections.ConnectionSetupFlow.loadingRetainedConnectionSetup")}>
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-40 w-full rounded-xl" />
       </div>
@@ -2330,16 +2331,16 @@ function StandardConnectionSetupFlow({
       <div className="max-w-5xl" data-testid="connection-existing-choice">
         <div className="mb-6">
           <h1 className="text-2xl font-bold tracking-tight">
-            Use an existing {requestedAppKey ? "connection" : "app connection"}
+            {T("features.connections.ConnectionSetupFlow.useAnExisting")} {requestedAppKey ? "connection" : T("features.connections.ConnectionSetupFlow.appConnection")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Reuse a connection without changing who already has access, or connect a new one.
+            {T("features.connections.ConnectionSetupFlow.reuseAConnectionWithout")}
           </p>
         </div>
         <ConnectionChoiceList
           choices={existingConnections.map((connection) => ({
             id: connection.id, name: connection.name,
-            description: connection.status === "active" && connection.enabled ? "Ready to use" : "Setup needs attention",
+            description: connection.status === "active" && connection.enabled ? T("features.connections.ConnectionSetupFlow.readyToUse") : T("features.connections.ConnectionSetupFlow.setupNeedsAttention"),
           }))}
           pendingId={existingConnectionPendingId}
           onSelect={async (id) => {
@@ -2357,9 +2358,9 @@ function StandardConnectionSetupFlow({
         ) : null}
         <div className="mt-5 flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={() => setShowConnectionChoice(false)}>
-            {configuredConnection ? "Review connection setup" : "Connect new"}
+            {configuredConnection ? T("features.connections.ConnectionSetupFlow.reviewConnectionSetup") : T("features.connections.ConnectionSetupFlow.connectNew")}
           </Button>
-          {onCancel ? <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button> : null}
+          {onCancel ? <Button type="button" variant="ghost" onClick={onCancel}>{T("features.connections.ConnectionSetupFlow.cancel")}</Button> : null}
         </div>
       </div>
     );
@@ -2409,14 +2410,14 @@ function StandardConnectionSetupFlow({
       notice={[
         galleryQuery.data?.capabilities?.canCreateOrganizationGrant === false
           ? galleryQuery.data.capabilities.organizationGrantReason
-            ?? "Only a connection manager can share this credential with the organization."
+            ?? T("features.connections.ConnectionSetupFlow.onlyAConnectionManager")
           : null,
         galleryQuery.data?.capabilities?.canSetCompanyInstall === false
           ? galleryQuery.data.capabilities.companyInstallReason
-            ?? "Only someone who can configure this connection can give every agent access."
+            ?? T("features.connections.ConnectionSetupFlow.onlySomeoneWhoCan")
           : null,
-        requestedAgentId ? "This task grants access only to the agent that asked for it." : null,
-        requiredAgentId ? "Include the requesting agent when choosing specific agents." : null,
+        requestedAgentId ? T("features.connections.ConnectionSetupFlow.thisTaskGrantsAccess") : null,
+        requiredAgentId ? T("features.connections.ConnectionSetupFlow.includeTheRequestingAgent2") : null,
       ].filter((reason): reason is string => Boolean(reason))}
       authKind={accessStepAuthKind}
       grantKinds={fixedGrantKind ? [fixedGrantKind] : accessStepMethod?.grantKinds}
@@ -2583,7 +2584,7 @@ function StandardConnectionSetupFlow({
       oauthPopupRef.current?.close();
       oauthPopupRef.current = null;
       setOAuthPhase("error");
-      setOAuthError("Paperclip couldn’t check for an existing connection. Try again.");
+      setOAuthError(T("features.connections.ConnectionSetupFlow.productCouldnTCheck", { product: "Paperclip" }));
     } finally {
       if (pendingOAuthLookupRef.current === lookup) {
         if (!isCurrentLookup()) {
@@ -2739,18 +2740,18 @@ function StandardConnectionSetupFlow({
   /></> : undefined) : undefined);
   // One screen per connector (PAP-659): a selected app has a single step, so
   // its stepper collapses to nothing rather than showing one lonely dot.
-  const stepLabels = reconnectConnection?.connectionPurpose === "ai" ? ["Reconnect account"] : credentialStep !== undefined
-    ? ["Connect account"]
+  const stepLabels = reconnectConnection?.connectionPurpose === "ai" ? [T("features.connections.ConnectionSetupFlow.reconnectAccount")] : credentialStep !== undefined
+    ? [T("features.connections.ConnectionSetupFlow.connectAccount")]
     : zapierSource
     ? ZAPIER_STEP_LABELS
     : entry && setupCredentialSourceMethods.length > 1
-      ? ["Choose connection"]
+      ? [T("features.connections.ConnectionSetupFlow.chooseConnection")]
     : entry && setupCredentialSourceMethods[0]?.auth === "oauth"
-      ? ["Sign in"]
+      ? [T("features.connections.ConnectionSetupFlow.signIn")]
     : isGoogleSheetsRobotMethod(entry, connectionMethodKey)
-      ? ["Share sheet"]
+      ? [T("features.connections.ConnectionSetupFlow.shareSheet")]
       : entry
-        ? ["Add your key"]
+        ? [T("features.connections.ConnectionSetupFlow.addYourKey")]
       : STEP_LABELS;
   const stepIndex = reconnectConnection?.connectionPurpose === "ai" ? 0 : (zapierSource || entry) && step !== "gallery" && step !== "success"
     ? SELECTED_APP_STEP_INDEX[step]
@@ -2766,11 +2767,11 @@ function StandardConnectionSetupFlow({
             subtitle={
               step === "gallery"
                 ? vercelConnectMode
-                  ? "Choose a reviewed app to connect through Vercel."
-                  : "Pick the app you want your agents to use."
+                  ? T("features.connections.ConnectionSetupFlow.chooseAReviewedApp")
+                  : T("features.connections.ConnectionSetupFlow.pickTheAppYou")
                 : stepLabels.length <= 1
                   ? undefined
-                  : `Step ${stepIndex + 1} of ${stepLabels.length}`
+                  : T("features.connections.ConnectionSetupFlow.stepValueOfSteplabelscount", { value: stepIndex + 1, stepLabelsCount: stepLabels.length })
             }
             step={step}
             activeIndex={stepIndex}
@@ -2822,21 +2823,21 @@ function StandardConnectionSetupFlow({
 
       {managedConnectorUnavailable && entry ? (
         <div className="mx-auto max-w-xl rounded-xl border border-border bg-card p-6">
-          <h2 className="text-lg font-semibold text-foreground">{entry.name} sign-in is unavailable</h2>
+          <h2 className="text-lg font-semibold text-foreground">{T("features.connections.ConnectionSetupFlow.nameSignInIs", { name: entry.name })}</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             {cloudConnectorUnreachable
-              ? `Paperclip couldn’t reach Paperclip Cloud to start ${entry.name} sign-in. Try again in a moment.`
+              ? T("features.connections.ConnectionSetupFlow.productCouldnTReach", { name: entry.name, product: "Paperclip" })
               : cloudConnectorMisconfigured
-              ? `${entry.name} sign-in through Paperclip Cloud isn’t set up on this instance. Ask your instance administrator to finish the Paperclip Cloud settings.`
-              : `This instance is connected to Paperclip, but ${entry.name} sign-in is not currently available. Try again shortly or contact your instance administrator.`}
+              ? T("features.connections.ConnectionSetupFlow.nameSignInThrough", { name: entry.name, product: "Paperclip" })
+              : T("features.connections.ConnectionSetupFlow.thisInstanceIsConnected", { name: entry.name, product: "Paperclip" })}
           </p>
           {customOAuthMethod ? (
             <Button type="button" variant="link" className="mt-4 h-auto p-0 text-xs" onClick={() => setConnectionMethodKey(customOAuthMethod.key)}>
-              Use your own {entry.name} OAuth app
+              {T("features.connections.ConnectionSetupFlow.useYourOwnName", { name: entry.name })}
             </Button>
           ) : null}
           <div className="mt-6 flex items-center justify-between gap-3">
-            <Button type="button" variant="ghost" onClick={backToGallery}>Back</Button>
+            <Button type="button" variant="ghost" onClick={backToGallery}>{T("features.connections.ConnectionSetupFlow.back")}</Button>
             <Button
               type="button"
               disabled={galleryQuery.isFetching || connectorEnrollmentQuery.isFetching}
@@ -2846,7 +2847,7 @@ function StandardConnectionSetupFlow({
               }}
             >
               {galleryQuery.isFetching || connectorEnrollmentQuery.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Try again
+              {T("features.connections.ConnectionSetupFlow.tryAgain")}
             </Button>
           </div>
         </div>
@@ -2859,38 +2860,38 @@ function StandardConnectionSetupFlow({
               </div>
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold text-foreground">
-                  Connect with Paperclip
+                  {T("features.connections.ConnectionSetupFlow.connectWithProduct", { product: "Paperclip" })}
                 </h2>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  You must connect this instance to Paperclip to connect to {entry.name} (you only need to do this once).
+                  {T("features.connections.ConnectionSetupFlow.youMustConnectThis", { name: entry.name, product: "Paperclip" })}
                 </p>
               </div>
             </div>
 
             {customOAuthMethod ? (
               <Button type="button" variant="link" className="mt-4 h-auto p-0 text-xs" onClick={() => setConnectionMethodKey(customOAuthMethod.key)}>
-                Use your own {entry.name} OAuth app
+                {T("features.connections.ConnectionSetupFlow.useYourOwnName", { name: entry.name })}
               </Button>
             ) : null}
 
             {connectorEnrollmentView.kind === "error" || connectorEnrollmentError ? (
               <InlineBanner tone="danger" className="mt-4">
-                {connectorEnrollmentError ?? "Paperclip couldn’t check Cloud registration. Try again."}
+                {connectorEnrollmentError ?? T("features.connections.ConnectionSetupFlow.productCouldnTCheck2", { product: "Paperclip" })}
               </InlineBanner>
             ) : null}
 
             {enrollmentAuthorizationUrl ? (
               <p className="mt-4 text-sm text-muted-foreground">
-                Finish authorization in the opened window.{' '}
+                {T("features.connections.ConnectionSetupFlow.finishAuthorizationInThe")}{' '}
                 <a className="underline" href={enrollmentAuthorizationUrl} target="_blank" rel="noopener noreferrer">
-                  Open authorization in a new tab
+                  {T("features.connections.ConnectionSetupFlow.openAuthorizationInA")}
                 </a>
               </p>
             ) : null}
             {connectionDefaults}
             <div className="mt-6 flex items-center justify-between gap-3">
               <Button type="button" variant="ghost" onClick={backToGallery}>
-                Back
+                {T("features.connections.ConnectionSetupFlow.back")}
               </Button>
               <Button
                 type="button"
@@ -2906,8 +2907,8 @@ function StandardConnectionSetupFlow({
               >
                 {startConnectorEnrollment.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 {connectorEnrollmentQuery.data?.status === "pending"
-                  ? "Continue"
-                  : "Connect with Paperclip"}
+                  ? T("features.connections.ConnectionSetupFlow.continue")
+                  : T("features.connections.ConnectionSetupFlow.connectWithProduct", { product: "Paperclip" })}
               </Button>
             </div>
           </div>
@@ -2976,11 +2977,11 @@ function StandardConnectionSetupFlow({
             if (isGoogleSheetsRobotMethod(entry, connectionMethodKey)) {
               const parsed = parseGoogleSheetIds(googleSheetsLinks);
               if (parsed.invalidCount > 0) {
-                setGoogleSheetsError("That doesn't look like a Google Sheets link.");
+                setGoogleSheetsError(T("features.connections.ConnectionSetupFlow.thatDoesnTLook"));
                 return;
               }
               if (parsed.ids.length === 0) {
-                setGoogleSheetsError("Paste at least one Google Sheets link.");
+                setGoogleSheetsError(T("features.connections.ConnectionSetupFlow.pasteAtLeastOne"));
                 return;
               }
             }
@@ -3021,7 +3022,7 @@ function StandardConnectionSetupFlow({
           The Access step used to carry that wait; without it the connect screen
           has to show the wait itself rather than render nothing. */}
       {step === "key" && !entry && !linkUrl && !zapierSource && requestedAppKey && (
-        <div className="mx-auto max-w-xl" aria-busy="true" aria-label={`Loading ${requestedAppKey} setup`}>
+        <div className="mx-auto max-w-xl" aria-busy="true" aria-label={T("features.connections.ConnectionSetupFlow.loadingRequestedappkeySetup", { requestedAppKey })}>
           <Skeleton className="h-6 w-2/3 rounded-md" />
           <Skeleton className="mt-3 h-4 w-full rounded-md" />
           <Skeleton className="mt-8 h-11 w-40 rounded-md" />
@@ -3174,33 +3175,33 @@ export function OAuthConnectStateScreen({
   const status = phase === "entry"
     ? {
         title: resuming
-          ? `Finish connecting ${serverName}`
-          : `Connect ${serverName} to Paperclip`,
+          ? T("features.connections.ConnectionSetupFlow.finishConnectingServername", { serverName })
+          : T("features.connections.ConnectionSetupFlow.connectServernameToProduct", { serverName, product: "Paperclip" }),
         body: resuming
-          ? `Your connection is saved. Continue in ${serverName} to approve access; its identity and agent access will stay the same.`
-          : `Paperclip will open ${serverName} so you can choose a workspace and approve access.`,
+          ? T("features.connections.ConnectionSetupFlow.yourConnectionIsSaved", { serverName })
+          : T("features.connections.ConnectionSetupFlow.productWillOpenServername", { serverName, product: "Paperclip" }),
       }
     : phase === "starting"
       ? {
-          title: "Preparing secure sign-in",
-          body: `Paperclip is creating a secure ${serverName} connection.`,
+          title: T("features.connections.ConnectionSetupFlow.preparingSecureSignIn"),
+          body: T("features.connections.ConnectionSetupFlow.productIsCreatingA", { serverName, product: "Paperclip" }),
         }
       : phase === "redirecting"
         ? {
-            title: `Opening ${serverName}`,
+            title: T("features.connections.ConnectionSetupFlow.openingServername", { serverName }),
             body: authorizationHost
-              ? `Continue at ${authorizationHost} to choose a workspace and approve access. Only approve access if you recognize that address.`
-              : `Continue in ${serverName} to choose a workspace and approve access.`,
+              ? T("features.connections.ConnectionSetupFlow.continueAtAuthorizationhostTo", { authorizationHost })
+              : T("features.connections.ConnectionSetupFlow.continueInServernameTo", { serverName }),
           }
         : {
-            title: `${serverName} couldn’t connect`,
-            body: error ?? "Paperclip couldn’t start secure sign-in. Try again.",
+            title: T("features.connections.ConnectionSetupFlow.servernameCouldnTConnect", { serverName }),
+            body: error ?? T("features.connections.ConnectionSetupFlow.productCouldnTStart", { product: "Paperclip" }),
           };
 
   return (
     <div className="max-w-5xl">
       <StepHeader
-        subtitle={entry ? "Secure sign-in" : "Secure MCP sign-in"}
+        subtitle={entry ? T("features.connections.ConnectionSetupFlow.secureSignIn") : T("features.connections.ConnectionSetupFlow.secureMcpSignIn")}
         step="key"
         activeIndex={steps.activeIndex}
         labels={steps.labels}
@@ -3234,7 +3235,7 @@ export function OAuthConnectStateScreen({
             {recoveryActions.installationUrl ? (
               <Button type="button" variant="outline" asChild>
                 <a href={recoveryActions.installationUrl} target="_blank" rel="noreferrer">
-                  Install Paperclip on GitHub
+                  {T("features.connections.ConnectionSetupFlow.installProductOnGithub", { product: "Paperclip" })}
                   <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
                 </a>
               </Button>
@@ -3242,7 +3243,7 @@ export function OAuthConnectStateScreen({
             {recoveryActions.managementUrl ? (
               <Button type="button" variant="ghost" asChild>
                 <a href={recoveryActions.managementUrl} target="_blank" rel="noreferrer">
-                  Manage repositories on GitHub
+                  {T("features.connections.ConnectionSetupFlow.manageRepositoriesOnGithub")}
                 </a>
               </Button>
             ) : null}
@@ -3253,17 +3254,17 @@ export function OAuthConnectStateScreen({
           {phase === "error" || phase === "entry" ? (
             <Button type="button" onClick={onRetry} disabled={!settingsValid || cancelling}>
               {phase === "entry"
-                ? resuming ? `Finish with ${serverName}` : `Continue to ${serverName}`
-                : "Try again"}
+                ? resuming ? T("features.connections.ConnectionSetupFlow.finishWithServername", { serverName }) : T("features.connections.ConnectionSetupFlow.continueToServername", { serverName })
+                : T("features.connections.ConnectionSetupFlow.tryAgain")}
               {phase === "entry" ? <ArrowUpRight className="h-4 w-4" aria-hidden="true" /> : null}
             </Button>
           ) : (
             <Button type="button" disabled>
-              {phase === "redirecting" ? `Opening ${serverName}…` : "Preparing…"}
+              {phase === "redirecting" ? T("features.connections.ConnectionSetupFlow.openingServername2", { serverName }) : T("features.connections.ConnectionSetupFlow.preparing")}
             </Button>
           )}
-          {authorizationUrl ? <Button variant="outline" asChild><a href={authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={onOpenAuthorization}>Open sign-in in a new tab</a></Button> : null}
-          <Button type="button" variant="ghost" onClick={onBack} disabled={cancelling}>Back</Button>
+          {authorizationUrl ? <Button variant="outline" asChild><a href={authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={onOpenAuthorization}>{T("features.connections.ConnectionSetupFlow.openSignInIn")}</a></Button> : null}
+          <Button type="button" variant="ghost" onClick={onBack} disabled={cancelling}>{T("features.connections.ConnectionSetupFlow.back")}</Button>
         </div>
       </div>
     </div>
@@ -3293,7 +3294,7 @@ function ZapierConnectStep({
   return (
     <div className="mx-auto max-w-xl">
       <div>
-        <label className="text-sm font-medium text-foreground">Zapier MCP URL</label>
+        <label className="text-sm font-medium text-foreground">{T("features.connections.ConnectionSetupFlow.zapierMcpUrl")}</label>
         <Input
           type="password"
           autoComplete="off"
@@ -3308,7 +3309,7 @@ function ZapierConnectStep({
           autoFocus
         />
         {link.trim() && !isZapierLink && (
-          <p className="mt-2 text-xs text-destructive">Paste a valid Zapier URL to continue.</p>
+          <p className="mt-2 text-xs text-destructive">{T("features.connections.ConnectionSetupFlow.pasteAValidZapier")}</p>
         )}
       </div>
 
@@ -3316,11 +3317,11 @@ function ZapierConnectStep({
 
       <div className="mt-6 flex items-center justify-between">
         <Button variant="ghost" onClick={onBack} disabled={submitting}>
-          Back
+          {T("features.connections.ConnectionSetupFlow.back")}
         </Button>
         <Button onClick={onConnect} disabled={submitting || !isZapierLink}>
           {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {submitting ? "Checking…" : "Check link"}
+          {submitting ? T("features.connections.ConnectionSetupFlow.checking") : T("features.connections.ConnectionSetupFlow.checkLink")}
         </Button>
       </div>
     </div>
@@ -3388,7 +3389,7 @@ function GalleryStep({
   const continueWithLink = () => {
     const next = normalizeAppLink(linkInput);
     if (!next) {
-      setLinkError("Paste a full http or https link.");
+      setLinkError(T("features.connections.ConnectionSetupFlow.pasteAFullHttp"));
       return;
     }
     setLinkError(null);
@@ -3411,15 +3412,15 @@ function GalleryStep({
         <div className="rounded-xl border border-border bg-card p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <h2 className="text-lg font-bold tracking-tight">Connect through Vercel</h2>
+              <h2 className="text-lg font-bold tracking-tight">{T("features.connections.ConnectionSetupFlow.connectThroughVercel")}</h2>
               <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                Create and manage the provider connector in Vercel. Paperclip stores its reference and applies agent access, policy, approval, and audit controls here.
+                {T("features.connections.ConnectionSetupFlow.createAndManageThe", { product: "Paperclip" })}
               </p>
             </div>
             {vercelConnectAvailability ? (
               <Button asChild variant="outline" size="sm" className="shrink-0">
                 <a href={vercelConnectAvailability.manageUrl} target="_blank" rel="noreferrer">
-                  Open Vercel Connect
+                  {T("features.connections.ConnectionSetupFlow.openVercelConnect")}
                   <ArrowUpRight className="ml-2 h-3.5 w-3.5" />
                 </a>
               </Button>
@@ -3427,7 +3428,7 @@ function GalleryStep({
           </div>
           {vercelConnectAvailability?.available === false ? (
             <InlineBanner tone="danger" compact className="mt-4">
-              {vercelConnectAvailability.reason ?? "Vercel Connect is unavailable on this instance."}
+              {vercelConnectAvailability.reason ?? T("features.connections.ConnectionSetupFlow.vercelConnectIsUnavailable")}
             </InlineBanner>
           ) : null}
         </div>
@@ -3440,7 +3441,7 @@ function GalleryStep({
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search apps…"
+              placeholder={T("features.connections.ConnectionSetupFlow.searchApps")}
               className="h-11 pl-9"
             />
           </div>
@@ -3478,12 +3479,12 @@ function GalleryStep({
                   <div className="mt-3 text-xs font-semibold text-foreground">
                     {unavailable ? (
                       <span className="text-muted-foreground">
-                        {app.availability?.reason ?? vercelConnectAvailability?.reason ?? "Unavailable on this instance."}
+                        {app.availability?.reason ?? vercelConnectAvailability?.reason ?? T("features.connections.ConnectionSetupFlow.unavailableOnThisInstance")}
                       </span>
                     ) : oauthBlocked ? (
-                      <span className="text-muted-foreground">Unavailable</span>
+                      <span className="text-muted-foreground">{T("features.connections.ConnectionSetupFlow.unavailable")}</span>
                     ) : (
-                      <span>Connect →</span>
+                      <span>{T("features.connections.ConnectionSetupFlow.connect")}</span>
                     )}
                   </div>
                 </button>
@@ -3492,7 +3493,7 @@ function GalleryStep({
           </div>
 
           {filtered.length === 0 && (
-            <div className="py-10 text-center text-sm text-muted-foreground">No apps match “{search}”.</div>
+            <div className="py-10 text-center text-sm text-muted-foreground">{T("features.connections.ConnectionSetupFlow.noAppsMatch")}{search}”.</div>
           )}
         </>
       )}
@@ -3507,18 +3508,18 @@ function GalleryStep({
         <div>
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Link2 className="h-4 w-4 text-muted-foreground" />
-            {zapierSource ? "Connect Zapier" : byo ? "Connect your own MCP server" : "Connect with a link"}
+            {zapierSource ? T("features.connections.ConnectionSetupFlow.connectZapier") : byo ? T("features.connections.ConnectionSetupFlow.connectYourOwnMcp") : T("features.connections.ConnectionSetupFlow.connectWithALink")}
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
             {zapierSource
-              ? "Paste the complete MCP URL Zapier gives you, including its token."
+              ? T("features.connections.ConnectionSetupFlow.pasteTheCompleteMcp")
               : byo
-              ? "Paste your MCP server’s URL and every discovered tool will be available immediately."
-              : "Paste a setup link from an app that is not listed here."}
+              ? T("features.connections.ConnectionSetupFlow.pasteYourMcpServer")
+              : T("features.connections.ConnectionSetupFlow.pasteASetupLink")}
           </p>
           {!zapierSource && (
             <p className="mt-1 text-xs text-muted-foreground">
-              Any remote tool URL works here — including a local MCP server like{" "}
+              {T("features.connections.ConnectionSetupFlow.anyRemoteToolUrl")}{" "}
               <code className="rounded bg-muted px-1 py-0.5 text-xs">http://127.0.0.1:8848/mcp</code>.
             </p>
           )}
@@ -3526,7 +3527,7 @@ function GalleryStep({
             <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2">
               <div className="flex min-w-0 items-center gap-2 text-sm">
                 <AppLogo name={matchedEntry.name} logoUrl={matchedEntry.branding.logoUrl} darkLogoUrl={matchedEntry.branding.darkLogoUrl} size={24} />
-                <span className="truncate">This looks like {matchedEntry.name}.</span>
+                <span className="truncate">{T("features.connections.ConnectionSetupFlow.thisLooksLikeName", { name: matchedEntry.name })}</span>
               </div>
               <Button
                 type="button"
@@ -3543,10 +3544,10 @@ function GalleryStep({
                 }}
               >
                 {matchedEntry.availability?.available === false
-                  ? "Not available"
+                  ? T("features.connections.ConnectionSetupFlow.notAvailable")
                   : matchedEntry.slug === "zapier"
-                    ? "Continue"
-                    : `Use ${matchedEntry.name}`}
+                    ? T("features.connections.ConnectionSetupFlow.continue")
+                    : T("features.connections.ConnectionSetupFlow.useName", { name: matchedEntry.name })}
               </Button>
             </div>
           )}
@@ -3558,7 +3559,7 @@ function GalleryStep({
               type={zapierSource || matchedEntry?.slug === "zapier" ? "password" : "url"}
               autoComplete="off"
               spellCheck={false}
-              aria-label="MCP server URL"
+              aria-label={T("features.connections.ConnectionSetupFlow.mcpServerUrl")}
               value={linkInput}
               onChange={(e) => {
                 linkInputEdited.current = true;
@@ -3572,7 +3573,7 @@ function GalleryStep({
               className="h-10"
             />
             <Button type="button" variant="outline" onClick={continueWithLink}>
-              Continue
+              {T("features.connections.ConnectionSetupFlow.continue")}
             </Button>
           </div>
           {linkError && <div className="text-xs text-destructive">{linkError}</div>}
@@ -3769,9 +3770,9 @@ function KeyStep({
   const hasAlternateMethods = capabilityGroups.length > 1 || capabilityMethods.length > 1;
   const capabilitySelection = capabilityGroups.length > 1 ? (
     <div>
-      <label className="text-sm font-medium text-foreground">What should Paperclip be able to do?</label>
+      <label className="text-sm font-medium text-foreground">{T("features.connections.ConnectionSetupFlow.whatShouldProductBe", { product: "Paperclip" })}</label>
       <RadioCardGroup
-        ariaLabel={`Access level for ${entry.name}`}
+        ariaLabel={T("features.connections.ConnectionSetupFlow.accessLevelForName", { name: entry.name })}
         className="mt-2"
         value={capabilityKey}
         onValueChange={(nextKey) => {
@@ -3786,7 +3787,7 @@ function KeyStep({
           description: group.description,
         }))}
       />
-      {!capabilityKey && <p className="mt-2 text-xs text-muted-foreground">Choose an access level to continue.</p>}
+      {!capabilityKey && <p className="mt-2 text-xs text-muted-foreground">{T("features.connections.ConnectionSetupFlow.chooseAnAccessLevel")}</p>}
     </div>
   ) : null;
   const managedOAuthMethod = capabilityMethods.find((candidate) =>
@@ -3808,16 +3809,16 @@ function KeyStep({
       disabled={submitting}
       onClick={() => onMethodChange(usingCustomOAuth ? managedOAuthMethod : customerOAuthMethod)}
     >
-      {usingCustomOAuth ? "Use Paperclip instead" : `Use your own ${isGoogleWorkspaceConnectorProfileId(managedOAuthMethod.connectorProfile ?? "") ? "Google" : entry.name} OAuth app`}
+      {usingCustomOAuth ? T("features.connections.ConnectionSetupFlow.useProductInstead", { product: "Paperclip" }) : T("features.connections.ConnectionSetupFlow.useYourOwnValue", { value: isGoogleWorkspaceConnectorProfileId(managedOAuthMethod.connectorProfile ?? "") ? "Google" : entry.name })}
     </Button>
   ) : capabilityMethods.length > 1 ? (
     // PAP-659 C1: the ranked default is already selected. This stays as the
     // way to pick something else, one disclosure away, rather than a question
     // the screen opens with.
     <div>
-      <label className="text-sm font-medium text-foreground">How do you want to connect?</label>
+      <label className="text-sm font-medium text-foreground">{T("features.connections.ConnectionSetupFlow.howDoYouWant")}</label>
       <RadioCardGroup
-        ariaLabel={`How to connect ${entry.name}`}
+        ariaLabel={T("features.connections.ConnectionSetupFlow.howToConnectName", { name: entry.name })}
         className="mt-2"
         value={methodKey}
         onValueChange={(nextKey) => {
@@ -3826,10 +3827,10 @@ function KeyStep({
         }}
         options={capabilityMethods.map((candidate) => ({
           value: candidate.key,
-          title: candidate.label ?? (candidate.auth === "oauth" ? `Sign in with ${entry.name}` : "Use an API key"),
+          title: candidate.label ?? (candidate.auth === "oauth" ? T("features.connections.ConnectionSetupFlow.signInWithName", { name: entry.name }) : T("features.connections.ConnectionSetupFlow.useAnApiKey")),
         }))}
       />
-      {!method && <p className="mt-2 text-xs text-muted-foreground">Choose a connection method to continue.</p>}
+      {!method && <p className="mt-2 text-xs text-muted-foreground">{T("features.connections.ConnectionSetupFlow.chooseAConnectionMethod")}</p>}
     </div>
   ) : null;
   const hasAdvancedSettings = advancedConfigFields.length > 0
@@ -3876,7 +3877,7 @@ function KeyStep({
 
           {robotEmail ? (
             <div>
-              <label className="text-sm font-medium text-foreground">Share each sheet with this email</label>
+              <label className="text-sm font-medium text-foreground">{T("features.connections.ConnectionSetupFlow.shareEachSheetWith")}</label>
               <div className="mt-2 flex min-w-0 flex-col gap-2 sm:flex-row">
                 <div
                   title={robotEmail}
@@ -3884,20 +3885,20 @@ function KeyStep({
                 >
                   {robotEmail}
                 </div>
-                <CopyValueButton value={robotEmail} ariaLabel="Copy sharing email" />
+                <CopyValueButton value={robotEmail} ariaLabel={T("features.connections.ConnectionSetupFlow.copySharingEmail")} />
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                In Google Sheets, click Share and add this email as an Editor. Then paste the sheet links below.
+                {T("features.connections.ConnectionSetupFlow.inGoogleSheetsClick")}
               </p>
             </div>
           ) : (
             <div className="rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
-              Google Sheets is not available on this instance yet.
+              {T("features.connections.ConnectionSetupFlow.googleSheetsIsNot")}
             </div>
           )}
 
           <div>
-            <label className="text-sm font-medium text-foreground">Paste links to the sheets you shared</label>
+            <label className="text-sm font-medium text-foreground">{T("features.connections.ConnectionSetupFlow.pasteLinksToThe")}</label>
             <Textarea
               value={googleSheetsLinks}
               onChange={(e) => onGoogleSheetsLinksChange(e.target.value)}
@@ -3906,8 +3907,8 @@ function KeyStep({
             />
             <div className="mt-2 text-xs text-muted-foreground">
               {parsed.ids.length > 0
-                ? `${parsed.ids.length} ${parsed.ids.length === 1 ? "sheet" : "sheets"} ready to connect.`
-                : "Paste one link per line. Both .../edit and .../edit#gid=... links work."}
+                ? T("features.connections.ConnectionSetupFlow.idscountValueReadyTo", { idsCount: parsed.ids.length, value: parsed.ids.length === 1 ? T("words.sheet") : T("words.sheets") })
+                : T("features.connections.ConnectionSetupFlow.pasteOneLinkPer")}
             </div>
             {googleSheetsError && <div className="mt-2 text-xs text-destructive">{googleSheetsError}</div>}
           </div>
@@ -3917,11 +3918,11 @@ function KeyStep({
 
         <div className="mt-8 flex items-center justify-between">
           <Button variant="ghost" onClick={onBack} disabled={submitting}>
-            Back
+            {T("features.connections.ConnectionSetupFlow.back")}
           </Button>
           <Button onClick={onConnect} disabled={submitting || !canConnect}>
             {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {submitting ? "Checking…" : "Connect"}
+            {submitting ? T("features.connections.ConnectionSetupFlow.checking") : T("features.connections.ConnectionSetupFlow.connect2")}
           </Button>
         </div>
       </div>
@@ -3943,7 +3944,7 @@ function KeyStep({
             rel="noreferrer"
             className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground"
           >
-            Review requirements
+            {T("features.connections.ConnectionSetupFlow.reviewRequirements")}
             <ArrowUpRight className="h-3 w-3" />
           </a>
         </div>
@@ -3951,7 +3952,7 @@ function KeyStep({
 
       <div className="space-y-6">
         {managedAsana ? (
-          <p className="text-sm text-muted-foreground">Sign in with Asana to choose your workspace and connect it to Paperclip.</p>
+          <p className="text-sm text-muted-foreground">{T("features.connections.ConnectionSetupFlow.signInWithAsana", { product: "Paperclip" })}</p>
         ) : null}
         {selfHostedGoogleClient ? (
           <InlineBanner tone="info">
@@ -3965,7 +3966,7 @@ function KeyStep({
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-2"
                 >
-                  How to set up a Google OAuth client
+                  {T("features.connections.ConnectionSetupFlow.howToSetUp")}
                   <ArrowUpRight className="h-3 w-3" />
                 </a>
               </>
@@ -3980,9 +3981,9 @@ function KeyStep({
         {usingVercel && vercelReview && vercelConnectAvailability ? (
           <div className="space-y-4 rounded-lg border border-border p-4">
             <div>
-              <div className="text-sm font-medium text-foreground">Create or attach the connector in Vercel</div>
+              <div className="text-sm font-medium text-foreground">{T("features.connections.ConnectionSetupFlow.createOrAttachThe")}</div>
               <p className="mt-1 text-xs text-muted-foreground">
-                Paperclip does not copy Vercel’s setup forms. Finish connector setup there, then paste its UID below.
+                {T("features.connections.ConnectionSetupFlow.productDoesNotCopy", { product: "Paperclip" })}
               </p>
               <a
                 href={vercelConnectAvailability.manageUrl}
@@ -3990,24 +3991,24 @@ function KeyStep({
                 rel="noreferrer"
                 className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-foreground underline underline-offset-2"
               >
-                Open Vercel Connect
+                {T("features.connections.ConnectionSetupFlow.openVercelConnect")}
                 <ArrowUpRight className="h-3 w-3" />
               </a>
             </div>
             <div>
               <label className="text-sm font-medium text-foreground" htmlFor="vercel-connect-connector">
-                Connector UID or ID
+                {T("features.connections.ConnectionSetupFlow.connectorUidOrId")}
               </label>
               <Input
                 id="vercel-connect-connector"
                 value={vercelConnector}
                 onChange={(event) => onVercelConnectorChange(event.target.value)}
                 autoComplete="off"
-                placeholder="service/my-connector or scl_…"
+                placeholder={T("features.connections.ConnectionSetupFlow.serviceMyConnectorOr")}
                 className="mt-2 h-11 font-mono"
               />
               <p className="mt-2 text-xs text-muted-foreground">
-                Paperclip validates the connector and stores only its reference and redacted verification metadata.
+                {T("features.connections.ConnectionSetupFlow.productValidatesTheConnector", { product: "Paperclip" })}
               </p>
             </div>
           </div>
@@ -4020,7 +4021,7 @@ function KeyStep({
               <div>
                 <Button type="button" variant="outline" size="sm" asChild>
                   <a href={authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={onOpenAuthorization}>
-                    Open sign-in in a new tab
+                    {T("features.connections.ConnectionSetupFlow.openSignInIn")}
                   </a>
                 </Button>
               </div>
@@ -4049,7 +4050,7 @@ function KeyStep({
 
 
         {!usingVercel && method?.auth === "oauth" && customerOAuthClientRequired ? (
-          <div id={customOAuthFieldsId} role="region" aria-label="Your OAuth app">
+          <div id={customOAuthFieldsId} role="region" aria-label={T("features.connections.ConnectionSetupFlow.yourOauthApp")}>
             <OAuthClientFields
               entry={entry}
               method={method}
@@ -4088,7 +4089,7 @@ function KeyStep({
                   rel="noreferrer"
                   className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-foreground underline underline-offset-2"
                 >
-                  Where do I find this?
+                  {T("features.connections.ConnectionSetupFlow.whereDoIFind")}
                   <ArrowUpRight className="h-3 w-3" />
                 </a>
               )}
@@ -4102,17 +4103,17 @@ function KeyStep({
 
       <div className="mt-8 flex items-center justify-between">
         <Button variant="ghost" onClick={onBack} disabled={submitting}>
-          Back
+          {T("features.connections.ConnectionSetupFlow.back")}
         </Button>
         <Button onClick={onConnect} disabled={submitting || !settingsValid || !hasMethodSelection || !allFilled || !oauthClientFilled || !vercelConnectorFilled || !configFilled || !configRequirementMet}>
           {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {submitting
-            ? "Checking…"
+            ? T("features.connections.ConnectionSetupFlow.checking")
             : usingVercel
-              ? method?.auth === "oauth" ? "Validate and continue" : "Validate and connect"
+              ? method?.auth === "oauth" ? T("features.connections.ConnectionSetupFlow.validateAndContinue") : T("features.connections.ConnectionSetupFlow.validateAndConnect")
               : method?.auth === "oauth"
-                ? entry.slug === "github" ? "Continue to GitHub" : "Continue to sign in"
-                : "Connect"}
+                ? entry.slug === "github" ? T("features.connections.ConnectionSetupFlow.continueToGithub") : T("features.connections.ConnectionSetupFlow.continueToSignIn")
+                : T("features.connections.ConnectionSetupFlow.connect2")}
         </Button>
       </div>
     </div>
@@ -4135,7 +4136,7 @@ function CopyValueButton({ value, ariaLabel }: { value: string; ariaLabel: strin
       onClick={() => void copy(value)}
     >
       {copied ? <Check className="mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />}
-      {copied ? "Copied" : failed ? "Copy failed" : "Copy"}
+      {copied ? T("features.connections.ConnectionSetupFlow.copied") : failed ? T("features.connections.ConnectionSetupFlow.copyFailed") : T("features.connections.ConnectionSetupFlow.copy")}
     </Button>
   );
 }
@@ -4163,7 +4164,7 @@ function OAuthClientFields({
     <div className="space-y-4 rounded-lg border border-border p-4">
       <div>
         <div className="text-sm font-medium text-foreground">
-          {required ? method.oauthClientSecretRequired ? "Your OAuth app" : `${entry.name} needs its own OAuth app` : "Use your own OAuth app"}
+          {required ? method.oauthClientSecretRequired ? T("features.connections.ConnectionSetupFlow.yourOauthApp") : T("features.connections.ConnectionSetupFlow.nameNeedsItsOwn", { name: entry.name }) : T("features.connections.ConnectionSetupFlow.useYourOwnOauth")}
         </div>
         {/*
           When these fields are required it is a provider limitation, not a step
@@ -4172,8 +4173,8 @@ function OAuthClientFields({
         */}
         <p className="mt-1 text-xs text-muted-foreground">
           {method.oauthClientSecretRequired ? method.guidanceMd : required
-            ? `${entry.name} does not let Paperclip register itself automatically, so this connector needs an OAuth app you create. Add the callback URL below in ${entry.name}, then paste the client details back here.`
-            : `Register Paperclip's callback URI in ${entry.name}, then enter the customer-owned client details.`}
+            ? T("features.connections.ConnectionSetupFlow.nameDoesNotLet", { name: entry.name, name2: entry.name, product: "Paperclip" })
+            : T("features.connections.ConnectionSetupFlow.registerProductSCallback", { name: entry.name, product: "Paperclip" })}
         </p>
         {required && !method.oauthClientSecretRequired && method.guidanceMd ? (
           <p className="mt-2 text-xs text-muted-foreground">{method.guidanceMd}</p>
@@ -4185,14 +4186,14 @@ function OAuthClientFields({
             rel="noreferrer"
             className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-foreground underline underline-offset-2"
           >
-            Open {entry.name} app settings
+            {T("features.connections.ConnectionSetupFlow.openNameAppSettings", { name: entry.name })}
             <ArrowUpRight className="h-3 w-3" />
           </a>
         ) : null}
       </div>
       {callbackUrl ? (
         <div>
-          <label className="text-sm font-medium text-foreground">Paperclip callback URL</label>
+          <label className="text-sm font-medium text-foreground">{T("features.connections.ConnectionSetupFlow.productCallbackUrl", { product: "Paperclip" })}</label>
           <div className="mt-2 flex min-w-0 flex-col gap-2 sm:flex-row">
             <div
               title={callbackUrl}
@@ -4200,29 +4201,29 @@ function OAuthClientFields({
             >
               {callbackUrl}
             </div>
-            <CopyValueButton value={callbackUrl} ariaLabel="Copy callback URL" />
+            <CopyValueButton value={callbackUrl} ariaLabel={T("features.connections.ConnectionSetupFlow.copyCallbackUrl")} />
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Add this exact URL to {entry.name} before continuing. It must match the authorization request.
+            {T("features.connections.ConnectionSetupFlow.addThisExactUrl", { name: entry.name })}
           </p>
         </div>
       ) : null}
       <div>
         <label className="text-sm font-medium text-foreground" htmlFor="curated-oauth-client-id">
-          Client ID
+          {T("features.connections.ConnectionSetupFlow.clientId")}
         </label>
         <Input
           id="curated-oauth-client-id"
           value={clientId}
           onChange={(event) => onClientIdChange(event.target.value)}
           autoComplete="off"
-          placeholder={required ? "Required" : "Optional"}
+          placeholder={required ? T("features.connections.ConnectionSetupFlow.required") : T("features.connections.ConnectionSetupFlow.optional")}
           className="mt-2 h-11 font-mono"
         />
       </div>
       <div>
         <label className="text-sm font-medium text-foreground" htmlFor="curated-oauth-client-secret">
-          Client secret
+          {T("features.connections.ConnectionSetupFlow.clientSecret")}
         </label>
         <Input
           id="curated-oauth-client-secret"
@@ -4230,7 +4231,7 @@ function OAuthClientFields({
           value={clientSecret}
           onChange={(event) => onClientSecretChange(event.target.value)}
           autoComplete="off"
-          placeholder={method.oauthClientSecretRequired ? "Required" : "Optional for public clients"}
+          placeholder={method.oauthClientSecretRequired ? T("features.connections.ConnectionSetupFlow.required") : T("features.connections.ConnectionSetupFlow.optionalForPublicClients")}
           className="mt-2 h-11 font-mono"
         />
       </div>
@@ -4274,7 +4275,7 @@ function MethodConfigField({
           onChange={(event) => onChange(event.target.value)}
           className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
         >
-          <option value="" disabled>Select an option</option>
+          <option value="" disabled>{T("features.connections.ConnectionSetupFlow.selectAnOption")}</option>
           {(field.options ?? []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       ) : (
@@ -4287,7 +4288,7 @@ function MethodConfigField({
           className="mt-2 h-11"
         />
       )}
-      {field.required && (typeof value !== "string" || !value.trim()) && <p className="mt-2 text-xs text-muted-foreground">{field.label} is required.</p>}
+      {field.required && (typeof value !== "string" || !value.trim()) && <p className="mt-2 text-xs text-muted-foreground">{T("features.connections.ConnectionSetupFlow.labelIsRequired", { label: field.label })}</p>}
       {field.helperMd && <p className="mt-2 text-xs text-muted-foreground">{field.helperMd}</p>}
     </div>
   );
@@ -4399,18 +4400,18 @@ export function AccessStepContent({
     ? allAgents.find((agent) => agent.id === lockedAgentId)?.name ?? "the requesting agent"
     : null;
   const identityHeading = githubIdentity
-    ? "Connect GitHub as"
+    ? T("features.connections.ConnectionSetupFlow.connectGithubAs")
     : allowedGrantKinds.length === 1 && allowedGrantKinds[0] === "agent"
-      ? "Who this connection acts as"
-      : "Which humans can use this credential?";
+      ? T("features.connections.ConnectionSetupFlow.whoThisConnectionActs")
+      : T("features.connections.ConnectionSetupFlow.whichHumansCanUse");
   const agentAccessHeading = grantKind === "agent"
-    ? githubIdentity ? "Which agent owns this GitHub account?" : "Which agent uses this connection?"
+    ? githubIdentity ? T("features.connections.ConnectionSetupFlow.whichAgentOwnsThis") : T("features.connections.ConnectionSetupFlow.whichAgentUsesThis")
     : githubIdentity && grantKind === "user"
-      ? "Which agents may use your GitHub when you’re responsible?"
+      ? T("features.connections.ConnectionSetupFlow.whichAgentsMayUse")
       : githubIdentity
-        ? "Which agents may use the shared GitHub account?"
-        : "Which agents can use this connection?";
-  const agentAccessLabel = githubIdentity ? agentAccessHeading : "Which agents can use this connection?";
+        ? T("features.connections.ConnectionSetupFlow.whichAgentsMayUse2")
+        : T("features.connections.ConnectionSetupFlow.whichAgentsCanUse");
+  const agentAccessLabel = githubIdentity ? agentAccessHeading : T("features.connections.ConnectionSetupFlow.whichAgentsCanUse");
 
   return (
     <div className={bare ? "" : "mx-auto max-w-2xl"}>
@@ -4419,10 +4420,10 @@ export function AccessStepContent({
           <section className="p-6">
             <h2 className="text-sm font-semibold text-foreground">{identityHeading}</h2>
             {githubIdentity && grantKind === "agent" ? (
-              <p className="mt-2 text-sm text-muted-foreground">This agent uses this GitHub account for everyone’s work, instead of the person giving instructions.</p>
+              <p className="mt-2 text-sm text-muted-foreground">{T("features.connections.ConnectionSetupFlow.thisAgentUsesThis")}</p>
             ) : null}
             {identityLoading ? (
-              <div className="mt-4 grid gap-2 sm:grid-cols-2" aria-label="Loading connection identity">
+              <div className="mt-4 grid gap-2 sm:grid-cols-2" aria-label={T("features.connections.ConnectionSetupFlow.loadingConnectionIdentity")}>
                 <Skeleton className="h-20 w-full rounded-md" />
                 <Skeleton className="h-20 w-full rounded-md" />
               </div>
@@ -4438,25 +4439,25 @@ export function AccessStepContent({
                 <div>
                   <div className="text-sm font-medium text-foreground">
                     {allowedGrantKinds[0] === "user"
-                      ? githubIdentity ? "My GitHub account" : "Just me"
+                      ? githubIdentity ? T("features.connections.ConnectionSetupFlow.myGithubAccount") : T("features.connections.ConnectionSetupFlow.justMe")
                       : allowedGrantKinds[0] === "agent"
-                        ? "A dedicated account for an agent"
-                        : githubIdentity ? "Shared organization GitHub account (advanced)" : "Any human in the organization"}
+                        ? T("features.connections.ConnectionSetupFlow.aDedicatedAccountFor")
+                        : githubIdentity ? T("features.connections.ConnectionSetupFlow.sharedOrganizationGithubAccount") : T("features.connections.ConnectionSetupFlow.anyHumanInThe")}
                   </div>
                   {githubIdentity ? (
                     <p className="mt-1 text-xs text-muted-foreground">
                       {allowedGrantKinds[0] === "user"
-                        ? "Agents use it only for runs where you are the responsible person."
+                        ? T("features.connections.ConnectionSetupFlow.agentsUseItOnly")
                         : allowedGrantKinds[0] === "agent"
-                          ? "That agent always uses this account, regardless of who starts the run."
-                          : "Eligible agents use one shared credential, regardless of who starts the run."}
+                          ? T("features.connections.ConnectionSetupFlow.thatAgentAlwaysUses")
+                          : T("features.connections.ConnectionSetupFlow.eligibleAgentsUseOne")}
                     </p>
                   ) : null}
                 </div>
               </div>
             ) : needsIdentityChoice ? (
               <RadioCardGroup
-                ariaLabel={githubIdentity ? identityHeading : "Which humans can use this credential?"}
+                ariaLabel={githubIdentity ? identityHeading : T("features.connections.ConnectionSetupFlow.whichHumansCanUse")}
                 className="mt-4 sm:grid-cols-2"
                 value={grantKind}
                 onValueChange={(next) => {
@@ -4470,35 +4471,35 @@ export function AccessStepContent({
                 options={[
                   {
                     value: "user",
-                    title: githubIdentity ? "My GitHub account" : "Just me",
+                    title: githubIdentity ? T("features.connections.ConnectionSetupFlow.myGithubAccount") : T("features.connections.ConnectionSetupFlow.justMe"),
                     description: githubIdentity
-                      ? "Agents use it only for runs where you are the responsible person."
+                      ? T("features.connections.ConnectionSetupFlow.agentsUseItOnly")
                       : undefined,
                     icon: <UserRound className="h-4 w-4" aria-hidden="true" />,
                   },
                   {
                     value: "agent",
-                    title: "A dedicated account for an agent",
+                    title: T("features.connections.ConnectionSetupFlow.aDedicatedAccountFor"),
                     description: githubIdentity
-                      ? "That agent always uses this account, regardless of who starts the run."
+                      ? T("features.connections.ConnectionSetupFlow.thatAgentAlwaysUses")
                       : undefined,
                     icon: <Bot className="h-4 w-4" aria-hidden="true" />,
                   },
                   {
                     value: "organization",
-                    title: githubIdentity ? "Shared organization GitHub account (advanced)" : "Any human in the organization",
+                    title: githubIdentity ? T("features.connections.ConnectionSetupFlow.sharedOrganizationGithubAccount") : T("features.connections.ConnectionSetupFlow.anyHumanInThe"),
                     description: githubIdentity
-                      ? "Eligible agents use one shared credential, regardless of who starts the run."
+                      ? T("features.connections.ConnectionSetupFlow.eligibleAgentsUseOne")
                       : undefined,
                     icon: <UsersRound className="h-4 w-4" aria-hidden="true" />,
                     accessibleLabel: canCreateOrganizationGrant
-                      ? githubIdentity ? "Shared organization GitHub account (advanced)" : "Any human in the organization"
-                      : `${githubIdentity ? "Shared organization GitHub account (advanced)" : "Any human in the organization"}. Unavailable: ${capabilities?.organizationGrantReason ??
-                        "Only a connection manager can share this credential with the organization."}`,
+                      ? githubIdentity ? T("features.connections.ConnectionSetupFlow.sharedOrganizationGithubAccount") : T("features.connections.ConnectionSetupFlow.anyHumanInThe")
+                      : T("features.connections.ConnectionSetupFlow.valueUnavailableValue2", { value: githubIdentity ? "Shared organization GitHub account (advanced)" : "Any human in the organization", value2: capabilities?.organizationGrantReason ??
+                        "Only a connection manager can share this credential with the organization." }),
                     tooltip: canCreateOrganizationGrant
                       ? undefined
                       : capabilities?.organizationGrantReason ??
-                        "Only a connection manager can share this credential with the organization.",
+                        T("features.connections.ConnectionSetupFlow.onlyAConnectionManager"),
                     disabled: !canCreateOrganizationGrant,
                   },
                 ].filter((option) => allowedGrantKinds.includes(option.value as ConnectionGrantKind))}
@@ -4506,7 +4507,7 @@ export function AccessStepContent({
             ) : (
               // A connection with no credential has no identity to choose, so
               // asking would be a meaningless decision.
-              <p className="mt-4 text-sm text-muted-foreground">No identity required</p>
+              <p className="mt-4 text-sm text-muted-foreground">{T("features.connections.ConnectionSetupFlow.noIdentityRequired")}</p>
             )}
           </section>
 
@@ -4516,20 +4517,19 @@ export function AccessStepContent({
               <div className="mt-4 flex items-start gap-3 rounded-md border border-border bg-muted/40 p-4">
                 <UsersRound className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                 <div>
-                  <div className="text-sm font-medium text-foreground">Existing agent access stays the same</div>
+                  <div className="text-sm font-medium text-foreground">{T("features.connections.ConnectionSetupFlow.existingAgentAccessStays")}</div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Reconnecting replaces the credential without changing which agents can use it.
+                    {T("features.connections.ConnectionSetupFlow.reconnectingReplacesTheCredential")}
                   </p>
                 </div>
               </div>
             ) : lockedAgentId ? (
               <p className="mt-2 text-sm text-muted-foreground">
-                This task grants access only to <span className="font-medium text-foreground">{lockedAgentName}</span>.
-                Existing connection access is left unchanged.
+                {T("features.connections.ConnectionSetupFlow.thisTaskGrantsAccess")} <span className="font-medium text-foreground">{lockedAgentName}</span>{T("features.connections.ConnectionSetupFlow.existingConnectionAccessIs")}
               </p>
             ) : (
               grantKind === "agent" ? (
-                <p className="mt-2 text-sm text-muted-foreground">Choose exactly one agent. This identity cannot be shared with other agents.</p>
+                <p className="mt-2 text-sm text-muted-foreground">{T("features.connections.ConnectionSetupFlow.chooseExactlyOneAgent")}</p>
               ) : <RadioCardGroup
                 ariaLabel={agentAccessLabel}
                 className="mt-4 sm:grid-cols-2"
@@ -4538,31 +4538,31 @@ export function AccessStepContent({
                 options={[
                   {
                     value: "specific",
-                    title: githubIdentity ? "Only agents I choose" : "Just agents I pick",
+                    title: githubIdentity ? T("features.connections.ConnectionSetupFlow.onlyAgentsIChoose") : T("features.connections.ConnectionSetupFlow.justAgentsIPick"),
                     description: githubIdentity
                       ? grantKind === "user"
-                        ? "Only selected agents may use your GitHub when you’re responsible."
-                        : "Only selected agents may use the shared account."
+                        ? T("features.connections.ConnectionSetupFlow.onlySelectedAgentsMay")
+                        : T("features.connections.ConnectionSetupFlow.onlySelectedAgentsMay2")
                       : undefined,
                     icon: <Bot className="h-4 w-4" aria-hidden="true" />,
                   },
                   {
                     value: "all",
-                    title: "Any agent",
+                    title: T("features.connections.ConnectionSetupFlow.anyAgent"),
                     description: githubIdentity
                       ? grantKind === "user"
-                        ? "Every agent may use your GitHub when you’re responsible."
-                        : "Every agent may use the shared account."
+                        ? T("features.connections.ConnectionSetupFlow.everyAgentMayUse")
+                        : T("features.connections.ConnectionSetupFlow.everyAgentMayUse2")
                       : undefined,
                     icon: <BotGroupIcon />,
                     accessibleLabel: canSetCompanyInstall
-                      ? "Any agent"
-                      : `Any agent. Unavailable: ${capabilities?.companyInstallReason ??
-                        "Only someone who can configure this connection can choose this."}`,
+                      ? T("features.connections.ConnectionSetupFlow.anyAgent")
+                      : T("features.connections.ConnectionSetupFlow.anyAgentUnavailableValue", { value: capabilities?.companyInstallReason ??
+                        "Only someone who can configure this connection can choose this." }),
                     tooltip: canSetCompanyInstall
                       ? undefined
                       : capabilities?.companyInstallReason ??
-                        "Only someone who can configure this connection can choose this.",
+                        T("features.connections.ConnectionSetupFlow.onlySomeoneWhoCan"),
                     disabled: !canSetCompanyInstall,
                   },
                 ]}
@@ -4577,7 +4577,7 @@ export function AccessStepContent({
                     grantKind === "agent" && next.size > 1 ? new Set([[...next].at(-1)!]) : next,
                   )}
                   loading={agentsLoading}
-                  emptyMessage="You cannot edit any agents yet."
+                  emptyMessage={T("features.connections.ConnectionSetupFlow.youCannotEditAny")}
                   showSelectionPreview={false}
                 />
               </div>
@@ -4590,7 +4590,7 @@ export function AccessStepContent({
           reading order; desktop keeps Back on the left. */}
       {hideFooter ? null : <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Button variant="ghost" className="w-full sm:w-auto" onClick={onBack} disabled={pending}>
-          Back
+          {T("features.connections.ConnectionSetupFlow.back")}
         </Button>
         <Button
           className="w-full sm:w-auto"
@@ -4623,23 +4623,23 @@ export function connectionDefaultSummarySentence(input: {
   preserveAgentAccess?: boolean;
 }): string {
   const identity = input.authKind === "none"
-    ? "No sign-in needed"
+    ? T("features.connections.ConnectionSetupFlow.noSignInNeeded")
     : input.grantKind === "user"
-      ? "Connects as you"
+      ? T("features.connections.ConnectionSetupFlow.connectsAsYou")
       : input.grantKind === "agent"
-        ? "Connects as a dedicated agent account"
-        : "Connects for everyone in your organization";
+        ? T("features.connections.ConnectionSetupFlow.connectsAsADedicated")
+        : T("features.connections.ConnectionSetupFlow.connectsForEveryoneIn");
   const reach = input.preserveAgentAccess
-    ? "agent access stays as it is"
+    ? T("features.connections.ConnectionSetupFlow.agentAccessStaysAs")
     : input.lockedAgentId
-      ? "available to the agent that asked for it"
+      ? T("features.connections.ConnectionSetupFlow.availableToTheAgent")
       : input.grantKind === "agent"
-        ? input.installCount === 1 ? "available only to the chosen agent" : "choose the one agent that uses it"
+        ? input.installCount === 1 ? T("features.connections.ConnectionSetupFlow.availableOnlyToThe") : T("features.connections.ConnectionSetupFlow.chooseTheOneAgent")
       : input.installChoice === "all"
-        ? "available to all agents"
+        ? T("features.connections.ConnectionSetupFlow.availableToAllAgents")
         : input.installCount === 0
-          ? "no agents selected yet"
-          : `available to ${input.installCount} selected ${input.installCount === 1 ? "agent" : "agents"}`;
+          ? T("features.connections.ConnectionSetupFlow.noAgentsSelectedYet")
+          : T("features.connections.ConnectionSetupFlow.availableToInstallcountSelected", { installCount: input.installCount, value: input.installCount === 1 ? T("words.agent") : T("words.agents") });
   return `${identity}, ${reach}.`;
 }
 
@@ -4691,7 +4691,7 @@ export function ConnectionAccessDefaults({
           className="h-auto p-0 text-xs font-semibold underline underline-offset-2"
           disabled={disabled}
         >
-          Change
+          {T("features.connections.ConnectionSetupFlow.change")}
         </Button></CollapsibleTrigger>
       </div>
       {(notice ?? []).map((reason) => (
@@ -4730,21 +4730,21 @@ export function accessSummaryLines(input: {
   enabledCount: number;
 }): Array<{ label: string; value: string }> {
   const identity = input.authKind === "none" && input.grantKind !== "agent"
-    ? "No identity required"
+    ? T("features.connections.ConnectionSetupFlow.noIdentityRequired")
     : input.grantKind === "user"
-      ? "Your identity"
+      ? T("features.connections.ConnectionSetupFlow.yourIdentity")
       : input.grantKind === "agent"
-        ? "Dedicated agent identity"
-      : "Organization identity";
+        ? T("features.connections.ConnectionSetupFlow.dedicatedAgentIdentity")
+      : T("features.connections.ConnectionSetupFlow.organizationIdentity");
   const availableTo = input.installChoice === "all"
-    ? "Any agent"
-    : `${input.installCount} selected ${input.installCount === 1 ? "agent" : "agents"}`;
+    ? T("features.connections.ConnectionSetupFlow.anyAgent")
+    : `${input.installCount} selected ${input.installCount === 1 ? T("words.agent") : T("words.agents")}`;
   return [
-    { label: "Identity", value: identity },
-    { label: "Available to", value: availableTo },
+    { label: T("features.connections.ConnectionSetupFlow.identity"), value: identity },
+    { label: T("features.connections.ConnectionSetupFlow.availableTo"), value: availableTo },
     {
-      label: "Actions",
-      value: `${input.enabledCount} ${input.enabledCount === 1 ? "action" : "actions"} on`,
+      label: T("features.connections.ConnectionSetupFlow.actions"),
+      value: `${input.enabledCount} ${input.enabledCount === 1 ? T("words.action") : T("words.actions")} on`,
     },
   ];
 }
@@ -4792,7 +4792,7 @@ export function ConnectionSetupCompletionScreen({
       </div>
       <div className="mt-6 flex items-center justify-center gap-2">
         <AppLogo name={appName} logoUrl={logoUrl} darkLogoUrl={darkLogoUrl} size={28} />
-        <h2 className="text-2xl font-bold tracking-tight">{appName} is ready.</h2>
+        <h2 className="text-2xl font-bold tracking-tight">{T("features.connections.ConnectionSetupFlow.appnameIsReady", { appName })}</h2>
       </div>
       {statedDefault ? (
         <p className="mt-3 text-sm text-muted-foreground">
@@ -4801,7 +4801,7 @@ export function ConnectionSetupCompletionScreen({
             <>
               {" "}
               <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={onChangeDefault}>
-                Change
+                {T("features.connections.ConnectionSetupFlow.change")}
               </button>
             </>
           ) : null}
@@ -4817,7 +4817,7 @@ export function ConnectionSetupCompletionScreen({
       </dl>
       <div className="mt-8">
         <Button size="lg" className="px-10" onClick={onDone}>
-          View connection
+          {T("features.connections.ConnectionSetupFlow.viewConnection")}
         </Button>
       </div>
     </div>
