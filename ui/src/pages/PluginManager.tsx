@@ -484,7 +484,10 @@ export function PluginManager() {
                               enableMutation.mutate(plugin.id);
                             }
                           }}
-                          disabled={enableMutation.isPending || disableMutation.isPending}
+                          disabled={
+                            (enableMutation.isPending && enableMutation.variables === plugin.id)
+                            || (disableMutation.isPending && disableMutation.variables === plugin.id)
+                          }
                         >
                           <Power className={cn("h-4 w-4", plugin.status === "ready" ? "text-green-600" : "")} />
                         </Button>

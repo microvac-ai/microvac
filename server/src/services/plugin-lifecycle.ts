@@ -487,10 +487,13 @@ export function pluginLifecycleManager(
 
     // -- enable -----------------------------------------------------------
     /**
-     * enable — Re-enables a plugin that was previously in an error or upgrade state.
+     * enable — Re-enables a plugin that was previously disabled, in an error
+     * or upgrade state, or that was installed but never activated.
      *
      * Similar to load(), this method transitions the plugin to 'ready' and starts
-     * its worker, but it specifically targets plugins that are currently disabled.
+     * its worker. It targets plugins that are currently not running: 'installed'
+     * (never activated — e.g. an install that only registered the plugin),
+     * 'disabled', 'error', or 'upgrade_pending'.
      *
      * @param pluginId - The UUID of the plugin to enable.
      * @returns The updated plugin record.
@@ -498,11 +501,16 @@ export function pluginLifecycleManager(
     async enable(pluginId: string): Promise<PluginRecord> {
       const plugin = await requirePlugin(pluginId);
 
-      // Only allow enabling from disabled, error, or upgrade_pending states
-      if (plugin.status !== "disabled" && plugin.status !== "error" && plugin.status !== "upgrade_pending") {
+      // Only allow enabling from installed, disabled, error, or upgrade_pending states
+      if (
+        plugin.status !== "installed"
+        && plugin.status !== "disabled"
+        && plugin.status !== "error"
+        && plugin.status !== "upgrade_pending"
+      ) {
         throw badRequest(
           `Cannot enable plugin in status '${plugin.status}'. ` +
-            `Plugin must be in 'disabled', 'error', or 'upgrade_pending' status to be enabled.`,
+            `Plugin must be in 'installed', 'disabled', 'error', or 'upgrade_pending' status to be enabled.`,
         );
       }
 
