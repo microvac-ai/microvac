@@ -1,6 +1,7 @@
 import {
   classifyTrust,
   pluginDisplayName,
+  type MicrovacAvailableBundledPlugin,
   type MicrovacBuiltInPlugin,
   type MicrovacPluginSettings,
   type MicrovacTrustLevel,
@@ -27,8 +28,13 @@ export interface InstalledRow {
   status: string;
   /** True when the plugin does not run as expected (failed, error). */
   failing: boolean;
-  /** Where the row leads; null for read-only built-ins. */
+  /** Where the row leads; null for read-only built-ins and not-yet-enabled bundled plugins. */
   href: string | null;
+  /**
+   * Package name to pass to `enableBundled` when the row is a bundled
+   * plugin not yet listed in `microvac.yml`; null otherwise (ADR 0011).
+   */
+  bundledName: string | null;
 }
 
 export function kindLabel(kind: InstalledKind): string {
@@ -75,10 +81,18 @@ export interface InstalledSources {
   builtIns?: MicrovacBuiltInPlugin[];
   isolated?: PluginRecord[];
   adapters?: AdapterInfo[];
+  /** Bundled packages (`BUNDLED_PLUGINS`) `microvac.yml` does not list yet. */
+  availableBundled?: MicrovacAvailableBundledPlugin[];
 }
 
 /** Rows of the Installed tab: Microvac plugins, built-ins, isolated plugins, then npm adapters. */
-export function installedRows({ microvac, builtIns = [], isolated = [], adapters = [] }: InstalledSources): InstalledRow[] {
+export function installedRows({
+  microvac,
+  builtIns = [],
+  isolated = [],
+  adapters = [],
+  availableBundled = [],
+}: InstalledSources): InstalledRow[] {
   const rows: InstalledRow[] = [];
   for (const plugin of microvac) {
     rows.push({
@@ -92,6 +106,23 @@ export function installedRows({ microvac, builtIns = [], isolated = [], adapters
       status: plugin.disabled ? t("microvac.plugins.status.disabled") : stateLabel(plugin.state),
       failing: plugin.state === "failed",
       href: microvacPluginHref(plugin.id),
+      bundledName: null,
+    });
+  }
+  for (const plugin of availableBundled) {
+    rows.push({
+      key: `bundled:${plugin.name}`,
+      kind: "microvac",
+      name: plugin.displayName,
+      packageName: plugin.name,
+      description: plugin.description,
+      version: plugin.version,
+      // Ships in the server package, same provenance as a built-in.
+      trustLevel: "internal",
+      status: t("microvac.plugins.status.notEnabled"),
+      failing: false,
+      href: null,
+      bundledName: plugin.name,
     });
   }
   for (const plugin of builtIns) {
@@ -106,6 +137,7 @@ export function installedRows({ microvac, builtIns = [], isolated = [], adapters
       status: stateLabel(plugin.state),
       failing: plugin.state === "failed",
       href: null,
+      bundledName: null,
     });
   }
   for (const plugin of isolated) {
@@ -122,6 +154,7 @@ export function installedRows({ microvac, builtIns = [], isolated = [], adapters
       status: isolatedStatusLabel(plugin.status),
       failing: plugin.status === "error",
       href: `${ISOLATED_PLUGIN_PATH}/${encodeURIComponent(plugin.id)}`,
+      bundledName: null,
     });
   }
   for (const adapter of adapters) {
@@ -138,6 +171,7 @@ export function installedRows({ microvac, builtIns = [], isolated = [], adapters
       status: adapter.disabled ? t("microvac.plugins.status.disabled") : adapter.loaded ? t("microvac.plugins.status.running") : t("microvac.plugins.status.notLoaded"),
       failing: false,
       href: ADAPTERS_PATH,
+      bundledName: null,
     });
   }
   return rows;

@@ -143,3 +143,23 @@ export interface MicrovacPluginInstallPolicy {
   enabled: boolean;
   allowInstallScripts: boolean;
 }
+
+/**
+ * A plugin package the server ships (`BUNDLED_PLUGINS`) but `microvac.yml`
+ * does not list yet (`GET /microvac/plugins/bundled-available`). Shown in
+ * Settings > Plugins > Installed with a toggle (ADR 0011); switching it on
+ * calls `POST /microvac/plugins/bundled/enable`, which adds its entry to the
+ * file without a restart or an npm install.
+ */
+export interface MicrovacAvailableBundledPlugin {
+  /** Package name to pass to the enable call. */
+  name: string;
+  displayName: string;
+  description: string | null;
+  version: string | null;
+}
+
+/** `POST /microvac/plugins/bundled/enable` body. */
+export interface EnableMicrovacBundledPlugin {
+  name: string;
+}

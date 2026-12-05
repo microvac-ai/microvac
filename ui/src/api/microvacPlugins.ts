@@ -1,6 +1,8 @@
 import type {
   ChangeMicrovacPluginVersion,
+  EnableMicrovacBundledPlugin,
   InstallMicrovacPlugin,
+  MicrovacAvailableBundledPlugin,
   MicrovacBuiltInPlugin,
   MicrovacMarketplaceSearch,
   MicrovacMarketplaceSource,
@@ -18,6 +20,9 @@ import { api } from "./client";
 export const microvacPluginsApi = {
   list: () => api.get<MicrovacPluginSettings[]>("/microvac/plugins"),
   listBuiltIns: () => api.get<MicrovacBuiltInPlugin[]>("/microvac/plugins/builtins"),
+  listAvailableBundled: () => api.get<MicrovacAvailableBundledPlugin[]>("/microvac/plugins/bundled-available"),
+  enableBundled: (body: EnableMicrovacBundledPlugin) =>
+    api.post<MicrovacPluginSettings>("/microvac/plugins/bundled/enable", body),
   updateConfig: (id: string, body: UpdateMicrovacPluginConfig) =>
     api.put<MicrovacPluginSettings>(`/microvac/plugins/${encodeURIComponent(id)}/config`, body),
   installPolicy: () => api.get<MicrovacPluginInstallPolicy>("/microvac/plugins/install/policy"),

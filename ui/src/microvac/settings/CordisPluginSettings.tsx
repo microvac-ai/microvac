@@ -206,6 +206,21 @@ export function CordisPluginSettings() {
   });
   const isolatedQuery = useQuery({ queryKey: queryKeys.plugins.all, queryFn: () => pluginsApi.list(), enabled: !selectedId });
   const adaptersQuery = useQuery({ queryKey: queryKeys.adapters.all, queryFn: () => adaptersApi.list(), enabled: !selectedId });
+  const availableBundledQuery = useQuery({
+    queryKey: [...queryKeys.instance.cordisPlugins, "bundled-available"],
+    queryFn: () => microvacPluginsApi.listAvailableBundled(),
+    enabled: !selectedId,
+  });
+  const queryClient = useQueryClient();
+  const enableBundled = useMutation({
+    mutationFn: (name: string) => microvacPluginsApi.enableBundled({ name }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.instance.cordisPlugins }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.instance.builtInPlugins }),
+      ]);
+    },
+  });
   const updatesQuery = useQuery({
     queryKey: [...queryKeys.instance.cordisPlugins, "updates"],
     queryFn: () => microvacPluginsApi.updates(),
@@ -234,9 +249,10 @@ export function CordisPluginSettings() {
             builtIns: builtInsQuery.data,
             isolated: isolatedQuery.data,
             adapters: adaptersQuery.data,
+            availableBundled: availableBundledQuery.data,
           })
         : [],
-    [pluginsQuery.data, builtInsQuery.data, isolatedQuery.data, adaptersQuery.data],
+    [pluginsQuery.data, builtInsQuery.data, isolatedQuery.data, adaptersQuery.data, availableBundledQuery.data],
   );
   const listErrors = [
     builtInsQuery.error ? t("microvac.pluginsPage.list.builtIn") : null,
@@ -290,8 +306,18 @@ export function CordisPluginSettings() {
             {rows.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("microvac.pluginsPage.empty")}</p>
             ) : (
-              <InstalledPluginList rows={rows} updates={updateBadges(updatesQuery.data)} />
+              <InstalledPluginList
+                rows={rows}
+                updates={updateBadges(updatesQuery.data)}
+                onEnableBundled={(name) => enableBundled.mutate(name)}
+                enablingBundledName={enableBundled.isPending ? (enableBundled.variables ?? null) : null}
+              />
             )}
+            {enableBundled.error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {describeError(enableBundled.error, { action: t("microvac.lifecycle.enableAction") }).body}
+              </p>
+            ) : null}
             <OptionalListNote errors={listErrors} />
           </TabsContent>
           <TabsContent value="marketplace" className="space-y-6">
