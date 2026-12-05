@@ -41,7 +41,7 @@ const builtInSuffixItems: readonly CompanySettingsNavItem[] = [
   { value: "import", get label() { return T("components.access.CompanySettingsNav.import"); }, href: "/company/import", hiddenKey: "company.import", hideOnCloud: true },
   { value: "instance-experimental", get label() { return T("components.access.CompanySettingsNav.experimental"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/experimental`, hiddenKey: "instance.experimental" },
   { value: "instance-adapters", get label() { return T("components.access.CompanySettingsNav.adapters"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/adapters`, hiddenKey: "instance.adapters" },
-  { value: "instance-cordis-plugins", get label() { return T("components.access.CompanySettingsNav.plugins"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`, hiddenKey: "instance.cordis-plugins" },
+  { value: "instance-cordis-plugins", label: "Plugins", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`, hiddenKey: "instance.cordis-plugins" },
 ];
 
 export type CompanySettingsTab =

@@ -121,7 +121,7 @@ const MASKED_SURFACES: Array<{ file: string; content: string }> = [
   { file: "pages/apps/chat/GitHubConnectionComplete.tsx", content: "{endpoint.providerAccountLabel}\n" },
   { file: "components/chat/AgentChannelsPanel.tsx", content: "{endpoint.botLabel ??" },
   { file: "pages/apps/Connections.tsx", content: "<table className=\"w-full text-sm\">" },
-  { file: "components/skill-studio/SkillSourceConnectionRepair.tsx", content: "<RadioCardGroup ariaLabel=\"GitHub connection\"" },
+  { file: "components/skill-studio/SkillSourceConnectionRepair.tsx", content: "<RadioCardGroup ariaLabel={T(\"components.skillStudio.SkillSourceConnectionRepair.githubConnection\")}" },
   { file: "pages/apps/app-detail/IdentitiesSection.tsx", content: "{grantAccountLabel(grant)}" },
   { file: "pages/apps/chat/slack/ManagedSlackSetup.tsx", content: "{workspaces[0]!.workspaceName}" },
   { file: "pages/apps/chat/slack/ManagedSlackSetup.tsx", content: "<SelectValue" },

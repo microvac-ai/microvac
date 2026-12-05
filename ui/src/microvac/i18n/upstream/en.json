@@ -1637,7 +1637,6 @@
       "general": "General",
       "import": "Import",
       "members": "Members",
-      "plugins": "Plugins",
       "profile": "Profile",
       "secrets": "Secrets",
       "settings": "Settings",
@@ -1656,7 +1655,6 @@
       "import": "Import",
       "invites": "Invites",
       "members": "Members",
-      "plugins": "Plugins",
       "profile": "Profile",
       "secrets": "Secrets"
     },
@@ -5963,7 +5961,6 @@
         "general": "General",
         "import": "Import",
         "members": "Members",
-        "plugins": "Plugins",
         "profile": "Profile",
         "secrets": "Secrets",
         "updates": "Updates"
