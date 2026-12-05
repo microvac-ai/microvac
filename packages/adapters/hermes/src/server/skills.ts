@@ -15,6 +15,8 @@ import {
 } from "@paperclipai/adapter-utils/server-utils";
 import { fileURLToPath } from "node:url";
 
+import { removeUpstreamOperationalSkillLink, withMicrovacOperationalSkill } from "./microvac/agent-skill.js";
+
 const __moduleDir = path.dirname(fileURLToPath(import.meta.url));
 
 // ---------------------------------------------------------------------------
@@ -135,8 +137,12 @@ async function buildHermesSkillSnapshot(config: Record<string, unknown>): Promis
   const hermesSkillsHome = path.join(home, "skills");
 
   // 1. Scan Paperclip-managed skills (bundled with the adapter)
-  const paperclipEntries = await readPaperclipRuntimeSkillEntries(config, __moduleDir);
-  const desiredSkills = resolveLegacyPaperclipDesiredSkillNames(config, paperclipEntries);
+  const runtimeEntries = await readPaperclipRuntimeSkillEntries(config, __moduleDir);
+  const { entries: paperclipEntries, desiredSkills } = withMicrovacOperationalSkill(
+    config,
+    runtimeEntries,
+    resolveLegacyPaperclipDesiredSkillNames(config, runtimeEntries),
+  );
   const desiredSet = new Set(desiredSkills);
   const availableByKey = new Map(paperclipEntries.map((e) => [e.key, e]));
 
@@ -217,13 +223,17 @@ export async function reconcileHermesPaperclipSkills(
   config: Record<string, unknown>,
   requestedDesiredSkills?: string[],
 ): Promise<string[]> {
-  const availableEntries = await readPaperclipRuntimeSkillEntries(config, __moduleDir);
-  const desiredSkills = requestedDesiredSkills
-    ? Array.from(new Set([
-        ...resolveLegacyPaperclipDesiredSkillNames({}, availableEntries),
-        ...requestedDesiredSkills,
-      ]))
-    : resolveLegacyPaperclipDesiredSkillNames(config, availableEntries);
+  const runtimeEntries = await readPaperclipRuntimeSkillEntries(config, __moduleDir);
+  const { entries: availableEntries, desiredSkills } = withMicrovacOperationalSkill(
+    config,
+    runtimeEntries,
+    requestedDesiredSkills
+      ? Array.from(new Set([
+          ...resolveLegacyPaperclipDesiredSkillNames({}, runtimeEntries),
+          ...requestedDesiredSkills,
+        ]))
+      : resolveLegacyPaperclipDesiredSkillNames(config, runtimeEntries),
+  );
   const desiredSet = new Set(desiredSkills);
   const skillsHome = path.join(resolveHermesHome(config), "skills");
   await fs.mkdir(skillsHome, { recursive: true });
@@ -251,6 +261,7 @@ export async function reconcileHermesPaperclipSkills(
     if (installedEntry.targetPath !== available.source) continue;
     await fs.unlink(path.join(skillsHome, name)).catch(() => {});
   }
+  await removeUpstreamOperationalSkillLink(config, skillsHome, desiredSkills);
 
   return desiredSkills;
 }
