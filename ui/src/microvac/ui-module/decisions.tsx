@@ -10,6 +10,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { decisionQueuesApi } from "@/api/decisionQueues";
 import { inboxDismissalsApi } from "@/api/inboxDismissals";
 import { foldAttentionObligations } from "@/lib/attention-obligations";
+import { t, useTranslation } from "@/i18n";
 
 /**
  * Decision building blocks of Microvac UI (ADR 0010): the attention feed,
@@ -72,7 +73,8 @@ export interface DecisionAnswerFormProps {
 }
 
 function Loading() {
-  return <p className="text-xs text-muted-foreground">Loading decision…</p>;
+  const { t } = useTranslation();
+  return <p className="text-xs text-muted-foreground">{t("microvac.decisions.loading")}</p>;
 }
 
 /**
@@ -81,6 +83,7 @@ function Loading() {
  * refreshes the attention feed, so the card leaves the list by itself.
  */
 export function DecisionAnswerForm({ item, companyId, currentUserId, agentMap, leading }: DecisionAnswerFormProps) {
+  useTranslation();
   return <Suspense fallback={<Loading />}>{answerForm({ item, companyId, currentUserId, agentMap, leading })}</Suspense>;
 }
 
@@ -88,7 +91,7 @@ function answerForm({ item, companyId, currentUserId, agentMap, leading }: Decis
   switch (item.sourceKind) {
     case "issue_thread_interaction": {
       const issueId = (item.subject.metadata?.issueId as string | undefined) ?? item.relatedIssue?.id;
-      if (!issueId) return <p className="text-xs text-muted-foreground">Missing issue reference for this decision.</p>;
+      if (!issueId) return <p className="text-xs text-muted-foreground">{t("microvac.decisions.missingIssue")}</p>;
       return (
         <AttentionInteractionResolver
           companyId={companyId}
@@ -111,7 +114,7 @@ function answerForm({ item, companyId, currentUserId, agentMap, leading }: Decis
     case "budget_alert":
       return <BudgetAlertActions item={item} companyId={companyId} leading={leading} />;
     default:
-      return <p className="text-xs text-muted-foreground">Answer this decision from its page.</p>;
+      return <p className="text-xs text-muted-foreground">{t("microvac.decisions.answerFromPage")}</p>;
   }
 }
 
@@ -134,11 +137,12 @@ export function DecisionHistory({ companyId, open, onOpenChange }: DecisionHisto
     enabled: open,
   });
   const userLabelMap = useMemo(() => buildCompanyUserLabelMap(directory?.users), [directory?.users]);
+  const { t } = useTranslation();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full gap-0 overflow-y-auto sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>Decision history</SheetTitle>
+          <SheetTitle>{t("microvac.decisions.history")}</SheetTitle>
         </SheetHeader>
         <div className="p-4">
           {open ? (

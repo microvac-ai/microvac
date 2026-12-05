@@ -17,5 +17,329 @@
         "french": "Français"
       }
     }
+  },
+  "microvac": {
+    "trust": {
+      "internal": "Internal",
+      "officialMicrovac": "Official Microvac",
+      "officialDsh": "Official DSH",
+      "officialPaperclip": "Official Paperclip",
+      "communityMicrovac": "Microvac community",
+      "communityDsh": "DSH community",
+      "communityPaperclip": "Paperclip community",
+      "custom": "Custom",
+      "note": {
+        "internal": "Ships with Microvac.",
+        "officialMicrovac": "Published by Microvac, with npm provenance from github.com/microvac-ai.",
+        "officialDsh": "Published under the @deepseek-ai scope.",
+        "officialPaperclip": "Published under the @paperclipai scope.",
+        "community": "Published by someone else for {{ecosystem}}. Nobody reviewed this code.",
+        "custom": "From a package or source you named. Nobody reviewed this code."
+      },
+      "consent": {
+        "isolated": "This plugin gets the rights listed below",
+        "full": "This code gets full server rights"
+      },
+      "isolated": {
+        "worker": "Runs in its own worker process, not inside the server.",
+        "capabilities": "Gets the capabilities its manifest declares; its settings page lists them after install."
+      },
+      "fullRights": "It runs inside the Microvac server, with access to its data, secrets and network."
+    },
+    "blockReasons": {
+      "waitingOn": "Waiting on",
+      "awaitingHumanAnswer": "Awaiting your answer",
+      "agentFailed": "Agent failed",
+      "blockedByChild": "Blocked by a subtask",
+      "subtask": "subtask"
+    },
+    "runSettings": {
+      "title": "Run settings",
+      "model": "Model {{model}}",
+      "defaultModel": "Agent default model",
+      "effort": "effort {{effort}}"
+    },
+    "updates": {
+      "banner": {
+        "draining": "The update is waiting for active runs. Force it or cancel it.",
+        "failed": "The update to {{version}} did not complete.",
+        "available": "Version {{version}} is available.",
+        "open": "Open updates"
+      }
+    },
+    "common": {
+      "dismiss": "Dismiss",
+      "cancel": "Cancel",
+      "remove": "Remove",
+      "add": "Add",
+      "saving": "Saving…"
+    },
+    "assignee": {
+      "placeholder": "Assignee",
+      "none": "No assignee",
+      "search": "Search assignees...",
+      "empty": "No assignees found."
+    },
+    "plugins": {
+      "kind": {
+        "microvac": "Microvac plugin",
+        "builtin": "Built-in",
+        "isolated": "Isolated plugin",
+        "adapter": "Adapter"
+      },
+      "status": {
+        "running": "Running",
+        "starting": "Starting",
+        "failed": "Failed",
+        "stopped": "Stopped",
+        "installed": "Installed",
+        "disabled": "Disabled",
+        "error": "Error",
+        "upgradePending": "Upgrade pending",
+        "uninstalled": "Uninstalled",
+        "notLoaded": "Not loaded"
+      },
+      "updateAvailable": "Update available: {{version}}",
+      "installedList": "Installed plugins",
+      "shipsWithMicrovac": "Ships with Microvac"
+    },
+    "taskModes": {
+      "label": "Task mode",
+      "mode": "Mode",
+      "badgeTitle": "Mode: {{label}}"
+    },
+    "safetyNet": {
+      "notKept": "the change was not kept",
+      "netFailed": "the safety net failed",
+      "restarting": "Microvac is restarting to apply {{keys}}.",
+      "waiting": "Microvac restarted with {{keys}}. Keep the change, or the previous config.json comes back.",
+      "waitingWithin_one": "Microvac restarted with {{keys}}. Keep the change within {{count}} minute, or the previous config.json comes back.",
+      "waitingWithin_other": "Microvac restarted with {{keys}}. Keep the change within {{count}} minutes, or the previous config.json comes back.",
+      "restoring": "Restoring the previous config.json: {{message}}.",
+      "restored": "The previous config.json is back ({{keys}}): {{message}}.",
+      "failed": "The config.json change ({{keys}}) needs attention: {{message}}.",
+      "keep": "Keep the change",
+      "restore": "Restore the previous file",
+      "errorAction": "answer the safety net"
+    },
+    "cards": {
+      "card": "Card",
+      "withStatus": "{{title}} ({{status}})",
+      "status": {
+        "expired": "expired",
+        "cancelled": "cancelled",
+        "rejected": "rejected",
+        "accepted": "accepted",
+        "failed": "failed"
+      },
+      "notSent": "The answer was not sent.",
+      "pluginDisabled": "Plugin {{plugin}} disabled",
+      "seen": "Seen"
+    },
+    "decisions": {
+      "loading": "Loading decision…",
+      "missingIssue": "Missing issue reference for this decision.",
+      "answerFromPage": "Answer this decision from its page.",
+      "history": "Decision history"
+    },
+    "push": {
+      "reason": {
+        "awaitingHumanAnswer": "an agent asks you a question",
+        "agentFailed": "an agent run fails",
+        "blockedByChild": "a subtask blocks its parent"
+      },
+      "noReasons": "No event sends notifications yet; an instance admin chooses them in the Cordis plugin settings.",
+      "reasons": "This device is notified when {{reasons}}.",
+      "reasonSeparator": ", or when ",
+      "offOnInstance": "Push notifications are off on this instance.",
+      "notSubscribed": "This browser is not subscribed.",
+      "title": "Push notifications",
+      "unsupported": "This browser cannot receive push notifications. On iPhone and iPad, add the board to the Home Screen first.",
+      "on": "On for this browser.",
+      "off": "Off for this browser.",
+      "blocked": "Notifications are blocked for this site in the browser settings.",
+      "testSent": "Test notification sent.",
+      "testRefused": "The push service refused the test notification.",
+      "errorAction": "change push notifications",
+      "sendTest": "Send a test",
+      "turnOff": "Turn off",
+      "turnOn": "Turn on"
+    },
+    "journal": {
+      "actor": {
+        "agent": "agent",
+        "mcp": "MCP client",
+        "board": "board user"
+      },
+      "loadAction": "load the configuration changes",
+      "loading": "Loading changes…",
+      "empty": "No configuration change is recorded yet.",
+      "intro": "Changes to instance settings and plugin configs, newest first. Undo restores the previous value as a new change.",
+      "undoAction": "undo the change",
+      "undoOf": "undo of #{{number}}",
+      "secret": "Secret {{change}}",
+      "delegated": "delegated",
+      "undo": "Undo"
+    },
+    "install": {
+      "notReviewed": "The package was not reviewed",
+      "readAction": "read the package",
+      "installAction": "install the plugin",
+      "title": "Install {{name}}?",
+      "reading": "Reading the package…",
+      "integrity": "Integrity",
+      "scripts": "Install scripts",
+      "noScripts": "None",
+      "skipped": "(skipped)",
+      "alreadyInstalled": "Already installed. Change its version from its page.",
+      "installing": "Installing…",
+      "install": "Install",
+      "card": {
+        "title": "Install a plugin",
+        "description": "Installs an exact npm version next to microvac.yml and adds it to the file.",
+        "scriptsRun": "This instance runs npm install scripts.",
+        "scriptsSkipped": "npm install scripts are skipped on this instance."
+      },
+      "package": "Package",
+      "exactVersion": "Exact version",
+      "description": "Description",
+      "skippedMayFail": "skipped; the plugin may not work without them",
+      "alreadyListed": "microvac.yml already lists this package. Change its version in the file.",
+      "approve": "Approve and install",
+      "readingShort": "Reading…",
+      "review": "Review package"
+    },
+    "marketplace": {
+      "kind": {
+        "microvac": "Microvac plugins",
+        "isolated": "Isolated plugins",
+        "adapter": "Adapters"
+      },
+      "sources": {
+        "title": "Sources",
+        "description": "Saved in microvac.yml. A source only lists packages; installing still shows the trust level and asks before it runs code.",
+        "search": "Search {{label}}",
+        "add": "Add a source",
+        "placeholder": "https://…/index.json or an npm keyword",
+        "format": "An index must use format 1, like the DSH plugin index.",
+        "saveAction": "save the sources"
+      },
+      "example": "Example",
+      "compatibilityUnknown": "Compatibility unknown",
+      "incompatible": "Incompatible",
+      "searchLabel": "Search the marketplace",
+      "searchPlaceholder": "Search plugins",
+      "search": "Search",
+      "showIncompatible": "Show incompatible plugins",
+      "hiddenIncompatible_one": "({{count}} incompatible hidden)",
+      "hiddenIncompatible_other": "({{count}} incompatible hidden)",
+      "searchAction": "search the marketplace",
+      "searching": "Searching…",
+      "noMatch": "No plugin matches.",
+      "noMatchQuery": "No plugin matches \"{{query}}\".",
+      "missingServices": "Needs {{services}}, which Microvac does not provide.",
+      "notSearched": "Not searched: {{sources}}."
+    },
+    "lifecycle": {
+      "enableAction": "enable the plugin",
+      "disableAction": "disable the plugin",
+      "removeAction": "remove the plugin",
+      "changeVersionAction": "change the version",
+      "title": "Manage",
+      "fromNpm": "Installed from npm next to microvac.yml.",
+      "shipped": "Ships with Microvac and changes version with it.",
+      "restartRequired": "A new version is installed. It runs from the next server restart; until then the previous version keeps running.",
+      "enabled": "Enabled",
+      "stoppedHint": "The plugin is stopped. Its settings are kept.",
+      "disableHint": "Disabling stops the plugin and keeps its settings.",
+      "enable": "Enable",
+      "disable": "Disable",
+      "changeVersion": "Change version",
+      "approveVersion": "Approve and install {{version}}",
+      "reviewVersion": "Review version",
+      "versionCheck": "The new version is checked before it is kept: if it does not start with these settings, the current version is installed back.",
+      "removeHint": "Removing deletes the entry and its settings from microvac.yml.",
+      "removeHintNpm": "Removing deletes the entry and its settings from microvac.yml, and its npm package.",
+      "removing": "Removing…",
+      "confirmTitle": "Remove {{name}}?",
+      "confirmBody": "The plugin stops and its settings, secrets included, are deleted from microvac.yml. This cannot be undone.",
+      "removePlugin": "Remove plugin"
+    },
+    "configForm": {
+      "secretSet": "Configured — leave empty to keep it",
+      "default": "Default ({{value}})",
+      "notSet": "Not set",
+      "editInFile": "(edit in microvac.yml)",
+      "notObject": "This plugin's config is not an object; edit it in microvac.yml."
+    },
+    "guardrails": {
+      "mode": {
+        "confirm": "Confirm every write (default)",
+        "refuse": "Refuse and point to the admin",
+        "execute": "Execute like a direct request"
+      },
+      "delegationMode": "Delegation mode",
+      "delegationHint": "What happens to a request that does not come straight from you: an issue assigned or commented by an agent, a run you did not wake.",
+      "delegationAction": "change the delegation mode",
+      "configure": "Configure Microvac",
+      "configureHint": "Agents allowed to read and change the configuration. Risky and delegated changes still wait for your answer.",
+      "loadAgentsAction": "load the agents",
+      "loadingAgents": "Loading agents…",
+      "noAgent": "No agent yet.",
+      "builtIn": "built in",
+      "permissionAction": "change the permission",
+      "waiting": "Waiting for your answer",
+      "waitingHint": "Answer each change on the card of its issue.",
+      "expires": "Expires {{date}}",
+      "thisCompany": "this company",
+      "daneelHint": "The agent that configures Microvac for {{company}} on request, through the config tools above. It holds Configure Microvac and never changes code.",
+      "loadDaneelAction": "load Daneel",
+      "daneelMissing": "The Daneel plugin is not in microvac.yml.",
+      "agent": "Agent:",
+      "codeChangeAssignee": "Code change issues go to: {{name}}",
+      "nobody": "nobody (unassigned)",
+      "reportTo": "Report to agent (Blocked page):",
+      "reportToSetting": "the agent set in the Blocked plugin",
+      "reportToDefault": "Daneel (default)",
+      "addDaneel": "Add Daneel",
+      "addDaneelAction": "add Daneel"
+    },
+    "pluginDetail": {
+      "saveAction": "save the plugin config",
+      "restartNeeded": "Restart needed",
+      "settings": "Settings",
+      "settingsHint": "Saved to microvac.yml and applied without a restart.",
+      "clientFailure": "Its page code did not start: {{error}}",
+      "noSettings": "This plugin has no settings.",
+      "settingsLater": "Settings appear once the plugin runs.",
+      "discard": "Discard changes",
+      "save": "Save settings",
+      "technical": "Technical details",
+      "entryId": "Entry id",
+      "unknown": "Unknown",
+      "lastError": "Last error"
+    },
+    "pluginsPage": {
+      "notListed": "Not listed: {{lists}}.",
+      "settings": "Settings",
+      "title": "Plugins",
+      "list": {
+        "builtIn": "built-in plugins",
+        "isolated": "isolated plugins",
+        "adapters": "adapters"
+      },
+      "all": "All plugins",
+      "intro": "Everything this instance runs. Open a Microvac plugin to change its settings; saved changes apply without a restart.",
+      "loadAction": "load the plugins",
+      "loading": "Loading plugins…",
+      "notFound": "No plugin with the id {{id}} is listed in microvac.yml.",
+      "tab": {
+        "installed": "Installed",
+        "marketplace": "Marketplace",
+        "changes": "Changes",
+        "guardrails": "Guardrails"
+      },
+      "empty": "No plugin is installed. Find one in the marketplace or add an entry to microvac.yml."
+    }
   }
 }

@@ -7,8 +7,10 @@ import { assigneeValueFromSelection, currentUserAssigneeOption, parseAssigneeVal
 import { isAgentTaskTarget } from "@/lib/company-members";
 import { queryKeys } from "@/lib/queryKeys";
 import type { AssigneePickerProps } from "./AssigneePicker";
+import { useTranslation } from "@/i18n";
 
 export default function AssigneePickerInner({ companyId, value, onChange, disabled, className }: AssigneePickerProps) {
+  const { t } = useTranslation();
   const client = useQueryClient();
   const viewerId = useResolvedViewerId({ client }).userId ?? null;
   const agents = useQuery({
@@ -30,10 +32,10 @@ export default function AssigneePickerInner({ companyId, value, onChange, disabl
     <InlineEntitySelector
       value={assigneeValueFromSelection(value)}
       options={options}
-      placeholder="Assignee"
-      noneLabel="No assignee"
-      searchPlaceholder="Search assignees..."
-      emptyMessage="No assignees found."
+      placeholder={t("microvac.assignee.placeholder")}
+      noneLabel={t("microvac.assignee.none")}
+      searchPlaceholder={t("microvac.assignee.search")}
+      emptyMessage={t("microvac.assignee.empty")}
       onChange={(next) => onChange(parseAssigneeValue(next))}
       disabled={disabled}
       className={className}

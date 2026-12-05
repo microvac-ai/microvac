@@ -1,6 +1,7 @@
 import type { TaskModeId, TaskModeListing } from "@paperclipai/shared";
 import { Compass } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "@/i18n";
 import { usePluginTaskModes, useTaskModeLabel } from "./store";
 
 /**
@@ -14,12 +15,13 @@ export function TaskModePicker({ companyId, value, onChange, disabled }: {
   onChange: (mode: TaskModeListing | null) => void;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation();
   const modes = usePluginTaskModes(companyId);
   if (modes.length === 0) return null;
   return (
-    <div role="radiogroup" aria-label="Task mode" data-testid="task-mode-picker"
+    <div role="radiogroup" aria-label={t("microvac.taskModes.label")} data-testid="task-mode-picker"
       className="flex flex-wrap items-center gap-1.5 px-4 pb-2 text-xs">
-      <span className="text-muted-foreground">Mode</span>
+      <span className="text-muted-foreground">{t("microvac.taskModes.mode")}</span>
       {modes.map((mode) => {
         const selected = mode.id === value;
         return (
@@ -46,9 +48,10 @@ export function TaskModeBadge({ companyId, mode, className }: {
   mode: string;
   className?: string;
 }) {
+  const { t } = useTranslation();
   const label = useTaskModeLabel(companyId, mode);
   return (
-    <span data-task-mode={mode} title={`Mode: ${label}`}
+    <span data-task-mode={mode} title={t("microvac.taskModes.badgeTitle", { label })}
       className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-muted/40 px-1.5 py-0.5 text-xs font-medium text-muted-foreground", className)}>
       <Compass className="size-3" aria-hidden />
       {label}

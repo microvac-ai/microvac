@@ -36,6 +36,13 @@ function collectUsedKeys(): Set<string> {
   return used;
 }
 
+// i18next plural forms: `key_one` / `key_other` answer a `t("key", { count })` call.
+const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
+
+function baseKey(key: string): string {
+  return key.replace(PLURAL_SUFFIX, "");
+}
+
 function flattenLeafKeys(node: unknown, prefix: string[] = []): string[] {
   if (typeof node !== "object" || node === null) return [prefix.join(".")];
   return Object.entries(node as Record<string, unknown>).flatMap(([key, value]) =>
@@ -48,12 +55,13 @@ describe("translation key usage", () => {
   const definedKeys = new Set(flattenLeafKeys(localeMessages[DEFAULT_LOCALE]));
 
   it("has no literal t(...) key in the UI that is missing from the reference locale", () => {
-    const missing = [...usedKeys].filter((key) => !definedKeys.has(key)).sort();
+    const definedBases = new Set([...definedKeys].map(baseKey));
+    const missing = [...usedKeys].filter((key) => !definedKeys.has(key) && !definedBases.has(key)).sort();
     expect(missing).toEqual([]);
   });
 
   it("has no reference-locale key that no UI code references", () => {
-    const unused = [...definedKeys].filter((key) => !usedKeys.has(key)).sort();
+    const unused = [...definedKeys].filter((key) => !usedKeys.has(key) && !usedKeys.has(baseKey(key))).sort();
     expect(unused).toEqual([]);
   });
 });
