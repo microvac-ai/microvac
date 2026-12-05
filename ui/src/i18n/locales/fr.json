@@ -57,7 +57,19 @@
       "title": "Réglages du run",
       "model": "Modèle {{model}}",
       "defaultModel": "Modèle par défaut de l'agent",
-      "effort": "effort {{effort}}"
+      "effort": "effort {{effort}}",
+      "efforts": {
+        "default": "Par défaut",
+        "none": "Aucun",
+        "off": "Désactivé",
+        "minimal": "Minimal",
+        "low": "Faible",
+        "medium": "Moyen",
+        "high": "Élevé",
+        "xhigh": "Très élevé",
+        "max": "Max",
+        "ultra": "Ultra"
+      }
     },
     "updates": {
       "banner": {
@@ -439,6 +451,13 @@
         "pending": "En attente du secret"
       },
       "title": "Secret demandé : {{name}}"
+    },
+    "attention": {
+      "question": "Questions",
+      "subtask": "Sous-tâches",
+      "agentFailed": "Échecs d'agent",
+      "review": "Revues et approbations",
+      "other": "Autres"
     }
   }
 }

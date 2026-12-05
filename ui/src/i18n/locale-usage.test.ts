@@ -5,6 +5,7 @@ import { localeMessages, DEFAULT_LOCALE } from "./locales";
 
 const SRC_DIR = path.resolve(import.meta.dirname, "..");
 const SCANNABLE_EXTENSIONS = new Set([".ts", ".tsx"]);
+const TEST_FILE = /\.test\.tsx?$/;
 const SKIPPED_DIR_NAMES = new Set(["node_modules", "i18n"]);
 // Matches `t("a.b.c")`, `t('a.b.c', opts)`, `i18n.t(\`a.b.c\`)`. Dynamic keys
 // (built from a variable or template interpolation) are invisible to this
@@ -20,6 +21,8 @@ function collectSourceFiles(dir: string, out: string[] = []): string[] {
       collectSourceFiles(fullPath, out);
       continue;
     }
+    // Tests call `t` with their own fixture keys, not the UI's.
+    if (TEST_FILE.test(entry.name)) continue;
     if (SCANNABLE_EXTENSIONS.has(path.extname(entry.name))) out.push(fullPath);
   }
   return out;

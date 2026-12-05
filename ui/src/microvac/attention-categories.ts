@@ -1,4 +1,5 @@
 import type { AttentionItem, AttentionSourceKind } from "@paperclipai/shared";
+import { t } from "@/i18n";
 
 /**
  * Needs You categories: what kind of answer an attention card waits for.
@@ -7,12 +8,13 @@ import type { AttentionItem, AttentionSourceKind } from "@paperclipai/shared";
 export const ATTENTION_CATEGORIES = ["question", "subtask", "agent_failed", "review", "other"] as const;
 export type AttentionCategory = (typeof ATTENTION_CATEGORIES)[number];
 
-export const ATTENTION_CATEGORY_LABELS: Record<AttentionCategory, string> = {
-  question: "Questions",
-  subtask: "Subtasks",
-  agent_failed: "Agent failures",
-  review: "Reviews and approvals",
-  other: "Other",
+/** Labels in the UI language: each read goes through i18next. */
+export const ATTENTION_CATEGORY_LABELS: Readonly<Record<AttentionCategory, string>> = {
+  get question() { return t("microvac.attention.question"); },
+  get subtask() { return t("microvac.attention.subtask"); },
+  get agent_failed() { return t("microvac.attention.agentFailed"); },
+  get review() { return t("microvac.attention.review"); },
+  get other() { return t("microvac.attention.other"); },
 };
 
 const CATEGORY_BY_SOURCE: Partial<Record<AttentionSourceKind, AttentionCategory>> = {

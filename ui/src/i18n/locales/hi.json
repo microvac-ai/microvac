@@ -57,7 +57,19 @@
       "title": "Run settings",
       "model": "Model {{model}}",
       "defaultModel": "Agent default model",
-      "effort": "effort {{effort}}"
+      "effort": "effort {{effort}}",
+      "efforts": {
+        "default": "Default",
+        "none": "None",
+        "off": "Off",
+        "minimal": "Minimal",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "xhigh": "Extra High",
+        "max": "Max",
+        "ultra": "Ultra"
+      }
     },
     "updates": {
       "banner": {
@@ -439,6 +451,13 @@
         "pending": "Waiting for the secret"
       },
       "title": "Secret requested: {{name}}"
+    },
+    "attention": {
+      "question": "Questions",
+      "subtask": "Subtasks",
+      "agentFailed": "Agent failures",
+      "review": "Reviews and approvals",
+      "other": "Other"
     }
   }
 }
