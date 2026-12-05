@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { WEBHOOK_STATUS_COPY, webhookStatusKey, webhookTitle, type WebhookStatusKey } from "./routine-summary";
+import { t as T } from "@/i18n";
 
 export type WebhookSender = "custom" | "github";
 
@@ -35,8 +36,8 @@ export type RoutineWebhookDialogProps = {
 };
 
 const SENDERS = [
-  { sender: "custom", label: "Another app or script", Icon: Globe },
-  { sender: "github", label: "GitHub", Icon: GitBranch },
+  { sender: "custom", get label() { return T("components.routinePage.RoutineWebhookDialog.anotherAppOrScript"); }, Icon: Globe },
+  { sender: "github", get label() { return T("components.routinePage.RoutineWebhookDialog.github"); }, Icon: GitBranch },
 ] as const;
 
 const STATUS_LOOK: Record<WebhookStatusKey, { icon: typeof Radio; tone: string }> = {
@@ -89,17 +90,17 @@ export function RoutineWebhookDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-(--sz-calc-18) flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         <DialogHeader className="px-6 pb-4 pt-6">
-          <DialogTitle>{trigger ? webhookTitle(trigger) : "Add webhook"}</DialogTitle>
+          <DialogTitle>{trigger ? webhookTitle(trigger) : T("components.routinePage.RoutineWebhookDialog.addWebhook")}</DialogTitle>
           <DialogDescription>
             {trigger
-              ? `Starts “${routineTitle}” when ${github ? "GitHub" : "another app"} sends an event.`
-              : "Start this routine when something happens in another app."}
+              ? T("components.routinePage.RoutineWebhookDialog.startsRoutinetitleWhenValue", { routineTitle, value: github ? "GitHub" : "another app" })
+              : T("components.routinePage.RoutineWebhookDialog.startThisRoutineWhen")}
           </DialogDescription>
         </DialogHeader>
 
         <fieldset disabled={busy} className="flex min-h-0 min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-6">
           {!trigger ? (
-            <div role="radiogroup" aria-label="What’s sending the webhook?" className="flex flex-col gap-2">
+            <div role="radiogroup" aria-label={T("components.routinePage.RoutineWebhookDialog.whatSSendingThe")} className="flex flex-col gap-2">
               {SENDERS.map(({ sender: value, label, Icon }) => (
                 <label
                   key={value}
@@ -131,30 +132,29 @@ export function RoutineWebhookDialog({
                     <p className="text-xs text-muted-foreground">{statusDetail}</p>
                   </div>
                   {canTest ? (
-                    <Button variant="outline" size="sm" className="shrink-0" onClick={onStartTest}>Test webhook</Button>
+                    <Button variant="outline" size="sm" className="shrink-0" onClick={onStartTest}>{T("components.routinePage.RoutineWebhookDialog.testWebhook")}</Button>
                   ) : null}
                 </div>
               ) : null}
               <WebhookUrlWarning url={url} />
-              <CopyField label={github ? "Payload URL" : "Webhook URL"} value={url} />
+              <CopyField label={github ? T("components.routinePage.RoutineWebhookDialog.payloadUrl") : T("components.routinePage.RoutineWebhookDialog.webhookUrl")} value={url} />
               {trigger.signingMode === "hmac_sha256" ? (
                 <p className="text-sm text-muted-foreground">
-                  Sign the timestamp, a period, and the exact JSON body with HMAC-SHA256. Send X-Paperclip-Timestamp and
-                  X-Paperclip-Signature: sha256=&lt;signature&gt;.
+                  {T("components.routinePage.RoutineWebhookDialog.signTheTimestampA", { product: "Paperclip" })}
                 </p>
               ) : null}
               {trigger.signingMode === "none" ? (
-                <p className="text-sm text-muted-foreground">This webhook has no key. Its URL is the shared secret, so keep it private.</p>
+                <p className="text-sm text-muted-foreground">{T("components.routinePage.RoutineWebhookDialog.thisWebhookHasNo")}</p>
               ) : secret ? (
                 <CopyField
-                  label={github ? "Secret" : bearer ? "Authorization header value" : "Secret key"}
+                  label={github ? T("components.routinePage.RoutineWebhookDialog.secret") : bearer ? T("components.routinePage.RoutineWebhookDialog.authorizationHeaderValue") : T("components.routinePage.RoutineWebhookDialog.secretKey")}
                   value={!github && bearer ? `Bearer ${secret}` : secret}
                   help="Copy it now. It’s hidden after you close this."
                 />
               ) : (
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm text-muted-foreground">The secret key is hidden.</p>
-                  <Button variant="outline" size="sm" onClick={onReplaceKey}>Replace key</Button>
+                  <p className="text-sm text-muted-foreground">{T("components.routinePage.RoutineWebhookDialog.theSecretKeyIs")}</p>
+                  <Button variant="outline" size="sm" onClick={onReplaceKey}>{T("components.routinePage.RoutineWebhookDialog.replaceKey")}</Button>
                 </div>
               )}
               {/* Instructions follow the signing mode; with no known mode (a restored webhook before its refresh) none are shown. */}
@@ -178,26 +178,26 @@ export function RoutineWebhookDialog({
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-6 py-4">
           {!trigger ? (
             <>
-              <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button disabled={busy} onClick={() => onCreate(sender)}>{busy ? "Creating…" : "Create webhook"}</Button>
+              <Button variant="ghost" onClick={() => onOpenChange(false)}>{T("components.routinePage.RoutineWebhookDialog.cancel")}</Button>
+              <Button disabled={busy} onClick={() => onCreate(sender)}>{busy ? T("components.routinePage.RoutineWebhookDialog.creating") : T("components.routinePage.RoutineWebhookDialog.createWebhook")}</Button>
             </>
           ) : inTest ? (
             <>
-              <p className="text-sm text-muted-foreground">Testing. No tasks are created.</p>
-              <Button disabled={busy} onClick={onFinishTest}>Finish testing</Button>
+              <p className="text-sm text-muted-foreground">{T("components.routinePage.RoutineWebhookDialog.testingNoTasksAre")}</p>
+              <Button disabled={busy} onClick={onFinishTest}>{T("components.routinePage.RoutineWebhookDialog.finishTesting")}</Button>
             </>
           ) : (
             <>
               <div className="flex items-center gap-1">
-                <Button variant="ghost" className="text-muted-foreground" disabled={busy} onClick={onRemove}>Remove</Button>
+                <Button variant="ghost" className="text-muted-foreground" disabled={busy} onClick={onRemove}>{T("components.routinePage.RoutineWebhookDialog.remove")}</Button>
                 {trigger.setupPending ? null : (
                   <Button variant="ghost" className="text-muted-foreground" disabled={busy} onClick={() => onSetPaused(trigger.enabled)}>
-                    {trigger.enabled ? "Pause" : "Resume"}
+                    {trigger.enabled ? T("components.routinePage.RoutineWebhookDialog.pause") : T("components.routinePage.RoutineWebhookDialog.resume")}
                   </Button>
                 )}
               </div>
               <Button onClick={() => onOpenChange(false)}>
-                {trigger.setupPending && !testReceived ? "Finish without testing" : "Done"}
+                {trigger.setupPending && !testReceived ? T("components.routinePage.RoutineWebhookDialog.finishWithoutTesting") : T("components.routinePage.RoutineWebhookDialog.done")}
               </Button>
             </>
           )}
