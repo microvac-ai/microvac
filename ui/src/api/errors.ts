@@ -17,6 +17,7 @@ import {
   isUpstreamBadGatewayFailureCode,
 } from "@paperclipai/shared";
 import { CancelledError } from "@tanstack/react-query";
+import { t as T } from "@/i18n";
 
 export type ErrorKind =
   | "transient"
@@ -337,7 +338,7 @@ export function describeError(err: unknown, options: DescribeErrorOptions = {}):
   else body = readableServerMessage(err) ?? fallback.body;
 
   const title = options.action && kind !== "transient"
-    ? `Couldn't ${options.action}`
+    ? T("api.errors.couldNotAction", { action: options.action })
     : (coded?.title ?? fallback.title);
   return { title, body, retryable };
 }

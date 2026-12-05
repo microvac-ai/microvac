@@ -27,6 +27,7 @@ import type {
   WorkspaceFileSelector,
 } from "@paperclipai/shared";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
+import { t as T } from "@/i18n";
 
 type BrowserSource = "current" | "other";
 
@@ -82,28 +83,28 @@ export function describeUnavailable(reason: string): { title: string; body: stri
   if (lower.includes("remote")) {
     return {
       icon: <Cloud aria-hidden="true" className="h-5 w-5 text-muted-foreground" />,
-      title: "Remote workspace preview not supported",
-      body: "This workspace is hosted remotely and is not available for inline preview yet.",
+      title: T("components.WorkspaceFileBrowser.remoteWorkspacePreviewNot"),
+      body: T("components.WorkspaceFileBrowser.thisWorkspaceIsHosted"),
     };
   }
   if (lower.includes("no_workspace") || lower.includes("no_local")) {
     return {
       icon: <FolderOpen aria-hidden="true" className="h-5 w-5 text-muted-foreground" />,
-      title: "No workspace yet",
-      body: "This issue does not have a workspace to browse. Files appear here once a run creates one.",
+      title: T("components.WorkspaceFileBrowser.noWorkspaceYet"),
+      body: T("components.WorkspaceFileBrowser.thisIssueDoesNot"),
     };
   }
   if (lower.includes("archiv") || lower.includes("cleaned") || lower.includes("unavailable")) {
     return {
       icon: <FolderOpen aria-hidden="true" className="h-5 w-5 text-muted-foreground" />,
-      title: "Workspace is no longer available",
-      body: "The isolated worktree for this issue has been cleaned up, so files cannot be previewed.",
+      title: T("components.WorkspaceFileBrowser.workspaceIsNoLonger"),
+      body: T("components.WorkspaceFileBrowser.theIsolatedWorktreeFor"),
     };
   }
   return {
     icon: <AlertTriangle aria-hidden="true" className="h-5 w-5 text-amber-500" />,
-    title: "Workspace unavailable",
-    body: "These workspace files can't be browsed right now.",
+    title: T("components.WorkspaceFileBrowser.workspaceUnavailable"),
+    body: T("components.WorkspaceFileBrowser.theseWorkspaceFilesCan"),
   };
 }
 
@@ -143,7 +144,7 @@ function WorkspaceFileBreadcrumbs({
   if (!rootLabel && segments.length === 0) return null;
 
   return (
-    <nav aria-label="Current folder" className="min-w-0 overflow-hidden text-(length:--text-micro) text-muted-foreground">
+    <nav aria-label={T("components.WorkspaceFileBrowser.currentFolder")} className="min-w-0 overflow-hidden text-(length:--text-micro) text-muted-foreground">
       <ol className="flex min-w-0 items-center gap-1 overflow-hidden">
         {rootLabel ? (
           <li className="min-w-0 shrink">
@@ -211,8 +212,8 @@ function WorkspaceFileRow({ item, treeItemId, selected, highlighted, depth, onOp
         <a
           href={downloadUrl}
           download={name}
-          aria-label={`Download ${name}`}
-          title={`Download ${name}`}
+          aria-label={T("components.WorkspaceFileBrowser.downloadName", { name })}
+          title={T("components.WorkspaceFileBrowser.downloadName", { name })}
           onClick={(event) => event.stopPropagation()}
           className="ml-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-70 hover:bg-background/70 hover:text-foreground hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
@@ -419,7 +420,7 @@ function WorkspaceFileTree({
                   style={{ paddingLeft: `${1 + (node.depth + 1) * 0.875}rem` }}
                 >
                   <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
-                  <span>Loading folder…</span>
+                  <span>{T("components.WorkspaceFileBrowser.loadingFolder")}</span>
                 </div>
               ) : null}
               {truncated ? (
@@ -430,7 +431,7 @@ function WorkspaceFileTree({
                   style={{ paddingLeft: `${1 + (node.depth + 1) * 0.875}rem` }}
                 >
                   <span className="h-3.5 w-3.5 shrink-0" />
-                  <span>Load more from this folder</span>
+                  <span>{T("components.WorkspaceFileBrowser.loadMoreFromThis")}</span>
                 </button>
               ) : null}
             </>
@@ -455,7 +456,7 @@ function WorkspaceFileTree({
   }
 
   return (
-    <div role="tree" id={listboxId} aria-label="Workspace files" className="space-y-0.5 py-1">
+    <div role="tree" id={listboxId} aria-label={T("components.WorkspaceFileBrowser.workspaceFiles")} className="space-y-0.5 py-1">
       {nodes.map(renderNode)}
     </div>
   );
@@ -1008,7 +1009,7 @@ export function WorkspaceFileBrowser({
     body = (
       <StateMessage
         icon={<FolderOpen aria-hidden="true" className="h-5 w-5 text-muted-foreground" />}
-        title="No organization selected"
+        title={T("components.WorkspaceFileBrowser.noOrganizationSelected")}
         body="Choose an organization before browsing another project workspace."
       />
     );
@@ -1016,7 +1017,7 @@ export function WorkspaceFileBrowser({
     body = (
       <StateMessage
         icon={<Loader2 aria-hidden="true" className="h-5 w-5 animate-spin text-muted-foreground" />}
-        title="Loading project workspaces"
+        title={T("components.WorkspaceFileBrowser.loadingProjectWorkspaces")}
         body="Registered workspaces will appear here."
       />
     );
@@ -1024,7 +1025,7 @@ export function WorkspaceFileBrowser({
     body = (
       <StateMessage
         icon={<FolderOpen aria-hidden="true" className="h-5 w-5 text-muted-foreground" />}
-        title="No project workspaces"
+        title={T("components.WorkspaceFileBrowser.noProjectWorkspaces")}
         body="No same-organization project has a registered workspace to browse."
       />
     );
@@ -1043,13 +1044,13 @@ export function WorkspaceFileBrowser({
     body = (
       <StateMessage
         icon={<AlertTriangle aria-hidden="true" className="h-5 w-5 text-amber-500" />}
-        title={changedFilesTemporarilyUnavailable ? "Changed files temporarily unavailable" : "Couldn't load files"}
+        title={changedFilesTemporarilyUnavailable ? T("components.WorkspaceFileBrowser.changedFilesTemporarilyUnavailable") : T("components.WorkspaceFileBrowser.couldnTLoadFiles")}
         body={
           changedFilesTemporarilyUnavailable
             ? "Paperclip is limiting workspace scans to keep the server responsive. Try again in a moment."
             : listErrorStatus === 404
             ? "Workspace browsing isn't available for this issue."
-            : describeError(listQuery.error, { action: "load workspace files" }).body
+            : describeError(listQuery.error, { action: T("components.WorkspaceFileBrowser.loadWorkspaceFiles") }).body
         }
         actions={changedFilesTemporarilyUnavailable ? (
           <Button
@@ -1059,7 +1060,7 @@ export function WorkspaceFileBrowser({
             disabled={!queriesEnabled}
             onClick={() => void listQuery.refetch()}
           >
-            <RefreshCcw aria-hidden="true" className="mr-1 h-3 w-3" /> Retry
+            <RefreshCcw aria-hidden="true" className="mr-1 h-3 w-3" /> {T("components.WorkspaceFileBrowser.retry")}
           </Button>
         ) : null}
       />
@@ -1071,7 +1072,7 @@ export function WorkspaceFileBrowser({
     body = (
       <StateMessage
         icon={<Search aria-hidden="true" className="h-5 w-5 text-muted-foreground" />}
-        title={isSearch ? `No files match “${q}”` : "No recently changed files yet"}
+        title={isSearch ? T("components.WorkspaceFileBrowser.noFilesMatchQ", { q }) : T("components.WorkspaceFileBrowser.noRecentlyChangedFiles")}
         body="Try searching by name or path."
       />
     );
@@ -1111,8 +1112,8 @@ export function WorkspaceFileBrowser({
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
             onKeyDown={handleSearchKeyDown}
-            placeholder="Search files by name or path…"
-            aria-label="Search workspace files"
+            placeholder={T("components.WorkspaceFileBrowser.searchFilesByName")}
+            aria-label={T("components.WorkspaceFileBrowser.searchWorkspaceFiles")}
             role="combobox"
             aria-expanded={items.length > 0}
             aria-controls={items.length > 0 ? listboxId : undefined}
@@ -1129,8 +1130,8 @@ export function WorkspaceFileBrowser({
           size="icon-sm"
           onClick={() => void listQuery.refetch()}
           disabled={!queriesEnabled || listQuery.isFetching}
-          aria-label="Refresh workspace files"
-          title="Refresh workspace files"
+          aria-label={T("components.WorkspaceFileBrowser.refreshWorkspaceFiles")}
+          title={T("components.WorkspaceFileBrowser.refreshWorkspaceFiles")}
           className="h-8 w-8 shrink-0"
         >
           <RefreshCcw aria-hidden="true" className={cn("h-3.5 w-3.5", listQuery.isFetching && "animate-spin")} />
@@ -1144,9 +1145,9 @@ export function WorkspaceFileBrowser({
       />
 
       {data?.state === "available" && data.workspace?.source ? (
-        <p aria-label="Workspace file source" className="text-(length:--text-micro) text-muted-foreground">
-          {data.workspace.source.kind === "live" ? "Live workspace" : (
-            <>Saved copy{data.workspace.source.savedAt ? <> from <time dateTime={data.workspace.source.savedAt}>{formatDateTime(data.workspace.source.savedAt)}</time></> : null}</>
+        <p aria-label={T("components.WorkspaceFileBrowser.workspaceFileSource")} className="text-(length:--text-micro) text-muted-foreground">
+          {data.workspace.source.kind === "live" ? T("components.WorkspaceFileBrowser.liveWorkspace") : (
+            <>{T("components.WorkspaceFileBrowser.savedCopy")}{data.workspace.source.savedAt ? <> from <time dateTime={data.workspace.source.savedAt}>{formatDateTime(data.workspace.source.savedAt)}</time></> : null}</>
           )}
         </p>
       ) : null}
@@ -1165,10 +1166,10 @@ export function WorkspaceFileBrowser({
               onClick={() => loadMoreFolder(currentFolderKey)}
               className="rounded px-1 py-0.5 text-left hover:bg-accent hover:text-foreground"
             >
-              Load more from this folder
+              {T("components.WorkspaceFileBrowser.loadMoreFromThis")}
             </button>
           ) : (
-            <>Showing first {items.length} — refine the search to narrow.</>
+            <>{T("components.WorkspaceFileBrowser.showingFirstItemscountRefine", { itemsCount: items.length })}</>
           )}
         </div>
       ) : null}
