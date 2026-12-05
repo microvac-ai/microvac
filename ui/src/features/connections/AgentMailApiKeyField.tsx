@@ -1,9 +1,10 @@
+import { t as T } from "@/i18n";
 import { getAppStoreDefinition } from "@paperclipai/shared";
 import { ApiKeyCredentialField } from "./ApiKeyCredentialField";
 
 export const AGENTMAIL_API_KEYS_URL = getAppStoreDefinition("agentmail")!.methods[0]!.consoleLinks!.keys!;
 
-export function AgentMailApiKeyField({ value, onChange, disabled = false, label = "API key" }: {
+export function AgentMailApiKeyField({ value, onChange, disabled = false, label = T("features.connections.AgentMailApiKeyField.apiKey") }: {
   value: string;
   onChange(value: string): void;
   disabled?: boolean;

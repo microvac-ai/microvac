@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import {
   checkMcpRemoteHeaderName,
   checkMcpRemoteHeaderValue,
@@ -185,8 +186,8 @@ function dynamicClientRegistrationGuidance(
   const upstreamStatus = details?.upstreamStatus ?? null;
   if (providerError === "invalid_redirect_uri") {
     return {
-      title: "This server didn't allow Paperclip's callback URL",
-      body: "The server rejected Paperclip's callback URL during automatic sign-in setup. Some servers only allow approved clients or require registering an app first. Ask the provider to allowlist the callback URL below, or enter your own client ID under Browser sign-in.",
+      title: T("pages.apps.genericMcpConnect.thisServerDidnT", { product: "Paperclip" }),
+      body: T("pages.apps.genericMcpConnect.theServerRejectedProduct", { product: "Paperclip" }),
       focus: "oauth_client",
     };
   }
@@ -196,8 +197,8 @@ function dynamicClientRegistrationGuidance(
     || providerError === "unapproved_software_statement"
   ) {
     return {
-      title: "This server rejected automatic sign-in setup",
-      body: "The server rejected Paperclip's automatic sign-in registration details. Register Paperclip in the provider's settings using the callback URL below, then enter your client ID under Browser sign-in.",
+      title: T("pages.apps.genericMcpConnect.thisServerRejectedAutomatic"),
+      body: T("pages.apps.genericMcpConnect.theServerRejectedProduct2", { product: "Paperclip" }),
       focus: "oauth_client",
     };
   }
@@ -207,8 +208,8 @@ function dynamicClientRegistrationGuidance(
     || providerError === "invalid_client"
   ) {
     return {
-      title: "This server refused automatic sign-in setup",
-      body: "The server did not allow Paperclip to register itself automatically. Register Paperclip in the provider's settings using the callback URL below, or enter your own client ID under Browser sign-in.",
+      title: T("pages.apps.genericMcpConnect.thisServerRefusedAutomatic"),
+      body: T("pages.apps.genericMcpConnect.theServerDidNot", { product: "Paperclip" }),
       focus: "oauth_client",
     };
   }
@@ -219,20 +220,20 @@ function dynamicClientRegistrationGuidance(
   ) {
     if (upstreamStatus === 429) {
       return {
-        title: "The server is rate-limiting sign-in setup",
-        body: "The server asked Paperclip to slow down while setting up sign-in. Wait a moment and try again.",
+        title: T("pages.apps.genericMcpConnect.theServerIsRate"),
+        body: T("pages.apps.genericMcpConnect.theServerAskedProduct", { product: "Paperclip" }),
         focus: "none",
       };
     }
     return {
-      title: "The server's sign-in service had an error",
-      body: "The server's sign-in endpoint reported a temporary error while setting up sign-in. Try again shortly, or contact the provider if it keeps happening.",
+      title: T("pages.apps.genericMcpConnect.theServerSSign"),
+      body: T("pages.apps.genericMcpConnect.theServerSSign2"),
       focus: "none",
     };
   }
   return {
-    title: "This server rejected automatic sign-in setup",
-    body: "The server wouldn't let Paperclip register itself automatically. Ask the provider to allowlist the callback URL below, or enter your own client ID under Browser sign-in.",
+    title: T("pages.apps.genericMcpConnect.thisServerRejectedAutomatic"),
+    body: T("pages.apps.genericMcpConnect.theServerWouldnT", { product: "Paperclip" }),
     focus: "oauth_client",
   };
 }
@@ -249,58 +250,58 @@ export function genericConnectGuidance(
   message: string | null | undefined,
   details?: GenericConnectFailureDetails,
 ): GenericConnectGuidance {
-  const fallback = message?.trim() || "Paperclip couldn't connect to that address. Check it and try again.";
+  const fallback = message?.trim() || T("pages.apps.genericMcpConnect.productCouldnTConnect", { product: "Paperclip" });
   switch (code) {
     case "mcp_remote_url_missing":
     case "mcp_remote_url_invalid":
       return {
-        title: "That doesn't look like a server address",
-        body: "Paste the full address, starting with https:// — for example https://mcp.example.com/mcp.",
+        title: T("pages.apps.genericMcpConnect.thatDoesnTLook"),
+        body: T("pages.apps.genericMcpConnect.pasteTheFullAddress"),
         focus: "url",
       };
     case "remote_http_private_endpoint":
       return {
-        title: "That address is inside a private network",
-        body: "This Paperclip is reachable from the internet, so it won't call addresses on your local network. Use the server's public address instead.",
+        title: T("pages.apps.genericMcpConnect.thatAddressIsInside"),
+        body: T("pages.apps.genericMcpConnect.thisProductIsReachable", { product: "Paperclip" }),
         focus: "url",
       };
     case "remote_http_dns_failed":
       return {
-        title: "We couldn't find that host",
-        body: "The address didn't resolve. Check the spelling, or confirm the server is published on the internet.",
+        title: T("pages.apps.genericMcpConnect.weCouldnTFind"),
+        body: T("pages.apps.genericMcpConnect.theAddressDidnT"),
         focus: "url",
       };
     case "remote_http_connect_failed":
     case "remote_http_response_timeout":
       return {
-        title: "We couldn't reach that server",
+        title: T("pages.apps.genericMcpConnect.weCouldnTReach"),
         body: fallback,
         focus: "url",
       };
     case "mcp_header_rejected":
       return {
-        title: "Paperclip can't send that header",
+        title: T("pages.apps.genericMcpConnect.productCanTSend", { product: "Paperclip" }),
         body: fallback,
         focus: "credentials",
       };
     case "tool_access_name_conflict":
       return {
-        title: "Paperclip couldn’t name this connection",
-        body: "Try connecting again.",
+        title: T("pages.apps.genericMcpConnect.productCouldnTName", { product: "Paperclip" }),
+        body: T("pages.apps.genericMcpConnect.tryConnectingAgain"),
         focus: "none",
       };
     case "oauth_challenge":
       return {
-        title: "This server wants a credential",
-        body: "It asked us to authenticate but didn't offer a sign-in Paperclip can complete on its own. Add the key or headers its docs list below.",
+        title: T("pages.apps.genericMcpConnect.thisServerWantsA"),
+        body: T("pages.apps.genericMcpConnect.itAskedUsTo", { product: "Paperclip" }),
         focus: "credentials",
       };
     case "oauth_dynamic_client_registration_failed":
       return dynamicClientRegistrationGuidance(details);
     case "oauth_dcr_response_invalid":
       return {
-        title: "The server returned invalid sign-in setup data",
-        body: "The server answered Paperclip's automatic sign-in setup with an unusable response. Register Paperclip in the provider's settings using the callback URL below, then enter your client ID under Browser sign-in.",
+        title: T("pages.apps.genericMcpConnect.theServerReturnedInvalid"),
+        body: T("pages.apps.genericMcpConnect.theServerAnsweredProduct", { product: "Paperclip" }),
         focus: "oauth_client",
       };
     case "oauth_dcr_not_supported":
@@ -309,34 +310,34 @@ export function genericConnectGuidance(
     case "oauth_manual_client_required":
     case "oauth_manual_client_rebinding_required":
       return {
-        title: "This server needs sign-in details you create yourself",
-        body: "Register Paperclip in the provider's settings using the callback URL below, then add the client ID and secret it gives you under Browser sign-in.",
+        title: T("pages.apps.genericMcpConnect.thisServerNeedsSign"),
+        body: T("pages.apps.genericMcpConnect.registerProductInThe", { product: "Paperclip" }),
         focus: "oauth_client",
       };
     case "oauth_pkce_s256_required":
       return {
-        title: "This server's sign-in isn't compatible with Paperclip",
-        body: "The server doesn't advertise the security option Paperclip requires for browser sign-in. Check whether it supports a key or custom headers instead.",
+        title: T("pages.apps.genericMcpConnect.thisServerSSign", { product: "Paperclip" }),
+        body: T("pages.apps.genericMcpConnect.theServerDoesnT", { product: "Paperclip" }),
         focus: "credentials",
       };
     case "oauth_metadata_failed":
       return {
-        title: "We couldn't read this server's sign-in settings",
-        body: "The server asked for browser sign-in, but its sign-in configuration endpoint failed or returned invalid data. Confirm the server address, or check with the provider.",
+        title: T("pages.apps.genericMcpConnect.weCouldnTRead"),
+        body: T("pages.apps.genericMcpConnect.theServerAskedFor"),
         focus: "url",
       };
     case "oauth_redirect_rejected":
     case "oauth_redirect_limit":
       return {
-        title: "The server's sign-in redirect couldn't be followed",
+        title: T("pages.apps.genericMcpConnect.theServerSSign3"),
         body: fallback,
         focus: "url",
       };
     case "oauth_token_exchange_failed":
     case "oauth_access_token_missing":
       return {
-        title: "The server didn't finish granting access",
-        body: "Sign-in reached the server, but it didn't return an access token Paperclip could use. Try again, or check that your account allows this app.",
+        title: T("pages.apps.genericMcpConnect.theServerDidnT"),
+        body: T("pages.apps.genericMcpConnect.signInReachedThe", { product: "Paperclip" }),
         focus: "none",
       };
     case "mcp_remote_http_error":
@@ -344,26 +345,26 @@ export function genericConnectGuidance(
     case "mcp_catalog_invalid":
     case "mcp_catalog_pagination":
       return {
-        title: "The remote server returned an error",
+        title: T("pages.apps.genericMcpConnect.theRemoteServerReturned"),
         body: fallback,
         focus: "url",
       };
     case "oauth_redirect_origin_unsupported":
     case "oauth_redirect_uri_invalid":
       return {
-        title: "This Paperclip needs a public HTTPS address first",
-        body: "Sign-in sends the operator back to Paperclip, so this instance has to be reachable over HTTPS. Ask your Paperclip admin to configure it.",
+        title: T("pages.apps.genericMcpConnect.thisProductNeedsA", { product: "Paperclip" }),
+        body: T("pages.apps.genericMcpConnect.signInSendsThe", { product: "Paperclip" }),
         focus: "deployment",
       };
     case "runtime_error":
       return {
-        title: "We couldn't reach that server",
-        body: "Nothing answered at that address. Confirm the server is running and the address is right, then try again.",
+        title: T("pages.apps.genericMcpConnect.weCouldnTReach"),
+        body: T("pages.apps.genericMcpConnect.nothingAnsweredAtThat"),
         focus: "url",
       };
     default:
       return {
-        title: "Paperclip couldn't connect",
+        title: T("pages.apps.genericMcpConnect.productCouldnTConnect2", { product: "Paperclip" }),
         body: fallback,
         focus: "none",
       };
@@ -384,9 +385,9 @@ export function customHeaderError(rows: CustomHeaderRow[]): string | null {
     if (!nameCheck.ok) return mcpRemoteHeaderRejectionMessage(name, nameCheck.reason!);
     const valueCheck = checkMcpRemoteHeaderValue(row.value);
     if (!valueCheck.ok) return mcpRemoteHeaderRejectionMessage(name, valueCheck.reason!);
-    if (!row.value.trim()) return `Add a value for "${name}", or remove the row.`;
+    if (!row.value.trim()) return T("pages.apps.genericMcpConnect.addAValueFor", { name });
     const lower = name.toLowerCase();
-    if (seen.has(lower)) return `"${name}" is listed twice.`;
+    if (seen.has(lower)) return T("pages.apps.genericMcpConnect.nameIsListedTwice", { name });
     seen.add(lower);
   }
   return null;

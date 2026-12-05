@@ -1,5 +1,54 @@
 {
   "adapters": {
+    "adapterDisplayRegistry": {
+      "acpxRetired": "ACPX (retired)",
+      "anExistingExternalBot": "An existing external Bot in Grok",
+      "antigravityThroughProductRunner": "Antigravity through {{product}} Runner",
+      "claudeCode": "Claude Code",
+      "claudeCodeCliHarness": "Claude Code CLI harness",
+      "codex": "Codex",
+      "codexCliHarness": "Codex CLI harness",
+      "copilotThroughProductRunner": "Copilot through {{product}} Runner",
+      "cursor": "Cursor",
+      "cursorCliHarness": "Cursor CLI harness",
+      "cursorCloud": "Cursor Cloud",
+      "experimentalRustRunnerWith": "Experimental Rust runner with a Codex provider",
+      "externalAdapter": "External adapter",
+      "externalGatewayAdapter": "External gateway adapter",
+      "externalSuffixAdapter": "External {{suffix}} adapter",
+      "geminiCli": "Gemini CLI",
+      "geminiCliHarness": "Gemini CLI harness",
+      "githubCopilot": "GitHub Copilot",
+      "googleAntigravity": "Google Antigravity",
+      "grokBot": "Grok Bot",
+      "grokBuild": "Grok Build",
+      "grokBuildHarness": "Grok Build harness",
+      "hermes": "Hermes",
+      "hermesGateway": "Hermes Gateway",
+      "hermesHarness": "Hermes harness",
+      "internalHttpAdapter": "Internal HTTP adapter",
+      "internalProcessAdapter": "Internal process adapter",
+      "inviteExternalAgentsFrom": "Invite external agents from the add-agent modal",
+      "kimiCode": "Kimi Code",
+      "kimiCodeCliHarness": "Kimi Code CLI harness",
+      "kimiCodeRunner": "Kimi Code (Runner)",
+      "kimiCodeThroughProduct": "Kimi Code through {{product}} Runner",
+      "managedRemoteCursorAgent": "Managed remote Cursor agent",
+      "musePersonalAgent": "Muse — Personal agent",
+      "openaiDot": "OpenAI Dot",
+      "openclawGateway": "OpenClaw Gateway",
+      "opencode": "OpenCode",
+      "opencodeMultiProviderHarness": "OpenCode multi-provider harness",
+      "pi": "Pi",
+      "piHarness": "Pi harness",
+      "process": "Process",
+      "productRunner": "{{product}} Runner",
+      "remoteHermesApiServer": "Remote Hermes API server",
+      "retiredStandaloneAcpxAdapter": "Retired standalone ACPX adapter",
+      "useClaudeCodeOr": "Use Claude Code or Codex with the ACP engine",
+      "yourDotInChatgpt": "Your Dot in ChatGPT",
+      "yourPersonalMuseAt": "Your personal Muse at muse.ai"
+    },
     "claudeLocal": {
       "configFields": {
         "absolutePathToA": "Absolute path to a markdown file (e.g. AGENTS.md) that defines this agent's behavior. Injected into the system prompt at runtime.",
@@ -25,6 +74,9 @@
         "persistent": "Persistent",
         "persistentKeepsAcpSession": "Persistent keeps ACP session state between runs. One-shot starts fresh each run.",
         "skipPermissions": "Skip permissions"
+      },
+      "index": {
+        "claudeCode": "Claude Code"
       }
     },
     "codexLocal": {
@@ -142,6 +194,11 @@
         "agentInstructionsFile": "Agent instructions file"
       }
     },
+    "cursorCloud": {
+      "index": {
+        "cursorCloud": "Cursor Cloud"
+      }
+    },
     "geminiLocal": {
       "configFields": {
         "absolutePathToA": "Absolute path to a markdown file (e.g. AGENTS.md) that defines this agent's behavior. Prepended to the Gemini prompt at runtime.",
@@ -165,12 +222,18 @@
         "optionalOverrideForThe": "Optional override for the Gemini ACP server command. Defaults to gemini --acp.",
         "persistent": "Persistent",
         "persistentKeepsAcpSession": "Persistent keeps ACP session state between runs. One-shot starts fresh each run."
+      },
+      "index": {
+        "geminiCli": "Gemini CLI"
       }
     },
     "grokLocal": {
       "configFields": {
         "absolutePathToA": "Absolute path to a markdown file (e.g. AGENTS.md) that defines this agent's behavior. {{product}} stages it into the Grok workspace as Agents.md when possible.",
         "agentInstructionsFile": "Agent instructions file"
+      },
+      "index": {
+        "grokBuild": "Grok Build"
       }
     },
     "hermesGateway": {
@@ -199,17 +262,26 @@
         "storedSecretEnterA": "Stored secret; enter a new value to replace it",
         "timeoutSeconds": "Timeout seconds",
         "unsafeDevOnlyEscape": "Unsafe dev-only escape hatch. Remote Hermes gateways should use HTTPS; loopback HTTP remains allowed."
+      },
+      "index": {
+        "hermesGateway": "Hermes Gateway"
       }
     },
     "http": {
       "configFields": {
         "webhookUrl": "Webhook URL"
+      },
+      "index": {
+        "httpWebhook": "HTTP Webhook"
       }
     },
     "kimiLocal": {
       "configFields": {
         "absolutePathToA": "Absolute path to a markdown file (e.g. AGENTS.md) that defines this agent's behavior. Prepended to the Kimi prompt at runtime.",
         "agentInstructionsFile": "Agent instructions file"
+      },
+      "index": {
+        "kimiCode": "Kimi Code"
       }
     },
     "openclawGateway": {
@@ -239,6 +311,9 @@
         "timeoutSeconds": "Timeout (seconds)",
         "waitTimeoutMs": "Wait timeout (ms)",
         "whenEnabledProductPersists": "When enabled, {{product}} persists a device key during onboarding so pairing approvals remain stable across runs."
+      },
+      "index": {
+        "openclawGateway": "OpenClaw Gateway"
       }
     },
     "opencodeLocal": {
@@ -246,6 +321,32 @@
         "absolutePathToA": "Absolute path to a markdown file (e.g. AGENTS.md) that defines this agent's behavior. Injected into the system prompt at runtime.",
         "agentInstructionsFile": "Agent instructions file",
         "skipPermissions": "Skip permissions"
+      }
+    },
+    "paperclipRunner": {
+      "index": {
+        "allowForSession": "Allow for session",
+        "allowOnce": "Allow once",
+        "answerValue": "Answer {{value}}",
+        "optionValue": "Option {{value}}",
+        "productRunner": "{{product}} runner",
+        "productRunner2": "{{product}} Runner",
+        "productSessionResumed": "{{product}} session resumed · {{model}}{{value2}}",
+        "productSessionStarted": "{{product}} session started · {{model}}{{value2}}",
+        "productTool": "{{product}} tool",
+        "questionValue": "Question {{value}}",
+        "remainingWork": "Remaining work",
+        "resolveTheBlockerTo": "Resolve the blocker to continue.",
+        "runCompleted": "Run completed",
+        "runnerCannotDisplayThis": "Runner: Cannot display this input request because its complete context exceeds 100,000 characters. No decision can be submitted from this request.",
+        "runnerIgnoredAnUnsafe": "Runner: Ignored an unsafe workspace file reference",
+        "runnerItemFailed": "Runner item failed",
+        "runnerValue": "Runner: {{value}}",
+        "runtimeApprovalRequested": "Runtime approval requested",
+        "toolExecution": "Tool execution",
+        "turnCompleted": "Turn completed",
+        "turnFailed": "Turn failed",
+        "turnStarted": "Turn started"
       }
     },
     "piLocal": {
@@ -260,6 +361,9 @@
         "command": "Command",
         "eGNodePython": "e.g. node, python",
         "eGScriptJs": "e.g. script.js, --flag"
+      },
+      "index": {
+        "shellProcess": "Shell Process"
       }
     },
     "runtimeJsonFields": {
@@ -5680,6 +5784,7 @@
         "copilotExecutionEnvironment": "Copilot execution environment",
         "enterApiKeyHere": "Enter API key here",
         "executionEnvironment": "Execution environment",
+        "githubCopilot": "GitHub Copilot",
         "githubTokenInstructions": "GitHub token instructions",
         "prepareSignIn": "prepare sign-in",
         "preparingSignIn": "Preparing sign-in…",
@@ -5726,6 +5831,10 @@
         "usePool": "Use pool",
         "useThisBindingWhen": "Use this binding when saved",
         "useValue": "Use {{value}}?"
+      },
+      "AiConnectionIdentity": {
+        "companyShared": "Company shared",
+        "personalValue": "Personal · {{value}}"
       },
       "AiConnectionManagement": {
         "chooseAManagedConnection": "Choose a managed connection",
@@ -5885,6 +5994,7 @@
         "connectAModelProvider": "Connect a model provider",
         "connecting": "Connecting…",
         "emissaryOrAnotherCompatible": "Emissary or another compatible endpoint",
+        "githubCopilot": "GitHub Copilot",
         "grokSubscriptionOrApi": "Grok subscription or API key",
         "loadAgents": "load agents",
         "loadConnectionPermissions": "load connection permissions",
@@ -5920,6 +6030,41 @@
         "selectedByHarness": "Selected by harness",
         "stopRun": "Stop run",
         "thisAccountIsNot": "This account is not available to you."
+      },
+      "model": {
+        "antigravityAccount": "Antigravity account",
+        "apiKey": "API key",
+        "chatgptSubscription": "ChatGPT subscription",
+        "chooseACompanyShared": "Choose a company-shared connection.",
+        "chooseAConnectionCompatible": "Choose a connection compatible with this provider and sign-in method.",
+        "claudeSubscription": "Claude subscription",
+        "companyShared": "Company shared",
+        "connected": "Connected",
+        "expired": "Expired",
+        "grokSubscription": "Grok subscription",
+        "needsAttention": "Needs attention",
+        "noConnectionSelectedConnect": "No connection selected. Connect an account to continue.",
+        "personalAccessToken": "Personal access token",
+        "revoked": "Revoked",
+        "subscriptionUnavailable": "Subscription unavailable",
+        "thisConnectionIsNo": "This connection is no longer available for this agent. Choose another connection.",
+        "thisCredentialIsNot": "This credential is not shared with you. Choose a connection you can use.",
+        "valueReconnectThisAccount": "{{value}}. Reconnect this account to continue."
+      },
+      "useAiConnectionDefaults": {
+        "couldnTChangeYour": "Couldn’t change your {{name}} default",
+        "nameIsNowYour": "{{name}} is now your {{name2}} default",
+        "retry": "Retry",
+        "theLatestSavedSelection": "The latest saved selection is shown in Connectors.",
+        "thisAccountIsUnavailable": "This account is unavailable as your default. Refresh or reconnect it, then try again.",
+        "yourNameDefaultWas": "Your {{name}} default was updated"
+      },
+      "useLocalAiLogin": {
+        "chooseACompanyBefore": "Choose a company before connecting.",
+        "couldNotSubmitThe": "Could not submit the authorization code. Start sign-in again.",
+        "prepareLocalSignIn": "Prepare local sign-in before connecting.",
+        "startSignInBefore": "Start sign-in before submitting a code.",
+        "thisSignInAttempt": "This sign-in attempt expired. Start sign-in again."
       }
     },
     "artifacts": {
@@ -10399,6 +10544,12 @@
   },
   "features": {
     "connections": {
+      "AgentMailApiKeyField": {
+        "apiKey": "API key"
+      },
+      "AgentMailCredentialField": {
+        "labelSavedValue": "{{label}} · saved {{value}}"
+      },
       "AgentMailIntentSetup": {
         "apiKeySavedFinish": "API key saved. Finish creating the inbox.",
         "changeApiKey": "Change API key",
@@ -10915,6 +11066,40 @@
         "theIdTheProvider": "The ID the provider shows for the {{product}} client.",
         "youCanAddThis": "You can add this after registering the key."
       },
+      "googleAccessRemoval": {
+        "anotherConnectionStillUses": "Another connection still uses this saved Google sign-in, so {{product}} kept it.",
+        "googleConfirmedThatProduct": "Google confirmed that {{product}}'s access to this Google account has ended",
+        "googleDidnTConfirm": "Google didn't confirm that {{product}}'s access has ended yet. {{product}} will keep trying automatically.",
+        "googleKeptProductS": "Google kept {{product}}'s access because other {{product}} connections use this Google account",
+        "keptTheSignIn": "{{kept}} The sign-in stays valid at Google until you remove it in your Google account's third-party connections. Removing it there also signs this Google account out of Antigravity everywhere.",
+        "openGoogleAccountConnections": "Open Google account connections",
+        "otherProductConnectionsStill": "Other {{product}} connections still use this Google account, so Google keeps {{product}}'s access until you remove those too.",
+        "productCouldnTDelete": "{{product}} couldn't delete its saved Google sign-in. Disconnect again to retry.",
+        "productDeletedItsSaved": "{{product}} deleted its saved Google sign-in.",
+        "productRemovedTheRemoved": "{{product}} removed the {{removed}} but couldn't end its access at Google. You can remove {{product}} from your Google account's third-party connections.",
+        "productSAccessTo": "{{product}}'s access to this Google account was also ended at Google.",
+        "productSAccessWas": "{{product}}'s access was ended at Google. If more than one Google account was connected here, check your Google account's third-party connections to be sure.",
+        "productStoppedTryingTo": "{{product}} stopped trying to end its access at Google without a confirmation"
+      },
+      "oauthFailureMessages": {
+        "authorizationDidNotComplete": "Authorization did not complete. Your saved connection is still here, so you can try again.",
+        "authorizationWasCancelledOr": "Authorization was cancelled or declined. Your saved connection was not changed.",
+        "githubAccessIsRequired": "GitHub access is required. Install {{product}} and grant at least one repository, then try again.",
+        "productCouldnTRead": "{{product}} couldn’t read the provider’s sign-in settings. Confirm the server address or try again shortly.",
+        "signInFinishedIn": "Sign-in finished in a different {{product}} session. Stay signed in to {{product}} in this browser and try again.",
+        "signInReturnedTo": "Sign-in returned to a different {{product}} address than the one you started from. Open {{product}} at its usual address and try again.",
+        "slackMcpAccessIs": "Slack MCP access is disabled for this app. Ask the Slack app owner to enable Model Context Protocol under Features → Agents & AI Apps, then try again.",
+        "theProviderAcceptedYour": "The provider accepted your sign-in but didn’t give {{product}} access. Try again; if it keeps happening, check that your account or organization allows this app.",
+        "theProviderDidnT": "The provider didn’t grant the access {{product}} asked for. Try again and approve every requested permission.",
+        "theProviderRateLimited": "The provider rate-limited automatic sign-in setup. Wait a moment and try again.",
+        "theProviderRefusedProduct": "The provider refused {{product}}’s automatic sign-in setup. Ask the provider to allowlist {{product}}’s callback URL, or use your own OAuth client ID.",
+        "theProviderRejectedProduct": "The provider rejected {{product}}’s callback URL during automatic sign-in setup. Ask the provider to allowlist {{product}}’s callback URL, or use your own OAuth client ID.",
+        "theProviderReportedA": "The provider reported a temporary error during automatic sign-in setup. Try again shortly.",
+        "theProviderReturnedAn": "The provider returned an invalid response during automatic sign-in setup. Try again or use your own OAuth client ID.",
+        "theSignInTook": "The sign-in took too long or was already used. Try again and finish signing in within a few minutes.",
+        "youSignedInBut": "You signed in, but the {{product}} for GitHub app isn’t installed on any account you can use. Install it and choose at least one repository, then try again. An organization owner may need to approve the install.",
+        "yourAuthorizationExpiredOr": "Your authorization expired or was revoked. Reconnect to continue."
+      },
       "remoteMcp": {
         "RemoteMcpAccountChoice": {
           "cancel": "Cancel",
@@ -11002,6 +11187,9 @@
           "yourAccessChoicesAnd": "Your access choices and setup progress are kept with this connection.",
           "yourNameSetupIs": "Your {{name}} setup is ready to resume."
         },
+        "RemoteMcpDesignExample": {
+          "designExampleOnlyReview": "Design example only. Review the interactive states in Storybook → Apps / Connections. No credentials are saved or sent."
+        },
         "RemoteMcpManagement": {
           "cancel": "Cancel",
           "connectionSettings": "Connection settings",
@@ -11023,6 +11211,22 @@
           "savedCredentialsAreRetained": "Saved credentials are retained when these fields are left blank. Enter a replacement only to change them.",
           "signInWindowUnavailable": "Sign-in window unavailable",
           "useAnHttpsConsole": "Use an HTTPS console URL without credentials."
+        },
+        "providers": {
+          "copyTheMcpGateway": "Copy the MCP gateway URL from Arcade. App authorization may be required the first time you use a tool.",
+          "discoverAndUseYour": "Discover and use your apps through Composio Connect.",
+          "forASeparateToken": "For a separate token, use https://mcp.zapier.com/api/v1/connect and choose Bearer token.",
+          "forArcadeHeadersUse": "For Arcade Headers, use an API key as the bearer token and add the Arcade-User-ID header for the acting user.",
+          "keepAnyOptionsIn": "Keep any options in the copied URL. If using an API key, use a user key; workspace and organization keys cannot open an MCP session.",
+          "pasteTheFullUrl": "Paste the full URL from Zapier",
+          "pasteTheMcpUrl": "Paste the MCP URL from your existing Composio session. If it requires headers, add them under Change.",
+          "pasteYourExecutorWorkspace": "Paste your Executor workspace MCP URL",
+          "runToolsThroughYour": "Run tools through your Executor workspace.",
+          "sessionUrlsAndHeaders": "Session URLs and headers come from your external Composio setup. Direct-tools sessions expose individual actions.",
+          "theFullServerUrl": "The full server URL can contain a secret token. Paste it exactly as Zapier provides it.",
+          "useTheAppsAnd": "Use the apps and actions on your Zapier MCP server.",
+          "useTheHostedWorkspace": "Use the hosted workspace URL or a self-hosted HTTP endpoint reachable from {{product}}. The server’s endpoint policy also applies.",
+          "useTheToolsExposed": "Use the tools exposed by your Arcade gateway."
         }
       }
     }
@@ -16990,6 +17194,7 @@
           "agentsCanOnlyUse": "Agents can only use the sheets listed here.",
           "connectionMethod": "Connection method",
           "featureGroups": "Feature groups",
+          "googleSheets": "Google Sheets",
           "id": "ID:",
           "individualTools": "Individual tools",
           "loadingPermissions": "Loading permissions…",
@@ -17039,6 +17244,11 @@
           "thisDoesNotRemove": "This does not remove anything your agents wrote into tasks, such as comments, documents and files. Delete or edit those yourself.",
           "valueStillWorkingAnd": "{{value}} still working and will be skipped. Delete again after {{value2}}.",
           "wholeTranscriptsAreDeleted": "Whole transcripts are deleted, including other steps of those runs. Call times, sizes and outcomes stay in the activity history."
+        },
+        "actionPermissionSummary": {
+          "allowedFor": "Allowed for",
+          "askFirstFor": "Ask first for",
+          "offFor": "Off for"
         }
       },
       "chat": {
@@ -17948,7 +18158,8 @@
           "postThisOnA": "Post this on a pull request in an enabled repository.",
           "repositoryAccess": "Repository access",
           "repositoryAccessUnavailable": "Repository access unavailable",
-          "tryYourBot": "Try your bot"
+          "tryYourBot": "Try your bot",
+          "valueReviewThisPull": "{{value}} review this pull request"
         },
         "GitHubConnectionRecovery": {
           "andChoose": "and choose",
@@ -18053,6 +18264,10 @@
           "sharedDmAllocation": "shared DM allocation",
           "sharedDms": "Shared DMs",
           "thisSharedProjectAlready": "This shared project already belongs to another channel. Use a separate Photon project for each agent."
+        },
+        "SetupPrompt": {
+          "productInstanceUrlInstanceorigin": "{{product}} instance URL: {{instanceOrigin}}\nUse this instance for setup. Do not ask me for its URL again unless it is unavailable or I ask to use a different instance.",
+          "productInstanceUrlIs": "{{product}} instance URL is unavailable. Ask me for it before starting setup."
         },
         "SlackAppDetails": {
           "helpWithValue": "Help with {{value}}"
@@ -18228,6 +18443,14 @@
           }
         }
       },
+      "connectionIdentity": {
+        "allOrganizationMembers": "All organization members",
+        "connectedAccount": "Connected account",
+        "dedicatedAccount": "Dedicated account",
+        "needsAttention": "Needs attention",
+        "notConnected": "Not connected",
+        "sharedCredential": "Shared credential"
+      },
       "connectionOwner": {
         "board": "Board",
         "boardMember": "Board member",
@@ -18350,6 +18573,19 @@
           "oneSafeMcpEndpoint": "One safe MCP endpoint that exposes only the apps in its access profile. Hand it to a client like Cursor or Claude Desktop.",
           "theProfileDecidesWhich": "The profile decides which tools this gateway allows. You can change it later.",
           "whoThisEndpointIs": "Who this endpoint is for and when it should be rotated."
+        },
+        "gatewayHelpers": {
+          "active": "Active",
+          "agentValue": "Agent · {{value}}",
+          "agentValue2": "Agent {{value}}",
+          "expired": "Expired",
+          "expiring": "Expiring",
+          "noToolsAllowed": "No tools allowed",
+          "notRevealed": "Not revealed",
+          "profileUnavailable": "Profile unavailable",
+          "projectValue": "Project · {{value}}",
+          "revoked": "Revoked",
+          "signInExpiredReconnect": "Sign-in expired — reconnect to restore access."
         },
         "panels": {
           "AppsToolsPanel": {
@@ -18503,6 +18739,50 @@
             "whoUsesThisToken": "Who uses this token or why it exists"
           }
         }
+      },
+      "genericMcpConnect": {
+        "addAValueFor": "Add a value for \"{{name}}\", or remove the row.",
+        "itAskedUsTo": "It asked us to authenticate but didn't offer a sign-in {{product}} can complete on its own. Add the key or headers its docs list below.",
+        "nameIsListedTwice": "\"{{name}}\" is listed twice.",
+        "nothingAnsweredAtThat": "Nothing answered at that address. Confirm the server is running and the address is right, then try again.",
+        "pasteTheFullAddress": "Paste the full address, starting with https:// — for example https://mcp.example.com/mcp.",
+        "productCanTSend": "{{product}} can't send that header",
+        "productCouldnTConnect": "{{product}} couldn't connect to that address. Check it and try again.",
+        "productCouldnTConnect2": "{{product}} couldn't connect",
+        "productCouldnTName": "{{product}} couldn’t name this connection",
+        "registerProductInThe": "Register {{product}} in the provider's settings using the callback URL below, then add the client ID and secret it gives you under Browser sign-in.",
+        "signInReachedThe": "Sign-in reached the server, but it didn't return an access token {{product}} could use. Try again, or check that your account allows this app.",
+        "signInSendsThe": "Sign-in sends the operator back to {{product}}, so this instance has to be reachable over HTTPS. Ask your {{product}} admin to configure it.",
+        "thatAddressIsInside": "That address is inside a private network",
+        "thatDoesnTLook": "That doesn't look like a server address",
+        "theAddressDidnT": "The address didn't resolve. Check the spelling, or confirm the server is published on the internet.",
+        "theRemoteServerReturned": "The remote server returned an error",
+        "theServerAnsweredProduct": "The server answered {{product}}'s automatic sign-in setup with an unusable response. Register {{product}} in the provider's settings using the callback URL below, then enter your client ID under Browser sign-in.",
+        "theServerAskedFor": "The server asked for browser sign-in, but its sign-in configuration endpoint failed or returned invalid data. Confirm the server address, or check with the provider.",
+        "theServerAskedProduct": "The server asked {{product}} to slow down while setting up sign-in. Wait a moment and try again.",
+        "theServerDidNot": "The server did not allow {{product}} to register itself automatically. Register {{product}} in the provider's settings using the callback URL below, or enter your own client ID under Browser sign-in.",
+        "theServerDidnT": "The server didn't finish granting access",
+        "theServerDoesnT": "The server doesn't advertise the security option {{product}} requires for browser sign-in. Check whether it supports a key or custom headers instead.",
+        "theServerIsRate": "The server is rate-limiting sign-in setup",
+        "theServerRejectedProduct": "The server rejected {{product}}'s callback URL during automatic sign-in setup. Some servers only allow approved clients or require registering an app first. Ask the provider to allowlist the callback URL below, or enter your own client ID under Browser sign-in.",
+        "theServerRejectedProduct2": "The server rejected {{product}}'s automatic sign-in registration details. Register {{product}} in the provider's settings using the callback URL below, then enter your client ID under Browser sign-in.",
+        "theServerReturnedInvalid": "The server returned invalid sign-in setup data",
+        "theServerSSign": "The server's sign-in service had an error",
+        "theServerSSign2": "The server's sign-in endpoint reported a temporary error while setting up sign-in. Try again shortly, or contact the provider if it keeps happening.",
+        "theServerSSign3": "The server's sign-in redirect couldn't be followed",
+        "theServerWouldnT": "The server wouldn't let {{product}} register itself automatically. Ask the provider to allowlist the callback URL below, or enter your own client ID under Browser sign-in.",
+        "thisProductIsReachable": "This {{product}} is reachable from the internet, so it won't call addresses on your local network. Use the server's public address instead.",
+        "thisProductNeedsA": "This {{product}} needs a public HTTPS address first",
+        "thisServerDidnT": "This server didn't allow {{product}}'s callback URL",
+        "thisServerNeedsSign": "This server needs sign-in details you create yourself",
+        "thisServerRefusedAutomatic": "This server refused automatic sign-in setup",
+        "thisServerRejectedAutomatic": "This server rejected automatic sign-in setup",
+        "thisServerSSign": "This server's sign-in isn't compatible with {{product}}",
+        "thisServerWantsA": "This server wants a credential",
+        "tryConnectingAgain": "Try connecting again.",
+        "weCouldnTFind": "We couldn't find that host",
+        "weCouldnTReach": "We couldn't reach that server",
+        "weCouldnTRead": "We couldn't read this server's sign-in settings"
       }
     },
     "audit": {

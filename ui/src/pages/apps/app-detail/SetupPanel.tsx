@@ -100,7 +100,7 @@ export function connectionProviderName(
     case "gmail":
       return "Gmail";
     case "google-sheets":
-      return "Google Sheets";
+      return T("pages.apps.appDetail.SetupPanel.googleSheets");
     default:
       return fallback;
   }

@@ -1,5 +1,54 @@
 {
   "adapters": {
+    "adapterDisplayRegistry": {
+      "acpxRetired": "ACPX (retiré)",
+      "anExistingExternalBot": "Un bot externe existant dans Grok",
+      "antigravityThroughProductRunner": "Antigravity via {{product}} Runner",
+      "claudeCode": "Claude Code",
+      "claudeCodeCliHarness": "Harnais CLI Claude Code",
+      "codex": "Codex",
+      "codexCliHarness": "Harnais CLI Codex",
+      "copilotThroughProductRunner": "Copilot via {{product}} Runner",
+      "cursor": "Cursor",
+      "cursorCliHarness": "Harnais CLI Cursor",
+      "cursorCloud": "Cursor Cloud",
+      "experimentalRustRunnerWith": "Runner Rust expérimental avec un fournisseur Codex",
+      "externalAdapter": "Adaptateur externe",
+      "externalGatewayAdapter": "Adaptateur de passerelle externe",
+      "externalSuffixAdapter": "Adaptateur externe {{suffix}}",
+      "geminiCli": "Gemini CLI",
+      "geminiCliHarness": "Harnais CLI Gemini",
+      "githubCopilot": "GitHub Copilot",
+      "googleAntigravity": "Google Antigravity",
+      "grokBot": "Grok Bot",
+      "grokBuild": "Grok Build",
+      "grokBuildHarness": "Harnais Grok Build",
+      "hermes": "Hermes",
+      "hermesGateway": "Hermes Gateway",
+      "hermesHarness": "Harnais Hermes",
+      "internalHttpAdapter": "Adaptateur HTTP interne",
+      "internalProcessAdapter": "Adaptateur de processus interne",
+      "inviteExternalAgentsFrom": "Invitez des agents externes depuis la fenêtre d'ajout d'agent",
+      "kimiCode": "Kimi Code",
+      "kimiCodeCliHarness": "Harnais CLI Kimi Code",
+      "kimiCodeRunner": "Kimi Code (Runner)",
+      "kimiCodeThroughProduct": "Kimi Code via {{product}} Runner",
+      "managedRemoteCursorAgent": "Agent Cursor distant géré",
+      "musePersonalAgent": "Muse — Agent personnel",
+      "openaiDot": "OpenAI Dot",
+      "openclawGateway": "OpenClaw Gateway",
+      "opencode": "OpenCode",
+      "opencodeMultiProviderHarness": "Harnais multi-fournisseur OpenCode",
+      "pi": "Pi",
+      "piHarness": "Harnais Pi",
+      "process": "Processus",
+      "productRunner": "{{product}} Runner",
+      "remoteHermesApiServer": "Serveur d'API Hermes distant",
+      "retiredStandaloneAcpxAdapter": "Adaptateur ACPX autonome retiré",
+      "useClaudeCodeOr": "Utiliser Claude Code ou Codex avec le moteur ACP",
+      "yourDotInChatgpt": "Votre Dot dans ChatGPT",
+      "yourPersonalMuseAt": "Votre Muse personnel sur muse.ai"
+    },
     "claudeLocal": {
       "configFields": {
         "absolutePathToA": "Chemin absolu vers un fichier Markdown (ex. AGENTS.md) qui définit le comportement de cet agent. Injecté dans le prompt système à l'exécution.",
@@ -25,6 +74,9 @@
         "persistent": "Persistant",
         "persistentKeepsAcpSession": "Persistant conserve l'état de session ACP entre les runs. Ponctuel repart de zéro à chaque run.",
         "skipPermissions": "Ignorer les autorisations"
+      },
+      "index": {
+        "claudeCode": "Claude Code"
       }
     },
     "codexLocal": {
@@ -142,6 +194,11 @@
         "agentInstructionsFile": "Fichier d'instructions de l'agent"
       }
     },
+    "cursorCloud": {
+      "index": {
+        "cursorCloud": "Cursor Cloud"
+      }
+    },
     "geminiLocal": {
       "configFields": {
         "absolutePathToA": "Chemin absolu vers un fichier Markdown (ex. AGENTS.md) qui définit le comportement de cet agent. Ajouté en tête du prompt Gemini à l'exécution.",
@@ -165,12 +222,18 @@
         "optionalOverrideForThe": "Remplacement facultatif de la commande du serveur ACP Gemini. Par défaut, gemini --acp.",
         "persistent": "Persistant",
         "persistentKeepsAcpSession": "Persistant conserve l'état de session ACP entre les runs. Ponctuel repart de zéro à chaque run."
+      },
+      "index": {
+        "geminiCli": "Gemini CLI"
       }
     },
     "grokLocal": {
       "configFields": {
         "absolutePathToA": "Chemin absolu vers un fichier Markdown (ex. AGENTS.md) qui définit le comportement de cet agent. {{product}} le place dans l'espace de travail Grok sous le nom Agents.md quand c'est possible.",
         "agentInstructionsFile": "Fichier d'instructions de l'agent"
+      },
+      "index": {
+        "grokBuild": "Grok Build"
       }
     },
     "hermesGateway": {
@@ -199,17 +262,26 @@
         "storedSecretEnterA": "Secret enregistré ; saisissez une nouvelle valeur pour le remplacer",
         "timeoutSeconds": "Délai en secondes",
         "unsafeDevOnlyEscape": "Échappatoire dangereuse réservée au développement. Les passerelles Hermes distantes doivent utiliser HTTPS ; le HTTP en boucle locale reste autorisé."
+      },
+      "index": {
+        "hermesGateway": "Hermes Gateway"
       }
     },
     "http": {
       "configFields": {
         "webhookUrl": "URL du webhook"
+      },
+      "index": {
+        "httpWebhook": "Webhook HTTP"
       }
     },
     "kimiLocal": {
       "configFields": {
         "absolutePathToA": "Chemin absolu vers un fichier Markdown (ex. AGENTS.md) qui définit le comportement de cet agent. Ajouté en tête du prompt Kimi à l'exécution.",
         "agentInstructionsFile": "Fichier d'instructions de l'agent"
+      },
+      "index": {
+        "kimiCode": "Kimi Code"
       }
     },
     "openclawGateway": {
@@ -239,6 +311,9 @@
         "timeoutSeconds": "Délai (secondes)",
         "waitTimeoutMs": "Délai d'attente (ms)",
         "whenEnabledProductPersists": "Une fois activé, {{product}} conserve une clé d'appareil pendant l'onboarding pour que les approbations d'appairage restent stables d'un run à l'autre."
+      },
+      "index": {
+        "openclawGateway": "OpenClaw Gateway"
       }
     },
     "opencodeLocal": {
@@ -246,6 +321,32 @@
         "absolutePathToA": "Chemin absolu vers un fichier Markdown (ex. AGENTS.md) qui définit le comportement de cet agent. Injecté dans le prompt système à l'exécution.",
         "agentInstructionsFile": "Fichier d'instructions de l'agent",
         "skipPermissions": "Ignorer les autorisations"
+      }
+    },
+    "paperclipRunner": {
+      "index": {
+        "allowForSession": "Autoriser pour la session",
+        "allowOnce": "Autoriser une fois",
+        "answerValue": "Répondre {{value}}",
+        "optionValue": "Option {{value}}",
+        "productRunner": "Runner {{product}}",
+        "productRunner2": "{{product}} Runner",
+        "productSessionResumed": "Session {{product}} reprise · {{model}}{{value2}}",
+        "productSessionStarted": "Session {{product}} démarrée · {{model}}{{value2}}",
+        "productTool": "Outil {{product}}",
+        "questionValue": "Question {{value}}",
+        "remainingWork": "Travail restant",
+        "resolveTheBlockerTo": "Levez le blocage pour continuer.",
+        "runCompleted": "Run terminé",
+        "runnerCannotDisplayThis": "Runner : impossible d'afficher cette demande de saisie car son contexte complet dépasse 100 000 caractères. Aucune décision ne peut être envoyée depuis cette demande.",
+        "runnerIgnoredAnUnsafe": "Runner : référence de fichier d'espace de travail dangereuse ignorée",
+        "runnerItemFailed": "Échec d'un élément du runner",
+        "runnerValue": "Runner : {{value}}",
+        "runtimeApprovalRequested": "Approbation d'exécution demandée",
+        "toolExecution": "Exécution d'outil",
+        "turnCompleted": "Tour terminé",
+        "turnFailed": "Échec du tour",
+        "turnStarted": "Tour démarré"
       }
     },
     "piLocal": {
@@ -260,6 +361,9 @@
         "command": "Commande",
         "eGNodePython": "ex. node, python",
         "eGScriptJs": "ex. script.js, --flag"
+      },
+      "index": {
+        "shellProcess": "Processus shell"
       }
     },
     "runtimeJsonFields": {
@@ -5680,6 +5784,7 @@
         "copilotExecutionEnvironment": "Environnement d'exécution Copilot",
         "enterApiKeyHere": "Saisissez la clé API ici",
         "executionEnvironment": "Environnement d'exécution",
+        "githubCopilot": "GitHub Copilot",
         "githubTokenInstructions": "Instructions pour le jeton GitHub",
         "prepareSignIn": "préparer la connexion",
         "preparingSignIn": "Préparation de la connexion…",
@@ -5726,6 +5831,10 @@
         "usePool": "Utiliser le pool",
         "useThisBindingWhen": "Utiliser cette liaison à l'enregistrement",
         "useValue": "Utiliser {{value}} ?"
+      },
+      "AiConnectionIdentity": {
+        "companyShared": "Partagé dans l'organisation",
+        "personalValue": "Personnel · {{value}}"
       },
       "AiConnectionManagement": {
         "chooseAManagedConnection": "Choisir une connexion gérée",
@@ -5885,6 +5994,7 @@
         "connectAModelProvider": "Connecter un fournisseur de modèles",
         "connecting": "Connexion…",
         "emissaryOrAnotherCompatible": "Emissary ou un autre point d'accès compatible",
+        "githubCopilot": "GitHub Copilot",
         "grokSubscriptionOrApi": "Abonnement Grok ou clé API",
         "loadAgents": "charger les agents",
         "loadConnectionPermissions": "charger les permissions de la connexion",
@@ -5920,6 +6030,41 @@
         "selectedByHarness": "Choisi par le harness",
         "stopRun": "Arrêter le run",
         "thisAccountIsNot": "Ce compte ne vous est pas disponible."
+      },
+      "model": {
+        "antigravityAccount": "Compte Antigravity",
+        "apiKey": "Clé API",
+        "chatgptSubscription": "Abonnement ChatGPT",
+        "chooseACompanyShared": "Choisissez une connexion partagée avec la société.",
+        "chooseAConnectionCompatible": "Choisissez une connexion compatible avec ce fournisseur et cette méthode de connexion.",
+        "claudeSubscription": "Abonnement Claude",
+        "companyShared": "Partagé dans l'organisation",
+        "connected": "Connecté",
+        "expired": "Expirée",
+        "grokSubscription": "Abonnement Grok",
+        "needsAttention": "Demande de l'attention",
+        "noConnectionSelectedConnect": "Aucune connexion sélectionnée. Connectez un compte pour continuer.",
+        "personalAccessToken": "Jeton d'accès personnel",
+        "revoked": "Révoqué",
+        "subscriptionUnavailable": "Abonnement indisponible",
+        "thisConnectionIsNo": "Cette connexion n'est plus disponible pour cet agent. Choisissez une autre connexion.",
+        "thisCredentialIsNot": "Cet identifiant n'est pas partagé avec vous. Choisissez une connexion que vous pouvez utiliser.",
+        "valueReconnectThisAccount": "{{value}}. Reconnectez ce compte pour continuer."
+      },
+      "useAiConnectionDefaults": {
+        "couldnTChangeYour": "Impossible de changer votre défaut {{name}}",
+        "nameIsNowYour": "{{name}} est maintenant votre défaut {{name2}}",
+        "retry": "Réessayer",
+        "theLatestSavedSelection": "La dernière sélection enregistrée est affichée dans Connecteurs.",
+        "thisAccountIsUnavailable": "Ce compte n'est pas disponible comme défaut. Actualisez-le ou reconnectez-le, puis réessayez.",
+        "yourNameDefaultWas": "Votre défaut {{name}} a été mis à jour"
+      },
+      "useLocalAiLogin": {
+        "chooseACompanyBefore": "Choisissez une société avant de vous connecter.",
+        "couldNotSubmitThe": "Impossible d'envoyer le code d'autorisation. Recommencez la connexion.",
+        "prepareLocalSignIn": "Préparez la connexion locale avant de vous connecter.",
+        "startSignInBefore": "Démarrez la connexion avant d'envoyer un code.",
+        "thisSignInAttempt": "Cette tentative de connexion a expiré. Recommencez la connexion."
       }
     },
     "artifacts": {
@@ -10399,6 +10544,12 @@
   },
   "features": {
     "connections": {
+      "AgentMailApiKeyField": {
+        "apiKey": "Clé API"
+      },
+      "AgentMailCredentialField": {
+        "labelSavedValue": "{{label}} · enregistré {{value}}"
+      },
       "AgentMailIntentSetup": {
         "apiKeySavedFinish": "Clé API enregistrée. Terminez la création de la boîte de réception.",
         "changeApiKey": "Changer de clé API",
@@ -10915,6 +11066,40 @@
         "theIdTheProvider": "L'identifiant affiché par le fournisseur pour le client {{product}}.",
         "youCanAddThis": "Vous pourrez l'ajouter après avoir enregistré la clé."
       },
+      "googleAccessRemoval": {
+        "anotherConnectionStillUses": "Une autre connexion utilise encore cette connexion Google enregistrée, donc {{product}} l'a conservée.",
+        "googleConfirmedThatProduct": "Google a confirmé la fin de l'accès de {{product}} à ce compte Google",
+        "googleDidnTConfirm": "Google n'a pas encore confirmé la fin de l'accès de {{product}}. {{product}} va réessayer automatiquement.",
+        "googleKeptProductS": "Google a conservé l'accès de {{product}} car d'autres connexions {{product}} utilisent ce compte Google",
+        "keptTheSignIn": "{{kept}} La connexion reste valide chez Google jusqu'à ce que vous la supprimiez dans les connexions tierces de votre compte Google. La supprimer là-bas déconnecte aussi ce compte Google d'Antigravity partout.",
+        "openGoogleAccountConnections": "Ouvrir les connexions du compte Google",
+        "otherProductConnectionsStill": "D'autres connexions {{product}} utilisent encore ce compte Google, donc Google conserve l'accès de {{product}} jusqu'à ce que vous les supprimiez aussi.",
+        "productCouldnTDelete": "{{product}} n'a pas pu supprimer sa connexion Google enregistrée. Déconnectez à nouveau pour réessayer.",
+        "productDeletedItsSaved": "{{product}} a supprimé sa connexion Google enregistrée.",
+        "productRemovedTheRemoved": "{{product}} a supprimé {{removed}} mais n'a pas pu mettre fin à son accès chez Google. Vous pouvez retirer {{product}} des connexions tierces de votre compte Google.",
+        "productSAccessTo": "L'accès de {{product}} à ce compte Google a aussi pris fin chez Google.",
+        "productSAccessWas": "L'accès de {{product}} a pris fin chez Google. Si plusieurs comptes Google étaient connectés ici, vérifiez les connexions tierces de votre compte Google pour en être sûr.",
+        "productStoppedTryingTo": "{{product}} a cessé d'essayer de mettre fin à son accès chez Google sans confirmation"
+      },
+      "oauthFailureMessages": {
+        "authorizationDidNotComplete": "L'autorisation n'a pas abouti. Votre connexion enregistrée est toujours là, vous pouvez réessayer.",
+        "authorizationWasCancelledOr": "L'autorisation a été annulée ou refusée. Votre connexion enregistrée n'a pas changé.",
+        "githubAccessIsRequired": "L'accès à GitHub est requis. Installez {{product}} et autorisez au moins un dépôt, puis réessayez.",
+        "productCouldnTRead": "{{product}} n'a pas pu lire les réglages de connexion du fournisseur. Vérifiez l'adresse du serveur ou réessayez bientôt.",
+        "signInFinishedIn": "La connexion s'est terminée dans une autre session {{product}}. Restez connecté à {{product}} dans ce navigateur et réessayez.",
+        "signInReturnedTo": "La connexion est revenue à une autre adresse {{product}} que celle de départ. Ouvrez {{product}} à son adresse habituelle et réessayez.",
+        "slackMcpAccessIs": "L'accès MCP Slack est désactivé pour cette app. Demandez au propriétaire de l'app Slack d'activer Model Context Protocol sous Features → Agents & AI Apps, puis réessayez.",
+        "theProviderAcceptedYour": "Le fournisseur a accepté votre connexion sans donner l'accès à {{product}}. Réessayez ; si cela se répète, vérifiez que votre compte ou votre organisation autorise cette app.",
+        "theProviderDidnT": "Le fournisseur n'a pas accordé l'accès demandé par {{product}}. Réessayez et approuvez chaque permission demandée.",
+        "theProviderRateLimited": "Le fournisseur a limité le débit de la configuration automatique de connexion. Patientez un instant et réessayez.",
+        "theProviderRefusedProduct": "Le fournisseur a refusé la configuration automatique de connexion de {{product}}. Demandez au fournisseur d'autoriser l'URL de rappel de {{product}}, ou utilisez votre propre ID client OAuth.",
+        "theProviderRejectedProduct": "Le fournisseur a rejeté l'URL de rappel de {{product}} pendant la configuration automatique de connexion. Demandez au fournisseur d'autoriser l'URL de rappel de {{product}}, ou utilisez votre propre ID client OAuth.",
+        "theProviderReportedA": "Le fournisseur a signalé une erreur temporaire pendant la configuration automatique de connexion. Réessayez bientôt.",
+        "theProviderReturnedAn": "Le fournisseur a renvoyé une réponse invalide pendant la configuration automatique de connexion. Réessayez ou utilisez votre propre ID client OAuth.",
+        "theSignInTook": "La connexion a pris trop de temps ou a déjà été utilisée. Réessayez et terminez la connexion en quelques minutes.",
+        "youSignedInBut": "Vous êtes connecté, mais l'app {{product}} for GitHub n'est installée sur aucun compte que vous pouvez utiliser. Installez-la et choisissez au moins un dépôt, puis réessayez. Un propriétaire d'organisation devra peut-être approuver l'installation.",
+        "yourAuthorizationExpiredOr": "Votre autorisation a expiré ou a été révoquée. Reconnectez-vous pour continuer."
+      },
       "remoteMcp": {
         "RemoteMcpAccountChoice": {
           "cancel": "Annuler",
@@ -11002,6 +11187,9 @@
           "yourAccessChoicesAnd": "Vos choix d'accès et la progression de la configuration sont conservés avec cette connexion.",
           "yourNameSetupIs": "Votre configuration {{name}} est prête à reprendre."
         },
+        "RemoteMcpDesignExample": {
+          "designExampleOnlyReview": "Exemple de design uniquement. Consultez les états interactifs dans Storybook → Apps / Connections. Aucun identifiant n'est enregistré ni envoyé."
+        },
         "RemoteMcpManagement": {
           "cancel": "Annuler",
           "connectionSettings": "Réglages de la connexion",
@@ -11023,6 +11211,22 @@
           "savedCredentialsAreRetained": "Les identifiants enregistrés sont conservés si ces champs restent vides. Ne saisissez une valeur que pour les remplacer.",
           "signInWindowUnavailable": "Fenêtre de connexion indisponible",
           "useAnHttpsConsole": "Utilisez une URL de console HTTPS sans identifiants."
+        },
+        "providers": {
+          "copyTheMcpGateway": "Copiez l'URL de la passerelle MCP depuis Arcade. Une autorisation de l'app peut être demandée à la première utilisation d'un outil.",
+          "discoverAndUseYour": "Découvrez et utilisez vos apps via Composio Connect.",
+          "forASeparateToken": "Pour un jeton distinct, utilisez https://mcp.zapier.com/api/v1/connect et choisissez Bearer token.",
+          "forArcadeHeadersUse": "Pour les en-têtes Arcade, utilisez une clé d'API comme jeton bearer et ajoutez l'en-tête Arcade-User-ID pour l'utilisateur concerné.",
+          "keepAnyOptionsIn": "Gardez les options de l'URL copiée. Avec une clé d'API, utilisez une clé utilisateur : les clés d'espace de travail et d'organisation ne peuvent pas ouvrir de session MCP.",
+          "pasteTheFullUrl": "Collez l'URL complète fournie par Zapier",
+          "pasteTheMcpUrl": "Collez l'URL MCP de votre session Composio existante. Si elle exige des en-têtes, ajoutez-les sous Modifier.",
+          "pasteYourExecutorWorkspace": "Collez l'URL MCP de votre espace Executor",
+          "runToolsThroughYour": "Exécutez des outils via votre espace Executor.",
+          "sessionUrlsAndHeaders": "Les URL de session et les en-têtes viennent de votre configuration Composio externe. Les sessions à outils directs exposent chaque action.",
+          "theFullServerUrl": "L'URL complète du serveur peut contenir un jeton secret. Collez-la exactement comme Zapier la fournit.",
+          "useTheAppsAnd": "Utilisez les apps et actions de votre serveur MCP Zapier.",
+          "useTheHostedWorkspace": "Utilisez l'URL de l'espace hébergé ou un endpoint HTTP auto-hébergé joignable depuis {{product}}. La politique d'endpoint du serveur s'applique aussi.",
+          "useTheToolsExposed": "Utilisez les outils exposés par votre passerelle Arcade."
         }
       }
     }
@@ -16990,6 +17194,7 @@
           "agentsCanOnlyUse": "Les agents ne peuvent utiliser que les feuilles listées ici.",
           "connectionMethod": "Méthode de connexion",
           "featureGroups": "Groupes de fonctionnalités",
+          "googleSheets": "Google Sheets",
           "id": "ID :",
           "individualTools": "Outils individuels",
           "loadingPermissions": "Chargement des permissions…",
@@ -17039,6 +17244,11 @@
           "thisDoesNotRemove": "Cela ne retire rien de ce que vos agents ont écrit dans les tâches, comme les commentaires, documents et fichiers. Supprimez-les ou modifiez-les vous-même.",
           "valueStillWorkingAnd": "{{value}} toujours en cours, sera ignoré. Supprimez à nouveau après {{value2}}.",
           "wholeTranscriptsAreDeleted": "Les transcriptions entières sont supprimées, y compris les autres étapes de ces runs. Les heures, tailles et résultats des appels restent dans l'historique d'activité."
+        },
+        "actionPermissionSummary": {
+          "allowedFor": "Autorisé pour",
+          "askFirstFor": "Demander d'abord pour",
+          "offFor": "Désactivé pour"
         }
       },
       "chat": {
@@ -17948,7 +18158,8 @@
           "postThisOnA": "Publiez ceci sur une pull request dans un dépôt activé.",
           "repositoryAccess": "Accès aux dépôts",
           "repositoryAccessUnavailable": "Accès aux dépôts indisponible",
-          "tryYourBot": "Essayer votre bot"
+          "tryYourBot": "Essayer votre bot",
+          "valueReviewThisPull": "{{value}} review this pull request"
         },
         "GitHubConnectionRecovery": {
           "andChoose": "et choisissez",
@@ -18053,6 +18264,10 @@
           "sharedDmAllocation": "allocation de DM partagés",
           "sharedDms": "DM partagés",
           "thisSharedProjectAlready": "Ce projet partagé appartient déjà à un autre canal. Utilisez un projet Photon distinct pour chaque agent."
+        },
+        "SetupPrompt": {
+          "productInstanceUrlInstanceorigin": "{{product}} instance URL: {{instanceOrigin}}\nUse this instance for setup. Do not ask me for its URL again unless it is unavailable or I ask to use a different instance.",
+          "productInstanceUrlIs": "{{product}} instance URL is unavailable. Ask me for it before starting setup."
         },
         "SlackAppDetails": {
           "helpWithValue": "Aide pour {{value}}"
@@ -18228,6 +18443,14 @@
           }
         }
       },
+      "connectionIdentity": {
+        "allOrganizationMembers": "Tous les membres de l'organisation",
+        "connectedAccount": "Compte connecté",
+        "dedicatedAccount": "Compte dédié",
+        "needsAttention": "Demande de l'attention",
+        "notConnected": "Non connecté",
+        "sharedCredential": "Identifiant partagé"
+      },
       "connectionOwner": {
         "board": "Tableau",
         "boardMember": "Membre du board",
@@ -18350,6 +18573,19 @@
           "oneSafeMcpEndpoint": "Un point d'accès MCP sûr qui n'expose que les apps de son profil d'accès. Donnez-le à un client comme Cursor ou Claude Desktop.",
           "theProfileDecidesWhich": "Le profil détermine les outils autorisés par cette passerelle. Vous pourrez le changer plus tard.",
           "whoThisEndpointIs": "À qui est destiné ce point d'accès et quand le renouveler."
+        },
+        "gatewayHelpers": {
+          "active": "Actives",
+          "agentValue": "Agent · {{value}}",
+          "agentValue2": "Agent {{value}}",
+          "expired": "Expirée",
+          "expiring": "Expire bientôt",
+          "noToolsAllowed": "Aucun outil autorisé",
+          "notRevealed": "Non révélé",
+          "profileUnavailable": "Profil indisponible",
+          "projectValue": "Projet · {{value}}",
+          "revoked": "Révoqué",
+          "signInExpiredReconnect": "Connexion expirée : reconnectez-vous pour rétablir l'accès."
         },
         "panels": {
           "AppsToolsPanel": {
@@ -18503,6 +18739,50 @@
             "whoUsesThisToken": "Qui utilise ce jeton ou pourquoi il existe"
           }
         }
+      },
+      "genericMcpConnect": {
+        "addAValueFor": "Ajoutez une valeur pour « {{name}} » ou supprimez la ligne.",
+        "itAskedUsTo": "Il a demandé une authentification sans proposer de connexion que {{product}} puisse terminer seul. Ajoutez la clé ou les en-têtes indiqués par sa documentation ci-dessous.",
+        "nameIsListedTwice": "« {{name}} » apparaît deux fois.",
+        "nothingAnsweredAtThat": "Rien n'a répondu à cette adresse. Vérifiez que le serveur tourne et que l'adresse est correcte, puis réessayez.",
+        "pasteTheFullAddress": "Collez l'adresse complète, commençant par https:// — par exemple https://mcp.example.com/mcp.",
+        "productCanTSend": "{{product}} ne peut pas envoyer cet en-tête",
+        "productCouldnTConnect": "{{product}} n'a pas pu se connecter à cette adresse. Vérifiez-la et réessayez.",
+        "productCouldnTConnect2": "{{product}} n'a pas pu se connecter",
+        "productCouldnTName": "{{product}} n'a pas pu nommer cette connexion",
+        "registerProductInThe": "Enregistrez {{product}} dans les réglages du fournisseur avec l'URL de rappel ci-dessous, puis ajoutez l'ID client et le secret obtenus sous Connexion par navigateur.",
+        "signInReachedThe": "La connexion a atteint le serveur, mais il n'a renvoyé aucun jeton d'accès utilisable par {{product}}. Réessayez, ou vérifiez que votre compte autorise cette app.",
+        "signInSendsThe": "La connexion renvoie l'opérateur vers {{product}}, donc cette instance doit être joignable en HTTPS. Demandez à votre administrateur {{product}} de la configurer.",
+        "thatAddressIsInside": "Cette adresse est dans un réseau privé",
+        "thatDoesnTLook": "Cela ne ressemble pas à une adresse de serveur",
+        "theAddressDidnT": "L'adresse ne se résout pas. Vérifiez l'orthographe, ou confirmez que le serveur est publié sur Internet.",
+        "theRemoteServerReturned": "Le serveur distant a renvoyé une erreur",
+        "theServerAnsweredProduct": "Le serveur a répondu à la configuration automatique de connexion de {{product}} par une réponse inutilisable. Enregistrez {{product}} dans les réglages du fournisseur avec l'URL de rappel ci-dessous, puis saisissez votre ID client sous Connexion par navigateur.",
+        "theServerAskedFor": "Le serveur a demandé une connexion par navigateur, mais son endpoint de configuration de connexion a échoué ou renvoyé des données invalides. Vérifiez l'adresse du serveur, ou contactez le fournisseur.",
+        "theServerAskedProduct": "Le serveur a demandé à {{product}} de ralentir pendant la configuration de la connexion. Patientez un instant et réessayez.",
+        "theServerDidNot": "Le serveur n'a pas permis à {{product}} de s'enregistrer automatiquement. Enregistrez {{product}} dans les réglages du fournisseur avec l'URL de rappel ci-dessous, ou saisissez votre propre ID client sous Connexion par navigateur.",
+        "theServerDidnT": "Le serveur n'a pas terminé l'octroi de l'accès",
+        "theServerDoesnT": "Le serveur n'annonce pas l'option de sécurité exigée par {{product}} pour la connexion par navigateur. Vérifiez s'il accepte plutôt une clé ou des en-têtes personnalisés.",
+        "theServerIsRate": "Le serveur limite le débit de la configuration de connexion",
+        "theServerRejectedProduct": "Le serveur a rejeté l'URL de rappel de {{product}} pendant la configuration automatique de connexion. Certains serveurs n'acceptent que des clients approuvés ou exigent d'abord l'enregistrement d'une app. Demandez au fournisseur d'autoriser l'URL de rappel ci-dessous, ou saisissez votre propre ID client sous Connexion par navigateur.",
+        "theServerRejectedProduct2": "Le serveur a rejeté les informations d'enregistrement automatique de {{product}}. Enregistrez {{product}} dans les réglages du fournisseur avec l'URL de rappel ci-dessous, puis saisissez votre ID client sous Connexion par navigateur.",
+        "theServerReturnedInvalid": "Le serveur a renvoyé des données de configuration de connexion invalides",
+        "theServerSSign": "Le service de connexion du serveur a rencontré une erreur",
+        "theServerSSign2": "L'endpoint de connexion du serveur a signalé une erreur temporaire pendant la configuration. Réessayez bientôt, ou contactez le fournisseur si cela se répète.",
+        "theServerSSign3": "La redirection de connexion du serveur n'a pas pu être suivie",
+        "theServerWouldnT": "Le serveur n'a pas laissé {{product}} s'enregistrer automatiquement. Demandez au fournisseur d'autoriser l'URL de rappel ci-dessous, ou saisissez votre propre ID client sous Connexion par navigateur.",
+        "thisProductIsReachable": "Ce {{product}} est joignable depuis Internet, il n'appelle donc pas les adresses de votre réseau local. Utilisez plutôt l'adresse publique du serveur.",
+        "thisProductNeedsA": "Ce {{product}} a d'abord besoin d'une adresse HTTPS publique",
+        "thisServerDidnT": "Ce serveur n'a pas accepté l'URL de rappel de {{product}}",
+        "thisServerNeedsSign": "Ce serveur exige des informations de connexion que vous créez vous-même",
+        "thisServerRefusedAutomatic": "Ce serveur a refusé la configuration automatique de connexion",
+        "thisServerRejectedAutomatic": "Ce serveur a rejeté la configuration automatique de connexion",
+        "thisServerSSign": "La connexion de ce serveur n'est pas compatible avec {{product}}",
+        "thisServerWantsA": "Ce serveur demande un identifiant",
+        "tryConnectingAgain": "Réessayez de vous connecter.",
+        "weCouldnTFind": "Hôte introuvable",
+        "weCouldnTReach": "Impossible de joindre ce serveur",
+        "weCouldnTRead": "Impossible de lire les réglages de connexion de ce serveur"
       }
     },
     "audit": {
