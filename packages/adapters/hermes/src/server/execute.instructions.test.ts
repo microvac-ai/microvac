@@ -105,15 +105,19 @@ console.log("Fixture completed\\nsession_id: ${SESSION_ID}");
       expect(invocation.systemPrompt).toContain(INSTRUCTIONS);
       expect(invocation.systemPrompt).toContain(`Resolve any relative file references from ${dir}/`);
       expect(query(invocation)).not.toContain(INSTRUCTIONS);
-      expect(query(invocation)).not.toContain("Safe multiline update pattern:");
+      expect(query(invocation)).not.toContain("Multiline update pattern:");
       expect(query(invocation)).toContain("Fresh human direction.");
       expect(query(invocation)).toContain(invocation.runId);
       expect(query(invocation)).toContain("company-synthetic");
       expect(invocation.systemPrompt).toContain("$PAPERCLIP_API_KEY");
-      expect(invocation.systemPrompt).toContain('-H "X-Paperclip-Run-Id: $PAPERCLIP_RUN_ID"');
-      expect(invocation.systemPrompt).toContain("body=$(cat <<'MD'");
-      expect(invocation.systemPrompt).toContain("--data-binary @-");
-      expect(invocation.systemPrompt).toContain('$api/issues/$PAPERCLIP_TASK_ID');
+      expect(invocation.systemPrompt).toContain("$PAPERCLIP_RUN_ID");
+      expect(invocation.systemPrompt).toContain(
+        `microvac issue update "$PAPERCLIP_TASK_ID" --status done --comment-file - <<'MD'`,
+      );
+      expect(invocation.systemPrompt).toContain("microvac issue comment <id> --body-file -");
+      expect(invocation.systemPrompt).toContain("Never read a file larger than ~40 KB in full.");
+      expect(invocation.systemPrompt).not.toContain("curl -sS");
+      expect(invocation.systemPrompt).not.toContain("--data-binary @-");
       expect(invocation.systemPrompt).not.toContain(invocation.runId);
     }
   });
