@@ -5,13 +5,14 @@ import { AgentAvatar } from "../../components/AgentAvatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "../../lib/utils";
 import type { SecretOriginGroup } from "./secret-origin";
+import { t as T } from "@/i18n";
 
 /** Which agents hold the secret; falls back to other places it is set, then to "Not used yet". */
 export function SecretUsedBy({ agents, otherUseCount = 0 }: { agents: readonly Agent[]; otherUseCount?: number }) {
   if (agents.length === 0) {
     return (
       <span className="truncate text-sm text-muted-foreground">
-        {otherUseCount > 0 ? `Set in ${otherUseCount} ${otherUseCount === 1 ? "place" : "places"}` : "Not used yet"}
+        {otherUseCount > 0 ? T("pages.secrets.secretListParts.setInOtherusecountValue", { otherUseCount, value: otherUseCount === 1 ? "place" : "places" }) : T("pages.secrets.secretListParts.notUsedYet")}
       </span>
     );
   }
@@ -36,7 +37,7 @@ export function SecretProvidedBy({ perUser, coverage }: { perUser: boolean; cove
     <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
       <span className="truncate">
-        {perUser ? "Each user" : "Organization"}
+        {perUser ? T("pages.secrets.secretListParts.eachUser") : T("pages.secrets.secretListParts.organization")}
         {perUser && coverage ? <> · {coverage}</> : null}
       </span>
     </span>
@@ -49,16 +50,16 @@ export function HowSecretsWork() {
       <PopoverTrigger asChild>
         <button type="button" className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground">
           <CircleHelp className="h-3.5 w-3.5" aria-hidden />
-          How secrets work
+          {T("pages.secrets.secretListParts.howSecretsWork")}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 text-sm">
         <ol className="flex list-decimal flex-col gap-2 pl-4 text-muted-foreground">
-          <li>Add a secret once. The organization provides one shared value, or each user adds their own.</li>
-          <li>Choose which agents can use it, here or in an agent&apos;s settings. A project can set it for every task in that project.</li>
+          <li>{T("pages.secrets.secretListParts.addASecretOnce")}</li>
+          <li>{T("pages.secrets.secretListParts.chooseWhichAgentsCan")}</li>
           <li>
-            When a run starts, the agent finds it as an environment variable, such as{" "}
-            <code className="font-mono text-foreground">GITHUB_TOKEN</code>. The value is never shown again.
+            {T("pages.secrets.secretListParts.whenARunStarts")}{" "}
+            <code className="font-mono text-foreground">GITHUB_TOKEN</code>{T("pages.secrets.secretListParts.theValueIsNever")}
           </li>
         </ol>
       </PopoverContent>

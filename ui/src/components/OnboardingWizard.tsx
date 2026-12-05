@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { OnboardingSignInMark, OnboardingSignInRetry } from "./AdapterLoginChrome";
 import type { AiConnectionLoginIntent } from "@paperclipai/shared";
 import { cancelAdapterLoginSession, cancelPendingAdapterLogin, matchesAdapterLoginTarget } from "./useAdapterLoginCancellation";
@@ -88,24 +89,24 @@ function resolveOnboardingConnectCta(input: {
   localLoginAction: LocalLoginPrimaryAction;
   connectDisabled: boolean;
 }): { label: string; icon: FooterPrimaryIcon; disabled: boolean } {
-  if (input.setupError) return { label: "Retry", icon: "arrow", disabled: false };
-  if (input.retryLogin) return { label: "Retry sign-in", icon: "arrow", disabled: false };
+  if (input.setupError) return { label: T("components.OnboardingWizard.retry"), icon: "arrow", disabled: false };
+  if (input.retryLogin) return { label: T("components.OnboardingWizard.retrySignIn"), icon: "arrow", disabled: false };
   if (input.localLoginAction?.kind === "connecting" || input.connectPhase === "connecting") {
-    return { label: "Connecting…", icon: "spinner", disabled: true };
+    return { label: T("components.OnboardingWizard.connecting"), icon: "spinner", disabled: true };
   }
-  if (input.passiveSubscriptionFooter) return { label: "Next", icon: "arrow", disabled: true };
+  if (input.passiveSubscriptionFooter) return { label: T("components.OnboardingWizard.next"), icon: "arrow", disabled: true };
   if (input.connectProgress) {
-    return { label: input.adapterEnvLoading ? "Testing…" : input.connectProgress, icon: "spinner", disabled: true };
+    return { label: input.adapterEnvLoading ? T("components.OnboardingWizard.testing") : input.connectProgress, icon: "spinner", disabled: true };
   }
   if ((input.connectPhase === "ready" || input.connectPhase === "waiting") && input.hasSubmitLoginCode) {
-    return { label: "Submit code", icon: "arrow", disabled: false };
+    return { label: T("components.OnboardingWizard.submitCode"), icon: "arrow", disabled: false };
   }
   if (input.connectPhase === "waiting") {
-    return { label: input.adapterType === "codex_local" ? "Waiting for auth…" : "Waiting for code…", icon: "spinner", disabled: true };
+    return { label: input.adapterType === "codex_local" ? T("components.OnboardingWizard.waitingForAuth") : T("components.OnboardingWizard.waitingForCode"), icon: "spinner", disabled: true };
   }
-  if (input.connectPhase !== "ready") return { label: "Next", icon: "arrow", disabled: true };
+  if (input.connectPhase !== "ready") return { label: T("components.OnboardingWizard.next"), icon: "arrow", disabled: true };
   if (input.connectStepNeedsLogin) {
-    return { label: `Sign in to ${input.connectSourceLabel}`, icon: "none", disabled: !input.connectAuthUrl };
+    return { label: T("components.OnboardingWizard.signInToConnectsourcelabel", { connectSourceLabel: input.connectSourceLabel }), icon: "none", disabled: !input.connectAuthUrl };
   }
   if (input.localLoginAction) {
     return {
@@ -114,7 +115,7 @@ function resolveOnboardingConnectCta(input: {
       disabled: input.localLoginAction.disabled,
     };
   }
-  return { label: "Connect", icon: "arrow", disabled: input.connectDisabled };
+  return { label: T("components.OnboardingWizard.connect"), icon: "arrow", disabled: input.connectDisabled };
 }
 import { secretsApi } from "../api/secrets";
 import { Label } from "./ui/label";
@@ -3220,12 +3221,12 @@ function OnboardingWizardInner({
                       title={
                         <motion.span key={step} {...titleSwapMotion} className="inline-block">
                           {step === 1
-                            ? "What is the name of your organization?"
+                            ? T("components.OnboardingWizard.whatIsTheName")
                             : step === 3
-                              ? "Create your first agent"
+                              ? T("components.OnboardingWizard.createYourFirstAgent")
                               : step === 4
-                                ? "Connect a model"
-                                : "Let's get started..."}
+                                ? T("components.OnboardingWizard.connectAModel")
+                                : T("components.OnboardingWizard.letSGetStarted")}
                         </motion.span>
                       }
                     />
@@ -3247,8 +3248,8 @@ function OnboardingWizardInner({
                       <p className="pt-2 text-base leading-relaxed text-muted-foreground">
                         <motion.span key={step} {...titleSwapMotion} className="inline-block">
                           {step === 4
-                            ? "Paperclip works with your subscription or API keys."
-                            : `${agentName.trim() || "Your first agent"} is ready to work!`}
+                            ? T("components.OnboardingWizard.productWorksWithYour", { product: "Paperclip" })
+                            : T("components.OnboardingWizard.valueIsReadyTo", { value: agentName.trim() || "Your first agent" })}
                         </motion.span>
                       </p>
                     </motion.div>
@@ -3274,12 +3275,12 @@ function OnboardingWizardInner({
               {step === 1 && (
                 <motion.div key="step-1" {...stepContentMotion} exit={stepHandoff ? stepContentMotion.exit : undefined} className="mx-auto flex w-full flex-col gap-9">
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="onboarding-company-name">Name</Label>
+                    <Label htmlFor="onboarding-company-name">{T("components.OnboardingWizard.name")}</Label>
                     <Input
                       id="onboarding-company-name"
                       aria-describedby="onboarding-company-name-hint"
                       className="h-(--sz-44px) rounded-lg border-transparent bg-muted shadow-none dark:bg-muted"
-                      placeholder="e.g. Acme Co., Marketing department, Bob's team"
+                      placeholder={T("components.OnboardingWizard.eGAcmeCo")}
                       value={companyName}
                       onChange={(e) => setCompanyName(e.target.value)}
                       onKeyDown={(e) => {
@@ -3291,7 +3292,7 @@ function OnboardingWizardInner({
                       autoFocus
                     />
                     <p id="onboarding-company-name-hint" className="text-sm text-muted-foreground">
-                      You can always change this later
+                      {T("components.OnboardingWizard.youCanAlwaysChange")}
                     </p>
                   </div>
                 </motion.div>
@@ -3306,7 +3307,7 @@ function OnboardingWizardInner({
               {step === 3 && (
                 <motion.div key="step-3" {...stepContentMotion} exit={stepHandoff ? stepContentMotion.exit : undefined} className="mx-auto flex w-full flex-col gap-9">
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="onboarding-agent-name">Agent name</Label>
+                    <Label htmlFor="onboarding-agent-name">{T("components.OnboardingWizard.agentName")}</Label>
                     {/*
                       Filled, not outlined, and the column's full width — the
                       same field the naming step before the hand-off draws.
@@ -3319,7 +3320,7 @@ function OnboardingWizardInner({
                     <Input
                       id="onboarding-agent-name"
                       className="h-(--sz-44px) rounded-lg border-transparent bg-muted shadow-none dark:bg-muted"
-                      placeholder="e.g. Chief of staff"
+                      placeholder={T("components.OnboardingWizard.eGChiefOf")}
                       value={agentName}
                       onChange={(e) => setAgentName(e.target.value)}
                       onKeyDown={(e) => {
@@ -3344,14 +3345,14 @@ function OnboardingWizardInner({
                           <div className="flex items-center gap-2">
                             <Sparkles className="size-4 text-primary" />
                             <span className="text-sm font-semibold text-foreground">
-                              Start right away
+                              {T("components.OnboardingWizard.startRightAway")}
                             </span>
                             <Badge variant="secondary" className="rounded-full text-xs">
-                              {resolveCloudTrialModel(cloudTrialStatus?.defaultModel).split("/").pop() ?? "Starter"}
+                              {resolveCloudTrialModel(cloudTrialStatus?.defaultModel).split("/").pop() ?? T("components.OnboardingWizard.starter")}
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            Try Paperclip right away without connecting an account. We’ll ask you to connect a model provider when it’s time to continue.
+                            {T("components.OnboardingWizard.tryProductRightAway", { product: "Paperclip" })}
                           </p>
                         </div>
                         <Button
@@ -3363,11 +3364,11 @@ function OnboardingWizardInner({
                           {startingCloudTrial ? (
                             <>
                               <Loader2 className="size-3.5 mr-1.5 animate-spin" />
-                              Starting…
+                              {T("components.OnboardingWizard.starting")}
                             </>
                           ) : (
                             <>
-                              Start free
+                              {T("components.OnboardingWizard.startFree")}
                               <ArrowRight className="size-3.5 ml-1.5" />
                             </>
                           )}
@@ -3383,7 +3384,7 @@ function OnboardingWizardInner({
                   )}
                   <div ref={modelSourceContainer}>
                     <ModelSourceTiles
-                      label="Model source"
+                      label={T("components.OnboardingWizard.modelSource")}
                       sources={recommendedAdapters.map((opt) => ({
                         id: opt.type,
                         label: CONNECT_SOURCE_NAMES[opt.type] ?? opt.label,
@@ -3416,8 +3417,7 @@ function OnboardingWizardInner({
 
                     {adapterRegistryLoaded && recommendedAdapters.length === 0 && (
                       <p role="status" className="text-sm text-muted-foreground">
-                        Claude and Codex are unavailable on this instance. Ask an administrator to enable one,
-                        or exit setup and choose New Agent on the Agents page to use another provider.
+                        {T("components.OnboardingWizard.claudeAndCodexAre")}
                       </p>
                     )}
 
@@ -3445,8 +3445,8 @@ function OnboardingWizardInner({
                     >
                       <div className="-ml-3 mt-1">
                         <CredentialModeLink mode={credentialMode} onChange={setCredentialMode} />
-                        {savedKeys.options.length > 0 && <p className="px-3 text-sm text-muted-foreground">{savedKeys.options.length} saved API {savedKeys.options.length === 1 ? "key available" : "keys available"}.</p>}
-                        {credentialMode === "subscription" && authSignalStatus === "present" && <p className="px-3 text-sm text-muted-foreground">An existing provider connection is available.</p>}
+                        {savedKeys.options.length > 0 && <p className="px-3 text-sm text-muted-foreground">{T("components.OnboardingWizard.optionscountSavedApi", { optionsCount: savedKeys.options.length })} {savedKeys.options.length === 1 ? T("components.OnboardingWizard.keyAvailable") : T("components.OnboardingWizard.keysAvailable")}.</p>}
+                        {credentialMode === "subscription" && authSignalStatus === "present" && <p className="px-3 text-sm text-muted-foreground">{T("components.OnboardingWizard.anExistingProviderConnection")}</p>}
                       </div>
                     </motion.div>
                   </div>
@@ -3498,10 +3498,8 @@ function OnboardingWizardInner({
                       <OnboardingLoginCard
                         revealTogether={showApiAccountNote}
                         instruction={<span className="grid gap-1">
-                          <span>{hasGatewaySelection || connectionModels ? "Choose a model for your saved connection" : savedKeys.options.length ? "Choose a saved API key or enter a new one" : `Provide your ${
-                          CONNECT_SOURCE_NAMES[adapterType] ?? adapterType
-                        } API key to connect.`}</span>
-                          {showApiAccountNote && <span id="onboarding-api-account-note">This will be your default {connectSourceLabel} account.</span>}
+                          <span>{hasGatewaySelection || connectionModels ? T("components.OnboardingWizard.chooseAModelFor") : savedKeys.options.length ? T("components.OnboardingWizard.chooseASavedApi") : T("components.OnboardingWizard.provideYourValueApi", { value: CONNECT_SOURCE_NAMES[adapterType] ?? adapterType })}</span>
+                          {showApiAccountNote && <span id="onboarding-api-account-note">{T("components.OnboardingWizard.thisWillBeYour", { connectSourceLabel })}</span>}
                         </span>}
                       >
                         {!hasGatewaySelection && <SavedProviderKeySelect {...savedKeys} disabled={loading || adapterEnvLoading} value={selectedApiKey?.id ?? ""} onChange={(id) => {
@@ -3511,10 +3509,10 @@ function OnboardingWizardInner({
                           setApiKey("");
                         }} />}
                         {!selectedApiKey && !hasGatewaySelection && !connectionModels && <OnboardingCardField
-                          label="API key"
+                          label={T("components.OnboardingWizard.apiKey")}
                           describedBy={showApiAccountNote ? "onboarding-api-account-note" : undefined}
-                          description={!showApiAccountNote && managedProvider ? `This will be your default ${CONNECT_SOURCE_NAMES[adapterType] ?? managedProvider} account.` : undefined}
-                          placeholder="Enter API key here"
+                          description={!showApiAccountNote && managedProvider ? T("components.OnboardingWizard.thisWillBeYour2", { value: CONNECT_SOURCE_NAMES[adapterType] ?? managedProvider }) : undefined}
+                          placeholder={T("components.OnboardingWizard.enterApiKeyHere")}
                           masked
                           // The card is the answer to the tile just pressed, so
                           // the field is unambiguously the next thing. Carried
@@ -3528,13 +3526,13 @@ function OnboardingWizardInner({
                           onSubmit={() => handleConnectStepPrimary()}
                         />}
                         {hasGatewaySelection && (gatewayLookupFailed ? <>
-                          <p role="alert" className="text-sm text-destructive">Your saved gateway connection could not be loaded. Retry to choose a model and connect your agent.</p>
+                          <p role="alert" className="text-sm text-destructive">{T("components.OnboardingWizard.yourSavedGatewayConnection")}</p>
                           <Button type="button" variant="outline" disabled={loading || adapterEnvLoading} onClick={() => { void connectionModelState.refresh(); }}>
-                            Retry loading connection
+                            {T("components.OnboardingWizard.retryLoadingConnection")}
                           </Button>
                         </> : <p role="status" className="text-sm text-muted-foreground">{connectionModelState.refreshing
-                          ? "Loading your saved gateway connection…"
-                          : "Gateway connection saved. Choose a model, then Connect to test it and finish setting up your agent."}</p>)}
+                          ? T("components.OnboardingWizard.loadingYourSavedGateway")
+                          : T("components.OnboardingWizard.gatewayConnectionSavedChoose")}</p>)}
                         {connectionModels && <ModelDropdown models={connectionModels.models} value={model}
                           onChange={setModel} open={modelOpen} onOpenChange={setModelOpen}
                           allowDefault={false} required groupByProvider={false}
@@ -3543,13 +3541,13 @@ function OnboardingWizardInner({
                           setGatewayConnection(undefined);
                           setSelectedSavedKey({ companyId: createdCompanyId!, envKey: apiKeyEnvKeyFor(adapterType), id: "" });
                           setModel("");
-                        }}>Use a different API key</Button>}
+                        }}>{T("components.OnboardingWizard.useADifferentApi")}</Button>}
                       </OnboardingLoginCard>
                     ) : connectStepNeedsLogin && loginComputerError ? (
                       <div className="space-y-2">
                         <p role="alert" className="text-sm text-destructive">{loginComputerError}</p>
                         <Button type="button" variant="outline" disabled={retryingLoginComputer} onClick={() => void retryLoginComputer()}>
-                          {loginComputerReadFailed ? "Retry" : "Retry preparation"}
+                          {loginComputerReadFailed ? T("components.OnboardingWizard.retry") : T("components.OnboardingWizard.retryPreparation")}
                         </Button>
                       </div>
                     ) : connectStepNeedsLogin &&
@@ -3672,13 +3670,13 @@ function OnboardingWizardInner({
                           } : undefined}
                           login={{ ...localLogin, retry: () => { prepareLocalLoginRetry(); localLogin.retry(); } }}
                         />
-                      ) : browserSignInUnavailable ? <p role="status" className="text-xs text-muted-foreground">This environment does not support browser sign-in. Go back to use an API key or choose another model.</p> : null
+                      ) : browserSignInUnavailable ? <p role="status" className="text-xs text-muted-foreground">{T("components.OnboardingWizard.thisEnvironmentDoesNot")}</p> : null
                     ) : null}
                     </OnboardingSignInRetry.Provider>
                     </OnboardingSignInMark.Provider>
                     {showAdvancedSetup && (
                       <details className="mt-2 space-y-3">
-                        <summary className="cursor-pointer text-sm text-muted-foreground">Advanced</summary>
+                        <summary className="cursor-pointer text-sm text-muted-foreground">{T("components.OnboardingWizard.advanced")}</summary>
                         <OnboardingGatewaySetup
                           companyId={createdCompanyId} agentId={setupAgentId ?? undefined} environmentId={resolvedLoginEnvironmentId ?? undefined}
                           adapterType={adapterType} disabled={loading || adapterEnvLoading}
@@ -3719,7 +3717,7 @@ function OnboardingWizardInner({
 
                       {runnerDiscoveryError && (
                         <Button type="button" variant="outline" disabled={runnerDiscovery.isFetching || loginEnvironmentsFetching || loginSettingsFetching || loginPolicyFetching} onClick={() => void retryRunnerAvailability()}>
-                          Retry setup
+                          {T("components.OnboardingWizard.retrySetup")}
                         </Button>
                       )}
 
@@ -3735,7 +3733,7 @@ function OnboardingWizardInner({
                             style={{ "--sc": "var(--status-task-done)" } as CSSProperties}
                           >
                             <Check className="size-3.5 shrink-0" />
-                            <span className="font-medium">Passed</span>
+                            <span className="font-medium">{T("components.OnboardingWizard.passed")}</span>
                           </div>
                           {/* Show the checks on a pass too, so the target and the
                               auth signals stay visible before the hire. */}
@@ -3748,10 +3746,9 @@ function OnboardingWizardInner({
                       {shouldSuggestUnsetAnthropicApiKey && (
                         <div className="rounded-md border border-amber-300/60 bg-amber-50/40 px-2.5 py-2 space-y-2">
                           <p className="text-(length:--text-micro) text-amber-900/90 leading-relaxed">
-                            Claude failed while{" "}
+                            {T("components.OnboardingWizard.claudeFailedWhile")}{" "}
                             <span className="font-mono">ANTHROPIC_API_KEY</span>{" "}
-                            is set. You can clear it in this adapter config
-                            and retry the probe.
+                            {T("components.OnboardingWizard.isSetYouCan")}
                           </p>
                           <Button
                             size="sm"
@@ -3763,65 +3760,65 @@ function OnboardingWizardInner({
                             onClick={() => void handleUnsetAnthropicApiKey()}
                           >
                             {unsetAnthropicLoading
-                              ? "Retrying..."
-                              : "Unset ANTHROPIC_API_KEY"}
+                              ? T("components.OnboardingWizard.retrying")
+                              : T("components.OnboardingWizard.unsetAnthropicApiKey")}
                           </Button>
                         </div>
                       )}
 
                       {adapterEnvResult && adapterEnvResult.status === "fail" && localLoginHealth.isSuccess && !cloudInstance && (
                         <div className="rounded-md border border-border/70 bg-muted/20 px-2.5 py-2 text-(length:--text-micro) space-y-1.5">
-                          <p className="font-medium">Manual debug</p>
+                          <p className="font-medium">{T("components.OnboardingWizard.manualDebug")}</p>
                           <p className="text-muted-foreground font-mono break-all">
                             {adapterType === "cursor"
-                              ? `${effectiveAdapterCommand} -p --mode ask --output-format json \"Respond with hello.\"`
+                              ? T("components.OnboardingWizard.effectiveadaptercommandPModeAsk", { effectiveAdapterCommand })
                               : adapterType === "codex_local"
-                              ? `${effectiveAdapterCommand} exec --json -`
+                              ? T("components.OnboardingWizard.effectiveadaptercommandExecJson", { effectiveAdapterCommand })
                               : adapterType === "gemini_local"
-                                ? `${effectiveAdapterCommand} --output-format json "Respond with hello."`
+                                ? T("components.OnboardingWizard.effectiveadaptercommandOutputFormatJson", { effectiveAdapterCommand })
                               : adapterType === "kimi_local"
-                                ? `${effectiveAdapterCommand} -p "Respond with hello." --output-format stream-json`
+                                ? T("components.OnboardingWizard.effectiveadaptercommandPRespondWith", { effectiveAdapterCommand })
                               : adapterType === "opencode_local"
-                                ? `${effectiveAdapterCommand} run --format json "Respond with hello."`
-                              : `${effectiveAdapterCommand} --print - --output-format stream-json --verbose`}
+                                ? T("components.OnboardingWizard.effectiveadaptercommandRunFormatJson", { effectiveAdapterCommand })
+                              : T("components.OnboardingWizard.effectiveadaptercommandPrintOutputFormat", { effectiveAdapterCommand })}
                           </p>
                           <p className="text-muted-foreground">
-                            Prompt:{" "}
-                            <span className="font-mono">Respond with hello.</span>
+                            {T("components.OnboardingWizard.prompt")}{" "}
+                            <span className="font-mono">{T("components.OnboardingWizard.respondWithHello")}</span>
                           </p>
                           {adapterType === "claude_local" || adapterType === "codex_local" ? (
                             <p className="text-muted-foreground">
-                              If authentication fails, connect your subscription in the browser above or use an API key.
+                              {T("components.OnboardingWizard.ifAuthenticationFailsConnect")}
                             </p>
                           ) : adapterType === "cursor" ||
                           adapterType === "gemini_local" ||
                           adapterType === "kimi_local" ||
                           adapterType === "opencode_local" ? (
                             <p className="text-muted-foreground">
-                              If auth fails, set{" "}
+                              {T("components.OnboardingWizard.ifAuthFailsSet")}{" "}
                               <span className="font-mono">
                                 {adapterType === "cursor"
                                   ? "CURSOR_API_KEY"
                                   : adapterType === "gemini_local"
                                     ? "GEMINI_API_KEY"
                                     : adapterType === "kimi_local"
-                                      ? "KIMI_MODEL_NAME + KIMI_MODEL_API_KEY"
+                                      ? T("components.OnboardingWizard.kimiModelNameKimi")
                                     : "OPENAI_API_KEY"}
                               </span>{" "}
-                              in env or run{" "}
+                              {T("components.OnboardingWizard.inEnvOrRun")}{" "}
                               <span className="font-mono">
                                 {adapterType === "cursor"
-                                  ? "agent login"
+                                  ? T("components.OnboardingWizard.agentLogin")
                                   : adapterType === "gemini_local"
-                                      ? "gemini auth"
+                                      ? T("components.OnboardingWizard.geminiAuth")
                                       : adapterType === "kimi_local"
-                                        ? "kimi login"
-                                      : "opencode auth login"}
+                                        ? T("components.OnboardingWizard.kimiLogin")
+                                      : T("components.OnboardingWizard.opencodeAuthLogin")}
                               </span>
                               .
                             </p>
                           ) : (
-                            <p className="text-muted-foreground">If login is required, connect the provider above and retry.</p>
+                            <p className="text-muted-foreground">{T("components.OnboardingWizard.ifLoginIsRequired")}</p>
                           )}
                         </div>
                       )}
@@ -3833,8 +3830,8 @@ function OnboardingWizardInner({
                     <div>
                       <label className="text-xs text-muted-foreground mb-1 block">
                         {adapterType === "openclaw_gateway"
-                          ? "Gateway URL"
-                          : "Webhook URL"}
+                          ? T("components.OnboardingWizard.gatewayUrl")
+                          : T("components.OnboardingWizard.webhookUrl")}
                       </label>
                       <input
                         className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm font-mono outline-none focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/50"
@@ -3887,20 +3884,20 @@ function OnboardingWizardInner({
                   // prototype's own local flow draws with "Next".
                   primaryLabel={
                     step === 1
-                      ? "Continue"
+                      ? T("components.OnboardingWizard.continue")
                       : step === 5
-                        ? "Get started"
+                        ? T("components.OnboardingWizard.getStarted")
                         : step === 4
                           ? connectCta.label
-                          : "Next"
+                          : T("components.OnboardingWizard.next")
                   }
                   primaryIcon={step === 4 ? connectCta.icon : undefined}
                   loadingLabel={
                     step === 1
-                      ? "Creating..."
+                      ? T("components.OnboardingWizard.creating")
                       : step === 4
-                        ? "Connecting"
-                        : "Launching..."
+                        ? T("components.OnboardingWizard.connecting2")
+                        : T("components.OnboardingWizard.launching")
                   }
                   // The browser-code login is finished on this screen, so the
                   // button is genuinely busy for its duration and shows it. The
@@ -3947,10 +3944,10 @@ function AdapterEnvironmentResult({
 }) {
   const statusLabel =
     result.status === "pass"
-      ? "Passed"
+      ? T("components.OnboardingWizard.passed")
       : result.status === "warn"
-      ? "Warnings"
-      : "Failed";
+      ? T("components.OnboardingWizard.warnings")
+      : T("components.OnboardingWizard.failed");
   const statusClass =
     result.status === "pass"
       ? "text-green-700 dark:text-green-300 border-green-300 dark:border-green-500/40 bg-green-50 dark:bg-green-500/10"
@@ -3984,7 +3981,7 @@ function AdapterEnvironmentResult({
             )}
             {showHints && check.hint && (
               <span className="block opacity-90 break-words">
-                Hint: {check.hint}
+                {T("components.OnboardingWizard.hint")} {check.hint}
               </span>
             )}
           </div>

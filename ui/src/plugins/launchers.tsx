@@ -44,6 +44,7 @@ import {
   resolveRegisteredPluginComponent,
   type RegisteredPluginComponent,
 } from "./slots";
+import { t as T } from "@/i18n";
 
 export type PluginLauncherContext = {
   companyId?: string | null;
@@ -423,7 +424,7 @@ class LauncherErrorBoundary extends Component<LauncherErrorBoundaryProps, Launch
     if (this.state.hasError) {
       return (
         <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-          {this.props.launcher.pluginDisplayName}: failed to render
+          {T("plugins.launchers.plugindisplaynameFailedToRender", { pluginDisplayName: this.props.launcher.pluginDisplayName })}
         </div>
       );
     }
@@ -462,7 +463,7 @@ function LauncherRenderContent({
 
     return (
       <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-        {instance.launcher.pluginDisplayName}: could not resolve launcher target "{instance.launcher.action.target}".
+        {T("plugins.launchers.plugindisplaynameCouldNotResolve", { pluginDisplayName: instance.launcher.pluginDisplayName })}{instance.launcher.action.target}".
       </div>
     );
   }
@@ -602,7 +603,7 @@ function LauncherModalShell({
             className="ml-auto"
             onClick={() => void closeLauncher(instance.key, { reason: "programmatic" })}
           >
-            Close
+            {T("plugins.launchers.close")}
           </Button>
         </div>
         <div
