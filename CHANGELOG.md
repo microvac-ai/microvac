@@ -1,3 +1,29 @@
+# [0.2.0-rc.6](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.5...microvac-v0.2.0-rc.6) (2026-12-05)
+
+
+### Features
+
+* **adapter-hermes:** add the microvac agent skill ([deae600](https://github.com/microvac-ai/microvac/commit/deae6007c6bbf48c375db6a12ad2be0a8e1e47fb))
+* **adapter-hermes:** link the microvac skill instead of the paperclip skill ([1416694](https://github.com/microvac-ai/microvac/commit/1416694c537fe9b5bbba34fb50b067c3589cbc21))
+* **adapter-hermes:** teach agents the microvac CLI instead of curl ([bf92b30](https://github.com/microvac-ai/microvac/commit/bf92b30875b5395e6e4794135b4a2c296c479dd5))
+* **cli:** accept stdin for issue document:put --body-file - ([89e5713](https://github.com/microvac-ai/microvac/commit/89e57137e5d036be801cf90d03c1e6365ecfab98))
+* **cli:** add issue monitor-pr command ([bb2c279](https://github.com/microvac-ai/microvac/commit/bb2c279eceedd167cfed6ae6ee0d38fba2adf735))
+* **cli:** declare the microvac bin with paperclipai as alias ([327398c](https://github.com/microvac-ai/microvac/commit/327398ca72bb31041641c53b5e72a55515f22c5a))
+* **cli:** read issue comment text from a file or stdin ([5bb01b2](https://github.com/microvac-ai/microvac/commit/5bb01b2172db55484e9536e096762ba83de04752))
+* **cli:** set blockers and interaction payloads without inline JSON ([cf1f9ea](https://github.com/microvac-ai/microvac/commit/cf1f9eae067e7dc1f4219198cb4898af8916341c))
+* **heartbeat:** add the recent runs section to the task markdown of every wake ([d591fd1](https://github.com/microvac-ai/microvac/commit/d591fd1ef8898bff2e4989c6843a4f28ee60b46b))
+* **recent-runs:** load a task's last runs, agent comments and PRs, company-scoped ([fc4d031](https://github.com/microvac-ai/microvac/commit/fc4d03105db9026d10b8bcc1659c53011d75dd5b))
+* **recent-runs:** render a task's last runs and linked PRs for the wake prompt ([d03f186](https://github.com/microvac-ai/microvac/commit/d03f18612b6a26855c225215541b5f6ab5ca01e0))
+* **server:** check PR CI before waking a github_pr_checks monitor ([acd3405](https://github.com/microvac-ai/microvac/commit/acd3405dfd2e280f11587b9960527f9c6d35fc6a))
+* **server:** classify GitHub pull request CI with an injectable fetch ([807e1b7](https://github.com/microvac-ai/microvac/commit/807e1b7787a0f9e431496fc80bbd1522d5ff5867))
+* **server:** decide reschedule or wake for PR CI monitors ([4611652](https://github.com/microvac-ai/microvac/commit/46116528317744be172052b1d5dae27f37c317ce))
+* **shared:** add github_pr_checks monitor kind and PR URL parser ([1993bcb](https://github.com/microvac-ai/microvac/commit/1993bcbf24ebb9f103180876cf2192557502faca))
+
+
+### Reverts
+
+* **skills:** keep the upstream paperclip skill untouched ([27b133d](https://github.com/microvac-ai/microvac/commit/27b133d758e84f5f7619db6bd1471d94f14d6670)), closes [#112](https://github.com/microvac-ai/microvac/issues/112)
+
 # [0.2.0-rc.5](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.4...microvac-v0.2.0-rc.5) (2026-12-05)
 
 
