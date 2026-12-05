@@ -486,6 +486,36 @@ export interface PluginStreamResult<T = unknown> {
 }
 
 // ---------------------------------------------------------------------------
+// useAgentRunWatch hook return type (MON-1233)
+// ---------------------------------------------------------------------------
+
+/**
+ * Return value of `useAgentRunWatch(issueId)`.
+ *
+ * Tracks the live output of the agent run currently executing an issue, by
+ * reusing the host's existing live-transcript channel (same visibility and
+ * redaction as the host's own transcript view — no separate transport).
+ */
+export interface PluginAgentRunWatchResult {
+  /** `false` once the issue can no longer be read (access lost / deleted). */
+  issueFound: boolean;
+  /** `true` while the watched issue has an active `executionRunId`. */
+  running: boolean;
+  runId: string | null;
+  /** Issue status at last refresh (kept fresh by the host's live invalidation). */
+  issueStatus: string | null;
+  /** Live transcript entries for the watched run, oldest first. */
+  events: Array<Record<string, unknown>>;
+  /** `true` once the initial backlog for this run has been hydrated. */
+  hydrated: boolean;
+  /** `true` while actively receiving live output for a running run. */
+  connected: boolean;
+  /** `true` when the caller has lost visibility on the issue/run. */
+  accessLost: boolean;
+  error: string | null;
+}
+
+// ---------------------------------------------------------------------------
 // usePluginAction hook return type
 // ---------------------------------------------------------------------------
 
