@@ -2,7 +2,7 @@
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Context, Service } from "@deepseek-ai/cordis";
-import { MICROVAC_PLUGIN_SETTINGS_SLOT, MICROVAC_TASK_MODE_TAB_SLOT, PLUGIN_UI_SLOT_TYPES } from "@paperclipai/shared";
+import { MICROVAC_AGENT_SETTINGS_SLOT, MICROVAC_PLUGIN_SETTINGS_SLOT, MICROVAC_TASK_MODE_TAB_SLOT, PLUGIN_UI_SLOT_TYPES } from "@paperclipai/shared";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it } from "vitest";
 import { ToastProvider } from "@/context/ToastContext";
@@ -80,6 +80,7 @@ describe("PaperclipSlotsPlugin", () => {
       ...PLUGIN_UI_SLOT_TYPES.map(paperclipSlotKey),
       MICROVAC_PLUGIN_SETTINGS_SLOT,
       MICROVAC_TASK_MODE_TAB_SLOT,
+      MICROVAC_AGENT_SETTINGS_SLOT,
     ]);
     for (const spec of Object.values(registration.options.children ?? {})) {
       expect(spec).toEqual({ kind: "list", scope: "root" });
