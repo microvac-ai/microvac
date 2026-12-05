@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { queryKeys } from "@/lib/queryKeys";
 import { useNavigate } from "@/lib/router";
 import { parseFrontmatterMarkdown } from "@paperclipai/shared";
+import { t as T } from "@/i18n";
 
 export function TaskSkillPanel({ companyId, skillId }: { companyId: string; skillId: string }) {
   const navigate = useNavigate();
@@ -21,25 +22,25 @@ export function TaskSkillPanel({ companyId, skillId }: { companyId: string; skil
     return (
       <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground" role="status">
         <Loader2 className="size-4 animate-spin" aria-hidden />
-        Loading skill…
+        {T("components.taskSidePanel.TaskSkillPanel.loadingSkill")}
       </div>
     );
   }
   if (view.kind === "error") {
     if (view.errorKind === "not_found") {
-      return <div className="py-8 text-sm text-muted-foreground" role="status">Skill no longer available.</div>;
+      return <div className="py-8 text-sm text-muted-foreground" role="status">{T("components.taskSidePanel.TaskSkillPanel.skillNoLongerAvailable")}</div>;
     }
     if (view.errorKind === "forbidden") {
-      return <div className="py-8 text-sm text-muted-foreground" role="alert">You do not have access to this skill.</div>;
+      return <div className="py-8 text-sm text-muted-foreground" role="alert">{T("components.taskSidePanel.TaskSkillPanel.youDoNotHave")}</div>;
     }
     return (
       <div className="py-6">
-        <QueryErrorState error={query.error} action="load the skill" onRetry={view.retry} retrying={view.isFetching} />
+        <QueryErrorState error={query.error} action={T("components.taskSidePanel.TaskSkillPanel.loadTheSkill")} onRetry={view.retry} retrying={view.isFetching} />
       </div>
     );
   }
   if (!query.data) {
-    return <div className="py-8 text-sm text-muted-foreground" role="status">Skill no longer available.</div>;
+    return <div className="py-8 text-sm text-muted-foreground" role="status">{T("components.taskSidePanel.TaskSkillPanel.skillNoLongerAvailable")}</div>;
   }
   const skill = query.data;
   const previewMarkdown = parseFrontmatterMarkdown(skill.markdown).body;
@@ -57,20 +58,20 @@ export function TaskSkillPanel({ companyId, skillId }: { companyId: string; skil
             onClick={() => navigate(`/skills/studio/${encodeURIComponent(skill.id)}`)}
           >
             <ExternalLink className="mr-1.5 size-3.5" aria-hidden />
-            Open in Skill Studio
+            {T("components.taskSidePanel.TaskSkillPanel.openInSkillStudio")}
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          {skill.slug} · {skill.currentVersion ? `Revision ${skill.currentVersion.revisionNumber}` : "Current version"}
+          {skill.slug} · {skill.currentVersion ? T("components.taskSidePanel.TaskSkillPanel.revisionRevisionnumber", { revisionNumber: skill.currentVersion.revisionNumber }) : T("components.taskSidePanel.TaskSkillPanel.currentVersion")}
         </p>
       </header>
       {skill.description ? <p className="text-sm text-muted-foreground">{skill.description}</p> : null}
       <section className="space-y-2">
         <h3 className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
           <FileText className="size-3.5" aria-hidden />
-          Skill instructions
+          {T("components.taskSidePanel.TaskSkillPanel.skillInstructions")}
         </h3>
-        <MarkdownBody>{previewMarkdown || "Skill instructions are empty."}</MarkdownBody>
+        <MarkdownBody>{previewMarkdown || T("components.taskSidePanel.TaskSkillPanel.skillInstructionsAreEmpty")}</MarkdownBody>
       </section>
     </article>
   );

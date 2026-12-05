@@ -18,12 +18,13 @@ import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { ATTENTION_CATEGORY_LABELS } from "../microvac/attention-categories";
+import { t as T } from "@/i18n";
 
 const SEVERITY_LABELS: Record<string, string> = {
-  critical: "Critical",
-  high: "High",
-  medium: "Medium",
-  low: "Low",
+  get critical() { return T("components.DecisionsToolbar.critical"); },
+  get high() { return T("components.DecisionsToolbar.high"); },
+  get medium() { return T("components.DecisionsToolbar.medium"); },
+  get low() { return T("components.DecisionsToolbar.low"); },
 };
 
 interface DecisionsToolbarProps {
@@ -61,8 +62,8 @@ export function DecisionsToolbar({
 }: DecisionsToolbarProps) {
   const activeFilterCount = countActiveAttentionFilters(filters);
   return (
-    <div data-canonical-toolbar="decisions" role="toolbar" aria-label="Decisions controls" className="flex flex-wrap items-center gap-2">
-      <ToolbarSearch query={query} onQueryChange={onQueryChange} label="Search decisions" placeholder="Search decisions…" />
+    <div data-canonical-toolbar="decisions" role="toolbar" aria-label={T("components.DecisionsToolbar.decisionsControls")} className="flex flex-wrap items-center gap-2">
+      <ToolbarSearch query={query} onQueryChange={onQueryChange} label={T("components.DecisionsToolbar.searchDecisions")} placeholder={T("components.DecisionsToolbar.searchDecisions2")} />
       {/* Filter */}
       <Popover>
         <PopoverTrigger asChild>
@@ -71,9 +72,9 @@ export function DecisionsToolbar({
             variant="outline"
             size="icon"
             className={cn("h-8 w-8 shrink-0", activeFilterCount > 0 && "bg-accent")}
-            title="Filter"
+            title={T("components.DecisionsToolbar.filter")}
             data-active={activeFilterCount > 0}
-            aria-label="Filter"
+            aria-label={T("components.DecisionsToolbar.filter")}
           >
             <ListFilter className="h-3.5 w-3.5" />
           </Button>
@@ -90,9 +91,9 @@ export function DecisionsToolbar({
             variant="outline"
             size="icon"
             className={cn("h-8 w-8 shrink-0", groupBy !== "none" && "bg-accent")}
-            title="Group"
+            title={T("components.DecisionsToolbar.group")}
             data-active={groupBy !== "none"}
-            aria-label="Group"
+            aria-label={T("components.DecisionsToolbar.group")}
           >
             <Layers className="h-3.5 w-3.5" />
           </Button>
@@ -124,8 +125,8 @@ export function DecisionsToolbar({
             variant="outline"
             size="icon"
             className="h-8 w-8 shrink-0"
-            title="Sort"
-            aria-label="Sort"
+            title={T("components.DecisionsToolbar.sort")}
+            aria-label={T("components.DecisionsToolbar.sort")}
           >
             <ArrowUpDown className="h-3.5 w-3.5" />
           </Button>
@@ -173,20 +174,20 @@ function FilterMenu({
   return (
     <div className="max-h-(--sz-70vh) overflow-y-auto">
       <div className="flex items-center justify-between px-3 py-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Filter</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{T("components.DecisionsToolbar.filter")}</span>
         {hasActive && (
           <button
             type="button"
             className="text-xs text-muted-foreground hover:text-foreground"
             onClick={() => onChange(defaultAttentionFilterState)}
           >
-            Clear
+            {T("components.DecisionsToolbar.clear")}
           </button>
         )}
       </div>
 
       {options.sourceKinds.length > 1 && (
-        <FilterSection title="Type">
+        <FilterSection title={T("components.DecisionsToolbar.type")}>
           {options.sourceKinds.map((kind) => (
             <FilterRow
               key={kind}
@@ -199,7 +200,7 @@ function FilterMenu({
       )}
 
       {(options.categories?.length ?? 0) > 1 && (
-        <FilterSection title="Category">
+        <FilterSection title={T("components.DecisionsToolbar.category")}>
           {options.categories!.map((category) => (
             <FilterRow
               key={category}
@@ -215,7 +216,7 @@ function FilterMenu({
       )}
 
       {options.severities.length > 1 && (
-        <FilterSection title="Severity">
+        <FilterSection title={T("components.DecisionsToolbar.severity")}>
           {options.severities.map((severity) => (
             <FilterRow
               key={severity}
@@ -228,7 +229,7 @@ function FilterMenu({
       )}
 
       {(options.projects.length > 0 || options.hasNoProject) && (
-        <FilterSection title="Project">
+        <FilterSection title={T("components.DecisionsToolbar.project")}>
           {options.projects.map((project) => (
             <FilterRow
               key={project.id}
@@ -239,7 +240,7 @@ function FilterMenu({
           ))}
           {options.hasNoProject && (
             <FilterRow
-              label="No project"
+              label={T("components.DecisionsToolbar.noProject")}
               checked={filters.projectIds.includes(NO_GROUP_SENTINEL)}
               onToggle={() => toggle("projectIds", NO_GROUP_SENTINEL)}
             />
@@ -248,7 +249,7 @@ function FilterMenu({
       )}
 
       {(options.workspaces.length > 0 || options.hasNoWorkspace) && (
-        <FilterSection title="Workspace">
+        <FilterSection title={T("components.DecisionsToolbar.workspace")}>
           {options.workspaces.map((workspace) => (
             <FilterRow
               key={workspace.id}
@@ -259,7 +260,7 @@ function FilterMenu({
           ))}
           {options.hasNoWorkspace && (
             <FilterRow
-              label="No workspace"
+              label={T("components.DecisionsToolbar.noWorkspace")}
               checked={filters.workspaceIds.includes(NO_GROUP_SENTINEL)}
               onToggle={() => toggle("workspaceIds", NO_GROUP_SENTINEL)}
             />

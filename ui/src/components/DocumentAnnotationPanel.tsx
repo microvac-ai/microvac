@@ -33,6 +33,7 @@ import type { PendingAnchor } from "./DocumentAnnotationLayer";
 import type { Agent } from "@paperclipai/shared";
 import type { CompanyUserProfile } from "@/lib/company-members";
 import { useDocumentAnnotationMutations } from "@/hooks/useDocumentAnnotationMutations";
+import { t as T } from "@/i18n";
 
 export interface AnnotationPanelProps {
   open: boolean;
@@ -77,7 +78,7 @@ export function DocumentAnnotationPanel(props: AnnotationPanelProps) {
           className="paperclip-doc-annotation-sheet z-(--z-60) flex max-h-(--sz-88vh) flex-col rounded-none border-t border-border bg-popover p-0 text-popover-foreground shadow-2xl"
         >
           <SheetTitle className="sr-only">
-            Comments on {props.documentKey} revision {props.documentRevisionNumber}
+            {T("components.DocumentAnnotationPanel.commentsOn")} {props.documentKey} revision {props.documentRevisionNumber}
           </SheetTitle>
           <div className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-muted-foreground/30" aria-hidden="true" />
           <AnnotationPanelBody {...props} />
@@ -91,7 +92,7 @@ export function DocumentAnnotationPanel(props: AnnotationPanelProps) {
   return (
     <aside
       role="complementary"
-      aria-label={`Annotations for ${props.documentKey.toUpperCase()}, revision ${props.documentRevisionNumber}`}
+      aria-label={T("components.DocumentAnnotationPanel.annotationsForValueRevision", { value: props.documentKey.toUpperCase(), documentRevisionNumber: props.documentRevisionNumber })}
       data-testid="document-annotation-panel"
       className={cn(
         "isolate flex h-full max-h-(--sz-80vh) shrink-0 flex-col overflow-hidden rounded-none border border-border bg-popover text-popover-foreground shadow-xl",
@@ -190,7 +191,7 @@ export function AnnotationPanelBody(props: AnnotationPanelProps) {
             props.onFocusThread(null);
             props.onOpenChange(false);
           }}
-          aria-label="Close annotation panel"
+          aria-label={T("components.DocumentAnnotationPanel.closeAnnotationPanel")}
         >
           <X className="h-4 w-4" />
         </Button>
@@ -283,7 +284,7 @@ export function AnnotationPanelBody(props: AnnotationPanelProps) {
                 }
               }
             }}
-            placeholder="Write a comment…"
+            placeholder={T("components.DocumentAnnotationPanel.writeAComment")}
             disabled={props.newCommentDisabled}
             className="resize-y rounded-none text-sm"
           />
@@ -297,7 +298,7 @@ export function AnnotationPanelBody(props: AnnotationPanelProps) {
                 setComposerValue("");
               }}
             >
-              Cancel
+              {T("components.DocumentAnnotationPanel.cancel")}
             </Button>
             <Button
               type="button"
@@ -310,7 +311,7 @@ export function AnnotationPanelBody(props: AnnotationPanelProps) {
               }
               onClick={() => createThread.mutate(composerValue.trim())}
             >
-              {createThread.isPending ? "Posting…" : "Comment"}
+              {createThread.isPending ? T("components.DocumentAnnotationPanel.posting") : T("components.DocumentAnnotationPanel.comment")}
             </Button>
           </div>
         </div>
@@ -393,7 +394,7 @@ export function ThreadCard(props: {
                   }
                 }
               }}
-              placeholder="Reply…"
+              placeholder={T("components.DocumentAnnotationPanel.reply")}
               className="resize-y rounded-none text-sm"
               disabled={props.pendingReply}
             />
@@ -408,11 +409,11 @@ export function ThreadCard(props: {
               >
                 {thread.status === "resolved" ? (
                   <>
-                    <RotateCcw className="h-3 w-3" /> Reopen
+                    <RotateCcw className="h-3 w-3" /> {T("components.DocumentAnnotationPanel.reopen")}
                   </>
                 ) : (
                   <>
-                    <Check className="h-3 w-3" /> Resolve
+                    <Check className="h-3 w-3" /> {T("components.DocumentAnnotationPanel.resolve")}
                   </>
                 )}
               </Button>
@@ -422,7 +423,7 @@ export function ThreadCard(props: {
                 disabled={!props.replyDraft.trim() || props.pendingReply}
                 onClick={props.onSubmitReply}
               >
-                {props.pendingReply ? "Sending…" : "Reply"}
+                {props.pendingReply ? T("components.DocumentAnnotationPanel.sending") : T("components.DocumentAnnotationPanel.reply2")}
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -431,8 +432,8 @@ export function ThreadCard(props: {
                     variant="ghost"
                     size="icon-xs"
                     className="text-muted-foreground"
-                    title="More actions"
-                    aria-label="More thread actions"
+                    title={T("components.DocumentAnnotationPanel.moreActions")}
+                    aria-label={T("components.DocumentAnnotationPanel.moreThreadActions")}
                   >
                     <MoreHorizontal className="h-3.5 w-3.5" />
                   </Button>
@@ -445,7 +446,7 @@ export function ThreadCard(props: {
                     }}
                   >
                     <Copy className="h-3.5 w-3.5" />
-                    Copy link
+                    {T("components.DocumentAnnotationPanel.copyLink")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -500,7 +501,7 @@ function CommentRow({
           </Avatar>)}
           <span className="truncate font-medium text-foreground">{author.name}</span>
           {author.role === "agent" ? (
-            <span className="text-muted-foreground">· agent</span>
+            <span className="text-muted-foreground">{T("components.DocumentAnnotationPanel.agent")}</span>
           ) : null}
         </span>
         <span className="shrink-0 text-muted-foreground">{relativeTime(comment.createdAt)}</span>
@@ -519,10 +520,10 @@ function CommentRow({
 }
 
 const REACTION_DISPLAY: Record<DocumentAnnotationCommentReactionName, { emoji: string; label: string }> = {
-  done: { emoji: "✅", label: "Done" },
-  check: { emoji: "✔️", label: "Check" },
-  thumbs_up: { emoji: "👍", label: "Thumbs up" },
-  question: { emoji: "❓", label: "Question" },
+  done: { emoji: "✅", get label() { return T("components.DocumentAnnotationPanel.done"); } },
+  check: { emoji: "✔️", get label() { return T("components.DocumentAnnotationPanel.check"); } },
+  thumbs_up: { emoji: "👍", get label() { return T("components.DocumentAnnotationPanel.thumbsUp"); } },
+  question: { emoji: "❓", get label() { return T("components.DocumentAnnotationPanel.question"); } },
 };
 
 function CommentReactions({
@@ -540,7 +541,7 @@ function CommentReactions({
   return (
     <div
       role="group"
-      aria-label="Reactions"
+      aria-label={T("components.DocumentAnnotationPanel.reactions")}
       data-testid={`document-annotation-reactions-${comment.id}`}
       className="mt-1 flex flex-wrap items-center gap-1"
       onClick={(event) => event.stopPropagation()}

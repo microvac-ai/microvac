@@ -23,12 +23,12 @@ import { t as T } from "@/i18n";
 type ActiveWorkspaceAccessState = Exclude<WorkspaceAccessState["state"], "stopped">;
 
 const STATE_BADGE_CLASSES: Record<ActiveWorkspaceAccessState, string> = {
-  get provisioning() { return T("components.WorkspaceAccessCard.borderBorderTextMuted"); },
-  get validating() { return T("components.WorkspaceAccessCard.borderBorderTextMuted"); },
-  get ready() { return T("components.WorkspaceAccessCard.borderStatusTaskDone"); },
-  get degraded() { return T("components.WorkspaceAccessCard.borderStatusTaskTodo"); },
-  get repairing() { return T("components.WorkspaceAccessCard.borderBorderTextMuted"); },
-  get failed() { return T("components.WorkspaceAccessCard.borderDestructive50Text"); },
+  provisioning: "border-border text-muted-foreground",
+  validating: "border-border text-muted-foreground",
+  ready: "border-(--status-task-done) text-(--status-task-icon-done)",
+  degraded: "border-(--status-task-todo) text-(--status-task-icon-todo)",
+  repairing: "border-border text-muted-foreground",
+  failed: "border-destructive/50 text-destructive",
 };
 
 const STATE_LABELS: Record<ActiveWorkspaceAccessState, string> = {
