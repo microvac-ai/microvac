@@ -1,3 +1,26 @@
+# [0.2.0-rc.5](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.4...microvac-v0.2.0-rc.5) (2026-12-05)
+
+
+### Bug Fixes
+
+* **dev:** pnpm verify compares against origin/rc by default ([e7a70c2](https://github.com/microvac-ai/microvac/commit/e7a70c2c7c5314236043b1ceb4db4e117560b718))
+* **i18n:** keep issue-execution-policy untranslated, the server imports it ([2944e34](https://github.com/microvac-ai/microvac/commit/2944e34c53b21c48a8d411b384f72cff36ea7f3d))
+* **i18n:** keep the Plugins settings labels literal for the connector relabel guard; follow the replay mask test ([50e0d2b](https://github.com/microvac-ai/microvac/commit/50e0d2bd3fb3a459b2e111cf475bc9babb110da7))
+* **i18n:** literal keys for the Paperclip runner session line so the key guard sees them ([5c938fa](https://github.com/microvac-ai/microvac/commit/5c938fa2975751caf7597d9320281fca0ace1f8b))
+* **ui:** literal i18n keys for Paperclip runner session events ([ef7e11c](https://github.com/microvac-ai/microvac/commit/ef7e11c9d7b7c8b18c972b608e49e4d2bdef3963))
+* **ui:** say why a client plugin failed to activate ([87098e0](https://github.com/microvac-ai/microvac/commit/87098e0575f4603fac76063bdcce60e38f26fe3f))
+
+
+### Features
+
+* **cli:** refuse an update whose [@microvac](https://github.com/microvac) packages are not on npm yet ([7675cb8](https://github.com/microvac-ai/microvac/commit/7675cb8554f02a0b4b2385b4b5664662508514de))
+* **dev:** fail fast on a Node older than engines.node ([06c0b81](https://github.com/microvac-ai/microvac/commit/06c0b8122465d00682957c8f6212ad09f86244fd))
+* **i18n:** remaining components and pages in English and French (ADR 0020) ([0fb9b80](https://github.com/microvac-ai/microvac/commit/0fb9b8013e140d3a384994e5986743f4675296f8))
+* **i18n:** routines, coordinator, skills, tools, apps and secrets leftovers in English and French (ADR 0020) ([c8e5483](https://github.com/microvac-ai/microvac/commit/c8e5483c76bb0a0175cabfb76bc20451c48429d8))
+* **i18n:** translate leftover apps, connections and adapter strings (ADR 0020) ([9345e61](https://github.com/microvac-ai/microvac/commit/9345e61db489d5ca5bf50a6ff3cab334f8afd372))
+* **i18n:** translate leftover lib, hooks, api and context strings (ADR 0020) ([b1a1d7b](https://github.com/microvac-ai/microvac/commit/b1a1d7bf89f4bbf956f4044dd40ac3035e8f2268))
+* **i18n:** translate leftover task and chat strings (ADR 0020) ([03447e9](https://github.com/microvac-ai/microvac/commit/03447e9c7ba1f1914439abb657b266f8684784fe))
+
 # [0.2.0-rc.4](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.3...microvac-v0.2.0-rc.4) (2026-12-05)
 
 
