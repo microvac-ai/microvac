@@ -1,7 +1,9 @@
 import { Component, Suspense, useSyncExternalStore, type ComponentType, type ErrorInfo, type ReactNode } from "react";
+import { useTranslation } from "@/i18n";
 import { isKernelSettled, subscribeKernelReadiness } from "../kernel/readiness";
 import {
   pageOccupant,
+  resolveNavigationLabel,
   subscribePageSlots,
   type PageCountContext,
   type PageNavigation,
@@ -109,7 +111,7 @@ export function PageCount({ slot, fallback, companyId, children }: PageCountProp
 export interface PageNavEntryProps extends PageCountContext {
   slot: PageSlotName;
   /** Renders the entry the occupant gives, with its page's count (0 when it gives none). */
-  children: (navigation: PageNavigation, count: number) => ReactNode;
+  children: (navigation: PageNavigation & { label: string }, count: number) => ReactNode;
 }
 
 /**
@@ -117,11 +119,14 @@ export interface PageNavEntryProps extends PageCountContext {
  * page's count; nothing while no plugin, or one without an entry, occupies it.
  */
 export function PageNavEntry({ slot, companyId, children }: PageNavEntryProps) {
+  // Re-renders on a language change, so a label function gives the new text.
+  useTranslation();
   const navigation = usePageOccupant(slot)?.navigation;
   if (!navigation) return null;
+  const entry = { ...navigation, label: resolveNavigationLabel(navigation.label) };
   return (
     <PageCount slot={slot} fallback={0} companyId={companyId}>
-      {(count) => children(navigation, count)}
+      {(count) => children(entry, count)}
     </PageCount>
   );
 }

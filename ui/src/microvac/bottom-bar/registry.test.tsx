@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
+import { i18n } from "@/i18n";
 import { PageRegistry } from "../pages/registry";
 import { arrangeBottomBar, BottomBarRegistry, parseBottomBarLayout } from "./registry";
 
@@ -118,6 +119,23 @@ describe("bottom bar layout", () => {
     expect(container.querySelector('a[href="/PAP/goals"]')).not.toBeNull();
     await act(async () => void (await page.dispose()));
     expect(labels()).toEqual(["Home"]);
+  });
+
+  it("shows a label function in the current UI language", async () => {
+    const Icon = () => <svg />;
+    await act(async () => void fibers.push(await plugin((inner) => void inner.bottomBar.arrange(syncedRef("goals")))));
+    await act(async () =>
+      void fibers.push(
+        await plugin((inner) => {
+          inner.bottomBar.provide({ id: "goals", label: () => (i18n.language === "fr" ? "Objectifs" : "Goals"), icon: Icon, to: "/goals" });
+        }),
+      ),
+    );
+    render();
+    expect(labels()).toEqual(["Goals"]);
+    await act(async () => void (await i18n.changeLanguage("fr")));
+    expect(labels()).toEqual(["Objectifs"]);
+    await act(async () => void (await i18n.changeLanguage("en")));
   });
 
   it("takes the decisions badge from the active decisions page plugin", async () => {
