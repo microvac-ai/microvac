@@ -1,9 +1,10 @@
 import { Service, type Context } from "@deepseek-ai/cordis";
-import { and, asc, desc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import {
   activityLog,
   agents,
   companies,
+  issueComments,
   issueLabels,
   issueThreadInteractions,
   issues,
@@ -283,6 +284,47 @@ export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, dep
       return refused;
     },
 
+    // Whether the agent woken on this task was put there by a routing (not by
+    // a human on the decision card) and has not spoken on it since: its wake
+    // then carries the routing refusal instruction (ADR 0021).
+    async routedAwaitingAnswer(companyId: string, issueId: string, agentId: string) {
+      const task = await db
+        .select({ assigneeAgentId: issues.assigneeAgentId, status: issues.status })
+        .from(issues)
+        .where(and(eq(issues.companyId, companyId), eq(issues.id, issueId)))
+        .limit(1);
+      if (task[0]?.assigneeAgentId !== agentId || ["done", "cancelled"].includes(task[0].status)) return false;
+      const traces = await db
+        .select({ details: activityLog.details, createdAt: activityLog.createdAt })
+        .from(activityLog)
+        .where(
+          and(
+            eq(activityLog.companyId, companyId),
+            eq(activityLog.entityType, "issue"),
+            eq(activityLog.entityId, issueId),
+            inArray(activityLog.action, ROUTING_ACTIONS),
+            sql`${activityLog.details} ->> 'agentId' is not null`,
+          ),
+        )
+        .orderBy(desc(activityLog.createdAt))
+        .limit(1);
+      const trace = traces[0];
+      if (!trace || trace.details?.agentId !== agentId || trace.details?.source === "decision-card") return false;
+      const spoken = await db
+        .select({ id: issueComments.id })
+        .from(issueComments)
+        .where(
+          and(
+            eq(issueComments.companyId, companyId),
+            eq(issueComments.issueId, issueId),
+            eq(issueComments.authorAgentId, agentId),
+            gt(issueComments.createdAt, trace.createdAt),
+          ),
+        )
+        .limit(1);
+      return spoken.length === 0;
+    },
+
     async routedBefore(companyId: string, issueId: string) {
       return (await routingLog(companyId, issueId, ROUTING_ACTIONS)).length > 0;
     },
@@ -560,6 +602,9 @@ export class TaskRoutingPortService extends Service implements TaskRoutingPort {
   }
   refusedAgentIds(companyId: string, issueId: string) {
     return this.need().refusedAgentIds(companyId, issueId);
+  }
+  routedAwaitingAnswer(companyId: string, issueId: string, agentId: string) {
+    return this.need().routedAwaitingAnswer(companyId, issueId, agentId);
   }
   routedBefore(companyId: string, issueId: string) {
     return this.need().routedBefore(companyId, issueId);

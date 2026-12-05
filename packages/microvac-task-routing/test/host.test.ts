@@ -61,6 +61,8 @@ describe("host face", () => {
       const { port, unsubscribe, detach, attach } = hostPort();
       host.apply({ hooks: { register }, taskRoutingPort: port as never, effect }, { sweepMinutes: 10 });
       expect(register).toHaveBeenCalledWith("issue.runSettings.check", expect.any(Function));
+      expect(register).toHaveBeenCalledWith("issue.assignment.check", expect.any(Function));
+      expect(register).toHaveBeenCalledWith("issue.wakePrompt.sections", expect.any(Function));
       const stop = effect.mock.calls[0]![0]();
       expect(port.subscribe).not.toHaveBeenCalled();
       expect(vi.getTimerCount()).toBe(0);

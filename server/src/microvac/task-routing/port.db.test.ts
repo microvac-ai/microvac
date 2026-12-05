@@ -137,6 +137,31 @@ describeEmbeddedPostgres("databaseTaskRouting", () => {
     expect(await routing.refusedAgentIds(company.id, task.id)).toEqual([kaito.id, paused.id]);
   });
 
+  it("offers the refusal to the routed agent until it speaks on the task", async () => {
+    const { company, kaito, paused, issue } = await seed();
+    const task = await issue({ assigneeAgentId: kaito.id });
+    const { port: routing } = port();
+    expect(await routing.routedAwaitingAnswer(company.id, task.id, kaito.id)).toBe(false);
+    const routedAt = new Date(Date.UTC(2026, 11, 5, 13, 0, 0));
+    await db.insert(activityLog).values({
+      companyId: company.id, actorType: "system", actorId: "task-routing", action: "task_routing.applied",
+      entityType: "issue", entityId: task.id, details: { agentId: kaito.id }, createdAt: routedAt,
+    });
+    expect(await routing.routedAwaitingAnswer(company.id, task.id, kaito.id)).toBe(true);
+    expect(await routing.routedAwaitingAnswer(company.id, task.id, paused.id)).toBe(false);
+    await db.insert(issueComments).values({
+      companyId: company.id, issueId: task.id, authorAgentId: kaito.id, body: "On it", createdAt: new Date(routedAt.getTime() + 1000),
+    });
+    expect(await routing.routedAwaitingAnswer(company.id, task.id, kaito.id)).toBe(false);
+    // A human's pick on the decision card is never refused.
+    const picked = await issue({ assigneeAgentId: kaito.id });
+    await db.insert(activityLog).values({
+      companyId: company.id, actorType: "system", actorId: "task-routing", action: "task_routing.applied",
+      entityType: "issue", entityId: picked.id, details: { agentId: kaito.id, source: "decision-card" },
+    });
+    expect(await routing.routedAwaitingAnswer(company.id, picked.id, kaito.id)).toBe(false);
+  });
+
   it("finds the nearest ancestor's project", async () => {
     const { company, project, issue } = await seed();
     const root = await issue({ projectId: project.id });
