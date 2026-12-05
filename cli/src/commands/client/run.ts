@@ -112,6 +112,22 @@ export function registerRunCommands(command: Command): void {
 
   addCommonClientOptions(
     command
+      .command("provider-trace")
+      .description("Inspect the redacted provider trace for a heartbeat run (instance admin only)")
+      .argument("<runId>", "Heartbeat run ID")
+      .action(async (runId: string, opts: BaseClientOptions) => {
+        try {
+          const ctx = resolveCommandContext(opts);
+          const inspection = await ctx.api.get(apiPath`/api/heartbeat-runs/${runId}/provider-trace`);
+          printOutput(inspection, { json: ctx.json });
+        } catch (err) {
+          handleCommandError(err);
+        }
+      }),
+  );
+
+  addCommonClientOptions(
+    command
       .command("cancel")
       .description("Cancel a queued or running heartbeat run")
       .argument("<runId>", "Heartbeat run ID")
