@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PluginRecord } from "@paperclipai/shared";
+import type { MicrovacAvailableBundledPlugin, PluginRecord } from "@paperclipai/shared";
 import { installedRows } from "./installed";
 
 describe("installedRows", () => {
@@ -18,5 +18,26 @@ describe("installedRows", () => {
       ["adapter:t", "custom", "Not loaded"],
     ]);
     expect(rows[0].name).toBe("X");
+    expect(rows.every((row) => row.bundledName === null)).toBe(true);
+  });
+
+  it("lists a bundled plugin not yet in microvac.yml as Not enabled, with its package name for the toggle", () => {
+    const bundled: MicrovacAvailableBundledPlugin = {
+      name: "@microvac/plugin-wayfinder", displayName: "Wayfinder", description: "Guided initiatives", version: "0.2.0-rc.7",
+    };
+    const rows = installedRows({ microvac: [], availableBundled: [bundled] });
+    expect(rows).toEqual([{
+      key: "bundled:@microvac/plugin-wayfinder",
+      kind: "microvac",
+      name: "Wayfinder",
+      packageName: "@microvac/plugin-wayfinder",
+      description: "Guided initiatives",
+      version: "0.2.0-rc.7",
+      trustLevel: "internal",
+      status: "Not enabled",
+      failing: false,
+      href: null,
+      bundledName: "@microvac/plugin-wayfinder",
+    }]);
   });
 });

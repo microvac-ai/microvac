@@ -174,11 +174,13 @@
         "error": "Erreur",
         "upgradePending": "Mise à jour en attente",
         "uninstalled": "Désinstallé",
-        "notLoaded": "Non chargé"
+        "notLoaded": "Non chargé",
+        "notEnabled": "Non activé"
       },
       "updateAvailable": "Mise à jour disponible : {{version}}",
       "installedList": "Plugins installés",
-      "shipsWithMicrovac": "Fourni avec Microvac"
+      "shipsWithMicrovac": "Fourni avec Microvac",
+      "enableBundled": "Activer {{name}}"
     },
     "taskModes": {
       "label": "Mode de la tâche",

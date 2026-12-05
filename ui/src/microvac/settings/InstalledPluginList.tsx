@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Link } from "@/lib/router";
 import { useTranslation } from "@/i18n";
 import { kindLabel, type InstalledRow } from "./installed";
@@ -30,8 +31,20 @@ function RowBody({ row, update }: { row: InstalledRow; update?: string }) {
 /**
  * Compact list of every installed plugin: one line each, linking to its
  * detail. `updates` maps a row key to the newer registry version, if any.
+ * A bundled plugin not yet in `microvac.yml` (ADR 0011) carries no detail
+ * link; it gets a toggle instead, enabling it in place via `onEnableBundled`.
  */
-export function InstalledPluginList({ rows, updates = {} }: { rows: InstalledRow[]; updates?: Record<string, string> }) {
+export function InstalledPluginList({
+  rows,
+  updates = {},
+  onEnableBundled,
+  enablingBundledName = null,
+}: {
+  rows: InstalledRow[];
+  updates?: Record<string, string>;
+  onEnableBundled?: (name: string) => void;
+  enablingBundledName?: string | null;
+}) {
   const { t } = useTranslation();
   return (
     <ul className="divide-y divide-border rounded-md border border-border" aria-label={t("microvac.plugins.installedList")}>
@@ -41,6 +54,16 @@ export function InstalledPluginList({ rows, updates = {} }: { rows: InstalledRow
             <Link to={row.href} className="flex items-center gap-4 px-4 py-3 hover:bg-accent/50">
               <RowBody row={row} update={updates[row.key]} />
             </Link>
+          ) : row.bundledName ? (
+            <div className="flex items-center gap-4 px-4 py-3">
+              <RowBody row={row} />
+              <ToggleSwitch
+                checked={false}
+                disabled={enablingBundledName === row.bundledName}
+                aria-label={t("microvac.plugins.enableBundled", { name: row.name })}
+                onCheckedChange={() => onEnableBundled?.(row.bundledName!)}
+              />
+            </div>
           ) : (
             <div className="flex items-center gap-4 px-4 py-3" title={t("microvac.plugins.shipsWithMicrovac")}>
               <RowBody row={row} />
