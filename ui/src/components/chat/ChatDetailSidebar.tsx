@@ -77,7 +77,7 @@ export function ChatDetailMobileNav({ endpointId }: { endpointId: string }) {
   return (
     <MobileContextualNav
       surface="chat-detail"
-      ariaLabel="Chat connection"
+      ariaLabel={T("components.chat.ChatDetailSidebar.chatConnection")}
       groups={[{ key: "chat-detail", items }]}
     />
   );

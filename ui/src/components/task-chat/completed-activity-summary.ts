@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { Brain, CirclePause, Gauge, Layers3 } from "lucide-react";
 import type { TaskChatActivityPhaseItem } from "./task-chat-model";
 import {
@@ -9,20 +10,20 @@ import { protocolActivityPresentation, providerNoticeSeverity } from "./task-cha
 
 type Activity = TaskChatActivityPhaseItem["items"][number];
 const labels: Record<ToolFamily, string> = {
-  terminal: "Ran commands",
-  grep: "Searched files",
-  search: "Searched files",
-  read: "Read files",
-  edit: "Edited files",
-  web: "Searched the web",
-  plan: "Worked on a plan",
-  question: "Requested input",
-  agent: "Worked with agents",
-  safety: "Reviewed safety",
-  image: "Worked with images",
+  get terminal() { return T("components.taskChat.completedActivitySummary.ranCommands"); },
+  get grep() { return T("components.taskChat.completedActivitySummary.searchedFiles"); },
+  get search() { return T("components.taskChat.completedActivitySummary.searchedFiles"); },
+  get read() { return T("components.taskChat.completedActivitySummary.readFiles"); },
+  get edit() { return T("components.taskChat.completedActivitySummary.editedFiles"); },
+  get web() { return T("components.taskChat.completedActivitySummary.searchedTheWeb"); },
+  get plan() { return T("components.taskChat.completedActivitySummary.workedOnAPlan"); },
+  get question() { return T("components.taskChat.completedActivitySummary.requestedInput"); },
+  get agent() { return T("components.taskChat.completedActivitySummary.workedWithAgents"); },
+  get safety() { return T("components.taskChat.completedActivitySummary.reviewedSafety"); },
+  get image() { return T("components.taskChat.completedActivitySummary.workedWithImages"); },
   wait: "Waited",
-  mcp: "Used connected tools",
-  other: "Used tools",
+  get mcp() { return T("components.taskChat.completedActivitySummary.usedConnectedTools"); },
+  get other() { return T("components.taskChat.completedActivitySummary.usedTools"); },
 };
 
 /** Describe observed activities, never infer success from a finished group. */
@@ -85,25 +86,25 @@ export function completedActivitySummary(items: Activity[]) {
           // A hook or reviewer that stopped an action is the headline of the
           // group; routine passes only describe a group with nothing else.
           if (p.tone === "blocked" || p.tone === "failed") add(p.completedLabel, p.icon, -1);
-          else quietGovernance.push({ label: item.family === "hook" ? "Ran hooks" : "Auto-reviewed actions", single: p.completedLabel, icon: p.icon, order });
+          else quietGovernance.push({ label: item.family === "hook" ? T("components.taskChat.completedActivitySummary.ranHooks") : T("components.taskChat.completedActivitySummary.autoReviewedActions"), single: p.completedLabel, icon: p.icon, order });
           continue;
         }
         if (item.surface === "provider_activity" && item.family === "verification") {
           // A failed check stays visible even when the compact label truncates.
-          if (item.status === "failed") add("Check failed", p.icon, -1);
+          if (item.status === "failed") add(T("components.taskChat.completedActivitySummary.checkFailed"), p.icon, -1);
           else if (item.details.find((entry) => entry.label === "Status")?.value === "not_run") {
             const check = item.summary?.trim();
             const named = check && !/^verification-\d+$/.test(check);
-            const label = named ? `Check not run: ${check}` : "Check not run";
+            const label = named ? T("components.taskChat.completedActivitySummary.checkNotRunCheck", { check }) : T("components.taskChat.completedActivitySummary.checkNotRun");
             const detail = item.details.find(entry => entry.label === "Detail")?.value.trim();
             const reason = item.details.find(entry => entry.label === "Reason Code")?.value;
             const why = detail || (reason && reason !== "other" ? reason.replaceAll("_", " ") : null);
             add(why ? `${label} — ${why}` : label, p.icon, order);
-          } else add("Ran checks", p.icon, order);
+          } else add(T("components.taskChat.completedActivitySummary.ranChecks"), p.icon, order);
           continue;
         }
         if (item.surface === "provider_activity" && item.eventType === "model.route.changed") {
-          add("Switched models", p.icon, order);
+          add(T("components.taskChat.completedActivitySummary.switchedModels"), p.icon, order);
           continue;
         }
         const family =
@@ -128,7 +129,7 @@ export function completedActivitySummary(items: Activity[]) {
               workspace_file: "Referenced files",
               resource: "Added resources",
             } as Record<string, string>
-          )[family] ?? "Used tools";
+          )[family] ?? T("components.taskChat.completedActivitySummary.usedTools");
         add(label, p.icon, order);
       }
     }
@@ -138,12 +139,12 @@ export function completedActivitySummary(items: Activity[]) {
       ?? notices.find((notice) => notice.severity === "warning")
       ?? notices[0]!;
     const label = notices.length === 1
-      ? strongest.summary || "Received a provider update"
+      ? strongest.summary || T("components.taskChat.completedActivitySummary.receivedAProviderUpdate")
       : strongest.severity === "error"
-        ? "Provider error reported"
+        ? T("components.taskChat.completedActivitySummary.providerErrorReported")
         : strongest.severity === "warning"
-          ? "Provider warning reported"
-          : "Received provider updates";
+          ? T("components.taskChat.completedActivitySummary.providerWarningReported")
+          : T("components.taskChat.completedActivitySummary.receivedProviderUpdates");
     // One notice category leaves room for actual work. Keep warnings and errors
     // visible when the compact label truncates other activity categories.
     add(label, strongest.icon, strongest.severity === "info" ? notices[0]!.order : -1);
@@ -156,9 +157,9 @@ export function completedActivitySummary(items: Activity[]) {
     const succeeded = completedFamilies.has(tool.family);
     const label =
       tool.family === "read" && !succeeded
-        ? "Checked files"
+        ? T("components.taskChat.completedActivitySummary.checkedFiles")
         : tool.family === "edit" && !succeeded
-          ? "Worked on files"
+          ? T("components.taskChat.completedActivitySummary.workedOnFiles")
           : labels[tool.family];
     add(label, tool.icon, tool.order);
   }
@@ -169,10 +170,10 @@ export function completedActivitySummary(items: Activity[]) {
   }
   if (!categories.size) {
     if (items.some((item) => item.kind === "thinking"))
-      add("Thought through the task", Brain);
+      add(T("components.taskChat.completedActivitySummary.thoughtThroughTheTask"), Brain);
     else if (items.some((item) => item.kind === "marker"))
-      add("Activity stopped", CirclePause);
-    else add("Recorded usage", Gauge);
+      add(T("components.taskChat.completedActivitySummary.activityStopped"), CirclePause);
+    else add(T("components.taskChat.completedActivitySummary.recordedUsage"), Gauge);
   }
   const values = [...categories.values()].sort((a, b) => a.order - b.order);
   const join = (parts: string[]) =>
@@ -183,7 +184,7 @@ export function completedActivitySummary(items: Activity[]) {
   return {
     label:
       values.length > 3
-        ? `${join(values.slice(0, 2).map((v) => v.label))}, and more`
+        ? T("components.taskChat.completedActivitySummary.valueAndMore", { value: join(values.slice(0, 2).map((v) => v.label)) })
         : fullLabel,
     fullLabel,
     icon: values.length === 1 ? values[0].icon : Layers3,

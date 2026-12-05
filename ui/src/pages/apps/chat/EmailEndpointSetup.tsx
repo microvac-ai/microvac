@@ -305,8 +305,8 @@ function EmailEndpointSetupForm({ companyId }: { companyId: string }) {
       .map(suffix => `${username.slice(0, 64 - suffix.length)}${suffix}`)
       .filter(name => !knownAddresses.has(`${name}@${domain}`)) : [];
   const assignedInbox = addressMode === "existing" && inboxes.data?.some(i => i.id !== requestId && i.address === address && i.status !== "archived");
-  const addressError = addressTaken ? "This email address is already in use. Choose a different address."
-    : assignedInbox ? "This inbox is already assigned to an agent." : null;
+  const addressError = addressTaken ? T("pages.apps.chat.EmailEndpointSetup.thisEmailAddressIs")
+    : assignedInbox ? T("pages.apps.chat.EmailEndpointSetup.thisInboxIsAlready") : null;
   const writeError = connect.error ?? (!addressTaken ? setup.error : null);
   const readFailure = resumeAccountView.kind === "error" ? resumeAccountView
     : inspectedView.kind === "error" ? inspectedView
@@ -346,7 +346,7 @@ function EmailEndpointSetupForm({ companyId }: { companyId: string }) {
     {step < 2 && inboxesView.kind === "error" && <QueryErrorState error={inboxes.error} action={T("pages.apps.chat.EmailEndpointSetup.loadEmailSetupProgress")}
       onRetry={inboxesView.retry} retrying={inboxesView.isFetching} />}
     {step < 2 && resumeId === requestId && inboxesLoaded && !pendingEndpoint && <p role="alert" className="text-sm text-destructive">{T("pages.apps.chat.EmailEndpointSetup.thisEmailSetupCould")}</p>}
-    {step < 2 && <ChatSetupNavigation labels={["Agent", "Email address"]} step={step}
+    {step < 2 && <ChatSetupNavigation labels={["Agent", T("pages.apps.chat.EmailEndpointSetup.emailAddress")]} step={step}
       availableStep={step} disabled={busy} onSelect={index => { setup.reset(); setStep(index as 0 | 1); }} />}
     {step === 0 && <form className="space-y-6" onSubmit={event => { event.preventDefault(); if (canContinue) connect.mutate(); }}>
       <div className="space-y-2">
@@ -656,7 +656,7 @@ export function EmailEndpointSettings({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1 aria-label={inbox.address ?? undefined} className="min-w-0 break-all text-xl font-bold">
             {inbox.address ? (
-              <CopyText text={inbox.address} ariaLabel="Copy email address" title={T("pages.apps.chat.EmailEndpointSetup.copyEmailAddress")}
+              <CopyText text={inbox.address} ariaLabel={T("pages.apps.chat.EmailEndpointSetup.copyEmailAddress")} title={T("pages.apps.chat.EmailEndpointSetup.copyEmailAddress")}
                 containerClassName="max-w-full" className="flex min-w-0 items-center gap-2 rounded-md text-left">
                 <span className="min-w-0 break-all">{inbox.address}</span>
                 <Copy aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />

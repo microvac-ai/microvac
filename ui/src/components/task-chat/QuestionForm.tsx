@@ -607,7 +607,7 @@ function QuestionFormForRequest({
             onSubmit={() => {
               progressOrSubmit();
             }}
-            attachAriaLabel={`Attach image to answer for ${question.prompt}`}
+            attachAriaLabel={T("components.taskChat.QuestionForm.attachImageToAnswer", { prompt: question.prompt })}
           />
         </div>
       ) : (
@@ -679,7 +679,7 @@ function QuestionFormForRequest({
                   onSubmit={() => {
                     progressOrSubmit();
                   }}
-                  attachAriaLabel={`Attach image to other answer for ${question.prompt}`}
+                  attachAriaLabel={T("components.taskChat.QuestionForm.attachImageToOther", { prompt: question.prompt })}
                 />
               ) : null}
             </div>

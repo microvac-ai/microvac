@@ -494,7 +494,7 @@ function WorkspaceChangeCard({ item }: { item: TaskChatWorkspaceChangeItem }) {
   const visibleFiles = expanded ? item.files : item.files.slice(0, 5);
   const fileCount = item.totals.files || item.files.length;
   const fileLabel = `${fileCount} ${fileCount === 1 ? "file" : "files"}`;
-  const summary = item.complete ? `${fileLabel} changed` : `${fileLabel} so far`;
+  const summary = item.complete ? `${fileLabel} changed` : T("components.taskChat.TaskChatProtocolCard.filelabelSoFar", { fileLabel });
   const toggle = (path: string) =>
     setOpenPaths((current) => {
       const next = new Set(current);
@@ -752,8 +752,8 @@ function RuntimeRequestCard({
   const title =
     item.questionSet?.title ??
     (item.requestType === "permission"
-      ? "Runtime permission"
-      : "Runtime input");
+      ? T("components.taskChat.TaskChatProtocolCard.runtimePermission")
+      : T("components.taskChat.TaskChatProtocolCard.runtimeInput"));
   const fields =
     item.fields.length > 0
       ? item.fields
@@ -794,7 +794,7 @@ function RuntimeRequestCard({
       setError(
         cause instanceof Error
           ? cause.message
-          : "The runtime request could not be resolved.",
+          : T("components.taskChat.TaskChatProtocolCard.theRuntimeRequestCould"),
       );
     }
   };

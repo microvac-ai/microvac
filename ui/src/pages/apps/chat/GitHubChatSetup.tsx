@@ -43,7 +43,7 @@ export function gitHubAppManifestAction(
       url.pathname,
     )
   )
-    throw new Error("GitHub returned an invalid registration address");
+    throw new Error(T("pages.apps.chat.GitHubChatSetup.githubReturnedAnInvalid"));
   return url.toString();
 }
 function GitHubAppManifestForm({
@@ -292,7 +292,7 @@ export function GitHubChatSetup() {
             {T("pages.apps.chat.GitHubChatSetup.loadingYourDraft")}
           </p>
         )}
-        {footer(currentView.kind === "error" ? "Try again" : undefined, async () => {
+        {footer(currentView.kind === "error" ? T("pages.apps.chat.GitHubChatSetup.tryAgain") : undefined, async () => {
           await current.refetch();
         })}
       </div>
@@ -303,7 +303,7 @@ export function GitHubChatSetup() {
       {authorization.fallback}
       {!identityOnly && (
         <SetupWizardNavigation
-          labels={reconnect ? ["Reconnect GitHub"] : ["Choose agent", "Connect GitHub"]}
+          labels={reconnect ? [T("pages.apps.chat.GitHubChatSetup.reconnectGithub")] : [T("pages.apps.chat.GitHubChatSetup.chooseAgent"), T("pages.apps.chat.GitHubChatSetup.connectGithub")]}
           step={reconnect ? 0 : bot ? 1 : 0}
           availableStep={reconnect ? 0 : bot ? 1 : 0}
           onSelect={() => {}}
@@ -377,7 +377,7 @@ export function GitHubChatSetup() {
                 selectedCompanyId!,
                 { provider: "github", assignedAgentId: agentId },
               );
-              setName((selectedAgent?.name ?? "GitHub Reviewer").slice(0, 34));
+              setName((selectedAgent?.name ?? T("pages.apps.chat.GitHubChatSetup.githubReviewer")).slice(0, 34));
               const next = new URLSearchParams(params);
               next.set("resume", created.id);
               setParams(next, { replace: true });
@@ -437,7 +437,7 @@ export function GitHubChatSetup() {
                 {T("pages.apps.chat.GitHubChatSetup.connectGithubAccount")} <strong className={ANALYTICS_MASK_CLASS}>{state.identity.login}</strong>{" "}
                 {T("pages.apps.chat.GitHubChatSetup.toYourProductAccount", { product: "Paperclip" })}
               </p>
-              {footer("Confirm my account", async () => {
+              {footer(T("pages.apps.chat.GitHubChatSetup.confirmMyAccount"), async () => {
                 await githubChatApi.confirmIdentity(
                   bot.id,
                   state.identity!.githubUserId,
@@ -498,9 +498,9 @@ export function GitHubChatSetup() {
               {footer(
                 legacyAccount
                   ? legacyIdentity
-                    ? "Confirm my account"
-                    : "Check my account"
-                  : "Connect my GitHub account",
+                    ? T("pages.apps.chat.GitHubChatSetup.confirmMyAccount")
+                    : T("pages.apps.chat.GitHubChatSetup.checkMyAccount")
+                  : T("pages.apps.chat.GitHubChatSetup.connectMyGithubAccount"),
                 async () => {
                   if (legacyAccount) {
                     const observed = await githubChatApi.identity(
@@ -545,7 +545,7 @@ export function GitHubChatSetup() {
           <p className="text-sm">
             {T("pages.apps.chat.GitHubChatSetup.productCloudReceivesGithub", { product: "Paperclip" })}
           </p>
-          {footer("Connect Paperclip Cloud", async () => {
+          {footer(T("pages.apps.chat.GitHubChatSetup.connectProductCloud", { product: "Paperclip" }), async () => {
             authorization.reserve();
             const result = await toolsApi.startCloudConnectorEnrollment(
               selectedCompanyId!,
@@ -553,7 +553,7 @@ export function GitHubChatSetup() {
               `/apps/chat/connect${window.location.search}`,
             );
             if (!result.verificationUrl)
-              throw new Error("Cloud enrollment could not be started");
+              throw new Error(T("pages.apps.chat.GitHubChatSetup.cloudEnrollmentCouldNot"));
             await authorization.open(result.verificationUrl);
           })}
         </>
@@ -573,13 +573,13 @@ export function GitHubChatSetup() {
             </div>
           )}
           {state.restartableRegistrationId
-            ? footer("Continue to GitHub", async () => {
+            ? footer(T("pages.apps.chat.GitHubChatSetup.continueToGithub"), async () => {
                 const result = await githubChatApi.restartRegistration(bot.id, state.restartableRegistrationId!);
                 setAppNotCreated(false);
                 queryClient.setQueryData(["github-wizard", bot.id], result);
                 if (result.registration) setSubmitManifest(true);
               }, !appNotCreated)
-            : footer("Try again", refresh)}
+            : footer(T("pages.apps.chat.GitHubChatSetup.tryAgain"), refresh)}
         </>
       ) : state?.state === "verify" ? (
         <>
@@ -605,7 +605,7 @@ export function GitHubChatSetup() {
           >
             {T("pages.apps.chat.GitHubChatSetup.connectionSettings")}
           </Link>
-          {footer("Try again", refresh)}
+          {footer(T("pages.apps.chat.GitHubChatSetup.tryAgain"), refresh)}
         </>
       ) : (
         <>
@@ -673,7 +673,7 @@ export function GitHubChatSetup() {
             <GitHubAppManifestForm registration={state.registration} onSaveExit={exit}
               disabled={busy} autoSubmit={submitManifest} onSubmit={() => setSubmitManifest(false)} />
           ) : footer(
-            "Continue to GitHub",
+            T("pages.apps.chat.GitHubChatSetup.continueToGithub"),
             async () => {
               const result = await githubChatApi.registration(bot.id, appInput());
               queryClient.setQueryData(["github-wizard", bot.id], result);

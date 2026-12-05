@@ -17,7 +17,7 @@ const providerNames: Record<ChatProvider, string> = {
   slack: "Slack",
   github: "GitHub",
   discord: "Discord",
-  "microsoft-teams": "Microsoft Teams",
+  get "microsoft-teams"() { return T("pages.apps.chat.ChatIdentityConfirm.microsoftTeams"); },
   telegram: "Telegram",
   agentmail: "AgentMail",
   "imessage-photon": "iMessage Photon",
@@ -92,7 +92,7 @@ export function ChatIdentityConfirm() {
     );
   }
   const identity = preview.data;
-  const paperclipAccount = local ? "Local Board" :
+  const paperclipAccount = local ? T("pages.apps.chat.ChatIdentityConfirm.localBoard") :
     session.data?.user.name?.trim() ||
     session.data?.user.email?.trim() ||
     session.data?.user.id ||

@@ -104,7 +104,7 @@ export function GitHubConnectionComplete({
             </div>
             <CopyText
               text={mention}
-              ariaLabel="Copy mention"
+              ariaLabel={T("pages.apps.chat.GitHubConnectionComplete.copyMention")}
               title={T("pages.apps.chat.GitHubConnectionComplete.copyMention")}
               containerClassName="w-full"
               className="flex w-full items-center gap-3 rounded-md border border-border bg-muted/30 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"

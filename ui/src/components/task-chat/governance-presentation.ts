@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { Shield, ShieldAlert, ShieldCheck, ShieldX, Webhook } from "lucide-react";
 import type { TaskChatProviderActivityItem } from "./task-chat-model";
 import type { ToolIcon } from "./tool-taxonomy";
@@ -56,17 +57,17 @@ function blockedSubject(eventName: string | undefined): string {
 function hookPresentation(item: TaskChatProviderActivityItem): GovernancePresentation {
   const eventName = hookEventLabel(detail(item, "Event"));
   const subject = eventName ? `${eventName} hook` : "Hook";
-  const tool = detail(item, "Tool Name");
+  const tool = detail(item, T("components.taskChat.governancePresentation.toolName"));
   const outcome = detail(item, "Outcome") ?? detail(item, "Status");
   const message = item.summary?.trim() || detail(item, "Message");
   const source = detail(item, "Source");
-  const duration = durationLabel(detail(item, "Duration Ms"));
+  const duration = durationLabel(detail(item, T("components.taskChat.governancePresentation.durationMs")));
   // The run ended before the hook reported a result.
   if (item.status === "interrupted") {
-    return { icon: ShieldAlert, label: `${subject} stopped without a result`, detail: joined(tool, source), tone: "neutral" };
+    return { icon: ShieldAlert, label: T("components.taskChat.governancePresentation.subjectStoppedWithoutA", { subject }), detail: joined(tool, source), tone: "neutral" };
   }
   if (item.status === "running" || outcome === "running") {
-    return { icon: Webhook, label: eventName ? `Running ${eventName} hook` : "Running a hook", detail: joined(tool, source), tone: "neutral" };
+    return { icon: Webhook, label: eventName ? T("components.taskChat.governancePresentation.runningEventnameHook", { eventName }) : T("components.taskChat.governancePresentation.runningAHook"), detail: joined(tool, source), tone: "neutral" };
   }
   if (outcome === "blocked") {
     return {
@@ -78,16 +79,16 @@ function hookPresentation(item: TaskChatProviderActivityItem): GovernancePresent
     };
   }
   if (outcome === "stopped") {
-    return { icon: ShieldX, label: `${subject} stopped the turn`, detail: joined(source, duration), tone: "blocked", note: message };
+    return { icon: ShieldX, label: T("components.taskChat.governancePresentation.subjectStoppedTheTurn", { subject }), detail: joined(source, duration), tone: "blocked", note: message };
   }
   if (outcome === "failed" || item.status === "failed") {
     return { icon: ShieldAlert, label: `${subject} failed`, detail: joined(source, duration), tone: "failed", note: message };
   }
   if (outcome === "feedback") {
-    return { icon: Webhook, label: `${subject} sent feedback`, detail: joined(message, source), tone: "neutral" };
+    return { icon: Webhook, label: T("components.taskChat.governancePresentation.subjectSentFeedback", { subject }), detail: joined(message, source), tone: "neutral" };
   }
   if (outcome === "context") {
-    return { icon: Webhook, label: `${subject} added context`, detail: joined(message, source), tone: "neutral" };
+    return { icon: Webhook, label: T("components.taskChat.governancePresentation.subjectAddedContext", { subject }), detail: joined(message, source), tone: "neutral" };
   }
   return { icon: Webhook, label: `${subject} ran`, detail: joined(tool, source, duration), tone: "neutral" };
 }
@@ -95,31 +96,31 @@ function hookPresentation(item: TaskChatProviderActivityItem): GovernancePresent
 function safetyPresentation(item: TaskChatProviderActivityItem): GovernancePresentation {
   const decision = detail(item, "Decision");
   const action = detail(item, "Action");
-  const risk = riskLabel(detail(item, "Risk Level"));
+  const risk = riskLabel(detail(item, T("components.taskChat.governancePresentation.riskLevel")));
   const rationale = item.summary?.trim() || detail(item, "Rationale");
   // The run ended before the reviewer reported a decision.
   if (item.status === "interrupted") {
-    return { icon: ShieldAlert, label: "Auto-review stopped without a decision", detail: action, tone: "neutral" };
+    return { icon: ShieldAlert, label: T("components.taskChat.governancePresentation.autoReviewStoppedWithout"), detail: action, tone: "neutral" };
   }
   if (item.status === "running" || decision === "pending") {
-    return { icon: Shield, label: "Auto-reviewing", detail: action, tone: "neutral" };
+    return { icon: Shield, label: T("components.taskChat.governancePresentation.autoReviewing"), detail: action, tone: "neutral" };
   }
   if (decision === "allowed") {
-    return { icon: ShieldCheck, label: "Auto-review approved", detail: joined(action, risk), tone: "neutral" };
+    return { icon: ShieldCheck, label: T("components.taskChat.governancePresentation.autoReviewApproved"), detail: joined(action, risk), tone: "neutral" };
   }
   if (decision === "denied") {
-    return { icon: ShieldX, label: "Auto-review denied", detail: joined(action, risk), tone: "blocked", note: rationale };
+    return { icon: ShieldX, label: T("components.taskChat.governancePresentation.autoReviewDenied"), detail: joined(action, risk), tone: "blocked", note: rationale };
   }
   if (decision === "timed_out") {
-    return { icon: ShieldAlert, label: "Auto-review timed out", detail: action, tone: "blocked", note: rationale ?? "The action did not run." };
+    return { icon: ShieldAlert, label: T("components.taskChat.governancePresentation.autoReviewTimedOut"), detail: action, tone: "blocked", note: rationale ?? T("components.taskChat.governancePresentation.theActionDidNot") };
   }
   if (decision === "aborted") {
-    return { icon: ShieldAlert, label: "Auto-review stopped", detail: action, tone: "neutral" };
+    return { icon: ShieldAlert, label: T("components.taskChat.governancePresentation.autoReviewStopped"), detail: action, tone: "neutral" };
   }
   if (decision === "user_required") {
-    return { icon: ShieldAlert, label: "Auto-review asked for approval", detail: joined(action, risk), tone: "neutral", note: rationale };
+    return { icon: ShieldAlert, label: T("components.taskChat.governancePresentation.autoReviewAskedFor"), detail: joined(action, risk), tone: "neutral", note: rationale };
   }
-  return { icon: ShieldCheck, label: "Auto-review finished", detail: action, tone: "neutral" };
+  return { icon: ShieldCheck, label: T("components.taskChat.governancePresentation.autoReviewFinished"), detail: action, tone: "neutral" };
 }
 
 export function governancePresentation(item: TaskChatProviderActivityItem): GovernancePresentation | null {

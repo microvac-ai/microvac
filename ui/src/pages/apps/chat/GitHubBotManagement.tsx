@@ -273,7 +273,7 @@ export function GitHubBotManagement({
                   await client.invalidateQueries({ queryKey: ["github-bot-repositories", endpoint.id] });
                   await client.invalidateQueries({ queryKey: ["github-bot-repository-pages", endpoint.id] });
                   setNotice(
-                    "Repository access refreshed. New repositories stay disabled.",
+                    T("pages.apps.chat.GitHubBotManagement.repositoryAccessRefreshedNew"),
                   );
                 })
               }
@@ -375,7 +375,7 @@ export function GitHubBotManagement({
                 setDraft(null);
                 setScoreText(null);
                 setAutomaticMode(null);
-                setNotice("Changes saved.");
+                setNotice(T("pages.apps.chat.GitHubBotManagement.changesSaved"));
               })
             }
           >
@@ -398,19 +398,19 @@ export function gitHubReviewResultLabel(review: GitHubTaskReview) {
   const conclusion = review.conclusion
     ? {
         success: "Passed",
-        failure: "Below threshold",
-        neutral: "Report only",
-        action_required: "Action required",
+        failure: T("pages.apps.chat.GitHubBotManagement.belowThreshold"),
+        neutral: T("pages.apps.chat.GitHubBotManagement.reportOnly"),
+        action_required: T("pages.apps.chat.GitHubBotManagement.actionRequired"),
       }[review.conclusion]
-    : "Awaiting check";
+    : T("pages.apps.chat.GitHubBotManagement.awaitingCheck");
   const state = {
     queued: "Queued",
     running: "Reviewing",
     completed: "Incomplete",
     incomplete: "Incomplete",
-    error: "Review failed",
+    error: T("pages.apps.chat.GitHubBotManagement.reviewFailed"),
     superseded: "Superseded",
-    manual_required: "Action required",
+    manual_required: T("pages.apps.chat.GitHubBotManagement.actionRequired"),
   }[review.state];
   return completed ? `${review.assessment!.score}/5 · ${conclusion}` : state;
 }

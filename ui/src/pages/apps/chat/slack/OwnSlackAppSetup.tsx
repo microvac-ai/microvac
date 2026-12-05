@@ -68,8 +68,8 @@ export function OwnSlackAppSetup({ endpoint, stage, disabled, saveDetails, onSav
     const installWindow = window.open("about:blank", "_blank");
     if (installWindow) {
       installWindow.opener = null;
-      installWindow.document.title = "Preparing Slack installation";
-      installWindow.document.body.textContent = "Preparing your Slack installation…";
+      installWindow.document.title = T("pages.apps.chat.slack.OwnSlackAppSetup.preparingSlackInstallation");
+      installWindow.document.body.textContent = T("pages.apps.chat.slack.OwnSlackAppSetup.preparingYourSlackInstallation");
       pendingWindow.current = installWindow;
     }
     let token = configurationToken.trim();
@@ -103,13 +103,13 @@ export function OwnSlackAppSetup({ endpoint, stage, disabled, saveDetails, onSav
       // Pending/uncertain configuration and existing installations must not start OAuth.
       if (saved.status !== "install" || saved.errorCode) return;
       if (!installWindow || installWindow.closed) {
-        setError("Select Install in Slack to open the installation page.");
+        setError(T("pages.apps.chat.slack.OwnSlackAppSetup.selectInstallInSlack"));
         return;
       }
       const result = await chatEndpointsApi.installSlackApp(endpoint.id);
       if (!mounted.current) return;
       if (installWindow.closed) {
-        setError("Select Install in Slack to reopen the installation page.");
+        setError(T("pages.apps.chat.slack.OwnSlackAppSetup.selectInstallInSlack2"));
         return;
       }
       installWindow.location.replace(result.authorizationUrl);

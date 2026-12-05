@@ -127,7 +127,7 @@ export function TaskChatInteractionCard({
   if (presentation === "timeline" && showPendingRequest && interaction.status === "pending"
     && interaction.kind !== "connection_intent" && interaction.kind !== "ask_user_questions"
     && !shouldHideInteractionCard(interaction)) {
-    const label = interaction.title ?? (interaction.kind === "suggest_tasks" ? "Suggested tasks" : "Review request");
+    const label = interaction.title ?? (interaction.kind === "suggest_tasks" ? T("components.taskChat.TaskChatInteractionCard.suggestedTasks") : T("components.taskChat.TaskChatInteractionCard.reviewRequest"));
     const preview = interaction.summary ?? ("prompt" in interaction.payload ? interaction.payload.prompt : null);
     // One truncated line: show the words, not the markdown syntax.
     const previewText = preview ? markdownToPlainText(preview) : null;

@@ -114,7 +114,7 @@ export function TaskChatPlanPreviewCard({
       <span className={cn("min-w-0 truncate text-foreground", targetHref && "underline underline-offset-4", live && shimmer && "shimmer-text shimmer-text-muted")}>{content.title}</span>
       {targetHref ? <span className="hidden shrink-0 sm:inline">{" "}{T("components.taskChat.TaskChatPlanPreviewCard.inTheSidebar")}</span> : null}</>;
     return targetHref ? <SidebarDocumentLink href={targetHref} testId={testId}
-      ariaLabel={ariaLabel ?? `Open ${content.title}${revision == null ? "" : ` revision ${revision}`} in task sidebar`} className={className}>
+      ariaLabel={ariaLabel ?? T("components.taskChat.TaskChatPlanPreviewCard.openTitleValueIn", { title: content.title, value: revision == null ? "" : ` revision ${revision}` })} className={className}>
       <span className="shrink-0">{T("components.taskChat.TaskChatPlanPreviewCard.open")}</span>{" "}<span className="min-w-0 truncate text-foreground underline underline-offset-4">{content.title}</span>
       <span className="hidden shrink-0 sm:inline">{" "}{T("components.taskChat.TaskChatPlanPreviewCard.inTheSidebar")}</span>
     </SidebarDocumentLink>

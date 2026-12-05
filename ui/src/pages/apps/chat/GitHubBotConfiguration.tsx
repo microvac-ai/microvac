@@ -58,12 +58,12 @@ import { t as T } from "@/i18n";
 export const githubSelectClass =
   "w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
 const eventLabels = {
-  opened: "New pull request",
-  synchronize: "Updated commits",
+  get opened() { return T("pages.apps.chat.GitHubBotConfiguration.newPullRequest"); },
+  get synchronize() { return T("pages.apps.chat.GitHubBotConfiguration.updatedCommits"); },
   reopened: "Reopened",
-  ready_for_review: "Ready for review",
+  get ready_for_review() { return T("pages.apps.chat.GitHubBotConfiguration.readyForReview"); },
   mention: "Mention",
-  comment: "Follow-up comment",
+  get comment() { return T("pages.apps.chat.GitHubBotConfiguration.followUpComment"); },
 };
 function GitHubHelp({
   label,
@@ -294,7 +294,7 @@ export function GitHubPolicyEditor({
         </h2>
         <MarkdownEditor
           readOnly={readOnly}
-          ariaLabel="Agent instructions"
+          ariaLabel={T("pages.apps.chat.GitHubBotConfiguration.agentInstructions")}
           contentClassName="min-h-32"
           value={policy.instructions}
           placeholder={T("pages.apps.chat.GitHubBotConfiguration.whatShouldThisAgent")}
@@ -324,7 +324,7 @@ export function GitHubPolicyEditor({
             <MarkdownEditor
               key={prompt}
               readOnly={readOnly}
-              ariaLabel={`${prompt === "issue_opened" ? "New issue" : eventLabels[prompt]} instructions`}
+              ariaLabel={`${prompt === "issue_opened" ? T("pages.apps.chat.GitHubBotConfiguration.newIssue") : eventLabels[prompt]} instructions`}
               contentClassName="min-h-32"
               value={
                 prompt === "issue_opened"
@@ -434,13 +434,13 @@ export function GitHubPolicyEditor({
                 <div className="grid gap-4 sm:grid-cols-2">
                   {filterField(
                     "includeAuthors",
-                    "Included authors",
-                    "Leave empty for all authorized authors. One username or glob per line.",
+                    T("pages.apps.chat.GitHubBotConfiguration.includedAuthors"),
+                    T("pages.apps.chat.GitHubBotConfiguration.leaveEmptyForAll"),
                   )}
                   {filterField(
                     "excludeAuthors",
-                    "Excluded authors",
-                    "One username or glob per line.",
+                    T("pages.apps.chat.GitHubBotConfiguration.excludedAuthors"),
+                    T("pages.apps.chat.GitHubBotConfiguration.oneUsernameOrGlob"),
                   )}
                 </div>
               </GitHubSettingsDisclosure>
@@ -448,13 +448,13 @@ export function GitHubPolicyEditor({
                 <div className="grid gap-4 sm:grid-cols-2">
                   {filterField(
                     "targetBranches",
-                    "Target branches",
-                    "Leave empty for all branches. Supports * and **.",
+                    T("pages.apps.chat.GitHubBotConfiguration.targetBranches"),
+                    T("pages.apps.chat.GitHubBotConfiguration.leaveEmptyForAll2"),
                   )}
                   {filterField(
                     "excludedBranches",
-                    "Excluded branches",
-                    "Supports * and **.",
+                    T("pages.apps.chat.GitHubBotConfiguration.excludedBranches"),
+                    T("pages.apps.chat.GitHubBotConfiguration.supportsAnd"),
                   )}
                 </div>
               </GitHubSettingsDisclosure>
@@ -462,13 +462,13 @@ export function GitHubPolicyEditor({
                 <div className="grid gap-4 sm:grid-cols-2">
                   {filterField(
                     "requiredLabels",
-                    "Required labels",
-                    "All listed labels must be present.",
+                    T("pages.apps.chat.GitHubBotConfiguration.requiredLabels"),
+                    T("pages.apps.chat.GitHubBotConfiguration.allListedLabelsMust"),
                   )}
                   {filterField(
                     "excludedLabels",
-                    "Excluded labels",
-                    "Any listed label prevents automatic review.",
+                    T("pages.apps.chat.GitHubBotConfiguration.excludedLabels"),
+                    T("pages.apps.chat.GitHubBotConfiguration.anyListedLabelPrevents"),
                   )}
                 </div>
               </GitHubSettingsDisclosure>
@@ -508,8 +508,8 @@ export function GitHubPolicyEditor({
         <GitHubSettingsDisclosure title={T("pages.apps.chat.GitHubBotConfiguration.ignoredFiles")}>
           {filterField(
             "ignoredPaths",
-            "File patterns",
-            "Excluded from all reviews, including @mentions. One pattern per line; supports * and **.",
+            T("pages.apps.chat.GitHubBotConfiguration.filePatterns"),
+            T("pages.apps.chat.GitHubBotConfiguration.excludedFromAllReviews"),
           )}
         </GitHubSettingsDisclosure>
         <GitHubSettingsDisclosure title={T("pages.apps.chat.GitHubBotConfiguration.inlineCommentOptions")}>
@@ -558,13 +558,13 @@ export function GitHubPolicyEditor({
           <div>
             <GitHubToggle
               label={T("pages.apps.chat.GitHubBotConfiguration.allowApprovals")}
-              help="Lets the agent submit an Approve review on GitHub after a complete assessment. The agent must explicitly choose it; a 5/5 score or passing check does not approve the PR. Off still allows scores, comments, and checks."
+              help={T("pages.apps.chat.GitHubBotConfiguration.letsTheAgentSubmit")}
               checked={policy.allowApprove}
               onChange={(value) => set("allowApprove", value)}
             />
             <GitHubToggle
               label={T("pages.apps.chat.GitHubBotConfiguration.allowRequestChanges")}
-              help="Lets the agent submit a Request changes review on GitHub after a complete assessment. This is a formal review decision and may prevent merging under your repository rules. Off still allows findings, comments, and a failing check."
+              help={T("pages.apps.chat.GitHubBotConfiguration.letsTheAgentSubmit2")}
               checked={policy.allowRequestChanges}
               onChange={(value) => set("allowRequestChanges", value)}
             />
@@ -973,7 +973,7 @@ export function GitHubAccessEditor({
                       () => setLinkCopied(true),
                       () =>
                         setError(
-                          "Could not copy the link. Open account linking and copy the address.",
+                          T("pages.apps.chat.GitHubBotConfiguration.couldNotCopyThe"),
                         ),
                     );
                 }}

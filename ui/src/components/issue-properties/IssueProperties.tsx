@@ -536,7 +536,7 @@ export function IssueProperties({
     onError: (error) => {
       setUnarchiveErrorMessage(error instanceof Error && error.message.trim().length > 0
         ? error.message
-        : "Failed to unarchive this issue. Please try again.");
+        : T("components.issueProperties.IssueProperties.failedToUnarchiveThis"));
     },
   });
 
@@ -652,7 +652,7 @@ export function IssueProperties({
   const controlWorkspaceRuntime = useMutation({
     mutationFn: (request: WorkspaceRuntimeControlRequest) => {
       const workspaceId = issue.currentExecutionWorkspace?.id ?? issue.executionWorkspaceId;
-      if (!workspaceId) throw new Error("This task is not attached to a workspace.");
+      if (!workspaceId) throw new Error(T("components.issueProperties.IssueProperties.thisTaskIsNot"));
       return executionWorkspacesApi.controlRuntimeCommands(workspaceId, request.action, request);
     },
     onSuccess: (result, request) => {
@@ -668,17 +668,17 @@ export function IssueProperties({
       setRuntimeActionErrorMessage(null);
       setRuntimeActionMessage(
         request.action === "run"
-          ? "Workspace job completed."
+          ? T("components.issueProperties.IssueProperties.workspaceJobCompleted")
           : request.action === "stop"
-            ? "Workspace service stopped."
+            ? T("components.issueProperties.IssueProperties.workspaceServiceStopped")
             : request.action === "restart"
-              ? "Workspace service restarted."
-              : "Workspace service started.",
+              ? T("components.issueProperties.IssueProperties.workspaceServiceRestarted")
+              : T("components.issueProperties.IssueProperties.workspaceServiceStarted"),
       );
     },
     onError: (error) => {
       setRuntimeActionMessage(null);
-      setRuntimeActionErrorMessage(error instanceof Error ? error.message : "Failed to control workspace commands.");
+      setRuntimeActionErrorMessage(error instanceof Error ? error.message : T("components.issueProperties.IssueProperties.failedToControlWorkspace"));
     },
   });
   const pendingWorkspaceRuntimeAction = controlWorkspaceRuntime.isPending ? controlWorkspaceRuntime.variables ?? null : null;
@@ -882,7 +882,7 @@ export function IssueProperties({
         assigneeOverrideThinkingEffort,
         assigneeOverrideChrome ? "Chrome" : "",
       ].filter(Boolean);
-      const summary = details.length > 0 ? `Override · ${details.join(" · ")}` : "Override · adapter options";
+      const summary = details.length > 0 ? T("components.issueProperties.IssueProperties.overrideValue", { value: details.join(" · ") }) : T("components.issueProperties.IssueProperties.overrideAdapterOptions");
       return (
         <span
           className="min-w-0 truncate text-sm"
@@ -930,7 +930,7 @@ export function IssueProperties({
               options={modelOverrideOptions}
               placeholder={T("components.issueProperties.IssueProperties.defaultModel")}
               disablePortal
-              noneLabel="Default model"
+              noneLabel={T("components.issueProperties.IssueProperties.defaultModel")}
               searchPlaceholder={T("components.issueProperties.IssueProperties.searchModels")}
               emptyMessage={T("components.issueProperties.IssueProperties.noModelsFound")}
               onChange={updateAssigneeOverrideModel}
@@ -1115,7 +1115,7 @@ export function IssueProperties({
         : userLabel(participant.userId ?? null))
       : null;
     if (issue.executionState.status === "changes_requested") {
-      return `${stageLabel} requested changes${participantLabel ? ` by ${participantLabel}` : ""}`;
+      return T("components.issueProperties.IssueProperties.stagelabelRequestedChangesValue", { stageLabel, value: participantLabel ? ` by ${participantLabel}` : "" });
     }
     return `${stageLabel} pending${participantLabel ? ` with ${participantLabel}` : ""}`;
   })();
@@ -1231,7 +1231,7 @@ export function IssueProperties({
           value={watchdogAgentInput}
           options={watchdogAgentOptions}
           placeholder={T("components.issueProperties.IssueProperties.selectAgent")}
-          noneLabel="No watchdog agent"
+          noneLabel={T("components.issueProperties.IssueProperties.noWatchdogAgent")}
           searchPlaceholder={T("components.issueProperties.IssueProperties.searchAgents")}
           emptyMessage={T("components.issueProperties.IssueProperties.noAgentsFound")}
           onChange={setWatchdogAgentInput}
@@ -1361,15 +1361,15 @@ export function IssueProperties({
   const monitorIsDueNow = monitorRelative === "due now";
   const monitorIsOverdue = Boolean(monitorRelative?.startsWith("overdue by "));
   const monitorPrimary = monitorNextCheckAt
-    ? monitorPaused ? "Automatic checks paused" : formatMonitorEtaLabel(monitorNextCheckAt, monitorNow)
+    ? monitorPaused ? T("components.issueProperties.IssueProperties.automaticChecksPaused") : formatMonitorEtaLabel(monitorNextCheckAt, monitorNow)
     : monitorState?.status === "cleared"
       ? "Cleared"
       : "None";
   const monitorSecondary = monitorNextCheckAt
     ? monitorPaused
-      ? canCheckMonitorNow ? "Check now to request a manual check" : "Resume this task to continue checking"
+      ? canCheckMonitorNow ? T("components.issueProperties.IssueProperties.checkNowToRequest") : T("components.issueProperties.IssueProperties.resumeThisTaskTo")
       : monitorIsDueNow
-      ? "checking momentarily…"
+      ? T("components.issueProperties.IssueProperties.checkingMomentarily")
       : `${formatMonitorAbsolute(monitorNextCheckAt, {}, monitorNow)}${monitorIsOverdue ? " · fires on next tick" : monitorAttemptCount > 0 ? ` · Attempt ${monitorAttemptCount}` : ""}`
     : monitorState?.status === "cleared"
       ? [
@@ -1466,9 +1466,9 @@ export function IssueProperties({
   const scheduledRetryIsContinuation =
     scheduledRetry?.scheduledRetryReason === "max_turns_continuation";
   const scheduledRetryRelativeLabel = (() => {
-    if (!scheduledRetryRelative) return "Pending schedule";
+    if (!scheduledRetryRelative) return T("components.issueProperties.IssueProperties.pendingSchedule");
     const action = scheduledRetryIsContinuation ? "Continuation" : "Retry";
-    if (scheduledRetryRelative === "now") return `${action} due now`;
+    if (scheduledRetryRelative === "now") return T("components.issueProperties.IssueProperties.actionDueNow", { action });
     return `${action} ${scheduledRetryRelative}`;
   })();
   const scheduledRetryRetryNowSuccess = retryNow.isSuccess
@@ -1852,7 +1852,7 @@ export function IssueProperties({
   const visibleAgentOptions = agentAssigneeOptions.filter((option) =>
     matchesAssigneeSearch(option.label, option.searchText),
   );
-  const showNoAssigneeOption = matchesAssigneeSearch("No assignee", "");
+  const showNoAssigneeOption = matchesAssigneeSearch(T("components.issueProperties.IssueProperties.noAssignee"), "");
   const sectionHeader = (text: string) => (
     <div className="px-2 pb-0.5 pt-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
       {text}
@@ -1900,7 +1900,7 @@ export function IssueProperties({
         ) : null}
         {visibleUserOptions.length > 0 ? (
           <>
-            {sectionHeader("Board users")}
+            {sectionHeader(T("components.issueProperties.IssueProperties.boardUsers"))}
             {visibleUserOptions.map((option) => renderAssigneeOption(option))}
           </>
         ) : null}
@@ -2156,7 +2156,7 @@ export function IssueProperties({
       issue={isLockedIssueStub(parentAncestor) ? parentAncestor : {
         id: issue.parentId,
         identifier: parentIdentifier ?? issue.parentId,
-        title: parentTitle ?? "Parent task",
+        title: parentTitle ?? T("components.issueProperties.IssueProperties.parentTask"),
         status: parentAncestor?.status ?? currentParentIssue?.status,
       }}
       className="min-w-0 max-w-full"

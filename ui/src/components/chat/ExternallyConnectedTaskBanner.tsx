@@ -49,7 +49,7 @@ const providerNames: Record<ChatProvider, string> = {
   slack: "Slack",
   github: "GitHub",
   discord: "Discord",
-  "microsoft-teams": "Microsoft Teams",
+  get "microsoft-teams"() { return T("components.chat.ExternallyConnectedTaskBanner.microsoftTeams"); },
   telegram: "Telegram",
   agentmail: "AgentMail",
   "imessage-photon": "iMessage Photon",
@@ -105,21 +105,21 @@ const publicationFeedback: Record<ChatPublicationState, PublicationFeedback> = {
 };
 
 const filePhaseLabels: Record<ChatFileTransferPhase, string> = {
-  consent_pending: "Consent card queued",
-  consent_sending: "Sending consent card",
-  consent_unknown: "Consent card delivery not confirmed",
-  awaiting_consent: "Awaiting consent",
-  upload_pending: "Upload queued",
-  uploading: "Uploading file",
-  upload_unknown: "File upload not confirmed",
-  file_info_pending: "File notification queued",
-  file_info_sending: "Sending file notification",
-  file_info_unknown: "File notification not confirmed",
+  get consent_pending() { return T("components.chat.ExternallyConnectedTaskBanner.consentCardQueued"); },
+  get consent_sending() { return T("components.chat.ExternallyConnectedTaskBanner.sendingConsentCard"); },
+  get consent_unknown() { return T("components.chat.ExternallyConnectedTaskBanner.consentCardDeliveryNot"); },
+  get awaiting_consent() { return T("components.chat.ExternallyConnectedTaskBanner.awaitingConsent"); },
+  get upload_pending() { return T("components.chat.ExternallyConnectedTaskBanner.uploadQueued"); },
+  get uploading() { return T("components.chat.ExternallyConnectedTaskBanner.uploadingFile"); },
+  get upload_unknown() { return T("components.chat.ExternallyConnectedTaskBanner.fileUploadNotConfirmed"); },
+  get file_info_pending() { return T("components.chat.ExternallyConnectedTaskBanner.fileNotificationQueued"); },
+  get file_info_sending() { return T("components.chat.ExternallyConnectedTaskBanner.sendingFileNotification"); },
+  get file_info_unknown() { return T("components.chat.ExternallyConnectedTaskBanner.fileNotificationNotConfirmed"); },
   delivered: "Delivered",
   declined: "Declined",
-  expired: "Consent expired",
-  cancelled: "Cancelled; remote bytes may remain",
-  conflict: "File delivery needs review",
+  get expired() { return T("components.chat.ExternallyConnectedTaskBanner.consentExpired"); },
+  get cancelled() { return T("components.chat.ExternallyConnectedTaskBanner.cancelledRemoteBytesMay"); },
+  get conflict() { return T("components.chat.ExternallyConnectedTaskBanner.fileDeliveryNeedsReview"); },
 };
 
 export function useIssueChatBinding(companyId: string, issueId: string) {
@@ -221,7 +221,7 @@ function ConnectedTaskComposer({
     try {
       if (sessionStorage.getItem(legacyStorageKey) !== null) {
         setUnownedRequest(true);
-        setStorageError("An earlier update has an unknown sender. Open Activity to check its delivery before starting a new update.");
+        setStorageError(T("components.chat.ExternallyConnectedTaskBanner.anEarlierUpdateHas"));
         setComposing(true);
         return;
       }
@@ -240,7 +240,7 @@ function ConnectedTaskComposer({
       setStorageError(null);
     } catch {
       setStorageError(
-        "Saved delivery identity could not be read. Check Activity and restore browser storage before starting another send.",
+        T("components.chat.ExternallyConnectedTaskBanner.savedDeliveryIdentityCould"),
       );
       setComposing(true);
     }
@@ -331,7 +331,7 @@ function ConnectedTaskComposer({
       endpointId: string;
       conversationId: string;
     }) => {
-      if (readOwner() !== draftOwner) throw new DOMException("Your account changed. Reopen this task to send from your current account.", "AbortError");
+      if (readOwner() !== draftOwner) throw new DOMException(T("components.chat.ExternallyConnectedTaskBanner.yourAccountChangedReopen"), "AbortError");
       return chatEndpointsApi.publishBoardMessage(
         input.endpointId,
         input.conversationId,
@@ -382,7 +382,7 @@ function ConnectedTaskComposer({
           writeBoardSendDraft(storageKey, saved);
         } catch {
           setStorageError(
-            "The rejected send could not be saved. Restore browser storage, then retry this same request to recover its receipt.",
+            T("components.chat.ExternallyConnectedTaskBanner.theRejectedSendCould"),
           );
           return;
         }
@@ -470,7 +470,7 @@ function ConnectedTaskComposer({
     } catch (error) {
       if (mounted.current) {
         setUploadError(
-          `${describeError(error).body} No channel message was sent. Check task files before retrying the upload.`,
+          T("components.chat.ExternallyConnectedTaskBanner.bodyNoChannelMessage", { body: describeError(error).body }),
         );
       }
     } finally {
@@ -516,7 +516,7 @@ function ConnectedTaskComposer({
             ?.name ??
           taskAttachments.find((attachment) => attachment.id === id)
             ?.originalFilename ??
-          "Selected task file (details unavailable)",
+          T("components.chat.ExternallyConnectedTaskBanner.selectedTaskFileDetails"),
       }))
     : taskAttachments.filter(
         (attachment) =>
@@ -687,7 +687,7 @@ function ConnectedTaskComposer({
               <div className="space-y-2">
                 {visibleAttachments.map((attachment) => {
                   const label =
-                    attachment.originalFilename ?? "Unnamed attachment";
+                    attachment.originalFilename ?? T("components.chat.ExternallyConnectedTaskBanner.unnamedAttachment");
                   return (
                     <label
                       className="flex items-center gap-2 text-xs"
@@ -724,7 +724,7 @@ function ConnectedTaskComposer({
             if (readOwner() !== draftOwner) return;
             try { clearBoardSendDraft(legacyStorageKey); }
             catch {
-              setStorageError("Saved delivery record could not be discarded. Restore browser storage, then try again.");
+              setStorageError(T("components.chat.ExternallyConnectedTaskBanner.savedDeliveryRecordCould"));
               return;
             }
             loadedStorageKey.current = null;
@@ -750,7 +750,7 @@ function ConnectedTaskComposer({
                     clearBoardSendDraft(storageKey);
                   } catch {
                     setStorageError(
-                      "Saved rejection could not be cleared. Restore browser storage before editing this send.",
+                      T("components.chat.ExternallyConnectedTaskBanner.savedRejectionCouldNot"),
                     );
                     return;
                   }
@@ -829,7 +829,7 @@ function ConnectedTaskComposer({
                     ? [
                         `${batch.published} published`,
                         ...(batch.awaitingConsent
-                          ? [`${batch.awaitingConsent} awaiting consent`]
+                          ? [T("components.chat.ExternallyConnectedTaskBanner.awaitingconsentAwaitingConsent", { awaitingConsent: batch.awaitingConsent })]
                           : []),
                         ...(batch.declined
                           ? [`${batch.declined} declined`]
@@ -884,7 +884,7 @@ function ConnectedTaskComposer({
                         clearBoardSendDraft(storageKey);
                       } catch {
                         setStorageError(
-                          "Saved delivery identity could not be cleared. Restore browser storage before starting another send.",
+                          T("components.chat.ExternallyConnectedTaskBanner.savedDeliveryIdentityCould2"),
                         );
                         return;
                       }
@@ -951,11 +951,11 @@ function ConnectedTaskComposer({
                   publication: null,
                 };
                 try {
-                  if (!storageKey) throw new Error("Missing delivery scope");
+                  if (!storageKey) throw new Error(T("components.chat.ExternallyConnectedTaskBanner.missingDeliveryScope"));
                   writeBoardSendDraft(storageKey, input);
                 } catch {
                   setStorageError(
-                    "Browser storage could not preserve this delivery identity. No update was sent. Restore browser storage, then reload to try again.",
+                    T("components.chat.ExternallyConnectedTaskBanner.browserStorageCouldNot"),
                   );
                   return;
                 }

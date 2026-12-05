@@ -45,7 +45,7 @@ export function ComposerWorktreePicker({
       options: orderReusableExecutionWorkspaces(workspaces).map((workspace): WorktreeOption => ({
         key: `reuse:${workspace.id}`, value: `reuse:${workspace.id}`,
         workspaceId: workspace.id, mode: "reuse_existing", label: workspace.name,
-        description: workspace.branchName ?? "Existing workspace",
+        description: workspace.branchName ?? T("components.taskChat.ComposerWorktreePicker.existingWorkspace"),
         searchText: `${workspace.branchName ?? ""} ${workspace.id}`,
       })),
     },
@@ -63,8 +63,8 @@ export function ComposerWorktreePicker({
       groups={groups}
       onValueChange={(_, option) => onChange(option.mode, option.workspaceId ?? "")}
       placeholder={T("components.taskChat.ComposerWorktreePicker.worktrees")}
-      triggerAriaLabel="Worktrees"
-      mobileTitle="Worktrees"
+      triggerAriaLabel={T("components.taskChat.ComposerWorktreePicker.worktrees")}
+      mobileTitle={T("components.taskChat.ComposerWorktreePicker.worktrees")}
       searchPlaceholder={T("components.taskChat.ComposerWorktreePicker.searchWorktrees")}
       emptyMessage={T("components.taskChat.ComposerWorktreePicker.noMatchingWorktrees")}
       disabled={disabled}

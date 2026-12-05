@@ -38,7 +38,7 @@ export function TaskChatRichInput({
   onUploadingChange,
   ariaLabelledBy,
   testId = "task-chat-rich-input",
-  attachAriaLabel = "Attach image",
+  attachAriaLabel = T("components.taskChat.TaskChatRichInput.attachImage"),
   showImageAttachControls = false,
   questionAnswer = false,
 }: TaskChatRichInputProps) {
@@ -60,7 +60,7 @@ export function TaskChatRichInput({
   }
 
   async function uploadImage(file: File): Promise<string> {
-    if (!imageUploadHandler) throw new Error("Image uploads are unavailable.");
+    if (!imageUploadHandler) throw new Error(T("components.taskChat.TaskChatRichInput.imageUploadsAreUnavailable"));
     uploadCountRef.current += 1;
     updateUploading(true);
     setUploadError(null);
@@ -70,7 +70,7 @@ export function TaskChatRichInput({
       setUploadError(
         error instanceof Error
           ? error.message
-          : "The image could not be uploaded.",
+          : T("components.taskChat.TaskChatRichInput.theImageCouldNot"),
       );
       throw error;
     } finally {
