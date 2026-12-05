@@ -15,6 +15,8 @@
  *   fallbackAgentId: string | null,
  *   allowlist: AllowlistEntry[],
  *   projectRouting: boolean,
+ *   reservedProjects: boolean,
+ *   reservations: Record<string, string[]>,
  * }} CompanySettings
  * @typedef {{
  *   id: string, companyId: string, identifier: string | null, title: string, description: string | null,
@@ -48,6 +50,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   fallbackAgentId: null,
   allowlist: [],
   projectRouting: true,
+  reservedProjects: true,
+  reservations: Object.freeze({}),
 });
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
@@ -84,6 +88,15 @@ export function normalizeSettings(raw) {
       allowlist.push({ model, effort: text(entry.effort), ...(whenToUse ? { whenToUse } : {}) });
     }
   }
+  /** @type {Record<string, string[]>} */
+  const reservations = {};
+  if (isRecord(value.reservations)) {
+    for (const [agentId, list] of Object.entries(value.reservations)) {
+      if (!Array.isArray(list)) continue;
+      const projectIds = [...new Set(list.map(text).filter((id) => id !== null))];
+      if (projectIds.length > 0) reservations[agentId] = projectIds;
+    }
+  }
   return {
     enabled: value.enabled === true,
     minProbability: unitInterval(value.minProbability, DEFAULT_SETTINGS.minProbability),
@@ -92,6 +105,8 @@ export function normalizeSettings(raw) {
     fallbackAgentId: text(value.fallbackAgentId),
     allowlist,
     projectRouting: value.projectRouting !== false,
+    reservedProjects: value.reservedProjects !== false,
+    reservations,
   };
 }
 
@@ -119,15 +134,35 @@ export function questionsFor(task, { settings, alreadyTriedProject }) {
 }
 
 /**
+ * Whether an agent is reserved to projects that exclude `projectId` (ADR 0021).
+ * A task without project, an agent without reservations or the switch off: no.
+ * @param {string} agentId
+ * @param {string | null} projectId
+ * @param {Pick<CompanySettings, "reservedProjects" | "reservations">} settings
+ */
+export function isReservedElsewhere(agentId, projectId, settings) {
+  if (!projectId || !settings.reservedProjects) return false;
+  const reserved = settings.reservations[agentId];
+  return Array.isArray(reserved) && reserved.length > 0 && !reserved.includes(projectId);
+}
+
+/**
  * Agents a task can go to: every company agent but paused, terminated or
- * pending approval ones (agents in error stay), minus the excluded ones.
+ * pending approval ones (agents in error stay), minus the excluded ones and,
+ * for a task with a project, minus the agents reserved to other projects.
  * @param {Agent[]} agents
  * @param {Iterable<string>} excluded
+ * @param {{ projectId: string | null, settings: Pick<CompanySettings, "reservedProjects" | "reservations"> }} [scope]
  */
-export function candidatesFor(agents, excluded) {
+export function candidatesFor(agents, excluded, scope) {
   const skip = new Set(excluded);
   return agents.filter(
-    (agent) => !skip.has(agent.id) && agent.status !== "paused" && agent.status !== "terminated" && agent.status !== "pending_approval",
+    (agent) =>
+      !skip.has(agent.id) &&
+      agent.status !== "paused" &&
+      agent.status !== "terminated" &&
+      agent.status !== "pending_approval" &&
+      !(scope && isReservedElsewhere(agent.id, scope.projectId, scope.settings)),
   );
 }
 
@@ -155,10 +190,12 @@ export function allowlistLabel(entry) {
 
 /**
  * The decider request: one `choice` question per needed decision, routing
- * cards capped so the whole request stays under the service limit.
- * @param {{ task: Task, questions: Questions, candidates: Agent[], projects: Project[], allowlist: AllowlistEntry[] }} input
+ * cards capped so the whole request stays under the service limit. `project`:
+ * the task's own project, sent as authoritative (ADR 0021).
+ * @param {{ task: Task, questions: Questions, candidates: Agent[], projects: Project[], allowlist: AllowlistEntry[], project?: Project | null }} input
  */
-export function buildRequest({ task, questions, candidates, projects, allowlist }) {
+export function buildRequest({ task, questions, candidates, projects, allowlist, project = null }) {
+  /** @type {{ task: { identifier: string | null, title: string, description: string }, project?: { name: string, description: string | null } }} */
   const state = {
     task: {
       identifier: task.identifier,
@@ -166,6 +203,15 @@ export function buildRequest({ task, questions, candidates, projects, allowlist 
       description: truncate(task.description ?? "", MAX_STATE_TEXT_CHARS),
     },
   };
+  if (project) {
+    state.project = {
+      name: project.name,
+      description: project.description ? truncate(project.description, MAX_CRITERION_CHARS) : null,
+    };
+  }
+  const assigneeInstructions = project
+    ? "Pick the agent best suited to do this task, from their routing cards. The task belongs to the project given in the state: that project is authoritative, so prefer the agent whose mission covers this project and the request; answer with the agent's key."
+    : "Pick the agent best suited to do this task, from their routing cards. Prefer the agent whose mission covers the request; answer with the agent's key.";
   /** @param {number} cardCap */
   const build = (cardCap) => {
     /** @type {Record<string, { type: "choice", instructions: string, criteria: Record<string, string> }>} */
@@ -173,8 +219,7 @@ export function buildRequest({ task, questions, candidates, projects, allowlist 
     if (questions.assignee) {
       decisionQuestions.assignee = {
         type: "choice",
-        instructions:
-          "Pick the agent best suited to do this task, from their routing cards. Prefer the agent whose mission covers the request; answer with the agent's key.",
+        instructions: assigneeInstructions,
         criteria: Object.fromEntries(candidates.slice(0, MAX_OPTIONS).map((agent) => [agent.id, routingCard(agent, cardCap)])),
       };
     }
