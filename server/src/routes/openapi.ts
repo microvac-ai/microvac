@@ -1,4 +1,5 @@
 import { createAgentSetupProgressSchema, setAgentSetupChecklistSchema, updateAgentSetupItemSchema, finishAgentSetupSchema } from "@paperclipai/shared";
+import { createProjectFutureMilestoneSchema, updateProjectFutureMilestoneSchema, reorderProjectFutureMilestonesSchema } from "@paperclipai/shared";
 import { catalogTeamInstallSchema, catalogTeamPreviewSchema, updateWorkspacePreferenceSchema, issueDocumentBatchQuerySchema } from "@paperclipai/shared";
 import { MUSE_ASSET_VERSION, museStopBoundarySchema, museDetectorCleanupAttestationSchema, createGrokInvitationSchema, configureGrokRoutineSchema, verifyGrokRoutineSchema, recoverGrokRoutineSchema, pairGrokBindingSchema, stopGrokWorkSchema, retryGrokDeliverySchema, updateFastResponseSchema } from "@paperclipai/shared";
 import { slackTestMessageSchema, slackTestMessageResultSchema, slackManagerAuthorizationSchema, slackSetupOptionsSchema, slackManagedProvisionSchema, slackManagedResultSchema, slackRegistrationSchema, slackSetupActionSchema, slackInstallAuthorizationSchema, slackRegistrationStateSchema, slackAppConfigurationSchema, slackAvatarStateSchema, slackAccountStateSchema } from "@paperclipai/shared";
@@ -3659,6 +3660,97 @@ registry.registerPath({
     404: r.notFound,
     409: r.conflict,
     422: r.unprocessable,
+  },
+});
+
+const projectFutureMilestoneParams = z.object({
+  projectId: z.string(),
+});
+
+const projectFutureMilestoneIdParams = z.object({
+  projectId: z.string(),
+  id: z.string(),
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/projects/{projectId}/future-milestones",
+  tags: ["projects"],
+  summary: "List a project's future milestones (free-text horizon, D022)",
+  request: { params: projectFutureMilestoneParams },
+  responses: {
+    200: r.ok(),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/projects/{projectId}/future-milestones",
+  tags: ["projects"],
+  summary: "Create a future milestone on a project",
+  request: {
+    params: projectFutureMilestoneParams,
+    body: jsonBody(createProjectFutureMilestoneSchema),
+  },
+  responses: {
+    201: r.ok(),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/projects/{projectId}/future-milestones/{id}",
+  tags: ["projects"],
+  summary: "Update a project's future milestone",
+  request: {
+    params: projectFutureMilestoneIdParams,
+    body: jsonBody(updateProjectFutureMilestoneSchema),
+  },
+  responses: {
+    200: r.ok(),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/projects/{projectId}/future-milestones/{id}",
+  tags: ["projects"],
+  summary: "Delete a project's future milestone",
+  request: { params: projectFutureMilestoneIdParams },
+  responses: {
+    204: { description: "Deleted" },
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/api/projects/{projectId}/future-milestones/reorder",
+  tags: ["projects"],
+  summary: "Reorder a project's future milestones",
+  request: {
+    params: projectFutureMilestoneParams,
+    body: jsonBody(reorderProjectFutureMilestonesSchema),
+  },
+  responses: {
+    200: r.ok(),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
   },
 });
 
