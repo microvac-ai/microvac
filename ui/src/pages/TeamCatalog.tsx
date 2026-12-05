@@ -1760,9 +1760,9 @@ function toPreparation(skill: CatalogTeamSkillRequirement): CatalogTeamSkillPrep
 }
 
 const PLAN_ACTION_TONE: Record<string, string> = {
-  get create() { return T("pages.TeamCatalog.textEmerald600Dark"); },
-  get update() { return T("pages.TeamCatalog.textAmber600Dark"); },
-  get skip() { return T("pages.TeamCatalog.textMutedForegroundBorder"); },
+  get create() { return "text-emerald-600 dark:text-emerald-300 border-emerald-500/30"; },
+  get update() { return "text-amber-600 dark:text-amber-300 border-amber-500/30"; },
+  get skip() { return "text-muted-foreground border-border"; },
 };
 
 function PlanRow({

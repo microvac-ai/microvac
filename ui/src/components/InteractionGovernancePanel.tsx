@@ -15,20 +15,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { resolverPolicyLabel } from "../lib/interaction-audience";
+import { t as T } from "@/i18n";
 
 const INTERACTION_KIND_LABELS: Record<IssueThreadInteractionKind, string> = {
-  suggest_tasks: "Suggested tasks",
-  ask_user_questions: "Ask user questions",
-  request_confirmation: "Confirmations",
-  request_checkbox_confirmation: "Checkbox confirmations",
-  request_item_verdicts: "Item verdicts",
-  connection_intent: "Connection requests",
-  suggest_routine: "Routine offers",
-  propose_responsibility_bar: "Proposed bars",
-  propose_automation: "Proposed automations",
-  propose_dashboard_changes: "Proposed dashboard changes",
-  plugin_card: "Plugin cards",
-  request_secret: "Secret requests",
+  get suggest_tasks() { return T("components.InteractionGovernancePanel.suggestedTasks"); },
+  get ask_user_questions() { return T("components.InteractionGovernancePanel.askUserQuestions"); },
+  get request_confirmation() { return T("components.InteractionGovernancePanel.confirmations"); },
+  get request_checkbox_confirmation() { return T("components.InteractionGovernancePanel.checkboxConfirmations"); },
+  get request_item_verdicts() { return T("components.InteractionGovernancePanel.itemVerdicts"); },
+  get connection_intent() { return T("components.InteractionGovernancePanel.connectionRequests"); },
+  get suggest_routine() { return T("components.InteractionGovernancePanel.routineOffers"); },
+  get propose_responsibility_bar() { return T("components.InteractionGovernancePanel.proposedBars"); },
+  get propose_automation() { return T("components.InteractionGovernancePanel.proposedAutomations"); },
+  get propose_dashboard_changes() { return T("components.InteractionGovernancePanel.proposedDashboardChanges"); },
+  get plugin_card() { return T("components.InteractionGovernancePanel.pluginCards"); },
+  get request_secret() { return T("components.InteractionGovernancePanel.secretRequests"); },
 };
 
 /**
@@ -244,19 +245,15 @@ export function InteractionGovernancePanel({
   return (
     <div className="space-y-4" data-testid="company-settings-interaction-governance-section">
       <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-        Interaction governance
+        {T("components.InteractionGovernancePanel.interactionGovernance")}
       </div>
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Thread interactions are open by default:{" "}
-          <span className="font-medium text-foreground">Anyone</span> in the organization — the
-          board or any agent, including the one that asked — can respond. Narrow a kind
-          only when you need to.{" "}
-          <span className="font-medium text-foreground">Default policy</span> is the
-          audience new cards get when the requester does not ask for one;{" "}
-          <span className="font-medium text-foreground">Cap</span> narrows every request of
-          that kind and can never widen one. Tool-approval confirmations always stay{" "}
-          <span className="font-medium text-foreground">Human only</span>.
+          {T("components.InteractionGovernancePanel.threadInteractionsAreOpen")}{" "}
+          <span className="font-medium text-foreground">{T("components.InteractionGovernancePanel.anyone")}</span> {T("components.InteractionGovernancePanel.inTheOrganizationThe")}{" "}
+          <span className="font-medium text-foreground">{T("components.InteractionGovernancePanel.defaultPolicy")}</span> {T("components.InteractionGovernancePanel.isTheAudienceNew")}{" "}
+          <span className="font-medium text-foreground">{T("components.InteractionGovernancePanel.cap")}</span> {T("components.InteractionGovernancePanel.narrowsEveryRequestOf")}{" "}
+          <span className="font-medium text-foreground">{T("components.InteractionGovernancePanel.humanOnly")}</span>.
         </p>
         {/*
          * Responsive: below `sm` the row collapses to a single column so the
@@ -267,13 +264,13 @@ export function InteractionGovernancePanel({
          */}
         <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-x-4 sm:gap-y-2.5">
           <div className="hidden text-xs font-medium text-muted-foreground uppercase tracking-wide sm:block">
-            Kind
+            {T("components.InteractionGovernancePanel.kind")}
           </div>
           <div className="hidden text-xs font-medium text-muted-foreground uppercase tracking-wide sm:block">
-            Default policy
+            {T("components.InteractionGovernancePanel.defaultPolicy")}
           </div>
           <div className="hidden text-xs font-medium text-muted-foreground uppercase tracking-wide sm:block">
-            Cap
+            {T("components.InteractionGovernancePanel.cap")}
           </div>
           {ISSUE_THREAD_INTERACTION_KINDS.filter((kind) => kind !== "suggest_routine" && kind !== "propose_responsibility_bar" && kind !== "propose_automation" && kind !== "propose_dashboard_changes").map((kind) => {
             // Routine offers and proposed bars are always answered by a person; there is no audience to govern.

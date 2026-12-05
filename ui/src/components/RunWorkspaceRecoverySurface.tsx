@@ -18,6 +18,7 @@ import {
   canBoardManageRuntime,
   readRecoveryReconcileWorkspaceId,
 } from "../lib/recovery-reconcile";
+import { t as T } from "@/i18n";
 
 /** The run errorCode Paperclip stamps when it declines a run over a git workspace it can't validate. */
 export const WORKSPACE_VALIDATION_RUN_ERROR_CODE = "workspace_validation_failed";
@@ -112,21 +113,21 @@ function WorkspaceValidationRecoverySurface({ run }: { run: HeartbeatRun }) {
       pushToast(
         variables.mode === "quarantine_restore"
           ? {
-              title: "Workspace repaired",
-              body: "Dirty changes were quarantined onto a rescue branch and the recorded branch restored; the task will resume.",
+              title: T("components.RunWorkspaceRecoverySurface.workspaceRepaired"),
+              body: T("components.RunWorkspaceRecoverySurface.dirtyChangesWereQuarantined"),
               tone: "success",
             }
           : {
-              title: "Workspace branch reconciled",
-              body: "The recorded branch now matches the live branch; the task will resume.",
+              title: T("components.RunWorkspaceRecoverySurface.workspaceBranchReconciled"),
+              body: T("components.RunWorkspaceRecoverySurface.theRecordedBranchNow"),
               tone: "success",
             },
       );
     },
     onError: (err) => {
       pushToast({
-        title: "Reconcile failed",
-        body: err instanceof Error ? err.message : "Unable to reconcile the workspace branch.",
+        title: T("components.RunWorkspaceRecoverySurface.reconcileFailed"),
+        body: err instanceof Error ? err.message : T("components.RunWorkspaceRecoverySurface.unableToReconcileThe"),
         tone: "error",
       });
     },
@@ -147,7 +148,7 @@ function WorkspaceValidationRecoverySurface({ run }: { run: HeartbeatRun }) {
         issue.description ?? "",
       ];
       return issuesApi.create(issue.companyId, {
-        title: `Re-issue (isolated): ${issue.title ?? sourceLabel}`,
+        title: T("components.RunWorkspaceRecoverySurface.reIssueIsolatedValue", { value: issue.title ?? sourceLabel }),
         description: descriptionLines.join("\n"),
         priority: issue.priority,
         projectId: issue.projectId ?? null,
@@ -167,10 +168,10 @@ function WorkspaceValidationRecoverySurface({ run }: { run: HeartbeatRun }) {
     onSuccess: (created) => {
       invalidate();
       pushToast({
-        title: "Isolated re-issue created",
+        title: T("components.RunWorkspaceRecoverySurface.isolatedReIssueCreated"),
         body: created.identifier
-          ? `${created.identifier} will run on a fresh isolated workspace.`
-          : "A fresh isolated re-issue was created.",
+          ? T("components.RunWorkspaceRecoverySurface.identifierWillRunOn", { identifier: created.identifier })
+          : T("components.RunWorkspaceRecoverySurface.aFreshIsolatedRe"),
         tone: "success",
       });
       if (created.identifier) {
@@ -179,8 +180,8 @@ function WorkspaceValidationRecoverySurface({ run }: { run: HeartbeatRun }) {
     },
     onError: (err) => {
       pushToast({
-        title: "Re-issue failed",
-        body: err instanceof Error ? err.message : "Unable to create an isolated re-issue.",
+        title: T("components.RunWorkspaceRecoverySurface.reIssueFailed"),
+        body: err instanceof Error ? err.message : T("components.RunWorkspaceRecoverySurface.unableToCreateAn"),
         tone: "error",
       });
     },
@@ -203,8 +204,8 @@ function WorkspaceValidationRecoverySurface({ run }: { run: HeartbeatRun }) {
     },
     onError: (err) => {
       pushToast({
-        title: "Recovery resolution failed",
-        body: err instanceof Error ? err.message : "Unable to resolve recovery action",
+        title: T("components.RunWorkspaceRecoverySurface.recoveryResolutionFailed"),
+        body: err instanceof Error ? err.message : T("components.RunWorkspaceRecoverySurface.unableToResolveRecovery"),
         tone: "error",
       });
     },
@@ -264,7 +265,7 @@ function WorkspaceValidationRecoverySurface({ run }: { run: HeartbeatRun }) {
   return (
     <div className="space-y-2" data-testid="run-workspace-recovery-surface">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-muted-foreground">Workspace recovery</span>
+        <span className="text-xs font-medium text-muted-foreground">{T("components.RunWorkspaceRecoverySurface.workspaceRecovery")}</span>
         {issue?.identifier ? (
           <a
             href={`/issues/${issue.identifier}`}

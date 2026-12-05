@@ -10,6 +10,7 @@ import { StatusIcon } from "@/components/StatusIcon";
 import { CoordinatorRelativeTime } from "./CoordinatorRelativeTime";
 import { useCoordinatorWorkspaceEnabled } from "@/hooks/useCoordinatorWorkspaceEnabled";
 import { taskStatusIconProps } from "@/lib/task-status-presentation";
+import { t as T } from "@/i18n";
 
 // Presentation-only memory. It contains no task text or authority, and prevents
 // revisiting a conversation from replaying its task-creation celebration.
@@ -127,10 +128,10 @@ export function CoordinatorCreatedTaskLink({ task, createdAt }: {
     & Partial<Pick<IssueSummary, "displayStatus" | "externalConversationState" | "blockerAttention">>;
 }) {
   return <Link to={`/issues/${task.identifier ?? task.issueId}`} className="coordinator-created-task">
-    {task.status ? <StatusIcon {...taskStatusIconProps({ ...task, status: task.status })} size="lg" /> : <FileCheck2 className="size-5 shrink-0 text-muted-foreground" aria-label="Task created" />}
+    {task.status ? <StatusIcon {...taskStatusIconProps({ ...task, status: task.status })} size="lg" /> : <FileCheck2 className="size-5 shrink-0 text-muted-foreground" aria-label={T("components.coordinator.CoordinatorTaskCommitment.taskCreated")} />}
     <span className="min-w-0 flex-1">
       <span className="block truncate text-sm font-medium">{task.title}</span>
-      <span className="block truncate text-xs text-muted-foreground"><span className="font-mono">{task.identifier ?? task.issueId}</span> · Created</span>
+      <span className="block truncate text-xs text-muted-foreground"><span className="font-mono">{task.identifier ?? task.issueId}</span> {T("components.coordinator.CoordinatorTaskCommitment.created")}</span>
     </span>
     {createdAt ? <CoordinatorRelativeTime value={createdAt} className="shrink-0 text-xs text-muted-foreground" /> : null}
     <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -146,7 +147,7 @@ function CreatedTaskLinks({ interaction }: { interaction: SuggestTasksInteractio
     queryFn: ({ signal }) => issuesApi.summaries(interaction.companyId, ids, { signal }),
     enabled: ids.length > 0,
     });
-  if (tasks.length === 0) return <p className="p-4 text-sm text-muted-foreground">No tasks were created.</p>;
+  if (tasks.length === 0) return <p className="p-4 text-sm text-muted-foreground">{T("components.coordinator.CoordinatorTaskCommitment.noTasksWereCreated")}</p>;
   return <div className="divide-y divide-border">
     {tasks.map(task => {
       const summary = query.data?.find(candidate => candidate.id === task.issueId);

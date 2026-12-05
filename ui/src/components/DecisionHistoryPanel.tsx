@@ -12,6 +12,7 @@ import { ToolbarSearch } from "@/components/ToolbarSearch";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
 import { InboxFilter } from "@/components/InboxFilter";
+import { t as T } from "@/i18n";
 
 type Group = "none" | "task" | "agent" | "project";
 
@@ -59,33 +60,33 @@ export function DecisionHistoryPanel({
   const items = history.data?.pages.flatMap((page) => page.items) ?? [];
   const groups = new Map<string, typeof items>();
   for (const item of items) {
-    const label = groupBy === "task" ? item.issueIdentifier ?? item.issueTitle ?? "No task" : groupBy === "agent" ? item.agentName ?? "Other agents" : groupBy === "project" ? item.projectName ?? "No project" : "";
+    const label = groupBy === "task" ? item.issueIdentifier ?? item.issueTitle ?? T("components.DecisionHistoryPanel.noTask") : groupBy === "agent" ? item.agentName ?? T("components.DecisionHistoryPanel.otherAgents") : groupBy === "project" ? item.projectName ?? T("components.DecisionHistoryPanel.noProject") : "";
     groups.set(label, [...(groups.get(label) ?? []), item]);
   }
   return <div className="space-y-5" data-decision-history>
-    <div role="toolbar" aria-label="Decision history controls" className="space-y-5">
-      <ToolbarSearch query={search} onQueryChange={setSearch} label="Search decision history" placeholder="Search decisions or task IDs…" />
+    <div role="toolbar" aria-label={T("components.DecisionHistoryPanel.decisionHistoryControls")} className="space-y-5">
+      <ToolbarSearch query={search} onQueryChange={setSearch} label={T("components.DecisionHistoryPanel.searchDecisionHistory")} placeholder={T("components.DecisionHistoryPanel.searchDecisionsOrTask")} />
       <div data-canonical-toolbar="history">
-        <InboxFilter<DecisionHistoryScope> label="Whose decision history" heading="Whose decisions" value={scope}
+        <InboxFilter<DecisionHistoryScope> label={T("components.DecisionHistoryPanel.whoseDecisionHistory")} heading={T("components.DecisionHistoryPanel.whoseDecisions")} value={scope}
           options={DECISION_HISTORY_SCOPE_OPTIONS} onChange={setScope} />
-        <InboxFilter label="Filter decision outcomes" heading="Outcome" value={outcome} onChange={setOutcome}
-          options={[{ value: "", label: "All outcomes" }, ...DECISION_HISTORY_OUTCOME_OPTIONS, { value: HANDLED_FOR_ME, label: "Handled for me" }]} />
-        <InboxFilter<typeof sort> label="Sort decision history" heading="Sort by" value={sort} onChange={setSort}
-          options={[{ value: "newest", label: "Newest first" }, { value: "oldest", label: "Oldest first" }]} />
-        <InboxFilter label="Filter decision history by agent" heading="Agents" value={agentId} onChange={setAgentId}
-          options={[{ value: "", label: "All agents" }, ...agents.map(agent => ({ value: agent.id, label: agent.name }))]} />
-        <InboxFilter label="Filter decision history by project" heading="Projects" value={projectId} onChange={setProjectId}
-          options={[{ value: "", label: "All projects" }, ...(projects.data ?? []).map(project => ({ value: project.id, label: project.name }))]} />
-        <InboxFilter<Group> label="Group decision history" heading="Group by" value={groupBy} onChange={setGroupBy}
-          options={[{ value: "none", label: "No grouping" }, { value: "task", label: "By task" }, { value: "agent", label: "By agent" }, { value: "project", label: "By project" }]} />
+        <InboxFilter label={T("components.DecisionHistoryPanel.filterDecisionOutcomes")} heading={T("components.DecisionHistoryPanel.outcome")} value={outcome} onChange={setOutcome}
+          options={[{ value: "", label: T("components.DecisionHistoryPanel.allOutcomes") }, ...DECISION_HISTORY_OUTCOME_OPTIONS, { value: HANDLED_FOR_ME, label: T("components.DecisionHistoryPanel.handledForMe") }]} />
+        <InboxFilter<typeof sort> label={T("components.DecisionHistoryPanel.sortDecisionHistory")} heading={T("components.DecisionHistoryPanel.sortBy")} value={sort} onChange={setSort}
+          options={[{ value: "newest", label: T("components.DecisionHistoryPanel.newestFirst") }, { value: "oldest", label: T("components.DecisionHistoryPanel.oldestFirst") }]} />
+        <InboxFilter label={T("components.DecisionHistoryPanel.filterDecisionHistoryBy")} heading={T("components.DecisionHistoryPanel.agents")} value={agentId} onChange={setAgentId}
+          options={[{ value: "", label: T("components.DecisionHistoryPanel.allAgents") }, ...agents.map(agent => ({ value: agent.id, label: agent.name }))]} />
+        <InboxFilter label={T("components.DecisionHistoryPanel.filterDecisionHistoryBy2")} heading={T("components.DecisionHistoryPanel.projects")} value={projectId} onChange={setProjectId}
+          options={[{ value: "", label: T("components.DecisionHistoryPanel.allProjects") }, ...(projects.data ?? []).map(project => ({ value: project.id, label: project.name }))]} />
+        <InboxFilter<Group> label={T("components.DecisionHistoryPanel.groupDecisionHistory")} heading={T("components.DecisionHistoryPanel.groupBy")} value={groupBy} onChange={setGroupBy}
+          options={[{ value: "none", label: T("components.DecisionHistoryPanel.noGrouping") }, { value: "task", label: T("components.DecisionHistoryPanel.byTask") }, { value: "agent", label: T("components.DecisionHistoryPanel.byAgent") }, { value: "project", label: T("components.DecisionHistoryPanel.byProject") }]} />
       </div>
     </div>
     {afterControls}
-    {waiting ? <p role="status" className="text-sm text-muted-foreground">Loading decisions…</p> : null}
+    {waiting ? <p role="status" className="text-sm text-muted-foreground">{T("components.DecisionHistoryPanel.loadingDecisions")}</p> : null}
     {historyView.kind === "error" ? <QueryErrorState error={historyView.error} onRetry={historyView.retry} /> : null}
     {!waiting && historyView.kind !== "error" && !items.length && <EmptyState placement="upper"
-      message={scope === "mine" && !search && !outcome && !agentId && !projectId ? "No decisions handled by you or for you yet." : "No decisions match these filters."}
-      action={scope === "mine" ? "Show everyone's decisions" : undefined}
+      message={scope === "mine" && !search && !outcome && !agentId && !projectId ? T("components.DecisionHistoryPanel.noDecisionsHandledBy") : T("components.DecisionHistoryPanel.noDecisionsMatchThese")}
+      action={scope === "mine" ? T("components.DecisionHistoryPanel.showEveryoneSDecisions") : undefined}
       onAction={() => setScope("all")}
       hideActionIcon
     />}
@@ -93,6 +94,6 @@ export function DecisionHistoryPanel({
       {label && <h3 className="text-sm font-medium text-muted-foreground">{label}</h3>}
       {entries.map(item => <Receipt key={item.id} item={item} onOpen={navigate} userLabelMap={userLabelMap} showTimestamp />)}
     </section>)}</div>
-    {history.hasNextPage ? <Button variant="outline" disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>{history.isFetchingNextPage ? "Loading…" : "Load more decisions"}</Button> : null}
+    {history.hasNextPage ? <Button variant="outline" disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>{history.isFetchingNextPage ? T("components.DecisionHistoryPanel.loading") : T("components.DecisionHistoryPanel.loadMoreDecisions")}</Button> : null}
   </div>;
 }

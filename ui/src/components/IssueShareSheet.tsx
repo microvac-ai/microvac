@@ -46,6 +46,7 @@ import {
   grantIsRevocable,
   isSharedAgentVisibility,
 } from "@/lib/issuePrivacy";
+import { t as T } from "@/i18n";
 
 /**
  * A role-based principal that can read the task by virtue of *who they are*
@@ -72,21 +73,21 @@ interface SourceBadgeSpec {
 
 // Source labels and icons distinguish access reasons; colors use semantic tokens.
 const SOURCE_BADGES: Record<IssueAccessGrantSource, SourceBadgeSpec> = {
-  owner: { label: "task owner", icon: Lock, className: "border-border bg-muted text-muted-foreground" },
+  owner: { get label() { return T("components.IssueShareSheet.taskOwner"); }, icon: Lock, className: "border-border bg-muted text-muted-foreground" },
   explicit: {
-    label: "shared directly",
+    get label() { return T("components.IssueShareSheet.sharedDirectly"); },
     icon: UserPlus,
     className:
       "border-primary/30 bg-primary/10 text-primary",
   },
   assignment: {
-    label: "via assignment",
+    get label() { return T("components.IssueShareSheet.viaAssignment"); },
     icon: Check,
     className:
       "border-border bg-secondary text-secondary-foreground",
   },
   project: {
-    label: "via project",
+    get label() { return T("components.IssueShareSheet.viaProject"); },
     icon: Folder,
     className:
       "border-border bg-accent text-accent-foreground",
@@ -221,10 +222,10 @@ export function IssueShareSheet({
       queryClient.invalidateQueries({ queryKey: ["issues"] });
       setAddSelection("");
       setView("list");
-      pushToast({ title: "Access granted", tone: "success" });
+      pushToast({ title: T("components.IssueShareSheet.accessGranted"), tone: "success" });
     },
     onError: (error) => {
-      pushToast({ title: "Couldn't add access", body: (error as Error).message, tone: "error" });
+      pushToast({ title: T("components.IssueShareSheet.couldnTAddAccess"), body: (error as Error).message, tone: "error" });
     },
   });
 
@@ -234,10 +235,10 @@ export function IssueShareSheet({
       // A task grant also changes descendant access and cached task discovery.
       queryClient.invalidateQueries({ queryKey: ["issues"] });
       setRevokeTarget(null);
-      pushToast({ title: "Access revoked", tone: "success" });
+      pushToast({ title: T("components.IssueShareSheet.accessRevoked"), tone: "success" });
     },
     onError: (error) => {
-      pushToast({ title: "Couldn't revoke access", body: (error as Error).message, tone: "error" });
+      pushToast({ title: T("components.IssueShareSheet.couldnTRevokeAccess"), body: (error as Error).message, tone: "error" });
     },
   });
 
@@ -264,8 +265,8 @@ export function IssueShareSheet({
         identity: <><AgentAvatar agent={agent} size={24} /><span className="truncate">{agent.name}</span></>,
       }));
     const groups: SearchableSelectGroup<string, AccessSelectOption>[] = [];
-    if (users.length > 0) groups.push({ id: "people", label: "People", options: users });
-    if (agents.length > 0) groups.push({ id: "agents", label: "Agents", options: agents });
+    if (users.length > 0) groups.push({ id: "people", label: T("components.IssueShareSheet.people"), options: users });
+    if (agents.length > 0) groups.push({ id: "agents", label: T("components.IssueShareSheet.agents"), options: agents });
     return groups;
   }, [directoryQuery.data, agentsQuery.data, grantedSubjectKeys]);
 
@@ -307,7 +308,7 @@ export function IssueShareSheet({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Lock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            Who can access this task
+            {T("components.IssueShareSheet.whoCanAccessThis")}
           </DialogTitle>
           <DialogDescription>{aclDescription}</DialogDescription>
         </DialogHeader>
@@ -330,14 +331,14 @@ export function IssueShareSheet({
               <div data-testid="share-sheet-error">
                 <QueryErrorState
                   error={grantsQuery.error}
-                  action="load access"
+                  action={T("components.IssueShareSheet.loadAccess")}
                   onRetry={grantsView.retry}
                   retrying={grantsView.isFetching}
                 />
               </div>
             ) : isEmpty ? (
               <p className="py-3 text-sm text-muted-foreground" data-testid="share-sheet-empty">
-                Only you can see this task.
+                {T("components.IssueShareSheet.onlyYouCanSee")}
               </p>
             ) : (
               <div className="divide-y divide-border/60">
@@ -377,7 +378,7 @@ export function IssueShareSheet({
                         />
                       }
                       title={displayName}
-                      subtitle={implicitPrincipal ? `${implicitPrincipal.roleLabel} — access remains while this role applies` : grant.inherited ? "Inherited access — managed at its source" : `${granter} ${timeAgo(grant.createdAt)}`}
+                      subtitle={implicitPrincipal ? T("components.IssueShareSheet.rolelabelAccessRemainsWhile", { roleLabel: implicitPrincipal.roleLabel }) : grant.inherited ? T("components.IssueShareSheet.inheritedAccessManagedAt") : `${granter} ${timeAgo(grant.createdAt)}`}
                       badge={<SourceBadge source={grant.source} />}
                       action={
                         revocable ? (
@@ -387,7 +388,7 @@ export function IssueShareSheet({
                             className="text-muted-foreground hover:text-destructive"
                             onClick={() => setRevokeTarget(grant)}
                           >
-                            {implicitPrincipal ? "Remove saved grant" : "Revoke"}
+                            {implicitPrincipal ? T("components.IssueShareSheet.removeSavedGrant") : T("components.IssueShareSheet.revoke")}
                           </Button>
                         ) : grant.source === "project" ? (
                           <span className="text-(length:--text-nano) text-muted-foreground">
@@ -410,7 +411,7 @@ export function IssueShareSheet({
                   onClick={() => setView("add")}
                   disabled={isLoading}
                 >
-                  <UserPlus className="h-3.5 w-3.5" aria-hidden="true" /> Add someone
+                  <UserPlus className="h-3.5 w-3.5" aria-hidden="true" /> {T("components.IssueShareSheet.addSomeone")}
                 </Button>
               </div>
             ) : null}
@@ -423,26 +424,24 @@ export function IssueShareSheet({
               renderValue={(option) => option ? renderAccessIdentity(option) : "Choose a person or agent…"}
               renderOption={renderAccessIdentity}
               onValueChange={(value) => setAddSelection(value)}
-              placeholder="Choose a person or agent…"
-              searchPlaceholder="Search people and agents…"
+              placeholder={T("components.IssueShareSheet.chooseAPersonOr")}
+              searchPlaceholder={T("components.IssueShareSheet.searchPeopleAndAgents")}
               loading={directoryQuery.isLoading || agentsQuery.isLoading}
               loadingMessage="Loading directory…"
-              emptyMessage="No one left to add."
+              emptyMessage={T("components.IssueShareSheet.noOneLeftTo")}
               triggerClassName="w-full"
             />
 
             {selectedSharedAgentName ? (
               <div
                 role="note"
-                aria-label="Shared agent caution"
+                aria-label={T("components.IssueShareSheet.sharedAgentCaution")}
                 data-testid="shared-agent-caution"
                 className="flex items-start gap-2 rounded-md border border-border bg-muted px-3 py-2 text-xs leading-relaxed text-foreground"
               >
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
-                  <span className="font-semibold">Shared agent.</span> {selectedSharedAgentName}'s
-                  memory &amp; workspace may carry residual private context from this task into its
-                  later runs for other people. Grant only if that's acceptable.
+                  <span className="font-semibold">{T("components.IssueShareSheet.sharedAgent")}</span> {T("components.IssueShareSheet.selectedsharedagentnameSMemoryWorkspace", { selectedSharedAgentName })}
                 </span>
               </div>
             ) : null}
@@ -456,10 +455,10 @@ export function IssueShareSheet({
                   setAddSelection("");
                 }}
               >
-                Back
+                {T("components.IssueShareSheet.back")}
               </Button>
               <Button size="sm" onClick={submitAdd} disabled={!addSelection || addMutation.isPending}>
-                {addMutation.isPending ? "Adding…" : "Add"}
+                {addMutation.isPending ? T("components.IssueShareSheet.adding") : T("components.IssueShareSheet.add")}
               </Button>
             </div>
           </div>
@@ -475,17 +474,14 @@ export function IssueShareSheet({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Remove {revokeTarget?.subjectDisplayName ?? "this subject"}'s saved grant?
+              {T("components.IssueShareSheet.remove")} {revokeTarget?.subjectDisplayName ?? T("components.IssueShareSheet.thisSubject")}{T("components.IssueShareSheet.sSavedGrant")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This removes this grant and the access it supplies to this task's descendants.
-              Ownership, current assignment, project membership, inherited access, or another grant
-              can still provide access. Revoking access does <span className="font-semibold">not</span> erase
-              content already seen or retained in an agent's memory.
+              {T("components.IssueShareSheet.thisRemovesThisGrant")} <span className="font-semibold">not</span> {T("components.IssueShareSheet.eraseContentAlreadySeen")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{T("components.IssueShareSheet.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={(event) => {
@@ -494,7 +490,7 @@ export function IssueShareSheet({
               }}
               disabled={revokeMutation.isPending}
             >
-              {revokeMutation.isPending ? "Removing…" : "Remove grant"}
+              {revokeMutation.isPending ? T("components.IssueShareSheet.removing") : T("components.IssueShareSheet.removeGrant")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
