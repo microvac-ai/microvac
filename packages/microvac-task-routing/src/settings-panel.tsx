@@ -1,7 +1,7 @@
 /**
  * The per-company task routing settings (`GET/PUT
  * /companies/:companyId/microvac/task-routing`): on/off, thresholds, what to
- * do on hesitation, project routing and the model allowlist.
+ * do on hesitation, project routing, reserved projects and the model allowlist.
  */
 import { useEffect, useState } from "react";
 import { useT } from "./i18n.js";
@@ -89,6 +89,14 @@ export function TaskRoutingSettingsPanel() {
           onCheckedChange={(value: boolean) => update({ projectRouting: value === true })}
         />
         {t("projectRouting")}
+      </Label>
+      <Label className="flex items-center gap-2">
+        <Checkbox
+          checked={draft.reservedProjects !== false}
+          disabled={readOnly}
+          onCheckedChange={(value: boolean) => update({ reservedProjects: value === true })}
+        />
+        {t("reservedProjects")}
       </Label>
       <div className="flex flex-wrap gap-4">
         <Label className="flex flex-col gap-1">

@@ -30,6 +30,8 @@ const settings = {
   allowlist: [{ model: "claude-sonnet-5", effort: "low", whenToUse: "Routine work" }],
 };
 
+const KAEL = "0b1c1b4e-5b0b-4bd2-9f54-0d3a2a4a2b11";
+const NEFALD = "1c2d1b4e-5b0b-4bd2-9f54-0d3a2a4a2b12";
 const dirs: string[] = [];
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -52,6 +54,10 @@ function createApp(actor: unknown, options: { running?: boolean; canManage?: boo
       attachPort: false,
       store: () => (options.running === false ? null : store),
       canManage: async () => options.canManage !== false,
+      scope: {
+        agentName: async (companyId: string, agentId: string) => (companyId === "c1" && agentId === KAEL ? "Kael" : null),
+        projectIds: async (companyId: string, ids: string[]) => (companyId === "c1" ? ids.filter((id) => id === NEFALD) : []),
+      },
     }),
   );
   app.use(errorHandler);
@@ -101,5 +107,59 @@ describe("task routing settings routes", () => {
   it("answers 409 when task routing is off on the instance", async () => {
     const { app } = createApp(board("u1"), { running: false });
     expect((await request(app).get("/api/companies/c1/microvac/task-routing")).status).toBe(409);
+  });
+
+  it("keeps the reservations when the company settings are saved", async () => {
+    const { app, store } = createApp(board("u1"));
+    await store.setReservedProjects("c1", KAEL, [NEFALD]);
+    await request(app).put("/api/companies/c1/microvac/task-routing").send({ ...settings, reservedProjects: false });
+    expect(await store.reservedProjects("c1", KAEL)).toEqual([NEFALD]);
+    const read = await request(app).get("/api/companies/c1/microvac/task-routing");
+    expect(read.body.settings.reservedProjects).toBe(false);
+    expect(read.body.settings).not.toHaveProperty("reservations");
+  });
+
+  it("accepts the settings of a client that does not know the reserved projects switch", async () => {
+    const { reservedProjects: _omitted, ...older } = settings;
+    const { app, store } = createApp(board("u1"));
+    expect((await request(app).put("/api/companies/c1/microvac/task-routing").send(older)).status).toBe(200);
+    expect((await store.get("c1"))?.reservedProjects).toBe(true);
+  });
+});
+
+describe("reserved projects routes (ADR 0021)", () => {
+  const url = `/api/companies/c1/microvac/task-routing/agents/${KAEL}/reserved-projects`;
+
+  it("reads and saves an agent's reserved projects, and logs the change", async () => {
+    const { app, store } = createApp(board("u1"));
+    expect((await request(app).get(url)).body).toEqual({ projectIds: [], enabled: true, canManage: true });
+    const saved = await request(app).put(url).send({ projectIds: [NEFALD, NEFALD] });
+    expect(saved.status).toBe(200);
+    expect(saved.body.projectIds).toEqual([NEFALD]);
+    expect(await store.reservedProjects("c1", KAEL)).toEqual([NEFALD]);
+    expect(logActivity).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: "task_routing.reserved_projects_updated",
+        entityType: "agent",
+        entityId: KAEL,
+        details: { projectIds: [NEFALD], _previous: { projectIds: [] } },
+      }),
+    );
+    await request(app).put(url).send({ projectIds: [] });
+    expect((await store.get("c1"))?.reservations).toEqual({});
+  });
+
+  it("rejects unknown agents and projects of another company", async () => {
+    const { app } = createApp(board("u1"));
+    expect((await request(app).put(url.replace(KAEL, NEFALD)).send({ projectIds: [] })).status).toBe(404);
+    const unknown = await request(app).put(url).send({ projectIds: [KAEL] });
+    expect(unknown.status).toBe(422);
+  });
+
+  it("keeps changes to members who manage AI connections, never agents", async () => {
+    expect((await request(createApp(board("u1"), { canManage: false }).app).put(url).send({ projectIds: [NEFALD] })).status).toBe(403);
+    expect((await request(createApp(agent).app).put(url).send({ projectIds: [NEFALD] })).status).toBe(403);
+    expect((await request(createApp(board("u2", ["c2"])).app).get(url)).status).toBe(403);
   });
 });

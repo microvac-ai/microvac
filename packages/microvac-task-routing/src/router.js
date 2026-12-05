@@ -10,6 +10,7 @@ import {
   buildRequest,
   candidatesFor,
   isConfident,
+  isReservedElsewhere,
   KEEP_MODEL,
   NO_PROJECT,
   normalizeSettings,
@@ -38,6 +39,7 @@ import {
  *   eligibleTaskIds(companyId: string, limit: number): Promise<string[]>,
  *   ancestorProjectId(companyId: string, issueId: string): Promise<string | null>,
  *   lastUnassignedAgentId(companyId: string, issueId: string): Promise<string | null>,
+ *   refusedAgentIds(companyId: string, issueId: string): Promise<string[]>,
  *   routedBefore(companyId: string, issueId: string): Promise<boolean>,
  *   pendingCard(companyId: string, issueId: string): Promise<boolean>,
  *   agents(companyId: string): Promise<Agent[]>,
@@ -55,6 +57,8 @@ import {
 export const CARD_KEY_PREFIX = "task-routing:";
 const SWEEP_BATCH = 25;
 const CARD_OPTIONS = 3;
+/** Refusals of the same task that turn its next routing into a hesitation. */
+export const MAX_REFUSALS = 2;
 /** Activity actions this plugin writes. */
 export const ACTIONS = Object.freeze({
   applied: "task_routing.applied",
@@ -104,7 +108,7 @@ export class TaskRouter {
     const payload = event.payload;
     if (payload.entityType !== "issue" || typeof payload.entityId !== "string") return;
     const details = isRecord(payload.details) ? payload.details : {};
-    if (payload.action === "issue.created") {
+    if (payload.action === "issue.created" || payload.action === "issue.released") {
       this.schedule(event.companyId, payload.entityId);
     } else if (payload.action === "issue.updated") {
       if (ROUTING_FIELDS.some((field) => field in details)) this.schedule(event.companyId, payload.entityId);
@@ -203,20 +207,25 @@ export class TaskRouter {
 
     const agents = questions.assignee ? await this.port.agents(companyId) : [];
     const removed = questions.assignee ? await this.port.lastUnassignedAgentId(companyId, issueId) : null;
-    const candidates = candidatesFor(agents, removed ? [removed] : []);
+    // Agents that refused this task after a routing (ADR 0021): never again.
+    const refused = questions.assignee ? await this.port.refusedAgentIds(companyId, issueId) : [];
+    const excluded = [...new Set([...(removed ? [removed] : []), ...refused])];
+    const candidates = candidatesFor(agents, excluded, { projectId: task.projectId, settings });
     if (questions.assignee && candidates.length === 0) {
       await this.port.log(companyId, issueId, ACTIONS.failed, { reason: "no_candidates" });
       return "failed";
     }
-    const projects = questions.project ? await this.port.projects(companyId) : [];
+    const needProjects = questions.project || (questions.assignee && Boolean(task.projectId));
+    const projects = needProjects ? await this.port.projects(companyId) : [];
     if (questions.project && projects.length === 0) questions.project = false;
+    const taskProject = task.projectId ? projects.find((entry) => entry.id === task.projectId) ?? null : null;
     // A single candidate needs no decision (a choice needs two options).
     const sole = questions.assignee && candidates.length === 1 ? candidates[0] : null;
     const routingAssignee = questions.assignee;
     const asked = { ...questions, assignee: questions.assignee && !sole };
     if (!routingAssignee && !asked.project) return "skipped";
 
-    const request = buildRequest({ task, questions: asked, candidates, projects, allowlist: settings.allowlist });
+    const request = buildRequest({ task, questions: asked, candidates, projects, allowlist: settings.allowlist, project: taskProject });
     /** @type {DecisionResult} */
     let result = { status: "succeeded", invocationId: "", answers: {} };
     if (Object.keys(request.questions).length > 0) {
@@ -265,7 +274,12 @@ export class TaskRouter {
     }
 
     if (!assignee) {
-      // Project-only question on an assigned root task.
+      // Project-only question on an assigned root task. A project the
+      // assignee is reserved away from is inconsistent: not applied.
+      if (patch.projectId && task.assigneeAgentId && isReservedElsewhere(task.assigneeAgentId, patch.projectId, settings)) {
+        await this.port.log(companyId, issueId, ACTIONS.hesitated, { ...details, question: "project", reason: "inconsistent_project" });
+        return "hesitated";
+      }
       if (!patch.projectId) {
         await this.port.log(companyId, issueId, ACTIONS.hesitated, { ...details, question: "project" });
         return "hesitated";
@@ -281,7 +295,13 @@ export class TaskRouter {
     const nameOf = (/** @type {string} */ id) => agents.find((agent) => agent.id === id)?.name ?? id;
     const next = assignee.ranked.find((option) => option.key !== assignee.choice);
     details.agentProbability = assignee.top;
-    if (isConfident(assignee, settings)) {
+    // One decider call, then a consistency check (ADR 0021): a project paired
+    // with an agent reserved to other projects is a hesitation, not a retry.
+    const inconsistent = Boolean(patch.projectId) && isReservedElsewhere(assignee.choice, patch.projectId ?? null, settings);
+    const refusedTwice = refused.length >= MAX_REFUSALS;
+    if (inconsistent) details.reason = "inconsistent_project";
+    else if (refusedTwice) details.reason = "refused_twice";
+    if (!inconsistent && !refusedTwice && isConfident(assignee, settings)) {
       const applied = await this.port.apply(companyId, issueId, { ...patch, assigneeAgentId: assignee.choice }, {
         action: ACTIONS.applied,
         comment: routedComment({
@@ -295,10 +315,16 @@ export class TaskRouter {
       return applied ? "applied" : "skipped";
     }
 
-    const ranking = assignee.ranked.map((option) => ({ agentId: option.key, probability: option.probability }));
+    // The card and the fallback only offer agents consistent with the
+    // project that goes with them, and never one that refused the task.
+    const consistent = assignee.ranked.filter((option) => !isReservedElsewhere(option.key, patch.projectId ?? task.projectId, settings));
+    const offered = consistent.length > 0 ? consistent : assignee.ranked;
+    const ranking = offered.map((option) => ({ agentId: option.key, probability: option.probability }));
     const fallback =
       settings.hesitation === "fallback-agent" && settings.fallbackAgentId
-        ? candidatesFor(agents, []).find((agent) => agent.id === settings.fallbackAgentId) ?? null
+        ? candidatesFor(agents, refused, { projectId: patch.projectId ?? task.projectId, settings }).find(
+            (agent) => agent.id === settings.fallbackAgentId,
+          ) ?? null
         : null;
     if (fallback) {
       const applied = await this.port.apply(companyId, issueId, { ...patch, assigneeAgentId: fallback.id }, {
@@ -309,7 +335,7 @@ export class TaskRouter {
       return applied ? "applied" : "skipped";
     }
 
-    const top = assignee.ranked.slice(0, CARD_OPTIONS);
+    const top = offered.slice(0, CARD_OPTIONS);
     const interactionId = await this.port.postCard(companyId, issueId, {
       idempotencyKey: `${CARD_KEY_PREFIX}${issueId}:${result.invocationId}`,
       title: "Who should take this task?",

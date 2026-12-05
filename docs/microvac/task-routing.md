@@ -89,6 +89,36 @@ All six held; none needed an alternative.
 - `packages/microvac-task-routing`: rules (`routing.js`), loop (`router.js`), allowlist hook (`allowlist.js`), host face (`index.js`), settings panel (`client.tsx`).
 - `server/src/microvac/task-routing/`: the `taskRoutingPort` service the plugin injects (`port.ts`), the settings store and the `GET/PUT /api/companies/:companyId/microvac/task-routing` routes (reading: company access; writing: board users who manage AI connections).
 - `server/src/microvac/run-settings-policy.ts`: the `issue.runSettings.check` hook point, called on task create, child create and update when an agent sets run settings.
+- `server/src/microvac/assignment-policy.ts`: the `issue.assignment.check` hook point (422 `agent_reserved_to_projects`); `server/src/microvac/wake-prompt.ts`: the `issue.wakePrompt.sections` hook point. The plugin fills both in `src/reservations.js`.
+- `ui/src/microvac/agent-settings/AgentSettingsSlot.tsx`: the `microvac.agent-settings` slot on the agent page; the plugin's `src/reserved-projects-panel.tsx` occupies it.
+
+## Reserved projects and routing refusal (ADR 0021)
+
+- **Reserved projects**: per-agent list edited on the agent page, next to the routing card. Empty = any project.
+- **Candidates**: for a task with a project, drop agents whose reserved projects exclude it. Tasks without a project keep every agent.
+- **Decider state**: when the task has a project, send its name and description; the assignee instruction says the project is authoritative.
+- **Consistency**: for a task without a project, keep one call; an answer pairing a project with an agent reserved elsewhere is a hesitation.
+- **Agents assigning**: create, child create and update by an agent that would assign a reserved agent outside its projects answer **422** with the agent's reserved projects (same hook point as the model allowlist). Humans are never limited.
+- **Routing refusal**: the wake of a routed task tells the agent to unassign itself with a short comment and start nothing when the task is outside its routing card. The router re-routes without every agent that refused; the second refusal on the same task is a hesitation.
+- **Setting**: per company, "Reserved projects" on by default in the task routing panel.
+- **Trace**: activity `task_routing.hesitated` with reason `inconsistent_project` or `refused_twice`.
+
+### Assumptions checked (2026-12-05)
+
+All three held, each with one new outlet in the core (hook points only, no migration).
+
+| Assumption | Result |
+| --- | --- |
+| The agent page can host a Microvac field next to `capabilities` (plugin slot or core field) | Held with a new slot. The routing card (`capabilities`) has no editor in the UI; the closest place is the agent's Settings › Permissions view, whose "Capabilities" panel lists what the agent may do. A Microvac slot `microvac.agent-settings` (context: company id, agent id, agent name) now follows that panel; the task routing plugin fills it with the reserved projects field. Storage: the plugin's settings store (`microvac-task-routing.json`), per company `reservations: { agentId: projectId[] }`, written by `PUT /api/companies/:companyId/microvac/task-routing/agents/:agentId/reserved-projects`. No database migration. |
+| The routed task's wake prompt can carry an extra instruction from the plugin for every adapter | Held with a new hook point `issue.wakePrompt.sections` (`server/src/microvac/wake-prompt.ts`), applied in `services/heartbeat/task-context.ts`. Its sections are appended to `paperclipTaskMarkdown` and its assignment / compact variants, which every adapter renders: `renderPaperclipWakePrompt` in `adapter-utils` (Claude, Codex, Cursor, Gemini, Grok, Kimi, OpenCode, Pi, OpenClaw), the Hermes adapter (reads `paperclipTaskMarkdown`) and the native runner (`native-execution-input.ts`). |
+| Unassignments by the assignee after `task_routing.applied` are readable from the activity log | Held. `PATCH /api/issues/:id` by an agent logs `issue.updated` with the agent as actor, `assigneeAgentId: null` and `_previous.assigneeAgentId`; `POST /api/issues/:id/release` logs `issue.released` with the agent as actor. Routing traces carry `agentId`. A refusal is such an unassignment by the agent the last routing trace named. |
+
+The 422 for agents uses a sibling hook point, `issue.assignment.check` (`server/src/microvac/assignment-policy.ts`), called from the route's `assertCanAssignTasks` after the access check. The model allowlist hook runs before the assignee reference is resolved and the project inherited; the assignment check needs both. It covers task create, child create, the children batch, update, suggested-task creation and checkout.
+
+### Reference instance (MON)
+
+- Kael - Lead Dev Nefald and Noa - Product Manager Nefald: reserved projects = Nefald.
+- Kael's routing card: "Plugins" made explicit as "Minecraft (Java) plugins".
 
 ## Out of scope (later topics)
 

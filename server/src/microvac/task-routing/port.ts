@@ -1,9 +1,10 @@
 import { Service, type Context } from "@deepseek-ai/cordis";
-import { and, asc, desc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import {
   activityLog,
   agents,
   companies,
+  issueComments,
   issueLabels,
   issueThreadInteractions,
   issues,
@@ -246,6 +247,82 @@ export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, dep
         return typeof previous.assigneeAgentId === "string" ? previous.assigneeAgentId : null;
       }
       return null;
+    },
+
+    // A refusal (ADR 0021): the agent a routing trace named unassigns itself
+    // (PATCH assignee null, or release) before anyone else takes the task.
+    async refusedAgentIds(companyId: string, issueId: string) {
+      const rows = await db
+        .select({ action: activityLog.action, actorType: activityLog.actorType, actorId: activityLog.actorId, details: activityLog.details })
+        .from(activityLog)
+        .where(
+          and(
+            eq(activityLog.companyId, companyId),
+            eq(activityLog.entityType, "issue"),
+            eq(activityLog.entityId, issueId),
+            inArray(activityLog.action, [...ROUTING_ACTIONS, "issue.updated", "issue.released"]),
+          ),
+        )
+        .orderBy(desc(activityLog.createdAt))
+        .limit(200);
+      const refused: string[] = [];
+      let routedTo: string | null = null;
+      for (const row of rows.reverse()) {
+        const details = row.details ?? {};
+        if (ROUTING_ACTIONS.includes(row.action)) {
+          if (typeof details.agentId === "string") routedTo = details.agentId;
+          continue;
+        }
+        const unassigned = row.action === "issue.released" || ("assigneeAgentId" in details && details.assigneeAgentId === null);
+        if (!unassigned) {
+          if ("assigneeAgentId" in details || "assigneeUserId" in details) routedTo = null;
+          continue;
+        }
+        if (routedTo && row.actorType === "agent" && row.actorId === routedTo && !refused.includes(routedTo)) refused.push(routedTo);
+        routedTo = null;
+      }
+      return refused;
+    },
+
+    // Whether the agent woken on this task was put there by a routing (not by
+    // a human on the decision card) and has not spoken on it since: its wake
+    // then carries the routing refusal instruction (ADR 0021).
+    async routedAwaitingAnswer(companyId: string, issueId: string, agentId: string) {
+      const task = await db
+        .select({ assigneeAgentId: issues.assigneeAgentId, status: issues.status })
+        .from(issues)
+        .where(and(eq(issues.companyId, companyId), eq(issues.id, issueId)))
+        .limit(1);
+      if (task[0]?.assigneeAgentId !== agentId || ["done", "cancelled"].includes(task[0].status)) return false;
+      const traces = await db
+        .select({ details: activityLog.details, createdAt: activityLog.createdAt })
+        .from(activityLog)
+        .where(
+          and(
+            eq(activityLog.companyId, companyId),
+            eq(activityLog.entityType, "issue"),
+            eq(activityLog.entityId, issueId),
+            inArray(activityLog.action, ROUTING_ACTIONS),
+            sql`${activityLog.details} ->> 'agentId' is not null`,
+          ),
+        )
+        .orderBy(desc(activityLog.createdAt))
+        .limit(1);
+      const trace = traces[0];
+      if (!trace || trace.details?.agentId !== agentId || trace.details?.source === "decision-card") return false;
+      const spoken = await db
+        .select({ id: issueComments.id })
+        .from(issueComments)
+        .where(
+          and(
+            eq(issueComments.companyId, companyId),
+            eq(issueComments.issueId, issueId),
+            eq(issueComments.authorAgentId, agentId),
+            gt(issueComments.createdAt, trace.createdAt),
+          ),
+        )
+        .limit(1);
+      return spoken.length === 0;
     },
 
     async routedBefore(companyId: string, issueId: string) {
@@ -522,6 +599,12 @@ export class TaskRoutingPortService extends Service implements TaskRoutingPort {
   }
   lastUnassignedAgentId(companyId: string, issueId: string) {
     return this.need().lastUnassignedAgentId(companyId, issueId);
+  }
+  refusedAgentIds(companyId: string, issueId: string) {
+    return this.need().refusedAgentIds(companyId, issueId);
+  }
+  routedAwaitingAnswer(companyId: string, issueId: string, agentId: string) {
+    return this.need().routedAwaitingAnswer(companyId, issueId, agentId);
   }
   routedBefore(companyId: string, issueId: string) {
     return this.need().routedBefore(companyId, issueId);

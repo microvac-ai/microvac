@@ -28,6 +28,7 @@ import { buildPaperclipTaskMarkdown } from "./task-markdown.js";
 import { deriveCommentId, extractWakeCommentIds } from "../../modules/run-dispatch/index.js";
 import { workspacePreferenceService } from "../workspace-preferences.js";
 import { loadRecentIssueRunsSafely } from "../../microvac/recent-runs/load.js";
+import { wakePromptSections } from "../../microvac/wake-prompt.js";
 
 type RunPreparation = ReturnType<typeof createHeartbeatRunPreparation>;
 type IssueContext = NonNullable<Awaited<ReturnType<RunPreparation["getIssueExecutionContext"]>>>;
@@ -457,10 +458,15 @@ export async function prepareHeartbeatTaskContext(db: Db, input: HeartbeatTaskCo
     && readNonEmptyString(context.wakeReason) === "heartbeat_timer"
     ? await loadStandingCheckGuidance(db, { companyId: agent.companyId, agentId: agent.id })
     : null;
+  // Microvac hook point (ADR 0021): plugin sections for this task wake, such
+  // as the task routing refusal instruction; every adapter renders them.
+  const microvacWakeSections = issueRef && !isConversation(issueContext)
+    ? await wakePromptSections({ companyId: agent.companyId, issueId: issueRef.id, agentId: agent.id })
+    : [];
   // A wake with no task builds no task markdown; never let that read as "null".
   const markdown = (options: { includeDescription?: boolean; includeWakeComments?: boolean }) =>
     assignmentPrefix
-      + [buildPaperclipTaskMarkdown({ ...taskMarkdownInput, taskPlan, ...options }), standingChecks].filter(Boolean).join("\n\n")
+      + [buildPaperclipTaskMarkdown({ ...taskMarkdownInput, taskPlan, ...options }), ...microvacWakeSections, standingChecks].filter(Boolean).join("\n\n")
       + chatCompletionInstruction(context);
   let taskMarkdown = markdown({});
   let taskMarkdownAssignment = markdown({ includeWakeComments: false });
