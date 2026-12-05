@@ -1,3 +1,10 @@
+# [0.2.0-rc.12](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.11...microvac-v0.2.0-rc.12) (2026-12-05)
+
+
+### Features
+
+* **cli:** expose heartbeat run provider-trace for troubleshooting ([f1c4fe5](https://github.com/microvac-ai/microvac/commit/f1c4fe51e34b67893da4c1e19c89c4b424266228))
+
 # [0.2.0-rc.11](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.10...microvac-v0.2.0-rc.11) (2026-12-05)
 
 
