@@ -40,6 +40,30 @@ export class TaskRoutingSettingsStore {
     });
   }
 
+  /** Replaces the given keys of a company's settings, keeping the others. */
+  update(companyId: string, patch: Record<string, unknown>): Promise<void> {
+    return this.mutate((data) => {
+      data.companies[companyId] = { ...(data.companies[companyId] ?? {}), ...patch };
+    });
+  }
+
+  /** Projects an agent is reserved to (ADR 0021); empty: any project. */
+  async reservedProjects(companyId: string, agentId: string): Promise<string[]> {
+    const reservations = (await this.get(companyId))?.reservations;
+    const list = reservations && typeof reservations === "object" ? (reservations as Record<string, unknown>)[agentId] : null;
+    return Array.isArray(list) ? list.filter((id): id is string => typeof id === "string") : [];
+  }
+
+  setReservedProjects(companyId: string, agentId: string, projectIds: string[]): Promise<void> {
+    return this.mutate((data) => {
+      const current = data.companies[companyId] ?? {};
+      const reservations = { ...((current.reservations as Record<string, string[]> | undefined) ?? {}) };
+      if (projectIds.length > 0) reservations[agentId] = projectIds;
+      else delete reservations[agentId];
+      data.companies[companyId] = { ...current, reservations };
+    });
+  }
+
   private async load(): Promise<StoreFile> {
     if (this.data) return this.data;
     try {
