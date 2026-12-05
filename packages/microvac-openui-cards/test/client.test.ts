@@ -30,7 +30,11 @@ describe("openui-cards client face", () => {
     let range: unknown;
     const required = new Set<string>();
     const shared: Record<string, unknown> = {
-      "@microvac/ui": { requireVersion: (wanted: string) => void (range = wanted), cards: { register: () => () => {} } },
+      "@microvac/ui": {
+        requireVersion: (wanted: string) => void (range = wanted),
+        cards: { register: () => () => {} },
+        i18n: { register: () => (key: string) => key, useTranslation: () => ({ t: (key: string) => key, language: "en" }) },
+      },
       react: React,
       "react/jsx-runtime": jsxRuntime,
     };
@@ -41,7 +45,7 @@ describe("openui-cards client face", () => {
     });
     expect(rows.map((row) => row.id)).toEqual(["@microvac/plugin-openui-cards"]);
     expect([...required].sort()).toEqual(["@microvac/ui", "react", "react/jsx-runtime"]);
-    expect(range).toBe("^1.4.0");
+    expect(range).toBe("^1.5.0");
     expect([...face.inject]).toEqual([]);
   });
 });
