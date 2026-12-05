@@ -131,7 +131,7 @@ export function PluginSettings() {
       { label: selectedCompany?.name ?? "Organization", href: "/dashboard" },
       { label: T("pages.PluginSettings.settings"), href: "/company/settings" },
       { label: T("pages.PluginSettings.systemPlugins"), href: "/company/settings/instance/plugins" },
-      { label: plugin?.manifestJson?.displayName ?? plugin?.packageName ?? "Plugin Details" },
+      { label: plugin?.manifestJson?.displayName ?? plugin?.packageName ?? T("pages.PluginSettings.pluginDetails") },
     ]);
   }, [selectedCompany?.name, setBreadcrumbs, companyPrefix, plugin]);
 
@@ -170,7 +170,7 @@ export function PluginSettings() {
       : plugin.status === "error"
         ? "destructive"
         : "secondary";
-  const pluginDescription = plugin.manifestJson.description || "No description provided.";
+  const pluginDescription = plugin.manifestJson.description || T("pages.PluginSettings.noDescriptionProvided");
   const pluginCapabilities = plugin.manifestJson.capabilities ?? [];
   const environmentDrivers = plugin.manifestJson.environmentDrivers ?? [];
   const localFolderDeclarations = plugin.manifestJson.localFolders ?? [];
@@ -1015,7 +1015,7 @@ function PluginConfigForm({ pluginId, companyId, schema, initialValues, needsIni
   // Save mutation
   const saveMutation = useMutation({
     mutationFn: ({ pluginId, companyId, configJson }: { pluginId: string; companyId: string | null; configJson: Record<string, unknown> }) => {
-      if (!companyId) throw new Error("Select an organization before saving plugin configuration.");
+      if (!companyId) throw new Error(T("pages.PluginSettings.selectAnOrganizationBefore"));
       return pluginsApi.saveConfig(pluginId, companyId, configJson);
     },
     onSuccess: (savedConfig, { pluginId, companyId }) => {
@@ -1036,14 +1036,14 @@ function PluginConfigForm({ pluginId, companyId, schema, initialValues, needsIni
   // Test configuration mutation
   const testMutation = useMutation({
     mutationFn: (configJson: Record<string, unknown>) => {
-      if (!companyId) throw new Error("Select an organization before testing plugin configuration.");
+      if (!companyId) throw new Error(T("pages.PluginSettings.selectAnOrganizationBefore2"));
       return pluginsApi.testConfig(pluginId, companyId, configJson);
     },
     onSuccess: (result) => {
       if (result.valid) {
         setTestResult({ type: "success", text: T("pages.PluginSettings.configurationTestPassed") });
       } else {
-        setTestResult({ type: "error", text: result.message || "Configuration test failed." });
+        setTestResult({ type: "error", text: result.message || T("pages.PluginSettings.configurationTestFailed") });
       }
     },
     onError: (err: Error) => {
@@ -1201,13 +1201,13 @@ function formatRelativeTime(isoString: string): string {
 
   if (diffMs < 0) return "just now";
   const seconds = Math.floor(diffMs / 1000);
-  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 60) return T("pages.PluginSettings.secondsSAgo", { seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return T("pages.PluginSettings.minutesMAgo", { minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return T("pages.PluginSettings.hoursHAgo", { hours });
   const days = Math.floor(hours / 24);
-  return `${days}d ago`;
+  return T("pages.PluginSettings.daysDAgo", { days });
 }
 
 /**

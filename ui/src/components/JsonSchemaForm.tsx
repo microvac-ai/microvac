@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
@@ -197,7 +198,7 @@ export function validateField(
 
   // Required check
   if (isRequired && (value === undefined || value === null || value === "")) {
-    return "This field is required";
+    return T("components.JsonSchemaForm.thisFieldIsRequired");
   }
 
   // Skip further validation if empty and not required
@@ -207,19 +208,19 @@ export function validateField(
     return null;
   }
   if (type === "secret-ref" && typeof value === "object") {
-    return "Invalid secret reference";
+    return T("components.JsonSchemaForm.invalidSecretReference");
   }
   if (type === "object" && (typeof value !== "object" || Array.isArray(value))) {
-    return "Enter a valid JSON object";
+    return T("components.JsonSchemaForm.enterAValidJson");
   }
 
   if (type === "string" || type === "secret-ref") {
     const str = String(value);
     if (schema.minLength != null && str.length < schema.minLength) {
-      return `Must be at least ${schema.minLength} characters`;
+      return T("components.JsonSchemaForm.mustBeAtLeast", { minLength: schema.minLength });
     }
     if (schema.maxLength != null && str.length > schema.maxLength) {
-      return `Must be at most ${schema.maxLength} characters`;
+      return T("components.JsonSchemaForm.mustBeAtMost", { maxLength: schema.maxLength });
     }
     if (schema.pattern) {
       // Guard against ReDoS: reject overly complex patterns from plugin JSON Schemas.
@@ -229,7 +230,7 @@ export function validateField(
         try {
           const re = new RegExp(schema.pattern);
           if (!re.test(str)) {
-            return `Must match pattern: ${schema.pattern}`;
+            return T("components.JsonSchemaForm.mustMatchPatternPattern", { pattern: schema.pattern });
           }
         } catch {
           // Invalid regex in schema — skip
@@ -240,34 +241,34 @@ export function validateField(
 
   if (type === "number" || type === "integer") {
     const num = Number(value);
-    if (isNaN(num)) return "Must be a valid number";
+    if (isNaN(num)) return T("components.JsonSchemaForm.mustBeAValid");
     if (schema.minimum != null && num < schema.minimum) {
-      return `Must be at least ${schema.minimum}`;
+      return T("components.JsonSchemaForm.mustBeAtLeast2", { minimum: schema.minimum });
     }
     if (schema.maximum != null && num > schema.maximum) {
-      return `Must be at most ${schema.maximum}`;
+      return T("components.JsonSchemaForm.mustBeAtMost2", { maximum: schema.maximum });
     }
     if (schema.exclusiveMinimum != null && num <= schema.exclusiveMinimum) {
-      return `Must be greater than ${schema.exclusiveMinimum}`;
+      return T("components.JsonSchemaForm.mustBeGreaterThan", { exclusiveMinimum: schema.exclusiveMinimum });
     }
     if (schema.exclusiveMaximum != null && num >= schema.exclusiveMaximum) {
-      return `Must be less than ${schema.exclusiveMaximum}`;
+      return T("components.JsonSchemaForm.mustBeLessThan", { exclusiveMaximum: schema.exclusiveMaximum });
     }
     if (type === "integer" && !Number.isInteger(num)) {
-      return "Must be a whole number";
+      return T("components.JsonSchemaForm.mustBeAWhole");
     }
     if (schema.multipleOf != null && num % schema.multipleOf !== 0) {
-      return `Must be a multiple of ${schema.multipleOf}`;
+      return T("components.JsonSchemaForm.mustBeAMultiple", { multipleOf: schema.multipleOf });
     }
   }
 
   if (type === "array") {
     const arr = value as unknown[];
     if (schema.minItems != null && arr.length < schema.minItems) {
-      return `Must have at least ${schema.minItems} items`;
+      return T("components.JsonSchemaForm.mustHaveAtLeast", { minItems: schema.minItems });
     }
     if (schema.maxItems != null && arr.length > schema.maxItems) {
-      return `Must have at most ${schema.maxItems} items`;
+      return T("components.JsonSchemaForm.mustHaveAtMost", { maxItems: schema.maxItems });
     }
   }
 
@@ -553,12 +554,12 @@ const EnumField = React.memo(({
         disabled={disabled}
       >
         <SelectTrigger className="w-full" aria-label={label} aria-required={isRequired}>
-          <SelectValue placeholder="Select an option" />
+          <SelectValue placeholder={T("components.JsonSchemaForm.selectAnOption")} />
         </SelectTrigger>
         <SelectContent>
           {showUnsetOption && (
             <SelectItem value={ENUM_UNSET_VALUE} textValue="None">
-              <span className="text-muted-foreground">None</span>
+              <span className="text-muted-foreground">{T("components.JsonSchemaForm.none")}</span>
             </SelectItem>
           )}
           {options.map((option) => (
@@ -691,7 +692,7 @@ const SecretField = React.memo(({
           <Eye className="h-4 w-4 text-muted-foreground" />
         )}
         <span className="sr-only">
-          {isVisible ? "Hide secret" : "Show secret"}
+          {isVisible ? T("components.JsonSchemaForm.hideSecret") : T("components.JsonSchemaForm.showSecret")}
         </span>
       </Button>
     </div>
@@ -722,7 +723,7 @@ const SecretField = React.memo(({
           <Eye className="h-4 w-4 text-muted-foreground" />
         )}
         <span className="sr-only">
-          {isVisible ? "Hide secret" : "Show secret"}
+          {isVisible ? T("components.JsonSchemaForm.hideSecret") : T("components.JsonSchemaForm.showSecret")}
         </span>
       </Button>
     </div>
@@ -733,7 +734,7 @@ const SecretField = React.memo(({
       label={label}
       description={
         description ||
-        "Pick an existing organization secret, or paste a raw value (Paperclip will store it as a secret on save)."
+        T("components.JsonSchemaForm.pickAnExistingOrganization", { product: "Paperclip" })
       }
       required={isRequired}
       error={error}
@@ -744,9 +745,9 @@ const SecretField = React.memo(({
           value={bindingValue}
           onChange={handlePickerChange}
           label=""
-          placeholder="Select an existing secret"
+          placeholder={T("components.JsonSchemaForm.selectAnExistingSecret")}
           allowVersionSelector={false}
-          emptyHint="No active secrets yet. Create one or paste a raw value below."
+          emptyHint={T("components.JsonSchemaForm.noActiveSecretsYet")}
           disabled={disabled}
         />
         {!isBoundToSecret ? (
@@ -763,7 +764,7 @@ const SecretField = React.memo(({
                   }}
                   disabled={disabled}
                 >
-                  Hide raw value input
+                  {T("components.JsonSchemaForm.hideRawValueInput")}
                 </button>
               ) : null}
             </div>
@@ -774,7 +775,7 @@ const SecretField = React.memo(({
               onClick={() => setShowRawInput(true)}
               disabled={disabled}
             >
-              Or paste a raw value
+              {T("components.JsonSchemaForm.orPasteARaw")}
             </button>
           )
         ) : null}
@@ -975,7 +976,7 @@ const ArrayField = React.memo(({
           }}
         >
           <Plus className="mr-2 h-4 w-4" />
-          {isComplex ? "Add item" : "Add"}
+          {isComplex ? T("components.JsonSchemaForm.addItem") : T("components.JsonSchemaForm.add")}
         </Button>
       </div>
 
@@ -987,7 +988,7 @@ const ArrayField = React.memo(({
           >
             <div className="flex-1">
               <div className="mb-2 text-xs font-medium text-muted-foreground">
-                Item {index + 1}
+                {T("components.JsonSchemaForm.item")} {index + 1}
               </div>
               <FormField
                 propSchema={itemSchema}
@@ -1020,13 +1021,13 @@ const ArrayField = React.memo(({
               }}
             >
               <Trash2 className="h-4 w-4" />
-              <span className="sr-only">Remove item</span>
+              <span className="sr-only">{T("components.JsonSchemaForm.removeItem")}</span>
             </Button>
           </div>
         ))}
         {items.length === 0 && (
           <div className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-            No items added yet.
+            {T("components.JsonSchemaForm.noItemsAddedYet")}
           </div>
         )}
       </div>
@@ -1062,7 +1063,7 @@ function JsonObjectField({ value, onChange, disabled, label, error }: {
   };
   return <div className="space-y-2">
     <Textarea aria-label={`${label} JSON`} aria-invalid={!!error} value={text} onChange={(event) => change(event.target.value)} disabled={disabled} rows={5} className="font-mono text-sm" />
-    <p className="text-xs text-muted-foreground">Enter a JSON object using the action's argument names.</p>
+    <p className="text-xs text-muted-foreground">{T("components.JsonSchemaForm.enterAJsonObject")}</p>
     {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
   </div>;
 }
@@ -1283,7 +1284,7 @@ export function JsonSchemaForm({
   errors = {},
   disabled,
   className,
-  advancedLabel = "Advanced options",
+  advancedLabel = T("components.JsonSchemaForm.advancedOptions"),
 }: JsonSchemaFormProps) {
   const type = resolveType(schema);
 
@@ -1329,7 +1330,7 @@ export function JsonSchemaForm({
     const groupOrder: string[] = [];
     const groups = new Map<string, Array<[string, JsonSchemaNode]>>();
     const advancedKeys = new Set<string>();
-    const DEFAULT_GROUP = "More options";
+    const DEFAULT_GROUP = T("components.JsonSchemaForm.moreOptions");
 
     for (const entry of Object.entries(properties)) {
       const [key, propSchema] = entry;
@@ -1389,7 +1390,7 @@ export function JsonSchemaForm({
           className,
         )}
       >
-        No configuration options available.
+        {T("components.JsonSchemaForm.noConfigurationOptionsAvailable")}
       </div>
     );
   }

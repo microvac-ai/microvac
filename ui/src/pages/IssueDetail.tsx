@@ -505,9 +505,9 @@ function isPlanConfirmationInteraction(
 function buildPlanDecisionResponseText(
   interaction: RequestConfirmationInteraction,
 ) {
-  if (interaction.status === "accepted") return "Approved plan";
+  if (interaction.status === "accepted") return T("pages.IssueDetail.approvedPlan");
   const reason = interaction.result?.reason?.trim();
-  return reason ? `Requested changes\n\n${reason}` : "Requested changes";
+  return reason ? T("pages.IssueDetail.requestedChangesReason", { reason }) : T("pages.IssueDetail.requestedChanges");
 }
 
 const FEEDBACK_TERMS_URL =
@@ -518,13 +518,13 @@ const JUMP_TO_LATEST_MAX_COMMENT_PAGES = 10;
 function treeControlPreviewErrorCopy(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 403)
-      return "Only board users can preview subtree controls.";
+      return T("pages.IssueDetail.onlyBoardUsersCan");
     if (error.status === 409)
-      return "Preview is stale because subtree hold state changed. Retry to refresh.";
+      return T("pages.IssueDetail.previewIsStaleBecause");
     if (error.status === 422)
-      return "This subtree action is currently invalid for the selected tasks.";
+      return T("pages.IssueDetail.thisSubtreeActionIs");
   }
-  return error instanceof Error ? error.message : "Unable to load preview.";
+  return error instanceof Error ? error.message : T("pages.IssueDetail.unableToLoadPreview");
 }
 
 // `canBoardManageRuntime` and `readRecoveryReconcileWorkspaceId` moved to `@/lib/recovery-reconcile`
@@ -1720,7 +1720,7 @@ const IssueDetailChatTab = memo(function IssueDetailChatTab({
   const retryFailedRun = useMutation({
     mutationFn: async (runId: string) => {
       const failedRun = resolvedLinkedRuns.find((run) => run.runId === runId);
-      if (!failedRun) throw new Error("Failed run is no longer available.");
+      if (!failedRun) throw new Error(T("pages.IssueDetail.failedRunIsNo"));
       return agentsApi.retryFailedRun(
         failedRun.agentId,
         failedRun.runId,
@@ -2390,7 +2390,7 @@ const IssueDetailChatTab = memo(function IssueDetailChatTab({
       const queueId = effectiveQueuedCommentQueue?.queueId;
       if (!queueId)
         throw new Error(
-          "The queued message is awaiting server acknowledgement.",
+          T("pages.IssueDetail.theQueuedMessageIs"),
         );
       try {
         storeQueuedCommentQueue(
@@ -2421,7 +2421,7 @@ const IssueDetailChatTab = memo(function IssueDetailChatTab({
       const queueId = effectiveQueuedCommentQueue?.queueId;
       if (!queueId)
         throw new Error(
-          "The queued messages are awaiting server acknowledgement.",
+          T("pages.IssueDetail.theQueuedMessagesAre"),
         );
       try {
         // The server orders its whole queue. Messages this view hides (inputs
@@ -2462,7 +2462,7 @@ const IssueDetailChatTab = memo(function IssueDetailChatTab({
       const targetRunId = effectiveQueuedCommentQueue?.targetRunId;
       if (!queueId || !targetRunId)
         throw new Error(
-          "The queued message no longer has an active run target.",
+          T("pages.IssueDetail.theQueuedMessageNo"),
         );
       const anchorAt = new Date().toISOString();
       setLocalSteeringPlacements((current) => {
@@ -2551,7 +2551,7 @@ const IssueDetailChatTab = memo(function IssueDetailChatTab({
           setConsumedQueuedCommentIds(current => new Set([...current].filter(id => !remaining.has(id))));
           setLocalInterruptPlacements(current => new Map([...current].filter(([id]) => !remaining.has(id))));
           storeQueuedCommentQueue(updatedQueue);
-          if (classicTaskInterfaceEnabled) setClassicQueuedDeliveryError(updatedQueue.executionWait?.message ?? "Messages are still queued.");
+          if (classicTaskInterfaceEnabled) setClassicQueuedDeliveryError(updatedQueue.executionWait?.message ?? T("pages.IssueDetail.messagesAreStillQueued"));
         }
         return updatedQueue;
       } catch (error) {
@@ -2566,7 +2566,7 @@ const IssueDetailChatTab = memo(function IssueDetailChatTab({
           return next;
         });
         if (classicTaskInterfaceEnabled) {
-          setClassicQueuedDeliveryError("Couldn’t interrupt. Message is still queued.");
+          setClassicQueuedDeliveryError(T("pages.IssueDetail.couldnTInterruptMessage"));
           return;
         }
         await refreshQueueAfterConflict(error);
@@ -2870,8 +2870,8 @@ const IssueDetailChatTab = memo(function IssueDetailChatTab({
                   }
                 : undefined
             }
-            stopRunLabel={grokWork ? "Stop Paperclip work" : "Pause work"}
-            stoppingRunLabel={grokWork ? "Stopping Paperclip work…" : "Pausing..."}
+            stopRunLabel={grokWork ? T("pages.IssueDetail.stopProductWork", { product: "Paperclip" }) : T("pages.IssueDetail.pauseWork")}
+            stoppingRunLabel={grokWork ? T("pages.IssueDetail.stoppingProductWork", { product: "Paperclip" }) : T("pages.IssueDetail.pausing")}
             stopRunVariant={grokWork ? "stop" : "pause"}
             runFinalizationActions={runFinalizationActions}
             onAcceptInteraction={onAcceptInteraction}
@@ -2924,7 +2924,7 @@ const IssueDetailChatTab = memo(function IssueDetailChatTab({
         previewMode="playback"
         key={issueId}
         header={threadHeader}
-        agentName={agentMap.get(issueAssigneeAgentId ?? "")?.name ?? "Preview agent"}
+        agentName={agentMap.get(issueAssigneeAgentId ?? "")?.name ?? T("pages.IssueDetail.previewAgent")}
         agent={agentMap.get(issueAssigneeAgentId ?? "")}
         defaultConversation={issueQueryRef === "DES-1" || issueQueryRef === "DES-7"}
       >
@@ -4788,7 +4788,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
         result.issue.status !== "todo" ||
         result.issue.assigneeAgentId !== result.recoveryAction.returnOwnerAgentId
       ) {
-        throw new Error("The task’s state has changed. Refresh to see its current state.");
+        throw new Error(T("pages.IssueDetail.theTaskSState"));
       }
       return result;
     },
@@ -4827,7 +4827,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
         const pauseHoldId = treeControlState?.activePauseHold?.holdId;
         if (!pauseHoldId) {
           throw new Error(
-            "No active subtree pause hold is available to resume.",
+            T("pages.IssueDetail.noActiveSubtreePause"),
           );
         }
         const releasedHold = await issuesApi.releaseTreeHold(
@@ -4876,7 +4876,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
     onSuccess: (result) => {
       if (result.kind === "release" && result.hold.wakeFailures?.length) {
         setTreeControlWakeWarning(
-          `Pause released, but ${result.hold.wakeFailures.length} ${result.hold.wakeFailures.length === 1 ? "task" : "tasks"} could not start. ${result.hold.wakeFailures[0].message} Check the affected agents and try starting them again.`,
+          T("pages.IssueDetail.pauseReleasedButWakefailurescount", { wakeFailuresCount: result.hold.wakeFailures.length, value: result.hold.wakeFailures.length === 1 ? "task" : "tasks", message: result.hold.wakeFailures[0].message }),
         );
       }
       setTreeControlOpen(false);
@@ -5070,7 +5070,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
             issue,
             currentUserId,
           )}
-          createIssueLabel="Sub-task"
+          createIssueLabel={T("pages.IssueDetail.subTask")}
           showChecklist
           showProgressSummary
           parentIssueIdForCostSummary={issue.id}
@@ -5997,7 +5997,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
         return issuesApi.uploadAttachment(conversation.agent.companyId, await resolveWritableIssueId(), file);
       }
       if (!loadedIssue)
-        throw new Error("Task details are still loading. Please try again.");
+        throw new Error(T("pages.IssueDetail.taskDetailsAreStill"));
       return issuesApi.uploadAttachment(
         loadedIssue.companyId,
         loadedIssue.id,
@@ -6013,7 +6013,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
       if (!issueId) void queryClient.invalidateQueries({ queryKey: queryKeys.issues.detail(result.issueId) });
     },
     onError: (err) => {
-      setAttachmentError(err instanceof Error ? err.message : "Upload failed");
+      setAttachmentError(err instanceof Error ? err.message : T("pages.IssueDetail.uploadFailed"));
     },
   });
 
@@ -6043,7 +6043,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
     },
     onError: (err) => {
       setAttachmentError(
-        err instanceof Error ? err.message : "Document import failed",
+        err instanceof Error ? err.message : T("pages.IssueDetail.documentImportFailed"),
       );
     },
   });
@@ -6059,7 +6059,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
       invalidateIssueDetail();
     },
     onError: (err) => {
-      setAttachmentError(err instanceof Error ? err.message : "Delete failed");
+      setAttachmentError(err instanceof Error ? err.message : T("pages.IssueDetail.deleteFailed"));
     },
   });
 
@@ -7154,7 +7154,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
       {
         id: "cancel",
         label: T("pages.IssueDetail.stopAndCancel"),
-        pendingLabel: "Stopping and cancelling...",
+        pendingLabel: T("pages.IssueDetail.stoppingAndCancelling"),
         isPending:
           stopAndFinalizeRun.isPending &&
           stopAndFinalizeRun.variables?.status === "cancelled",
@@ -7168,7 +7168,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
       {
         id: "done",
         label: T("pages.IssueDetail.stopAndDone"),
-        pendingLabel: "Stopping and marking done...",
+        pendingLabel: T("pages.IssueDetail.stoppingAndMarkingDone"),
         isPending:
           stopAndFinalizeRun.isPending &&
           stopAndFinalizeRun.variables?.status === "done",
@@ -7257,7 +7257,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
   const issueIdForResume = issue?.id ?? null;
   const resumeAssigneeAgent = useMutation({
     mutationFn: async () => {
-      if (!issueAssigneeAgentIdForResume) throw new Error("No assignee agent");
+      if (!issueAssigneeAgentIdForResume) throw new Error(T("pages.IssueDetail.noAssigneeAgent"));
       await agentsApi.resume(
         issueAssigneeAgentIdForResume,
         issueCompanyIdForResume ?? undefined,
@@ -7276,7 +7276,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
             issueAssigneeAgentIdForResume,
             {
               source: "assignment",
-              reason: "Assignee resumed from the task page",
+              reason: T("pages.IssueDetail.assigneeResumedFromThe"),
               payload: {
                 issueId: issueIdForResume,
                 mutation: "assignee_resumed",
@@ -7358,10 +7358,10 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
     mutationFn: async (
       request: import("../components/IssueRecoveryActionCard").RecoveryReissueRequest,
     ) => {
-      if (!issue) throw new Error("Task is not loaded yet.");
+      if (!issue) throw new Error(T("pages.IssueDetail.taskIsNotLoaded"));
       const sourceLabel = issue.identifier ?? "the stalled task";
       const descriptionLines = [
-        `Re-issued from ${sourceLabel} on an isolated git worktree after a workspace branch divergence.`,
+        T("pages.IssueDetail.reIssuedFromSourcelabel", { sourceLabel }),
         "",
         `- Base ref (live branch): \`${request.baseRef}\``,
         ...(request.expectedBranch
@@ -8557,7 +8557,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
                   issue,
                   currentUserId,
                 )}
-                createIssueLabel="Sub-task"
+                createIssueLabel={T("pages.IssueDetail.subTask")}
                 showChecklist
                 showProgressSummary
                 parentIssueIdForCostSummary={issue.id}
@@ -8770,12 +8770,12 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
             >
               {resolvedDetailTab === "chat" ? (
                 <WorkspaceBaseRefRecoveryProvider issue={issue} agentMap={agentMap} onRepaired={() => { invalidateIssueDetail(); invalidateIssueCollections(); }}
-                  baseRefUnavailableReason={!canManageBoardRuntime ? "You don’t have permission to repair this task’s workspace." : null}
-                  unavailableReason={!canResolveBoardRecoveryAction ? "You don’t have permission to retry this task."
-                    : treeControlStateError ? "Couldn’t check whether this task is paused. Refresh to try again."
-                    : activePauseHold ? "Resume the task before retrying."
-                    : issue.project?.pausedAt ? "Resume the project before retrying."
-                    : hasPendingInteraction ? "Respond to the pending question or confirmation before retrying." : null}>
+                  baseRefUnavailableReason={!canManageBoardRuntime ? T("pages.IssueDetail.youDonTHave") : null}
+                  unavailableReason={!canResolveBoardRecoveryAction ? T("pages.IssueDetail.youDonTHave2")
+                    : treeControlStateError ? T("pages.IssueDetail.couldnTCheckWhether")
+                    : activePauseHold ? T("pages.IssueDetail.resumeTheTaskBefore")
+                    : issue.project?.pausedAt ? T("pages.IssueDetail.resumeTheProjectBefore")
+                    : hasPendingInteraction ? T("pages.IssueDetail.respondToThePending") : null}>
                 <DispositionRecoveryProvider value={{
                   issue,
                   agentMap,
@@ -8974,7 +8974,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
                     } : undefined,
                     resumeHref: !activePauseHold.isRoot ? createIssueDetailPath(activePauseHoldRoot?.identifier ?? activePauseHold.rootIssueId) : undefined,
                   } : null}
-                  composerDisabledReason={issue.conversationAgentId && !instanceExperimentalSettings?.enableAgentChat ? "Agent Chat is disabled in Experimental settings." : treeControlStateError ? "Couldn’t check whether this task is paused. Refresh to try again." : null}
+                  composerDisabledReason={issue.conversationAgentId && !instanceExperimentalSettings?.enableAgentChat ? T("pages.IssueDetail.agentChatIsDisabled") : treeControlStateError ? T("pages.IssueDetail.couldnTCheckWhether") : null}
                   composerHint={composerHint}
                   queuedCommentReason={queuedCommentReason}
                   onVote={handleCommentVote}

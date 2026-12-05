@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { Check, ChevronsUpDown, X } from "lucide-react";
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -99,7 +100,7 @@ export function SearchableSelect<
   onValueChange,
   placeholder,
   searchPlaceholder = "Search...",
-  emptyMessage = "No options found.",
+  emptyMessage = T("components.SearchableSelect.noOptionsFound"),
   loadingMessage = "Loading...",
   loading = false,
   disabled = false,
@@ -272,7 +273,7 @@ export function SearchableSelect<
           <button
             type="button"
             className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-            aria-label="Close selector"
+            aria-label={T("components.SearchableSelect.closeSelector")}
             onClick={() => closePopover({ suppressTriggerFocus: true })}
           >
             <X className="size-5" />

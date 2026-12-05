@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { FlyoutAppearanceProvider } from "@/components/ui/flyout";
@@ -33,7 +34,7 @@ export function DesignSandboxProvider({ children }: { children: ReactNode }) {
           const next = !selected;
           setSelected(next);
           try { localStorage.setItem(storageKey, next ? "on" : "off"); } catch { /* Session-only when storage is unavailable. */ }
-        }}>Design proposals: {enabled ? "On" : "Off"}</Button>
+        }}>{T("context.DesignSandboxContext.designProposals")} {enabled ? T("context.DesignSandboxContext.on") : T("context.DesignSandboxContext.off")}</Button>
       </div> : null}
     </FlyoutAppearanceProvider>
   </DesignSandboxContext.Provider>;

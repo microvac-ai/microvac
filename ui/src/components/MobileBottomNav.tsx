@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCoordinatorWorkspaceEnabled } from "@/hooks/useCoordinatorWorkspaceEnabled";
 import { useMemo } from "react";
 import { useCoordinatorAttentionCount } from "@/hooks/useCoordinatorAttentionCount";
@@ -99,40 +100,40 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
   const upstreamItems = useMemo<MobileNavItem[]>(
     () => coordinatorWorkspaceEnabled ? [
       ...(responsibilitiesHome
-        ? [{ type: "link", to: homePath, label: "Home", icon: House } as MobileNavItem]
+        ? [{ type: "link", to: homePath, label: T("components.MobileBottomNav.home"), icon: House } as MobileNavItem]
         : []),
-      { type: "link", to: "/chats", label: "Chat", icon: MessageCircle },
-      { type: "link", to: "/issues", label: "Tasks", icon: CircleCheck },
-      { type: "link", to: "/decisions", label: "Inbox", icon: Inbox, badge: attentionCount, slot: "decisions" },
-      { type: "action", label: "New task", icon: SquarePen, onClick: () => openNewIssue() },
+      { type: "link", to: "/chats", label: T("components.MobileBottomNav.chat"), icon: MessageCircle },
+      { type: "link", to: "/issues", label: T("components.MobileBottomNav.tasks"), icon: CircleCheck },
+      { type: "link", to: "/decisions", label: T("components.MobileBottomNav.inbox"), icon: Inbox, badge: attentionCount, slot: "decisions" },
+      { type: "action", label: T("components.MobileBottomNav.newTask"), icon: SquarePen, onClick: () => openNewIssue() },
     ] : !agentChatEnabled && !combinedInboxTasksEnabled ? [
-      { type: "link", to: homePath, label: "Home", icon: House },
-      { type: "link", to: "/issues", label: "Tasks", icon: CircleCheck },
-      { type: "action", label: "New Task", icon: SquarePen, onClick: () => openNewIssue() },
-      { type: "link", to: "/agents/all", label: "Agents", icon: Users },
+      { type: "link", to: homePath, label: T("components.MobileBottomNav.home"), icon: House },
+      { type: "link", to: "/issues", label: T("components.MobileBottomNav.tasks"), icon: CircleCheck },
+      { type: "action", label: T("components.MobileBottomNav.newTask2"), icon: SquarePen, onClick: () => openNewIssue() },
+      { type: "link", to: "/agents/all", label: T("components.MobileBottomNav.agents"), icon: Users },
       {
         type: "link",
         to: "/inbox",
-        label: "Inbox",
+        label: T("components.MobileBottomNav.inbox"),
         icon: Inbox,
         badge: inboxBadge.inbox,
       },
     ] : [
-      { type: "link", to: homePath, label: "Home", icon: House },
+      { type: "link", to: homePath, label: T("components.MobileBottomNav.home"), icon: House },
       ...(agentChatEnabled
-        ? [{ type: "link", to: "/chats", label: "Chat", icon: MessageCircle } as MobileNavItem]
+        ? [{ type: "link", to: "/chats", label: T("components.MobileBottomNav.chat"), icon: MessageCircle } as MobileNavItem]
         : []),
-      { type: "action", label: "New Task", icon: SquarePen, onClick: () => openNewIssue() },
+      { type: "action", label: T("components.MobileBottomNav.newTask2"), icon: SquarePen, onClick: () => openNewIssue() },
       {
         type: "link",
         to: "/issues",
-        label: "Tasks",
+        label: T("components.MobileBottomNav.tasks"),
         icon: CircleCheck,
         badge: combinedInboxTasksEnabled ? inboxBadge.inbox : undefined,
       },
-      { type: "link", to: "/agents/all", label: "Agents", icon: Users },
+      { type: "link", to: "/agents/all", label: T("components.MobileBottomNav.agents"), icon: Users },
       ...(!combinedInboxTasksEnabled
-        ? [{ type: "link", to: "/inbox", label: "Inbox", icon: Inbox, badge: inboxBadge.inbox } as MobileNavItem]
+        ? [{ type: "link", to: "/inbox", label: T("components.MobileBottomNav.inbox"), icon: Inbox, badge: inboxBadge.inbox } as MobileNavItem]
         : []),
     ],
     [openNewIssue, inboxBadge.inbox, agentChatEnabled, combinedInboxTasksEnabled, coordinatorWorkspaceEnabled, attentionCount, homePath, responsibilitiesHome],
@@ -145,13 +146,13 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
   const items = useMemo<MobileNavItem[]>(() => {
     if (!layout.ids) return upstreamItems;
     const catalog = new Map<string, MobileNavItem>([
-      ["home", { type: "link", id: "home", to: homePath, label: "Home", icon: House }],
-      ["chat", { type: "link", id: "chat", to: "/chats", label: "Chat", icon: MessageCircle }],
-      ["new-task", { type: "action", id: "new-task", label: "New Task", icon: SquarePen, onClick: () => openNewIssue() }],
-      ["tasks", { type: "link", id: "tasks", to: "/issues", label: "Tasks", icon: CircleCheck, badge: combinedInboxTasksEnabled ? inboxBadge.inbox : undefined }],
-      ["agents", { type: "link", id: "agents", to: "/agents/all", label: "Agents", icon: Users }],
-      ["inbox", { type: "link", id: "inbox", to: "/inbox", label: "Inbox", icon: Inbox, badge: inboxBadge.inbox }],
-      ["decisions", { type: "link", id: "decisions", to: "/decisions", label: "Decisions", icon: ListChecks, badge: attentionCount, slot: "decisions" }],
+      ["home", { type: "link", id: "home", to: homePath, label: T("components.MobileBottomNav.home"), icon: House }],
+      ["chat", { type: "link", id: "chat", to: "/chats", label: T("components.MobileBottomNav.chat"), icon: MessageCircle }],
+      ["new-task", { type: "action", id: "new-task", label: T("components.MobileBottomNav.newTask2"), icon: SquarePen, onClick: () => openNewIssue() }],
+      ["tasks", { type: "link", id: "tasks", to: "/issues", label: T("components.MobileBottomNav.tasks"), icon: CircleCheck, badge: combinedInboxTasksEnabled ? inboxBadge.inbox : undefined }],
+      ["agents", { type: "link", id: "agents", to: "/agents/all", label: T("components.MobileBottomNav.agents"), icon: Users }],
+      ["inbox", { type: "link", id: "inbox", to: "/inbox", label: T("components.MobileBottomNav.inbox"), icon: Inbox, badge: inboxBadge.inbox }],
+      ["decisions", { type: "link", id: "decisions", to: "/decisions", label: T("components.MobileBottomNav.decisions"), icon: ListChecks, badge: attentionCount, slot: "decisions" }],
     ]);
     for (const entry of layout.entries) {
       catalog.set(entry.id, { type: "link", id: entry.id, to: entry.to, label: entry.label, icon: entry.icon as typeof House, slot: entry.slot, useBadge: entry.useBadge });
@@ -166,7 +167,7 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
       )}
       data-visible={visible}
       inert={!visible}
-      aria-label="Mobile navigation"
+      aria-label={T("components.MobileBottomNav.mobileNavigation")}
     >
       <div
         className="grid h-16 px-1"

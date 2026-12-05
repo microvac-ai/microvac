@@ -175,7 +175,7 @@ export function CompanySettingsSidebar() {
           {showPage("instance.cordis-plugins") && (
             <SidebarNavItem
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`}
-              label={T("components.CompanySettingsSidebar.plugins")}
+              label="Plugins"
               icon={Blocks}
             />
           )}

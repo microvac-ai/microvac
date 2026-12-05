@@ -95,7 +95,7 @@ export function InstanceGeneralSettings({ embedded = false }: { embedded?: boole
     ...(showFeedbackDataSharing ? ["data sharing"] : []),
   ];
   const topicSummary = visibleTopics.length > 2
-    ? `${visibleTopics.slice(0, -1).join(", ")}, and ${visibleTopics[visibleTopics.length - 1]}`
+    ? T("pages.InstanceGeneralSettings.valueAndValue2", { value: visibleTopics.slice(0, -1).join(", "), value2: visibleTopics[visibleTopics.length - 1] })
     : visibleTopics.join(" and ");
   const visibleActionError = signOutMutation.error
     ? describeError(signOutMutation.error).body

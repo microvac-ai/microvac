@@ -43,7 +43,7 @@ function firstNonEmptyLine(value: string | null | undefined): string | null {
 }
 
 function getPluginErrorSummary(plugin: PluginRecord): string {
-  return firstNonEmptyLine(plugin.lastError) ?? "Plugin entered an error state without a stored error message.";
+  return firstNonEmptyLine(plugin.lastError) ?? T("pages.PluginManager.pluginEnteredAnError");
 }
 
 function isExperimentalPluginIdentity(input: {

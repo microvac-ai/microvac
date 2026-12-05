@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useState, useRef, useEffect, useCallback, useId } from "react";
 import { cn } from "../lib/utils";
 import { MarkdownBody, type MarkdownExternalReferenceMap } from "./MarkdownBody";
@@ -82,7 +83,7 @@ function OwnedInlineEditor({
   onSave,
   as: Tag = "span",
   className,
-  placeholder = "Click to edit...",
+  placeholder = T("components.InlineEditor.clickToEdit"),
   multiline = false,
   fitContent = false,
   nullable = false,
@@ -139,7 +140,7 @@ function OwnedInlineEditor({
       beforeSave: restored && restored.draft.trim() === next && readCurrent ? async () => {
         const current = await readCurrent();
         if (current !== restored.base && current.trim() !== next) {
-          throw new ApiError("This changed since you loaded it. Your draft is kept for review.", 409, {});
+          throw new ApiError(T("components.InlineEditor.thisChangedSinceYou"), 409, {});
         }
       } : undefined,
     });
@@ -498,9 +499,9 @@ function OwnedInlineEditor({
             )}
             role={autosaveState === "error" ? "alert" : "status"}
           >
-            {autosave.label ?? "Idle"}
+            {autosave.label ?? T("components.InlineEditor.idle")}
           </span>
-          {autosaveState === "stalled" ? <button type="button" className="ml-2 text-xs text-foreground underline" onClick={autosave.resendNow}>Retry saving</button> : null}
+          {autosaveState === "stalled" ? <button type="button" className="ml-2 text-xs text-foreground underline" onClick={autosave.resendNow}>{T("components.InlineEditor.retrySaving")}</button> : null}
         </div>
       </div>
     );
@@ -555,7 +556,7 @@ function OwnedInlineEditor({
     >
       {value || placeholder}
     </DisplayTag>
-    {autosaveState === "stalled" ? <button type="button" className="text-xs text-foreground underline" onClick={autosave.resendNow}>Retry saving</button> : null}
+    {autosaveState === "stalled" ? <button type="button" className="text-xs text-foreground underline" onClick={autosave.resendNow}>{T("components.InlineEditor.retrySaving")}</button> : null}
     </>
   );
 }

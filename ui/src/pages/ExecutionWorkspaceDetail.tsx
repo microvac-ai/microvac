@@ -162,14 +162,14 @@ function parseWorkspaceRuntimeJson(value: string) {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return {
         ok: false as const,
-        error: "Workspace commands JSON must be a JSON object.",
+        error: T("pages.ExecutionWorkspaceDetail.workspaceCommandsJsonMust"),
       };
     }
     return { ok: true as const, value: parsed as Record<string, unknown> };
   } catch (error) {
     return {
       ok: false as const,
-      error: error instanceof Error ? error.message : "Invalid JSON.",
+      error: error instanceof Error ? error.message : T("pages.ExecutionWorkspaceDetail.invalidJson"),
     };
   }
 }
@@ -257,7 +257,7 @@ export function getConfiguredRuntimeServicePortWarnings(services: ConfiguredRunt
   return Array.from(servicesByPort.entries())
     .filter(([, servicesForPort]) => servicesForPort.length > 1)
     .map(([port, servicesForPort]) =>
-      `Port ${port} is assigned to multiple services: ${servicesForPort.map((service) => service.name).join(", ")}.`,
+      T("pages.ExecutionWorkspaceDetail.portPortIsAssigned", { port, value: servicesForPort.map((service) => service.name).join(", ") }),
     );
 }
 
@@ -325,7 +325,7 @@ function validateForm(form: WorkspaceFormState) {
     try {
       new URL(repoUrl);
     } catch {
-      return "Repo URL must be a valid URL.";
+      return T("pages.ExecutionWorkspaceDetail.repoUrlMustBe");
     }
   }
 
@@ -335,7 +335,7 @@ function validateForm(form: WorkspaceFormState) {
       return runtimeJson.error;
     }
     const invalidPort = readConfiguredRuntimeServicePorts(runtimeJson.value).find((service) => service.invalidPort);
-    if (invalidPort) return `${invalidPort.name} has an invalid fixed port.`;
+    if (invalidPort) return T("pages.ExecutionWorkspaceDetail.nameHasAnInvalid", { name: invalidPort.name });
   }
 
   return null;
@@ -364,19 +364,19 @@ function Field({
 function workspaceOperationPhaseLabel(phase: string) {
   switch (phase) {
     case "worktree_prepare":
-      return "Worktree setup";
+      return T("pages.ExecutionWorkspaceDetail.worktreeSetup");
     case "workspace_config_freshness":
-      return "Config freshness";
+      return T("pages.ExecutionWorkspaceDetail.configFreshness");
     case "workspace_provision":
       return "Provision";
     case "workspace_seed":
-      return "Database seed";
+      return T("pages.ExecutionWorkspaceDetail.databaseSeed");
     case "workspace_runtime_provision":
-      return "Runtime provision";
+      return T("pages.ExecutionWorkspaceDetail.runtimeProvision");
     case "workspace_teardown":
       return "Teardown";
     case "worktree_cleanup":
-      return "Worktree cleanup";
+      return T("pages.ExecutionWorkspaceDetail.worktreeCleanup");
     case "workspace_finalize":
       return "Finalize";
     default:
@@ -485,7 +485,7 @@ function MonoValue({ value, copy }: { value: string; copy?: boolean }) {
     <div className="inline-flex max-w-full items-start gap-2">
       <span className="break-all font-mono text-xs">{value}</span>
       {copy ? (
-        <CopyText text={value} className="shrink-0 text-muted-foreground hover:text-foreground" copiedLabel="Copied">
+        <CopyText text={value} className="shrink-0 text-muted-foreground hover:text-foreground" copiedLabel={T("pages.ExecutionWorkspaceDetail.copied")}>
           <Copy className="h-3.5 w-3.5" />
         </CopyText>
       ) : null}
@@ -971,12 +971,12 @@ export function ExecutionWorkspaceDetail() {
       setRuntimeActionErrorMessage(null);
       setRuntimeActionMessage(
         request.action === "run"
-          ? "Workspace job completed."
+          ? T("pages.ExecutionWorkspaceDetail.workspaceJobCompleted")
           : request.action === "stop"
-            ? "Workspace service stopped."
+            ? T("pages.ExecutionWorkspaceDetail.workspaceServiceStopped")
             : request.action === "restart"
-              ? "Workspace service restarted."
-              : "Workspace service started.",
+              ? T("pages.ExecutionWorkspaceDetail.workspaceServiceRestarted")
+              : T("pages.ExecutionWorkspaceDetail.workspaceServiceStarted"),
       );
     },
     onError: (error) => {
@@ -1116,14 +1116,14 @@ export function ExecutionWorkspaceDetail() {
             pendingRequest={pendingRuntimeAction}
             serviceEmptyMessage={
               effectiveRuntimeConfig
-                ? "No services have been started for this execution workspace yet."
-                : "No workspace command config is defined for this execution workspace yet."
+                ? T("pages.ExecutionWorkspaceDetail.noServicesHaveBeen")
+                : T("pages.ExecutionWorkspaceDetail.noWorkspaceCommandConfig")
             }
-            jobEmptyMessage="No one-shot jobs are configured for this execution workspace yet."
+            jobEmptyMessage={T("pages.ExecutionWorkspaceDetail.noOneShotJobs")}
             disabledHint={
               canStartRuntimeServices
                 ? null
-                : "Execution workspaces need a working directory before local commands can run, and services also need runtime config."
+                : T("pages.ExecutionWorkspaceDetail.executionWorkspacesNeedA")
             }
             onAction={(request) => runRuntimeControlRequests([request])}
           />
@@ -1504,7 +1504,7 @@ export function ExecutionWorkspaceDetail() {
                       {workspace.repoUrl}
                       <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                     </a>
-                    <CopyText text={workspace.repoUrl} className="shrink-0 text-muted-foreground hover:text-foreground" copiedLabel="Copied">
+                    <CopyText text={workspace.repoUrl} className="shrink-0 text-muted-foreground hover:text-foreground" copiedLabel={T("pages.ExecutionWorkspaceDetail.copied")}>
                       <Copy className="h-3.5 w-3.5" />
                     </CopyText>
                   </div>
@@ -1611,7 +1611,7 @@ export function ExecutionWorkspaceDetail() {
         ) : isExecutionWorkspacePluginTab(activeTab) ? (
           <MissingPluginTabPlaceholder
             defaultTabHref={executionWorkspaceTabPath(workspace.id, "issues")}
-            defaultTabLabel="Back to tasks"
+            defaultTabLabel={T("pages.ExecutionWorkspaceDetail.backToTasks")}
           />
         ) : activeTab === "routines" ? (
           <ExecutionWorkspaceRoutinesList

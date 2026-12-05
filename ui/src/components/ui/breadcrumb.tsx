@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import * as React from "react"
 import { ChevronRight, MoreHorizontal } from "lucide-react"
 import { Slot } from "radix-ui"
@@ -93,7 +94,7 @@ function BreadcrumbEllipsis({
       {...props}
     >
       <MoreHorizontal className="size-4" />
-      <span className="sr-only">More</span>
+      <span className="sr-only">{T("components.ui.breadcrumb.more")}</span>
     </span>
   )
 }

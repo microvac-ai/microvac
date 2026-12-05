@@ -116,7 +116,7 @@ function mapInviteAuthFeedback(
 
   return {
     tone: "error",
-    message: message ?? "Authentication failed",
+    message: message ?? T("pages.InviteLanding.authenticationFailed"),
   };
 }
 
@@ -170,7 +170,7 @@ function AwaitingJoinApprovalPanel({
   claimApiKeyPath = null,
   onboardingTextUrl = null,
 }: AwaitingJoinApprovalPanelProps) {
-  const approverLabel = invitedByUserName ?? "An organization admin";
+  const approverLabel = invitedByUserName ?? T("pages.InviteLanding.anOrganizationAdmin");
 
   return (
     <div className="min-h-screen bg-zinc-950 px-6 py-12 text-zinc-100">
@@ -340,17 +340,17 @@ export function InviteLandingPage() {
 
   const acceptMutation = useMutation({
     mutationFn: async () => {
-      if (!invite) throw new Error("Invite not found");
+      if (!invite) throw new Error(T("pages.InviteLanding.inviteNotFound"));
       if (isCheckingExistingMembership) {
-        throw new Error("Checking your organization access. Try again in a moment.");
+        throw new Error(T("pages.InviteLanding.checkingYourOrganizationAccess"));
       }
       if (isCurrentMember) {
-        throw new Error("This account already belongs to the organization.");
+        throw new Error(T("pages.InviteLanding.thisAccountAlreadyBelongs2"));
       }
       if (invite.inviteType === "bootstrap_ceo" || invite.allowedJoinTypes !== "agent") {
         return accessApi.acceptInvite(token, { requestType: "human" });
       }
-      if (!selectedAdapterType) throw new Error("No adapters are available for this invite.");
+      if (!selectedAdapterType) throw new Error(T("pages.InviteLanding.noAdaptersAreAvailable"));
       return accessApi.acceptInvite(token, {
         requestType: "agent",
         agentName: agentName.trim(),
@@ -440,10 +440,10 @@ export function InviteLandingPage() {
 
   const joinButtonLabel = useMemo(() => {
     if (!invite) return "Continue";
-    if (isCurrentMember) return "Open organization";
-    if (invite.inviteType === "bootstrap_ceo") return "Accept invite";
-    if (showsAgentForm) return "Submit request";
-    return sessionQuery.data ? "Accept invite" : "Continue";
+    if (isCurrentMember) return T("pages.InviteLanding.openOrganization");
+    if (invite.inviteType === "bootstrap_ceo") return T("pages.InviteLanding.acceptInvite");
+    if (showsAgentForm) return T("pages.InviteLanding.submitRequest");
+    return sessionQuery.data ? T("pages.InviteLanding.acceptInvite") : T("pages.InviteLanding.continue");
   }, [invite, isCurrentMember, sessionQuery.data, showsAgentForm]);
 
   if (!token) {

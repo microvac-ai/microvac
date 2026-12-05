@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { memo, useMemo } from "react";
 import type { ResponsibilityHealth, ResponsibilityWithRollup } from "@paperclipai/shared";
 import { Clock } from "lucide-react";
@@ -53,7 +54,7 @@ const BoardCard = memo(function BoardCard({ responsibility }: { responsibility: 
   const standard = responsibility.standard?.trim();
   const gapLine = why.gap ?? why.missing;
   const target = metric ? describeTargetPhrase(metric) : null;
-  const metricLine = metric ? (target ? `${target} · ${metric.name}` : metric.name) : "Nothing measured";
+  const metricLine = metric ? (target ? `${target} · ${metric.name}` : metric.name) : T("components.responsibilities.DashboardBoard.nothingMeasured");
   return (
     <li className="min-w-0" data-responsibility-id={responsibility.id} data-health={health}>
       <Link
@@ -66,17 +67,17 @@ const BoardCard = memo(function BoardCard({ responsibility }: { responsibility: 
           {responsibility.title}
         </span>
         <span className="mt-0.5 line-clamp-2 text-xs text-muted-foreground" title={standard || undefined}>
-          {standard || "No bar yet."}
+          {standard || T("components.responsibilities.DashboardBoard.noBarYet")}
         </span>
 
         <span className="mt-2.5 flex min-w-0 items-center gap-1.5 tabular-nums" data-board-reading="">
           <span className={cn("whitespace-nowrap text-lg font-semibold", value ? "text-foreground" : "text-muted-foreground")}>
-            {value ?? (metric ? "No reading" : "No number")}
+            {value ?? (metric ? T("components.responsibilities.DashboardBoard.noReading") : T("components.responsibilities.DashboardBoard.noNumber"))}
           </span>
           {metric?.stale ? (
-            <span className="text-(--status-task-icon-todo)" title="Not updated recently">
+            <span className="text-(--status-task-icon-todo)" title={T("components.responsibilities.DashboardBoard.notUpdatedRecently")}>
               <Clock aria-hidden="true" className="size-3.5" />
-              <span className="sr-only">, not updated recently</span>
+              <span className="sr-only">{T("components.responsibilities.DashboardBoard.notUpdatedRecently2")}</span>
             </span>
           ) : null}
         </span>
@@ -130,7 +131,7 @@ function AreaRow({ row }: { row: BoardAreaRow }) {
       header={
         <BoardAreaHeader
           headingId={headingId}
-          title={row.area?.title ?? "Not in an area"}
+          title={row.area?.title ?? T("components.responsibilities.DashboardBoard.notInAnArea")}
           archived={row.area?.status === "archived"}
           ownedLabel={row.ownedLabel}
           shareLabel={row.share?.label ?? null}

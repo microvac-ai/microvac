@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 /**
  * One way to render a read.
  *
@@ -149,7 +150,7 @@ export function QueryErrorState({ error, size = "panel", action, onRetry, retryi
       disabled={retrying}
     >
       <RefreshCcw aria-hidden="true" className={cn(retrying && "animate-spin")} />
-      {retrying ? "Retrying…" : "Retry"}
+      {retrying ? T("components.QueryView.retrying") : T("components.QueryView.retry")}
     </Button>
   ) : null;
 
@@ -229,7 +230,7 @@ export function QueryPlaceholder({ size = "panel", label = "Loading", className 
 export function QueryStaleHint({ className }: { className?: string }) {
   return (
     <p role="status" data-query-view="stale" className={cn("text-xs text-muted-foreground", className)}>
-      Updating paused while reconnecting…
+      {T("components.QueryView.updatingPausedWhileReconnecting")}
     </p>
   );
 }
@@ -271,7 +272,7 @@ export function QueryView<TData>({
     case "loading":
       return <>{loading ?? <QueryPlaceholder size={size} className={className} />}</>;
     case "reconnecting":
-      return <>{reconnecting ?? loading ?? <QueryPlaceholder size={size} label="Reconnecting" className={className} />}</>;
+      return <>{reconnecting ?? loading ?? <QueryPlaceholder size={size} label={T("components.QueryView.reconnecting")} className={className} />}</>;
     case "error":
       if (view.errorKind === "not_found" && notFound !== undefined) return <>{notFound}</>;
       return (

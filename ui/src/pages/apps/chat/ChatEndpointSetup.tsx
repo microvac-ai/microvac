@@ -66,7 +66,7 @@ const providerNames: Record<ChatProvider, string> = {
   slack: "Slack",
   github: "GitHub",
   discord: "Discord",
-  "microsoft-teams": "Microsoft Teams",
+  get "microsoft-teams"() { return T("pages.apps.chat.ChatEndpointSetup.microsoftTeams"); },
   telegram: "Telegram",
   "imessage-photon": "iMessage Photon",
 };
@@ -129,7 +129,7 @@ export function ChatConnectionPurpose({ provider, onChat, onTools, onClose, slac
   }, [setBreadcrumbs]);
   return (
       <div className="max-w-2xl space-y-6">
-        <ChatSetupNavigation labels={provider === "slack" ? slackLabels ?? ["Choose agent", "Connect"] : undefined} step={0} availableStep={0} onSelect={onChat} />
+        <ChatSetupNavigation labels={provider === "slack" ? slackLabels ?? [T("pages.apps.chat.ChatEndpointSetup.chooseAgent"), T("pages.apps.chat.ChatEndpointSetup.connect")] : undefined} step={0} availableStep={0} onSelect={onChat} />
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h1 className="text-xl font-bold">{T("pages.apps.chat.ChatEndpointSetup.chooseHowToConnect")}</h1>
@@ -316,7 +316,7 @@ function ChatSdkEndpointSetup() {
   const slackChoicesView = useQueryView(slackChoices);
   const createEndpoint = useMutation({
     mutationFn: ({ ownApp = false }: { ownApp?: boolean; exit?: boolean }) => {
-      if (provider === "slack" && !slackChoices.data) throw new Error("Slack setup is still loading. Try again.");
+      if (provider === "slack" && !slackChoices.data) throw new Error(T("pages.apps.chat.ChatEndpointSetup.slackSetupIsStill"));
       return chatEndpointsApi.create(selectedCompanyId!, {
         provider: provider!,
         assignedAgentId: agentId,
@@ -1000,9 +1000,9 @@ function ProviderConnectStep({
         >
           {T("pages.apps.chat.ChatEndpointSetup.openDiscordDeveloperPortal")} <ExternalLink />
         </Button>
-        {field("applicationId", "Application ID", "text")}
-        {field("guildId", "Server ID", "text")}
-        {field("botToken", "Bot token")}
+        {field("applicationId", T("pages.apps.chat.ChatEndpointSetup.applicationId"), "text")}
+        {field("guildId", T("pages.apps.chat.ChatEndpointSetup.serverId"), "text")}
+        {field("botToken", T("pages.apps.chat.ChatEndpointSetup.botToken"))}
         {installUrl && (
           <Button asChild variant="outline">
             <a href={installUrl} target="_blank" rel="noreferrer">
@@ -1061,7 +1061,7 @@ function ProviderConnectStep({
         >
           {T("pages.apps.chat.ChatEndpointSetup.openBotfather")} <ExternalLink />
         </Button>
-        {field("botToken", "Bot token")}
+        {field("botToken", T("pages.apps.chat.ChatEndpointSetup.botToken"))}
         {(!endpoint.setup?.webhookUrl || automaticSlack && !endpoint.setup?.slackOAuthCallbackUri?.startsWith("https://")) && (
           <p className="text-sm text-destructive">
             {T("pages.apps.chat.ChatEndpointSetup.configureAPublicHttps", { product: "Paperclip" })}
@@ -1139,12 +1139,12 @@ function ProviderConnectStep({
           </Button>
         </div>
         {endpointValue(
-          "Paperclip messaging endpoint",
+          T("pages.apps.chat.ChatEndpointSetup.productMessagingEndpoint", { product: "Paperclip" }),
           endpoint.setup?.messagingEndpoint,
         )}
-        {field("clientId", "Application / Client ID", "text")}
-        {field("tenantId", "Directory / Tenant ID", "text")}
-        {field("clientSecret", "Client secret value")}
+        {field("clientId", T("pages.apps.chat.ChatEndpointSetup.applicationClientId2"), "text")}
+        {field("tenantId", T("pages.apps.chat.ChatEndpointSetup.directoryTenantId2"), "text")}
+        {field("clientSecret", T("pages.apps.chat.ChatEndpointSetup.clientSecretValue"))}
         <section className="space-y-3 rounded-lg border border-border p-4">
           <div>
             <h2 className="text-sm font-semibold">
@@ -1295,10 +1295,10 @@ function ProviderConnectStep({
           </ol>
         )}
         {endpointValue(
-          "Paperclip homepage URL",
+          T("pages.apps.chat.ChatEndpointSetup.productHomepageUrl", { product: "Paperclip" }),
           publicOrigin(endpoint.setup?.webhookUrl),
         )}
-        {endpointValue("Paperclip webhook URL", endpoint.setup?.webhookUrl)}
+        {endpointValue(T("pages.apps.chat.ChatEndpointSetup.productWebhookUrl", { product: "Paperclip" }), endpoint.setup?.webhookUrl)}
         <Button
           variant="outline"
           onClick={() =>
@@ -1315,7 +1315,7 @@ function ProviderConnectStep({
           {repairing ? T("pages.apps.chat.ChatEndpointSetup.openGithubAppSettings") : T("pages.apps.chat.ChatEndpointSetup.openNewGithubApp")}{" "}
           <ExternalLink />
         </Button>
-        {field("appId", "GitHub App ID", "text")}
+        {field("appId", T("pages.apps.chat.ChatEndpointSetup.githubAppId"), "text")}
         <div className="grid gap-2 text-sm font-medium">
           <label htmlFor="github-private-key">{T("pages.apps.chat.ChatEndpointSetup.privateKeyPem")}</label>
           <div className="relative">
@@ -1522,7 +1522,7 @@ function ProviderConnectStep({
         <SlackSetupAdvanced label={automaticSlack ? T("pages.apps.chat.ChatEndpointSetup.didnTWork") : T("pages.apps.chat.ChatEndpointSetup.troubleshooting")}>
           {automaticSlack && slackRequestUrlInstructions}
           <p className="text-muted-foreground">{T("pages.apps.chat.ChatEndpointSetup.ifTheRequestUrl")}</p>
-          {endpointValue("Paperclip webhook URL", endpoint.setup?.webhookUrl)}
+          {endpointValue(T("pages.apps.chat.ChatEndpointSetup.productWebhookUrl", { product: "Paperclip" }), endpoint.setup?.webhookUrl)}
         </SlackSetupAdvanced>
         <div className="flex items-center justify-between gap-3">
           <Button variant="ghost" className="text-muted-foreground" onClick={() => navigate("/apps")}>{T("pages.apps.chat.ChatEndpointSetup.saveExit")}</Button>
@@ -1835,38 +1835,38 @@ function TryStep({
   const slackTestMessage = slackAccount?.status === "linked" ? T("pages.apps.chat.ChatEndpointSetup.youThere") : T("pages.apps.chat.ChatEndpointSetup.valueYouThere", { value: botMention.startsWith("@") ? botMention : `@${botMention}` });
   const instructions =
     provider === "imessage-photon" ? [
-      photonAllocation === "shared" ? "In your Photon project, enroll your sender in Users and find its assigned number in Get started. Send a fresh message to that number from Apple Messages." : `Open Apple Messages and send a fresh message to ${botUsername ?? botLabel ?? "the dedicated number"}.`,
-      "Link the discovered sender to a Paperclip person in Access, then send a fresh request.",
-      "Wait for the agent’s actual reply. Setup completes after that reply is delivered.",
-      ...(photonAllocation === "shared" ? ["This Pro-compatible channel supports DMs only. Group messages cannot start work."] : ["For a group: add the number in Messages, send a message, enable the discovered group in Settings, then send a fresh request."]),
+      photonAllocation === "shared" ? T("pages.apps.chat.ChatEndpointSetup.inYourPhotonProject") : T("pages.apps.chat.ChatEndpointSetup.openAppleMessagesAnd", { value: botUsername ?? botLabel ?? "the dedicated number" }),
+      T("pages.apps.chat.ChatEndpointSetup.linkTheDiscoveredSender", { product: "Paperclip" }),
+      T("pages.apps.chat.ChatEndpointSetup.waitForTheAgent"),
+      ...(photonAllocation === "shared" ? [T("pages.apps.chat.ChatEndpointSetup.thisProCompatibleChannel")] : [T("pages.apps.chat.ChatEndpointSetup.forAGroupAdd")]),
     ] : provider === "discord"
       ? [
-          "Open a text channel where the bot is installed.",
-          `Mention ${botMention} in a new root message.`,
-          `Reply once inside ${agentName}'s new Discord thread.`,
+          T("pages.apps.chat.ChatEndpointSetup.openATextChannel"),
+          T("pages.apps.chat.ChatEndpointSetup.mentionBotmentionInA", { botMention }),
+          T("pages.apps.chat.ChatEndpointSetup.replyOnceInsideAgentname", { agentName }),
         ]
       : provider === "telegram"
         ? [
-            "Open the bot's private chat.",
-            "Tap Start.",
-            "Send “Help me test this”.",
+            T("pages.apps.chat.ChatEndpointSetup.openTheBotS"),
+            T("pages.apps.chat.ChatEndpointSetup.tapStart"),
+            T("pages.apps.chat.ChatEndpointSetup.sendHelpMeTest"),
           ]
         : provider === "github"
           ? [
-              "Open an installed issue or pull request.",
-              `Mention ${botMention} in a comment.`,
-              "Add another comment to continue the same task.",
+              T("pages.apps.chat.ChatEndpointSetup.openAnInstalledIssue"),
+              T("pages.apps.chat.ChatEndpointSetup.mentionBotmentionInA2", { botMention }),
+              T("pages.apps.chat.ChatEndpointSetup.addAnotherCommentTo"),
             ]
           : provider === "microsoft-teams"
             ? [
-                "Open an installed channel and start a new post.",
-                `Mention ${botMention} in the post.`,
-                "Reply once beneath the post.",
+                T("pages.apps.chat.ChatEndpointSetup.openAnInstalledChannel"),
+                T("pages.apps.chat.ChatEndpointSetup.mentionBotmentionInThe", { botMention }),
+                T("pages.apps.chat.ChatEndpointSetup.replyOnceBeneathThe"),
               ]
             : [
-                `Open a channel and invite ${botMention} if needed.`,
-                `Mention ${botMention} in a new channel message.`,
-                `Reply once in ${agentName}'s thread.`,
+                T("pages.apps.chat.ChatEndpointSetup.openAChannelAnd", { botMention }),
+                T("pages.apps.chat.ChatEndpointSetup.mentionBotmentionInA3", { botMention }),
+                T("pages.apps.chat.ChatEndpointSetup.replyOnceInAgentname", { agentName }),
               ];
   return (
     <div className="space-y-5">
@@ -1905,7 +1905,7 @@ function TryStep({
           </Button>
         </div>
       ) : null}
-      {provider === "imessage-photon" && botUsername && <div className="space-y-2"><Button variant="outline" onClick={() => { void copyTextToClipboard(botUsername).then(() => { setNumberCopied(true); setCopyError(null); }, () => setCopyError("Could not copy the number. Select it in the instructions below.")); }}>{numberCopied ? T("pages.apps.chat.ChatEndpointSetup.numberCopied") : T("pages.apps.chat.ChatEndpointSetup.copyBotusername", { botUsername })}</Button>{copyError && <p role="alert" className="text-sm text-destructive">{copyError}</p>}</div>}
+      {provider === "imessage-photon" && botUsername && <div className="space-y-2"><Button variant="outline" onClick={() => { void copyTextToClipboard(botUsername).then(() => { setNumberCopied(true); setCopyError(null); }, () => setCopyError(T("pages.apps.chat.ChatEndpointSetup.couldNotCopyThe"))); }}>{numberCopied ? T("pages.apps.chat.ChatEndpointSetup.numberCopied") : T("pages.apps.chat.ChatEndpointSetup.copyBotusername", { botUsername })}</Button>{copyError && <p role="alert" className="text-sm text-destructive">{copyError}</p>}</div>}
       {provider === "slack" ? (
         <>
           <ol className="list-decimal space-y-4 pl-5 text-sm">

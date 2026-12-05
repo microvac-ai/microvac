@@ -138,9 +138,9 @@ function isPlanKey(key: string) {
 
 function generalDocumentKeyError(key: string): string | null {
   if (isGeneralTaskDocumentKey(key)) return null;
-  if (isPlanKey(key)) return "Create and revise Plans in the task conversation.";
-  if (isArtifactReviewDocumentKey(key)) return "Review this document through its work product.";
-  return "This document key is reserved for task state.";
+  if (isPlanKey(key)) return T("components.IssueDocumentsSection.createAndRevisePlans");
+  if (isArtifactReviewDocumentKey(key)) return T("components.IssueDocumentsSection.reviewThisDocumentThrough");
+  return T("components.IssueDocumentsSection.thisDocumentKeyIs");
 }
 
 function titlesMatchKey(title: string | null | undefined, key: string) {
@@ -481,14 +481,14 @@ function AccountIssueDocumentsSection({
   const deleteDocument = useMutation({
     mutationFn: (key: string) => documentSubject.deleteDocument
       ? documentSubject.deleteDocument(key)
-      : Promise.reject(new Error("Document deletion is not available")),
+      : Promise.reject(new Error(T("components.IssueDocumentsSection.documentDeletionIsNot"))),
     onSuccess: () => {
       setError(null);
       setConfirmDeleteKey(null);
       invalidateIssueDocuments();
     },
     onError: (err) => {
-      setError(err instanceof Error ? err.message : "Failed to delete document");
+      setError(err instanceof Error ? err.message : T("components.IssueDocumentsSection.failedToDeleteDocument"));
     },
   });
 
@@ -496,7 +496,7 @@ function AccountIssueDocumentsSection({
     mutationFn: ({ key, revisionId }: { key: string; revisionId: string }) =>
       documentSubject.restoreDocumentRevision
         ? documentSubject.restoreDocumentRevision(key, revisionId)
-        : Promise.reject(new Error("Document revision restore is not available")),
+        : Promise.reject(new Error(T("components.IssueDocumentsSection.documentRevisionRestoreIs"))),
     onSuccess: (document, variables) => {
       syncDocumentCaches(document);
       setSelectedRevisionIds((current) => ({ ...current, [variables.key]: null }));
@@ -507,7 +507,7 @@ function AccountIssueDocumentsSection({
       invalidateIssueDocuments();
     },
     onError: (err) => {
-      setError(err instanceof Error ? err.message : "Failed to restore document revision");
+      setError(err instanceof Error ? err.message : T("components.IssueDocumentsSection.failedToRestoreDocument"));
     },
   });
 
@@ -515,7 +515,7 @@ function AccountIssueDocumentsSection({
     mutationFn: ({ key, locked }: { key: string; locked: boolean }) =>
       documentSubject.setDocumentLock
         ? documentSubject.setDocumentLock(key, locked)
-        : Promise.reject(new Error("Document locking is not available")),
+        : Promise.reject(new Error(T("components.IssueDocumentsSection.documentLockingIsNot"))),
     onSuccess: (document) => {
       syncDocumentCaches(document);
       setDraft((current) => current?.key === document.key ? null : current);
@@ -525,7 +525,7 @@ function AccountIssueDocumentsSection({
       invalidateIssueDocuments();
     },
     onError: (err) => {
-      setError(err instanceof Error ? err.message : "Failed to update document lock");
+      setError(err instanceof Error ? err.message : T("components.IssueDocumentsSection.failedToUpdateDocument"));
     },
   });
 
@@ -557,7 +557,7 @@ function AccountIssueDocumentsSection({
   const newGeneralDocumentKeyError = draft?.isNew && generalDocumentsOnly ? generalDocumentKeyError(draft.key) : null;
   const newDocumentKeyError = newGeneralDocumentKeyError
     ?? (draft?.isNew && draft.key.trim().length > 0 && !DOCUMENT_KEY_PATTERN.test(draft.key.trim())
-      ? "Use lowercase letters, numbers, -, or _, and start with a letter or number."
+      ? T("components.IssueDocumentsSection.useLowercaseLettersNumbers")
       : null);
 
   const resetAutosaveState = useCallback(() => {
@@ -656,9 +656,9 @@ function AccountIssueDocumentsSection({
 
     if (!normalizedKey || !normalizedBody) {
       if (currentDraft.isNew) {
-        setError("Document key and body are required");
+        setError(T("components.IssueDocumentsSection.documentKeyAndBody"));
       } else if (!normalizedBody) {
-        setError("Document body cannot be empty");
+        setError(T("components.IssueDocumentsSection.documentBodyCannotBe"));
       }
       if (options?.trackAutosave) {
         resetAutosaveState();
@@ -667,7 +667,7 @@ function AccountIssueDocumentsSection({
     }
 
     if (!DOCUMENT_KEY_PATTERN.test(normalizedKey)) {
-      setError("Document key must start with a letter or number and use only lowercase letters, numbers, -, or _.");
+      setError(T("components.IssueDocumentsSection.documentKeyMustStart"));
       if (options?.trackAutosave) {
         resetAutosaveState();
       }
@@ -747,7 +747,7 @@ function AccountIssueDocumentsSection({
 
     const handleSaveFailure = async (err: unknown): Promise<false> => {
       if (isLockedDocumentError(err)) {
-        setError("Document is locked. Unlock it before editing.");
+        setError(T("components.IssueDocumentsSection.documentIsLockedUnlock"));
         resetAutosaveState();
         invalidateIssueDocuments();
         return false;
@@ -772,7 +772,7 @@ function AccountIssueDocumentsSection({
           resetAutosaveState();
           return false;
         } catch {
-          setError("Document changed remotely and the latest version could not be loaded");
+          setError(T("components.IssueDocumentsSection.documentChangedRemotelyAnd"));
           return false;
         }
       }
@@ -850,7 +850,7 @@ function AccountIssueDocumentsSection({
         setCopiedDocumentKey((current) => current === key ? null : current);
       }, 1400);
     } catch {
-      setError("Could not copy document");
+      setError(T("components.IssueDocumentsSection.couldNotCopyDocument"));
     }
   }, []);
 
@@ -871,7 +871,7 @@ function AccountIssueDocumentsSection({
     const selectedRevision = revisionState.revisions.find((revision) => revision.id === revisionId);
     if (!selectedRevision) return false;
     if (documentConflict?.key === doc.key || documentHasUnsavedChanges(doc, draft)) {
-      setError("Save or cancel your local changes before viewing an older revision.");
+      setError(T("components.IssueDocumentsSection.saveOrCancelYour"));
       return false;
     }
     if (selectedRevision.id === revisionState.currentRevision.id) {
@@ -890,7 +890,7 @@ function AccountIssueDocumentsSection({
   const toggleDocumentLock = useCallback((doc: IssueDocument, locked: boolean) => {
     if (!canManageDocumentLocks || setDocumentLock.isPending) return;
     if (locked && (documentConflict?.key === doc.key || documentHasUnsavedChanges(doc, draft))) {
-      setError("Save or cancel local changes before changing the document lock.");
+      setError(T("components.IssueDocumentsSection.saveOrCancelLocal"));
       return;
     }
     setDocumentLock.mutate({ key: doc.key, locked });
@@ -977,13 +977,13 @@ function AccountIssueDocumentsSection({
     if (!doc) return;
     if (handledRevisionHash?.target === revisionTarget && handledRevisionHash.latestRevisionId === doc.latestRevisionId) return;
     if (revisionsQueryFailed) {
-      setError("Could not load the reviewed revision. Try opening the link again.");
+      setError(T("components.IssueDocumentsSection.couldNotLoadThe"));
       return;
     }
     if (!getDocumentRevisions(doc.key).some((revision) => revision.id === documentHashTarget.revisionId)
       && doc.latestRevisionId !== documentHashTarget.revisionId) {
       if (!isFetchingDocumentRevisions && activeDocumentRevisions !== undefined) {
-        setError("The reviewed revision is unavailable.");
+        setError(T("components.IssueDocumentsSection.theReviewedRevisionIs"));
       }
       return;
     }

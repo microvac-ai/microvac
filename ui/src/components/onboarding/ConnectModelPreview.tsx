@@ -108,7 +108,7 @@ export function ConnectModelPreview({
           <OnboardingHeading
             center
             title={T("components.onboarding.ConnectModelPreview.connectAModel")}
-            lede="Paperclip works with your existing subscription or API keys."
+            lede={T("components.onboarding.ConnectModelPreview.productWorksWithYour", { product: "Paperclip" })}
           />
         </div>
 

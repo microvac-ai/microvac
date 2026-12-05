@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   RESPONSIBILITY_STATUS_REPORT_LABEL,
@@ -49,7 +50,7 @@ export function describeStatusAuthor(
     : current.userId
       ? current.userId === ownerUserId ? "the owner" : "a teammate"
       : "an agent no longer here";
-  return `Written by ${who} · ${describeReadingAge(current.writtenAt, now)}`;
+  return T("components.responsibilities.ResponsibilityStatusLead.writtenByWhoValue", { who, value: describeReadingAge(current.writtenAt, now) });
 }
 
 /**
@@ -103,7 +104,7 @@ export function ResponsibilityStatusBlock({
         <p className="text-sm text-foreground" data-agent-status-message="">{current.message}</p>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span>{describeStatusAuthor(current, agentsById, now, responsibility.ownerUserId)}</span>
-          {current.outOfDate ? <StaleFlag label="Out of date" /> : null}
+          {current.outOfDate ? <StaleFlag label={T("components.responsibilities.ResponsibilityStatusLead.outOfDate")} /> : null}
         </p>
         {editable && reporterName ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -117,16 +118,16 @@ export function ResponsibilityStatusBlock({
               data-ask-for-update=""
             >
               {ask.isPending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <MessageSquare aria-hidden="true" />}
-              {requested ? `Asked ${reporterName} for an update` : `Ask ${reporterName} for an update`}
+              {requested ? T("components.responsibilities.ResponsibilityStatusLead.askedReporternameForAn", { reporterName }) : T("components.responsibilities.ResponsibilityStatusLead.askReporternameForAn", { reporterName })}
             </Button>
             {ask.error ? (
-              <p role="alert" className="text-xs text-destructive">Couldn’t ask. {describeError(ask.error).body}</p>
+              <p role="alert" className="text-xs text-destructive">{T("components.responsibilities.ResponsibilityStatusLead.couldnTAsk")} {describeError(ask.error).body}</p>
             ) : null}
           </div>
         ) : null}
       </div>
       <div className="flex flex-col gap-1.5 border-t border-border pt-3" data-derived-status="">
-        <span className="text-xs text-muted-foreground">From the number</span>
+        <span className="text-xs text-muted-foreground">{T("components.responsibilities.ResponsibilityStatusLead.fromTheNumber")}</span>
         {derived}
       </div>
     </div>

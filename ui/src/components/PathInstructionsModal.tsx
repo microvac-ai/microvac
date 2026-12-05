@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useState } from "react";
 import { Apple, Monitor, Terminal } from "lucide-react";
 import {
@@ -13,35 +14,35 @@ type Platform = "mac" | "windows" | "linux";
 
 const platforms: { id: Platform; label: string; icon: typeof Apple }[] = [
   { id: "mac", label: "macOS", icon: Apple },
-  { id: "windows", label: "Windows", icon: Monitor },
-  { id: "linux", label: "Linux", icon: Terminal },
+  { id: "windows", get label() { return T("components.PathInstructionsModal.windows"); }, icon: Monitor },
+  { id: "linux", get label() { return T("components.PathInstructionsModal.linux"); }, icon: Terminal },
 ];
 
 const instructions: Record<Platform, { steps: string[]; tip?: string }> = {
   mac: {
     steps: [
-      "Open Finder and navigate to the folder.",
-      "Right-click (or Control-click) the folder.",
-      "Hold the Option (⌥) key — \"Copy\" changes to \"Copy as Pathname\".",
-      "Click \"Copy as Pathname\", then paste here.",
+      T("components.PathInstructionsModal.openFinderAndNavigate"),
+      T("components.PathInstructionsModal.rightClickOrControl"),
+      T("components.PathInstructionsModal.holdTheOptionKey"),
+      T("components.PathInstructionsModal.clickCopyAsPathname"),
     ],
-    tip: "You can also open Terminal, type cd, drag the folder into the terminal window, and press Enter. Then type pwd to see the full path.",
+    get tip() { return T("components.PathInstructionsModal.youCanAlsoOpen"); },
   },
   windows: {
     steps: [
-      "Open File Explorer and navigate to the folder.",
-      "Click in the address bar at the top — the full path will appear.",
-      "Copy the path, then paste here.",
+      T("components.PathInstructionsModal.openFileExplorerAnd"),
+      T("components.PathInstructionsModal.clickInTheAddress"),
+      T("components.PathInstructionsModal.copyThePathThen"),
     ],
-    tip: "Alternatively, hold Shift and right-click the folder, then select \"Copy as path\".",
+    get tip() { return T("components.PathInstructionsModal.alternativelyHoldShiftAnd"); },
   },
   linux: {
     steps: [
-      "Open a terminal and navigate to the directory with cd.",
-      "Run pwd to print the full path.",
-      "Copy the output and paste here.",
+      T("components.PathInstructionsModal.openATerminalAnd"),
+      T("components.PathInstructionsModal.runPwdToPrint"),
+      T("components.PathInstructionsModal.copyTheOutputAnd"),
     ],
-    tip: "In most file managers, Ctrl+L reveals the full path in the address bar.",
+    get tip() { return T("components.PathInstructionsModal.inMostFileManagers"); },
   },
 };
 
@@ -69,11 +70,11 @@ export function PathInstructionsModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-base">How to get a full path</DialogTitle>
+          <DialogTitle className="text-base">{T("components.PathInstructionsModal.howToGetA")}</DialogTitle>
           <DialogDescription>
-            Paste the absolute path (e.g.{" "}
+            {T("components.PathInstructionsModal.pasteTheAbsolutePath")}{" "}
             <code className="text-xs bg-muted px-1 py-0.5 rounded">/Users/you/project</code>
-            ) into the input field.
+            {T("components.PathInstructionsModal.intoTheInputField")}
           </DialogDescription>
         </DialogHeader>
 
@@ -135,7 +136,7 @@ export function ChoosePathButton({ className }: { className?: string }) {
         )}
         onClick={() => setOpen(true)}
       >
-        Choose
+        {T("components.PathInstructionsModal.choose")}
       </button>
       <PathInstructionsModal open={open} onOpenChange={setOpen} />
     </>
