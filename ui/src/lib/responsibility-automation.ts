@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import {
   AUTOMATION_TRIGGER_LABEL,
   RESPONSIBILITY_AUTOMATION_LEVELS,
@@ -31,7 +32,7 @@ function count(n: number, singular: string, plural: string): string {
 /** "40% automated", or null with no share. */
 export function automationShareLabel(share: number | null): string | null {
   const percent = responsibilityAutomationPercent(share);
-  return percent === null ? null : `${percent}% automated`;
+  return percent === null ? null : T("lib.responsibilityAutomation.percentAutomated", { percent });
 }
 
 /** "2 automations · 5 manual tasks": the counts in words. */
@@ -44,8 +45,8 @@ export function automationSplitWords(automations: number, manualTasks: number): 
  * this yet.").
  */
 export function automationCountsLine(automation: Pick<ResponsibilityAutomation, "automationCount" | "manualTaskCount" | "nothingFiled">): string {
-  if (automation.nothingFiled) return "Nothing is filed under this yet.";
-  if (automation.automationCount + automation.manualTaskCount === 0) return "No automations and no recent manual tasks.";
+  if (automation.nothingFiled) return T("lib.responsibilityAutomation.nothingIsFiledUnder");
+  if (automation.automationCount + automation.manualTaskCount === 0) return T("lib.responsibilityAutomation.noAutomationsAndNo");
   return automationSplitWords(automation.automationCount, automation.manualTaskCount);
 }
 
@@ -121,16 +122,16 @@ export function remainingCandidateCount(
  */
 export function automationSentence(input: { total: number; manual: number; candidates: number }): string {
   const { total, manual, candidates } = input;
-  if (total === 0) return "You do not own any responsibilities yet.";
+  if (total === 0) return T("lib.responsibilityAutomation.youDoNotOwn");
   const tail = candidates > 0
-    ? `${count(candidates, "manual task", "manual tasks")} could be automated.`
+    ? T("lib.responsibilityAutomation.valueCouldBeAutomated", { value: count(candidates, T("lib.words.manualTask"), T("lib.words.manualTasks")) })
     : null;
   if (manual === 0) {
-    return tail ? `Every responsibility you own has something automated; ${tail}` : "Everything you own is automated.";
+    return tail ? T("lib.responsibilityAutomation.everyResponsibilityYouOwn", { tail }) : T("lib.responsibilityAutomation.everythingYouOwnIs");
   }
   const lead = manual === total
-    ? total === 1 ? "Your responsibility has nothing automated yet" : `None of your ${total} responsibilities has anything automated yet`
-    : `${manual} of your ${total} responsibilities ${manual === 1 ? "has" : "have"} nothing automated yet`;
+    ? total === 1 ? T("lib.responsibilityAutomation.yourResponsibilityHasNothing") : T("lib.responsibilityAutomation.noneOfYourTotal", { total })
+    : T("lib.responsibilityAutomation.manualOfYourTotal", { manual, total, value: manual === 1 ? T("lib.words.has") : T("lib.words.have") });
   return tail ? `${lead}; ${tail}` : `${lead}.`;
 }
 
@@ -191,7 +192,7 @@ export function automationStartWords(item: Pick<ResponsibilityAutomationItem, "s
       };
     }
     case "on_request":
-      return { kind: start.kind, label: "On request", detail: "when someone runs it", status: null };
+      return { kind: start.kind, label: T("lib.responsibilityAutomation.onRequest"), detail: "when someone runs it", status: null };
   }
 }
 
@@ -201,9 +202,9 @@ export function stalledWords(stalled: Pick<ResponsibilityAutomationStalled, "rea
     case "paused":
       return "Paused";
     case "no_agent":
-      return "No agent to run it";
+      return T("lib.responsibilityAutomation.noAgentToRun");
     case "no_wakeups":
-      return `Not running: ${agentLabel(stalled.assigneeAgentId, agentName, "its agent")} doesn’t wake up on its own (heartbeat off)`;
+      return T("lib.responsibilityAutomation.notRunningValueDoesn", { value: agentLabel(stalled.assigneeAgentId, agentName, T("lib.words.itsAgent")) });
   }
 }
 
@@ -216,17 +217,17 @@ export function candidateReasonWords(candidate: AutomationCandidate, agentName: 
   switch (candidate.reason) {
     case "pending_offer": {
       const offer = candidate.pendingOffer;
-      if (!offer) return "An agent offered to repeat it";
-      return `${agentName(offer.agentId ?? "") ?? "Your agent"} offered: ${offer.cadenceLabel}`;
+      if (!offer) return T("lib.responsibilityAutomation.anAgentOfferedTo");
+      return `${agentName(offer.agentId ?? "") ?? T("lib.responsibilityAutomation.yourAgent")} offered: ${offer.cadenceLabel}`;
     }
     case "hint":
       return candidate.hint?.why ?? null;
     case "done_by_agent":
-      return `Done by ${agentLabel(candidate.assigneeAgentId, agentName)} ${describeReadingAge(candidate.completedAt ?? candidate.updatedAt, now)}`;
+      return T("lib.responsibilityAutomation.doneByValueValue2", { value: agentLabel(candidate.assigneeAgentId, agentName), value2: describeReadingAge(candidate.completedAt ?? candidate.updatedAt, now) });
     case "done":
-      return `Done by hand ${describeReadingAge(candidate.completedAt ?? candidate.updatedAt, now)}`;
+      return T("lib.responsibilityAutomation.doneByHandValue", { value: describeReadingAge(candidate.completedAt ?? candidate.updatedAt, now) });
     case "with_agent":
-      return `With ${agentLabel(candidate.assigneeAgentId, agentName)} now`;
+      return T("lib.responsibilityAutomation.withValueNow", { value: agentLabel(candidate.assigneeAgentId, agentName) });
     case "open":
       return null;
   }
@@ -235,9 +236,9 @@ export function candidateReasonWords(candidate: AutomationCandidate, agentName: 
 /** The primary action's label: start, continue, or review the agent's proposal. */
 export function conversationButtonLabel(candidate: Pick<AutomationCandidate, "conversation" | "responsibleAgentId">, agentName: AgentName): string {
   const who = agentLabel(candidate.responsibleAgentId, agentName, "your agent");
-  if (candidate.conversation?.state === "proposal_waiting") return `Review ${who}’s proposal`;
-  if (candidate.conversation?.state === "discussing") return `Continue with ${who}`;
-  return `Automate with ${who}`;
+  if (candidate.conversation?.state === "proposal_waiting") return T("lib.responsibilityAutomation.reviewWhoSProposal", { who });
+  if (candidate.conversation?.state === "discussing") return T("lib.responsibilityAutomation.continueWithWho", { who });
+  return T("lib.responsibilityAutomation.automateWithWho", { who });
 }
 
 /**
@@ -246,9 +247,9 @@ export function conversationButtonLabel(candidate: Pick<AutomationCandidate, "co
  */
 export function noCandidatesWords(automation: Pick<ResponsibilityAutomation, "automationCount" | "manualTaskCount" | "nothingFiled">): string | null {
   if (automation.nothingFiled) return null;
-  if (automation.manualTaskCount > 0) return "Nothing else here looks worth automating.";
-  if (automation.automationCount > 0) return "The automations are covering the work.";
-  return "No recent manual tasks to automate.";
+  if (automation.manualTaskCount > 0) return T("lib.responsibilityAutomation.nothingElseHereLooks");
+  if (automation.automationCount > 0) return T("lib.responsibilityAutomation.theAutomationsAreCovering");
+  return T("lib.responsibilityAutomation.noRecentManualTasks");
 }
 
 // ---------------------------------------------------------------------------

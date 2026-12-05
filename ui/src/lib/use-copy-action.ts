@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { copyTextToClipboard } from "./clipboard";
@@ -89,8 +90,8 @@ export function useCopyToast() {
         return true;
       } catch {
         pushToast?.({
-          title: "Couldn’t copy to clipboard",
-          body: "Select and copy the value manually.",
+          title: T("lib.useCopyAction.couldnTCopyTo"),
+          body: T("lib.useCopyAction.selectAndCopyThe"),
           tone: "error",
           dedupeKey: "copy-failed",
         });

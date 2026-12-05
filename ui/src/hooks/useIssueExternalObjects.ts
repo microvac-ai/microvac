@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useQueryView } from "../components/QueryView";
@@ -41,9 +42,9 @@ function formatMentionSourceLabel(mention: ExternalObjectMention): string {
     case "comment":
       return "Comment";
     case "document":
-      return mention.documentKey ? `Document: ${mention.documentKey}` : "Document";
+      return mention.documentKey ? T("hooks.useIssueExternalObjects.documentDocumentkey", { documentKey: mention.documentKey }) : T("lib.words.document");
     case "property":
-      return mention.propertyKey ? `Property: ${mention.propertyKey}` : "Property";
+      return mention.propertyKey ? T("hooks.useIssueExternalObjects.propertyPropertykey", { propertyKey: mention.propertyKey }) : T("lib.words.property");
     case "plugin":
       return "Plugin";
     default:

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import {
   defaultPrimaryDisplay,
   responsibilityAttainment,
@@ -196,12 +197,12 @@ export function describeMetricTarget(metric: Pick<ResponsibilityMetricView, "kin
 export function metricReferences(metric: Pick<ResponsibilityMetricView, "kind" | "unit" | "display" | "target" | "direction" | "low" | "high">): { value: number; label: string }[] {
   if (metric.kind === "range" && metric.low !== null && metric.high !== null) {
     return [
-      { value: metric.high, label: `High ${formatMetricViewValue(metric, metric.high)}` },
-      { value: metric.low, label: `Low ${formatMetricViewValue(metric, metric.low)}` },
+      { value: metric.high, label: T("lib.metricCharts.highValue", { value: formatMetricViewValue(metric, metric.high) }) },
+      { value: metric.low, label: T("lib.metricCharts.lowValue", { value: formatMetricViewValue(metric, metric.low) }) },
     ];
   }
   if (metric.target === null || metric.kind === "yes_no") return [];
-  return [{ value: metric.target, label: `${metric.direction === "at_most" ? "At most" : "Target"} ${formatMetricViewValue(metric, metric.target)}` }];
+  return [{ value: metric.target, label: `${metric.direction === "at_most" ? T("lib.metricCharts.atMost") : "Target"} ${formatMetricViewValue(metric, metric.target)}` }];
 }
 
 /**
@@ -209,22 +210,22 @@ export function metricReferences(metric: Pick<ResponsibilityMetricView, "kind" |
  * 8 readings from Oct 1 to Nov 16, latest 2 days, target at most 2 days."
  */
 export function describeMetricChart(metric: ResponsibilityMetricView): string {
-  const form = metric.display === "bar" ? "Bars per week" : metric.display === "line" ? "Line over time" : metric.display === "percent" ? "Percentage" : "Number";
+  const form = metric.display === "bar" ? T("lib.metricCharts.barsPerWeek") : metric.display === "line" ? T("lib.metricCharts.lineOverTime") : metric.display === "percent" ? T("lib.words.percentage") : T("lib.words.numberLabel");
   const target = describeMetricTarget(metric);
   const tail = target ? `, ${target}` : "";
   const { readings } = metric;
-  if (readings.length === 0) return `${form} of ${metric.title}: no readings yet${tail}.`;
+  if (readings.length === 0) return T("lib.metricCharts.formOfTitleNo", { form, title: metric.title, tail });
   const latest = formatMetricViewValue(metric, readings.at(-1)!.value);
   if (metric.display === "number" || metric.display === "percent" || readings.length === 1) {
-    return `${form} of ${metric.title}: ${latest}${readings.length === 1 && metric.display !== "number" && metric.display !== "percent" ? ", one reading so far" : ""}${tail}.`;
+    return T("lib.metricCharts.formOfTitleLatest", { form, title: metric.title, latest, value: readings.length === 1 && metric.display !== "number" && metric.display !== "percent" ? T("lib.words.oneReadingSoFar") : "", tail });
   }
   const values = readings.map((reading) => reading.value);
   const low = formatMetricViewValue(metric, Math.min(...values));
   const high = formatMetricViewValue(metric, Math.max(...values));
   const span = metric.display === "bar"
-    ? `${readings.length} weeks from ${formatChartDate(readings[0]!.recordedAt)}`
-    : `${readings.length} readings from ${formatChartDate(readings[0]!.recordedAt)} to ${formatChartDate(readings.at(-1)!.recordedAt)}`;
-  return `${form} of ${metric.title}: ${span}, between ${low} and ${high}, latest ${latest}${tail}.`;
+    ? T("lib.metricCharts.readingscountWeeksFromValue", { readingsCount: readings.length, value: formatChartDate(readings[0]!.recordedAt) })
+    : T("lib.metricCharts.readingscountReadingsFromValue", { readingsCount: readings.length, value: formatChartDate(readings[0]!.recordedAt), value2: formatChartDate(readings.at(-1)!.recordedAt) });
+  return T("lib.metricCharts.formOfTitleSpan", { form, title: metric.title, span, low, high, latest, tail });
 }
 
 // ---------------------------------------------------------------------------

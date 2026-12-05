@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ToastInput } from "../context/ToastContext";
 import { agentUrl } from "./utils";
 
@@ -13,16 +14,16 @@ export function modelStillUnavailableToast(
 ): ToastInput | null {
   const details = record(record(record(error).body).details);
   if (details.code !== MODEL_STILL_UNAVAILABLE_CODE) return null;
-  const body = error instanceof Error && error.message ? error.message : "The selected model is still unavailable.";
+  const body = error instanceof Error && error.message ? error.message : T("lib.modelRetryRefusal.theSelectedModelIs");
   const agentSetting = details.setting !== "task_model_override";
   return {
-    title: "Model still unavailable",
+    title: T("lib.modelRetryRefusal.modelStillUnavailable"),
     body,
     tone: "error",
     ttlMs: 15_000,
     dedupeKey: `model-still-unavailable:${String(details.agentId ?? agent?.id ?? "")}`,
     ...(agentSetting && agent
-      ? { action: { label: `Open ${agent.name ?? "agent"} model settings`, href: `${agentUrl(agent)}/runtime` } }
+      ? { action: { label: T("lib.modelRetryRefusal.openValueModelSettings", { value: agent.name ?? T("lib.words.agent") }), href: `${agentUrl(agent)}/runtime` } }
       : {}),
   };
 }

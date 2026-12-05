@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { IssueCommentPresentation } from "@paperclipai/shared";
 import type { SystemNoticeTone } from "../components/SystemNotice";
 
@@ -58,19 +59,19 @@ export function humanizeSystemNotice(input: {
 
   if (code === "claude_auth_required") {
     return {
-      title: "Task paused — Claude needs re-authentication",
+      title: T("lib.systemNoticeHumanizer.taskPausedClaudeNeeds"),
       tone: presentationTone ?? "warning",
     };
   }
   if (code === "configuration_incomplete" || body.includes("secret/env bindings are missing")) {
     return {
-      title: "Task paused — a secret/config binding is missing",
+      title: T("lib.systemNoticeHumanizer.taskPausedASecret"),
       tone: presentationTone ?? "warning",
     };
   }
   if (code === "workspace_validation_failed" || body.includes("workspace failed validation")) {
     return {
-      title: "Task paused — workspace problem",
+      title: T("lib.systemNoticeHumanizer.taskPausedWorkspaceProblem"),
       tone: presentationTone ?? "warning",
     };
   }
@@ -79,8 +80,8 @@ export function humanizeSystemNotice(input: {
     const owner = recoveryOwnerName(body);
     return {
       title: owner
-        ? `Task paused — waiting on ${owner}`
-        : "Task could not continue",
+        ? T("lib.systemNoticeHumanizer.taskPausedWaitingOn", { owner })
+        : T("lib.systemNoticeHumanizer.taskCouldNotContinue"),
       tone: presentationTone ?? "warning",
     };
   }

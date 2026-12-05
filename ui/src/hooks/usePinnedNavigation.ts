@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 
 export function projectPinKey(project: { companyId: string; id: string }) {
@@ -42,7 +43,7 @@ export function usePinnedNavigation(userId: string | null | undefined) {
       setFailure(null);
       window.dispatchEvent(new CustomEvent(UPDATED, { detail: key }));
     } catch {
-      setFailure({ key, message: "Couldn’t save pinned items. Allow browser storage and try again." });
+      setFailure({ key, message: T("hooks.usePinnedNavigation.couldnTSavePinned") });
     }
   }
 

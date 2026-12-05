@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import {
   AlertCircle,
   AlertOctagon,
@@ -77,18 +78,18 @@ export function externalObjectIconForLiveness(liveness: string): LucideIcon | nu
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
-  unknown: "Not yet resolved",
-  open: "Open",
-  waiting: "Waiting",
-  running: "Running",
-  succeeded: "Succeeded",
-  failed: "Failed",
-  blocked: "Blocked",
-  closed: "Closed",
-  archived: "Archived",
-  auth_required: "Authorization required",
-  rate_limited: "Rate limited",
-  unreachable: "Unreachable",
+  get unknown() { return T("lib.externalObjects.notYetResolved"); },
+  get open() { return T("lib.externalObjects.open"); },
+  get waiting() { return T("lib.externalObjects.waiting"); },
+  get running() { return T("lib.externalObjects.running"); },
+  get succeeded() { return T("lib.externalObjects.succeeded"); },
+  get failed() { return T("lib.externalObjects.failed"); },
+  get blocked() { return T("lib.externalObjects.blocked"); },
+  get closed() { return T("lib.externalObjects.closed"); },
+  get archived() { return T("lib.externalObjects.archived"); },
+  get auth_required() { return T("lib.externalObjects.authorizationRequired"); },
+  get rate_limited() { return T("lib.externalObjects.rateLimited"); },
+  get unreachable() { return T("lib.externalObjects.unreachable"); },
 };
 
 export function externalObjectCategoryLabel(category: string): string {
@@ -96,12 +97,12 @@ export function externalObjectCategoryLabel(category: string): string {
 }
 
 const LIVENESS_LABELS: Record<string, string> = {
-  unknown: "Not yet refreshed",
-  fresh: "Fresh",
-  stale: "Stale",
-  auth_required: "Requires auth",
-  rate_limited: "Rate limited",
-  unreachable: "Unreachable",
+  get unknown() { return T("lib.externalObjects.notYetRefreshed"); },
+  get fresh() { return T("lib.externalObjects.fresh"); },
+  get stale() { return T("lib.externalObjects.stale"); },
+  get auth_required() { return T("lib.externalObjects.requiresAuth"); },
+  get rate_limited() { return T("lib.externalObjects.rateLimited"); },
+  get unreachable() { return T("lib.externalObjects.unreachable"); },
 };
 
 export function externalObjectLivenessLabel(liveness: string): string {
@@ -120,7 +121,7 @@ export function externalObjectDisplayStatusLabel(input: {
   const isGenericUrl = input.providerKey === "url" && input.objectType === "link";
   const hasKnownObjectType = Boolean(input.providerKey && input.objectType);
   if (input.statusCategory === "unknown" && hasKnownObjectType && !isGenericUrl) {
-    if (input.liveness === "fresh") return "Status unavailable";
+    if (input.liveness === "fresh") return T("lib.externalObjects.statusUnavailable");
     return externalObjectLivenessLabel(input.liveness);
   }
   return externalObjectCategoryLabel(input.statusCategory);
@@ -166,14 +167,14 @@ export function externalObjectFallbackTone(
 }
 
 const PROVIDER_LABELS: Record<string, string> = {
-  github: "GitHub",
-  github_pull_request: "GitHub",
-  github_issue: "GitHub",
-  hubspot: "HubSpot",
-  linear: "Linear",
-  jira: "Jira",
-  notion: "Notion",
-  asana: "Asana",
+  get github() { return T("lib.externalObjects.github"); },
+  get github_pull_request() { return T("lib.externalObjects.github"); },
+  get github_issue() { return T("lib.externalObjects.github"); },
+  get hubspot() { return T("lib.externalObjects.hubspot"); },
+  get linear() { return T("lib.externalObjects.linear"); },
+  get jira() { return T("lib.externalObjects.jira"); },
+  get notion() { return T("lib.externalObjects.notion"); },
+  get asana() { return T("lib.externalObjects.asana"); },
 };
 
 export function externalObjectProviderLabel(providerKey: string | null | undefined): string {

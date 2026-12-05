@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { IssueChangeReceiptEntry } from "@paperclipai/shared";
 import { formatReviewPolicyValue } from "./review-policy";
 
@@ -17,28 +18,28 @@ import { formatReviewPolicyValue } from "./review-policy";
 
 /** Field names whose raw ids carry no meaning in a scannable summary. */
 const FIELD_LABELS: Record<string, string> = {
-  assigneeAgentId: "Assignee",
-  assigneeUserId: "Assignee (user)",
-  responsibleUserId: "Responsible user",
-  blockedByIssueIds: "Blockers",
-  labelIds: "Labels",
-  parentId: "Parent",
-  projectId: "Project",
-  goalId: "Goal",
-  workMode: "Work mode",
-  reviewPolicy: "Who can approve",
-  billingCode: "Billing code",
-  checkoutRunId: "Checkout run",
-  executionRunId: "Execution run",
-  hiddenAt: "Hidden",
-  startedAt: "Started",
-  completedAt: "Completed",
-  cancelledAt: "Cancelled",
-  requestDepth: "Request depth",
-  sourceTrust: "Source trust",
-  executionPolicy: "Execution policy",
-  executionWorkspaceId: "Execution workspace",
-  projectWorkspaceId: "Project workspace",
+  get assigneeAgentId() { return T("lib.issueChangeReceipt.assignee"); },
+  get assigneeUserId() { return T("lib.issueChangeReceipt.assigneeUser"); },
+  get responsibleUserId() { return T("lib.issueChangeReceipt.responsibleUser"); },
+  get blockedByIssueIds() { return T("lib.issueChangeReceipt.blockers"); },
+  get labelIds() { return T("lib.issueChangeReceipt.labels"); },
+  get parentId() { return T("lib.issueChangeReceipt.parent"); },
+  get projectId() { return T("lib.issueChangeReceipt.project"); },
+  get goalId() { return T("lib.issueChangeReceipt.goal"); },
+  get workMode() { return T("lib.issueChangeReceipt.workMode"); },
+  get reviewPolicy() { return T("lib.issueChangeReceipt.whoCanApprove"); },
+  get billingCode() { return T("lib.issueChangeReceipt.billingCode"); },
+  get checkoutRunId() { return T("lib.issueChangeReceipt.checkoutRun"); },
+  get executionRunId() { return T("lib.issueChangeReceipt.executionRun"); },
+  get hiddenAt() { return T("lib.issueChangeReceipt.hidden"); },
+  get startedAt() { return T("lib.issueChangeReceipt.started"); },
+  get completedAt() { return T("lib.issueChangeReceipt.completed"); },
+  get cancelledAt() { return T("lib.issueChangeReceipt.cancelled"); },
+  get requestDepth() { return T("lib.issueChangeReceipt.requestDepth"); },
+  get sourceTrust() { return T("lib.issueChangeReceipt.sourceTrust"); },
+  get executionPolicy() { return T("lib.issueChangeReceipt.executionPolicy"); },
+  get executionWorkspaceId() { return T("lib.issueChangeReceipt.executionWorkspace"); },
+  get projectWorkspaceId() { return T("lib.issueChangeReceipt.projectWorkspace"); },
 };
 
 /** Human label for a changed field, e.g. `assigneeAgentId` → "Assignee". */
@@ -165,17 +166,17 @@ export function readIssueChangeReceipt(
 
 /** Authorization reasons, as recorded by the server's write-policy decision. */
 const AUTHORIZATION_REASON_LABELS: Record<string, string> = {
-  allow_visible_issue_write: "default-open write on a visible task",
-  allow_scoped_agent_write: "scoped agent write",
-  allow_board_actor: "board actor",
-  allow_self: "own task",
-  allow_issue_mention_grant: "mention grant",
-  allow_direct_parent_report: "direct parent report",
-  allow_low_trust_boundary: "low-trust boundary allowance",
-  allow_explicit_grant: "explicit permission grant",
-  allow_instance_admin: "instance admin",
-  allow_local_board: "local board",
-  internal_agent_write: "internal agent write",
+  get allow_visible_issue_write() { return T("lib.issueChangeReceipt.defaultOpenWriteOn"); },
+  get allow_scoped_agent_write() { return T("lib.issueChangeReceipt.scopedAgentWrite"); },
+  get allow_board_actor() { return T("lib.issueChangeReceipt.boardActor"); },
+  get allow_self() { return T("lib.issueChangeReceipt.ownTask"); },
+  get allow_issue_mention_grant() { return T("lib.issueChangeReceipt.mentionGrant"); },
+  get allow_direct_parent_report() { return T("lib.issueChangeReceipt.directParentReport"); },
+  get allow_low_trust_boundary() { return T("lib.issueChangeReceipt.lowTrustBoundaryAllowance"); },
+  get allow_explicit_grant() { return T("lib.issueChangeReceipt.explicitPermissionGrant"); },
+  get allow_instance_admin() { return T("lib.issueChangeReceipt.instanceAdmin"); },
+  get allow_local_board() { return T("lib.issueChangeReceipt.localBoard"); },
+  get internal_agent_write() { return T("lib.issueChangeReceipt.internalAgentWrite"); },
 };
 
 /**

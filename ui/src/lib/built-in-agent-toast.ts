@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ToastInput } from "@/context/ToastContext";
 
 export interface BuiltInAgentPausedToastOptions {
@@ -20,9 +21,9 @@ export function buildBuiltInAgentPausedToast(options: BuiltInAgentPausedToastOpt
   const noun = options.featureNoun ?? "item";
   return {
     dedupeKey: `built-in-agent-paused:${options.displayName}`,
-    title: `${options.displayName} is paused`,
-    body: `Resume the agent to generate this ${noun}.`,
+    title: T("lib.builtInAgentToast.displaynameIsPaused", { displayName: options.displayName }),
+    body: T("lib.builtInAgentToast.resumeTheAgentTo", { noun }),
     tone: "warn",
-    action: { label: "View agent", href: options.agentHref },
+    action: { label: T("lib.builtInAgentToast.viewAgent"), href: options.agentHref },
   };
 }

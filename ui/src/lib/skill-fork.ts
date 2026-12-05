@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type {
   CompanySkillForkSummary,
   CompanySkillOriginalSummary,
@@ -98,8 +99,8 @@ export function pickReusableFork(
 
 /** Unmissable agent-usage sentence for the dialog body (P3 hard requirement). */
 export function agentUsageSentence(count: number): string {
-  if (count <= 0) return "No agents currently use this skill";
-  return `${count} ${count === 1 ? "agent" : "agents"} currently use${count === 1 ? "s" : ""} this skill`;
+  if (count <= 0) return T("lib.skillFork.noAgentsCurrentlyUse");
+  return (count === 1 ? T("lib.skillFork.oneAgentCurrentlyUses") : T("lib.skillFork.countAgentsCurrentlyUse", { count }));
 }
 
 /** Agent ids to reassign when the "Switch these agents to the copy" toggle is on. */

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import {
   RESPONSIBILITY_STATUS_REPORT_FRESH_DAYS,
   RESPONSIBILITY_STATUS_REPORT_LABEL,
@@ -28,10 +29,10 @@ export type AgentStatusSource = "agent" | "person" | "number";
 export const AGENT_STATUS_TILE_ORDER: readonly AgentStatusKind[] = ["on_track", "at_risk", "behind", "unclear"];
 
 export const AGENT_STATUS_TILE_LABEL: Record<AgentStatusKind, string> = {
-  on_track: "On track",
-  at_risk: "At risk",
-  behind: "Behind",
-  unclear: "Unclear",
+  get on_track() { return T("lib.responsibilityAgentStatus.onTrack"); },
+  get at_risk() { return T("lib.responsibilityAgentStatus.atRisk"); },
+  get behind() { return T("lib.responsibilityAgentStatus.behind"); },
+  get unclear() { return T("lib.responsibilityAgentStatus.unclear"); },
 };
 
 /** The status hue each kind borrows. */
@@ -149,8 +150,8 @@ export function agentStatusAuthor(
   viewerUserId: string | null,
 ): string | null {
   if (row.source === "number") return null;
-  if (row.source === "person") return row.authorUserId && row.authorUserId === viewerUserId ? "You" : "A person";
-  return (row.authorAgentId && agentName(row.authorAgentId)) || "An agent";
+  if (row.source === "person") return row.authorUserId && row.authorUserId === viewerUserId ? "You" : T("lib.responsibilityAgentStatus.aPerson");
+  return (row.authorAgentId && agentName(row.authorAgentId)) || T("lib.responsibilityAgentStatus.anAgent");
 }
 
 /** "today", "yesterday", "3 days ago", "on Oct 2". */
@@ -158,7 +159,7 @@ export function writtenAgo(writtenAt: string, now: Date): string {
   const days = Math.max(0, Math.floor((now.getTime() - new Date(writtenAt).getTime()) / 86_400_000));
   if (days === 0) return "today";
   if (days === 1) return "yesterday";
-  if (days < 30) return `${days} days ago`;
+  if (days < 30) return T("lib.responsibilityAgentStatus.daysDaysAgo", { days });
   return `on ${new Date(writtenAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 }
 
@@ -193,14 +194,14 @@ export function agentStatusTiles(rows: readonly AgentStatusRow[]): AgentStatusTi
   const tiles = AGENT_STATUS_TILE_ORDER.map((kind): AgentStatusTile => {
     const list = of(kind);
     let line: string;
-    if (kind === "on_track") line = `Of ${count(total, "responsibility", "responsibilities")}`;
+    if (kind === "on_track") line = T("lib.responsibilityAgentStatus.ofValue", { value: count(total, T("lib.words.responsibility"), T("lib.words.responsibilities")) });
     else if (kind === "unclear") {
       const cantTell = list.filter((row) => row.source !== "number").length;
       const notMeasured = list.length - cantTell;
       line = list.length === 0
-        ? "Every one has a status"
-        : [cantTell > 0 ? `${cantTell} can't tell yet` : null, notMeasured > 0 ? `${notMeasured} not measured` : null].filter(Boolean).join(" · ");
-    } else line = list.length === 0 ? "None right now" : `In ${count(areasOf(list), "area", "areas")}`;
+        ? T("lib.responsibilityAgentStatus.everyOneHasA")
+        : [cantTell > 0 ? T("lib.responsibilityAgentStatus.canttellCanTTell", { cantTell }) : null, notMeasured > 0 ? T("lib.responsibilityAgentStatus.notmeasuredNotMeasured", { notMeasured }) : null].filter(Boolean).join(" · ");
+    } else line = list.length === 0 ? T("lib.responsibilityAgentStatus.noneRightNow") : T("lib.responsibilityAgentStatus.inValue", { value: count(areasOf(list), T("lib.words.area"), T("lib.words.areas")) });
     return { kind, label: AGENT_STATUS_TILE_LABEL[kind], value: list.length, line };
   });
   const byAgent = rows.filter((row) => row.source === "agent").length;
@@ -208,10 +209,10 @@ export function agentStatusTiles(rows: readonly AgentStatusRow[]): AgentStatusTi
   const outOfDate = rows.filter((row) => row.outOfDate).length;
   const fromNumber = rows.filter((row) => row.source === "number").length;
   const provenance = [
-    `${byAgent} written by ${byAgent === 1 ? "an agent" : "agents"}`,
-    outOfDate > 0 ? `${outOfDate} out of date` : null,
-    byPerson > 0 ? `${byPerson} written by a person` : null,
-    `${fromNumber} from the ${fromNumber === 1 ? "number" : "numbers"}`,
+    T("lib.responsibilityAgentStatus.byagentWrittenByValue", { byAgent, value: byAgent === 1 ? T("lib.words.anAgent") : T("lib.words.agents") }),
+    outOfDate > 0 ? T("lib.responsibilityAgentStatus.outofdateOutOfDate", { outOfDate }) : null,
+    byPerson > 0 ? T("lib.responsibilityAgentStatus.bypersonWrittenByA", { byPerson }) : null,
+    T("lib.responsibilityAgentStatus.fromnumberFromTheValue", { fromNumber, value: fromNumber === 1 ? T("lib.words.number") : T("lib.words.numbers") }),
   ].filter(Boolean).join(" · ");
   return { tiles, total, byAgent, byPerson, outOfDate, fromNumber, provenance };
 }
@@ -249,18 +250,18 @@ export function composeAgentStatusSummary(
   const written = rows.filter((row) => row.source !== "number");
   const total = rows.length;
   let lead: string;
-  if (total === 0) lead = "You do not own any responsibilities yet.";
-  else if (written.length === 0) lead = "No agent has written a status yet. Every status below comes from the numbers.";
+  if (total === 0) lead = T("lib.responsibilityAgentStatus.youDoNotOwn");
+  else if (written.length === 0) lead = T("lib.responsibilityAgentStatus.noAgentHasWritten");
   else {
     const behind = written.filter((row) => row.kind === "behind").length;
     const atRisk = written.filter((row) => row.kind === "at_risk").length;
     const stale = written.filter((row) => row.outOfDate).length;
     const intro = written.length === total
-      ? total === 1 ? "Your one status is written." : `All ${total} of your statuses are written.`
-      : `${written.length} of your ${total} statuses are written; the rest come from the numbers.`;
+      ? total === 1 ? T("lib.responsibilityAgentStatus.yourOneStatusIs") : T("lib.responsibilityAgentStatus.allTotalOfYour", { total })
+      : T("lib.responsibilityAgentStatus.writtencountOfYourTotal", { writtenCount: written.length, total });
     const verdict = behind + atRisk === 0
-      ? "None of the written ones is behind or at risk."
-      : `They put ${[behind > 0 ? `${behind} behind` : null, atRisk > 0 ? `${atRisk} at risk` : null].filter(Boolean).join(" and ")}.`;
+      ? T("lib.responsibilityAgentStatus.noneOfTheWritten")
+      : T("lib.responsibilityAgentStatus.theyPutValue", { value: [behind > 0 ? `${behind} behind` : null, atRisk > 0 ? `${atRisk} at risk` : null].filter(Boolean).join(T("lib.words.andSeparator")) });
     const freshness = stale > 0 ? ` ${stale} ${stale === 1 ? "is" : "are"} older than ${RESPONSIBILITY_STATUS_REPORT_FRESH_DAYS} days.` : "";
     lead = `${intro} ${verdict}${freshness}`;
   }
@@ -270,7 +271,7 @@ export function composeAgentStatusSummary(
   let waiting: string | null = null;
   if (waitingRows.length > 0) {
     const names = [...new Set(waitingRows.map((row) => (row.reporterAgentId && agentName(row.reporterAgentId)) || "an agent"))];
-    waiting = `${joinNames(names)}, for ${count(waitingRows.length, "update", "updates")}`;
+    waiting = T("lib.responsibilityAgentStatus.valueForValue2", { value: joinNames(names), value2: count(waitingRows.length, T("lib.words.update"), T("lib.words.updates")) });
   }
   return { lead, lines, waiting };
 }
@@ -323,7 +324,7 @@ export function agentStatusAreaGroups(
         ? { text: top.message, by: agentStatusAuthor(top, agentName, viewerUserId), fromNumber: top.source === "number" }
         : null,
       onTrack,
-      onTrackLabel: `${onTrack} of ${count(sorted.length, "responsibility", "responsibilities")} on track`,
+      onTrackLabel: T("lib.responsibilityAgentStatus.ontrackOfValueOn", { onTrack, value: count(sorted.length, T("lib.words.responsibility"), T("lib.words.responsibilities")) }),
       onTrackPercent: sorted.length === 0 ? 0 : Math.round((onTrack / sorted.length) * 100),
       agentIds,
     };

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import {
   ATTENTION_CLAIMABLE_SOURCE_KINDS,
   ATTENTION_PERSONAL_VIEWS,
@@ -18,11 +19,11 @@ import type { CurrentBoardAccess } from "@/api/access";
  * holds every person's cards, for board members only (PAP-768).
  */
 export const ATTENTION_VIEW_LABELS: Record<AttentionPersonalView, string> = {
-  mine: "For you",
-  unassigned: "Unassigned",
-  company: "Company",
-  archived: "Archived",
-  all: "Everyone",
+  get mine() { return T("lib.attentionViews.forYou"); },
+  get unassigned() { return T("lib.attentionViews.unassigned"); },
+  get company() { return T("lib.attentionViews.company"); },
+  get archived() { return T("lib.attentionViews.archived"); },
+  get all() { return T("lib.attentionViews.everyone"); },
 };
 
 export const ATTENTION_VIEW_PARAM = "view";
@@ -60,7 +61,7 @@ export function attentionEveryoneViewAllowed(
 
 /** "N cards need an owner" (recommendation e). Never part of the badge. */
 export function unassignedBannerText(count: number) {
-  return count === 1 ? "1 card needs an owner" : `${count} cards need an owner`;
+  return count === 1 ? "1 card needs an owner" : T("lib.attentionViews.countCardsNeedAn", { count });
 }
 
 /**
@@ -121,7 +122,7 @@ export function describeAttentionAudience(
     if (audience.userId !== currentUserId) return { kind: "other", userId: audience.userId };
     // "Transferred by @x" replaces "Sent to you" (PAP-749 plan §6, Rule 12).
     if (audience.transferredByUserId) {
-      return { kind: "mine", text: "Transferred by", transferredByUserId: audience.transferredByUserId };
+      return { kind: "mine", text: T("lib.attentionViews.transferredBy"), transferredByUserId: audience.transferredByUserId };
     }
     const text = attentionAudienceReasonText(audience.reason);
     return text ? { kind: "mine", text } : null;
@@ -150,15 +151,15 @@ export function attentionResponderText(
   const mine = description.kind === "mine";
   const too = mine ? " too" : "";
   if (facts.addresseeUserId) {
-    if (mine) return "Only you can answer it.";
-    return `Only @${userLabelMap?.get(facts.addresseeUserId) ?? "the addressed person"} can answer it.`;
+    if (mine) return T("lib.attentionViews.onlyYouCanAnswer");
+    return T("lib.attentionViews.onlyValueCanAnswer", { value: userLabelMap?.get(facts.addresseeUserId) ?? T("lib.words.theAddressedPerson") });
   }
-  if (facts.effectiveResolverPolicy === "human_only") return `Any board member can answer it${too}.`;
-  if (facts.addresseeAgentId) return `${facts.addresseeName?.trim() || "The addressed agent"} or any board member can answer it${too}.`;
+  if (facts.effectiveResolverPolicy === "human_only") return T("lib.attentionViews.anyBoardMemberCan", { too });
+  if (facts.addresseeAgentId) return T("lib.attentionViews.valueOrAnyBoard", { value: facts.addresseeName?.trim() || T("lib.words.theAddressedAgent"), too });
   if (facts.effectiveResolverPolicy === "not_creator") {
-    return `Anyone except ${facts.createdByAgentName?.trim() || "the agent that asked"} can answer it${too}.`;
+    return T("lib.attentionViews.anyoneExceptValueCan", { value: facts.createdByAgentName?.trim() || T("lib.words.theAgentThatAsked"), too });
   }
-  return mine ? "Anyone else can answer it too." : "Anyone can answer it.";
+  return mine ? T("lib.attentionViews.anyoneElseCanAnswer") : T("lib.attentionViews.anyoneCanAnswerIt");
 }
 
 /**
@@ -172,7 +173,7 @@ export function attentionUnownedAudienceText(
 ) {
   const responders = attentionResponderText(item, description, userLabelMap);
   if (!responders) return description.text;
-  return description.kind === "pool" ? `No owner yet. ${responders}` : `${description.text}. ${responders}`;
+  return description.kind === "pool" ? T("lib.attentionViews.noOwnerYetResponders", { responders }) : `${description.text}. ${responders}`;
 }
 
 /**

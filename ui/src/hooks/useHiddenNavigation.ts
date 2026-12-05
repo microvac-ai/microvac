@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 
 const UPDATED = "paperclip:hidden-navigation-updated";
@@ -42,7 +43,7 @@ export function useHiddenNavigation(userId: string | null | undefined) {
       setFailure(null);
       window.dispatchEvent(new CustomEvent(UPDATED, { detail: key }));
     } catch {
-      setFailure({ key, message: "Couldn’t save hidden menu items. Allow browser storage and try again." });
+      setFailure({ key, message: T("hooks.useHiddenNavigation.couldnTSaveHidden") });
     }
   }
 
@@ -59,7 +60,7 @@ export function useHiddenNavigation(userId: string | null | undefined) {
       setFailure(null);
       window.dispatchEvent(new CustomEvent(UPDATED, { detail: key }));
     } catch {
-      setFailure({ key, message: "Couldn’t reset hidden menu items. Allow browser storage and try again." });
+      setFailure({ key, message: T("hooks.useHiddenNavigation.couldnTResetHidden") });
     }
   }
 

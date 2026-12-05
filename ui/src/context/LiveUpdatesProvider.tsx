@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { LiveTranscriptInterests, DISCONNECTED_TRANSCRIPT_STREAM } from "../lib/live-transcript-interests";
 import { RUN_STARTUP_STAGES, resolveAgentAppearance, TASK_IDENTITY_CHANGED_FIELD, issueActivityChangesTaskIdentity, type RunStartupStage } from "@paperclipai/shared";
 import { getPageVisibility, usePageVisibility } from "../lib/page-visibility";
@@ -275,15 +276,15 @@ function resolveActorLabel(
   if (actorType === "agent" && actorId) {
     return (
       resolveAgentName(queryClient, companyId, actorId) ??
-      `Agent ${shortId(actorId)}`
+      T("context.LiveUpdatesProvider.agentValue", { value: shortId(actorId) })
     );
   }
   if (actorType === "system") return "System";
   if (actorType === "user" && actorId) {
     return resolveUserName(queryClient, companyId, actorId) ??
-      (actorId === "board" || actorId === "local-board" ? "Board" : `User ${shortId(actorId)}`);
+      (actorId === "board" || actorId === "local-board" ? "Board" : T("context.LiveUpdatesProvider.userValue", { value: shortId(actorId) }));
   }
-  return actorType === "plugin" ? "Plugin" : "Unknown actor";
+  return actorType === "plugin" ? "Plugin" : T("context.LiveUpdatesProvider.unknownActor");
 }
 
 interface IssueToastContext {
@@ -1246,12 +1247,12 @@ function buildActivityToast(
   if (isSelfActivity) return null;
 
   const title = truncate((issue.title?.trim() || "Task").replace(/\s+/g, " "), 120);
-  const actionLink = { label: "View task", href: issue.href };
+  const actionLink = { label: T("context.LiveUpdatesProvider.viewTask"), href: issue.href };
   if (action === "issue.created") {
     return {
       actor: toastActor,
       title,
-      body: truncate(`${actor} created the task`, 240),
+      body: truncate(T("context.LiveUpdatesProvider.actorCreatedTheTask", { actor }), 240),
       tone: "success",
       action: actionLink,
       dedupeKey: `activity:${action}:${entityId}`,
@@ -1277,7 +1278,7 @@ function buildActivityToast(
   return {
     actor: toastActor,
     title,
-    body: truncate(snippet ? `${summary}: ${snippet}` : changeDesc ? summary : `${actor} added a comment`, 240),
+    body: truncate(snippet ? `${summary}: ${snippet}` : changeDesc ? summary : T("context.LiveUpdatesProvider.actorAddedAComment", { actor }), 240),
     tone: "info",
     action: actionLink,
     dedupeKey: `activity:${action}:${entityId}:${commentId ?? "na"}`,
@@ -1297,13 +1298,13 @@ function buildJoinRequestToast(
     return null;
 
   const requestType = readString(details?.requestType);
-  const label = requestType === "agent" ? "Agent" : "Someone";
+  const label = requestType === "agent" ? T("context.LiveUpdatesProvider.agent") : T("context.LiveUpdatesProvider.someone");
 
   return {
-    title: `${label} wants to join`,
-    body: "A new join request is waiting for approval.",
+    title: T("context.LiveUpdatesProvider.labelWantsToJoin", { label }),
+    body: T("context.LiveUpdatesProvider.aNewJoinRequest"),
     tone: "info",
-    action: { label: "View inbox", href: "/inbox/mine" },
+    action: { label: T("context.LiveUpdatesProvider.viewInbox"), href: "/inbox/mine" },
     dedupeKey: `join-request:${entityId}`,
   };
 }
@@ -1319,7 +1320,7 @@ function buildAgentStatusToast(
   if (!agentId || !status || !AGENT_TOAST_STATUSES.has(status)) return null;
 
   const tone = status === "error" ? "error" : "info";
-  const name = nameOf(agentId) ?? `Agent ${shortId(agentId)}`;
+  const name = nameOf(agentId) ?? T("context.LiveUpdatesProvider.agentValue", { value: shortId(agentId) });
   const title = status === "running" ? `${name} started` : `${name} errored`;
 
   const agents = queryClient.getQueryData<Agent[]>(
@@ -1332,7 +1333,7 @@ function buildAgentStatusToast(
     title,
     body,
     tone,
-    action: { label: "View agent", href: `/agents/${agentId}` },
+    action: { label: T("context.LiveUpdatesProvider.viewAgent"), href: `/agents/${agentId}` },
     dedupeKey: `agent-status:${agentId}:${status}`,
   };
 }
@@ -1364,11 +1365,11 @@ function buildRunStatusToast(
     contextSource?.startsWith("chat:")
   ) {
     return {
-      title: `${name} couldn't start this chat`,
-      body: "This external chat identity isn't linked, and isolated guest workspaces are disabled. Link the identity in Connectors or enable isolated workspaces, then start a new task.",
+      title: T("context.LiveUpdatesProvider.nameCouldnTStart", { name }),
+      body: T("context.LiveUpdatesProvider.thisExternalChatIdentity"),
       tone: "warn",
       ttlMs: 10_000,
-      action: { label: "Open chat connections", href: "/apps" },
+      action: { label: T("context.LiveUpdatesProvider.openChatConnections"), href: "/apps" },
       dedupeKey: `run-status:${runId}:${status}`,
     };
   }
@@ -1384,7 +1385,7 @@ function buildRunStatusToast(
       : status === "failed"
         ? "failed"
         : status === "timed_out"
-          ? "timed out"
+          ? T("context.LiveUpdatesProvider.timedOut")
           : "cancelled";
   const title = `${name} run ${statusLabel}`;
 
@@ -1392,7 +1393,7 @@ function buildRunStatusToast(
   if (error) {
     body = truncate(error, 100);
   } else if (triggerDetail) {
-    body = `Trigger: ${triggerDetail}`;
+    body = T("context.LiveUpdatesProvider.triggerTriggerdetail", { triggerDetail });
   }
 
   return {
@@ -1400,7 +1401,7 @@ function buildRunStatusToast(
     body,
     tone,
     ttlMs: status === "succeeded" ? 5000 : 7000,
-    action: { label: "View run", href: `/agents/${agentId}/runs/${runId}` },
+    action: { label: T("context.LiveUpdatesProvider.viewRun"), href: `/agents/${agentId}/runs/${runId}` },
     dedupeKey: `run-status:${runId}:${status}`,
   };
 }

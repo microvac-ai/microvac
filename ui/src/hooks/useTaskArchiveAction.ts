@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Issue } from "@paperclipai/shared";
@@ -40,7 +41,7 @@ export function useTaskArchiveAction(companyId: string | null, userId: string | 
     onError: (error, { archive }, context) => {
       context?.release();
       toast?.pushToast({
-        title: archive ? "Archive failed" : "Restore failed",
+        title: archive ? T("hooks.useTaskArchiveAction.archiveFailed") : T("hooks.useTaskArchiveAction.restoreFailed"),
         body: describeError(error).body,
         tone: "error",
       });
@@ -63,12 +64,12 @@ export function useTaskArchiveAction(companyId: string | null, userId: string | 
         toast?.pushToast({
           id: `archive:${input.companyId}:${input.issueId}`,
           dedupe: false,
-          title: "Task archived",
+          title: T("hooks.useTaskArchiveAction.taskArchived"),
           body: input.reference,
           tone: "success",
           ttlMs: 8000,
           action: {
-            label: "Undo",
+            label: T("hooks.useTaskArchiveAction.undo"),
             onClick: () => {
               if (account.isCurrentAccount()) void submit({ ...input, archive: false });
             },

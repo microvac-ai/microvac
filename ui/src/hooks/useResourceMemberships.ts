@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ResourceMembershipResourceType,
@@ -151,7 +152,7 @@ export function useResourceMembershipMutation(companyId: string | null | undefin
 
   return useMutation({
     mutationFn: (variables: MutationVariables) => {
-      if (!companyId) throw new Error("Select an organization first.");
+      if (!companyId) throw new Error(T("hooks.useResourceMemberships.selectAnOrganizationFirst"));
       const body = { state: variables.state, starred: variables.starred };
       return variables.resourceType === "project"
         ? resourceMembershipsApi.updateProject(companyId, variables.resourceId, body)
@@ -177,8 +178,8 @@ export function useResourceMembershipMutation(companyId: string | null | undefin
         ? variables.starred ? "star" : "unstar"
         : variables.state === "left" ? "leave" : "join";
       pushToast({
-        title: `Couldn't ${verb} ${variables.resourceName}.`,
-        body: error instanceof Error ? error.message : "Try again.",
+        title: T("hooks.useResourceMemberships.couldnTVerbResourcename", { verb, resourceName: variables.resourceName }),
+        body: error instanceof Error ? error.message : T("hooks.useResourceMemberships.tryAgain"),
         tone: "error",
       });
     },

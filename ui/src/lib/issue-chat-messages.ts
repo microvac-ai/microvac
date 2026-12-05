@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ExecutionProjection } from "@paperclipai/shared";
 import type {
   ReasoningMessagePart,
@@ -659,7 +660,7 @@ function createTimelineEventMessage(args: {
       : (formatAssigneeUserLabel(event.actorId, currentUserId, userLabelMap) ?? "Board");
 
   const lines: string[] = [
-    event.followUpRequested ? `${actorName} requested follow-up` : `${actorName} updated this issue`,
+    event.followUpRequested ? T("lib.issueChatMessages.actornameRequestedFollowUp", { actorName }) : T("lib.issueChatMessages.actornameUpdatedThisIssue", { actorName }),
   ];
   if (event.statusChange) {
     lines.push(
@@ -793,7 +794,7 @@ export function formatDurationWords(ms: number | null) {
   if (minutes === 0) {
     return `${hours} hour${hours === 1 ? "" : "s"}`;
   }
-  return `${hours} hour${hours === 1 ? "" : "s"} ${minutes} minute${minutes === 1 ? "" : "s"}`;
+  return T("lib.issueChatMessages.hoursHourValueMinutes", { hours, value: hours === 1 ? "" : "s", minutes, value2: minutes === 1 ? "" : "s" });
 }
 
 function runDurationLabel(run: {
@@ -811,20 +812,20 @@ function runDurationLabel(run: {
   const stopReason = typeof run.resultJson?.stopReason === "string" ? run.resultJson.stopReason : null;
   switch (run.status) {
     case "succeeded":
-      return durationText ? `Worked for ${durationText}` : "Finished work";
+      return durationText ? T("lib.issueChatMessages.workedForDurationtext", { durationText }) : T("lib.issueChatMessages.finishedWork");
     case "failed":
     case "error":
-      return durationText ? `Failed after ${durationText}` : "Run failed";
+      return durationText ? T("lib.issueChatMessages.failedAfterDurationtext", { durationText }) : T("lib.issueChatMessages.runFailed");
     case "timed_out":
-      return durationText ? `Timed out after ${durationText}` : "Run timed out";
+      return durationText ? T("lib.issueChatMessages.timedOutAfterDurationtext", { durationText }) : T("lib.issueChatMessages.runTimedOut");
     case "cancelled":
       if (isOperatorInterruptedRun(run.resultJson, run.errorCode)) {
-        return durationText ? `Interrupted by board after ${durationText}` : "Interrupted by board";
+        return durationText ? T("lib.issueChatMessages.interruptedByBoardAfter", { durationText }) : T("lib.issueChatMessages.interruptedByBoard");
       }
       if (stopReason === "paused") {
-        return durationText ? `Paused by board after ${durationText}` : "Paused by board";
+        return durationText ? T("lib.issueChatMessages.pausedByBoardAfter", { durationText }) : T("lib.issueChatMessages.pausedByBoard");
       }
-      return durationText ? `Cancelled after ${durationText}` : "Run cancelled";
+      return durationText ? T("lib.issueChatMessages.cancelledAfterDurationtext", { durationText }) : T("lib.issueChatMessages.runCancelled");
     case "queued":
       return "Queued";
     case "running":
@@ -867,7 +868,7 @@ function createHistoricalTranscriptMessage(args: {
   const agentName = run.agentName ?? agentMap?.get(run.agentId)?.name ?? run.agentId.slice(0, 8);
   const compactedTranscript = compactIssueChatTranscript(transcript, issueChatTranscriptMaxVisibleEntries(run.adapterType));
   const { parts, notices, segments } = buildAssistantPartsFromTranscript(compactedTranscript);
-  const waitingText = hasOutput ? "" : "Run finished";
+  const waitingText = hasOutput ? "" : T("lib.issueChatMessages.runFinished");
   const content = parts.length > 0
     ? parts
     : waitingText
@@ -940,7 +941,7 @@ export function buildAssistantPartsFromTranscript(entries: readonly IssueChatTra
         family: entry.family ?? "provider_notice",
         eventType: entry.eventType ?? "provider.notice.recorded",
         status: entry.status ?? "informational",
-        title: entry.title ?? "Provider activity",
+        title: entry.title ?? T("lib.issueChatMessages.providerActivity"),
         summary: entry.summary ?? "",
         payload: entry.payload ?? {},
       });
@@ -1014,13 +1015,13 @@ export function buildAssistantPartsFromTranscript(entries: readonly IssueChatTra
     if (entry.kind === "result") {
       if (entry.isError && entry.errors?.length) { // query-error-ok: chat-message entry flag, not a query read
         for (const error of entry.errors) {
-          orderedParts.push({ type: "reasoning", text: `Run error: ${summarizeNotice(error)}` });
+          orderedParts.push({ type: "reasoning", text: T("lib.issueChatMessages.runErrorValue", { value: summarizeNotice(error) }) });
         }
       } else if (entry.text) {
         orderedParts.push({
           type: "reasoning",
           text: entry.isError
-            ? `Run error: ${summarizeNotice(entry.text)}`
+            ? T("lib.issueChatMessages.runErrorValue", { value: summarizeNotice(entry.text) })
             : summarizeNotice(entry.text),
         });
       }
@@ -1111,10 +1112,10 @@ function createLiveRunMessage(args: {
   const { parts, notices, segments } = buildAssistantPartsFromTranscript(compactedTranscript);
   const waitingText =
     run.status === "queued"
-      ? "Queued..."
+      ? T("lib.issueChatMessages.queued")
       : parts.length > 0
         ? ""
-        : "Working...";
+        : T("lib.issueChatMessages.working");
 
   const content = parts;
 

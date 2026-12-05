@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type {
   ResponsibilityProjectSummary,
   ResponsibilityRecentRun,
@@ -21,22 +22,22 @@ const MONTH = 30 * DAY;
 export function ago(at: Date | string, now: Date): string {
   const elapsed = Math.max(0, now.getTime() - new Date(at).getTime());
   if (elapsed < MINUTE) return "just now";
-  if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)}m ago`;
-  if (elapsed < DAY) return `${Math.floor(elapsed / HOUR)}h ago`;
-  if (elapsed < WEEK) return `${Math.floor(elapsed / DAY)}d ago`;
-  if (elapsed < MONTH) return `${Math.floor(elapsed / WEEK)}w ago`;
-  return `${Math.floor(elapsed / MONTH)}mo ago`;
+  if (elapsed < HOUR) return T("lib.responsibilityOneScreenV2.valueMAgo", { value: Math.floor(elapsed / MINUTE) });
+  if (elapsed < DAY) return T("lib.responsibilityOneScreenV2.valueHAgo", { value: Math.floor(elapsed / HOUR) });
+  if (elapsed < WEEK) return T("lib.responsibilityOneScreenV2.valueDAgo", { value: Math.floor(elapsed / DAY) });
+  if (elapsed < MONTH) return T("lib.responsibilityOneScreenV2.valueWAgo", { value: Math.floor(elapsed / WEEK) });
+  return T("lib.responsibilityOneScreenV2.valueMoAgo", { value: Math.floor(elapsed / MONTH) });
 }
 
 /** "Paused", "Not run yet", "Last successful run 8h ago", "Failed 2d ago", "Running, started 3h ago". */
 export function routineStat(routine: Pick<ResponsibilityRoutineSummary, "status" | "lastRun">, now: Date): string {
   if (routine.status === "paused") return "Paused";
   const run = routine.lastRun;
-  if (!run) return "Not run yet";
+  if (!run) return T("lib.responsibilityOneScreenV2.notRunYet");
   const when = ago(run.at, now);
-  if (run.outcome === "succeeded") return `Last successful run ${when}`;
-  if (run.outcome === "failed") return `Failed ${when}`;
-  return `Running, started ${when}`;
+  if (run.outcome === "succeeded") return T("lib.responsibilityOneScreenV2.lastSuccessfulRunWhen", { when });
+  if (run.outcome === "failed") return T("lib.responsibilityOneScreenV2.failedWhen", { when });
+  return T("lib.responsibilityOneScreenV2.runningStartedWhen", { when });
 }
 
 /** Whole calendar days from today (local) to a `YYYY-MM-DD` date; negative once it has passed. */
@@ -52,15 +53,15 @@ export function projectDueStat(project: Pick<ResponsibilityProjectSummary, "targ
   if (!project.targetDate) return null;
   const days = daysUntil(project.targetDate, now);
   if (days === null) return null;
-  if (days === 0) return "Due today";
-  if (days === 1) return "Due tomorrow";
-  if (days > 1) return `Due in ${days} days`;
-  return days === -1 ? "1 day late" : `${-days} days late`;
+  if (days === 0) return T("lib.responsibilityOneScreenV2.dueToday");
+  if (days === 1) return T("lib.responsibilityOneScreenV2.dueTomorrow");
+  if (days > 1) return T("lib.responsibilityOneScreenV2.dueInDaysDays", { days });
+  return days === -1 ? "1 day late" : T("lib.responsibilityOneScreenV2.valueDaysLate", { value: -days });
 }
 
 /** "4 of 10 tasks done", for the progress meter's words. */
 export function projectProgressLabel(progress: NonNullable<ResponsibilityProjectSummary["progress"]>): string {
-  return `${progress.done} of ${progress.total} ${progress.total === 1 ? "task" : "tasks"} done`;
+  return T("lib.responsibilityOneScreenV2.doneOfTotalValue", { done: progress.done, total: progress.total, value: progress.total === 1 ? T("lib.words.task") : T("lib.words.tasks") });
 }
 
 /** Open tasks in the order given, and the done ones the table can reveal (cancelled ones are not shown). */
@@ -75,16 +76,16 @@ export function splitTasksForTable(tasks: readonly ResponsibilityTaskSummary[]):
 }
 
 const RUN_ENDED: Record<string, string> = {
-  succeeded: "Succeeded",
-  failed: "Failed",
-  cancelled: "Cancelled",
-  timed_out: "Timed out",
+  get succeeded() { return T("lib.responsibilityOneScreenV2.succeeded"); },
+  get failed() { return T("lib.responsibilityOneScreenV2.failed"); },
+  get cancelled() { return T("lib.responsibilityOneScreenV2.cancelled"); },
+  get timed_out() { return T("lib.responsibilityOneScreenV2.timedOut"); },
 };
 
 /** "Succeeded 1d ago", "Failed 2d ago", "Running, started 3m ago", "Queued 3m ago". */
 export function runStat(run: Pick<ResponsibilityRecentRun, "status" | "createdAt" | "startedAt" | "finishedAt">, now: Date): string {
-  if (run.status === "running") return `Running, started ${ago(run.startedAt ?? run.createdAt, now)}`;
-  if (run.status === "queued") return `Queued ${ago(run.createdAt, now)}`;
+  if (run.status === "running") return T("lib.responsibilityOneScreenV2.runningStartedValue", { value: ago(run.startedAt ?? run.createdAt, now) });
+  if (run.status === "queued") return T("lib.responsibilityOneScreenV2.queuedValue", { value: ago(run.createdAt, now) });
   const word = RUN_ENDED[run.status] ?? `${run.status.charAt(0).toUpperCase()}${run.status.slice(1).replace(/_/g, " ")}`;
   return `${word} ${ago(run.finishedAt ?? run.startedAt ?? run.createdAt, now)}`;
 }

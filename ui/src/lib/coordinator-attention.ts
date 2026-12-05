@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { attentionReceiptText, type AttentionItem, type AttentionFeedView, type AttentionPersonalView, type DecisionHistoryItem, type DecisionHistoryOutcomeFilter, type DecisionHistoryScope } from "@paperclipai/shared";
 import { queryKeys } from "./queryKeys";
 import { isInlineResolvable } from "./attention";
@@ -35,15 +36,15 @@ export function coordinatorCardTitle(item: AttentionItem) {
  */
 function coordinatorCardAsk(item: AttentionItem, taskTitle: string | null): string | null {
   const title = item.subject.title?.trim() || null;
-  if (item.sourceKind === "blocker_attention" && title) return `Get “${title}” moving again`;
+  if (item.sourceKind === "blocker_attention" && title) return T("lib.coordinatorAttention.getTitleMovingAgain", { title });
   if (item.sourceKind === "agent_error_alert") {
     const agent = item.detail?.kind === "agent_error" ? item.detail.agentName ?? title : title;
-    return agent ? `${agent} hit an error and needs help` : null;
+    return agent ? T("lib.coordinatorAttention.agentHitAnError", { agent }) : null;
   }
-  if (item.sourceKind === "review" && title && title === taskTitle) return `Review “${title}”`;
+  if (item.sourceKind === "review" && title && title === taskTitle) return T("lib.coordinatorAttention.reviewTitle", { title });
   // PAP-775 (UI1): approvals and join requests are answered on the card now.
-  if (item.sourceKind === "approval" && title && !/^approve\b/i.test(title)) return `Approve “${title}”?`;
-  if (item.sourceKind === "join_request" && title) return `Let ${title} join the company?`;
+  if (item.sourceKind === "approval" && title && !/^approve\b/i.test(title)) return T("lib.coordinatorAttention.approveTitle", { title });
+  if (item.sourceKind === "join_request" && title) return T("lib.coordinatorAttention.letTitleJoinThe", { title });
   return null;
 }
 
@@ -51,8 +52,8 @@ function coordinatorCardAsk(item: AttentionItem, taskTitle: string | null): stri
 export function coordinatorCardDetail(item: AttentionItem, detailLine: string | null): string | null {
   if (item.sourceKind === "blocker_attention" && item.detail?.kind === "blocker" && !item.detail.blockingIssue) {
     const count = item.detail.blockedTaskCount ?? 0;
-    const holding = count > 0 ? `It's holding up ${count} ${count === 1 ? "task" : "tasks"}, and no` : "No";
-    return `${holding} one is working on it. Unblock it, reassign it, or nudge its owner.`;
+    const holding = count > 0 ? T("lib.coordinatorAttention.itSHoldingUp", { count, value: count === 1 ? T("lib.words.task") : T("lib.words.tasks") }) : T("lib.words.noOne");
+    return T("lib.coordinatorAttention.holdingOneIsWorking", { holding });
   }
   return detailLine ?? item.whyNow;
 }
@@ -77,14 +78,14 @@ export function pendingDecisionTaskIds(items: AttentionItem[]) {
  * it is not an outcome here.
  */
 export const DECISION_HISTORY_OUTCOME_OPTIONS: ReadonlyArray<{ value: DecisionHistoryOutcomeFilter; label: string }> = [
-  { value: "accepted", label: "Approved" },
-  { value: "answered", label: "Answered" },
-  { value: "rejected", label: "Changes requested" },
-  { value: "decided", label: "Decided" },
-  { value: "withdrawn", label: "Withdrawn" },
-  { value: "expired", label: "Expired" },
-  { value: "issue_closed", label: "Closed with task" },
-  { value: "cancelled", label: "Cancelled" },
+  { value: "accepted", get label() { return T("lib.coordinatorAttention.approved"); } },
+  { value: "answered", get label() { return T("lib.coordinatorAttention.answered"); } },
+  { value: "rejected", get label() { return T("lib.coordinatorAttention.changesRequested"); } },
+  { value: "decided", get label() { return T("lib.coordinatorAttention.decided"); } },
+  { value: "withdrawn", get label() { return T("lib.coordinatorAttention.withdrawn"); } },
+  { value: "expired", get label() { return T("lib.coordinatorAttention.expired"); } },
+  { value: "issue_closed", get label() { return T("lib.coordinatorAttention.closedWithTask"); } },
+  { value: "cancelled", get label() { return T("lib.coordinatorAttention.cancelled"); } },
 ];
 
 /**
@@ -93,8 +94,8 @@ export const DECISION_HISTORY_OUTCOME_OPTIONS: ReadonlyArray<{ value: DecisionHi
  * different person handled for you, and the cards that were for you.
  */
 export const DECISION_HISTORY_SCOPE_OPTIONS: ReadonlyArray<{ value: DecisionHistoryScope; label: string }> = [
-  { value: "mine", label: "Handled by me or for me" },
-  { value: "all", label: "Everyone" },
+  { value: "mine", get label() { return T("lib.coordinatorAttention.handledByMeOr"); } },
+  { value: "all", get label() { return T("lib.coordinatorAttention.everyone"); } },
 ];
 export const DEFAULT_DECISION_HISTORY_SCOPE: DecisionHistoryScope = "mine";
 
@@ -110,13 +111,13 @@ export function decisionHistoryHeadline(item: DecisionHistoryItem, userLabelMap?
     const line = attentionReceiptText({ outcome: item.action.outcome, actorLabel });
     return item.action.detail ? `${line}: ${item.action.detail}` : line;
   }
-  if (item.resultOutcome === "withdrawn" && actorLabel) return `Withdrawn by @${actorLabel}`;
+  if (item.resultOutcome === "withdrawn" && actorLabel) return T("lib.coordinatorAttention.withdrawnByActorlabel", { actorLabel });
   return item.label;
 }
 
 /** The task line of a history entry; an approval with no task names itself instead. */
 export function decisionHistoryContext(item: DecisionHistoryItem) {
-  if (!item.issueId) return item.sourceKind === "approval" ? `Approval · ${item.title}` : item.title;
+  if (!item.issueId) return item.sourceKind === "approval" ? T("lib.coordinatorAttention.approvalTitle", { title: item.title }) : item.title;
   return [item.issueIdentifier, item.issueTitle].filter(Boolean).join(" · ");
 }
 
