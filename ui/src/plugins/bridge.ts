@@ -27,6 +27,11 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useLocation as useRouterLocation, useNavigate as useRouterNavigate, type NavigateOptions } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/queryKeys";
+import { issuesApi } from "@/api/issues";
+import { useNativeRunTranscripts, type NativeRunTranscriptSource } from "@/components/transcript/useNativeRunTranscripts";
+import type { HeartbeatRunEvent } from "@paperclipai/shared";
 import type {
   PluginBridgeErrorCode,
   PluginLauncherBounds,
@@ -692,4 +697,84 @@ export function usePluginStream<T = unknown>(
   }, [channel, close, effectiveCompanyId, pluginId]);
 
   return { events, lastEvent, connecting, connected, error, close };
+}
+
+// ---------------------------------------------------------------------------
+// useAgentRunWatch — concrete implementation (MON-1233)
+// ---------------------------------------------------------------------------
+//
+// Reuses the host's existing live-transcript subscription
+// (useNativeRunTranscripts / LiveEventSubscriptionContext, same WebSocket as
+// the native run transcript view) instead of a new transport. Visibility and
+// redaction are enforced exactly as for any other consumer of that channel:
+// the issue query reactively reflects loss of access (404 / executionRunId
+// cleared) through the host's existing live-invalidation wiring on
+// `issue.updated` / `agent.run.*`, with no dedicated polling added here.
+
+export interface PluginAgentRunWatchResult {
+  /** False once the issue can no longer be read (access lost / deleted). */
+  issueFound: boolean;
+  /** True while the watched issue has an active executionRunId. */
+  running: boolean;
+  runId: string | null;
+  /** Issue status at last refresh (reactively kept fresh by the host). */
+  issueStatus: string | null;
+  /** Live transcript entries for the watched run, oldest first. */
+  events: Array<Record<string, unknown>>;
+  /** True once the initial backlog for this run has been hydrated. */
+  hydrated: boolean;
+  connected: boolean;
+  /** True when the caller has lost visibility on the issue/run. */
+  accessLost: boolean;
+  error: string | null;
+}
+
+export function useAgentRunWatch(
+  issueId: string | null | undefined,
+  options?: { companyId?: string; enabled?: boolean },
+): PluginAgentRunWatchResult {
+  const { hostContext } = usePluginBridgeContext();
+  const effectiveCompanyId = options?.companyId ?? hostContext.companyId ?? undefined;
+  const enabled = options?.enabled !== false && Boolean(issueId);
+
+  const issueQuery = useQuery({
+    queryKey: queryKeys.issues.detail(issueId ?? "unknown"),
+    queryFn: () => issuesApi.getCore(issueId as string),
+    enabled,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+
+  const accessLost = enabled && issueQuery.isError;
+  const issue = issueQuery.data ?? null;
+  const runId = issue?.executionRunId ?? null;
+  const running = enabled && Boolean(runId) && !accessLost;
+
+  const nativeRuns = useMemo<NativeRunTranscriptSource[]>(() => {
+    if (!runId) return [];
+    return [{ id: runId, status: "running", runtimeMode: "native" }];
+  }, [runId]);
+
+  const transcript = useNativeRunTranscripts(nativeRuns, {
+    companyId: effectiveCompanyId,
+    enabled: enabled && running,
+  });
+
+  const events = (runId ? transcript.transcriptByRun.get(runId) : undefined) ?? [];
+  const hydrated = runId ? transcript.hydratedRunIds.has(runId) : false;
+  const transcriptError = runId ? transcript.errorsByRun.get(runId) ?? null : null;
+
+  return {
+    issueFound: !accessLost,
+    running,
+    runId,
+    issueStatus: issue?.status ?? null,
+    events: events as Array<Record<string, unknown>>,
+    hydrated,
+    connected: running,
+    accessLost,
+    error:
+      transcriptError?.message ??
+      (issueQuery.error instanceof Error ? issueQuery.error.message : null),
+  };
 }
