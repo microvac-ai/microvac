@@ -1,3 +1,10 @@
+# [0.2.0-rc.14](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.13...microvac-v0.2.0-rc.14) (2026-12-05)
+
+
+### Features
+
+* **appearance:** palette de couleurs par type de décision devient un réglage de compagnie (MON-1244) ([#127](https://github.com/microvac-ai/microvac/issues/127)) ([bb97939](https://github.com/microvac-ai/microvac/commit/bb97939c0d893d11a80b96eb273a74b1253d19e6))
+
 # [0.2.0-rc.13](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.12...microvac-v0.2.0-rc.13) (2026-12-05)
 
 
