@@ -1,3 +1,21 @@
+# [0.2.0-rc.4](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.3...microvac-v0.2.0-rc.4) (2026-12-05)
+
+
+### Features
+
+* **i18n:** activity verbs, audit sections and blocked reasons in English and French (ADR 0020) ([c5e0510](https://github.com/microvac-ai/microvac/commit/c5e05105e78ac75acc4a2ede3054793cbe9d1285))
+* **i18n:** connectors, gateways, AI connections and app reviews in English and French (ADR 0020) ([f1b8dac](https://github.com/microvac-ai/microvac/commit/f1b8dac7208c27486800fb933034a8aeba440c98))
+* **i18n:** Inbox and Activity in English and French (ADR 0020) ([756aba7](https://github.com/microvac-ai/microvac/commit/756aba783ef6a3cde4d69b9d486cb10ab5bc7f6f))
+* **i18n:** projects, routines, goals and workspaces in English and French (ADR 0020) ([a89c27b](https://github.com/microvac-ai/microvac/commit/a89c27b8dae00f13ef0a1e7d30e229faec098e32))
+* **i18n:** settings, secrets, costs, access and onboarding in English and French (ADR 0020) ([aa2a2f2](https://github.com/microvac-ai/microvac/commit/aa2a2f26a6a54e31c680e95c0842035335bcfcd1))
+* **i18n:** skills, Skill Studio, sources and team catalog in English and French (ADR 0020) ([beef9b9](https://github.com/microvac-ai/microvac/commit/beef9b911354daec15b6a6d1ff59a048a7486ff9))
+* **i18n:** task chat, agent chats and chat connectors in English and French (ADR 0020) ([f531a97](https://github.com/microvac-ai/microvac/commit/f531a975154a28d363a32f72839ffecd8425343c))
+* **i18n:** tasks, task detail and task chat in English and French (ADR 0020) ([d691266](https://github.com/microvac-ai/microvac/commit/d691266aa9bdfeccdde328a5d4b8f1d6e806e2e4))
+* **i18n:** translate the upstream agents area (ADR 0020) ([9549aa5](https://github.com/microvac-ai/microvac/commit/9549aa590b2a775a1b6fffb11c08443ac2a403f1))
+* **i18n:** translate the upstream shell area (ADR 0020) ([6cfb025](https://github.com/microvac-ai/microvac/commit/6cfb025440ba56d36cb25f2df262e883220948b8))
+* **i18n:** upstream page text lives in its own English and French namespace (ADR 0020) ([8f16e40](https://github.com/microvac-ai/microvac/commit/8f16e405af25fdbb7ea78b423c257cbce7d347e7))
+* **ui:** upstream pages follow a language change (ADR 0020) ([f830c3a](https://github.com/microvac-ai/microvac/commit/f830c3aaa43de0a9ab28f8fe6e22b13a15c0e536))
+
 # [0.2.0-rc.3](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.2...microvac-v0.2.0-rc.3) (2026-12-05)
 
 
