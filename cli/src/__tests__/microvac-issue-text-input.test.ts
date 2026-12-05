@@ -8,6 +8,8 @@ import { registerIssueCommands } from "../commands/client/issue.js";
 import { readTextFile, resolveTextOption } from "../microvac/text-input.js";
 
 const ISSUE_ID = "44444444-4444-4444-8444-444444444444";
+const BLOCKER_A = "66666666-6666-4666-8666-666666666666";
+const BLOCKER_B = "77777777-7777-4777-8777-777777777777";
 const MULTILINE = "## Done\n\n- shipped `microvac issue comment`\n- quotes \"stay\" 'intact' and $VARS are literal\n";
 
 function jsonResponse(body: unknown = {}): Response {
@@ -81,6 +83,34 @@ describe("multiline issue text from files (Microvac)", () => {
       status: "done",
       comment: MULTILINE,
     });
+  });
+
+  it("replaces blockers with `issue update --blocked-by-issue-ids` and clears them with ''", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse()));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await run(["issue", "update", ISSUE_ID, "--blocked-by-issue-ids", `${BLOCKER_A}, ${BLOCKER_B}`]);
+    await run(["issue", "update", ISSUE_ID, "--blocked-by-issue-ids", ""]);
+
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ blockedByIssueIds: [BLOCKER_A, BLOCKER_B] });
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ blockedByIssueIds: [] });
+  });
+
+  it("creates an interaction from `--payload-file`", async () => {
+    const file = join(dir, "interaction.json");
+    const payload = {
+      kind: "request_confirmation",
+      idempotencyKey: "confirm:plan:v1",
+      payload: { version: 1, prompt: "Ship the plan?\nIt touches two services." },
+    };
+    await writeFile(file, JSON.stringify(payload), "utf8");
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse()));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await run(["issue", "interaction:create", ISSUE_ID, "--payload-file", file]);
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`http://localhost:3100/api/issues/${ISSUE_ID}/interactions`);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject(payload);
   });
 
   it("reads stdin when the path is '-'", async () => {

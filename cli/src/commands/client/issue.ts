@@ -78,6 +78,7 @@ interface IssueUpdateOptions extends BaseClientOptions {
   billingCode?: string;
   comment?: string;
   commentFile?: string;
+  blockedByIssueIds?: string;
   hiddenAt?: string;
 }
 
@@ -341,6 +342,7 @@ export function registerIssueCommands(program: Command): void {
       .option("--billing-code <code>", "Billing code")
       .option("--comment <text>", "Optional comment to add with update")
       .option("--comment-file <path>", "Read the update comment from a file ('-' for stdin)")
+      .option("--blocked-by-issue-ids <csv>", "Replace the blocker set with these issue IDs ('' clears it)")
       .option("--hidden-at <iso8601|null>", "Set hiddenAt timestamp or literal 'null'")
       .action(async (issueId: string, opts: IssueUpdateOptions) => {
         try {
@@ -362,6 +364,7 @@ export function registerIssueCommands(program: Command): void {
               inlineFlag: "--comment",
               fileFlag: "--comment-file",
             }),
+            blockedByIssueIds: opts.blockedByIssueIds === undefined ? undefined : parseCsv(opts.blockedByIssueIds),
             hiddenAt: parseHiddenAt(opts.hiddenAt),
           });
 
@@ -757,11 +760,19 @@ export function registerIssueCommands(program: Command): void {
       .command("interaction:create")
       .description("Create an issue thread interaction from JSON")
       .argument("<issueId>", "Issue ID")
-      .requiredOption("--payload-json <json>", "CreateIssueThreadInteraction JSON payload")
-      .action(async (issueId: string, opts: JsonPayloadOptions) => {
+      .option("--payload-json <json>", "CreateIssueThreadInteraction JSON payload")
+      .option("--payload-file <path>", "Read the JSON payload from a file ('-' for stdin)")
+      .action(async (issueId: string, opts: Partial<JsonPayloadOptions> & BaseClientOptions & { payloadFile?: string }) => {
         try {
           const ctx = resolveCommandContext(opts);
-          const payload = createIssueThreadInteractionSchema.parse(parseJson(opts.payloadJson));
+          const raw = await resolveTextOption({
+            inline: opts.payloadJson,
+            file: opts.payloadFile,
+            inlineFlag: "--payload-json",
+            fileFlag: "--payload-file",
+          });
+          if (raw === undefined) throw new Error("Pass --payload-json or --payload-file.");
+          const payload = createIssueThreadInteractionSchema.parse(parseJson(raw));
           const interaction = await ctx.api.post(apiPath`/api/issues/${issueId}/interactions`, payload);
           printOutput(interaction, { json: ctx.json });
         } catch (err) {
