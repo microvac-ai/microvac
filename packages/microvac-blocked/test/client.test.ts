@@ -6,8 +6,10 @@ import { buildClientPlugin } from "../../../scripts/microvac/build-client-plugin
 const packageDir = new URL("..", import.meta.url).pathname;
 const built = readFileSync(new URL("../lib/client.js", import.meta.url), "utf8");
 
-type Occupant = { id: string; component: unknown; useCount?: unknown; navigation?: { label: string; to: string; icon: unknown } };
-type Entry = { id: string; label: string; to: string; slot?: string; icon: unknown };
+type Label = string | (() => string);
+type Occupant = { id: string; component: unknown; useCount?: unknown; navigation?: { label: Label; to: string; icon: unknown } };
+type Entry = { id: string; label: Label; to: string; slot?: string; icon: unknown };
+const text = (label: Label | undefined) => (typeof label === "function" ? label() : label);
 interface ClientFace {
   name: string;
   inject: string[];
@@ -29,7 +31,11 @@ function load(modules: Record<string, unknown>) {
   return { face, ids: rows.map((row) => row.id), required };
 }
 
-const ui = { requireVersion: () => {}, icons: { OctagonAlert: () => null } };
+const ui = {
+  requireVersion: () => {},
+  icons: { OctagonAlert: () => null },
+  i18n: { register: (_namespace: string, messages: { en: { nav: { blocked: string } } }) => (key: string) => (key === "nav.blocked" ? messages.en.nav.blocked : key) },
+};
 const modules = { "@microvac/ui": ui, react: {}, "react/jsx-runtime": { jsx: () => null, jsxs: () => null, Fragment: {} } };
 
 describe("blocked client face", () => {
@@ -43,7 +49,7 @@ describe("blocked client face", () => {
     const { face, ids, required } = load({ ...modules, "@microvac/ui": { ...ui, requireVersion: (wanted: string) => void (range = wanted) } });
     expect(ids).toEqual(["@microvac/plugin-blocked"]);
     expect([...required].every((id) => id in modules)).toBe(true);
-    expect(range).toBe("^1.2.0");
+    expect(range).toBe("^1.5.0");
     expect([...face.inject]).toEqual(["pages", "bottomBar"]);
   });
 
@@ -60,7 +66,7 @@ describe("blocked client face", () => {
     expect(provided.map(([slot, occupant]) => [slot, occupant.id])).toEqual([["blocked", "@microvac/plugin-blocked"]]);
     expect(typeof provided[0]![1].useCount).toBe("function");
     const { label, to, icon } = provided[0]![1].navigation ?? {};
-    expect({ label, to, icon }).toEqual({ label: "Blocked", to: "/blocked", icon: ui.icons.OctagonAlert });
-    expect(entries.map(({ id, label, to, slot }) => ({ id, label, to, slot }))).toEqual([{ id: "blocked", label: "Blocked", to: "/blocked", slot: "blocked" }]);
+    expect({ label: text(label), to, icon }).toEqual({ label: "Blocked", to: "/blocked", icon: ui.icons.OctagonAlert });
+    expect(entries.map(({ id, label, to, slot }) => ({ id, label: text(label), to, slot }))).toEqual([{ id: "blocked", label: "Blocked", to: "/blocked", slot: "blocked" }]);
   });
 });

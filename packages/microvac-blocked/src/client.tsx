@@ -7,6 +7,7 @@
  * Microvac UI range (`microvac.ui` in `package.json`).
  */
 import { icons } from "@microvac/ui";
+import { t } from "./i18n.js";
 import { createBlockedPage, type ReportTarget } from "./page.js";
 import { useBlockedCount } from "./useBlockedTasks.js";
 
@@ -21,12 +22,12 @@ interface BlockedContext {
         id: string;
         component: unknown;
         useCount?: (context: { companyId: string | null }) => number | undefined;
-        navigation?: { label: string; icon: unknown; to: string };
+        navigation?: { label: string | (() => string); icon: unknown; to: string };
       },
     ): () => void;
   };
   bottomBar: {
-    provide(entry: { id: string; label: string; icon: unknown; to: string; slot?: string }): () => void;
+    provide(entry: { id: string; label: string | (() => string); icon: unknown; to: string; slot?: string }): () => void;
   };
 }
 
@@ -35,7 +36,7 @@ export function apply(ctx: BlockedContext, config: { reportToAgentId?: ReportTar
     id: name,
     component: createBlockedPage(config.reportToAgentId),
     useCount: useBlockedCount,
-    navigation: { label: "Blocked", icon: icons.OctagonAlert, to: "/blocked" },
+    navigation: { label: () => t("nav.blocked"), icon: icons.OctagonAlert, to: "/blocked" },
   });
-  ctx.bottomBar.provide({ id: "blocked", label: "Blocked", icon: icons.OctagonAlert, to: "/blocked", slot: "blocked" });
+  ctx.bottomBar.provide({ id: "blocked", label: () => t("nav.blocked"), icon: icons.OctagonAlert, to: "/blocked", slot: "blocked" });
 }
