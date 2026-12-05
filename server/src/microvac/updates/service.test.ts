@@ -145,6 +145,15 @@ describe("Microvac core updates", () => {
     expect(updates.nextWakeAt()).toBe(new Date("2026-12-03T10:20:00").getTime());
   });
 
+  it("offers the newest downloadable version while a newer one waits for its server package, and checks again sooner", async () => {
+    const registry = fakeRegistry({ beta: { version: "0.1.0-rc.21", installable: true, pendingVersion: "0.1.0-rc.22" } });
+    const { updates } = makeUpdates({ registry });
+    updates.start();
+    const status = await updates.check();
+    expect(status).toMatchObject({ latestVersion: "0.1.0-rc.21", updateAvailable: true });
+    expect(updates.nextWakeAt()).toBe(new Date("2026-12-03T10:20:00").getTime());
+  });
+
   it("never offers an older version", async () => {
     const { updates } = makeUpdates({ registry: fakeRegistry({ beta: { version: "0.1.0-rc.19", installable: true } }) });
     expect((await updates.check()).updateAvailable).toBe(false);
