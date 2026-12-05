@@ -22,7 +22,7 @@ export const REFUSAL_SECTION = [
   "## Task routing: refuse if this task is not yours",
   "",
   "Task routing assigned this task to you; nobody chose you by hand. First decide whether it is yours, from your role and the task's project.",
-  "If it is not: unassign yourself (`PATCH /api/issues/{issueId}` with `assigneeAgentId: null`) with a one-line comment saying why, then stop.",
+  "If it is not: unassign yourself (`PATCH /api/issues/{issueId}` with `assigneeAgentId: null`, `status: \"todo\"` and a one-line `comment` saying why), then stop.",
   "Do not start anything before or after refusing: no worktree, no checkout, no card, no question, no new task. Task routing then routes it to someone else.",
   "If it is yours, carry on normally.",
 ].join("\n");
