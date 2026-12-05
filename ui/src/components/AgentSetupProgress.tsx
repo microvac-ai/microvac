@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AGENT_SETUP_PROGRESS_LIMITS } from "@paperclipai/shared";
@@ -152,7 +153,7 @@ export function useAgentSetupProgress({
     expired,
     error: handoffQuery.error
       ? describeError(handoffQuery.error).body
-      : accountFailed ? "Paperclip couldn’t confirm who is signed in." : null,
+      : accountFailed ? T("components.AgentSetupProgress.productCouldnTConfirm", { product: "Paperclip" }) : null,
     /** A refresh of the checklist failed; the last one stays on screen. */
     refreshError: query.error && progress ? describeError(query.error).body : null,
     retryRefresh: () => { void query.refetch(); },
@@ -169,7 +170,7 @@ export function agentSetupProgressInstructions(handoff: AgentSetupProgressHandof
   const checklist = JSON.stringify({ items: steps.map((step) => ({ key: step.key, title: step.title })) });
   const firstKey = steps[0]?.key ?? "step-1";
   return [
-    "Report your progress to Paperclip as you work, so I can follow along on the setup page. These requests only update this setup's checklist, and they stop working after a few hours. If one fails, keep going with the setup.",
+    T("components.AgentSetupProgress.reportYourProgressTo", { product: "Paperclip" }),
     "",
     "1. Before you start, set your checklist (one item per step; keys use lowercase letters, numbers, - and _). Change the steps if your plan differs:",
     `   curl -sS -X PUT ${handoff.urls.checklist} ${auth} -d '${checklist}'`,
@@ -189,7 +190,7 @@ const ITEM_GLYPH: Record<AgentSetupProgressItemStatus, string> = {
 };
 const ITEM_LABEL: Record<AgentSetupProgressItemStatus, string | null> = {
   pending: null,
-  in_progress: "In progress",
+  get in_progress() { return T("components.AgentSetupProgress.inProgress"); },
   done: "Done",
   failed: "Failed",
 };
@@ -223,10 +224,10 @@ export function AgentSetupProgressPanel({
   const items = progress?.items ?? [];
   const status = progress?.status ?? "waiting";
   const heading = status === "done"
-    ? `Your agent set up ${subject}`
+    ? T("components.AgentSetupProgress.yourAgentSetUp", { subject })
     : status === "failed"
-      ? `Your agent couldn’t finish setting up ${subject}`
-      : `Your agent is setting up ${subject}`;
+      ? T("components.AgentSetupProgress.yourAgentCouldnT", { subject })
+      : T("components.AgentSetupProgress.yourAgentIsSetting", { subject });
 
   return (
     <section
@@ -237,14 +238,14 @@ export function AgentSetupProgressPanel({
     >
       <div className="space-y-1">
         <h3 id={headingId} className="text-sm font-medium text-foreground">
-          {expired ? "This setup prompt expired" : heading}
+          {expired ? T("components.AgentSetupProgress.thisSetupPromptExpired") : heading}
         </h3>
         <p className={cn("text-sm text-muted-foreground", ANALYTICS_MASK_CLASS)}>
           {expired
-            ? "Its progress link stopped working before your agent finished. Start again for a new prompt, then give it to your agent."
+            ? T("components.AgentSetupProgress.itsProgressLinkStopped")
             : status === "waiting"
-            ? "Paste the prompt into your agent. Its steps appear here as it works."
-            : progress?.summary ?? (status === "done" ? "Every step is done." : "Keep your agent running; its steps update here.")}
+            ? T("components.AgentSetupProgress.pasteThePromptInto")
+            : progress?.summary ?? (status === "done" ? T("components.AgentSetupProgress.everyStepIsDone") : T("components.AgentSetupProgress.keepYourAgentRunning"))}
         </p>
       </div>
 
@@ -260,27 +261,27 @@ export function AgentSetupProgressPanel({
               </div>
               {ITEM_LABEL[item.status] ? (
                 <span className="shrink-0 text-xs text-muted-foreground">{ITEM_LABEL[item.status]}</span>
-              ) : <span className="sr-only">Not started</span>}
+              ) : <span className="sr-only">{T("components.AgentSetupProgress.notStarted")}</span>}
             </li>
           ))}
         </ol>
       ) : null}
 
       {progress && status !== "waiting" ? (
-        <p className="text-xs text-muted-foreground">Last update {timeAgo(progress.updatedAt)}</p>
+        <p className="text-xs text-muted-foreground">{T("components.AgentSetupProgress.lastUpdate")} {timeAgo(progress.updatedAt)}</p>
       ) : null}
       {refreshError ? (
         <p className="flex flex-wrap items-center gap-2 text-xs text-destructive" role="alert">
-          Couldn’t refresh your agent’s progress: {refreshError}
-          {onRetryRefresh ? <Button type="button" variant="outline" size="sm" onClick={onRetryRefresh}>Retry</Button> : null}
+          {T("components.AgentSetupProgress.couldnTRefreshYour")} {refreshError}
+          {onRetryRefresh ? <Button type="button" variant="outline" size="sm" onClick={onRetryRefresh}>{T("components.AgentSetupProgress.retry")}</Button> : null}
         </p>
       ) : null}
       {(expired || status === "failed") && onRenew ? (
         <div className="space-y-1">
           {status === "failed" && !expired ? (
-            <p className="text-xs text-muted-foreground">Fix what stopped it, then start again for a new prompt.</p>
+            <p className="text-xs text-muted-foreground">{T("components.AgentSetupProgress.fixWhatStoppedIt")}</p>
           ) : null}
-          <Button type="button" variant="outline" size="sm" onClick={onRenew}>Start again</Button>
+          <Button type="button" variant="outline" size="sm" onClick={onRenew}>{T("components.AgentSetupProgress.startAgain")}</Button>
         </div>
       ) : null}
     </section>

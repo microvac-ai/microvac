@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ReactNode } from "react";
 import type {
   ToolRiskLevel,
@@ -91,12 +92,12 @@ function decisionToStatusKey(decision: string): { key: string; label: string } {
       return { key: "block", label: "block" };
     case "require_approval":
     case "requires_approval":
-      return { key: "require-approval", label: "require approval" };
+      return { key: "require-approval", label: T("pages.tools.shared.requireApproval") };
     case "redact":
     case "redacted":
       return { key: "redacted", label: "redacted" };
     case "rate_limited":
-      return { key: "rate-limit", label: "rate limited" };
+      return { key: "rate-limit", label: T("pages.tools.shared.rateLimited") };
     case "defer":
     case "deferred":
       return { key: "deferred", label: "deferred" };
@@ -181,7 +182,7 @@ export function ErrorState({
   onRetry?: () => void;
   action?: string;
 }) {
-  return <QueryErrorState error={error} action={action ?? "load Tools & Access"} onRetry={onRetry} size="panel" />;
+  return <QueryErrorState error={error} action={action ?? T("pages.tools.shared.loadToolsAccess")} onRetry={onRetry} size="panel" />;
 }
 
 /**
@@ -208,7 +209,7 @@ export function PendingBackendNotice({
         <p className="max-w-2xl text-sm text-muted-foreground">{body}</p>
         {issue ? (
           <a href={issue.href} className="text-sm font-medium text-primary hover:underline">
-            Tracked in {issue.identifier} →
+            {T("pages.tools.shared.trackedIn")} {issue.identifier} →
           </a>
         ) : null}
       </CardContent>

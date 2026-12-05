@@ -139,7 +139,7 @@ const MASKED_SURFACES: Array<{ file: string; content: string }> = [
   { file: "components/ai-connections/AiConnectionAccountControls.tsx", content: "` · ${account.accountLabel}`" },
   { file: "components/ai-connections/AiConnectionIdentity.tsx", content: "` · ${connection.accountLabel}`" },
   { file: "components/ai-connections/AiConnectionPoolRunDetails.tsx", content: "taskPinnedPoolAccount\")} {account?.accountName" },
-  { file: "components/AdapterLoginChrome.tsx", content: "{login?.accountLabel ?? provider} is signed in." },
+  { file: "components/AdapterLoginChrome.tsx", content: "{login?.accountLabel ?? provider} {T(\"components.AdapterLoginChrome.isSignedInClick\")}" },
   { file: "components/chat/ExternallyConnectedTaskBanner.tsx", content: "{binding.externalLabel} ·" },
   { file: "pages/apps/chat/ChatEndpointDetail.tsx", content: '{T("pages.apps.chat.ChatEndpointDetail.confirm")} {confirmationFor' },
   { file: "components/ai-connections/AiConnectionSelect.tsx", content: "{label ?? aiConnectionDisplayLabel(connection)}" },

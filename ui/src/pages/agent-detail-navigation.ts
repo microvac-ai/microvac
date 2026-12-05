@@ -1,4 +1,5 @@
 import { auditSectionHref, type AuditSection } from "./audit/audit-navigation";
+import { t as T } from "@/i18n";
 
 export type AgentAuditView = Extract<AuditSection, "activity" | "runs" | "costs" | "budgets">;
 
@@ -24,33 +25,33 @@ export const AGENT_DETAIL_NAVIGATION: ReadonlyArray<{
   items: ReadonlyArray<{ value: AgentLocalDetailView; label: string }>;
 }> = [
   {
-    label: "Agent",
+    get label() { return T("pages.agentDetailNavigation.agent"); },
     items: [
-      { value: "overview", label: "Overview" },
-      { value: "instructions", label: "Identity" },
-      { value: "runtime", label: "Harness / Runtime" },
-      { value: "secrets", label: "Secrets & variables" },
-      { value: "permissions", label: "Permissions / Trust" },
-      { value: "advanced", label: "Advanced" },
+      { value: "overview", get label() { return T("pages.agentDetailNavigation.overview"); } },
+      { value: "instructions", get label() { return T("pages.agentDetailNavigation.identity"); } },
+      { value: "runtime", get label() { return T("pages.agentDetailNavigation.harnessRuntime"); } },
+      { value: "secrets", get label() { return T("pages.agentDetailNavigation.secretsVariables"); } },
+      { value: "permissions", get label() { return T("pages.agentDetailNavigation.permissionsTrust"); } },
+      { value: "advanced", get label() { return T("pages.agentDetailNavigation.advanced"); } },
     ],
   },
   {
-    label: "Audit",
+    get label() { return T("pages.agentDetailNavigation.audit"); },
     items: [
-      { value: "activity", label: "Activity" },
-      { value: "runs", label: "Runs" },
-      { value: "costs", label: "Costs" },
-      { value: "budgets", label: "Budgets" },
+      { value: "activity", get label() { return T("pages.agentDetailNavigation.activity"); } },
+      { value: "runs", get label() { return T("pages.agentDetailNavigation.runs"); } },
+      { value: "costs", get label() { return T("pages.agentDetailNavigation.costs"); } },
+      { value: "budgets", get label() { return T("pages.agentDetailNavigation.budgets"); } },
     ],
   },
 ] as const;
 
 const HIDDEN_VIEW_LABELS: Partial<Record<AgentLocalDetailView, string>> = {
-  skills: "Skills",
-  tools: "Tools",
-  channels: "Channels",
-  "api-keys": "API Keys",
-  revisions: "Agent history",
+  get skills() { return T("pages.agentDetailNavigation.skills"); },
+  get tools() { return T("pages.agentDetailNavigation.tools"); },
+  get channels() { return T("pages.agentDetailNavigation.channels"); },
+  get "api-keys"() { return T("pages.agentDetailNavigation.apiKeys"); },
+  get revisions() { return T("pages.agentDetailNavigation.agentHistory"); },
 };
 
 export const AGENT_AUDIT_VIEWS: ReadonlySet<AgentLocalDetailView> = new Set(["activity", "runs", "costs", "budgets"]);

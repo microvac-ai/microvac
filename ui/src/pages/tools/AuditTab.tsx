@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, ScrollText } from "lucide-react";
@@ -34,29 +35,29 @@ const ALL = "__all";
 
 /** Outcome chip vocabulary (spec §4C / §5): Allowed · Blocked · Asked first · Failed · Waiting. */
 const OUTCOME_META: Record<ToolAuditOutcome, { label: string; status: string }> = {
-  allowed: { label: "Allowed", status: "allowed" },
-  blocked: { label: "Blocked", status: "denied" },
-  asked_first: { label: "Asked first", status: "require-approval" },
-  waiting: { label: "Waiting", status: "deferred" },
-  failed: { label: "Failed", status: "failed" },
-  unknown: { label: "Recorded", status: "unchecked" },
+  allowed: { get label() { return T("pages.tools.AuditTab.allowed"); }, status: "allowed" },
+  blocked: { get label() { return T("pages.tools.AuditTab.blocked"); }, status: "denied" },
+  asked_first: { get label() { return T("pages.tools.AuditTab.askedFirst"); }, status: "require-approval" },
+  waiting: { get label() { return T("pages.tools.AuditTab.waiting"); }, status: "deferred" },
+  failed: { get label() { return T("pages.tools.AuditTab.failed"); }, status: "failed" },
+  unknown: { get label() { return T("pages.tools.AuditTab.recorded"); }, status: "unchecked" },
 };
 
 const OUTCOME_FILTERS: { value: string; label: string }[] = [
-  { value: ALL, label: "All outcomes" },
-  { value: "allowed", label: "Allowed" },
-  { value: "blocked", label: "Blocked" },
-  { value: "asked_first", label: "Asked first" },
-  { value: "waiting", label: "Waiting" },
-  { value: "failed", label: "Failed" },
+  { value: ALL, get label() { return T("pages.tools.AuditTab.allOutcomes"); } },
+  { value: "allowed", get label() { return T("pages.tools.AuditTab.allowed"); } },
+  { value: "blocked", get label() { return T("pages.tools.AuditTab.blocked"); } },
+  { value: "asked_first", get label() { return T("pages.tools.AuditTab.askedFirst"); } },
+  { value: "waiting", get label() { return T("pages.tools.AuditTab.waiting"); } },
+  { value: "failed", get label() { return T("pages.tools.AuditTab.failed"); } },
 ];
 
 const WINDOW_FILTERS: { value: ToolAuditWindow; label: string }[] = [
-  { value: "all", label: "All time" },
-  { value: "1h", label: "Last 1 hour" },
-  { value: "24h", label: "Last 24 hours" },
-  { value: "7d", label: "Last 7 days" },
-  { value: "30d", label: "Last 30 days" },
+  { value: "all", get label() { return T("pages.tools.AuditTab.allTime"); } },
+  { value: "1h", get label() { return T("pages.tools.AuditTab.last1Hour"); } },
+  { value: "24h", get label() { return T("pages.tools.AuditTab.last24Hours"); } },
+  { value: "7d", get label() { return T("pages.tools.AuditTab.last7Days"); } },
+  { value: "30d", get label() { return T("pages.tools.AuditTab.last30Days"); } },
 ];
 
 function detailString(details: Record<string, unknown> | null, key: string): string | undefined {
@@ -125,26 +126,26 @@ function lifecycleSummary(event: ToolGatewayActivityEvent): string | null {
 
 /** Plain-words "why" for the row expander, keyed off the reason code. */
 function plainReason(event: ToolGatewayActivityEvent): string {
-  if (event.lifecycleType) return "This connection change was recorded in the app's activity history.";
+  if (event.lifecycleType) return T("pages.tools.AuditTab.thisConnectionChangeWas");
   const code = detailString(event.details, "reasonCode");
   if (code === "permitted_connections_not_installed") {
-    return "Permitted connections were not installed, so their tools were not added to this run.";
+    return T("pages.tools.AuditTab.permittedConnectionsWereNot");
   }
   switch (event.normalizedOutcome) {
     case "allowed":
-      return "Allowed by your rules.";
+      return T("pages.tools.AuditTab.allowedByYourRules");
     case "blocked":
-      if (code === "rate_limited") return "Blocked because it ran too many times in a short window.";
-      if (code?.includes("secret")) return "Blocked to keep a sensitive value from leaving.";
-      return "Blocked by a rule.";
+      if (code === "rate_limited") return T("pages.tools.AuditTab.blockedBecauseItRan");
+      if (code?.includes("secret")) return T("pages.tools.AuditTab.blockedToKeepA");
+      return T("pages.tools.AuditTab.blockedByARule");
     case "asked_first":
-      return "Held for someone to approve before it could run.";
+      return T("pages.tools.AuditTab.heldForSomeoneTo");
     case "waiting":
-      return "Waiting — the app it needs wasn't ready yet.";
+      return T("pages.tools.AuditTab.waitingTheAppIt");
     case "failed":
-      return "The app was allowed to run it, but returned an error.";
+      return T("pages.tools.AuditTab.theAppWasAllowed");
     default:
-      return "Recorded by Paperclip.";
+      return T("pages.tools.AuditTab.recordedByProduct", { product: "Paperclip" });
   }
 }
 
@@ -173,7 +174,7 @@ function ActivityRow({
   const [open, setOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
-  const who = event.agentDisplayName ?? "An agent";
+  const who = event.agentDisplayName ?? T("pages.tools.AuditTab.anAgent");
   const action = event.toolDisplayName ?? "an action";
   const app = event.appDisplayName ?? event.connectionDisplayName ?? event.applicationDisplayName ?? null;
   const lifecycle = lifecycleSummary(event);
@@ -223,9 +224,9 @@ function ActivityRow({
             <span className="block text-foreground">{lifecycle}</span>
           ) : isRuntimeMcpDeliveryDiagnostic ? (
             <span className="block text-foreground">
-              <span className="font-medium">{who}</span>'s run received 0 MCP servers —{" "}
+              <span className="font-medium">{who}</span>{T("pages.tools.AuditTab.sRunReceived0")}{" "}
               <span className="font-medium">{permittedNotInstalledCount ?? permittedNotInstalledConnections.length}</span>{" "}
-              permitted {(permittedNotInstalledCount ?? permittedNotInstalledConnections.length) === 1 ? "connection" : "connections"} not installed
+              permitted {(permittedNotInstalledCount ?? permittedNotInstalledConnections.length) === 1 ? "connection" : "connections"} {T("pages.tools.AuditTab.notInstalled")}
             </span>
           ) : (
             <span className="block text-foreground">
@@ -262,12 +263,12 @@ function ActivityRow({
           <div className="flex flex-wrap gap-3 text-xs">
             {issueId ? (
               <Link to={`/issues/${issueId}`} className="text-primary hover:underline">
-                View task
+                {T("pages.tools.AuditTab.viewTask")}
               </Link>
             ) : null}
             {runId && agentId ? (
               <Link to={`/agents/${agentId}/runs/${runId}`} className="text-primary hover:underline">
-                View run
+                {T("pages.tools.AuditTab.viewRun")}
               </Link>
             ) : null}
           </div>
@@ -279,32 +280,32 @@ function ActivityRow({
               className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
             >
               {detailsOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-              Details
+              {T("pages.tools.AuditTab.details")}
             </button>
             {detailsOpen ? (
               <div className="mt-2 space-y-1.5 text-xs">
-                {rawTool ? <DetailFact label="Action name" value={rawTool} mono /> : null}
-                <DetailFact label="Reason code" value={reasonCode} mono />
-                <DetailFact label="Actor type" value={event.actorType ?? "—"} />
-                {runId ? <DetailFact label="Run ID" value={runId} mono /> : null}
-                {transport ? <DetailFact label="Type" value={auditTransportLabel(transport)} /> : null}
-                {requestMethod && endpoint ? <DetailFact label="HTTP request" value={`${requestMethod} ${endpoint}`} mono /> : null}
-                {mcpMethod ? <DetailFact label="MCP method" value={mcpMethod} mono /> : null}
-                {requestId ? <DetailFact label="Request ID" value={requestId} mono /> : null}
-                {request ? <DetailFact label="Dispatched" value={request.dispatched === true ? "Yes" : "No"} /> : null}
-                {httpStatus !== undefined ? <DetailFact label="HTTP status" value={String(httpStatus)} mono /> : null}
-                {contentType ? <DetailFact label="Content type" value={contentType} mono /> : null}
-                {responseBytes !== undefined ? <DetailFact label="Response size" value={`${responseBytes} bytes`} /> : null}
-                {upstreamRequestId ? <DetailFact label="Upstream ID" value={upstreamRequestId} mono /> : null}
+                {rawTool ? <DetailFact label={T("pages.tools.AuditTab.actionName")} value={rawTool} mono /> : null}
+                <DetailFact label={T("pages.tools.AuditTab.reasonCode")} value={reasonCode} mono />
+                <DetailFact label={T("pages.tools.AuditTab.actorType")} value={event.actorType ?? "—"} />
+                {runId ? <DetailFact label={T("pages.tools.AuditTab.runId")} value={runId} mono /> : null}
+                {transport ? <DetailFact label={T("pages.tools.AuditTab.type")} value={auditTransportLabel(transport)} /> : null}
+                {requestMethod && endpoint ? <DetailFact label={T("pages.tools.AuditTab.httpRequest")} value={`${requestMethod} ${endpoint}`} mono /> : null}
+                {mcpMethod ? <DetailFact label={T("pages.tools.AuditTab.mcpMethod")} value={mcpMethod} mono /> : null}
+                {requestId ? <DetailFact label={T("pages.tools.AuditTab.requestId")} value={requestId} mono /> : null}
+                {request ? <DetailFact label={T("pages.tools.AuditTab.dispatched")} value={request.dispatched === true ? "Yes" : "No"} /> : null}
+                {httpStatus !== undefined ? <DetailFact label={T("pages.tools.AuditTab.httpStatus")} value={String(httpStatus)} mono /> : null}
+                {contentType ? <DetailFact label={T("pages.tools.AuditTab.contentType")} value={contentType} mono /> : null}
+                {responseBytes !== undefined ? <DetailFact label={T("pages.tools.AuditTab.responseSize")} value={`${responseBytes} bytes`} /> : null}
+                {upstreamRequestId ? <DetailFact label={T("pages.tools.AuditTab.upstreamId")} value={upstreamRequestId} mono /> : null}
                 {isRuntimeMcpDeliveryDiagnostic ? (
                   <>
-                    <DetailFact label="Delivered MCP servers" value="0" mono />
+                    <DetailFact label={T("pages.tools.AuditTab.deliveredMcpServers")} value="0" mono />
                     {permittedNotInstalledConnections.map((connection) => {
                       const connectionId = detailString(connection, "id");
-                      const connectionName = detailString(connection, "name") ?? "Unnamed connection";
+                      const connectionName = detailString(connection, "name") ?? T("pages.tools.AuditTab.unnamedConnection");
                       return connectionId ? (
                         <div key={connectionId} className="flex gap-2">
-                          <span className="shrink-0 text-muted-foreground">Not installed</span>
+                          <span className="shrink-0 text-muted-foreground">{T("pages.tools.AuditTab.notInstalled2")}</span>
                           <Link to={`/apps/${connectionId}/permissions`} className={cn("font-medium text-primary hover:underline", ANALYTICS_MASK_CLASS)}>
                             {connectionName}
                           </Link>
@@ -315,7 +316,7 @@ function ActivityRow({
                 ) : null}
                 {argumentsText ? (
                   <div className="space-y-1">
-                    <span className="text-muted-foreground">Parameters (redacted)</span>
+                    <span className="text-muted-foreground">{T("pages.tools.AuditTab.parametersRedacted")}</span>
                     <pre className={cn("whitespace-pre-wrap break-words rounded-md border border-border bg-background p-3 font-mono text-xs text-foreground", ANALYTICS_MASK_CLASS)}>
                       {argumentsText}
                     </pre>
@@ -405,17 +406,17 @@ export function AuditTab({ companyId }: { companyId: string }) {
   return (
     <div className="space-y-4">
       <ToolsPageHeader
-        title="Activity"
-        description="What your agents actually did with your apps, newest first. Each line is one decision — allowed, blocked, asked first, waiting, or failed."
+        title={T("pages.tools.AuditTab.activity")}
+        description={T("pages.tools.AuditTab.whatYourAgentsActually")}
       />
 
-      <div data-canonical-toolbar="tool-audit" role="toolbar" aria-label="Tool audit filters" className="flex flex-wrap items-center gap-2">
+      <div data-canonical-toolbar="tool-audit" role="toolbar" aria-label={T("pages.tools.AuditTab.toolAuditFilters")} className="flex flex-wrap items-center gap-2">
         <Select value={app} onValueChange={setApp}>
           <SelectTrigger className="w-40">
-            <SelectValue placeholder="App" />
+            <SelectValue placeholder={T("pages.tools.AuditTab.app")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL}>All apps</SelectItem>
+            <SelectItem value={ALL}>{T("pages.tools.AuditTab.allApps")}</SelectItem>
             {(apps.data?.applications ?? []).map((a) => (
               <SelectItem key={a.id} value={a.id}>
                 {a.name}
@@ -454,14 +455,14 @@ export function AuditTab({ companyId }: { companyId: string }) {
           </SelectContent>
         </Select>
         <Input
-          placeholder="Search activity…"
+          placeholder={T("pages.tools.AuditTab.searchActivity")}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           className="max-w-xs"
         />
         {hasActiveFilters ? (
           <Button variant="ghost" size="sm" onClick={clearFilters}>
-            Clear filters
+            {T("pages.tools.AuditTab.clearFilters")}
           </Button>
         ) : null}
       </div>
@@ -471,7 +472,7 @@ export function AuditTab({ companyId }: { companyId: string }) {
       ) : activityView.kind === "error" ? (
         <QueryErrorState
           error={activity.error}
-          action="load activity"
+          action={T("pages.tools.AuditTab.loadActivity")}
           onRetry={activityView.retry}
           retrying={activityView.isFetching}
         />
@@ -481,13 +482,13 @@ export function AuditTab({ companyId }: { companyId: string }) {
             <CardContent className="flex flex-col items-center gap-3 py-14 text-center">
               <ScrollText className="h-10 w-10 text-muted-foreground/40" />
               <div>
-                <p className="text-sm font-medium text-foreground">No activity matches these filters</p>
+                <p className="text-sm font-medium text-foreground">{T("pages.tools.AuditTab.noActivityMatchesThese")}</p>
                 <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                  Try a wider time window or different filters.
+                  {T("pages.tools.AuditTab.tryAWiderTime")}
                 </p>
               </div>
               <Button variant="outline" size="sm" onClick={clearFilters}>
-                Clear filters
+                {T("pages.tools.AuditTab.clearFilters")}
               </Button>
             </CardContent>
           </Card>
@@ -496,9 +497,9 @@ export function AuditTab({ companyId }: { companyId: string }) {
             <CardContent className="flex flex-col items-center gap-3 py-14 text-center">
               <ScrollText className="h-10 w-10 text-muted-foreground/40" />
               <div>
-                <p className="text-sm font-medium text-foreground">Nothing here yet</p>
+                <p className="text-sm font-medium text-foreground">{T("pages.tools.AuditTab.nothingHereYet")}</p>
                 <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                  As soon as your agents start using connected apps, what they do shows up here.
+                  {T("pages.tools.AuditTab.asSoonAsYour")}
                 </p>
               </div>
             </CardContent>
@@ -524,7 +525,7 @@ export function AuditTab({ companyId }: { companyId: string }) {
             onClick={() => activity.fetchNextPage()}
             disabled={activity.isFetchingNextPage}
           >
-            {activity.isFetchingNextPage ? "Loading…" : "Load more"}
+            {activity.isFetchingNextPage ? T("pages.tools.AuditTab.loading") : T("pages.tools.AuditTab.loadMore")}
           </Button>
         </div>
       ) : null}

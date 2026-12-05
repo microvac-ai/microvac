@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { ACCOUNT_BOUND_MODEL_DISCOVERY_QUERY_OPTIONS, antigravityModelGroup } from "@/lib/native-model-catalog";
 import { PAPERCLIP_RUNNER_ACPX_PROFILES } from "@paperclipai/adapter-utils";
 import { ExternalAgentInviteDialog } from "./ExternalAgentInviteDialog";
@@ -97,7 +98,7 @@ export function NewAgentSetup() {
   if (!selectedCompanyId)
     return (
       <p className="text-sm text-muted-foreground">
-        Select an organization to create an agent.
+        {T("components.newAgent.NewAgentSetup.selectAnOrganizationTo")}
       </p>
     );
   if ((!cloud || harnessPolicy.isCloudRunnerProviderAllowed("muse")) && (params.get("adapterType") === "muse" || params.get("runnerProvider") === "muse")) return <ExternalAgentInviteDialog companyId={selectedCompanyId} initialPreset="muse" initialMuseName={params.get("name") ?? ""} onClose={() => navigate("/agents/all")} onBack={() => navigate("/agents/all")} />;
@@ -548,21 +549,21 @@ function Setup({
     return config;
   }
   function preparedConfig(nextConnection = connection, setupRunner?: AgentRunner) {
-    if (nativeCursorCloud && !model.trim()) throw new Error("Enter the exact Cursor Cloud model ID.");
-    if (isKimi && !model.trim()) throw new Error("Enter the exact Kimi model ID.");
-    if (isKimi && !apiKey.trim() && !selectedBinding) throw new Error("Enter KIMI_API_KEY or select an organization secret.");
+    if (nativeCursorCloud && !model.trim()) throw new Error(T("components.newAgent.NewAgentSetup.enterTheExactCursor"));
+    if (isKimi && !model.trim()) throw new Error(T("components.newAgent.NewAgentSetup.enterTheExactKimi"));
+    if (isKimi && !apiKey.trim() && !selectedBinding) throw new Error(T("components.newAgent.NewAgentSetup.enterKimiApiKey"));
     if (brandType === "antigravity_runtime" && (!model.trim() || model !== model.trim() || /\s/.test(model) || ["auto", "default"].includes(model.toLowerCase())))
-      throw new Error("Choose or enter an exact Google Antigravity model ID.");
+      throw new Error(T("components.newAgent.NewAgentSetup.chooseOrEnterAn"));
     if (brandType === "copilot_runtime" && !models.data?.some(candidate => candidate.id === model))
-      throw new Error("Refresh Copilot models and select an available model before creating this agent.");
-    if (isDot && !allowUnmeteredProvider) throw new Error("Acknowledge external provider billing before creating your Dot agent.");
+      throw new Error(T("components.newAgent.NewAgentSetup.refreshCopilotModelsAnd"));
+    if (isDot && !allowUnmeteredProvider) throw new Error(T("components.newAgent.NewAgentSetup.acknowledgeExternalProviderBilling"));
     if (multiProvider && (!model.trim() || !model.includes("/")))
-      throw new Error("Choose or enter a model in provider/model format.");
+      throw new Error(T("components.newAgent.NewAgentSetup.chooseOrEnterA"));
     if (
       adapterType === "cursor_cloud" &&
       !/^https:\/\/github\.com\/[^/]+\/[^/]+/.test(repository.trim())
     )
-      throw new Error("Enter a GitHub repository URL.");
+      throw new Error(T("components.newAgent.NewAgentSetup.enterAGithubRepository"));
     if (
       ["cursor_cloud", "hermes_gateway"].includes(adapterType) &&
       !apiKey.trim() &&
@@ -570,19 +571,19 @@ function Setup({
     )
       throw new Error(
         adapterType === "cursor_cloud"
-          ? "Enter a Cursor API key."
-          : `Enter ${envKey} or select an organization secret.`,
+          ? T("components.newAgent.NewAgentSetup.enterACursorApi")
+          : T("components.newAgent.NewAgentSetup.enterEnvkeyOrSelect", { envKey }),
       );
     if (adapterType === "hermes_gateway") {
       try {
         const url = new URL(gatewayUrl.trim());
         if (!["https:", "http:"].includes(url.protocol)) throw new Error();
       } catch {
-        throw new Error("Enter the Hermes API base URL.");
+        throw new Error(T("components.newAgent.NewAgentSetup.enterTheHermesApi"));
       }
     }
     if (usingKimiApi && !kimiModel.trim())
-      throw new Error("Enter the Kimi API model name.");
+      throw new Error(T("components.newAgent.NewAgentSetup.enterTheKimiApi"));
     return buildConfig(nextConnection, selectedBinding, setupRunner);
   }
   function pendingCredentials(nextConnection = connection) {
@@ -620,7 +621,7 @@ function Setup({
       setCreated(agent);
       cache.setQueryData(queryKeys.agents.detail(agent.id), agent);
       void cache.invalidateQueries({ queryKey: queryKeys.agents.list(companyId) });
-    }).catch(cause => setError(cause instanceof Error ? cause.message : "Could not create the agent."))
+    }).catch(cause => setError(cause instanceof Error ? cause.message : T("components.newAgent.NewAgentSetup.couldNotCreateThe")))
       .finally(() => { creating.current = false; });
   }, [name, adapterType, companyId, connectionSettingsReady, creationAttempt, createdAgentId, setupAgentId, savedAgent.isError, created, pendingAntigravity]);
 
@@ -693,7 +694,7 @@ function Setup({
         rememberCredentials();
       } else {
         try { await Promise.all(staged.map(secret => secret.remove())); }
-        catch { throw new Error(`${cause instanceof Error ? cause.message : "Could not save agent setup."} Could not remove an unused setup credential. Remove it from Secrets before retrying.`); }
+        catch { throw new Error(T("components.newAgent.NewAgentSetup.valueCouldNotRemove", { value: cause instanceof Error ? cause.message : "Could not save agent setup." })); }
       }
       throw cause;
     }
@@ -705,7 +706,7 @@ function Setup({
     savingRef.current = true;
     setSaving(true);
     try { await saveDraft(connection, true); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save agent setup."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : T("components.newAgent.NewAgentSetup.couldNotSaveAgent")); }
     finally { savingRef.current = false; setSaving(false); }
   }
 
@@ -715,7 +716,7 @@ function Setup({
     setEnvironmentSaving(true);
     setEnvironmentSaveError(null);
     try { await saveDraft(connection, false, undefined, selected); }
-    catch (cause) { setEnvironmentSaveError(cause instanceof Error ? cause.message : "Could not save the environment."); }
+    catch (cause) { setEnvironmentSaveError(cause instanceof Error ? cause.message : T("components.newAgent.NewAgentSetup.couldNotSaveThe")); }
     finally { setEnvironmentSaving(false); }
   }
 
@@ -875,11 +876,11 @@ function Setup({
         className="text-sm text-muted-foreground"
       >
         {savedAgent.error
-          ? "Could not load the created agent. Return to Agents to view it."
-          : "Loading your agent…"}
+          ? T("components.newAgent.NewAgentSetup.couldNotLoadThe")
+          : T("components.newAgent.NewAgentSetup.loadingYourAgent")}
       </p>
     );
-  if (resumeSavedChoice) return <p role="status" className="text-sm text-muted-foreground">Loading your agent setup…</p>;
+  if (resumeSavedChoice) return <p role="status" className="text-sm text-muted-foreground">{T("components.newAgent.NewAgentSetup.loadingYourAgentSetup")}</p>;
   if (choosingAdapter || !name || !adapterType || (created?.metadata?.setupAdapterPending === true && !unreleasedAntigravity))
     return (
       <AgentBasicsDialog
@@ -899,12 +900,12 @@ function Setup({
   if (cloud && !(adapterType === "paperclip_runner"
     ? harnessPolicy.isCloudRunnerProviderAllowed(runnerProvider)
     : harnessPolicy.isCloudHarnessAllowed(adapterType))) return <div className="space-y-4">
-    <p role="alert">This adapter is unavailable. Choose an enabled adapter.</p>
-    <Button onClick={() => setChoosingAdapter(true)}>Change adapter</Button>
+    <p role="alert">{T("components.newAgent.NewAgentSetup.thisAdapterIsUnavailable")}</p>
+    <Button onClick={() => setChoosingAdapter(true)}>{T("components.newAgent.NewAgentSetup.changeAdapter")}</Button>
   </div>;
   if (!created && connectionSettingsReady && !pendingAntigravity) return <div className="space-y-4">
-    <p role={error ? "alert" : "status"}>{error ?? "Creating your agent…"}</p>
-    {error && <Button onClick={() => setCreationAttempt(value => value + 1)}>Retry</Button>}
+    <p role={error ? "alert" : "status"}>{error ?? T("components.newAgent.NewAgentSetup.creatingYourAgent")}</p>
+    {error && <Button onClick={() => setCreationAttempt(value => value + 1)}>{T("components.newAgent.NewAgentSetup.retry")}</Button>}
   </div>;
   const steps = [
     ...(connectionAdapter ? ["connect" as const] : []),
@@ -932,12 +933,12 @@ function Setup({
     "Default";
   const environmentLabel =
     adapterType === "cursor_cloud"
-      ? "Cursor Cloud"
+      ? T("components.newAgent.NewAgentSetup.cursorCloud")
       : adapterType === "hermes_gateway"
-        ? "Hermes Gateway"
+        ? T("components.newAgent.NewAgentSetup.hermesGateway")
         : confirmationEnvironment
           ? environmentDisplayLabel(confirmationEnvironment)
-          : "Local machine";
+          : T("components.newAgent.NewAgentSetup.localMachine");
   const setupError =
     adapters.error ??
     adapterInventory.error ??
@@ -968,8 +969,8 @@ function Setup({
                 <span>
                   ·{" "}
                   {runnerProvider === "codex"
-                    ? "Native app server runner"
-                    : "Paperclip Runner"}
+                    ? T("components.newAgent.NewAgentSetup.nativeAppServerRunner")
+                    : T("components.newAgent.NewAgentSetup.productRunner", { product: "Paperclip" })}
                 </span>
               )}
             </div>
@@ -980,7 +981,7 @@ function Setup({
             {environmentError}
           </p>
         )}
-        {preparingComputer && <p role="status" className="text-sm text-muted-foreground">Preparing your agent's computer…</p>}
+        {preparingComputer && <p role="status" className="text-sm text-muted-foreground">{T("components.newAgent.NewAgentSetup.preparingYourAgentS")}</p>}
         {created?.lifecycleError && <div className="space-y-2">
           <p role="alert" className="text-sm text-destructive">{created.lifecycleError}</p>
           <Button disabled={busy} onClick={() => {
@@ -989,42 +990,41 @@ function Setup({
               await cache.cancelQueries({ queryKey: queryKeys.agents.detail(agent.id) });
               setCreated(agent);
               cache.setQueryData(queryKeys.agents.detail(agent.id), agent);
-            }).catch(cause => setError(cause instanceof Error ? cause.message : "Could not retry computer preparation."))
+            }).catch(cause => setError(cause instanceof Error ? cause.message : T("components.newAgent.NewAgentSetup.couldNotRetryComputer")))
               .finally(() => setEnvironmentSaving(false));
-          }}>Retry preparation</Button>
+          }}>{T("components.newAgent.NewAgentSetup.retryPreparation")}</Button>
         </div>}
         {setupError && (
           <QueryErrorState
             size="inline"
             error={setupError}
-            action="load agent setup data"
+            action={T("components.newAgent.NewAgentSetup.loadAgentSetupData")}
             onRetry={setupRetry}
           />
         )}
         {pendingAntigravity && configurationAvailable && (
           <div className="space-y-2">
             <p role="status" className="text-sm text-muted-foreground">
-              Google Antigravity is not available yet. You can connect your Google account and review settings. This agent cannot finish setup or run tasks yet. Model and connection settings are not saved to this agent yet.
+              {T("components.newAgent.NewAgentSetup.googleAntigravityIsNot")}
             </p>
-            {created && <Button variant="link" className="px-0" onClick={() => setChoosingAdapter(true)}>Change adapter</Button>}
+            {created && <Button variant="link" className="px-0" onClick={() => setChoosingAdapter(true)}>{T("components.newAgent.NewAgentSetup.changeAdapter")}</Button>}
           </div>
         )}
-        {antigravityCandidate && <p role="status" className="text-sm text-muted-foreground">Google Antigravity candidate is enabled for testing on this instance.</p>}
+        {antigravityCandidate && <p role="status" className="text-sm text-muted-foreground">{T("components.newAgent.NewAgentSetup.googleAntigravityCandidateIs")}</p>}
         {adapterInventory.data && !configurationAvailable && (
           <p role="alert" className="text-sm text-destructive">
-            This adapter is unavailable. Choose an enabled adapter.
+            {T("components.newAgent.NewAgentSetup.thisAdapterIsUnavailable")}
           </p>
         )}
         {!nativeCursorCloud && (managedOnly || forced.forced) &&
           !envs.isPending &&
           !environmentId && (
             <p role="alert" className="text-sm text-destructive">
-              No managed environment is available. Configure an environment
-              before continuing.
+              {T("components.newAgent.NewAgentSetup.noManagedEnvironmentIs")}
             </p>
           )}
         <div className="flex flex-col gap-8 md:flex-row">
-          <nav aria-label="Agent setup steps" className="shrink-0 md:w-44">
+          <nav aria-label={T("components.newAgent.NewAgentSetup.agentSetupSteps")} className="shrink-0 md:w-44">
             <ol className="flex flex-wrap gap-2 md:flex-col">
               {steps.map((step, index) => (
                 <li key={step}>
@@ -1065,7 +1065,7 @@ function Setup({
                   <OnboardingCard className="mx-auto">
                     <div className="mb-8">
                       <OnboardingHeading
-                        title="Connect a model"
+                        title={T("components.newAgent.NewAgentSetup.connectAModel")}
                         center
                       />
                     </div>
@@ -1131,9 +1131,9 @@ function Setup({
                           setConnection(next);
                           setRuntimeAiBinding(undefined);
                           setScreen("runtime");
-                        }).catch(cause => setError(cause instanceof Error ? cause.message : "Could not save agent setup."));
+                        }).catch(cause => setError(cause instanceof Error ? cause.message : T("components.newAgent.NewAgentSetup.couldNotSaveAgent")));
                       }}
-                    /></fieldset> : <p role="status" className="text-sm text-muted-foreground">Loading connection settings…</p>}
+                    /></fieldset> : <p role="status" className="text-sm text-muted-foreground">{T("components.newAgent.NewAgentSetup.loadingConnectionSettings")}</p>}
                   </OnboardingCard>
                 ) : screen === "saved" && created ? (
                   <div className="space-y-6">
@@ -1141,30 +1141,30 @@ function Setup({
                       <h2 className="flex items-center gap-3 text-lg font-semibold">
                         <Check className="size-5" />
                         {created.status === "pending_approval"
-                          ? "Agent submitted for approval"
-                          : isDot ? "Your Dot agent has been created"
-                            : finishingSetup ? "Finishing agent setup" : runtimeReady ? "Your agent is ready" : "Your agent is paused"}
+                          ? T("components.newAgent.NewAgentSetup.agentSubmittedForApproval")
+                          : isDot ? T("components.newAgent.NewAgentSetup.yourDotAgentHas")
+                            : finishingSetup ? T("components.newAgent.NewAgentSetup.finishingAgentSetup") : runtimeReady ? T("components.newAgent.NewAgentSetup.yourAgentIsReady") : T("components.newAgent.NewAgentSetup.yourAgentIsPaused")}
                       </h2>
                       <dl className="grid grid-cols-2 gap-4 text-sm">
-                        <dt className="text-muted-foreground">Adapter</dt>
+                        <dt className="text-muted-foreground">{T("components.newAgent.NewAgentSetup.adapter")}</dt>
                         <dd>{getAdapterDisplay(isDot ? "openai_dot" : adapterType).label}</dd>
                         {showModel && (
                           <>
-                            <dt className="text-muted-foreground">Model</dt>
+                            <dt className="text-muted-foreground">{T("components.newAgent.NewAgentSetup.model")}</dt>
                             <dd className="break-all">
                               {String(confirmationModel)}
                             </dd>
                           </>
                         )}
-                        <dt className="text-muted-foreground">Environment</dt>
+                        <dt className="text-muted-foreground">{T("components.newAgent.NewAgentSetup.environment")}</dt>
                         <dd>{environmentLabel}</dd>
                       </dl>
                       <p className="text-sm text-muted-foreground">
                         {created.status === "pending_approval"
-                          ? "An organization administrator must approve this agent before it can work."
-                          : isDot ? "Pair your Dot and test event delivery in configuration before assigning work."
-                            : finishingSetup ? "Paperclip is preparing and verifying your agent. You can assign a task when it is ready."
-                              : runtimeReady ? "Assign a task when you’re ready for this agent to work." : "Review the agent’s status in configuration before assigning work."}
+                          ? T("components.newAgent.NewAgentSetup.anOrganizationAdministratorMust")
+                          : isDot ? T("components.newAgent.NewAgentSetup.pairYourDotAnd")
+                            : finishingSetup ? T("components.newAgent.NewAgentSetup.productIsPreparingAnd", { product: "Paperclip" })
+                              : runtimeReady ? T("components.newAgent.NewAgentSetup.assignATaskWhen") : T("components.newAgent.NewAgentSetup.reviewTheAgentS")}
                       </p>
                     </div>
                     <div className="flex flex-wrap justify-between gap-3">
@@ -1173,7 +1173,7 @@ function Setup({
                         onClick={() => navigate(isDot ? "/agents/all" : `${agentUrl(created)}/runtime`)}
                       >
                         <Settings2 className="size-4" />
-                        {isDot ? "Back to Agents" : "Edit configuration"}
+                        {isDot ? T("components.newAgent.NewAgentSetup.backToAgents") : T("components.newAgent.NewAgentSetup.editConfiguration")}
                       </Button>
                       <Button
                         disabled={created.status === "pending_approval" || (!isDot && !runtimeReady)}
@@ -1182,7 +1182,7 @@ function Setup({
                           : void assignFirstTask()
                         }
                       >
-                        {isDot ? "Pair Dot" : `Assign ${created.name} a Task`}
+                        {isDot ? T("components.newAgent.NewAgentSetup.pairDot") : T("components.newAgent.NewAgentSetup.assignNameATask", { name: created.name })}
                         <ArrowRight className="size-4" />
                       </Button>
                     </div>
@@ -1196,13 +1196,13 @@ function Setup({
                     }}
                   >
                     <h2 className="text-xl font-semibold">
-                      Configure your agent
+                      {T("components.newAgent.NewAgentSetup.configureYourAgent")}
                     </h2>
                     <fieldset disabled={busy} className="space-y-8">
                       <section className="space-y-5">
                         {isDot && <>
-                          <p className="text-sm text-muted-foreground">Create this agent, then copy its pairing prompt to your Dot.</p>
-                          <ToggleField label="Allow externally billed provider" hint="Dot does not report token usage or cost. Paperclip cannot enforce a provider spend ceiling; known company and agent budget limits still apply."
+                          <p className="text-sm text-muted-foreground">{T("components.newAgent.NewAgentSetup.createThisAgentThen")}</p>
+                          <ToggleField label={T("components.newAgent.NewAgentSetup.allowExternallyBilledProvider")} hint={T("components.newAgent.NewAgentSetup.dotDoesNotReport", { product: "Paperclip" })}
                             checked={allowUnmeteredProvider} onChange={value => { setAllowUnmeteredProvider(value); resetTest(); }} />
                         </>}
                         {!connectionAdapter && aiProviderForAdapter(brandType) && (
@@ -1212,7 +1212,7 @@ function Setup({
                               if (accountCatalogAvailable && hashKey([aiBinding ?? null]) === hashKey([binding ?? null])) void refreshAccountModels();
                             }} />
                         )}
-                        {(connectionModels ? connectionModels.error : models.error) && <p role="alert" className="text-sm text-destructive">Could not load models. Retry or enter a model ID manually.</p>}
+                        {(connectionModels ? connectionModels.error : models.error) && <p role="alert" className="text-sm text-destructive">{T("components.newAgent.NewAgentSetup.couldNotLoadModels")}</p>}
                         {((showModel && !usingKimiApi) ||
                           efforts.length > 0) && (
                           <div className="grid items-start gap-5 sm:grid-cols-2">
@@ -1256,18 +1256,18 @@ function Setup({
                               />
                             )}
                             {efforts.length > 0 && (
-                              <Field label="Thinking effort">
-                                {brandType === "codex_local" ? <SelectPopover aria-label="Thinking effort" value={effort}
+                              <Field label={T("components.newAgent.NewAgentSetup.thinkingEffort")}>
+                                {brandType === "codex_local" ? <SelectPopover aria-label={T("components.newAgent.NewAgentSetup.thinkingEffort")} value={effort}
                                   onValueChange={value => { setEffort(value); resetTest(); }}
-                                  options={[{ value: "", label: "Auto" }, ...efforts.map(value => ({ value, label: value }))]} /> : <NativeSelect
-                                  aria-label="Thinking effort"
+                                  options={[{ value: "", label: T("components.newAgent.NewAgentSetup.auto") }, ...efforts.map(value => ({ value, label: value }))]} /> : <NativeSelect
+                                  aria-label={T("components.newAgent.NewAgentSetup.thinkingEffort")}
                                   value={effort}
                                   onChange={(event) => {
                                     setEffort(event.target.value);
                                     resetTest();
                                   }}
                                 >
-                                  <option value="">Auto</option>
+                                  <option value="">{T("components.newAgent.NewAgentSetup.auto")}</option>
                                   {efforts.map((value) => (
                                     <option key={value} value={value}>
                                       {value}
@@ -1286,9 +1286,9 @@ function Setup({
                         {hasCredentialField && !aiBinding && (
                           <div className="grid gap-5 sm:grid-cols-2">
                             {chooseProvider && (
-                              <Field label="API key provider">
+                              <Field label={T("components.newAgent.NewAgentSetup.apiKeyProvider")}>
                                 <select
-                                  aria-label="API key provider"
+                                  aria-label={T("components.newAgent.NewAgentSetup.apiKeyProvider")}
                                   className={controlClass}
                                   value={provider}
                                   onChange={(event) => {
@@ -1302,11 +1302,11 @@ function Setup({
                                   {Object.keys(providerKeys).map((key) => (
                                     <option key={key} value={key}>
                                       {key === "openrouter"
-                                        ? "OpenRouter"
+                                        ? T("components.newAgent.NewAgentSetup.openrouter")
                                         : key === "openai"
-                                          ? "OpenAI"
+                                          ? T("components.newAgent.NewAgentSetup.openai")
                                           : key === "anthropic"
-                                            ? "Anthropic"
+                                            ? T("components.newAgent.NewAgentSetup.anthropic")
                                             : ({
                                                 google: "Google",
                                                 xai: "xAI",
@@ -1339,13 +1339,13 @@ function Setup({
                                     }}
                                     placeholder={
                                       selectedBinding
-                                        ? "Using saved key"
+                                        ? T("components.newAgent.NewAgentSetup.usingSavedKey")
                                         : (isKimi || [
                                               "cursor_cloud",
                                               "hermes_gateway",
                                             ].includes(adapterType))
-                                          ? "Required"
-                                          : "Optional if already configured"
+                                          ? T("components.newAgent.NewAgentSetup.required")
+                                          : T("components.newAgent.NewAgentSetup.optionalIfAlreadyConfigured")
                                     }
                                   />
                                   {adapterType === "cursor_cloud" && (
@@ -1355,7 +1355,7 @@ function Setup({
                                       rel="noopener noreferrer"
                                       className="shrink-0 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
                                     >
-                                      get api key
+                                      {T("components.newAgent.NewAgentSetup.getApiKey")}
                                     </a>
                                   )}
                                 </div>
@@ -1367,7 +1367,7 @@ function Setup({
                                   chooseProvider ? "sm:col-span-2" : undefined
                                 }
                               >
-                                <Field label="Or use an organization secret">
+                                <Field label={T("components.newAgent.NewAgentSetup.orUseAnOrganization")}>
                                   <SecretPicker
                                     secretId={
                                       selectedBinding &&
@@ -1392,17 +1392,16 @@ function Setup({
                               </div>
                             )}
                             <p className="text-xs text-muted-foreground sm:col-span-2">
-                              New keys are saved as organization secrets when
-                              you finish setup.
-                              {isKimi && " Use a Kimi Code API key for this runner."}
+                              {T("components.newAgent.NewAgentSetup.newKeysAreSaved")}
+                              {isKimi && T("components.newAgent.NewAgentSetup.useAKimiCode")}
                               {multiProvider && ` Use a ${provider}/model ID.`}
                             </p>
                           </div>
                         )}
                         {adapterType === "hermes_gateway" && (
-                          <Field label="Hermes API base URL">
+                          <Field label={T("components.newAgent.NewAgentSetup.hermesApiBaseUrl")}>
                             <Input
-                              aria-label="Hermes API base URL"
+                              aria-label={T("components.newAgent.NewAgentSetup.hermesApiBaseUrl")}
                               value={gatewayUrl}
                               onChange={(event) => {
                                 setGatewayUrl(event.target.value);
@@ -1414,9 +1413,9 @@ function Setup({
                         )}
                         {usingKimiApi && (
                           <div className="grid gap-5 sm:grid-cols-2">
-                            <Field label="Kimi API model name">
+                            <Field label={T("components.newAgent.NewAgentSetup.kimiApiModelName")}>
                               <Input
-                                aria-label="Kimi API model name"
+                                aria-label={T("components.newAgent.NewAgentSetup.kimiApiModelName")}
                                 value={kimiModel}
                                 onChange={(event) => {
                                   setKimiModel(event.target.value);
@@ -1425,9 +1424,9 @@ function Setup({
                                 placeholder="kimi-for-coding"
                               />
                             </Field>
-                            <Field label="Kimi API protocol">
+                            <Field label={T("components.newAgent.NewAgentSetup.kimiApiProtocol")}>
                               <select
-                                aria-label="Kimi API protocol"
+                                aria-label={T("components.newAgent.NewAgentSetup.kimiApiProtocol")}
                                 className={controlClass}
                                 value={kimiProtocol}
                                 onChange={(event) => {
@@ -1443,28 +1442,28 @@ function Setup({
                               </select>
                             </Field>
                             <Field
-                              label="Kimi API base URL"
-                              hint="Optional override for your provider endpoint."
+                              label={T("components.newAgent.NewAgentSetup.kimiApiBaseUrl")}
+                              hint={T("components.newAgent.NewAgentSetup.optionalOverrideForYour")}
                             >
                               <Input
-                                aria-label="Kimi API base URL"
+                                aria-label={T("components.newAgent.NewAgentSetup.kimiApiBaseUrl")}
                                 value={kimiBaseUrl}
                                 onChange={(event) => {
                                   setKimiBaseUrl(event.target.value);
                                   resetTest();
                                 }}
-                                placeholder="Provider default"
+                                placeholder={T("components.newAgent.NewAgentSetup.providerDefault")}
                               />
                             </Field>
                           </div>
                         )}
                         {adapterType === "cursor_cloud" && (
                           <>
-                          {nativeCursorCloud && <p className="text-sm text-muted-foreground">Experimental. Cursor hosts this agent’s execution environment. A Paperclip computer is not required. Cursor manages cloud command permissions; the effective model is not acknowledged.</p>}
+                          {nativeCursorCloud && <p className="text-sm text-muted-foreground">{T("components.newAgent.NewAgentSetup.experimentalCursorHostsThis", { product: "Paperclip" })}</p>}
                           <div className="grid gap-5 sm:grid-cols-2">
-                            <Field label="GitHub repository">
+                            <Field label={T("components.newAgent.NewAgentSetup.githubRepository")}>
                               <Input
-                                aria-label="GitHub repository"
+                                aria-label={T("components.newAgent.NewAgentSetup.githubRepository")}
                                 value={repository}
                                 onChange={(event) => {
                                   setRepository(event.target.value);
@@ -1473,10 +1472,10 @@ function Setup({
                                 placeholder="https://github.com/your-org/repo"
                               />
                             </Field>
-                            <Field label="Branch">
+                            <Field label={T("components.newAgent.NewAgentSetup.branch")}>
                               <Input
-                                aria-label="Branch"
-                                placeholder="Repository default"
+                                aria-label={T("components.newAgent.NewAgentSetup.branch")}
+                                placeholder={T("components.newAgent.NewAgentSetup.repositoryDefault")}
                                 value={branch}
                                 onChange={(event) => {
                                   setBranch(event.target.value);
@@ -1490,9 +1489,9 @@ function Setup({
                       </section>
                       {adapterType !== "hermes_gateway" && adapterType !== "cursor_cloud" && (
                         <section className="space-y-5">
-                          <h3 className="text-sm font-semibold">Environment</h3>
+                          <h3 className="text-sm font-semibold">{T("components.newAgent.NewAgentSetup.environment")}</h3>
                           <select
-                            aria-label="Environment"
+                            aria-label={T("components.newAgent.NewAgentSetup.environment")}
                             className={controlClass}
                             value={environmentOverride}
                             disabled={forced.forced}
@@ -1501,7 +1500,7 @@ function Setup({
                             }}
                           >
                             <option value="">
-                              Default: {environmentLabel}
+                              {T("components.newAgent.NewAgentSetup.defaultEnvironmentlabel", { environmentLabel })}
                             </option>
                             {(envs.data ?? [])
                               .filter((env) => env.status === "active" && (!managedOnly || env.driver !== "local"))
@@ -1529,10 +1528,10 @@ function Setup({
                       </p>
                     )}
                     {environmentSaveError && <p role="alert" className="text-sm text-destructive">{environmentSaveError}</p>}
-                    {environmentSaveError && !environmentSelectionSaved && <Button disabled={busy} onClick={() => void changeEnvironment()}>Retry saving environment</Button>}
+                    {environmentSaveError && !environmentSelectionSaved && <Button disabled={busy} onClick={() => void changeEnvironment()}>{T("components.newAgent.NewAgentSetup.retrySavingEnvironment")}</Button>}
                     <div className="flex justify-between border-t border-border py-5">
                       <div className="flex items-center gap-3">
-                        <Button type="button" variant="ghost" disabled={busy} onClick={() => void saveAndExit()}>{pendingAntigravity ? "Back to agents" : "Save & exit"}</Button>
+                        <Button type="button" variant="ghost" disabled={busy} onClick={() => void saveAndExit()}>{pendingAntigravity ? T("components.newAgent.NewAgentSetup.backToAgents2") : T("components.newAgent.NewAgentSetup.saveExit")}</Button>
                       {connectionAdapter ? (
                         <Button
                           type="button"
@@ -1541,7 +1540,7 @@ function Setup({
                           onClick={editConnection}
                         >
                           <ArrowLeft className="size-4" />
-                          Connection
+                          {T("components.newAgent.NewAgentSetup.connection")}
                         </Button>
                       ) : (
                         null
@@ -1552,7 +1551,7 @@ function Setup({
                         disabled={!ready || busy}
                         onClick={() => setScreen("connect")}
                       >
-                        Connect model
+                        {T("components.newAgent.NewAgentSetup.connectModel")}
                         <ArrowRight className="size-4" />
                       </Button> : <Button
                         type="submit"
@@ -1564,7 +1563,7 @@ function Setup({
                           Boolean(connectionAdapter && !connection)
                         }
                       >
-                        {saving ? "Saving…" : "Finish setup"}
+                        {saving ? T("components.newAgent.NewAgentSetup.saving") : T("components.newAgent.NewAgentSetup.finishSetup")}
                         <Check className="size-4" />
                       </Button>}
                     </div>
