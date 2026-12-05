@@ -107,6 +107,36 @@ describeEmbeddedPostgres("databaseTaskRouting", () => {
     expect((await routing.projects(company.id)).map((project) => project.name)).toEqual(["Site"]);
   });
 
+  it("counts the agents that unassigned themselves after a routing to them as refusals", async () => {
+    const { company, kaito, paused, issue } = await seed();
+    const task = await issue();
+    const entry = (values: Partial<typeof activityLog.$inferInsert>, at: number) =>
+      db.insert(activityLog).values({
+        companyId: company.id,
+        actorType: "system",
+        actorId: "task-routing",
+        action: "task_routing.applied",
+        entityType: "issue",
+        entityId: task.id,
+        details: {},
+        createdAt: new Date(Date.UTC(2026, 11, 5, 12, 0, at)),
+        ...values,
+      });
+    // A human unassigning Kaito before any routing is not a refusal.
+    await entry({ actorType: "user", actorId: "board-user", action: "issue.updated", details: { assigneeAgentId: null, _previous: { assigneeAgentId: kaito.id } } }, 1);
+    await entry({ details: { agentId: kaito.id } }, 2);
+    await entry({ actorType: "agent", actorId: kaito.id, agentId: kaito.id, action: "issue.updated", details: { assigneeAgentId: null, _previous: { assigneeAgentId: kaito.id } } }, 3);
+    const { port: routing } = port();
+    expect(await routing.refusedAgentIds(company.id, task.id)).toEqual([kaito.id]);
+    // Routed to the second agent, which releases the task: second refusal.
+    await entry({ action: "task_routing.hesitated", details: { policy: "fallback-agent", agentId: paused.id } }, 4);
+    await entry({ actorType: "agent", actorId: paused.id, agentId: paused.id, action: "issue.released", details: { status: "todo" } }, 5);
+    expect(await routing.refusedAgentIds(company.id, task.id)).toEqual([kaito.id, paused.id]);
+    // An unrelated agent edit does not count.
+    await entry({ actorType: "agent", actorId: kaito.id, agentId: kaito.id, action: "issue.updated", details: { title: "x" } }, 6);
+    expect(await routing.refusedAgentIds(company.id, task.id)).toEqual([kaito.id, paused.id]);
+  });
+
   it("finds the nearest ancestor's project", async () => {
     const { company, project, issue } = await seed();
     const root = await issue({ projectId: project.id });

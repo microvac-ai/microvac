@@ -317,7 +317,8 @@ export class TaskRouter {
 
     // The card and the fallback only offer agents consistent with the
     // project that goes with them, and never one that refused the task.
-    const offered = assignee.ranked.filter((option) => !isReservedElsewhere(option.key, patch.projectId ?? task.projectId, settings));
+    const consistent = assignee.ranked.filter((option) => !isReservedElsewhere(option.key, patch.projectId ?? task.projectId, settings));
+    const offered = consistent.length > 0 ? consistent : assignee.ranked;
     const ranking = offered.map((option) => ({ agentId: option.key, probability: option.probability }));
     const fallback =
       settings.hesitation === "fallback-agent" && settings.fallbackAgentId

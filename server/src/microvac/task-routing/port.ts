@@ -248,6 +248,41 @@ export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, dep
       return null;
     },
 
+    // A refusal (ADR 0021): the agent a routing trace named unassigns itself
+    // (PATCH assignee null, or release) before anyone else takes the task.
+    async refusedAgentIds(companyId: string, issueId: string) {
+      const rows = await db
+        .select({ action: activityLog.action, actorType: activityLog.actorType, actorId: activityLog.actorId, details: activityLog.details })
+        .from(activityLog)
+        .where(
+          and(
+            eq(activityLog.companyId, companyId),
+            eq(activityLog.entityType, "issue"),
+            eq(activityLog.entityId, issueId),
+            inArray(activityLog.action, [...ROUTING_ACTIONS, "issue.updated", "issue.released"]),
+          ),
+        )
+        .orderBy(desc(activityLog.createdAt))
+        .limit(200);
+      const refused: string[] = [];
+      let routedTo: string | null = null;
+      for (const row of rows.reverse()) {
+        const details = row.details ?? {};
+        if (ROUTING_ACTIONS.includes(row.action)) {
+          if (typeof details.agentId === "string") routedTo = details.agentId;
+          continue;
+        }
+        const unassigned = row.action === "issue.released" || ("assigneeAgentId" in details && details.assigneeAgentId === null);
+        if (!unassigned) {
+          if ("assigneeAgentId" in details || "assigneeUserId" in details) routedTo = null;
+          continue;
+        }
+        if (routedTo && row.actorType === "agent" && row.actorId === routedTo && !refused.includes(routedTo)) refused.push(routedTo);
+        routedTo = null;
+      }
+      return refused;
+    },
+
     async routedBefore(companyId: string, issueId: string) {
       return (await routingLog(companyId, issueId, ROUTING_ACTIONS)).length > 0;
     },
@@ -522,6 +557,9 @@ export class TaskRoutingPortService extends Service implements TaskRoutingPort {
   }
   lastUnassignedAgentId(companyId: string, issueId: string) {
     return this.need().lastUnassignedAgentId(companyId, issueId);
+  }
+  refusedAgentIds(companyId: string, issueId: string) {
+    return this.need().refusedAgentIds(companyId, issueId);
   }
   routedBefore(companyId: string, issueId: string) {
     return this.need().routedBefore(companyId, issueId);
