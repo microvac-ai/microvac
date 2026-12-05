@@ -89,6 +89,8 @@ All six held; none needed an alternative.
 - `packages/microvac-task-routing`: rules (`routing.js`), loop (`router.js`), allowlist hook (`allowlist.js`), host face (`index.js`), settings panel (`client.tsx`).
 - `server/src/microvac/task-routing/`: the `taskRoutingPort` service the plugin injects (`port.ts`), the settings store and the `GET/PUT /api/companies/:companyId/microvac/task-routing` routes (reading: company access; writing: board users who manage AI connections).
 - `server/src/microvac/run-settings-policy.ts`: the `issue.runSettings.check` hook point, called on task create, child create and update when an agent sets run settings.
+- `server/src/microvac/assignment-policy.ts`: the `issue.assignment.check` hook point (422 `agent_reserved_to_projects`); `server/src/microvac/wake-prompt.ts`: the `issue.wakePrompt.sections` hook point. The plugin fills both in `src/reservations.js`.
+- `ui/src/microvac/agent-settings/AgentSettingsSlot.tsx`: the `microvac.agent-settings` slot on the agent page; the plugin's `src/reserved-projects-panel.tsx` occupies it.
 
 ## Reserved projects and routing refusal (ADR 0021)
 
