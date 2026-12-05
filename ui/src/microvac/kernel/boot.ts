@@ -60,6 +60,17 @@ export interface BootBrowserKernelOptions {
   container: HTMLElement;
 }
 
+/**
+ * Why a fiber failed: Cordis keeps the error its `apply` threw on the fiber
+ * (state FAILED). Without it the reason was a bare "not active", and finding
+ * a throwing `ctx.slots.register` took a debugger on the minified bundle.
+ */
+function activationError(fiber: unknown): string | undefined {
+  const error = (fiber as { _error?: unknown })._error;
+  if (error === undefined || error === null) return undefined;
+  return `apply failed: ${error instanceof Error ? error.message : String(error)}`;
+}
+
 function inactiveEntries(ctx: Context, modules: ClientModuleSystem): { name: string; reason: string }[] {
   const failures: { name: string; reason: string }[] = [];
   for (const entry of ctx.loader.entries()) {
@@ -71,7 +82,7 @@ function inactiveEntries(ctx: Context, modules: ClientModuleSystem): { name: str
       const missing = Object.keys(fiber.inject).filter((service) => ctx.get(service) === undefined);
       failures.push({ name, reason: `waiting for ${missing.join(", ") || "a service"}` });
     } else if (fiber.state !== FIBER_ACTIVE) {
-      failures.push({ name, reason: "not active" });
+      failures.push({ name, reason: activationError(fiber) ?? "not active" });
     }
   }
   return failures;
