@@ -113,6 +113,23 @@ describe("multiline issue text from files (Microvac)", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject(payload);
   });
 
+  it("reads `issue document:put --body-file -` from stdin", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse()));
+    vi.stubGlobal("fetch", fetchMock);
+    const stdin = Readable.from([MULTILINE]);
+    const original = Object.getOwnPropertyDescriptor(process, "stdin")!;
+    Object.defineProperty(process, "stdin", { configurable: true, value: stdin });
+    try {
+      await run(["issue", "document:put", ISSUE_ID, "plan", "--body-file", "-"]);
+    } finally {
+      Object.defineProperty(process, "stdin", original);
+    }
+
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("PUT");
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`http://localhost:3100/api/issues/${ISSUE_ID}/documents/plan`);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ format: "markdown", body: MULTILINE });
+  });
+
   it("reads stdin when the path is '-'", async () => {
     await expect(readTextFile("-", Readable.from([Buffer.from("line 1\n"), "line 2\n"]))).resolves.toBe(
       "line 1\nline 2\n",

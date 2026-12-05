@@ -1,6 +1,6 @@
 import { Command } from "commander";
 import { readFile, writeFile } from "node:fs/promises";
-import { resolveTextOption } from "../../microvac/text-input.js";
+import { readTextFile, resolveTextOption } from "../../microvac/text-input.js";
 import {
   addIssueCommentSchema,
   acceptIssueThreadInteractionSchema,
@@ -717,13 +717,13 @@ export function registerIssueCommands(program: Command): void {
       .option("--title <title>", "Document title")
       .option("--format <format>", "Document format", "markdown")
       .option("--body <markdown>", "Document body")
-      .option("--body-file <path>", "Read document body from a file")
+      .option("--body-file <path>", "Read document body from a file ('-' for stdin)")
       .option("--change-summary <text>", "Change summary")
       .option("--base-revision-id <id>", "Expected base revision ID")
       .action(async (issueId: string, key: string, opts: IssueDocumentPutOptions) => {
         try {
           const ctx = resolveCommandContext(opts);
-          const body = opts.bodyFile ? await readFile(opts.bodyFile, "utf8") : opts.body;
+          const body = opts.bodyFile ? await readTextFile(opts.bodyFile) : opts.body;
           const payload = upsertIssueDocumentSchema.parse({
             title: opts.title,
             format: opts.format,
