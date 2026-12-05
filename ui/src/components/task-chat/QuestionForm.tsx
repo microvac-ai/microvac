@@ -696,13 +696,17 @@ function QuestionFormForRequest({
       className="tc-question-page"
       onKeyDown={(event) => {
         if (disabled || working || event.repeat) return;
-        if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.altKey) {
+        const isModEnter = event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
+        const isShiftEnter = event.key === "Enter" && event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
+        if (isModEnter || isShiftEnter) {
           // The rich text editors (answer + "Other") already submit on
-          // Cmd/Ctrl+Enter themselves and stop this event from bubbling here.
-          // This branch only catches the shortcut when focus sits elsewhere on
-          // the card — an option button, the choice filter, nothing at all —
-          // so finishing an answer and hitting Cmd/Ctrl+Enter always presses
-          // Submit (or Next) instead of doing nothing.
+          // Cmd/Ctrl+Enter themselves and stop this event from bubbling here;
+          // Shift+Enter inserts a newline inside them instead of reaching
+          // here. This branch only catches either shortcut when focus sits
+          // elsewhere on the card — an option button, the choice filter,
+          // nothing at all — so finishing an answer and hitting Cmd/Ctrl+Enter
+          // or Shift+Enter always presses Submit (or Next) instead of doing
+          // nothing.
           const target = event.target as HTMLElement;
           if (target.matches("textarea, [contenteditable='true']")) return;
           event.preventDefault();
