@@ -4318,6 +4318,17 @@
       "viewAgentAccess": "Voir l'accès de l'agent",
       "workspaceSetup": "Préparation de l'espace de travail"
     },
+    "ProjectFutureMilestonesCard": {
+      "title": "Jalons futurs",
+      "empty": "Aucun jalon futur pour le moment.",
+      "milestoneLabel": "Intitulé du jalon",
+      "dueApproxPlaceholder": "Échéance approx. (ex. 2027-T1)",
+      "dueApproxAria": "Échéance approximative",
+      "add": "Ajouter",
+      "removeMilestone": "Supprimer {{label}}",
+      "actionFailed": "Action échouée",
+      "loadFailed": "charger les jalons futurs"
+    },
     "ProjectGitAuthorization": {
       "allowThisProjectS": "Autorise le fournisseur d'espace de travail de ce projet à utiliser votre connecteur GitHub pour créer et maintenir les dépôts, jusqu'à révocation. Cela partage l'identifiant du connecteur avec le fournisseur, avec ses permissions GitHub existantes. Les éditeurs de dépôts du projet peuvent ajouter les dépôts couverts par cette connexion. Gérez l'accès aux dépôts dans la connexion GitHub. Les runs de tâches continuent d'utiliser leur propre identité.",
       "authorizeProject": "Autoriser le projet",

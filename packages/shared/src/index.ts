@@ -839,6 +839,15 @@ export {
 } from "./validators/summary-slot.js";
 
 export {
+  createProjectFutureMilestoneSchema,
+  updateProjectFutureMilestoneSchema,
+  reorderProjectFutureMilestonesSchema,
+  type CreateProjectFutureMilestoneInput,
+  type UpdateProjectFutureMilestoneInput,
+  type ReorderProjectFutureMilestonesInput,
+} from "./validators/project-future-milestone.js";
+
+export {
   ALL_INTERFACES_BIND_HOST,
   LOOPBACK_BIND_HOST,
   inferBindModeFromHost,
@@ -872,6 +881,10 @@ export type {
   SummarySlotScopeSelector,
   WriteSummarySlotRequest,
   WriteSummarySlotResponse,
+  ProjectFutureMilestone,
+  CreateProjectFutureMilestoneRequest,
+  UpdateProjectFutureMilestoneRequest,
+  ReorderProjectFutureMilestonesRequest,
   Environment,
   EnvironmentDeleteBlastRadius,
   EnvironmentDeleteReusableLeaseHolder,
