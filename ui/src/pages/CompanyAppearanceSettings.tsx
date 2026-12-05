@@ -10,6 +10,7 @@ import { queryKeys } from "../lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { CompanyPatternIcon } from "../components/CompanyPatternIcon";
 import { Field } from "../components/agent-config-primitives";
+import { DecisionTypeColorSettings } from "../components/DecisionTypeColorSettings";
 import { t as T } from "@/i18n";
 
 /**
@@ -141,6 +142,8 @@ export function CompanyAppearanceSettings() {
           </div>
         </div>
       </div>
+
+      <DecisionTypeColorSettings />
     </div>
   );
 }

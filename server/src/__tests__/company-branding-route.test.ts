@@ -370,4 +370,81 @@ describe("PATCH /api/companies/:companyId", () => {
       actorId: "user-1",
     }));
   });
+
+  // MON-1244: the company-wide "colour by decision type" setting rides this
+  // same general PATCH route — no new endpoint — and is board-only like the
+  // other general settings, not a branding field a CEO agent can touch.
+  it("lets a board actor set the company-wide decision-type colour prefs, defaulting any omitted colour", async () => {
+    const company = createCompany();
+    mockCompanyService.getById.mockResolvedValue(company);
+    mockCompanyService.update.mockResolvedValue({
+      ...company,
+      decisionTypeColorPrefs: {
+        enabled: true,
+        colors: { grill_question: "red", gate_confirmation: "amber", artifact_validation: "violet" },
+      },
+    });
+    const app = await createApp({
+      type: "board",
+      userId: "user-1",
+      source: "local_implicit",
+    });
+
+    const res = await request(app)
+      .patch("/api/companies/company-1")
+      .send({ decisionTypeColorPrefs: { enabled: true, colors: { grill_question: "red" } } });
+
+    expect(res.status).toBe(200);
+    expect(mockCompanyService.update).toHaveBeenCalledWith(
+      "company-1",
+      {
+        decisionTypeColorPrefs: {
+          enabled: true,
+          colors: { grill_question: "red", gate_confirmation: "amber", artifact_validation: "violet" },
+        },
+      },
+      expect.objectContaining({ actorType: "user", actorId: "user-1" }),
+    );
+  });
+
+  it("rejects an invalid decision-type colour instead of silently accepting it", async () => {
+    const company = createCompany();
+    mockCompanyService.getById.mockResolvedValue(company);
+    const app = await createApp({
+      type: "board",
+      userId: "user-1",
+      source: "local_implicit",
+    });
+
+    const res = await request(app)
+      .patch("/api/companies/company-1")
+      .send({ decisionTypeColorPrefs: { colors: { grill_question: "fuchsia" } } });
+
+    expect(res.status).toBe(400);
+    expect(mockCompanyService.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a CEO agent attempt to set the decision-type colour prefs through the branding-limited route", async () => {
+    const company = createCompany();
+    mockAgentService.getById.mockResolvedValue({
+      id: "agent-1",
+      companyId: "company-1",
+      role: "ceo",
+    });
+    mockCompanyService.getById.mockResolvedValue(company);
+    const app = await createApp({
+      type: "agent",
+      agentId: "agent-1",
+      companyId: "company-1",
+      source: "agent_key",
+      runId: "run-1",
+    });
+
+    const res = await request(app)
+      .patch("/api/companies/company-1")
+      .send({ decisionTypeColorPrefs: { enabled: true, colors: { grill_question: "red" } } });
+
+    expect(res.status).toBe(400);
+    expect(mockCompanyService.update).not.toHaveBeenCalled();
+  });
 });
