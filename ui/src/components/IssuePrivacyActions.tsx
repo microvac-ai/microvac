@@ -20,6 +20,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
 import { useQueryView } from "./QueryView";
 import { IssueShareSheet, type ShareSheetImplicitPrincipal } from "./IssueShareSheet";
+import { t as T } from "@/i18n";
 
 const MENU_ITEM_CLASS =
   "flex items-center gap-2 w-full px-2 py-1.5 text-xs rounded hover:bg-accent/50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
@@ -66,13 +67,13 @@ export function IssuePrivacyActions({
   });
   const constraintsView = useQueryView(constraintsQuery);
   const publicBlockedReason = constraintsView.kind === "error"
-    ? "Couldn't check task privacy. Retry before making this task public."
+    ? T("components.IssuePrivacyActions.couldnTCheckTask")
     : constraintsView.kind === "loading" || constraintsView.kind === "reconnecting" || constraintsView.isFetching
-      ? "Checking task privacy…"
+      ? T("components.IssuePrivacyActions.checkingTaskPrivacy")
       : constraintsView.data?.publicBlockedBy === "parent"
-        ? "Move this task out of its private parent before making it public."
+        ? T("components.IssuePrivacyActions.moveThisTaskOut")
         : constraintsView.data?.publicBlockedBy === "project"
-          ? "Move this task out of its private project before making it public."
+          ? T("components.IssuePrivacyActions.moveThisTaskOut2")
           : null;
 
   const visibilityMutation = useMutation({
@@ -87,12 +88,12 @@ export function IssuePrivacyActions({
       queryClient.invalidateQueries({ queryKey: queryKeys.issues.accessGrants(issue.id) });
       setMakePublicOpen(false);
       pushToast({
-        title: visibility === "private" ? "Task is now private" : "Task is now public",
+        title: visibility === "private" ? T("components.IssuePrivacyActions.taskIsNowPrivate") : T("components.IssuePrivacyActions.taskIsNowPublic"),
         tone: "success",
       });
     },
     onError: (error) => {
-      pushToast({ title: "Couldn't change visibility", body: describeError(error).body, tone: "error" });
+      pushToast({ title: T("components.IssuePrivacyActions.couldnTChangeVisibility"), body: describeError(error).body, tone: "error" });
     },
   });
 
@@ -122,7 +123,7 @@ export function IssuePrivacyActions({
                 setShareOpen(true);
               }}
             >
-              <Users className="h-4 w-4" aria-hidden="true" /> Share…
+              <Users className="h-4 w-4" aria-hidden="true" /> {T("components.IssuePrivacyActions.share")}
             </button>,
           )}
           {withTooltip(
@@ -135,14 +136,14 @@ export function IssuePrivacyActions({
                 setMakePublicOpen(true);
               }}
             >
-              <Globe className="h-4 w-4" aria-hidden="true" /> Make public
+              <Globe className="h-4 w-4" aria-hidden="true" /> {T("components.IssuePrivacyActions.makePublic")}
             </button>,
             publicBlockedReason,
           )}
           {canManage && constraintsView.kind === "error" ? (
             <button type="button" className={MENU_ITEM_CLASS} onClick={() => {
               constraintsView.retry();
-            }}>Retry access check</button>
+            }}>{T("components.IssuePrivacyActions.retryAccessCheck")}</button>
           ) : null}
         </>
       ) : (
@@ -156,7 +157,7 @@ export function IssuePrivacyActions({
               visibilityMutation.mutate("private");
             }}
           >
-            <Lock className="h-4 w-4" aria-hidden="true" /> Make private
+            <Lock className="h-4 w-4" aria-hidden="true" /> {T("components.IssuePrivacyActions.makePrivate")}
           </button>,
         )
       ))}
@@ -173,17 +174,16 @@ export function IssuePrivacyActions({
       <AlertDialog open={makePublicOpen} onOpenChange={setMakePublicOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Make this task public?</AlertDialogTitle>
+            <AlertDialogTitle>{T("components.IssuePrivacyActions.makeThisTaskPublic")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Everyone in the company will be able to read this task, its comments, documents, and
-              run history. Existing private subtasks keep their privacy.{" "}
+              {T("components.IssuePrivacyActions.everyoneInTheCompany")}{" "}
               {constraintsQuery.data?.leavesPersonalProject
-                ? "This task will also leave its personal project. " : null}
-              <span className="font-semibold text-foreground">Content already seen by others cannot be taken back.</span>
+                ? T("components.IssuePrivacyActions.thisTaskWillAlso") : null}
+              <span className="font-semibold text-foreground">{T("components.IssuePrivacyActions.contentAlreadySeenBy")}</span>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep private</AlertDialogCancel>
+            <AlertDialogCancel>{T("components.IssuePrivacyActions.keepPrivate")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={(event) => {
@@ -192,7 +192,7 @@ export function IssuePrivacyActions({
               }}
               disabled={visibilityMutation.isPending || Boolean(publicBlockedReason)}
             >
-              {visibilityMutation.isPending ? "Making public…" : "Make public"}
+              {visibilityMutation.isPending ? T("components.IssuePrivacyActions.makingPublic") : T("components.IssuePrivacyActions.makePublic")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -11,12 +11,13 @@ import { queryKeys } from "../../lib/queryKeys";
 import { describeError } from "@/api/errors";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
 import { cn } from "@/lib/utils";
+import { t as T } from "@/i18n";
 
 const STATUS_LABEL: Record<CompanyMcpSkill["status"], string> = {
-  pending_review: "Needs review",
-  approved: "Approved",
-  declined: "Declined",
-  unavailable: "Not available",
+  get pending_review() { return T("components.skills.ConnectedAppSkills.needsReview"); },
+  get approved() { return T("components.skills.ConnectedAppSkills.approved"); },
+  get declined() { return T("components.skills.ConnectedAppSkills.declined"); },
+  get unavailable() { return T("components.skills.ConnectedAppSkills.notAvailable"); },
 };
 
 /** Plain-language reason for a skill's state, or null when the status says enough. */
@@ -57,9 +58,9 @@ export function ConnectedAppSkillsList({ skills, pendingSkillId, preview, onPrev
   return (
     <section aria-labelledby="connected-app-skills-heading" className="mx-4 mt-4 rounded-lg border border-border">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3">
-        <h2 id="connected-app-skills-heading" className="text-sm font-semibold">Skills from connected apps</h2>
+        <h2 id="connected-app-skills-heading" className="text-sm font-semibold">{T("components.skills.ConnectedAppSkills.skillsFromConnectedApps")}</h2>
         <p className="text-xs text-muted-foreground">
-          {waiting ? `${waiting} waiting for review. ` : ""}Agents that use an app get its skills only after you approve them.
+          {waiting ? `${waiting} waiting for review. ` : ""}{T("components.skills.ConnectedAppSkills.agentsThatUseAn")}
         </p>
       </div>
       <ul className="divide-y divide-border">
@@ -81,13 +82,13 @@ export function ConnectedAppSkillsList({ skills, pendingSkillId, preview, onPrev
               <p className="line-clamp-2 text-sm text-muted-foreground">{skill.description}</p>
               {skill.fileCount !== null && skill.totalBytes !== null ? (
                 <p className="text-xs text-muted-foreground">
-                  {skill.fileCount === 1 ? "1 file" : `${skill.fileCount} files`} · {formatBytes(skill.totalBytes)}
+                  {skill.fileCount === 1 ? T("components.skills.ConnectedAppSkills.n1File") : `${skill.fileCount} files`} · {formatBytes(skill.totalBytes)}
                 </p>
               ) : null}
               {note ? <p className="text-sm">{note}</p> : null}
               {skill.nameCollision ? (
                 <p className="text-xs text-muted-foreground">
-                  Another skill uses this name. Agents get this one under {skill.appName}'s name, so neither replaces the other.
+                  {T("components.skills.ConnectedAppSkills.anotherSkillUsesThis", { appName: skill.appName })}
                 </p>
               ) : null}
               {skill.requestedTools.length ? (
@@ -97,11 +98,11 @@ export function ConnectedAppSkillsList({ skills, pendingSkillId, preview, onPrev
                       checked={allowTools[skill.id] === true}
                       onCheckedChange={(checked) => setAllowTools((current) => ({ ...current, [skill.id]: checked === true }))}
                     />
-                    Also let it use: {skill.requestedTools.join(", ")}
+                    {T("components.skills.ConnectedAppSkills.alsoLetItUse")} {skill.requestedTools.join(", ")}
                   </label>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    {skill.allowedToolsApproved ? "Can use" : "Asked to use, not allowed"}: {skill.requestedTools.join(", ")}
+                    {skill.allowedToolsApproved ? T("components.skills.ConnectedAppSkills.canUse") : T("components.skills.ConnectedAppSkills.askedToUseNot")}: {skill.requestedTools.join(", ")}
                   </p>
                 )
               ) : null}
@@ -109,27 +110,27 @@ export function ConnectedAppSkillsList({ skills, pendingSkillId, preview, onPrev
                 <div className="flex flex-wrap items-center gap-2">
                   {onPreview ? (
                     <Button size="xs" variant="ghost" onClick={() => onPreview(skill)} aria-expanded={showing}>
-                      {showing ? "Hide instructions" : "Read instructions"}
+                      {showing ? T("components.skills.ConnectedAppSkills.hideInstructions") : T("components.skills.ConnectedAppSkills.readInstructions")}
                     </Button>
                   ) : null}
                   {reviewable && onApprove ? (
-                    <Button size="xs" disabled={busy || !previewCurrent} onClick={() => onApprove(skill, allowTools[skill.id] === true)}>Approve</Button>
+                    <Button size="xs" disabled={busy || !previewCurrent} onClick={() => onApprove(skill, allowTools[skill.id] === true)}>{T("components.skills.ConnectedAppSkills.approve")}</Button>
                   ) : null}
                   {skill.status !== "declined" && onDecline ? (
                     <Button size="xs" variant="outline" disabled={busy} onClick={() => onDecline(skill)}>
-                      {skill.status === "approved" ? "Turn off" : "Decline"}
+                      {skill.status === "approved" ? T("components.skills.ConnectedAppSkills.turnOff") : T("components.skills.ConnectedAppSkills.decline")}
                     </Button>
                   ) : null}
                 </div>
               ) : null}
               {reviewable ? (
                 <p className="text-xs text-muted-foreground">
-                  Approving lets agents that use {skill.appName} follow these instructions, including commands they describe.
+                  {T("components.skills.ConnectedAppSkills.approvingLetsAgentsThat", { appName: skill.appName })}
                 </p>
               ) : null}
               {showing ? (
                 preview?.error ? <p className="text-sm text-destructive">{preview.error}</p>
-                  : preview?.loading || !previewCurrent ? <p className="text-sm text-muted-foreground">Loading instructions…</p>
+                  : preview?.loading || !previewCurrent ? <p className="text-sm text-muted-foreground">{T("components.skills.ConnectedAppSkills.loadingInstructions")}</p>
                     // Shown as text: the content comes from the app and is never rendered as a page.
                     : <pre className={cn("max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 font-mono text-xs", ANALYTICS_MASK_CLASS)}>{preview?.markdown}</pre>
               ) : null}
@@ -176,7 +177,7 @@ export function ConnectedAppSkills({ companyId }: { companyId: string | null | u
   if (listQuery.error) {
     return (
       <p role="alert" className="mx-4 mt-4 text-sm text-destructive">
-        Couldn't load skills from connected apps. {describeError(listQuery.error).body}
+        {T("components.skills.ConnectedAppSkills.couldnTLoadSkills")} {describeError(listQuery.error).body}
       </p>
     );
   }

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ResponsibilitySummary } from "@paperclipai/shared";
 import { timeAgo } from "./timeAgo";
 
@@ -44,6 +45,6 @@ export function summaryAttribution(
   return {
     source: summary.source === "model" ? "Written by AI" : "Summarized from the numbers",
     when: timeAgo(summary.generatedAt),
-    pending: summary.refreshing && stillWaiting && summary.source !== "model" ? "AI summary on the way" : null,
+    pending: summary.refreshing && stillWaiting && summary.source !== "model" ? T("lib.responsibilitySummary.aiSummaryOnThe") : null,
   };
 }

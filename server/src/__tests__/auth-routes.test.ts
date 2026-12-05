@@ -57,6 +57,7 @@ describe("auth routes", () => {
     name: "Jane Example",
     email: "jane@example.com",
     image: "https://example.com/jane.png",
+    locale: null,
   };
   const originalSentryDsn = process.env.SENTRY_DSN;
   const originalSentryDsnFrontend = process.env.SENTRY_DSN_FRONTEND;
@@ -301,6 +302,21 @@ describe("auth routes", () => {
       email: "jane@example.com",
       image: null,
     });
+  });
+
+  it("stores the account language and keeps it when the patch omits it", async () => {
+    const app = await createApp({ type: "board", userId: "user-1", source: "local_implicit" }, baseUser);
+
+    const set = await request(app).patch("/api/auth/profile").send({ name: "Jane Example", locale: "fr" });
+    expect(set.status).toBe(200);
+    expect(set.body.locale).toBe("fr");
+
+    const keptApp = await createApp({ type: "board", userId: "user-1", source: "local_implicit" }, { ...baseUser, locale: "fr" });
+    const kept = await request(keptApp).patch("/api/auth/profile").send({ name: "Jane" });
+    expect(kept.body.locale).toBe("fr");
+
+    const rejected = await request(app).patch("/api/auth/profile").send({ name: "Jane", locale: "de" });
+    expect(rejected.status).toBe(400);
   });
 
   it("preserves the existing avatar when updating only the profile name", async () => {

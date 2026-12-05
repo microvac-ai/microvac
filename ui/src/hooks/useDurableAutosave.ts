@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { bindAccount } from "@/lib/account-scope";
@@ -33,11 +34,11 @@ export function autosaveLabel(status: DurableAutosaveStatus, error: ErrorDescrip
     case "saved":
       return "Saved";
     case "waiting":
-      return "Will save when reconnected";
+      return T("hooks.useDurableAutosave.willSaveWhenReconnected");
     case "stalled":
-      return "Automatic saving paused";
+      return T("hooks.useDurableAutosave.automaticSavingPaused");
     case "error":
-      return error ? `Couldn't save (${error.body.replace(/\.$/, "")})` : "Couldn't save";
+      return error ? T("hooks.useDurableAutosave.couldnTSaveValue", { value: error.body.replace(/\.$/, "") }) : T("hooks.useDurableAutosave.couldnTSave");
     default:
       return null;
   }

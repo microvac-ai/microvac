@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Routine } from "@paperclipai/shared";
@@ -61,13 +62,13 @@ export function RoutineCreateDialog({
       onOpenChange(false);
       pushToast(
         missing.length > 0
-          ? { title: "Routine created", body: `Couldn’t save ${missing.join(" and ")}. Open Edit to try again.`, tone: "warn" }
-          : { title: "Routine created", tone: "success" },
+          ? { title: T("components.routinePage.RoutineCreateDialog.routineCreated"), body: T("components.routinePage.RoutineCreateDialog.couldnTSaveValue", { value: missing.join(T("lib.words.andSeparator")) }), tone: "warn" }
+          : { title: T("components.routinePage.RoutineCreateDialog.routineCreated"), tone: "success" },
       );
       await queryClient.invalidateQueries({ queryKey: queryKeys.routines.list(companyId) });
       navigate(routinePath(routine.id));
     },
-    onError: (cause) => setError(describeError(cause, { action: "create the routine" }).body),
+    onError: (cause) => setError(describeError(cause, { action: T("components.routinePage.RoutineCreateDialog.createTheRoutine") }).body),
   });
 
   return (

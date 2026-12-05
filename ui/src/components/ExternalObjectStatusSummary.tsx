@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ExternalObjectSummary } from "@paperclipai/shared";
 import {
   dominantExternalObjectTone,
@@ -36,7 +37,7 @@ function buildBreakdownTitle(summary: ExternalObjectSummary): string {
   }
   if (summary.staleCount > 0) parts.push(`${summary.staleCount} stale`);
   parts.push(`${summary.total} total`);
-  return `External objects: ${parts.join(", ")}`;
+  return T("components.ExternalObjectStatusSummary.externalObjectsValue", { value: parts.join(", ") });
 }
 
 /**

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { CSSProperties } from "react";
 import type { ResponsibilityHealth } from "@paperclipai/shared";
 import { Clock } from "lucide-react";
@@ -34,10 +35,10 @@ export function ResponsibilityHealthBadge({
         className,
       )}
       style={healthStatusStyle(health)}
-      title={overridden ? "Set by hand" : undefined}
+      title={overridden ? T("components.responsibilities.ResponsibilityHealthBadge.setByHand") : undefined}
     >
       {label ?? RESPONSIBILITY_HEALTH_LABEL[health]}
-      {overridden ? <span className="sr-only"> (set by hand)</span> : null}
+      {overridden ? <span className="sr-only"> {T("components.responsibilities.ResponsibilityHealthBadge.setByHand2")}</span> : null}
     </span>
   );
 }

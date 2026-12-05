@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Agent, CompanySecret, Project } from "@paperclipai/shared";
@@ -65,11 +66,11 @@ export function useRoutineFormOptions(
   const secretsView = useQueryView(secretsQuery);
   const responsibilitiesView = useQueryView(responsibilitiesQuery);
   const loadErrors = [
-    { action: "load agents", view: agentsView },
-    { action: "load projects", view: projectsView },
-    { action: "load people", view: peopleView },
-    { action: "load secrets", view: secretsView },
-    { action: "load responsibilities", view: responsibilitiesView },
+    { action: T("components.routinePage.useRoutineFormOptions.loadAgents"), view: agentsView },
+    { action: T("components.routinePage.useRoutineFormOptions.loadProjects"), view: projectsView },
+    { action: T("components.routinePage.useRoutineFormOptions.loadPeople"), view: peopleView },
+    { action: T("components.routinePage.useRoutineFormOptions.loadSecrets"), view: secretsView },
+    { action: T("components.routinePage.useRoutineFormOptions.loadResponsibilities"), view: responsibilitiesView },
   ]
     .filter(({ view }) => view.kind === "error")
     .map(({ action, view }) => ({ action, error: view.error, retry: view.retry, retrying: view.isFetching }));

@@ -1,8 +1,9 @@
+import { t as T } from "@/i18n";
 import { Inbox, ShieldCheck } from "lucide-react";
 
 export const APP_TABS = [
-  { key: "permissions", label: "Permissions", icon: ShieldCheck },
-  { key: "review", label: "Review", icon: Inbox },
+  { key: "permissions", get label() { return T("pages.apps.appTabs.permissions"); }, icon: ShieldCheck },
+  { key: "review", get label() { return T("pages.apps.appTabs.review"); }, icon: Inbox },
 ] as const;
 
 export type AppTabKey = (typeof APP_TABS)[number]["key"];

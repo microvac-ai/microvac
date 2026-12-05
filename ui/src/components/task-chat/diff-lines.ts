@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { TaskChatDiffLine } from "./task-chat-model";
 import { createUnifiedDiffClassifier } from "@/lib/patch";
 
@@ -38,5 +39,5 @@ export function hunkLabel(text: string): string {
   const match = text.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@ ?(.*)$/);
   if (!match) return text;
   const context = match[2]?.trim();
-  return context ? `Line ${match[1]} · ${context}` : `Line ${match[1]}`;
+  return context ? T("components.taskChat.diffLines.lineValueContext", { value: match[1], context }) : T("components.taskChat.diffLines.lineValue", { value: match[1] });
 }

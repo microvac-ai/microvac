@@ -40,6 +40,7 @@ import { MarkdownBody } from "./MarkdownBody";
 import { Badge } from "@/components/ui/badge";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
 import { cn } from "@/lib/utils";
+import { t as T } from "@/i18n";
 
 type AgentLookup = Map<string, { id: string; name: string }>;
 type ProjectLookup = Map<string, { id: string; name: string }>;
@@ -129,10 +130,10 @@ export function RoutineHistoryTab({
       const restoredFromNumber = data.restoredFromRevisionNumber;
       const newNumber = data.revision.revisionNumber;
       pushToast({
-        title: `Restored revision ${restoredFromNumber} as revision ${newNumber}`,
+        title: T("components.RoutineHistoryTab.restoredRevisionRestoredfromnumberAs", { restoredFromNumber, newNumber }),
         body: data.secretMaterials.length > 0
-          ? "Trigger enabled state was restored from the snapshot. New webhook secrets are available in the banner above."
-          : "Trigger enabled state was restored from the snapshot.",
+          ? T("components.RoutineHistoryTab.triggerEnabledStateWas")
+          : T("components.RoutineHistoryTab.triggerEnabledStateWas2"),
         tone: "success",
       });
       onRestoreSecretMaterials(data);
@@ -158,8 +159,8 @@ export function RoutineHistoryTab({
     },
     onError: (error) => {
       pushToast({
-        title: "Failed to restore revision",
-        body: describeError(error, { action: "restore the revision" }).body,
+        title: T("components.RoutineHistoryTab.failedToRestoreRevision"),
+        body: describeError(error, { action: T("components.RoutineHistoryTab.restoreTheRevision") }).body,
         tone: "error",
       });
     },
@@ -207,7 +208,7 @@ export function RoutineHistoryTab({
     return (
       <QueryErrorState
         error={revisionsView.error}
-        action="load revisions"
+        action={T("components.RoutineHistoryTab.loadRevisions")}
         onRetry={revisionsView.retry}
         retrying={revisionsView.isFetching}
       />
@@ -241,11 +242,10 @@ export function RoutineHistoryTab({
           <div className="space-y-2">
             <EmptyState
               icon={HistoryIcon}
-              message="No edits yet"
+              message={T("components.RoutineHistoryTab.noEditsYet")}
             />
             <p className="text-center text-xs text-muted-foreground">
-              Revision 1 is the only history this routine has. Saving an edit creates the first
-              additional revision.
+              {T("components.RoutineHistoryTab.revision1IsThe")}
             </p>
           </div>
         ) : (
@@ -337,20 +337,19 @@ function HistoricalPreviewBanner({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
-            Viewing revision {revisionNumber} (read-only)
+            {T("components.RoutineHistoryTab.viewingRevisionRevisionnumberRead", { revisionNumber })}
           </p>
           <p className="text-xs text-muted-foreground">
-            Restoring this revision creates a new revision {nextRevisionNumber} with the same content.
-            History stays append-only.
+            {T("components.RoutineHistoryTab.restoringThisRevisionCreates", { nextRevisionNumber })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={onReturn} disabled={pending}>
-            Return to current
+            {T("components.RoutineHistoryTab.returnToCurrent")}
           </Button>
           <Button size="sm" onClick={onRestore} disabled={pending}>
             <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-            Restore as new revision
+            {T("components.RoutineHistoryTab.restoreAsNewRevision")}
           </Button>
         </div>
       </div>
@@ -375,18 +374,17 @@ function ConflictBanner({
     <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
-          <p className="text-sm font-medium text-amber-800 dark:text-amber-200">Unsaved routine edits</p>
+          <p className="text-sm font-medium text-amber-800 dark:text-amber-200">{T("components.RoutineHistoryTab.unsavedRoutineEdits")}</p>
           <p className="text-xs text-muted-foreground">
-            You changed {fieldsText} but haven&apos;t saved yet. Save or discard before previewing or
-            restoring an older revision.
+            {T("components.RoutineHistoryTab.youChanged")} {fieldsText} {T("components.RoutineHistoryTab.butHavenTSaved")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={onDiscard}>
-            Discard changes
+            {T("components.RoutineHistoryTab.discardChanges")}
           </Button>
           <Button size="sm" onClick={onSave}>
-            Save and continue
+            {T("components.RoutineHistoryTab.saveAndContinue")}
           </Button>
         </div>
       </div>
@@ -429,7 +427,7 @@ function RevisionList({
     <aside className="space-y-1">
       <header className="flex items-center justify-between pb-2">
         <p className="text-xs font-medium uppercase tracking-(--tracking-caps) text-muted-foreground">
-          Revisions
+          {T("components.RoutineHistoryTab.revisions")}
         </p>
         <span className="text-(length:--text-micro) text-muted-foreground">{totalRevisions} total</span>
       </header>
@@ -462,12 +460,12 @@ function RevisionList({
               <span>rev {revision.revisionNumber}</span>
               {isCurrent && (
                 <Badge variant="outline" className="border-border px-1.5 text-(length:--text-nano) uppercase tracking-(--tracking-eyebrow) text-muted-foreground">
-                  Current
+                  {T("components.RoutineHistoryTab.current")}
                 </Badge>
               )}
               {revision.restoredFromRevisionId && (
                 <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 px-1.5 text-(length:--text-nano) uppercase tracking-(--tracking-eyebrow) text-amber-800 dark:text-amber-200">
-                  Restored
+                  {T("components.RoutineHistoryTab.restored")}
                 </Badge>
               )}
             </div>
@@ -480,7 +478,7 @@ function RevisionList({
       })}
       {totalRevisions > revisions.length && !showOlder && (
         <Button variant="ghost" size="sm" className="w-full" onClick={onShowOlder}>
-          Show {totalRevisions - revisions.length} older…
+          {T("components.RoutineHistoryTab.show")} {totalRevisions - revisions.length} {T("components.RoutineHistoryTab.older")}
         </Button>
       )}
     </aside>
@@ -511,7 +509,7 @@ function RevisionPreview({
   const snapshot = revision.snapshot.routine;
   const triggers = revision.snapshot.triggers;
   const currentSnapshot = currentRevision?.snapshot.routine ?? null;
-  const restoreLabel = isHistorical ? "Restore this revision" : "Restore this revision";
+  const restoreLabel = isHistorical ? T("components.RoutineHistoryTab.restoreThisRevision") : T("components.RoutineHistoryTab.restoreThisRevision");
   const cardWrapper = `rounded-md border transition-colors duration-1000 ${
     highlighted ? "border-emerald-500/40 bg-emerald-500/10" : "border-border"
   }`;
@@ -523,49 +521,49 @@ function RevisionPreview({
   const fieldRows: Array<{ key: string; label: string; value: string; differs: boolean }> = [
     {
       key: "title",
-      label: "Title",
+      label: T("components.RoutineHistoryTab.title"),
       value: snapshot.title,
       differs: !!currentSnapshot && currentSnapshot.title !== snapshot.title,
     },
     {
       key: "priority",
-      label: "Priority",
+      label: T("components.RoutineHistoryTab.priority"),
       value: snapshot.priority,
       differs: !!currentSnapshot && currentSnapshot.priority !== snapshot.priority,
     },
     {
       key: "status",
-      label: "Status",
+      label: T("components.RoutineHistoryTab.status"),
       value: snapshot.status,
       differs: !!currentSnapshot && currentSnapshot.status !== snapshot.status,
     },
     {
       key: "assigneeAgentId",
-      label: "Default agent",
+      label: T("components.RoutineHistoryTab.defaultAgent"),
       value: resolveAgentName(snapshot.assigneeAgentId, agents),
       differs: !!currentSnapshot && currentSnapshot.assigneeAgentId !== snapshot.assigneeAgentId,
     },
     {
       key: "projectId",
-      label: "Project",
+      label: T("components.RoutineHistoryTab.project"),
       value: resolveProjectName(snapshot.projectId, projects),
       differs: !!currentSnapshot && currentSnapshot.projectId !== snapshot.projectId,
     },
     {
       key: "concurrencyPolicy",
-      label: "Concurrency",
+      label: T("components.RoutineHistoryTab.concurrency"),
       value: snapshot.concurrencyPolicy.replaceAll("_", " "),
       differs: !!currentSnapshot && currentSnapshot.concurrencyPolicy !== snapshot.concurrencyPolicy,
     },
     {
       key: "catchUpPolicy",
-      label: "Catch-up",
+      label: T("components.RoutineHistoryTab.catchUp"),
       value: snapshot.catchUpPolicy.replaceAll("_", " "),
       differs: !!currentSnapshot && currentSnapshot.catchUpPolicy !== snapshot.catchUpPolicy,
     },
     {
       key: "env",
-      label: "Env",
+      label: T("components.RoutineHistoryTab.env"),
       value: envSummary,
       differs: envDiffers,
     },
@@ -578,14 +576,14 @@ function RevisionPreview({
           <div className="space-y-1 min-w-0">
             <p className="text-sm font-medium">rev {revision.revisionNumber}</p>
             <p className="text-xs text-muted-foreground truncate">
-              Saved {relativeTime(revision.createdAt)} by {getActorLabel(revision)}
+              {T("components.RoutineHistoryTab.saved")} {relativeTime(revision.createdAt)} by {getActorLabel(revision)}
               {revision.changeSummary ? ` · ${revision.changeSummary}` : ""}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={onCompare}>
               <Search className="mr-1.5 h-3.5 w-3.5" />
-              Compare with current
+              {T("components.RoutineHistoryTab.compareWithCurrent")}
             </Button>
             <Button
               size="sm"
@@ -603,7 +601,7 @@ function RevisionPreview({
 
       <div className={`${cardWrapper} p-3`}>
         <p className="pb-2 text-xs font-medium uppercase tracking-(--tracking-caps) text-muted-foreground">
-          Structured fields
+          {T("components.RoutineHistoryTab.structuredFields")}
         </p>
         <div className="grid gap-3 md:grid-cols-2 divide-y md:divide-y-0 divide-border">
           {fieldRows.map((row) => (
@@ -613,7 +611,7 @@ function RevisionPreview({
                 {row.value || <span className="text-muted-foreground">—</span>}
                 {row.differs && (
                   <Badge variant="outline" className="ml-2 border-amber-500/40 bg-amber-500/10 px-1.5 text-(length:--text-nano) uppercase tracking-(--tracking-eyebrow) text-amber-800 dark:text-amber-200">
-                    differs from current
+                    {T("components.RoutineHistoryTab.differsFromCurrent")}
                   </Badge>
                 )}
               </p>
@@ -624,23 +622,23 @@ function RevisionPreview({
 
       <div className={`${cardWrapper} p-3 space-y-2`}>
         <p className="text-xs font-medium uppercase tracking-(--tracking-caps) text-muted-foreground">
-          Description
+          {T("components.RoutineHistoryTab.description")}
         </p>
         <div className="rounded-md bg-background/40 p-3 text-sm leading-7">
           {snapshot.description ? (
             <MarkdownBody>{snapshot.description}</MarkdownBody>
           ) : (
-            <span className="text-muted-foreground">No description</span>
+            <span className="text-muted-foreground">{T("components.RoutineHistoryTab.noDescription")}</span>
           )}
         </div>
       </div>
 
       <div className={`${cardWrapper} p-3 space-y-2`}>
         <p className="text-xs font-medium uppercase tracking-(--tracking-caps) text-muted-foreground">
-          Triggers ({triggers.length})
+          {T("components.RoutineHistoryTab.triggersTriggerscount", { triggersCount: triggers.length })}
         </p>
         {triggers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No triggers in this revision.</p>
+          <p className="text-sm text-muted-foreground">{T("components.RoutineHistoryTab.noTriggersInThis")}</p>
         ) : (
           <ul className="divide-y divide-border">
             {triggers.map((trigger) => (
@@ -662,15 +660,14 @@ function RevisionPreview({
           </ul>
         )}
         <p className="text-xs text-muted-foreground">
-          Webhook secrets are not stored in revisions. If a restored webhook trigger needs re-creation,
-          Paperclip mints fresh secret material at restore time.
+          {T("components.RoutineHistoryTab.webhookSecretsAreNot", { product: "Paperclip" })}
         </p>
       </div>
 
       {snapshot.variables.length > 0 && (
         <div className={`${cardWrapper} p-3 space-y-2`}>
           <p className="text-xs font-medium uppercase tracking-(--tracking-caps) text-muted-foreground">
-            Variables ({snapshot.variables.length})
+            {T("components.RoutineHistoryTab.variablesVariablescount", { variablesCount: snapshot.variables.length })}
           </p>
           <ul className="divide-y divide-border">
             {snapshot.variables.map((variable) => (
@@ -716,54 +713,52 @@ function RestoreConfirmDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Restore revision {target.revisionNumber}?</DialogTitle>
+          <DialogTitle>{T("components.RoutineHistoryTab.restoreRevisionRevisionnumber", { revisionNumber: target.revisionNumber })}</DialogTitle>
           <DialogDescription>
-            This creates a new revision {newRevisionNumber} with the same content as revision{" "}
-            {target.revisionNumber}. Revisions {target.revisionNumber}–{currentRevisionNumber} stay
-            in history and are not modified.
+            {T("components.RoutineHistoryTab.thisCreatesANew", { newRevisionNumber })}{" "}
+            {T("components.RoutineHistoryTab.revisionnumberRevisionsRevisionnumber2Currentrevisionnumber", { revisionNumber: target.revisionNumber, revisionNumber2: target.revisionNumber, currentRevisionNumber })}
           </DialogDescription>
         </DialogHeader>
         <ul className="space-y-2 text-sm">
           <li className="flex items-start gap-2">
             <span className="mt-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            Routine field values, variables, and schedule cron will revert.
+            {T("components.RoutineHistoryTab.routineFieldValuesVariables")}
           </li>
           {envDiffCounts.total > 0 && (
             <li className="flex items-start gap-2">
               <span className="mt-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Routine secrets will revert: {formatEnvDiffCounts(envDiffCounts)}.
+              {T("components.RoutineHistoryTab.routineSecretsWillRevert")} {formatEnvDiffCounts(envDiffCounts)}.
             </li>
           )}
           <li className="flex items-start gap-2">
             <span className="mt-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            Previous run history is preserved.
+            {T("components.RoutineHistoryTab.previousRunHistoryIs")}
           </li>
           {recreatedWebhookLabels.map((label) => (
             <li key={label} className="flex items-start gap-2 text-amber-800 dark:text-amber-200">
               <span className="mt-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />
-              The webhook trigger {label} will be recreated with a new URL and secret. Paperclip will
-              show the secret once after restore — copy it before closing.
+              {T("components.RoutineHistoryTab.theWebhookTriggerLabel", { label, product: "Paperclip" })}
             </li>
           ))}
         </ul>
         <div className="space-y-1.5">
           <Label htmlFor="restore-change-summary" className="text-xs">
-            Change summary (optional)
+            {T("components.RoutineHistoryTab.changeSummaryOptional")}
           </Label>
           <Input
             id="restore-change-summary"
             value={changeSummary}
-            placeholder="Why are you restoring? Visible in history."
+            placeholder={T("components.RoutineHistoryTab.whyAreYouRestoring")}
             onChange={(event) => onChangeSummaryChange(event.target.value)}
           />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
-            Cancel
+            {T("components.RoutineHistoryTab.cancel")}
           </Button>
           <Button onClick={onConfirm} disabled={pending}>
             <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-            {pending ? "Restoring…" : `Restore as revision ${newRevisionNumber}`}
+            {pending ? T("components.RoutineHistoryTab.restoring") : T("components.RoutineHistoryTab.restoreAsRevisionNewrevisionnumber", { newRevisionNumber })}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -821,18 +816,18 @@ function RoutineRevisionDiffModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="!max-w-(--pct-90) w-full max-h-(--sz-85vh) overflow-hidden flex flex-col">
         <DialogHeader>
-          <DialogTitle>Compare routine revisions</DialogTitle>
+          <DialogTitle>{T("components.RoutineHistoryTab.compareRoutineRevisions")}</DialogTitle>
         </DialogHeader>
         <div className="flex flex-wrap items-center gap-3">
           <RevisionPicker
-            label="Old"
+            label={T("components.RoutineHistoryTab.old")}
             value={leftId}
             onChange={setLeftId}
             revisions={revisions}
             tone="red"
           />
           <RevisionPicker
-            label="New"
+            label={T("components.RoutineHistoryTab.new")}
             value={rightId}
             onChange={setRightId}
             revisions={revisions}
@@ -842,18 +837,18 @@ function RoutineRevisionDiffModal({
         <div className="overflow-auto flex-1 space-y-4">
           <section className="space-y-2">
             <p className="text-xs font-medium uppercase tracking-(--tracking-caps) text-muted-foreground">
-              Field changes
+              {T("components.RoutineHistoryTab.fieldChanges")}
             </p>
             {fieldChanges.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No structural field changes.</p>
+              <p className="text-sm text-muted-foreground">{T("components.RoutineHistoryTab.noStructuralFieldChanges")}</p>
             ) : (
               <div className="max-w-full overflow-x-auto rounded-md border border-border">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-xs uppercase tracking-wide bg-muted/30 text-muted-foreground">
-                      <th className="px-3 py-2 text-left">Field</th>
-                      <th className="px-3 py-2 text-left">Old value</th>
-                      <th className="px-3 py-2 text-left">New value</th>
+                      <th className="px-3 py-2 text-left">{T("components.RoutineHistoryTab.field")}</th>
+                      <th className="px-3 py-2 text-left">{T("components.RoutineHistoryTab.oldValue")}</th>
+                      <th className="px-3 py-2 text-left">{T("components.RoutineHistoryTab.newValue")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -875,19 +870,19 @@ function RoutineRevisionDiffModal({
           </section>
           <section className="space-y-2">
             <p className="text-xs font-medium uppercase tracking-(--tracking-caps) text-muted-foreground">
-              Description diff
+              {T("components.RoutineHistoryTab.descriptionDiff")}
             </p>
             <DiffTable rows={descriptionDiff} />
           </section>
         </div>
         <DialogFooter className="justify-between sm:justify-between">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Close
+            {T("components.RoutineHistoryTab.close")}
           </Button>
           {leftIsHistorical && left && (
             <Button onClick={() => onRestore(left)}>
               <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-              Restore rev {left.revisionNumber} as new revision
+              {T("components.RoutineHistoryTab.restoreRevRevisionnumberAs", { revisionNumber: left.revisionNumber })}
             </Button>
           )}
         </DialogFooter>
@@ -937,10 +932,10 @@ function RevisionPicker({
 
 function DiffTable({ rows }: { rows: DiffRow[] }) {
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">No description on either revision.</p>;
+    return <p className="text-sm text-muted-foreground">{T("components.RoutineHistoryTab.noDescriptionOnEither")}</p>;
   }
   if (rows.every((row) => row.kind === "context")) {
-    return <p className="text-sm text-muted-foreground">Descriptions are identical.</p>;
+    return <p className="text-sm text-muted-foreground">{T("components.RoutineHistoryTab.descriptionsAreIdentical")}</p>;
   }
   const lineClassesByKind: Record<DiffRow["kind"], string> = {
     context: "bg-transparent",
@@ -955,10 +950,10 @@ function DiffTable({ rows }: { rows: DiffRow[] }) {
   return (
     <div className="max-w-full overflow-x-auto rounded-md border border-border text-xs font-mono leading-6">
       <div className="grid grid-cols-(--gtc-1) border-b border-border/60 bg-muted/30 px-3 py-2 text-(length:--text-micro) uppercase tracking-wide text-muted-foreground">
-        <span>Old</span>
-        <span>New</span>
+        <span>{T("components.RoutineHistoryTab.old")}</span>
+        <span>{T("components.RoutineHistoryTab.new")}</span>
         <span />
-        <span>Content</span>
+        <span>{T("components.RoutineHistoryTab.content")}</span>
       </div>
       {rows.map((row, index) => (
         <div

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { McpAppCallToolResult, McpAppModelContext, McpAppViewDetail, McpAppViewSummary } from "@paperclipai/shared";
@@ -11,7 +12,7 @@ import { McpAppFrame } from "./McpAppFrame";
 import { useMcpAppSendMessage } from "./McpAppIssueContext";
 import { mcpAppNavigationGuardSupported, type McpAppDisplayMode } from "./mcp-app-host";
 
-const UNSUPPORTED_BROWSER_MESSAGE = "This browser can't show this app's widget safely. The tool result is still in the activity.";
+const UNSUPPORTED_BROWSER_MESSAGE = T("components.mcpApp.McpAppView.thisBrowserCanT");
 
 /** A message a view proposed for the chat, waiting for the viewer. */
 export interface McpAppMessageProposal {
@@ -34,20 +35,20 @@ export function McpAppMessageProposalCard({ applicationName, proposal, onSend, o
   return (
     <div
       role="group"
-      aria-label={`${applicationName} wants to send a message`}
+      aria-label={T("components.mcpApp.McpAppView.applicationnameWantsToSend", { applicationName })}
       data-testid="mcp-app-message-proposal"
       className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3"
     >
-      <p className="text-xs text-muted-foreground">{applicationName} wants to send:</p>
+      <p className="text-xs text-muted-foreground">{T("components.mcpApp.McpAppView.applicationnameWantsToSend2", { applicationName })}</p>
       <blockquote className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words border-l-2 border-border pl-2.5 text-sm text-foreground">
         {proposal.text}
       </blockquote>
       {proposal.status === "error" ? (
-        <p role="alert" className="text-xs text-destructive">{proposal.errorMessage ?? "The message could not be sent."}</p>
+        <p role="alert" className="text-xs text-destructive">{proposal.errorMessage ?? T("components.mcpApp.McpAppView.theMessageCouldNot")}</p>
       ) : null}
       <div className="flex items-center justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onDismiss} disabled={sending}>Dismiss</Button>
-        <Button type="button" size="sm" onClick={onSend} disabled={sending}>{sending ? "Sending…" : "Send"}</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onDismiss} disabled={sending}>{T("components.mcpApp.McpAppView.dismiss")}</Button>
+        <Button type="button" size="sm" onClick={onSend} disabled={sending}>{sending ? T("components.mcpApp.McpAppView.sending") : T("components.mcpApp.McpAppView.send")}</Button>
       </div>
     </div>
   );
@@ -79,7 +80,7 @@ export function McpAppViewContent({
   if (status === "error" || unsupported) {
     return (
       <div role="status" data-testid="mcp-app-view-error" className="ml-1.5 mt-0.5 border-l-2 border-border py-1 pl-2.5 text-(length:--text-micro) text-muted-foreground">
-        {unsupported ? UNSUPPORTED_BROWSER_MESSAGE : errorMessage ?? "This app's view could not be shown."}
+        {unsupported ? UNSUPPORTED_BROWSER_MESSAGE : errorMessage ?? T("components.mcpApp.McpAppView.thisAppSView")}
       </div>
     );
   }
@@ -116,11 +117,11 @@ export function McpAppViewContent({
         )}
       >
         {status === "loading" || !detail ? (
-          <div role="status" aria-label={`Loading ${detail?.applicationName ?? "app"} view`} className="h-24 animate-pulse bg-muted/40" />
+          <div role="status" aria-label={T("components.mcpApp.McpAppView.loadingValueView", { value: detail?.applicationName ?? "app" })} className="h-24 animate-pulse bg-muted/40" />
         ) : fullscreen ? (
           <div role="status" data-testid="mcp-app-view-fullscreen-placeholder" className="flex items-center justify-between gap-2 py-2 text-xs text-muted-foreground">
-            <span>Showing full screen</span>
-            <Button type="button" variant="ghost" size="sm" onClick={() => onDisplayModeChange?.("inline")}>Back to chat</Button>
+            <span>{T("components.mcpApp.McpAppView.showingFullScreen")}</span>
+            <Button type="button" variant="ghost" size="sm" onClick={() => onDisplayModeChange?.("inline")}>{T("components.mcpApp.McpAppView.backToChat")}</Button>
           </div>
         ) : frame}
       </div>
@@ -135,9 +136,9 @@ export function McpAppViewContent({
             <div className="flex min-w-0 items-center justify-between gap-2 border-b border-border px-4 py-2">
               <div className="min-w-0">
                 <DialogTitle className="truncate text-sm font-medium">{displayName}</DialogTitle>
-                <DialogDescription className="text-xs">Widget from {applicationName}</DialogDescription>
+                <DialogDescription className="text-xs">{T("components.mcpApp.McpAppView.widgetFromApplicationname", { applicationName })}</DialogDescription>
               </div>
-              <Button type="button" variant="ghost" size="sm" onClick={() => onDisplayModeChange?.("inline")}>Exit full screen</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => onDisplayModeChange?.("inline")}>{T("components.mcpApp.McpAppView.exitFullScreen")}</Button>
             </div>
             <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
               {frame}
@@ -151,12 +152,12 @@ export function McpAppViewContent({
 }
 
 function viewErrorMessage(error: unknown, applicationName: string): string {
-  if (error instanceof ApiError && error.status === 404) return `This ${applicationName} view is no longer available.`;
-  return `${applicationName} could not show this view. The tool result is still in the row above.`;
+  if (error instanceof ApiError && error.status === 404) return T("components.mcpApp.McpAppView.thisApplicationnameViewIs", { applicationName });
+  return T("components.mcpApp.McpAppView.applicationnameCouldNotShow", { applicationName });
 }
 
 function sendErrorMessage(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : "The message could not be sent.";
+  return error instanceof Error && error.message ? error.message : T("components.mcpApp.McpAppView.theMessageCouldNot");
 }
 
 /**
@@ -171,13 +172,13 @@ export function useMcpAppMessageProposal(issueId: string, viewId: string) {
   const pending = useRef<{ text: string; clientRequestId: string; resolve: () => void; reject: (error: Error) => void } | null>(null);
 
   useEffect(() => () => {
-    pending.current?.reject(new Error("The view was closed"));
+    pending.current?.reject(new Error(T("components.mcpApp.McpAppView.theViewWasClosed")));
     pending.current = null;
   }, []);
 
   const proposeMessage = useCallback((text: string) => new Promise<void>((resolve, reject) => {
     if (pending.current) {
-      reject(new Error("A message from this view is already waiting for the user"));
+      reject(new Error(T("components.mcpApp.McpAppView.aMessageFromThis")));
       return;
     }
     pending.current = { text, clientRequestId: crypto.randomUUID(), resolve, reject };
@@ -203,7 +204,7 @@ export function useMcpAppMessageProposal(issueId: string, viewId: string) {
   }, [issueId, viewId, sendMessage]);
 
   const onDismiss = useCallback(() => {
-    pending.current?.reject(new Error("Message sending denied"));
+    pending.current?.reject(new Error(T("components.mcpApp.McpAppView.messageSendingDenied")));
     pending.current = null;
     setProposal(null);
   }, []);

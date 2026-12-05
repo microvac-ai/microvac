@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { Clock3, FileDiff, GitCommit, type LucideIcon } from "lucide-react";
 import { healthApi, type HealthStatus } from "@/api/health";
@@ -24,7 +25,7 @@ function restartTimestamp(health: HealthStatus | undefined): string | null {
 
 function commitLabel(health: HealthStatus | undefined): string {
   const git = health?.serverInfo?.git;
-  if (!git?.available) return "Commit unavailable";
+  if (!git?.available) return T("components.SidebarServerInfo.commitUnavailable");
   return `${git.shortSha} · ${git.subject}`;
 }
 
@@ -32,9 +33,9 @@ function localChangesLabel(health: HealthStatus | undefined): string {
   const git = health?.serverInfo?.git;
   if (!git?.available) return "Unavailable";
   const localChanges = git.localChanges;
-  if (!localChanges) return "Change status unavailable";
-  if (!localChanges.available) return "Change status unavailable";
-  if (!localChanges.hasLocalChanges) return "Clean checkout";
+  if (!localChanges) return T("components.SidebarServerInfo.changeStatusUnavailable");
+  if (!localChanges.available) return T("components.SidebarServerInfo.changeStatusUnavailable");
+  if (!localChanges.hasLocalChanges) return T("components.SidebarServerInfo.cleanCheckout");
 
   const parts = [
     [localChanges.stagedFileCount, "staged"],
@@ -44,7 +45,7 @@ function localChangesLabel(health: HealthStatus | undefined): string {
     .filter(([count]) => Number(count) > 0)
     .map(([count, label]) => `${count} ${label}`);
 
-  return parts.length > 0 ? `Local changes present (${parts.join(", ")})` : "Local changes present";
+  return parts.length > 0 ? T("components.SidebarServerInfo.localChangesPresentValue", { value: parts.join(", ") }) : T("components.SidebarServerInfo.localChangesPresent");
 }
 
 function ServerInfoRow({
@@ -106,17 +107,17 @@ export function SidebarServerInfo() {
   const restartedAt = restartTimestamp(health);
   const restartedAtIsValid = isValidTimestamp(restartedAt);
   const lastRestartedLabel = healthUnavailable
-    ? "Health unavailable"
+    ? T("components.SidebarServerInfo.healthUnavailable")
     : isWaitingForHealth
-      ? "Loading..."
+      ? T("components.SidebarServerInfo.loading")
       : formatTimestamp(restartedAt);
   const commit = healthUnavailable
-    ? "Health unavailable"
+    ? T("components.SidebarServerInfo.healthUnavailable")
     : isWaitingForHealth
       ? "Loading..."
       : commitLabel(health);
   const localChanges = healthUnavailable
-    ? "Health unavailable"
+    ? T("components.SidebarServerInfo.healthUnavailable")
     : isWaitingForHealth
       ? "Loading..."
       : localChangesLabel(health);
@@ -124,16 +125,16 @@ export function SidebarServerInfo() {
   return (
     <div className="mt-2 border-t border-border pt-2">
       <p className="px-3 pb-1 pt-1 text-(length:--text-micro) font-medium uppercase tracking-wide text-muted-foreground">
-        Server
+        {T("components.SidebarServerInfo.server")}
       </p>
       <ServerInfoRow
         icon={Clock3}
-        label="Last restarted"
+        label={T("components.SidebarServerInfo.lastRestarted")}
         value={lastRestartedLabel}
         dateTime={!healthUnavailable && !isWaitingForHealth && restartedAtIsValid ? restartedAt : null}
       />
-      <ServerInfoRow icon={GitCommit} label="Running commit" value={commit} />
-      <ServerInfoRow icon={FileDiff} label="Checkout state" value={localChanges} />
+      <ServerInfoRow icon={GitCommit} label={T("components.SidebarServerInfo.runningCommit")} value={commit} />
+      <ServerInfoRow icon={FileDiff} label={T("components.SidebarServerInfo.checkoutState")} value={localChanges} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { isAgentCreatedIssue, type ExternalObjectSummary, type Issue } from "@paperclipai/shared";
 import { filterByBlockReasons, normalizeBlockReasonFilter } from "@/microvac/block-reasons/filter";
 
@@ -80,12 +81,12 @@ const ISSUE_UPDATED_WINDOW_MS: Record<Exclude<IssueUpdatedWithin, "custom">, num
 
 /** Same words as the Search page's "Updated within" filter, plus 3 days. */
 export const issueUpdatedWithinOptions: ReadonlyArray<{ value: IssueUpdatedWithin | null; label: string }> = [
-  { value: null, label: "Any time" },
-  { value: "24h", label: "Last 24 hours" },
-  { value: "3d", label: "Last 3 days" },
-  { value: "7d", label: "Last 7 days" },
-  { value: "30d", label: "Last 30 days" },
-  { value: "custom", label: "Custom range" },
+  { value: null, get label() { return T("lib.issueFilters.anyTime"); } },
+  { value: "24h", get label() { return T("lib.issueFilters.last24Hours"); } },
+  { value: "3d", get label() { return T("lib.issueFilters.last3Days"); } },
+  { value: "7d", get label() { return T("lib.issueFilters.last7Days"); } },
+  { value: "30d", get label() { return T("lib.issueFilters.last30Days"); } },
+  { value: "custom", get label() { return T("lib.issueFilters.customRange"); } },
 ];
 
 const ISSUE_UPDATED_WITHIN_VALUES = new Set<string>(["24h", "3d", "7d", "30d", "custom"]);
@@ -215,14 +216,14 @@ export const externalObjectFilterOrder = [
 ];
 
 const EXTERNAL_OBJECT_FILTER_LABELS: Record<string, string> = {
-  failed: "Any failed",
-  waiting: "Any waiting",
-  running: "Any running",
-  auth_required: "Auth required",
-  rate_limited: "Rate limited",
-  unreachable: "Unreachable",
-  stale: "Stale",
-  none: "No external objects",
+  get failed() { return T("lib.issueFilters.anyFailed"); },
+  get waiting() { return T("lib.issueFilters.anyWaiting"); },
+  get running() { return T("lib.issueFilters.anyRunning"); },
+  get auth_required() { return T("lib.issueFilters.authRequired"); },
+  get rate_limited() { return T("lib.issueFilters.rateLimited"); },
+  get unreachable() { return T("lib.issueFilters.unreachable"); },
+  get stale() { return T("lib.issueFilters.stale"); },
+  get none() { return T("lib.issueFilters.noExternalObjects"); },
 };
 
 export function externalObjectFilterLabel(value: string): string {
@@ -233,10 +234,10 @@ export const issueStatusOrder = ["in_progress", "monitoring", "todo", "backlog",
 export const issuePriorityOrder = ["critical", "high", "medium", "low"];
 
 export const issueQuickFilterPresets = [
-  { label: "All", statuses: [] as string[] },
-  { label: "Active", statuses: ["todo", "in_progress", "monitoring", "in_review", "blocked"] },
-  { label: "Backlog", statuses: ["backlog"] },
-  { label: "Done", statuses: ["done", "cancelled"] },
+  { get label() { return T("lib.issueFilters.all"); }, statuses: [] as string[] },
+  { get label() { return T("lib.issueFilters.active"); }, statuses: ["todo", "in_progress", "monitoring", "in_review", "blocked"] },
+  { get label() { return T("lib.issueFilters.backlog"); }, statuses: ["backlog"] },
+  { get label() { return T("lib.issueFilters.done"); }, statuses: ["done", "cancelled"] },
 ];
 
 export function issueFilterLabel(value: string): string {

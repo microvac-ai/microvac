@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "./EmptyState";
 import { EnvironmentVariablesEditor } from "./environment-variables-editor";
 import { AgentAvatar, type AvatarAgent } from "./AgentAvatar";
+import { t as T } from "@/i18n";
 
 export interface StageSecretsPanelProps {
   /** Whether the stage has a backing automation routine with an assignee. */
@@ -54,8 +55,8 @@ export function StageSecretsPanel({
     return (
       <EmptyState
         icon={KeyRound}
-        message="Secrets are available only to step automation. Pick an agent to run this step, then add the secrets it needs."
-        action="Set up automation"
+        message={T("components.StageSecretsPanel.secretsAreAvailableOnly")}
+        action={T("components.StageSecretsPanel.setUpAutomation")}
         onAction={onSetupAutomation}
       />
     );
@@ -72,15 +73,13 @@ export function StageSecretsPanel({
           <KeyRound className="h-3.5 w-3.5 mt-0.5 shrink-0" />
         )}
         <p>
-          These env vars are injected when{" "}
-          <span className="font-medium text-foreground">{displayName}</span> runs this step. They override
-          matching project and agent env on collisions. <span className="font-mono">PAPERCLIP_*</span> names
-          are reserved.
+          {T("components.StageSecretsPanel.theseEnvVarsAre")}{" "}
+          <span className="font-medium text-foreground">{displayName}</span> {T("components.StageSecretsPanel.runsThisStepThey")} <span className="font-mono">{T("components.StageSecretsPanel.paperclip")}</span> {T("components.StageSecretsPanel.namesAreReserved")}
         </p>
       </div>
 
       {secretsLoading ? (
-        <p className="text-sm text-muted-foreground">Loading secrets…</p>
+        <p className="text-sm text-muted-foreground">{T("components.StageSecretsPanel.loadingSecrets")}</p>
       ) : (
         <EnvironmentVariablesEditor
           value={value}
@@ -93,9 +92,9 @@ export function StageSecretsPanel({
       <div className="flex items-center gap-3">
         <Button type="button" onClick={onSave} disabled={!dirty || saving}>
           <Save className="h-4 w-4 mr-1.5" />
-          {saving ? "Saving…" : "Save secrets"}
+          {saving ? T("components.StageSecretsPanel.saving") : T("components.StageSecretsPanel.saveSecrets")}
         </Button>
-        {dirty && !saving ? <span className="text-xs text-muted-foreground">Unsaved changes</span> : null}
+        {dirty && !saving ? <span className="text-xs text-muted-foreground">{T("components.StageSecretsPanel.unsavedChanges")}</span> : null}
       </div>
     </div>
   );

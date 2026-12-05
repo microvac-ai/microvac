@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { AutomationCandidate } from "@paperclipai/shared";
@@ -29,17 +30,17 @@ import {
 import type { ResponsibilityViewProps } from "./view-props";
 
 const CAP: Record<WorkItemKind, number> = { project: 3, task: 4, routine: 3 };
-const TITLE: Record<WorkItemKind, string> = { project: "Projects", task: "Tasks", routine: "Routines" };
+const TITLE: Record<WorkItemKind, string> = { get project() { return T("components.responsibilities.ResponsibilityOneScreen.projects"); }, get task() { return T("components.responsibilities.ResponsibilityOneScreen.tasks"); }, get routine() { return T("components.responsibilities.ResponsibilityOneScreen.routines"); } };
 const EMPTY: Record<WorkItemKind, string> = {
-  project: "No open projects.",
-  task: "No open tasks.",
-  routine: "No routines.",
+  get project() { return T("components.responsibilities.ResponsibilityOneScreen.noOpenProjects"); },
+  get task() { return T("components.responsibilities.ResponsibilityOneScreen.noOpenTasks"); },
+  get routine() { return T("components.responsibilities.ResponsibilityOneScreen.noRoutines"); },
 };
 
 /** Words for screen readers before the reason; the icon and the reason say it on screen. */
 const BEARING_PREFIX: Record<WorkBearing, string> = {
-  holding: "Holding the number back: ",
-  moving: "Moving the number: ",
+  get holding() { return T("components.responsibilities.ResponsibilityOneScreen.holdingTheNumberBack"); },
+  get moving() { return T("components.responsibilities.ResponsibilityOneScreen.movingTheNumber"); },
   neutral: "",
 };
 const BEARING_TEXT: Record<WorkBearing, string> = {
@@ -127,8 +128,8 @@ function BearingRow({ entry, automate }: { entry: BearingItem; automate?: Automa
             size="icon-xs"
             variant="ghost"
             className="text-muted-foreground"
-            aria-label={`Set up “${item.title}” by hand`}
-            title="Set it up by hand"
+            aria-label={T("components.responsibilities.ResponsibilityOneScreen.setUpTitleBy", { title: item.title })}
+            title={T("components.responsibilities.ResponsibilityOneScreen.setItUpBy")}
             onClick={automate.onByHand}
             data-make-routine=""
           >
@@ -183,11 +184,11 @@ function BearingKey() {
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" data-bearing-key="">
       <span className={cn("flex items-center gap-1", BEARING_TEXT.holding)}>
         <BearingIcon bearing="holding" />
-        Holding the number back
+        {T("components.responsibilities.ResponsibilityOneScreen.holdingTheNumberBack2")}
       </span>
       <span className={cn("flex items-center gap-1", BEARING_TEXT.moving)}>
         <BearingIcon bearing="moving" />
-        Moving it
+        {T("components.responsibilities.ResponsibilityOneScreen.movingIt")}
       </span>
     </p>
   );
@@ -278,16 +279,16 @@ export function ResponsibilityOneScreen({
         <Card id="responsibility-bar-summary" elevation="low" className="h-fit gap-5 px-5 py-5 lg:col-span-2" aria-labelledby="one-screen-bar-heading">
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-2">
-              <h2 id="one-screen-bar-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">The bar</h2>
+              <h2 id="one-screen-bar-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{T("components.responsibilities.ResponsibilityOneScreen.theBar")}</h2>
               {canEditBar ? (
                 <Button size="xs" variant="ghost" onClick={onEditBar}>
                   <Pencil aria-hidden="true" />
-                  Edit the bar
+                  {T("components.responsibilities.ResponsibilityOneScreen.editTheBar")}
                 </Button>
               ) : null}
             </div>
             <p className="text-sm text-foreground">
-              {standard || <span className="text-muted-foreground">No bar yet.</span>}
+              {standard || <span className="text-muted-foreground">{T("components.responsibilities.ResponsibilityOneScreen.noBarYet")}</span>}
             </p>
           </div>
           <div className="flex flex-col gap-1.5">
@@ -314,7 +315,7 @@ export function ResponsibilityOneScreen({
           {narrative.summary?.text.trim() ? (
             <section aria-labelledby="one-screen-affecting-heading" className="flex flex-col gap-1.5 border-t border-border pt-4" data-affecting-summary="">
               <h3 id="one-screen-affecting-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                What is affecting the number
+                {T("components.responsibilities.ResponsibilityOneScreen.whatIsAffectingThe")}
               </h3>
               <NarrativeParagraph summary={narrative.summary} stillWaiting={narrative.stillWaiting} />
             </section>
@@ -333,7 +334,7 @@ export function ResponsibilityOneScreen({
             automateFor={automateFor}
           />
           {conversation.error ? (
-            <p role="alert" className="text-xs text-destructive">Couldn’t open the conversation. {describeError(conversation.error).body}</p>
+            <p role="alert" className="text-xs text-destructive">{T("components.responsibilities.ResponsibilityOneScreen.couldnTOpenThe")} {describeError(conversation.error).body}</p>
           ) : null}
           <ArtifactCards artifacts={responsibility.artifacts} total={responsibility.artifactsTotal} />
         </div>

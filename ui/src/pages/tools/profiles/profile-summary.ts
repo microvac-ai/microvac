@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ToolProfileStatus, ToolProfileSummary, ToolProfileWithDetails } from "@paperclipai/shared";
 
 /**
@@ -33,21 +34,21 @@ export interface AssignedLabel {
 
 /** "Organization default" / "2 agents" / "Not assigned yet". */
 export function assignedLabel(summary: ToolProfileSummary): AssignedLabel {
-  if (summary.isCompanyDefault) return { text: "Organization default", unassigned: false };
+  if (summary.isCompanyDefault) return { text: T("pages.tools.profiles.profileSummary.organizationDefault"), unassigned: false };
   if (summary.appliesToAgentCount > 0) {
     return { text: plural(summary.appliesToAgentCount, "agent"), unassigned: false };
   }
   if (summary.assignmentCount > 0) {
     return { text: plural(summary.assignmentCount, "assignment"), unassigned: false };
   }
-  return { text: "Not assigned yet", unassigned: true };
+  return { text: T("pages.tools.profiles.profileSummary.notAssignedYet"), unassigned: true };
 }
 
 export const STATUS_LABEL: Record<ToolProfileStatus, string> = {
-  draft: "Draft",
-  active: "Active",
-  disabled: "Off",
-  archived: "Archived",
+  get draft() { return T("pages.tools.profiles.profileSummary.draft"); },
+  get active() { return T("pages.tools.profiles.profileSummary.active"); },
+  get disabled() { return T("pages.tools.profiles.profileSummary.off"); },
+  get archived() { return T("pages.tools.profiles.profileSummary.archived"); },
 };
 
 export function isDraft(profile: Pick<ToolProfileWithDetails, "status">): boolean {

@@ -8,6 +8,7 @@ import {
   type FilterChipLookups,
   type SearchFilters,
 } from "@/lib/search-filters";
+import { t as T } from "@/i18n";
 
 export function ZeroResultsRecovery({
   query,
@@ -38,18 +39,18 @@ export function ZeroResultsRecovery({
     >
       <FilterX className="h-10 w-10 text-muted-foreground" aria-hidden />
       <div className="space-y-1">
-        <div className="text-base font-semibold">No results with these filters</div>
+        <div className="text-base font-semibold">{T("components.search.ZeroResultsRecovery.noResultsWithThese")}</div>
         <p className="text-sm text-muted-foreground">
-          {unfilteredTotal === 1 ? "1 result matches" : `${unfilteredTotal} results match`}
-          {query ? <> &ldquo;{query}&rdquo;</> : null}, but your{" "}
-          {activeCount === 1 ? "active filter hides" : `${activeCount} active filters hide`} all of them.
+          {unfilteredTotal === 1 ? T("components.search.ZeroResultsRecovery.n1ResultMatches") : T("components.search.ZeroResultsRecovery.unfilteredtotalResultsMatch", { unfilteredTotal })}
+          {query ? <> &ldquo;{query}&rdquo;</> : null}{T("components.search.ZeroResultsRecovery.butYour")}{" "}
+          {activeCount === 1 ? T("components.search.ZeroResultsRecovery.activeFilterHides") : T("components.search.ZeroResultsRecovery.activecountActiveFiltersHide", { activeCount })} {T("components.search.ZeroResultsRecovery.allOfThem")}
         </p>
       </div>
 
       {suggestions.length > 0 ? (
         <div className="flex w-full flex-col gap-1.5">
           <div className="text-(length:--text-micro) font-semibold uppercase tracking-wide text-muted-foreground">
-            Loosen a filter
+            {T("components.search.ZeroResultsRecovery.loosenAFilter")}
           </div>
           {suggestions.map((suggestion) => (
             <button
@@ -59,7 +60,7 @@ export function ZeroResultsRecovery({
               onClick={() => onChange(clearFilterDimension(filters, suggestion.filter))}
             >
               <span className="min-w-0 truncate">
-                Remove{" "}
+                {T("components.search.ZeroResultsRecovery.remove")}{" "}
                 <span className="font-medium">
                   {describeLoosenSuggestion(suggestion.filter, suggestion.values, lookups)}
                 </span>
@@ -74,7 +75,7 @@ export function ZeroResultsRecovery({
 
       <Button onClick={onClearAll} variant="default" size="sm">
         <RotateCcw className="mr-1.5 h-4 w-4" />
-        Clear all filters
+        {T("components.search.ZeroResultsRecovery.clearAllFilters")}
       </Button>
     </div>
   );

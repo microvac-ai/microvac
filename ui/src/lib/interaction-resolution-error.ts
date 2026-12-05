@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 /**
  * Plain-language copy for a *failed* issue-thread interaction resolution
  * (PAP-17287).
@@ -162,7 +163,7 @@ export function describeInteractionResolutionFailure(
   return {
     kind: "transient",
     code,
-    message: reason ? `${reason} Try again.` : errorCopy("interaction_submit_failed").body,
+    message: reason ? T("lib.interactionResolutionError.reasonTryAgain", { reason }) : errorCopy("interaction_submit_failed").body,
   };
 }
 

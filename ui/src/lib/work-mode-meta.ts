@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { IssueWorkMode } from "@paperclipai/shared";
 import { ClipboardList, Hammer, MessageCircleQuestion, type LucideIcon } from "lucide-react";
 
@@ -45,21 +46,21 @@ export function workModeMetaList(): WorkModeMeta[] {
   return [
     {
       value: "standard",
-      label: "Auto mode",
+      label: T("lib.workModeMeta.autoMode"),
       icon: Hammer,
       tone: "neutral",
       classes: STANDARD_CLASSES,
     },
     {
       value: "planning",
-      label: "Plan mode",
+      label: T("lib.workModeMeta.planMode"),
       icon: ClipboardList,
       tone: "planning",
       classes: PLANNING_CLASSES,
     },
     {
       value: "ask",
-      label: "Ask mode",
+      label: T("lib.workModeMeta.askMode"),
       icon: MessageCircleQuestion,
       tone: "ask",
       classes: ASK_CLASSES,
@@ -80,10 +81,10 @@ export function nextWorkMode(mode: IssueWorkMode): IssueWorkMode {
 
 export function titleForPendingWorkMode(mode: IssueWorkMode): string {
   if (mode === "ask") {
-    return "Ask mode for this submission. Click to change. The responsible will answer in this thread; no implementation work.";
+    return T("lib.workModeMeta.askModeForThis");
   }
   if (mode === "planning") {
-    return "Plan mode is on for this submission. Click to change.";
+    return T("lib.workModeMeta.planModeIsOn");
   }
-  return "Auto mode for this submission. Click to change.";
+  return T("lib.workModeMeta.autoModeForThis");
 }

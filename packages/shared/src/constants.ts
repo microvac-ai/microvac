@@ -1,3 +1,14 @@
+import { GITHUB_PR_CHECKS_MONITOR_KIND } from "./microvac/pr-ci-monitor.js";
+
+/**
+ * UI locales a user can explicitly pick in Settings > Profile (ADR 0020).
+ * `ui/src/i18n/locales` ships more locale files than this, but only these
+ * are complete and offered as a choice; `null` leaves the browser language
+ * in charge (see `ui/src/i18n`).
+ */
+export const SUPPORTED_UI_LOCALES = ["en", "fr"] as const;
+export type SupportedUiLocale = (typeof SUPPORTED_UI_LOCALES)[number];
+
 export const COMPANY_STATUSES = ["active", "paused", "archived"] as const;
 /**
  * IDs per `/issues/summaries` request. Large enough that a typical recent-task
@@ -309,6 +320,10 @@ export const ISSUE_THREAD_INTERACTION_KINDS = [
   // Microvac (ADR 0015): a card drawn and validated by a plugin; see
   // packages/shared/src/microvac/plugin-card.ts.
   "plugin_card",
+  // Microvac (ADR 0019): an agent asks for a secret; the human types the value
+  // in a masked field, sent only to the Microvac fulfil route; see
+  // packages/shared/src/microvac/secret-request.ts.
+  "request_secret",
 ] as const;
 export type IssueThreadInteractionKind = (typeof ISSUE_THREAD_INTERACTION_KINDS)[number];
 
@@ -613,7 +628,8 @@ export type IssueExecutionStageType = (typeof ISSUE_EXECUTION_STAGE_TYPES)[numbe
 export const ISSUE_MONITOR_SCHEDULED_BY = ["assignee", "board"] as const;
 export type IssueMonitorScheduledBy = (typeof ISSUE_MONITOR_SCHEDULED_BY)[number];
 
-export const ISSUE_EXECUTION_MONITOR_KINDS = ["external_service"] as const;
+// Microvac: `github_pr_checks` adds the PR CI monitor (docs/microvac/pr-ci-monitor.md).
+export const ISSUE_EXECUTION_MONITOR_KINDS = ["external_service", GITHUB_PR_CHECKS_MONITOR_KIND] as const;
 export type IssueExecutionMonitorKind = (typeof ISSUE_EXECUTION_MONITOR_KINDS)[number];
 
 export const PROVIDER_QUOTA_MONITOR_SERVICE_NAME = "AI provider quota";

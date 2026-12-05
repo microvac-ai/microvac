@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type {
   AttentionDetailImage,
   AttentionFeed,
@@ -61,18 +62,18 @@ interface SourceMeta {
 }
 
 const SOURCE_META: Record<AttentionSourceKind, SourceMeta> = {
-  approval: { label: "Approval" },
-  decision: { label: "Decision" },
-  issue_thread_interaction: { label: "Decision requested" },
-  join_request: { label: "Join request" },
-  recovery_action: { label: "Recovery" },
+  approval: { get label() { return T("lib.attention.approval"); } },
+  decision: { get label() { return T("lib.attention.decision"); } },
+  issue_thread_interaction: { get label() { return T("lib.attention.decisionRequested"); } },
+  join_request: { get label() { return T("lib.attention.joinRequest"); } },
+  recovery_action: { get label() { return T("lib.attention.recovery"); } },
   // Read compatibility for persisted decisions from the retired feature.
-  productivity_review: { label: "Task" },
-  blocker_attention: { label: "Blocked dependency" },
-  review: { label: "Review" },
-  failed_run: { label: "Failed run" },
-  budget_alert: { label: "Budget" },
-  agent_error_alert: { label: "Agent error" },
+  productivity_review: { get label() { return T("lib.attention.task"); } },
+  blocker_attention: { get label() { return T("lib.attention.blockedDependency"); } },
+  review: { get label() { return T("lib.attention.review"); } },
+  failed_run: { get label() { return T("lib.attention.failedRun"); } },
+  budget_alert: { get label() { return T("lib.attention.budget"); } },
+  agent_error_alert: { get label() { return T("lib.attention.agentError"); } },
 };
 
 export function sourceMeta(kind: AttentionSourceKind): SourceMeta {
@@ -87,10 +88,10 @@ interface SeverityStyle {
 }
 
 const SEVERITY_STYLE: Record<AttentionSeverity, SeverityStyle> = {
-  critical: { accent: "bg-red-500", dot: "bg-red-500", label: "Critical" },
-  high: { accent: "bg-orange-500", dot: "bg-orange-500", label: "High" },
-  medium: { accent: "bg-yellow-500", dot: "bg-yellow-500", label: "Medium" },
-  low: { accent: "bg-blue-500", dot: "bg-blue-500", label: "Low" },
+  critical: { accent: "bg-red-500", dot: "bg-red-500", get label() { return T("lib.attention.critical"); } },
+  high: { accent: "bg-orange-500", dot: "bg-orange-500", get label() { return T("lib.attention.high"); } },
+  medium: { accent: "bg-yellow-500", dot: "bg-yellow-500", get label() { return T("lib.attention.medium"); } },
+  low: { accent: "bg-blue-500", dot: "bg-blue-500", get label() { return T("lib.attention.low"); } },
 };
 
 export function severityStyle(severity: AttentionSeverity): SeverityStyle {
@@ -237,7 +238,7 @@ export function attentionDetailLine(item: AttentionItem): string | null {
     }
     case "item_verdicts": {
       const q = quote(detail.promptExcerpt);
-      const label = `${countNoun(detail.itemCount, "item")} to verdict`;
+      const label = T("lib.attention.valueToVerdict", { value: countNoun(detail.itemCount, T("lib.words.item")) });
       return q ? `${label} — ${q}` : label;
     }
     case "failed_run":
@@ -250,11 +251,11 @@ export function attentionDetailLine(item: AttentionItem): string | null {
       const b = detail.blockingIssue;
       if (!b) return null;
       const id = b.identifier ? `${b.identifier} ` : "";
-      return b.title ? `Blocked by ${id}${b.title}` : b.identifier ? `Blocked by ${b.identifier}` : null;
+      return b.title ? T("lib.attention.blockedByIdTitle", { id, title: b.title }) : b.identifier ? T("lib.attention.blockedByIdentifier", { identifier: b.identifier }) : null;
     }
     case "budget":
       // Budget amounts are cents, like the Spend line of the budget card.
-      return `${Math.round(detail.observedPercent)}% of budget used (${formatCents(detail.amountObserved)} / ${formatCents(detail.amountLimit)})`;
+      return T("lib.attention.valueOfBudgetUsed", { value: Math.round(detail.observedPercent), value2: formatCents(detail.amountObserved), value3: formatCents(detail.amountLimit) });
     case "generic":
       return quote(detail.summaryExcerpt);
     default:
@@ -383,9 +384,9 @@ export function buildDeskShelves(items: AttentionItem[], now: number): DeskShelf
   const earlier = rest.filter((item) => !attentionIsNewToday(item, now));
 
   const shelves: DeskShelf[] = [];
-  if (decideNow.length > 0) shelves.push({ key: "desk:decide-now", label: "Decide now", items: decideNow });
-  if (newToday.length > 0) shelves.push({ key: "desk:new-today", label: "New today", items: newToday });
-  if (earlier.length > 0) shelves.push({ key: "desk:earlier", label: "Earlier", items: earlier });
+  if (decideNow.length > 0) shelves.push({ key: "desk:decide-now", label: T("lib.attention.decideNow"), items: decideNow });
+  if (newToday.length > 0) shelves.push({ key: "desk:new-today", label: T("lib.attention.newToday"), items: newToday });
+  if (earlier.length > 0) shelves.push({ key: "desk:earlier", label: T("lib.attention.earlier"), items: earlier });
   return shelves;
 }
 
@@ -432,9 +433,9 @@ export const DECIDE_BY_OPTIONS: ReadonlyArray<[DecideByPreset, string]> = [
 
 /** Human label for any stored `decideBy` value (preset or `YYYY-MM-DD`). */
 export function decideByLabel(decideBy: string | null): string {
-  if (!decideBy) return "Not set";
+  if (!decideBy) return T("lib.attention.notSet");
   if (decideBy === "today") return "Today";
-  if (decideBy === "this_week") return "This week";
+  if (decideBy === "this_week") return T("lib.attention.thisWeek");
   if (decideBy === "whenever") return "Whenever";
   if (/^\d{4}-\d{2}-\d{2}$/.test(decideBy)) {
     const parsed = new Date(`${decideBy}T00:00:00.000Z`);
@@ -845,10 +846,10 @@ const DATE_BUCKET_ORDER = ["today", "yesterday", "this_week", "earlier"] as cons
 type DateBucket = (typeof DATE_BUCKET_ORDER)[number];
 
 const DATE_BUCKET_LABELS: Record<DateBucket, string> = {
-  today: "Today",
-  yesterday: "Yesterday",
-  this_week: "This week",
-  earlier: "Earlier",
+  get today() { return T("lib.attention.today"); },
+  get yesterday() { return T("lib.attention.yesterday"); },
+  get this_week() { return T("lib.attention.thisWeek"); },
+  get earlier() { return T("lib.attention.earlier"); },
 };
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -868,10 +869,10 @@ export function attentionDateBucket(activityAt: string, now: number): DateBucket
 }
 
 const SEVERITY_LABEL: Record<AttentionSeverity, string> = {
-  critical: "Critical",
-  high: "High",
-  medium: "Medium",
-  low: "Low",
+  get critical() { return T("lib.attention.critical"); },
+  get high() { return T("lib.attention.high"); },
+  get medium() { return T("lib.attention.medium"); },
+  get low() { return T("lib.attention.low"); },
 };
 
 /**
@@ -932,7 +933,7 @@ export function groupAttentionItems(
         ? { key: `type:${item.sourceKind}`, label: sourceMeta(item.sourceKind).label }
         : item.project
           ? { key: `project:${item.project.id}`, label: item.project.name }
-          : { key: `project:${NO_GROUP_SENTINEL}`, label: "No project" };
+          : { key: `project:${NO_GROUP_SENTINEL}`, label: T("lib.attention.noProject") };
     const existing = groups.get(resolved.key);
     const ts = attentionActivityTimestamp(item);
     if (existing) {

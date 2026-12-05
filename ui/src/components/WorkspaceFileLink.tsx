@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { MouseEvent, ReactNode } from "react";
 import { FileCode2, FolderOpen } from "lucide-react";
 import { useLocation } from "@/lib/router";
@@ -38,8 +39,8 @@ export function WorkspaceFileLink({
     ? ` line ${workspaceFileRef.line}${workspaceFileRef.column ? ` column ${workspaceFileRef.column}` : ""}`
     : "";
   const ariaLabel = canOpen
-    ? `Open ${workspaceFileRef.path}${lineSuffix} in the ${isDirectory ? "workspace browser" : "file viewer"}`
-    : `Workspace ${isDirectory ? "folder" : "file"} ${workspaceFileRef.path}${lineSuffix}`;
+    ? T("components.WorkspaceFileLink.openPathLinesuffixIn", { path: workspaceFileRef.path, lineSuffix, value: isDirectory ? T("lib.words.workspaceBrowser") : T("lib.words.fileViewer") })
+    : T("components.WorkspaceFileLink.workspaceValuePathLinesuffix", { value: isDirectory ? T("lib.words.folder") : T("lib.words.file"), path: workspaceFileRef.path, lineSuffix });
   const tooltip = title ?? (canOpen
     ? `Open ${workspaceFileRef.path}${lineSuffix} in the ${isDirectory ? "workspace browser" : "file viewer"}`
     : `Workspace ${isDirectory ? "folder" : "file"} ${workspaceFileRef.path}${lineSuffix}`);

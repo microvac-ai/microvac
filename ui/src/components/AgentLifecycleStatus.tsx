@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { agentsApi } from "../api/agents";
 import { queryKeys } from "../lib/queryKeys";
@@ -16,9 +17,9 @@ const phases = {
 } satisfies Partial<Record<AgentLifecycleState, [string, string]>>;
 
 const failedPhases = {
-  preparing: "Agent preparation failed", verifying: "Agent verification failed",
-  pausing: "Agent pause failed", resuming: "Agent resume failed",
-  terminating: "Agent termination failed", cleaning_up: "Agent cleanup failed",
+  get preparing() { return T("components.AgentLifecycleStatus.agentPreparationFailed"); }, get verifying() { return T("components.AgentLifecycleStatus.agentVerificationFailed"); },
+  get pausing() { return T("components.AgentLifecycleStatus.agentPauseFailed"); }, get resuming() { return T("components.AgentLifecycleStatus.agentResumeFailed"); },
+  get terminating() { return T("components.AgentLifecycleStatus.agentTerminationFailed"); }, get cleaning_up() { return T("components.AgentLifecycleStatus.agentCleanupFailed"); },
 };
 
 function pendingPhase(state?: AgentLifecycleState) {
@@ -50,7 +51,7 @@ export function AgentLifecycleStatus({ agent, onRetry, retryPending, refreshErro
   const phase = pendingPhase(agent.lifecycleState);
   if (!phase && !refreshError) return null;
   return <div role="status" aria-live="polite" className="space-y-2 text-sm">
-    {refreshError && <p className="text-destructive">Could not refresh agent lifecycle status.</p>}
+    {refreshError && <p className="text-destructive">{T("components.AgentLifecycleStatus.couldNotRefreshAgent")}</p>}
     {phase && <div className="flex flex-wrap items-center gap-2">
       <Badge variant={agent.lifecycleError ? "destructive" : "secondary"}>
         {!agent.lifecycleError && <Loader2 aria-hidden="true" className="mr-1 size-3 animate-spin motion-reduce:animate-none" />}
@@ -61,11 +62,11 @@ export function AgentLifecycleStatus({ agent, onRetry, retryPending, refreshErro
     {phase && agent.lifecycleError && <div className="flex flex-wrap items-center gap-2 text-destructive">
       <span>{agent.lifecycleError}</span>
       <Button variant="outline" size="sm" disabled={retryPending} onClick={onRetry}>
-        {retryPending ? "Retrying…" : "Retry now"}
+        {retryPending ? T("components.AgentLifecycleStatus.retrying") : T("components.AgentLifecycleStatus.retryNow")}
       </Button>
     </div>}
     {phase && agent.lifecycleError && <p className="text-muted-foreground">{agent.lifecycleState === "verifying" || agent.lifecycleState === "resuming"
-      ? "Retry now checks the saved configuration again immediately."
-      : "Paperclip retries automatically; Retry now checks again immediately."}</p>}
+      ? T("components.AgentLifecycleStatus.retryNowChecksThe")
+      : T("components.AgentLifecycleStatus.productRetriesAutomaticallyRetry", { product: "Paperclip" })}</p>}
   </div>;
 }

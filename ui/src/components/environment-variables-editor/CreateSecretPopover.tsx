@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ANALYTICS_NO_CAPTURE_CLASS } from "@/lib/analytics/privacy";
 import { PopoverTitle, PopoverDescription } from "@/components/ui/popover";
+import { t as T } from "@/i18n";
 
 const SECRET_NAME_RE = /^[a-z][a-z0-9_]*$/;
 
@@ -154,8 +155,8 @@ export function SecretPopoverForm({
     }
   }
 
-  const ctaLabel = mode === "create" ? "Create & bind" : "Store & bind";
-  const heading = mode === "create" ? "Create secret" : "Store value as secret";
+  const ctaLabel = mode === "create" ? T("components.environmentVariablesEditor.CreateSecretPopover.createBind") : T("components.environmentVariablesEditor.CreateSecretPopover.storeBind");
+  const heading = mode === "create" ? T("components.environmentVariablesEditor.CreateSecretPopover.createSecret") : T("components.environmentVariablesEditor.CreateSecretPopover.storeValueAsSecret");
 
   return (
     <div className="w-72 space-y-3">
@@ -163,21 +164,21 @@ export function SecretPopoverForm({
         <PopoverTitle className="text-sm font-medium">{heading}</PopoverTitle>
         {mode === "store" ? (
           <PopoverDescription className="text-(length:--text-micro) text-muted-foreground">
-            Moves the typed value into an encrypted organization secret and binds{" "}
-            <span className="font-mono">{initialName || "this variable"}</span> to it.
+            {T("components.environmentVariablesEditor.CreateSecretPopover.movesTheTypedValue")}{" "}
+            <span className="font-mono">{initialName || T("components.environmentVariablesEditor.CreateSecretPopover.thisVariable")}</span> {T("components.environmentVariablesEditor.CreateSecretPopover.toIt")}
           </PopoverDescription>
         ) : null}
       </div>
 
       <label className="block space-y-1">
-        <span className="text-(length:--text-micro) font-medium text-muted-foreground">Name</span>
+        <span className="text-(length:--text-micro) font-medium text-muted-foreground">{T("components.environmentVariablesEditor.CreateSecretPopover.name")}</span>
         <input
           className={cn(fieldClass, nameError && "border-destructive focus-visible:ring-destructive/40")}
           value={name}
           autoFocus
           spellCheck={false}
           placeholder="secret_name"
-          aria-label="Secret name"
+          aria-label={T("components.environmentVariablesEditor.CreateSecretPopover.secretName")}
           aria-invalid={nameError ? true : undefined}
           onChange={(event) => {
             setName(event.target.value);
@@ -199,8 +200,7 @@ export function SecretPopoverForm({
           {ambiguousMatches.length > 1 ? (
             <>
               <p className="text-(length:--text-micro) text-foreground">
-                Multiple secrets match <span className="font-mono font-medium">{trimmedName}</span> with different
-                casing. Choose which secret to use, or enter a different name:
+                {T("components.environmentVariablesEditor.CreateSecretPopover.multipleSecretsMatch")} <span className="font-mono font-medium">{trimmedName}</span> {T("components.environmentVariablesEditor.CreateSecretPopover.withDifferentCasingChoose")}
               </p>
               <div className="flex flex-col gap-1">
                 {ambiguousMatches.map((candidate) => {
@@ -232,16 +232,15 @@ export function SecretPopoverForm({
             <>
               {existingIsActive ? (
                 <p className="text-(length:--text-micro) text-foreground">
-                  <span className="font-mono font-medium">{matchingSecret.name}</span> already exists (v
-                  {matchingSecret.latestVersion}).{" "}
+                  <span className="font-mono font-medium">{matchingSecret.name}</span> {T("components.environmentVariablesEditor.CreateSecretPopover.alreadyExistsVLatestversion", { latestVersion: matchingSecret.latestVersion })}{" "}
                   {canRotateExisting
-                    ? "Reuse it, save this value as a new version, or choose a different name."
-                    : "Reuse it or choose a different name."}
+                    ? T("components.environmentVariablesEditor.CreateSecretPopover.reuseItSaveThis")
+                    : T("components.environmentVariablesEditor.CreateSecretPopover.reuseItOrChoose")}
                 </p>
               ) : (
                 <p className="text-(length:--text-micro) text-foreground">
-                  <span className="font-mono font-medium">{matchingSecret.name}</span> already exists, but it is{" "}
-                  {matchingSecret.status}. Re-enable it in Secrets before reusing it, or choose a different name.
+                  <span className="font-mono font-medium">{matchingSecret.name}</span> {T("components.environmentVariablesEditor.CreateSecretPopover.alreadyExistsButIt")}{" "}
+                  {matchingSecret.status}{T("components.environmentVariablesEditor.CreateSecretPopover.reEnableItIn")}
                 </p>
               )}
               <div className="flex flex-wrap gap-1.5">
@@ -253,7 +252,7 @@ export function SecretPopoverForm({
                     onClick={() => void handleUseExisting()}
                     disabled={submitting || !existingIsActive}
                   >
-                    Use existing secret
+                    {T("components.environmentVariablesEditor.CreateSecretPopover.useExistingSecret")}
                   </Button>
                 ) : null}
                 {canRotateExisting ? (
@@ -264,7 +263,7 @@ export function SecretPopoverForm({
                     disabled={submitting}
                   >
                     {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                    Save as new version
+                    {T("components.environmentVariablesEditor.CreateSecretPopover.saveAsNewVersion")}
                   </Button>
                 ) : null}
               </div>
@@ -274,7 +273,7 @@ export function SecretPopoverForm({
       ) : null}
 
       <label className="block space-y-1">
-        <span className="text-(length:--text-micro) font-medium text-muted-foreground">Value</span>
+        <span className="text-(length:--text-micro) font-medium text-muted-foreground">{T("components.environmentVariablesEditor.CreateSecretPopover.value")}</span>
         <div className="relative">
           <input
             className={cn(fieldClass, "pr-8", ANALYTICS_NO_CAPTURE_CLASS, valueError && "border-destructive focus-visible:ring-destructive/40")}
@@ -283,14 +282,14 @@ export function SecretPopoverForm({
             readOnly={mode === "store"}
             spellCheck={false}
             placeholder={mode === "create" ? "value" : undefined}
-            aria-label="Secret value"
+            aria-label={T("components.environmentVariablesEditor.CreateSecretPopover.secretValue")}
             aria-invalid={valueError ? true : undefined}
             onChange={mode === "create" ? (event) => setValue(event.target.value) : undefined}
           />
           <button
             type="button"
             className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-            aria-label={reveal ? "Hide value" : "Show value"}
+            aria-label={reveal ? T("components.environmentVariablesEditor.CreateSecretPopover.hideValue") : T("components.environmentVariablesEditor.CreateSecretPopover.showValue")}
             onClick={() => setReveal((prev) => !prev)}
           >
             {reveal ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -303,7 +302,7 @@ export function SecretPopoverForm({
 
       <div className="flex items-center justify-end gap-2 pt-0.5">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={submitting}>
-          Cancel
+          {T("components.environmentVariablesEditor.CreateSecretPopover.cancel")}
         </Button>
         <Button type="button" size="sm" onClick={() => void handleSubmit()} disabled={!canSubmit}>
           {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}

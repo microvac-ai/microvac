@@ -50,6 +50,7 @@ import {
   type PluginHostContext,
 } from "./bridge";
 import { KernelSlotHost } from "@/microvac/kernel/paperclip-slots";
+import { t as T } from "@/i18n";
 
 export type PluginSlotContext = {
   companyId?: string | null;
@@ -764,7 +765,7 @@ class PluginSlotErrorBoundary extends Component<PluginSlotErrorBoundaryProps, Pl
       if (this.props.fallback !== undefined) return this.props.fallback;
       return (
         <div className={cn("rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1 text-xs text-destructive", this.props.className)}>
-          {this.props.slot.pluginDisplayName}: failed to render
+          {T("plugins.slots.plugindisplaynameFailedToRender", { pluginDisplayName: this.props.slot.pluginDisplayName })}
         </div>
       );
     }

@@ -28,6 +28,7 @@ import { Hexagon } from "lucide-react";
 import { Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
+import { t as T } from "@/i18n";
 
 function compareProjectNames(left: Project, right: Project) {
   const nameDiff = left.name.localeCompare(right.name, undefined, { sensitivity: "base" });
@@ -81,7 +82,7 @@ export function Projects() {
   const [sortDir, setSortDir] = useState<ProjectSortDir>("asc");
 
   useEffect(() => {
-    setBreadcrumbs([{ label: "Projects" }]);
+    setBreadcrumbs([{ label: T("pages.Projects.projects") }]);
   }, [setBreadcrumbs]);
 
   const projectsQuery = useQuery({
@@ -123,7 +124,7 @@ export function Projects() {
   }, [membershipsQuery.data, sortedProjects]);
 
   if (!selectedCompanyId) {
-    return <EmptyState icon={Hexagon} message="Select an organization to view projects." />;
+    return <EmptyState icon={Hexagon} message={T("pages.Projects.selectAnOrganizationTo")} />;
   }
 
   // Keep a loaded list on screen through a failed refetch; only a real
@@ -136,7 +137,7 @@ export function Projects() {
       <QueryErrorState
         size="page"
         error={projectsView.error}
-        action="load projects"
+        action={T("pages.Projects.loadProjects")}
         onRetry={projectsView.retry}
         retrying={projectsView.isFetching}
       />
@@ -154,14 +155,14 @@ export function Projects() {
         <EmptyState
           icon={Hexagon}
           graphic={<ArtifactEmptyGraphic stack />}
-          message="No projects yet."
-          action="Create project"
+          message={T("pages.Projects.noProjectsYet")}
+          action={T("pages.Projects.createProject")}
           hideActionIcon
           onAction={openNewProject}
         />
       )}
 
-      {projects.length > 0 && sortedProjects.length === 0 && <p className="text-sm text-muted-foreground">No projects match your search.</p>}
+      {projects.length > 0 && sortedProjects.length === 0 && <p className="text-sm text-muted-foreground">{T("pages.Projects.noProjectsMatchYour")}</p>}
 
       {sortedProjects.length > 0 && (
         <div className="space-y-6">
@@ -198,7 +199,7 @@ export function Projects() {
                         className={state === "left" ? "group min-h-14 text-foreground/55" : "group min-h-14"}
                         trailing={
                           <div className="flex items-center gap-3">
-                            {project.visibility === "private" ? <Lock className="size-4 shrink-0 text-muted-foreground" aria-label="Private project" /> : null}
+                            {project.visibility === "private" ? <Lock className="size-4 shrink-0 text-muted-foreground" aria-label={T("pages.Projects.privateProject")} /> : null}
                             <span
                               className="hidden text-xs text-muted-foreground tabular-nums sm:inline"
                               title={`${formatNumber(project.taskCount ?? 0)} task${(project.taskCount ?? 0) === 1 ? "" : "s"}`}

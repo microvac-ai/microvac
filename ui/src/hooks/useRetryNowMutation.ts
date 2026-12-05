@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback } from "react";
 import { useMutation, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
 import type { IssueRetryNowOutcome, IssueRetryNowResponse } from "@paperclipai/shared";
@@ -15,18 +16,18 @@ export type RetryNowError = {
 function readErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (typeof error.message === "string" && error.message.trim().length > 0) return error.message;
-    return `Request failed (${error.status})`;
+    return T("hooks.useRetryNowMutation.requestFailedStatus", { status: error.status });
   }
   if (error instanceof Error && error.message) return error.message;
-  return "The request failed. Try again in a moment.";
+  return T("hooks.useRetryNowMutation.theRequestFailedTry");
 }
 
 export const RETRY_NOW_OUTCOME_HEADLINE: Record<IssueRetryNowOutcome, string> = {
-  promoted: "Retry promoted",
-  already_promoted: "Retry already running",
-  waiting: "Retry waiting",
-  no_scheduled_retry: "No scheduled retry",
-  gate_suppressed: "Couldn't retry now",
+  get promoted() { return T("hooks.useRetryNowMutation.retryPromoted"); },
+  get already_promoted() { return T("hooks.useRetryNowMutation.retryAlreadyRunning"); },
+  get waiting() { return T("hooks.useRetryNowMutation.retryWaiting"); },
+  get no_scheduled_retry() { return T("hooks.useRetryNowMutation.noScheduledRetry"); },
+  get gate_suppressed() { return T("hooks.useRetryNowMutation.couldnTRetryNow"); },
 };
 
 export function useRetryNowMutation(
@@ -39,7 +40,7 @@ export function useRetryNowMutation(
 
   const mutation = useMutation({
     mutationFn: () => {
-      if (!issueId) throw new Error("Missing issue id");
+      if (!issueId) throw new Error(T("hooks.useRetryNowMutation.missingIssueId"));
       return issuesApi.retryScheduledRetryNow(issueId);
     },
     onSuccess: (response) => {
@@ -59,7 +60,7 @@ export function useRetryNowMutation(
     },
     onError: (error) => {
       pushToast({
-        title: "Couldn't retry now",
+        title: T("hooks.useRetryNowMutation.couldnTRetryNow"),
         body: readErrorMessage(error),
         tone: "error",
       });

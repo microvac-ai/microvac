@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, Search, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -227,7 +228,7 @@ export const InlineEntitySelector = forwardRef<HTMLButtonElement, InlineEntitySe
             <button
               type="button"
               className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-              aria-label="Close selector"
+              aria-label={T("components.InlineEntitySelector.closeSelector")}
               onClick={() => {
                 shouldPreventCloseAutoFocusRef.current = true;
                 setOpen(false);

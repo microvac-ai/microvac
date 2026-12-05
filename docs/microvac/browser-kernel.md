@@ -27,7 +27,7 @@ The module system hands the page document-relative references (`plugins/…`). T
 
 The `slots` service of `dsh-client-ui-slots` is the only slot registry. `PaperclipSlotsPlugin` (`paperclip-slots.tsx`):
 
-- occupies the `root` slot and declares one `list` slot per Paperclip slot type, keyed `paperclip.<type>` (for example `paperclip.sidebar`), plus Microvac's own slots (`microvac.plugin-settings`);
+- occupies the `root` slot and declares one `list` slot per Paperclip slot type, keyed `paperclip.<type>` (for example `paperclip.sidebar`), plus Microvac's own slots (`microvac.plugin-settings`, `microvac.task-mode-tab`);
 - is plugged before the loader, so it declares those slots as soon as the `slots` entry provides its service, before any client plugin registers into one. Registering into an undeclared slot throws, which fails the plugin and the whole browser kernel;
 - installs a `session` scope adapter that always yields the absent binding. The renderer renders `root` inside the `session-maybe` scope, and Paperclip pages keep their own state, so the browser kernel has no session.
 
@@ -36,6 +36,12 @@ An entry in a `list` slot needs an `id` (`ctx.slots.register({ name, id }, compo
 Paperclip still renders its pages in its own React root. Each `PluginSlotOutlet` (`ui/src/plugins/slots.tsx`) mounts a `KernelSlotHost` next to the isolated plugins' slots; the root occupant renders the matching `paperclip.<type>` slots into that host through a portal. Isolated plugins keep working unchanged.
 
 A portal keeps the contexts of the root that renders it, so the host captures the page contexts the Microvac UI hooks read (query client, selected company, toasts) and the root occupant provides them again around its portal (`ui/src/microvac/kernel/host-bridge.tsx`): `useQuery`, `useSelectedCompany` and `useToast` work in a slot occupant as on a page. Router hooks are not bridged.
+
+## When a client plugin does not start
+
+The kernel names each client plugin that did not activate and why: the import error, the services it still waits for, or the error its `apply` threw (`apply failed: …`). Settings > Plugins shows the reason next to the plugin; the console logs `microvac: client plugins did not activate`.
+
+`ui/src/microvac/kernel/bundled-plugins-boot.test.ts` boots every committed `packages/*/lib/client.js` with the real slot registry and renderer bundles, so a bundle that breaks the kernel (rc.30–rc.33: a `list` slot entry without `id`) fails CI.
 
 ## Service worker
 

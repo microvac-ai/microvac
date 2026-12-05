@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { Issue } from "@paperclipai/shared";
 import { Boxes, CircleCheck, CirclePlus, FolderOpen, History, LayoutDashboard, MessageCircle, Package, Repeat, Search, Unplug, Users } from "lucide-react";
 import { useCompany } from "@/context/CompanyContext";
@@ -25,29 +26,29 @@ export function DesignSidebar({ onNewTask, recentTasks = [] }: { onNewTask: () =
       <div className="design-sidebar">
         <div className="design-sidebar-brand">
           <SidebarCompanyMenu showChevron={false} />
-          <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className="design-sidebar-search" aria-label="Global search" onClick={() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true, cancelable: true }))}><Search aria-hidden /></Button></TooltipTrigger><TooltipContent side="right">Search tasks, agents, projects</TooltipContent></Tooltip>
+          <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className="design-sidebar-search" aria-label={T("components.DesignSidebar.globalSearch")} onClick={() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true, cancelable: true }))}><Search aria-hidden /></Button></TooltipTrigger><TooltipContent side="right">{T("components.DesignSidebar.searchTasksAgentsProjects")}</TooltipContent></Tooltip>
         </div>
-        <nav className="design-sidebar-navigation" aria-label="Main navigation">
+        <nav className="design-sidebar-navigation" aria-label={T("components.DesignSidebar.mainNavigation")}>
           <div className="design-sidebar-primary">
-            <Button variant="ghost" className="design-sidebar-new-task" onClick={onNewTask}><CirclePlus aria-hidden />New Task</Button>
-            <SidebarNavItem className="design-sidebar-item" to={`${root}/dashboard`} label="Dashboard" icon={LayoutDashboard} />
-            <SidebarNavItem className="design-sidebar-item" to={`${root}/chats`} label="Chat" icon={MessageCircle} />
+            <Button variant="ghost" className="design-sidebar-new-task" onClick={onNewTask}><CirclePlus aria-hidden />{T("components.DesignSidebar.newTask")}</Button>
+            <SidebarNavItem className="design-sidebar-item" to={`${root}/dashboard`} label={T("components.DesignSidebar.dashboard")} icon={LayoutDashboard} />
+            <SidebarNavItem className="design-sidebar-item" to={`${root}/chats`} label={T("components.DesignSidebar.chat")} icon={MessageCircle} />
           </div>
-          <SidebarSection label="Work">
-            <SidebarNavItem className="design-sidebar-item" to={`${root}/issues`} label="Tasks" icon={CircleCheck} />
-            <SidebarNavItem className="design-sidebar-item" to={`${root}/projects`} label="Projects" icon={FolderOpen} />
-            <SidebarNavItem className="design-sidebar-item" to={`${root}/routines`} label="Routines" icon={Repeat} />
-            <SidebarNavItem className="design-sidebar-item" to={`${root}/artifacts`} label="Artifacts" icon={Package} />
+          <SidebarSection label={T("components.DesignSidebar.work")}>
+            <SidebarNavItem className="design-sidebar-item" to={`${root}/issues`} label={T("components.DesignSidebar.tasks")} icon={CircleCheck} />
+            <SidebarNavItem className="design-sidebar-item" to={`${root}/projects`} label={T("components.DesignSidebar.projects")} icon={FolderOpen} />
+            <SidebarNavItem className="design-sidebar-item" to={`${root}/routines`} label={T("components.DesignSidebar.routines")} icon={Repeat} />
+            <SidebarNavItem className="design-sidebar-item" to={`${root}/artifacts`} label={T("components.DesignSidebar.artifacts")} icon={Package} />
           </SidebarSection>
-          <SidebarSection label="Org">
-            <SidebarNavItem className="design-sidebar-item" to={`${root}/agents`} label="Agents" icon={Users} />
-            <SidebarNavItem className="design-sidebar-item" to={`${root}/skills`} label="Skills" icon={Boxes} />
+          <SidebarSection label={T("components.DesignSidebar.org")}>
+            <SidebarNavItem className="design-sidebar-item" to={`${root}/agents`} label={T("components.DesignSidebar.agents")} icon={Users} />
+            <SidebarNavItem className="design-sidebar-item" to={`${root}/skills`} label={T("components.DesignSidebar.skills")} icon={Boxes} />
             <SidebarNavItem className="design-sidebar-item" to={`${root}/apps`} label="Plugins" icon={Unplug} />
-            <SidebarNavItem className="design-sidebar-item" to={`${root}/activity`} label="Audit" icon={History} />
+            <SidebarNavItem className="design-sidebar-item" to={`${root}/activity`} label={T("components.DesignSidebar.audit")} icon={History} />
           </SidebarSection>
           {companyRecentTasks.length > 0 ? <div className="design-sidebar-recents">
-            <SidebarSection label="Recent Tasks">
-              <div onScroll={handleRecentScroll} className="design-sidebar-recent-list scrollbar-while-scrolling" role="region" aria-label="Recent tasks" tabIndex={0}>
+            <SidebarSection label={T("components.DesignSidebar.recentTasks")}>
+              <div onScroll={handleRecentScroll} className="design-sidebar-recent-list scrollbar-while-scrolling" role="region" aria-label={T("components.DesignSidebar.recentTasks2")} tabIndex={0}>
               {companyRecentTasks.map(issue => <RecentTaskNavItem key={issue.id} task={issue} className="design-sidebar-item" to={`${root}/issues/${recentTaskPathRef(issue)}`} label={issue.title} />)}
               </div>
             </SidebarSection>

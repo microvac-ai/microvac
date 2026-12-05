@@ -1,7 +1,7 @@
 window.__ModuleLoader__.load({
   id: "@microvac/plugin-blocked",
   factory: (require) => {
-    require("@microvac/ui").requireVersion("^1.2.0", "@microvac/plugin-blocked");
+    require("@microvac/ui").requireVersion("^1.5.0", "@microvac/plugin-blocked");
 const module = { exports: {} };
     const exports = module.exports;
 "use strict";
@@ -31,11 +31,102 @@ __export(client_exports, {
   name: () => name
 });
 module.exports = __toCommonJS(client_exports);
-var import_ui3 = require("@microvac/ui");
+var import_ui4 = require("@microvac/ui");
+
+// src/i18n.ts
+var import_ui = require("@microvac/ui");
+
+// src/messages.ts
+var NAMESPACE = "microvac-blocked";
+var en = {
+  nav: { blocked: "Blocked" },
+  page: {
+    selectCompany: "Select a company to see its blocked tasks.",
+    title: "Blocked",
+    stuck: "{{count}} stuck",
+    total_one: "{{count}} cause total",
+    total_other: "{{count}} causes total",
+    loadError: "Blocked tasks could not load: {{error}}",
+    retry: "Retry",
+    loading: "Loading blocked tasks\u2026",
+    empty: "Nothing is blocked."
+  },
+  sort: { label: "Sort", byType: "By type", chronological: "Chronological" },
+  badge: { agentFailed: "Agent failed", awaitingHuman: "Waiting on human", agentRunning: "Agent working" },
+  card: {
+    chain: "Blocked chain",
+    retryRun: "Retry run",
+    retrying: "Retrying\u2026",
+    unblock: "Unblock",
+    unblocking: "Unblocking\u2026",
+    report: "Report to agent",
+    reporting: "Reporting\u2026",
+    reassign: "Reassign"
+  },
+  toast: {
+    runRestarted: "Run restarted",
+    nothingStarted: "Nothing started",
+    retryFailed: "Retry failed",
+    reassigned: "Task reassigned",
+    reassignFailed: "Reassign failed",
+    unblocked: "Task unblocked",
+    unblockedBody: "It is back in To do.",
+    unblockFailed: "Unblock failed",
+    reported: "Reported in {{identifier}}",
+    reportedSubtask: "Reported in a subtask",
+    reportFailed: "Report failed"
+  }
+};
+var fr = {
+  nav: { blocked: "Bloqu\xE9es" },
+  page: {
+    selectCompany: "Choisissez une entreprise pour voir ses t\xE2ches bloqu\xE9es.",
+    title: "Bloqu\xE9es",
+    stuck: "{{count}} coinc\xE9es",
+    total_one: "{{count}} cause au total",
+    total_other: "{{count}} causes au total",
+    loadError: "Les t\xE2ches bloqu\xE9es n'ont pas pu \xEAtre charg\xE9es : {{error}}",
+    retry: "R\xE9essayer",
+    loading: "Chargement des t\xE2ches bloqu\xE9es\u2026",
+    empty: "Rien n'est bloqu\xE9."
+  },
+  sort: { label: "Tri", byType: "Par type", chronological: "Chronologique" },
+  badge: { agentFailed: "\xC9chec de l'agent", awaitingHuman: "Attend un humain", agentRunning: "Agent au travail" },
+  card: {
+    chain: "Cha\xEEne de blocage",
+    retryRun: "Relancer le run",
+    retrying: "Relance\u2026",
+    unblock: "D\xE9bloquer",
+    unblocking: "D\xE9blocage\u2026",
+    report: "Signaler \xE0 l'agent",
+    reporting: "Signalement\u2026",
+    reassign: "R\xE9assigner"
+  },
+  toast: {
+    runRestarted: "Run relanc\xE9",
+    nothingStarted: "Rien n'a d\xE9marr\xE9",
+    retryFailed: "La relance a \xE9chou\xE9",
+    reassigned: "T\xE2che r\xE9assign\xE9e",
+    reassignFailed: "La r\xE9assignation a \xE9chou\xE9",
+    unblocked: "T\xE2che d\xE9bloqu\xE9e",
+    unblockedBody: "Elle est de retour dans \xC0 faire.",
+    unblockFailed: "Le d\xE9blocage a \xE9chou\xE9",
+    reported: "Signal\xE9 dans {{identifier}}",
+    reportedSubtask: "Signal\xE9 dans une sous-t\xE2che",
+    reportFailed: "Le signalement a \xE9chou\xE9"
+  }
+};
+var messages = { en, fr };
+
+// src/i18n.ts
+var t = import_ui.i18n.register(NAMESPACE, messages);
+function useT() {
+  return import_ui.i18n.useTranslation(NAMESPACE).t;
+}
 
 // src/page.tsx
 var import_react2 = require("react");
-var import_ui2 = require("@microvac/ui");
+var import_ui3 = require("@microvac/ui");
 
 // src/model.ts
 var DECISION_REASON = "awaiting_human_answer";
@@ -71,11 +162,18 @@ function collectBlockedTasks(lists) {
   return out;
 }
 var CAUSE_BADGE_ORDER = ["agent_failed", "awaiting_human", "agent_running"];
-var CAUSE_BADGE_LABELS = {
-  agent_failed: "Agent failed",
-  awaiting_human: "Waiting on human",
-  agent_running: "Agent working"
-};
+function causeBadgeLabel(badge) {
+  switch (badge) {
+    case "agent_failed":
+      return t("badge.agentFailed");
+    case "awaiting_human":
+      return t("badge.awaitingHuman");
+    case "agent_running":
+      return t("badge.agentRunning");
+    default:
+      return badge;
+  }
+}
 function directBlockerId(task) {
   return task.blockReason?.id === "blocked_by_child" ? task.blockReason.detail?.issueId ?? null : null;
 }
@@ -160,7 +258,7 @@ function groupCauseCardsByBadge(cards) {
   for (const badge of CAUSE_BADGE_ORDER) {
     const list = buckets.get(badge);
     if (!list || list.length === 0) continue;
-    groups.push({ badge, label: CAUSE_BADGE_LABELS[badge], cards: [...list].sort(compareCauseCardsByRecency) });
+    groups.push({ badge, label: causeBadgeLabel(badge), cards: [...list].sort(compareCauseCardsByRecency) });
   }
   return groups;
 }
@@ -180,17 +278,17 @@ function reportSubtask(task, agentId, reason) {
 
 // src/useBlockedTasks.ts
 var import_react = require("react");
-var import_ui = require("@microvac/ui");
+var import_ui2 = require("@microvac/ui");
 var REFRESH_MS = 6e4;
 function blockedTasksQueryKey(companyId) {
   return ["issues", companyId, "microvac-blocked"];
 }
 function useBlockedTasks(companyId) {
-  const query = (0, import_ui.useQuery)({
+  const query = (0, import_ui2.useQuery)({
     queryKey: blockedTasksQueryKey(companyId ?? ""),
     queryFn: () => Promise.all([
-      import_ui.tasks.list(companyId, { blockReason: "*", includeBlockedBy: true }),
-      import_ui.tasks.list(companyId, { status: "blocked", includeBlockedBy: true })
+      import_ui2.tasks.list(companyId, { blockReason: "*", includeBlockedBy: true }),
+      import_ui2.tasks.list(companyId, { status: "blocked", includeBlockedBy: true })
     ]),
     enabled: Boolean(companyId),
     refetchInterval: REFRESH_MS,
@@ -242,27 +340,29 @@ function useSortMode(companyId) {
   return [mode, update];
 }
 function useDaneelAgentId(companyId, enabled) {
-  const query = (0, import_ui2.useQuery)({
+  const query = (0, import_ui3.useQuery)({
     queryKey: ["microvac-daneel", companyId ?? ""],
-    queryFn: () => import_ui2.api.get(`/microvac/daneel/companies/${encodeURIComponent(companyId)}`).catch(() => ({ agent: null })),
+    queryFn: () => import_ui3.api.get(`/microvac/daneel/companies/${encodeURIComponent(companyId)}`).catch(() => ({ agent: null })),
     enabled: enabled && Boolean(companyId)
   });
   return enabled ? query.data?.agent?.id ?? null : null;
 }
 function createBlockedPage(target = NO_TARGET) {
   return function BlockedPage() {
-    const { companyId } = (0, import_ui2.useSelectedCompany)();
+    const t2 = useT();
+    const { companyId } = (0, import_ui3.useSelectedCompany)();
     const configuredAgentId = useReportAgentId(target);
     const daneelAgentId = useDaneelAgentId(companyId, configuredAgentId === null);
     const reportAgentId = configuredAgentId ?? daneelAgentId;
-    if (!companyId) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "p-4 text-sm text-muted-foreground", children: "Select a company to see its blocked tasks." });
+    if (!companyId) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "p-4 text-sm text-muted-foreground", children: t2("page.selectCompany") });
     return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BlockedList, { companyId, reportAgentId });
   };
 }
 function BlockedList({ companyId, reportAgentId }) {
+  const t2 = useT();
   const state = useBlockedTasks(companyId);
-  const queryClient = (0, import_ui2.useQueryClient)();
-  const toast = (0, import_ui2.useToast)();
+  const queryClient = (0, import_ui3.useQueryClient)();
+  const toast = (0, import_ui3.useToast)();
   const [busy, setBusy] = (0, import_react2.useState)({});
   const [sortMode, setSortMode] = useSortMode(companyId);
   const refresh = (0, import_react2.useCallback)(
@@ -284,80 +384,75 @@ function BlockedList({ companyId, reportAgentId }) {
   const actions = {
     retry: (task) => run(task, "retry", async () => {
       try {
-        const outcome = await import_ui2.tasks.retry(task);
-        toast(outcome.started ? { title: "Run restarted", tone: "success" } : { title: "Nothing started", body: outcome.message ?? void 0, tone: "warn" });
+        const outcome = await import_ui3.tasks.retry(task);
+        toast(outcome.started ? { title: t2("toast.runRestarted"), tone: "success" } : { title: t2("toast.nothingStarted"), body: outcome.message ?? void 0, tone: "warn" });
       } catch (error) {
-        toast({ title: "Retry failed", body: errorMessage(error), tone: "error" });
+        toast({ title: t2("toast.retryFailed"), body: errorMessage(error), tone: "error" });
       }
     }),
     reassign: (task, next) => run(task, "reassign", async () => {
       try {
-        await import_ui2.tasks.update(task.id, { ...next });
-        toast({ title: "Task reassigned", tone: "success" });
+        await import_ui3.tasks.update(task.id, { ...next });
+        toast({ title: t2("toast.reassigned"), tone: "success" });
       } catch (error) {
-        toast({ title: "Reassign failed", body: errorMessage(error), tone: "error" });
+        toast({ title: t2("toast.reassignFailed"), body: errorMessage(error), tone: "error" });
       }
     }),
     unblock: (task) => run(task, "unblock", async () => {
       try {
-        await import_ui2.tasks.update(task.id, { status: "todo" });
-        toast({ title: "Task unblocked", body: "It is back in To do.", tone: "success" });
+        await import_ui3.tasks.update(task.id, { status: "todo" });
+        toast({ title: t2("toast.unblocked"), body: t2("toast.unblockedBody"), tone: "success" });
       } catch (error) {
-        toast({ title: "Unblock failed", body: errorMessage(error), tone: "error" });
+        toast({ title: t2("toast.unblockFailed"), body: errorMessage(error), tone: "error" });
       }
     }),
     report: reportAgentId ? (task) => run(task, "report", async () => {
       try {
-        const reason = task.blockReason ? import_ui2.blockReasons.description(task.blockReason) : null;
-        const created = await import_ui2.tasks.create(companyId, reportSubtask(task, reportAgentId, reason));
-        toast({ title: `Reported in ${created.identifier ?? "a subtask"}`, tone: "success" });
+        const reason = task.blockReason ? import_ui3.blockReasons.description(task.blockReason) : null;
+        const created = await import_ui3.tasks.create(companyId, reportSubtask(task, reportAgentId, reason));
+        toast({
+          title: created.identifier ? t2("toast.reported", { identifier: created.identifier }) : t2("toast.reportedSubtask"),
+          tone: "success"
+        });
       } catch (error) {
-        toast({ title: "Report failed", body: errorMessage(error), tone: "error" });
+        toast({ title: t2("toast.reportFailed"), body: errorMessage(error), tone: "error" });
       }
     }) : null
   };
   return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "max-w-3xl space-y-4", "data-microvac-blocked": "", children: [
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-baseline justify-between gap-2", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-baseline gap-2", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { className: "text-xl font-bold", children: "Blocked" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { className: "text-xl font-bold", children: t2("page.title") }),
         !state.isLoading && !state.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "text-sm text-muted-foreground", "data-testid": "blocked-total", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { "data-testid": "blocked-stuck-total", children: [
-            state.stuckTotal,
-            " stuck"
-          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "data-testid": "blocked-stuck-total", children: t2("page.stuck", { count: state.stuckTotal }) }),
           ", ",
-          state.total,
-          " ",
-          state.total === 1 ? "cause" : "causes",
-          " total"
+          t2("page.total", { count: state.total })
         ] }) : null
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SortModeToggle, { mode: sortMode, onChange: setSortMode })
     ] }),
     state.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-        "Blocked tasks could not load: ",
-        state.error.message
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Button, { variant: "outline", size: "sm", onClick: state.refetch, children: "Retry" })
-    ] }) : state.isLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: "Loading blocked tasks\u2026" }) : state.total === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground", children: "Nothing is blocked." }) : sortMode === "chronological" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "space-y-2", "data-testid": "blocked-chronological-list", children: state.chronological.map((card) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CauseCardItem, { card, companyId, busy, actions }, card.id)) }) : state.groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Group, { group, companyId, busy, actions }, group.badge))
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t2("page.loadError", { error: state.error.message }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Button, { variant: "outline", size: "sm", onClick: state.refetch, children: t2("page.retry") })
+    ] }) : state.isLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("page.loading") }) : state.total === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground", children: t2("page.empty") }) : sortMode === "chronological" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "space-y-2", "data-testid": "blocked-chronological-list", children: state.chronological.map((card) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CauseCardItem, { card, companyId, busy, actions }, card.id)) }) : state.groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Group, { group, companyId, busy, actions }, group.badge))
   ] });
 }
 var SORT_MODES = [
-  { value: "by_type", label: "By type" },
-  { value: "chronological", label: "Chronological" }
+  { value: "by_type", labelKey: "sort.byType" },
+  { value: "chronological", labelKey: "sort.chronological" }
 ];
 function SortModeToggle({ mode, onChange }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "inline-flex rounded-md border p-1", role: "group", "aria-label": "Sort", "data-testid": "blocked-sort-mode", children: SORT_MODES.map((option) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-    import_ui2.Button,
+  const t2 = useT();
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "inline-flex rounded-md border p-1", role: "group", "aria-label": t2("sort.label"), "data-testid": "blocked-sort-mode", children: SORT_MODES.map((option) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    import_ui3.Button,
     {
       type: "button",
       size: "sm",
       variant: "ghost",
       "aria-pressed": mode === option.value,
       onClick: () => onChange(option.value),
-      className: (0, import_ui2.cn)("min-w-28", mode === option.value && "bg-accent text-accent-foreground"),
-      children: option.label
+      className: (0, import_ui3.cn)("min-w-28", mode === option.value && "bg-accent text-accent-foreground"),
+      children: t2(option.labelKey)
     },
     option.value
   )) });
@@ -368,10 +463,11 @@ function Group({
   busy,
   actions
 }) {
+  useT();
   return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "space-y-2", "data-blocked-group": group.badge, children: [
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", { className: "flex items-center gap-2 text-sm font-semibold text-muted-foreground", children: [
       group.label,
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Badge, { variant: "secondary", children: group.cards.length })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Badge, { variant: "secondary", children: group.cards.length })
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "space-y-2", children: group.cards.map((card) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CauseCardItem, { card, companyId, busy, actions }, card.id)) })
   ] });
@@ -391,62 +487,63 @@ function CauseCardItem({
   busy,
   actions
 }) {
+  const t2 = useT();
   const actionTask = card.tasks[card.tasks.length - 1];
   const disabled = Boolean(busy[actionTask.id]);
   const busyAction = busy[actionTask.id];
-  const { RotateCcw, LockOpen, MessageSquareWarning } = import_ui2.icons;
+  const { RotateCcw, LockOpen, MessageSquareWarning } = import_ui3.icons;
   return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
     "li",
     {
-      className: (0, import_ui2.cn)("rounded-lg border-l-4 border bg-card p-3", CARD_TINT_CLASS[card.badge]),
+      className: (0, import_ui3.cn)("rounded-lg border-l-4 border bg-card p-3", CARD_TINT_CLASS[card.badge]),
       "data-blocked-cause": card.id,
       "data-cause-badge": card.badge,
       children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-baseline gap-x-2 gap-y-1", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Link, { to: `/issues/${card.identifier ?? card.id}`, className: "min-w-0 break-words font-medium hover:underline", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui3.Link, { to: `/issues/${card.identifier ?? card.id}`, className: "min-w-0 break-words font-medium hover:underline", children: [
             card.identifier ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "mr-1.5 font-mono text-xs text-muted-foreground", children: card.identifier }) : null,
             card.title
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-            import_ui2.Badge,
+            import_ui3.Badge,
             {
               variant: card.badge === "agent_failed" ? "destructive" : "secondary",
               className: BADGE_TEXT_CLASS[card.badge],
               "data-testid": "blocked-cause-badge",
-              children: CAUSE_BADGE_LABELS[card.badge]
+              children: causeBadgeLabel(card.badge)
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-xs text-muted-foreground", children: (0, import_ui2.relativeTime)(new Date(card.updatedAtMs)) })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-xs text-muted-foreground", children: (0, import_ui3.relativeTime)(new Date(card.updatedAtMs)) })
         ] }),
         card.chain.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
           "nav",
           {
             className: "mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs text-muted-foreground",
-            "aria-label": "Blocked chain",
+            "aria-label": t2("card.chain"),
             "data-testid": "blocked-cause-chain",
             children: card.chain.map((link, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "flex items-center gap-1", children: [
               index > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "\u2192" }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Link, { to: `/issues/${link.identifier ?? link.id}`, className: "hover:underline", children: link.identifier ?? link.title ?? link.id })
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Link, { to: `/issues/${link.identifier ?? link.id}`, className: "hover:underline", children: link.identifier ?? link.title ?? link.id })
             ] }, link.id))
           }
         ) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "mt-2 flex flex-wrap items-center gap-2", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.retry(actionTask), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui3.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.retry(actionTask), children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "size-3.5" }),
-            busyAction === "retry" ? "Retrying\u2026" : "Retry run"
+            busyAction === "retry" ? t2("card.retrying") : t2("card.retryRun")
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.unblock(actionTask), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui3.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.unblock(actionTask), children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LockOpen, { className: "size-3.5" }),
-            busyAction === "unblock" ? "Unblocking\u2026" : "Unblock"
+            busyAction === "unblock" ? t2("card.unblocking") : t2("card.unblock")
           ] }),
-          actions.report ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.report(actionTask), children: [
+          actions.report ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui3.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.report(actionTask), children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquareWarning, { className: "size-3.5" }),
-            busyAction === "report" ? "Reporting\u2026" : "Report to agent"
+            busyAction === "report" ? t2("card.reporting") : t2("card.report")
           ] }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "flex items-center gap-1 text-xs text-muted-foreground", "aria-label": "Reassign", children: [
-            "Reassign",
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "flex items-center gap-1 text-xs text-muted-foreground", "aria-label": t2("card.reassign"), children: [
+            t2("card.reassign"),
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-              import_ui2.AssigneePicker,
+              import_ui3.AssigneePicker,
               {
                 companyId,
                 disabled,
@@ -469,9 +566,9 @@ function apply(ctx, config = {}) {
     id: name,
     component: createBlockedPage(config.reportToAgentId),
     useCount: useBlockedCount,
-    navigation: { label: "Blocked", icon: import_ui3.icons.OctagonAlert, to: "/blocked" }
+    navigation: { label: () => t("nav.blocked"), icon: import_ui4.icons.OctagonAlert, to: "/blocked" }
   });
-  ctx.bottomBar.provide({ id: "blocked", label: "Blocked", icon: import_ui3.icons.OctagonAlert, to: "/blocked", slot: "blocked" });
+  ctx.bottomBar.provide({ id: "blocked", label: () => t("nav.blocked"), icon: import_ui4.icons.OctagonAlert, to: "/blocked", slot: "blocked" });
 }
 
     return module.exports;

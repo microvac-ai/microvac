@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { createContext, useContext, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Agent, Issue, IssueCommentMetadata } from "@paperclipai/shared";
@@ -90,12 +91,12 @@ export function WorkspaceBaseRefRecoveryProvider({ issue, agentMap, unavailableR
     const currentRef = record(settings.workspaceStrategy).baseRef;
     const stale = action.status !== "active" || issue.status !== "blocked" || issue.assigneeAgentId !== action.returnOwnerAgentId
       || run.agentId !== issue.assigneeAgentId || (typeof currentRef === "string" && Boolean(currentRef.trim()) && currentRef !== requestedRef);
-    const reason = stale ? "This repair no longer matches the task. Refresh to review its current state."
+    const reason = stale ? T("components.WorkspaceBaseRefRecovery.thisRepairNoLonger")
       : baseRefUnavailableReason ?? unavailableReason
-      ?? (issue.executionRunId || issue.checkoutRunId ? "Wait for the current run to finish." : null)
-      ?? (agent?.status === "paused" || agent?.status === "terminated" ? "The assigned agent is unavailable." : null)
-      ?? (issue.executionState?.status === "pending" ? "Complete the pending review or approval before retrying." : null)
-      ?? (issue.blockedBy?.some(b => b.status !== "done" && b.status !== "cancelled") ? "Resolve the task’s blockers before retrying." : null);
+      ?? (issue.executionRunId || issue.checkoutRunId ? T("components.WorkspaceBaseRefRecovery.waitForTheCurrent") : null)
+      ?? (agent?.status === "paused" || agent?.status === "terminated" ? T("components.WorkspaceBaseRefRecovery.theAssignedAgentIs") : null)
+      ?? (issue.executionState?.status === "pending" ? T("components.WorkspaceBaseRefRecovery.completeThePendingReview") : null)
+      ?? (issue.blockedBy?.some(b => b.status !== "done" && b.status !== "cancelled") ? T("components.WorkspaceBaseRefRecovery.resolveTheTaskS") : null);
     value = { actionId: action.id, runId, props: {
       requestedRef, repository, taskOverride: currentRef === requestedRef, defaultBranch: typeof failure.defaultBranch === "string" ? failure.defaultBranch : null,
       agentName: agent?.name ?? "The assigned agent", unavailableReason: reason,

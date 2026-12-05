@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { VoiceCallbackPreference } from "@paperclipai/shared";
+import { t as T } from "@/i18n";
 export interface SpekoPhoneCallbackFormProps {
   preference?: VoiceCallbackPreference | null;
   loading?: boolean; saving?: boolean; error?: string; saved?: boolean;
@@ -16,13 +17,13 @@ export function SpekoPhoneCallbackForm({ preference, loading, saving, error, sav
   const [invalid, setInvalid] = useState(false);
   useEffect(() => { setPhoneNumber(preference?.phoneNumber ?? ""); setEnabled(preference?.enabled ?? false); }, [preference]);
   return <section className="max-w-xl space-y-3">
-    <h2 className="text-lg font-semibold">Call my phone</h2>
+    <h2 className="text-lg font-semibold">{T("components.voice.SpekoPhoneCallback.callMyPhone")}</h2>
     <form className="space-y-3" onSubmit={event => { event.preventDefault(); if (!/^\+[1-9]\d{6,14}$/.test(phoneNumber)) { setInvalid(true); return; } setInvalid(false); onSave({ phoneNumber, enabled }); }}>
-      <label className="grid gap-2 text-sm font-medium">Your callback number<Input type="tel" autoComplete="tel" placeholder="+12015551234" value={phoneNumber} disabled={loading || saving} aria-invalid={invalid} aria-describedby={invalid ? "speko-phone-error" : undefined} onChange={event => { setPhoneNumber(event.target.value); setInvalid(false); }} /></label>
-      <label className="flex items-center gap-2 text-sm"><Checkbox checked={enabled} disabled={loading || saving} onCheckedChange={value => setEnabled(value === true)} />Allow this agent to call me about my tasks</label>
-      {invalid && <p id="speko-phone-error" role="alert" className="text-sm text-destructive">Use an international number beginning with + and the country code.</p>}
+      <label className="grid gap-2 text-sm font-medium">{T("components.voice.SpekoPhoneCallback.yourCallbackNumber")}<Input type="tel" autoComplete="tel" placeholder="+12015551234" value={phoneNumber} disabled={loading || saving} aria-invalid={invalid} aria-describedby={invalid ? "speko-phone-error" : undefined} onChange={event => { setPhoneNumber(event.target.value); setInvalid(false); }} /></label>
+      <label className="flex items-center gap-2 text-sm"><Checkbox checked={enabled} disabled={loading || saving} onCheckedChange={value => setEnabled(value === true)} />{T("components.voice.SpekoPhoneCallback.allowThisAgentTo")}</label>
+      {invalid && <p id="speko-phone-error" role="alert" className="text-sm text-destructive">{T("components.voice.SpekoPhoneCallback.useAnInternationalNumber")}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <div className="flex items-center justify-between gap-3"><p role="status" className="text-sm text-muted-foreground">{loading ? "Loading your callback setting…" : saved ? "Callback setting saved" : ""}</p><Button type="submit" disabled={loading || saving}>{saving ? "Saving…" : "Save phone setting"}</Button></div>
+      <div className="flex items-center justify-between gap-3"><p role="status" className="text-sm text-muted-foreground">{loading ? T("components.voice.SpekoPhoneCallback.loadingYourCallbackSetting") : saved ? T("components.voice.SpekoPhoneCallback.callbackSettingSaved") : ""}</p><Button type="submit" disabled={loading || saving}>{saving ? T("components.voice.SpekoPhoneCallback.saving") : T("components.voice.SpekoPhoneCallback.savePhoneSetting")}</Button></div>
     </form>
   </section>;
 }

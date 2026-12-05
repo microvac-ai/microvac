@@ -1,0 +1,69 @@
+# PR CI monitor
+
+An agent that waits for GitHub CI ends its run. The server checks CI and wakes the agent when CI is finished. Do not wait for CI inside a run with `sleep` or `gh` polling: a run that waits uses tool timeouts (600 s) and fails.
+
+## Use
+
+```sh
+microvac issue monitor-pr <issueId> --pr https://github.com/<owner>/<repo>/pull/<n> \
+  [--every 10m] [--max-attempts 6] [--timeout 2h] [--notes "..."]
+```
+
+(`paperclipai issue monitor-pr` in a source checkout.) The command reads the issue, then sends `PATCH /api/issues/{id}` with `executionPolicy.monitor`:
+
+| Field | Value |
+| --- | --- |
+| `kind` | `github_pr_checks` |
+| `externalRef` | Canonical PR URL. A non-default interval is stored as `#every=<seconds>`. |
+| `nextCheckAt` | Now + `--every` (default 10 min, 1 min to 6 h). |
+| `maxAttempts` | `--max-attempts` (default 6). |
+| `timeoutAt` | Now + `--timeout`, or null. |
+| `serviceName` | `GitHub PR checks` |
+
+An agent can also send this monitor itself through the API. The server rejects a `github_pr_checks` monitor without a valid `https://github.com/<owner>/<repo>/pull/<n>` URL (422). It rejects a query string, credentials, a port and other hosts. Because the canonical URL holds no secret, the server does not redact it. Other monitor kinds keep `externalRef` redacted.
+
+## Disposition rule
+
+A monitor fires only while the issue is `in_progress` or `in_review`, with an agent assignee and no user assignee. Set the monitor, keep the issue in one of these statuses, then end the run. Do not set the issue to `done`, `blocked` or `todo` while CI runs: the monitor then does not fire. The CLI refuses an issue in another status.
+
+## Server behaviour
+
+When the monitor is due, the scheduler (`tickDueIssueMonitors`) calls the Microvac hook `server/src/microvac/pr-ci-monitor/`. The hook reads the pull request, the check runs and the commit statuses of the head commit.
+
+| Result | Action |
+| --- | --- |
+| All checks complete, none failed | Wake: `passed`. |
+| All checks complete, one or more failed | Wake: `failed`, with the names of the failed checks. |
+| Pull request merged or closed | Wake: `merged` or `closed`, also when checks are pending. |
+| A check is pending, or the head has no checks yet | No wake. `nextCheckAt` += interval (clamped to `timeoutAt`). The attempt is counted. |
+| Pending at the last attempt, at `timeoutAt`, or on "check now" | Wake: `pending`, reason `attempts_exhausted`, `timeout` or `manual_check`. |
+| GitHub 5xx, rate limit or network error | Same as pending (retry), and a wake at the last attempt. |
+| No credential, token refused, or repository not visible | Wake: `unchecked`, with the reason. The agent examines CI itself. |
+
+The newest run of a re-run check replaces the older run. `skipped` and `neutral` count as passed. `failure`, `timed_out`, `cancelled`, `action_required` and `startup_failure` count as failed.
+
+A wake keeps the reason `issue_monitor_due`. The wake payload and the run context get a `prCi` object: `status`, `prUrl`, `headSha`, `failingChecks`, `pendingChecks`, `attempt`, `maxAttempts`, `credentialSource`, `reason` and `summary`. The server also posts the summary as a system comment on the issue and puts its id in `wakeCommentIds`. A reschedule writes the activity `issue.monitor_rescheduled` and does not wake the agent. After a wake, the monitor is cleared as for any other monitor.
+
+## Credentials
+
+The hook uses `resolvePrCiCredential` (`server/src/microvac/pr-ci-monitor/scheduler-hook.ts`), in this order:
+
+1. The company's GitHub connection (Settings > Connections), resolved like a git push by the assignee: the agent's dedicated grant, else the grant of the issue's responsible user, else a standing delegation to the agent (`source: managed_connection`). A connection that is configured but unusable (expired, ambiguous) falls through to the next sources: this is a read-only check.
+2. A company secret named `GITHUB_TOKEN`, `GH_TOKEN` or `PAPERCLIP_GITHUB_TOKEN` (`source: company_secret`).
+3. The server environment `GITHUB_TOKEN` or `GH_TOKEN` (`source: server_env`). The server token is instance-wide, so the hook uses it only for a public repository. For a private or not-found repository it wakes with `unchecked` / `company_token_required`.
+4. No token: the hook does not call GitHub. It wakes the agent at the scheduled time with `unchecked` / `no_credential`.
+
+The token goes only into the `Authorization` header. It is never written to the wake payload, the comment or the activity log.
+
+## Code
+
+| Path | Role |
+| --- | --- |
+| `packages/shared/src/microvac/pr-ci-monitor.ts` | Kind, PR URL parser, interval parser. |
+| `server/src/microvac/pr-ci-monitor/github.ts` | GitHub fetch (injectable `fetch`) and CI classifier. |
+| `server/src/microvac/pr-ci-monitor/decide.ts` | Reschedule-or-wake decision. |
+| `server/src/microvac/pr-ci-monitor/scheduler-hook.ts` | Database update, comment, wake context. |
+| `server/src/microvac/pr-ci-monitor/policy.ts` | `externalRef` validation and redaction exception. |
+| `cli/src/microvac/issue-monitor-pr.ts` | CLI command. |
+
+Hooks in upstream files: the monitor kind list (`packages/shared/src/constants.ts`), `normalizeIssueExecutionPolicy` and `redactIssueMonitorExternalRef` (`server/src/services/issue-execution-policy.ts`), `dispatchClaimedIssueMonitor` (`server/src/services/heartbeat/scheduling.ts`) and `registerIssueCommands` (`cli/src/commands/client/issue.ts`). No database migration.

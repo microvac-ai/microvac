@@ -12,6 +12,7 @@ import {
 import { MobileContextualNav, type MobileContextualNavItem } from "../MobileContextualNav";
 import { SidebarNavItem } from "../SidebarNavItem";
 import { contextualSidebarStyles } from "../contextual-sidebar-styles";
+import { t as T } from "@/i18n";
 
 function useChatDetailNavItems(endpointId: string): MobileContextualNavItem[] {
   const endpoint = useQuery({
@@ -23,13 +24,13 @@ function useChatDetailNavItems(endpointId: string): MobileContextualNavItem[] {
 
   return useMemo<MobileContextualNavItem[]>(
     () => [
-      { key: "settings", to: `/apps/chat/${endpointId}/settings`, label: "Settings", icon: Settings, end: true },
-      { key: "access", to: `/apps/chat/${endpointId}/access`, label: "Access", icon: Users, end: true },
+      { key: "settings", to: `/apps/chat/${endpointId}/settings`, label: T("components.chat.ChatDetailSidebar.settings"), icon: Settings, end: true },
+      { key: "access", to: `/apps/chat/${endpointId}/access`, label: T("components.chat.ChatDetailSidebar.access"), icon: Users, end: true },
       ...(isGitHub
-        ? [{ key: "reviews", to: `/apps/chat/${endpointId}/reviews`, label: "Reviews", icon: GitPullRequest }]
+        ? [{ key: "reviews", to: `/apps/chat/${endpointId}/reviews`, label: T("components.chat.ChatDetailSidebar.reviews"), icon: GitPullRequest }]
         : []),
-      { key: "conversations", to: `/apps/chat/${endpointId}/conversations`, label: "Conversations", icon: MessageSquare, end: true },
-      { key: "activity", to: `/apps/chat/${endpointId}/activity`, label: "Activity", icon: Activity, end: true },
+      { key: "conversations", to: `/apps/chat/${endpointId}/conversations`, label: T("components.chat.ChatDetailSidebar.conversations"), icon: MessageSquare, end: true },
+      { key: "activity", to: `/apps/chat/${endpointId}/activity`, label: T("components.chat.ChatDetailSidebar.activity"), icon: Activity, end: true },
     ],
     [endpointId, isGitHub],
   );
@@ -47,7 +48,7 @@ export function ChatDetailSidebar({
   return (
     <aside className="flex h-full min-h-0 w-full flex-col border-r border-border bg-background">
       <nav
-        aria-label="Chat connection"
+        aria-label={T("components.chat.ChatDetailSidebar.chatConnection")}
         data-slot="contextual-sidebar-nav"
         className={contextualSidebarStyles.nav}
       >
@@ -76,7 +77,7 @@ export function ChatDetailMobileNav({ endpointId }: { endpointId: string }) {
   return (
     <MobileContextualNav
       surface="chat-detail"
-      ariaLabel="Chat connection"
+      ariaLabel={T("components.chat.ChatDetailSidebar.chatConnection")}
       groups={[{ key: "chat-detail", items }]}
     />
   );

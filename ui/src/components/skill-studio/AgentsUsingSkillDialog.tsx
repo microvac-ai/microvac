@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus, Trash2, Users } from "lucide-react";
@@ -56,7 +57,7 @@ export function AgentsUsingSkillBadge({
 }) {
   const [open, setOpen] = useState(false);
   const count = skill.usedByAgents.length;
-  const label = `${count} ${count === 1 ? "agent uses" : "agents use"} this skill`;
+  const label = T("components.skillStudio.AgentsUsingSkillDialog.countValueThisSkill", { count, value: count === 1 ? "agent uses" : "agents use" });
 
   return (
     <>
@@ -201,11 +202,11 @@ export function AgentsUsingSkillDialog({
       ]);
     },
     onError: (error) => {
-      const message = error instanceof Error ? error.message : "Failed to update agent skills.";
+      const message = error instanceof Error ? error.message : T("components.skillStudio.AgentsUsingSkillDialog.failedToUpdateAgent");
       toast?.pushToast({
         tone: "error",
-        title: "Update failed",
-        body: message.includes("403") ? "You don't have permission to change this agent's skills." : message,
+        title: T("components.skillStudio.AgentsUsingSkillDialog.updateFailed"),
+        body: message.includes("403") ? T("components.skillStudio.AgentsUsingSkillDialog.youDonTHave") : message,
       });
     },
   });
@@ -232,11 +233,11 @@ export function AgentsUsingSkillDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Agents using {skill.name}</DialogTitle>
+          <DialogTitle>{T("components.skillStudio.AgentsUsingSkillDialog.agentsUsingName", { name: skill.name })}</DialogTitle>
           <DialogDescription>
             {count === 0
-              ? "No agents have this skill assigned yet."
-              : `${count} ${count === 1 ? "agent has" : "agents have"} this skill in their desired set.`}
+              ? T("components.skillStudio.AgentsUsingSkillDialog.noAgentsHaveThis")
+              : T("components.skillStudio.AgentsUsingSkillDialog.countValueThisSkill2", { count, value: count === 1 ? "agent has" : "agents have" })}
           </DialogDescription>
         </DialogHeader>
 
@@ -244,8 +245,8 @@ export function AgentsUsingSkillDialog({
           {count === 0 ? (
             <div className="rounded-md border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
               {canManage
-                ? "Add an agent below to assign this skill."
-                : "This skill isn't assigned to any agents."}
+                ? T("components.skillStudio.AgentsUsingSkillDialog.addAnAgentBelow")
+                : T("components.skillStudio.AgentsUsingSkillDialog.thisSkillIsnT")}
             </div>
           ) : (
             <ul className="divide-y divide-border">
@@ -345,7 +346,7 @@ function AgentRow({
           </span>
         ) : canManage ? (
           <select
-            aria-label={`${agent.name} skill version`}
+            aria-label={T("components.skillStudio.AgentsUsingSkillDialog.nameSkillVersion", { name: agent.name })}
             value={agent.versionId ?? LATEST_VALUE}
             disabled={busy}
             onChange={(event) =>
@@ -354,7 +355,7 @@ function AgentRow({
             className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground disabled:opacity-60"
           >
             <option value={LATEST_VALUE}>
-              Latest{latestRevision !== null ? ` (v${latestRevision})` : ""}
+              {T("components.skillStudio.AgentsUsingSkillDialog.latest")}{latestRevision !== null ? ` (v${latestRevision})` : ""}
             </option>
             {versions.map((version) => (
               <option key={version.id} value={version.id}>
@@ -367,12 +368,12 @@ function AgentRow({
           <span className="text-xs text-muted-foreground">
             {agent.versionId
               ? `v${pinnedRevision ?? "?"}`
-              : `Latest${latestRevision !== null ? ` (v${latestRevision})` : ""}`}
+              : T("components.skillStudio.AgentsUsingSkillDialog.latestValue", { value: latestRevision !== null ? ` (v${latestRevision})` : "" })}
           </span>
         )}
         {behindLatest > 0 ? (
           <span className="text-(length:--text-nano) text-amber-500">
-            {behindLatest} version{behindLatest === 1 ? "" : "s"} behind latest
+            {behindLatest} version{behindLatest === 1 ? "" : "s"} {T("components.skillStudio.AgentsUsingSkillDialog.behindLatest")}
           </span>
         ) : null}
       </div>
@@ -385,12 +386,12 @@ function AgentRow({
               size="sm"
               onClick={onRemove}
               disabled={busy}
-              aria-label={`Confirm removing this skill from ${agent.name}`}
+              aria-label={T("components.skillStudio.AgentsUsingSkillDialog.confirmRemovingThisSkill", { name: agent.name })}
             >
-              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Remove"}
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : T("components.skillStudio.AgentsUsingSkillDialog.remove")}
             </Button>
             <Button variant="ghost" size="sm" onClick={onCancelRemove} disabled={busy}>
-              Cancel
+              {T("components.skillStudio.AgentsUsingSkillDialog.cancel")}
             </Button>
           </div>
         ) : (
@@ -400,7 +401,7 @@ function AgentRow({
             onClick={onRequestRemove}
             disabled={busy}
             className="shrink-0 text-muted-foreground hover:text-destructive"
-            aria-label={`Remove this skill from ${agent.name}`}
+            aria-label={T("components.skillStudio.AgentsUsingSkillDialog.removeThisSkillFrom", { name: agent.name })}
           >
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -439,10 +440,10 @@ function AddAgentPicker({
       value=""
       groups={groups}
       loading={loading}
-      loadingMessage="Loading agents..."
-      placeholder="Add agent…"
-      searchPlaceholder="Search agents..."
-      emptyMessage="All eligible agents already have this skill."
+      loadingMessage={T("components.skillStudio.AgentsUsingSkillDialog.loadingAgents")}
+      placeholder={T("components.skillStudio.AgentsUsingSkillDialog.addAgent")}
+      searchPlaceholder={T("components.skillStudio.AgentsUsingSkillDialog.searchAgents")}
+      emptyMessage={T("components.skillStudio.AgentsUsingSkillDialog.allEligibleAgentsAlready")}
       disabled={disabled}
       onValueChange={(_value, option) => {
         onSelect(option.agent);
@@ -453,7 +454,7 @@ function AddAgentPicker({
       renderValue={() => (
         <span className="flex items-center gap-1.5 text-muted-foreground">
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          Add agent…
+          {T("components.skillStudio.AgentsUsingSkillDialog.addAgent")}
         </span>
       )}
       renderOption={(option) => (

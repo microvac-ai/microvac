@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ReactNode } from "react";
 import type {
   Agent,
@@ -91,10 +92,10 @@ export function ProposalsNotice({
   if (count <= 0) return null;
   const message =
     subject === "this"
-      ? "This responsibility was proposed for you and is waiting for your review."
+      ? T("components.responsibilities.ResponsibilityViewParts.thisResponsibilityWasProposed")
       : count === 1
-        ? "1 proposed responsibility is waiting for your review."
-        : `${count} proposed responsibilities are waiting for your review.`;
+        ? T("components.responsibilities.ResponsibilityViewParts.n1ProposedResponsibilityIs")
+        : T("components.responsibilities.ResponsibilityViewParts.countProposedResponsibilitiesAre", { count });
   return (
     <div
       role="status"
@@ -106,7 +107,7 @@ export function ProposalsNotice({
         {message}
       </p>
       <Button size="xs" variant="outline" onClick={onReview}>
-        {subject === "this" || count === 1 ? "Review it" : "Review them"}
+        {subject === "this" || count === 1 ? T("components.responsibilities.ResponsibilityViewParts.reviewIt") : T("components.responsibilities.ResponsibilityViewParts.reviewThem")}
       </Button>
     </div>
   );
@@ -134,9 +135,9 @@ export function ResponsibilityViewHeader({
         {actions}
       </div>
       {responsibility.status === "let_go" ? (
-        <p className="text-sm text-muted-foreground">You let go of this.</p>
+        <p className="text-sm text-muted-foreground">{T("components.responsibilities.ResponsibilityViewParts.youLetGoOf")}</p>
       ) : responsibility.status === "dismissed" ? (
-        <p className="text-sm text-muted-foreground">You dismissed this when it was proposed.</p>
+        <p className="text-sm text-muted-foreground">{T("components.responsibilities.ResponsibilityViewParts.youDismissedThisWhen")}</p>
       ) : null}
       {children}
     </header>
@@ -161,24 +162,24 @@ export function ResponsibilityHeaderActions({
       {isActive ? (
         <Button variant="outline" onClick={() => actions.newTask({ defaultTitle: "" })}>
           <SquarePen aria-hidden="true" />
-          New task for an agent
+          {T("components.responsibilities.ResponsibilityViewParts.newTaskForAn")}
         </Button>
       ) : null}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="icon" variant="ghost" aria-label="More actions for this responsibility">
+          <Button size="icon" variant="ghost" aria-label={T("components.responsibilities.ResponsibilityViewParts.moreActionsForThis")}>
             <MoreHorizontal aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {isActive ? (
-            <DropdownMenuItem onSelect={() => actions.setStatus("let_go")}>Let go</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => actions.setStatus("let_go")}>{T("components.responsibilities.ResponsibilityViewParts.letGo")}</DropdownMenuItem>
           ) : status === "let_go" || status === "dismissed" ? (
-            <DropdownMenuItem onSelect={() => actions.setStatus("active")}>Take it back on</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => actions.setStatus("active")}>{T("components.responsibilities.ResponsibilityViewParts.takeItBackOn")}</DropdownMenuItem>
           ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={actions.requestDelete}>
-            Delete…
+            {T("components.responsibilities.ResponsibilityViewParts.delete")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -245,10 +246,10 @@ function moreLine(moreSkills: number, moreArtifacts: number, artifactsCapped: bo
   const parts: string[] = [];
   if (moreSkills > 0) parts.push(`${moreSkills} more ${moreSkills === 1 ? "skill" : "skills"}`);
   if (moreArtifacts > 0) {
-    parts.push(artifactsCapped ? "many more artifacts" : `${moreArtifacts.toLocaleString("en-US")} more ${moreArtifacts === 1 ? "artifact" : "artifacts"}`);
+    parts.push(artifactsCapped ? T("components.responsibilities.ResponsibilityViewParts.manyMoreArtifacts") : `${moreArtifacts.toLocaleString("en-US")} more ${moreArtifacts === 1 ? "artifact" : "artifacts"}`);
   }
   if (parts.length === 0) return null;
-  return `And ${parts.join(" and ")}.`;
+  return T("components.responsibilities.ResponsibilityViewParts.andValue", { value: parts.join(" and ") });
 }
 
 function StripCard({ to, icon, title, kind }: { to: string; icon: ReactNode; title: string; kind: string }) {
@@ -370,9 +371,9 @@ export function SkillCards({
   return (
     <CardsSection
       kind="skill"
-      title="Skills"
+      title={T("components.responsibilities.ResponsibilityViewParts.skills")}
       count={skills.length}
-      empty="No skills yet. They come from the agents doing the work."
+      empty={T("components.responsibilities.ResponsibilityViewParts.noSkillsYetThey")}
       more={moreOf(skills.length - shown.length, "skill", "skills")}
     >
       {skillCards(shown, agentsById)}
@@ -394,9 +395,9 @@ export function ArtifactCards({
   return (
     <CardsSection
       kind="artifact"
-      title="Artifacts"
+      title={T("components.responsibilities.ResponsibilityViewParts.artifacts")}
       count={total}
-      empty="Nothing produced yet."
+      empty={T("components.responsibilities.ResponsibilityViewParts.nothingProducedYet")}
       more={moreOf(Math.max(0, total - shown.length), "artifact", "artifacts", total >= RESPONSIBILITY_ARTIFACT_COUNT_LIMIT)}
     >
       {artifactCards(shown)}
@@ -433,10 +434,10 @@ export function SkillArtifactStrip({
   return (
     <section aria-labelledby="responsibility-strip-heading" className="flex flex-col gap-2">
       <h2 id="responsibility-strip-heading" className="text-sm font-semibold text-foreground">
-        Skills and artifacts
+        {T("components.responsibilities.ResponsibilityViewParts.skillsAndArtifacts")}
       </h2>
       {shownSkills.length + shownArtifacts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No skills or artifacts yet.</p>
+        <p className="text-sm text-muted-foreground">{T("components.responsibilities.ResponsibilityViewParts.noSkillsOrArtifacts")}</p>
       ) : (
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4" data-testid="responsibility-strip">
           {shownSkills.map((skill) => {

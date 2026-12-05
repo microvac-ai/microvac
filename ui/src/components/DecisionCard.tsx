@@ -23,6 +23,7 @@ import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { MarkdownBody } from "./MarkdownBody";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
+import { t as T } from "@/i18n";
 
 /**
  * Presentational card for a single Decisions-v1 decision (PAP-14966 / PAP-14939
@@ -100,34 +101,34 @@ function effectSummary(
   const target = issueLabel(resolve(effect.targetIssueId), effect.targetIssueId);
   switch (effect.type) {
     case "comment_on_issue":
-      return `Comment on ${target}`;
+      return T("components.DecisionCard.commentOnTarget", { target });
     case "create_issue": {
       const parent = effect.draft.parentId
         ? issueLabel(resolve(effect.draft.parentId), effect.draft.parentId)
         : target;
-      return `Create issue “${effect.draft.title}” under ${parent}`;
+      return T("components.DecisionCard.createIssueTitleUnder", { title: effect.draft.title, parent });
     }
     case "update_issue_status":
-      return `Set ${target} to ${humanStatus(effect.status)}`;
+      return T("components.DecisionCard.setTargetToValue", { target, value: humanStatus(effect.status) });
     case "assign_issue":
-      return `Reassign ${target}`;
+      return T("components.DecisionCard.reassignTarget", { target });
     case "resolve_blocker":
-      return `Unblock ${target} — remove ${pluralize(effect.removeBlockedByIssueIds.length, "blocker")}`;
+      return T("components.DecisionCard.unblockTargetRemoveValue", { target, value: pluralize(effect.removeBlockedByIssueIds.length, "blocker") });
     case "cancel_issue_tree": {
       const snapshot = snapshots[effect.targetIssueId];
       const descendantCount = snapshot?.descendantCount ?? snapshot?.descendantIds?.length ?? snapshot?.childCount ?? 0;
-      return `Cancel ${target} and its sub-tree (${pluralize(descendantCount + 1, "issue")})`;
+      return T("components.DecisionCard.cancelTargetAndIts", { target, value: pluralize(descendantCount + 1, T("lib.words.issue")) });
     }
     default:
-      return "Apply effect";
+      return T("components.DecisionCard.applyEffect");
   }
 }
 
 const FAILURE_CAUSE: Record<string, string> = {
-  deny_decision_intersection: "blocked by the permission boundary (fail-closed)",
-  invalid_effect_reference: "a referenced issue no longer exists",
-  target_changed: "the target changed since this was proposed",
-  effect_execution_failed: "the effect errored while running",
+  get deny_decision_intersection() { return T("components.DecisionCard.blockedByThePermission"); },
+  get invalid_effect_reference() { return T("components.DecisionCard.aReferencedIssueNo"); },
+  get target_changed() { return T("components.DecisionCard.theTargetChangedSince"); },
+  get effect_execution_failed() { return T("components.DecisionCard.theEffectErroredWhile"); },
 };
 
 interface ResultRow {
@@ -273,18 +274,18 @@ export function DecisionCard({
             : "failed";
 
   const badgeLabel = open
-    ? "Pending"
+    ? T("components.DecisionCard.pending")
     : decision.status === "expired"
-      ? "Expired"
+      ? T("components.DecisionCard.expired")
       : decision.status === "cancelled"
-        ? "Cancelled"
+        ? T("components.DecisionCard.cancelled")
         : dismissed
-          ? "Dismissed"
+          ? T("components.DecisionCard.dismissed")
           : decision.executionStatus === "succeeded"
-            ? "Decided"
+            ? T("components.DecisionCard.decided")
             : decision.executionStatus === "partial"
-              ? "Partial"
-              : "Failed";
+              ? T("components.DecisionCard.partial")
+              : T("components.DecisionCard.failed");
 
   const requiredUnmet = (decision.inputs ?? []).some(
     (field) => field.required && !(inputValues[field.id] ?? "").trim(),
@@ -336,7 +337,7 @@ export function DecisionCard({
         <div className="flex shrink-0 items-center gap-1.5">
           {open && hasCancelTree && (
             <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-(length:--text-micro) font-semibold uppercase tracking-wide", BADGE.destructive)}>
-              <ShieldAlert className="h-3 w-3" aria-hidden /> Destructive
+              <ShieldAlert className="h-3 w-3" aria-hidden /> {T("components.DecisionCard.destructive")}
             </span>
           )}
           <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-(length:--text-micro) font-semibold uppercase tracking-wide", BADGE[tone])}>
@@ -347,10 +348,10 @@ export function DecisionCard({
 
       {/* Provenance */}
       <p className="mt-1 text-xs text-muted-foreground">
-        Proposed by <span className="font-medium text-foreground">{originAgentName ?? "an agent"}</span>
+        {T("components.DecisionCard.proposedBy")} <span className="font-medium text-foreground">{originAgentName ?? T("components.DecisionCard.anAgent")}</span>
         {originIssue && (
           <>
-            {" "}while running{" "}
+            {" "}{T("components.DecisionCard.whileRunning")}{" "}
             <a href={originIssue.href} className="font-medium text-primary underline-offset-2 hover:underline">
               {issueLabel(originIssue, originIssue.id)}
             </a>
@@ -358,7 +359,7 @@ export function DecisionCard({
         )}
         {targetRefs.length > 0 && (
           <>
-            {" · applies to "}
+            {T("components.DecisionCard.appliesTo")}
             {targetRefs.map(({ id, ref }, index) => (
               <span key={id}>
                 {index > 0 && ", "}
@@ -376,7 +377,7 @@ export function DecisionCard({
         {runHref && (
           <>
             {" · "}
-            <a href={runHref} className="hover:underline">view run</a>
+            <a href={runHref} className="hover:underline">{T("components.DecisionCard.viewRun")}</a>
           </>
         )}
       </p>
@@ -393,7 +394,7 @@ export function DecisionCard({
         <div className="mt-3 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2">
           <div className="flex items-center gap-2 text-sm font-medium text-amber-800 dark:text-amber-200">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
-            {pluralize(staleTargetIds.length, "target")} changed since this was proposed
+            {pluralize(staleTargetIds.length, "target")} {T("components.DecisionCard.changedSinceThisWas")}
           </div>
           <ul className="mt-1.5 space-y-1 text-xs text-amber-900/90 dark:text-amber-100/90">
             {staleTargetIds.map((id) => {
@@ -410,7 +411,7 @@ export function DecisionCard({
             })}
           </ul>
           <p className="mt-1.5 text-xs text-amber-800/80 dark:text-amber-200/80">
-            Options that require an unchanged target are disabled below.
+            {T("components.DecisionCard.optionsThatRequireAn")}
           </p>
         </div>
       )}
@@ -470,7 +471,7 @@ export function DecisionCard({
                     </span>
                     {blockedStale && (
                       <span className="shrink-0 rounded-full border border-amber-500/60 bg-amber-500/10 px-2 py-0.5 text-(length:--text-micro) font-medium text-amber-800 dark:text-amber-200">
-                        Blocked · stale
+                        {T("components.DecisionCard.blockedStale")}
                       </span>
                     )}
                   </div>
@@ -499,12 +500,12 @@ export function DecisionCard({
                 {confirming && cancelTree && (
                   <div className="rounded-lg border border-rose-500/50 bg-rose-500/5 p-3">
                     <div className="flex items-center gap-2 text-sm font-semibold text-rose-700 dark:text-rose-300">
-                      <Ban className="h-4 w-4" aria-hidden /> This cancels an entire issue tree
+                      <Ban className="h-4 w-4" aria-hidden /> {T("components.DecisionCard.thisCancelsAnEntire")}
                     </div>
                     {previewRows && previewRows.length > 0 ? (
                       <>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {pluralize(previewRows.length, "issue")} will be cancelled:
+                          {pluralize(previewRows.length, "issue")} {T("components.DecisionCard.willBeCancelled")}
                         </p>
                         <ul className="mt-1 max-h-40 space-y-0.5 overflow-auto text-xs">
                           {previewRows.map((row) => (
@@ -520,17 +521,17 @@ export function DecisionCard({
                       </>
                     ) : (
                       <p className="mt-1 text-xs text-muted-foreground">
-                        This issue and every sub-issue beneath it will be cancelled.
+                        {T("components.DecisionCard.thisIssueAndEvery")}
                       </p>
                     )}
                     <p className="mt-2 text-xs text-muted-foreground">
-                      Type <span className="font-mono font-medium text-foreground">{confirmToken}</span> to confirm.
+                      {T("components.DecisionCard.type")} <span className="font-mono font-medium text-foreground">{confirmToken}</span> {T("components.DecisionCard.toConfirm")}
                     </p>
                     <Input
                       value={confirmText}
                       onChange={(event) => setConfirmText(event.target.value)}
                       placeholder={confirmToken}
-                      aria-label="Type the issue identifier to confirm"
+                      aria-label={T("components.DecisionCard.typeTheIssueIdentifier")}
                       autoFocus
                       className="mt-1"
                     />
@@ -543,7 +544,7 @@ export function DecisionCard({
                           setConfirmText("");
                         }}
                       >
-                        Cancel
+                        {T("components.DecisionCard.cancel")}
                       </Button>
                       <Button
                         variant="destructive"
@@ -552,7 +553,7 @@ export function DecisionCard({
                         onClick={() => onDecide?.(option.id, inputValues)}
                       >
                         {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                        {previewRows ? `Cancel ${pluralize(previewRows.length, "issue")}` : "Cancel tree"}
+                        {previewRows ? T("components.DecisionCard.cancelValue", { value: pluralize(previewRows.length, "issue") }) : T("components.DecisionCard.cancelTree")}
                       </Button>
                     </div>
                   </div>
@@ -571,26 +572,26 @@ export function DecisionCard({
           {decision.status === "expired" && (
             <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
               <div className="flex items-center gap-2 font-medium text-foreground">
-                <Clock className="h-4 w-4" aria-hidden /> The decision window closed
+                <Clock className="h-4 w-4" aria-hidden /> {T("components.DecisionCard.theDecisionWindowClosed")}
               </div>
               <p className="mt-1">
                 {expiredReason === "target_gone"
-                  ? "A target issue was cancelled before this was decided."
+                  ? T("components.DecisionCard.aTargetIssueWas")
                   : expiredReason === "target_completed"
-                    ? "All target issues were completed before this was decided."
-                    : "No response before the expiry deadline."}
-                {decision.continuationPolicy === "wake_origin_agent" && " The proposer was re-woken."}
+                    ? T("components.DecisionCard.allTargetIssuesWere")
+                    : T("components.DecisionCard.noResponseBeforeThe")}
+                {decision.continuationPolicy === "wake_origin_agent" && T("components.DecisionCard.theProposerWasRe")}
               </p>
             </div>
           )}
           {decision.status === "cancelled" && (
             <p className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-              This decision was withdrawn by the proposer before a response.
+              {T("components.DecisionCard.thisDecisionWasWithdrawn")}
             </p>
           )}
           {decision.status === "decided" && dismissed && (
             <p className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-              Dismissed — no effects were run.
+              {T("components.DecisionCard.dismissedNoEffectsWere")}
             </p>
           )}
           {decision.status === "decided" && !dismissed && (executions ?? []).length > 0 && (
@@ -609,7 +610,7 @@ export function DecisionCard({
               </ul>
               {decision.executionStatus !== "succeeded" && (
                 <p className="text-xs text-muted-foreground">
-                  Some effects may already have been applied. Review the results before asking the proposer to re-propose.
+                  {T("components.DecisionCard.someEffectsMayAlready")}
                 </p>
               )}
             </>

@@ -12,6 +12,7 @@ import type {
 } from "@paperclipai/shared";
 import { issueExecutionPolicySchema, issueExecutionStateSchema } from "@paperclipai/shared";
 import { unprocessable } from "../errors.js";
+import { isDisplayablePrCiMonitorExternalRef, normalizePrCiMonitorExternalRef } from "../microvac/pr-ci-monitor/policy.js";
 
 type AssigneeLike = {
   assigneeAgentId?: string | null;
@@ -89,6 +90,8 @@ function normalizeMonitorText(value: string | null | undefined) {
 }
 
 export function redactIssueMonitorExternalRef(value: string | null | undefined) {
+  // Microvac: a canonical GitHub PR URL (PR CI monitor) carries no secret.
+  if (isDisplayablePrCiMonitorExternalRef(value)) return value;
   return normalizeMonitorText(value) ? REDACTED_ISSUE_MONITOR_EXTERNAL_REF : null;
 }
 
@@ -387,7 +390,8 @@ export function normalizeIssueExecutionPolicy(input: unknown): IssueExecutionPol
       scheduledBy: parsed.data.monitor.scheduledBy,
       kind: parsed.data.monitor.kind ?? null,
       serviceName: normalizeMonitorText(parsed.data.monitor.serviceName),
-      externalRef: redactIssueMonitorExternalRef(parsed.data.monitor.externalRef),
+      externalRef: normalizePrCiMonitorExternalRef(parsed.data.monitor.kind, parsed.data.monitor.externalRef)
+        ?? redactIssueMonitorExternalRef(parsed.data.monitor.externalRef),
       timeoutAt: parsed.data.monitor.timeoutAt ?? null,
       maxAttempts: parsed.data.monitor.maxAttempts ?? null,
       recoveryPolicy: parsed.data.monitor.recoveryPolicy ?? null,

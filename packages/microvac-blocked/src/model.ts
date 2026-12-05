@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import type { BlockedTask } from "./types.js";
 
 /** Tasks waiting on a human answer are on the Decisions page, not here. */
@@ -67,11 +68,15 @@ export type CauseBadge = "awaiting_human" | "agent_running" | "agent_failed";
 /** Most actionable first: a human or Agent Ops reading top-to-bottom sees the alarms first. */
 export const CAUSE_BADGE_ORDER: readonly CauseBadge[] = ["agent_failed", "awaiting_human", "agent_running"];
 
-export const CAUSE_BADGE_LABELS: Record<CauseBadge, string> = {
-  agent_failed: "Agent failed",
-  awaiting_human: "Waiting on human",
-  agent_running: "Agent working",
-};
+/** The badge's label in the UI language. */
+export function causeBadgeLabel(badge: CauseBadge): string {
+  switch (badge) {
+    case "agent_failed": return t("badge.agentFailed");
+    case "awaiting_human": return t("badge.awaitingHuman");
+    case "agent_running": return t("badge.agentRunning");
+    default: return badge;
+  }
+}
 
 /** One link of a cause's breadcrumb; the last link may not itself be a blocked task. */
 export interface ChainLink {
@@ -220,7 +225,7 @@ export function groupCauseCardsByBadge(cards: readonly CauseCard[]): CauseCardGr
   for (const badge of CAUSE_BADGE_ORDER) {
     const list = buckets.get(badge);
     if (!list || list.length === 0) continue;
-    groups.push({ badge, label: CAUSE_BADGE_LABELS[badge], cards: [...list].sort(compareCauseCardsByRecency) });
+    groups.push({ badge, label: causeBadgeLabel(badge), cards: [...list].sort(compareCauseCardsByRecency) });
   }
   return groups;
 }

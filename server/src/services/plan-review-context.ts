@@ -17,6 +17,7 @@ import type {
   PlanReviewInteractionTargetContext,
 } from "@paperclipai/shared";
 import { parseObject } from "../adapters/utils.js";
+import { taskModeReviewsPlan } from "../microvac/task-modes/hooks.js";
 
 export const PLAN_REVIEW_CONTEXT_LIMITS = {
   maxThreads: 20,
@@ -147,7 +148,7 @@ export async function buildPlanReviewContext(input: BuildPlanReviewContextInput)
     interactionId: nonEmptyString(input.interactionId),
   });
   const shouldInclude =
-    input.issueWorkMode === "planning" ||
+    taskModeReviewsPlan(input.issueWorkMode) ||
     input.includeForIssueComment === true ||
     input.includeForAnnotationDelta === true ||
     interaction !== null;

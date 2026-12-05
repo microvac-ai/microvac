@@ -18,27 +18,34 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { t, useTranslation } from "@/i18n";
 import { microvacUpdatesApi } from "./api";
 import { isLiveRun, useCoreUpdates } from "./useCoreUpdates";
 
-const RUN_LABELS: Record<MicrovacUpdateRun["state"], string> = {
-  draining: "Waiting for active runs to finish",
-  drain_timeout: "Runs are still active",
-  running: "In progress",
-  succeeded: "Done",
-  rolled_back: "Failed, rolled back",
-  failed: "Failed",
-  cancelled: "Cancelled",
-};
+function runLabel(state: MicrovacUpdateRun["state"]): string {
+  switch (state) {
+    case "draining": return t("microvac.updates.run.draining");
+    case "drain_timeout": return t("microvac.updates.run.drainTimeout");
+    case "running": return t("microvac.updates.run.running");
+    case "succeeded": return t("microvac.updates.run.succeeded");
+    case "rolled_back": return t("microvac.updates.run.rolledBack");
+    case "failed": return t("microvac.updates.run.failed");
+    case "cancelled": return t("microvac.updates.run.cancelled");
+    default: return state;
+  }
+}
 
-const KIND_LABELS: Record<MicrovacUpdateRun["kind"], string> = {
-  update: "Update",
-  rollback: "Rollback",
-  restore: "Version restore",
-};
+function runKindLabel(kind: MicrovacUpdateRun["kind"]): string {
+  switch (kind) {
+    case "update": return t("microvac.updates.kind.update");
+    case "rollback": return t("microvac.updates.kind.rollback");
+    case "restore": return t("microvac.updates.kind.restore");
+    default: return kind;
+  }
+}
 
 function formatDate(value: string | null): string {
-  if (!value) return "never";
+  if (!value) return t("microvac.updates.never");
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
@@ -49,6 +56,7 @@ function formatDate(value: string | null): string {
  * (ADR 0012). Instance admins only.
  */
 export function CoreUpdatesSection() {
+  const { t } = useTranslation();
   const { isAdmin, query, status, store } = useCoreUpdates();
   const [rollbackOpen, setRollbackOpen] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
@@ -58,13 +66,13 @@ export function CoreUpdatesSection() {
   });
 
   if (!isAdmin) return null;
-  if (query.isLoading) return <div className="text-sm text-muted-foreground">Loading updates...</div>;
+  if (query.isLoading) return <div className="text-sm text-muted-foreground">{t("microvac.updates.loading")}</div>;
   if (!status) {
     return (
       <section className="space-y-1.5">
-        <h2 className="text-sm font-semibold">Updates</h2>
+        <h2 className="text-sm font-semibold">{t("microvac.updates.title")}</h2>
         <p role="alert" className="text-sm text-destructive">
-          {describeError(query.error, { action: "load updates" }).body}
+          {describeError(query.error, { action: t("microvac.updates.loadAction") }).body}
         </p>
       </section>
     );
@@ -79,35 +87,35 @@ export function CoreUpdatesSection() {
     <section className="max-w-2xl space-y-5" data-testid="core-updates">
       <div className="rounded-lg border border-border p-4 space-y-3">
         <div className="space-y-1.5">
-          <h2 className="text-sm font-semibold">Current version</h2>
+          <h2 className="text-sm font-semibold">{t("microvac.updates.current")}</h2>
           <p className="text-sm text-muted-foreground">
-            This instance runs version <span className="font-mono">{status.currentVersion}</span>.
+            {t("microvac.updates.runsVersion", { version: status.currentVersion })}
             {status.installMode === "managed" ? (
-              <> Last checked {formatDate(status.checkedAt)}.</>
+              <> {t("microvac.updates.lastChecked", { date: formatDate(status.checkedAt) })}</>
             ) : null}
           </p>
         </div>
 
         {status.installMode !== "managed" ? (
           <div className="space-y-1.5">
-            <p className="text-sm">This instance cannot update itself from the board.</p>
+            <p className="text-sm">{t("microvac.updates.manual")}</p>
             <MarkdownBody className="text-sm text-muted-foreground">{status.manualProcedure ?? ""}</MarkdownBody>
           </div>
         ) : (
           <>
             {action.error ? (
               <p role="alert" className="text-sm text-destructive">
-                {describeError(action.error, { action: "change updates" }).body}
+                {describeError(action.error, { action: t("microvac.updates.changeAction") }).body}
               </p>
             ) : null}
 
             {!live ? (
               <p className={status.updateAvailable ? "text-sm font-medium" : "text-sm text-muted-foreground"}>
                 {status.updateAvailable
-                  ? <>Version <span className="font-mono">{status.latestVersion}</span> is available.</>
+                  ? t("microvac.updates.banner.available", { version: status.latestVersion })
                   : status.checkError
-                    ? `The last check failed: ${status.checkError}`
-                    : "This instance is up to date."}
+                    ? t("microvac.updates.checkFailed", { error: status.checkError })
+                    : t("microvac.updates.upToDate")}
               </p>
             ) : null}
 
@@ -117,23 +125,23 @@ export function CoreUpdatesSection() {
               {run?.state === "drain_timeout" ? (
                 <>
                   <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(microvacUpdatesApi.cancel)}>
-                    Cancel the update
+                    {t("microvac.updates.cancel")}
                   </Button>
                   <Button disabled={action.isPending} onClick={() => action.mutate(microvacUpdatesApi.force)}>
-                    Force the update
+                    {t("microvac.updates.force")}
                   </Button>
                 </>
               ) : run?.state === "draining" ? (
                 <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(microvacUpdatesApi.cancel)}>
-                  Cancel the update
+                  {t("microvac.updates.cancel")}
                 </Button>
               ) : null}
               <Button variant="outline" disabled={busy} onClick={() => action.mutate(microvacUpdatesApi.check)}>
-                Check now
+                {t("microvac.updates.checkNow")}
               </Button>
               {status.updateAvailable && !live ? (
                 <Button disabled={busy} onClick={() => action.mutate(microvacUpdatesApi.apply)}>
-                  Update to {status.latestVersion}
+                  {t("microvac.updates.updateTo", { version: status.latestVersion })}
                 </Button>
               ) : null}
             </div>
@@ -144,14 +152,14 @@ export function CoreUpdatesSection() {
       {status.installMode === "managed" && status.updateAvailable && !live && (status.releaseNotes || status.releaseUrl) ? (
         <div className="rounded-lg border border-border p-4 space-y-3">
           <h2 className="text-sm font-semibold">
-            Release notes for <span className="font-mono">{status.latestVersion}</span>
+            {t("microvac.updates.releaseNotesFor", { version: status.latestVersion })}
           </h2>
           {status.releaseNotes ? (
             <MarkdownBody className="max-h-(--sz-240px) overflow-y-auto text-sm">{status.releaseNotes}</MarkdownBody>
           ) : null}
           {status.releaseUrl ? (
             <a className="text-sm underline" href={status.releaseUrl} target="_blank" rel="noreferrer">
-              Release notes on GitHub
+              {t("microvac.updates.releaseNotesGithub")}
             </a>
           ) : null}
         </div>
@@ -160,78 +168,78 @@ export function CoreUpdatesSection() {
       {status.installMode === "managed" ? (
         <>
           <div className="rounded-lg border border-border p-4 space-y-4">
-            <h2 className="text-sm font-semibold">Update preferences</h2>
+            <h2 className="text-sm font-semibold">{t("microvac.updates.preferences")}</h2>
             <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-1.5 text-sm">
-                <span className="font-medium">Channel</span>
+                <span className="font-medium">{t("microvac.updates.channel")}</span>
                 <NativeSelect
-                  aria-label="Update channel"
+                  aria-label={t("microvac.updates.channelLabel")}
                   value={status.channel ?? "stable"}
                   disabled={busy}
                   onChange={(event) => settings({ channel: event.target.value as "stable" | "beta" })}
                 >
-                  <option value="stable">Stable</option>
-                  <option value="beta">Beta</option>
+                  <option value="stable">{t("microvac.updates.stable")}</option>
+                  <option value="beta">{t("microvac.updates.beta")}</option>
                 </NativeSelect>
-                <span className="block text-muted-foreground">Changing channel never installs an older version.</span>
+                <span className="block text-muted-foreground">{t("microvac.updates.channelHint")}</span>
               </label>
               <label className="space-y-1.5 text-sm">
-                <span className="font-medium">Update window</span>
+                <span className="font-medium">{t("microvac.updates.window")}</span>
                 <Input
                   type="time"
-                  aria-label="Update window"
+                  aria-label={t("microvac.updates.window")}
                   defaultValue={status.settings.window}
                   disabled={action.isPending}
                   onBlur={(event) => {
                     if (event.target.value && event.target.value !== status.settings.window) settings({ window: event.target.value });
                   }}
                 />
-                <span className="block text-muted-foreground">Instance time. Auto-update starts within the hour that follows.</span>
+                <span className="block text-muted-foreground">{t("microvac.updates.windowHint")}</span>
               </label>
             </div>
 
             <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
               <div className="space-y-1.5">
-                <h3 className="text-sm font-medium">Update automatically</h3>
+                <h3 className="text-sm font-medium">{t("microvac.updates.auto")}</h3>
                 <p className="text-sm text-muted-foreground">
-                  Installs the newest version of the channel inside the update window. Off by default.
+                  {t("microvac.updates.autoHint")}
                 </p>
               </div>
               <ToggleSwitch
                 checked={status.settings.autoUpdate}
                 disabled={action.isPending}
                 onCheckedChange={() => settings({ autoUpdate: !status.settings.autoUpdate })}
-                aria-label="Toggle automatic updates"
+                aria-label={t("microvac.updates.autoToggle")}
               />
             </div>
 
             <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
               <div className="space-y-1.5">
-                <h3 className="text-sm font-medium">Push notification for a new version</h3>
+                <h3 className="text-sm font-medium">{t("microvac.updates.push")}</h3>
                 <p className="text-sm text-muted-foreground">
-                  Sent to the instance admins' devices that have push notifications on. Off by default.
+                  {t("microvac.updates.pushHint")}
                 </p>
               </div>
               <ToggleSwitch
                 checked={status.settings.notifyPush}
                 disabled={action.isPending}
                 onCheckedChange={() => settings({ notifyPush: !status.settings.notifyPush })}
-                aria-label="Toggle push notification for new versions"
+                aria-label={t("microvac.updates.pushToggle")}
               />
             </div>
           </div>
 
           <div className="rounded-lg border border-border p-4 space-y-2">
-            <h2 className="text-sm font-semibold">Going back</h2>
+            <h2 className="text-sm font-semibold">{t("microvac.updates.goingBack")}</h2>
             <p className="text-sm text-muted-foreground">
-              Troubleshooting only: both options restore the database backup taken at that version.
+              {t("microvac.updates.goingBackHint")}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" disabled={busy || !status.previousVersion} onClick={() => setRollbackOpen(true)}>
-                {status.previousVersion ? `Roll back to ${status.previousVersion}` : "No previous version"}
+                {status.previousVersion ? t("microvac.updates.rollbackTo", { version: status.previousVersion }) : t("microvac.updates.noPrevious")}
               </Button>
               <Button variant="ghost" disabled={busy || status.restorableVersions.length === 0} onClick={() => setRestoreOpen(true)}>
-                Restore a version...
+                {t("microvac.updates.restoreEllipsis")}
               </Button>
             </div>
           </div>
@@ -258,13 +266,14 @@ export function CoreUpdatesSection() {
 }
 
 function RunProgress({ run }: { run: MicrovacUpdateRun }) {
-  const title = `${KIND_LABELS[run.kind]} ${run.fromVersion ?? "?"} → ${run.targetVersion ?? "?"}`;
+  const { t } = useTranslation();
+  const title = `${runKindLabel(run.kind)} ${run.fromVersion ?? "?"} → ${run.targetVersion ?? "?"}`;
   return (
     <div className="max-w-2xl space-y-2" aria-live="polite">
       <p className="text-sm">
-        <span className="font-medium">{title}</span>: {RUN_LABELS[run.state]}
-        {run.activeRuns ? ` (${run.activeRuns} active run${run.activeRuns === 1 ? "" : "s"})` : ""}.
-        {run.state === "running" ? " The board reconnects when the server has restarted." : null}
+        <span className="font-medium">{title}</span>: {runLabel(run.state)}
+        {run.activeRuns ? ` ${t("microvac.updates.activeRuns", { count: run.activeRuns })}` : ""}.
+        {run.state === "running" ? ` ${t("microvac.updates.reconnects")}` : null}
       </p>
       {run.error ? <p className="text-sm text-destructive">{run.error}</p> : null}
       {run.log.length > 0 && run.state !== "succeeded" && run.state !== "cancelled" ? (
@@ -275,10 +284,11 @@ function RunProgress({ run }: { run: MicrovacUpdateRun }) {
 }
 
 function DataLossAcknowledgement({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+  const { t } = useTranslation();
   return (
     <label className="flex items-start gap-2 text-sm">
-      <Checkbox checked={checked} onCheckedChange={(value) => onChange(value === true)} aria-label="I understand that data is lost" />
-      <span>I understand that the data created since this backup is lost.</span>
+      <Checkbox checked={checked} onCheckedChange={(value) => onChange(value === true)} aria-label={t("microvac.updates.ackLabel")} />
+      <span>{t("microvac.updates.ack")}</span>
     </label>
   );
 }
@@ -291,21 +301,22 @@ function RollbackDialog(props: {
   onConfirm: () => void;
   pending: boolean;
 }) {
+  const { t } = useTranslation();
   const [acknowledged, setAcknowledged] = useState(false);
   return (
     <AlertDialog open={props.open} onOpenChange={(open) => { setAcknowledged(false); props.onOpenChange(open); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Roll back to {props.version}?</AlertDialogTitle>
+          <AlertDialogTitle>{t("microvac.updates.rollbackTitle", { version: props.version })}</AlertDialogTitle>
           <AlertDialogDescription>
-            The server goes back to {props.version} and its database to the backup taken before the update
-            {props.backupTakenAt ? ` (${formatDate(props.backupTakenAt)})` : ""}. Tasks, comments and runs created since
-            then are lost.
+            {props.backupTakenAt
+              ? t("microvac.updates.rollbackBodyDated", { version: props.version, date: formatDate(props.backupTakenAt) })
+              : t("microvac.updates.rollbackBody", { version: props.version })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <DataLossAcknowledgement checked={acknowledged} onChange={setAcknowledged} />
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep this version</AlertDialogCancel>
+          <AlertDialogCancel>{t("microvac.updates.keep")}</AlertDialogCancel>
           <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             disabled={!acknowledged || props.pending}
@@ -314,7 +325,7 @@ function RollbackDialog(props: {
               props.onConfirm();
             }}
           >
-            Roll back
+            {t("microvac.updates.rollback")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -329,6 +340,7 @@ function RestoreDialog(props: {
   onConfirm: (version: string) => void;
   pending: boolean;
 }) {
+  const { t } = useTranslation();
   const versions = props.status.restorableVersions;
   const [version, setVersion] = useState<string>("");
   const [acknowledged, setAcknowledged] = useState(false);
@@ -344,22 +356,21 @@ function RestoreDialog(props: {
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Restore a version</AlertDialogTitle>
+          <AlertDialogTitle>{t("microvac.updates.restoreTitle")}</AlertDialogTitle>
           <AlertDialogDescription>
-            For troubleshooting only. The server goes back to the chosen version and its database to the backup taken when
-            that version was left. Everything created since that backup is lost.
+            {t("microvac.updates.restoreBody")}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <NativeSelect aria-label="Version to restore" value={selected?.version ?? ""} onChange={(event) => setVersion(event.target.value)}>
+        <NativeSelect aria-label={t("microvac.updates.restoreLabel")} value={selected?.version ?? ""} onChange={(event) => setVersion(event.target.value)}>
           {versions.map((entry) => (
             <option key={entry.version} value={entry.version}>
-              {entry.version} (backup {formatDate(entry.backupTakenAt)})
+              {t("microvac.updates.restoreOption", { version: entry.version, date: formatDate(entry.backupTakenAt) })}
             </option>
           ))}
         </NativeSelect>
         <DataLossAcknowledgement checked={acknowledged} onChange={setAcknowledged} />
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep this version</AlertDialogCancel>
+          <AlertDialogCancel>{t("microvac.updates.keep")}</AlertDialogCancel>
           <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             disabled={!acknowledged || !selected || props.pending}
@@ -368,7 +379,7 @@ function RestoreDialog(props: {
               if (selected) props.onConfirm(selected.version);
             }}
           >
-            Restore {selected?.version ?? ""}
+            {t("microvac.updates.restore", { version: selected?.version ?? "" })}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { parseLeadingUserCommand } from "@paperclipai/shared";
 
 /**
@@ -27,7 +28,7 @@ function normalizeActionCommandText(value: string, command: "goal" | "plan" | "s
   // exact whole-document shape it generates so the action still cannot fall
   // through as a comment. Ordinary Markdown links remain ordinary comments.
   // The label is any prefix of the command typed before it was selected.
-  const label = command === "goal" ? "(?:go(?:al)?)?" : command === "swarm" ? "(?:s(?:w(?:a(?:rm?)?)?)?)?" : "(?:p(?:l(?:an?)?)?)?";
+  const label = command === "goal" ? T("components.taskChat.composerCommands.goAl") : command === "swarm" ? T("components.taskChat.composerCommands.sWARm") : T("components.taskChat.composerCommands.pLAn");
   const relativeAutolink = trimmed.match(
     new RegExp(`^\\[\\/${label}[ \\t\\u00a0]*\\]\\(<(\\/${command}(?:[ \\t\\u00a0].*)?)>\\)$`, "s"),
   );
@@ -68,7 +69,7 @@ export function parseSwarmCommand(value: string): { request: string } | null {
 /** A swarm runs on the agent's configured model; a per-message model or effort choice cannot apply. */
 export function swarmRunSettingsRefusal(settings: { model: string | null; effort: string | null; fast: boolean } | null | undefined): string | null {
   return settings && (settings.model || settings.effort || settings.fast)
-    ? "Swarm uses the agent's configured model. Clear the model and effort choices for this message, then send /swarm."
+    ? T("components.taskChat.composerCommands.swarmUsesTheAgent")
     : null;
 }
 

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type {
   CompanySkillLastEditor,
   CompanySkillListItem,
@@ -94,7 +95,7 @@ export function testTaskLinkState(run: {
   harnessIssue?: { id: string } | null;
 }): { enabled: boolean; reason: string | null } {
   if (run.taskExpired || !run.harnessIssue) {
-    return { enabled: false, reason: "Test task expired" };
+    return { enabled: false, reason: T("lib.skillStudio.testTaskExpired") };
   }
   return { enabled: true, reason: null };
 }
@@ -129,19 +130,19 @@ export interface RunGateResult {
  */
 export function evaluateRunGate(input: RunGateInput): RunGateResult {
   if (input.skillFileCount <= 0) {
-    return { disabled: true, reason: "This skill has no files to test" };
+    return { disabled: true, reason: T("lib.skillStudio.thisSkillHasNo") };
   }
   if (!input.hasAgent) {
-    return { disabled: true, reason: "Pick an agent to run" };
+    return { disabled: true, reason: T("lib.skillStudio.pickAnAgentTo") };
   }
   if (!input.hasInput) {
-    return { disabled: true, reason: "Add or paste input text to run" };
+    return { disabled: true, reason: T("lib.skillStudio.addOrPasteInput") };
   }
   if (input.hasUnsavedSkillEdits) {
-    return { disabled: true, reason: "Save skill edits before running" };
+    return { disabled: true, reason: T("lib.skillStudio.saveSkillEditsBefore") };
   }
   if (input.runInFlight) {
-    return { disabled: true, reason: "A run is already in progress" };
+    return { disabled: true, reason: T("lib.skillStudio.aRunIsAlready") };
   }
   return { disabled: false, reason: null };
 }
@@ -357,9 +358,9 @@ export interface RunMediaGalleryItem {
 }
 
 function runHarnessUnavailableTitle(reason: CompanySkillTestRunHarnessContentUnavailableReason | null) {
-  if (reason === "expired") return "Test task expired";
-  if (reason === "deleted") return "Test task deleted";
-  return "Test task unavailable";
+  if (reason === "expired") return T("lib.skillStudio.testTaskExpired");
+  if (reason === "deleted") return T("lib.skillStudio.testTaskDeleted");
+  return T("lib.skillStudio.testTaskUnavailable");
 }
 
 export function runHarnessUnavailableCopy(
@@ -368,7 +369,7 @@ export function runHarnessUnavailableCopy(
   if (detail.harnessContent.available) return null;
   return {
     title: runHarnessUnavailableTitle(detail.harnessContent.unavailableReason),
-    body: "Stored run snapshots are still shown. Harness documents, attachments, and work products are no longer available.",
+    body: T("lib.skillStudio.storedRunSnapshotsAre"),
   };
 }
 
@@ -546,7 +547,7 @@ export function skillEditorAvatar(
   lastEditor: CompanySkillLastEditor | null | undefined,
 ): SkillEditorAvatar | null {
   if (!lastEditor || lastEditor.kind !== "user") return null;
-  const name = lastEditor.name?.trim() || "Unknown editor";
+  const name = lastEditor.name?.trim() || T("lib.skillStudio.unknownEditor");
   return {
     name,
     imageUrl: lastEditor.imageUrl,

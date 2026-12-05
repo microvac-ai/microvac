@@ -74,6 +74,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from "@/lib/route
 import { describeError } from "@/api/errors";
 import { ANALYTICS_MASK_CLASS, ANALYTICS_NO_CAPTURE_CLASS } from "@/lib/analytics/privacy";
 import { cn } from "@/lib/utils";
+import { t as T } from "@/i18n";
 
 const tabs = ["settings", "access", "reviews", "conversations", "activity"] as const;
 type ChatTab = (typeof tabs)[number];
@@ -87,7 +88,7 @@ const providerNames: Record<ChatProvider, string> = {
   slack: "Slack",
   github: "GitHub",
   discord: "Discord",
-  "microsoft-teams": "Microsoft Teams",
+  get "microsoft-teams"() { return T("pages.apps.chat.ChatEndpointDetail.microsoftTeams"); },
   telegram: "Telegram",
   "imessage-photon": "iMessage Photon",
 };
@@ -97,52 +98,42 @@ const providerLifecycleGuidance: Record<
   { reconnect: string; remove: string }
 > = {
   speko: {
-    reconnect: "Reverify this voice persona and update its signed session tools. Existing task assignments stay attached to their history.",
-    remove: "Stop this connection from accepting voice requests. Accepted work and task history remain in Paperclip.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reverifyThisVoicePersona"); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.stopThisConnectionFrom", { product: "Paperclip" }); },
   },
-  agentmail: { reconnect: "Reconnect the same email inbox.", remove: "Disconnect email and retain task history." },
+  agentmail: { get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectTheSameEmail"); }, get remove() { return T("pages.apps.chat.ChatEndpointDetail.disconnectEmailAndRetain"); } },
   slack: {
-    reconnect:
-      "Reconnect verifies or replaces credentials for this same Slack app. It does not reinstall the app or change its workspace or channel membership.",
-    remove:
-      "Paperclip archives the endpoint, stops new ingress, and retires its saved Slack credentials. It does not uninstall the Slack app: the app remains installed, and its bot remains in channels, until you remove them in Slack.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectVerifiesOrReplaces"); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.productArchivesTheEndpoint", { product: "Paperclip" }); },
   },
   github: {
-    reconnect:
-      "Reconnect verifies this same App and installation, then updates its webhook URL, secret, and secure delivery settings. It does not reinstall the App or change repository access.",
-    remove:
-      "Paperclip archives the endpoint, stops new ingress, and retires its saved App key and webhook secret. It does not uninstall the GitHub App: the App, its installations, and its webhook settings remain until you remove or update them on GitHub.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectVerifiesThisSame"); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.productArchivesTheEndpoint2", { product: "Paperclip" }); },
   },
   discord: {
-    reconnect:
-      "Reconnect verifies this same Discord application and server installation. It does not add or remove the bot from the server.",
-    remove:
-      "Paperclip archives the endpoint, stops its Paperclip Gateway connection, and retires its saved bot token. It does not uninstall the bot: the bot remains in the Discord server, and the application remains in the Developer Portal, until you remove them there.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectVerifiesThisSame2"); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.productArchivesTheEndpoint3", { product: "Paperclip" }); },
   },
   "microsoft-teams": {
-    reconnect:
-      "Reconnect verifies this same Microsoft app, tenant, and bot identity. It does not upload or reinstall the Teams app.",
-    remove:
-      "Paperclip archives the endpoint, stops new ingress, and retires its saved client secret. It does not uninstall the Teams app: the Entra app registration, Azure Bot, custom Teams app, and Teams installations remain until you remove them in Microsoft.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectVerifiesThisSame3"); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.productArchivesTheEndpoint4", { product: "Paperclip" }); },
   },
   "imessage-photon": {
-    reconnect: "Reconnect verifies the same Photon project and line allocation, then recovers eligible missed messages.",
-    remove: "Disconnect archives this channel and removes its saved secret. Your Photon project, number, subscription, and Messages history remain in Photon.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectVerifiesTheSame"); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.disconnectArchivesThisChannel"); },
   },
   telegram: {
-    reconnect:
-      "Reconnect verifies this same BotFather bot and automatically refreshes its Paperclip webhook and command menu.",
-    remove:
-      "Paperclip archives the endpoint and queues durable removal of its Telegram webhook and command menu. After Telegram confirms that cleanup, Paperclip retires the saved token. The BotFather bot and its chat memberships remain until you remove them in Telegram.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectVerifiesThisSame4", { product: "Paperclip" }); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.productArchivesTheEndpoint5", { product: "Paperclip" }); },
   },
 };
 
 const activityKindLabels: Record<ChatActivityItem["kind"], string> = {
-  delivery: "Inbound delivery",
-  publication: "Outbound publication",
-  action: "Provider action",
-  health: "Connection health",
-  repair: "Connection repair",
+  get delivery() { return T("pages.apps.chat.ChatEndpointDetail.inboundDelivery"); },
+  get publication() { return T("pages.apps.chat.ChatEndpointDetail.outboundPublication"); },
+  get action() { return T("pages.apps.chat.ChatEndpointDetail.providerAction"); },
+  get health() { return T("pages.apps.chat.ChatEndpointDetail.connectionHealth"); },
+  get repair() { return T("pages.apps.chat.ChatEndpointDetail.connectionRepair"); },
 };
 
 const replayableFailureStates = new Set(["failed"]);
@@ -194,12 +185,12 @@ export function activityResolutionActions(item: ChatActivityItem) {
 export function activityResolutionDescription(item: ChatActivityItem): string {
   const phase = item.fileTransfer?.phase;
   if (phase === "file_info_unknown")
-    return "The file upload was confirmed, but its Teams notification was not. Check Teams first. Retrying sends only that notification, not the file bytes, and may create a duplicate card.";
+    return T("pages.apps.chat.ChatEndpointDetail.theFileUploadWas");
   if (phase === "consent_unknown")
-    return "The consent card may have reached Teams. File delivery is not confirmed. Cancelling here does not remove any card already sent.";
+    return T("pages.apps.chat.ChatEndpointDetail.theConsentCardMay");
   if (phase)
-    return "The file may already exist in OneDrive. Cancelling stops this Paperclip transfer; it does not delete remote bytes. Uploads cannot be marked delivered or retried from this uncertain state.";
-  return "Paperclip lost confirmation after sending. Check the provider conversation first. Retrying can create a duplicate message.";
+    return T("pages.apps.chat.ChatEndpointDetail.theFileMayAlready", { product: "Paperclip" });
+  return T("pages.apps.chat.ChatEndpointDetail.productLostConfirmationAfter", { product: "Paperclip" });
 }
 
 export function isResolutionEligible(item: ChatActivityItem): boolean {
@@ -229,12 +220,12 @@ export function connectionHealthPresentation(
 ) {
   // Health events outlive pause/removal. They are history, not lifecycle state.
   const lifecycleMessages = {
-    draft: "Connection setup is incomplete.",
-    verifying: "Connection verification is in progress.",
-    paused: "Connection is paused. Resume it to receive new messages.",
-    attention: "Connection needs attention.",
-    revoked: "Connection access is revoked. Reconnect to verify access.",
-    archived: "Connection has been removed from Paperclip.",
+    draft: T("pages.apps.chat.ChatEndpointDetail.connectionSetupIsIncomplete"),
+    verifying: T("pages.apps.chat.ChatEndpointDetail.connectionVerificationIsIn"),
+    paused: T("pages.apps.chat.ChatEndpointDetail.connectionIsPausedResume"),
+    attention: T("pages.apps.chat.ChatEndpointDetail.connectionNeedsAttention"),
+    revoked: T("pages.apps.chat.ChatEndpointDetail.connectionAccessIsRevoked"),
+    archived: T("pages.apps.chat.ChatEndpointDetail.connectionHasBeenRemoved", { product: "Paperclip" }),
   };
   const lifecycleMessage =
     endpoint.status === "active" ? null : lifecycleMessages[endpoint.status];
@@ -244,7 +235,7 @@ export function connectionHealthPresentation(
     error: endpoint.lastError ?? null,
     errorLabel: ["active", "attention", "revoked"].includes(endpoint.status)
       ? "Reason"
-      : "Last reported error",
+      : T("pages.apps.chat.ChatEndpointDetail.lastReportedError"),
   };
 }
 
@@ -294,7 +285,7 @@ export function ChatEndpointDetail() {
         label: `${endpoint.assignedAgentName} · ${providerNames[endpoint.provider]}`,
         href: `/apps/chat/${endpoint.id}/settings`,
       },
-      ...(reviewId ? [{ label: "Reviews", href: `/apps/chat/${endpoint.id}/reviews` }, { label: "Review" }] : [{
+      ...(reviewId ? [{ label: T("pages.apps.chat.ChatEndpointDetail.reviews"), href: `/apps/chat/${endpoint.id}/reviews` }, { label: T("pages.apps.chat.ChatEndpointDetail.review") }] : [{
         label:
           tabItems.find((item) => item.value === activeTab)?.label ??
           "Settings",
@@ -309,7 +300,7 @@ export function ChatEndpointDetail() {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Loading connection…
+        {T("pages.apps.chat.ChatEndpointDetail.loadingConnection")}
       </div>
     );
   if (endpointView.kind === "error" || !endpoint)
@@ -317,7 +308,7 @@ export function ChatEndpointDetail() {
       <QueryErrorState
         size="page"
         error={endpointQuery.error}
-        action="load the connection"
+        action={T("pages.apps.chat.ChatEndpointDetail.loadTheConnection")}
         onRetry={endpointView.retry}
         retrying={endpointView.isFetching}
       />
@@ -341,10 +332,10 @@ export function ChatEndpointDetail() {
           <div className="min-w-0">
           <h1 ref={heading} tabIndex={-1} className={endpoint.provider === "speko" ? "flex items-center gap-3 text-xl font-bold" : "text-xl font-bold"}>
             {endpoint.provider === "speko" && <AppLogo name="Speko" brandKey="speko" size={36} />}
-            {endpoint.provider === "github" ? (endpoint.botLabel ?? endpoint.assignedAgentName) : endpoint.assignedAgentName}{endpoint.provider === "speko" ? " in Speko" : ""}
+            {endpoint.provider === "github" ? (endpoint.botLabel ?? endpoint.assignedAgentName) : endpoint.assignedAgentName}{endpoint.provider === "speko" ? T("pages.apps.chat.ChatEndpointDetail.inSpeko") : ""}
           </h1>
           <p className={cn("mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground", ANALYTICS_MASK_CLASS)}>
-            {endpoint.provider === "github" ? <><AppLogo name="GitHub" brandKey="github" compact className="size-4! rounded-sm bg-transparent" /><Link to={`/agents/${endpoint.assignedAgentId}`} className="hover:underline">{endpoint.assignedAgentName}</Link>{endpoint.providerAccountLabel && <span>· {endpoint.providerAccountLabel}</span>}</> : endpoint.providerAccountLabel ?? (endpoint.provider === "agentmail" ? endpoint.botExternalId ?? "Email connection" : "Chat connection")}
+            {endpoint.provider === "github" ? <><AppLogo name="GitHub" brandKey="github" compact className="size-4! rounded-sm bg-transparent" /><Link to={`/agents/${endpoint.assignedAgentId}`} className="hover:underline">{endpoint.assignedAgentName}</Link>{endpoint.providerAccountLabel && <span>· {endpoint.providerAccountLabel}</span>}</> : endpoint.providerAccountLabel ?? (endpoint.provider === "agentmail" ? endpoint.botExternalId ?? T("pages.apps.chat.ChatEndpointDetail.emailConnection") : T("pages.apps.chat.ChatEndpointDetail.chatConnection"))}
           </p>
           {endpoint.provider === "github" && <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
             <GitHubBotMention endpoint={endpoint} />
@@ -353,19 +344,19 @@ export function ChatEndpointDetail() {
           {endpoint.provider === "imessage-photon" && endpoint.botExternalId && endpoint.photonAllocation !== "shared" && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
               <span>{endpoint.botExternalId}</span>
-              <Button variant="ghost" size="sm" aria-label="Copy dedicated number" onClick={async () => {
-                try { await copyTextToClipboard(endpoint.botExternalId!); setCopyStatus("Number copied"); }
-                catch { setCopyStatus("Could not copy the number. Select and copy it manually."); }
-              }}><Copy className="size-4" />Copy number</Button>
+              <Button variant="ghost" size="sm" aria-label={T("pages.apps.chat.ChatEndpointDetail.copyDedicatedNumber")} onClick={async () => {
+                try { await copyTextToClipboard(endpoint.botExternalId!); setCopyStatus(T("pages.apps.chat.ChatEndpointDetail.numberCopied")); }
+                catch { setCopyStatus(T("pages.apps.chat.ChatEndpointDetail.couldNotCopyThe")); }
+              }}><Copy className="size-4" />{T("pages.apps.chat.ChatEndpointDetail.copyNumber")}</Button>
               <span role="status" className="text-muted-foreground">{copyStatus}</span>
             </div>
           )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {endpoint.provider === "speko" && <a href="https://platform.speko.ai/agents" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary underline">Open Speko<ExternalLink className="size-3.5" aria-hidden="true" /></a>}
-          {endpoint.provider === "slack" && !setupIncomplete && <Button asChild variant="outline"><a href={slackConversationUrl(endpoint, identitySettled ? userId : null)} target="_blank" rel="noopener noreferrer">Open Slack <ExternalLink className="size-4" /></a></Button>}
-          {slackUrl && <Button asChild variant="outline"><a href={slackUrl} target="_blank" rel="noopener noreferrer">Open Slack configuration <ExternalLink className="size-4" /></a></Button>}
+          {endpoint.provider === "speko" && <a href="https://platform.speko.ai/agents" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary underline">{T("pages.apps.chat.ChatEndpointDetail.openSpeko")}<ExternalLink className="size-3.5" aria-hidden="true" /></a>}
+          {endpoint.provider === "slack" && !setupIncomplete && <Button asChild variant="outline"><a href={slackConversationUrl(endpoint, identitySettled ? userId : null)} target="_blank" rel="noopener noreferrer">{T("pages.apps.chat.ChatEndpointDetail.openSlack")} <ExternalLink className="size-4" /></a></Button>}
+          {slackUrl && <Button asChild variant="outline"><a href={slackUrl} target="_blank" rel="noopener noreferrer">{T("pages.apps.chat.ChatEndpointDetail.openSlackConfiguration")} <ExternalLink className="size-4" /></a></Button>}
           {setupIncomplete ? (
             <Button
               variant="outline"
@@ -375,7 +366,7 @@ export function ChatEndpointDetail() {
                 )
               }
             >
-              Continue setup
+              {T("pages.apps.chat.ChatEndpointDetail.continueSetup")}
             </Button>
           ) : null}
           {endpoint.status !== "active" && <StatusBadge status={endpoint.status} className={endpoint.provider === "speko" ? "text-foreground" : undefined} />}
@@ -393,9 +384,9 @@ export function ChatEndpointDetail() {
       {activeTab === "reviews" && endpoint.provider === "github" && <GitHubReviews endpointId={endpoint.id} reviewId={reviewId} />}
       {activeTab === "access" && endpoint.provider === "speko" && (
         <section className="max-w-3xl space-y-3">
-          <h2 className="text-lg font-semibold">Private voice access</h2>
-          <p className="text-sm text-muted-foreground">Browser calls use the signed-in Paperclip user’s current company access. Each call stays bound to its selected agent and task.</p>
-          <p className="text-sm text-muted-foreground">Outgoing calls use your saved callback number and opt-in. For a private incoming call, enter the code spoken on the phone in signed-in Paperclip and select a task to approve that live call. Incoming calls can start a new conversation task without sign-in, under a task-scoped low-trust policy. Private mode is optional and requires approval before accessing existing tasks.</p>
+          <h2 className="text-lg font-semibold">{T("pages.apps.chat.ChatEndpointDetail.privateVoiceAccess")}</h2>
+          <p className="text-sm text-muted-foreground">{T("pages.apps.chat.ChatEndpointDetail.browserCallsUseThe", { product: "Paperclip" })}</p>
+          <p className="text-sm text-muted-foreground">{T("pages.apps.chat.ChatEndpointDetail.outgoingCallsUseYour", { product: "Paperclip" })}</p>
         </section>
       )}
 {activeTab === "access" && endpoint.provider === "agentmail" && <EmailAccess endpoint={endpoint} />}
@@ -455,23 +446,23 @@ function EmailAccess({ endpoint }: { endpoint: ChatEndpoint }) {
   });
   const agentsView = useQueryView(agents);
   const connectionView = useQueryView(connection);
-  if (!endpoint.connectionId) return <p role="alert" className="text-sm text-destructive">Connection access could not be loaded.</p>;
+  if (!endpoint.connectionId) return <p role="alert" className="text-sm text-destructive">{T("pages.apps.chat.ChatEndpointDetail.connectionAccessCouldNot")}</p>;
   if (agentsView.kind === "error" || connectionView.kind === "error") return (
     <QueryErrorState
       error={agentsView.kind === "error" ? agents.error : connection.error}
-      action="load connection access"
+      action={T("pages.apps.chat.ChatEndpointDetail.loadConnectionAccess")}
       onRetry={() => { agentsView.retry(); connectionView.retry(); }}
       retrying={agents.isFetching || connection.isFetching}
     />
   );
   if (agents.isPending || connection.isPending || agentsView.kind === "reconnecting" || connectionView.kind === "reconnecting") {
-    return <p role="status" className="text-sm text-muted-foreground">Loading access…</p>;
+    return <p role="status" className="text-sm text-muted-foreground">{T("pages.apps.chat.ChatEndpointDetail.loadingAccess")}</p>;
   }
   const sourceId = connection.data?.config?.credentialConnectionId;
   const credentialId = typeof sourceId === "string" ? sourceId : endpoint.connectionId;
   return <section className="max-w-3xl space-y-4">
-    <h2 className="text-lg font-semibold">Access</h2>
-    {credentialId !== endpoint.connectionId && <p className="text-sm text-muted-foreground">These settings apply to the saved AgentMail account and all inboxes using it.</p>}
+    <h2 className="text-lg font-semibold">{T("pages.apps.chat.ChatEndpointDetail.access")}</h2>
+    {credentialId !== endpoint.connectionId && <p className="text-sm text-muted-foreground">{T("pages.apps.chat.ChatEndpointDetail.theseSettingsApplyTo")}</p>}
     <EmailConnectionAccess key={credentialId} companyId={endpoint.companyId} connectionId={credentialId} agents={agents.data ?? []} />
   </section>;
 }
@@ -502,7 +493,7 @@ function Settings({
       ),
     onError: (error) =>
       pushToast({
-        title: "Couldn't update destination",
+        title: T("pages.apps.chat.ChatEndpointDetail.couldnTUpdateDestination"),
         body: describeError(error).body,
         tone: "error",
       }),
@@ -516,7 +507,7 @@ function Settings({
       ),
     onError: (error) =>
       pushToast({
-        title: "Couldn't update settings",
+        title: T("pages.apps.chat.ChatEndpointDetail.couldnTUpdateSettings"),
         body: describeError(error).body,
         tone: "error",
       }),
@@ -531,31 +522,29 @@ function Settings({
     saveResources.mutate({ id: resource.id, enabled });
   return (
     <section className="max-w-3xl space-y-7">
-      {endpoint.provider === "imessage-photon" && <p className="text-sm text-muted-foreground">{endpoint.photonAllocation === "shared" ? "Shared Photon project · direct messages only. Enroll senders in Photon and link their Messages identities in Access. Groups cannot be enabled." : "Enable each group individually. Agent replies are visible to everyone in that group; only authorized senders can start work."}</p>}
+      {endpoint.provider === "imessage-photon" && <p className="text-sm text-muted-foreground">{endpoint.photonAllocation === "shared" ? T("pages.apps.chat.ChatEndpointDetail.sharedPhotonProjectDirect") : T("pages.apps.chat.ChatEndpointDetail.enableEachGroupIndividually")}</p>}
       {endpoint.provider === "telegram" && (
         <div className="space-y-2">
-          <h2 className="text-lg font-semibold">Telegram group command</h2>
+          <h2 className="text-lg font-semibold">{T("pages.apps.chat.ChatEndpointDetail.telegramGroupCommand")}</h2>
           <div className="rounded-lg border border-border p-3 text-sm">
             <code>
               /task@
               {endpoint.botUsername?.replace(/^@/, "") ?? "bot_username"}{" "}
-              &lt;request&gt;
+              {T("pages.apps.chat.ChatEndpointDetail.request")}
             </code>
             <p className="mt-2 text-muted-foreground">
-              Telegram&apos;s default privacy mode does not deliver ordinary
-              mentions to bots. Use this command to start or continue group
-              work, or reply directly to a message from the bot.
+              {T("pages.apps.chat.ChatEndpointDetail.telegramSDefaultPrivacy")}
             </p>
           </div>
         </div>
       )}
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold">{endpoint.provider === "slack" ? "Allowed Channels" : "Destinations"}</h3>
-        {resourcesView.kind === "error" ? <QueryErrorState size="inline" error={resourcesQuery.error} action={endpoint.provider === "slack" ? "load the channels" : "load the destinations"} onRetry={resourcesView.retry} retrying={resourcesView.isFetching} /> : resourcesQuery.isLoading || resourcesView.kind === "reconnecting" ? (
-          <p className="text-sm text-muted-foreground">Loading destinations…</p>
+        <h3 className="text-sm font-semibold">{endpoint.provider === "slack" ? T("pages.apps.chat.ChatEndpointDetail.allowedChannels") : T("pages.apps.chat.ChatEndpointDetail.destinations")}</h3>
+        {resourcesView.kind === "error" ? <QueryErrorState size="inline" error={resourcesQuery.error} action={endpoint.provider === "slack" ? T("pages.apps.chat.ChatEndpointDetail.loadTheChannels") : T("pages.apps.chat.ChatEndpointDetail.loadTheDestinations")} onRetry={resourcesView.retry} retrying={resourcesView.isFetching} /> : resourcesQuery.isLoading || resourcesView.kind === "reconnecting" ? (
+          <p className="text-sm text-muted-foreground">{T("pages.apps.chat.ChatEndpointDetail.loadingDestinations")}</p>
         ) : destinationResources.length === 0 && endpoint.provider !== "slack" ? (
           <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-            No destinations yet.
+            {T("pages.apps.chat.ChatEndpointDetail.noDestinationsYet")}
           </p>
         ) : (
           <div className={endpoint.provider === "slack" ? "space-y-1" : "divide-y divide-border border-y border-border"}>
@@ -569,12 +558,12 @@ function Settings({
                   {(resource.availability !== "available" || resource.detail) && <p className="text-xs text-muted-foreground">
                     {resource.availability === "available"
                       ? resource.detail
-                      : "Unavailable at the provider"}
+                      : T("pages.apps.chat.ChatEndpointDetail.unavailableAtTheProvider")}
                   </p>}
-                  {resource.participants?.length ? <p className="mt-1 break-words text-xs text-muted-foreground">Participants: {resource.participants.join(", ")}</p> : null}
+                  {resource.participants?.length ? <p className="mt-1 break-words text-xs text-muted-foreground">{T("pages.apps.chat.ChatEndpointDetail.participants")} {resource.participants.join(", ")}</p> : null}
                 </div>
                 <ToggleSwitch
-                  aria-label={`Enable ${resource.label}`}
+                  aria-label={T("pages.apps.chat.ChatEndpointDetail.enableLabel", { label: resource.label })}
                   checked={resource.enabled}
                   disabled={
                     endpoint.photonAllocation === "shared" ||
@@ -587,7 +576,7 @@ function Settings({
                 />
               </div>
               <details className="text-sm">
-                <summary className="cursor-pointer text-muted-foreground">Task defaults</summary>
+                <summary className="cursor-pointer text-muted-foreground">{T("pages.apps.chat.ChatEndpointDetail.taskDefaults")}</summary>
                 <div className="pt-3"><ChatExecutionDefaults
                   companyId={endpoint.companyId}
                   value={resource.executionDefaults}
@@ -602,7 +591,7 @@ function Settings({
             ))}
             {endpoint.provider === "slack" && (
               <p className="py-3 text-sm text-muted-foreground">
-                Invite {endpoint.assignedAgentName} to a channel to add it
+                {T("pages.apps.chat.ChatEndpointDetail.inviteAssignedagentnameToA", { assignedAgentName: endpoint.assignedAgentName })}
               </p>
             )}
           </div>
@@ -611,10 +600,10 @@ function Settings({
       {endpoint.provider !== "github" && (
         <div className="space-y-3">
           <SettingToggle
-            label="Allow direct messages"
+            label={T("pages.apps.chat.ChatEndpointDetail.allowDirectMessages")}
             detail={
               endpoint.provider === "discord"
-                ? "People must also enable Direct Messages in their shared Discord server’s Privacy Settings."
+                ? T("pages.apps.chat.ChatEndpointDetail.peopleMustAlsoEnable")
                 : undefined
             }
             checked={endpoint.allowDirectMessages ?? false}
@@ -625,8 +614,8 @@ function Settings({
           />
           {endpoint.provider === "slack" && (
             <SettingToggle
-              label="Require at-mention in channels"
-              detail="In channels, require an @mention to start a conversation with this bot. Replies in existing threads and direct messages do not require an @mention. Direct messages must be allowed above."
+              label={T("pages.apps.chat.ChatEndpointDetail.requireAtMentionIn")}
+              detail={T("pages.apps.chat.ChatEndpointDetail.inChannelsRequireAn")}
               checked={endpoint.requireAtMention ?? false}
               pending={updateEndpoint.isPending}
               onChange={(requireAtMention) =>
@@ -636,8 +625,8 @@ function Settings({
           )}
           {endpoint.provider === "microsoft-teams" && (
             <SettingToggle
-              label="Allow group chats"
-              detail="The bot may participate in group chats where it is installed."
+              label={T("pages.apps.chat.ChatEndpointDetail.allowGroupChats")}
+              detail={T("pages.apps.chat.ChatEndpointDetail.theBotMayParticipate")}
               checked={endpoint.allowGroupChats ?? false}
               pending={updateEndpoint.isPending}
               onChange={(allowGroupChats) =>
@@ -655,7 +644,7 @@ function Settings({
           queryClient.setQueryData(queryKeys.chatEndpoints.detail(endpointId), next);
         }}
       />}
-      {endpoint.provider === "slack" && <SlackSetupAdvanced label="Slack tools"><SlackToolsSettings companyId={endpoint.companyId} endpointId={endpointId} /></SlackSetupAdvanced>}
+      {endpoint.provider === "slack" && <SlackSetupAdvanced label={T("pages.apps.chat.ChatEndpointDetail.slackTools")}><SlackToolsSettings companyId={endpoint.companyId} endpointId={endpointId} /></SlackSetupAdvanced>}
     </section>
   );
 }
@@ -719,7 +708,7 @@ function Access({
         queryKeys.chatEndpoints.detail(endpointId),
         next,
       ),
-    onError: (error) => pushToast({ title: "Couldn’t update access", body: describeError(error).body, tone: "error" }),
+    onError: (error) => pushToast({ title: T("pages.apps.chat.ChatEndpointDetail.couldnTUpdateAccess"), body: describeError(error).body, tone: "error" }),
   });
   const createIntent = useMutation({
     mutationFn: (principalId: string) =>
@@ -732,7 +721,7 @@ function Access({
     },
     onError: (error) =>
       pushToast({
-        title: "Couldn't create identity link",
+        title: T("pages.apps.chat.ChatEndpointDetail.couldnTCreateIdentity"),
         body: describeError(error).body,
         tone: "error",
       }),
@@ -741,45 +730,45 @@ function Access({
     mutationFn: (principalId: string) =>
       chatEndpointsApi.revokeLink(endpointId, principalId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.chatEndpoints.principals(endpointId) }),
-    onError: (error) => pushToast({ title: "Couldn't disconnect account", body: describeError(error).body, tone: "error" }),
+    onError: (error) => pushToast({ title: T("pages.apps.chat.ChatEndpointDetail.couldnTDisconnectAccount"), body: describeError(error).body, tone: "error" }),
   });
   const links = linksQuery.data ?? [];
   return (
     <section className="max-w-3xl space-y-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">People</h2>
+        <h2 className="text-lg font-semibold">{T("pages.apps.chat.ChatEndpointDetail.people")}</h2>
         {endpoint.provider === "slack" && <Dialog>
-          <DialogTrigger asChild><Button>Invite people</Button></DialogTrigger>
+          <DialogTrigger asChild><Button>{T("pages.apps.chat.ChatEndpointDetail.invitePeople")}</Button></DialogTrigger>
           <DialogContent className={ANALYTICS_MASK_CLASS}>
             <DialogHeader>
-              <DialogTitle>Invite people to talk to {endpoint.assignedAgentName}</DialogTitle>
-              <DialogDescription>Share these instructions with someone in your Slack workspace.</DialogDescription>
+              <DialogTitle>{T("pages.apps.chat.ChatEndpointDetail.invitePeopleToTalk", { assignedAgentName: endpoint.assignedAgentName })}</DialogTitle>
+              <DialogDescription>{T("pages.apps.chat.ChatEndpointDetail.shareTheseInstructionsWith")}</DialogDescription>
             </DialogHeader>
             <div className="space-y-4 text-sm">
               <ol className="list-decimal space-y-3 pl-5">
-                <li>Send <code className="font-mono">{joinCommand}</code> in Slack.</li>
-                <li>Open the bot’s private link and sign in to Paperclip to confirm your Slack account.</li>
-                <li>If you’re new to this organization, request access and wait for an admin to approve.</li>
+                <li>{T("pages.apps.chat.ChatEndpointDetail.send")} <code className="font-mono">{joinCommand}</code> {T("pages.apps.chat.ChatEndpointDetail.inSlack")}</li>
+                <li>{T("pages.apps.chat.ChatEndpointDetail.openTheBotS", { product: "Paperclip" })}</li>
+                <li>{T("pages.apps.chat.ChatEndpointDetail.ifYouReNew")}</li>
               </ol>
-              <p className="text-muted-foreground">The confirmation link is personal and expires after 15 minutes.</p>
+              <p className="text-muted-foreground">{T("pages.apps.chat.ChatEndpointDetail.theConfirmationLinkIs")}</p>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <Button variant="ghost" onClick={() => {
-                  void copyTextToClipboard(joinCommand).then(() => setJoinCommandCopied(true), () => pushToast({ title: "Couldn't copy the command", tone: "error" }));
-                }}>{joinCommandCopied ? <Check className="size-4" /> : <Copy className="size-4" />}{joinCommandCopied ? "Copied" : "Copy command"}</Button>
+                  void copyTextToClipboard(joinCommand).then(() => setJoinCommandCopied(true), () => pushToast({ title: T("pages.apps.chat.ChatEndpointDetail.couldnTCopyThe"), tone: "error" }));
+                }}>{joinCommandCopied ? <Check className="size-4" /> : <Copy className="size-4" />}{joinCommandCopied ? T("pages.apps.chat.ChatEndpointDetail.copied") : T("pages.apps.chat.ChatEndpointDetail.copyCommand")}</Button>
                 <Button onClick={() => {
                   const workspace = endpoint.providerAccountId ? `https://app.slack.com/client/${encodeURIComponent(endpoint.providerAccountId)}` : "https://app.slack.com/";
-                  void copyTextToClipboard(`Talk to ${endpoint.assignedAgentName} in Slack: ${workspace}\nSend ${joinCommand}, then open the bot’s private link and sign in to Paperclip to confirm your account. If you’re new to the organization, request access for an admin to approve.`).then(() => setInviteCopied(true), () => pushToast({ title: "Couldn't copy invitation", tone: "error" }));
-                }}>{inviteCopied ? <Check className="size-4" /> : <Copy className="size-4" />}{inviteCopied ? "Invitation copied" : "Copy invitation"}</Button>
+                  void copyTextToClipboard(T("pages.apps.chat.ChatEndpointDetail.talkToAssignedagentnameIn", { assignedAgentName: endpoint.assignedAgentName, workspace, joinCommand, product: "Paperclip" })).then(() => setInviteCopied(true), () => pushToast({ title: T("pages.apps.chat.ChatEndpointDetail.couldnTCopyInvitation"), tone: "error" }));
+                }}>{inviteCopied ? <Check className="size-4" /> : <Copy className="size-4" />}{inviteCopied ? T("pages.apps.chat.ChatEndpointDetail.invitationCopied") : T("pages.apps.chat.ChatEndpointDetail.copyInvitation")}</Button>
               </div>
             </div>
           </DialogContent>
         </Dialog>}
       </div>
-      <p className="text-sm text-muted-foreground">People with linked accounts use their own Paperclip permissions. <Link className="underline underline-offset-4" to="/company/settings/members">Manage members</Link></p>
+      <p className="text-sm text-muted-foreground">{T("pages.apps.chat.ChatEndpointDetail.peopleWithLinkedAccounts", { product: "Paperclip" })} <Link className="underline underline-offset-4" to="/company/settings/members">{T("pages.apps.chat.ChatEndpointDetail.manageMembers")}</Link></p>
       {confirmationUrl && (
         <div className="space-y-2 border-y border-border py-3">
-          <p className={cn("text-sm font-medium", ANALYTICS_MASK_CLASS)}>Confirm {confirmationFor ?? "this account"}</p>
-          <p className="text-xs text-muted-foreground">Share only with this person. They must sign in and confirm their own account.</p>
+          <p className={cn("text-sm font-medium", ANALYTICS_MASK_CLASS)}>{T("pages.apps.chat.ChatEndpointDetail.confirm")} {confirmationFor ?? T("pages.apps.chat.ChatEndpointDetail.thisAccount")}</p>
+          <p className="text-xs text-muted-foreground">{T("pages.apps.chat.ChatEndpointDetail.shareOnlyWithThis")}</p>
           <p className={cn("break-all text-xs text-muted-foreground", ANALYTICS_NO_CAPTURE_CLASS)}>
             {confirmationUrl}
           </p>
@@ -790,30 +779,30 @@ function Access({
               void copyTextToClipboard(confirmationUrl).then(
                 () =>
                   pushToast({
-                    title: "Confirmation link copied",
+                    title: T("pages.apps.chat.ChatEndpointDetail.confirmationLinkCopied"),
                     tone: "success",
                   }),
                 () =>
                   pushToast({
-                    title: "Couldn't copy the link",
-                    body: "Select and copy it manually.",
+                    title: T("pages.apps.chat.ChatEndpointDetail.couldnTCopyThe2"),
+                    body: T("pages.apps.chat.ChatEndpointDetail.selectAndCopyIt"),
                     tone: "error",
                   }),
               );
             }}
           >
             <Copy />
-            Copy link
+            {T("pages.apps.chat.ChatEndpointDetail.copyLink")}
           </Button>
         </div>
       )}
       <div className="space-y-2">
-        {linksQuery.isPending || linksView.kind === "reconnecting" ? <p role="status" className="text-sm text-muted-foreground">Loading people…</p> : linksView.kind === "error" ? <QueryErrorState size="inline" error={linksQuery.error} action="load people" onRetry={linksView.retry} retrying={linksView.isFetching} /> : links.length === 0 ? (
+        {linksQuery.isPending || linksView.kind === "reconnecting" ? <p role="status" className="text-sm text-muted-foreground">{T("pages.apps.chat.ChatEndpointDetail.loadingPeople")}</p> : linksView.kind === "error" ? <QueryErrorState size="inline" error={linksQuery.error} action={T("pages.apps.chat.ChatEndpointDetail.loadPeople")} onRetry={linksView.retry} retrying={linksView.isFetching} /> : links.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-            No linked accounts yet. Invite someone to connect.
+            {T("pages.apps.chat.ChatEndpointDetail.noLinkedAccountsYet")}
           </p>
         ) : (
-          <div role="list" aria-label="People" className="divide-y divide-border border-y border-border">
+          <div role="list" aria-label={T("pages.apps.chat.ChatEndpointDetail.people")} className="divide-y divide-border border-y border-border">
             {links.map((link) => (
               <div
                 key={link.id}
@@ -828,9 +817,9 @@ function Access({
                   <div className={cn("min-w-0", ANALYTICS_MASK_CLASS)}>
                     <p className="truncate text-sm" title={link.paperclipUserLabel ?? link.externalLabel}>{link.paperclipUserLabel ?? link.externalLabel}</p>
                     {(link.status !== "linked" || link.externalLabel !== link.paperclipUserLabel) && <p className="text-xs text-muted-foreground">
-                      {link.status === "revoked" ? "Disconnected" : link.status === "linked"
+                      {link.status === "revoked" ? T("pages.apps.chat.ChatEndpointDetail.disconnected") : link.status === "linked"
                         ? link.externalLabel
-                        : "Waiting for account confirmation"}
+                        : T("pages.apps.chat.ChatEndpointDetail.waitingForAccountConfirmation")}
                     </p>}
                   </div>
                 </div>
@@ -842,7 +831,7 @@ function Access({
                     onClick={() => revoke.mutate(link.principalId)}
                   >
                     <Unlink />
-                    Disconnect
+                    {T("pages.apps.chat.ChatEndpointDetail.disconnect")}
                   </Button>
                 ) : (
                   <Button
@@ -851,7 +840,7 @@ function Access({
                     disabled={createIntent.isPending}
                     onClick={() => { setConfirmationUrl(null); setConfirmationFor(link.externalLabel); createIntent.mutate(link.principalId); }}
                   >
-                    Create confirmation link
+                    {T("pages.apps.chat.ChatEndpointDetail.createConfirmationLink")}
                   </Button>
                 )}
               </div>
@@ -859,12 +848,12 @@ function Access({
           </div>
         )}
       </div>
-      <SlackSetupAdvanced label="Guest access">
-        <SettingToggle label="Allow unlinked people"
-          detail="People without linked accounts can start isolated tasks. They cannot approve actions, spend, or manage access. Requests are refused when isolation is unavailable."
+      <SlackSetupAdvanced label={T("pages.apps.chat.ChatEndpointDetail.guestAccess")}>
+        <SettingToggle label={T("pages.apps.chat.ChatEndpointDetail.allowUnlinkedPeople")}
+          detail={T("pages.apps.chat.ChatEndpointDetail.peopleWithoutLinkedAccounts")}
           checked={allowUnlinked} pending={updatePolicy.isPending} onChange={value => updatePolicy.mutate(value)} />
       </SlackSetupAdvanced>
-      {endpoint.provider === "slack" && <SlackSetupAdvanced label="Personal Slack search"><SlackSearchAccess companyId={endpoint.companyId} endpointId={endpointId} /></SlackSetupAdvanced>}
+      {endpoint.provider === "slack" && <SlackSetupAdvanced label={T("pages.apps.chat.ChatEndpointDetail.personalSlackSearch")}><SlackSearchAccess companyId={endpoint.companyId} endpointId={endpointId} /></SlackSetupAdvanced>}
     </section>
   );
 }
@@ -884,8 +873,8 @@ function Conversations({
   const view = useQueryView(query);
   return (
     <section className="space-y-4">
-      {query.isPending || view.kind === "reconnecting" ? <p role="status" className="text-sm text-muted-foreground">Loading conversations…</p> : view.kind === "error" ? (
-        <QueryErrorState error={query.error} action="load the conversations" onRetry={view.retry} retrying={view.isFetching} />
+      {query.isPending || view.kind === "reconnecting" ? <p role="status" className="text-sm text-muted-foreground">{T("pages.apps.chat.ChatEndpointDetail.loadingConversations")}</p> : view.kind === "error" ? (
+        <QueryErrorState error={query.error} action={T("pages.apps.chat.ChatEndpointDetail.loadTheConversations")} onRetry={view.retry} retrying={view.isFetching} />
       ) : <ChatConversationList rows={query.data ?? []} provider={provider} />}
     </section>
   );
@@ -927,13 +916,13 @@ function Activity({
         queryKey: queryKeys.chatEndpoints.activity(endpointId),
       });
       pushToast({
-        title: `${item.kind === "publication" ? "Publication" : "Delivery"} queued for replay`,
+        title: T("pages.apps.chat.ChatEndpointDetail.valueQueuedForReplay", { value: item.kind === "publication" ? "Publication" : "Delivery" }),
         tone: "success",
       });
     },
     onError: (error) =>
       pushToast({
-        title: "Couldn't replay activity",
+        title: T("pages.apps.chat.ChatEndpointDetail.couldnTReplayActivity"),
         body: describeError(error).body,
         tone: "error",
       }),
@@ -971,28 +960,28 @@ function Activity({
         title:
           input.item.actionType === "slash_task_start" &&
           input.action === "retry_anyway"
-            ? "Task start retried"
+            ? T("pages.apps.chat.ChatEndpointDetail.taskStartRetried")
             : input.item.actionType === "slash_task_start"
-              ? "Task start cancelled"
+              ? T("pages.apps.chat.ChatEndpointDetail.taskStartCancelled")
               : input.item.actionType === "provider_effect" &&
                   input.action === "mark_delivered"
-                ? "Provider reply marked delivered"
+                ? T("pages.apps.chat.ChatEndpointDetail.providerReplyMarkedDelivered")
                 : input.item.actionType === "provider_effect" &&
                     input.action === "retry_anyway"
-                  ? "Provider reply retried"
+                  ? T("pages.apps.chat.ChatEndpointDetail.providerReplyRetried")
                   : input.item.actionType === "provider_effect"
-                    ? "Provider reply cancelled"
+                    ? T("pages.apps.chat.ChatEndpointDetail.providerReplyCancelled")
                     : input.action === "mark_delivered"
-                      ? "Publication marked delivered"
+                      ? T("pages.apps.chat.ChatEndpointDetail.publicationMarkedDelivered")
                       : input.action === "retry_anyway"
-                        ? "Publication queued for retry"
-                        : "Publication cancelled",
+                        ? T("pages.apps.chat.ChatEndpointDetail.publicationQueuedForRetry")
+                        : T("pages.apps.chat.ChatEndpointDetail.publicationCancelled"),
         tone: "success",
       });
     },
     onError: (error) =>
       pushToast({
-        title: "Couldn't resolve activity",
+        title: T("pages.apps.chat.ChatEndpointDetail.couldnTResolveActivity"),
         body: describeError(error).body,
         tone: "error",
       }),
@@ -1018,13 +1007,13 @@ function Activity({
       }
       if (endpoint.provider !== "agentmail") queryClient.setQueryData(queryKeys.chatEndpoints.detail(endpointId), next);
       pushToast({
-        title: action === "pause" ? "Connection paused" : "Connection resumed",
+        title: action === "pause" ? T("pages.apps.chat.ChatEndpointDetail.connectionPaused") : T("pages.apps.chat.ChatEndpointDetail.connectionResumed"),
         tone: "success",
       });
     },
     onError: (error) =>
       pushToast({
-        title: "Couldn't update connection",
+        title: T("pages.apps.chat.ChatEndpointDetail.couldnTUpdateConnection"),
         body: describeError(error).body,
         tone: "error",
       }),
@@ -1049,8 +1038,8 @@ function Activity({
       ] as const)
     : [];
   return (
-    <section className="space-y-5" aria-label="Connection activity">
-      <h2 className="text-lg font-semibold">Connection activity</h2>
+    <section className="space-y-5" aria-label={T("pages.apps.chat.ChatEndpointDetail.connectionActivity")}>
+      <h2 className="text-lg font-semibold">{T("pages.apps.chat.ChatEndpointDetail.connectionActivity")}</h2>
       {((status !== "active" && health.message) || health.error) && (
         <div
           className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${status === "attention" || status === "revoked" ? "border-destructive/40 bg-destructive/5 text-destructive" : "border-border bg-muted/30 text-foreground"}`}
@@ -1062,7 +1051,7 @@ function Activity({
             {health.message && <p>{health.message}</p>}
             {health.previousHealth && (
               <p className="mt-1 text-xs opacity-80">
-                <span className="font-medium">Last reported health:</span>{" "}
+                <span className="font-medium">{T("pages.apps.chat.ChatEndpointDetail.lastReportedHealth")}</span>{" "}
                 {health.previousHealth}
               </p>
             )}
@@ -1077,9 +1066,9 @@ function Activity({
       )}
       <details className="group rounded-lg border border-border">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-medium chat-connection-health-summary">
-          <span>Connection health and controls</span>
+          <span>{T("pages.apps.chat.ChatEndpointDetail.connectionHealthAndControls")}</span>
           <span className="flex items-center gap-2">
-            {endpoint.setup?.callbacksNeedUpdate && <span className="text-xs text-(--status-task-blocked)">Callback URLs need attention</span>}
+            {endpoint.setup?.callbacksNeedUpdate && <span className="text-xs text-(--status-task-blocked)">{T("pages.apps.chat.ChatEndpointDetail.callbackUrlsNeedAttention")}</span>}
             <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
           </span>
         </summary>
@@ -1088,11 +1077,11 @@ function Activity({
         <div
           className="space-y-3 text-sm"
         >
-          <p className="font-medium">Slack callback health</p>
+          <p className="font-medium">{T("pages.apps.chat.ChatEndpointDetail.slackCallbackHealth")}</p>
           <p className="text-xs text-muted-foreground">
             {endpoint.setup?.callbacksNeedUpdate
-              ? "Slack callback URLs need an update. Save the current App Manifest, then exercise Events, Interactivity, and the registered command again."
-              : "Paperclip records each callback surface independently after Slack successfully calls it."}
+              ? T("pages.apps.chat.ChatEndpointDetail.slackCallbackUrlsNeed")
+              : T("pages.apps.chat.ChatEndpointDetail.productRecordsEachCallback", { product: "Paperclip" })}
           </p>
           <div className="divide-y divide-border border-y border-border">
             {callbackSurfaceRows.map(([label, surface]) => (
@@ -1100,14 +1089,14 @@ function Activity({
                 <p className="text-xs font-medium">{label}</p>
                 <p className="text-xs text-muted-foreground">
                   {surface.status === "current"
-                    ? "Current"
+                    ? T("pages.apps.chat.ChatEndpointDetail.current")
                     : surface.status === "stale"
-                      ? "Stale URL"
-                      : "Not observed"}
+                      ? T("pages.apps.chat.ChatEndpointDetail.staleUrl")
+                      : T("pages.apps.chat.ChatEndpointDetail.notObserved")}
                 </p>
                 {surface.observedAt && (
                   <p className="text-xs text-muted-foreground">
-                    Last observed{" "}
+                    {T("pages.apps.chat.ChatEndpointDetail.lastObserved")}{" "}
                     <time
                       dateTime={surface.observedAt}
                       title={surface.observedAt}
@@ -1138,7 +1127,7 @@ function Activity({
                 ) : (
                   <Pause />
                 )}
-                Pause
+                {T("pages.apps.chat.ChatEndpointDetail.pause")}
               </Button>
             )}
             {status === "paused" && (
@@ -1152,7 +1141,7 @@ function Activity({
                 ) : (
                   <Play />
                 )}
-                Resume
+                {T("pages.apps.chat.ChatEndpointDetail.resume")}
               </Button>
             )}
             {[
@@ -1176,8 +1165,8 @@ function Activity({
               >
                 <RefreshCw />
                 {status === "draft" || status === "verifying"
-                  ? "Finish setup"
-                  : "Reconnect"}
+                  ? T("pages.apps.chat.ChatEndpointDetail.finishSetup")
+                  : T("pages.apps.chat.ChatEndpointDetail.reconnect")}
               </Button>
             )}
             <Button
@@ -1187,7 +1176,7 @@ function Activity({
               onClick={() => setRemoveOpen(true)}
             >
               <Trash2 />
-              Remove connection
+              {T("pages.apps.chat.ChatEndpointDetail.removeConnection")}
             </Button>
           </div>
           {status !== "draft" && status !== "verifying" && (
@@ -1201,37 +1190,37 @@ function Activity({
       </details>
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold">Recent activity</h3>
-          {endpoint.provider === "speko" && !cursor && <Button size="sm" variant="ghost" onClick={() => { void query.refetch(); calls.onRetry(); }} disabled={query.isFetching || calls.loading}>Refresh</Button>}
+          <h3 className="text-sm font-semibold">{T("pages.apps.chat.ChatEndpointDetail.recentActivity")}</h3>
+          {endpoint.provider === "speko" && !cursor && <Button size="sm" variant="ghost" onClick={() => { void query.refetch(); calls.onRetry(); }} disabled={query.isFetching || calls.loading}>{T("pages.apps.chat.ChatEndpointDetail.refresh")}</Button>}
         </div>
         {endpoint.provider === "agentmail" && rows.some((item) => item.kind === "publication" && item.status === "delivery_unknown") && (
           <p className="text-sm text-muted-foreground">
-            Review unconfirmed email delivery in the{" "}
-            <Link to={`/apps/chat/${endpointId}/conversations`} className="underline underline-offset-4">conversation’s task</Link>.
+            {T("pages.apps.chat.ChatEndpointDetail.reviewUnconfirmedEmailDelivery")}{" "}
+            <Link to={`/apps/chat/${endpointId}/conversations`} className="underline underline-offset-4">{T("pages.apps.chat.ChatEndpointDetail.conversationSTask")}</Link>.
           </p>
         )}
         <div className="divide-y divide-border border-y border-border">
           {(query.isLoading || view.kind === "reconnecting" || calls.loading) && (
             <div className="flex items-center gap-2 py-5 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Loading activity…
+              {T("pages.apps.chat.ChatEndpointDetail.loadingActivity")}
             </div>
           )}
           {view.kind === "error" && (
             <div className="py-4">
               <QueryErrorState
                 error={query.error}
-                action="load the connection activity"
+                action={T("pages.apps.chat.ChatEndpointDetail.loadTheConnectionActivity")}
                 onRetry={view.retry}
                 retrying={view.isFetching}
               />
             </div>
           )}
           {endpoint.provider === "speko" && !cursor && [
-            calls.error && `Call activity could not be loaded. ${calls.error}`,
-            calls.incomingError && `Unapproved calls could not be loaded. ${calls.incomingError}`,
-            calls.endError && `The call could not be ended. ${calls.endError}`,
-          ].filter(Boolean).map((message) => <div key={String(message)} className="flex flex-wrap items-center justify-between gap-3 py-4"><p role="alert" className="text-sm text-destructive">{message}</p><Button size="sm" variant="outline" onClick={calls.onRetry}>Retry calls</Button></div>)}
+            calls.error && T("pages.apps.chat.ChatEndpointDetail.callActivityCouldNot", { error: calls.error }),
+            calls.incomingError && T("pages.apps.chat.ChatEndpointDetail.unapprovedCallsCouldNot", { incomingError: calls.incomingError }),
+            calls.endError && T("pages.apps.chat.ChatEndpointDetail.theCallCouldNot", { endError: calls.endError }),
+          ].filter(Boolean).map((message) => <div key={String(message)} className="flex flex-wrap items-center justify-between gap-3 py-4"><p role="alert" className="text-sm text-destructive">{message}</p><Button size="sm" variant="outline" onClick={calls.onRetry}>{T("pages.apps.chat.ChatEndpointDetail.retryCalls")}</Button></div>)}
           {activityEntries.map(entry => {
             if (entry.kind === "call") return <SpekoCallActivityItem key={entry.id} entry={entry.entry} presentation="activity" onEnd={calls.onEnd} ending={calls.endingSessionId === entry.entry.session.id} />;
             if (entry.kind === "unapproved_call") return <SpekoUnapprovedCallActivityItem key={entry.id} call={entry.call} presentation="activity" />;
@@ -1273,7 +1262,7 @@ function Activity({
                   <Button
                     size="sm"
                     variant="outline"
-                    aria-label={`Replay failed ${item.kind}`}
+                    aria-label={T("pages.apps.chat.ChatEndpointDetail.replayFailedKind", { kind: item.kind })}
                     disabled={replay.isPending}
                     onClick={() => replay.mutate(item)}
                   >
@@ -1282,7 +1271,7 @@ function Activity({
                     ) : (
                       <RefreshCw />
                     )}
-                    Replay
+                    {T("pages.apps.chat.ChatEndpointDetail.replay")}
                   </Button>
                 )}
                 {endpoint.provider !== "agentmail" && isResolutionEligible(item) && (
@@ -1291,7 +1280,7 @@ function Activity({
                     variant="outline"
                     onClick={() => setResolutionItem(item)}
                   >
-                    Resolve
+                    {T("pages.apps.chat.ChatEndpointDetail.resolve")}
                   </Button>
                 )}
               </div>
@@ -1299,16 +1288,16 @@ function Activity({
           })}
           {activityLoaded && !calls.loading && !calls.error && !calls.incomingError && activityEntries.length === 0 && (
             <p className="py-5 text-sm text-muted-foreground">
-              No connection activity yet.
+              {T("pages.apps.chat.ChatEndpointDetail.noConnectionActivityYet")}
             </p>
           )}
         </div>
       </div>
-      <nav aria-label="Activity pagination" className="flex items-center justify-between gap-3">
-        <span className="text-xs text-muted-foreground">Page {cursors.length}</span>
+      <nav aria-label={T("pages.apps.chat.ChatEndpointDetail.activityPagination")} className="flex items-center justify-between gap-3">
+        <span className="text-xs text-muted-foreground">{T("pages.apps.chat.ChatEndpointDetail.pageCursorscount", { cursorsCount: cursors.length })}</span>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" disabled={cursors.length === 1 || query.isFetching} onClick={() => setCursors((pages) => pages.slice(0, -1))}>Previous</Button>
-          <Button size="sm" variant="outline" disabled={!query.data?.nextCursor || query.isFetching || view.kind === "error"} onClick={() => { if (query.data?.nextCursor) setCursors((pages) => [...pages, query.data.nextCursor!]); }}>Next</Button>
+          <Button size="sm" variant="outline" disabled={cursors.length === 1 || query.isFetching} onClick={() => setCursors((pages) => pages.slice(0, -1))}>{T("pages.apps.chat.ChatEndpointDetail.previous")}</Button>
+          <Button size="sm" variant="outline" disabled={!query.data?.nextCursor || query.isFetching || view.kind === "error"} onClick={() => { if (query.data?.nextCursor) setCursors((pages) => [...pages, query.data.nextCursor!]); }}>{T("pages.apps.chat.ChatEndpointDetail.next")}</Button>
         </div>
       </nav>
       <AlertDialog
@@ -1319,16 +1308,16 @@ function Activity({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {resolutionItem?.actionType === "slash_task_start"
-                ? "Resolve unconfirmed task start"
+                ? T("pages.apps.chat.ChatEndpointDetail.resolveUnconfirmedTaskStart")
                 : resolutionItem?.actionType === "provider_effect"
-                  ? "Resolve unconfirmed provider reply"
-                  : "Resolve unconfirmed delivery"}
+                  ? T("pages.apps.chat.ChatEndpointDetail.resolveUnconfirmedProviderReply")
+                  : T("pages.apps.chat.ChatEndpointDetail.resolveUnconfirmedDelivery")}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {resolutionItem?.actionType === "slash_task_start"
-                ? "Paperclip lost confirmation after asking Slack to start the task. Check Slack first. Retrying can create a duplicate starter message and task."
+                ? T("pages.apps.chat.ChatEndpointDetail.productLostConfirmationAfter", { product: "Paperclip" })
                 : resolutionItem?.actionType === "provider_effect"
-                  ? "Paperclip lost confirmation after sending this provider reply. Check the provider first. Marking it delivered applies any pending Paperclip state change; retrying can create a duplicate message."
+                  ? T("pages.apps.chat.ChatEndpointDetail.productLostConfirmationAfter2", { product: "Paperclip" })
                   : resolutionItem
                     ? activityResolutionDescription(resolutionItem)
                     : ""}
@@ -1336,7 +1325,7 @@ function Activity({
           </AlertDialogHeader>
           <AlertDialogFooter className="sm:flex-wrap">
             <AlertDialogCancel disabled={resolveActivity.isPending}>
-              Keep unresolved
+              {T("pages.apps.chat.ChatEndpointDetail.keepUnresolved")}
             </AlertDialogCancel>
             {resolutionItem &&
               activityResolutionActions(resolutionItem).includes("cancel") && (
@@ -1352,12 +1341,12 @@ function Activity({
                   }
                 >
                   {resolutionItem.actionType === "slash_task_start"
-                    ? "Cancel task start"
+                    ? T("pages.apps.chat.ChatEndpointDetail.cancelTaskStart")
                     : resolutionItem.actionType === "provider_effect"
-                      ? "Cancel provider reply"
+                      ? T("pages.apps.chat.ChatEndpointDetail.cancelProviderReply")
                       : resolutionItem.fileTransfer
-                        ? "Cancel file transfer"
-                        : "Cancel publication"}
+                        ? T("pages.apps.chat.ChatEndpointDetail.cancelFileTransfer")
+                        : T("pages.apps.chat.ChatEndpointDetail.cancelPublication")}
                 </Button>
               )}
             {resolutionItem &&
@@ -1376,8 +1365,8 @@ function Activity({
                   }
                 >
                   {resolutionItem.fileTransfer
-                    ? "Retry file notification"
-                    : "Retry anyway"}
+                    ? T("pages.apps.chat.ChatEndpointDetail.retryFileNotification")
+                    : T("pages.apps.chat.ChatEndpointDetail.retryAnyway")}
                 </Button>
               )}
             {resolutionItem &&
@@ -1396,7 +1385,7 @@ function Activity({
                     }
                   }}
                 >
-                  Mark delivered
+                  {T("pages.apps.chat.ChatEndpointDetail.markDelivered")}
                 </AlertDialogAction>
               )}
           </AlertDialogFooter>
@@ -1405,11 +1394,10 @@ function Activity({
       <AlertDialog open={removeOpen} onOpenChange={setRemoveOpen}>
         <AlertDialogContent className={ANALYTICS_MASK_CLASS}>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove this connection?</AlertDialogTitle>
+            <AlertDialogTitle>{T("pages.apps.chat.ChatEndpointDetail.removeThisConnection")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {endpoint.assignedAgentName} will stop receiving new work from
-              {` ${providerNames[endpoint.provider]}`}. Existing Paperclip tasks
-              remain available.{" "}
+              {T("pages.apps.chat.ChatEndpointDetail.assignedagentnameWillStopReceiving", { assignedAgentName: endpoint.assignedAgentName })}
+              {` ${providerNames[endpoint.provider]}`}{T("pages.apps.chat.ChatEndpointDetail.existingProductTasksRemain", { product: "Paperclip" })}{" "}
               {providerLifecycleGuidance[endpoint.provider].remove}
               {endpoint.provider === "slack" && (
                 <> <a
@@ -1417,12 +1405,12 @@ function Activity({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="underline underline-offset-4"
-                >Open Slack app settings</a> to manage or delete the Slack app.</>
+                >{T("pages.apps.chat.ChatEndpointDetail.openSlackAppSettings")}</a> {T("pages.apps.chat.ChatEndpointDetail.toManageOrDelete")}</>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{T("pages.apps.chat.ChatEndpointDetail.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={lifecycle.isPending}
@@ -1431,7 +1419,7 @@ function Activity({
               {lifecycle.isPending && (
                 <Loader2 className="h-4 w-4 animate-spin" />
               )}
-              Remove connection
+              {T("pages.apps.chat.ChatEndpointDetail.removeConnection")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

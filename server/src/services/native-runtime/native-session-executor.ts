@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { currentControllerProcess } from "../controller-process-identity.js";
 import { isConfirmedStoppedUnavailablePluginCheckpoint } from "../environment-task-runtime.js";
 import { remoteExecutionHasStopped } from "../remote-execution-termination.js";
@@ -2175,7 +2176,7 @@ export async function synchronizeCompletedProviderPlan(input: {
   if (!proposal && !(completedChecklist && planMode)) return null;
   // Only plan-capable work modes may write the Plan document. Ask and skill
   // test runs answer in the thread; a proposal there must not become a plan.
-  const workMode = input.execution.task.workMode;
+  const workMode = resolveBaseMode(input.execution.task.workMode);
   if (proposal && workMode !== "standard" && workMode !== "planning") return null;
   const planningContext =
     "executionMode" in input.execution && input.execution.executionMode === "plan"

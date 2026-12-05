@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { fastResponseHistoryBody } from "@paperclipai/shared";
 import { readTaskQuestionContext } from "../issue-question-context.js";
 import { isConversation } from "../agent-conversations.js";
@@ -330,8 +331,8 @@ export class PaperclipRunnerSemanticAuthority {
         assigneeActorId: context.issue.assigneeAgentId,
         executionRunId: context.issue.executionRunId,
         status: context.issue.status,
-        workMode: context.issue
-          .workMode as PaperclipSemanticRunContext["activeTask"]["workMode"],
+        workMode: resolveBaseMode(context.issue
+          .workMode) as PaperclipSemanticRunContext["activeTask"]["workMode"],
       },
       delegatedClaims: [],
     };

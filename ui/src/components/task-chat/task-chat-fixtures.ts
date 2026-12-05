@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 /**
  * Synthetic fixtures for the Task Chat Redesign dev harness. No live agent is
  * required: every state in the inventory maps to a deterministic scenario the
@@ -18,7 +19,7 @@ const AGENT = "Atlas";
 /** A short human→agent exchange used as context in several scenarios. */
 function exchangePrefix(): TaskChatItem[] {
   return [
-    { id: "m-user-1", kind: "message", author: "human", text: "Add a rate limiter to the login route.", timestamp: "2:31 PM" },
+    { id: "m-user-1", kind: "message", author: "human", text: T("components.taskChat.taskChatFixtures.addARateLimiter"), timestamp: "2:31 PM" },
   ];
 }
 
@@ -39,7 +40,7 @@ export function buildScenario(id: TaskChatStateId): TaskChatScenario {
       return {
         surface: "thread",
         items: [
-          { id: "mk-start", kind: "marker", variant: "session_start", label: "Session started", detail: "claude · Auto mode" },
+          { id: "mk-start", kind: "marker", variant: "session_start", label: T("components.taskChat.taskChatFixtures.sessionStarted"), detail: "claude · Auto mode" },
           ...exchangePrefix(),
         ],
       };
@@ -50,7 +51,7 @@ export function buildScenario(id: TaskChatStateId): TaskChatScenario {
         surface: "thread",
         items: [
           ...exchangePrefix(),
-          { id: "m-agent-1", kind: "message", author: "agent", authorName: AGENT, agentIcon: "bot", text: "On it — I'll add a token-bucket limiter and wire it into the login route.", timestamp: "2:31 PM" },
+          { id: "m-agent-1", kind: "message", author: "agent", authorName: AGENT, agentIcon: "bot", text: T("components.taskChat.taskChatFixtures.onItILl"), timestamp: "2:31 PM" },
         ],
       };
     case "thinking":
@@ -66,7 +67,7 @@ export function buildScenario(id: TaskChatStateId): TaskChatScenario {
             kind: "turn",
             settled: false,
             summary: { toolCount: 1, added: 0, removed: 0 },
-            liveStatus: { id: "st-thinking", kind: "status", status: "running", label: "Thinking", startedAtMs: Date.now() - 6100, tokens: { used: 18240, size: 200000 } },
+            liveStatus: { id: "st-thinking", kind: "status", status: "running", label: T("components.taskChat.taskChatFixtures.thinking"), startedAtMs: Date.now() - 6100, tokens: { used: 18240, size: 200000 } },
             items: [
               { id: "th-grep", kind: "tool", name: "Grep", target: "rateLimit", toolKind: "search", status: "completed" },
             ],
@@ -89,7 +90,7 @@ export function buildScenario(id: TaskChatStateId): TaskChatScenario {
             settled: false,
             summary: { toolCount: 1, added: 0, removed: 0 },
             liveStatus: {
-              id: "st-responding", kind: "status", status: "running", label: "Responding", startedAtMs: Date.now() - 9300, tokens: { used: 18240, size: 200000 },
+              id: "st-responding", kind: "status", status: "running", label: T("components.taskChat.taskChatFixtures.responding"), startedAtMs: Date.now() - 9300, tokens: { used: 18240, size: 200000 },
               selfTalk:
                 "I found an existing ipRateLimit helper, so I'll extend it with a per-account token bucket keyed on the email address instead of adding a second limiter. The bucket refills at six requests a minute, matching the lockout policy the auth spec documents, and failed attempts drain it twice as fast so brute-force runs hit the ceiling quickly while a fat-fingered password barely registers.",
             },
@@ -115,7 +116,7 @@ export function buildScenario(id: TaskChatStateId): TaskChatScenario {
             settled: false,
             summary: { toolCount: 2, added: 0, removed: 0 },
             liveStatus: {
-              id: "st-responding-burst", kind: "status", status: "running", label: "Responding", startedAtMs: Date.now() - 21400, tokens: { used: 18240, size: 200000 },
+              id: "st-responding-burst", kind: "status", status: "running", label: T("components.taskChat.taskChatFixtures.responding"), startedAtMs: Date.now() - 21400, tokens: { used: 18240, size: 200000 },
               selfTalk:
                 "Found the existing ipRateLimit helper — extending it beats adding a second limiter.\n\n" +
                 "Wiring a per-account token bucket keyed on the email address, refilling at six requests a minute per the auth spec.\n\n" +
@@ -145,11 +146,11 @@ export function buildScenario(id: TaskChatStateId): TaskChatScenario {
             diff: {
               path: "server/src/routes/auth.ts", added: 3, removed: 1,
               lines: [
-                { kind: "context", text: "router.post('/login', async (req, res) => {" },
-                { kind: "remove", text: "  const ok = await checkPassword(req.body);" },
-                { kind: "add", text: "  await rateLimiter.consume(req.body.email);" },
-                { kind: "add", text: "  const ok = await checkPassword(req.body);" },
-                { kind: "add", text: "  if (!ok) return res.status(401).end();" },
+                { kind: "context", text: T("components.taskChat.taskChatFixtures.routerPostLoginAsync") },
+                { kind: "remove", text: T("components.taskChat.taskChatFixtures.constOkAwaitCheckpassword") },
+                { kind: "add", text: T("components.taskChat.taskChatFixtures.awaitRatelimiterConsumeReq") },
+                { kind: "add", text: T("components.taskChat.taskChatFixtures.constOkAwaitCheckpassword") },
+                { kind: "add", text: T("components.taskChat.taskChatFixtures.ifOkReturnRes") },
               ],
             },
           },
@@ -167,7 +168,7 @@ export function buildScenario(id: TaskChatStateId): TaskChatScenario {
             kind: "turn",
             settled: false,
             summary: { toolCount: 2, added: 0, removed: 0 },
-            liveStatus: { id: "st-working", kind: "status", status: "working", label: "Editing files", detail: "Edit · server/src/routes/auth.ts", toolName: "Edit", startedAtMs: Date.now() - 4200 },
+            liveStatus: { id: "st-working", kind: "status", status: "working", label: T("components.taskChat.taskChatFixtures.editingFiles"), detail: "Edit · server/src/routes/auth.ts", toolName: "Edit", startedAtMs: Date.now() - 4200 },
             items: [
               { id: "w-read", kind: "tool", name: "Read", target: "server/src/routes/auth.ts", toolKind: "read", status: "completed" },
               { id: "w-edit", kind: "tool", name: "Edit", target: "server/src/routes/auth.ts", toolKind: "edit", status: "in_progress" },
@@ -186,7 +187,7 @@ export function buildScenario(id: TaskChatStateId): TaskChatScenario {
             kind: "turn",
             settled: false,
             summary: { toolCount: 1, added: 0, removed: 0 },
-            liveStatus: { id: "st-running", kind: "status", status: "running", label: "Running", detail: "no output for 3s — still running", startedAtMs: Date.now() - 12000, tokens: { used: 18240, size: 200000 } },
+            liveStatus: { id: "st-running", kind: "status", status: "running", label: T("components.taskChat.taskChatFixtures.running"), detail: "no output for 3s — still running", startedAtMs: Date.now() - 12000, tokens: { used: 18240, size: 200000 } },
             items: [
               { id: "r-grep", kind: "tool", name: "Grep", target: "rateLimit", toolKind: "search", status: "completed" },
             ],
@@ -207,7 +208,7 @@ export function buildScenario(id: TaskChatStateId): TaskChatScenario {
             author: "agent",
             authorName: AGENT,
             agentIcon: "bot",
-            text: "Done — added a per-account token-bucket limiter and wired it into the login route. Tests pass.",
+            text: T("components.taskChat.taskChatFixtures.doneAddedAPer"),
             timestamp: "2:34 PM",
             attachedTurn: {
               id: "turn-done",
@@ -229,14 +230,14 @@ export function buildScenario(id: TaskChatStateId): TaskChatScenario {
         surface: "thread",
         items: [
           {
-            id: "st-approval", kind: "status", status: "awaiting_approval", label: "Approve running a command?",
+            id: "st-approval", kind: "status", status: "awaiting_approval", label: T("components.taskChat.taskChatFixtures.approveRunningACommand"),
             detail: "npm run migrate — modifies the database",
             approval: {
               toolName: "execute",
               options: [
-                { id: "reject", label: "Deny", kind: "reject_once" },
-                { id: "allow-always", label: "Always allow", kind: "allow_always" },
-                { id: "allow", label: "Allow once", kind: "allow_once" },
+                { id: "reject", label: T("components.taskChat.taskChatFixtures.deny"), kind: "reject_once" },
+                { id: "allow-always", label: T("components.taskChat.taskChatFixtures.alwaysAllow"), kind: "allow_always" },
+                { id: "allow", label: T("components.taskChat.taskChatFixtures.allowOnce"), kind: "allow_once" },
               ],
             },
           },
@@ -258,7 +259,7 @@ export function buildScenario(id: TaskChatStateId): TaskChatScenario {
           {
             id: "turn-long-run", kind: "turn", settled: false,
             summary: { toolCount: 8, added: 4, removed: 1 },
-            liveStatus: { id: "long-status", kind: "status", status: "working", label: "Running tests", detail: "Bash · vitest", toolName: "Bash", startedAtMs: Date.now() - 48_000 },
+            liveStatus: { id: "long-status", kind: "status", status: "working", label: T("components.taskChat.taskChatFixtures.runningTests"), detail: "Bash · vitest", toolName: "Bash", startedAtMs: Date.now() - 48_000 },
             items: [
               phase("phase-opening", undefined, false, [
                 { id: "generic-1", kind: "tool", name: "Tool", rawName: "tool call", status: "completed" },
@@ -285,22 +286,22 @@ export function buildScenario(id: TaskChatStateId): TaskChatScenario {
       return {
         surface: "thread",
         items: [
-          { id: "m-int", kind: "message", author: "agent", authorName: AGENT, text: "Starting the migration now…" },
-          { id: "mk-int", kind: "marker", variant: "interrupted", label: "Interrupted", detail: "stopped by you at 2:35 PM" },
+          { id: "m-int", kind: "message", author: "agent", authorName: AGENT, text: T("components.taskChat.taskChatFixtures.startingTheMigrationNow") },
+          { id: "mk-int", kind: "marker", variant: "interrupted", label: T("components.taskChat.taskChatFixtures.interrupted"), detail: "stopped by you at 2:35 PM" },
         ],
       };
     case "refused":
       return {
         surface: "thread",
         items: [
-          { id: "st-refused", kind: "status", status: "refused", label: "Turn ended: refusal", detail: "The agent declined to complete this request." },
+          { id: "st-refused", kind: "status", status: "refused", label: T("components.taskChat.taskChatFixtures.turnEndedRefusal"), detail: "The agent declined to complete this request." },
         ],
       };
     case "truncated":
       return {
         surface: "thread",
         items: [
-          { id: "st-trunc", kind: "status", status: "truncated", label: "Turn ended: max tokens", detail: "Output was cut off — continue to resume.", tokens: { used: 199120, size: 200000 } },
+          { id: "st-trunc", kind: "status", status: "truncated", label: T("components.taskChat.taskChatFixtures.turnEndedMaxTokens"), detail: "Output was cut off — continue to resume.", tokens: { used: 199120, size: 200000 } },
         ],
       };
     case "live-token-cost":

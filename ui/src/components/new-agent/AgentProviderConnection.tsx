@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { healthApi } from "@/api/health";
 import { aiConnectionsApi } from "@/api/ai-connections";
 import { useLocalAiLogin } from "../ai-connections/useLocalAiLogin";
@@ -244,7 +245,7 @@ export function AgentProviderConnection({
       if (connected) onConnected(connection);
       else
         setError(
-          "The provider did not respond. Check the connection and try again.",
+          T("components.newAgent.AgentProviderConnection.theProviderDidNot"),
         );
     } catch (cause) {
       if (run !== epoch.current) return;
@@ -252,7 +253,7 @@ export function AgentProviderConnection({
       setError(
         cause instanceof Error
           ? cause.message
-          : "Could not connect to the provider.",
+          : T("components.newAgent.AgentProviderConnection.couldNotConnectTo"),
       );
     } finally {
       if (run === epoch.current) setBusy(false);
@@ -289,11 +290,11 @@ export function AgentProviderConnection({
   return (
     <div className="min-w-0 max-w-full">
       <ModelSourceTiles
-        label={advancedConnection ? "Connection type" : "Connect your model provider"}
+        label={advancedConnection ? T("components.newAgent.AgentProviderConnection.connectionType") : T("components.newAgent.AgentProviderConnection.connectYourModelProvider")}
         sources={advancedConnection ? [
           { id: "subscription", label: provider, icon: <AdapterMark type={adapterType} />, credentialMode: "subscription" },
           { id: "api", label: provider, icon: <AdapterMark type={adapterType} />, credentialMode: "api" },
-          { id: "advanced", label: "Advanced", icon: <Cable className="size-6 text-muted-foreground" />, credentialMode: "advanced" },
+          { id: "advanced", label: T("components.newAgent.AgentProviderConnection.advanced"), icon: <Cable className="size-6 text-muted-foreground" />, credentialMode: "advanced" },
         ] : [
           {
             id: adapterType,
@@ -319,7 +320,7 @@ export function AgentProviderConnection({
         <div className="pt-5">{advancedConnection.content}</div>
         <FooterNav
           onBack={onBack}
-          primaryLabel="Use connection"
+          primaryLabel={T("components.newAgent.AgentProviderConnection.useConnection")}
           primaryDisabled={!advancedConnection.value}
           onPrimary={() => {
             if (advancedConnection.value) onConnected({ env: {}, aiConnection: advancedConnection.value });
@@ -328,8 +329,8 @@ export function AgentProviderConnection({
       </> : <>
       {!opened && savedKeys.options.length > 0 && (
         <p className="mt-2 text-sm text-muted-foreground">
-          {savedKeys.options.length} saved API{" "}
-          {savedKeys.options.length === 1 ? "key available" : "keys available"}.
+          {T("components.newAgent.AgentProviderConnection.optionscountSavedApi", { optionsCount: savedKeys.options.length })}{" "}
+          {savedKeys.options.length === 1 ? T("components.newAgent.AgentProviderConnection.keyAvailable") : T("components.newAgent.AgentProviderConnection.keysAvailable")}.
         </p>
       )}
       {method === "subscription" &&
@@ -358,8 +359,8 @@ export function AgentProviderConnection({
               <OnboardingLoginCard
                 instruction={
                   savedKeys.options.length
-                    ? "Choose a saved API key or enter a new one"
-                    : `Provide your ${provider} API key to connect`
+                    ? T("components.newAgent.AgentProviderConnection.chooseASavedApi")
+                    : T("components.newAgent.AgentProviderConnection.provideYourProviderApi", { provider })
                 }
               >
                 <SavedProviderKeySelect
@@ -376,14 +377,14 @@ export function AgentProviderConnection({
                 />
                 {!selectedKey && (
                   <OnboardingCardField
-                    label="API key"
+                    label={T("components.newAgent.AgentProviderConnection.apiKey")}
                     masked
                     autoFocus
                     value={apiKey}
                     placeholder={
                       storedConnection
-                        ? "Key entered. Retry the connection."
-                        : "Enter API key here"
+                        ? T("components.newAgent.AgentProviderConnection.keyEnteredRetryThe")
+                        : T("components.newAgent.AgentProviderConnection.enterApiKeyHere")
                     }
                     onChange={(value) => {
                       onDraftChanged?.();
@@ -398,7 +399,7 @@ export function AgentProviderConnection({
               </OnboardingLoginCard>
             ) : needsLogin && loginHostPending ? (
               <p role="status" className="text-sm text-muted-foreground">
-                Sign-in starts when your agent's computer is ready.
+                {T("components.newAgent.AgentProviderConnection.signInStartsWhen")}
               </p>
             ) : needsLogin ? !awaitingLoginRequest && (
               <AdapterLoginPanel
@@ -424,7 +425,7 @@ export function AgentProviderConnection({
                 }}
                 onConnected={(sessionId) => {
                   if (managedAccount) {
-                    if (!sessionId) { setError("The login did not return a saved connection. Try again."); return; }
+                    if (!sessionId) { setError(T("components.newAgent.AgentProviderConnection.theLoginDidNot")); return; }
                     const run = epoch.current;
                     setLoginPhase("connecting");
                     void aiConnectionsApi.loginResult(companyId, sessionId).then((result) => {
@@ -432,7 +433,7 @@ export function AgentProviderConnection({
                     }).catch(() => {
                       if (run !== epoch.current) return;
                       setLoginPhase("ready");
-                      setError("Could not retrieve the saved connection. Go back and retry.");
+                      setError(T("components.newAgent.AgentProviderConnection.couldNotRetrieveThe"));
                     });
                     return;
                   }
@@ -451,10 +452,10 @@ export function AgentProviderConnection({
             ) : (
               <p className="text-sm text-muted-foreground">
                 {storedLogin.data
-                  ? "Use your saved Claude subscription for this agent."
+                  ? T("components.newAgent.AgentProviderConnection.useYourSavedClaude")
                   : canLogin
-                    ? "Use the existing provider connection for this environment."
-                    : "This environment does not support browser sign-in. Choose a sign-in environment or connect with an API key."}
+                    ? T("components.newAgent.AgentProviderConnection.useTheExistingProvider")
+                    : T("components.newAgent.AgentProviderConnection.thisEnvironmentDoesNot")}
               </p>
             )}
           </div>
@@ -462,7 +463,7 @@ export function AgentProviderConnection({
       </motion.div>
       {!managedAccount && method === "subscription" && storedLoginView.kind === "error" && (
         <p role="alert" className="mt-4 text-sm text-destructive">
-          Could not check your saved Claude subscription. Try again.
+          {T("components.newAgent.AgentProviderConnection.couldNotCheckYour")}
         </p>
       )}
       {error && (
@@ -471,7 +472,7 @@ export function AgentProviderConnection({
         </p>
       )}
       {needsHealth && healthView.kind === "error" && (
-        <p role="alert" className="mt-4 text-sm text-destructive">Could not prepare sign-in. Reload this page to try again.</p>
+        <p role="alert" className="mt-4 text-sm text-destructive">{T("components.newAgent.AgentProviderConnection.couldNotPrepareSign")}</p>
       )}
       <FooterNav
         onBack={() => {
@@ -482,19 +483,19 @@ export function AgentProviderConnection({
         }}
         primaryLabel={
           opened && needsLogin
-            ? loginPhase === "waiting" ? adapterType === "codex_local" ? "Waiting for auth…" : "Waiting for code"
-              : loginPhase === "connecting" ? "Connecting"
-              : automaticComputer && authorizationUrl ? `Continue to ${provider}` : `Sign in to ${provider}`
+            ? loginPhase === "waiting" ? adapterType === "codex_local" ? T("components.newAgent.AgentProviderConnection.waitingForAuth") : T("components.newAgent.AgentProviderConnection.waitingForCode")
+              : loginPhase === "connecting" ? T("components.newAgent.AgentProviderConnection.connecting")
+              : automaticComputer && authorizationUrl ? T("components.newAgent.AgentProviderConnection.continueToProvider", { provider }) : T("components.newAgent.AgentProviderConnection.signInToProvider", { provider })
             : localLoginAction
               ? localLoginAction.label
             : busy
-            ? "Connecting"
+            ? T("components.newAgent.AgentProviderConnection.connecting")
             : method === "subscription" &&
                 (storedLogin.data || savedSubscription)
-              ? "Use saved subscription"
+              ? T("components.newAgent.AgentProviderConnection.useSavedSubscription")
               : method === "api" && selectedKey
-                ? "Use saved API key"
-                : "Connect"
+                ? T("components.newAgent.AgentProviderConnection.useSavedApiKey")
+                : T("components.newAgent.AgentProviderConnection.connect")
         }
         primaryDisabled={
           managedAccount?.disabled ||

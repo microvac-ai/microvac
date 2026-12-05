@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,11 +64,11 @@ function AuthAttempt({
   };
   return (
     <section
-      aria-label={`Connect ${info.name}`}
+      aria-label={T("components.aiConnections.AiConnectionAuth.connectName", { name: info.name })}
       className="flex flex-col gap-4"
     >
       <div className="flex flex-col gap-1">
-        <h3 className="text-sm font-semibold">Connect {info.name}</h3>
+        <h3 className="text-sm font-semibold">{T("components.aiConnections.AiConnectionAuth.connectName", { name: info.name })}</h3>
         <p className="text-xs text-muted-foreground">
           {aiMethodLabel(provider, method)}
         </p>
@@ -75,9 +76,9 @@ function AuthAttempt({
       {state.phase === "connected" ? (
         <>
           <p role="status" className="text-sm">
-            Connected. This account is saved in Connections and can be reused.
+            {T("components.aiConnections.AiConnectionAuth.connectedThisAccountIs")}
           </p>
-          <Button onClick={onDone}>Use connection</Button>
+          <Button onClick={onDone}>{T("components.aiConnections.AiConnectionAuth.useConnection")}</Button>
         </>
       ) : (
         <>
@@ -85,7 +86,7 @@ function AuthAttempt({
             <p role="status" className="text-sm text-muted-foreground">
               {state.phase === "unsupported"
                 ? state.message
-                : "This provider does not offer a subscription connection."}
+                : T("components.aiConnections.AiConnectionAuth.thisProviderDoesNot")}
             </p>
           ) : (
             <>
@@ -96,7 +97,7 @@ function AuthAttempt({
               )}
               {state.phase === "cancelled" && (
                 <p role="status" className="text-sm text-muted-foreground">
-                  Sign-in cancelled. No connection was created.
+                  {T("components.aiConnections.AiConnectionAuth.signInCancelledNo")}
                 </p>
               )}
               {method === "api_key" ? (
@@ -105,7 +106,7 @@ function AuthAttempt({
                   value={value}
                   onChange={setValue}
                   onSubmit={submit}
-                  placeholder="Enter API key here"
+                  placeholder={T("components.aiConnections.AiConnectionAuth.enterApiKeyHere")}
                   disabled={busy}
                   autoFocus
                 />
@@ -143,7 +144,7 @@ function AuthAttempt({
                 </ProviderSubscriptionCard>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  Sign in with your {info.subscriptionName}.
+                  {T("components.aiConnections.AiConnectionAuth.signInWithYour", { subscriptionName: info.subscriptionName })}
                 </p>
               )}
             </>
@@ -156,30 +157,30 @@ function AuthAttempt({
                 onCancel();
               }}
             >
-              Cancel
+              {T("components.aiConnections.AiConnectionAuth.cancel")}
             </Button>
             {!unsupported &&
               (method === "api_key" ? (
                 <Button disabled={busy || !value.trim()} onClick={submit}>
-                  {busy ? "Connecting…" : "Connect"}
+                  {busy ? T("components.aiConnections.AiConnectionAuth.connecting") : T("components.aiConnections.AiConnectionAuth.connect")}
                 </Button>
               ) : state.phase === "waiting" ? (
                 provider === "anthropic" ? (
                   <Button disabled={!value.trim()} onClick={submit}>
-                    Submit code
+                    {T("components.aiConnections.AiConnectionAuth.submitCode")}
                   </Button>
                 ) : (
                   <span role="status" className="text-sm text-muted-foreground">
-                    Waiting for sign-in…
+                    {T("components.aiConnections.AiConnectionAuth.waitingForSignIn")}
                   </span>
                 )
               ) : (
                 <Button disabled={busy} onClick={onStart}>
                   {busy
-                    ? "Preparing sign-in…"
+                    ? T("components.aiConnections.AiConnectionAuth.preparingSignIn")
                     : state.phase === "idle"
-                      ? "Sign in"
-                      : "Try again"}
+                      ? T("components.aiConnections.AiConnectionAuth.signIn")
+                      : T("components.aiConnections.AiConnectionAuth.tryAgain")}
                 </Button>
               ))}
           </div>

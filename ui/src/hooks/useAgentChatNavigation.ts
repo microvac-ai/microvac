@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
@@ -74,7 +75,7 @@ export function useStartAgentChat(companyId: string | null, userId: string | nul
     return () => { current.mounted = false; };
   }, [companyId, userId]);
   return useCallback(async ({ agent, body, files = [], runSettings, clientRequestId }: StartAgentChatMessage) => {
-    if (!companyId || agent.companyId !== companyId) throw new Error("Choose an agent from this company.");
+    if (!companyId || agent.companyId !== companyId) throw new Error(T("hooks.useAgentChatNavigation.chooseAnAgentFrom"));
     const current = scope.current;
     const chat = await agentChatsApi.ensure(companyId, agent.id);
     rememberChat(client, companyId, userId, agent.id, chat);
@@ -124,7 +125,7 @@ export function useOpenAgentChat(companyId: string | null, userId: string | null
     return () => { current.mounted = false; };
   }, [companyId, userId]);
   return useCallback(async (agent: Agent, signal?: AbortSignal) => {
-    if (!companyId || agent.companyId !== companyId) throw new Error("Choose an agent from this company.");
+    if (!companyId || agent.companyId !== companyId) throw new Error(T("hooks.useAgentChatNavigation.chooseAnAgentFrom"));
     const current = scope.current;
     const chat = await agentChatsApi.ensure(companyId, agent.id);
     rememberChat(client, companyId, userId, agent.id, chat);

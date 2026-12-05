@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { CoordinatorSidebar } from "./CoordinatorSidebar";
 import { isWaitingToStart } from "../lib/agent-queue-wait";
 import { useCoordinatorWorkspaceEnabled } from "@/hooks/useCoordinatorWorkspaceEnabled";
@@ -128,13 +129,13 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
   // Work. Hidden until the flag is known (no-flash, same as above).
   const { enabled: responsibilitiesHome } = useResponsibilitiesEnabled();
 
-  const chatItem = <SidebarNavItem to="/chats" label="Chat" icon={MessageCircle} badge={unreadChatCount} badgeLabel="unread chats" />;
+  const chatItem = <SidebarNavItem to="/chats" label={T("components.Sidebar.chat")} icon={MessageCircle} badge={unreadChatCount} badgeLabel={T("components.Sidebar.unreadChats")} />;
   // Combined Inbox + Task List: Inbox is a view inside Tasks, so the
   // unread/failed-run badge rides on Tasks.
   const tasksItem = combinedInboxTasks ? (
     <SidebarNavItem
       to="/issues"
-      label="Tasks"
+      label={T("components.Sidebar.tasks")}
       icon={CircleCheck}
       badge={inboxBadge.inbox}
       badgeLabel="unread"
@@ -142,12 +143,12 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
       alert={inboxBadge.failedRuns > 0}
     />
   ) : (
-    <SidebarNavItem to="/issues" label="Tasks" icon={CircleCheck} />
+    <SidebarNavItem to="/issues" label={T("components.Sidebar.tasks")} icon={CircleCheck} />
   );
   const inboxItem = !combinedInboxTasks ? (
     <SidebarNavItem
       to="/inbox"
-      label="Inbox"
+      label={T("components.Sidebar.inbox")}
       icon={Inbox}
       badge={inboxBadge.inbox}
       badgeLabel="unread"
@@ -156,7 +157,7 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
     />
   ) : null;
   // The classic dashboard. With Responsibilities as home that page takes the "Dashboard" name and this row is not shown.
-  const dashboardItem = <SidebarNavItem to="/dashboard" label="Dashboard" icon={LayoutDashboard} liveCount={liveRunCount} />;
+  const dashboardItem = <SidebarNavItem to="/dashboard" label={T("components.Sidebar.dashboard")} icon={LayoutDashboard} liveCount={liveRunCount} />;
 
   const pluginContext = {
     companyId: selectedCompanyId,
@@ -190,12 +191,12 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
             className="flex items-center gap-2.5 mx-2 rounded-lg px-2 py-1.5 pointer-coarse:py-1 text-(length:--text-compact) font-medium text-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           >
             <SquarePen className="h-4 w-4 shrink-0" />
-            <span className="truncate">New Task</span>
+            <span className="truncate">{T("components.Sidebar.newTask")}</span>
           </button>
-          <SidebarNavItem to="/search" label="Search" icon={Search} />
+          <SidebarNavItem to="/search" label={T("components.Sidebar.search")} icon={Search} />
           {responsibilitiesHome ? (
             <>
-              <SidebarNavItem to="/responsibilities" label="Dashboard" icon={Compass} />
+              <SidebarNavItem to="/responsibilities" label={T("components.Sidebar.dashboard")} icon={Compass} />
               {agentChatEnabled ? chatItem : null}
               {tasksItem}
               {inboxItem}
@@ -212,7 +213,7 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
               {(count) => (
                 <SidebarNavItem
                   to="/decisions"
-                  label="Decisions"
+                  label={T("components.Sidebar.decisions")}
                   icon={ListChecks}
                   badge={count}
                   badgeLabel="decisions"
@@ -226,14 +227,14 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
             )}
           </PageNavEntry>
           {showStatusCards ? (
-            <SidebarNavItem to="/status" label="Status" icon={LayoutGrid} textBadge="beta" />
+            <SidebarNavItem to="/status" label={T("components.Sidebar.status")} icon={LayoutGrid} textBadge="beta" />
           ) : null}
           {conferenceRoomChatEnabled ? (
-            <SidebarNavItem to="/board-chat" label="Conference Room" icon={MessagesSquare} />
+            <SidebarNavItem to="/board-chat" label={T("components.Sidebar.conferenceRoom")} icon={MessagesSquare} />
           ) : null}
         </div>
 
-        <SidebarSection label="Work" collapsible={{ open: workOpen, onOpenChange: setWorkOpen }}>
+        <SidebarSection label={T("components.Sidebar.work")} collapsible={{ open: workOpen, onOpenChange: setWorkOpen }}>
           {/* Agent Chat: Chat leads the Work group as a single row — the
               agents you talk to live in the Chat surface's own secondary rail
               (ChatContextualSidebar), not in the primary nav. */}
@@ -245,17 +246,17 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
           )}
           {streamlinedUiEnabled ? (
             <>
-              <SidebarNavItem to="/projects" label="Projects" icon={FolderOpen} />
+              <SidebarNavItem to="/projects" label={T("components.Sidebar.projects")} icon={FolderOpen} />
               <SidebarStarredProjects />
             </>
           ) : null}
-          <SidebarNavItem to="/routines" label="Routines" icon={Repeat} />
-          <SidebarNavItem to="/artifacts" label="Artifacts" icon={Package} />
+          <SidebarNavItem to="/routines" label={T("components.Sidebar.routines")} icon={Repeat} />
+          <SidebarNavItem to="/artifacts" label={T("components.Sidebar.artifacts")} icon={Package} />
           {showCases ? (
-            <SidebarNavItem to="/cases" label="Cases" icon={Layers} textBadge="beta" />
+            <SidebarNavItem to="/cases" label={T("components.Sidebar.cases")} icon={Layers} textBadge="beta" />
           ) : null}
           {showGoalsLink ? (
-            <SidebarNavItem to="/goals" label="Goals" icon={Target} />
+            <SidebarNavItem to="/goals" label={T("components.Sidebar.goals")} icon={Target} />
           ) : goalsLinkPending ? (
             <div
               data-testid="sidebar-goals-placeholder"
@@ -264,7 +265,7 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
             />
           ) : null}
           {showWorkspacesLink ? (
-            <SidebarNavItem to="/workspaces" label="Workspaces" icon={GitBranch} />
+            <SidebarNavItem to="/workspaces" label={T("components.Sidebar.workspaces")} icon={GitBranch} />
           ) : null}
           <PluginSlotOutlet
             slotTypes={["sidebar"]}
@@ -283,13 +284,13 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
 
         {streamlinedUiEnabled ? (
           <SidebarSection
-            label="Org"
+            label={T("components.Sidebar.org")}
             collapsible={{ open: organizationOpen, onOpenChange: setOrganizationOpen }}
           >
-            <SidebarNavItem to="/agents" label="Agents" icon={Users} />
-            <SidebarNavItem to="/skills" label="Skills" icon={Boxes} />
+            <SidebarNavItem to="/agents" label={T("components.Sidebar.agents")} icon={Users} />
+            <SidebarNavItem to="/skills" label={T("components.Sidebar.skills")} icon={Boxes} />
             <SidebarNavItem to="/apps" label="Plugins" icon={Unplug} />
-            <SidebarNavItem to="/activity" label="Audit" icon={History} />
+            <SidebarNavItem to="/activity" label={T("components.Sidebar.audit")} icon={History} />
           </SidebarSection>
         ) : null}
 
@@ -302,16 +303,16 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
             <SidebarProjects />
             <SidebarAgents />
             <SidebarSection
-              label="Organization"
+              label={T("components.Sidebar.organization")}
               collapsible={{ open: organizationOpen, onOpenChange: setOrganizationOpen }}
             >
-              <SidebarNavItem to="/org" label="Org" icon={Network} />
+              <SidebarNavItem to="/org" label={T("components.Sidebar.org")} icon={Network} />
               <SidebarNavItem to="/apps" label="Plugins" icon={Unplug} />
-              <SidebarNavItem to="/timeline" label="Timeline" icon={GanttChartSquare} />
-              <SidebarNavItem to="/costs" label="Costs" icon={DollarSign} />
-              <SidebarNavItem to="/activity" label="Activity" icon={History} />
-              <SidebarNavItem to="/activity/commentary" label="Commentary" icon={History} />
-              <SidebarNavItem {...coreUpdateBadge} to="/company/settings" label="Settings" icon={Settings} />
+              <SidebarNavItem to="/timeline" label={T("components.Sidebar.timeline")} icon={GanttChartSquare} />
+              <SidebarNavItem to="/costs" label={T("components.Sidebar.costs")} icon={DollarSign} />
+              <SidebarNavItem to="/activity" label={T("components.Sidebar.activity")} icon={History} />
+              <SidebarNavItem to="/activity/commentary" label={T("components.Sidebar.commentary")} icon={History} />
+              <SidebarNavItem {...coreUpdateBadge} to="/company/settings" label={T("components.Sidebar.settings")} icon={Settings} />
             </SidebarSection>
           </>
         )}

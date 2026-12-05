@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -194,7 +195,7 @@ export function TaskChatToolProgress({ progress, nowMs }: { progress: ToolCallPr
     >
       <div
         role="progressbar"
-        aria-label={message ?? "Working"}
+        aria-label={message ?? T("components.taskChat.toolCallProgress.working")}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent ?? undefined}

@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "./ui/dialog";
+import { t as T } from "@/i18n";
 
 /** Shared by the task header and its Storybook composition. */
 export function TaskTreeControlMenuItems({
@@ -42,13 +43,13 @@ export function TaskTreeControlMenuItems({
       {canPause ? (
         <button disabled={pending} className={itemClass} onClick={onPause}>
           <PauseCircle className="h-3 w-3" />
-          {scope === "leaf" ? "Pause work" : "Pause subtree"}
+          {scope === "leaf" ? T("components.TaskTreeControls.pauseWork") : T("components.TaskTreeControls.pauseSubtree")}
         </button>
       ) : null}
       {canResume ? (
         <button disabled={pending} className={itemClass} onClick={onResume}>
           <PlayCircle className="h-3 w-3" />
-          {scope === "leaf" ? "Resume work" : "Resume subtree"}
+          {scope === "leaf" ? T("components.TaskTreeControls.resumeWork") : T("components.TaskTreeControls.resumeSubtree")}
         </button>
       ) : null}
       {canCancel ? (
@@ -58,13 +59,13 @@ export function TaskTreeControlMenuItems({
           onClick={onCancel}
         >
           <XCircle className="h-3 w-3" />
-          Cancel subtree...
+          {T("components.TaskTreeControls.cancelSubtree")}
         </button>
       ) : null}
       {canRestore ? (
         <button disabled={pending} className={itemClass} onClick={onRestore}>
           <Repeat className="h-3 w-3" />
-          Restore subtree...
+          {T("components.TaskTreeControls.restoreSubtree")}
         </button>
       ) : null}
     </>
@@ -107,12 +108,12 @@ export function TaskTreeControlDialog({
   const cancel = mode === "cancel";
   const tasks = `${affectedCount} task${affectedCount === 1 ? "" : "s"}`;
   const title = cancel
-    ? "Cancel subtree?"
+    ? T("components.TaskTreeControls.cancelSubtree")
     : mode === "restore"
-      ? "Restore subtree"
+      ? T("components.TaskTreeControls.restoreSubtree")
       : scope === "leaf"
-        ? "Resume work"
-        : "Resume subtree";
+        ? T("components.TaskTreeControls.resumeWork")
+        : T("components.TaskTreeControls.resumeSubtree");
   return (
     <Dialog
       open={open}
@@ -128,12 +129,12 @@ export function TaskTreeControlDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {loading
-              ? "Loading…"
+              ? T("components.TaskTreeControls.loading")
               : cancel
-                ? `${tasks} will be cancelled.`
+                ? T("components.TaskTreeControls.tasksWillBeCancelled", { tasks })
                 : mode === "restore"
-                  ? `${tasks} will be restored.`
-                  : `The pause will be removed from ${tasks}.`}
+                  ? T("components.TaskTreeControls.tasksWillBeRestored", { tasks })
+                  : T("components.TaskTreeControls.thePauseWillBe", { tasks })}
           </DialogDescription>
         </DialogHeader>
         {error ? (
@@ -147,7 +148,7 @@ export function TaskTreeControlDialog({
               disabled={pending}
               onClick={onRetry}
             >
-              Retry preview
+              {T("components.TaskTreeControls.retryPreview")}
             </Button>
           </div>
         ) : null}
@@ -159,7 +160,7 @@ export function TaskTreeControlDialog({
               disabled={pending || loading || affectedAgentCount === 0}
               onChange={(event) => onWakeAgentsChange(event.target.checked)}
             />
-            Wake affected agents ({affectedAgentCount})
+            {T("components.TaskTreeControls.wakeAffectedAgentsAffectedagentcount", { affectedAgentCount })}
           </label>
         ) : null}
         {!loading ? warnings.map((warning) => (
@@ -171,7 +172,7 @@ export function TaskTreeControlDialog({
             disabled={pending}
             onClick={() => onOpenChange(false)}
           >
-            {cancel ? "Keep tasks" : "Close"}
+            {cancel ? T("components.TaskTreeControls.keepTasks") : T("components.TaskTreeControls.close")}
           </Button>
           <Button
             variant={cancel ? "destructive" : "default"}
@@ -179,11 +180,11 @@ export function TaskTreeControlDialog({
             onClick={onApply}
           >
             {pending
-              ? "Applying…"
+              ? T("components.TaskTreeControls.applying")
               : cancel
-                ? `Cancel ${tasks}`
+                ? T("components.TaskTreeControls.cancelTasks", { tasks })
                 : mode === "restore"
-                  ? `Restore ${tasks}`
+                  ? T("components.TaskTreeControls.restoreTasks", { tasks })
                   : title}
           </Button>
         </DialogFooter>
@@ -215,7 +216,7 @@ export function TaskPauseNotice({
       )}
     >
       <span>
-        {scope === "subtree" ? "Subtree is paused." : "Task is paused."}
+        {scope === "subtree" ? T("components.TaskTreeControls.subtreeIsPaused") : T("components.TaskTreeControls.taskIsPaused")}
       </span>
       {resumeLink ??
         (onResume ? (
@@ -225,7 +226,7 @@ export function TaskPauseNotice({
             disabled={pending}
             onClick={onResume}
           >
-            {scope === "subtree" ? "Resume subtree" : "Resume work"}
+            {scope === "subtree" ? T("components.TaskTreeControls.resumeSubtree") : T("components.TaskTreeControls.resumeWork")}
           </Button>
         ) : null)}
     </div>

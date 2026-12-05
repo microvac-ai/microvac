@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ResponsibilityArea } from "@paperclipai/shared";
 import { ChevronDown } from "lucide-react";
@@ -46,11 +47,11 @@ export function AreaRadioItems({
       {choices.map((area) => (
         <DropdownMenuRadioItem key={area.id} value={area.id} disabled={area.status === "archived"}>
           {area.title}
-          {area.status === "archived" ? " (archived)" : ""}
+          {area.status === "archived" ? T("components.responsibilities.MoveToArea.archived") : ""}
         </DropdownMenuRadioItem>
       ))}
       {choices.length > 0 ? <DropdownMenuSeparator /> : null}
-      <DropdownMenuRadioItem value="">No area</DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="">{T("components.responsibilities.MoveToArea.noArea")}</DropdownMenuRadioItem>
     </DropdownMenuRadioGroup>
   );
 }
@@ -74,15 +75,15 @@ export function AreaControl({
             size="sm"
             variant="ghost"
             disabled={move.isPending}
-            aria-label={area ? `Area: ${area.title}. Move to another area` : "No area. Choose one"}
+            aria-label={area ? T("components.responsibilities.MoveToArea.areaTitleMoveTo", { title: area.title }) : T("components.responsibilities.MoveToArea.noAreaChooseOne")}
           >
-            {area ? area.title : <span className="text-muted-foreground">No area</span>}
-            {area?.status === "archived" ? <span className="text-muted-foreground">(archived)</span> : null}
+            {area ? area.title : <span className="text-muted-foreground">{T("components.responsibilities.MoveToArea.noArea")}</span>}
+            {area?.status === "archived" ? <span className="text-muted-foreground">{T("components.responsibilities.MoveToArea.archived2")}</span> : null}
             <ChevronDown aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="max-h-(--sz-50vh) overflow-y-auto">
-          <DropdownMenuLabel>Move to area</DropdownMenuLabel>
+          <DropdownMenuLabel>{T("components.responsibilities.MoveToArea.moveToArea")}</DropdownMenuLabel>
           <AreaRadioItems
             areas={area && !areas.some((candidate) => candidate.id === area.id) ? [area, ...areas] : areas}
             value={area?.id ?? null}
@@ -94,7 +95,7 @@ export function AreaControl({
       </DropdownMenu>
       {move.error ? (
         <span role="alert" className="text-xs text-destructive">
-          Couldn’t move it. {describeError(move.error).body}
+          {T("components.responsibilities.MoveToArea.couldnTMoveIt")} {describeError(move.error).body}
         </span>
       ) : null}
     </span>

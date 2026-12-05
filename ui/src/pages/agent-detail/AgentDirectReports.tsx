@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Agent } from "@paperclipai/shared";
 import { AgentIdentityChipContent, agentIdentityChipClass } from "@/components/agents/AgentIdentityChip";
@@ -77,7 +78,7 @@ export function AgentDirectReports({ reports }: { reports: Agent[] }) {
         ) : null}
         {expanded && shown < reports.length ? (
           <button type="button" className={toggleClass} onClick={() => setExpanded(false)}>
-            Show less
+            {T("pages.agentDetail.AgentDirectReports.showLess")}
           </button>
         ) : null}
       </div>

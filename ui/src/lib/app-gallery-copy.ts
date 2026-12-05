@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 /**
  * Prosumer copy for the Apps surface (PAP-10856).
  *
@@ -51,114 +52,114 @@ export interface AppCopy {
  */
 const APP_COPY: Record<string, AppCopy> = {
   zapier: {
-    tagline: "Reach 9,000+ apps your team already uses.",
-    short: "Reach 9,000+ apps from your agents.",
+    get tagline() { return T("lib.appGalleryCopy.reach9000Apps"); },
+    get short() { return T("lib.appGalleryCopy.reach9000Apps2"); },
   },
   github: {
-    tagline: "Read code and pull requests, comment on issues.",
-    short: "Read code and pull requests, comment on issues.",
+    get tagline() { return T("lib.appGalleryCopy.readCodeAndPull"); },
+    get short() { return T("lib.appGalleryCopy.readCodeAndPull"); },
   },
   slack: {
-    tagline: "Send and read messages in your team's channels.",
-    short: "Send and read messages in your channels.",
+    get tagline() { return T("lib.appGalleryCopy.sendAndReadMessages"); },
+    get short() { return T("lib.appGalleryCopy.sendAndReadMessages2"); },
   },
   notion: {
-    tagline: "Read and update pages in your workspace.",
-    short: "Read and update pages in your workspace.",
+    get tagline() { return T("lib.appGalleryCopy.readAndUpdatePages"); },
+    get short() { return T("lib.appGalleryCopy.readAndUpdatePages"); },
   },
   railway: {
-    tagline: "Inspect services, read logs, and manage deployments.",
-    short: "Connect Railway for deployments, logs, and container access.",
+    get tagline() { return T("lib.appGalleryCopy.inspectServicesReadLogs"); },
+    get short() { return T("lib.appGalleryCopy.connectRailwayForDeployments"); },
   },
   posthog: {
-    tagline: "Explore product usage, errors, flags, and experiments.",
-    short: "Sign in with PostHog. Project pinning and access controls are optional.",
+    get tagline() { return T("lib.appGalleryCopy.exploreProductUsageErrors"); },
+    get short() { return T("lib.appGalleryCopy.signInWithPosthog"); },
   },
   ditto: {
-    tagline: "Reuse approved product copy and follow your style guide.",
-    short: "Sign in with Ditto. API keys are optional.",
+    get tagline() { return T("lib.appGalleryCopy.reuseApprovedProductCopy"); },
+    get short() { return T("lib.appGalleryCopy.signInWithDitto"); },
   },
   circleback: {
-    tagline: "Search meeting notes, transcripts, and action items.",
-    short: "Sign in with Circleback. Meetings appear as cards in chat.",
+    get tagline() { return T("lib.appGalleryCopy.searchMeetingNotesTranscripts"); },
+    get short() { return T("lib.appGalleryCopy.signInWithCircleback"); },
   },
   gauge: {
-    tagline: "Track your brand in AI answers and run content workflows.",
-    short: "Sign in with Gauge and pick an organization. API keys are optional.",
+    get tagline() { return T("lib.appGalleryCopy.trackYourBrandIn"); },
+    get short() { return T("lib.appGalleryCopy.signInWithGauge"); },
   },
   neon: {
-    tagline: "Manage Postgres projects, branches, and queries.",
-    short: "Sign in with Neon. Project pinning and read-only mode are optional.",
+    get tagline() { return T("lib.appGalleryCopy.managePostgresProjectsBranches"); },
+    get short() { return T("lib.appGalleryCopy.signInWithNeon"); },
   },
   superagent: {
-    tagline: "Review security findings and run red-team checks.",
-    short: "Connect with a Superagent API key. Billable and destructive tools stay under action policies.",
+    get tagline() { return T("lib.appGalleryCopy.reviewSecurityFindingsAnd"); },
+    get short() { return T("lib.appGalleryCopy.connectWithASuperagent"); },
   },
   linear: {
-    tagline: "Create, update and read tickets.",
-    short: "Create, update and read tickets.",
+    get tagline() { return T("lib.appGalleryCopy.createUpdateAndRead"); },
+    get short() { return T("lib.appGalleryCopy.createUpdateAndRead"); },
   },
   "google-sheets": {
-    tagline: "Read and update selected spreadsheets.",
-    short: "Read spreadsheets or update the files you choose.",
+    get tagline() { return T("lib.appGalleryCopy.readAndUpdateSelected"); },
+    get short() { return T("lib.appGalleryCopy.readSpreadsheetsOrUpdate"); },
   },
   gmail: {
-    tagline: "Read mail and create drafts for your review.",
-    short: "Read mail and create drafts for your review.",
+    get tagline() { return T("lib.appGalleryCopy.readMailAndCreate"); },
+    get short() { return T("lib.appGalleryCopy.readMailAndCreate"); },
   },
   "google-drive": {
-    tagline: "Find, read, and create files in Drive.",
-    short: "Find, read, and create files in Drive.",
+    get tagline() { return T("lib.appGalleryCopy.findReadAndCreate"); },
+    get short() { return T("lib.appGalleryCopy.findReadAndCreate"); },
   },
   "google-docs": {
-    tagline: "Read and update documents.",
-    short: "Read and update documents.",
+    get tagline() { return T("lib.appGalleryCopy.readAndUpdateDocuments"); },
+    get short() { return T("lib.appGalleryCopy.readAndUpdateDocuments"); },
   },
   "google-slides": {
-    tagline: "Read and update presentations.",
-    short: "Read and update presentations.",
+    get tagline() { return T("lib.appGalleryCopy.readAndUpdatePresentations"); },
+    get short() { return T("lib.appGalleryCopy.readAndUpdatePresentations"); },
   },
   "google-calendar": {
-    tagline: "Review calendars and manage events.",
-    short: "Review calendars and manage events.",
+    get tagline() { return T("lib.appGalleryCopy.reviewCalendarsAndManage"); },
+    get short() { return T("lib.appGalleryCopy.reviewCalendarsAndManage"); },
   },
   "google-chat": {
-    tagline: "Read conversations and send messages.",
-    short: "Read conversations and send messages.",
+    get tagline() { return T("lib.appGalleryCopy.readConversationsAndSend"); },
+    get short() { return T("lib.appGalleryCopy.readConversationsAndSend"); },
   },
   "google-people": {
-    tagline: "Look up contacts and people in your directory.",
-    short: "Look up contacts and people in your directory.",
+    get tagline() { return T("lib.appGalleryCopy.lookUpContactsAnd"); },
+    get short() { return T("lib.appGalleryCopy.lookUpContactsAnd"); },
   },
   "google-workspace-search": {
-    tagline: "Search across your Google workspace.",
-    short: "Search across your Google workspace.",
+    get tagline() { return T("lib.appGalleryCopy.searchAcrossYourGoogle"); },
+    get short() { return T("lib.appGalleryCopy.searchAcrossYourGoogle"); },
   },
   hubspot: {
-    tagline: "Look up contacts and update deal stages.",
-    short: "Look up contacts and update deal stages.",
+    get tagline() { return T("lib.appGalleryCopy.lookUpContactsAnd2"); },
+    get short() { return T("lib.appGalleryCopy.lookUpContactsAnd2"); },
   },
   intercom: {
-    tagline: "Read and reply to customer conversations.",
-    short: "Read and reply to customer conversations.",
+    get tagline() { return T("lib.appGalleryCopy.readAndReplyTo"); },
+    get short() { return T("lib.appGalleryCopy.readAndReplyTo"); },
   },
   figma: {
-    tagline: "Read files and post comments on frames.",
-    short: "Read files and post comments on frames.",
+    get tagline() { return T("lib.appGalleryCopy.readFilesAndPost"); },
+    get short() { return T("lib.appGalleryCopy.readFilesAndPost"); },
   },
   stripe: {
-    tagline: "Read customers, invoices, and payouts.",
-    short: "Read customers, invoices, and payouts.",
+    get tagline() { return T("lib.appGalleryCopy.readCustomersInvoicesAnd"); },
+    get short() { return T("lib.appGalleryCopy.readCustomersInvoicesAnd"); },
   },
   context7: {
-    tagline: "Look up up-to-date docs for your libraries.",
-    short: "Look up up-to-date docs for your libraries.",
+    get tagline() { return T("lib.appGalleryCopy.lookUpUpTo"); },
+    get short() { return T("lib.appGalleryCopy.lookUpUpTo"); },
   },
 };
 
 const GENERIC: AppCopy = {
-  tagline: "Give your agents access to this app.",
-  short: "Give your agents access to this app.",
+  get tagline() { return T("lib.appGalleryCopy.giveYourAgentsAccess"); },
+  get short() { return T("lib.appGalleryCopy.giveYourAgentsAccess"); },
 };
 
 /** Curated, gate-safe copy for a gallery app. */
@@ -184,7 +185,7 @@ export function credentialFieldLabel(
   fieldCount: number,
 ): string {
   if (/^Paste your\b/.test(rawLabel)) return sanitizeProsumerCopy(rawLabel);
-  if (fieldCount <= 1) return `Your ${appName} key`;
+  if (fieldCount <= 1) return T("lib.appGalleryCopy.yourAppnameKey", { appName });
   const cleaned = sanitizeProsumerCopy(rawLabel);
-  return cleaned || `Your ${appName} key`;
+  return cleaned || T("lib.appGalleryCopy.yourAppnameKey", { appName });
 }

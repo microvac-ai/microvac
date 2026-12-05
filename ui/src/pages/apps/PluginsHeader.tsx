@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Link } from "@/lib/router";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ function ReviewButton() {
   const { count, apps } = useReviewQueue();
   return (
     <Button asChild variant="ghost" className="h-9 shrink-0 gap-3 px-2 pr-3 text-muted-foreground">
-      <Link to="/apps/review" aria-label={count > 0 ? `${count} to review, open Reviews` : "Open Reviews"}>
+      <Link to="/apps/review" aria-label={count > 0 ? T("pages.apps.PluginsHeader.countToReviewOpen", { count }) : T("pages.apps.PluginsHeader.openReviews")}>
         {count > 0 ? (
           <>
             {apps.length > 0 ? (
@@ -32,11 +33,11 @@ function ReviewButton() {
               </span>
             ) : null}
             <span className="inline-flex h-6 items-center rounded-md bg-(--status-task-todo)/15 px-2 text-xs font-normal text-(--status-task-icon-todo) tabular-nums">
-              {count} to review
+              {T("pages.apps.PluginsHeader.countToReview", { count })}
             </span>
           </>
         ) : (
-          <span className="pl-1">Reviews</span>
+          <span className="pl-1">{T("pages.apps.PluginsHeader.reviews")}</span>
         )}
         <ChevronRight className="size-4" aria-hidden />
       </Link>
@@ -51,7 +52,7 @@ export function PluginsHeader({ options, onNavigate }: { options: PluginsAddOpti
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-2xl leading-8 font-semibold tracking-tight text-foreground">Plugins</p>
         <p className="text-sm leading-5 text-muted-foreground">
-          Connect the apps your agents work in. Some come with skills you can add along the way.
+          {T("pages.apps.PluginsHeader.connectTheAppsYour")}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
@@ -60,7 +61,7 @@ export function PluginsHeader({ options, onNavigate }: { options: PluginsAddOpti
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type="button" className="h-9 shrink-0 px-4">
-                Add
+                {T("pages.apps.PluginsHeader.add")}
                 <ChevronDown className="size-4" aria-hidden />
               </Button>
             </DropdownMenuTrigger>

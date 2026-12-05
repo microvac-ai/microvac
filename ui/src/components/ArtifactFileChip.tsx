@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { MouseEvent, ReactNode } from "react";
 import { FileCode2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -36,8 +37,8 @@ export function ArtifactFileChip({
     ? ` line ${workspaceFileRef.line}${workspaceFileRef.column ? ` column ${workspaceFileRef.column}` : ""}`
     : "";
   const ariaLabel = canOpen
-    ? `Open ${workspaceFileRef.displayPath}${lineSuffix} in the file viewer`
-    : `Workspace file ${workspaceFileRef.displayPath}${lineSuffix}`;
+    ? T("components.ArtifactFileChip.openDisplaypathLinesuffixIn", { displayPath: workspaceFileRef.displayPath, lineSuffix })
+    : T("components.ArtifactFileChip.workspaceFileDisplaypathLinesuffix", { displayPath: workspaceFileRef.displayPath, lineSuffix });
   const tooltip = title ?? (canOpen
     ? `Open ${workspaceFileRef.displayPath}${lineSuffix} in the file viewer`
     : `Workspace file ${workspaceFileRef.displayPath}${lineSuffix}`);

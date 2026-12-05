@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 /**
  * Plain-language presentation of *who may resolve* an issue-thread interaction.
  *
@@ -35,9 +36,9 @@ export const DEFAULT_RESOLVER_POLICY: IssueThreadInteractionCanonicalResolverPol
 
 /** Short label for a resolver audience — badges, select options, table cells. */
 const RESOLVER_POLICY_LABELS: Record<IssueThreadInteractionCanonicalResolverPolicy, string> = {
-  anyone: "Anyone",
-  not_creator: "Anyone except creator",
-  human_only: "Human only",
+  get anyone() { return T("lib.interactionAudience.anyone"); },
+  get not_creator() { return T("lib.interactionAudience.anyoneExceptCreator"); },
+  get human_only() { return T("lib.interactionAudience.humanOnly"); },
 };
 
 /**
@@ -47,11 +48,9 @@ const RESOLVER_POLICY_LABELS: Record<IssueThreadInteractionCanonicalResolverPoli
  * {@link describeInteractionAudience}.
  */
 const RESOLVER_POLICY_EFFECTS: Record<IssueThreadInteractionCanonicalResolverPolicy, string> = {
-  anyone:
-    "Anyone in the organization can respond — the board or any agent, including the one that asked.",
-  not_creator:
-    "Anyone in the organization except the agent that created the card, and its run. Use this when the answer has to come from someone else.",
-  human_only: "Only a person on the board can respond. Agents are turned away.",
+  get anyone() { return T("lib.interactionAudience.anyoneInTheOrganization"); },
+  get not_creator() { return T("lib.interactionAudience.anyoneInTheOrganization2"); },
+  get human_only() { return T("lib.interactionAudience.onlyAPersonOn"); },
 };
 
 /** Accepts canonical values and the deprecated `board_*` compatibility aliases. */
@@ -187,28 +186,28 @@ export function describeResolverAudience({
   const creator = midSentence(creatorLabel?.trim() || "the agent that created it");
 
   const summary = isUserAddressee
-    ? `Only ${addressee} can respond.`
+    ? T("lib.interactionAudience.onlyAddresseeCanRespond", { addressee })
     : policy === "human_only"
-    ? `${hasAddressee ? `Assigned to ${addressee}. ` : ""}Only a person on the board can respond — agents cannot resolve this card.`
+    ? T("lib.interactionAudience.valueOnlyAPerson", { value: hasAddressee ? `Assigned to ${addressee}. ` : "" })
     : hasAddressee
-      ? `Only ${addressee} or a person on the board can respond.`
+      ? T("lib.interactionAudience.onlyAddresseeOrA", { addressee })
       : policy === "not_creator"
-        ? `Anyone in the organization except ${creator} can respond.`
-        : "Anyone in the organization can respond — the board or any agent, including the one that asked.";
+        ? T("lib.interactionAudience.anyoneInTheOrganization3", { creator })
+        : T("lib.interactionAudience.anyoneInTheOrganization");
 
   // Same fact, fewer words: a collapsed row has to answer "is this mine to
   // decide?" in one glance, next to the buttons that act on the answer.
   const shortSummary = isUserAddressee
-    ? `Only ${addressee} can respond`
+    ? T("lib.interactionAudience.onlyAddresseeCanRespond2", { addressee })
     : policy === "human_only"
     ? hasAddressee
-      ? `Assigned to ${addressee} · board only`
-      : "Only the board can respond"
+      ? T("lib.interactionAudience.assignedToAddresseeBoard", { addressee })
+      : T("lib.interactionAudience.onlyTheBoardCan")
     : hasAddressee
-      ? `Only ${addressee} or the board can respond`
+      ? T("lib.interactionAudience.onlyAddresseeOrThe", { addressee })
       : policy === "not_creator"
-        ? `Anyone except ${creator} can respond`
-        : "Anyone can respond";
+        ? T("lib.interactionAudience.anyoneExceptCreatorCan", { creator })
+        : T("lib.interactionAudience.anyoneCanRespond");
 
   const source = facts.effectiveResolverPolicySource;
   const provenance = facts.resolverPolicyProvenance;
@@ -218,11 +217,11 @@ export function describeResolverAudience({
   // open resolution existed. An explicitly requested restriction is already
   // fully described by `summary`.
   const narrowedNote = source === "governed_action"
-    ? "This card runs a governed action, so it stays human-only whatever audience was requested."
+    ? T("lib.interactionAudience.thisCardRunsA")
     : source === "company_cap"
-      ? `Organization interaction governance narrowed this from ${RESOLVER_POLICY_LABELS[requestedPolicy]} to ${RESOLVER_POLICY_LABELS[policy]}.`
+      ? T("lib.interactionAudience.organizationInteractionGovernanceNarrowed", { requestedPolicy: RESOLVER_POLICY_LABELS[requestedPolicy], policy: RESOLVER_POLICY_LABELS[policy] })
       : provenance === "legacy_inherited_restriction"
-        ? "Created before Anyone became the default, so it stays restricted. A new card would be open."
+        ? T("lib.interactionAudience.createdBeforeAnyoneBecame")
         : null;
 
   const narrowedBy: InteractionAudienceNarrowing | null = source === "governed_action"
@@ -244,7 +243,7 @@ export function describeResolverAudience({
     // while the sentence next to it names one actor. `human_only` wins for an
     // agent addressee, while a user addressee is the narrower human audience.
     label: (policy !== "human_only" || isUserAddressee) && hasAddressee
-      ? "Addressed"
+      ? T("lib.interactionAudience.addressed")
       : RESOLVER_POLICY_LABELS[policy],
     summary,
     shortSummary,

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -12,20 +13,20 @@ export function timeAgo(date: Date | string): string {
   if (seconds < MINUTE) return "just now";
   if (seconds < HOUR) {
     const m = Math.floor(seconds / MINUTE);
-    return `${m}m ago`;
+    return T("lib.timeAgo.mMAgo", { m });
   }
   if (seconds < DAY) {
     const h = Math.floor(seconds / HOUR);
-    return `${h}h ago`;
+    return T("lib.timeAgo.hHAgo", { h });
   }
   if (seconds < WEEK) {
     const d = Math.floor(seconds / DAY);
-    return `${d}d ago`;
+    return T("lib.timeAgo.dDAgo", { d });
   }
   if (seconds < MONTH) {
     const w = Math.floor(seconds / WEEK);
-    return `${w}w ago`;
+    return T("lib.timeAgo.wWAgo", { w });
   }
   const mo = Math.floor(seconds / MONTH);
-  return `${mo}mo ago`;
+  return T("lib.timeAgo.moMoAgo", { mo });
 }

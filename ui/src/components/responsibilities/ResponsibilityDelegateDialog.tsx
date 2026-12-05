@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Agent, ResponsibilityDelegationMode, ResponsibilityDelegationResult } from "@paperclipai/shared";
@@ -98,8 +99,8 @@ export function ResponsibilityDelegateDialog({
     const primaryAgent = ordered[0]?.id === primaryAgentId ? ordered[0] : null;
     const others = primaryAgent ? ordered.slice(1) : ordered;
     return [
-      ...(primaryAgent ? [{ id: "primary", label: "Your primary agent", options: [toOption(primaryAgent)] }] : []),
-      ...(others.length > 0 ? [{ id: "others", label: primaryAgent ? "Other agents" : undefined, options: others.map(toOption) }] : []),
+      ...(primaryAgent ? [{ id: "primary", label: T("components.responsibilities.ResponsibilityDelegateDialog.yourPrimaryAgent"), options: [toOption(primaryAgent)] }] : []),
+      ...(others.length > 0 ? [{ id: "others", label: primaryAgent ? T("components.responsibilities.ResponsibilityDelegateDialog.otherAgents") : undefined, options: others.map(toOption) }] : []),
     ];
   }, [ordered, primaryAgentId]);
 
@@ -167,10 +168,10 @@ export function ResponsibilityDelegateDialog({
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <CircleCheck className="size-5 text-(--status-task-icon-done)" aria-hidden="true" />
-                Task created
+                {T("components.responsibilities.ResponsibilityDelegateDialog.taskCreated")}
               </DialogTitle>
               <DialogDescription>
-                {assignee ? `${assignee.name} has it.` : "The agent has it."} It is filed under {responsibility.title}.
+                {assignee ? T("components.responsibilities.ResponsibilityDelegateDialog.nameHasIt", { name: assignee.name }) : T("components.responsibilities.ResponsibilityDelegateDialog.theAgentHasIt")} {T("components.responsibilities.ResponsibilityDelegateDialog.itIsFiledUnder", { title: responsibility.title })}
               </DialogDescription>
             </DialogHeader>
             <Link
@@ -185,36 +186,36 @@ export function ResponsibilityDelegateDialog({
             </Link>
             <DialogFooter className="sm:justify-between">
               <Button variant="ghost" onClick={() => setCreated(null)}>
-                Give another task
+                {T("components.responsibilities.ResponsibilityDelegateDialog.giveAnotherTask")}
               </Button>
-              <Button onClick={() => onOpenChange(false)}>Done</Button>
+              <Button onClick={() => onOpenChange(false)}>{T("components.responsibilities.ResponsibilityDelegateDialog.done")}</Button>
             </DialogFooter>
           </div>
         ) : (
           <form className="flex flex-col gap-5" onSubmit={submit}>
             <DialogHeader>
-              <DialogTitle>New task for an agent</DialogTitle>
-              <DialogDescription>Creates a task under {responsibility.title} and gives it to the agent.</DialogDescription>
+              <DialogTitle>{T("components.responsibilities.ResponsibilityDelegateDialog.newTaskForAn")}</DialogTitle>
+              <DialogDescription>{T("components.responsibilities.ResponsibilityDelegateDialog.createsATaskUnder", { title: responsibility.title })}</DialogDescription>
             </DialogHeader>
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-foreground">Who</span>
+              <span className="text-sm font-medium text-foreground">{T("components.responsibilities.ResponsibilityDelegateDialog.who")}</span>
               <SearchableSelect<string, AgentOption>
                 value={effectiveAgentId}
                 groups={groups}
                 onValueChange={(value) => setAgentId(value)}
-                placeholder={agentsQuery.isPending ? "Loading agents…" : "Choose an agent"}
-                searchPlaceholder="Search agents…"
-                emptyMessage="No agents can take this. Add an agent first."
+                placeholder={agentsQuery.isPending ? T("components.responsibilities.ResponsibilityDelegateDialog.loadingAgents") : T("components.responsibilities.ResponsibilityDelegateDialog.chooseAnAgent")}
+                searchPlaceholder={T("components.responsibilities.ResponsibilityDelegateDialog.searchAgents")}
+                emptyMessage={T("components.responsibilities.ResponsibilityDelegateDialog.noAgentsCanTake")}
                 loading={agentsQuery.isPending}
-                triggerAriaLabel="Agent"
+                triggerAriaLabel={T("components.responsibilities.ResponsibilityDelegateDialog.agent")}
                 disablePortal
               />
               {agentsView.kind === "error" ? (
                 <QueryErrorState
                   error={agentsView.error}
                   size="inline"
-                  action="load agents"
+                  action={T("components.responsibilities.ResponsibilityDelegateDialog.loadAgents")}
                   onRetry={agentsView.retry}
                   retrying={agentsView.isFetching}
                 />
@@ -222,9 +223,9 @@ export function ResponsibilityDelegateDialog({
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-foreground">How</span>
+              <span className="text-sm font-medium text-foreground">{T("components.responsibilities.ResponsibilityDelegateDialog.how")}</span>
               <RadioCardGroup
-                ariaLabel="How the agent works"
+                ariaLabel={T("components.responsibilities.ResponsibilityDelegateDialog.howTheAgentWorks")}
                 value={mode}
                 onValueChange={(value) => setMode(value as ResponsibilityDelegationMode)}
                 options={RESPONSIBILITY_DELEGATION_MODE_OPTIONS.map((option) => ({
@@ -237,40 +238,40 @@ export function ResponsibilityDelegateDialog({
             </div>
 
             <label className="flex flex-col gap-2 text-sm">
-              <span className="font-medium text-foreground">What to do</span>
+              <span className="font-medium text-foreground">{T("components.responsibilities.ResponsibilityDelegateDialog.whatToDo")}</span>
               <Input
                 ref={titleInput}
                 value={title}
                 maxLength={200}
-                placeholder="e.g. Draft the investor update"
+                placeholder={T("components.responsibilities.ResponsibilityDelegateDialog.eGDraftThe")}
                 onChange={(event) => setTitle(event.target.value)}
                 required
               />
             </label>
             <label className="flex flex-col gap-2 text-sm">
               <span className="font-medium text-foreground">
-                Anything else <span className="font-normal text-muted-foreground">(optional)</span>
+                {T("components.responsibilities.ResponsibilityDelegateDialog.anythingElse")} <span className="font-normal text-muted-foreground">{T("components.responsibilities.ResponsibilityDelegateDialog.optional")}</span>
               </span>
               <Textarea
                 rows={3}
                 value={instructions}
-                placeholder="Context, constraints, or what done looks like"
+                placeholder={T("components.responsibilities.ResponsibilityDelegateDialog.contextConstraintsOrWhat")}
                 onChange={(event) => setInstructions(event.target.value)}
               />
             </label>
 
             {delegate.error ? (
               <p role="alert" className="text-sm text-destructive">
-                Couldn’t create the task. {describeError(delegate.error).body}
+                {T("components.responsibilities.ResponsibilityDelegateDialog.couldnTCreateThe")} {describeError(delegate.error).body}
               </p>
             ) : null}
 
             <DialogFooter className="sm:justify-between">
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                Cancel
+                {T("components.responsibilities.ResponsibilityDelegateDialog.cancel")}
               </Button>
               <Button type="submit" disabled={!title.trim() || !effectiveAgentId || delegate.isPending}>
-                {delegate.isPending ? "Creating task…" : "Create task"}
+                {delegate.isPending ? T("components.responsibilities.ResponsibilityDelegateDialog.creatingTask") : T("components.responsibilities.ResponsibilityDelegateDialog.createTask")}
               </Button>
             </DialogFooter>
           </form>

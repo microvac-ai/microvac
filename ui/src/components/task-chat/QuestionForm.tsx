@@ -28,6 +28,7 @@ import {
 } from "./TaskChatComposerTakeoverContext";
 import { TaskChatRichInput } from "./TaskChatRichInput";
 import { matchSafeQuestionValidationPattern } from "./question-validation-pattern";
+import { t as T } from "@/i18n";
 
 type Question = PaperclipQuestionSet["questions"][number];
 type Answer = PaperclipQuestionResponse["answers"][string];
@@ -78,27 +79,27 @@ function answerError(
   answer: Answer | undefined,
 ): string | null {
   if (question.required && !answerHasValue(answer))
-    return "This question is required.";
+    return T("components.taskChat.QuestionForm.thisQuestionIsRequired");
   if (
     question.answerMode !== "text" &&
     answer?.customText !== undefined &&
     !answer.customText.trim()
   ) {
-    return "Enter a custom answer.";
+    return T("components.taskChat.QuestionForm.enterACustomAnswer");
   }
   const value =
     question.answerMode === "text" ? answer?.text : answer?.customText;
   if (value == null || value.length === 0) return null;
   const validation = question.textValidation;
   if (validation?.minLength != null && value.length < validation.minLength)
-    return `Enter at least ${validation.minLength} characters.`;
+    return T("components.taskChat.QuestionForm.enterAtLeastMinlength", { minLength: validation.minLength });
   if (validation?.maxLength != null && value.length > validation.maxLength)
-    return `Enter no more than ${validation.maxLength} characters.`;
+    return T("components.taskChat.QuestionForm.enterNoMoreThan", { maxLength: validation.maxLength });
   if (validation?.pattern) {
     const result = matchSafeQuestionValidationPattern(validation.pattern, value);
     if (result === "unsupported")
-      return "This question has an unsupported validation pattern.";
-    if (result === "no_match") return "Use the requested format.";
+      return T("components.taskChat.QuestionForm.thisQuestionHasAn");
+    if (result === "no_match") return T("components.taskChat.QuestionForm.useTheRequestedFormat");
   }
   if (
     validation?.inputType === "number" ||
@@ -109,12 +110,12 @@ function answerError(
       !Number.isFinite(numeric) ||
       (validation.inputType === "integer" && !Number.isInteger(numeric))
     ) {
-      return `Enter a valid ${validation.inputType}.`;
+      return T("components.taskChat.QuestionForm.enterAValidInputtype", { inputType: validation.inputType });
     }
     if (validation.minimum != null && numeric < validation.minimum)
-      return `Enter a value of at least ${validation.minimum}.`;
+      return T("components.taskChat.QuestionForm.enterAValueOf", { minimum: validation.minimum });
     if (validation.maximum != null && numeric > validation.maximum)
-      return `Enter a value no greater than ${validation.maximum}.`;
+      return T("components.taskChat.QuestionForm.enterAValueNo", { maximum: validation.maximum });
   }
   return null;
 }
@@ -180,7 +181,7 @@ function SelectOption({
           <span>{label}</span>
           {recommended ? (
             <span className="rounded-sm bg-background/70 px-1.5 py-0.5 text-(length:--text-micro) font-medium text-muted-foreground">
-              Recommended
+              {T("components.taskChat.QuestionForm.recommended")}
             </span>
           ) : null}
         </span>
@@ -233,7 +234,7 @@ export function QuestionResponseSummary({
             </dt>
             <dd className="mt-0.5 text-foreground">
               {!hasAnswer ? (
-                "No answer"
+                T("components.taskChat.QuestionForm.noAnswer")
               ) : (
                 <>
                   {selectedLabels.length > 0 ? <p>{selectedLabels.join(", ")}</p> : null}
@@ -351,7 +352,7 @@ function QuestionFormForRequest({
   if (!question)
     return (
       <p className="text-sm text-muted-foreground">
-        No answerable questions were provided.
+        {T("components.taskChat.QuestionForm.noAnswerableQuestionsWere")}
       </p>
     );
   const answer = answers[question.id] ?? {};
@@ -428,7 +429,7 @@ function QuestionFormForRequest({
       // question and say so rather than dropping the send.
       setPage(invalidIndex);
       setError({
-        message: `Question ${invalidIndex + 1} needs an answer before you can send.`,
+        message: T("components.taskChat.QuestionForm.questionValueNeedsAn", { value: invalidIndex + 1 }),
         fromMissingAnswer: true,
       });
       return;
@@ -447,7 +448,7 @@ function QuestionFormForRequest({
         message:
           cause instanceof Error
             ? cause.message
-            : "The answers could not be submitted.",
+            : T("components.taskChat.QuestionForm.theAnswersCouldNot"),
       });
     } finally {
       setWorking(null);
@@ -466,7 +467,7 @@ function QuestionFormForRequest({
         message:
           cause instanceof Error
             ? cause.message
-            : "The questions could not be cancelled.",
+            : T("components.taskChat.QuestionForm.theQuestionsCouldNot"),
       });
     } finally {
       setWorking(null);
@@ -496,13 +497,13 @@ function QuestionFormForRequest({
     questionSet.questions.length > 1 ? (
       <nav
         className="flex shrink-0 items-center gap-1"
-        aria-label="Question pagination"
+        aria-label={T("components.taskChat.QuestionForm.questionPagination")}
       >
         <Button
           type="button"
           size="icon-xs"
           variant="ghost"
-          aria-label="Previous question"
+          aria-label={T("components.taskChat.QuestionForm.previousQuestion")}
           disabled={disabled || working != null || page === 0}
           onClick={() => setPage((current) => current - 1)}
         >
@@ -515,7 +516,7 @@ function QuestionFormForRequest({
           type="button"
           size="icon-xs"
           variant="ghost"
-          aria-label="Next question"
+          aria-label={T("components.taskChat.QuestionForm.nextQuestion")}
           // The arrows browse; they do not validate. A send that finds an
           // earlier answer missing returns to that question (see submit).
           disabled={disabled || working != null || isLastPage}
@@ -547,7 +548,7 @@ function QuestionFormForRequest({
       {questionSet.description ? (
         <div
           role="region"
-          aria-label="Question context"
+          aria-label={T("components.taskChat.QuestionForm.questionContext")}
           tabIndex={0}
           className={cn("max-h-96 overflow-auto text-muted-foreground", decision ? "text-xs" : "mb-3 text-sm")}
         >
@@ -556,7 +557,7 @@ function QuestionFormForRequest({
       ) : null}
       {question.answerMode === "text" && !decision ? (
         <div className="mb-2 flex items-center gap-3 text-xs text-muted-foreground">
-          {question.answerMode === "text" ? <span>Write an answer</span> : null}
+          {question.answerMode === "text" ? <span>{T("components.taskChat.QuestionForm.writeAnAnswer")}</span> : null}
         </div>
       ) : null}
       {pagination ? (
@@ -581,7 +582,7 @@ function QuestionFormForRequest({
             {decision && questionSet.questions.length > 1 ? <span>{page + 1}.</span> : null}
             <MarkdownBody mediaMode="reference" linkIssueReferences={false} className={cn("min-w-0", decision && "text-(length:--text-compact)")}>{question.prompt}</MarkdownBody>
           </div>
-          {decision ? <span aria-hidden className="text-muted-foreground"> · {question.required ? "Required" : "Optional"}</span> : null}
+          {decision ? <span aria-hidden className="text-muted-foreground"> · {question.required ? T("components.taskChat.QuestionForm.required") : T("components.taskChat.QuestionForm.optional")}</span> : null}
         </div>
         {question.helpText ? (
           <p className="mt-1 text-xs leading-4 text-muted-foreground">
@@ -598,7 +599,7 @@ function QuestionFormForRequest({
             value={answer.text ?? ""}
             disabled={disabled || working != null}
             onChange={(value) => updateAnswer({ text: value })}
-            placeholder={decision ? "Add context for the agent…" : "Write your answer"}
+            placeholder={decision ? T("components.taskChat.QuestionForm.addContextForThe") : T("components.taskChat.QuestionForm.writeYourAnswer")}
             imageUploadHandler={imageUploadHandler}
             mentions={mentions}
             autoFocus={!decision}
@@ -606,7 +607,7 @@ function QuestionFormForRequest({
             onSubmit={() => {
               progressOrSubmit();
             }}
-            attachAriaLabel={`Attach image to answer for ${question.prompt}`}
+            attachAriaLabel={T("components.taskChat.QuestionForm.attachImageToAnswer", { prompt: question.prompt })}
           />
         </div>
       ) : (
@@ -629,8 +630,8 @@ function QuestionFormForRequest({
                     [question.id]: event.target.value,
                   }))
                 }
-                placeholder="Filter choices"
-                aria-label={`Filter choices for ${question.prompt}`}
+                placeholder={T("components.taskChat.QuestionForm.filterChoices")}
+                aria-label={T("components.taskChat.QuestionForm.filterChoicesForPrompt", { prompt: question.prompt })}
                 className="pl-8"
               />
             </label>
@@ -652,7 +653,7 @@ function QuestionFormForRequest({
             <div className="space-y-1.5">
               <SelectOption
                 id={`${id}-${question.id}-custom`}
-                label={question.customAnswer?.label ?? "Other"}
+                label={question.customAnswer?.label ?? T("components.taskChat.QuestionForm.other")}
                 selected={isCustomActive}
                 multiple={multiple}
                 disabled={disabled || working != null}
@@ -665,7 +666,7 @@ function QuestionFormForRequest({
                   testId="question-other-answer-composer"
                   value={answer.customText ?? ""}
                   placeholder={
-                    question.customAnswer?.placeholder ?? "Type your answer"
+                    question.customAnswer?.placeholder ?? T("components.taskChat.QuestionForm.typeYourAnswer")
                   }
                   disabled={disabled || working != null}
                   onChange={(value) =>
@@ -678,7 +679,7 @@ function QuestionFormForRequest({
                   onSubmit={() => {
                     progressOrSubmit();
                   }}
-                  attachAriaLabel={`Attach image to other answer for ${question.prompt}`}
+                  attachAriaLabel={T("components.taskChat.QuestionForm.attachImageToOther", { prompt: question.prompt })}
                 />
               ) : null}
             </div>
@@ -740,7 +741,7 @@ function QuestionFormForRequest({
               {working === "cancel" ? (
                 <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
               ) : null}{" "}
-              Cancel
+              {T("components.taskChat.QuestionForm.cancel")}
             </Button>
           ) : null}
           {!question.required ? (
@@ -751,7 +752,7 @@ function QuestionFormForRequest({
               disabled={busy}
               onClick={skipQuestion}
             >
-              Skip
+              {T("components.taskChat.QuestionForm.skip")}
             </Button>
           ) : null}
           <Button
@@ -763,7 +764,7 @@ function QuestionFormForRequest({
             {working === "submit" ? (
               <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
             ) : null}
-            {isLastPage ? (questionSet.submitLabel ?? "Submit answers") : "Next"}
+            {isLastPage ? (questionSet.submitLabel ?? T("components.taskChat.QuestionForm.submitAnswers")) : T("components.taskChat.QuestionForm.next")}
           </Button>
         </div>
       </DecisionCardFooter>

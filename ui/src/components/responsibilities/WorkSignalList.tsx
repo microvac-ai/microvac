@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { CSSProperties, ReactNode } from "react";
 import type { ResponsibilityWorkSignal } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
@@ -5,9 +6,9 @@ import { RESPONSIBILITY_SIGNAL_TONE_VAR, signalHref } from "@/lib/responsibiliti
 import { cn } from "@/lib/utils";
 
 const TONE_LABEL: Record<ResponsibilityWorkSignal["tone"], string> = {
-  attention: "Needs attention",
+  get attention() { return T("components.responsibilities.WorkSignalList.needsAttention"); },
   neutral: "",
-  good: "Going well",
+  get good() { return T("components.responsibilities.WorkSignalList.goingWell"); },
 };
 
 function ToneDot({ tone }: { tone: ResponsibilityWorkSignal["tone"] }) {

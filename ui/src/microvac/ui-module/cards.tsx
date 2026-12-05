@@ -5,6 +5,7 @@ import { api, ApiError } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { MarkdownBody } from "@/components/MarkdownBody";
 import { invalidateInteractionRecordViews } from "@/lib/attention-record-views";
+import { t, useTranslation } from "@/i18n";
 
 /**
  * Card body registry of Microvac UI (ADR 0015, since 1.3.0): a client plugin
@@ -108,7 +109,7 @@ export function toPluginCardView(interaction: PluginCardInteraction): PluginCard
     id: interaction.id,
     issueId: interaction.issueId,
     companyId: interaction.companyId,
-    title: interaction.title ?? "Card",
+    title: interaction.title ?? t("microvac.cards.card"),
     plugin: interaction.payload.plugin,
     type: interaction.payload.type,
     body: interaction.payload.body,
@@ -123,7 +124,7 @@ export function toPluginCardView(interaction: PluginCardInteraction): PluginCard
 
 function errorMessage(error: unknown) {
   if (error instanceof ApiError) return error.message;
-  return error instanceof Error ? error.message : "The answer was not sent.";
+  return error instanceof Error ? error.message : t("microvac.cards.notSent");
 }
 
 /**
@@ -132,6 +133,7 @@ function errorMessage(error: unknown) {
  * the answer's summary once answered, and the error of a refused answer.
  */
 export function PluginCard({ interaction }: { interaction: PluginCardInteraction }) {
+  const { t } = useTranslation();
   const card = toPluginCardView(interaction);
   const Renderer = useRenderer(card.plugin, card.type);
   const queryClient = useQueryClient();
@@ -161,7 +163,7 @@ export function PluginCard({ interaction }: { interaction: PluginCardInteraction
           <Renderer card={card} answerable={pending && !sending} answer={answer} />
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">Plugin {card.plugin} disabled</p>
+        <p className="text-sm text-muted-foreground">{t("microvac.cards.pluginDisabled", { plugin: card.plugin })}</p>
       )}
       {card.result?.summaryMarkdown ? (
         <MarkdownBody className="text-sm text-muted-foreground">{card.result.summaryMarkdown}</MarkdownBody>
@@ -170,7 +172,7 @@ export function PluginCard({ interaction }: { interaction: PluginCardInteraction
       {pending && card.presentation ? (
         <div className="flex justify-end">
           <Button size="sm" variant="outline" disabled={sending} onClick={() => void answer({ actionId: null }).catch(() => {})}>
-            Seen
+            {t("microvac.cards.seen")}
           </Button>
         </div>
       ) : null}

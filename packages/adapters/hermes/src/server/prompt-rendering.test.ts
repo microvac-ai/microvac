@@ -243,7 +243,7 @@ test("keeps current runtime identity in the user turn without repeating static A
   expect(prompt).toContain("- Company ID: company-1");
   expect(prompt).toContain("- Run ID: run-1");
   expect(prompt).toContain("- API base: http://paperclip.local/api");
-  expect(prompt).not.toContain("Safe multiline update pattern:");
+  expect(prompt).not.toContain("Multiline update pattern:");
 });
 
 test("preserves custom prompt templates while exposing runtime and wake variables", () => {

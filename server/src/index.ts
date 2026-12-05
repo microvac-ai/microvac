@@ -217,6 +217,7 @@ import { resolveMicrovacConfigPath } from "./microvac/kernel/config-path.js";
 import type { LegacyServerDeps } from "./microvac/kernel/legacy-paperclip.js";
 import { startMicrovacServer } from "./microvac/kernel/start.js";
 import { startMicrovacCoreUpdates } from "./microvac/updates/start.js";
+import { registerSecretRequestExpiryWork } from "./microvac/secret-requests/expiry.js";
 import { createStorageServiceFromConfig } from "./storage/index.js";
 import { abortInFlightMultipartUploads } from "./storage/s3-multipart.js";
 import { printStartupBanner } from "./startup-banner.js";
@@ -2053,6 +2054,9 @@ async function startServerWithDatabaseTeardown(
           logger.error({ err, startupStep: name }, "startup housekeeping step failed");
         });
       await step("secret_proposal_expiry", () => registerSecretProposalExpiryWork(deliveryWork, secretProposals,
+        () => !isIdleTaskDrainActive() && !heartbeatSchedulerStopped && !isWarmStandby()).ready);
+      // Microvac (ADR 0019): pending secret requests expire after 14 days.
+      await step("microvac_secret_request_expiry", () => registerSecretRequestExpiryWork(deliveryWork, db as any,
         () => !isIdleTaskDrainActive() && !heartbeatSchedulerStopped && !isWarmStandby()).ready);
       await step("custom_image_setup_cleanup", () => registerCustomImageCleanupWork(deliveryWork, environmentCustomImages,
         () => !isIdleTaskDrainActive() && !isWarmStandby() && !heartbeatSchedulerStopped,

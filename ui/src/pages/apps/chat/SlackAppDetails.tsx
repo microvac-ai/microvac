@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ReactNode } from "react";
 import { ChevronRight, CircleHelp } from "lucide-react";
 import { slackAppConfigurationSchema, type SlackAppConfiguration } from "@paperclipai/shared";
@@ -30,7 +31,7 @@ export function SlackAppDetails({ value, readOnly, onChange, onBlur }: {
     ] as const).map(([key, label, maxLength, help]) => <div key={key} className="grid items-center gap-2 sm:grid-cols-2">
       <div className="flex items-center gap-1.5">
         <label htmlFor={`slack-${key}`}>{label}</label>
-        <Tooltip><TooltipTrigger asChild><button type="button" aria-label={`Help with ${label.toLowerCase()}`} className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Tooltip><TooltipTrigger asChild><button type="button" aria-label={T("pages.apps.chat.SlackAppDetails.helpWithValue", { value: label.toLowerCase() })} className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <CircleHelp className="size-3.5" aria-hidden="true" />
         </button></TooltipTrigger><TooltipContent className={cn("max-w-xs", ANALYTICS_MASK_CLASS)}>{help}</TooltipContent></Tooltip>
       </div>

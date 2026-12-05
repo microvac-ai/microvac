@@ -1,6 +1,6 @@
 import { Context, Service } from "@deepseek-ai/cordis";
 import type { ComponentType } from "react";
-import type { PageCountContext, PageSlotName } from "../pages/registry";
+import type { NavigationLabel, PageCountContext, PageSlotName } from "../pages/registry";
 
 /**
  * Mobile bottom bar registry (`docs/microvac/decisions.md`, "Bottom bar").
@@ -13,7 +13,8 @@ import type { PageCountContext, PageSlotName } from "../pages/registry";
 export interface BottomBarEntry {
   /** Id the layout lists, e.g. `blocked`. */
   id: string;
-  label: string;
+  /** A string, or (Microvac UI 1.5) a function called at render so it follows the UI language. */
+  label: NavigationLabel;
   icon: ComponentType<{ className?: string }>;
   /** Company-relative path, e.g. `/blocked`. */
   to: string;
@@ -116,7 +117,7 @@ export class BottomBarRegistry extends Service {
   /** Adds an entry the layout can list. */
   provide(entry: BottomBarEntry): () => void {
     if (!entry || typeof entry.id !== "string" || !entry.id) throw new TypeError("a bottom bar entry needs an id");
-    if (typeof entry.to !== "string" || typeof entry.label !== "string" || !entry.icon) {
+    if (typeof entry.to !== "string" || (typeof entry.label !== "string" && typeof entry.label !== "function") || !entry.icon) {
       throw new TypeError(`bottom bar entry ${entry.id} needs a label, an icon and a path`);
     }
     const dispose = this.ctx.effect(() => contribute(() => entries, (next) => (entries = next), entry), `bottom-bar/${entry.id}`);

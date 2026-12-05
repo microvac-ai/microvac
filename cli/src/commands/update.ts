@@ -13,6 +13,7 @@ import { detectServiceManager } from "../services/service-manager.js";
 import { restartManagedService, waitForHealth } from "./service.js";
 import { packageVersion } from "../version.js";
 import { distribution } from "../distribution.js";
+import { assertPayloadPublished } from "../payload-published.js";
 import { findRollbackBackup, listRestorableVersions, resolvePreUpdateBackupDir, restorePreUpdateBackup, takePreUpdateBackup, type PreUpdateLabel } from "../update-backups.js";
 
 const execFileAsync = promisify(execFile);
@@ -269,6 +270,7 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
     if (comparison < 0 && options.yes !== true) { const confirmed = await (overrides.confirm ?? defaultConfirm)(`Downgrade paperclipai from ${currentVersion} to ${targetVersion}?`); if (!confirmed) throw new Error("Downgrade cancelled. Re-run with --yes to confirm explicitly."); }
     const args = ["install", "-g", `${distribution.packageName}@${targetVersion}`, `--registry=${PUBLIC_NPM_REGISTRY}`, `--${distribution.npmScope}:registry=${PUBLIC_NPM_REGISTRY}`]; console.log(`Running: npm ${args.join(" ")}`);
     if (!options.dryRun) {
+      await assertPayloadPublished(targetVersion, runCommand, { packageName: distribution.packageName, npmScope: distribution.npmScope, registry: PUBLIC_NPM_REGISTRY });
       const npmConfigDir = fs.mkdtempSync(path.join(os.tmpdir(), "paperclip-npm-"));
       const npmUserConfigPath = path.join(npmConfigDir, "npmrc");
       try {
@@ -293,6 +295,7 @@ export async function updateCommand(options: UpdateOptions, overrides: Partial<D
   if (comparison === 0) { emit(options, { mode, currentVersion, targetVersion, changed: false }, `paperclipai ${targetVersion} is already active.`); return; }
   if (comparison < 0 && options.yes !== true) { const confirmed = await (overrides.confirm ?? defaultConfirm)(`Downgrade paperclipai from ${currentVersion} to ${targetVersion}?`); if (!confirmed) throw new Error("Downgrade cancelled. Re-run with --yes to confirm explicitly."); }
   if (options.dryRun) { emit(options, { mode, currentVersion, targetVersion, action: comparison < 0 ? "downgrade" : "update", backup: options.backup !== false, dryRun: true }, `Would ${comparison < 0 ? "downgrade" : "update"} paperclipai ${currentVersion} → ${targetVersion}${options.backup === false ? " without a backup" : " after a database backup"}.`); return; }
+  await assertPayloadPublished(targetVersion, runCommand, { packageName: distribution.packageName, npmScope: distribution.npmScope, registry: PUBLIC_NPM_REGISTRY });
   if (options.backup !== false) await runPreUpdateBackup(options, () => (overrides.backup ?? takePreUpdateBackup)({ fromVersion: manifest.version, toVersion: targetVersion }), overrides.hasInstanceData);
   const installed = await withInstallStoreLock(async () => {
     assertManagedShimWritable(paths);

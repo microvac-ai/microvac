@@ -215,6 +215,7 @@ import {
   type RunOutputSilenceSummary,
   type WatchdogDecisionActor,
 } from "../../modules/active-run-watchdog/index.js";
+import { taskModeReviewsPlan } from "../../microvac/task-modes/hooks.js";
 
 type DbTransaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type DbOrTransaction = Db | DbTransaction;
@@ -5171,7 +5172,7 @@ export function recoveryService(
       // review cards on settle (or whose card opening was interrupted) gets
       // its card here; the card is then its next action.
       if (
-        issue.workMode === "planning" &&
+        taskModeReviewsPlan(issue.workMode, issue) &&
         issue.status === "in_progress" &&
         latestRun?.status === "succeeded" &&
         latestRun.agentId === agentId &&

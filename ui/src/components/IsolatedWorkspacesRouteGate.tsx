@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { Outlet } from "@/lib/router";
 import { CompanyHomeRedirect } from "@/components/CompanyHomeRedirect";
@@ -34,7 +35,7 @@ export function IsolatedWorkspacesRouteGate() {
         <QueryErrorState
           size="page"
           error={view.error}
-          action="load workspaces"
+          action={T("components.IsolatedWorkspacesRouteGate.loadWorkspaces")}
           onRetry={view.retry}
           retrying={view.isFetching}
         />

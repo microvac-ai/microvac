@@ -1,5 +1,6 @@
 import { isAiAuthenticationRepairable } from "./ai-auth-failure.js";
 import type { HeartbeatRunStatus, IssueStatus, RunLivenessState } from "@paperclipai/shared";
+import { taskModePlanExempt } from "../microvac/task-modes/hooks.js";
 
 export type RunLivenessActionability =
   | "runnable"
@@ -309,7 +310,7 @@ export function classifyRunLiveness(input: RunLivenessClassificationInput): RunL
   const concreteEvidence = hasConcreteActionEvidence(evidence);
   // This is a diagnostic only. Requested deliverables (including plans) do not
   // select a work mode; only the persisted field grants the planning exemption.
-  const planExempt = input.issue?.workMode === "planning" || evidence.planDocumentRevisionsCreated > 0;
+  const planExempt = taskModePlanExempt(input.issue?.workMode) || evidence.planDocumentRevisionsCreated > 0;
   const lastUsefulActionAt = concreteEvidence ? evidence.latestEvidenceAt : null;
 
   const output = (state: RunLivenessState, reason: string, nextAction: string | null = null): RunLivenessClassification => ({

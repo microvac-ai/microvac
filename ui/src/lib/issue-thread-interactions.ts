@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 export type {
   AskUserQuestionsAnswer,
   AskUserQuestionsInteraction,
@@ -40,6 +41,7 @@ export type {
   SuggestTasksResultCreatedTask,
 } from "@paperclipai/shared";
 import { pluginCardSummary } from "@/microvac/plugin-cards/PluginCardBody";
+import { secretRequestSummary } from "@/microvac/secret-requests/SecretRequestCard";
 import type {
   AskUserQuestionsAnswer,
   AskUserQuestionsInteraction,
@@ -173,11 +175,11 @@ export function buildItemVerdictsSummary(
   }
   if (interaction.status === "expired") {
     const outcome = interaction.result?.outcome;
-    if (outcome === "superseded_by_comment") return "Verdicts expired after comment";
-    if (outcome === "stale_target") return "Verdicts expired after target changed";
-    return "Verdicts expired";
+    if (outcome === "superseded_by_comment") return T("lib.issueThreadInteractions.verdictsExpiredAfterComment");
+    if (outcome === "stale_target") return T("lib.issueThreadInteractions.verdictsExpiredAfterTarget");
+    return T("lib.issueThreadInteractions.verdictsExpired");
   }
-  return `${progress.decided} of ${progress.total} decided`;
+  return T("lib.issueThreadInteractions.decidedOfTotalDecided", { decided: progress.decided, total: progress.total });
 }
 
 export function getCheckboxConfirmationSelectedLabels(args: {
@@ -225,60 +227,60 @@ export function buildIssueThreadInteractionSummary(
   const administrativeOutcome = interaction.result && "outcome" in interaction.result
     ? interaction.result.outcome
     : null;
-  if (administrativeOutcome === "skipped") return "Skipped interaction";
-  if (administrativeOutcome === "withdrawn") return "Withdrawn interaction";
-  if (administrativeOutcome === "issue_closed") return "Expired when issue closed";
-  if (administrativeOutcome === "addressee_deleted") return "Cancelled when addressee was deleted";
+  if (administrativeOutcome === "skipped") return T("lib.issueThreadInteractions.skippedInteraction");
+  if (administrativeOutcome === "withdrawn") return T("lib.issueThreadInteractions.withdrawnInteraction");
+  if (administrativeOutcome === "issue_closed") return T("lib.issueThreadInteractions.expiredWhenIssueClosed");
+  if (administrativeOutcome === "addressee_deleted") return T("lib.issueThreadInteractions.cancelledWhenAddresseeWas");
   if (interaction.kind === "suggest_tasks") {
     const count = interaction.payload.tasks.length;
     if (interaction.status === "accepted") {
       const createdCount = interaction.result?.createdTasks?.length ?? 0;
       const skippedCount = interaction.result?.skippedClientKeys?.length ?? 0;
       if (skippedCount > 0) {
-        return `Accepted ${createdCount} of ${count} tasks`;
+        return T("lib.issueThreadInteractions.acceptedCreatedcountOfCount", { createdCount, count });
       }
-      return createdCount === 1 ? "Accepted 1 task" : `Accepted ${createdCount} tasks`;
+      return createdCount === 1 ? T("lib.issueThreadInteractions.accepted1Task") : T("lib.issueThreadInteractions.acceptedCreatedcountTasks", { createdCount });
     }
     if (interaction.status === "rejected") {
-      return count === 1 ? "Rejected 1 task" : `Rejected ${count} tasks`;
+      return count === 1 ? T("lib.issueThreadInteractions.rejected1Task") : T("lib.issueThreadInteractions.rejectedCountTasks", { count });
     }
-    return count === 1 ? "Suggested 1 task" : `Suggested ${count} tasks`;
+    return count === 1 ? T("lib.issueThreadInteractions.suggested1Task") : T("lib.issueThreadInteractions.suggestedCountTasks", { count });
   }
 
   if (interaction.kind === "request_confirmation") {
-    if (interaction.status === "accepted") return "Confirmed request";
+    if (interaction.status === "accepted") return T("lib.issueThreadInteractions.confirmedRequest");
     if (interaction.status === "rejected") {
       const rejectLabel = interaction.payload.rejectLabel?.trim();
-      return rejectLabel ? `Selected “${rejectLabel}”` : "Declined request";
+      return rejectLabel ? T("lib.issueThreadInteractions.selectedRejectlabel", { rejectLabel }) : T("lib.issueThreadInteractions.declinedRequest");
     }
     if (interaction.status === "expired") {
       const outcome = interaction.result?.outcome;
-      if (outcome === "superseded_by_comment") return "Confirmation expired after comment";
-      if (outcome === "stale_target") return "Confirmation expired after target changed";
-      return "Confirmation expired";
+      if (outcome === "superseded_by_comment") return T("lib.issueThreadInteractions.confirmationExpiredAfterComment");
+      if (outcome === "stale_target") return T("lib.issueThreadInteractions.confirmationExpiredAfterTarget");
+      return T("lib.issueThreadInteractions.confirmationExpired");
     }
-    return "Requested confirmation";
+    return T("lib.issueThreadInteractions.requestedConfirmation");
   }
 
   if (interaction.kind === "request_checkbox_confirmation") {
     const optionCount = interaction.payload.options.length;
     if (interaction.status === "accepted") {
       const selectedCount = interaction.result?.selectedOptionIds?.length ?? 0;
-      if (selectedCount === 0) return "Confirmed with no options selected";
+      if (selectedCount === 0) return T("lib.issueThreadInteractions.confirmedWithNoOptions");
       return selectedCount === 1
-        ? `Confirmed 1 of ${optionCount} options`
-        : `Confirmed ${selectedCount} of ${optionCount} options`;
+        ? T("lib.issueThreadInteractions.confirmed1OfOptioncount", { optionCount })
+        : T("lib.issueThreadInteractions.confirmedSelectedcountOfOptioncount", { selectedCount, optionCount });
     }
-    if (interaction.status === "rejected") return "Declined selection";
+    if (interaction.status === "rejected") return T("lib.issueThreadInteractions.declinedSelection");
     if (interaction.status === "expired") {
       const outcome = interaction.result?.outcome;
-      if (outcome === "superseded_by_comment") return "Selection expired after comment";
-      if (outcome === "stale_target") return "Selection expired after target changed";
-      return "Selection expired";
+      if (outcome === "superseded_by_comment") return T("lib.issueThreadInteractions.selectionExpiredAfterComment");
+      if (outcome === "stale_target") return T("lib.issueThreadInteractions.selectionExpiredAfterTarget");
+      return T("lib.issueThreadInteractions.selectionExpired");
     }
     return optionCount === 1
-      ? "Requested a selection from 1 option"
-      : `Requested a selection from ${optionCount} options`;
+      ? T("lib.issueThreadInteractions.requestedASelectionFrom")
+      : T("lib.issueThreadInteractions.requestedASelectionFrom2", { optionCount });
   }
 
   if (interaction.kind === "request_item_verdicts") {
@@ -290,59 +292,60 @@ export function buildIssueThreadInteractionSummary(
     if (interaction.status === "rejected") return `${interaction.payload.serviceName} declined`;
     if (interaction.status === "expired") {
       return interaction.result?.outcome === "superseded"
-        ? `${interaction.payload.serviceName} request superseded`
-        : `${interaction.payload.serviceName} request expired`;
+        ? T("lib.issueThreadInteractions.servicenameRequestSuperseded", { serviceName: interaction.payload.serviceName })
+        : T("lib.issueThreadInteractions.servicenameRequestExpired", { serviceName: interaction.payload.serviceName });
     }
-    return `Connect ${interaction.payload.serviceName}`;
+    return T("lib.issueThreadInteractions.connectServicename", { serviceName: interaction.payload.serviceName });
   }
 
   if (interaction.kind === "suggest_routine") {
-    if (interaction.status === "accepted") return `Routine set up: ${interaction.payload.title}`;
-    if (interaction.status === "rejected") return "Routine offer declined";
-    if (interaction.status !== "pending") return "Routine offer closed";
-    return `Repeat ${interaction.payload.title}?`;
+    if (interaction.status === "accepted") return T("lib.issueThreadInteractions.routineSetUpTitle", { title: interaction.payload.title });
+    if (interaction.status === "rejected") return T("lib.issueThreadInteractions.routineOfferDeclined");
+    if (interaction.status !== "pending") return T("lib.issueThreadInteractions.routineOfferClosed");
+    return T("lib.issueThreadInteractions.repeatTitle", { title: interaction.payload.title });
   }
 
   if (interaction.kind === "propose_responsibility_bar") {
-    if (interaction.status === "accepted") return `Bar set: ${interaction.payload.bar.standard}`;
-    if (interaction.status === "rejected") return "Proposed bar: not right";
-    if (interaction.result?.outcome === "replaced") return "Proposed bar replaced";
-    if (interaction.status !== "pending") return "Proposed bar closed";
-    return `Proposed bar: ${interaction.payload.bar.standard}`;
+    if (interaction.status === "accepted") return T("lib.issueThreadInteractions.barSetStandard", { standard: interaction.payload.bar.standard });
+    if (interaction.status === "rejected") return T("lib.issueThreadInteractions.proposedBarNotRight");
+    if (interaction.result?.outcome === "replaced") return T("lib.issueThreadInteractions.proposedBarReplaced");
+    if (interaction.status !== "pending") return T("lib.issueThreadInteractions.proposedBarClosed");
+    return T("lib.issueThreadInteractions.proposedBarStandard", { standard: interaction.payload.bar.standard });
   }
 
   if (interaction.kind === "propose_automation") {
-    if (interaction.status === "accepted") return `Automation set up: ${interaction.payload.title}`;
-    if (interaction.status === "rejected") return "Proposed automation: not right";
-    if (interaction.result?.outcome === "replaced") return "Proposed automation replaced";
-    if (interaction.status !== "pending") return "Proposed automation closed";
-    return `Proposed automation: ${interaction.payload.title}`;
+    if (interaction.status === "accepted") return T("lib.issueThreadInteractions.automationSetUpTitle", { title: interaction.payload.title });
+    if (interaction.status === "rejected") return T("lib.issueThreadInteractions.proposedAutomationNotRight");
+    if (interaction.result?.outcome === "replaced") return T("lib.issueThreadInteractions.proposedAutomationReplaced");
+    if (interaction.status !== "pending") return T("lib.issueThreadInteractions.proposedAutomationClosed");
+    return T("lib.issueThreadInteractions.proposedAutomationTitle", { title: interaction.payload.title });
   }
 
   if (interaction.kind === "propose_dashboard_changes") {
-    if (interaction.status === "accepted") return `Dashboard changed${interaction.result?.summary ? `: ${interaction.result.summary}` : ""}`;
-    if (interaction.status === "rejected") return "Proposed dashboard changes: not right";
-    if (interaction.result?.outcome === "replaced") return "Proposed dashboard changes replaced";
-    if (interaction.status !== "pending") return "Proposed dashboard changes closed";
-    return "Proposed dashboard changes";
+    if (interaction.status === "accepted") return T("lib.issueThreadInteractions.dashboardChangedValue", { value: interaction.result?.summary ? `: ${interaction.result.summary}` : "" });
+    if (interaction.status === "rejected") return T("lib.issueThreadInteractions.proposedDashboardChangesNot");
+    if (interaction.result?.outcome === "replaced") return T("lib.issueThreadInteractions.proposedDashboardChangesReplaced");
+    if (interaction.status !== "pending") return T("lib.issueThreadInteractions.proposedDashboardChangesClosed");
+    return T("lib.issueThreadInteractions.proposedDashboardChanges");
   }
 
   if (interaction.kind === "plugin_card") return pluginCardSummary(interaction);
+  if (interaction.kind === "request_secret") return secretRequestSummary(interaction);
 
   const count = interaction.payload.questions.length;
   if (interaction.status === "answered") {
-    return count === 1 ? "Answered 1 question" : `Answered ${count} questions`;
+    return count === 1 ? T("lib.issueThreadInteractions.answered1Question") : T("lib.issueThreadInteractions.answeredCountQuestions", { count });
   }
   if (interaction.status === "cancelled") {
-    return count === 1 ? "Cancelled 1 question" : `Cancelled ${count} questions`;
+    return count === 1 ? T("lib.issueThreadInteractions.cancelled1Question") : T("lib.issueThreadInteractions.cancelledCountQuestions", { count });
   }
   if (interaction.status === "expired") {
     if (interaction.result?.expirationReason === "superseded_by_comment") {
-      return count === 1 ? "Question expired after comment" : "Questions expired after comment";
+      return count === 1 ? T("lib.issueThreadInteractions.questionExpiredAfterComment") : T("lib.issueThreadInteractions.questionsExpiredAfterComment");
     }
-    return count === 1 ? "Question expired" : "Questions expired";
+    return count === 1 ? T("lib.issueThreadInteractions.questionExpired") : T("lib.issueThreadInteractions.questionsExpired");
   }
-  return count === 1 ? "Asked 1 question" : `Asked ${count} questions`;
+  return count === 1 ? T("lib.issueThreadInteractions.asked1Question") : T("lib.issueThreadInteractions.askedCountQuestions", { count });
 }
 
 /** Readable model input for a durable answer delivered into a successor run. */
@@ -368,9 +371,9 @@ export function buildAnsweredQuestionsDeliveryText(
     const label = canonical?.header && canonical.header !== prompt
       ? `${canonical.header} — ${prompt}`
       : prompt;
-    return `- ${label}: ${values.join(", ") || "No answer"}`;
+    return `- ${label}: ${values.join(", ") || T("lib.issueThreadInteractions.noAnswer")}`;
   });
-  return ["Answered questions", ...(lines.length > 0 ? ["", ...lines] : [])].join("\n");
+  return [T("lib.issueThreadInteractions.answeredQuestions"), ...(lines.length > 0 ? ["", ...lines] : [])].join("\n");
 }
 
 export function buildSuggestedTaskTree(
@@ -421,7 +424,7 @@ export function getQuestionAnswerLabels(args: {
     .map((optionId) => optionLabelById.get(optionId))
     .filter((label): label is string => typeof label === "string");
   const otherText = answer?.otherText?.trim();
-  if (otherText) labels.push(`Other: ${otherText}`);
+  if (otherText) labels.push(T("lib.issueThreadInteractions.otherOthertext", { otherText }));
   return labels;
 }
 

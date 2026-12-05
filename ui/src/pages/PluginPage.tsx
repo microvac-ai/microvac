@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import { NotFoundPage } from "./NotFound";
+import { t as T } from "@/i18n";
 
 /**
  * Company-context plugin page. Renders a plugin's `page` slot at
@@ -119,7 +120,7 @@ export function PluginPage() {
       return;
     }
     setBreadcrumbs([
-      { label: "System plugins", href: "/company/settings/instance/plugins" },
+      { label: T("pages.PluginPage.systemPlugins"), href: "/company/settings/instance/plugins" },
       { label: pageSlot.pluginDisplayName },
     ]);
   }, [pageSlot, pluginRouteSplat, setBreadcrumbs, routeSidebarActive]);
@@ -130,13 +131,13 @@ export function PluginPage() {
     }
     return (
       <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">Select an organization to view this page.</p>
+        <p className="text-sm text-muted-foreground">{T("pages.PluginPage.selectAnOrganizationTo")}</p>
       </div>
     );
   }
 
   if (!contributions) {
-    return <div className="text-sm text-muted-foreground">Loading…</div>;
+    return <div className="text-sm text-muted-foreground">{T("pages.PluginPage.loading")}</div>;
   }
 
   if (!pluginId && pluginRoutePath) {
@@ -146,7 +147,7 @@ export function PluginPage() {
     if (duplicateMatches.length > 1) {
       return (
         <div className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-          Multiple plugins declare the route <code>{pluginRoutePath}</code>. Use the plugin-id route until the conflict is resolved.
+          {T("pages.PluginPage.multiplePluginsDeclareThe")} <code>{pluginRoutePath}</code>{T("pages.PluginPage.useThePluginId")}
         </div>
       );
     }
@@ -170,7 +171,7 @@ export function PluginPage() {
           <Button variant="ghost" size="sm" asChild>
             <Link to={companyPrefix ? `/${companyPrefix}/dashboard` : "/dashboard"}>
               <ArrowLeft className="h-4 w-4 mr-1" />
-              Back
+              {T("pages.PluginPage.back")}
             </Link>
           </Button>
         </div>

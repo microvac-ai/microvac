@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { CSSProperties, ReactNode } from "react";
 import { Maximize2, Minimize2, PanelRightClose, PanelRightOpen, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,7 @@ export function SidePanelFrame({
   open = true,
   maximized = false,
   resizing = false,
-  label = "Side panel",
+  label = T("components.sidePanel.SidePanelFrame.sidePanel"),
   headerSize = "default",
   className,
   bodyClassName,
@@ -110,7 +111,7 @@ export function SidePanelToggleButton({
   className?: string;
   highlightWhenOpen?: boolean;
 }) {
-  const label = "Toggle side panel";
+  const label = T("components.sidePanel.SidePanelFrame.toggleSidePanel");
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -156,8 +157,8 @@ export function SidePanelWindowControls({
         size="icon-sm"
         className="h-(--side-panel-tab-height) w-(--side-panel-tab-height) text-muted-foreground hover:text-foreground focus-visible:text-foreground"
         onClick={() => onMaximizedChange(!maximized)}
-        aria-label={maximized ? "Restore side panel" : "Maximize side panel"}
-        title={maximized ? "Restore side panel" : "Maximize side panel"}
+        aria-label={maximized ? T("components.sidePanel.SidePanelFrame.restoreSidePanel") : T("components.sidePanel.SidePanelFrame.maximizeSidePanel")}
+        title={maximized ? T("components.sidePanel.SidePanelFrame.restoreSidePanel") : T("components.sidePanel.SidePanelFrame.maximizeSidePanel")}
       >
         {maximized ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
       </Button>
@@ -168,8 +169,8 @@ export function SidePanelWindowControls({
           size="icon-sm"
           className="h-(--side-panel-tab-height) w-(--side-panel-tab-height) text-muted-foreground hover:text-foreground focus-visible:text-foreground"
           onClick={onToggle}
-          aria-label="Close side panel"
-          title="Close side panel"
+          aria-label={T("components.sidePanel.SidePanelFrame.closeSidePanel")}
+          title={T("components.sidePanel.SidePanelFrame.closeSidePanel")}
         >
           <X aria-hidden />
         </Button>

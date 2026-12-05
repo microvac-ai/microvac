@@ -15,24 +15,25 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn, relativeTime } from "@/lib/utils";
 import { taskStatusIconProps } from "@/lib/task-status-presentation";
+import { t as T } from "@/i18n";
 
 const EVENT_LABEL: Record<CaseEventKind, string> = {
   created: "created",
   updated: "updated",
-  fields_changed: "fields changed",
-  status_changed: "status changed",
-  issue_linked: "issue linked",
-  issue_unlinked: "issue unlinked",
-  document_revised: "document revised",
-  child_linked: "child linked",
-  attachment_added: "attachment added",
-  label_added: "label added",
-  label_removed: "label removed",
-  handoff_requested: "handoff requested",
-  handoff_applied: "task handed off",
-  handoff_delivered: "agent wake queued",
-  handoff_completed: "case completed",
-  handoff_cancelled: "handoff cancelled",
+  get fields_changed() { return T("components.CaseActivityFeed.fieldsChanged"); },
+  get status_changed() { return T("components.CaseActivityFeed.statusChanged"); },
+  get issue_linked() { return T("components.CaseActivityFeed.issueLinked"); },
+  get issue_unlinked() { return T("components.CaseActivityFeed.issueUnlinked"); },
+  get document_revised() { return T("components.CaseActivityFeed.documentRevised"); },
+  get child_linked() { return T("components.CaseActivityFeed.childLinked"); },
+  get attachment_added() { return T("components.CaseActivityFeed.attachmentAdded"); },
+  get label_added() { return T("components.CaseActivityFeed.labelAdded"); },
+  get label_removed() { return T("components.CaseActivityFeed.labelRemoved"); },
+  get handoff_requested() { return T("components.CaseActivityFeed.handoffRequested"); },
+  get handoff_applied() { return T("components.CaseActivityFeed.taskHandedOff"); },
+  get handoff_delivered() { return T("components.CaseActivityFeed.agentWakeQueued"); },
+  get handoff_completed() { return T("components.CaseActivityFeed.caseCompleted"); },
+  get handoff_cancelled() { return T("components.CaseActivityFeed.handoffCancelled"); },
 };
 
 /** Human label for the actor, preferring the resolved agent name. */
@@ -116,13 +117,13 @@ export function CaseActivityFeed({ events }: { events: CaseEvent[] }) {
   }
 
   const filterLabel = active.size === 0
-    ? "All activity"
+    ? T("components.CaseActivityFeed.allActivity")
     : active.size === 1
       ? EVENT_LABEL[[...active][0]!] ?? [...active][0]!
       : `${active.size} filters`;
 
   if (events.length === 0) {
-    return <p className="py-6 text-center text-sm text-muted-foreground">No activity yet.</p>;
+    return <p className="py-6 text-center text-sm text-muted-foreground">{T("components.CaseActivityFeed.noActivityYet")}</p>;
   }
 
   return (
@@ -140,9 +141,9 @@ export function CaseActivityFeed({ events }: { events: CaseEvent[] }) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>Activity filter</DropdownMenuLabel>
+            <DropdownMenuLabel>{T("components.CaseActivityFeed.activityFilter")}</DropdownMenuLabel>
             <DropdownMenuItem onSelect={() => setActive(new Set())}>
-              All activity
+              {T("components.CaseActivityFeed.allActivity")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             {presentKinds.map((kind) => (
@@ -158,7 +159,7 @@ export function CaseActivityFeed({ events }: { events: CaseEvent[] }) {
         </DropdownMenu>
       </div>
       {filtered.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">No events match this filter.</p>
+        <p className="py-6 text-center text-sm text-muted-foreground">{T("components.CaseActivityFeed.noEventsMatchThis")}</p>
       ) : (
         <div className="divide-y divide-border">
           {filtered.map((event) => (

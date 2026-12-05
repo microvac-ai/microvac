@@ -1,14 +1,15 @@
+import { t as T } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { RunStartupStage } from "@paperclipai/shared";
 
 /** The startup step a claimed run is on, in the words the board shows. */
 export const RUN_STARTUP_STAGE_LABELS: Readonly<Record<RunStartupStage, string>> = {
-  getting_ready: "Getting ready",
-  starting_environment: "Waking up",
-  preparing_workspace: "Preparing workspace",
-  restoring_session: "Restoring session",
-  connecting_tools: "Connecting tools",
-  starting_agent: "Starting agent",
+  get getting_ready() { return T("components.taskChat.runStartupStage.gettingReady"); },
+  get starting_environment() { return T("components.taskChat.runStartupStage.wakingUp"); },
+  get preparing_workspace() { return T("components.taskChat.runStartupStage.preparingWorkspace"); },
+  get restoring_session() { return T("components.taskChat.runStartupStage.restoringSession"); },
+  get connecting_tools() { return T("components.taskChat.runStartupStage.connectingTools"); },
+  get starting_agent() { return T("components.taskChat.runStartupStage.startingAgent"); },
 };
 
 export function runStartupStageLabel(
@@ -16,7 +17,7 @@ export function runStartupStageLabel(
   sessionResumed = false,
 ): string | null {
   if (!stage) return null;
-  if (stage === "starting_agent" && sessionResumed) return "Resuming session";
+  if (stage === "starting_agent" && sessionResumed) return T("components.taskChat.runStartupStage.resumingSession");
   return RUN_STARTUP_STAGE_LABELS[stage] ?? null;
 }
 

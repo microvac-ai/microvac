@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AttentionCloseMode, AttentionItem, AttentionFeedView, AttentionReceipt } from "@paperclipai/shared";
@@ -83,14 +84,14 @@ export function useClaimAttentionItem(companyId: string | null | undefined) {
     mutationFn: (item: AttentionItem) => attentionApi.claim(companyId!, item.sourceKind, item.subject.id),
     onSuccess: (_result, item) => {
       toasts?.pushToast({
-        title: "Claimed",
-        body: item.subject.title ? `${item.subject.title} is now in For you.` : "The card is now in For you.",
+        title: T("hooks.useAttentionViews.claimed"),
+        body: item.subject.title ? T("hooks.useAttentionViews.titleIsNowIn", { title: item.subject.title }) : T("hooks.useAttentionViews.theCardIsNow"),
         tone: "success",
       });
     },
     onError: (error) => {
       toasts?.pushToast({
-        title: "Could not claim this card",
+        title: T("hooks.useAttentionViews.couldNotClaimThis"),
         body: error instanceof Error ? error.message : undefined,
         tone: "error",
       });
@@ -112,7 +113,7 @@ export function useDismissAttentionReceipt(companyId: string | null | undefined)
     mutationFn: (receipt: AttentionReceipt) => inboxDismissalsApi.dismiss(companyId!, receipt.dismissalKey),
     onError: (error) => {
       toasts?.pushToast({
-        title: "Could not dismiss this receipt",
+        title: T("hooks.useAttentionViews.couldNotDismissThis"),
         body: error instanceof Error ? error.message : undefined,
         tone: "error",
       });
@@ -141,9 +142,9 @@ export interface AttentionWithdrawAllResult {
 }
 
 const CLOSE_TOAST_TITLE: Record<AttentionCloseMode, string> = {
-  withdraw: "Request withdrawn",
-  archive: "Archived for you",
-  snooze: "Snoozed for you",
+  get withdraw() { return T("hooks.useAttentionViews.requestWithdrawn"); },
+  get archive() { return T("hooks.useAttentionViews.archivedForYou"); },
+  get snooze() { return T("hooks.useAttentionViews.snoozedForYou"); },
 };
 
 /**
@@ -196,13 +197,13 @@ export function useAttentionCloseActions(
       onRestored?.(item);
       toasts?.pushToast({
         id: `attention-restore-${item.id}`,
-        title: "Restored",
+        title: T("hooks.useAttentionViews.restored"),
         body: item.subject.title ?? undefined,
         tone: "info",
       });
     } catch (error) {
       restored = false;
-      toasts?.pushToast({ title: "Could not restore this card", body: errorBody(error), tone: "error" });
+      toasts?.pushToast({ title: T("hooks.useAttentionViews.couldNotRestoreThis"), body: errorBody(error), tone: "error" });
     }
     invalidate();
     return restored;
@@ -224,16 +225,16 @@ export function useAttentionCloseActions(
         dedupeKey: `attention-close-${item.dismissalKey}`,
         title: CLOSE_TOAST_TITLE[mode],
         body: mode === "snooze" && result.until
-          ? `Back ${new Date(result.until).toLocaleString()}.`
+          ? T("hooks.useAttentionViews.backValue", { value: new Date(result.until).toLocaleString() })
           : item.subject.title ?? undefined,
         tone: mode === "withdraw" ? "success" : "info",
-        ...(mode === "withdraw" ? {} : { ttlMs: 8000, action: { label: "Undo", onClick: () => void restore(item) } }),
+        ...(mode === "withdraw" ? {} : { ttlMs: 8000, action: { label: T("hooks.useAttentionViews.undo"), onClick: () => void restore(item) } }),
       });
     },
     onError: (error, { item, mode }) => {
       onCloseFailed?.(item, mode);
       toasts?.pushToast({
-        title: mode === "withdraw" ? "Could not withdraw this request" : "Could not hide this card",
+        title: mode === "withdraw" ? T("hooks.useAttentionViews.couldNotWithdrawThis") : T("hooks.useAttentionViews.couldNotHideThis"),
         body: errorBody(error),
         tone: "error",
       });
@@ -246,13 +247,13 @@ export function useAttentionCloseActions(
       attentionApi.transfer(companyId!, item.sourceKind, item.subject.id, { userId, reason: reason?.trim() || undefined }),
     onSuccess: (_result, { item, userId }) => {
       toasts?.pushToast({
-        title: `Transferred to @${attentionUserLabel(userId, userLabelMap)}`,
+        title: T("hooks.useAttentionViews.transferredToValue", { value: attentionUserLabel(userId, userLabelMap) }),
         body: item.subject.title ?? undefined,
         tone: "success",
       });
     },
     onError: (error) => {
-      toasts?.pushToast({ title: "Could not transfer this card", body: errorBody(error), tone: "error" });
+      toasts?.pushToast({ title: T("hooks.useAttentionViews.couldNotTransferThis"), body: errorBody(error), tone: "error" });
     },
     onSettled: (_result, _error, { item }) => {
       invalidate();
@@ -285,11 +286,11 @@ export function useAttentionCloseActions(
       invalidate();
     }
     const notes = [
-      result.alreadyClosed.length ? `${result.alreadyClosed.length} already answered by someone else.` : null,
-      result.failed.length ? `${result.failed.length} could not be withdrawn.` : null,
+      result.alreadyClosed.length ? T("hooks.useAttentionViews.alreadyclosedcountAlreadyAnsweredBy", { alreadyClosedCount: result.alreadyClosed.length }) : null,
+      result.failed.length ? T("hooks.useAttentionViews.failedcountCouldNotBe", { failedCount: result.failed.length }) : null,
     ].filter(Boolean).join(" ");
     toasts?.pushToast({
-      title: result.withdrawn.length === 1 ? "Withdrew 1 stale request" : `Withdrew ${result.withdrawn.length} stale requests`,
+      title: result.withdrawn.length === 1 ? T("hooks.useAttentionViews.withdrew1StaleRequest") : T("hooks.useAttentionViews.withdrewWithdrawncountStaleRequests", { withdrawnCount: result.withdrawn.length }),
       body: notes || undefined,
       tone: result.failed.length ? "error" : "success",
     });

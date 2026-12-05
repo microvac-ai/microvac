@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { z } from "zod";
 import { badRequest, forbidden, unprocessable } from "../../errors.js";
 import { runnerApiSensitiveResponse } from "./runner-api-sensitive-response.js";
@@ -71,7 +72,7 @@ export function validateRunnerApiCall(value: unknown, context: RunnerApiContext)
     const { responseText: _ignored, ...rest } = input;
     input = rest;
   }
-  if (!operation.allowedModes.includes(context.workMode)) throw forbidden("call_api permits only reads in Ask and Plan modes; use the permitted dedicated tools");
+  if (!operation.allowedModes.includes(resolveBaseMode(context.workMode) as typeof context.workMode)) throw forbidden("call_api permits only reads in Ask and Plan modes; use the permitted dedicated tools");
   if (input.pathParams?.companyId && input.pathParams.companyId !== context.companyId) throw forbidden("API call belongs to another company");
   const contentType = (input.contentType ?? "application/json").split(";", 1)[0].trim().toLowerCase();
   if (input.body !== undefined && !input.files?.length) {

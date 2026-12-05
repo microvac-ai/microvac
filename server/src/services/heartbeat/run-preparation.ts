@@ -1,6 +1,7 @@
 import { isUniqueViolation } from "../../db-errors.js";
 import { skillPackageStore, skillVersionMetadataColumns } from "../skill-package-store.js";
 import { skillAccessService } from "../skill-access.js";
+import { taskModeSkillKeys } from "../../microvac/task-modes/skill.js";
 import { buildReviewPathRecoveryDisposition } from "../recovery/review-path-recovery.js";
 import { readByEarlierTurnCommentIds } from "../queued-comment-delivery.js";
 import type { AuthorizationActor } from "../authorization.js";
@@ -711,6 +712,7 @@ export async function resolveRunScopedMentionedSkillKeys(input: {
     .select({
       title: issues.title,
       description: issues.description,
+      workMode: issues.workMode,
     })
     .from(issues)
     .where(
@@ -718,6 +720,9 @@ export async function resolveRunScopedMentionedSkillKeys(input: {
     )
     .then((rows) => rows[0] ?? null);
   if (!issue) return [];
+  const modeSkillKeys = await taskModeSkillKeys(input.db, input.companyId, issue.workMode, (skillId) =>
+    skillAccessService(input.db, input.actor).assertSkill(input.companyId, skillId).then(() => true, () => false));
+  const withModeSkill = (keys: string[]) => [...new Set([...keys, ...modeSkillKeys])];
 
   let sources: string[];
   const githubConversations = await input.db.select({ id: chatConversations.id })
@@ -764,7 +769,7 @@ export async function resolveRunScopedMentionedSkillKeys(input: {
     sources = [issue.title, issue.description ?? "", ...comments.map((comment) => comment.body)];
   }
   const mentionedSkillIds = extractMentionedSkillIdsFromSources(sources);
-  if (mentionedSkillIds.length === 0) return [];
+  if (mentionedSkillIds.length === 0) return withModeSkill([]);
 
   const skillRows = await input.db
     .select({
@@ -787,9 +792,9 @@ export async function resolveRunScopedMentionedSkillKeys(input: {
     }
   }
   const skillKeyById = new Map(skillRows.map((row) => [row.id, row.key]));
-  return mentionedSkillIds
+  return withModeSkill(mentionedSkillIds
     .map((skillId) => skillKeyById.get(skillId) ?? null)
-    .filter((skillKey): skillKey is string => Boolean(skillKey));
+    .filter((skillKey): skillKey is string => Boolean(skillKey)));
 }
 
 

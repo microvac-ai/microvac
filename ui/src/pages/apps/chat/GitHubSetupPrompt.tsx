@@ -1,4 +1,5 @@
 import { buildSetupPrompt, SetupPrompt } from "./SetupPrompt";
+import { t as T } from "@/i18n";
 
 export const githubSetupPrompt = `Help me set up a GitHub review bot in Paperclip. Use your embedded browser to operate the real Paperclip and GitHub interfaces. Do not use a Chrome extension. If you do not have embedded browser tools, tell me before starting.
 
@@ -43,5 +44,5 @@ export function buildGitHubSetupPrompt(instanceUrl: string) {
 }
 
 export function GitHubSetupPrompt({ instanceUrl = window.location.origin }: { instanceUrl?: string }) {
-  return <SetupPrompt prompt={buildGitHubSetupPrompt(instanceUrl)} description="Paste this into your agent to configure your GitHub review bot." />;
+  return <SetupPrompt prompt={buildGitHubSetupPrompt(instanceUrl)} description={T("pages.apps.chat.GitHubSetupPrompt.pasteThisIntoYour")} />;
 }

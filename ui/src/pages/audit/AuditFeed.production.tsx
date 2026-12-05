@@ -27,32 +27,33 @@ import { ApiError } from "@/api/client";
 import { describeError } from "@/api/errors";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { useToastActions } from "@/context/ToastContext";
+import { t as T } from "@/i18n";
 
 const PAGE_SIZE = 50;
 const ALL = "__all";
 
 /** Action-domain prefixes offered in the filter (server does a prefix match). */
 const ACTION_DOMAINS: { value: string; label: string }[] = [
-  { value: ALL, label: "All actions" },
-  { value: "issue.", label: "Tasks" },
-  { value: "agent.", label: "Agents" },
-  { value: "heartbeat.", label: "Runs" },
-  { value: "approval.", label: "Approvals" },
-  { value: "project.", label: "Projects" },
-  { value: "goal.", label: "Goals" },
-  { value: "tool_gateway.", label: "Tools" },
-  { value: "cost.", label: "Costs" },
-  { value: "company.", label: "Company" },
+  { value: ALL, get label() { return T("pages.audit.AuditFeedProduction.allActions"); } },
+  { value: "issue.", get label() { return T("pages.audit.AuditFeedProduction.tasks"); } },
+  { value: "agent.", get label() { return T("pages.audit.AuditFeedProduction.agents"); } },
+  { value: "heartbeat.", get label() { return T("pages.audit.AuditFeedProduction.runs"); } },
+  { value: "approval.", get label() { return T("pages.audit.AuditFeedProduction.approvals"); } },
+  { value: "project.", get label() { return T("pages.audit.AuditFeedProduction.projects"); } },
+  { value: "goal.", get label() { return T("pages.audit.AuditFeedProduction.goals"); } },
+  { value: "tool_gateway.", get label() { return T("pages.audit.AuditFeedProduction.tools"); } },
+  { value: "cost.", get label() { return T("pages.audit.AuditFeedProduction.costs"); } },
+  { value: "company.", get label() { return T("pages.audit.AuditFeedProduction.company"); } },
 ];
 
 /** Entity types offered in the filter (server does an exact match). */
 const ENTITY_TYPES: { value: string; label: string }[] = [
-  { value: ALL, label: "All entities" },
-  { value: "issue", label: "Task" },
-  { value: "agent", label: "Agent" },
-  { value: "project", label: "Project" },
-  { value: "goal", label: "Goal" },
-  { value: "company", label: "Company" },
+  { value: ALL, get label() { return T("pages.audit.AuditFeedProduction.allEntities"); } },
+  { value: "issue", get label() { return T("pages.audit.AuditFeedProduction.task"); } },
+  { value: "agent", get label() { return T("pages.audit.AuditFeedProduction.agent"); } },
+  { value: "project", get label() { return T("pages.audit.AuditFeedProduction.project"); } },
+  { value: "goal", get label() { return T("pages.audit.AuditFeedProduction.goal"); } },
+  { value: "company", get label() { return T("pages.audit.AuditFeedProduction.company"); } },
 ];
 
 /**
@@ -135,12 +136,12 @@ function AuditActor({
   // deleted or authorization-filtered agents that are absent from the directory.
   const label =
     record.actorType === "plugin"
-      ? "Plugin"
+      ? T("pages.audit.AuditFeedProduction.plugin")
       : record.actorType === "agent"
-        ? "Agent"
+        ? T("pages.audit.AuditFeedProduction.agent")
         : record.actorType === "user"
-          ? "User"
-          : "System";
+          ? T("pages.audit.AuditFeedProduction.user")
+          : T("pages.audit.AuditFeedProduction.system");
   return <Identity name={label} size="sm" className="font-medium text-foreground" />;
 }
 
@@ -158,7 +159,7 @@ function AuditEntityNode({ record }: { record: AuditActionRecord }) {
   if (issueRef) {
     return (
       <Link to={`/issues/${issueRef}`} className="font-medium text-primary hover:underline">
-        {issue?.identifier ? `${issue.identifier}${issue.title ? ` · ${issue.title}` : ""}` : "the task"}
+        {issue?.identifier ? `${issue.identifier}${issue.title ? ` · ${issue.title}` : ""}` : T("pages.audit.AuditFeedProduction.theTask")}
       </Link>
     );
   }
@@ -206,13 +207,13 @@ function AuditRow({
           ) : null}
           {documentKey ? (
             <p className="text-xs text-muted-foreground">
-              Document <span className="font-mono text-(length:--text-micro)">{documentKey}</span>
+              {T("pages.audit.AuditFeedProduction.document")} <span className="font-mono text-(length:--text-micro)">{documentKey}</span>
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             {showOnBehalf && responsibleLabel ? (
               <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5">
-                on behalf of {responsibleLabel}
+                {T("pages.audit.AuditFeedProduction.onBehalfOfResponsiblelabel", { responsibleLabel })}
               </span>
             ) : null}
             {record.runId && record.agentId ? (
@@ -220,7 +221,7 @@ function AuditRow({
                 to={`/agents/${record.agentId}/runs/${record.runId}`}
                 className="text-primary hover:underline"
               >
-                View run
+                {T("pages.audit.AuditFeedProduction.viewRun")}
               </Link>
             ) : null}
             <span className="font-mono text-(length:--text-micro) opacity-70">{record.action}</span>
@@ -245,13 +246,11 @@ function AuditUpsell() {
       <CardContent className="flex flex-col items-center gap-3 py-14 text-center">
         <ShieldAlert className="h-10 w-10 text-muted-foreground/50" />
         <div>
-          <p className="text-sm font-medium text-foreground">Agent audit is a Paperclip Enterprise view</p>
+          <p className="text-sm font-medium text-foreground">{T("pages.audit.AuditFeedProduction.agentAuditIsA", { product: "Paperclip" })}</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            The agent audit log gives you a searchable, exportable record of everything your agents
-            did — every comment, task change, approval, and run — with the responsible person for
-            each action. Ask an administrator to grant you the{" "}
+            {T("pages.audit.AuditFeedProduction.theAgentAuditLog")}{" "}
             <span className="font-mono text-(length:--text-micro)">audit:view_agent_actions</span>{" "}
-            permission to view it.
+            {T("pages.audit.AuditFeedProduction.permissionToViewIt")}
           </p>
         </div>
       </CardContent>
@@ -447,11 +446,11 @@ export function AuditFeed({
       // Browsers may read blob URLs lazily after click(), so keep the URL alive
       // long enough for the download to start.
       window.setTimeout(() => URL.revokeObjectURL(url), 5_000);
-      pushToast({ title: "Audit exported", body: "Your CSV download has started.", tone: "success" });
+      pushToast({ title: T("pages.audit.AuditFeedProduction.auditExported"), body: T("pages.audit.AuditFeedProduction.yourCsvDownloadHas"), tone: "success" });
     } catch (error) {
       pushToast({
-        title: "Export failed",
-        body: describeError(error, { action: "export the audit log" }).body,
+        title: T("pages.audit.AuditFeedProduction.exportFailed"),
+        body: describeError(error, { action: T("pages.audit.AuditFeedProduction.exportTheAuditLog") }).body,
         tone: "error",
       });
     } finally {
@@ -468,11 +467,11 @@ export function AuditFeed({
       {!hideHeader ? (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-lg font-semibold text-foreground">Activity</h1>
+            <h1 className="text-lg font-semibold text-foreground">{T("pages.audit.AuditFeedProduction.activity")}</h1>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
               {resolvedMode === "agents"
-                ? "Every recorded agent action, newest first — with the responsible person and run behind each one."
-                : "Everything happening in your company, newest first — people, agents, and the system. Each line is one recorded action."}
+                ? T("pages.audit.AuditFeedProduction.everyRecordedAgentAction")
+                : T("pages.audit.AuditFeedProduction.everythingHappeningInYour")}
             </p>
           </div>
         </div>
@@ -480,9 +479,9 @@ export function AuditFeed({
 
       {showModeToggle ? (
         <Tabs value={resolvedMode} onValueChange={(value) => onModeChange?.(value as AuditFeedMode)}>
-          <TabsList aria-label="Activity scope">
-            <TabsTrigger value="all">All activity</TabsTrigger>
-            <TabsTrigger value="agents">Agent actions</TabsTrigger>
+          <TabsList aria-label={T("pages.audit.AuditFeedProduction.activityScope")}>
+            <TabsTrigger value="all">{T("pages.audit.AuditFeedProduction.allActivity")}</TabsTrigger>
+            <TabsTrigger value="agents">{T("pages.audit.AuditFeedProduction.agentActions")}</TabsTrigger>
           </TabsList>
         </Tabs>
       ) : null}
@@ -492,10 +491,10 @@ export function AuditFeed({
           {!lockedAgentId ? (
             <Select value={agent} onValueChange={setAgent}>
               <SelectTrigger className="w-40">
-                <SelectValue placeholder="Agent" />
+                <SelectValue placeholder={T("pages.audit.AuditFeedProduction.agent")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>All agents</SelectItem>
+                <SelectItem value={ALL}>{T("pages.audit.AuditFeedProduction.allAgents")}</SelectItem>
                 {(agents.data ?? []).map((a) => (
                   <SelectItem key={a.id} value={a.id}>
                     {a.name}
@@ -507,10 +506,10 @@ export function AuditFeed({
           <Select value={responsibleUser} onValueChange={setResponsibleUser}>
             {/* Wide enough for "All responsible users" — w-44 truncated it. */}
             <SelectTrigger className="w-52">
-              <SelectValue placeholder="Responsible user" />
+              <SelectValue placeholder={T("pages.audit.AuditFeedProduction.responsibleUser")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>All responsible users</SelectItem>
+              <SelectItem value={ALL}>{T("pages.audit.AuditFeedProduction.allResponsibleUsers")}</SelectItem>
               {(userDirectory.data?.users ?? []).map((u) => (
                 <SelectItem key={u.principalId} value={u.principalId}>
                   {u.user?.name ?? u.user?.email ?? u.principalId.slice(0, 8)}
@@ -520,7 +519,7 @@ export function AuditFeed({
           </Select>
           <Select value={actionDomain} onValueChange={setActionDomain}>
             <SelectTrigger className="w-36">
-              <SelectValue placeholder="Action" />
+              <SelectValue placeholder={T("pages.audit.AuditFeedProduction.action")} />
             </SelectTrigger>
             <SelectContent>
               {ACTION_DOMAINS.map((d) => (
@@ -532,7 +531,7 @@ export function AuditFeed({
           </Select>
           <Select value={entityType} onValueChange={setEntityType}>
             <SelectTrigger className="w-36">
-              <SelectValue placeholder="Entity" />
+              <SelectValue placeholder={T("pages.audit.AuditFeedProduction.entity")} />
             </SelectTrigger>
             <SelectContent>
               {ENTITY_TYPES.map((e) => (
@@ -544,7 +543,7 @@ export function AuditFeed({
           </Select>
           <Input
             type="date"
-            aria-label="From date"
+            aria-label={T("pages.audit.AuditFeedProduction.fromDate")}
             value={dateFrom}
             max={dateTo || undefined}
             onChange={(e) => setDateFrom(e.target.value)}
@@ -552,7 +551,7 @@ export function AuditFeed({
           />
           <Input
             type="date"
-            aria-label="To date"
+            aria-label={T("pages.audit.AuditFeedProduction.toDate")}
             value={dateTo}
             min={dateFrom || undefined}
             onChange={(e) => setDateTo(e.target.value)}
@@ -560,7 +559,7 @@ export function AuditFeed({
           />
           {hasActiveFilters ? (
             <Button variant="ghost" size="sm" onClick={clearFilters}>
-              Clear filters
+              {T("pages.audit.AuditFeedProduction.clearFilters")}
             </Button>
           ) : null}
           <Button
@@ -571,7 +570,7 @@ export function AuditFeed({
             disabled={exporting || feed.isLoading || items.length === 0}
           >
             <Download className="mr-1.5 h-4 w-4" />
-            {exporting ? "Exporting…" : "Export CSV"}
+            {exporting ? T("pages.audit.AuditFeedProduction.exporting") : T("pages.audit.AuditFeedProduction.exportCsv")}
           </Button>
         </div>
       ) : null}
@@ -579,17 +578,17 @@ export function AuditFeed({
       {recoveringFromAccessDowngrade || fallingBackToAllActivity ? (
         <Card>
           <CardContent className="py-14 text-center text-sm text-muted-foreground">
-            Refreshing audit access…
+            {T("pages.audit.AuditFeedProduction.refreshingAuditAccess")}
           </CardContent>
         </Card>
       ) : feedView.kind === "loading" || feedView.kind === "reconnecting" ? (
         <Card>
-          <CardContent className="py-14 text-center text-sm text-muted-foreground">Loading…</CardContent>
+          <CardContent className="py-14 text-center text-sm text-muted-foreground">{T("pages.audit.AuditFeedProduction.loading")}</CardContent>
         </Card>
       ) : feedView.kind === "error" ? (
         <QueryErrorState
           error={feedView.error}
-          action="load the audit log"
+          action={T("pages.audit.AuditFeedProduction.loadTheAuditLog")}
           onRetry={feedView.retry}
           retrying={feedView.isFetching}
         />
@@ -599,19 +598,19 @@ export function AuditFeed({
             <ScrollText className="h-10 w-10 text-muted-foreground/40" />
             <div>
               <p className="text-sm font-medium text-foreground">
-                {hasActiveFilters ? "No actions match these filters" : "Nothing here yet"}
+                {hasActiveFilters ? T("pages.audit.AuditFeedProduction.noActionsMatchThese") : T("pages.audit.AuditFeedProduction.nothingHereYet")}
               </p>
               <p className="mt-1 max-w-md text-sm text-muted-foreground">
                 {hasActiveFilters
-                  ? "Try a wider date range or different filters."
+                  ? T("pages.audit.AuditFeedProduction.tryAWiderDate")
                   : resolvedMode === "agents"
-                    ? "As soon as your agents start doing things, their actions show up here."
-                    : "As soon as anyone in your company does something, it shows up here."}
+                    ? T("pages.audit.AuditFeedProduction.asSoonAsYour")
+                    : T("pages.audit.AuditFeedProduction.asSoonAsAnyone")}
               </p>
             </div>
             {hasActiveFilters ? (
               <Button variant="outline" size="sm" onClick={clearFilters}>
-                Clear filters
+                {T("pages.audit.AuditFeedProduction.clearFilters")}
               </Button>
             ) : null}
           </CardContent>
@@ -641,13 +640,13 @@ export function AuditFeed({
             onClick={() => feed.fetchNextPage()}
             disabled={feed.isFetchingNextPage}
           >
-            {feed.isFetchingNextPage ? "Loading…" : "Load more"}
+            {feed.isFetchingNextPage ? T("pages.audit.AuditFeedProduction.loading") : T("pages.audit.AuditFeedProduction.loadMore")}
           </Button>
         </div>
       ) : null}
 
       <p className="text-xs text-muted-foreground">
-        Recorded by Paperclip — entries can't be edited. Sensitive values are never stored.
+        {T("pages.audit.AuditFeedProduction.recordedByProductEntries", { product: "Paperclip" })}
       </p>
     </div>
   );

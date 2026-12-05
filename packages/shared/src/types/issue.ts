@@ -46,6 +46,7 @@ import type {
 import type { ActivityEvent } from "./activity.js";
 import type { IssueBlockReason } from "../microvac/block-reasons.js";
 import type { PluginCardPayload, PluginCardResult } from "../microvac/plugin-card.js";
+import type { SecretRequestPayload, SecretRequestResult } from "../microvac/secret-request.js";
 import type { Goal } from "./goal.js";
 import type { Project, ProjectWorkspace } from "./project.js";
 import type { ExecutionWorkspace, IssueExecutionWorkspaceSettings } from "./workspace-runtime.js";
@@ -57,6 +58,7 @@ import type {
 } from "../trust-policy.js";
 
 export type { IssueWorkMode };
+import type { TaskModeId } from "../microvac/task-modes.js";
 
 export type IssueVisibility = "open" | "private";
 /** Management hints for this task; never includes protected project/parent identity. */
@@ -251,7 +253,7 @@ export interface AcceptedPlanDecompositionChild {
   title: string;
   description?: string | null;
   status: IssueStatus;
-  workMode: IssueWorkMode;
+  workMode: TaskModeId;
   harnessKind?: IssueHarnessKind | null;
   priority: IssuePriority;
   reviewPolicy?: IssueReviewPolicy | null;
@@ -961,7 +963,7 @@ export interface Issue {
   descriptionTruncated?: boolean;
   status: IssueStatus;
   scope?: IssueScope;
-  workMode: IssueWorkMode;
+  workMode: TaskModeId;
   priority: IssuePriority;
   reviewPolicy: IssueReviewPolicy | null;
   assigneeAgentId: string | null;
@@ -1337,7 +1339,7 @@ export interface SuggestedTaskDraft {
   initialPlan?: string | null;
   requiredQualityReview?: RequiredQualityReview;
   priority?: IssuePriority | null;
-  workMode?: IssueWorkMode | null;
+  workMode?: TaskModeId | null;
   assigneeAgentId?: string | null;
   assigneeUserId?: string | null;
   projectId?: string | null;
@@ -1888,6 +1890,13 @@ export interface PluginCardInteraction extends IssueThreadInteractionBase {
   result?: PluginCardResult | null;
 }
 
+/** Microvac (ADR 0019): an agent asks for a secret; the value never enters the interaction. */
+export interface SecretRequestInteraction extends IssueThreadInteractionBase {
+  kind: "request_secret";
+  payload: SecretRequestPayload;
+  result?: SecretRequestResult | null;
+}
+
 export type IssueThreadInteraction =
   | SuggestTasksInteraction
   | AskUserQuestionsInteraction
@@ -1899,7 +1908,8 @@ export type IssueThreadInteraction =
   | ProposeResponsibilityBarInteraction
   | ProposeAutomationInteraction
   | ProposeDashboardChangesInteraction
-  | PluginCardInteraction;
+  | PluginCardInteraction
+  | SecretRequestInteraction;
 
 export type IssueThreadInteractionPayload =
   | SuggestTasksPayload
@@ -1912,7 +1922,8 @@ export type IssueThreadInteractionPayload =
   | ProposeResponsibilityBarPayload
   | ProposeAutomationPayload
   | ProposeDashboardChangesPayload
-  | PluginCardPayload;
+  | PluginCardPayload
+  | SecretRequestPayload;
 
 export type IssueThreadInteractionResult =
   | SuggestTasksResult
@@ -1925,7 +1936,8 @@ export type IssueThreadInteractionResult =
   | ProposeResponsibilityBarResult
   | ProposeAutomationResult
   | ProposeDashboardChangesResult
-  | PluginCardResult;
+  | PluginCardResult
+  | SecretRequestResult;
 
 export interface IssueAttachment {
   id: string;

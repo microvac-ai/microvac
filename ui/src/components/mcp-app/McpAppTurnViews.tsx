@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { McpAppViewSummary } from "@paperclipai/shared";
 import { Maximize2 } from "lucide-react";
@@ -20,7 +21,7 @@ function McpAppRunView({ issueId, view }: { issueId: string; view: McpAppViewSum
   return (
     <section data-testid="mcp-app-turn-view" aria-label={`${view.applicationName}: ${displayName}`} className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 items-center gap-2 text-xs">
-        <span className="shrink-0 text-muted-foreground">Widget from {view.applicationName}</span>
+        <span className="shrink-0 text-muted-foreground">{T("components.mcpApp.McpAppTurnViews.widgetFromApplicationname", { applicationName: view.applicationName })}</span>
         <span className="min-w-0 truncate font-medium text-foreground">{displayName}</span>
         <Button
           type="button"
@@ -29,10 +30,10 @@ function McpAppRunView({ issueId, view }: { issueId: string; view: McpAppViewSum
           className="ml-auto shrink-0 text-xs text-muted-foreground"
           onClick={() => { setNear(true); setDisplayMode("fullscreen"); }}
           disabled={displayMode === "fullscreen"}
-          aria-label={`Open ${view.applicationName} ${displayName} full screen`}
+          aria-label={T("components.mcpApp.McpAppTurnViews.openApplicationnameDisplaynameFull", { applicationName: view.applicationName, displayName })}
         >
           <Maximize2 aria-hidden="true" />
-          Open full screen
+          {T("components.mcpApp.McpAppTurnViews.openFullScreen")}
         </Button>
       </div>
       <NearViewport placeholderLabel={`${view.applicationName}: ${displayName}`} near={near} onNear={markNear}>
@@ -63,7 +64,7 @@ function NearViewport({ children, placeholderLabel, near, onNear }: { children: 
     return () => observer.disconnect();
   }, [near, onNear]);
   if (near) return <>{children}</>;
-  return <div ref={ref} role="status" aria-label={`${placeholderLabel} (not loaded yet)`} data-testid="mcp-app-view-placeholder" className="h-24 rounded-lg border border-border bg-muted/30" />;
+  return <div ref={ref} role="status" aria-label={T("components.mcpApp.McpAppTurnViews.placeholderlabelNotLoadedYet", { placeholderLabel })} data-testid="mcp-app-view-placeholder" className="h-24 rounded-lg border border-border bg-muted/30" />;
 }
 
 /**
@@ -106,7 +107,7 @@ function RunViews({ runId, ...freshness }: { runId: string } & McpAppViewsFreshn
       {shown.map((view) => <McpAppRunView key={view.id} issueId={issueId} view={view} />)}
       {hidden > 0 ? (
         <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => setShowAll(true)}>
-          Show {hidden} more
+          {T("components.mcpApp.McpAppTurnViews.showHiddenMore", { hidden })}
         </Button>
       ) : null}
     </div>

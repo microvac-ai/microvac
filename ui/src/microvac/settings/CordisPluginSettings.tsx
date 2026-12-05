@@ -24,7 +24,8 @@ import { InstalledPluginList } from "./InstalledPluginList";
 import { MarketplaceTab } from "./MarketplaceTab";
 import { ConfigJournalTab } from "./ConfigJournalTab";
 import { ConfigGuardrailsTab } from "./ConfigGuardrailsTab";
-import { installedRows, SETTINGS_PLUGINS_PATH } from "./installed";
+import { t, useTranslation } from "@/i18n";
+import { installedRows, SETTINGS_PLUGINS_PATH, stateLabel } from "./installed";
 import { TrustBadge } from "./TrustBadge";
 
 /**
@@ -37,22 +38,16 @@ import { TrustBadge } from "./TrustBadge";
  * lifecycle (disable, change version, remove) and its technical details.
  */
 
-const STATE_LABELS: Record<MicrovacPluginSettings["state"], string> = {
-  running: "Running",
-  starting: "Starting",
-  failed: "Failed",
-  stopped: "Stopped",
-};
-
 function saveErrorMessage(error: unknown): { body: string; issues: string[] } {
   const details = error instanceof ApiError && typeof error.body === "object" && error.body !== null
     ? (error.body as { details?: { issues?: unknown } }).details
     : undefined;
   const issues = Array.isArray(details?.issues) ? details.issues.filter((issue): issue is string => typeof issue === "string") : [];
-  return { body: describeError(error, { action: "save the plugin config" }).body, issues };
+  return { body: describeError(error, { action: t("microvac.pluginDetail.saveAction") }).body, issues };
 }
 
 function MicrovacPluginDetail({ plugin }: { plugin: MicrovacPluginSettings }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState(plugin.config);
   const [dirty, setDirty] = useState(false);
@@ -81,22 +76,22 @@ function MicrovacPluginDetail({ plugin }: { plugin: MicrovacPluginSettings }) {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-semibold">{plugin.displayName}</h2>
           {plugin.version ? <span className="font-mono text-sm text-muted-foreground">{plugin.version}</span> : null}
-          <Badge variant={plugin.state === "failed" ? "destructive" : "outline"}>{STATE_LABELS[plugin.state]}</Badge>
-          {plugin.disabled ? <Badge variant="secondary">Disabled</Badge> : null}
-          {plugin.restartRequired ? <Badge variant="secondary">Restart needed</Badge> : null}
+          <Badge variant={plugin.state === "failed" ? "destructive" : "outline"}>{stateLabel(plugin.state)}</Badge>
+          {plugin.disabled ? <Badge variant="secondary">{t("microvac.plugins.status.disabled")}</Badge> : null}
+          {plugin.restartRequired ? <Badge variant="secondary">{t("microvac.pluginDetail.restartNeeded")}</Badge> : null}
           <TrustBadge level={plugin.trustLevel} />
         </div>
         {plugin.description ? <p className="text-sm text-muted-foreground">{plugin.description}</p> : null}
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>Settings</CardTitle>
-          <CardDescription>Saved to microvac.yml and applied without a restart.</CardDescription>
+          <CardTitle>{t("microvac.pluginDetail.settings")}</CardTitle>
+          <CardDescription>{t("microvac.pluginDetail.settingsHint")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           {clientFailure ? (
             <p role="alert" className="text-sm text-destructive">
-              Its page code did not start: {clientFailure}
+              {t("microvac.pluginDetail.clientFailure", { error: clientFailure })}
             </p>
           ) : null}
           {plugin.schema ? (
@@ -115,8 +110,8 @@ function MicrovacPluginDetail({ plugin }: { plugin: MicrovacPluginSettings }) {
           ) : (
             <p className="text-sm text-muted-foreground">
               {plugin.state === "running"
-                ? "This plugin has no settings."
-                : "Settings appear once the plugin runs."}
+                ? t("microvac.pluginDetail.noSettings")
+                : t("microvac.pluginDetail.settingsLater")}
             </p>
           )}
           <MicrovacSlotHost slotKey={MICROVAC_PLUGIN_SETTINGS_SLOT} context={pluginContext} />
@@ -143,26 +138,26 @@ function MicrovacPluginDetail({ plugin }: { plugin: MicrovacPluginSettings }) {
                 save.reset();
               }}
             >
-              Discard changes
+              {t("microvac.pluginDetail.discard")}
             </Button>
             <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-              {save.isPending ? "Saving…" : "Save settings"}
+              {save.isPending ? t("microvac.common.saving") : t("microvac.pluginDetail.save")}
             </Button>
           </CardFooter>
         ) : null}
       </Card>
       <PluginLifecycleCard plugin={plugin} />
       <details className="rounded-md border border-border px-4 py-3 text-sm" data-testid="plugin-technical-details">
-        <summary className="cursor-pointer font-medium">Technical details</summary>
+        <summary className="cursor-pointer font-medium">{t("microvac.pluginDetail.technical")}</summary>
         <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2">
-          <dt className="text-muted-foreground">Package</dt>
+          <dt className="text-muted-foreground">{t("microvac.install.package")}</dt>
           <dd className="font-mono break-all">{plugin.name}</dd>
-          <dt className="text-muted-foreground">Entry id</dt>
+          <dt className="text-muted-foreground">{t("microvac.pluginDetail.entryId")}</dt>
           <dd className="font-mono break-all">{plugin.id}</dd>
-          <dt className="text-muted-foreground">Integrity</dt>
-          <dd className="font-mono break-all">{plugin.integrity ?? (plugin.source === "npm" ? "Unknown" : "Ships with Microvac")}</dd>
-          <dt className="text-muted-foreground">Last error</dt>
-          <dd className="font-mono break-all whitespace-pre-wrap">{plugin.lastError ?? "None"}</dd>
+          <dt className="text-muted-foreground">{t("microvac.install.integrity")}</dt>
+          <dd className="font-mono break-all">{plugin.integrity ?? (plugin.source === "npm" ? t("microvac.pluginDetail.unknown") : t("microvac.plugins.shipsWithMicrovac"))}</dd>
+          <dt className="text-muted-foreground">{t("microvac.pluginDetail.lastError")}</dt>
+          <dd className="font-mono break-all whitespace-pre-wrap">{plugin.lastError ?? t("microvac.install.noScripts")}</dd>
         </dl>
       </details>
     </div>
@@ -188,11 +183,13 @@ function installedNames(
 }
 
 function OptionalListNote({ errors }: { errors: string[] }) {
+  const { t } = useTranslation();
   if (errors.length === 0) return null;
-  return <p role="status" className="text-sm text-muted-foreground">Not listed: {errors.join("; ")}.</p>;
+  return <p role="status" className="text-sm text-muted-foreground">{t("microvac.pluginsPage.notListed", { lists: errors.join("; ") })}</p>;
 }
 
 export function CordisPluginSettings() {
+  const { t } = useTranslation();
   const { setBreadcrumbs } = useBreadcrumbs();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get("plugin");
@@ -224,10 +221,10 @@ export function CordisPluginSettings() {
   useEffect(() => {
     setBreadcrumbs(
       selected
-        ? [{ label: "Settings", href: "/company/settings" }, { label: "Plugins", href: SETTINGS_PLUGINS_PATH }, { label: selected.displayName }]
-        : [{ label: "Settings", href: "/company/settings" }, { label: "Plugins" }],
+        ? [{ label: t("microvac.pluginsPage.settings"), href: "/company/settings" }, { label: t("microvac.pluginsPage.title"), href: SETTINGS_PLUGINS_PATH }, { label: selected.displayName }]
+        : [{ label: t("microvac.pluginsPage.settings"), href: "/company/settings" }, { label: t("microvac.pluginsPage.title") }],
     );
-  }, [setBreadcrumbs, selected]);
+  }, [setBreadcrumbs, selected, t]);
 
   const rows = useMemo(
     () =>
@@ -242,9 +239,9 @@ export function CordisPluginSettings() {
     [pluginsQuery.data, builtInsQuery.data, isolatedQuery.data, adaptersQuery.data],
   );
   const listErrors = [
-    builtInsQuery.error ? "built-in plugins" : null,
-    isolatedQuery.error ? "isolated plugins" : null,
-    adaptersQuery.error ? "adapters" : null,
+    builtInsQuery.error ? t("microvac.pluginsPage.list.builtIn") : null,
+    isolatedQuery.error ? t("microvac.pluginsPage.list.isolated") : null,
+    adaptersQuery.error ? t("microvac.pluginsPage.list.adapters") : null,
   ].filter((error): error is string => error !== null);
 
   return (
@@ -252,16 +249,16 @@ export function CordisPluginSettings() {
       {selectedId ? (
         <Link to={SETTINGS_PLUGINS_PATH} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" aria-hidden />
-          All plugins
+          {t("microvac.pluginsPage.all")}
         </Link>
       ) : (
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <Blocks className="h-5 w-5 text-muted-foreground" />
-            <h1 className="text-lg font-semibold">Plugins</h1>
+            <h1 className="text-lg font-semibold">{t("microvac.pluginsPage.title")}</h1>
           </div>
           <p className="text-sm text-muted-foreground">
-            Everything this instance runs. Open a Microvac plugin to change its settings; saved changes apply without a restart.
+            {t("microvac.pluginsPage.intro")}
           </p>
         </div>
       )}
@@ -269,29 +266,29 @@ export function CordisPluginSettings() {
         <QueryErrorState
           size="page"
           error={pluginsQuery.error}
-          action="load the plugins"
+          action={t("microvac.pluginsPage.loadAction")}
           onRetry={view.retry}
           retrying={view.isFetching}
         />
       ) : !pluginsQuery.data ? (
-        <p className="text-sm text-muted-foreground">Loading plugins…</p>
+        <p className="text-sm text-muted-foreground">{t("microvac.pluginsPage.loading")}</p>
       ) : selectedId ? (
         selected ? (
           <MicrovacPluginDetail key={selected.id} plugin={selected} />
         ) : (
-          <p className="text-sm text-muted-foreground">No plugin with the id {selectedId} is listed in microvac.yml.</p>
+          <p className="text-sm text-muted-foreground">{t("microvac.pluginsPage.notFound", { id: selectedId })}</p>
         )
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
-            <TabsTrigger value="installed">Installed</TabsTrigger>
-            <TabsTrigger value="marketplace">Marketplace</TabsTrigger>
-            <TabsTrigger value="changes">Changes</TabsTrigger>
-            <TabsTrigger value="guardrails">Guardrails</TabsTrigger>
+            <TabsTrigger value="installed">{t("microvac.pluginsPage.tab.installed")}</TabsTrigger>
+            <TabsTrigger value="marketplace">{t("microvac.pluginsPage.tab.marketplace")}</TabsTrigger>
+            <TabsTrigger value="changes">{t("microvac.pluginsPage.tab.changes")}</TabsTrigger>
+            <TabsTrigger value="guardrails">{t("microvac.pluginsPage.tab.guardrails")}</TabsTrigger>
           </TabsList>
           <TabsContent value="installed" className="space-y-4">
             {rows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No plugin is installed. Find one in the marketplace or add an entry to microvac.yml.</p>
+              <p className="text-sm text-muted-foreground">{t("microvac.pluginsPage.empty")}</p>
             ) : (
               <InstalledPluginList rows={rows} updates={updateBadges(updatesQuery.data)} />
             )}

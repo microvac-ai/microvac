@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArchiveRestore, Copy, Pencil, PlugZap, ShieldCheck, Trash2, UserMinus } from "lucide-react";
@@ -112,29 +113,29 @@ export function ProfileDetail({
     mutationFn: (input: Parameters<typeof toolsApi.updateProfile>[1]) => toolsApi.updateProfile(profileId, input),
     onSuccess: () => {
       invalidate();
-      pushToast({ title: "Profile updated", tone: "success" });
+      pushToast({ title: T("pages.tools.profiles.ProfileDetail.profileUpdated"), tone: "success" });
     },
-    onError: (error: unknown) => pushToast({ title: "Could not update profile", body: errorBody(error), tone: "error" }),
+    onError: (error: unknown) => pushToast({ title: T("pages.tools.profiles.ProfileDetail.couldNotUpdateProfile"), body: errorBody(error), tone: "error" }),
   });
 
   const duplicateProfile = useMutation({
     mutationFn: (input: { name: string; includeAssignments: boolean }) => toolsApi.duplicateProfile(profileId, input),
     onSuccess: (copy) => {
       invalidate();
-      pushToast({ title: "Profile duplicated", body: "The copy is not assigned to anyone yet.", tone: "success" });
+      pushToast({ title: T("pages.tools.profiles.ProfileDetail.profileDuplicated"), body: T("pages.tools.profiles.ProfileDetail.theCopyIsNot"), tone: "success" });
       navigate(`/apps/advanced/profiles/${copy.id}?created=1`);
     },
-    onError: (error: unknown) => pushToast({ title: "Could not duplicate", body: errorBody(error), tone: "error" }),
+    onError: (error: unknown) => pushToast({ title: T("pages.tools.profiles.ProfileDetail.couldNotDuplicate"), body: errorBody(error), tone: "error" }),
   });
 
   const deleteProfile = useMutation({
     mutationFn: () => toolsApi.deleteProfile(profileId),
     onSuccess: () => {
       invalidate();
-      pushToast({ title: "Profile deleted", tone: "success" });
+      pushToast({ title: T("pages.tools.profiles.ProfileDetail.profileDeleted"), tone: "success" });
       navigate("/apps/advanced/profiles");
     },
-    onError: (error: unknown) => pushToast({ title: "Could not delete", body: errorBody(error), tone: "error" }),
+    onError: (error: unknown) => pushToast({ title: T("pages.tools.profiles.ProfileDetail.couldNotDelete"), body: errorBody(error), tone: "error" }),
   });
 
   const removeAssignment = useMutation({
@@ -143,9 +144,9 @@ export function ProfileDetail({
     onSuccess: () => {
       setAssignmentToRemove(null);
       invalidate();
-      pushToast({ title: "Assignment removed", tone: "success" });
+      pushToast({ title: T("pages.tools.profiles.ProfileDetail.assignmentRemoved"), tone: "success" });
     },
-    onError: (error: unknown) => pushToast({ title: "Could not remove assignment", body: errorBody(error), tone: "error" }),
+    onError: (error: unknown) => pushToast({ title: T("pages.tools.profiles.ProfileDetail.couldNotRemoveAssignment"), body: errorBody(error), tone: "error" }),
   });
 
   const reviewNewTools = useMutation({
@@ -161,18 +162,18 @@ export function ProfileDetail({
       setSearchParams({});
       queryClient.invalidateQueries({ queryKey: queryKeys.tools.profiles(companyId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.tools.profileNewTools(profileId) });
-      pushToast({ title: "New tools reviewed", tone: "success" });
+      pushToast({ title: T("pages.tools.profiles.ProfileDetail.newToolsReviewed"), tone: "success" });
     },
-    onError: (error: unknown) => pushToast({ title: "Could not submit review", body: errorBody(error), tone: "error" }),
+    onError: (error: unknown) => pushToast({ title: T("pages.tools.profiles.ProfileDetail.couldNotSubmitReview"), body: errorBody(error), tone: "error" }),
   });
 
-  if (data.profiles.isLoading || profilesView.kind === "reconnecting") return <LoadingState label="Loading profile..." />;
+  if (data.profiles.isLoading || profilesView.kind === "reconnecting") return <LoadingState label={T("pages.tools.profiles.ProfileDetail.loadingProfile")} />;
   if (profilesView.kind === "error") {
     return (
       <QueryErrorState
         size="page"
         error={data.profiles.error}
-        action="load the profile"
+        action={T("pages.tools.profiles.ProfileDetail.loadTheProfile")}
         onRetry={profilesView.retry}
         retrying={profilesView.isFetching}
       />
@@ -181,8 +182,8 @@ export function ProfileDetail({
   if (!profile) {
     return (
       <div className="space-y-4">
-        <ToolsPageHeader title="Profile not found" description="This access profile may have been deleted." />
-        <Button variant="outline" onClick={() => navigate("/apps/advanced/profiles")}>Back to profiles</Button>
+        <ToolsPageHeader title={T("pages.tools.profiles.ProfileDetail.profileNotFound")} description={T("pages.tools.profiles.ProfileDetail.thisAccessProfileMay")} />
+        <Button variant="outline" onClick={() => navigate("/apps/advanced/profiles")}>{T("pages.tools.profiles.ProfileDetail.backToProfiles")}</Button>
       </div>
     );
   }
@@ -194,28 +195,28 @@ export function ProfileDetail({
     <div className="space-y-6">
       <ToolsPageHeader
         title={profile.name}
-        description={profile.description ?? "No description yet."}
+        description={profile.description ?? T("pages.tools.profiles.ProfileDetail.noDescriptionYet")}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" disabled={archived} onClick={() => setDialog("edit")}>
               <Pencil className="mr-1.5 h-4 w-4" />
-              Edit
+              {T("pages.tools.profiles.ProfileDetail.edit")}
             </Button>
             <Button variant="outline" disabled={archived} onClick={() => setDialog("duplicate")}>
               <Copy className="mr-1.5 h-4 w-4" />
-              Duplicate
+              {T("pages.tools.profiles.ProfileDetail.duplicate")}
             </Button>
             {archived ? (
               <Button variant="outline" onClick={() => setDialog("restore")}>
                 <ArchiveRestore className="mr-1.5 h-4 w-4" />
-                Restore
+                {T("pages.tools.profiles.ProfileDetail.restore")}
               </Button>
             ) : (
-              <Button variant="outline" onClick={() => setDialog("archive")}>Archive</Button>
+              <Button variant="outline" onClick={() => setDialog("archive")}>{T("pages.tools.profiles.ProfileDetail.archive")}</Button>
             )}
             <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => setDialog("delete")}>
               <Trash2 className="mr-1.5 h-4 w-4" />
-              Delete
+              {T("pages.tools.profiles.ProfileDetail.delete")}
             </Button>
           </div>
         }
@@ -223,24 +224,24 @@ export function ProfileDetail({
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <Badge variant={archived ? "outline" : "default"}>{STATUS_LABEL[profile.status]}</Badge>
-        <span className="text-muted-foreground">Updated <RelativeTime value={profile.updatedAt} /></span>
+        <span className="text-muted-foreground">{T("pages.tools.profiles.ProfileDetail.updated")} <RelativeTime value={profile.updatedAt} /></span>
         <span className="text-muted-foreground">{allowsLabel(profile.summary)}</span>
       </div>
 
       {created ? (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3">
           <div>
-            <p className="text-sm font-medium text-foreground">Profile saved</p>
+            <p className="text-sm font-medium text-foreground">{T("pages.tools.profiles.ProfileDetail.profileSaved")}</p>
             <p className="text-sm text-muted-foreground">
-              {unassigned ? "Assign it to agents before it changes their access." : "Assignments are active now."}
+              {unassigned ? T("pages.tools.profiles.ProfileDetail.assignItToAgents") : T("pages.tools.profiles.ProfileDetail.assignmentsAreActiveNow")}
             </p>
           </div>
           <div className="flex gap-2">
             <Button size="sm" onClick={() => navigate(`/apps/advanced/profiles/${profile.id}/edit?step=3`)}>
-              Assign
+              {T("pages.tools.profiles.ProfileDetail.assign")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setSearchParams({})}>
-              Dismiss
+              {T("pages.tools.profiles.ProfileDetail.dismiss")}
             </Button>
           </div>
         </div>
@@ -248,7 +249,7 @@ export function ProfileDetail({
 
       {archived ? (
         <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          This profile is archived. It does not apply to agents until it is restored.
+          {T("pages.tools.profiles.ProfileDetail.thisProfileIsArchived")}
         </div>
       ) : null}
 
@@ -263,9 +264,9 @@ export function ProfileDetail({
 
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-foreground">What it allows</h2>
+          <h2 className="text-base font-semibold text-foreground">{T("pages.tools.profiles.ProfileDetail.whatItAllows")}</h2>
           <Button variant="outline" size="sm" disabled={archived} onClick={() => navigate(`/apps/advanced/profiles/${profile.id}/edit?step=2`)}>
-            Edit tools
+            {T("pages.tools.profiles.ProfileDetail.editTools")}
           </Button>
         </div>
         <AllowList rows={allowRows} total={profile.summary.totalToolCount} />
@@ -273,9 +274,9 @@ export function ProfileDetail({
 
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-foreground">Who has it</h2>
+          <h2 className="text-base font-semibold text-foreground">{T("pages.tools.profiles.ProfileDetail.whoHasIt")}</h2>
           <Button variant="outline" size="sm" disabled={archived} onClick={() => navigate(`/apps/advanced/profiles/${profile.id}/edit?step=3`)}>
-            Assign
+            {T("pages.tools.profiles.ProfileDetail.assign")}
           </Button>
         </div>
         <Assignments
@@ -288,7 +289,7 @@ export function ProfileDetail({
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-foreground">New tools that appear later</h2>
+        <h2 className="text-base font-semibold text-foreground">{T("pages.tools.profiles.ProfileDetail.newToolsThatAppear")}</h2>
         <NewToolsSetting
           value={profile.defaultAction}
           disabled={archived || updateProfile.isPending}
@@ -298,7 +299,7 @@ export function ProfileDetail({
 
       <Button variant="link" className="h-auto px-0" onClick={() => navigate("/apps/advanced/profiles?check=1")}>
         <ShieldCheck className="mr-1.5 h-4 w-4" />
-        Check what an agent can actually do
+        {T("pages.tools.profiles.ProfileDetail.checkWhatAnAgent")}
       </Button>
 
       <ProfileDialogs
@@ -357,11 +358,11 @@ function NewToolsReviewBanner({
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
       <div>
         <p className="font-medium">
-          {loading ? "New tools need review" : `${appLabel} added ${count} new ${count === 1 ? "tool" : "tools"} since your last review`}
+          {loading ? T("pages.tools.profiles.ProfileDetail.newToolsNeedReview") : T("pages.tools.profiles.ProfileDetail.applabelAddedCountNew", { appLabel, count, value: count === 1 ? "tool" : "tools" })}
         </p>
-        <p className="text-amber-900/80">Choose which ones this profile should allow.</p>
+        <p className="text-amber-900/80">{T("pages.tools.profiles.ProfileDetail.chooseWhichOnesThis")}</p>
       </div>
-      <Button size="sm" onClick={onReview}>Review</Button>
+      <Button size="sm" onClick={onReview}>{T("pages.tools.profiles.ProfileDetail.review")}</Button>
     </div>
   );
 }
@@ -396,18 +397,18 @@ function NewToolsReviewDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Review new tools</DialogTitle>
+          <DialogTitle>{T("pages.tools.profiles.ProfileDetail.reviewNewTools")}</DialogTitle>
           <DialogDescription>
-            Allow the tools this profile should use. Keep the rest blocked.
+            {T("pages.tools.profiles.ProfileDetail.allowTheToolsThis")}
           </DialogDescription>
         </DialogHeader>
         {loading ? (
-          <LoadingState label="Loading new tools..." />
+          <LoadingState label={T("pages.tools.profiles.ProfileDetail.loadingNewTools")} />
         ) : error ? (
-          <QueryErrorState error={error} action="load new tools" onRetry={onRetry} retrying={retrying} />
+          <QueryErrorState error={error} action={T("pages.tools.profiles.ProfileDetail.loadNewTools")} onRetry={onRetry} retrying={retrying} />
         ) : tools.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
-            There are no new tools waiting for review.
+            {T("pages.tools.profiles.ProfileDetail.thereAreNoNew")}
           </div>
         ) : (
           <div className="max-h-(--sz-52vh) divide-y divide-border overflow-y-auto rounded-lg border border-border">
@@ -424,7 +425,7 @@ function NewToolsReviewDialog({
                     <p className="mt-1 text-sm text-muted-foreground">{tool.description}</p>
                   ) : null}
                   <p className={cn("mt-1 text-xs text-muted-foreground", ANALYTICS_MASK_CLASS)}>
-                    {tool.applicationName ?? tool.connectionName ?? "App tool"} · added {formatShortDate(tool.addedAt)}
+                    {tool.applicationName ?? tool.connectionName ?? T("pages.tools.profiles.ProfileDetail.appTool")} {T("pages.tools.profiles.ProfileDetail.added")} {formatShortDate(tool.addedAt)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 sm:justify-end">
@@ -435,7 +436,7 @@ function NewToolsReviewDialog({
                       checked={(decisions[tool.catalogEntryId] ?? "keep_blocked") === "allow"}
                       onChange={() => onDecision(tool.catalogEntryId, "allow")}
                     />
-                    Allow
+                    {T("pages.tools.profiles.ProfileDetail.allow")}
                   </label>
                   <label className="inline-flex items-center gap-1.5 text-sm">
                     <input
@@ -444,7 +445,7 @@ function NewToolsReviewDialog({
                       checked={(decisions[tool.catalogEntryId] ?? "keep_blocked") === "keep_blocked"}
                       onChange={() => onDecision(tool.catalogEntryId, "keep_blocked")}
                     />
-                    Keep blocked
+                    {T("pages.tools.profiles.ProfileDetail.keepBlocked")}
                   </label>
                 </div>
               </div>
@@ -452,9 +453,9 @@ function NewToolsReviewDialog({
           </div>
         )}
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>{T("pages.tools.profiles.ProfileDetail.cancel")}</Button>
           <Button disabled={pending || loading || tools.length === 0} onClick={onSubmit}>
-            Submit review
+            {T("pages.tools.profiles.ProfileDetail.submitReview")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -466,7 +467,7 @@ function AllowList({ rows, total }: { rows: AllowRow[]; total: number }) {
   if (rows.length === 0) {
     return (
       <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-        This profile allows 0 tools. Agents with only this profile will not be able to use app tools.
+        {T("pages.tools.profiles.ProfileDetail.thisProfileAllows0")}
       </div>
     );
   }
@@ -476,10 +477,10 @@ function AllowList({ rows, total }: { rows: AllowRow[]; total: number }) {
         <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border bg-muted/40 text-left text-xs font-medium text-muted-foreground">
-            <th className="px-3 py-2 font-medium">Tool</th>
-            <th className="px-3 py-2 font-medium">App</th>
-            <th className="px-3 py-2 font-medium">Capabilities</th>
-            <th className="px-3 py-2 font-medium">Source</th>
+            <th className="px-3 py-2 font-medium">{T("pages.tools.profiles.ProfileDetail.tool")}</th>
+            <th className="px-3 py-2 font-medium">{T("pages.tools.profiles.ProfileDetail.app")}</th>
+            <th className="px-3 py-2 font-medium">{T("pages.tools.profiles.ProfileDetail.capabilities")}</th>
+            <th className="px-3 py-2 font-medium">{T("pages.tools.profiles.ProfileDetail.source")}</th>
           </tr>
         </thead>
         <tbody>
@@ -491,14 +492,14 @@ function AllowList({ rows, total }: { rows: AllowRow[]; total: number }) {
                   {row.degraded ? (
                     <a className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline" href={`/apps/${row.connectionId}`}>
                       <PlugZap className="h-3 w-3" />
-                      Reconnect
+                      {T("pages.tools.profiles.ProfileDetail.reconnect")}
                     </a>
                   ) : null}
                 </div>
               </td>
               <td className="px-3 py-2">
                 <span>{row.app}</span>
-                {row.degraded ? <span className="ml-2 text-xs text-muted-foreground">{row.app} is disconnected</span> : null}
+                {row.degraded ? <span className="ml-2 text-xs text-muted-foreground">{row.app} {T("pages.tools.profiles.ProfileDetail.isDisconnected")}</span> : null}
               </td>
               <td className="px-3 py-2 text-muted-foreground">{row.capabilities}</td>
               <td className="px-3 py-2">
@@ -509,7 +510,7 @@ function AllowList({ rows, total }: { rows: AllowRow[]; total: number }) {
                 )}
                 {row.autoAddedAt ? (
                   <div className="mt-0.5 text-xs text-muted-foreground">
-                    added automatically · {formatShortDate(row.autoAddedAt)}
+                    {T("pages.tools.profiles.ProfileDetail.addedAutomatically")} {formatShortDate(row.autoAddedAt)}
                   </div>
                 ) : null}
               </td>
@@ -520,11 +521,11 @@ function AllowList({ rows, total }: { rows: AllowRow[]; total: number }) {
       </div>
       {rows.length > 80 ? (
         <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
-          Showing 80 of {rows.length} allowed tools.
+          {T("pages.tools.profiles.ProfileDetail.showing80OfRowscount", { rowsCount: rows.length })}
         </p>
       ) : (
         <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
-          Allows {rows.length} of {total} known tools.
+          {T("pages.tools.profiles.ProfileDetail.allowsRowscountOfTotal", { rowsCount: rows.length, total })}
         </p>
       )}
     </div>
@@ -547,8 +548,8 @@ function Assignments({
   if (profile.bindings.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-border px-4 py-5">
-        <p className="text-sm font-medium text-foreground">Not assigned yet</p>
-        <p className="text-sm text-muted-foreground">Assign this profile before it changes access.</p>
+        <p className="text-sm font-medium text-foreground">{T("pages.tools.profiles.ProfileDetail.notAssignedYet")}</p>
+        <p className="text-sm text-muted-foreground">{T("pages.tools.profiles.ProfileDetail.assignThisProfileBefore")}</p>
       </div>
     );
   }
@@ -558,7 +559,7 @@ function Assignments({
         <div key={binding.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
-              {binding.targetType === "company" ? "Or" : binding.targetType.slice(0, 2).toUpperCase()}
+              {binding.targetType === "company" ? T("pages.tools.profiles.ProfileDetail.or") : binding.targetType.slice(0, 2).toUpperCase()}
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-foreground">{assignmentLabel(binding, companyId, maps)}</p>
@@ -567,7 +568,7 @@ function Assignments({
           </div>
           <Button variant="ghost" size="sm" disabled={archived} onClick={() => onRemove(binding)}>
             <UserMinus className="mr-1.5 h-4 w-4" />
-            Remove
+            {T("pages.tools.profiles.ProfileDetail.remove")}
           </Button>
         </div>
       ))}
@@ -585,8 +586,8 @@ function NewToolsSetting({
   onChange: (value: ToolProfileDefaultAction) => void;
 }) {
   const options: Array<{ value: ToolProfileDefaultAction; title: string; body: string }> = [
-    { value: "deny", title: "Stay blocked until reviewed", body: "New tools do not become available automatically." },
-    { value: "allow", title: "Allowed automatically", body: "New tools from selected apps become available right away." },
+    { value: "deny", title: T("pages.tools.profiles.ProfileDetail.stayBlockedUntilReviewed"), body: T("pages.tools.profiles.ProfileDetail.newToolsDoNot") },
+    { value: "allow", title: T("pages.tools.profiles.ProfileDetail.allowedAutomatically"), body: T("pages.tools.profiles.ProfileDetail.newToolsFromSelected") },
   ];
   return (
     <div className="grid gap-2 sm:grid-cols-2">
@@ -657,33 +658,33 @@ function ProfileDialogs({
       <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit profile</DialogTitle>
-            <DialogDescription>Update the profile name and description.</DialogDescription>
+            <DialogTitle>{T("pages.tools.profiles.ProfileDetail.editProfile")}</DialogTitle>
+            <DialogDescription>{T("pages.tools.profiles.ProfileDetail.updateTheProfileName")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="edit-profile-name">Name</Label>
+              <Label htmlFor="edit-profile-name">{T("pages.tools.profiles.ProfileDetail.name")}</Label>
               <Input id="edit-profile-name" value={name} onChange={(e) => setName(e.target.value)} />
-              {duplicateName ? <p className="text-xs text-destructive">Another profile already uses this name.</p> : null}
+              {duplicateName ? <p className="text-xs text-destructive">{T("pages.tools.profiles.ProfileDetail.anotherProfileAlreadyUses")}</p> : null}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="edit-profile-description">Description</Label>
+              <Label htmlFor="edit-profile-description">{T("pages.tools.profiles.ProfileDetail.description")}</Label>
               <Textarea id="edit-profile-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
             </div>
             <button type="button" className="text-sm font-medium text-muted-foreground hover:text-foreground" onClick={() => setAdvancedOpen((v) => !v)}>
-              Advanced
+              {T("pages.tools.profiles.ProfileDetail.advanced")}
             </button>
             {advancedOpen ? (
               <div className="space-y-1.5">
-                <Label htmlFor="edit-profile-key">Identifier</Label>
+                <Label htmlFor="edit-profile-key">{T("pages.tools.profiles.ProfileDetail.identifier")}</Label>
                 <Input id="edit-profile-key" value={profileKey} onChange={(e) => setProfileKey(e.target.value)} className="font-mono text-xs" />
               </div>
             ) : null}
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={onClose}>Cancel</Button>
+            <Button variant="ghost" onClick={onClose}>{T("pages.tools.profiles.ProfileDetail.cancel")}</Button>
             <Button disabled={!name.trim() || duplicateName || pending} onClick={() => onUpdate({ name: name.trim(), description: description.trim() || null, profileKey: profileKey.trim() })}>
-              Save
+              {T("pages.tools.profiles.ProfileDetail.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -696,24 +697,24 @@ function ProfileDialogs({
       <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Duplicate profile</DialogTitle>
-            <DialogDescription>The copy starts unassigned unless you choose to copy assignments too.</DialogDescription>
+            <DialogTitle>{T("pages.tools.profiles.ProfileDetail.duplicateProfile")}</DialogTitle>
+            <DialogDescription>{T("pages.tools.profiles.ProfileDetail.theCopyStartsUnassigned")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="copy-profile-name">Name</Label>
+              <Label htmlFor="copy-profile-name">{T("pages.tools.profiles.ProfileDetail.name")}</Label>
               <Input id="copy-profile-name" value={copyName} onChange={(e) => setCopyName(e.target.value)} />
-              {duplicateCopyName ? <p className="text-xs text-destructive">Another profile already uses this name.</p> : null}
+              {duplicateCopyName ? <p className="text-xs text-destructive">{T("pages.tools.profiles.ProfileDetail.anotherProfileAlreadyUses")}</p> : null}
             </div>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={copyAssignments} onChange={(e) => setCopyAssignments(e.target.checked)} />
-              Also copy assignments?
+              {T("pages.tools.profiles.ProfileDetail.alsoCopyAssignments")}
             </label>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={onClose}>Cancel</Button>
+            <Button variant="ghost" onClick={onClose}>{T("pages.tools.profiles.ProfileDetail.cancel")}</Button>
             <Button disabled={!copyName.trim() || duplicateCopyName || pending} onClick={() => onDuplicate({ name: copyName.trim(), includeAssignments: copyAssignments })}>
-              Duplicate
+              {T("pages.tools.profiles.ProfileDetail.duplicate")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -751,16 +752,16 @@ function RemoveAssignmentDialog({
     <Dialog open={Boolean(binding)} onOpenChange={(next) => !next && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Remove assignment</DialogTitle>
+          <DialogTitle>{T("pages.tools.profiles.ProfileDetail.removeAssignment")}</DialogTitle>
           <DialogDescription>
             {binding?.targetType === "company"
-              ? "Removing the organization default changes access for every agent that relies on it."
-              : `Remove this profile from ${label}.`}
+              ? T("pages.tools.profiles.ProfileDetail.removingTheOrganizationDefault")
+              : T("pages.tools.profiles.ProfileDetail.removeThisProfileFrom", { label })}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button disabled={pending} onClick={onConfirm}>Remove</Button>
+          <Button variant="ghost" onClick={onClose}>{T("pages.tools.profiles.ProfileDetail.cancel")}</Button>
+          <Button disabled={pending} onClick={onConfirm}>{T("pages.tools.profiles.ProfileDetail.remove")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -782,7 +783,7 @@ function buildAllowRows(
     .filter((tool) => includeAllExcept || included.some((entry) => entryMatchesTool(entry, tool)))
     .map((tool) => {
       const match = includeAllExcept ? null : included.find((entry) => entryMatchesTool(entry, tool)) ?? null;
-      const app = appNames.get(tool.applicationId ?? "") ?? connectionNames.get(tool.connectionId) ?? "Unknown app";
+      const app = appNames.get(tool.applicationId ?? "") ?? connectionNames.get(tool.connectionId) ?? T("pages.tools.profiles.ProfileDetail.unknownApp");
       const connection = connections.find((item) => item.id === tool.connectionId);
       return {
         id: tool.id,
@@ -836,10 +837,10 @@ function capabilityText(tool: ToolProfileNewToolReviewItem): string {
 
 function newToolsAppLabel(tools: ToolProfileNewToolReviewItem[]): string {
   const names = [...new Set(tools.map((tool) => tool.applicationName ?? tool.connectionName).filter(Boolean))] as string[];
-  if (names.length === 0) return "An app";
-  if (names.length === 1) return names[0] ?? "An app";
+  if (names.length === 0) return T("pages.tools.profiles.ProfileDetail.anApp");
+  if (names.length === 1) return names[0] ?? T("pages.tools.profiles.ProfileDetail.anApp");
   if (names.length === 2) return `${names[0]} and ${names[1]}`;
-  return `${names[0]} and ${names.length - 1} more apps`;
+  return T("pages.tools.profiles.ProfileDetail.valueAndValue2More", { value: names[0], value2: names.length - 1 });
 }
 
 function isRecentTool(tool: ToolCatalogEntry): boolean {
@@ -855,18 +856,18 @@ function assignmentLabel(
   companyId: string,
   maps: ReturnType<typeof useProfilesData>["maps"],
 ): string {
-  if (binding.targetType === "company") return "Organization default";
-  if (binding.targetType === "agent") return maps.agentsById.get(binding.targetId) ?? "Unknown agent";
-  if (binding.targetType === "project") return maps.projectsById.get(binding.targetId) ?? "Unknown project";
-  if (binding.targetType === "routine") return maps.routinesById.get(binding.targetId) ?? "Unknown routine";
+  if (binding.targetType === "company") return T("pages.tools.profiles.ProfileDetail.organizationDefault");
+  if (binding.targetType === "agent") return maps.agentsById.get(binding.targetId) ?? T("pages.tools.profiles.ProfileDetail.unknownAgent");
+  if (binding.targetType === "project") return maps.projectsById.get(binding.targetId) ?? T("pages.tools.profiles.ProfileDetail.unknownProject");
+  if (binding.targetType === "routine") return maps.routinesById.get(binding.targetId) ?? T("pages.tools.profiles.ProfileDetail.unknownRoutine");
   if (binding.targetId === companyId) return "Organization";
   return binding.targetId;
 }
 
 function assignmentTypeLabel(type: ToolProfileBinding["targetType"]): string {
-  if (type === "company") return "Organization default";
+  if (type === "company") return T("pages.tools.profiles.ProfileDetail.organizationDefault");
   if (type === "agent") return "Agent";
   if (type === "project") return "Project";
   if (type === "routine") return "Routine";
-  return "Scoped assignment";
+  return T("pages.tools.profiles.ProfileDetail.scopedAssignment");
 }

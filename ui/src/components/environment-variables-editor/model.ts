@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { CompanySecret, EnvBinding, SecretVersionSelector, UserSecretDefinition } from "@paperclipai/shared";
 import { ENV_VAR_NAME_RE, looksLikeCredentialToken } from "@paperclipai/shared";
 
@@ -184,18 +185,18 @@ export function validateName(
   if (looksLikeCredentialToken(trimmed)) {
     return {
       level: "error",
-      message: "Looks like a secret value — put the variable name here (e.g. GH_TOKEN) and store the token in Value",
+      message: T("components.environmentVariablesEditor.model.looksLikeASecret"),
     };
   }
   if (!ENV_NAME_RE.test(trimmed)) {
-    return { level: "error", message: "Invalid name — use letters, digits and _" };
+    return { level: "error", message: T("components.environmentVariablesEditor.model.invalidNameUseLetters") };
   }
   if (duplicateNames.has(trimmed)) {
-    return { level: "error", message: "Duplicate name" };
+    return { level: "error", message: T("components.environmentVariablesEditor.model.duplicateName") };
   }
   for (const prefix of reservedPrefixes) {
     if (prefix && trimmed.startsWith(prefix)) {
-      return { level: "warn", message: "Reserved prefix — provided automatically and may be overridden" };
+      return { level: "warn", message: T("components.environmentVariablesEditor.model.reservedPrefixProvidedAutomatically") };
     }
   }
   return null;
@@ -255,14 +256,14 @@ export function computeRowHealth(row: EnvRow, secrets: readonly CompanySecret[])
     return {
       level: "error",
       kind: "missing",
-      message: "This secret no longer exists — runs will fail until you rebind.",
+      message: T("components.environmentVariablesEditor.model.thisSecretNoLonger"),
     };
   }
   if (secret.status !== "active") {
     return {
       level: "warn",
       kind: "disabled",
-      message: "Runs will fail until re-enabled or rebound.",
+      message: T("components.environmentVariablesEditor.model.runsWillFailUntil"),
     };
   }
   return null;
@@ -279,14 +280,14 @@ export function computeUserSecretRowHealth(
     return {
       level: "error",
       kind: "missing",
-      message: "This user secret definition no longer exists — runs will fail until you rebind.",
+      message: T("components.environmentVariablesEditor.model.thisUserSecretDefinition"),
     };
   }
   if (definition.status !== "active") {
     return {
       level: "warn",
       kind: "disabled",
-      message: "Runs will fail until this user secret definition is re-enabled or rebound.",
+      message: T("components.environmentVariablesEditor.model.runsWillFailUntil2"),
     };
   }
   return null;

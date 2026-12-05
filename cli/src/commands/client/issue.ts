@@ -1,5 +1,6 @@
 import { Command } from "commander";
 import { readFile, writeFile } from "node:fs/promises";
+import { readTextFile, resolveTextOption } from "../../microvac/text-input.js";
 import {
   addIssueCommentSchema,
   acceptIssueThreadInteractionSchema,
@@ -37,6 +38,7 @@ import {
   resolveCommandContext,
   type BaseClientOptions,
 } from "./common.js";
+import { registerIssueMonitorPrCommand } from "../../microvac/issue-monitor-pr.js";
 import {
   buildFeedbackTraceQuery,
   normalizeFeedbackTraceExportFormat,
@@ -76,11 +78,14 @@ interface IssueUpdateOptions extends BaseClientOptions {
   requestDepth?: string;
   billingCode?: string;
   comment?: string;
+  commentFile?: string;
+  blockedByIssueIds?: string;
   hiddenAt?: string;
 }
 
 interface IssueCommentOptions extends BaseClientOptions {
-  body: string;
+  body?: string;
+  bodyFile?: string;
   attachmentId?: string[];
   reopen?: boolean;
   resume?: boolean;
@@ -171,6 +176,7 @@ interface TreeHoldListOptions extends BaseClientOptions {
 
 export function registerIssueCommands(program: Command): void {
   const issue = program.command("issue").description("Issue operations");
+  registerIssueMonitorPrCommand(issue); // Microvac: docs/microvac/pr-ci-monitor.md
 
   addCommonClientOptions(
     issue
@@ -337,6 +343,8 @@ export function registerIssueCommands(program: Command): void {
       .option("--request-depth <n>", "Request depth integer")
       .option("--billing-code <code>", "Billing code")
       .option("--comment <text>", "Optional comment to add with update")
+      .option("--comment-file <path>", "Read the update comment from a file ('-' for stdin)")
+      .option("--blocked-by-issue-ids <csv>", "Replace the blocker set with these issue IDs ('' clears it)")
       .option("--hidden-at <iso8601|null>", "Set hiddenAt timestamp or literal 'null'")
       .action(async (issueId: string, opts: IssueUpdateOptions) => {
         try {
@@ -352,7 +360,13 @@ export function registerIssueCommands(program: Command): void {
             parentId: opts.parentId,
             requestDepth: parseOptionalInt(opts.requestDepth),
             billingCode: opts.billingCode,
-            comment: opts.comment,
+            comment: await resolveTextOption({
+              inline: opts.comment,
+              file: opts.commentFile,
+              inlineFlag: "--comment",
+              fileFlag: "--comment-file",
+            }),
+            blockedByIssueIds: opts.blockedByIssueIds === undefined ? undefined : parseCsv(opts.blockedByIssueIds),
             hiddenAt: parseHiddenAt(opts.hiddenAt),
           });
 
@@ -369,7 +383,8 @@ export function registerIssueCommands(program: Command): void {
       .command("comment")
       .description("Add comment to issue")
       .argument("<issueId>", "Issue ID")
-      .requiredOption("--body <text>", "Comment body")
+      .option("--body <text>", "Comment body")
+      .option("--body-file <path>", "Read the comment body from a file ('-' for stdin)")
       .option(
         "--attachment-id <id...>",
         "Bind uploaded issue attachments to this comment",
@@ -379,8 +394,15 @@ export function registerIssueCommands(program: Command): void {
       .action(async (issueId: string, opts: IssueCommentOptions) => {
         try {
           const ctx = resolveCommandContext(opts);
+          const body = await resolveTextOption({
+            inline: opts.body,
+            file: opts.bodyFile,
+            inlineFlag: "--body",
+            fileFlag: "--body-file",
+          });
+          if (body === undefined) throw new Error("Pass --body or --body-file.");
           const payload = addIssueCommentSchema.parse({
-            body: opts.body,
+            body,
             attachmentIds: opts.attachmentId,
             reopen: opts.reopen,
             resume: opts.resume,
@@ -697,13 +719,13 @@ export function registerIssueCommands(program: Command): void {
       .option("--title <title>", "Document title")
       .option("--format <format>", "Document format", "markdown")
       .option("--body <markdown>", "Document body")
-      .option("--body-file <path>", "Read document body from a file")
+      .option("--body-file <path>", "Read document body from a file ('-' for stdin)")
       .option("--change-summary <text>", "Change summary")
       .option("--base-revision-id <id>", "Expected base revision ID")
       .action(async (issueId: string, key: string, opts: IssueDocumentPutOptions) => {
         try {
           const ctx = resolveCommandContext(opts);
-          const body = opts.bodyFile ? await readFile(opts.bodyFile, "utf8") : opts.body;
+          const body = opts.bodyFile ? await readTextFile(opts.bodyFile) : opts.body;
           const payload = upsertIssueDocumentSchema.parse({
             title: opts.title,
             format: opts.format,
@@ -740,11 +762,19 @@ export function registerIssueCommands(program: Command): void {
       .command("interaction:create")
       .description("Create an issue thread interaction from JSON")
       .argument("<issueId>", "Issue ID")
-      .requiredOption("--payload-json <json>", "CreateIssueThreadInteraction JSON payload")
-      .action(async (issueId: string, opts: JsonPayloadOptions) => {
+      .option("--payload-json <json>", "CreateIssueThreadInteraction JSON payload")
+      .option("--payload-file <path>", "Read the JSON payload from a file ('-' for stdin)")
+      .action(async (issueId: string, opts: Partial<JsonPayloadOptions> & BaseClientOptions & { payloadFile?: string }) => {
         try {
           const ctx = resolveCommandContext(opts);
-          const payload = createIssueThreadInteractionSchema.parse(parseJson(opts.payloadJson));
+          const raw = await resolveTextOption({
+            inline: opts.payloadJson,
+            file: opts.payloadFile,
+            inlineFlag: "--payload-json",
+            fileFlag: "--payload-file",
+          });
+          if (raw === undefined) throw new Error("Pass --payload-json or --payload-file.");
+          const payload = createIssueThreadInteractionSchema.parse(parseJson(raw));
           const interaction = await ctx.api.post(apiPath`/api/issues/${issueId}/interactions`, payload);
           printOutput(interaction, { json: ctx.json });
         } catch (err) {

@@ -91,8 +91,37 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Count release tags
+        id: tags
+        run: echo "before=$(git tag -l 'microvac-v*' | wc -l)" >> "$GITHUB_OUTPUT"
       - name: Semantic release (rc = prerelease, main = stable)
         run: >-
           npx -y -p semantic-release@24 -p @semantic-release/changelog@6 -p @semantic-release/git@10
           -p @semantic-release/exec@6 semantic-release
         env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}", NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}"}
+      # semantic-release exits 0 without publishing when the branch moved during the
+      # run: fail when releasable commits are left unreleased on an unchanged branch.
+      - name: Check the release outcome
+        env: {TAGS_BEFORE: "${{ steps.tags.outputs.before }}"}
+        run: node scripts/microvac/release-outcome.mjs "$GITHUB_REF_NAME" "$TAGS_BEFORE"
+  back-merge:
+    # After a stable release, merge main back into rc (merge commit) so the stable tag is
+    # reachable from rc: otherwise rc keeps releasing X.Y.Z-rc.N below the stable and Beta
+    # instances are offered the stable instead of the latest rc. Pushed with GITHUB_TOKEN,
+    # so it starts no run on rc: the next merge to rc builds and releases it. A conflict
+    # outside CHANGELOG.md fails this job: merge main into rc by hand through a PR.
+    needs: [release]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: {node-version: 24}
+      - name: Merge main into rc
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/microvac/back-merge-main.mjs

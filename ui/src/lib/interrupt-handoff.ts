@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { parseAgentMentionHref } from "@paperclipai/shared";
 
 /**
@@ -77,7 +78,7 @@ export function resolveRunStatusPresentation(
     };
   }
   return {
-    label: status === "timed_out" ? "timed out" : status.replace(/_/g, " "),
+    label: status === "timed_out" ? T("lib.interruptHandoff.timedOut") : status.replace(/_/g, " "),
     className: runStatusClassName(status),
     srHint: null,
   };
@@ -225,13 +226,13 @@ export function computeComposerHandoffPreview(
         ? {
             kind: "interrupt_handoff_agent",
             tone: "neutral",
-            text: "Interrupt current run, hand off to",
+            text: T("lib.interruptHandoff.interruptCurrentRunHand"),
             chip: { kind: "agent", id: target.id },
           }
         : {
             kind: "wake_agent",
             tone: "neutral",
-            text: "Wake",
+            text: T("lib.interruptHandoff.wake"),
             chip: { kind: "agent", id: target.id },
           };
     }
@@ -239,7 +240,7 @@ export function computeComposerHandoffPreview(
       return {
         kind: "user_handoff",
         tone: "neutral",
-        text: "Hand off to",
+        text: T("lib.interruptHandoff.handOffTo"),
         chip: { kind: "user", id: target.id },
         suffix: "— no agent will be notified",
       };
@@ -248,7 +249,7 @@ export function computeComposerHandoffPreview(
     return {
       kind: "clear_assignee",
       tone: "neutral",
-      text: "Clear responsible — no agent will be notified",
+      text: T("lib.interruptHandoff.clearResponsibleNoAgent"),
     };
   }
 
@@ -256,7 +257,7 @@ export function computeComposerHandoffPreview(
     return {
       kind: "notify_agent",
       tone: "neutral",
-      text: "Notify",
+      text: T("lib.interruptHandoff.notify"),
       chip: input.mentionedAgentId ? { kind: "agent", id: input.mentionedAgentId } : undefined,
       suffix: input.mentionedAgentId ? undefined : "the mentioned agent",
     };
@@ -266,7 +267,7 @@ export function computeComposerHandoffPreview(
     return {
       kind: "plain_text_only",
       tone: "warn",
-      text: "No agent will be notified. Use @ to mention an agent.",
+      text: T("lib.interruptHandoff.noAgentWillBe"),
     };
   }
 
@@ -310,7 +311,7 @@ export function classifyAssigneeHandoff(
   }
   return {
     kind: "unassigned",
-    wakeText: "not created — no agent selected. Mention @agent or pick a responsible to dispatch.",
+    wakeText: T("lib.interruptHandoff.notCreatedNoAgent"),
   };
 }
 
@@ -334,11 +335,11 @@ export interface ReassignInterruptCopy {
  * the interrupt consequence concrete instead of a bare "are you sure".
  */
 export function describeReassignInterrupt(opts: { runningAgentName?: string | null } = {}): ReassignInterruptCopy {
-  const who = opts.runningAgentName?.trim() || "An agent";
+  const who = opts.runningAgentName?.trim() || T("lib.interruptHandoff.anAgent");
   return {
-    banner: `${who} is running — changing the responsible will interrupt this run.`,
-    confirmTitle: "Interrupt the current run?",
-    confirmAction: "Interrupt & assign",
+    banner: T("lib.interruptHandoff.whoIsRunningChanging", { who }),
+    confirmTitle: T("lib.interruptHandoff.interruptTheCurrentRun"),
+    confirmAction: T("lib.interruptHandoff.interruptAssign"),
     cancelAction: "Cancel",
   };
 }
@@ -376,19 +377,19 @@ export interface PauseAffectsSummary {
 }
 
 const PAUSE_BUCKET_LABEL: Record<PauseAffectsBucketKey, string> = {
-  live_runs: "Live agent runs",
-  queued_wakes: "Queued wakes",
-  agent_owned: "Agent-owned",
-  human_owned: "Human-owned",
-  static: "Static",
+  get live_runs() { return T("lib.interruptHandoff.liveAgentRuns"); },
+  get queued_wakes() { return T("lib.interruptHandoff.queuedWakes"); },
+  get agent_owned() { return T("lib.interruptHandoff.agentOwned"); },
+  get human_owned() { return T("lib.interruptHandoff.humanOwned"); },
+  get static() { return T("lib.interruptHandoff.static"); },
 };
 
 const PAUSE_BUCKET_DETAIL: Record<PauseAffectsBucketKey, string> = {
-  live_runs: "interrupted now, re-queued when you resume",
-  queued_wakes: "held — they won't start until you resume",
-  agent_owned: "responsible agent; no run is live",
-  human_owned: "owned by a board user; pausing won't notify them",
-  static: "no responsible; nothing was going to run",
+  get live_runs() { return T("lib.interruptHandoff.interruptedNowReQueued"); },
+  get queued_wakes() { return T("lib.interruptHandoff.heldTheyWonT"); },
+  get agent_owned() { return T("lib.interruptHandoff.responsibleAgentNoRun"); },
+  get human_owned() { return T("lib.interruptHandoff.ownedByABoard"); },
+  get static() { return T("lib.interruptHandoff.noResponsibleNothingWas"); },
 };
 
 /**

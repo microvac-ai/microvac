@@ -17,16 +17,17 @@ export type DecisionShortcut =
 
 export interface ShortcutHelpEntry {
   keys: string[];
-  label: string;
+  /** Message key of the label, under `shortcut.`. */
+  labelKey: string;
 }
 
 export const SHORTCUT_HELP: readonly ShortcutHelpEntry[] = Object.freeze([
-  { keys: ["1", "…", "9"], label: "Pick an option" },
-  { keys: ["Enter"], label: "Send the answer" },
-  { keys: ["J"], label: "Next card" },
-  { keys: ["K"], label: "Previous card" },
-  { keys: ["S"], label: "Snooze the card" },
-  { keys: ["?"], label: "Show or hide this help" },
+  { keys: ["1", "…", "9"], labelKey: "shortcut.option" },
+  { keys: ["Enter"], labelKey: "shortcut.send" },
+  { keys: ["J"], labelKey: "shortcut.next" },
+  { keys: ["K"], labelKey: "shortcut.previous" },
+  { keys: ["S"], labelKey: "shortcut.snooze" },
+  { keys: ["?"], labelKey: "shortcut.help" },
 ]);
 
 interface KeyLike {

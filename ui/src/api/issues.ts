@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { IssueInboxArchiveFilter, SetIssueTitle } from "@paperclipai/shared";
 import { ISSUE_CHAT_BOOTSTRAP_MAX_IDS, ISSUE_SUMMARIES_MAX_IDS, type IssueChatBootstrap } from "@paperclipai/shared";
 import type { RunForIssue } from "./activity";
@@ -300,7 +301,7 @@ export const issuesApi = {
     return api.get<InboxMineSnapshot>(path, { ...options, cache: "no-store" });
   },
   summaries: async (companyId: string, issueIds: readonly string[], options?: RequestOptions & { navigation?: boolean }): Promise<IssueSummary[]> => {
-    if (issueIds.length > ISSUE_SUMMARIES_MAX_IDS) throw new Error("Too many issue summary IDs");
+    if (issueIds.length > ISSUE_SUMMARIES_MAX_IDS) throw new Error(T("api.issues.tooManyIssueSummary"));
     const ids = [...new Set(issueIds.map((id) => id.trim().toLowerCase()))].sort();
     if (ids.length === 0) return [];
     const params = new URLSearchParams({ ids: ids.join(",") });
@@ -318,7 +319,7 @@ export const issuesApi = {
    */
   chatBootstrap: (companyId: string, issueRefs: readonly string[], options?: RequestOptions) => {
     const refs = [...new Set(issueRefs.map((ref) => ref.trim()).filter(Boolean))];
-    if (refs.length === 0 || refs.length > ISSUE_CHAT_BOOTSTRAP_MAX_IDS) throw new Error("Chat bootstrap needs one to ten task references");
+    if (refs.length === 0 || refs.length > ISSUE_CHAT_BOOTSTRAP_MAX_IDS) throw new Error(T("api.issues.chatBootstrapNeedsOne"));
     const path = `/companies/${companyId}/issues/chat-bootstrap?${new URLSearchParams({ ids: refs.join(",") })}`;
     // Never join a request sent with the previous account's cookie.
     detachInflightGet(path);
@@ -594,7 +595,7 @@ export const issuesApi = {
   interruptLatestQueuedComments: async (id: string, expectedTargetRunId: string | null): Promise<IssueQueuedCommentQueue> => {
     const queue = await issuesApi.getQueuedComments(id);
     if (!queue.queueId || (queue.targetRunId && queue.targetRunId !== expectedTargetRunId)) {
-      throw new Error("The queued messages changed. Refresh and try again.");
+      throw new Error(T("api.issues.theQueuedMessagesChanged"));
     }
     return issuesApi.interruptQueuedComments(id, {
       queueId: queue.queueId, revision: queue.revision, targetRunId: queue.targetRunId,

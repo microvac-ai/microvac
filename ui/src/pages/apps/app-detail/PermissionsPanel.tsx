@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Ban, Check, FlaskConical, Loader2, RefreshCw, Search, ShieldQuestion } from "lucide-react";
@@ -139,14 +140,14 @@ function AgentAccessSection({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4">
-        <h2 className="text-sm text-muted-foreground">Which agents can use this connection?</h2>
-        {disabled ? <span className="text-xs text-muted-foreground">Saving…</span> : null}
+        <h2 className="text-sm text-muted-foreground">{T("pages.apps.appDetail.PermissionsPanel.whichAgentsCanUse")}</h2>
+        {disabled ? <span className="text-xs text-muted-foreground">{T("pages.apps.appDetail.PermissionsPanel.saving")}</span> : null}
       </div>
 
       {canManage ? (
         <div className="space-y-3">
           <RadioCardGroup
-            ariaLabel="Which agents can use this connection"
+            ariaLabel={T("pages.apps.appDetail.PermissionsPanel.whichAgentsCanUse2")}
             value={access.mode}
             disabled={disabled}
             className="*:rounded-2xl sm:grid-cols-2"
@@ -160,16 +161,16 @@ function AgentAccessSection({
             options={[
               {
                 value: "specific",
-                title: "Just agents I pick",
+                title: T("pages.apps.appDetail.PermissionsPanel.justAgentsIPick"),
                 description: install.onAll
-                  ? "Unavailable while this connection is installed for every agent."
-                  : "Available only to selected agents.",
+                  ? T("pages.apps.appDetail.PermissionsPanel.unavailableWhileThisConnection")
+                  : T("pages.apps.appDetail.PermissionsPanel.availableOnlyToSelected"),
                 disabled: install.onAll,
               },
               {
                 value: "all",
-                title: "Any agent",
-                description: "Available across your company.",
+                title: T("pages.apps.appDetail.PermissionsPanel.anyAgent"),
+                description: T("pages.apps.appDetail.PermissionsPanel.availableAcrossYourCompany"),
               },
             ]}
           />
@@ -180,11 +181,11 @@ function AgentAccessSection({
               selectedAgentIds={access.agentIds}
               disabled={disabled}
               triggerLabel={access.agentIds.size === 0
-                ? "Choose agents"
-                : `${access.agentIds.size} ${access.agentIds.size === 1 ? "agent" : "agents"} selected`}
-              emptyMessage="You cannot edit any agents yet."
+                ? T("pages.apps.appDetail.PermissionsPanel.chooseAgents")
+                : `${access.agentIds.size} ${access.agentIds.size === 1 ? T("words.agent") : T("words.agents")} selected`}
+              emptyMessage={T("pages.apps.appDetail.PermissionsPanel.youCannotEditAny")}
               isAgentDisabled={(agent) => requiredAgentIds.has(agent.id)}
-              getDescription={(agent) => requiredAgentIds.has(agent.id) ? "Required by this connection's install setting" : agent.title}
+              getDescription={(agent) => requiredAgentIds.has(agent.id) ? T("pages.apps.appDetail.PermissionsPanel.requiredByThisConnection") : agent.title}
               onChange={(agentIds) => onSave({
                 mode: "specific",
                 agentIds: new Set([...agentIds, ...requiredAgentIds]),
@@ -193,9 +194,9 @@ function AgentAccessSection({
           ) : null}
         </div>
       ) : access.mode === "all" ? (
-        <p className={NOTE}>Any agent can use this connection.</p>
+        <p className={NOTE}>{T("pages.apps.appDetail.PermissionsPanel.anyAgentCanUse")}</p>
       ) : selectedAgents.length === 0 ? (
-        <p className={NOTE}>No agents can use this connection.</p>
+        <p className={NOTE}>{T("pages.apps.appDetail.PermissionsPanel.noAgentsCanUse")}</p>
       ) : (
         <div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl bg-muted/50">
           {selectedAgents.map((agent) => (
@@ -261,10 +262,10 @@ export function ActionsSection({
     <TooltipProvider>
     <section className="flex flex-col gap-3">
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 px-4">
-        <h2 className="text-sm text-muted-foreground">Actions</h2>
+        <h2 className="text-sm text-muted-foreground">{T("pages.apps.appDetail.PermissionsPanel.actions")}</h2>
         {canConfigure ? (
           <div className="flex items-center gap-2">
-            {disabled ? <span className="text-xs text-muted-foreground">Saving…</span> : null}
+            {disabled ? <span className="text-xs text-muted-foreground">{T("pages.apps.appDetail.PermissionsPanel.saving")}</span> : null}
             <Button
               variant="ghost"
               size="sm"
@@ -273,7 +274,7 @@ export function ActionsSection({
               disabled={refreshPending || disabled}
             >
               {refreshPending ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}
-              Refresh actions
+              {T("pages.apps.appDetail.PermissionsPanel.refreshActions")}
             </Button>
           </div>
         ) : null}
@@ -298,31 +299,31 @@ export function ActionsSection({
           <div className="relative min-w-(--sz-12rem) flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              aria-label="Find an action"
-              placeholder="Find an action…"
+              aria-label={T("pages.apps.appDetail.PermissionsPanel.findAnAction")}
+              placeholder={T("pages.apps.appDetail.PermissionsPanel.findAnAction2")}
               className="pl-9"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
-          <FilterChip label={`All ${readOnly.length + canChange.length}`} active={kindFilter === "all"} onClick={() => setKindFilter("all")} />
-          <FilterChip label={`Read ${readOnly.length}`} active={kindFilter === "read"} onClick={() => setKindFilter("read")} />
-          <FilterChip label={`Write ${canChange.length}`} active={kindFilter === "write"} onClick={() => setKindFilter("write")} />
+          <FilterChip label={T("pages.apps.appDetail.PermissionsPanel.allValue", { value: readOnly.length + canChange.length })} active={kindFilter === "all"} onClick={() => setKindFilter("all")} />
+          <FilterChip label={T("pages.apps.appDetail.PermissionsPanel.readReadonlycount", { readOnlyCount: readOnly.length })} active={kindFilter === "read"} onClick={() => setKindFilter("read")} />
+          <FilterChip label={T("pages.apps.appDetail.PermissionsPanel.writeCanchangecount", { canChangeCount: canChange.length })} active={kindFilter === "write"} onClick={() => setKindFilter("write")} />
         </div>
-        <p className="px-4 text-xs text-muted-foreground tabular-nums">{visibleCount} {visibleCount === 1 ? "match" : "matches"}, sorted A–Z</p>
+        <p className="px-4 text-xs text-muted-foreground tabular-nums">{visibleCount} {visibleCount === 1 ? T("words.match") : T("words.matches")}{T("pages.apps.appDetail.PermissionsPanel.sortedAZ")}</p>
       </div>
 
       {visibleCount === 0 ? (
         <div className={NOTE}>
-          No actions match “{query}”. Clear the search to see them all.
+          {T("pages.apps.appDetail.PermissionsPanel.noActionsMatch")}{query}{T("pages.apps.appDetail.PermissionsPanel.clearTheSearchTo")}
         </div>
       ) : (
         <div className="flex flex-col gap-2">
           <ActionGroup
             key={`read:${needle}:${kindFilter}`}
             kind="read"
-            label="Read"
-            title={`Read (${visibleRead.length})`}
+            label={T("pages.apps.appDetail.PermissionsPanel.read")}
+            title={T("pages.apps.appDetail.PermissionsPanel.readVisiblereadcount", { visibleReadCount: visibleRead.length })}
             actions={visibleRead}
             connectionId={connectionId}
             appName={appName}
@@ -336,8 +337,8 @@ export function ActionsSection({
           <ActionGroup
             key={`write:${needle}:${kindFilter}`}
             kind="write"
-            label="Write"
-            title={`Write (${visibleWrite.length})`}
+            label={T("pages.apps.appDetail.PermissionsPanel.write")}
+            title={T("pages.apps.appDetail.PermissionsPanel.writeVisiblewritecount", { visibleWriteCount: visibleWrite.length })}
             actions={visibleWrite}
             connectionId={connectionId}
             appName={appName}
@@ -432,9 +433,9 @@ function ActionGroup({
           // connection's writes is one choice rather than one per action;
           // per-row overrides stay underneath.
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="sr-only">{`Set every action in ${title}`}</span>
+            <span className="sr-only">{T("pages.apps.appDetail.PermissionsPanel.setEveryActionIn", { title })}</span>
             <select
-              aria-label={`Set every action in ${title}`}
+              aria-label={T("pages.apps.appDetail.PermissionsPanel.setEveryActionIn", { title })}
               value={groupValue}
               disabled={disabled}
               onChange={(event) => {
@@ -445,9 +446,9 @@ function ActionGroup({
               }}
               className="h-8 rounded-lg bg-transparent px-2 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {groupValue === "" ? <option value="">Mixed</option> : null}
+              {groupValue === "" ? <option value="">{T("pages.apps.appDetail.PermissionsPanel.mixed")}</option> : null}
               {PERMISSION_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>{`Set all: ${option.label}`}</option>
+                <option key={option.value} value={option.value}>{T("pages.apps.appDetail.PermissionsPanel.setAllLabel", { label: option.label })}</option>
               ))}
             </select>
           </label>
@@ -471,7 +472,7 @@ function ActionGroup({
       {visibleLimit < actions.length ? (
         <div className="border-t border-border px-2 py-2">
           <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setVisibleLimit(limit => limit + ACTION_PAGE_SIZE)}>
-            Show more {kind} actions
+            {T("pages.apps.appDetail.PermissionsPanel.showMore")} {kind} {T("pages.apps.appDetail.PermissionsPanel.w.actions")}
           </Button>
         </div>
       ) : null}
@@ -485,9 +486,9 @@ const PERMISSION_OPTIONS: Array<{
   description: string;
   icon: typeof Ban;
 }> = [
-  { value: "off", label: "Off", description: "Agents cannot run this action.", icon: Ban },
-  { value: "ask", label: "Ask first", description: "A human must approve each call.", icon: ShieldQuestion },
-  { value: "allowed", label: "Allowed", description: "Runs without approval.", icon: Check },
+  { value: "off", get label() { return T("pages.apps.appDetail.PermissionsPanel.off"); }, get description() { return T("pages.apps.appDetail.PermissionsPanel.agentsCannotRunThis"); }, icon: Ban },
+  { value: "ask", get label() { return T("pages.apps.appDetail.PermissionsPanel.askFirst"); }, get description() { return T("pages.apps.appDetail.PermissionsPanel.aHumanMustApprove"); }, icon: ShieldQuestion },
+  { value: "allowed", get label() { return T("pages.apps.appDetail.PermissionsPanel.allowed"); }, get description() { return T("pages.apps.appDetail.PermissionsPanel.runsWithoutApproval"); }, icon: Check },
 ];
 
 const ActionRow = memo(function ActionRow({
@@ -538,7 +539,7 @@ const ActionRow = memo(function ActionRow({
                 glance to spot and one click to move. */}
             <span
               className="rounded-md bg-foreground/5 px-1.5 py-px text-xs text-muted-foreground"
-              title={`Paperclip classified this action as ${action.riskLevel}`}
+              title={T("pages.apps.appDetail.PermissionsPanel.productClassifiedThisAction", { riskLevel: action.riskLevel, product: "Paperclip" })}
             >
               {action.riskLevel}
             </span>
@@ -591,7 +592,7 @@ const ActionRow = memo(function ActionRow({
           )}
           <Button type="button" size="sm" variant="ghost" className="text-muted-foreground" onClick={() => setTestOpen(true)}>
             <FlaskConical aria-hidden />
-            Test
+            {T("pages.apps.appDetail.PermissionsPanel.test")}
           </Button>
         </div>
       </div>

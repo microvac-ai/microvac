@@ -2,22 +2,25 @@ import { useId } from "react";
 import { trustNeedsConsent, type MicrovacPackageKind, type MicrovacTrustLevel } from "@paperclipai/shared";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { t, useTranslation } from "@/i18n";
 import { TrustBadge } from "./TrustBadge";
 
-const LEVEL_NOTES: Record<MicrovacTrustLevel, string> = {
-  internal: "Ships with Microvac.",
-  "official-microvac": "Published by Microvac, with npm provenance from github.com/microvac-ai.",
-  "official-dsh": "Published under the @deepseek-ai scope.",
-  "official-paperclip": "Published under the @paperclipai scope.",
-  "community-microvac": "Published by someone else for Microvac. Nobody reviewed this code.",
-  "community-dsh": "Published by someone else for DSH. Nobody reviewed this code.",
-  "community-paperclip": "Published by someone else for Paperclip. Nobody reviewed this code.",
-  custom: "From a package or source you named. Nobody reviewed this code.",
-};
+function levelNote(level: MicrovacTrustLevel): string {
+  switch (level) {
+    case "internal": return t("microvac.trust.note.internal");
+    case "official-microvac": return t("microvac.trust.note.officialMicrovac");
+    case "official-dsh": return t("microvac.trust.note.officialDsh");
+    case "official-paperclip": return t("microvac.trust.note.officialPaperclip");
+    case "community-microvac": return t("microvac.trust.note.community", { ecosystem: "Microvac" });
+    case "community-dsh": return t("microvac.trust.note.community", { ecosystem: "DSH" });
+    case "community-paperclip": return t("microvac.trust.note.community", { ecosystem: "Paperclip" });
+    default: return t("microvac.trust.note.custom");
+  }
+}
 
 /** What a plugin of this kind can do once installed, for the consent line. */
 export function consentLabel(kind: MicrovacPackageKind): string {
-  return kind === "isolated" ? "This plugin gets the rights listed below" : "This code gets full server rights";
+  return kind === "isolated" ? t("microvac.trust.consent.isolated") : t("microvac.trust.consent.full");
 }
 
 /**
@@ -37,20 +40,21 @@ export function TrustConsent({
   onConsentChange: (consent: boolean) => void;
 }) {
   const id = useId();
+  const { t } = useTranslation();
   return (
     <div className="space-y-3" data-testid="trust-consent">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <TrustBadge level={level} />
-        <span className="text-muted-foreground">{LEVEL_NOTES[level]}</span>
+        <span className="text-muted-foreground">{levelNote(level)}</span>
       </div>
       {kind === "isolated" ? (
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-          <li>Runs in its own worker process, not inside the server.</li>
-          <li>Gets the capabilities its manifest declares; its settings page lists them after install.</li>
+          <li>{t("microvac.trust.isolated.worker")}</li>
+          <li>{t("microvac.trust.isolated.capabilities")}</li>
         </ul>
       ) : (
         <p className="text-sm text-muted-foreground">
-          It runs inside the Microvac server, with access to its data, secrets and network.
+          {t("microvac.trust.fullRights")}
         </p>
       )}
       {trustNeedsConsent(level) ? (

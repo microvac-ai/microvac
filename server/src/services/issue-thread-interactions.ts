@@ -1,3 +1,4 @@
+import { resolveBaseMode } from "@paperclipai/shared";
 import { randomUUID } from "node:crypto";
 import { completionReviewStageEntry } from "./issue-execution-policy.js";
 import { agentConfigurationChangeTargetId } from "./change-consent-gate.js";
@@ -102,6 +103,7 @@ import type {
   ProposeDashboardChangesInteraction,
   PluginCardInteraction,
   RespondPluginCard,
+  SecretRequestInteraction,
   ProposeDashboardChangesPayload,
   ProposeDashboardChangesResult,
   SuggestTasksInteraction,
@@ -141,6 +143,8 @@ import {
   proposeDashboardChangesPayloadSchema,
   proposeDashboardChangesResultSchema,
   pluginCardPayloadSchema,
+  secretRequestPayloadSchema,
+  secretRequestResultSchema,
   pluginCardResultSchema,
   isPresentationPluginCard,
   RESPONSIBILITY_BAR_ORIGIN_KIND,
@@ -469,6 +473,8 @@ export const DEFAULT_RESOLVER_POLICY_BY_KIND: Record<
   propose_automation: "human_only",
   propose_dashboard_changes: "human_only",
   plugin_card: "anyone",
+  // Microvac (ADR 0019): only a human types a secret value.
+  request_secret: "human_only",
 };
 
 const RESOLVER_POLICY_RESTRICTION_RANK: Record<
@@ -935,6 +941,17 @@ function hydrateInteraction(
           row,
         ),
       } satisfies PluginCardInteraction;
+    case "request_secret":
+      return {
+        ...base,
+        kind: "request_secret",
+        payload: secretRequestPayloadSchema.parse(row.payload),
+        result: parseStoredInteractionResult(
+          secretRequestResultSchema,
+          row.result,
+          row,
+        ),
+      } satisfies SecretRequestInteraction;
     default:
       throw unprocessable(`Unknown interaction kind: ${row.kind}`);
   }
@@ -2863,7 +2880,7 @@ export function issueThreadInteractionService(
         lockedCurrent.kind === "request_confirmation" &&
         acceptedPlanTarget?.issueId === issueContext.id &&
         acceptedPlanTarget.key === "plan" &&
-        issueContext.workMode === "planning";
+        resolveBaseMode(issueContext.workMode) === "planning";
       if (lockedCurrent.kind === "request_confirmation" && acceptedPlanTarget?.issueId === issueContext.id
         && acceptedPlanTarget.key === "plan") {
         emitPlanApprovedAfterCommit({
@@ -4948,6 +4965,12 @@ export function issueThreadInteractionService(
         data.payload = payload;
         if (isPresentationPluginCard(payload)) data.continuationPolicy = "none";
       }
+      if (data.kind === "request_secret") {
+        // Microvac (ADR 0019): the requester is the calling agent, never the payload.
+        if (data.addresseeAgentId) throw unprocessable("Secret requests are answered by a human; omit addresseeAgentId");
+        data.payload = { ...data.payload, requesterAgentId: actor.agentId ?? null };
+        data.resolverPolicy = "human_only";
+      }
       const qualityItems = data.kind === "request_confirmation" && data.payload.qualityReview
         ? [data.payload] : data.kind === "request_item_verdicts"
           ? data.payload.items.filter(item => item.qualityReview) : [];
@@ -5328,6 +5351,8 @@ export function issueThreadInteractionService(
             await notifyNativeStatusReassessment(tx, { companyId: issue.companyId, issueId: issue.id });
           }
           if (data.kind === "request_confirmation") await notifyMergeConfirmationWork(tx, { companyId: issue.companyId, issueId: issue.id });
+          // Microvac (ADR 0019): wake the expiry queue for the new deadline.
+          if (data.kind === "request_secret") await notifyDeliveryWork(tx, DELIVERY_QUEUES.microvacSecretRequestExpiry, issue.companyId);
           const [row] = await tx
             .insert(issueThreadInteractions)
             .values({
@@ -6973,6 +6998,63 @@ export function issueThreadInteractionService(
       const answered = hydrateInteraction(updated);
       await emitInteractionResolvedTelemetry(db, answered);
       return answered;
+    },
+
+    /**
+     * Microvac (ADR 0019): closes a secret request. `resolve` runs inside the
+     * transaction (it stores the value in the vault and binds the agents) and
+     * returns how the card ends; the value itself never reaches this row.
+     * `system` closes it without a resolver (expiry).
+     */
+    resolveSecretRequest: async (
+      issue: { id: string; companyId: string },
+      interactionId: string,
+      actor: InteractionActor,
+      resolve: (tx: Db, card: SecretRequestInteraction) => Promise<{
+        status: "answered" | "rejected" | "expired";
+        result: z.infer<typeof secretRequestResultSchema>;
+      }>,
+      options: { system?: boolean } = {},
+    ) => {
+      const updated = await db.transaction(async (tx) => {
+        const [issueRow] = await tx.select({ status: issues.status }).from(issues)
+          .where(and(eq(issues.id, issue.id), eq(issues.companyId, issue.companyId))).for("update");
+        if (!issueRow) throw interactionNotFoundError();
+        const [current] = await tx.select().from(issueThreadInteractions).where(and(
+          eq(issueThreadInteractions.id, interactionId),
+          eq(issueThreadInteractions.companyId, issue.companyId),
+          eq(issueThreadInteractions.issueId, issue.id),
+        )).for("update");
+        if (!current) throw interactionNotFoundError();
+        if (current.kind !== "request_secret") throw unprocessable("Only request_secret interactions take a secret");
+        if (current.status !== "pending") throw interactionTerminalError(current);
+        if (!options.system) {
+          assertInteractionResolutionAllowed(current, actor);
+          if (isTerminalIssueStatus(issueRow.status)) throw interactionIssueClosedError();
+          await assertInteractionRunWriteAllowed(tx as unknown as Db, issue, actor);
+        }
+        const outcome = await resolve(tx as unknown as Db, hydrateInteraction(current) as SecretRequestInteraction);
+        await releaseDecisionHeldExecution(tx, current);
+        const resolvedAt = new Date();
+        const [row] = await tx.update(issueThreadInteractions).set({
+          status: outcome.status,
+          result: secretRequestResultSchema.parse(outcome.result),
+          resolvedByAgentId: actor.agentId ?? null,
+          resolvedByRunId: actor.runId ?? null,
+          resolvedByUserId: actor.userId ?? null,
+          resolvedAt,
+          updatedAt: resolvedAt,
+        }).where(and(eq(issueThreadInteractions.id, interactionId), eq(issueThreadInteractions.status, "pending")))
+          .returning();
+        if (!row) throw interactionAlreadyResolvedError();
+        await enqueueTerminalIssueInteractionChatPublications(tx as unknown as Db, hydrateInteraction(row));
+        return row;
+      });
+
+      await touchIssue(db, issue.id, issue.companyId);
+      const resolved = hydrateInteraction(updated);
+      await emitInteractionResolvedTelemetry(db, resolved);
+      return resolved as SecretRequestInteraction;
     },
 
     dismissInteraction: async (

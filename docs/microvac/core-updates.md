@@ -5,6 +5,7 @@ How an installed Microvac instance learns about, applies and reverts a new versi
 ## Publishing
 
 - Every release of the `quality-release` workflow publishes the public packages under `@microvac` (rename at publish time, `--provenance`): `scripts/microvac/publish-npm.mjs`, called by semantic-release. It skips a version already on the registry, so a failed release can be re-run.
+- After semantic-release, `scripts/microvac/release-outcome.mjs` fails the job when releasable commits stay unreleased on an unchanged branch (semantic-release exits 0 without publishing when the branch moved during its run). If the branch moved, the newer push's run releases them.
 - `main` → dist-tag `latest` (Stable channel). `rc` → dist-tag `beta` (Beta channel).
 - Authentication: repository secret `NPM_TOKEN` (granular, write on `@microvac` only). Later: trusted publishing, then the secret is deleted.
 
@@ -25,12 +26,13 @@ How an installed Microvac instance learns about, applies and reverts a new versi
 
 1. Admin clicks "Update" (or auto-update fires inside the update window).
 2. The server starts the CLI update in a separate supervised process (it must survive the server restart) and streams its progress to the UI.
-3. Pre-update backup, labelled with the current version, kept outside the automatic rotation.
-4. Install the target version next to the current one, switch the `current` link atomically.
-5. Restart:
+3. Check that every `@microvac/*` package the target CLI pins at its version is on npm (`cli/src/payload-published.ts`); otherwise stop before any change.
+4. Pre-update backup, labelled with the current version, kept outside the automatic rotation.
+5. Install the target version next to the current one, switch the `current` link atomically.
+6. Restart:
    - same minor version (e.g. `0.2.0-rc.3` → `0.2.0-rc.4`, `0.2.1` → `0.2.2`): run adoption, no wait;
    - minor or major crossed: drain, 10 minutes max. On timeout, a manual update shows "N runs still active" with Force (adoption) or Cancel; an auto-update is postponed to the next window.
-6. Health check on the expected version. Failure → automatic rollback to the previous version and restart; the UI reports it.
+7. Health check on the expected version. Failure → automatic rollback to the previous version and restart; the UI reports it.
 
 ## Auto-update
 

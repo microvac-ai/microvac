@@ -42,13 +42,14 @@ import {
 
 import { LegacyBoardSendNotice } from "./LegacyBoardSendNotice";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
+import { t as T } from "@/i18n";
 
 const providerNames: Record<ChatProvider, string> = {
   speko: "Speko",
   slack: "Slack",
   github: "GitHub",
   discord: "Discord",
-  "microsoft-teams": "Microsoft Teams",
+  get "microsoft-teams"() { return T("components.chat.ExternallyConnectedTaskBanner.microsoftTeams"); },
   telegram: "Telegram",
   agentmail: "AgentMail",
   "imessage-photon": "iMessage Photon",
@@ -62,63 +63,63 @@ type PublicationFeedback = {
 
 const publicationFeedback: Record<ChatPublicationState, PublicationFeedback> = {
   awaiting_consent: {
-    title: "Waiting for file consent",
-    body: "The recipient must accept the file card in Microsoft Teams. The file is not delivered yet; this send identity is kept while Paperclip waits.",
+    get title() { return T("components.chat.ExternallyConnectedTaskBanner.waitingForFileConsent"); },
+    get body() { return T("components.chat.ExternallyConnectedTaskBanner.theRecipientMustAccept", { product: "Paperclip" }); },
     tone: "info",
   },
   published: {
-    title: "Sent to channel",
-    body: "The board update was published to the connected conversation.",
+    get title() { return T("components.chat.ExternallyConnectedTaskBanner.sentToChannel"); },
+    get body() { return T("components.chat.ExternallyConnectedTaskBanner.theBoardUpdateWas"); },
     tone: "success",
   },
   pending: {
-    title: "Queued for channel",
-    body: "Delivery is still pending. Your draft is kept until Paperclip confirms publication.",
+    get title() { return T("components.chat.ExternallyConnectedTaskBanner.queuedForChannel"); },
+    get body() { return T("components.chat.ExternallyConnectedTaskBanner.deliveryIsStillPending", { product: "Paperclip" }); },
     tone: "info",
   },
   streaming: {
-    title: "Publishing to channel",
-    body: "Delivery is still in progress. Your draft is kept until Paperclip confirms publication.",
+    get title() { return T("components.chat.ExternallyConnectedTaskBanner.publishingToChannel"); },
+    get body() { return T("components.chat.ExternallyConnectedTaskBanner.deliveryIsStillIn", { product: "Paperclip" }); },
     tone: "info",
   },
   retry: {
-    title: "Delivery retry scheduled",
-    body: "Paperclip will retry this publication. Your draft and retry identity are kept.",
+    get title() { return T("components.chat.ExternallyConnectedTaskBanner.deliveryRetryScheduled"); },
+    get body() { return T("components.chat.ExternallyConnectedTaskBanner.productWillRetryThis", { product: "Paperclip" }); },
     tone: "warn",
   },
   delivery_unknown: {
-    title: "Delivery not confirmed",
-    body: "The provider may have accepted this update. Resolve it in Activity before trying again to avoid a duplicate.",
+    get title() { return T("components.chat.ExternallyConnectedTaskBanner.deliveryNotConfirmed"); },
+    get body() { return T("components.chat.ExternallyConnectedTaskBanner.theProviderMayHave"); },
     tone: "warn",
   },
   failed: {
-    title: "Channel delivery failed",
-    body: "Your draft is kept. Open Activity to retry this same publication safely.",
+    get title() { return T("components.chat.ExternallyConnectedTaskBanner.channelDeliveryFailed"); },
+    get body() { return T("components.chat.ExternallyConnectedTaskBanner.yourDraftIsKept"); },
     tone: "error",
   },
   cancelled: {
-    title: "Channel delivery cancelled",
-    body: "Your draft is kept. Some parts may already have been published; check Activity before starting a new send.",
+    get title() { return T("components.chat.ExternallyConnectedTaskBanner.channelDeliveryCancelled"); },
+    get body() { return T("components.chat.ExternallyConnectedTaskBanner.yourDraftIsKept2"); },
     tone: "info",
   },
 };
 
 const filePhaseLabels: Record<ChatFileTransferPhase, string> = {
-  consent_pending: "Consent card queued",
-  consent_sending: "Sending consent card",
-  consent_unknown: "Consent card delivery not confirmed",
-  awaiting_consent: "Awaiting consent",
-  upload_pending: "Upload queued",
-  uploading: "Uploading file",
-  upload_unknown: "File upload not confirmed",
-  file_info_pending: "File notification queued",
-  file_info_sending: "Sending file notification",
-  file_info_unknown: "File notification not confirmed",
+  get consent_pending() { return T("components.chat.ExternallyConnectedTaskBanner.consentCardQueued"); },
+  get consent_sending() { return T("components.chat.ExternallyConnectedTaskBanner.sendingConsentCard"); },
+  get consent_unknown() { return T("components.chat.ExternallyConnectedTaskBanner.consentCardDeliveryNot"); },
+  get awaiting_consent() { return T("components.chat.ExternallyConnectedTaskBanner.awaitingConsent"); },
+  get upload_pending() { return T("components.chat.ExternallyConnectedTaskBanner.uploadQueued"); },
+  get uploading() { return T("components.chat.ExternallyConnectedTaskBanner.uploadingFile"); },
+  get upload_unknown() { return T("components.chat.ExternallyConnectedTaskBanner.fileUploadNotConfirmed"); },
+  get file_info_pending() { return T("components.chat.ExternallyConnectedTaskBanner.fileNotificationQueued"); },
+  get file_info_sending() { return T("components.chat.ExternallyConnectedTaskBanner.sendingFileNotification"); },
+  get file_info_unknown() { return T("components.chat.ExternallyConnectedTaskBanner.fileNotificationNotConfirmed"); },
   delivered: "Delivered",
   declined: "Declined",
-  expired: "Consent expired",
-  cancelled: "Cancelled; remote bytes may remain",
-  conflict: "File delivery needs review",
+  get expired() { return T("components.chat.ExternallyConnectedTaskBanner.consentExpired"); },
+  get cancelled() { return T("components.chat.ExternallyConnectedTaskBanner.cancelledRemoteBytesMay"); },
+  get conflict() { return T("components.chat.ExternallyConnectedTaskBanner.fileDeliveryNeedsReview"); },
 };
 
 export function useIssueChatBinding(companyId: string, issueId: string) {
@@ -220,7 +221,7 @@ function ConnectedTaskComposer({
     try {
       if (sessionStorage.getItem(legacyStorageKey) !== null) {
         setUnownedRequest(true);
-        setStorageError("An earlier update has an unknown sender. Open Activity to check its delivery before starting a new update.");
+        setStorageError(T("components.chat.ExternallyConnectedTaskBanner.anEarlierUpdateHas"));
         setComposing(true);
         return;
       }
@@ -239,7 +240,7 @@ function ConnectedTaskComposer({
       setStorageError(null);
     } catch {
       setStorageError(
-        "Saved delivery identity could not be read. Check Activity and restore browser storage before starting another send.",
+        T("components.chat.ExternallyConnectedTaskBanner.savedDeliveryIdentityCould"),
       );
       setComposing(true);
     }
@@ -330,7 +331,7 @@ function ConnectedTaskComposer({
       endpointId: string;
       conversationId: string;
     }) => {
-      if (readOwner() !== draftOwner) throw new DOMException("Your account changed. Reopen this task to send from your current account.", "AbortError");
+      if (readOwner() !== draftOwner) throw new DOMException(T("components.chat.ExternallyConnectedTaskBanner.yourAccountChangedReopen"), "AbortError");
       return chatEndpointsApi.publishBoardMessage(
         input.endpointId,
         input.conversationId,
@@ -367,7 +368,7 @@ function ConnectedTaskComposer({
       pushToast({
         ...feedback,
         action: {
-          label: "View activity",
+          label: T("components.chat.ExternallyConnectedTaskBanner.viewActivity"),
           href: `/apps/chat/${binding!.endpointId}/activity`,
         },
       });
@@ -381,7 +382,7 @@ function ConnectedTaskComposer({
           writeBoardSendDraft(storageKey, saved);
         } catch {
           setStorageError(
-            "The rejected send could not be saved. Restore browser storage, then retry this same request to recover its receipt.",
+            T("components.chat.ExternallyConnectedTaskBanner.theRejectedSendCould"),
           );
           return;
         }
@@ -390,8 +391,8 @@ function ConnectedTaskComposer({
         setUnconfirmedRequest(false);
         invalidateTask();
         pushToast({
-          title: "Update was not sent",
-          body: "A selected file already belongs to another comment. Edit the rejected send to correct the selection.",
+          title: T("components.chat.ExternallyConnectedTaskBanner.updateWasNotSent"),
+          body: T("components.chat.ExternallyConnectedTaskBanner.aSelectedFileAlready"),
           tone: "error",
         });
         return;
@@ -400,8 +401,8 @@ function ConnectedTaskComposer({
       // identity; the inline notice covers them.
       if (classifySendFailure(error) === "pending") return;
       pushToast({
-        title: "Couldn't confirm channel delivery",
-        body: `${describeError(error).body} Your draft is kept; retrying here reuses the same request identity.`,
+        title: T("components.chat.ExternallyConnectedTaskBanner.couldnTConfirmChannel"),
+        body: T("components.chat.ExternallyConnectedTaskBanner.bodyYourDraftIs", { body: describeError(error).body }),
         tone: "error",
       });
     },
@@ -469,7 +470,7 @@ function ConnectedTaskComposer({
     } catch (error) {
       if (mounted.current) {
         setUploadError(
-          `${describeError(error).body} No channel message was sent. Check task files before retrying the upload.`,
+          T("components.chat.ExternallyConnectedTaskBanner.bodyNoChannelMessage", { body: describeError(error).body }),
         );
       }
     } finally {
@@ -515,7 +516,7 @@ function ConnectedTaskComposer({
             ?.name ??
           taskAttachments.find((attachment) => attachment.id === id)
             ?.originalFilename ??
-          "Selected task file (details unavailable)",
+          T("components.chat.ExternallyConnectedTaskBanner.selectedTaskFileDetails"),
       }))
     : taskAttachments.filter(
         (attachment) =>
@@ -532,15 +533,15 @@ function ConnectedTaskComposer({
     canDismissBoardSendBatch(batch) && batch!.published < batch!.total;
   const currentFeedback = mixedTerminal
     ? {
-        title: "Delivery settled with mixed outcomes",
-        body: "Not every part was confirmed delivered. Review the outcomes below; dismissing this receipt does not resend anything.",
+        title: T("components.chat.ExternallyConnectedTaskBanner.deliverySettledWithMixed"),
+        body: T("components.chat.ExternallyConnectedTaskBanner.notEveryPartWas"),
         tone: "info" as const,
       }
     : currentPublication?.state === "cancelled" &&
         (batch?.awaitingConsent ?? 0) > 0
       ? {
-          title: "Waiting for remaining file consent",
-          body: "Some parts have settled. The remaining file cards still need the recipient's response; this send stays locked until the whole batch is resolved.",
+          title: T("components.chat.ExternallyConnectedTaskBanner.waitingForRemainingFile"),
+          body: T("components.chat.ExternallyConnectedTaskBanner.somePartsHaveSettled"),
           tone: "info" as const,
         }
       : currentPublication
@@ -549,7 +550,7 @@ function ConnectedTaskComposer({
   const activityPath = `/apps/chat/${binding.endpointId}/activity`;
   return (
     <section
-      aria-label="External conversation"
+      aria-label={T("components.chat.ExternallyConnectedTaskBanner.externalConversation")}
       className={cn("task-context-notice space-y-3", className)}
     >
       <div className="flex flex-wrap items-center gap-3">
@@ -557,12 +558,12 @@ function ConnectedTaskComposer({
           <Radio className="h-4 w-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1">
             <p className="font-medium">
-              Connected to {providerNames[binding.provider]}
+              {T("components.chat.ExternallyConnectedTaskBanner.connectedTo")} {providerNames[binding.provider]}
             </p>
             <p className={cn("truncate text-xs text-muted-foreground", ANALYTICS_MASK_CLASS)}>
               {binding.externalLabel} · {binding.provider === "slack"
-                ? "Messages you send here and agent replies are also posted to Slack."
-                : "Agent assignment is fixed for this external task."}
+                ? T("components.chat.ExternallyConnectedTaskBanner.messagesYouSendHere")
+                : T("components.chat.ExternallyConnectedTaskBanner.agentAssignmentIsFixed")}
             </p>
           </div>
         </div>
@@ -570,7 +571,7 @@ function ConnectedTaskComposer({
           {binding.externalUrl && (
             <Button asChild size="sm" variant="outline">
               <a href={binding.externalUrl} target="_blank" rel="noreferrer">
-                Open {providerNames[binding.provider]} <ExternalLink />
+                {T("components.chat.ExternallyConnectedTaskBanner.open")} {providerNames[binding.provider]} <ExternalLink />
               </a>
             </Button>
           )}
@@ -579,11 +580,11 @@ function ConnectedTaskComposer({
             variant="outline"
             onClick={() => setComposing((value) => !value)}
           >
-            Send to channel
+            {T("components.chat.ExternallyConnectedTaskBanner.sendToChannel")}
           </Button>
           <Button asChild size="sm" variant="ghost">
             <Link to={`/apps/chat/${binding.endpointId}/conversations`}>
-              Connection
+              {T("components.chat.ExternallyConnectedTaskBanner.connection")}
             </Link>
           </Button>
         </div>
@@ -594,7 +595,7 @@ function ConnectedTaskComposer({
             className="text-xs font-medium"
             htmlFor="external-board-update"
           >
-            Board update
+            {T("components.chat.ExternallyConnectedTaskBanner.boardUpdate")}
           </label>
           <Textarea
             id="external-board-update"
@@ -612,11 +613,11 @@ function ConnectedTaskComposer({
               idempotencyKey.current = null;
               publish.reset();
             }}
-            placeholder="Write only what should be visible in the provider conversation."
+            placeholder={T("components.chat.ExternallyConnectedTaskBanner.writeOnlyWhatShould")}
           />
           {selectedAttachmentIds.length > 0 && !body.trim() && (
             <p className="text-xs text-muted-foreground">
-              Add a message to send with your files.
+              {T("components.chat.ExternallyConnectedTaskBanner.addAMessageTo")}
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
@@ -624,7 +625,7 @@ function ConnectedTaskComposer({
               ref={fileInput}
               type="file"
               className="hidden"
-              aria-label="Attach file to channel update"
+              aria-label={T("components.chat.ExternallyConnectedTaskBanner.attachFileToChannel")}
               disabled={uploadDisabled}
               onChange={(event) => {
                 const file = event.target.files?.[0];
@@ -640,10 +641,10 @@ function ConnectedTaskComposer({
               onClick={() => fileInput.current?.click()}
             >
               <Paperclip />
-              {uploading ? "Uploading…" : "Attach file"}
+              {uploading ? T("components.chat.ExternallyConnectedTaskBanner.uploading") : T("components.chat.ExternallyConnectedTaskBanner.attachFile")}
             </Button>
             <p className="text-xs text-muted-foreground">
-              Files stay on this task until you send them to the channel.
+              {T("components.chat.ExternallyConnectedTaskBanner.filesStayOnThis")}
             </p>
           </div>
           {uploadError && (
@@ -653,9 +654,7 @@ function ConnectedTaskComposer({
           )}
           {selectionNotice && (
             <p role="status" className="text-xs text-muted-foreground">
-              A file already attached to another comment was removed from this
-              selection. Attach a new copy or share the task link; your message
-              is unchanged.
+              {T("components.chat.ExternallyConnectedTaskBanner.aFileAlreadyAttached")}
             </p>
           )}
           {visibleAttachments.length > 0 && (
@@ -672,23 +671,23 @@ function ConnectedTaskComposer({
             >
               <legend className="px-1 text-xs font-medium">
                 {showingRetainedFiles
-                  ? "Files in this send"
-                  : "Include task files"}
+                  ? T("components.chat.ExternallyConnectedTaskBanner.filesInThisSend")
+                  : T("components.chat.ExternallyConnectedTaskBanner.includeTaskFiles")}
               </legend>
               <p className="text-xs text-muted-foreground">
                 {binding.provider === "github"
-                  ? "GitHub Apps cannot upload file bytes in comments. Checked files stay on the Paperclip task; GitHub receives an authenticated task link when this Board has a public URL, or a private-task notice otherwise."
+                  ? T("components.chat.ExternallyConnectedTaskBanner.githubAppsCannotUpload", { product: "Paperclip" })
                   : binding.provider === "microsoft-teams" &&
                       !showingRetainedFiles
-                    ? "In personal Teams chats, recipients accept each file before upload. Channels and group chats receive supported images directly; other files stay on the task, with a task link or private-task notice."
+                    ? T("components.chat.ExternallyConnectedTaskBanner.inPersonalTeamsChats")
                     : showingRetainedFiles
-                      ? "These are the files selected for this send. Selection is locked until delivery is resolved."
-                      : "Only checked files will be published to the external conversation."}
+                      ? T("components.chat.ExternallyConnectedTaskBanner.theseAreTheFiles")
+                      : T("components.chat.ExternallyConnectedTaskBanner.onlyCheckedFilesWill")}
               </p>
               <div className="space-y-2">
                 {visibleAttachments.map((attachment) => {
                   const label =
-                    attachment.originalFilename ?? "Unnamed attachment";
+                    attachment.originalFilename ?? T("components.chat.ExternallyConnectedTaskBanner.unnamedAttachment");
                   return (
                     <label
                       className="flex items-center gap-2 text-xs"
@@ -718,14 +717,14 @@ function ConnectedTaskComposer({
           {storageError && (
             <p role="alert" className="text-xs text-destructive">
               {storageError}{" "}
-              <Link className="underline underline-offset-4" to={activityPath}>Open Activity</Link>
+              <Link className="underline underline-offset-4" to={activityPath}>{T("components.chat.ExternallyConnectedTaskBanner.openActivity")}</Link>
             </p>
           )}
           {unownedRequest && <LegacyBoardSendNotice onDiscard={() => {
             if (readOwner() !== draftOwner) return;
             try { clearBoardSendDraft(legacyStorageKey); }
             catch {
-              setStorageError("Saved delivery record could not be discarded. Restore browser storage, then try again.");
+              setStorageError(T("components.chat.ExternallyConnectedTaskBanner.savedDeliveryRecordCould"));
               return;
             }
             loadedStorageKey.current = null;
@@ -737,11 +736,9 @@ function ConnectedTaskComposer({
               role="alert"
               className="space-y-1 rounded-md border border-border bg-background p-3 text-xs"
             >
-              <p className="font-medium">Update was not sent</p>
+              <p className="font-medium">{T("components.chat.ExternallyConnectedTaskBanner.updateWasNotSent")}</p>
               <p className="text-muted-foreground">
-                A selected file already belongs to another comment. This request
-                was rejected before any channel message was queued. Your exact
-                draft is kept.
+                {T("components.chat.ExternallyConnectedTaskBanner.aSelectedFileAlready2")}
               </p>
               <Button
                 size="sm"
@@ -753,7 +750,7 @@ function ConnectedTaskComposer({
                     clearBoardSendDraft(storageKey);
                   } catch {
                     setStorageError(
-                      "Saved rejection could not be cleared. Restore browser storage before editing this send.",
+                      T("components.chat.ExternallyConnectedTaskBanner.savedRejectionCouldNot"),
                     );
                     return;
                   }
@@ -776,7 +773,7 @@ function ConnectedTaskComposer({
                   publish.reset();
                 }}
               >
-                Edit rejected send
+                {T("components.chat.ExternallyConnectedTaskBanner.editRejectedSend")}
               </Button>
             </div>
           )}
@@ -791,23 +788,23 @@ function ConnectedTaskComposer({
               >
                 <p className="font-medium">
                   {resendStalled
-                    ? "Couldn’t send this update yet."
+                    ? T("components.chat.ExternallyConnectedTaskBanner.couldnTSendThis")
                     : resendWaiting || autoResend.resending
-                      ? "Sending when reconnected…"
-                      : "Delivery result not confirmed"}
+                      ? T("components.chat.ExternallyConnectedTaskBanner.sendingWhenReconnected")
+                      : T("components.chat.ExternallyConnectedTaskBanner.deliveryResultNotConfirmed")}
                 </p>
                 <p className="text-muted-foreground">
                   {resendStalled
-                    ? "Your exact draft and request identity are kept. Automatic resends stopped; choose Resend now to try again without creating a duplicate."
+                    ? T("components.chat.ExternallyConnectedTaskBanner.yourExactDraftAnd")
                     : resendWaiting || autoResend.resending
-                      ? "Your exact draft and request identity are kept. It resends on its own without creating a duplicate."
-                      : "Your exact draft and request identity are kept. Retry safely to learn the authoritative publication state without creating a duplicate."}
+                      ? T("components.chat.ExternallyConnectedTaskBanner.yourExactDraftAnd2")
+                      : T("components.chat.ExternallyConnectedTaskBanner.yourExactDraftAnd3")}
                 </p>
                 <Link
                   className="inline-block font-medium underline underline-offset-4"
                   to={activityPath}
                 >
-                  Open Activity
+                  {T("components.chat.ExternallyConnectedTaskBanner.openActivity")}
                 </Link>
               </div>
             )}
@@ -832,7 +829,7 @@ function ConnectedTaskComposer({
                     ? [
                         `${batch.published} published`,
                         ...(batch.awaitingConsent
-                          ? [`${batch.awaitingConsent} awaiting consent`]
+                          ? [T("components.chat.ExternallyConnectedTaskBanner.awaitingconsentAwaitingConsent", { awaitingConsent: batch.awaitingConsent })]
                           : []),
                         ...(batch.declined
                           ? [`${batch.declined} declined`]
@@ -842,13 +839,13 @@ function ConnectedTaskComposer({
                           ? [`${batch.cancelled} cancelled`]
                           : []),
                       ].join(" · ")
-                    : `${batch.published} of ${batch.total} parts published.`}
+                    : T("components.chat.ExternallyConnectedTaskBanner.publishedOfTotalParts", { published: batch.published, total: batch.total })}
                 </p>
               )}
               {batch?.parts?.some((part) => part.fileTransfer) && (
                 <ul
                   className="space-y-1 text-muted-foreground"
-                  aria-label="File delivery outcomes"
+                  aria-label={T("components.chat.ExternallyConnectedTaskBanner.fileDeliveryOutcomes")}
                 >
                   {batch.parts
                     .filter((part) => part.fileTransfer)
@@ -862,20 +859,19 @@ function ConnectedTaskComposer({
               )}
               {publicationStatusView.kind === "error" && (
                 <p role="alert" className="text-muted-foreground">
-                  Delivery status could not be refreshed. Your draft is kept;
-                  Paperclip will check again without sending another update.
+                  {T("components.chat.ExternallyConnectedTaskBanner.deliveryStatusCouldNot", { product: "Paperclip" })}
                 </p>
               )}
               {currentPublication.redactedError && (
                 <p className="text-muted-foreground">
-                  Provider detail: {currentPublication.redactedError}
+                  {T("components.chat.ExternallyConnectedTaskBanner.providerDetail")} {currentPublication.redactedError}
                 </p>
               )}
               <Link
                 className="inline-block font-medium underline underline-offset-4"
                 to={activityPath}
               >
-                Open Activity
+                {T("components.chat.ExternallyConnectedTaskBanner.openActivity")}
               </Link>
               {dismissible && (
                 <Button
@@ -888,7 +884,7 @@ function ConnectedTaskComposer({
                         clearBoardSendDraft(storageKey);
                       } catch {
                         setStorageError(
-                          "Saved delivery identity could not be cleared. Restore browser storage before starting another send.",
+                          T("components.chat.ExternallyConnectedTaskBanner.savedDeliveryIdentityCould2"),
                         );
                         return;
                       }
@@ -905,7 +901,7 @@ function ConnectedTaskComposer({
                     publish.reset();
                   }}
                 >
-                  Dismiss delivery receipt
+                  {T("components.chat.ExternallyConnectedTaskBanner.dismissDeliveryReceipt")}
                 </Button>
               )}
             </div>
@@ -913,8 +909,8 @@ function ConnectedTaskComposer({
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
               {binding.provider === "slack"
-                ? "Your message is posted to Slack with your name and starts the agent."
-                : "Ordinary board comments remain Paperclip-only."}
+                ? T("components.chat.ExternallyConnectedTaskBanner.yourMessageIsPosted")
+                : T("components.chat.ExternallyConnectedTaskBanner.ordinaryBoardCommentsRemain", { product: "Paperclip" })}
             </p>
             <Button
               size="sm"
@@ -955,11 +951,11 @@ function ConnectedTaskComposer({
                   publication: null,
                 };
                 try {
-                  if (!storageKey) throw new Error("Missing delivery scope");
+                  if (!storageKey) throw new Error(T("components.chat.ExternallyConnectedTaskBanner.missingDeliveryScope"));
                   writeBoardSendDraft(storageKey, input);
                 } catch {
                   setStorageError(
-                    "Browser storage could not preserve this delivery identity. No update was sent. Restore browser storage, then reload to try again.",
+                    T("components.chat.ExternallyConnectedTaskBanner.browserStorageCouldNot"),
                   );
                   return;
                 }
@@ -973,12 +969,12 @@ function ConnectedTaskComposer({
               }}
             >
               {publish.isPending
-                ? "Sending…"
+                ? T("components.chat.ExternallyConnectedTaskBanner.sending")
                 : resendWaiting
-                  ? "Resend now"
+                  ? T("components.chat.ExternallyConnectedTaskBanner.resendNow")
                   : !rejection && (publish.isError || unconfirmedRequest)
-                  ? "Retry safely"
-                  : "Send to channel"}
+                  ? T("components.chat.ExternallyConnectedTaskBanner.retrySafely")
+                  : T("components.chat.ExternallyConnectedTaskBanner.sendToChannel")}
             </Button>
           </div>
         </div>

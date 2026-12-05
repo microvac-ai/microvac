@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { IssueRecoveryAction, IssueScheduledRetry } from "@paperclipai/shared";
 import { formatMonitorOffset } from "./issue-monitor";
 
@@ -206,7 +207,7 @@ export function readRecoveryRetryLineage(
 /** "Attempt 2 of 5", or null when the server did not record a bounded budget. */
 export function formatRecoveryAttemptLabel(lineage: RecoveryRetryLineage): string | null {
   if (lineage.maxAttempts === null) return null;
-  return `Attempt ${Math.min(lineage.attempt, lineage.maxAttempts)} of ${lineage.maxAttempts}`;
+  return T("lib.recoveryLineage.attemptValueOfMaxattempts", { value: Math.min(lineage.attempt, lineage.maxAttempts), maxAttempts: lineage.maxAttempts });
 }
 
 /** "in 3m" / "now" / "3m ago" for the stored next attempt, or null when none is stored. */

@@ -5,6 +5,7 @@ import { useLocation } from "@/lib/router";
 import { isOnboardingPath } from "@/lib/onboarding-route";
 import type { PluginHostContext } from "@/plugins/bridge";
 import { PluginSlotMount, usePluginSlots, type PluginSlotContext } from "@/plugins/slots";
+import { t as T } from "@/i18n";
 
 function AppShellEntries({ context }: { context: PluginSlotContext }) {
   const { slots, errorMessage } = usePluginSlots({
@@ -14,7 +15,7 @@ function AppShellEntries({ context }: { context: PluginSlotContext }) {
   // Optional extensions must not replace the application's normal error UI.
   if (errorMessage || slots.length === 0) return null;
   return (
-    <aside className="plugin-app-shell-overlays" aria-label="Application extensions">
+    <aside className="plugin-app-shell-overlays" aria-label={T("components.PluginAppShellOverlays.applicationExtensions")}>
       {slots.map((slot) => (
         <PluginSlotMount
           key={`${slot.pluginId}:${slot.pluginVersion}:${slot.id}`}

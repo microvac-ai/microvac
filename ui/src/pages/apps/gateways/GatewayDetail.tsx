@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -105,7 +106,7 @@ export function GatewayDetail() {
     if (!gateway) return;
     setBreadcrumbs([
       { label: "Plugins", href: "/apps" },
-      { label: "Gateways", href: "/apps/gateways" },
+      { label: T("pages.apps.gateways.GatewayDetail.gateways"), href: "/apps/gateways" },
       { label: gateway.name },
     ]);
     return () => setBreadcrumbs([]);
@@ -118,25 +119,25 @@ export function GatewayDetail() {
       }),
     onSuccess: async (updated) => {
       pushToast({
-        title: updated.status === "active" ? "Gateway on" : "Gateway off",
+        title: updated.status === "active" ? T("pages.apps.gateways.GatewayDetail.gatewayOn") : T("pages.apps.gateways.GatewayDetail.gatewayOff"),
         body:
           updated.status === "active"
-            ? `${updated.name} is exposing its tools again.`
-            : `${updated.name} is off — every client goes silent.`,
+            ? T("pages.apps.gateways.GatewayDetail.nameIsExposingIts", { name: updated.name })
+            : T("pages.apps.gateways.GatewayDetail.nameIsOffEvery", { name: updated.name }),
         tone: "success",
       });
       await queryClient.invalidateQueries({ queryKey: gatewaysQueryKey(selectedCompanyId!) });
     },
     onError: (error) =>
       pushToast({
-        title: "Couldn't update the gateway",
+        title: T("pages.apps.gateways.GatewayDetail.couldnTUpdateThe"),
         body: describeError(error).body,
         tone: "error",
       }),
   });
 
   if (!selectedCompanyId) {
-    return <div className="p-6 text-sm text-muted-foreground">Select an organization to manage gateways.</div>;
+    return <div className="p-6 text-sm text-muted-foreground">{T("pages.apps.gateways.GatewayDetail.selectAnOrganizationTo")}</div>;
   }
   if (!activeTab) {
     return <Navigate replace to={gatewayTabHref(gatewayId, "overview")} />;
@@ -155,7 +156,7 @@ export function GatewayDetail() {
       <QueryErrorState
         size="page"
         error={gatewaysQuery.error}
-        action="load the gateway"
+        action={T("pages.apps.gateways.GatewayDetail.loadTheGateway")}
         onRetry={gatewaysView.retry}
         retrying={gatewaysView.isFetching}
       />
@@ -164,9 +165,9 @@ export function GatewayDetail() {
   if (!gateway) {
     return (
       <div className="max-w-3xl p-6">
-        <p className="text-sm text-muted-foreground">We couldn’t find that gateway.</p>
+        <p className="text-sm text-muted-foreground">{T("pages.apps.gateways.GatewayDetail.weCouldnTFind")}</p>
         <Button className="mt-4" variant="outline" onClick={() => navigate("/apps/gateways")}>
-          Back to gateways
+          {T("pages.apps.gateways.GatewayDetail.backToGateways")}
         </Button>
       </div>
     );
@@ -178,7 +179,7 @@ export function GatewayDetail() {
         <div className="min-w-0">
           <div className="text-xs text-muted-foreground">
             <Link to="/apps/gateways" className="hover:underline">
-              Apps · Gateways
+              {T("pages.apps.gateways.GatewayDetail.appsGateways")}
             </Link>
           </div>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">{gateway.name}</h1>
@@ -187,16 +188,16 @@ export function GatewayDetail() {
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => setEditing(true)}>
             <Pencil className="mr-1.5 h-4 w-4" />
-            Edit
+            {T("pages.apps.gateways.GatewayDetail.edit")}
           </Button>
           <Button onClick={() => setSnippetOpen(true)}>
             <Send className="mr-1.5 h-4 w-4" />
-            Client snippets
+            {T("pages.apps.gateways.GatewayDetail.clientSnippets")}
           </Button>
         </div>
       </div>
 
-      <nav className="flex items-center gap-6 overflow-x-auto border-b border-border text-sm" aria-label="Gateway tabs">
+      <nav className="flex items-center gap-6 overflow-x-auto border-b border-border text-sm" aria-label={T("pages.apps.gateways.GatewayDetail.gatewayTabs")}>
         {GATEWAY_TABS.map((item) => {
           const isActive = item.key === activeTab;
           return (

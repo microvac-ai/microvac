@@ -1,4 +1,4 @@
-import { requiresExecutionReconciliation } from "@paperclipai/shared";
+import { isPluginTaskModeId, requiresExecutionReconciliation } from "@paperclipai/shared";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { ExternalObjectSummary, Issue, IssueRecoveryAction } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
@@ -28,6 +28,8 @@ import { TaskRowColumnCells, useTaskListColumns, type TaskRowColumnValues } from
 import { CellMarquee, HoveredCellContext, useCellMarqueeHover } from "./CellMarquee";
 import { taskStatusIconProps } from "@/lib/task-status-presentation";
 import { BlockReasonBadge } from "@/microvac/block-reasons/BlockReasonBadge";
+import { TaskModeBadge } from "@/microvac/task-modes/TaskModePicker";
+import { t as T } from "@/i18n";
 
 export type IssueRowUnreadState = "hidden" | "visible" | "fading";
 export type IssueRowPresentation = "legacy" | "task";
@@ -116,7 +118,7 @@ export function InboxArchiveButton({
   archived?: boolean;
   iconOnly?: boolean;
 }) {
-  const label = archived ? "Restore from archive" : "Archive";
+  const label = archived ? T("components.IssueRow.restoreFromArchive") : T("components.IssueRow.archive");
   const Icon = archived ? ArchiveRestore : Archive;
   return (
     <button
@@ -217,7 +219,7 @@ export function IssueRow({
         "inline-flex h-4 w-4 items-center justify-center rounded-full transition-colors",
         selected ? "hover:bg-muted/80" : "hover:bg-blue-500/20",
       )}
-      aria-label="Mark as read"
+      aria-label={T("components.IssueRow.markAsRead")}
     >
       <span
         className={cn(
@@ -248,10 +250,10 @@ export function IssueRow({
     <Badge variant="outline"
       data-testid="issue-row-parked-blocker"
       className="[&>svg]:size-2.5 ml-1.5 gap-0.5 border-amber-500/60 bg-amber-500/15 text-(length:--text-nano) text-amber-700 dark:text-amber-300"
-      title="Blocked by parked work — at least one assigned blocker is in backlog and will not wake its assignee."
+      title={T("components.IssueRow.blockedByParkedWork2")}
     >
       <Flag className="h-2.5 w-2.5" aria-hidden />
-      Blocked by parked work
+      {T("components.IssueRow.blockedByParkedWork")}
     </Badge>
   ) : null;
 
@@ -277,7 +279,7 @@ export function IssueRow({
             disableIssueQuicklook
             issuePrefetch={issue}
             onClickCapture={() => rememberIssueDetailLocationState(issuePathId, detailState)}
-            aria-label={`Open task ${identifier} (${statusLabel})`}
+            aria-label={T("components.IssueRow.openTaskIdentifierStatuslabel", { identifier, statusLabel })}
             className="task-row-status-link"
             data-slot="task-row-status"
           >
@@ -310,7 +312,7 @@ export function IssueRow({
           refreshed && "task-row-link",
         )}
       >
-        <span className="sr-only">Open {identifier}: {issue.title}</span>
+        <span className="sr-only">{T("components.IssueRow.open")} {identifier}: {issue.title}</span>
       </Link>
     );
     return (
@@ -408,13 +410,14 @@ export function IssueRow({
                 {issue.title}{titleSuffix}
               </span>}
               <BlockReasonBadge reason={issue.blockReason} />
+              {isPluginTaskModeId(issue.workMode) ? <TaskModeBadge companyId={issue.companyId} mode={issue.workMode} /> : null}
               {stableLayout && recoveryIndicator ? (
                 <span data-slot="task-row-recovery">
                   <span className="hidden sm:inline">{recoveryIndicator}</span>
                   {recoveryIndicator ? (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <span tabIndex={0} aria-label="Task recovery status" className="relative z-10 inline-flex text-muted-foreground sm:hidden">
+                        <span tabIndex={0} aria-label={T("components.IssueRow.taskRecoveryStatus")} className="relative z-10 inline-flex text-muted-foreground sm:hidden">
                           <CircleAlert className="h-4 w-4" />
                         </span>
                       </TooltipTrigger>
@@ -520,7 +523,7 @@ export function IssueRow({
           "absolute inset-0 rounded-lg no-underline text-inherit focus-visible:z-10 focus-visible:outline-none focus-visible:ring-(length:--rad-3) focus-visible:ring-ring",
         )}
       >
-        <span className="sr-only">Open {identifier}: {issue.title}</span>
+        <span className="sr-only">{T("components.IssueRow.open")} {identifier}: {issue.title}</span>
       </Link>
       <span className="flex shrink-0 items-center gap-1 pt-px sm:hidden">
         {mobileLeading ?? <StatusIcon {...taskStatusIconProps(issue)} size="md" className={selectedStatusClass} />}
@@ -668,8 +671,8 @@ function renderRecoveryChip(
         selected ? "!border-muted-foreground !text-muted-foreground" : null,
       )}
       title={detail
-        ? `${label} — ${detail}. Open the source task to act.`
-        : `${label} — open the source task to act.`}
+        ? T("components.IssueRow.labelDetailOpenThe", { label, detail })
+        : T("components.IssueRow.labelOpenTheSource", { label })}
     >
       <Icon className="h-2.5 w-2.5" aria-hidden />
       {label}

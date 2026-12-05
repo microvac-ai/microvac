@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LinkResponsibility } from "@paperclipai/shared";
@@ -34,7 +35,7 @@ interface PickerOption {
  */
 export function describeLinkError(error: unknown, kind: ResponsibilityWorkKind): string {
   if (error instanceof ApiError && error.status === 404) {
-    return `That ${NOUN[kind]} is no longer available to you. It may have been deleted or made private.`;
+    return T("components.responsibilities.AddExistingWorkPicker.thatKindIsNo", { kind: NOUN[kind] });
   }
   return describeError(error).body;
 }
@@ -161,7 +162,7 @@ export function AddExistingWorkPicker({
         <PopoverTrigger asChild>
           <Button size="sm" variant="ghost">
             <Plus aria-hidden="true" />
-            Add existing {NOUN[kind]}
+            {T("components.responsibilities.AddExistingWorkPicker.addExisting")} {NOUN[kind]}
           </Button>
         </PopoverTrigger>
       )}
@@ -170,8 +171,8 @@ export function AddExistingWorkPicker({
           <CommandInput
             value={query}
             onValueChange={setQuery}
-            placeholder={`Search ${NOUN[kind]}s…`}
-            aria-label={`Search ${NOUN[kind]}s`}
+            placeholder={T("components.responsibilities.AddExistingWorkPicker.searchKindS", { kind: NOUN[kind] })}
+            aria-label={T("components.responsibilities.AddExistingWorkPicker.searchKindS2", { kind: NOUN[kind] })}
           />
           <CommandList>
             {sourceView.kind === "error" ? (
@@ -179,19 +180,19 @@ export function AddExistingWorkPicker({
                 <QueryErrorState
                   error={sourceView.error}
                   size="inline"
-                  action={`load ${NOUN[kind]}s`}
+                  action={T("components.responsibilities.AddExistingWorkPicker.loadKindS", { kind: NOUN[kind] })}
                   onRetry={sourceView.retry}
                   retrying={sourceView.isFetching}
                 />
               </div>
             ) : !sourceView.data ? (
-              <p className="px-3 py-4 text-sm text-muted-foreground" role="status">Loading…</p>
+              <p className="px-3 py-4 text-sm text-muted-foreground" role="status">{T("components.responsibilities.AddExistingWorkPicker.loading")}</p>
             ) : (
               <>
                 <CommandEmpty>
                   {options.length > 0 && available.length === 0
-                    ? `Every matching ${NOUN[kind]} is already here.`
-                    : `No ${NOUN[kind]}s found.`}
+                    ? T("components.responsibilities.AddExistingWorkPicker.everyMatchingKindIs", { kind: NOUN[kind] })
+                    : T("components.responsibilities.AddExistingWorkPicker.noKindSFound", { kind: NOUN[kind] })}
                 </CommandEmpty>
                 {available.map((option) => (
                   <CommandItem

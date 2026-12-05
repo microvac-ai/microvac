@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type {
   CreateResponsibility,
   DelegateResponsibility,
@@ -29,10 +30,10 @@ import { ApiError } from "@/api/client";
 export const RESPONSIBILITY_HEALTH_ORDER: readonly ResponsibilityHealth[] = ["behind", "at_risk", "on_track", "not_measured"];
 
 export const RESPONSIBILITY_HEALTH_LABEL: Record<ResponsibilityHealth, string> = {
-  behind: "Behind",
-  at_risk: "At risk",
-  on_track: "On track",
-  not_measured: "Not measured",
+  get behind() { return T("lib.responsibilities.behind"); },
+  get at_risk() { return T("lib.responsibilities.atRisk"); },
+  get on_track() { return T("lib.responsibilities.onTrack"); },
+  get not_measured() { return T("lib.responsibilities.notMeasured"); },
 };
 
 /**
@@ -171,7 +172,7 @@ export function describeMetricReading(metric: ReadableMetric): MetricReading {
     if (low === null || high === null || !(high > low)) {
       return {
         current, target: null, targetLabel: "no range set", progress: null,
-        summary: `${name}: ${current ?? "no reading yet"}, no range set`,
+        summary: T("lib.responsibilities.nameValueNoRange", { name, value: current ?? T("lib.words.noReadingYet") }),
         visual: { kind: "fill", progress: null },
       };
     }
@@ -186,7 +187,7 @@ export function describeMetricReading(metric: ReadableMetric): MetricReading {
       target: range,
       targetLabel: `range ${range}`,
       progress,
-      summary: `${name}: ${current ?? "no reading yet"}, range ${range}`,
+      summary: T("lib.responsibilities.nameValueRangeRange", { name, value: current ?? T("lib.words.noReadingYet"), range }),
       visual: { kind: "range", low: at(low), high: at(high), marker: metric.current === null ? null : at(metric.current) },
     };
   }
@@ -197,15 +198,15 @@ export function describeMetricReading(metric: ReadableMetric): MetricReading {
   const visual: MetricVisual = { kind: "fill", progress };
 
   if (current === null) {
-    const targetLabel = target ? (atMost ? `target at most ${target}` : `target ${target}`) : "no target set";
-    return { current: null, target, targetLabel, progress, summary: `${name}: no reading yet, ${targetLabel}`, visual };
+    const targetLabel = target ? (atMost ? T("lib.responsibilities.targetAtMostTarget", { target }) : `target ${target}`) : T("lib.responsibilities.noTargetSet");
+    return { current: null, target, targetLabel, progress, summary: T("lib.responsibilities.nameNoReadingYet", { name, targetLabel }), visual };
   }
   if (target === null) {
-    return { current, target, targetLabel: "no target set", progress, summary: `${name}: ${current}, no target set`, visual };
+    return { current, target, targetLabel: "no target set", progress, summary: T("lib.responsibilities.nameCurrentNoTarget", { name, current }), visual };
   }
   if (atMost) {
-    const targetLabel = `vs. at most ${target}`;
-    return { current, target, targetLabel, progress, summary: `${name}: ${current}, target at most ${target}`, visual };
+    const targetLabel = T("lib.responsibilities.vsAtMostTarget", { target });
+    return { current, target, targetLabel, progress, summary: T("lib.responsibilities.nameCurrentTargetAt", { name, current, target }), visual };
   }
   return { current, target, targetLabel: `of ${target}`, progress, summary: `${current} of ${target} ${lowerName}`, visual };
 }
@@ -220,7 +221,7 @@ export function describeReadingAge(updatedAt: Date | string, now: Date): string 
   const days = daysBetween(updatedAt, now);
   if (days === 0) return "today";
   if (days === 1) return "yesterday";
-  if (days < 30) return `${days} days ago`;
+  if (days < 30) return T("lib.responsibilities.daysDaysAgo", { days });
   const date = new Date(updatedAt);
   return `on ${date.toLocaleDateString("en-US", {
     month: "short",
@@ -232,7 +233,7 @@ export function describeReadingAge(updatedAt: Date | string, now: Date): string 
 /** The stale flag's words: "Not updated in 16 days". */
 export function describeStale(updatedAt: Date | string, now: Date): string {
   const days = daysBetween(updatedAt, now);
-  return `Not updated in ${days} ${days === 1 ? "day" : "days"}`;
+  return T("lib.responsibilities.notUpdatedInDays", { days, value: days === 1 ? T("lib.words.day") : T("lib.words.days") });
 }
 
 /** How close (ms) an activity entry must be to `metricUpdatedAt` to be the same reading. */
@@ -259,8 +260,8 @@ export function lastReadingActor(
 }
 
 export const METRIC_DIRECTION_OPTIONS: ReadonlyArray<{ value: ResponsibilityMetricDirection; label: string }> = [
-  { value: "at_least", label: "At least (higher is better)" },
-  { value: "at_most", label: "At most (lower is better)" },
+  { value: "at_least", get label() { return T("lib.responsibilities.atLeastHigherIs"); } },
+  { value: "at_most", get label() { return T("lib.responsibilities.atMostLowerIs"); } },
 ];
 
 // ---------------------------------------------------------------------------
@@ -438,13 +439,13 @@ export function describeAgentWork(work: Pick<AgentAtWork, "tasks" | "routines" |
 export type BarField = "standard" | "metricName" | "metricTarget" | "metricCurrent" | "metricUnit" | "metricLow" | "metricHigh";
 
 export const BAR_FIELD_LABEL: Record<BarField, string> = {
-  standard: "the bar",
-  metricName: "what you measure",
-  metricTarget: "a target",
-  metricCurrent: "the current reading",
-  metricUnit: "the unit",
-  metricLow: "a low bound",
-  metricHigh: "a high bound",
+  get standard() { return T("lib.responsibilities.theBar"); },
+  get metricName() { return T("lib.responsibilities.whatYouMeasure"); },
+  get metricTarget() { return T("lib.responsibilities.aTarget"); },
+  get metricCurrent() { return T("lib.responsibilities.theCurrentReading"); },
+  get metricUnit() { return T("lib.responsibilities.theUnit"); },
+  get metricLow() { return T("lib.responsibilities.aLowBound"); },
+  get metricHigh() { return T("lib.responsibilities.aHighBound"); },
 };
 
 /** The bar templates in the order the form offers them, with their person-facing names. */
@@ -549,11 +550,11 @@ export function validateBarDraft(draft: BarDraft): BarValidation {
   const high = number("metricHigh");
   if (kind === "percentage" && target !== null && (target < 0 || target > 100)) {
     invalid.push("metricTarget");
-    problems.metricTarget = "A share from 0 to 100";
+    problems.metricTarget = T("lib.responsibilities.aShareFrom0");
   }
   if (low !== null && high !== null && !(high > low)) {
     invalid.push("metricHigh");
-    problems.metricHigh = "Above the low bound";
+    problems.metricHigh = T("lib.responsibilities.aboveTheLowBound");
   }
   let current: number | boolean | null = null;
   if (kind === "yes_no") {
@@ -563,7 +564,7 @@ export function validateBarDraft(draft: BarDraft): BarValidation {
     if (parsed === "invalid") invalid.push("metricCurrent");
     else if (kind === "percentage" && parsed !== null && (parsed < 0 || parsed > 100)) {
       invalid.push("metricCurrent");
-      problems.metricCurrent = "A share from 0 to 100";
+      problems.metricCurrent = T("lib.responsibilities.aShareFrom0");
     } else current = parsed;
   }
   if (missing.length > 0 || invalid.length > 0) return { ok: false, missing, invalid, problems };
@@ -683,18 +684,18 @@ export interface DelegationModeOption {
 export const RESPONSIBILITY_DELEGATION_MODE_OPTIONS: readonly DelegationModeOption[] = [
   {
     value: "plan_with_me",
-    title: "Plan it with me",
-    description: "The agent proposes a plan and waits for your approval before doing the work.",
+    get title() { return T("lib.responsibilities.planItWithMe"); },
+    get description() { return T("lib.responsibilities.theAgentProposesA"); },
   },
   {
     value: "prepare_i_decide",
-    title: "Prepare it, I decide",
-    description: "The agent does the groundwork and brings the decision back to you.",
+    get title() { return T("lib.responsibilities.prepareItIDecide"); },
+    get description() { return T("lib.responsibilities.theAgentDoesThe"); },
   },
   {
     value: "handle_and_tell_me",
-    title: "Handle it and tell me",
-    description: "The agent does it end to end and tells you what it did.",
+    get title() { return T("lib.responsibilities.handleItAndTell"); },
+    get description() { return T("lib.responsibilities.theAgentDoesIt"); },
   },
   // "own_from_now_on" is left out: a person gives an agent a task, a routine
   // or a project, never a whole responsibility.
@@ -734,13 +735,13 @@ export function delegationPrefillForReason(
   overdueProjects: readonly ResponsibilityOverdueProject[],
 ): { title: string; projectId: string | null } {
   const project = overdueProjects.find((candidate) => reason.startsWith(`${candidate.name} is `));
-  if (project) return { title: `Get “${project.name}” back on schedule`, projectId: project.id };
+  if (project) return { title: T("lib.responsibilities.getNameBackOn", { name: project.name }), projectId: project.id };
   return { title: reason, projectId: null };
 }
 
 /** Agent-run share of open work: `agentTasks` of `openTasks`, as a whole percentage. */
 export function agentPoweredShare(agentTasks: number, openTasks: number): { percent: number; label: string } {
-  if (openTasks <= 0) return { percent: 0, label: "No open tasks" };
+  if (openTasks <= 0) return { percent: 0, label: T("lib.responsibilities.noOpenTasks") };
   const percent = Math.round((Math.min(agentTasks, openTasks) / openTasks) * 100);
   return { percent, label: `${agentTasks} of ${openTasks}` };
 }

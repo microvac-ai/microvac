@@ -25,6 +25,7 @@ import {
   bindingSecretLabel,
   useProposalDecision,
 } from "./proposal-review";
+import { t as T } from "@/i18n";
 
 const DECIDED_STATUSES = ["approved", "rejected", "expired"] as const satisfies readonly SecretProposalStatus[];
 const DECIDED_LIMIT = 10;
@@ -33,11 +34,11 @@ const DECIDED_LIMIT = 10;
 function expiryLabel(expiresAt: string): { text: string; urgent: boolean } | null {
   const ms = new Date(expiresAt).getTime() - Date.now();
   if (Number.isNaN(ms)) return null;
-  if (ms <= 0) return { text: "Expired", urgent: true };
+  if (ms <= 0) return { text: T("pages.secrets.ProposalsTab.expired"), urgent: true };
   const hours = Math.floor(ms / 3_600_000);
-  if (hours < 24) return { text: `Expires in ${hours}h`, urgent: true };
+  if (hours < 24) return { text: T("pages.secrets.ProposalsTab.expiresInHoursH", { hours }), urgent: true };
   const days = Math.floor(hours / 24);
-  return { text: `Expires in ${days}d`, urgent: days <= 2 };
+  return { text: T("pages.secrets.ProposalsTab.expiresInDaysD", { days }), urgent: days <= 2 };
 }
 
 /** Trim a typed secret name and drop stray leading/trailing slashes. */
@@ -51,7 +52,7 @@ function RequestSentence({ proposal }: { proposal: SecretProposalView }) {
   if (proposal.kind === "secret") {
     return (
       <>
-        {proposer} wants to save a new secret,{" "}
+        {proposer} {T("pages.secrets.ProposalsTab.wantsToSaveA")}{" "}
         <span className="break-all font-medium">{proposal.proposedName ?? "unnamed"}</span>
       </>
     );
@@ -60,13 +61,13 @@ function RequestSentence({ proposal }: { proposal: SecretProposalView }) {
   if (proposal.target && proposal.target.id !== proposal.proposedBy.id) {
     return (
       <>
-        {proposer} wants <span className="font-medium">{proposal.target.name}</span> to use {secret}
+        {proposer} {T("pages.secrets.ProposalsTab.w.wants")} <span className="font-medium">{proposal.target.name}</span> {T("pages.secrets.ProposalsTab.toUse")} {secret}
       </>
     );
   }
   return (
     <>
-      {proposer} wants to use {secret}
+      {proposer} {T("pages.secrets.ProposalsTab.wantsToUse")} {secret}
     </>
   );
 }
@@ -76,17 +77,17 @@ function DeliveryLine({ proposal }: { proposal: SecretProposalView }) {
   const mode = deliveryModeForConfigPath(proposal.configPath);
   const alias = bindingEnvKey(proposal);
   const code = <code className="font-mono text-foreground">{alias}</code>;
-  const agent = proposal.target?.name ?? "the agent";
+  const agent = proposal.target?.name ?? T("components.taskChat.TaskChatComposer.theAgent");
   return (
     <p className="text-xs text-muted-foreground">
       {mode === "env" ? (
-        <>It would be available in {agent}’s runs as the environment variable {code}.</>
+        <>{T("pages.secrets.ProposalsTab.availableInAgentRunsAs", { agent })} {code}.</>
       ) : mode === "api" ? (
-        <>{agent} could ask for it during a run as {code}. It is never written to the environment.</>
+        <>{agent} {T("pages.secrets.ProposalsTab.couldAskForIt")} {code}{T("pages.secrets.ProposalsTab.itIsNeverWritten")}</>
       ) : (
-        <>It would be provided through {agent}’s settings.</>
+        <>{T("pages.secrets.ProposalsTab.providedThroughAgentSettings", { agent })}</>
       )}{" "}
-      Access is granted with your permissions.
+      {T("pages.secrets.ProposalsTab.accessIsGrantedWith")}
     </p>
   );
 }
@@ -151,7 +152,7 @@ function PendingProposal({
           <p className="text-xs text-muted-foreground">
             {proposal.originIssue ? (
               <>
-                While working on{" "}
+                {T("pages.secrets.ProposalsTab.whileWorkingOn")}{" "}
                 <Link
                   to={`/issues/${proposal.originIssue.key}`}
                   className="hover:text-foreground hover:underline"
@@ -181,7 +182,7 @@ function PendingProposal({
               htmlFor={`${fieldId}-name`}
               className="flex min-w-48 flex-1 flex-col gap-1.5 text-sm font-medium"
             >
-              Name
+              {T("pages.secrets.ProposalsTab.name")}
               <Input
                 id={`${fieldId}-name`}
                 value={name}
@@ -196,7 +197,7 @@ function PendingProposal({
                 htmlFor={`${fieldId}-vault`}
                 className="flex flex-col gap-1.5 text-sm font-medium"
               >
-                Stored in
+                {T("pages.secrets.ProposalsTab.storedIn")}
                 <NativeSelect
                   id={`${fieldId}-vault`}
                   value={vaultId}
@@ -204,7 +205,7 @@ function PendingProposal({
                   disabled={!canDecide || decision.isBusy}
                   className="font-normal"
                 >
-                  {defaultVaultId ? null : <option value="">Paperclip</option>}
+                  {defaultVaultId ? null : <option value="">{T("pages.secrets.ProposalsTab.product", { product: "Paperclip" })}</option>}
                   {vaults.map((vault) => (
                     <option key={vault.id} value={vault.id}>
                       {vault.displayName}
@@ -220,13 +221,13 @@ function PendingProposal({
               htmlFor={`${fieldId}-description`}
               className="flex flex-col gap-1.5 text-sm font-medium"
             >
-              Description
+              {T("pages.secrets.ProposalsTab.description")}
               <Input
                 id={`${fieldId}-description`}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 disabled={!canDecide || decision.isBusy}
-                placeholder="Optional"
+                placeholder={T("pages.secrets.ProposalsTab.optional")}
                 className="font-normal"
               />
             </label>
@@ -238,14 +239,14 @@ function PendingProposal({
               className="h-auto self-start p-0 text-xs text-muted-foreground"
               onClick={() => setEditingDescription(true)}
             >
-              Add a description
+              {T("pages.secrets.ProposalsTab.addADescription")}
             </Button>
           ) : null}
 
           <p className="text-xs text-muted-foreground">
             {readAs.length > 0 ? (
               <>
-                Agents given access will read it as{" "}
+                {T("pages.secrets.ProposalsTab.agentsGivenAccessWill")}{" "}
                 {readAs.map((key, index) => (
                   <span key={key}>
                     {index > 0 ? ", " : null}
@@ -255,8 +256,7 @@ function PendingProposal({
                 .{" "}
               </>
             ) : null}
-            The value stays hidden and is saved exactly as the agent recorded it. Its fingerprint
-            lets you confirm it with the agent:{" "}
+            {T("pages.secrets.ProposalsTab.theValueStaysHidden")}{" "}
             <FingerprintChip
               fingerprint={proposal.valueFingerprintSha256}
               length={proposal.valueLength}
@@ -273,12 +273,10 @@ function PendingProposal({
                 checked={alsoSaveSecret}
                 onCheckedChange={(checked) => setAlsoSaveSecret(checked === true)}
                 disabled={!canDecide || decision.isBusy}
-                aria-label="Also save the new secret"
+                aria-label={T("pages.secrets.ProposalsTab.alsoSaveTheNew")}
               />
               <span>
-                <span className="font-medium text-foreground">{secretLabel}</span> is a new secret
-                that hasn’t been saved yet. Save it as part of this approval. Access can’t be
-                approved without it.
+                <span className="font-medium text-foreground">{secretLabel}</span> {T("pages.secrets.ProposalsTab.isANewSecret")}
               </span>
             </label>
           ) : null}
@@ -294,8 +292,8 @@ function PendingProposal({
       {!canDecide ? (
         <p className="text-sm text-muted-foreground">
           {isSecret
-            ? "Only organization admins can approve or reject this."
-            : `Only people who can change ${proposal.target?.name ?? "this agent"}’s settings can approve or reject this.`}
+            ? T("pages.secrets.ProposalsTab.onlyOrganizationAdminsCan")
+            : T("pages.secrets.ProposalsTab.onlyPeopleWhoCan", { value: proposal.target?.name ?? "this agent" })}
         </p>
       ) : rejecting ? (
         <form
@@ -309,11 +307,11 @@ function PendingProposal({
         >
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              aria-label="Reason for rejecting"
+              aria-label={T("pages.secrets.ProposalsTab.reasonForRejecting")}
               autoFocus
               required
               className="min-w-48 flex-1"
-              placeholder="Tell the agent why"
+              placeholder={T("pages.secrets.ProposalsTab.tellTheAgentWhy")}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               disabled={decision.isBusy}
@@ -329,7 +327,7 @@ function PendingProposal({
                 decision.clearError();
               }}
             >
-              Cancel
+              {T("pages.secrets.ProposalsTab.cancel")}
             </Button>
             <Button
               type="submit"
@@ -337,12 +335,12 @@ function PendingProposal({
               size="sm"
               disabled={decision.isBusy || !reason.trim()}
             >
-              {decision.rejecting ? "Rejecting…" : "Reject"}
+              {decision.rejecting ? T("pages.secrets.ProposalsTab.rejecting") : T("pages.secrets.ProposalsTab.reject")}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            A reason is required. It is sent to {proposal.proposedBy.name}.
-            {isSecret ? " Requests to use this secret are rejected too." : null}
+            {T("pages.secrets.ProposalsTab.aReasonIsRequired", { name: proposal.proposedBy.name })}
+            {isSecret ? T("pages.secrets.ProposalsTab.requestsToUseThis") : null}
           </p>
         </form>
       ) : (
@@ -356,16 +354,16 @@ function PendingProposal({
               setRejecting(true);
             }}
           >
-            Reject
+            {T("pages.secrets.ProposalsTab.reject")}
           </Button>
           <Button size="sm" disabled={decision.isBusy || (isSecret && !secretName)} onClick={approve}>
             {decision.approving
-              ? "Approving…"
+              ? T("pages.secrets.ProposalsTab.approving")
               : isSecret
-                ? "Approve and save secret"
+                ? T("pages.secrets.ProposalsTab.approveAndSaveSecret")
                 : alsoSaveSecret
-                  ? "Approve access and save secret"
-                  : "Approve access"}
+                  ? T("pages.secrets.ProposalsTab.approveAccessAndSave")
+                  : T("pages.secrets.ProposalsTab.approveAccess")}
           </Button>
         </div>
       )}
@@ -439,7 +437,7 @@ export function ProposalsTab({
       <div className="py-4">
         <QueryErrorState
           error={proposalsQuery.error}
-          action="load requests"
+          action={T("pages.secrets.ProposalsTab.loadRequests")}
           onRetry={proposalsView.retry}
           retrying={proposalsView.isFetching}
         />
@@ -454,7 +452,7 @@ export function ProposalsTab({
   ) {
     return (
       <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Loading requests…
+        <Loader2 className="size-4 animate-spin" /> {T("pages.secrets.ProposalsTab.loadingRequests")}
       </div>
     );
   }
@@ -463,18 +461,17 @@ export function ProposalsTab({
     return (
       <EmptyState placement="upper"
         icon={Inbox}
-        title="Nothing to review"
-        message="When an agent asks to save a secret or to use one, the request appears here."
+        title={T("pages.secrets.ProposalsTab.nothingToReview")}
+        message={T("pages.secrets.ProposalsTab.whenAnAgentAsks")}
       />
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <section aria-label="Waiting for a decision" className="flex flex-col gap-2">
+      <section aria-label={T("pages.secrets.ProposalsTab.waitingForADecision")} className="flex flex-col gap-2">
         <p className="max-w-xl text-sm text-muted-foreground">
-          Agents ask here before they save a secret or use one they don’t have. Nothing changes
-          until you approve.
+          {T("pages.secrets.ProposalsTab.agentsAskHereBefore")}
         </p>
         {pending.length > 0 ? (
           <ul className="divide-y divide-border border-y border-border">
@@ -505,14 +502,14 @@ export function ProposalsTab({
           </ul>
         ) : (
           <p className="border-y border-border px-3 py-4 text-sm text-muted-foreground">
-            You’re caught up. No requests are waiting.
+            {T("pages.secrets.ProposalsTab.youReCaughtUp")}
           </p>
         )}
       </section>
 
       {decided.length > 0 || decidedFailed ? (
-        <section aria-label="Recently decided" className="flex flex-col gap-2">
-          <h2 className="text-xs font-medium text-muted-foreground">Recently decided</h2>
+        <section aria-label={T("pages.secrets.ProposalsTab.recentlyDecided")} className="flex flex-col gap-2">
+          <h2 className="text-xs font-medium text-muted-foreground">{T("pages.secrets.ProposalsTab.recentlyDecided")}</h2>
           {decided.length > 0 ? (
             <ul className="divide-y divide-border border-y border-border">
               {decided.map((proposal) => (
@@ -532,7 +529,7 @@ export function ProposalsTab({
           ) : null}
           {decidedFailed ? (
             <p className="text-xs text-muted-foreground">
-              Some earlier decisions couldn’t be loaded. Reload the page to try again.
+              {T("pages.secrets.ProposalsTab.someEarlierDecisionsCouldn")}
             </p>
           ) : null}
         </section>

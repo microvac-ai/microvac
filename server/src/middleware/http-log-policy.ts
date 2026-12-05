@@ -109,6 +109,8 @@ export function isPrivateAgentObservabilityHttpRequest(url: string | undefined):
 export function isPrivateMicrovacPluginConfigHttpRequest(url: string | undefined): boolean {
   if (!url) return false;
   const pathname = normalizePath(url).replace(/^https?:\/\/[^/]*/i, "");
+  // Microvac (ADR 0019): secret request routes carry the vault value.
+  if (/^\/api\/microvac\/issues\/[^/]+\/secret-requests(?:\/|\?|$)/i.test(pathname)) return true;
   return /^\/api\/microvac\/(?:plugins|config)(?:\/|\?|$)/i.test(pathname);
 }
 

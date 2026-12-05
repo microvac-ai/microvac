@@ -48,6 +48,12 @@ test("publishes the CLI as @microvac/cli with a microvac bin and the paperclipai
   assert.deepEqual(out.bin, { microvac: "./dist/index.js", paperclipai: "./dist/index.js" });
 });
 
+test("keeps the microvac bin a source manifest already declares", () => {
+  const bin = { microvac: "./dist/index.js", paperclipai: "./dist/index.js" };
+  const out = rewritePublishManifest({ name: "paperclipai", version: "1.0.0", bin });
+  assert.deepEqual(out.bin, { microvac: "./dist/index.js", paperclipai: "./dist/index.js" });
+});
+
 test("keeps the bins of other packages unchanged", () => {
   const bin = { "paperclip-mcp-server": "./dist/stdio.js" };
   const out = rewritePublishManifest({ name: "@paperclipai/mcp-server", version: "1.0.0", bin });

@@ -1,3 +1,145 @@
+# [0.2.0-rc.7](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.6...microvac-v0.2.0-rc.7) (2026-12-05)
+
+
+### Features
+
+* **pr-ci-monitor:** check CI with the company's GitHub connection first ([5b19bc2](https://github.com/microvac-ai/microvac/commit/5b19bc2639abf20e7912b1dd710b4eef5326f57f))
+
+# [0.2.0-rc.6](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.5...microvac-v0.2.0-rc.6) (2026-12-05)
+
+
+### Features
+
+* **adapter-hermes:** add the microvac agent skill ([deae600](https://github.com/microvac-ai/microvac/commit/deae6007c6bbf48c375db6a12ad2be0a8e1e47fb))
+* **adapter-hermes:** link the microvac skill instead of the paperclip skill ([1416694](https://github.com/microvac-ai/microvac/commit/1416694c537fe9b5bbba34fb50b067c3589cbc21))
+* **adapter-hermes:** teach agents the microvac CLI instead of curl ([bf92b30](https://github.com/microvac-ai/microvac/commit/bf92b30875b5395e6e4794135b4a2c296c479dd5))
+* **cli:** accept stdin for issue document:put --body-file - ([89e5713](https://github.com/microvac-ai/microvac/commit/89e57137e5d036be801cf90d03c1e6365ecfab98))
+* **cli:** add issue monitor-pr command ([bb2c279](https://github.com/microvac-ai/microvac/commit/bb2c279eceedd167cfed6ae6ee0d38fba2adf735))
+* **cli:** declare the microvac bin with paperclipai as alias ([327398c](https://github.com/microvac-ai/microvac/commit/327398ca72bb31041641c53b5e72a55515f22c5a))
+* **cli:** read issue comment text from a file or stdin ([5bb01b2](https://github.com/microvac-ai/microvac/commit/5bb01b2172db55484e9536e096762ba83de04752))
+* **cli:** set blockers and interaction payloads without inline JSON ([cf1f9ea](https://github.com/microvac-ai/microvac/commit/cf1f9eae067e7dc1f4219198cb4898af8916341c))
+* **heartbeat:** add the recent runs section to the task markdown of every wake ([d591fd1](https://github.com/microvac-ai/microvac/commit/d591fd1ef8898bff2e4989c6843a4f28ee60b46b))
+* **recent-runs:** load a task's last runs, agent comments and PRs, company-scoped ([fc4d031](https://github.com/microvac-ai/microvac/commit/fc4d03105db9026d10b8bcc1659c53011d75dd5b))
+* **recent-runs:** render a task's last runs and linked PRs for the wake prompt ([d03f186](https://github.com/microvac-ai/microvac/commit/d03f18612b6a26855c225215541b5f6ab5ca01e0))
+* **server:** check PR CI before waking a github_pr_checks monitor ([acd3405](https://github.com/microvac-ai/microvac/commit/acd3405dfd2e280f11587b9960527f9c6d35fc6a))
+* **server:** classify GitHub pull request CI with an injectable fetch ([807e1b7](https://github.com/microvac-ai/microvac/commit/807e1b7787a0f9e431496fc80bbd1522d5ff5867))
+* **server:** decide reschedule or wake for PR CI monitors ([4611652](https://github.com/microvac-ai/microvac/commit/46116528317744be172052b1d5dae27f37c317ce))
+* **shared:** add github_pr_checks monitor kind and PR URL parser ([1993bcb](https://github.com/microvac-ai/microvac/commit/1993bcbf24ebb9f103180876cf2192557502faca))
+
+
+### Reverts
+
+* **skills:** keep the upstream paperclip skill untouched ([27b133d](https://github.com/microvac-ai/microvac/commit/27b133d758e84f5f7619db6bd1471d94f14d6670)), closes [#112](https://github.com/microvac-ai/microvac/issues/112)
+
+# [0.2.0-rc.5](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.4...microvac-v0.2.0-rc.5) (2026-12-05)
+
+
+### Bug Fixes
+
+* **dev:** pnpm verify compares against origin/rc by default ([e7a70c2](https://github.com/microvac-ai/microvac/commit/e7a70c2c7c5314236043b1ceb4db4e117560b718))
+* **i18n:** keep issue-execution-policy untranslated, the server imports it ([2944e34](https://github.com/microvac-ai/microvac/commit/2944e34c53b21c48a8d411b384f72cff36ea7f3d))
+* **i18n:** keep the Plugins settings labels literal for the connector relabel guard; follow the replay mask test ([50e0d2b](https://github.com/microvac-ai/microvac/commit/50e0d2bd3fb3a459b2e111cf475bc9babb110da7))
+* **i18n:** literal keys for the Paperclip runner session line so the key guard sees them ([5c938fa](https://github.com/microvac-ai/microvac/commit/5c938fa2975751caf7597d9320281fca0ace1f8b))
+* **ui:** literal i18n keys for Paperclip runner session events ([ef7e11c](https://github.com/microvac-ai/microvac/commit/ef7e11c9d7b7c8b18c972b608e49e4d2bdef3963))
+* **ui:** say why a client plugin failed to activate ([87098e0](https://github.com/microvac-ai/microvac/commit/87098e0575f4603fac76063bdcce60e38f26fe3f))
+
+
+### Features
+
+* **cli:** refuse an update whose [@microvac](https://github.com/microvac) packages are not on npm yet ([7675cb8](https://github.com/microvac-ai/microvac/commit/7675cb8554f02a0b4b2385b4b5664662508514de))
+* **dev:** fail fast on a Node older than engines.node ([06c0b81](https://github.com/microvac-ai/microvac/commit/06c0b8122465d00682957c8f6212ad09f86244fd))
+* **i18n:** remaining components and pages in English and French (ADR 0020) ([0fb9b80](https://github.com/microvac-ai/microvac/commit/0fb9b8013e140d3a384994e5986743f4675296f8))
+* **i18n:** routines, coordinator, skills, tools, apps and secrets leftovers in English and French (ADR 0020) ([c8e5483](https://github.com/microvac-ai/microvac/commit/c8e5483c76bb0a0175cabfb76bc20451c48429d8))
+* **i18n:** translate leftover apps, connections and adapter strings (ADR 0020) ([9345e61](https://github.com/microvac-ai/microvac/commit/9345e61db489d5ca5bf50a6ff3cab334f8afd372))
+* **i18n:** translate leftover lib, hooks, api and context strings (ADR 0020) ([b1a1d7b](https://github.com/microvac-ai/microvac/commit/b1a1d7bf89f4bbf956f4044dd40ac3035e8f2268))
+* **i18n:** translate leftover task and chat strings (ADR 0020) ([03447e9](https://github.com/microvac-ai/microvac/commit/03447e9c7ba1f1914439abb657b266f8684784fe))
+
+# [0.2.0-rc.4](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.3...microvac-v0.2.0-rc.4) (2026-12-05)
+
+
+### Features
+
+* **i18n:** activity verbs, audit sections and blocked reasons in English and French (ADR 0020) ([c5e0510](https://github.com/microvac-ai/microvac/commit/c5e05105e78ac75acc4a2ede3054793cbe9d1285))
+* **i18n:** connectors, gateways, AI connections and app reviews in English and French (ADR 0020) ([f1b8dac](https://github.com/microvac-ai/microvac/commit/f1b8dac7208c27486800fb933034a8aeba440c98))
+* **i18n:** Inbox and Activity in English and French (ADR 0020) ([756aba7](https://github.com/microvac-ai/microvac/commit/756aba783ef6a3cde4d69b9d486cb10ab5bc7f6f))
+* **i18n:** projects, routines, goals and workspaces in English and French (ADR 0020) ([a89c27b](https://github.com/microvac-ai/microvac/commit/a89c27b8dae00f13ef0a1e7d30e229faec098e32))
+* **i18n:** settings, secrets, costs, access and onboarding in English and French (ADR 0020) ([aa2a2f2](https://github.com/microvac-ai/microvac/commit/aa2a2f26a6a54e31c680e95c0842035335bcfcd1))
+* **i18n:** skills, Skill Studio, sources and team catalog in English and French (ADR 0020) ([beef9b9](https://github.com/microvac-ai/microvac/commit/beef9b911354daec15b6a6d1ff59a048a7486ff9))
+* **i18n:** task chat, agent chats and chat connectors in English and French (ADR 0020) ([f531a97](https://github.com/microvac-ai/microvac/commit/f531a975154a28d363a32f72839ffecd8425343c))
+* **i18n:** tasks, task detail and task chat in English and French (ADR 0020) ([d691266](https://github.com/microvac-ai/microvac/commit/d691266aa9bdfeccdde328a5d4b8f1d6e806e2e4))
+* **i18n:** translate the upstream agents area (ADR 0020) ([9549aa5](https://github.com/microvac-ai/microvac/commit/9549aa590b2a775a1b6fffb11c08443ac2a403f1))
+* **i18n:** translate the upstream shell area (ADR 0020) ([6cfb025](https://github.com/microvac-ai/microvac/commit/6cfb025440ba56d36cb25f2df262e883220948b8))
+* **i18n:** upstream page text lives in its own English and French namespace (ADR 0020) ([8f16e40](https://github.com/microvac-ai/microvac/commit/8f16e405af25fdbb7ea78b423c257cbce7d347e7))
+* **ui:** upstream pages follow a language change (ADR 0020) ([f830c3a](https://github.com/microvac-ai/microvac/commit/f830c3aaa43de0a9ab28f8fe6e22b13a15c0e536))
+
+# [0.2.0-rc.3](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.2...microvac-v0.2.0-rc.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* **i18n:** profile parses without a locale and the page language follows the UI (MON-1208) ([4e6ec7c](https://github.com/microvac-ai/microvac/commit/4e6ec7c1830644a045e6dc6b4febf828b9ac2565))
+
+
+### Features
+
+* **blocked:** Blocked page in English and French (MON-1208) ([9047bea](https://github.com/microvac-ai/microvac/commit/9047beaf629b274cd61d697bfaa72eca6414dba5))
+* **decisions:** Decisions page in English and French (MON-1208) ([88f6e49](https://github.com/microvac-ai/microvac/commit/88f6e49b7f4014fd1455585398b0277371d1ed4f))
+* **i18n:** account language setting, browser default and key guard (MON-1208) ([b646a1e](https://github.com/microvac-ai/microvac/commit/b646a1ec470689baa1d0cc55152c56f8bc1cb722))
+* **i18n:** translate Microvac plugin settings, cards and banners (MON-1208) ([0580dfd](https://github.com/microvac-ai/microvac/commit/0580dfdd53b46a863d48d72cea0f0e2281291cb8))
+* **i18n:** translate secret requests, secret scope and core updates (MON-1208) ([ec7c901](https://github.com/microvac-ai/microvac/commit/ec7c901780e750276a65fd44083fa93522e721b3))
+* **openui-cards:** card controls in English and French (MON-1208) ([54a28ab](https://github.com/microvac-ai/microvac/commit/54a28abbeee23a850f11839a613f74f257080ad0))
+* **task-modes:** plugin modes carry translated labels (MON-1208) ([407e1ba](https://github.com/microvac-ai/microvac/commit/407e1ba3161abe4fe0d3c686bf0c784a755ec6e4))
+* **task-routing:** task routing settings in English and French (MON-1208) ([52b0155](https://github.com/microvac-ai/microvac/commit/52b015552eb42d5e831aec64191749b6c25b3c6f))
+* **ui:** Microvac UI 1.5 lets client plugins ship their own translations (MON-1208) ([68c17b3](https://github.com/microvac-ai/microvac/commit/68c17b32bb04eba76a8c8e811cb6d217ed992d66))
+* **ui:** navigation and bottom bar labels can follow the UI language (MON-1208) ([f77940b](https://github.com/microvac-ai/microvac/commit/f77940b2076a987ec9e9f452e2937796a39e7fd1))
+* **ui:** Needs You categories and effort levels in English and French (MON-1208) ([cdebde9](https://github.com/microvac-ai/microvac/commit/cdebde9253b8c2b47f5790251776b11e7186022e))
+* **wayfinder:** Wayfinder modes and Map in English and French (MON-1208) ([9b6e386](https://github.com/microvac-ai/microvac/commit/9b6e3863cf6c122b5d23fdd2cf2dfa82773c3977))
+
+# [0.2.0-rc.2](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.1...microvac-v0.2.0-rc.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **server:** secret request expiry uses a saved deadline queue (MON-1207) ([04e056d](https://github.com/microvac-ai/microvac/commit/04e056da2a2e213e6cd358f5a84588f9163181d2))
+
+
+### Features
+
+* **db:** microvac_secret_scopes table for secret request scopes (MON-1207) ([d0e2f90](https://github.com/microvac-ai/microvac/commit/d0e2f90a3195885f0b42fdb3d5dce36882cabf54))
+* **server:** secret requests fill the vault from a masked card (MON-1207) ([ab14f42](https://github.com/microvac-ai/microvac/commit/ab14f427537d00180cbf6febca49ba2dd07c791d))
+* **shared:** secret request contract (MON-1207) ([e249d50](https://github.com/microvac-ai/microvac/commit/e249d5081f0638e2ec5b6cb882cb3e2d4d2ac479))
+* **skills:** request-secret skill for agents (MON-1207) ([58bd92e](https://github.com/microvac-ai/microvac/commit/58bd92e8e5131499b01c7e70c8325fe05e7fc073))
+* **ui:** secret request card and secret scope on the Secrets page (MON-1207) ([de655a7](https://github.com/microvac-ai/microvac/commit/de655a76bf295cc3e3fdd5d96870ab92cc62404a))
+* **ui:** secret request receipt, key icon and scope hint (MON-1207) ([dc9dabe](https://github.com/microvac-ai/microvac/commit/dc9dabee3225da808333682ba9ab8f5602a37013))
+
+# [0.2.0-rc.1](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.1...microvac-v0.2.0-rc.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **microvac:** resolveBaseMode leaves non-plugin values unchanged so upstream checks keep their meaning (MON-1206) ([8e53407](https://github.com/microvac-ai/microvac/commit/8e534073a4992eec555996dec72a4ccdbf38f34e))
+* **sidebar:** point share feedback link to GitHub issues (MON-1196) ([#79](https://github.com/microvac-ai/microvac/issues/79)) ([3d0f657](https://github.com/microvac-ai/microvac/commit/3d0f6576cc13d2b32136b16ea683ef7ffeb256e0))
+* **ui:** give kernel slot occupants the page contexts around their outlet ([48dda69](https://github.com/microvac-ai/microvac/commit/48dda69405c1476eccd96697882c8a221813bd36))
+* **ui:** render images in answered question-card responses ([#84](https://github.com/microvac-ai/microvac/issues/84)) ([f5418c9](https://github.com/microvac-ai/microvac/commit/f5418c9b09a24d1ddffa9e09de7aa9e98e3cb8fc)), closes [#79](https://github.com/microvac-ai/microvac/issues/79) [#80](https://github.com/microvac-ai/microvac/issues/80) [#82](https://github.com/microvac-ai/microvac/issues/82)
+
+
+### Features
+
+* **decisions:** harmoniser le design des cartes Décisions avec les cartes de questions ([#87](https://github.com/microvac-ai/microvac/issues/87)) ([da7ef4d](https://github.com/microvac-ai/microvac/commit/da7ef4dd86ef4ffc07a8b38d8125aea2315e4e5b))
+* **microvac:** bundled Wayfinder plugin with task modes and child assignment, off by default (MON-1206) ([c12cd69](https://github.com/microvac-ai/microvac/commit/c12cd695662b26fc5d2c211d18ea32951191a737))
+* **microvac:** group the Blocked page by root cause (MON-1195) ([#80](https://github.com/microvac-ai/microvac/issues/80)) ([c3051c2](https://github.com/microvac-ai/microvac/commit/c3051c250d652fe4742279defc66db68b064d8ae))
+* **microvac:** Wayfinder Map tab, client face of the plugin (MON-1206) ([fbbb1bb](https://github.com/microvac-ai/microvac/commit/fbbb1bbaa1a135e7de31bbbd5f20b93f28b46ab5))
+* **server:** attach a task mode's skill to every run of the task (MON-1206) ([f98abab](https://github.com/microvac-ai/microvac/commit/f98ababe801b3172e3512ee3e2c7adcad365dc72))
+* **server:** list the task modes a company can use (MON-1206) ([192c1d6](https://github.com/microvac-ai/microvac/commit/192c1d61f68f0cf38c2e91bd40486f9cef26f58e))
+* **server:** resolve plugin task modes to their base at ~25 upstream call sites (MON-1206) ([d0785db](https://github.com/microvac-ai/microvac/commit/d0785db1a8f8be4de26a9274e7a7d6eb52e01f3b))
+* **server:** task mode hooks for prompt, run liveness, plan review and run end (MON-1206) ([3ba3f6d](https://github.com/microvac-ai/microvac/commit/3ba3f6de0ab0e0967b32b205e1192f81ac0831bb))
+* **server:** task mode registry, base-mode resolution in upstream checks, 422 on unavailable modes (MON-1206) ([fbe5c1f](https://github.com/microvac-ai/microvac/commit/fbe5c1f0750cb8a78a681f83c7e4aef0347f41da))
+* **shared:** task mode ids, base-mode resolver and open workMode validation (MON-1206) ([dc46ac8](https://github.com/microvac-ai/microvac/commit/dc46ac82a61b1bd4bbac084c9033071cc8976bee))
+* **sidebar:** hide menu entries and drag-reorder in place (MON-1197) ([#82](https://github.com/microvac-ai/microvac/issues/82)) ([1c3aed9](https://github.com/microvac-ai/microvac/commit/1c3aed92a7ad564572a8f6d088a561e8343ce41f))
+* **ui:** offer the task mode tab in the task side panel (MON-1206) ([628210b](https://github.com/microvac-ai/microvac/commit/628210b6668ce649f5864a27dd9e27b0edd05fe5))
+* **ui:** plugin task mode picker in the new-task dialog and mode badges (MON-1206) ([1c0f137](https://github.com/microvac-ai/microvac/commit/1c0f137cc2ecadd81580f39cd9f0ce10f53790db))
+* **ui:** task mode tab hook point on the task page (MON-1206) ([0662705](https://github.com/microvac-ai/microvac/commit/06627059609d5bca33fcb77a47faf9bfd006fc33))
+
 ## [0.1.1](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0...microvac-v0.1.1) (2026-12-04)
 
 
@@ -173,6 +315,51 @@
 * **ui:** startup safety net banner in the configuration changes tab ([5d53b7c](https://github.com/microvac-ai/microvac/commit/5d53b7c7691406add96ed1590701573eccbbcac9))
 * **ui:** turn push notifications on from the profile settings ([b88bc55](https://github.com/microvac-ai/microvac/commit/b88bc55ad6c30ab97d1866e3ec89f24617b65d99))
 * **ui:** update the instance from the board ([0370379](https://github.com/microvac-ai/microvac/commit/03703799bb7196f395107b35b4d2dc7b72d628da))
+
+# [0.1.0-rc.40](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.39...microvac-v0.1.0-rc.40) (2026-12-04)
+
+
+### Features
+
+* **decisions:** harmoniser le design des cartes Décisions avec les cartes de questions ([#87](https://github.com/microvac-ai/microvac/issues/87)) ([da7ef4d](https://github.com/microvac-ai/microvac/commit/da7ef4dd86ef4ffc07a8b38d8125aea2315e4e5b))
+* **server:** attach a task mode's skill to every run of the task (MON-1206) ([f98abab](https://github.com/microvac-ai/microvac/commit/f98ababe801b3172e3512ee3e2c7adcad365dc72))
+* **server:** list the task modes a company can use (MON-1206) ([192c1d6](https://github.com/microvac-ai/microvac/commit/192c1d61f68f0cf38c2e91bd40486f9cef26f58e))
+* **server:** task mode hooks for prompt, run liveness, plan review and run end (MON-1206) ([3ba3f6d](https://github.com/microvac-ai/microvac/commit/3ba3f6de0ab0e0967b32b205e1192f81ac0831bb))
+* **ui:** plugin task mode picker in the new-task dialog and mode badges (MON-1206) ([1c0f137](https://github.com/microvac-ai/microvac/commit/1c0f137cc2ecadd81580f39cd9f0ce10f53790db))
+
+# [0.1.0-rc.39](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.38...microvac-v0.1.0-rc.39) (2026-12-04)
+
+
+### Bug Fixes
+
+* **microvac:** resolveBaseMode leaves non-plugin values unchanged so upstream checks keep their meaning (MON-1206) ([8e53407](https://github.com/microvac-ai/microvac/commit/8e534073a4992eec555996dec72a4ccdbf38f34e))
+
+
+### Features
+
+* **server:** resolve plugin task modes to their base at ~25 upstream call sites (MON-1206) ([d0785db](https://github.com/microvac-ai/microvac/commit/d0785db1a8f8be4de26a9274e7a7d6eb52e01f3b))
+* **server:** task mode registry, base-mode resolution in upstream checks, 422 on unavailable modes (MON-1206) ([fbe5c1f](https://github.com/microvac-ai/microvac/commit/fbe5c1f0750cb8a78a681f83c7e4aef0347f41da))
+* **shared:** task mode ids, base-mode resolver and open workMode validation (MON-1206) ([dc46ac8](https://github.com/microvac-ai/microvac/commit/dc46ac82a61b1bd4bbac084c9033071cc8976bee))
+
+# [0.1.0-rc.38](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.37...microvac-v0.1.0-rc.38) (2026-12-04)
+
+
+### Bug Fixes
+
+* **sidebar:** point share feedback link to GitHub issues (MON-1196) ([#79](https://github.com/microvac-ai/microvac/issues/79)) ([3d0f657](https://github.com/microvac-ai/microvac/commit/3d0f6576cc13d2b32136b16ea683ef7ffeb256e0))
+
+
+### Features
+
+* **microvac:** group the Blocked page by root cause (MON-1195) ([#80](https://github.com/microvac-ai/microvac/issues/80)) ([c3051c2](https://github.com/microvac-ai/microvac/commit/c3051c250d652fe4742279defc66db68b064d8ae))
+* **sidebar:** hide menu entries and drag-reorder in place (MON-1197) ([#82](https://github.com/microvac-ai/microvac/issues/82)) ([1c3aed9](https://github.com/microvac-ai/microvac/commit/1c3aed92a7ad564572a8f6d088a561e8343ce41f))
+
+# [0.1.0-rc.37](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.36...microvac-v0.1.0-rc.37) (2026-12-04)
+
+
+### Bug Fixes
+
+* **ui:** give kernel slot occupants the page contexts around their outlet ([48dda69](https://github.com/microvac-ai/microvac/commit/48dda69405c1476eccd96697882c8a221813bd36))
 
 # [0.1.0-rc.36](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.0-rc.35...microvac-v0.1.0-rc.36) (2026-12-04)
 

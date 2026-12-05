@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useWorkspaceIsolationControls } from "@/hooks/useWorkspaceIsolationControls";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -349,24 +350,24 @@ export function RoutineRunVariablesDialog({
           {routineName && (
             <p className="text-muted-foreground text-sm">{routineName}</p>
           )}
-          <DialogTitle>Run routine</DialogTitle>
+          <DialogTitle>{T("components.RoutineRunVariablesDialog.runRoutine")}</DialogTitle>
           <DialogDescription>
-            Choose the agent and optional project for this one run. Routine defaults are prefilled and won&apos;t be changed.
+            {T("components.RoutineRunVariablesDialog.chooseTheAgentAnd")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
-              <Label className="text-xs">Agent *</Label>
+              <Label className="text-xs">{T("components.RoutineRunVariablesDialog.agent")}</Label>
               <InlineEntitySelector
                 value={selection.assigneeAgentId}
                 options={assigneeOptions}
                 recentOptionIds={recentAssigneeIds}
-                placeholder="Agent"
-                noneLabel="Select an agent"
-                searchPlaceholder="Search agents..."
-                emptyMessage="No agents found."
+                placeholder={T("components.RoutineRunVariablesDialog.agent2")}
+                noneLabel={T("components.RoutineRunVariablesDialog.selectAnAgent")}
+                searchPlaceholder={T("components.RoutineRunVariablesDialog.searchAgents")}
+                emptyMessage={T("components.RoutineRunVariablesDialog.noAgentsFound")}
                 disablePortal
                 openOnFocus={false}
                 onChange={(assigneeAgentId) => {
@@ -384,7 +385,7 @@ export function RoutineRunVariablesDialog({
                       <span className="truncate">{option.label}</span>
                     )
                   ) : (
-                    <span className="text-muted-foreground">Select an agent</span>
+                    <span className="text-muted-foreground">{T("components.RoutineRunVariablesDialog.selectAnAgent")}</span>
                   )
                 }
                 renderOption={(option) => {
@@ -400,15 +401,15 @@ export function RoutineRunVariablesDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Project</Label>
+              <Label className="text-xs">{T("components.RoutineRunVariablesDialog.project")}</Label>
               <InlineEntitySelector
                 value={selection.projectId}
                 options={projectOptions}
                 recentOptionIds={recentProjectIds}
-                placeholder="Project"
-                noneLabel="No project"
-                searchPlaceholder="Search projects..."
-                emptyMessage="No projects found."
+                placeholder={T("components.RoutineRunVariablesDialog.project")}
+                noneLabel={T("components.RoutineRunVariablesDialog.noProject")}
+                searchPlaceholder={T("components.RoutineRunVariablesDialog.searchProjects")}
+                emptyMessage={T("components.RoutineRunVariablesDialog.noProjectsFound")}
                 disablePortal
                 openOnFocus={false}
                 onChange={(projectId) => {
@@ -433,7 +434,7 @@ export function RoutineRunVariablesDialog({
                       <span className="truncate">{option.label}</span>
                     </>
                   ) : (
-                    <span className="text-muted-foreground">No project</span>
+                    <span className="text-muted-foreground">{T("components.RoutineRunVariablesDialog.noProject")}</span>
                   )
                 }
                 renderOption={(option) => {
@@ -483,9 +484,9 @@ export function RoutineRunVariablesDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__unset__">No value</SelectItem>
-                    <SelectItem value="true">True</SelectItem>
-                    <SelectItem value="false">False</SelectItem>
+                    <SelectItem value="__unset__">{T("components.RoutineRunVariablesDialog.noValue")}</SelectItem>
+                    <SelectItem value="true">{T("components.RoutineRunVariablesDialog.true")}</SelectItem>
+                    <SelectItem value="false">{T("components.RoutineRunVariablesDialog.false")}</SelectItem>
                   </SelectContent>
                 </Select>
               ) : variable.type === "select" ? (
@@ -497,10 +498,10 @@ export function RoutineRunVariablesDialog({
                   }))}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Choose a value" />
+                    <SelectValue placeholder={T("components.RoutineRunVariablesDialog.chooseAValue")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__unset__">No value</SelectItem>
+                    <SelectItem value="__unset__">{T("components.RoutineRunVariablesDialog.noValue")}</SelectItem>
                     {variable.options.map((option) => (
                       <SelectItem key={option} value={option}>{option}</SelectItem>
                     ))}
@@ -540,20 +541,20 @@ export function RoutineRunVariablesDialog({
           className="shrink-0 border-t border-border/60 bg-background px-6 pb-(--sz-calc-19) pt-4"
         >
           {!selection.assigneeAgentId ? (
-            <p className="mr-auto text-xs text-amber-600">Default agent required for this run.</p>
+            <p className="mr-auto text-xs text-amber-600">{T("components.RoutineRunVariablesDialog.defaultAgentRequiredFor")}</p>
           ) : missingRequired.length > 0 ? (
             <p className="mr-auto text-xs text-amber-600">
-              Missing: {missingRequired.join(", ")}
+              {T("components.RoutineRunVariablesDialog.missing")} {missingRequired.join(", ")}
             </p>
           ) : workspaceSelectionEnabled && !workspaceConfigValid ? (
             <p className="mr-auto text-xs text-amber-600">
-              Choose an existing workspace before running.
+              {T("components.RoutineRunVariablesDialog.chooseAnExistingWorkspace")}
             </p>
           ) : (
             <span className="mr-auto" />
           )}
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isPending}>
-            Cancel
+            {T("components.RoutineRunVariablesDialog.cancel")}
           </Button>
           <Button
             onClick={() => {
@@ -588,7 +589,7 @@ export function RoutineRunVariablesDialog({
             }}
             disabled={isPending || !canSubmit}
           >
-            {isPending ? "Running..." : "Run routine"}
+            {isPending ? T("components.RoutineRunVariablesDialog.running") : T("components.RoutineRunVariablesDialog.runRoutine")}
           </Button>
         </DialogFooter>
       </DialogContent>

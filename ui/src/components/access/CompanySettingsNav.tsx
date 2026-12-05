@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useMemo } from "react";
 import { PageTabBar } from "@/components/PageTabBar";
 import { Tabs } from "@/components/ui/tabs";
@@ -24,22 +25,22 @@ interface CompanySettingsNavItem {
 }
 
 const builtInPrefixItems: readonly CompanySettingsNavItem[] = [
-  { value: "general", label: "General", href: "/company/settings" },
-  { value: "appearance", label: "Appearance", href: "/company/settings/appearance" },
-  { value: "instance-updates", label: "Updates", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/updates` },
-  { value: "instance-profile", label: "Profile", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/profile`, hiddenKey: "instance.profile" },
-  { value: "members", label: "Members", href: "/company/settings/members", hiddenKey: "company.members" },
+  { value: "general", get label() { return T("components.access.CompanySettingsNav.general"); }, href: "/company/settings" },
+  { value: "appearance", get label() { return T("components.access.CompanySettingsNav.appearance"); }, href: "/company/settings/appearance" },
+  { value: "instance-updates", get label() { return T("components.access.CompanySettingsNav.updates"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/updates` },
+  { value: "instance-profile", get label() { return T("components.access.CompanySettingsNav.profile"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/profile`, hiddenKey: "instance.profile" },
+  { value: "members", get label() { return T("components.access.CompanySettingsNav.members"); }, href: "/company/settings/members", hiddenKey: "company.members" },
 ];
 
 const builtInSuffixItems: readonly CompanySettingsNavItem[] = [
-  { value: "secrets", label: "Secrets", href: "/company/settings/secrets", hiddenKey: "company.secrets" },
-  { value: "instance-environments", label: "Environments", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/environments`, hiddenKey: "instance.environments" },
-  { value: "connections", label: "Connections", href: "/company/settings/connections" },
-  { value: "instance-access", label: "Access", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/access`, hiddenKey: "instance.access" },
-  { value: "export", label: "Export", href: "/company/export", hiddenKey: "company.export" },
-  { value: "import", label: "Import", href: "/company/import", hiddenKey: "company.import", hideOnCloud: true },
-  { value: "instance-experimental", label: "Experimental", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/experimental`, hiddenKey: "instance.experimental" },
-  { value: "instance-adapters", label: "Adapters", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/adapters`, hiddenKey: "instance.adapters" },
+  { value: "secrets", get label() { return T("components.access.CompanySettingsNav.secrets"); }, href: "/company/settings/secrets", hiddenKey: "company.secrets" },
+  { value: "instance-environments", get label() { return T("components.access.CompanySettingsNav.environments"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/environments`, hiddenKey: "instance.environments" },
+  { value: "connections", get label() { return T("components.access.CompanySettingsNav.connections"); }, href: "/company/settings/connections" },
+  { value: "instance-access", get label() { return T("components.access.CompanySettingsNav.access"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/access`, hiddenKey: "instance.access" },
+  { value: "export", get label() { return T("components.access.CompanySettingsNav.export"); }, href: "/company/export", hiddenKey: "company.export" },
+  { value: "import", get label() { return T("components.access.CompanySettingsNav.import"); }, href: "/company/import", hiddenKey: "company.import", hideOnCloud: true },
+  { value: "instance-experimental", get label() { return T("components.access.CompanySettingsNav.experimental"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/experimental`, hiddenKey: "instance.experimental" },
+  { value: "instance-adapters", get label() { return T("components.access.CompanySettingsNav.adapters"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/adapters`, hiddenKey: "instance.adapters" },
   { value: "instance-cordis-plugins", label: "Plugins", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`, hiddenKey: "instance.cordis-plugins" },
 ];
 

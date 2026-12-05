@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { t as T } from "@/i18n";
 
 const variableTypes: RoutineVariable["type"][] = ["text", "textarea", "number", "boolean", "select", "date"];
 
@@ -95,9 +96,9 @@ export function RoutineVariablesEditor({
     <Collapsible open={open} onOpenChange={setOpen} className="overflow-hidden rounded-lg border border-border/70">
       <CollapsibleTrigger className="flex w-full items-center justify-between px-3 py-2 text-left">
         <div>
-          <p className="text-sm font-medium">Variables</p>
+          <p className="text-sm font-medium">{T("components.RoutineVariablesEditor.variables")}</p>
           <p className="text-xs text-muted-foreground">
-            Detected from `{"{{name}}"}` placeholders in the title and instructions.
+            {T("components.RoutineVariablesEditor.detectedFrom")}{"{{name}}"}{T("components.RoutineVariablesEditor.placeholdersInTheTitle")}
           </p>
         </div>
         {open ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
@@ -110,13 +111,13 @@ export function RoutineVariablesEditor({
                 {`{{${variable.name}}}`}
               </Badge>
               <span className="text-xs text-muted-foreground">
-                Prompt the user for this value before each manual run.
+                {T("components.RoutineVariablesEditor.promptTheUserFor")}
               </span>
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-xs">Label</Label>
+                <Label className="text-xs">{T("components.RoutineVariablesEditor.label")}</Label>
                 <Input
                   value={variable.label ?? ""}
                   onChange={(event) => onChange(updateVariableList(syncedVariables, variable.name, (current) => ({
@@ -128,7 +129,7 @@ export function RoutineVariablesEditor({
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs">Type</Label>
+                <Label className="text-xs">{T("components.RoutineVariablesEditor.type")}</Label>
                 <Select
                   value={variable.type}
                   onValueChange={(type) => onChange(updateVariableList(syncedVariables, variable.name, (current) => ({
@@ -151,7 +152,7 @@ export function RoutineVariablesEditor({
 
               <div className="space-y-1.5 md:col-span-2">
                 <div className="flex items-center justify-between gap-3">
-                  <Label className="text-xs">Default value</Label>
+                  <Label className="text-xs">{T("components.RoutineVariablesEditor.defaultValue")}</Label>
                   <label className="flex items-center gap-2 text-xs text-muted-foreground">
                     <input
                       type="checkbox"
@@ -161,7 +162,7 @@ export function RoutineVariablesEditor({
                         required: event.target.checked,
                       })))}
                     />
-                    Required
+                    {T("components.RoutineVariablesEditor.required")}
                   </label>
                 </div>
 
@@ -186,15 +187,15 @@ export function RoutineVariablesEditor({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__unset__">No default</SelectItem>
-                      <SelectItem value="true">True</SelectItem>
-                      <SelectItem value="false">False</SelectItem>
+                      <SelectItem value="__unset__">{T("components.RoutineVariablesEditor.noDefault")}</SelectItem>
+                      <SelectItem value="true">{T("components.RoutineVariablesEditor.true")}</SelectItem>
+                      <SelectItem value="false">{T("components.RoutineVariablesEditor.false")}</SelectItem>
                     </SelectContent>
                   </Select>
                 ) : variable.type === "select" ? (
                   <div className="grid gap-3 md:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Options</Label>
+                      <Label className="text-xs">{T("components.RoutineVariablesEditor.options")}</Label>
                       <Input
                         value={variable.options.join(", ")}
                         onChange={(event) => {
@@ -208,11 +209,11 @@ export function RoutineVariablesEditor({
                                 : null,
                           })));
                         }}
-                        placeholder="high, medium, low"
+                        placeholder={T("components.RoutineVariablesEditor.highMediumLow")}
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Default option</Label>
+                      <Label className="text-xs">{T("components.RoutineVariablesEditor.defaultOption")}</Label>
                       <Select
                         value={typeof variable.defaultValue === "string" ? variable.defaultValue : "__unset__"}
                         onValueChange={(next) => onChange(updateVariableList(syncedVariables, variable.name, (current) => ({
@@ -221,10 +222,10 @@ export function RoutineVariablesEditor({
                         })))}
                       >
                         <SelectTrigger>
-                          <SelectValue placeholder="No default" />
+                          <SelectValue placeholder={T("components.RoutineVariablesEditor.noDefault")} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="__unset__">No default</SelectItem>
+                          <SelectItem value="__unset__">{T("components.RoutineVariablesEditor.noDefault")}</SelectItem>
                           {variable.options.map((option) => (
                             <SelectItem key={option} value={option}>{option}</SelectItem>
                           ))}
@@ -249,7 +250,7 @@ export function RoutineVariablesEditor({
                       ...current,
                       defaultValue: event.target.value || null,
                     })))}
-                    placeholder={variable.type === "number" ? "42" : "Default value"}
+                    placeholder={variable.type === "number" ? "42" : T("components.RoutineVariablesEditor.defaultValue")}
                   />
                 )}
               </div>
@@ -278,13 +279,13 @@ function CompactVariableRows({
   onPatch: (name: string, mutate: (variable: RoutineVariable) => RoutineVariable) => void;
 }) {
   return (
-    <div className="flex flex-col gap-2" role="group" aria-label="Variables">
-      <Label>Variables</Label>
+    <div className="flex flex-col gap-2" role="group" aria-label={T("components.RoutineVariablesEditor.variables")}>
+      <Label>{T("components.RoutineVariablesEditor.variables")}</Label>
       <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex" aria-hidden="true">
-        <span className={compactColumns.name}>Name</span>
-        <span className={compactColumns.type}>Type</span>
-        <span className={compactColumns.defaultValue}>Default</span>
-        <span className={compactColumns.required}>Required</span>
+        <span className={compactColumns.name}>{T("components.RoutineVariablesEditor.name")}</span>
+        <span className={compactColumns.type}>{T("components.RoutineVariablesEditor.type")}</span>
+        <span className={compactColumns.defaultValue}>{T("components.RoutineVariablesEditor.default")}</span>
+        <span className={compactColumns.required}>{T("components.RoutineVariablesEditor.required")}</span>
       </div>
       {variables.map((variable) => {
         const patch = (change: Partial<RoutineVariable>) => onPatch(variable.name, (current) => ({ ...current, ...change }));
@@ -303,7 +304,7 @@ function CompactVariableRows({
                   options: type === "select" ? current.options : [],
                 }))}
               >
-                <SelectTrigger className={compactColumns.type} aria-label={`Type of ${variable.name}`}>
+                <SelectTrigger className={compactColumns.type} aria-label={T("components.RoutineVariablesEditor.typeOfName", { name: variable.name })}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -318,13 +319,13 @@ function CompactVariableRows({
                     value={variable.defaultValue === true ? "true" : variable.defaultValue === false ? "false" : "__unset__"}
                     onValueChange={(next) => patch({ defaultValue: next === "__unset__" ? null : next === "true" })}
                   >
-                    <SelectTrigger className="w-full" aria-label={`Default for ${variable.name}`}>
+                    <SelectTrigger className="w-full" aria-label={T("components.RoutineVariablesEditor.defaultForName", { name: variable.name })}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__unset__">No default</SelectItem>
-                      <SelectItem value="true">True</SelectItem>
-                      <SelectItem value="false">False</SelectItem>
+                      <SelectItem value="__unset__">{T("components.RoutineVariablesEditor.noDefault")}</SelectItem>
+                      <SelectItem value="true">{T("components.RoutineVariablesEditor.true")}</SelectItem>
+                      <SelectItem value="false">{T("components.RoutineVariablesEditor.false")}</SelectItem>
                     </SelectContent>
                   </Select>
                 ) : variable.type === "select" ? (
@@ -332,11 +333,11 @@ function CompactVariableRows({
                     value={typeof variable.defaultValue === "string" ? variable.defaultValue : "__unset__"}
                     onValueChange={(next) => patch({ defaultValue: next === "__unset__" ? null : next })}
                   >
-                    <SelectTrigger className="w-full" aria-label={`Default for ${variable.name}`}>
-                      <SelectValue placeholder="No default" />
+                    <SelectTrigger className="w-full" aria-label={T("components.RoutineVariablesEditor.defaultForName", { name: variable.name })}>
+                      <SelectValue placeholder={T("components.RoutineVariablesEditor.noDefault")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__unset__">No default</SelectItem>
+                      <SelectItem value="__unset__">{T("components.RoutineVariablesEditor.noDefault")}</SelectItem>
                       {variable.options.map((option) => (
                         <SelectItem key={option} value={option}>{option}</SelectItem>
                       ))}
@@ -345,17 +346,17 @@ function CompactVariableRows({
                 ) : variable.type === "textarea" ? (
                   <Textarea
                     rows={1}
-                    aria-label={`Default for ${variable.name}`}
+                    aria-label={T("components.RoutineVariablesEditor.defaultForName", { name: variable.name })}
                     value={variable.defaultValue == null ? "" : String(variable.defaultValue)}
-                    placeholder="No default"
+                    placeholder={T("components.RoutineVariablesEditor.noDefault")}
                     onChange={(event) => patch({ defaultValue: event.target.value || null })}
                   />
                 ) : (
                   <Input
                     type={variable.type === "number" ? "number" : variable.type === "date" ? "date" : "text"}
-                    aria-label={`Default for ${variable.name}`}
+                    aria-label={T("components.RoutineVariablesEditor.defaultForName", { name: variable.name })}
                     value={variable.defaultValue == null ? "" : String(variable.defaultValue)}
-                    placeholder="No default"
+                    placeholder={T("components.RoutineVariablesEditor.noDefault")}
                     onChange={(event) => patch({ defaultValue: event.target.value || null })}
                   />
                 )}
@@ -364,10 +365,10 @@ function CompactVariableRows({
                 <input
                   type="checkbox"
                   checked={variable.required}
-                  aria-label={`${variable.name} is required`}
+                  aria-label={T("components.RoutineVariablesEditor.nameIsRequired", { name: variable.name })}
                   onChange={(event) => patch({ required: event.target.checked })}
                 />
-                <span className="sm:hidden">Required</span>
+                <span className="sm:hidden">{T("components.RoutineVariablesEditor.required")}</span>
               </label>
             </div>
             {variable.type === "select" ? (
@@ -375,9 +376,9 @@ function CompactVariableRows({
               <span className={`${compactColumns.name} hidden sm:block`} aria-hidden="true" />
               <Input
                 className="min-w-0 flex-1"
-                aria-label={`Options for ${variable.name}`}
+                aria-label={T("components.RoutineVariablesEditor.optionsForName", { name: variable.name })}
                 value={variable.options.join(", ")}
-                placeholder="Options, separated by commas: high, medium, low"
+                placeholder={T("components.RoutineVariablesEditor.optionsSeparatedByCommas")}
                 onChange={(event) => {
                   const options = parseSelectOptions(event.target.value);
                   onPatch(variable.name, (current) => ({
@@ -410,12 +411,12 @@ const BUILTIN_VARIABLE_DOCS: BuiltinVariableDoc[] = [
   {
     name: "date",
     example: "2026-04-28",
-    description: "Current date in YYYY-MM-DD format (UTC) at the time the routine runs.",
+    get description() { return T("components.RoutineVariablesEditor.currentDateInYyyy"); },
   },
   {
     name: "timestamp",
-    example: "April 28, 2026 at 12:17 PM UTC",
-    description: "Human-readable date and time (UTC) at the time the routine runs.",
+    get example() { return T("components.RoutineVariablesEditor.april282026At"); },
+    get description() { return T("components.RoutineVariablesEditor.humanReadableDateAnd"); },
   },
 ];
 
@@ -426,13 +427,13 @@ export function RoutineVariablesHint() {
     <>
       <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border/70 px-3 py-2 text-xs text-muted-foreground">
         <span>
-          Use `{"{{variable_name}}"}` placeholders in the title or instructions to prompt for inputs when the routine runs.
+          {T("components.RoutineVariablesEditor.use")}{"{{variable_name}}"}{T("components.RoutineVariablesEditor.placeholdersInTheTitle2")}
         </span>
         <button
           type="button"
           onClick={() => setHelpOpen(true)}
           className="shrink-0 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label="Show variable help"
+          aria-label={T("components.RoutineVariablesEditor.showVariableHelp")}
         >
           <HelpCircle className="h-3.5 w-3.5" />
         </button>
@@ -441,49 +442,46 @@ export function RoutineVariablesHint() {
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Routine variables</DialogTitle>
+            <DialogTitle>{T("components.RoutineVariablesEditor.routineVariables")}</DialogTitle>
             <DialogDescription>
-              How to prompt for inputs and which variables Paperclip fills in automatically.
+              {T("components.RoutineVariablesEditor.howToPromptFor", { product: "Paperclip" })}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-5 text-sm">
             <section className="space-y-2">
               <h3 className="text-xs font-semibold uppercase tracking-(--tracking-caps) text-muted-foreground">
-                Custom variables
+                {T("components.RoutineVariablesEditor.customVariables")}
               </h3>
               <p className="text-muted-foreground">
-                Type{" "}
+                {T("components.RoutineVariablesEditor.type")}{" "}
                 <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
                   {"{{variable_name}}"}
                 </code>{" "}
-                anywhere in the title or instructions. Paperclip detects each placeholder, lists it
-                under <span className="font-medium text-foreground">Variables</span>, and prompts
-                for a value before each run.
+                {T("components.RoutineVariablesEditor.anywhereInTheTitle", { product: "Paperclip" })} <span className="font-medium text-foreground">{T("components.RoutineVariablesEditor.variables")}</span>{T("components.RoutineVariablesEditor.andPromptsForA")}
               </p>
               <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-                <li>Names must start with a letter and may use letters, numbers, and underscores.</li>
-                <li>Pick a type (text, textarea, number, boolean, select, date), default value, and whether it is required.</li>
-                <li>Variable names ending in capital Date, such as startDate, are created as date variables by default.</li>
-                <li>The same name reused across the title and instructions is treated as one variable.</li>
+                <li>{T("components.RoutineVariablesEditor.namesMustStartWith")}</li>
+                <li>{T("components.RoutineVariablesEditor.pickATypeText")}</li>
+                <li>{T("components.RoutineVariablesEditor.variableNamesEndingIn")}</li>
+                <li>{T("components.RoutineVariablesEditor.theSameNameReused")}</li>
               </ul>
             </section>
 
             <section className="space-y-2">
               <h3 className="text-xs font-semibold uppercase tracking-(--tracking-caps) text-muted-foreground">
-                Built-in variables
+                {T("components.RoutineVariablesEditor.builtInVariables")}
               </h3>
               <p className="text-muted-foreground">
-                These are filled in automatically — no setup needed and they will not appear in the
-                Variables list.
+                {T("components.RoutineVariablesEditor.theseAreFilledIn")}
               </p>
               <div className="max-w-full overflow-x-auto rounded-lg border border-border/70">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-muted/40 text-muted-foreground">
                     <tr>
-                      <th className="px-3 py-2 font-medium">Placeholder</th>
-                      <th className="px-3 py-2 font-medium">Example</th>
-                      <th className="px-3 py-2 font-medium">Description</th>
+                      <th className="px-3 py-2 font-medium">{T("components.RoutineVariablesEditor.placeholder")}</th>
+                      <th className="px-3 py-2 font-medium">{T("components.RoutineVariablesEditor.example")}</th>
+                      <th className="px-3 py-2 font-medium">{T("components.RoutineVariablesEditor.description")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/70">

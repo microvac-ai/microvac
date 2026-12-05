@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { announcementSchema, type Announcement } from "@paperclipai/shared";
 import { ApiError } from "./client";
 
@@ -5,7 +6,7 @@ async function request(path: string, init: RequestInit) {
   const response = await fetch(`/api/announcements/${path}`, {
     credentials: "same-origin", cache: "no-store", ...init,
   });
-  if (!response.ok) throw new ApiError("Announcement request failed", response.status, null);
+  if (!response.ok) throw new ApiError(T("api.announcements.announcementRequestFailed"), response.status, null);
   return response;
 }
 

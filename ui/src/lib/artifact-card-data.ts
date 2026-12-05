@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { safeExternalHttpUrl, safeNavigableUrl } from "./safe-url";
 
 /** Optional producer metadata must never become invented facts in an artifact card. */
@@ -54,7 +55,7 @@ const CSV_PREVIEW_MAX_COLUMNS = 50;
 export function parseArtifactCsv(text: string) {
   if (new TextEncoder().encode(text).length > CSV_PREVIEW_MAX_BYTES)
     throw new Error(
-      "CSV is too large to preview. Download the file to view it.",
+      T("lib.artifactCardData.csvIsTooLarge"),
     );
   const records: string[][] = [];
   let row: string[] = [],
@@ -65,7 +66,7 @@ export function parseArtifactCsv(text: string) {
     row.push(field);
     if (row.length > CSV_PREVIEW_MAX_COLUMNS)
       throw new Error(
-        "CSV has too many columns to preview. Download the file to view it.",
+        T("lib.artifactCardData.csvHasTooMany"),
       );
     field = "";
     closedQuote = false;
@@ -94,14 +95,14 @@ export function parseArtifactCsv(text: string) {
     } else {
       if (closedQuote || char === '"')
         throw new Error(
-          "CSV could not be previewed. Download the file to view it.",
+          T("lib.artifactCardData.csvCouldNotBe"),
         );
       field += char;
     }
   }
   if (quoted)
     throw new Error(
-      "CSV could not be previewed. Download the file to view it.",
+      T("lib.artifactCardData.csvCouldNotBe"),
     );
   if (field || row.length || closedQuote) {
     endField();
@@ -121,7 +122,7 @@ export async function loadArtifactCsv(
 ) {
   if (!/^\/api\/attachments\/[a-zA-Z0-9-]+\/content$/.test(contentPath))
     throw new Error(
-      "CSV preview is unavailable. Download the file to view it.",
+      T("lib.artifactCardData.csvPreviewIsUnavailable"),
     );
   const response = await fetch(contentPath, {
     credentials: "same-origin",
@@ -129,16 +130,16 @@ export async function loadArtifactCsv(
     signal,
   });
   if (!response.ok)
-    throw new Error("CSV could not be loaded. Try again or download the file.");
+    throw new Error(T("lib.artifactCardData.csvCouldNotBe2"));
   if (Number(response.headers.get("content-length")) > CSV_PREVIEW_MAX_BYTES) {
     await response.body?.cancel();
     throw new Error(
-      "CSV is too large to preview. Download the file to view it.",
+      T("lib.artifactCardData.csvIsTooLarge"),
     );
   }
   const reader = response.body?.getReader();
   if (!reader)
-    throw new Error("CSV could not be loaded. Try again or download the file.");
+    throw new Error(T("lib.artifactCardData.csvCouldNotBe2"));
   const decoder = new TextDecoder();
   let text = "",
     size = 0;
@@ -150,7 +151,7 @@ export async function loadArtifactCsv(
       if (size > CSV_PREVIEW_MAX_BYTES) {
         await reader.cancel();
         throw new Error(
-          "CSV is too large to preview. Download the file to view it.",
+          T("lib.artifactCardData.csvIsTooLarge"),
         );
       }
       text += decoder.decode(value, { stream: true });

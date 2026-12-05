@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useMemo } from "react";
 import { ChevronRight, Clock } from "lucide-react";
 import {
@@ -61,17 +62,17 @@ export function AgentRateLimitPanel({ snapshot, summary, now }: {
                 {Math.round(pct)}%
               </span>
             </div>
-            {window.resetsAt && <div className="text-xs tabular-nums text-muted-foreground">Resets {formatProviderLimitTime(window.resetsAt, now)}</div>}
+            {window.resetsAt && <div className="text-xs tabular-nums text-muted-foreground">{T("components.AgentRateLimitGauge.resets")} {formatProviderLimitTime(window.resetsAt, now)}</div>}
             <Bar pct={pct} tone={tone} className="w-full" />
           </div>
         );
       })}
       {summary.usingCredits && (
-        <div className="text-xs text-(--status-task-icon-todo)">Limit reached; work continues on account credits.</div>
+        <div className="text-xs text-(--status-task-icon-todo)">{T("components.AgentRateLimitGauge.limitReachedWorkContinues")}</div>
       )}
       {credits && (credits.unlimited || credits.balance !== null || credits.hasCredits === false) && (
         <div className="text-xs text-muted-foreground">
-          {credits.unlimited ? "Unlimited credits" : credits.hasCredits === false ? "No credits remaining" : `${credits.balance} credits`}
+          {credits.unlimited ? T("components.AgentRateLimitGauge.unlimitedCredits") : credits.hasCredits === false ? T("components.AgentRateLimitGauge.noCreditsRemaining") : `${credits.balance} credits`}
         </div>
       )}
     </div>
@@ -99,9 +100,9 @@ export function AgentRateLimitPropertyValue({ snapshot, now: fixedNow, defaultOp
   if (!snapshot || !summary) return null;
   const { window, tone } = summary;
   const label = summary.limited
-    ? `Limited${summary.limitedUntil ? ` · resets ${formatProviderLimitTime(summary.limitedUntil, now)}` : ""}`
+    ? T("components.AgentRateLimitGauge.limitedValue", { value: summary.limitedUntil ? ` · resets ${formatProviderLimitTime(summary.limitedUntil, now)}` : "" })
     : summary.usingCredits
-      ? `${window!.shortLabel} ${Math.round(window!.usedPercent ?? 0)}% · using credits`
+      ? T("components.AgentRateLimitGauge.shortlabelValueUsingCredits", { shortLabel: window!.shortLabel, value: Math.round(window!.usedPercent ?? 0) })
       : `${window!.shortLabel} ${Math.round(window!.usedPercent ?? 0)}%${window!.resetsAt ? ` · resets ${formatProviderLimitTime(window!.resetsAt, now)}` : ""}`;
   return (
     <Popover defaultOpen={defaultOpen}>
@@ -113,7 +114,7 @@ export function AgentRateLimitPropertyValue({ snapshot, now: fixedNow, defaultOp
             textClass[tone],
             className,
           )}
-          aria-label={`Provider usage limit: ${label}`}
+          aria-label={T("components.AgentRateLimitGauge.providerUsageLimitLabel", { label })}
           title={label}
         >
           {summary.limited
@@ -124,11 +125,11 @@ export function AgentRateLimitPropertyValue({ snapshot, now: fixedNow, defaultOp
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 space-y-3 p-3">
-        <div className="text-xs font-medium">{snapshot.provider === "openai" ? "Codex" : "Claude"} usage limits</div>
+        <div className="text-xs font-medium">{snapshot.provider === "openai" ? T("components.AgentRateLimitGauge.codex") : T("components.AgentRateLimitGauge.claude")} {T("components.AgentRateLimitGauge.usageLimits")}</div>
         <AgentRateLimitPanel snapshot={snapshot} summary={summary} now={now} />
         <div className="flex flex-wrap items-center justify-between gap-3 text-(length:--text-micro) text-muted-foreground">
-          <span>Reported {formatDateTime(snapshot.observedAt, { includeTimeZone: true })}</span>
-          {detailsHref && <Link to={detailsHref} className="shrink-0 hover:text-foreground hover:underline">View agent</Link>}
+          <span>{T("components.AgentRateLimitGauge.reported")} {formatDateTime(snapshot.observedAt, { includeTimeZone: true })}</span>
+          {detailsHref && <Link to={detailsHref} className="shrink-0 hover:text-foreground hover:underline">{T("components.AgentRateLimitGauge.viewAgent")}</Link>}
         </div>
       </PopoverContent>
     </Popover>

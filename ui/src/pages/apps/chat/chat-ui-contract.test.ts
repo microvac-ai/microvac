@@ -1,8 +1,28 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+const upstreamEnglish = JSON.parse(
+  readFileSync(new URL("../../../microvac/i18n/upstream/en.json", import.meta.url), "utf8"),
+) as Record<string, unknown>;
+
+function englishText(key: string): string | undefined {
+  let node: unknown = upstreamEnglish;
+  for (const part of key.split(".")) {
+    node = node && typeof node === "object" ? (node as Record<string, unknown>)[part] : undefined;
+  }
+  return typeof node === "string" ? node : undefined;
+}
+
+// Microvac: upstream text moved to `T("key")` (ADR 0020); read it back as English literals.
 function source(relativePath: string) {
-  return readFileSync(new URL(relativePath, import.meta.url), "utf8");
+  return readFileSync(new URL(relativePath, import.meta.url), "utf8").replace(
+    /\bT\("([\w.-]+)"(?:,\s*\{[^()]*\})?\)/g,
+    (call, key: string) => {
+      const text = englishText(key);
+      // `{{product}}` is the upstream product name in the original literal.
+      return text === undefined ? call : JSON.stringify(text.replaceAll("{{product}}", "Paperclip"));
+    },
+  );
 }
 
 describe("chat connector UI contract", () => {
@@ -185,7 +205,7 @@ describe("chat connector UI contract", () => {
     expect(setup).toContain("/task@bot_username");
     expect(setup).toContain("registers its command menu automatically");
     expect(setup).toContain(
-      "ordinary\n          mentions are not delivered to bots",
+      "ordinary mentions are not delivered to bots",
     );
     expect(setup).toContain("Create Azure Bot");
     expect(setup).toContain("Microsoft 365 work or school organization");

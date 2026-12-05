@@ -17,6 +17,7 @@ import { TaskChatPlanPreviewCard } from "./TaskChatPlanPreviewCard";
 import { markdownToPlainText } from "@/lib/markdown-plain-text";
 import type { TaskChatInteractionItem } from "./task-chat-model";
 import { useCoordinatorWorkspaceEnabled } from "@/hooks/useCoordinatorWorkspaceEnabled";
+import { t as T } from "@/i18n";
 
 const welcomeChoicePayload = onboardingWelcomeQuestionPayload();
 
@@ -93,13 +94,13 @@ export function TaskChatInteractionCard({
         type="button"
         id={anchorId} data-interaction-id={interaction.id}
         data-testid="task-chat-unanswered-question"
-        aria-label={`Answer question: ${prompt}`}
+        aria-label={T("components.taskChat.TaskChatInteractionCard.answerQuestionPrompt", { prompt })}
         disabled={!onReviewRequest}
         onClick={() => onReviewRequest?.(interaction.id)}
         className="group flex w-full items-center gap-2 rounded-sm px-1 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <CircleHelp aria-hidden className="h-3.5 w-3.5 shrink-0" />
-        <span className="min-w-0 flex-1"><span className="block text-xs">Unanswered question</span><span className="block truncate">{markdownToPlainText(prompt)}</span></span>
+        <span className="min-w-0 flex-1"><span className="block text-xs">{T("components.taskChat.TaskChatInteractionCard.unansweredQuestion")}</span><span className="block truncate">{markdownToPlainText(prompt)}</span></span>
         <ChevronRight aria-hidden className="h-3 w-3 shrink-0" />
       </button>
     );
@@ -115,7 +116,7 @@ export function TaskChatInteractionCard({
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <AppLogo name={action.appDisplayName || action.toolDisplayName} size={36} />
             <div className="min-w-0 flex-1"><MarkdownBody>{action.previewMarkdown.split(/\n\s*\n/)[0] || action.toolDisplayName}</MarkdownBody></div>
-            <Button className="ml-auto" size="sm" variant="outline" disabled={!onReviewRequest} onClick={() => onReviewRequest?.(interaction.id)}>Review request</Button>
+            <Button className="ml-auto" size="sm" variant="outline" disabled={!onReviewRequest} onClick={() => onReviewRequest?.(interaction.id)}>{T("components.taskChat.TaskChatInteractionCard.reviewRequest")}</Button>
           </div>
         ) : (
           <IssueThreadInteractionCard interaction={interaction} {...cardProps} />
@@ -126,7 +127,7 @@ export function TaskChatInteractionCard({
   if (presentation === "timeline" && showPendingRequest && interaction.status === "pending"
     && interaction.kind !== "connection_intent" && interaction.kind !== "ask_user_questions"
     && !shouldHideInteractionCard(interaction)) {
-    const label = interaction.title ?? (interaction.kind === "suggest_tasks" ? "Suggested tasks" : "Review request");
+    const label = interaction.title ?? (interaction.kind === "suggest_tasks" ? T("components.taskChat.TaskChatInteractionCard.suggestedTasks") : T("components.taskChat.TaskChatInteractionCard.reviewRequest"));
     const preview = interaction.summary ?? ("prompt" in interaction.payload ? interaction.payload.prompt : null);
     // One truncated line: show the words, not the markdown syntax.
     const previewText = preview ? markdownToPlainText(preview) : null;
@@ -140,7 +141,7 @@ export function TaskChatInteractionCard({
       <div className="w-full space-y-2">
         {showPlan ? <TaskChatPlanPreviewCard source={{ kind: "saved", document: planDocument }} testId="plan-review-preview" /> : null}
         <button type="button" id={anchorId} data-interaction-id={interaction.id} data-testid="task-chat-pending-request"
-          aria-label={`Open request: ${label}`} disabled={!onReviewRequest}
+          aria-label={T("components.taskChat.TaskChatInteractionCard.openRequestLabel", { label })} disabled={!onReviewRequest}
           onClick={() => onReviewRequest?.(interaction.id)}
           className="group flex w-full items-center gap-2 rounded-sm px-1 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <CircleHelp aria-hidden className="h-3.5 w-3.5 shrink-0" />

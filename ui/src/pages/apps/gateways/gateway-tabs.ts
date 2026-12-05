@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { Activity, LayoutGrid, KeyRound, Wrench, Boxes } from "lucide-react";
 
 /**
@@ -6,11 +7,11 @@ import { Activity, LayoutGrid, KeyRound, Wrench, Boxes } from "lucide-react";
  * Advanced. Raw protocol / JSON / transport details live under Advanced.
  */
 export const GATEWAY_TABS = [
-  { key: "overview", label: "Overview", icon: LayoutGrid },
-  { key: "apps", label: "Apps & tools", icon: Boxes },
-  { key: "tokens", label: "Tokens", icon: KeyRound },
-  { key: "activity", label: "Activity", icon: Activity },
-  { key: "advanced", label: "Advanced", icon: Wrench },
+  { key: "overview", get label() { return T("pages.apps.gateways.gatewayTabs.overview"); }, icon: LayoutGrid },
+  { key: "apps", get label() { return T("pages.apps.gateways.gatewayTabs.appsTools"); }, icon: Boxes },
+  { key: "tokens", get label() { return T("pages.apps.gateways.gatewayTabs.tokens"); }, icon: KeyRound },
+  { key: "activity", get label() { return T("pages.apps.gateways.gatewayTabs.activity"); }, icon: Activity },
+  { key: "advanced", get label() { return T("pages.apps.gateways.gatewayTabs.advanced"); }, icon: Wrench },
 ] as const;
 
 export type GatewayTabKey = (typeof GATEWAY_TABS)[number]["key"];

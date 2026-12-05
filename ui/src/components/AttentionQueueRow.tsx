@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { memo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -58,6 +59,25 @@ import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
 // row's own container is wide enough (`@xl` ≈ 576px). Container-query driven so
 // the row also reflows correctly inside narrow side panels, not just on phones.
 const ACTION_BTN = "h-9 gap-1.5 px-3 text-sm @xl:h-6 @xl:gap-1 @xl:px-2 @xl:text-xs";
+
+/**
+ * Row tone for the two borrowed task statuses (DESIGN.md principle 5: colour
+ * stays unified to `blocked`/`in_review`, never a per-source-kind palette).
+ * MON-1205 borrows the question cards' (IssueThreadInteractionCard) own
+ * tinted-border + pill treatment for these same two hues, instead of the flat
+ * neutral `border-border` the queue used before — so a Décisions row reads
+ * with the same colour and badge language as the cards it resolves into.
+ */
+const ATTENTION_ROW_TONE: Record<"blocked" | "in_review", { shell: string; badge: string }> = {
+  blocked: {
+    shell: "border-red-400/70 dark:border-red-500/50",
+    badge: "border-red-500/60 bg-red-500/10 text-red-900 dark:bg-red-500/15 dark:text-red-100",
+  },
+  in_review: {
+    shell: "border-violet-400/70 dark:border-violet-500/50",
+    badge: "border-violet-500/60 bg-violet-500/10 text-violet-900 dark:bg-violet-500/15 dark:text-violet-100",
+  },
+};
 
 interface AttentionQueueRowProps {
   item: AttentionItem;
@@ -186,12 +206,12 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
     <button
       type="button"
       className="inline-flex shrink-0 items-center gap-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-ring focus-visible:ring-(length:--rad-3) focus-visible:outline-none"
-      aria-label={expanded ? "Collapse decision" : "Expand decision"}
+      aria-label={expanded ? T("components.AttentionQueueRow.collapseDecision") : T("components.AttentionQueueRow.expandDecision")}
       aria-expanded={expanded}
       onClick={activate}
     >
       {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-      {expanded ? "See less" : "See more"}
+      {expanded ? T("components.AttentionQueueRow.seeLess") : T("components.AttentionQueueRow.seeMore")}
     </button>
   ) : null;
 
@@ -222,7 +242,7 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
           {showOpen && (
             <Button asChild variant="default" size="xs" className={ACTION_BTN}>
               <Link to={href!}>
-                Open
+                {T("components.AttentionQueueRow.open")}
                 <ExternalLink className="h-3 w-3" />
               </Link>
             </Button>
@@ -233,15 +253,17 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
     );
   };
 
+  const tone = ATTENTION_ROW_TONE[status];
   return (
     <div
       className={cn(
-        "@container relative flex flex-col gap-4 overflow-hidden rounded-xl border border-border bg-card px-4 pt-3 pb-4",
+        "@container relative flex flex-col gap-4 overflow-hidden rounded-xl border bg-card px-4 pt-3 pb-4",
+        tone.shell,
         // The feed is uncapped, so off-screen rows must not cost layout/paint
         // while scrolling. The intrinsic-size estimate only matters before a
         // row's first paint; `auto` keeps the real measured height afterwards.
         "[content-visibility:auto] [contain-intrinsic-size:auto_104px]",
-        "motion-safe:transition-[opacity,transform,border-color,background-color] motion-safe:duration-200 motion-safe:ease-out hover:border-border/80",
+        "motion-safe:transition-[opacity,transform,border-color,background-color] motion-safe:duration-200 motion-safe:ease-out hover:opacity-90",
         selected && "border-ring ring-1 ring-ring",
       )}
       id={`attention-row-${item.id}`}
@@ -255,8 +277,13 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
           headline, so the menu never toggles it. */}
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1">
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-            <StatusGlyph status={status} size="md" />
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-(length:--text-nano) font-medium uppercase tracking-(--tracking-eyebrow)",
+              tone.badge,
+            )}
+          >
+            <StatusGlyph status={status} size="sm" />
             {meta.label}
           </span>
           {taskRef && (
@@ -277,12 +304,12 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
               <span
                 className="inline-flex items-center gap-1 text-(length:--text-nano) text-muted-foreground"
                 data-attention-decide-by={item.decideBy}
-                title={decideByProvenance(item) ? `Set by ${decideByProvenance(item)}` : undefined}
+                title={decideByProvenance(item) ? T("components.AttentionQueueRow.setByValue", { value: decideByProvenance(item) }) : undefined}
               >
                 <CalendarClock className="h-3 w-3" />
                 {decideByLabel(item.decideBy)}
                 {decideByProvenance(item) && (
-                  <span className="text-muted-foreground/80">· set by {decideByProvenance(item)}</span>
+                  <span className="text-muted-foreground/80">{T("components.AttentionQueueRow.setBy")} {decideByProvenance(item)}</span>
                 )}
               </span>
             </>
@@ -329,7 +356,7 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
               role: "button",
               tabIndex: 0,
               "aria-expanded": expanded,
-              "aria-label": expanded ? "Collapse decision" : "Expand decision",
+              "aria-label": expanded ? T("components.AttentionQueueRow.collapseDecision") : T("components.AttentionQueueRow.expandDecision"),
               onClick: activate,
               onKeyDown: onHeaderKeyDown,
             }
@@ -507,11 +534,11 @@ function CompactDecisionActions({
       }
       if (item.sourceKind === "issue_thread_interaction") {
         const issueId = item.subject.metadata?.issueId;
-        if (typeof issueId !== "string") throw new Error("Missing issue reference for this decision.");
+        if (typeof issueId !== "string") throw new Error(T("components.AttentionQueueRow.missingIssueReferenceFor"));
         if (action === "accept") return issuesApi.acceptInteraction(issueId, item.subject.id);
         return issuesApi.rejectInteraction(issueId, item.subject.id);
       }
-      throw new Error("This decision must be completed from its detail view.");
+      throw new Error(T("components.AttentionQueueRow.thisDecisionMustBe"));
     },
     onSuccess: (_result, action) => {
       // Task detail, chat and the approval page show the same record.
@@ -525,7 +552,7 @@ function CompactDecisionActions({
       // A policy denial is permanent, so it keeps the server's reason and names
       // the real responder instead of asking for a retry that will fail again.
       pushToast({
-        title: `Could not ${decisionLabel(action)}`,
+        title: T("components.AttentionQueueRow.couldNotValue", { value: decisionLabel(action) }),
         body: interactionResolutionErrorMessage(error, audience),
         tone: "error",
       });
@@ -535,7 +562,7 @@ function CompactDecisionActions({
   if (actions.length === 0) return null;
 
   return (
-    <div className="flex w-full flex-wrap items-center gap-2 @xl:w-auto @xl:justify-end @xl:gap-1" aria-label="Decision actions">
+    <div className="flex w-full flex-wrap items-center gap-2 @xl:w-auto @xl:justify-end @xl:gap-1" aria-label={T("components.AttentionQueueRow.decisionActions")}>
       {actions.map(({ action, id, label, description }) => (
         <Button
           key={id}
@@ -568,9 +595,9 @@ function decisionLabel(action: CompactDecisionAction): string {
 }
 
 function compactDecisionSuccessLabel(sourceKind: AttentionItem["sourceKind"], action: CompactDecisionAction): string {
-  if (sourceKind === "approval") return `Approval ${decisionLabel(action)}`;
-  if (sourceKind === "join_request") return `Join request ${decisionLabel(action)}`;
-  return action === "accept" ? "Confirmation accepted" : "Confirmation declined";
+  if (sourceKind === "approval") return T("components.AttentionQueueRow.approvalValue", { value: decisionLabel(action) });
+  if (sourceKind === "join_request") return T("components.AttentionQueueRow.joinRequestValue", { value: decisionLabel(action) });
+  return action === "accept" ? T("components.AttentionQueueRow.confirmationAccepted") : T("components.AttentionQueueRow.confirmationDeclined");
 }
 
 function decisionVerbVariant(verb: AttentionItem["decisionVerbs"][number]): "default" | "outline" | "destructive" {
@@ -659,7 +686,7 @@ function ExpandedImages({ images, issueHref }: { images: AttentionDetailImage[];
         >
           <span className="text-base font-semibold">{extra} more</span>
           <span className="mt-0.5 inline-flex items-center gap-1 text-(length:--text-nano)">
-            View issue
+            {T("components.AttentionQueueRow.viewIssue")}
             <ExternalLink className="h-3 w-3" />
           </span>
         </Link>
@@ -719,7 +746,7 @@ function InlineResolver({
   if (item.sourceKind === "issue_thread_interaction") {
     const issueId = (item.subject.metadata?.issueId as string | undefined) ?? item.relatedIssue?.id;
     if (!issueId) {
-      return <p className="text-xs text-muted-foreground">Missing issue reference for this decision.</p>;
+      return <p className="text-xs text-muted-foreground">{T("components.AttentionQueueRow.missingIssueReferenceFor")}</p>;
     }
     return (
       <>
@@ -802,7 +829,7 @@ export function ApprovalResolver({ item, companyId, toggle, onResolved, shareDra
 }) {
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
-  const onError = (error: unknown) => setActionError(error instanceof Error ? error.message : "The decision could not be saved.");
+  const onError = (error: unknown) => setActionError(error instanceof Error ? error.message : T("components.AttentionQueueRow.theDecisionCouldNot"));
   // Keyed by the request's last (re)submission: a revised request starts clean.
   const draftKey = shareDraft ? reviseDraftKey(`approval:${item.subject.id}`, item.updatedAt) : null;
   const [sharedDraft, updateSharedDraft] = useReviseDraft(draftKey);
@@ -812,7 +839,7 @@ export function ApprovalResolver({ item, companyId, toggle, onResolved, shareDra
   const invalidate = () => { if (draftKey) clearReviseDraft(draftKey); invalidateAttentionRecordViews(queryClient, companyId, item); onResolved?.(); };
   const send = (work: ReviseDraftWork, request: (note?: string) => Promise<unknown>) => async () => {
     // The other view is already sending this approval: never send it twice.
-    if (draftKey && !claimReviseDraftWork(draftKey, work)) throw new Error("This approval is already being sent.");
+    if (draftKey && !claimReviseDraftWork(draftKey, work)) throw new Error(T("components.AttentionQueueRow.thisApprovalIsAlready"));
     try {
       return await request(note.trim() || undefined);
     } finally {
@@ -848,14 +875,14 @@ export function ApprovalResolver({ item, companyId, toggle, onResolved, shareDra
       {footerContext}
       {actionError ? <p role="alert" className="text-sm text-destructive">{actionError}</p> : null}
       <DecisionCardFooter leading={toggle}>
-        {onViewDetails ? <Button size="sm" variant="ghost" onClick={onViewDetails}>{hire ? "View configuration" : "View details"}</Button> : null}
+        {onViewDetails ? <Button size="sm" variant="ghost" onClick={onViewDetails}>{hire ? T("components.AttentionQueueRow.viewConfiguration") : T("components.AttentionQueueRow.viewDetails")}</Button> : null}
         <Button size="sm" variant="outline" onClick={() => reject.mutate()} disabled={pending}>
           {working === "reject" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          Reject
+          {T("components.AttentionQueueRow.reject")}
         </Button>
         <Button size="sm" onClick={() => approve.mutate()} disabled={pending}>
           {working === "accept" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          {hire ? "Approve hire" : "Approve"}
+          {hire ? T("components.AttentionQueueRow.approveHire") : T("components.AttentionQueueRow.approve")}
         </Button>
       </DecisionCardFooter>
     </>;
@@ -869,22 +896,22 @@ export function ApprovalResolver({ item, companyId, toggle, onResolved, shareDra
       <Textarea
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        placeholder="Optional decision note…"
+        placeholder={T("components.AttentionQueueRow.optionalDecisionNote")}
         className="min-h-16 text-sm"
         disabled={pending}
       />
       <ResolverFooter toggle={toggle}>
         <Button size="sm" variant="outline" onClick={() => revise.mutate()} disabled={pending}>
           {working === "revise" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          Request revision
+          {T("components.AttentionQueueRow.requestRevision")}
         </Button>
         <Button size="sm" variant="destructive" onClick={() => reject.mutate()} disabled={pending}>
           {working === "reject" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          Reject
+          {T("components.AttentionQueueRow.reject")}
         </Button>
         <Button size="sm" onClick={() => approve.mutate()} disabled={pending}>
           {working === "accept" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          Approve
+          {T("components.AttentionQueueRow.approve")}
         </Button>
       </ResolverFooter>
     </>
@@ -902,7 +929,7 @@ export function JoinRequestResolver({ item, companyId, toggle, onResolved, prese
 }) {
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
-  const onError = (error: unknown) => setActionError(error instanceof Error ? error.message : "The join request could not be saved.");
+  const onError = (error: unknown) => setActionError(error instanceof Error ? error.message : T("components.AttentionQueueRow.theJoinRequestCould"));
   const invalidate = () => { invalidateAttentionRecordViews(queryClient, companyId, item); onResolved?.(); };
   const approve = useMutation({
     mutationFn: () => accessApi.approveJoinRequest(companyId, item.subject.id),
@@ -923,19 +950,19 @@ export function JoinRequestResolver({ item, companyId, toggle, onResolved, prese
     const adapter = typeof item.subject.metadata?.adapterType === "string" ? item.subject.metadata.adapterType : null;
     return <>
       <NeedsYouPanel>
-        <NeedsYouPanelRow icon={agent ? <Bot /> : <UserRound />} title={item.subject.title ?? "Join request"}
-          meta={agent ? ["Agent access", adapter ? getAdapterLabel(adapter) : null].filter(Boolean).join(" · ") : "Member access"} />
-        <NeedsYouPanelNote>{agent ? "Approval adds this agent to the company." : "Approval adds them to the company as a member."}</NeedsYouPanelNote>
+        <NeedsYouPanelRow icon={agent ? <Bot /> : <UserRound />} title={item.subject.title ?? T("components.AttentionQueueRow.joinRequest")}
+          meta={agent ? [T("components.AttentionQueueRow.agentAccess"), adapter ? getAdapterLabel(adapter) : null].filter(Boolean).join(" · ") : T("components.AttentionQueueRow.memberAccess")} />
+        <NeedsYouPanelNote>{agent ? T("components.AttentionQueueRow.approvalAddsThisAgent") : T("components.AttentionQueueRow.approvalAddsThemTo")}</NeedsYouPanelNote>
       </NeedsYouPanel>
       {actionError ? <p role="alert" className="text-sm text-destructive">{actionError}</p> : null}
       <DecisionCardFooter leading={toggle}>
         <Button size="sm" variant="ghost" onClick={() => reject.mutate()} disabled={pending}>
           {reject.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          Decline
+          {T("components.AttentionQueueRow.decline")}
         </Button>
         <Button size="sm" onClick={() => approve.mutate()} disabled={pending}>
           {approve.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          Approve access
+          {T("components.AttentionQueueRow.approveAccess")}
         </Button>
       </DecisionCardFooter>
     </>;
@@ -947,11 +974,11 @@ export function JoinRequestResolver({ item, companyId, toggle, onResolved, prese
     <ResolverFooter toggle={toggle}>
       <Button size="sm" variant="destructive" onClick={() => reject.mutate()} disabled={pending}>
         {reject.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-        Reject
+        {T("components.AttentionQueueRow.reject")}
       </Button>
       <Button size="sm" onClick={() => approve.mutate()} disabled={pending}>
         {approve.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-        Approve
+        {T("components.AttentionQueueRow.approve")}
       </Button>
     </ResolverFooter>
     </>

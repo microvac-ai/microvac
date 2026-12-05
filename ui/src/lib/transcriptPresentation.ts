@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 type TranscriptDensity = "comfortable" | "compact";
 
 type TranscriptActivity = {
@@ -118,7 +119,7 @@ export function isCommandTool(name: string, input: unknown): boolean {
 }
 
 export function displayToolName(name: string, input: unknown): string {
-  if (isCommandTool(name, input)) return "Executing command";
+  if (isCommandTool(name, input)) return T("lib.transcriptPresentation.executingCommand");
   return humanizeLabel(name);
 }
 
@@ -135,7 +136,7 @@ export function summarizeToolInput(
   const record = asRecord(input);
   if (!record) {
     const serialized = compactWhitespace(formatUnknown(input));
-    return serialized ? truncate(serialized, compactMax) : `Inspect ${name} input`;
+    return serialized ? truncate(serialized, compactMax) : T("lib.transcriptPresentation.inspectNameInput", { name });
   }
 
   const command = typeof record.command === "string"
@@ -162,12 +163,12 @@ export function summarizeToolInput(
   if (Array.isArray(record.paths) && record.paths.length > 0) {
     const first = record.paths.find((value): value is string => typeof value === "string" && value.trim().length > 0);
     if (first) {
-      return truncate(`${record.paths.length} paths, starting with ${first}`, compactMax);
+      return truncate(T("lib.transcriptPresentation.pathscountPathsStartingWith", { pathsCount: record.paths.length, first }), compactMax);
     }
   }
 
   const keys = Object.keys(record);
-  if (keys.length === 0) return `No ${name} input`;
+  if (keys.length === 0) return T("lib.transcriptPresentation.noNameInput", { name });
   if (keys.length === 1) return truncate(`${keys[0]} payload`, compactMax);
   return truncate(`${keys.length} fields: ${keys.slice(0, 3).join(", ")}`, compactMax);
 }
@@ -186,7 +187,7 @@ function readToolDetailValue(value: unknown, max = 200): string | null {
 export function describeToolInput(name: string, input: unknown): ToolInputDetail[] {
   if (typeof input === "string") {
     const summary = compactWhitespace(isCommandTool(name, input) ? stripWrappedShell(input) : input);
-    return summary ? [{ label: isCommandTool(name, input) ? "Command" : "Input", value: truncate(summary, 200), tone: "code" }] : [];
+    return summary ? [{ label: isCommandTool(name, input) ? T("lib.transcriptPresentation.command") : T("lib.transcriptPresentation.input"), value: truncate(summary, 200), tone: "code" }] : [];
   }
 
   const record = asRecord(input);
@@ -242,7 +243,7 @@ export function summarizeToolResult(
   isError: boolean | undefined,
   density: TranscriptDensity = "comfortable",
 ): string {
-  if (!result) return isError ? "Tool failed" : "Waiting for result"; // query-error-ok: tool-result flag, not a query read
+  if (!result) return isError ? T("lib.transcriptPresentation.toolFailed") : T("lib.transcriptPresentation.waitingForResult"); // query-error-ok: tool-result flag, not a query read
   const structured = parseStructuredToolResult(result);
   if (structured) {
     if (structured.body) {
@@ -250,7 +251,7 @@ export function summarizeToolResult(
     }
     if (structured.status === "completed") return "Completed";
     if (structured.status === "failed" || structured.status === "error") {
-      return structured.exitCode ? `Failed with exit code ${structured.exitCode}` : "Failed";
+      return structured.exitCode ? T("lib.transcriptPresentation.failedWithExitCode", { exitCode: structured.exitCode }) : T("lib.words.failed");
     }
   }
   const lines = result

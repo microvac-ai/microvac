@@ -185,6 +185,11 @@
     "publishFromCi": true
   },
   {
+    "dir": "packages/microvac-wayfinder",
+    "name": "@microvac/plugin-wayfinder",
+    "publishFromCi": true
+  },
+  {
     "dir": "packages/microvac-bottom-bar",
     "name": "@microvac/plugin-bottom-bar",
     "publishFromCi": true

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { Profiler, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Agent, DocumentAnnotationThreadWithComments, IssueDocument } from "@paperclipai/shared";
@@ -130,13 +131,13 @@ export function IssueDocumentAnnotations({
 
   const newCommentDisabled = draftDirty || draftConflicted || historicalPreview || !doc.latestRevisionId;
   const newCommentDisabledReason = historicalPreview
-    ? "New comments are disabled while previewing a historical revision."
+    ? T("components.IssueDocumentAnnotations.newCommentsAreDisabled")
     : draftConflicted
-      ? "Resolve the document conflict before adding new comments."
+      ? T("components.IssueDocumentAnnotations.resolveTheDocumentConflict")
       : draftDirty
-        ? "Save the draft to anchor new comments."
+        ? T("components.IssueDocumentAnnotations.saveTheDraftTo")
         : !doc.latestRevisionId
-          ? "Document has no saved revision yet."
+          ? T("components.IssueDocumentAnnotations.documentHasNoSaved")
           : null;
 
   const handleSelectionAnchorChange = useCallback((anchor: PendingAnchor | null) => {
@@ -427,8 +428,8 @@ export function DocumentAnnotationsCountChip({
       onClick={onToggle}
       data-testid={`document-annotation-count-${docKey}`}
       aria-label={openCount === 0
-        ? `Open comments on ${docKey}`
-        : `Open ${openCount} unresolved comments on ${docKey}`}
+        ? T("components.IssueDocumentAnnotations.openCommentsOnDockey", { docKey })
+        : T("components.IssueDocumentAnnotations.openOpencountUnresolvedComments", { openCount, docKey })}
       aria-expanded={panelOpen}
     >
       <MessageSquare className="h-3 w-3" aria-hidden="true" />

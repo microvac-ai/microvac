@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { ToolCatalogEntry, ToolConnection } from "@paperclipai/shared";
@@ -39,10 +40,10 @@ export function SetupPanel({
   return (
     <div className="space-y-10">
       {identities}
-      <SetupLinkSection title="Agents" summary={agentsSummary} onClick={onOpenPermissions} />
+      <SetupLinkSection title={T("pages.apps.appDetail.SetupPanel.agents")} summary={agentsSummary} onClick={onOpenPermissions} />
       <SetupLinkSection
-        title="Actions"
-        summary={permissionsLoading ? "Loading permissions…" : permissionsSummary ?? "Manage permissions"}
+        title={T("pages.apps.appDetail.SetupPanel.actions")}
+        summary={permissionsLoading ? T("pages.apps.appDetail.SetupPanel.loadingPermissions") : permissionsSummary ?? T("pages.apps.appDetail.SetupPanel.managePermissions")}
         onClick={onOpenPermissions}
       />
       {appDefinitionSlug(galleryEntry) === "google-sheets" && (
@@ -99,7 +100,7 @@ export function connectionProviderName(
     case "gmail":
       return "Gmail";
     case "google-sheets":
-      return "Google Sheets";
+      return T("pages.apps.appDetail.SetupPanel.googleSheets");
     default:
       return fallback;
   }
@@ -110,22 +111,22 @@ function PostHogConfigurationSection({ connection }: { connection: ToolConnectio
   const config = raw && typeof raw === "object" && !Array.isArray(raw)
     ? raw as Record<string, unknown>
     : {};
-  const method = connection.config?.connectionMethodKey === "mcp-oauth" ? "PostHog sign-in" : "Personal API key";
+  const method = connection.config?.connectionMethodKey === "mcp-oauth" ? T("pages.apps.appDetail.SetupPanel.posthogSignIn") : T("pages.apps.appDetail.SetupPanel.personalApiKey");
   const features = typeof config.features === "string" ? config.features : "None";
   const tools = typeof config.tools === "string" && config.tools ? config.tools : "None";
   const rows = [
-    ["Connection method", method],
-    ["Project pin", typeof config.projectId === "string" ? config.projectId : "Use active project"],
-    ["Read-only mode", config.readOnly === true ? "On" : "Off"],
-    ["Feature groups", features],
-    ["Individual tools", tools],
-    ["Response mode", typeof config.mode === "string" ? config.mode : "tools"],
+    [T("pages.apps.appDetail.SetupPanel.connectionMethod"), method],
+    [T("pages.apps.appDetail.SetupPanel.projectPin"), typeof config.projectId === "string" ? config.projectId : T("pages.apps.appDetail.SetupPanel.useActiveProject")],
+    [T("pages.apps.appDetail.SetupPanel.readOnlyMode"), config.readOnly === true ? T("pages.apps.appDetail.SetupPanel.on") : T("pages.apps.appDetail.SetupPanel.off")],
+    [T("pages.apps.appDetail.SetupPanel.featureGroups"), features],
+    [T("pages.apps.appDetail.SetupPanel.individualTools"), tools],
+    [T("pages.apps.appDetail.SetupPanel.responseMode"), typeof config.mode === "string" ? config.mode : "tools"],
   ];
   return (
     <section>
-      <h2 className="text-sm font-bold text-foreground">PostHog access scope</h2>
+      <h2 className="text-sm font-bold text-foreground">{T("pages.apps.appDetail.SetupPanel.posthogAccessScope")}</h2>
       <p className="mt-0.5 text-sm text-muted-foreground">
-        PostHog uses its normal account defaults unless you narrow the optional controls below.
+        {T("pages.apps.appDetail.SetupPanel.posthogUsesItsNormal")}
       </p>
       <dl className="mt-4 divide-y divide-border">
         {rows.map(([label, value]) => (
@@ -166,15 +167,15 @@ function GoogleSheetsAllowlistSection({
   return (
     <section>
       <div>
-        <h2 className="text-sm font-bold text-foreground">Sheets agents can use</h2>
+        <h2 className="text-sm font-bold text-foreground">{T("pages.apps.appDetail.SetupPanel.sheetsAgentsCanUse")}</h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          Agents can only use the sheets listed here.
+          {T("pages.apps.appDetail.SetupPanel.agentsCanOnlyUse")}
         </p>
       </div>
 
       <div className="mt-4 space-y-2">
         {ids.length === 0 ? (
-          <div className="text-sm text-muted-foreground">No sheets are connected yet.</div>
+          <div className="text-sm text-muted-foreground">{T("pages.apps.appDetail.SetupPanel.noSheetsAreConnected")}</div>
         ) : (
           ids.map((id) => {
             const sheetUrl = googleSheetsUrlForId(id);
@@ -186,12 +187,12 @@ function GoogleSheetsAllowlistSection({
                   rel="noreferrer"
                   className="min-w-0 flex-1 text-sm font-medium text-foreground underline-offset-2 hover:underline"
                 >
-                  <span className="block truncate">Open sheet</span>
+                  <span className="block truncate">{T("pages.apps.appDetail.SetupPanel.openSheet")}</span>
                   <span className="block truncate font-mono text-xs font-normal text-muted-foreground">
                     {sheetUrl}
                   </span>
                   <span className="block truncate font-mono text-(length:--text-micro) font-normal text-muted-foreground/80">
-                    ID: {id}
+                    {T("pages.apps.appDetail.SetupPanel.id")} {id}
                   </span>
                 </a>
                 <Button
@@ -199,10 +200,10 @@ function GoogleSheetsAllowlistSection({
                   size="sm"
                   variant="outline"
                   disabled={disabled || ids.length <= 1}
-                  title={ids.length <= 1 ? "Add another sheet before removing this one." : undefined}
+                  title={ids.length <= 1 ? T("pages.apps.appDetail.SetupPanel.addAnotherSheetBefore") : undefined}
                   onClick={() => saveIds(ids.filter((current) => current !== id))}
                 >
-                  Remove
+                  {T("pages.apps.appDetail.SetupPanel.remove")}
                 </Button>
               </div>
             );
@@ -227,18 +228,18 @@ function GoogleSheetsAllowlistSection({
           onClick={() => {
             const parsed = parseGoogleSheetIds(draft);
             if (parsed.ids.length === 0) {
-              setError("Paste a Google Sheets link.");
+              setError(T("pages.apps.appDetail.SetupPanel.pasteAGoogleSheets"));
               return;
             }
             if (parsed.invalidCount > 0) {
-              setError("That doesn't look like a Google Sheets link.");
+              setError(T("pages.apps.appDetail.SetupPanel.thatDoesnTLook"));
               return;
             }
             saveIds(Array.from(new Set([...ids, ...parsed.ids])));
             setDraft("");
           }}
         >
-          Add sheet
+          {T("pages.apps.appDetail.SetupPanel.addSheet")}
         </Button>
       </div>
       {error && <div className="mt-2 text-xs text-destructive">{error}</div>}
@@ -264,10 +265,10 @@ export function QuarantinedActionsReview({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="text-sm font-semibold text-amber-800 dark:text-amber-200">
-            Review {count} new {count === 1 ? "action" : "actions"}
+            {T("pages.apps.appDetail.SetupPanel.reviewCountNew", { count })} {count === 1 ? T("words.action") : T("words.actions")}
           </div>
           <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-            Turn on the actions agents may use. Anything left off stays blocked when you save.
+            {T("pages.apps.appDetail.SetupPanel.turnOnTheActions")}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -277,7 +278,7 @@ export function QuarantinedActionsReview({
             disabled={disabled}
             onClick={() => setEnabledIds(new Set(entries.map((entry) => entry.id)))}
           >
-            Turn all on
+            {T("pages.apps.appDetail.SetupPanel.turnAllOn")}
           </button>
           <button
             type="button"
@@ -285,7 +286,7 @@ export function QuarantinedActionsReview({
             disabled={disabled}
             onClick={() => setEnabledIds(new Set())}
           >
-            Turn all off
+            {T("pages.apps.appDetail.SetupPanel.turnAllOff")}
           </button>
         </div>
       </div>
@@ -320,15 +321,15 @@ export function QuarantinedActionsReview({
       </div>
       {visibleLimit < count ? (
         <Button type="button" variant="outline" size="sm" onClick={() => setVisibleLimit(limit => limit + ACTION_PAGE_SIZE)}>
-          Show more new actions
+          {T("pages.apps.appDetail.SetupPanel.showMoreNewActions")}
         </Button>
       ) : null}
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs text-amber-700 dark:text-amber-300">
-          {selectedIds.length} of {count} will be on
+          {T("pages.apps.appDetail.SetupPanel.selectedidscountOfCountWill", { selectedIdsCount: selectedIds.length, count })}
         </span>
         <Button size="sm" disabled={disabled} onClick={() => onSubmit(selectedIds)}>
-          {disabled ? "Saving…" : "Save choices"}
+          {disabled ? T("pages.apps.appDetail.SetupPanel.saving") : T("pages.apps.appDetail.SetupPanel.saveChoices")}
         </Button>
       </div>
     </section>

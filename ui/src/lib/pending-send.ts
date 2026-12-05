@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 /**
  * Durable sends: writes that must not lose the user's text across a deploy,
  * a restart, or a network drop.
@@ -39,7 +40,7 @@ export type SendOutcome = "sent" | SendFailure;
  */
 export class PendingSendAccountChangedError extends Error {
   constructor() {
-    super("Your account changed. The original request is kept for its owner.");
+    super(T("lib.pendingSend.yourAccountChangedThe"));
     this.name = "PendingSendAccountChangedError";
   }
 }

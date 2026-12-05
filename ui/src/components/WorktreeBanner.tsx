@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback } from "react";
 import { getWorktreeUiBranding } from "../lib/worktree-branding";
 import { useCopyAction } from "../lib/use-copy-action";
@@ -25,15 +26,15 @@ export function WorktreeBanner() {
       }}
     >
       <div className="flex items-center gap-2 overflow-hidden whitespace-nowrap">
-        <span className="shrink-0 opacity-70">Worktree</span>
+        <span className="shrink-0 opacity-70">{T("components.WorktreeBanner.worktree")}</span>
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-70" aria-hidden="true" />
         <button
           type="button"
           onClick={handleCopyName}
-          title="Click to copy worktree name"
+          title={T("components.WorktreeBanner.clickToCopyWorktree")}
           className="truncate font-semibold tracking-(--tracking-eyebrow) cursor-pointer hover:opacity-80 transition-opacity bg-transparent border-none p-0 text-current uppercase text-(length:--text-micro)"
         >
-          {copied ? "Copied!" : failed ? "Copy failed" : branding.name}
+          {copied ? T("components.WorktreeBanner.copied") : failed ? T("components.WorktreeBanner.copyFailed") : branding.name}
         </button>
       </div>
     </div>

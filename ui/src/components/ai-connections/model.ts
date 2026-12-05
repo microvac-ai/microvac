@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 /** Redacted presentation contracts shared with the production API. */
 import { isAiConnectionCompatible, type AiConnectionMetadata, type AiProvider, type AiAuthMethod, type AiManagedConnectionSummary, type AiConnectionBinding } from "@paperclipai/shared";
 export type { AiProvider, AiAuthMethod, AiConnectionBinding } from "@paperclipai/shared";
@@ -8,21 +9,21 @@ export const AI_PROVIDERS: Record<
   { name: string; subscriptionName?: string; logo?: string }
 > = {
   github: { name: "GitHub Copilot", logo: "/brands/apps/github-copilot.svg" },
-  google: { name: "Antigravity", subscriptionName: "Antigravity account", logo: "/brands/apps/antigravity.svg" },
+  google: { name: "Antigravity", get subscriptionName() { return T("components.aiConnections.model.antigravityAccount"); }, logo: "/brands/apps/antigravity.svg" },
   anthropic: {
     name: "Claude",
-    subscriptionName: "Claude subscription",
+    get subscriptionName() { return T("components.aiConnections.model.claudeSubscription"); },
     logo: "/brands/claude-color.svg",
   },
   openai: {
     name: "OpenAI",
-    subscriptionName: "ChatGPT subscription",
+    get subscriptionName() { return T("components.aiConnections.model.chatgptSubscription"); },
     logo: "/brands/codex-color.svg",
   },
   openrouter: { name: "OpenRouter", logo: "/brands/apps/openrouter.svg" },
   xai: {
     name: "Grok",
-    subscriptionName: "Grok subscription",
+    get subscriptionName() { return T("components.aiConnections.model.grokSubscription"); },
     logo: "/brands/adapters/grok.svg",
   },
 };
@@ -45,10 +46,10 @@ export interface AiConnectionRequirement {
 }
 
 export const AI_CONNECTION_STATUS: Record<AiConnectionStatus, string> = {
-  connected: "Connected",
-  needs_attention: "Needs attention",
-  expired: "Expired",
-  revoked: "Revoked",
+  get connected() { return T("components.aiConnections.model.connected"); },
+  get needs_attention() { return T("components.aiConnections.model.needsAttention"); },
+  get expired() { return T("components.aiConnections.model.expired"); },
+  get revoked() { return T("components.aiConnections.model.revoked"); },
 };
 
 export function defaultAiConnectionName(ownerName: string | undefined, provider: AiProvider, method: AiAuthMethod) {
@@ -62,8 +63,8 @@ export function defaultAiConnectionName(ownerName: string | undefined, provider:
 
 export function aiMethodLabel(provider: AiProvider, method: AiAuthMethod) {
   return method === "subscription"
-    ? (AI_PROVIDERS[provider].subscriptionName ?? "Subscription unavailable")
-    : provider === "github" ? "Personal access token" : "API key";
+    ? (AI_PROVIDERS[provider].subscriptionName ?? T("components.aiConnections.model.subscriptionUnavailable"))
+    : provider === "github" ? T("components.aiConnections.model.personalAccessToken") : T("components.aiConnections.model.apiKey");
 }
 
 export function aiConnectionDisplayLabel(connection: AiConnectionSummary) {
@@ -71,7 +72,7 @@ export function aiConnectionDisplayLabel(connection: AiConnectionSummary) {
   return [
     connection.name,
     aiMethodLabel(connection.provider, connection.method),
-    personal ? "Personal" : "Company shared",
+    personal ? "Personal" : T("components.aiConnections.model.companyShared"),
     connection.accountLabel || connection.ownerName,
   ].filter(Boolean).join(" · ");
 }
@@ -104,12 +105,12 @@ export function personalAiDefault(
 
 export function aiConnectionProblem(connection?: AiConnectionSummary) {
   if (!connection)
-    return "No connection selected. Connect an account to continue.";
+    return T("components.aiConnections.model.noConnectionSelectedConnect");
   return (
     connection.unavailableReason ??
     (connection.status === "connected"
       ? null
-      : `${AI_CONNECTION_STATUS[connection.status]}. Reconnect this account to continue.`)
+      : T("components.aiConnections.model.valueReconnectThisAccount", { value: AI_CONNECTION_STATUS[connection.status] }))
   );
 }
 
@@ -124,7 +125,7 @@ export function bindingProblem(
     binding.provider !== requirement.provider ||
     (binding.mode !== "responsible_user" && requirement.method !== undefined && binding.method !== requirement.method)
   )
-    return "Choose a connection compatible with this provider and sign-in method.";
+    return T("components.aiConnections.model.chooseAConnectionCompatible");
   if (binding.mode === "responsible_user")
     return aiConnectionProblem(
       personalAiDefault(connections, requirement, userId),
@@ -137,14 +138,14 @@ export function bindingProblem(
       matchesAiRequirement(item, requirement),
   );
   if (!connection)
-    return "This connection is no longer available for this agent. Choose another connection.";
+    return T("components.aiConnections.model.thisConnectionIsNo");
   if (binding.mode === "shared" && connection.ownership !== "shared")
-    return "Choose a company-shared connection.";
+    return T("components.aiConnections.model.chooseACompanyShared");
   if (
     binding.mode === "delegated" &&
     (connection.ownership !== "personal" ||
       connection.ownerUserId !== userId)
   )
-    return "This credential is not shared with you. Choose a connection you can use.";
+    return T("components.aiConnections.model.thisCredentialIsNot");
   return aiConnectionProblem(connection);
 }
