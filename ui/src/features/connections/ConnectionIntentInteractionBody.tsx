@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -237,7 +238,7 @@ export function ConnectionIntentInteractionBody({
           const agent = await agentsApi.get(interaction.payload.requestingAgentId, interaction.companyId);
           const current = agent.runtimeConfig.aiConnection;
           if (!current || current.mode === "responsible_user" || current.mode === "router" || current.connectionId !== previous.id || current.grantId !== previous.grantId) {
-            throw new Error("The agent’s AI connection changed. Reload the task and try again.");
+            throw new Error(T("features.connections.ConnectionIntentInteractionBody.theAgentSAi"));
           }
           if (result.generation !== setupGeneration.current) return;
           await agentsApi.update(agent.id, {
@@ -275,35 +276,35 @@ export function ConnectionIntentInteractionBody({
     interaction.status === "accepted"
       ? {
           icon: CheckCircle2,
-          title: accessRequest ? `${serviceName} access granted` : interaction.payload.upstreamService ? "External provider connected" : `${serviceName} connected`,
-          body: accessRequest ? null : interaction.payload.upstreamService ? `${interaction.payload.requestingAgentName} can now verify and authorize ${interaction.payload.upstreamService.name} through this provider. The app is not yet verified.` : isAi ? "This agent can now use the connection." : `${interaction.payload.requestingAgentName} can use this connection on the continuation run.`,
+          title: accessRequest ? T("features.connections.ConnectionIntentInteractionBody.servicenameAccessGranted", { serviceName }) : interaction.payload.upstreamService ? T("features.connections.ConnectionIntentInteractionBody.externalProviderConnected") : `${serviceName} connected`,
+          body: accessRequest ? null : interaction.payload.upstreamService ? T("features.connections.ConnectionIntentInteractionBody.requestingagentnameCanNowVerify", { requestingAgentName: interaction.payload.requestingAgentName, name: interaction.payload.upstreamService.name }) : isAi ? T("features.connections.ConnectionIntentInteractionBody.thisAgentCanNow") : T("features.connections.ConnectionIntentInteractionBody.requestingagentnameCanUseThis", { requestingAgentName: interaction.payload.requestingAgentName }),
         }
       : interaction.status === "cancelled"
         ? {
             icon: XCircle,
-            title: "Connection request withdrawn",
-            body: "This request is no longer active.",
+            title: T("features.connections.ConnectionIntentInteractionBody.connectionRequestWithdrawn"),
+            body: T("features.connections.ConnectionIntentInteractionBody.thisRequestIsNo"),
           }
       : interaction.status === "rejected"
         ? {
             icon: XCircle,
-            title: accessRequest ? "Access declined" : "Connection declined",
-            body: accessRequest ? null : isAi ? "The task still needs a working AI connection before it can run." : `${interaction.payload.requestingAgentName} was notified and can continue without it.`,
+            title: accessRequest ? T("features.connections.ConnectionIntentInteractionBody.accessDeclined") : T("features.connections.ConnectionIntentInteractionBody.connectionDeclined"),
+            body: accessRequest ? null : isAi ? T("features.connections.ConnectionIntentInteractionBody.theTaskStillNeeds") : T("features.connections.ConnectionIntentInteractionBody.requestingagentnameWasNotifiedAnd", { requestingAgentName: interaction.payload.requestingAgentName }),
           }
         : interaction.status === "expired"
           ? {
               icon: Clock,
               title:
                 resultOutcome === "superseded"
-                  ? "Request superseded"
-                  : "Connection request expired",
+                  ? T("features.connections.ConnectionIntentInteractionBody.requestSuperseded")
+                  : T("features.connections.ConnectionIntentInteractionBody.connectionRequestExpired"),
               body:
                 resultOutcome === "superseded"
-                  ? "This request was replaced. Use the latest connection card instead."
+                  ? T("features.connections.ConnectionIntentInteractionBody.thisRequestWasReplaced")
                   : // The server stores the reason an expiry happened and what to
                     // do next; without it the card only says the request is gone.
                     interaction.result?.reason?.trim()
-                    || "This request is no longer active.",
+                    || T("features.connections.ConnectionIntentInteractionBody.thisRequestIsNo"),
             }
           : null;
   const StatusIcon = status?.icon;
@@ -346,11 +347,10 @@ export function ConnectionIntentInteractionBody({
           <Clock className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
           <div>
             <p className="font-medium text-foreground">
-              Waiting for {addresseeLabel}
+              {T("features.connections.ConnectionIntentInteractionBody.waitingForAddresseelabel", { addresseeLabel })}
             </p>
             {!accessRequest ? <p className="mt-1 text-sm text-muted-foreground">
-              Only the addressed person can choose an identity or authorize this
-              connection.
+              {T("features.connections.ConnectionIntentInteractionBody.onlyTheAddressedPerson")}
             </p> : null}
           </div>
         </div>
@@ -370,24 +370,24 @@ export function ConnectionIntentInteractionBody({
         <NeedsYouPanel>
           {artifactRow}
           <NeedsYouPanelRow icon={serviceLogo} title={`${interaction.payload.serviceName} · ${accessRequest.connectionName}`}
-            meta={`${accessRequest.tools.length} ${accessRequest.tools.length === 1 ? "tool" : "tools"} for ${interaction.payload.requestingAgentName}`} />
-          <ul aria-label="Tool permissions" className="flex max-h-48 flex-col gap-1 overflow-y-auto text-xs">
+            meta={`${accessRequest.tools.length} ${accessRequest.tools.length === 1 ? T("words.tool") : T("words.tools")} for ${interaction.payload.requestingAgentName}`} />
+          <ul aria-label={T("features.connections.ConnectionIntentInteractionBody.toolPermissions")} className="flex max-h-48 flex-col gap-1 overflow-y-auto text-xs">
             {accessRequest.tools.map(tool => <li key={tool.catalogEntryId} className="flex items-start justify-between gap-3">
               <span className="min-w-0 break-all font-mono text-foreground">{tool.toolName}</span>
-              <span className="shrink-0 text-muted-foreground">{tool.permission === "allowed" ? "Allowed" : "Ask first"}</span>
+              <span className="shrink-0 text-muted-foreground">{tool.permission === "allowed" ? T("features.connections.ConnectionIntentInteractionBody.allowed") : T("features.connections.ConnectionIntentInteractionBody.askFirst")}</span>
             </li>)}
           </ul>
           <NeedsYouPanelNote>
-            Access applies to {interaction.payload.requestingAgentName} only{askFirst > 0 ? ` · ${askFirst} still ${askFirst === 1 ? "asks" : "ask"} you first` : ""}.
+            {T("features.connections.ConnectionIntentInteractionBody.accessAppliesToRequestingagentname", { requestingAgentName: interaction.payload.requestingAgentName })}{askFirst > 0 ? ` · ${askFirst} still ${askFirst === 1 ? T("words.asks") : T("words.ask")} you first` : ""}.
           </NeedsYouPanelNote>
         </NeedsYouPanel>
         {setupView.kind === "error" ? <QueryErrorState error={setupView.error} onRetry={setupView.retry} /> : null}
         {completeMutation.error || declineMutation.error ? <p role="alert" className="text-sm text-destructive">{describeError(completeMutation.error ?? declineMutation.error).body}</p> : null}
-        {setupQuery.data?.canGrantAccess === false ? <p role="status" className="text-sm text-muted-foreground">Connection manager required.</p> : null}
+        {setupQuery.data?.canGrantAccess === false ? <p role="status" className="text-sm text-muted-foreground">{T("features.connections.ConnectionIntentInteractionBody.connectionManagerRequired")}</p> : null}
         <DecisionCardFooter leading={footerSlot}>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => declineMutation.mutate()}>Deny</Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => declineMutation.mutate()}>{T("features.connections.ConnectionIntentInteractionBody.deny")}</Button>
           <Button size="sm" disabled={busy || !setupQuery.data?.canGrantAccess} onClick={() => completeMutation.mutate(accessRequest.connectionId)}>
-            {completeMutation.isPending ? "Granting access…" : "Grant access"}
+            {completeMutation.isPending ? T("features.connections.ConnectionIntentInteractionBody.grantingAccess") : T("features.connections.ConnectionIntentInteractionBody.grantAccess")}
           </Button>
         </DecisionCardFooter>
       </div>
@@ -401,24 +401,24 @@ export function ConnectionIntentInteractionBody({
         <div className="flex items-center gap-3">
           <AgentAvatar agent={agentQuery.data ?? { id: interaction.payload.requestingAgentId, name: interaction.payload.requestingAgentName }} size={32} label={interaction.payload.requestingAgentName} />
           <div className="min-w-0 flex-1">
-            <p className={cn("text-sm font-medium text-foreground", ANALYTICS_MASK_CLASS)}>Grant {interaction.payload.requestingAgentName} access to “{accessRequest.connectionName}”?</p>
+            <p className={cn("text-sm font-medium text-foreground", ANALYTICS_MASK_CLASS)}>{T("features.connections.ConnectionIntentInteractionBody.grantRequestingagentnameAccessTo", { requestingAgentName: interaction.payload.requestingAgentName, connectionName: accessRequest.connectionName })}</p>
           </div>
           <AppLogo name={interaction.payload.serviceName} logoUrl={interaction.payload.serviceLogoUrl} darkLogoUrl={interaction.payload.serviceDarkLogoUrl} size={32} />
         </div>
-        <ul aria-label="Tool permissions" className="max-h-48 space-y-2 overflow-y-auto text-xs">
+        <ul aria-label={T("features.connections.ConnectionIntentInteractionBody.toolPermissions")} className="max-h-48 space-y-2 overflow-y-auto text-xs">
           {accessRequest.tools.map(tool => <li key={tool.catalogEntryId} className="flex items-start justify-between gap-3">
             <span className="min-w-0 break-all font-mono text-foreground">{tool.toolName}</span>
-            <span className="shrink-0 text-muted-foreground">{tool.permission === "allowed" ? "Allowed" : "Ask first"}</span>
+            <span className="shrink-0 text-muted-foreground">{tool.permission === "allowed" ? T("features.connections.ConnectionIntentInteractionBody.allowed") : T("features.connections.ConnectionIntentInteractionBody.askFirst")}</span>
           </li>)}
         </ul>
-        {setupView.kind === "error" ? <QueryErrorState size="inline" error={setupQuery.error} action="load this access request" onRetry={setupView.retry} retrying={setupView.isFetching} /> : null}
+        {setupView.kind === "error" ? <QueryErrorState size="inline" error={setupQuery.error} action={T("features.connections.ConnectionIntentInteractionBody.loadThisAccessRequest")} onRetry={setupView.retry} retrying={setupView.isFetching} /> : null}
         {completeMutation.error || declineMutation.error ? <p role="alert" className="text-sm text-destructive">{describeError(completeMutation.error ?? declineMutation.error).body}</p> : null}
-        {setupQuery.data?.canGrantAccess === false ? <p role="status" className="text-sm text-muted-foreground">Connection manager required.</p> : null}
+        {setupQuery.data?.canGrantAccess === false ? <p role="status" className="text-sm text-muted-foreground">{T("features.connections.ConnectionIntentInteractionBody.connectionManagerRequired")}</p> : null}
         <DecisionCardFooter leading={footerSlot}>
           <div className={footerSlot ? "flex flex-wrap items-center justify-end gap-2" : "flex items-center justify-between gap-2"}>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => declineMutation.mutate()}>Not now</Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => declineMutation.mutate()}>{T("features.connections.ConnectionIntentInteractionBody.notNow")}</Button>
           <Button size="sm" disabled={busy || !setupQuery.data?.canGrantAccess} onClick={() => completeMutation.mutate(accessRequest.connectionId)}>
-            {completeMutation.isPending ? "Granting access…" : "Grant access"}
+            {completeMutation.isPending ? T("features.connections.ConnectionIntentInteractionBody.grantingAccess") : T("features.connections.ConnectionIntentInteractionBody.grantAccess")}
           </Button>
           </div>
         </DecisionCardFooter>
@@ -433,14 +433,13 @@ export function ConnectionIntentInteractionBody({
     : null;
   const setupContent = setupQuery.isLoading || setupView.kind === "reconnecting" ? (
                 <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Loading
-                  connection options…
+                  <Loader2 className="h-4 w-4 animate-spin" /> {T("features.connections.ConnectionIntentInteractionBody.loadingConnectionOptions")}
                 </div>
               ) : setupView.kind === "error" ? (
                 <div className="py-6">
                   <QueryErrorState
                     error={setupQuery.error}
-                    action="load connection setup"
+                    action={T("features.connections.ConnectionIntentInteractionBody.loadConnectionSetup")}
                     onRetry={setupView.retry}
                     retrying={setupView.isFetching}
                   />
@@ -454,17 +453,16 @@ export function ConnectionIntentInteractionBody({
   const inlineContent = setupUnavailable ? setupContent
     : readyForAdoption ? <div className="space-y-3">
         <p className="text-sm">
-          Use your {aiProviderName} connection for {interaction.payload.requestingAgentName}? This replaces the agent’s existing authentication
-          with each responsible person’s own account. The model stays the same.
+          {T("features.connections.ConnectionIntentInteractionBody.useYourAiprovidernameConnection", { aiProviderName, requestingAgentName: interaction.payload.requestingAgentName })}
         </p>
         <Button disabled={adoptMutation.isPending} onClick={() => adoptMutation.mutate(readyForAdoption)}>
-          {adoptMutation.isPending ? "Checking connection…" : "Use connection and continue"}
+          {adoptMutation.isPending ? T("features.connections.ConnectionIntentInteractionBody.checkingConnection") : T("features.connections.ConnectionIntentInteractionBody.useConnectionAndContinue")}
         </Button>
       </div>
     : selectedReady ? <div className="space-y-3">
-        <p className={cn("text-sm", ANALYTICS_MASK_CLASS)}>{repair.connection.name} is ready.</p>
+        <p className={cn("text-sm", ANALYTICS_MASK_CLASS)}>{T("features.connections.ConnectionIntentInteractionBody.nameIsReady", { name: repair.connection.name })}</p>
         <Button disabled={completeMutation.isPending} onClick={() => completeMutation.mutate(repair.connection.id)}>
-          {completeMutation.isPending ? "Continuing…" : "Continue task"}
+          {completeMutation.isPending ? T("features.connections.ConnectionIntentInteractionBody.continuing") : T("features.connections.ConnectionIntentInteractionBody.continueTask")}
         </Button>
       </div>
     : repair ? repair.canReconnect ? repair.connection.routing ? <AiProviderSetup
@@ -488,11 +486,11 @@ export function ConnectionIntentInteractionBody({
         onComplete={(result) => selectAiAccountMutation.mutate({ ...result, generation })}
         onCancel={() => { closeSetup(); returnFocusToCard(); }}
       /> : <p role="status" className={cn("text-sm text-muted-foreground", ANALYTICS_MASK_CLASS)}>
-        {repair.connection.ownership === "personal" ? `${repair.connection.ownerName ?? "The account owner"} must reconnect ${repair.connection.name}.` : `The account owner must reconnect ${repair.connection.name}.`}
-        {" "}You can continue here once it is restored.
+        {repair.connection.ownership === "personal" ? T("features.connections.ConnectionIntentInteractionBody.valueMustReconnectName", { value: repair.connection.ownerName ?? T("features.connections.ConnectionIntentInteractionBody.theAccountOwner"), name: repair.connection.name }) : T("features.connections.ConnectionIntentInteractionBody.theAccountOwnerMust", { name: repair.connection.name })}
+        {" "}{T("features.connections.ConnectionIntentInteractionBody.youCanContinueHere")}
       </p>
     : aiConnection && aiConnection.mode !== "responsible_user"
-      ? <p role="status" className="text-sm text-muted-foreground">The selected account is no longer available to you. Ask its owner to restore access, or choose an available AI connection in the agent’s settings.</p>
+      ? <p role="status" className="text-sm text-muted-foreground">{T("features.connections.ConnectionIntentInteractionBody.theSelectedAccountIs")}</p>
       : aiConnection ? <AiConnectionCredentialStep
           companyId={interaction.companyId}
           provider={aiConnection.provider}
@@ -506,20 +504,20 @@ export function ConnectionIntentInteractionBody({
           onCancel={() => { closeSetup(); returnFocusToCard(); }}
         /> : setupContent;
 
-  const headline = readyForAdoption ? `Use your ${aiProviderName} account` : needsOwnAiConnection ? `Connect your ${aiProviderName} account` : isAi ? `${aiProviderName} authentication required` : `${interaction.payload.requestingAgentName} needs ${interaction.payload.serviceName}`;
+  const headline = readyForAdoption ? T("features.connections.ConnectionIntentInteractionBody.useYourAiprovidernameAccount", { aiProviderName }) : needsOwnAiConnection ? T("features.connections.ConnectionIntentInteractionBody.connectYourAiprovidernameAccount", { aiProviderName }) : isAi ? T("features.connections.ConnectionIntentInteractionBody.aiprovidernameAuthenticationRequired", { aiProviderName }) : `${interaction.payload.requestingAgentName} needs ${interaction.payload.serviceName}`;
   const description = readyForAdoption
-    ? `Your account is connected. Use it for ${interaction.payload.requestingAgentName} to resume this task.`
+    ? T("features.connections.ConnectionIntentInteractionBody.yourAccountIsConnected", { requestingAgentName: interaction.payload.requestingAgentName })
     : needsOwnAiConnection
-    ? `${interaction.payload.requestingAgentName} needs your own AI connection. Connect here and the task will resume automatically.`
+    ? T("features.connections.ConnectionIntentInteractionBody.requestingagentnameNeedsYourOwn", { requestingAgentName: interaction.payload.requestingAgentName })
     : interaction.payload.purpose === "ai"
-    ? "This task can’t run until the agent has a valid AI connection. Connect here and the task will resume automatically."
-    : isChatHandoff ? "Complete the human sign-in step in the saved setup. Your task continues when the connection is ready."
-    : isEmail ? "Connect AgentMail to create an email address for this agent."
-    : "New connections default to all agents; you can choose fewer during setup. Reusing an account adds access for this agent.";
+    ? T("features.connections.ConnectionIntentInteractionBody.thisTaskCanT")
+    : isChatHandoff ? T("features.connections.ConnectionIntentInteractionBody.completeTheHumanSign")
+    : isEmail ? T("features.connections.ConnectionIntentInteractionBody.connectAgentmailToCreate")
+    : T("features.connections.ConnectionIntentInteractionBody.newConnectionsDefaultTo");
   // Paper "Connect a service": a plain connect names the service and its state
   // in the panel; AI, email and chat setups keep their own headline there.
   const plainConnect = !isAi && !isEmail && !isChatHandoff;
-  const retryMessage = "Authorization didn’t finish. Your previous choices are safe; try again.";
+  const retryMessage = T("features.connections.ConnectionIntentInteractionBody.authorizationDidnTFinish");
 
   return (
     <div
@@ -534,9 +532,9 @@ export function ConnectionIntentInteractionBody({
           <NeedsYouPanel>
             {artifactRow}
             <NeedsYouPanelRow icon={serviceLogo} title={plainConnect ? interaction.payload.serviceName : headline}
-              meta={plainConnect ? authorizing ? "Authorizing…" : "Not connected" : undefined} />
+              meta={plainConnect ? authorizing ? T("features.connections.ConnectionIntentInteractionBody.authorizing") : T("features.connections.ConnectionIntentInteractionBody.notConnected") : undefined} />
             {needsRetry ? <NeedsYouPanelNote>{retryMessage}</NeedsYouPanelNote>
-              : plainConnect ? <NeedsYouPanelNote>Requested by {interaction.payload.requestingAgentName}.</NeedsYouPanelNote> : null}
+              : plainConnect ? <NeedsYouPanelNote>{T("features.connections.ConnectionIntentInteractionBody.requestedByRequestingagentname", { requestingAgentName: interaction.payload.requestingAgentName })}</NeedsYouPanelNote> : null}
           </NeedsYouPanel>
         </div> : <div className="flex items-start gap-3">
           <AppLogo
@@ -563,11 +561,11 @@ export function ConnectionIntentInteractionBody({
         ) : null}
 
         {isChatHandoff ? <div className="mt-4 flex items-center justify-between gap-2">
-          <Button type="button" variant="ghost" disabled={declineMutation.isPending} onClick={() => declineMutation.mutate()}>Not now</Button>
-          {setupQuery.data?.chatSetup ? <Button asChild><a href={setupQuery.data.chatSetup.path} target="_blank" rel="noopener noreferrer">Continue authentication</a></Button> : setupContent}
+          <Button type="button" variant="ghost" disabled={declineMutation.isPending} onClick={() => declineMutation.mutate()}>{T("features.connections.ConnectionIntentInteractionBody.notNow")}</Button>
+          {setupQuery.data?.chatSetup ? <Button asChild><a href={setupQuery.data.chatSetup.path} target="_blank" rel="noopener noreferrer">{T("features.connections.ConnectionIntentInteractionBody.continueAuthentication")}</a></Button> : setupContent}
         </div> : isEmail ? setupUnavailable ? <>
           {setupContent}
-          <Button type="button" variant="ghost" disabled={declineMutation.isPending} onClick={() => declineMutation.mutate()}>Not now</Button>
+          <Button type="button" variant="ghost" disabled={declineMutation.isPending} onClick={() => declineMutation.mutate()}>{T("features.connections.ConnectionIntentInteractionBody.notNow")}</Button>
         </> : <AgentMailIntentSetup
           companyId={interaction.companyId}
           agentId={interaction.payload.requestingAgentId}
@@ -585,10 +583,10 @@ export function ConnectionIntentInteractionBody({
               disabled={declineMutation.isPending || completeMutation.isPending || authorizing}
               onClick={() => declineMutation.mutate()}
             >
-              Not now
+              {T("features.connections.ConnectionIntentInteractionBody.notNow")}
             </Button>}
             {isAi ? <Button type="button" disabled={completeMutation.isPending || adoptMutation.isPending || selectAiAccountMutation.isPending} onClick={() => open ? closeSetup() : setOpen(true)}>
-              <Plug className="h-4 w-4" />{open ? "Close setup" : readyForAdoption ? "Continue setup" : needsOwnAiConnection ? `Connect ${aiProviderName}` : "Fix connection"}
+              <Plug className="h-4 w-4" />{open ? T("features.connections.ConnectionIntentInteractionBody.closeSetup") : readyForAdoption ? T("features.connections.ConnectionIntentInteractionBody.continueSetup") : needsOwnAiConnection ? T("features.connections.ConnectionIntentInteractionBody.connectAiprovidername", { aiProviderName }) : T("features.connections.ConnectionIntentInteractionBody.fixConnection")}
             </Button> : <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger asChild>
                 <Button type="button">
@@ -598,11 +596,11 @@ export function ConnectionIntentInteractionBody({
                     <Plug className="h-4 w-4" />
                   )}
                   {authorizing
-                    ? "Continue setup"
+                    ? T("features.connections.ConnectionIntentInteractionBody.continueSetup")
                     : needsRetry
-                      ? "Try again"
-                      : compact ? `Connect ${interaction.payload.serviceName}`
-                      : setupQuery.data?.existingConnections.length ? "Connect / Use existing" : "Connect"}
+                      ? T("features.connections.ConnectionIntentInteractionBody.tryAgain")
+                      : compact ? T("features.connections.ConnectionIntentInteractionBody.connectServicename", { serviceName: interaction.payload.serviceName })
+                      : setupQuery.data?.existingConnections.length ? T("features.connections.ConnectionIntentInteractionBody.connectUseExisting") : T("features.connections.ConnectionIntentInteractionBody.connect")}
                 </Button>
               </DialogTrigger>
               <DialogContent
@@ -615,10 +613,10 @@ export function ConnectionIntentInteractionBody({
               >
                 <DialogHeader className="sr-only">
                   <DialogTitle>
-                    Connect {interaction.payload.serviceName}
+                    {T("features.connections.ConnectionIntentInteractionBody.connectServicename", { serviceName: interaction.payload.serviceName })}
                   </DialogTitle>
                   <DialogDescription>
-                    Complete connection setup without leaving this task.
+                    {T("features.connections.ConnectionIntentInteractionBody.completeConnectionSetupWithout")}
                   </DialogDescription>
                 </DialogHeader>
                 {setupContent}
@@ -646,7 +644,7 @@ export function ConnectionIntentInteractionBody({
         ) : null}
         {selectAiAccountMutation.error && selectAiAccountMutation.variables?.generation === generation && (
           <Button className="mt-3" onClick={() => selectAiAccountMutation.mutate(selectAiAccountMutation.variables!)}>
-            Retry using this connection
+            {T("features.connections.ConnectionIntentInteractionBody.retryUsingThisConnection")}
           </Button>
         )}
       </div>

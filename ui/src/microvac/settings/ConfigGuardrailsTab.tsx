@@ -5,6 +5,7 @@ import { microvacConfigApi } from "@/api/microvacConfig";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { Badge } from "@/components/ui/badge";
 import { useOptionalCompany } from "@/context/CompanyContext";
+import { t, useTranslation } from "@/i18n";
 
 /**
  * The guardrails of the config tools (ADR 0014): the delegation mode, the
@@ -22,17 +23,21 @@ export const guardrailQueryKeys = {
 
 export const DELEGATION_MODE_KEY = "microvac.delegationMode";
 
-const MODE_LABELS: Record<MicrovacDelegationMode, string> = {
-  confirm: "Confirm every write (default)",
-  refuse: "Refuse and point to the admin",
-  execute: "Execute like a direct request",
-};
+function modeLabel(mode: MicrovacDelegationMode): string {
+  switch (mode) {
+    case "confirm": return t("microvac.guardrails.mode.confirm");
+    case "refuse": return t("microvac.guardrails.mode.refuse");
+    case "execute": return t("microvac.guardrails.mode.execute");
+    default: return mode;
+  }
+}
 
 function shown(value: unknown): string {
   return typeof value === "string" ? value : JSON.stringify(value ?? null);
 }
 
 function DelegationMode() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const mode = useQuery({
     queryKey: guardrailQueryKeys.delegationMode,
@@ -44,13 +49,12 @@ function DelegationMode() {
   });
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-medium">Delegation mode</h3>
+      <h3 className="text-sm font-medium">{t("microvac.guardrails.delegationMode")}</h3>
       <p className="text-sm text-muted-foreground">
-        What happens to a request that does not come straight from you: an issue assigned or commented by an agent, a run
-        you did not wake.
+        {t("microvac.guardrails.delegationHint")}
       </p>
       <select
-        aria-label="Delegation mode"
+        aria-label={t("microvac.guardrails.delegationMode")}
         className="rounded-md border border-border bg-background px-2 py-1 text-sm"
         value={mode.data ?? "confirm"}
         disabled={!mode.data || save.isPending}
@@ -58,13 +62,13 @@ function DelegationMode() {
       >
         {MICROVAC_DELEGATION_MODES.map((value) => (
           <option key={value} value={value}>
-            {MODE_LABELS[value]}
+            {modeLabel(value)}
           </option>
         ))}
       </select>
       {save.error ? (
         <p role="alert" className="text-sm text-destructive">
-          {describeError(save.error, { action: "change the delegation mode" }).body}
+          {describeError(save.error, { action: t("microvac.guardrails.delegationAction") }).body}
         </p>
       ) : null}
     </section>
@@ -72,6 +76,7 @@ function DelegationMode() {
 }
 
 function Grants() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const grants = useQuery({ queryKey: guardrailQueryKeys.grants, queryFn: () => microvacConfigApi.grants() });
   const view = useQueryView(grants);
@@ -81,16 +86,16 @@ function Grants() {
   });
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-medium">Configure Microvac</h3>
+      <h3 className="text-sm font-medium">{t("microvac.guardrails.configure")}</h3>
       <p className="text-sm text-muted-foreground">
-        Agents allowed to read and change the configuration. Risky and delegated changes still wait for your answer.
+        {t("microvac.guardrails.configureHint")}
       </p>
       {grants.error ? (
-        <QueryErrorState error={grants.error} action="load the agents" onRetry={view.retry} retrying={view.isFetching} />
+        <QueryErrorState error={grants.error} action={t("microvac.guardrails.loadAgentsAction")} onRetry={view.retry} retrying={view.isFetching} />
       ) : !grants.data ? (
-        <p className="text-sm text-muted-foreground">Loading agents…</p>
+        <p className="text-sm text-muted-foreground">{t("microvac.guardrails.loadingAgents")}</p>
       ) : grants.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No agent yet.</p>
+        <p className="text-sm text-muted-foreground">{t("microvac.guardrails.noAgent")}</p>
       ) : (
         <ul className="divide-y divide-border rounded-md border border-border">
           {grants.data.map((grant) => (
@@ -105,14 +110,14 @@ function Grants() {
                 <span className="truncate">{grant.agentName}</span>
                 <span className="truncate text-muted-foreground">{grant.companyName}</span>
               </label>
-              {grant.implicit ? <Badge variant="outline">built in</Badge> : null}
+              {grant.implicit ? <Badge variant="outline">{t("microvac.guardrails.builtIn")}</Badge> : null}
             </li>
           ))}
         </ul>
       )}
       {toggle.error ? (
         <p role="alert" className="text-sm text-destructive">
-          {describeError(toggle.error, { action: "change the permission" }).body}
+          {describeError(toggle.error, { action: t("microvac.guardrails.permissionAction") }).body}
         </p>
       ) : null}
     </section>
@@ -125,11 +130,12 @@ function PendingConfirmations() {
     queryFn: () => microvacConfigApi.confirmations("pending"),
     refetchInterval: 30_000,
   });
+  const { t } = useTranslation();
   if (!pending.data || pending.data.length === 0) return null;
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-medium">Waiting for your answer</h3>
-      <p className="text-sm text-muted-foreground">Answer each change on the card of its issue.</p>
+      <h3 className="text-sm font-medium">{t("microvac.guardrails.waiting")}</h3>
+      <p className="text-sm text-muted-foreground">{t("microvac.guardrails.waitingHint")}</p>
       <ul className="divide-y divide-border rounded-md border border-border">
         {pending.data.map((confirmation: MicrovacConfigConfirmation) => (
           <li key={confirmation.id} className="space-y-1 p-3 text-sm">
@@ -140,7 +146,7 @@ function PendingConfirmations() {
             <p className="break-all text-muted-foreground">
               {shown(confirmation.before)} → {shown(confirmation.value)}
             </p>
-            <p className="text-xs text-muted-foreground">Expires {new Date(confirmation.expiresAt).toLocaleString()}</p>
+            <p className="text-xs text-muted-foreground">{t("microvac.guardrails.expires", { date: new Date(confirmation.expiresAt).toLocaleString() })}</p>
           </li>
         ))}
       </ul>
@@ -149,6 +155,7 @@ function PendingConfirmations() {
 }
 
 function Daneel() {
+  const { t } = useTranslation();
   const company = useOptionalCompany();
   const companyId = company?.selectedCompanyId ?? null;
   const queryClient = useQueryClient();
@@ -170,22 +177,21 @@ function Daneel() {
     <section className="space-y-2">
       <h3 className="text-sm font-medium">Daneel</h3>
       <p className="text-sm text-muted-foreground">
-        The agent that configures Microvac for {company?.selectedCompany?.name ?? "this company"} on request, through the
-        config tools above. It holds Configure Microvac and never changes code.
+        {t("microvac.guardrails.daneelHint", { company: company?.selectedCompany?.name ?? t("microvac.guardrails.thisCompany") })}
       </p>
-      {status.error ? <QueryErrorState error={status.error} action="load Daneel" onRetry={() => void status.refetch()} /> : null}
+      {status.error ? <QueryErrorState error={status.error} action={t("microvac.guardrails.loadDaneelAction")} onRetry={() => void status.refetch()} /> : null}
       {data && !data.enabled ? (
-        <p className="text-sm text-muted-foreground">The Daneel plugin is not in microvac.yml.</p>
+        <p className="text-sm text-muted-foreground">{t("microvac.guardrails.daneelMissing")}</p>
       ) : null}
       {data?.enabled && data.agent ? (
         <ul className="space-y-1 text-sm">
           <li>
-            Agent: <span className="font-medium">{data.agent.name}</span> <Badge variant="outline">{data.agent.status}</Badge>
+            {t("microvac.guardrails.agent")} <span className="font-medium">{data.agent.name}</span> <Badge variant="outline">{data.agent.status}</Badge>
           </li>
-          <li>Code change issues go to: {data.codeChangeAssignee?.name ?? "nobody (unassigned)"}</li>
+          <li>{t("microvac.guardrails.codeChangeAssignee", { name: data.codeChangeAssignee?.name ?? t("microvac.guardrails.nobody") })}</li>
           <li>
-            Report to agent (Blocked page):{" "}
-            {data.reportToSource === "setting" ? "the agent set in the Blocked plugin" : "Daneel (default)"}
+            {t("microvac.guardrails.reportTo")}{" "}
+            {data.reportToSource === "setting" ? t("microvac.guardrails.reportToSetting") : t("microvac.guardrails.reportToDefault")}
           </li>
         </ul>
       ) : null}
@@ -196,12 +202,12 @@ function Daneel() {
           disabled={provision.isPending}
           onClick={() => provision.mutate()}
         >
-          Add Daneel
+          {t("microvac.guardrails.addDaneel")}
         </button>
       ) : null}
       {provision.error ? (
         <p role="alert" className="text-sm text-destructive">
-          {describeError(provision.error, { action: "add Daneel" }).body}
+          {describeError(provision.error, { action: t("microvac.guardrails.addDaneelAction") }).body}
         </p>
       ) : null}
     </section>

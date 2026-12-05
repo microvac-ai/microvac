@@ -11,6 +11,7 @@ import type { FileViewerUrlState } from "@/context/FileViewerContext";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { queryKeys } from "@/lib/queryKeys";
 import type { TaskSidePanelTabPayload } from "@/lib/task-side-panel-state";
+import { t as T } from "@/i18n";
 
 type WorkspaceFilePayload = Extract<TaskSidePanelTabPayload, { kind: "workspace-file" }>;
 
@@ -65,8 +66,8 @@ export function TaskWorkspaceFilePanel({
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label="Copy file contents"
-              title={copied ? "Copied" : "Copy file contents"}
+              aria-label={T("components.taskSidePanel.TaskWorkspaceFilePanel.copyFileContents")}
+              title={copied ? T("components.taskSidePanel.TaskWorkspaceFilePanel.copied") : T("components.taskSidePanel.TaskWorkspaceFilePanel.copyFileContents")}
               onClick={() => {
                 void copyTextToClipboard(contentQuery.data!.content.data).then(() => {
                   setCopied(true);
@@ -77,10 +78,10 @@ export function TaskWorkspaceFilePanel({
               {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
             </Button>
           ) : null}
-          {renderedPreview && contentQuery.data ? <FilePreviewModeToggle mode={previewMode} onChange={setPreviewMode} label="File preview mode" /> : null}
+          {renderedPreview && contentQuery.data ? <FilePreviewModeToggle mode={previewMode} onChange={setPreviewMode} label={T("components.taskSidePanel.TaskWorkspaceFilePanel.filePreviewMode")} /> : null}
           {downloadUrl ? (
             <Button asChild variant="ghost" size="icon-sm">
-              <a href={downloadUrl} download={resource?.title} aria-label="Download file" title="Download file">
+              <a href={downloadUrl} download={resource?.title} aria-label={T("components.taskSidePanel.TaskWorkspaceFilePanel.downloadFile")} title={T("components.taskSidePanel.TaskWorkspaceFilePanel.downloadFile")}>
                 <Download aria-hidden />
               </a>
             </Button>

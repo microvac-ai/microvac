@@ -34,7 +34,8 @@ export interface MapTask {
 
 export interface MapGroup {
   mode: string;
-  label: string;
+  /** Message key of the group's label (`group.*` in `messages.ts`). */
+  labelKey: string;
   tasks: MapTask[];
 }
 
@@ -47,7 +48,7 @@ export interface MapQuestion {
 
 export interface MapPlan {
   task: MapTask;
-  /** Title of the plan document, or null when the task is a Plan task without one yet. */
+  /** Title of the plan document (empty when untitled), or null when the task is a Plan task without one yet. */
   documentTitle: string | null;
 }
 
@@ -58,15 +59,15 @@ export interface WayfinderMap {
   progress: { done: number; total: number };
 }
 
-/** Mode order on the Map, with labels; anything else goes under "Other". */
-export const MAP_GROUPS: readonly { mode: string; label: string }[] = [
-  { mode: "wayfinder.grilling", label: "Grilling" },
-  { mode: "wayfinder.research", label: "Research" },
-  { mode: "planning", label: "Plan" },
-  { mode: "wayfinder.delivery", label: "Delivery" },
+/** Mode order on the Map, with message keys of the labels (`group.*`); anything else goes under "Other". */
+export const MAP_GROUPS: readonly { mode: string; labelKey: string }[] = [
+  { mode: "wayfinder.grilling", labelKey: "group.grilling" },
+  { mode: "wayfinder.research", labelKey: "group.research" },
+  { mode: "planning", labelKey: "group.plan" },
+  { mode: "wayfinder.delivery", labelKey: "group.delivery" },
 ];
 
-const OTHER = { mode: "other", label: "Other" };
+const OTHER = { mode: "other", labelKey: "group.other" };
 
 const FINISHED = new Set(["done", "cancelled"]);
 
@@ -113,7 +114,7 @@ export function buildMap(
   planDocuments: readonly MapPlanDocument[],
 ): WayfinderMap {
   const groups = new Map<string, MapGroup>();
-  for (const { mode, label } of [...MAP_GROUPS, OTHER]) groups.set(mode, { mode, label, tasks: [] });
+  for (const { mode, labelKey } of [...MAP_GROUPS, OTHER]) groups.set(mode, { mode, labelKey, tasks: [] });
   for (const child of children) {
     const mode = child.workMode && groups.has(child.workMode) ? child.workMode : OTHER.mode;
     groups.get(mode)!.tasks.push(toTask(child));
@@ -124,7 +125,7 @@ export function buildMap(
   for (const child of children) {
     const document = plansByIssue.get(child.id);
     if (document || child.workMode === "planning") {
-      plans.push({ task: toTask(child), documentTitle: document ? document.title ?? "Plan" : null });
+      plans.push({ task: toTask(child), documentTitle: document ? document.title ?? "" : null });
     }
   }
 

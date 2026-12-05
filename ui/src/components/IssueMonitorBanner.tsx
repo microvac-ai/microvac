@@ -27,6 +27,7 @@ import {
   type DerivedMonitorState,
   type MonitorDisplayState,
 } from "@/lib/issue-monitor";
+import { t as T } from "@/i18n";
 
 /** Matches the `Date | string` inputs accepted by the issue-monitor helpers. */
 type MonitorDate = Date | string;
@@ -94,8 +95,8 @@ export function buildMonitorSurfaceCopy(
   if (derived.source === "monitor" && areAutomaticMonitorChecksPaused({ status: issueStatus })) {
     const canCheckNow = canCheckIssueMonitorNow({ status: issueStatus }, derived.serviceName);
     const hint = canCheckNow
-      ? "This task is blocked. You can ask the agent to check now."
-      : "Resume this task to continue checking.";
+      ? T("components.IssueMonitorBanner.thisTaskIsBlocked")
+      : T("components.IssueMonitorBanner.resumeThisTaskTo");
     return {
       bannerTitle: "Automatic checks paused",
       stripTitle: "Automatic checks paused",
@@ -133,7 +134,7 @@ export function buildMonitorSurfaceCopy(
   const absolute = formatMonitorAbsolute(derived.nextCheckAt, {}, now); // local time, e.g. "Today, 4:08 PM"
   const awaitingPullRequestReview = derived.source === "monitor" && derived.serviceName?.toLowerCase() === "github" && pendingPullRequestReviews > 0;
   if (derived.source === "monitor" && hasActiveRun) {
-    const hint = "The check can start after the current run finishes saving its work.";
+    const hint = T("components.IssueMonitorBanner.theCheckCanStart");
     return {
       bannerTitle: "Monitor waits for current run",
       stripTitle: "Monitor waits for current run",
@@ -190,8 +191,8 @@ export function buildMonitorSurfaceCopy(
       break;
   }
 
-  const attemptLabel = derived.attemptCount >= 1 ? `Attempt ${derived.attemptCount}` : null;
-  const serviceLabel = derived.serviceName ? `Watching: ${derived.serviceName}` : null;
+  const attemptLabel = derived.attemptCount >= 1 ? T("components.IssueMonitorBanner.attemptAttemptcount", { attemptCount: derived.attemptCount }) : null;
+  const serviceLabel = derived.serviceName ? T("components.IssueMonitorBanner.watchingServicename", { serviceName: derived.serviceName }) : null;
 
   const bannerMeta = [statusHint, `${absolute} (your time)`, attemptLabel, serviceLabel].filter(
     (piece): piece is string => Boolean(piece),
@@ -239,7 +240,7 @@ function CheckNowButton({
       onClick={onCheckNow}
       disabled={checkingNow}
     >
-      {checkingNow ? "Checking…" : reviewRequested ? "Check status" : "Check now"}
+      {checkingNow ? T("components.IssueMonitorBanner.checking") : reviewRequested ? T("components.IssueMonitorBanner.checkStatus") : T("components.IssueMonitorBanner.checkNow")}
     </Button>
   );
 }
@@ -263,19 +264,19 @@ function CancelMonitorButton({ onCancel }: { onCancel: () => Promise<unknown> })
   return (
     <AlertDialog open={open} onOpenChange={(next) => { if (!pending) { setOpen(next); setError(null); } }}>
       <AlertDialogTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-2" aria-label="Cancel monitor" title="Cancel monitor">
+        <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-2" aria-label={T("components.IssueMonitorBanner.cancelMonitor")} title={T("components.IssueMonitorBanner.cancelMonitor")}>
           <X className="h-4 w-4" aria-hidden="true" />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Cancel monitor?</AlertDialogTitle>
-          <AlertDialogDescription>This removes the scheduled monitor check. The agent will no longer resume from this monitor. You can send a message to continue the task.</AlertDialogDescription>
+          <AlertDialogTitle>{T("components.IssueMonitorBanner.cancelMonitor2")}</AlertDialogTitle>
+          <AlertDialogDescription>{T("components.IssueMonitorBanner.thisRemovesTheScheduled")}</AlertDialogDescription>
         </AlertDialogHeader>
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Keep monitor</AlertDialogCancel>
-          <Button type="button" variant="destructive" disabled={pending} onClick={() => void cancel()}>{pending ? "Cancelling…" : "Cancel monitor"}</Button>
+          <AlertDialogCancel disabled={pending}>{T("components.IssueMonitorBanner.keepMonitor")}</AlertDialogCancel>
+          <Button type="button" variant="destructive" disabled={pending} onClick={() => void cancel()}>{pending ? T("components.IssueMonitorBanner.cancelling") : T("components.IssueMonitorBanner.cancelMonitor")}</Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -372,14 +373,14 @@ export function IssueMonitorComposerStrip({
       {!copy.automaticChecksPaused ? (
         <p className="mt-1.5 text-xs text-muted-foreground">
           {copy.pullRequestReview && copy.executionWait
-            ? "Review on GitHub while the current run finishes saving its work."
+            ? T("components.IssueMonitorBanner.reviewOnGithubWhile")
             : copy.pullRequestReview
-            ? "Review on GitHub, then check status to have the agent verify the result."
+            ? T("components.IssueMonitorBanner.reviewOnGithubThen")
             : copy.workspaceWait || copy.executionWait
-            ? "You can keep sending instructions while the agent waits."
+            ? T("components.IssueMonitorBanner.youCanKeepSending")
             : copy.usageWait
-            ? "Sending a reply checks usage again now. The agent starts as soon as usage is available."
-            : "Sending a reply wakes the agent now — before the scheduled check."}
+            ? T("components.IssueMonitorBanner.sendingAReplyChecks")
+            : T("components.IssueMonitorBanner.sendingAReplyWakes")}
         </p>
       ) : null}
       {checkError ? <p role="alert" className="text-sm text-destructive">{checkError}</p> : null}

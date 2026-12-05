@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ReactNode } from "react";
 import type { ResponsibilityHealth } from "@paperclipai/shared";
 import { Bot } from "lucide-react";
@@ -49,14 +50,14 @@ export function ResponsibilityStandingSummary({
     <Card elevation="low" className="gap-4 px-5 py-4" aria-labelledby="responsibility-standing-heading">
       <div className="flex items-baseline justify-between gap-3">
         <h3 id="responsibility-standing-heading" className="text-sm font-semibold text-foreground">
-          Where things stand
+          {T("components.responsibilities.ResponsibilityMeasures.whereThingsStand")}
         </h3>
         <p className="text-xs text-muted-foreground tabular-nums">
-          {total === 1 ? "1 responsibility" : `${total} responsibilities`}
+          {total === 1 ? T("components.responsibilities.ResponsibilityMeasures.n1Responsibility") : `${total} responsibilities`}
         </p>
       </div>
       <HealthBar counts={counts} />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role={onSelect ? "group" : undefined} aria-label={onSelect ? "Filter by status" : undefined}>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role={onSelect ? "group" : undefined} aria-label={onSelect ? T("components.responsibilities.ResponsibilityMeasures.filterByStatus") : undefined}>
         {RESPONSIBILITY_HEALTH_ORDER.map((health) => {
           const content = (
             <>
@@ -110,29 +111,29 @@ export function AgentPoweredSummary({
     <Card elevation="low" className="gap-4 px-5 py-4" aria-labelledby="responsibility-agent-powered-heading">
       <div className="flex items-baseline justify-between gap-3">
         <h3 id="responsibility-agent-powered-heading" className="text-sm font-semibold text-foreground">
-          Agent-powered
+          {T("components.responsibilities.ResponsibilityMeasures.agentPowered")}
         </h3>
         <Bot className="size-4 text-muted-foreground" aria-hidden="true" />
       </div>
       <div
         className="flex h-2 w-full overflow-hidden rounded-full bg-muted"
         role="meter"
-        aria-label="Open tasks run by an agent"
+        aria-label={T("components.responsibilities.ResponsibilityMeasures.openTasksRunBy")}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={share.percent}
-        aria-valuetext={openTasks > 0 ? `${share.label} open tasks` : share.label}
+        aria-valuetext={openTasks > 0 ? T("components.responsibilities.ResponsibilityMeasures.labelOpenTasks", { label: share.label }) : share.label}
       >
         {/* Width is the measured share (data), not a visual value. */}
         <div className="h-full rounded-full bg-primary" style={{ width: `${share.percent}%` }} />
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-xs text-muted-foreground">Run by an agent</span>
+          <span className="text-xs text-muted-foreground">{T("components.responsibilities.ResponsibilityMeasures.runByAnAgent")}</span>
           <span className="text-2xl font-semibold tabular-nums text-foreground">{agentTasks}</span>
         </div>
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-xs text-muted-foreground">On you alone</span>
+          <span className="text-xs text-muted-foreground">{T("components.responsibilities.ResponsibilityMeasures.onYouAlone")}</span>
           <span className="text-2xl font-semibold tabular-nums text-foreground">{userTasks}</span>
         </div>
       </div>

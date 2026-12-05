@@ -22,6 +22,7 @@ import { ArrowUpRight, X } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { StatusIcon } from "../StatusIcon";
 import { taskStatusIconProps } from "@/lib/task-status-presentation";
+import { t as T } from "@/i18n";
 
 export function RemovableIssueReferencePill({
   issue,
@@ -35,10 +36,10 @@ export function RemovableIssueReferencePill({
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const locked = isLockedIssueStub(issue);
   const issueLabel = locked
-    ? issue.identifier ?? "Private task"
+    ? issue.identifier ?? T("components.issueProperties.relationControls.privateTask")
     : issue.identifier ?? issue.title;
   const confirmLabel = locked
-    ? issue.identifier ?? "this private task"
+    ? issue.identifier ?? T("components.issueProperties.relationControls.thisPrivateTask")
     : issue.identifier
       ? `${issue.identifier}: ${issue.title}`
       : issue.title;
@@ -58,7 +59,7 @@ export function RemovableIssueReferencePill({
       <span className="truncate">{issueLabel}</span>
     </>
   );
-  const removeLabel = `Remove ${issueLabel} as blocker`;
+  const removeLabel = T("components.issueProperties.relationControls.removeIssuelabelAsBlocker", { issueLabel });
   const openRemoveConfirmation = () => setIsConfirmOpen(true);
   const handleRemove = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -80,8 +81,8 @@ export function RemovableIssueReferencePill({
                 type="button"
                 data-mention-kind="issue"
                 className={chipClassName}
-                title={locked ? "Private task" : issue.title}
-                aria-label={`Actions for blocker ${issueLabel}`}
+                title={locked ? T("components.issueProperties.relationControls.privateTask") : issue.title}
+                aria-label={T("components.issueProperties.relationControls.actionsForBlockerIssuelabel", { issueLabel })}
               >
                 {content}
               </button>
@@ -91,13 +92,13 @@ export function RemovableIssueReferencePill({
                 <DropdownMenuItem asChild>
                   <Link to={`/issues/${issue.identifier}`}>
                     <ArrowUpRight className="h-4 w-4" />
-                    Visit task
+                    {T("components.issueProperties.relationControls.visitTask")}
                   </Link>
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem variant="destructive" onSelect={openRemoveConfirmation}>
                 <X className="h-4 w-4" />
-                Remove blocker
+                {T("components.issueProperties.relationControls.removeBlocker")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -120,7 +121,7 @@ export function RemovableIssueReferencePill({
                 data-mention-kind="issue"
                 className={chipClassName}
                 title={issue.title}
-                aria-label={`Task ${issueLabel}: ${issue.title}`}
+                aria-label={T("components.issueProperties.relationControls.taskIssuelabelTitle", { issueLabel, title: issue.title })}
               >
                 {content}
               </Link>
@@ -129,7 +130,7 @@ export function RemovableIssueReferencePill({
                 data-mention-kind="issue"
                 className={chipClassName}
                 title={issue.title}
-                aria-label={`Task: ${issue.title}`}
+                aria-label={T("components.issueProperties.relationControls.taskTitle", { title: issue.title })}
               >
                 {content}
               </span>
@@ -140,17 +141,17 @@ export function RemovableIssueReferencePill({
       <Dialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Remove blocker?</DialogTitle>
+            <DialogTitle>{T("components.issueProperties.relationControls.removeBlocker2")}</DialogTitle>
             <DialogDescription>
-              Remove {confirmLabel} as a blocker for this task.
+              {T("components.issueProperties.relationControls.removeConfirmlabelAsA", { confirmLabel })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose asChild>
-              <Button type="button" variant="outline">Cancel</Button>
+              <Button type="button" variant="outline">{T("components.issueProperties.relationControls.cancel")}</Button>
             </DialogClose>
             <Button type="button" variant="destructive" onClick={confirmRemove}>
-              Remove blocker
+              {T("components.issueProperties.relationControls.removeBlocker")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -174,9 +175,9 @@ export function ExpandRelationListButton({
       type="button"
       className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
       onClick={onClick}
-      aria-label={expanded ? "Show fewer items" : `Show ${hiddenCount} more items`}
+      aria-label={expanded ? T("components.issueProperties.relationControls.showFewerItems") : T("components.issueProperties.relationControls.showHiddencountMoreItems", { hiddenCount })}
     >
-      {expanded ? "Show less" : `Show ${hiddenCount} more`}
+      {expanded ? T("components.issueProperties.relationControls.showLess") : T("components.issueProperties.relationControls.showHiddencountMore", { hiddenCount })}
     </button>
   );
 }

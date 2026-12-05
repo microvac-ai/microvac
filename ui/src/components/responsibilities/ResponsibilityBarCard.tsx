@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
@@ -104,15 +105,15 @@ export function RecordReading({ responsibility }: { responsibility: Responsibili
     });
   };
   const failed = update.error ? (
-    <p role="alert" className="text-xs text-destructive">Couldn’t record it. {describeError(update.error).body}</p>
+    <p role="alert" className="text-xs text-destructive">{T("components.responsibilities.ResponsibilityBarCard.couldnTRecordIt")} {describeError(update.error).body}</p>
   ) : null;
   if (responsibility.metricKind === "yes_no") {
     return (
-      <div className="flex flex-col gap-1.5" role="group" aria-label="Record a new reading">
-        <span className="text-xs text-muted-foreground">Is it true today?</span>
+      <div className="flex flex-col gap-1.5" role="group" aria-label={T("components.responsibilities.ResponsibilityBarCard.recordANewReading")}>
+        <span className="text-xs text-muted-foreground">{T("components.responsibilities.ResponsibilityBarCard.isItTrueToday")}</span>
         <div className="flex items-center gap-2">
-          <Button type="button" size="sm" variant="outline" disabled={update.isPending} onClick={() => record(true)}>Yes</Button>
-          <Button type="button" size="sm" variant="outline" disabled={update.isPending} onClick={() => record(false)}>No</Button>
+          <Button type="button" size="sm" variant="outline" disabled={update.isPending} onClick={() => record(true)}>{T("components.responsibilities.ResponsibilityBarCard.yes")}</Button>
+          <Button type="button" size="sm" variant="outline" disabled={update.isPending} onClick={() => record(false)}>{T("components.responsibilities.ResponsibilityBarCard.no")}</Button>
         </div>
         {notice ? <p role="status" className="text-xs text-muted-foreground">{notice}</p> : null}
         {failed}
@@ -126,9 +127,9 @@ export function RecordReading({ responsibility }: { responsibility: Responsibili
   };
   const unit = responsibility.metricKind === "percentage" ? "%" : responsibility.metricUnit?.trim();
   return (
-    <form className="flex flex-col gap-1.5" onSubmit={submit} aria-label="Record a new reading">
+    <form className="flex flex-col gap-1.5" onSubmit={submit} aria-label={T("components.responsibilities.ResponsibilityBarCard.recordANewReading")}>
       <label htmlFor={inputId} className="text-xs text-muted-foreground">
-        New reading{unit ? ` (${unit})` : ""}
+        {T("components.responsibilities.ResponsibilityBarCard.newReading")}{unit ? ` (${unit})` : ""}
       </label>
       <div className="flex items-center gap-2">
         <Input
@@ -144,10 +145,10 @@ export function RecordReading({ responsibility }: { responsibility: Responsibili
           }}
         />
         <Button type="submit" size="sm" variant="outline" disabled={typeof parsed !== "number" || update.isPending}>
-          {update.isPending ? "Saving…" : "Record"}
+          {update.isPending ? T("components.responsibilities.ResponsibilityBarCard.saving") : T("components.responsibilities.ResponsibilityBarCard.record")}
         </Button>
       </div>
-      {parsed === "invalid" ? <p className="text-xs text-destructive">Enter a number</p> : null}
+      {parsed === "invalid" ? <p className="text-xs text-destructive">{T("components.responsibilities.ResponsibilityBarCard.enterANumber")}</p> : null}
       {notice ? <p role="status" className="text-xs text-muted-foreground">{notice}</p> : null}
       {failed}
     </form>
@@ -193,16 +194,16 @@ export function EditBarDialog({
       <DialogContent className="sm:max-w-xl">
         <form className="flex flex-col gap-5" onSubmit={submit} noValidate>
           <DialogHeader>
-            <DialogTitle>{responsibility.standard?.trim() ? "Edit the bar" : "Set the bar"}</DialogTitle>
-            <DialogDescription>How is success measured for {responsibility.title}? The status follows from the reading, by the kind of measure you choose.</DialogDescription>
+            <DialogTitle>{responsibility.standard?.trim() ? T("components.responsibilities.ResponsibilityBarCard.editTheBar") : T("components.responsibilities.ResponsibilityBarCard.setTheBar")}</DialogTitle>
+            <DialogDescription>{T("components.responsibilities.ResponsibilityBarCard.howIsSuccessMeasured", { title: responsibility.title })}</DialogDescription>
           </DialogHeader>
           <ResponsibilityBarFields draft={draft} onChange={setDraft} missing={missing} invalid={invalid} problems={problems} />
           {update.error ? (
-            <p role="alert" className="text-sm text-destructive">Couldn’t save the bar. {describeError(update.error).body}</p>
+            <p role="alert" className="text-sm text-destructive">{T("components.responsibilities.ResponsibilityBarCard.couldnTSaveThe")} {describeError(update.error).body}</p>
           ) : null}
           <DialogFooter className="items-center sm:justify-between">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={update.isPending}>{update.isPending ? "Saving…" : "Save the bar"}</Button>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>{T("components.responsibilities.ResponsibilityBarCard.cancel")}</Button>
+            <Button type="submit" disabled={update.isPending}>{update.isPending ? T("components.responsibilities.ResponsibilityBarCard.saving") : T("components.responsibilities.ResponsibilityBarCard.saveTheBar")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -276,12 +277,12 @@ function BarConversationNotice({
   return (
     <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground" data-testid="bar-conversation-open">
       <MessageSquare aria-hidden className="h-4 w-4 shrink-0" />
-      <span>You are talking the bar through with {agentName ?? "an agent"}.</span>
+      <span>{T("components.responsibilities.ResponsibilityBarCard.youAreTalkingThe")} {agentName ?? T("components.responsibilities.ResponsibilityBarCard.anAgent")}.</span>
       <Link
         to={`/issues/${state.conversation.identifier ?? state.conversation.issueId}`}
         className="font-medium text-foreground underline-offset-4 hover:underline"
       >
-        Open the conversation
+        {T("components.responsibilities.ResponsibilityBarCard.openTheConversation")}
       </Link>
     </p>
   );
@@ -297,7 +298,7 @@ function StatusOverride({ responsibility }: { responsibility: ResponsibilityDeta
       {rollup.healthOverridden ? (
         <>
           <p className="text-xs text-muted-foreground">
-            Set by hand.
+            {T("components.responsibilities.ResponsibilityBarCard.setByHand")}
             {rollup.computedHealth !== rollup.health
               ? ` From the number alone it is ${RESPONSIBILITY_HEALTH_LABEL[rollup.computedHealth].toLowerCase()}.`
               : ""}
@@ -307,7 +308,7 @@ function StatusOverride({ responsibility }: { responsibility: ResponsibilityDeta
             onSave={(healthNote) => update.mutateAsync({ healthNote: healthNote.trim() || null })}
             as="p"
             className="text-sm text-foreground"
-            placeholder="Why you set it (optional)"
+            placeholder={T("components.responsibilities.ResponsibilityBarCard.whyYouSetIt")}
             nullable
           />
         </>
@@ -315,25 +316,25 @@ function StatusOverride({ responsibility }: { responsibility: ResponsibilityDeta
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button size="xs" variant="ghost" className="w-fit text-muted-foreground" disabled={update.isPending}>
-            {rollup.healthOverridden ? "Change or clear" : "Set the status by hand"}
+            {rollup.healthOverridden ? T("components.responsibilities.ResponsibilityBarCard.changeOrClear") : T("components.responsibilities.ResponsibilityBarCard.setTheStatusBy")}
             <ChevronDown aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          <DropdownMenuLabel>Status</DropdownMenuLabel>
+          <DropdownMenuLabel>{T("components.responsibilities.ResponsibilityBarCard.status")}</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={value}
             onValueChange={(next) => update.mutate({ healthOverride: next === "automatic" ? null : (next as ResponsibilityHealthOverride) })}
           >
-            <DropdownMenuRadioItem value="automatic">From the number</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="behind">Behind</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="at_risk">At risk</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="on_track">On track</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="automatic">{T("components.responsibilities.ResponsibilityBarCard.fromTheNumber")}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="behind">{T("components.responsibilities.ResponsibilityBarCard.behind")}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="at_risk">{T("components.responsibilities.ResponsibilityBarCard.atRisk")}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="on_track">{T("components.responsibilities.ResponsibilityBarCard.onTrack")}</DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
       {update.error ? (
-        <p role="alert" className="text-xs text-destructive">Couldn’t change the status. {describeError(update.error).body}</p>
+        <p role="alert" className="text-xs text-destructive">{T("components.responsibilities.ResponsibilityBarCard.couldnTChangeThe")} {describeError(update.error).body}</p>
       ) : null}
     </div>
   );
@@ -370,9 +371,9 @@ export function ResponsibilityBarCard({
     <Card id="responsibility-bar" elevation="low" className="gap-5 px-5 py-5" aria-labelledby={headingId}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 id={headingId} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">The bar</h2>
+          <h2 id={headingId} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{T("components.responsibilities.ResponsibilityBarCard.theBar")}</h2>
           <p className="text-base text-foreground">
-            {responsibility.standard?.trim() || <span className="text-muted-foreground">No bar yet. How is success measured?</span>}
+            {responsibility.standard?.trim() || <span className="text-muted-foreground">{T("components.responsibilities.ResponsibilityBarCard.noBarYetHow")}</span>}
           </p>
         </div>
         {editable ? (
@@ -381,7 +382,7 @@ export function ResponsibilityBarCard({
               <>
                 <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
                   <Pencil aria-hidden="true" />
-                  Edit by hand
+                  {T("components.responsibilities.ResponsibilityBarCard.editByHand")}
                 </Button>
                 <Button
                   size="sm"
@@ -391,13 +392,13 @@ export function ResponsibilityBarCard({
                   onClick={() => conversation.start.mutate()}
                 >
                   {conversation.start.isPending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <MessageSquare aria-hidden="true" />}
-                  {conversation.open ? "Continue the conversation" : hasBar ? "Edit the bar" : "Set the bar"}
+                  {conversation.open ? T("components.responsibilities.ResponsibilityBarCard.continueTheConversation") : hasBar ? T("components.responsibilities.ResponsibilityBarCard.editTheBar") : T("components.responsibilities.ResponsibilityBarCard.setTheBar")}
                 </Button>
               </>
             ) : (
               <Button size="sm" variant="ghost" data-bar-edit-primary="" onClick={() => setEditing(true)}>
                 <Pencil aria-hidden="true" />
-                {hasBar ? "Edit the bar" : "Set the bar"}
+                {hasBar ? T("components.responsibilities.ResponsibilityBarCard.editTheBar") : T("components.responsibilities.ResponsibilityBarCard.setTheBar")}
               </Button>
             )}
           </div>
@@ -405,18 +406,18 @@ export function ResponsibilityBarCard({
       </div>
       {conversation.start.error ? (
         <p role="alert" className="text-sm text-destructive">
-          Couldn’t start the conversation. {describeError(conversation.start.error).body} You can still edit the bar by hand.
+          {T("components.responsibilities.ResponsibilityBarCard.couldnTStartThe")} {describeError(conversation.start.error).body} {T("components.responsibilities.ResponsibilityBarCard.youCanStillEdit")}
         </p>
       ) : null}
       {conversation.loadError ? (
-        <QueryErrorState error={conversation.loadError} size="inline" action="load the bar conversation"
+        <QueryErrorState error={conversation.loadError} size="inline" action={T("components.responsibilities.ResponsibilityBarCard.loadTheBarConversation")}
           onRetry={conversation.retry} retrying={conversation.retrying} />
       ) : null}
       {editable && conversation.state ? <BarConversationNotice state={conversation.state} agentsById={agentsById} /> : null}
 
       <div className="flex flex-col gap-3" data-bar-status="">
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs text-muted-foreground">Status</span>
+          <span className="text-xs text-muted-foreground">{T("components.responsibilities.ResponsibilityBarCard.status")}</span>
           <ResponsibilityStatusBlock responsibility={responsibility} agentsById={agentsById} now={now} editable={editable} />
         </div>
         {editable ? <StatusOverride responsibility={responsibility} /> : null}
@@ -438,8 +439,8 @@ export function ResponsibilityBarCard({
         <div className="flex flex-col gap-3">
           <p className="text-xs text-muted-foreground">
             {updatedAt
-              ? `Updated ${describeReadingAge(updatedAt, now)}${author ? ` by ${author}` : ""}.`
-              : "No reading yet. The agents working on this keep the number current; you can record one too."}
+              ? T("components.responsibilities.ResponsibilityBarCard.updatedValueValue2", { value: describeReadingAge(updatedAt, now), value2: author ? ` by ${author}` : "" })
+              : T("components.responsibilities.ResponsibilityBarCard.noReadingYetThe")}
           </p>
           {editable && rollup.metric ? <RecordReading responsibility={responsibility} /> : null}
         </div>

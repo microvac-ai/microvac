@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { Agent } from "@paperclipai/shared";
@@ -29,7 +30,7 @@ export function CoordinatorAgentSwitcher({ agent }: { agent: Agent }) {
       open={open}
       onOpenChange={setOpen}
       trigger={
-        <Button variant="ghost" size="sm" className="min-w-0 max-w-full gap-1.5 px-1.5 text-foreground" aria-label={`Switch agent. Currently ${agent.name}`} aria-current="page" title="Switch agent">
+        <Button variant="ghost" size="sm" className="min-w-0 max-w-full gap-1.5 px-1.5 text-foreground" aria-label={T("components.CoordinatorAgentSwitcher.switchAgentCurrentlyName", { name: agent.name })} aria-current="page" title={T("components.CoordinatorAgentSwitcher.switchAgent")}>
           <AgentAvatar agent={agent} size={24} />
           <span data-agent-name className="truncate">{agent.name}</span>
           <ChevronDown className="size-4" />

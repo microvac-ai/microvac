@@ -11,6 +11,7 @@ import { agentIdFromChatValue, chatAgentOptions, defaultChatAgent } from "@/lib/
 import { queryKeys } from "@/lib/queryKeys";
 import { getRecentAssigneeIds, trackRecentAssignee } from "@/lib/recent-assignees";
 import { Link } from "@/lib/router";
+import { t as T } from "@/i18n";
 
 /** Below the app's mobile breakpoint the composer uses its mobile sizing (16px text, so iOS does not zoom). */
 const MOBILE_QUERY = "(max-width: 767px)";
@@ -93,7 +94,7 @@ export function DashboardChatComposer({
   if (options.length === 0) {
     return (
       <p className="mx-auto w-full max-w-(--tc-shell-max-w) text-sm text-muted-foreground" data-dashboard-chat="no-agents">
-        <Link to="/agents/new" className="underline underline-offset-4 hover:text-foreground">Add an agent</Link> to start a chat from here.
+        <Link to="/agents/new" className="underline underline-offset-4 hover:text-foreground">{T("components.responsibilities.DashboardChatComposer.addAnAgent")}</Link> {T("components.responsibilities.DashboardChatComposer.toStartAChat")}
       </p>
     );
   }
@@ -128,7 +129,7 @@ export function DashboardChatComposer({
             if (error) setError(null);
           },
           onSubmit: submit,
-          submitLabel: "Send",
+          submitLabel: T("components.responsibilities.DashboardChatComposer.send"),
           onSelectFiles: (picked) => setFiles((current) => [...current, ...picked.map((file) => ({ id: crypto.randomUUID(), file }))]),
           images: images.map((staged) => ({ id: staged.id, name: staged.file.name, file: staged.file })),
           onRemoveImage: removeFile,
@@ -145,7 +146,7 @@ export function DashboardChatComposer({
                   <button
                     type="button"
                     className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    aria-label={`Remove ${staged.file.name}`}
+                    aria-label={T("components.responsibilities.DashboardChatComposer.removeName", { name: staged.file.name })}
                     onClick={() => removeFile(staged.id)}
                   >
                     <X aria-hidden="true" className="size-3" />

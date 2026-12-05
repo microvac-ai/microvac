@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import type { AgentInstructionsFileDetail } from "@paperclipai/shared";
@@ -71,7 +72,7 @@ export function InstructionHistory({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        History
+        {T("components.InstructionHistory.history")}
       </Button>
       {open && (
         <div className="space-y-3">
@@ -79,7 +80,7 @@ export function InstructionHistory({
             <QueryErrorState
               size="panel"
               error={historyView.error}
-              action="load revision history"
+              action={T("components.InstructionHistory.loadRevisionHistory")}
               onRetry={historyView.retry}
               retrying={historyView.isFetching}
             />
@@ -88,7 +89,7 @@ export function InstructionHistory({
             <QueryErrorState
               size="panel"
               error={diffView.error}
-              action="load the revision diff"
+              action={T("components.InstructionHistory.loadTheRevisionDiff")}
               onRetry={diffView.retry}
               retrying={diffView.isFetching}
             />
@@ -97,7 +98,7 @@ export function InstructionHistory({
             <p role="alert" className="text-sm text-destructive">{describeError(restore.error).body}</p>
           )}
           {(historyView.kind === "loading" || historyView.kind === "reconnecting") && (
-            <p role="status" className="text-sm text-muted-foreground">Loading revisions…</p>
+            <p role="status" className="text-sm text-muted-foreground">{T("components.InstructionHistory.loadingRevisions")}</p>
           )}
           {history.data?.pages
             .flatMap((page) => page.revisions)
@@ -114,7 +115,7 @@ export function InstructionHistory({
                 <span className="text-sm text-muted-foreground">
                   {revision.source} ·{" "}
                   {new Date(revision.createdAt).toLocaleString()}
-                  {revision.id === currentRevisionId ? " · Current" : ""}
+                  {revision.id === currentRevisionId ? T("components.InstructionHistory.current") : ""}
                 </span>
               </div>
             ))}
@@ -125,24 +126,24 @@ export function InstructionHistory({
               disabled={history.isFetchingNextPage}
               onClick={() => void history.fetchNextPage()}
             >
-              Older revisions
+              {T("components.InstructionHistory.olderRevisions")}
             </Button>
           )}
           {diff.data && (
             <>
-              <p className="text-sm text-muted-foreground">Selected revision</p>
+              <p className="text-sm text-muted-foreground">{T("components.InstructionHistory.selectedRevision")}</p>
               <pre className={cn("whitespace-pre-wrap break-words rounded-md border border-border p-3 font-mono text-sm", ANALYTICS_MASK_CLASS)}>
                 {diff.data.from.content}
               </pre>
               <p className="text-sm text-muted-foreground">
-                Changes from selected revision to current
+                {T("components.InstructionHistory.changesFromSelectedRevision")}
               </p>
               <pre className={cn("whitespace-pre-wrap break-words rounded-md border border-border p-3 font-mono text-sm", ANALYTICS_MASK_CLASS)}>
                 {diff.data.removed && `Removed:\n${diff.data.removed}\n`}
-                {diff.data.added && `Added:\n${diff.data.added}`}
+                {diff.data.added && T("components.InstructionHistory.addedAdded", { added: diff.data.added })}
                 {!diff.data.removed &&
                   !diff.data.added &&
-                  "No content changes."}
+                  T("components.InstructionHistory.noContentChanges")}
               </pre>
               <Button
                 type="button"
@@ -153,11 +154,11 @@ export function InstructionHistory({
                 }
                 onClick={() => restore.mutate()}
               >
-                Restore as new revision
+                {T("components.InstructionHistory.restoreAsNewRevision")}
               </Button>
               {disabled && (
                 <p className="text-sm text-muted-foreground">
-                  Save or cancel your edits before restoring.
+                  {T("components.InstructionHistory.saveOrCancelYour")}
                 </p>
               )}
             </>

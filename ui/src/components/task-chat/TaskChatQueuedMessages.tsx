@@ -44,6 +44,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { t as T } from "@/i18n";
 
 type QueueAction = "steer" | "interrupt" | "discard" | null;
 
@@ -69,7 +70,7 @@ export function reorderQueuedMessageEntries(
 export function queuedMessageLabel(entry: IssueQueuedCommentEntry): string {
   if (entry.source?.kind !== "interaction") return entry.comment.body;
   const summary = entry.source.summary?.trim();
-  return summary || entry.comment.body.split("\n")[0] || "Saved response";
+  return summary || entry.comment.body.split("\n")[0] || T("components.taskChat.TaskChatQueuedMessages.savedResponse");
 }
 
 function queueActionErrorCode(error: unknown): string | null {
@@ -140,10 +141,10 @@ function SortableQueuedMessage({
     queueMutationDisabled || queue.steeringDisposition !== "available";
   const steerTitle =
     queue.steeringDisposition === "unsupported"
-      ? "This runner does not support steering"
+      ? T("components.taskChat.TaskChatQueuedMessages.thisRunnerDoesNot")
       : queue.steeringDisposition === "temporarily_unavailable"
-        ? "Steering is temporarily unavailable"
-        : "Steer this message into the active turn";
+        ? T("components.taskChat.TaskChatQueuedMessages.steeringIsTemporarilyUnavailable")
+        : T("components.taskChat.TaskChatQueuedMessages.steerThisMessageInto");
 
   return (
     <div
@@ -162,7 +163,7 @@ function SortableQueuedMessage({
         {...sortable.attributes}
         {...sortable.listeners}
         disabled={queueMutationDisabled || immutableResponse}
-        aria-label={`Reorder queued message: ${label || "Images"}`}
+        aria-label={T("components.taskChat.TaskChatQueuedMessages.reorderQueuedMessageValue", { value: label || "Images" })}
         className="flex h-7 w-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-accent hover:text-foreground active:cursor-grabbing disabled:cursor-default disabled:opacity-40"
       >
         <GripVertical className="h-3.5 w-3.5" aria-hidden />
@@ -178,7 +179,7 @@ function SortableQueuedMessage({
           linkIssueReferences={false}
           mediaMode="omit"
         >{label}</MarkdownBody> : null}
-        {images.length ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1" role="group" aria-label="Queued images">
+        {images.length ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1" role="group" aria-label={T("components.taskChat.TaskChatQueuedMessages.queuedImages")}>
           {images.slice(0, 3).map(image => <img
             key={image.url} src={image.url} alt={image.name} loading="lazy"
             className="size-8 shrink-0 rounded-md border border-border object-cover"
@@ -190,26 +191,26 @@ function SortableQueuedMessage({
       {autoSteerSecondsLeft !== null ? (
         <span className="flex shrink-0 items-center gap-1" data-testid={`task-chat-queued-auto-steer-${entry.comment.id}`}>
           <span className="px-1 text-xs text-muted-foreground tabular-nums">
-            Sending in {autoSteerSecondsLeft}s
+            {T("components.taskChat.TaskChatQueuedMessages.sendingIn")} {autoSteerSecondsLeft}s
           </span>
           <button
             type="button"
             onClick={onEdit}
             disabled={!entry.canEdit}
-            title="Edit before it is sent"
+            title={T("components.taskChat.TaskChatQueuedMessages.editBeforeItIs")}
             className="flex h-7 shrink-0 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
             data-testid={`task-chat-queued-auto-steer-edit-${entry.comment.id}`}
           >
-            Edit
+            {T("components.taskChat.TaskChatQueuedMessages.edit")}
           </button>
           <button
             type="button"
             onClick={onCancelAutoSteer}
-            title="Keep this message in the queue"
+            title={T("components.taskChat.TaskChatQueuedMessages.keepThisMessageIn")}
             className="flex h-7 shrink-0 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             data-testid={`task-chat-queued-auto-steer-cancel-${entry.comment.id}`}
           >
-            Cancel
+            {T("components.taskChat.TaskChatQueuedMessages.cancel")}
           </button>
         </span>
       ) : (queue.targetRunId || queue.state === "deferred") && (!queue.targetRunId || queue.protocol === "legacy" || entry.source?.requiresFreshSession ||
@@ -217,9 +218,9 @@ function SortableQueuedMessage({
         <button
           type="button"
           onClick={onInterrupt}
-          aria-label={!queue.targetRunId ? "Send queued messages" : undefined}
+          aria-label={!queue.targetRunId ? T("components.taskChat.TaskChatQueuedMessages.sendQueuedMessages") : undefined}
           disabled={busy || !queue.queueId || !onInterrupt}
-          title={queue.targetRunId ? "Interrupt the active turn and send queued messages" : "Send queued messages now"}
+          title={queue.targetRunId ? T("components.taskChat.TaskChatQueuedMessages.interruptTheActiveTurn") : T("components.taskChat.TaskChatQueuedMessages.sendQueuedMessagesNow")}
           className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
           data-testid={`task-chat-queued-interrupt-${entry.comment.id}`}
         >
@@ -228,7 +229,7 @@ function SortableQueuedMessage({
           ) : (
             <CornerDownRight className="h-3.5 w-3.5" aria-hidden />
           )}
-          {queue.targetRunId ? "Interrupt" : "Send"}
+          {queue.targetRunId ? T("components.taskChat.TaskChatQueuedMessages.interrupt") : T("components.taskChat.TaskChatQueuedMessages.send")}
         </button>
       ) : (
         <button
@@ -244,7 +245,7 @@ function SortableQueuedMessage({
           ) : (
             <CornerDownRight className="h-3.5 w-3.5" aria-hidden />
           )}
-          Steer
+          {T("components.taskChat.TaskChatQueuedMessages.steer")}
         </button>
       ))}
 
@@ -252,8 +253,8 @@ function SortableQueuedMessage({
         type="button"
         onClick={onDiscard}
         disabled={busy || !entry.canDiscard}
-        title="Discard queued message"
-        aria-label={`Discard queued message: ${label}`}
+        title={T("components.taskChat.TaskChatQueuedMessages.discardQueuedMessage")}
+        aria-label={T("components.taskChat.TaskChatQueuedMessages.discardQueuedMessageLabel", { label })}
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
         data-testid={`task-chat-queued-discard-${entry.comment.id}`}
       >
@@ -269,8 +270,8 @@ function SortableQueuedMessage({
           <button
             type="button"
             disabled={queueMutationDisabled || immutableResponse}
-            title="Queued message actions"
-            aria-label={`Queued message actions: ${label}`}
+            title={T("components.taskChat.TaskChatQueuedMessages.queuedMessageActions")}
+            aria-label={T("components.taskChat.TaskChatQueuedMessages.queuedMessageActionsLabel", { label })}
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
           >
             <MoreHorizontal className="h-4 w-4" aria-hidden />
@@ -279,7 +280,7 @@ function SortableQueuedMessage({
         <DropdownMenuContent align="end" className="w-44">
           <DropdownMenuItem disabled={!entry.canEdit} onSelect={onEdit}>
             <Pencil className="h-4 w-4" aria-hidden />
-            Edit message
+            {T("components.taskChat.TaskChatQueuedMessages.editMessage")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu> : null}
@@ -338,7 +339,7 @@ export function TaskChatQueuedMessages({
     setDeferredStatus(current => {
       if (!current) return null;
       if (queue.state !== "deferred" || queue.queueId !== current.queueId || !queue.entries.length) return null;
-      const message = queue.executionWait?.message ?? "Messages are still queued. They will send when the task is ready.";
+      const message = queue.executionWait?.message ?? T("components.taskChat.TaskChatQueuedMessages.messagesAreStillQueued");
       return current.message === message ? current : { ...current, message };
     });
   }, [queue.state, queue.queueId, queue.entries.length, queue.executionWait?.message]);
@@ -374,7 +375,7 @@ export function TaskChatQueuedMessages({
   useEffect(() => {
     const fresh = [...autoSteerDeadlines.keys()].filter(id => !announcedCountdowns.current.has(id));
     for (const id of fresh) announcedCountdowns.current.add(id);
-    if (fresh.length) setAnnouncement("Queued message will be sent into the active turn in a few seconds. Edit or Cancel to keep it.");
+    if (fresh.length) setAnnouncement(T("components.taskChat.TaskChatQueuedMessages.queuedMessageWillBe"));
   }, [autoSteerDeadlines]);
 
   // Tick only while a countdown is visible.
@@ -425,7 +426,7 @@ export function TaskChatQueuedMessages({
     setReordering(true);
     setVisibleError(null);
     setAnnouncement(
-      `Moved queued message to position ${to + 1} of ${next.length}.`,
+      T("components.taskChat.TaskChatQueuedMessages.movedQueuedMessageTo", { value: to + 1, nextCount: next.length }),
     );
     try {
       await onReorder(orderedIds, queue.revision);
@@ -434,8 +435,8 @@ export function TaskChatQueuedMessages({
       setAnnouncement("");
       setVisibleError(
         queueActionErrorCode(error) === "queued_comment_revision_conflict"
-          ? "The queue changed in another session. Its latest order has been restored."
-          : "Couldn’t reorder. Previous order restored.",
+          ? T("components.taskChat.TaskChatQueuedMessages.theQueueChangedIn")
+          : T("components.taskChat.TaskChatQueuedMessages.couldnTReorderPrevious"),
       );
     } finally {
       setReordering(false);
@@ -466,10 +467,10 @@ export function TaskChatQueuedMessages({
     setVisibleError(null); setDeferredStatus(null);
     setAnnouncement(
       action === "steer"
-        ? "Steering queued message."
+        ? T("components.taskChat.TaskChatQueuedMessages.steeringQueuedMessage")
         : action === "interrupt"
-          ? "Sending queued messages."
-          : "Discarding queued message.",
+          ? T("components.taskChat.TaskChatQueuedMessages.sendingQueuedMessages")
+          : T("components.taskChat.TaskChatQueuedMessages.discardingQueuedMessage"),
     );
     try {
       if (action === "steer") await onSteer(commentId, queue.revision);
@@ -479,8 +480,8 @@ export function TaskChatQueuedMessages({
         if (updatedQueue?.state === "deferred" && !isQueuedInterruptHandoff(updatedQueue)) {
           for (const entry of updatedQueue.entries) optimisticDeliveryIds.current.delete(entry.comment.id);
           setEntries(updatedQueue.entries.filter(entry => !optimisticDeliveryIds.current.has(entry.comment.id)));
-          setDeferredStatus({ queueId: updatedQueue.queueId, message: updatedQueue.executionWait?.message ?? "Messages are still queued. They will send when the task is ready." });
-          setAnnouncement("Messages are still queued.");
+          setDeferredStatus({ queueId: updatedQueue.queueId, message: updatedQueue.executionWait?.message ?? T("components.taskChat.TaskChatQueuedMessages.messagesAreStillQueued") });
+          setAnnouncement(T("components.taskChat.TaskChatQueuedMessages.messagesAreStillQueued2"));
           return;
         }
       }
@@ -492,12 +493,12 @@ export function TaskChatQueuedMessages({
       }
       setAnnouncement(
         action === "steer"
-          ? "Message steered into the active turn."
+          ? T("components.taskChat.TaskChatQueuedMessages.messageSteeredIntoThe")
           : action === "interrupt"
             ? queue.targetRunId
-              ? "Queued messages will be sent when the previous run has stopped."
-              : "Queued messages submitted. Waiting for the agent."
-            : "Queued message discarded.",
+              ? T("components.taskChat.TaskChatQueuedMessages.queuedMessagesWillBe")
+              : T("components.taskChat.TaskChatQueuedMessages.queuedMessagesSubmittedWaiting")
+            : T("components.taskChat.TaskChatQueuedMessages.queuedMessageDiscarded"),
       );
     } catch (error) {
       for (const id of deliveredIds) optimisticDeliveryIds.current.delete(id);
@@ -510,14 +511,14 @@ export function TaskChatQueuedMessages({
       const code = queueActionErrorCode(error);
       setVisibleError(
         code === "queued_comment_already_dispatching"
-          ? "Too late to discard: this message is already being sent."
+          ? T("components.taskChat.TaskChatQueuedMessages.tooLateToDiscard")
           : action === "steer"
-            ? "Couldn’t steer. Message is still queued."
+            ? T("components.taskChat.TaskChatQueuedMessages.couldnTSteerMessage")
             : action === "interrupt"
-              ? queue.targetRunId ? "Couldn’t interrupt. Message is still queued." : "Couldn’t send. Message is still queued."
+              ? queue.targetRunId ? T("components.taskChat.TaskChatQueuedMessages.couldnTInterruptMessage") : T("components.taskChat.TaskChatQueuedMessages.couldnTSendMessage")
               : code === "queued_comment_revision_conflict"
-                ? "The queue changed in another session. Review it and try again."
-                : "Couldn’t discard. Message is still queued.",
+                ? T("components.taskChat.TaskChatQueuedMessages.theQueueChangedIn2")
+                : T("components.taskChat.TaskChatQueuedMessages.couldnTDiscardMessage"),
       );
     } finally {
       setPending(null);
@@ -536,7 +537,7 @@ export function TaskChatQueuedMessages({
   return (
     <TaskChatComposerBar
       data-testid="task-chat-queued-messages"
-      aria-label="Queued messages"
+      aria-label={T("components.taskChat.TaskChatQueuedMessages.queuedMessages")}
     >
       <DndContext
         sensors={sensors}

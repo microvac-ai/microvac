@@ -20,7 +20,7 @@ describe("Microvac UI version", () => {
   });
 
   it("is 1.2: tasks, block reasons, the assignee picker and icons were added, so 1.0 and 1.1 plugins still start", () => {
-    expect(MICROVAC_UI_VERSION).toBe("1.4.0");
+    expect(MICROVAC_UI_VERSION).toBe("1.5.0");
     expect(satisfies(MICROVAC_UI_VERSION, "^1.0.0")).toBe(true);
     expect(satisfies(MICROVAC_UI_VERSION, "^1.1.0")).toBe(true);
   });

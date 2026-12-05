@@ -29,6 +29,7 @@ import {
   type CardRendererProps,
 } from "@microvac/ui";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type FC } from "react";
+import { useT } from "./i18n.js";
 import { CARD_TYPE, PLUGIN_KEY, createCardLibrary } from "./library.js";
 import { BarChart, LineChart, type ChartProps } from "./charts.js";
 
@@ -180,15 +181,16 @@ function Options({ props, renderNode }: Props<{ options: unknown[] }>) {
 type OptionProps = { title: string; summary?: string | null; pros?: string[] | null; cons?: string[] | null; recommended?: boolean | null };
 
 function Option({ props }: Props<OptionProps>) {
+  const t = useT();
   return (
     <div className={cn("grid content-start gap-1.5 rounded-md border p-3", props.recommended && "border-primary bg-primary/5")}>
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm font-medium">{props.title}</p>
-        {props.recommended ? <Badge>Recommended</Badge> : null}
+        {props.recommended ? <Badge>{t("recommended")}</Badge> : null}
       </div>
       {props.summary ? <p className="text-sm text-muted-foreground">{props.summary}</p> : null}
       {props.pros?.length ? (
-        <ul className="grid gap-0.5 text-sm" aria-label="Pros">
+        <ul className="grid gap-0.5 text-sm" aria-label={t("pros")}>
           {props.pros.map((pro, index) => (
             <li key={index}>
               <span aria-hidden="true">+ </span>
@@ -198,7 +200,7 @@ function Option({ props }: Props<OptionProps>) {
         </ul>
       ) : null}
       {props.cons?.length ? (
-        <ul className="grid gap-0.5 text-sm text-muted-foreground" aria-label="Cons">
+        <ul className="grid gap-0.5 text-sm text-muted-foreground" aria-label={t("cons")}>
           {props.cons.map((con, index) => (
             <li key={index}>
               <span aria-hidden="true">− </span>
@@ -231,6 +233,7 @@ function LineChartNode({ props }: Props<ChartNodeProps>) {
 type ChoiceProps = { name: string; label: string; options: string[]; value?: string | null; required?: boolean | null };
 
 function Choice({ props }: Props<ChoiceProps>) {
+  const t = useT();
   const field = useField(props.name, props.value ?? undefined, props.required ?? undefined);
   const id = useId();
   return (
@@ -260,7 +263,7 @@ function Choice({ props }: Props<ChoiceProps>) {
           <span className="min-w-0 break-words">{option}</span>
         </label>
       ))}
-      {field.invalid ? <p className="text-xs text-destructive">Required</p> : null}
+      {field.invalid ? <p className="text-xs text-destructive">{t("required")}</p> : null}
     </fieldset>
   );
 }
@@ -268,6 +271,7 @@ function Choice({ props }: Props<ChoiceProps>) {
 type CheckboxesProps = { name: string; label: string; options: string[]; value?: string[] | null; required?: boolean | null };
 
 function Checkboxes({ props }: Props<CheckboxesProps>) {
+  const t = useT();
   const field = useField(props.name, props.value ?? undefined, props.required ?? undefined);
   const id = useId();
   const checked = Array.isArray(field.value) ? (field.value as string[]) : [];
@@ -291,7 +295,7 @@ function Checkboxes({ props }: Props<CheckboxesProps>) {
           </label>
         </div>
       ))}
-      {field.invalid ? <p className="text-xs text-destructive">Required</p> : null}
+      {field.invalid ? <p className="text-xs text-destructive">{t("required")}</p> : null}
     </fieldset>
   );
 }
@@ -438,6 +442,7 @@ export const library = createCardLibrary<FC<Props<any>>>({
 
 /** The body of an `openui-cards` card: the program, its local state and the answer. */
 export function OpenUICard({ card, answerable, answer }: CardRendererProps) {
+  const t = useT();
   const [values, setValues] = useState<Values>(() => ({ ...(card.result?.values ?? {}) }));
   const [missing, setMissing] = useState<string[]>([]);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -482,21 +487,21 @@ export function OpenUICard({ card, answerable, answer }: CardRendererProps) {
         <Renderer response={card.body} library={library} />
         {missing.length > 0 ? (
           <p role="alert" className="text-sm text-destructive">
-            Fill in the required fields first.
+            {t("missing")}
           </p>
         ) : null}
         {decision && answerable ? (
           noteOpen ? (
             <div className="grid gap-1.5">
               <Label htmlFor={noteId} className="text-sm font-medium">
-                Note (optional)
+                {t("note")}
               </Label>
               <Textarea id={noteId} value={note} onChange={(event: { target: { value: string } }) => setNote(event.target.value)} />
             </div>
           ) : (
             <div>
               <Button type="button" size="sm" variant="ghost" onClick={() => setNoteOpen(true)}>
-                Add a note
+                {t("addNote")}
               </Button>
             </div>
           )

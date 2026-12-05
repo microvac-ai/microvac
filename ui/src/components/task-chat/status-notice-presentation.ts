@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { AlertCircle, AlertTriangle, ArrowRightLeft, Check, Info, Layers, Loader2, RotateCw, TerminalSquare } from "lucide-react";
 import type { TaskChatProviderActivityItem } from "./task-chat-model";
 import type { ToolIcon } from "./tool-taxonomy";
@@ -74,19 +75,19 @@ function summary(item: TaskChatProviderActivityItem): string | undefined {
 
 function retryLabel(item: TaskChatProviderActivityItem): string {
   switch (detail(item, "Reason")) {
-    case "serverOverloaded": return "Retrying after overload";
+    case "serverOverloaded": return T("components.taskChat.statusNoticePresentation.retryingAfterOverload");
     case "responseStreamDisconnected":
     case "responseStreamConnectionFailed":
     case "transport_lost": return "Reconnecting";
-    case "httpConnectionFailed": return "Retrying connection";
-    case "rate_limit": return "Retrying after rate limit";
+    case "httpConnectionFailed": return T("components.taskChat.statusNoticePresentation.retryingConnection");
+    case "rate_limit": return T("components.taskChat.statusNoticePresentation.retryingAfterRateLimit");
     default: return "Retrying";
   }
 }
 
 function attemptSuffix(item: TaskChatProviderActivityItem): string {
   const attempt = detail(item, "Attempt");
-  const max = detail(item, "Max attempts");
+  const max = detail(item, T("components.taskChat.statusNoticePresentation.maxAttempts"));
   if (!attempt) return "";
   return max ? ` (attempt ${attempt} of ${max})` : ` (attempt ${attempt})`;
 }
@@ -100,8 +101,8 @@ export function statusNoticePresentation(
       category: "provider_error",
       icon: AlertCircle,
       tone: "danger",
-      label: "Provider error",
-      detail: summary(item) ?? "The provider reported an error without a message.",
+      label: T("components.taskChat.statusNoticePresentation.providerError"),
+      detail: summary(item) ?? T("components.taskChat.statusNoticePresentation.theProviderReportedAn"),
       active: false,
       fatal: true,
     };
@@ -112,29 +113,29 @@ export function statusNoticePresentation(
   switch (category) {
     case "context_compaction":
       if (phase === "failed") {
-        return { category, icon: AlertTriangle, tone: "warning", label: "Context compaction failed", detail: summary(item), active: false, fatal: false };
+        return { category, icon: AlertTriangle, tone: "warning", label: T("components.taskChat.statusNoticePresentation.contextCompactionFailed"), detail: summary(item), active: false, fatal: false };
       }
       if (phase === "running" && item.status === "interrupted") {
-        return { category, icon: Layers, tone: "neutral", label: "Compaction stopped", active: false, fatal: false };
+        return { category, icon: Layers, tone: "neutral", label: T("components.taskChat.statusNoticePresentation.compactionStopped"), active: false, fatal: false };
       }
       return phase === "running"
-        ? { category, icon: Loader2, tone: "progress", label: "Compacting context", active: true, fatal: false }
-        : { category, icon: Layers, tone: "neutral", label: "Context compacted", active: false, fatal: false };
+        ? { category, icon: Loader2, tone: "progress", label: T("components.taskChat.statusNoticePresentation.compactingContext"), active: true, fatal: false }
+        : { category, icon: Layers, tone: "neutral", label: T("components.taskChat.statusNoticePresentation.contextCompacted"), active: false, fatal: false };
     case "provider_retry":
       if (!options.resolved && item.status === "interrupted") {
-        return { category, icon: AlertTriangle, tone: "neutral", label: "Retry stopped", detail: summary(item), active: false, fatal: false };
+        return { category, icon: AlertTriangle, tone: "neutral", label: T("components.taskChat.statusNoticePresentation.retryStopped"), detail: summary(item), active: false, fatal: false };
       }
       return options.resolved
-        ? { category, icon: Check, tone: "neutral", label: "Recovered after retry", detail: summary(item), active: false, fatal: false }
+        ? { category, icon: Check, tone: "neutral", label: T("components.taskChat.statusNoticePresentation.recoveredAfterRetry"), detail: summary(item), active: false, fatal: false }
         : { category, icon: RotateCw, tone: "warning", label: `${retryLabel(item)}${attemptSuffix(item)}`, detail: summary(item), active: true, fatal: false };
     case "model_fallback": {
-      const model = detail(item, "Fallback model");
+      const model = detail(item, T("components.taskChat.statusNoticePresentation.fallbackModel"));
       const reason = detail(item, "Reason");
       return {
         category,
         icon: ArrowRightLeft,
         tone: "warning",
-        label: model ? `Fell back to ${model}` : "Fell back to another model",
+        label: model ? T("components.taskChat.statusNoticePresentation.fellBackToModel", { model }) : T("components.taskChat.statusNoticePresentation.fellBackToAnother"),
         detail: reason ?? summary(item),
         active: false,
         fatal: false,
@@ -146,13 +147,13 @@ export function statusNoticePresentation(
         category,
         icon: severity === "info" ? Info : AlertTriangle,
         tone: severity === "error" ? "danger" : severity === "warning" ? "warning" : "neutral",
-        label: severity === "error" ? "Provider error" : severity === "warning" ? "Provider warning" : "Provider update",
+        label: severity === "error" ? T("components.taskChat.statusNoticePresentation.providerError") : severity === "warning" ? T("components.taskChat.statusNoticePresentation.providerWarning") : T("components.taskChat.statusNoticePresentation.providerUpdate"),
         detail: summary(item),
         active: false,
         fatal: false,
       };
     }
     case "local_command_output":
-      return { category, icon: TerminalSquare, tone: "neutral", label: "Command output", detail: summary(item), active: false, fatal: false };
+      return { category, icon: TerminalSquare, tone: "neutral", label: T("components.taskChat.statusNoticePresentation.commandOutput"), detail: summary(item), active: false, fatal: false };
   }
 }

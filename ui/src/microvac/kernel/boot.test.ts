@@ -97,11 +97,11 @@ describe("bootBrowserKernel", () => {
     expect(applyHook("issue/default-assignee", "agent:a", { recent: "agent:a", primary: "" })).toBe("agent:a");
   });
 
-  it("rejects with the names of the client plugins that did not activate", async () => {
+  it("rejects with the names of the client plugins that did not activate, and why", async () => {
     const failing = { apply: () => { throw new Error("boom"); } };
     const { win } = fakeWindow(["broken"], { broken: failing });
-    await expect(bootBrowserKernel({ win, container: {} as HTMLElement })).rejects.toThrow(/broken/);
-    expect(clientPluginFailure("broken")).toBe("not active");
+    await expect(bootBrowserKernel({ win, container: {} as HTMLElement })).rejects.toThrow(/broken: apply failed: boom/);
+    expect(clientPluginFailure("broken")).toBe("apply failed: boom");
   });
 
   it("gives client plugins the page slots, and empties a slot when its plugin leaves", async () => {

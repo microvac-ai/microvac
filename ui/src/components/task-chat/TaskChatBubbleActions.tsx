@@ -6,6 +6,7 @@ import { useCopyAction } from "@/lib/use-copy-action";
 import { IssueChatFeedbackButtons } from "@/components/AgentBubbleActionRow";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Check, Copy, X, Info } from "lucide-react";
+import { t as T } from "@/i18n";
 
 /** Feedback-vote wiring for an agent bubble, resolved per comment by the host. */
 export interface TaskChatBubbleFeedback {
@@ -36,7 +37,7 @@ export function TaskChatBubbleActions({
   feedback?: TaskChatBubbleFeedback | null;
 }) {
   const { copied, failed, copy } = useCopyAction(2000);
-  const label = failed ? "Couldn’t copy message" : "Copy message";
+  const label = failed ? T("components.taskChat.TaskChatBubbleActions.couldnTCopyMessage") : T("components.taskChat.TaskChatBubbleActions.copyMessage");
 
   return (
     <div className="flex items-center gap-0.5" data-testid="task-chat-bubble-actions">
@@ -57,7 +58,7 @@ export function TaskChatBubbleActions({
           <Copy className="h-3.5 w-3.5" />
         )}
       </button>
-      {fastResponse && <Popover><PopoverTrigger asChild><button type="button" aria-label="Message details" title="Message details" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><Info className="h-3.5 w-3.5" /></button></PopoverTrigger><PopoverContent className="text-xs">Platform-generated acknowledgement. The agent’s substantive response follows separately.</PopoverContent></Popover>}
+      {fastResponse && <Popover><PopoverTrigger asChild><button type="button" aria-label={T("components.taskChat.TaskChatBubbleActions.messageDetails")} title={T("components.taskChat.TaskChatBubbleActions.messageDetails")} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><Info className="h-3.5 w-3.5" /></button></PopoverTrigger><PopoverContent className="text-xs">{T("components.taskChat.TaskChatBubbleActions.platformGeneratedAcknowledgementThe")}</PopoverContent></Popover>}
       {feedback ? (
         <IssueChatFeedbackButtons
           activeVote={feedback.activeVote}

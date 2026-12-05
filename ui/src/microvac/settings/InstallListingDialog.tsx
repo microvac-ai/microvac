@@ -8,6 +8,7 @@ import { pluginsApi } from "@/api/plugins";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { queryKeys } from "@/lib/queryKeys";
+import { t, useTranslation } from "@/i18n";
 import { consentGiven, TrustConsent } from "./TrustConsent";
 
 /**
@@ -32,6 +33,7 @@ export function InstallListingDialog({
 }
 
 function InstallListingContent({ listing, onClose }: { listing: MicrovacMarketplaceListing; onClose: () => void }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [consent, setConsent] = useState(false);
   const microvac = listing.packageKind === "microvac";
@@ -47,7 +49,7 @@ function InstallListingContent({ listing, onClose }: { listing: MicrovacMarketpl
   const install = useMutation({
     mutationFn: async (reviewed: MicrovacPluginInstallPreview | undefined) => {
       if (listing.packageKind === "microvac") {
-        if (!reviewed) throw new Error("The package was not reviewed");
+        if (!reviewed) throw new Error(t("microvac.install.notReviewed"));
         await microvacPluginsApi.install({ name: reviewed.name, version: reviewed.version, integrity: reviewed.integrity });
       } else if (listing.packageKind === "isolated") {
         await pluginsApi.install(
@@ -72,35 +74,35 @@ function InstallListingContent({ listing, onClose }: { listing: MicrovacMarketpl
   const reviewed = preview.data;
   const blocked = microvac && (!reviewed || reviewed.alreadyListed);
   const error = preview.error
-    ? describeError(preview.error, { action: "read the package" }).body
+    ? describeError(preview.error, { action: t("microvac.install.readAction") }).body
     : install.error
-      ? describeError(install.error, { action: "install the plugin" }).body
+      ? describeError(install.error, { action: t("microvac.install.installAction") }).body
       : null;
 
   return (
     <DialogContent>
       <DialogHeader>
-        <DialogTitle>Install {listing.displayName}?</DialogTitle>
+        <DialogTitle>{t("microvac.install.title", { name: listing.displayName })}</DialogTitle>
         <DialogDescription className="font-mono">
           {listing.localPath ? listing.name : `${listing.name}@${listing.version}`}
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-4">
         {listing.description ? <p className="text-sm">{listing.description}</p> : null}
-        {microvac && preview.isPending ? <p className="text-sm text-muted-foreground">Reading the package…</p> : null}
+        {microvac && preview.isPending ? <p className="text-sm text-muted-foreground">{t("microvac.install.reading")}</p> : null}
         {reviewed ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm" data-testid="listing-preview">
-            <dt className="text-muted-foreground">Integrity</dt>
+            <dt className="text-muted-foreground">{t("microvac.install.integrity")}</dt>
             <dd className="break-all font-mono text-xs">{reviewed.integrity}</dd>
-            <dt className="text-muted-foreground">Install scripts</dt>
+            <dt className="text-muted-foreground">{t("microvac.install.scripts")}</dt>
             <dd className="font-mono">
-              {reviewed.installScripts.length === 0 ? "None" : reviewed.installScripts.join(", ")}
-              {reviewed.installScriptsBlocked ? <span className="font-sans text-muted-foreground"> (skipped)</span> : null}
+              {reviewed.installScripts.length === 0 ? t("microvac.install.noScripts") : reviewed.installScripts.join(", ")}
+              {reviewed.installScriptsBlocked ? <span className="font-sans text-muted-foreground"> {t("microvac.install.skipped")}</span> : null}
             </dd>
           </dl>
         ) : null}
         {reviewed?.alreadyListed ? (
-          <p className="text-sm text-muted-foreground">Already installed. Change its version from its page.</p>
+          <p className="text-sm text-muted-foreground">{t("microvac.install.alreadyInstalled")}</p>
         ) : null}
         {!microvac || reviewed ? (
           <TrustConsent level={level} kind={listing.packageKind} consent={consent} onConsentChange={setConsent} />
@@ -109,14 +111,14 @@ function InstallListingContent({ listing, onClose }: { listing: MicrovacMarketpl
       </div>
       <DialogFooter>
         <Button type="button" variant="ghost" disabled={install.isPending} onClick={onClose}>
-          Cancel
+          {t("microvac.common.cancel")}
         </Button>
         <Button
           type="button"
           disabled={install.isPending || blocked || !consentGiven(level, consent)}
           onClick={() => install.mutate(reviewed)}
         >
-          {install.isPending ? "Installing…" : "Install"}
+          {install.isPending ? t("microvac.install.installing") : t("microvac.install.install")}
         </Button>
       </DialogFooter>
     </DialogContent>

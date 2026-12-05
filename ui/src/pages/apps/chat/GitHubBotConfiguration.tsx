@@ -53,16 +53,17 @@ import {
 import { describeError } from "@/api/errors";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
 import { cn } from "@/lib/utils";
+import { t as T } from "@/i18n";
 
 export const githubSelectClass =
   "w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
 const eventLabels = {
-  opened: "New pull request",
-  synchronize: "Updated commits",
+  get opened() { return T("pages.apps.chat.GitHubBotConfiguration.newPullRequest"); },
+  get synchronize() { return T("pages.apps.chat.GitHubBotConfiguration.updatedCommits"); },
   reopened: "Reopened",
-  ready_for_review: "Ready for review",
+  get ready_for_review() { return T("pages.apps.chat.GitHubBotConfiguration.readyForReview"); },
   mention: "Mention",
-  comment: "Follow-up comment",
+  get comment() { return T("pages.apps.chat.GitHubBotConfiguration.followUpComment"); },
 };
 function GitHubHelp({
   label,
@@ -77,7 +78,7 @@ function GitHubHelp({
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label={`About ${label}`}
+          aria-label={T("pages.apps.chat.GitHubBotConfiguration.aboutLabel", { label })}
           className="inline-flex shrink-0 items-center text-muted-foreground hover:text-foreground"
           onClick={() => setOpen(true)}
         >
@@ -188,7 +189,7 @@ function GitHubPassingScore({
   useEffect(() => { onValidityChange?.(valid); }, [valid, onValidityChange]);
   return (
     <div className="space-y-3 py-3">
-      <Label htmlFor={id}>Passing score</Label>
+      <Label htmlFor={id}>{T("pages.apps.chat.GitHubBotConfiguration.passingScore")}</Label>
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2">
           <Input id={id} type="number" min={1} max={5} step={1} required
@@ -201,25 +202,25 @@ function GitHubPassingScore({
               if (next.trim() && Number.isInteger(score) && score >= 1 && score <= 5)
                 onChange(score as 1 | 2 | 3 | 4 | 5);
             }} />
-          <span className="text-sm text-muted-foreground">out of 5</span>
+          <span className="text-sm text-muted-foreground">{T("pages.apps.chat.GitHubBotConfiguration.outOf5")}</span>
         </div>
         <Label className="flex items-center gap-2 text-sm font-normal">
-          <Checkbox aria-label="Report only" checked={value === null}
+          <Checkbox aria-label={T("pages.apps.chat.GitHubBotConfiguration.reportOnly")} checked={value === null}
             onCheckedChange={(checked) => { setText("5"); onChange(checked === true ? null : 5); }} />
-          Report only
+          {T("pages.apps.chat.GitHubBotConfiguration.reportOnly")}
         </Label>
       </div>
-      {!valid && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">Enter a whole number from 1 to 5.</p>}
+      {!valid && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{T("pages.apps.chat.GitHubBotConfiguration.enterAWholeNumber")}</p>}
       <p id={`${id}-help`} className="text-xs text-muted-foreground">
         {value === null
-          ? "Publishes a neutral check without a score requirement. GitHub can accept neutral checks for merging."
-          : "Paperclip passes the check when a complete review of the latest commit meets this score. Lower scores fail. This does not approve the PR."}
+          ? T("pages.apps.chat.GitHubBotConfiguration.publishesANeutralCheck")
+          : T("pages.apps.chat.GitHubBotConfiguration.productPassesTheCheck", { product: "Paperclip" })}
       </p>
       <p className="text-xs text-muted-foreground">
-        To block merging, require the <strong>Paperclip Review</strong> check from this App in your GitHub branch rules.{" "}
+        {T("pages.apps.chat.GitHubBotConfiguration.toBlockMergingRequire")} <strong>{T("pages.apps.chat.GitHubBotConfiguration.productReview", { product: "Paperclip" })}</strong> {T("pages.apps.chat.GitHubBotConfiguration.checkFromThisApp")}{" "}
         <a className="underline hover:text-foreground"
           href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository"
-          target="_blank" rel="noreferrer">Configure on GitHub</a>
+          target="_blank" rel="noreferrer">{T("pages.apps.chat.GitHubBotConfiguration.configureOnGithub")}</a>
       </p>
     </div>
   );
@@ -289,24 +290,23 @@ export function GitHubPolicyEditor({
           id={`${id}-github-instructions-heading`}
           className="text-base font-semibold"
         >
-          Instructions
+          {T("pages.apps.chat.GitHubBotConfiguration.instructions")}
         </h2>
         <MarkdownEditor
           readOnly={readOnly}
-          ariaLabel="Agent instructions"
+          ariaLabel={T("pages.apps.chat.GitHubBotConfiguration.agentInstructions")}
           contentClassName="min-h-32"
           value={policy.instructions}
-          placeholder="What should this agent do on GitHub?"
+          placeholder={T("pages.apps.chat.GitHubBotConfiguration.whatShouldThisAgent")}
           onChange={(value) => set("instructions", value)}
         />
         <p className="text-xs text-muted-foreground">
-          Included in every GitHub task. Type / to select a skill for the agent
-          to use.
+          {T("pages.apps.chat.GitHubBotConfiguration.includedInEveryGithub")}
         </p>
-        <GitHubSettingsDisclosure title="Event-specific instructions">
+        <GitHubSettingsDisclosure title={T("pages.apps.chat.GitHubBotConfiguration.eventSpecificInstructions")}>
           <div className="grid gap-3 pt-3">
             <Label htmlFor={`${id}-github-prompt-event`} className="sr-only">
-              Event
+              {T("pages.apps.chat.GitHubBotConfiguration.event")}
             </Label>
             <select
               id={`${id}-github-prompt-event`}
@@ -319,12 +319,12 @@ export function GitHubPolicyEditor({
                   {eventLabels[event]}
                 </option>
               ))}
-              <option value="issue_opened">New issue</option>
+              <option value="issue_opened">{T("pages.apps.chat.GitHubBotConfiguration.newIssue")}</option>
             </select>
             <MarkdownEditor
               key={prompt}
               readOnly={readOnly}
-              ariaLabel={`${prompt === "issue_opened" ? "New issue" : eventLabels[prompt]} instructions`}
+              ariaLabel={`${prompt === "issue_opened" ? T("pages.apps.chat.GitHubBotConfiguration.newIssue") : eventLabels[prompt]} instructions`}
               contentClassName="min-h-32"
               value={
                 prompt === "issue_opened"
@@ -341,7 +341,7 @@ export function GitHubPolicyEditor({
               }
             />
             <p className="text-xs text-muted-foreground">
-              Added to the main instructions for this event. Type / to select a skill for the agent to use.
+              {T("pages.apps.chat.GitHubBotConfiguration.addedToTheMain")}
             </p>
           </div>
         </GitHubSettingsDisclosure>
@@ -354,25 +354,25 @@ export function GitHubPolicyEditor({
           id={`${id}-github-triggers-heading`}
           className="text-base font-semibold"
         >
-          When to run
+          {T("pages.apps.chat.GitHubBotConfiguration.whenToRun")}
         </h2>
         <div className="flex items-start gap-3 py-2">
           <AtSign className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <div className="space-y-1">
-            <p className="text-sm font-medium">When mentioned</p>
+            <p className="text-sm font-medium">{T("pages.apps.chat.GitHubBotConfiguration.whenMentioned")}</p>
             <p className="text-xs text-muted-foreground">
-              Authorized people can always @mention this bot.{" "}
+              {T("pages.apps.chat.GitHubBotConfiguration.authorizedPeopleCanAlways")}{" "}
               {accessHref && (
                 <Link className="underline underline-offset-4" to={accessHref}>
-                  Manage people in Access
+                  {T("pages.apps.chat.GitHubBotConfiguration.managePeopleInAccess")}
                 </Link>
               )}
             </p>
           </div>
         </div>
         <GitHubToggle
-          label="Run automatically"
-          description="Start work without a mention when an allowed person creates an issue or updates a pull request."
+          label={T("pages.apps.chat.GitHubBotConfiguration.runAutomatically")}
+          description={T("pages.apps.chat.GitHubBotConfiguration.startWorkWithoutA")}
           checked={policy.invocation !== "mentions_only"}
           onChange={(enabled) =>
             set("invocation", enabled ? (rememberedAutomaticMode ?? automaticMode.current) : "mentions_only")
@@ -382,7 +382,7 @@ export function GitHubPolicyEditor({
           <div className="space-y-4">
             <div
               className="grid gap-x-6 gap-y-3 sm:grid-cols-2"
-              aria-label="Automatic events"
+              aria-label={T("pages.apps.chat.GitHubBotConfiguration.automaticEvents")}
             >
               {GITHUB_REVIEW_EVENTS.slice(0, 4).map((event) => (
                 <Label
@@ -410,71 +410,70 @@ export function GitHubPolicyEditor({
                     set("issueOpened", enabled === true)
                   }
                 />
-                New issues
+                {T("pages.apps.chat.GitHubBotConfiguration.newIssues")}
               </Label>
             </div>
             <p className="text-xs text-muted-foreground">
-              Runs for authorized authors in Access. Use the author filters below to limit whose issues and PRs start work.
+              {T("pages.apps.chat.GitHubBotConfiguration.runsForAuthorizedAuthors")}
             </p>
-            <GitHubSettingsDisclosure title="Automatic review filters">
+            <GitHubSettingsDisclosure title={T("pages.apps.chat.GitHubBotConfiguration.automaticReviewFilters")}>
               <div>
                 <GitHubToggle
-                  label="Include draft PRs"
+                  label={T("pages.apps.chat.GitHubBotConfiguration.includeDraftPrs")}
                   checked={policy.reviewDrafts}
                   onChange={(value) => set("reviewDrafts", value)}
                 />
                 <GitHubToggle
-                  label="Include bot authors"
-                  description="The account also needs a sponsor and external-contributor automatic runs enabled in Access."
+                  label={T("pages.apps.chat.GitHubBotConfiguration.includeBotAuthors")}
+                  description={T("pages.apps.chat.GitHubBotConfiguration.theAccountAlsoNeeds")}
                   checked={policy.reviewBotAuthors}
                   onChange={(value) => set("reviewBotAuthors", value)}
                 />
               </div>
-              <GitHubSettingsDisclosure title="Authors">
+              <GitHubSettingsDisclosure title={T("pages.apps.chat.GitHubBotConfiguration.authors")}>
                 <div className="grid gap-4 sm:grid-cols-2">
                   {filterField(
                     "includeAuthors",
-                    "Included authors",
-                    "Leave empty for all authorized authors. One username or glob per line.",
+                    T("pages.apps.chat.GitHubBotConfiguration.includedAuthors"),
+                    T("pages.apps.chat.GitHubBotConfiguration.leaveEmptyForAll"),
                   )}
                   {filterField(
                     "excludeAuthors",
-                    "Excluded authors",
-                    "One username or glob per line.",
+                    T("pages.apps.chat.GitHubBotConfiguration.excludedAuthors"),
+                    T("pages.apps.chat.GitHubBotConfiguration.oneUsernameOrGlob"),
                   )}
                 </div>
               </GitHubSettingsDisclosure>
-              <GitHubSettingsDisclosure title="Branches">
+              <GitHubSettingsDisclosure title={T("pages.apps.chat.GitHubBotConfiguration.branches")}>
                 <div className="grid gap-4 sm:grid-cols-2">
                   {filterField(
                     "targetBranches",
-                    "Target branches",
-                    "Leave empty for all branches. Supports * and **.",
+                    T("pages.apps.chat.GitHubBotConfiguration.targetBranches"),
+                    T("pages.apps.chat.GitHubBotConfiguration.leaveEmptyForAll2"),
                   )}
                   {filterField(
                     "excludedBranches",
-                    "Excluded branches",
-                    "Supports * and **.",
+                    T("pages.apps.chat.GitHubBotConfiguration.excludedBranches"),
+                    T("pages.apps.chat.GitHubBotConfiguration.supportsAnd"),
                   )}
                 </div>
               </GitHubSettingsDisclosure>
-              <GitHubSettingsDisclosure title="Labels">
+              <GitHubSettingsDisclosure title={T("pages.apps.chat.GitHubBotConfiguration.labels")}>
                 <div className="grid gap-4 sm:grid-cols-2">
                   {filterField(
                     "requiredLabels",
-                    "Required labels",
-                    "All listed labels must be present.",
+                    T("pages.apps.chat.GitHubBotConfiguration.requiredLabels"),
+                    T("pages.apps.chat.GitHubBotConfiguration.allListedLabelsMust"),
                   )}
                   {filterField(
                     "excludedLabels",
-                    "Excluded labels",
-                    "Any listed label prevents automatic review.",
+                    T("pages.apps.chat.GitHubBotConfiguration.excludedLabels"),
+                    T("pages.apps.chat.GitHubBotConfiguration.anyListedLabelPrevents"),
                   )}
                 </div>
               </GitHubSettingsDisclosure>
               <p className="text-xs text-muted-foreground">
-                Reviews requested by @mention bypass these scheduling filters.
-                Repository access and ignored files still apply.
+                {T("pages.apps.chat.GitHubBotConfiguration.reviewsRequestedByMention")}
               </p>
             </GitHubSettingsDisclosure>
           </div>
@@ -488,16 +487,16 @@ export function GitHubPolicyEditor({
           id={`${id}-github-results-heading`}
           className="text-base font-semibold"
         >
-          Review results
+          {T("pages.apps.chat.GitHubBotConfiguration.reviewResults")}
         </h2>
         <div className="grid gap-x-8 sm:grid-cols-2">
           <GitHubToggle
-            label="Post a review summary"
+            label={T("pages.apps.chat.GitHubBotConfiguration.postAReviewSummary")}
             checked={policy.publishSummary}
             onChange={(value) => set("publishSummary", value)}
           />
           <GitHubToggle
-            label="Post inline findings"
+            label={T("pages.apps.chat.GitHubBotConfiguration.postInlineFindings")}
             checked={policy.publishInline}
             onChange={(value) => set("publishInline", value)}
           />
@@ -506,18 +505,18 @@ export function GitHubPolicyEditor({
           onChange={(value) => set("ratingThreshold", value)} onValidityChange={onValidityChange} />
       </section>
       <div className="divide-y divide-border">
-        <GitHubSettingsDisclosure title="Ignored files">
+        <GitHubSettingsDisclosure title={T("pages.apps.chat.GitHubBotConfiguration.ignoredFiles")}>
           {filterField(
             "ignoredPaths",
-            "File patterns",
-            "Excluded from all reviews, including @mentions. One pattern per line; supports * and **.",
+            T("pages.apps.chat.GitHubBotConfiguration.filePatterns"),
+            T("pages.apps.chat.GitHubBotConfiguration.excludedFromAllReviews"),
           )}
         </GitHubSettingsDisclosure>
-        <GitHubSettingsDisclosure title="Inline comment options">
+        <GitHubSettingsDisclosure title={T("pages.apps.chat.GitHubBotConfiguration.inlineCommentOptions")}>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor={`${id}-github-categories`}>
-                Finding categories
+                {T("pages.apps.chat.GitHubBotConfiguration.findingCategories")}
               </Label>
               <GitHubListInput
                 id={`${id}-github-categories`}
@@ -528,7 +527,7 @@ export function GitHubPolicyEditor({
             </div>
             <div className="space-y-2">
               <Label htmlFor={`${id}-github-severity`}>
-                Minimum inline severity
+                {T("pages.apps.chat.GitHubBotConfiguration.minimumInlineSeverity")}
               </Label>
               <select
                 id={`${id}-github-severity`}
@@ -542,31 +541,30 @@ export function GitHubPolicyEditor({
                   )
                 }
               >
-                <option value="info">Info</option>
-                <option value="warning">Warning</option>
-                <option value="error">Error</option>
+                <option value="info">{T("pages.apps.chat.GitHubBotConfiguration.info")}</option>
+                <option value="warning">{T("pages.apps.chat.GitHubBotConfiguration.warning")}</option>
+                <option value="error">{T("pages.apps.chat.GitHubBotConfiguration.error")}</option>
               </select>
               <p className="text-xs text-muted-foreground">
-                Hidden findings still count in the assessment.
+                {T("pages.apps.chat.GitHubBotConfiguration.hiddenFindingsStillCount")}
               </p>
             </div>
           </div>
         </GitHubSettingsDisclosure>
-        <GitHubSettingsDisclosure title="Approvals and change requests">
+        <GitHubSettingsDisclosure title={T("pages.apps.chat.GitHubBotConfiguration.approvalsAndChangeRequests")}>
           <p className="text-xs text-muted-foreground">
-            Optional formal decisions on GitHub. Scores, comments, and checks
-            still work when these are off.
+            {T("pages.apps.chat.GitHubBotConfiguration.optionalFormalDecisionsOn")}
           </p>
           <div>
             <GitHubToggle
-              label="Allow approvals"
-              help="Lets the agent submit an Approve review on GitHub after a complete assessment. The agent must explicitly choose it; a 5/5 score or passing check does not approve the PR. Off still allows scores, comments, and checks."
+              label={T("pages.apps.chat.GitHubBotConfiguration.allowApprovals")}
+              help={T("pages.apps.chat.GitHubBotConfiguration.letsTheAgentSubmit")}
               checked={policy.allowApprove}
               onChange={(value) => set("allowApprove", value)}
             />
             <GitHubToggle
-              label="Allow request changes"
-              help="Lets the agent submit a Request changes review on GitHub after a complete assessment. This is a formal review decision and may prevent merging under your repository rules. Off still allows findings, comments, and a failing check."
+              label={T("pages.apps.chat.GitHubBotConfiguration.allowRequestChanges")}
+              help={T("pages.apps.chat.GitHubBotConfiguration.letsTheAgentSubmit2")}
               checked={policy.allowRequestChanges}
               onChange={(value) => set("allowRequestChanges", value)}
             />
@@ -712,32 +710,32 @@ export function GitHubAccessEditor({
               <p className={cn("break-words text-sm font-medium", ANALYTICS_MASK_CLASS)}>@{person.login}</p>
               <p className="text-xs text-muted-foreground">
                 {person.kind === "guest"
-                  ? `Sponsored by ${memberName(person.sponsorUserId)}`
-                  : (identity?.paperclipUserLabel ?? "Company member")}
+                  ? T("pages.apps.chat.GitHubBotConfiguration.sponsoredByValue", { value: memberName(person.sponsorUserId) })
+                  : (identity?.paperclipUserLabel ?? T("pages.apps.chat.GitHubBotConfiguration.companyMember"))}
               </p>
               {!linked && (
                 <p className="mt-1 text-xs text-destructive">
-                  GitHub account needs linking.
+                  {T("pages.apps.chat.GitHubBotConfiguration.githubAccountNeedsLinking")}
                 </p>
               )}
             </div>
             <div className="flex items-center gap-5">
               <div className="flex flex-col items-center gap-2">
-                <span className="text-xs text-muted-foreground">Mentions</span>
+                <span className="text-xs text-muted-foreground">{T("pages.apps.chat.GitHubBotConfiguration.mentions")}</span>
                 {person.kind === "guest" ||
                 configuration.memberAccess === "all_linked" ? (
                   <span
                     className="flex h-5 items-center gap-1 text-xs"
-                    aria-label={`Mentions ${linked ? "allowed" : "unavailable"} for @${person.login}`}
+                    aria-label={T("pages.apps.chat.GitHubBotConfiguration.mentionsValueForLogin", { value: linked ? "allowed" : "unavailable", login: person.login })}
                   >
                     {linked && (
                       <Check className="size-3.5 text-muted-foreground" />
                     )}
-                    {linked ? "Allowed" : "Unlinked"}
+                    {linked ? T("pages.apps.chat.GitHubBotConfiguration.allowed") : T("pages.apps.chat.GitHubBotConfiguration.unlinked")}
                   </span>
                 ) : (
                   <ToggleSwitch
-                    aria-label={`Allow mentions from @${person.login}`}
+                    aria-label={T("pages.apps.chat.GitHubBotConfiguration.allowMentionsFromLogin", { login: person.login })}
                     checked={mentions}
                     disabled={!linked}
                     onCheckedChange={(enabled) =>
@@ -751,7 +749,7 @@ export function GitHubAccessEditor({
                   <Button
                     size="icon"
                     variant="ghost"
-                    aria-label={`Manage @${person.login}`}
+                    aria-label={T("pages.apps.chat.GitHubBotConfiguration.manageLogin", { login: person.login })}
                   >
                     <MoreHorizontal className="size-4" />
                   </Button>
@@ -759,7 +757,7 @@ export function GitHubAccessEditor({
                 <DropdownMenuContent className={ANALYTICS_MASK_CLASS} align="end">
                   {removable && (
                     <DropdownMenuItem onClick={() => removePerson(person)}>
-                      Remove access
+                      {T("pages.apps.chat.GitHubBotConfiguration.removeAccess")}
                     </DropdownMenuItem>
                   )}
                   {identity && (
@@ -767,7 +765,7 @@ export function GitHubAccessEditor({
                       disabled={busy}
                       onClick={() => void unlink(identity.principalId)}
                     >
-                      Unlink GitHub account
+                      {T("pages.apps.chat.GitHubBotConfiguration.unlinkGithubAccount")}
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuContent>
@@ -779,17 +777,16 @@ export function GitHubAccessEditor({
     </div>
   );
   return (
-    <section className="space-y-6" aria-label="People">
+    <section className="space-y-6" aria-label={T("pages.apps.chat.GitHubBotConfiguration.people")}>
       <div className="space-y-1">
-        <h2 className="text-base font-semibold">People</h2>
+        <h2 className="text-base font-semibold">{T("pages.apps.chat.GitHubBotConfiguration.people")}</h2>
         <p className="text-sm text-muted-foreground">
-          Choose who can mention this bot and whose activity can start work
-          automatically.
+          {T("pages.apps.chat.GitHubBotConfiguration.chooseWhoCanMention")}
         </p>
       </div>
-      <section className="space-y-2" aria-label="Company members">
+      <section className="space-y-2" aria-label={T("pages.apps.chat.GitHubBotConfiguration.companyMembers")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold">Company members</h3>
+          <h3 className="text-sm font-semibold">{T("pages.apps.chat.GitHubBotConfiguration.companyMembers")}</h3>
           <Button
             variant="outline"
             size="sm"
@@ -800,15 +797,15 @@ export function GitHubAccessEditor({
             }}
           >
             <Plus className="size-4" />
-            Link a member
+            {T("pages.apps.chat.GitHubBotConfiguration.linkAMember")}
           </Button>
         </div>
         <GitHubToggle
-          label="Allow mentions from all linked members"
+          label={T("pages.apps.chat.GitHubBotConfiguration.allowMentionsFromAll")}
           description={
             configuration.memberAccess === "all_linked"
-              ? `Includes members from ${company?.name ?? "this company"} who link their GitHub account later.`
-              : "Only members you enable below can mention this bot."
+              ? T("pages.apps.chat.GitHubBotConfiguration.includesMembersFromValue", { value: company?.name ?? "this company" })
+              : T("pages.apps.chat.GitHubBotConfiguration.onlyMembersYouEnable")
           }
           checked={configuration.memberAccess === "all_linked"}
           onChange={(enabled) =>
@@ -821,46 +818,46 @@ export function GitHubAccessEditor({
         {peopleRows(memberRows)}
         {(links.isPending || linksView.kind === "reconnecting") && (
           <p role="status" className="py-4 text-sm text-muted-foreground">
-            Loading linked accounts…
+            {T("pages.apps.chat.GitHubBotConfiguration.loadingLinkedAccounts")}
           </p>
         )}
         {linksLoaded && memberRows.length === 0 && (
           <p className="py-4 text-sm text-muted-foreground">
-            No members linked yet. Link an account to get started.
+            {T("pages.apps.chat.GitHubBotConfiguration.noMembersLinkedYet")}
           </p>
         )}
         <p className="text-xs text-muted-foreground">
           {automatic ? (
             <>
-              Automatic runs use the events and author filters in{" "}
+              {T("pages.apps.chat.GitHubBotConfiguration.automaticRunsUseThe")}{" "}
               <Link
                 className="underline underline-offset-4"
                 to={`/apps/chat/${endpointId}/settings`}
               >
-                Settings
+                {T("pages.apps.chat.GitHubBotConfiguration.settings")}
               </Link>
               .
             </>
           ) : (
             <>
-              Automatic runs are off in{" "}
+              {T("pages.apps.chat.GitHubBotConfiguration.automaticRunsAreOff")}{" "}
               <Link
                 className="underline underline-offset-4"
                 to={`/apps/chat/${endpointId}/settings`}
               >
-                Settings
+                {T("pages.apps.chat.GitHubBotConfiguration.settings")}
               </Link>
-              . Authorized @mentions still work.
+              {T("pages.apps.chat.GitHubBotConfiguration.authorizedMentionsStillWork")}
             </>
           )}
         </p>
       </section>
       <section
         className="space-y-2 border-t border-border pt-6"
-        aria-label="External contributors"
+        aria-label={T("pages.apps.chat.GitHubBotConfiguration.externalContributors")}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold">External contributors</h3>
+          <h3 className="text-sm font-semibold">{T("pages.apps.chat.GitHubBotConfiguration.externalContributors")}</h3>
           <Button
             variant="outline"
             size="sm"
@@ -871,22 +868,20 @@ export function GitHubAccessEditor({
             }}
           >
             <Plus className="size-4" />
-            Add external contributor
+            {T("pages.apps.chat.GitHubBotConfiguration.addExternalContributor")}
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Allow specific GitHub users with a member as their sponsor. They
-          receive restricted access, without company membership or the sponsor’s
-          personal credentials.
+          {T("pages.apps.chat.GitHubBotConfiguration.allowSpecificGithubUsers")}
         </p>
         {peopleRows(guests)}
         {guests.length > 0 && (
           <GitHubToggle
-            label="Allow automatic runs for external contributors"
+            label={T("pages.apps.chat.GitHubBotConfiguration.allowAutomaticRunsFor")}
             description={
               automatic
-                ? "Authorized contributors can trigger the events and author filters configured in Settings."
-                : "Turn on automatic runs in Settings first. Mentions remain available."
+                ? T("pages.apps.chat.GitHubBotConfiguration.authorizedContributorsCanTrigger")
+                : T("pages.apps.chat.GitHubBotConfiguration.turnOnAutomaticRuns")
             }
             checked={guestsAutomatic}
             disabled={!automatic}
@@ -902,17 +897,17 @@ export function GitHubAccessEditor({
           />
         )}
       </section>
-      <GitHubSettingsDisclosure title="Automatic task responsibility">
+      <GitHubSettingsDisclosure title={T("pages.apps.chat.GitHubBotConfiguration.automaticTaskResponsibility")}>
         <div className="space-y-2">
           {activeMembers.length === 1 && responsible ? (
             <p className="text-sm">
-              Responsible member: {memberName(configuration.responsibleUserId)}
+              {T("pages.apps.chat.GitHubBotConfiguration.responsibleMember")} {memberName(configuration.responsibleUserId)}
             </p>
           ) : (
             <>
-              <Label>Responsible member</Label>
+              <Label>{T("pages.apps.chat.GitHubBotConfiguration.responsibleMember2")}</Label>
               <GitHubSponsorSelect
-                label="Responsible member"
+                label={T("pages.apps.chat.GitHubBotConfiguration.responsibleMember2")}
                 companyId={companyId}
                 members={activeMembers}
                 access={boardAccess.data}
@@ -927,11 +922,7 @@ export function GitHubAccessEditor({
             </>
           )}
           <p className="text-xs text-muted-foreground">
-            The member accountable for automatically created Paperclip tasks.
-            GitHub authors remain recorded separately. This grants no access to
-            the member’s personal credentials.
-            Only company owners, company admins, and instance admins can select
-            another person as a sponsor or responsible member.
+            {T("pages.apps.chat.GitHubBotConfiguration.theMemberAccountableFor", { product: "Paperclip" })}
           </p>
         </div>
       </GitHubSettingsDisclosure>
@@ -943,7 +934,7 @@ export function GitHubAccessEditor({
       {(membersView.kind === "error" || linksView.kind === "error" || boardAccessView.kind === "error") && (
         <QueryErrorState
           error={membersView.kind === "error" ? members.error : linksView.kind === "error" ? links.error : boardAccess.error}
-          action="load members, linked accounts, and your access"
+          action={T("pages.apps.chat.GitHubBotConfiguration.loadMembersLinkedAccounts")}
           onRetry={() => {
             membersView.retry();
             linksView.retry();
@@ -962,40 +953,40 @@ export function GitHubAccessEditor({
           <DialogHeader>
             <DialogTitle>
               {dialog === "member"
-                ? "Link a company member"
-                : "Add external contributor"}
+                ? T("pages.apps.chat.GitHubBotConfiguration.linkACompanyMember")
+                : T("pages.apps.chat.GitHubBotConfiguration.addExternalContributor")}
             </DialogTitle>
             <DialogDescription>
               {dialog === "member"
-                ? "Each member confirms their own GitHub identity. Share this link with an existing company member, or link your own account."
-                : "Allow a GitHub user to mention this bot. A company member must sponsor their restricted access."}
+                ? T("pages.apps.chat.GitHubBotConfiguration.eachMemberConfirmsTheir")
+                : T("pages.apps.chat.GitHubBotConfiguration.allowAGithubUser")}
             </DialogDescription>
           </DialogHeader>
           {dialog === "member" ? (
             <>
               <Button
                 variant="outline"
-                aria-label="Copy account linking URL"
+                aria-label={T("pages.apps.chat.GitHubBotConfiguration.copyAccountLinkingUrl")}
                 onClick={() => {
                   if (accountLink.current)
                     void copyTextToClipboard(accountLink.current.href).then(
                       () => setLinkCopied(true),
                       () =>
                         setError(
-                          "Could not copy the link. Open account linking and copy the address.",
+                          T("pages.apps.chat.GitHubBotConfiguration.couldNotCopyThe"),
                         ),
                     );
                 }}
               >
                 <Copy className="size-4" />
-                {linkCopied ? "Copied" : "Copy invitation link"}
+                {linkCopied ? T("pages.apps.chat.GitHubBotConfiguration.copied") : T("pages.apps.chat.GitHubBotConfiguration.copyInvitationLink")}
               </Button>
               <Link
                 ref={accountLink}
                 to={`/apps/chat/connect?provider=github&resume=${endpointId}&stage=identity`}
                 className="text-sm underline underline-offset-4"
               >
-                Link your account
+                {T("pages.apps.chat.GitHubBotConfiguration.linkYourAccount")}
               </Link>
               {error && (
                 <p role="alert" className="text-sm text-destructive">
@@ -1006,7 +997,7 @@ export function GitHubAccessEditor({
           ) : (
             <>
               <div className="space-y-2">
-                <Label htmlFor="github-guest-login">GitHub username</Label>
+                <Label htmlFor="github-guest-login">{T("pages.apps.chat.GitHubBotConfiguration.githubUsername")}</Label>
                 <div className="flex gap-2">
                   <Input
                     id="github-guest-login"
@@ -1039,14 +1030,14 @@ export function GitHubAccessEditor({
                       }
                     }}
                   >
-                    {busy ? "Looking up…" : "Look up"}
+                    {busy ? T("pages.apps.chat.GitHubBotConfiguration.lookingUp") : T("pages.apps.chat.GitHubBotConfiguration.lookUp")}
                   </Button>
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Sponsor</Label>
+                <Label>{T("pages.apps.chat.GitHubBotConfiguration.sponsor")}</Label>
                 <GitHubSponsorSelect
-                  label="Sponsor"
+                  label={T("pages.apps.chat.GitHubBotConfiguration.sponsor")}
                   companyId={companyId}
                   members={activeMembers}
                   access={boardAccess.data}
@@ -1062,8 +1053,8 @@ export function GitHubAccessEditor({
                   linkedAccounts.some(
                     (link) => link.githubUserId === candidate.githubUserId,
                   )
-                    ? `@${candidate.login} is already listed in People.`
-                    : `Found @${candidate.login}. They will be able to mention the bot after you save.`}
+                    ? T("pages.apps.chat.GitHubBotConfiguration.loginIsAlreadyListed", { login: candidate.login })
+                    : T("pages.apps.chat.GitHubBotConfiguration.foundLoginTheyWill", { login: candidate.login })}
                 </p>
               )}
               {lookupError && (
@@ -1073,7 +1064,7 @@ export function GitHubAccessEditor({
               )}
               <DialogFooter className="flex-row justify-between sm:justify-between">
                 <Button variant="ghost" onClick={() => setDialog(null)}>
-                  Cancel
+                  {T("pages.apps.chat.GitHubBotConfiguration.cancel")}
                 </Button>
                 <Button
                   disabled={
@@ -1102,7 +1093,7 @@ export function GitHubAccessEditor({
                     }
                   }}
                 >
-                  Add contributor
+                  {T("pages.apps.chat.GitHubBotConfiguration.addContributor")}
                 </Button>
               </DialogFooter>
             </>

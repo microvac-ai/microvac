@@ -3,6 +3,7 @@ import {
   type CompanySearchSort,
 } from "@paperclipai/shared";
 import type { ParsedSearchQuery } from "./search-query-parser";
+import { t as T } from "@/i18n";
 
 /**
  * The issue-scoped filter model for /search. This is the SAME shape the query
@@ -14,21 +15,21 @@ import type { ParsedSearchQuery } from "./search-query-parser";
 export type SearchFilters = ParsedSearchQuery["filters"];
 
 export const SORT_LABELS: Record<CompanySearchSort, string> = {
-  relevance: "Relevance",
-  updated: "Recently updated",
-  created: "Newest created",
-  priority: "Priority",
+  get relevance() { return T("lib.searchFilters.relevance"); },
+  get updated() { return T("lib.searchFilters.recentlyUpdated"); },
+  get created() { return T("lib.searchFilters.newestCreated"); },
+  get priority() { return T("lib.searchFilters.priority"); },
 };
 
 export const UPDATED_WITHIN_LABELS: Record<string, string> = {
-  "24h": "Last 24 hours",
-  "7d": "Last 7 days",
-  "30d": "Last 30 days",
-  "90d": "Last 90 days",
+  get "24h"() { return T("lib.searchFilters.last24Hours"); },
+  get "7d"() { return T("lib.searchFilters.last7Days"); },
+  get "30d"() { return T("lib.searchFilters.last30Days"); },
+  get "90d"() { return T("lib.searchFilters.last90Days"); },
 };
 
 export function updatedWithinLabel(value: string): string {
-  return UPDATED_WITHIN_LABELS[value] ?? `Updated ≤ ${value}`;
+  return UPDATED_WITHIN_LABELS[value] ?? T("lib.searchFilters.updatedValue", { value });
 }
 
 const SORT_SET = new Set<string>(COMPANY_SEARCH_SORTS);

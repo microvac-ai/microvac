@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect } from "react";
 import { useParams } from "@/lib/router";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
@@ -14,15 +15,15 @@ export function ProfileDetailRoute() {
   useEffect(() => {
     setBreadcrumbs([
       { label: selectedCompany?.name ?? "Company", href: "/dashboard" },
-      { label: "Apps", href: "/apps" },
-      { label: "Access profiles", href: advancedTabHref("profiles") },
-      { label: "Profile detail" },
+      { label: T("pages.tools.profiles.ProfileDetailRoute.apps"), href: "/apps" },
+      { label: T("pages.tools.profiles.ProfileDetailRoute.accessProfiles"), href: advancedTabHref("profiles") },
+      { label: T("pages.tools.profiles.ProfileDetailRoute.profileDetail") },
     ]);
     return () => setBreadcrumbs([]);
   }, [setBreadcrumbs, selectedCompany?.name]);
 
   if (!selectedCompanyId || !params.profileId) {
-    return <div className="p-6 text-sm text-muted-foreground">Select an organization and profile.</div>;
+    return <div className="p-6 text-sm text-muted-foreground">{T("pages.tools.profiles.ProfileDetailRoute.selectAnOrganizationAnd")}</div>;
   }
 
   return (

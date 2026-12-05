@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { isTransientUpstreamHttpStatus } from "@paperclipai/shared";
 
 const DEFAULT_OAUTH_FAILURE_MESSAGE = "Authorization did not complete. Try again when you’re ready.";
@@ -80,7 +81,7 @@ export function oauthFailureMessage(
 ): string {
   const safeProviderError = allowlistedOAuthProviderError(providerError);
   if (code === "oauth_dynamic_client_registration_failed" && safeProviderError === "invalid_redirect_uri") {
-    return "The provider rejected Paperclip’s callback URL during automatic sign-in setup. Ask the provider to allowlist Paperclip’s callback URL, or use your own OAuth client ID.";
+    return T("features.connections.oauthFailureMessages.theProviderRejectedProduct", { product: "Paperclip" });
   }
   if (safeProviderError && safeProviderError !== "access_denied") {
     const providerCopy = OAUTH_PROVIDER_ERROR_COPY.get(safeProviderError);
@@ -89,34 +90,34 @@ export function oauthFailureMessage(
   switch (code) {
     case "oauth_state_expired":
     case "oauth_state_missing":
-      return "The sign-in took too long or was already used. Try again and finish signing in within a few minutes.";
+      return T("features.connections.oauthFailureMessages.theSignInTook");
     case "oauth_session_mismatch":
-      return "Sign-in finished in a different Paperclip session. Stay signed in to Paperclip in this browser and try again.";
+      return T("features.connections.oauthFailureMessages.signInFinishedIn", { product: "Paperclip" });
     case "oauth_redirect_origin_unsupported":
-      return "Sign-in returned to a different Paperclip address than the one you started from. Open Paperclip at its usual address and try again.";
+      return T("features.connections.oauthFailureMessages.signInReturnedTo", { product: "Paperclip" });
     case "oauth_dynamic_client_registration_failed":
       if (upstreamStatus === 429) {
-        return "The provider rate-limited automatic sign-in setup. Wait a moment and try again.";
+        return T("features.connections.oauthFailureMessages.theProviderRateLimited");
       }
       if (isTransientUpstreamHttpStatus(upstreamStatus)) {
-        return "The provider reported a temporary error during automatic sign-in setup. Try again shortly.";
+        return T("features.connections.oauthFailureMessages.theProviderReportedA");
       }
-      return "The provider refused Paperclip’s automatic sign-in setup. Ask the provider to allowlist Paperclip’s callback URL, or use your own OAuth client ID.";
+      return T("features.connections.oauthFailureMessages.theProviderRefusedProduct", { product: "Paperclip" });
     case "oauth_dcr_response_invalid":
-      return "The provider returned an invalid response during automatic sign-in setup. Try again or use your own OAuth client ID.";
+      return T("features.connections.oauthFailureMessages.theProviderReturnedAn");
     case "oauth_metadata_failed":
-      return "Paperclip couldn’t read the provider’s sign-in settings. Confirm the server address or try again shortly.";
+      return T("features.connections.oauthFailureMessages.productCouldnTRead", { product: "Paperclip" });
     case "oauth_token_exchange_failed":
     case "oauth_token_endpoint_rejected":
     case "oauth_access_token_missing":
-      return "The provider accepted your sign-in but didn’t give Paperclip access. Try again; if it keeps happening, check that your account or organization allows this app.";
+      return T("features.connections.oauthFailureMessages.theProviderAcceptedYour", { product: "Paperclip" });
     case "oauth_insufficient_scope":
     case "oauth_scope_grant_invalid":
-      return "The provider didn’t grant the access Paperclip asked for. Try again and approve every requested permission.";
+      return T("features.connections.oauthFailureMessages.theProviderDidnT", { product: "Paperclip" });
     case "slack_mcp_access_disabled":
-      return "Slack MCP access is disabled for this app. Ask the Slack app owner to enable Model Context Protocol under Features → Agents & AI Apps, then try again.";
+      return T("features.connections.oauthFailureMessages.slackMcpAccessIs");
     case "github_installation_required":
-      return "You signed in, but the Paperclip for GitHub app isn’t installed on any account you can use. Install it and choose at least one repository, then try again. An organization owner may need to approve the install.";
+      return T("features.connections.oauthFailureMessages.youSignedInBut", { product: "Paperclip" });
     default:
       return DEFAULT_OAUTH_FAILURE_MESSAGE;
   }
@@ -125,7 +126,7 @@ export function oauthFailureMessage(
 export function oauthStartFailureMessage(error: unknown, fallback: string): string {
   const { code, providerError, upstreamStatus } = readOAuthApiErrorDetails(error);
   if (code === "invalid_grant") {
-    return "Your authorization expired or was revoked. Reconnect to continue.";
+    return T("features.connections.oauthFailureMessages.yourAuthorizationExpiredOr");
   }
   if (
     code === "oauth_dynamic_client_registration_failed"
@@ -144,7 +145,7 @@ export function oauthCallbackErrorMessage(
 ): string {
   const safeProviderError = allowlistedOAuthProviderError(providerError);
   if (code === "github_installation_required") {
-    return "GitHub access is required. Install Paperclip and grant at least one repository, then try again.";
+    return T("features.connections.oauthFailureMessages.githubAccessIsRequired", { product: "Paperclip" });
   }
   const specific = oauthFailureMessage(
     code && code !== "oauth_authorization_denied" ? code : null,
@@ -152,7 +153,7 @@ export function oauthCallbackErrorMessage(
   );
   if (specific !== DEFAULT_OAUTH_FAILURE_MESSAGE) return specific;
   if (outcome === "denied" || safeProviderError === "access_denied") {
-    return "Authorization was cancelled or declined. Your saved connection was not changed.";
+    return T("features.connections.oauthFailureMessages.authorizationWasCancelledOr");
   }
-  return "Authorization did not complete. Your saved connection is still here, so you can try again.";
+  return T("features.connections.oauthFailureMessages.authorizationDidNotComplete");
 }

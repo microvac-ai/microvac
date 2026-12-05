@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ToolCatalogEntry } from "@paperclipai/shared";
 
 export type ActionPermissionSummary = {
@@ -34,8 +35,8 @@ function summaryCount(label: string, count: number): string {
 
 export function formatActionPermissionSummary(summary: ActionPermissionSummary): string {
   return [
-    summaryCount("Allowed for", summary.allowedCount),
-    summaryCount("Ask first for", summary.askFirstCount),
-    summaryCount("Off for", summary.offCount),
+    summaryCount(T("pages.apps.appDetail.actionPermissionSummary.allowedFor"), summary.allowedCount),
+    summaryCount(T("pages.apps.appDetail.actionPermissionSummary.askFirstFor"), summary.askFirstCount),
+    summaryCount(T("pages.apps.appDetail.actionPermissionSummary.offFor"), summary.offCount),
   ].join(" · ");
 }

@@ -10,6 +10,7 @@ import { DEFAULT_TASK_VIEW, ORGANIZATION_SCOPED_PARAMS, normalizeTaskViewKey, re
 import { Navigate, useLocation, useNavigate, useSearchParams } from "@/lib/router";
 import { CoordinatorTasks } from "./CoordinatorTasks";
 import { Inbox } from "./Inbox";
+import { t as T } from "@/i18n";
 
 function loadView(key: string, userId: string | null): TaskViewKey {
   try {
@@ -48,9 +49,9 @@ export function CoordinatorTaskViews() {
   }
   const views = <TaskViewsMenu coordinator value={view} onChange={next => navigate(`/issues?view=${next}`)} />;
   if (definition.surface === "issues") return <CoordinatorTasks viewControl={views} />;
-  return <section className="coordinator-task-list" aria-label="Tasks"><Inbox
+  return <section className="coordinator-task-list" aria-label={T("pages.CoordinatorTaskViews.tasks")}><Inbox
     tab={definition.inboxTab}
     surfaceLabel="Tasks"
-    toolbarContext={<div className="flex min-w-0 items-center gap-2">{views}<Button variant="outline" size="sm" onClick={() => openNewIssue()}><Plus className="size-4" />New Task</Button></div>}
+    toolbarContext={<div className="flex min-w-0 items-center gap-2">{views}<Button variant="outline" size="sm" onClick={() => openNewIssue()}><Plus className="size-4" />{T("pages.CoordinatorTaskViews.newTask")}</Button></div>}
   /></section>;
 }

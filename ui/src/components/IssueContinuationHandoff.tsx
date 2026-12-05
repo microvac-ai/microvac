@@ -6,6 +6,7 @@ import { cn, relativeTime } from "../lib/utils";
 import { MarkdownBody, type MarkdownExternalReferenceMap } from "./MarkdownBody";
 import { ChevronDown, ChevronRight, History } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { t as T } from "@/i18n";
 
 type IssueContinuationHandoffProps = {
   document: IssueDocument | null | undefined;
@@ -49,7 +50,7 @@ export function IssueContinuationHandoff({
           type="button"
           className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
           onClick={() => setExpanded((current) => !current)}
-          aria-label={expanded ? "Collapse continuation handoff" : "Expand continuation handoff"}
+          aria-label={expanded ? T("components.IssueContinuationHandoff.collapseContinuationHandoff") : T("components.IssueContinuationHandoff.expandContinuationHandoff")}
           aria-expanded={expanded}
         >
           {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
@@ -63,15 +64,15 @@ export function IssueContinuationHandoff({
             </Badge>
           </div>
           <div className="text-(length:--text-micro) text-muted-foreground">
-            Updated {relativeTime(document.updatedAt)}
+            {T("components.IssueContinuationHandoff.updated")} {relativeTime(document.updatedAt)}
             {document.latestRevisionNumber > 0 ? ` - revision ${document.latestRevisionNumber}` : ""}
           </div>
         </div>
         <AgentSetupPrompt
           prompt={document.body}
-          label="Continue with an agent"
-          title="Task handoff"
-          description="Paste this into your agent to continue from this handoff."
+          label={T("components.IssueContinuationHandoff.continueWithAnAgent")}
+          title={T("components.IssueContinuationHandoff.taskHandoff")}
+          description={T("components.IssueContinuationHandoff.pasteThisIntoYour")}
           align="end"
         />
       </div>

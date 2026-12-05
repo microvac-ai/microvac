@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import {
   useCallback,
   useEffect,
@@ -161,7 +162,7 @@ export function SidebarShell({
       {canResize ? (
         <div
           role="separator"
-          aria-label="Resize sidebar"
+          aria-label={T("components.SidebarShell.resizeSidebar")}
           aria-orientation="vertical"
           aria-valuemin={MIN_SIDEBAR_WIDTH}
           aria-valuemax={MAX_SIDEBAR_WIDTH}

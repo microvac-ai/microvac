@@ -7,6 +7,7 @@ import { useOptionalToastActions } from "../../context/ToastContext";
 import { QueryErrorState, useQueryView } from "../QueryView";
 import { ContextUsageMeter, type ContextCompactState, type ContextUsage } from "../ContextUsageMeter";
 import { PropertyRow } from "./primitives";
+import { t as T } from "@/i18n";
 
 /** Refresh cadence while an agent run is reporting usage. */
 const ACTIVE_RUN_REFRESH_MS = 8_000;
@@ -37,7 +38,7 @@ export function contextCompactState(
   if (!compaction) return null;
   if (requesting || compaction.status === "pending") return { status: "pending" };
   if (compaction.status === "unavailable") {
-    return { status: "unavailable", reason: compaction.reason ?? "Compaction is unavailable right now." };
+    return { status: "unavailable", reason: compaction.reason ?? T("components.issueProperties.contextUsageRow.compactionIsUnavailableRight") };
   }
   return { status: "available", onCompact };
 }
@@ -83,8 +84,8 @@ export function IssueContextUsageRow({
     },
     onError: (error) => {
       toast?.pushToast({
-        title: "Could not compact the context",
-        body: error instanceof Error ? error.message : "Try again in a moment.",
+        title: T("components.issueProperties.contextUsageRow.couldNotCompactThe"),
+        body: error instanceof Error ? error.message : T("components.issueProperties.contextUsageRow.tryAgainInA"),
         tone: "error",
       });
     },
@@ -104,7 +105,7 @@ export function IssueContextUsageRow({
 
   if (view.data) {
     return (
-      <PropertyRow label="Context">
+      <PropertyRow label={T("components.issueProperties.contextUsageRow.context")}>
         <ContextUsageMeter
           usage={contextUsageFromIssue(view.data)}
           compact={contextCompactState(view.data.compaction, compact.isPending, () => compact.mutate())}
@@ -114,11 +115,11 @@ export function IssueContextUsageRow({
   }
   if (view.kind !== "error") return null;
   return (
-    <PropertyRow label="Context">
+    <PropertyRow label={T("components.issueProperties.contextUsageRow.context")}>
       <QueryErrorState
         error={view.error}
         size="inline"
-        action="load the context window"
+        action={T("components.issueProperties.contextUsageRow.loadTheContextWindow")}
         onRetry={view.retry}
         retrying={view.isFetching}
       />

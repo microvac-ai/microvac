@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FlaskConical, Loader2, Plus } from "lucide-react";
@@ -35,7 +36,7 @@ export function StatusCards() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
-    setBreadcrumbs([{ label: "Status" }]);
+    setBreadcrumbs([{ label: T("pages.StatusCards.index.status") }]);
   }, [setBreadcrumbs]);
 
   const activeQuery = useQuery({
@@ -78,25 +79,25 @@ export function StatusCards() {
     mutationFn: (id: string) => statusCardsApi.refresh(id),
     onMutate: () => setActionError(null),
     onSuccess: () => invalidateLists(),
-    onError: (err) => setActionError(describeError(err, { action: "refresh the card" }).body),
+    onError: (err) => setActionError(describeError(err, { action: T("pages.StatusCards.index.refreshTheCard") }).body),
   });
   const recompileMutation = useMutation({
     mutationFn: (id: string) => statusCardsApi.recompile(id),
     onMutate: () => setActionError(null),
     onSuccess: () => invalidateLists(),
-    onError: (err) => setActionError(describeError(err, { action: "run the card" }).body),
+    onError: (err) => setActionError(describeError(err, { action: T("pages.StatusCards.index.runTheCard") }).body),
   });
   const archiveMutation = useMutation({
     mutationFn: (id: string) => statusCardsApi.patch(id, { archived: true }),
     onMutate: () => setActionError(null),
     onSuccess: () => invalidateLists(),
-    onError: (err) => setActionError(describeError(err, { action: "archive the card" }).body),
+    onError: (err) => setActionError(describeError(err, { action: T("pages.StatusCards.index.archiveTheCard") }).body),
   });
   const restoreMutation = useMutation({
     mutationFn: (id: string) => statusCardsApi.patch(id, { archived: false }),
     onMutate: () => setActionError(null),
     onSuccess: () => invalidateLists(),
-    onError: (err) => setActionError(describeError(err, { action: "restore the card" }).body),
+    onError: (err) => setActionError(describeError(err, { action: T("pages.StatusCards.index.restoreTheCard") }).body),
   });
 
   const openDetail = (id: string, tab: string = "summary") => {
@@ -119,44 +120,44 @@ export function StatusCards() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h1 className="text-xl font-bold">Status</h1>
+          <h1 className="text-xl font-bold">{T("pages.StatusCards.index.status")}</h1>
           <Badge variant="secondary" className="gap-1">
             <FlaskConical className="h-3 w-3" />
-            Experimental
+            {T("pages.StatusCards.index.experimental")}
           </Badge>
         </div>
         <div className="flex items-center gap-4">
           {showCostMeter ? (
             <span className="text-xs text-muted-foreground">
-              Today: {formatTokens(todayTotals.tokens)} · ~{formatCents(todayTotals.cents)}
+              {T("pages.StatusCards.index.today")} {formatTokens(todayTotals.tokens)} · ~{formatCents(todayTotals.cents)}
             </span>
           ) : null}
           <Button onClick={() => setCreateOpen(true)} disabled={!selectedCompanyId}>
             <Plus className="h-4 w-4" />
-            New card
+            {T("pages.StatusCards.index.newCard")}
           </Button>
         </div>
       </div>
 
-      {actionError ? <InlineBanner tone="warning" title="Heads up">{actionError}</InlineBanner> : null}
+      {actionError ? <InlineBanner tone="warning" title={T("pages.StatusCards.index.headsUp")}>{actionError}</InlineBanner> : null}
 
       {activeView.kind === "loading" || activeView.kind === "reconnecting" ? (
         <div className="flex items-center gap-2 py-12 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading cards…
+          <Loader2 className="h-4 w-4 animate-spin" /> {T("pages.StatusCards.index.loadingCards")}
         </div>
       ) : activeView.kind === "error" ? (
         <QueryErrorState
           error={activeView.error}
-          action="load status cards"
+          action={T("pages.StatusCards.index.loadStatusCards")}
           onRetry={activeView.retry}
           retrying={activeView.isFetching}
         />
       ) : activeCards.length === 0 ? (
         <EmptyState
           icon={FlaskConical}
-          title="No status cards yet"
-          message="Create a card to keep a living summary of the issues you care about."
-          action={selectedCompanyId ? "New card" : undefined}
+          title={T("pages.StatusCards.index.noStatusCardsYet")}
+          message={T("pages.StatusCards.index.createACardTo")}
+          action={selectedCompanyId ? T("pages.StatusCards.index.newCard") : undefined}
           onAction={() => setCreateOpen(true)}
         />
       ) : (
@@ -186,7 +187,7 @@ export function StatusCards() {
             onClick={() => setShowArchived((prev) => !prev)}
             className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
           >
-            {showArchived ? "Hide archived" : `Show archived (${archivedCards.length})`}
+            {showArchived ? T("pages.StatusCards.index.hideArchived") : T("pages.StatusCards.index.showArchivedArchivedcardscount", { archivedCardsCount: archivedCards.length })}
           </button>
           {showArchived
             ? archivedCards.map((card) => (

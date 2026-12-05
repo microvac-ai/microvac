@@ -3,21 +3,25 @@ import { BellRing } from "lucide-react";
 import { describeError } from "@/api/errors";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { t, useTranslation } from "@/i18n";
 import { microvacPushApi } from "./api";
 import { browserPush, type BrowserPush } from "./browser";
 
 const PUSH_QUERY_KEY = ["microvac", "push"] as const;
 
-const REASON_LABELS: Record<string, string> = {
-  awaiting_human_answer: "an agent asks you a question",
-  agent_failed: "an agent run fails",
-  blocked_by_child: "a subtask blocks its parent",
-};
+function reasonLabel(reason: string): string {
+  switch (reason) {
+    case "awaiting_human_answer": return t("microvac.push.reason.awaitingHumanAnswer");
+    case "agent_failed": return t("microvac.push.reason.agentFailed");
+    case "blocked_by_child": return t("microvac.push.reason.blockedByChild");
+    default: return reason.replace(/_/g, " ");
+  }
+}
 
 function describeReasons(reasons: string[]): string {
-  const labels = reasons.map((reason) => REASON_LABELS[reason] ?? reason.replace(/_/g, " "));
-  if (labels.length === 0) return "No event sends notifications yet; an instance admin chooses them in the Cordis plugin settings.";
-  return `This device is notified when ${labels.join(", or when ")}.`;
+  const labels = reasons.map(reasonLabel);
+  if (labels.length === 0) return t("microvac.push.noReasons");
+  return t("microvac.push.reasons", { reasons: labels.join(t("microvac.push.reasonSeparator")) });
 }
 
 /**
@@ -25,6 +29,7 @@ function describeReasons(reasons: string[]): string {
  * Hidden when the instance has the push plugin off.
  */
 export function PushNotificationsCard({ browser = browserPush }: { browser?: BrowserPush }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const supported = browser.supported();
   const status = useQuery({
@@ -40,7 +45,7 @@ export function PushNotificationsCard({ browser = browserPush }: { browser?: Bro
   const enable = useMutation({
     mutationFn: async () => {
       const publicKey = status.data?.publicKey;
-      if (!publicKey) throw new Error("Push notifications are off on this instance.");
+      if (!publicKey) throw new Error(t("microvac.push.offOnInstance"));
       await microvacPushApi.subscribe(await browser.subscribe(publicKey));
     },
     onSettled: refresh,
@@ -57,7 +62,7 @@ export function PushNotificationsCard({ browser = browserPush }: { browser?: Bro
   const test = useMutation({
     mutationFn: async () => {
       const current = await browser.current();
-      if (!current) throw new Error("This browser is not subscribed.");
+      if (!current) throw new Error(t("microvac.push.notSubscribed"));
       return microvacPushApi.test(current.endpoint);
     },
   });
@@ -72,28 +77,28 @@ export function PushNotificationsCard({ browser = browserPush }: { browser?: Bro
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <BellRing className="size-4" />
-          Push notifications
+          {t("microvac.push.title")}
         </CardTitle>
         <CardDescription>
           {supported
             ? describeReasons(status.data?.reasons ?? [])
-            : "This browser cannot receive push notifications. On iPhone and iPad, add the board to the Home Screen first."}
+            : t("microvac.push.unsupported")}
         </CardDescription>
       </CardHeader>
       {supported ? (
         <CardContent className="space-y-2 text-sm">
-          <p>{subscribed ? "On for this browser." : "Off for this browser."}</p>
+          <p>{subscribed ? t("microvac.push.on") : t("microvac.push.off")}</p>
           {browser.permission() === "denied" ? (
-            <p className="text-muted-foreground">Notifications are blocked for this site in the browser settings.</p>
+            <p className="text-muted-foreground">{t("microvac.push.blocked")}</p>
           ) : null}
           {test.data ? (
             <p className="text-muted-foreground">
-              {test.data.outcome === "delivered" ? "Test notification sent." : "The push service refused the test notification."}
+              {test.data.outcome === "delivered" ? t("microvac.push.testSent") : t("microvac.push.testRefused")}
             </p>
           ) : null}
           {error ? (
             <p role="alert" className="text-destructive">
-              {describeError(error, { action: "change push notifications" }).body}
+              {describeError(error, { action: t("microvac.push.errorAction") }).body}
             </p>
           ) : null}
         </CardContent>
@@ -103,15 +108,15 @@ export function PushNotificationsCard({ browser = browserPush }: { browser?: Bro
           {subscribed ? (
             <>
               <Button variant="outline" disabled={test.isPending} onClick={() => test.mutate()}>
-                Send a test
+                {t("microvac.push.sendTest")}
               </Button>
               <Button variant="outline" disabled={busy} onClick={() => disable.mutate()}>
-                Turn off
+                {t("microvac.push.turnOff")}
               </Button>
             </>
           ) : (
             <Button disabled={busy || browser.permission() === "denied"} onClick={() => enable.mutate()}>
-              Turn on
+              {t("microvac.push.turnOn")}
             </Button>
           )}
         </CardFooter>

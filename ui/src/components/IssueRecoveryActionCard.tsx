@@ -53,6 +53,7 @@ import {
   type RecoveryRetryLineage,
 } from "@/lib/recovery-lineage";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
+import { t as T } from "@/i18n";
 
 export type RecoveryCardCardState = RecoveryDisplayState;
 export const deriveRecoveryCardState = deriveRecoveryDisplayState;
@@ -139,30 +140,23 @@ export interface IssueRecoveryActionCardProps {
 }
 
 const KIND_LABEL: Record<IssueRecoveryActionKind, string> = {
-  missing_disposition: "Missing Disposition",
-  deliberate_wait_without_target: "Wait Without A Target",
-  stranded_assigned_issue: "Stranded Task",
-  workspace_validation: "Workspace Validation",
-  configuration_validation: "Configuration Validation",
-  active_run_watchdog: "Active Watchdog",
-  issue_graph_liveness: "Task Needs Next Step",
+  get missing_disposition() { return T("components.IssueRecoveryActionCard.missingDisposition"); },
+  get deliberate_wait_without_target() { return T("components.IssueRecoveryActionCard.waitWithoutATarget"); },
+  get stranded_assigned_issue() { return T("components.IssueRecoveryActionCard.strandedTask"); },
+  get workspace_validation() { return T("components.IssueRecoveryActionCard.workspaceValidation"); },
+  get configuration_validation() { return T("components.IssueRecoveryActionCard.configurationValidation"); },
+  get active_run_watchdog() { return T("components.IssueRecoveryActionCard.activeWatchdog"); },
+  get issue_graph_liveness() { return T("components.IssueRecoveryActionCard.taskNeedsNextStep"); },
 };
 
 const KIND_HEADLINE: Record<IssueRecoveryActionKind, string> = {
-  missing_disposition:
-    "This task's run finished, but no next step was chosen. Choose what happens next — try the task again, mark it done, or send it for review.",
-  deliberate_wait_without_target:
-    "This task's last run stopped to wait, but there is no reviewer, blocker, monitor, or approval to wait for. Paperclip is repairing the next step; the task stays with its owner.",
-  stranded_assigned_issue:
-    "Paperclip retried this task's last run, but there is still no queued run, reviewer, blocker, or other next owner. To get it moving, choose what happens next — try the task again, mark it done, or send it for review.",
-  workspace_validation:
-    "Paperclip stopped this run because the task's git workspace could not be validated.",
-  configuration_validation:
-    "Paperclip stopped before dispatching this run because required secret/env bindings are missing.",
-  active_run_watchdog:
-    "The active run has been silent. Recovery is observing without interrupting it.",
-  issue_graph_liveness:
-    "Paperclip could not find a clear next step for this open task. Choose whether to continue work, send it for review, mark it done, or record what is blocking it.",
+  get missing_disposition() { return T("components.IssueRecoveryActionCard.thisTaskSRun"); },
+  get deliberate_wait_without_target() { return T("components.IssueRecoveryActionCard.thisTaskSLast", { product: "Paperclip" }); },
+  get stranded_assigned_issue() { return T("components.IssueRecoveryActionCard.productRetriedThisTask", { product: "Paperclip" }); },
+  get workspace_validation() { return T("components.IssueRecoveryActionCard.productStoppedThisRun", { product: "Paperclip" }); },
+  get configuration_validation() { return T("components.IssueRecoveryActionCard.productStoppedBeforeDispatching", { product: "Paperclip" }); },
+  get active_run_watchdog() { return T("components.IssueRecoveryActionCard.theActiveRunHas"); },
+  get issue_graph_liveness() { return T("components.IssueRecoveryActionCard.productCouldNotFind", { product: "Paperclip" }); },
 };
 
 /** Shared shell for the retry-timing pill so every timing state reads as the same control. */
@@ -179,7 +173,7 @@ const STATE_TONE: Record<RecoveryCardCardState, {
   divider: string;
 }> = {
   needed: {
-    label: "RECOVERY NEEDED",
+    get label() { return T("components.IssueRecoveryActionCard.recoveryNeeded"); },
     containerClass:
       "border-amber-300/70 bg-amber-50/85 text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100",
     iconWrapClass: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200",
@@ -189,7 +183,7 @@ const STATE_TONE: Record<RecoveryCardCardState, {
     divider: "border-amber-300/60 dark:border-amber-500/30",
   },
   in_progress: {
-    label: "RECOVERY IN PROGRESS",
+    get label() { return T("components.IssueRecoveryActionCard.recoveryInProgress"); },
     containerClass:
       "border-sky-300/70 bg-sky-50/80 text-sky-950 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-100",
     iconWrapClass: "bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-200",
@@ -199,7 +193,7 @@ const STATE_TONE: Record<RecoveryCardCardState, {
     divider: "border-sky-300/60 dark:border-sky-500/30",
   },
   observe_only: {
-    label: "OBSERVING ACTIVE RUN",
+    get label() { return T("components.IssueRecoveryActionCard.observingActiveRun"); },
     containerClass:
       "border-border bg-muted/40 text-foreground dark:bg-muted/20",
     iconWrapClass: "bg-muted text-foreground/70",
@@ -209,7 +203,7 @@ const STATE_TONE: Record<RecoveryCardCardState, {
     divider: "border-border/70",
   },
   escalated: {
-    label: "RECOVERY ESCALATED",
+    get label() { return T("components.IssueRecoveryActionCard.recoveryEscalated"); },
     containerClass:
       "border-red-400/60 bg-red-50/85 text-red-950 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-100",
     iconWrapClass: "bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-200",
@@ -219,7 +213,7 @@ const STATE_TONE: Record<RecoveryCardCardState, {
     divider: "border-red-400/50 dark:border-red-500/30",
   },
   resolved: {
-    label: "RECOVERY RESOLVED",
+    get label() { return T("components.IssueRecoveryActionCard.recoveryResolved"); },
     containerClass:
       "border-emerald-300/70 bg-emerald-50/80 text-emerald-950 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-100",
     iconWrapClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200",
@@ -231,14 +225,14 @@ const STATE_TONE: Record<RecoveryCardCardState, {
 };
 
 const OUTCOME_LABEL: Record<IssueRecoveryActionOutcome, string> = {
-  restored: "restored",
-  handed_back: "handed back to original owner",
-  owner_completed: "completed by recovery owner",
-  delegated: "delegated to follow-up",
-  false_positive: "false positive",
-  blocked: "blocked",
-  escalated: "escalated",
-  cancelled: "cancelled",
+  get restored() { return T("components.IssueRecoveryActionCard.restored"); },
+  get handed_back() { return T("components.IssueRecoveryActionCard.handedBackToOriginal"); },
+  get owner_completed() { return T("components.IssueRecoveryActionCard.completedByRecoveryOwner"); },
+  get delegated() { return T("components.IssueRecoveryActionCard.delegatedToFollowUp"); },
+  get false_positive() { return T("components.IssueRecoveryActionCard.falsePositive"); },
+  get blocked() { return T("components.IssueRecoveryActionCard.blocked"); },
+  get escalated() { return T("components.IssueRecoveryActionCard.escalated"); },
+  get cancelled() { return T("components.IssueRecoveryActionCard.cancelled"); },
 };
 
 function readEvidenceString(value: unknown): string | null {
@@ -405,15 +399,15 @@ const ANCESTRY_BADGE: Record<
   { label: string; className: string }
 > = {
   ancestor: {
-    label: "Forward-only",
+    get label() { return T("components.IssueRecoveryActionCard.forwardOnly"); },
     className: "border-emerald-400/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
   },
   diverged: {
-    label: "Diverged",
+    get label() { return T("components.IssueRecoveryActionCard.diverged"); },
     className: "border-red-400/50 bg-red-500/10 text-red-700 dark:text-red-300",
   },
   unknown: {
-    label: "Ancestry unknown",
+    get label() { return T("components.IssueRecoveryActionCard.ancestryUnknown"); },
     className: "border-border bg-muted/60 text-muted-foreground",
   },
 };
@@ -438,7 +432,7 @@ function BranchFacet({
         {branch ? (
           <code className="truncate font-mono text-xs text-foreground/90">{branch}</code>
         ) : (
-          <span className="text-xs italic text-muted-foreground">detached / unknown</span>
+          <span className="text-xs italic text-muted-foreground">{T("components.IssueRecoveryActionCard.detachedUnknown")}</span>
         )}
       </div>
       <div className="mt-0.5 pl-5 font-mono text-(length:--text-micro) text-muted-foreground">
@@ -466,7 +460,7 @@ function DivergenceDiagnosis({
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-(length:--text-micro) font-semibold uppercase tracking-(--tracking-eyebrow) text-muted-foreground">
-          Divergence diagnosis
+          {T("components.IssueRecoveryActionCard.divergenceDiagnosis")}
         </span>
         <Badge variant="outline"
           data-testid="recovery-ancestry-verdict"
@@ -480,12 +474,12 @@ function DivergenceDiagnosis({
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <BranchFacet
-          label="Expected · recorded"
+          label={T("components.IssueRecoveryActionCard.expectedRecorded")}
           branch={divergence.expectedBranch}
           sha={divergence.expectedHeadSha}
         />
         <BranchFacet
-          label="Live · checked out"
+          label={T("components.IssueRecoveryActionCard.liveCheckedOut")}
           branch={divergence.liveBranch}
           sha={divergence.liveHeadSha}
         />
@@ -500,10 +494,9 @@ function DivergenceDiagnosis({
         >
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           <span>
-            Worktree claimed by{" "}
+            {T("components.IssueRecoveryActionCard.worktreeClaimedBy")}{" "}
             <code className="font-mono text-foreground/90">{contentionLabel(divergence.contention)}</code>{" "}
-            {divergence.contention.hasActiveRun ? "(active run)" : "(claim held)"} — the lossless repair
-            can&apos;t run while another workspace holds the live branch.
+            {divergence.contention.hasActiveRun ? T("components.IssueRecoveryActionCard.activeRun") : T("components.IssueRecoveryActionCard.claimHeld")} {T("components.IssueRecoveryActionCard.theLosslessRepairCan")}
           </span>
         </p>
       ) : null}
@@ -552,7 +545,7 @@ function BreakGlassOverride({
           className="border-red-400/60 text-red-700 hover:bg-red-500/10 dark:border-red-500/40 dark:text-red-300"
         >
           <OctagonAlert className="h-3.5 w-3.5" aria-hidden />
-          I&apos;ve verified this — reconcile anyway
+          {T("components.IssueRecoveryActionCard.iVeVerifiedThis")}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -567,13 +560,11 @@ function BreakGlassOverride({
             className="flex items-center gap-1.5 text-(length:--text-micro) font-semibold uppercase tracking-(--tracking-eyebrow) text-red-700 dark:text-red-300"
           >
             <OctagonAlert className="h-3.5 w-3.5" aria-hidden />
-            Break-glass reconciliation
+            {T("components.IssueRecoveryActionCard.breakGlassReconciliation")}
           </div>
           <p className="text-xs leading-5 text-muted-foreground">
-            This overrides Paperclip&apos;s safety check and points the recorded workspace at the live
-            branch{" "}
-            <span className="font-medium text-foreground/80">without an ancestry proof</span>. Confirm
-            the divergence below and record why before continuing.
+            {T("components.IssueRecoveryActionCard.thisOverridesProductS", { product: "Paperclip" })}{" "}
+            <span className="font-medium text-foreground/80">{T("components.IssueRecoveryActionCard.withoutAnAncestryProof")}</span>{T("components.IssueRecoveryActionCard.confirmTheDivergenceBelow")}
           </p>
         </div>
         <dl
@@ -581,33 +572,33 @@ function BreakGlassOverride({
           className="space-y-1.5 rounded-md border border-red-400/40 bg-red-500/5 px-2.5 py-2 text-(length:--text-micro)"
         >
           <div className="flex items-center justify-between gap-2">
-            <dt className="shrink-0 text-muted-foreground">Recorded · expected</dt>
+            <dt className="shrink-0 text-muted-foreground">{T("components.IssueRecoveryActionCard.recordedExpected")}</dt>
             <dd className="min-w-0 truncate font-mono text-foreground/90">
               {divergence.expectedBranch ?? "detached"}
               {expectedSha ? ` @ ${expectedSha}` : ""}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="shrink-0 text-muted-foreground">Live · checked out</dt>
+            <dt className="shrink-0 text-muted-foreground">{T("components.IssueRecoveryActionCard.liveCheckedOut")}</dt>
             <dd className="min-w-0 truncate font-mono text-foreground/90">
               {divergence.liveBranch ?? "detached"}
               {liveSha ? ` @ ${liveSha}` : ""}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="shrink-0 text-muted-foreground">Ancestry verdict</dt>
+            <dt className="shrink-0 text-muted-foreground">{T("components.IssueRecoveryActionCard.ancestryVerdict")}</dt>
             <dd className="font-medium">{verdictBadge.label}</dd>
           </div>
         </dl>
         <div className="space-y-1">
           <Label htmlFor="recovery-breakglass-reason" className="text-(length:--text-micro) text-muted-foreground">
-            Reason <span className="text-red-600 dark:text-red-400">(required — recorded in the audit log)</span>
+            {T("components.IssueRecoveryActionCard.reason")} <span className="text-red-600 dark:text-red-400">{T("components.IssueRecoveryActionCard.requiredRecordedInThe")}</span>
           </Label>
           <Textarea
             id="recovery-breakglass-reason"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="e.g. Verified the live branch carries only the intended follow-up commits; safe to adopt."
+            placeholder={T("components.IssueRecoveryActionCard.eGVerifiedThe")}
             className="min-h-20 text-xs"
             data-testid="recovery-breakglass-reason"
             aria-required="true"
@@ -625,7 +616,7 @@ function BreakGlassOverride({
             onConfirm(trimmedReason);
           }}
         >
-          {pending ? "Reconciling…" : "Reconcile anyway (break-glass)"}
+          {pending ? T("components.IssueRecoveryActionCard.reconciling") : T("components.IssueRecoveryActionCard.reconcileAnywayBreakGlass")}
         </Button>
       </PopoverContent>
     </Popover>
@@ -656,7 +647,7 @@ function RepairWorkspace({
   const dirtyCount = divergence.dirtyFileCount;
   const dirtyLabel =
     dirtyCount === null
-      ? "Uncommitted changes"
+      ? T("components.IssueRecoveryActionCard.uncommittedChanges")
       : `${dirtyCount} uncommitted ${dirtyCount === 1 ? "change" : "changes"}`;
   const trigger = (
     <Button
@@ -672,7 +663,7 @@ function RepairWorkspace({
       ) : (
         <Wrench className="h-3.5 w-3.5" aria-hidden />
       )}
-      Repair workspace — quarantine changes &amp; restore branch
+      {T("components.IssueRecoveryActionCard.repairWorkspaceQuarantineChanges")}
     </Button>
   );
   if (disabled) {
@@ -704,12 +695,10 @@ function RepairWorkspace({
             className="flex items-center gap-1.5 text-(length:--text-micro) font-semibold uppercase tracking-(--tracking-eyebrow) text-sky-700 dark:text-sky-300"
           >
             <Wrench className="h-3.5 w-3.5" aria-hidden />
-            Repair workspace
+            {T("components.IssueRecoveryActionCard.repairWorkspace")}
           </div>
           <p className="text-xs leading-5 text-muted-foreground">
-            This is lossless — no reason required. Your uncommitted changes are committed onto a fresh
-            rescue branch, then the recorded branch is restored so the task can resume. The live branch
-            is left exactly as it is.
+            {T("components.IssueRecoveryActionCard.thisIsLosslessNo")}
           </p>
         </div>
         <dl
@@ -717,32 +706,32 @@ function RepairWorkspace({
           className="space-y-1.5 rounded-md border border-sky-400/30 bg-sky-500/5 px-2.5 py-2 text-(length:--text-micro)"
         >
           <div className="flex items-center justify-between gap-2">
-            <dt className="shrink-0 text-muted-foreground">Dirty changes</dt>
+            <dt className="shrink-0 text-muted-foreground">{T("components.IssueRecoveryActionCard.dirtyChanges")}</dt>
             <dd data-testid="recovery-repair-dirty-count" className="font-medium text-foreground/90">
               {dirtyLabel}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="shrink-0 text-muted-foreground">Live branch</dt>
+            <dt className="shrink-0 text-muted-foreground">{T("components.IssueRecoveryActionCard.liveBranch")}</dt>
             <dd className="min-w-0 truncate font-mono text-foreground/90">
               {divergence.liveBranch ?? "detached"}
-              <span className="ml-1 font-sans text-muted-foreground">(left untouched)</span>
+              <span className="ml-1 font-sans text-muted-foreground">{T("components.IssueRecoveryActionCard.leftUntouched")}</span>
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="shrink-0 text-muted-foreground">Rescue branch</dt>
+            <dt className="shrink-0 text-muted-foreground">{T("components.IssueRecoveryActionCard.rescueBranch")}</dt>
             <dd
               data-testid="recovery-repair-rescue-branch"
               className="min-w-0 truncate font-mono text-foreground/90"
             >
               {divergence.rescueBranchPreview}
-              <span className="text-muted-foreground">&lt;timestamp&gt;</span>
+              <span className="text-muted-foreground">{T("components.IssueRecoveryActionCard.timestamp")}</span>
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="shrink-0 text-muted-foreground">Restore to</dt>
+            <dt className="shrink-0 text-muted-foreground">{T("components.IssueRecoveryActionCard.restoreTo")}</dt>
             <dd className="min-w-0 truncate font-mono text-foreground/90">
-              {divergence.expectedBranch ?? "recorded branch"}
+              {divergence.expectedBranch ?? T("components.IssueRecoveryActionCard.recordedBranch")}
             </dd>
           </div>
         </dl>
@@ -757,7 +746,7 @@ function RepairWorkspace({
             onConfirm();
           }}
         >
-          {pending ? "Repairing…" : "Quarantine changes & restore branch"}
+          {pending ? T("components.IssueRecoveryActionCard.repairing") : T("components.IssueRecoveryActionCard.quarantineChangesRestoreBranch")}
         </Button>
       </PopoverContent>
     </Popover>
@@ -962,30 +951,30 @@ const RESOLVE_OPTIONS: Array<{
 }> = [
   {
     outcome: "todo",
-    label: "Try again",
-    description: "Dismiss recovery and return the source task to todo.",
+    get label() { return T("components.IssueRecoveryActionCard.tryAgain"); },
+    get description() { return T("components.IssueRecoveryActionCard.dismissRecoveryAndReturn"); },
   },
   {
     outcome: "done",
-    label: "Mark task done",
-    description: "Restore by recording the requested work as complete.",
+    get label() { return T("components.IssueRecoveryActionCard.markTaskDone"); },
+    get description() { return T("components.IssueRecoveryActionCard.restoreByRecordingThe"); },
   },
   {
     outcome: "in_review",
-    label: "Send for review",
-    description: "Hand off to a reviewer with a real review path.",
+    get label() { return T("components.IssueRecoveryActionCard.sendForReview"); },
+    get description() { return T("components.IssueRecoveryActionCard.handOffToA"); },
   },
   {
     outcome: "false_positive_done",
-    label: "False positive, done",
-    description: "Dismiss recovery and mark the source task complete.",
+    get label() { return T("components.IssueRecoveryActionCard.falsePositiveDone"); },
+    get description() { return T("components.IssueRecoveryActionCard.dismissRecoveryAndMark"); },
     destructive: true,
     boardOnly: true,
   },
   {
     outcome: "false_positive_in_review",
-    label: "False positive, review",
-    description: "Dismiss recovery and send the source task for review.",
+    get label() { return T("components.IssueRecoveryActionCard.falsePositiveReview"); },
+    get description() { return T("components.IssueRecoveryActionCard.dismissRecoveryAndSend"); },
     destructive: true,
     boardOnly: true,
   },
@@ -1133,7 +1122,7 @@ export function IssueRecoveryActionCard({
   return (
     <section
       role="status"
-      aria-label={`Recovery action: ${ariaState}`}
+      aria-label={T("components.IssueRecoveryActionCard.recoveryActionAriastate", { ariaState })}
       data-recovery-state={cardState}
       data-recovery-kind={action.kind}
       data-recovery-lane={lineage?.lane}
@@ -1176,7 +1165,7 @@ export function IssueRecoveryActionCard({
       <dl className={cn("border-t bg-background/40 dark:bg-background/20", tone.divider)}>
         {lineage ? (
           <>
-            <MetadataRow label="Task owner">
+            <MetadataRow label={T("components.IssueRecoveryActionCard.taskOwner")}>
               <span
                 className="inline-flex flex-wrap items-center gap-1.5"
                 data-testid="recovery-source-owner"
@@ -1186,39 +1175,39 @@ export function IssueRecoveryActionCard({
                   agentMap={agentMap}
                   fallback="unassigned"
                 />
-                <span className="text-muted-foreground">keeps this task</span>
+                <span className="text-muted-foreground">{T("components.IssueRecoveryActionCard.keepsThisTask")}</span>
               </span>
             </MetadataRow>
-            <MetadataRow label="Recovery owner">
+            <MetadataRow label={T("components.IssueRecoveryActionCard.recoveryOwner")}>
               <span
                 className="inline-flex flex-wrap items-center gap-1.5"
                 data-testid="recovery-recovery-owner"
               >
                 {lineage.lane === "native_run" && (action.ownerType !== "board" || Boolean(lineage.liveRunId)) ? (
                   <>
-                    <span className="font-medium">Paperclip</span>
-                    <span className="text-muted-foreground">recovers the existing run</span>
+                    <span className="font-medium">{T("components.IssueRecoveryActionCard.product", { product: "Paperclip" })}</span>
+                    <span className="text-muted-foreground">{T("components.IssueRecoveryActionCard.recoversTheExistingRun")}</span>
                   </>
                 ) : recoveryOwnerIsSourceOwner ? (
-                  <span className="font-medium">Original owner — retrying itself</span>
+                  <span className="font-medium">{T("components.IssueRecoveryActionCard.originalOwnerRetryingItself")}</span>
                 ) : action.ownerType === "agent" && action.ownerAgentId ? (
                   <>
                     <AgentLink agentId={action.ownerAgentId} agentMap={agentMap} />
-                    <span className="text-muted-foreground">repairs the next step only</span>
+                    <span className="text-muted-foreground">{T("components.IssueRecoveryActionCard.repairsTheNextStep")}</span>
                   </>
                 ) : action.ownerType === "board" ? (
                   <>
-                    <span className="font-medium">Board</span>
-                    <span className="text-muted-foreground">decides the next step only</span>
+                    <span className="font-medium">{T("components.IssueRecoveryActionCard.board")}</span>
+                    <span className="text-muted-foreground">{T("components.IssueRecoveryActionCard.decidesTheNextStep")}</span>
                   </>
                 ) : action.ownerType === "user" && action.ownerUserId ? (
                   <span className="font-medium">user {action.ownerUserId.slice(0, 6)}</span>
                 ) : (
-                  <span className="text-muted-foreground">unassigned — pick one to wake them</span>
+                  <span className="text-muted-foreground">{T("components.IssueRecoveryActionCard.unassignedPickOneTo")}</span>
                 )}
               </span>
             </MetadataRow>
-            <MetadataRow label="Retry progress">
+            <MetadataRow label={T("components.IssueRecoveryActionCard.retryProgress")}>
               <span
                 className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"
                 data-testid="recovery-retry-progress"
@@ -1227,14 +1216,14 @@ export function IssueRecoveryActionCard({
                 data-recovery-max-attempts={lineage.maxAttempts ?? undefined}
               >
                 <AttemptMeter lineage={lineage} />
-                <span>{attemptLabel ?? "Attempts not bounded"}</span>
+                <span>{attemptLabel ?? T("components.IssueRecoveryActionCard.attemptsNotBounded")}</span>
                 {lineage.liveRunId ? (
                   <span
                     className={RETRY_PILL_CLASS}
                     title={formatTimeAbsolute(lineage.nextRetryAt) ?? undefined}
                     data-testid="recovery-next-retry"
                   >
-                    Attempt running now
+                    {T("components.IssueRecoveryActionCard.attemptRunningNow")}
                   </span>
                 ) : lineage.retryExpired ? (
                   // The due time is stated plainly as missed. Rendering it as "Next try 5m
@@ -1245,7 +1234,7 @@ export function IssueRecoveryActionCard({
                     data-testid="recovery-next-retry"
                     data-recovery-retry-expired="true"
                   >
-                    {retryOffset ? `Retry missed ${retryOffset}` : "Retry missed"}
+                    {retryOffset ? T("components.IssueRecoveryActionCard.retryMissedRetryoffset", { retryOffset }) : T("components.IssueRecoveryActionCard.retryMissed")}
                   </span>
                 ) : retryOffset ? (
                   <span
@@ -1253,59 +1242,59 @@ export function IssueRecoveryActionCard({
                     title={formatTimeAbsolute(lineage.nextRetryAt) ?? undefined}
                     data-testid="recovery-next-retry"
                   >
-                    {retryOffset === "now" ? "Next try now" : `Next try ${retryOffset}`}
+                    {retryOffset === "now" ? T("components.IssueRecoveryActionCard.nextTryNow") : T("components.IssueRecoveryActionCard.nextTryRetryoffset", { retryOffset })}
                   </span>
                 ) : lineage.exhausted ? (
                   <span className={RETRY_PILL_CLASS} data-testid="recovery-next-retry">
-                    Automatic retries used up
+                    {T("components.IssueRecoveryActionCard.automaticRetriesUsedUp")}
                   </span>
                 ) : null}
               </span>
             </MetadataRow>
             {lineage.lane !== "source_owner" && lineage.sourceMaxAttempts !== null ? (
-              <MetadataRow label="Owner retries">
+              <MetadataRow label={T("components.IssueRecoveryActionCard.ownerRetries")}>
                 <span data-testid="recovery-source-attempts">
-                  The original owner used {lineage.sourceAttempt ?? lineage.sourceMaxAttempts} of{" "}
-                  {lineage.sourceMaxAttempts} automatic attempts.
+                  {T("components.IssueRecoveryActionCard.theOriginalOwnerUsed")} {lineage.sourceAttempt ?? lineage.sourceMaxAttempts} of{" "}
+                  {lineage.sourceMaxAttempts} {T("components.IssueRecoveryActionCard.automaticAttempts")}
                 </span>
               </MetadataRow>
             ) : null}
           </>
         ) : (
-        <MetadataRow label="Owner">
+        <MetadataRow label={T("components.IssueRecoveryActionCard.owner")}>
           <span className="inline-flex flex-wrap items-center gap-1.5">
             {action.ownerType === "agent" && action.ownerAgentId ? (
               <>
-                <span className="text-muted-foreground">Recovery:</span>
+                <span className="text-muted-foreground">{T("components.IssueRecoveryActionCard.recovery")}</span>
                 <AgentLink agentId={action.ownerAgentId} agentMap={agentMap} />
               </>
             ) : action.ownerType === "board" ? (
-              <span className="font-medium">Board</span>
+              <span className="font-medium">{T("components.IssueRecoveryActionCard.board")}</span>
             ) : action.ownerType === "user" && action.ownerUserId ? (
               <span className="font-medium">user {action.ownerUserId.slice(0, 6)}</span>
             ) : action.ownerType === "system" ? (
-              <span className="font-medium">System</span>
+              <span className="font-medium">{T("components.IssueRecoveryActionCard.system")}</span>
             ) : (
-              <span className="text-muted-foreground">unassigned — pick one to wake them</span>
+              <span className="text-muted-foreground">{T("components.IssueRecoveryActionCard.unassignedPickOneTo")}</span>
             )}
             {action.returnOwnerAgentId ? (
               <>
-                <span className="text-muted-foreground">→ Returns to:</span>
+                <span className="text-muted-foreground">{T("components.IssueRecoveryActionCard.returnsTo")}</span>
                 <AgentLink agentId={action.returnOwnerAgentId} agentMap={agentMap} />
               </>
             ) : null}
           </span>
         </MetadataRow>
         )}
-        <MetadataRow label="Source run">
+        <MetadataRow label={T("components.IssueRecoveryActionCard.sourceRun")}>
           <RunChip runId={sourceRunId} agentId={action.previousOwnerAgentId} />
         </MetadataRow>
         {correctiveRunId ? (
-          <MetadataRow label="Corrective run">
+          <MetadataRow label={T("components.IssueRecoveryActionCard.correctiveRun")}>
             <RunChip runId={correctiveRunId} agentId={action.previousOwnerAgentId} />
           </MetadataRow>
         ) : null}
-        <MetadataRow label="Evidence">
+        <MetadataRow label={T("components.IssueRecoveryActionCard.evidence")}>
           {evidenceSummary ? (
             evidenceSummary.isCode ? (
               <span className={cn("break-words font-mono text-(length:--text-micro) text-foreground/80", ANALYTICS_MASK_CLASS)}>
@@ -1318,10 +1307,10 @@ export function IssueRecoveryActionCard({
             <MissingValue />
           )}
         </MetadataRow>
-        <MetadataRow label="Next action">
+        <MetadataRow label={T("components.IssueRecoveryActionCard.nextAction")}>
           {action.nextAction ? <span><ProviderLimitMessage>{action.nextAction}</ProviderLimitMessage></span> : <MissingValue />}
         </MetadataRow>
-        <MetadataRow label="Follow-up">
+        <MetadataRow label={T("components.IssueRecoveryActionCard.followUp")}>
           <span className="inline-flex flex-wrap items-center gap-1.5">
             {wakeSummary ? <span>{wakeSummary}</span> : <MissingValue />}
             {showAttempt ? (
@@ -1331,15 +1320,15 @@ export function IssueRecoveryActionCard({
             ) : null}
             {showTimeoutInline ? (
               <span className="rounded-md border border-border/50 bg-background/60 px-1.5 py-0.5 text-(length:--text-micro) text-muted-foreground">
-                Times out {formatTimeShort(action.timeoutAt) ?? "soon"}
+                {T("components.IssueRecoveryActionCard.timesOut")} {formatTimeShort(action.timeoutAt) ?? "soon"}
               </span>
             ) : null}
           </span>
         </MetadataRow>
         {cardState === "resolved" && action.outcome ? (
-          <MetadataRow label="Resolution">
+          <MetadataRow label={T("components.IssueRecoveryActionCard.resolution")}>
             <span className={cn("font-medium", tone.labelClass)}>
-              Resolved as {OUTCOME_LABEL[action.outcome]}
+              {T("components.IssueRecoveryActionCard.resolvedAs")} {OUTCOME_LABEL[action.outcome]}
               {action.resolvedAt ? ` · ${formatTimeShort(action.resolvedAt) ?? ""}` : ""}
             </span>
           </MetadataRow>
@@ -1357,9 +1346,9 @@ export function IssueRecoveryActionCard({
                   size="sm"
                   variant="default"
                   data-testid="recovery-action-resolve-trigger"
-                  aria-label="Resolve recovery"
+                  aria-label={T("components.IssueRecoveryActionCard.resolveRecovery")}
                 >
-                  Resolve…
+                  {T("components.IssueRecoveryActionCard.resolve")}
                 </Button>
               </PopoverTrigger>
               <PopoverContent
@@ -1368,7 +1357,7 @@ export function IssueRecoveryActionCard({
                 className="w-72 p-1.5"
               >
                 <div className="px-2 py-1 text-(length:--text-micro) font-semibold uppercase tracking-(--tracking-eyebrow) text-muted-foreground">
-                  Resolve recovery
+                  {T("components.IssueRecoveryActionCard.resolveRecovery")}
                 </div>
                 <div className="flex flex-col">
                   {visibleResolveOptions.map((option) => (
@@ -1404,7 +1393,7 @@ export function IssueRecoveryActionCard({
               ) : (
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden />
               )}
-              Reconcile forward &amp; continue
+              {T("components.IssueRecoveryActionCard.reconcileForwardContinue")}
             </Button>
           ) : null}
           {showRepairAction && divergence ? (
@@ -1432,13 +1421,13 @@ export function IssueRecoveryActionCard({
                   ) : (
                     <GitBranchPlus className="h-3.5 w-3.5" aria-hidden />
                   )}
-                  Re-issue on isolated workspace
+                  {T("components.IssueRecoveryActionCard.reIssueOnIsolated")}
                   {reissueRecommended ? (
                     <span
                       data-testid="recovery-reissue-recommended"
                       className="ml-1 rounded-sm bg-background/25 px-1.5 py-0.5 text-(length:--text-nano) font-semibold uppercase tracking-(--tracking-label)"
                     >
-                      Recommended
+                      {T("components.IssueRecoveryActionCard.recommended")}
                     </span>
                   ) : null}
                 </Button>
@@ -1446,27 +1435,26 @@ export function IssueRecoveryActionCard({
               <PopoverContent align="start" sideOffset={6} className="w-80 space-y-3 p-3">
                 <div className="space-y-1">
                   <div className="text-(length:--text-micro) font-semibold uppercase tracking-(--tracking-eyebrow) text-muted-foreground">
-                    Re-issue on isolated workspace
+                    {T("components.IssueRecoveryActionCard.reIssueOnIsolated")}
                   </div>
                   <p className="text-xs leading-5 text-muted-foreground">
-                    Creates a fresh copy of this task on an isolated git worktree based on the live
-                    branch. Your current workspace and its commits are left untouched.
+                    {T("components.IssueRecoveryActionCard.createsAFreshCopy")}
                   </p>
                 </div>
                 <dl className="space-y-1 rounded-md border border-border/70 bg-muted/30 px-2.5 py-2 text-(length:--text-micro)">
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">Base ref</dt>
+                    <dt className="text-muted-foreground">{T("components.IssueRecoveryActionCard.baseRef")}</dt>
                     <dd className="min-w-0 truncate font-mono text-foreground/90">{reissueBaseRef}</dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">Recorded</dt>
+                    <dt className="text-muted-foreground">{T("components.IssueRecoveryActionCard.recorded")}</dt>
                     <dd className="min-w-0 truncate font-mono text-foreground/80">
                       {divergence.expectedBranch ?? "—"}
                     </dd>
                   </div>
                   {reissueVerdictBadge ? (
                     <div className="flex items-center justify-between gap-2">
-                      <dt className="text-muted-foreground">Ancestry</dt>
+                      <dt className="text-muted-foreground">{T("components.IssueRecoveryActionCard.ancestry")}</dt>
                       <dd className="font-medium">{reissueVerdictBadge.label}</dd>
                     </div>
                   ) : null}
@@ -1486,7 +1474,7 @@ export function IssueRecoveryActionCard({
                     })
                   }
                 >
-                  {reissuePending ? "Creating…" : "Create isolated re-issue"}
+                  {reissuePending ? T("components.IssueRecoveryActionCard.creating") : T("components.IssueRecoveryActionCard.createIsolatedReIssue")}
                 </Button>
               </PopoverContent>
             </Popover>
@@ -1501,11 +1489,11 @@ export function IssueRecoveryActionCard({
           {showResolveActions ? (
             cardState === "observe_only" ? (
               <span className="text-(length:--text-micro) text-muted-foreground">
-                Recovery is observing without interrupting the live run.
+                {T("components.IssueRecoveryActionCard.recoveryIsObservingWithout")}
               </span>
             ) : (
               <span className="text-(length:--text-micro) text-muted-foreground">
-                The card stays open until an explicit decision is recorded.
+                {T("components.IssueRecoveryActionCard.theCardStaysOpen")}
               </span>
             )
           ) : null}
@@ -1543,30 +1531,30 @@ export function NativeControllerContainmentRecovery({ issue, canManage, onRecord
   if (!action || action.kind !== "active_run_watchdog" || action.ownerType !== "board"
     || action.cause !== "native_restart_recovery_blocked" || action.evidence?.reason !== "controller_process_space_unverified"
     || !["active", "escalated"].includes(action.status) || typeof digest !== "string") return null;
-  return <section aria-label="Original controller recovery">
-    <h3>Verify the original execution stopped</h3>
-    <p>Paperclip cannot compare process IDs across hosts or kernel sessions. Stop both the controller and provider on the original host before recording evidence. The saved lease must also expire and environment/workspace cleanup must finish. Recording containment does not retry the task.</p>
+  return <section aria-label={T("components.IssueRecoveryActionCard.originalControllerRecovery")}>
+    <h3>{T("components.IssueRecoveryActionCard.verifyTheOriginalExecution")}</h3>
+    <p>{T("components.IssueRecoveryActionCard.productCannotCompareProcess", { product: "Paperclip" })}</p>
     {canManage ? <>
-      <Label><Checkbox checked={controllerStopped} onCheckedChange={value => setControllerStopped(value === true)} /> I verified the original controller stopped on its original host.</Label>
-      <Label><Checkbox checked={providerStopped} onCheckedChange={value => setProviderStopped(value === true)} /> I verified the original provider and its tools stopped on their original host.</Label>
-      <Label>Reviewed external action outcomes
+      <Label><Checkbox checked={controllerStopped} onCheckedChange={value => setControllerStopped(value === true)} /> {T("components.IssueRecoveryActionCard.iVerifiedTheOriginal")}</Label>
+      <Label><Checkbox checked={providerStopped} onCheckedChange={value => setProviderStopped(value === true)} /> {T("components.IssueRecoveryActionCard.iVerifiedTheOriginal2")}</Label>
+      <Label>{T("components.IssueRecoveryActionCard.reviewedExternalActionOutcomes")}
         <NativeSelect value={outcome} onChange={event => {
           const value = event.target.value;
           if (value === "completed" || value === "not_performed" || value === "mixed" || value === "") setOutcome(value);
         }}>
-          <option value="">Select only after reviewing the effects</option>
-          <option value="completed">All completed</option>
-          <option value="not_performed">None performed</option>
-          <option value="mixed">Some completed and some not performed</option>
+          <option value="">{T("components.IssueRecoveryActionCard.selectOnlyAfterReviewing")}</option>
+          <option value="completed">{T("components.IssueRecoveryActionCard.allCompleted")}</option>
+          <option value="not_performed">{T("components.IssueRecoveryActionCard.nonePerformed")}</option>
+          <option value="mixed">{T("components.IssueRecoveryActionCard.someCompletedAndSome")}</option>
         </NativeSelect>
       </Label>
-      <Label>Original-host containment evidence and actions that must not be repeated
+      <Label>{T("components.IssueRecoveryActionCard.originalHostContainmentEvidence")}
         <Textarea maxLength={12000} value={evidence} onChange={event => setEvidence(event.target.value)} />
       </Label>
-      <p>If any action outcome is still unknown, keep this hold. After evidence and cleanup settle, use the task’s ordinary Retry action separately.</p>
+      <p>{T("components.IssueRecoveryActionCard.ifAnyActionOutcome")}</p>
       <Button disabled={submit.isPending || !controllerStopped || !providerStopped || !outcome || evidence.trim().length < 20}
-        onClick={() => submit.mutate()}>{submit.isPending ? "Recording…" : "Record containment"}</Button>
+        onClick={() => submit.mutate()}>{submit.isPending ? T("components.IssueRecoveryActionCard.recording") : T("components.IssueRecoveryActionCard.recordContainment")}</Button>
       {submit.error && <p role="alert">{describeError(submit.error).body}</p>}
-    </> : <p>A company owner, company administrator, or instance administrator must review this original-host execution.</p>}
+    </> : <p>{T("components.IssueRecoveryActionCard.aCompanyOwnerCompany")}</p>}
   </section>;
 }

@@ -8,6 +8,7 @@ import { AgentAvatar } from "@/components/AgentAvatar";
 import { Button } from "@/components/ui/button";
 import { queryKeys } from "@/lib/queryKeys";
 import { Link } from "@/lib/router";
+import { t as T } from "@/i18n";
 
 const DEFAULT_OFFER = "This looks like something that comes up regularly. Want me to do it on a schedule?";
 
@@ -64,14 +65,14 @@ export function RoutineSuggestionCard({ interaction }: { interaction: SuggestRou
         <Repeat aria-hidden className="h-4 w-4 shrink-0" />
         {result?.routineId ? (
           <span className="min-w-0">
-            Routine set up:{" "}
+            {T("components.RoutineSuggestionCard.routineSetUp")}{" "}
             <Link to={`/routines/${result.routineId}`} className="font-medium text-foreground underline-offset-4 hover:underline">
               {result.routineTitle ?? payload.title}
             </Link>
             {" "}· {result.cadenceLabel ?? payload.cadenceLabel}
           </span>
         ) : (
-          <span>Setting up the routine…</span>
+          <span>{T("components.RoutineSuggestionCard.settingUpTheRoutine")}</span>
         )}
       </div>
     );
@@ -83,7 +84,7 @@ export function RoutineSuggestionCard({ interaction }: { interaction: SuggestRou
   const error = accept.error ?? decline.error;
   return (
     <article id={`interaction-${interaction.id}`} data-testid="routine-suggestion"
-      aria-label={`Offer to repeat ${payload.title}`}
+      aria-label={T("components.RoutineSuggestionCard.offerToRepeatTitle", { title: payload.title })}
       className="rounded-md border border-border bg-card/60 px-3 py-3">
       <div className="flex items-start gap-3">
         <AgentAvatar agent={agentQuery.data ?? undefined} name={agentName} size={24} />
@@ -102,11 +103,11 @@ export function RoutineSuggestionCard({ interaction }: { interaction: SuggestRou
           ) : null}
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => decline.mutate()}>
-              No thanks
+              {T("components.RoutineSuggestionCard.noThanks")}
             </Button>
             <Button type="button" size="sm" disabled={busy} onClick={() => accept.mutate()}>
               {accept.isPending ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Repeat aria-hidden className="h-4 w-4" />}
-              Make it a routine
+              {T("components.RoutineSuggestionCard.makeItARoutine")}
             </Button>
           </div>
         </div>

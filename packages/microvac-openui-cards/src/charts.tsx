@@ -4,6 +4,7 @@
  * width, use the host's chart tokens and read well on a 400 px phone.
  */
 import type { ReactNode } from "react";
+import { useT } from "./i18n.js";
 
 export interface ChartSeries {
   name: string;
@@ -55,6 +56,7 @@ export function formatNumber(value: number) {
 }
 
 function Frame({ title, unit, series, children, ticks, y }: ChartProps & { children: ReactNode; ticks: number[]; y(value: number): number }) {
+  const t = useT();
   const plotWidth = WIDTH - PAD.left - PAD.right;
   return (
     <figure className="grid min-w-0 gap-1.5">
@@ -64,7 +66,7 @@ function Frame({ title, unit, series, children, ticks, y }: ChartProps & { child
           {unit ? <span className="font-normal text-muted-foreground"> ({unit})</span> : null}
         </figcaption>
       ) : null}
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-auto w-full text-muted-foreground" role="img" aria-label={title ?? "Chart"}>
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-auto w-full text-muted-foreground" role="img" aria-label={title ?? t("chart")}>
         {ticks.map((tick) => (
           <g key={tick}>
             <line x1={PAD.left} x2={PAD.left + plotWidth} y1={y(tick)} y2={y(tick)} stroke="currentColor" strokeOpacity={tick === 0 ? 0.6 : 0.2} />

@@ -1,3 +1,61 @@
+# [0.2.0-rc.4](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.3...microvac-v0.2.0-rc.4) (2026-12-05)
+
+
+### Features
+
+* **i18n:** activity verbs, audit sections and blocked reasons in English and French (ADR 0020) ([c5e0510](https://github.com/microvac-ai/microvac/commit/c5e05105e78ac75acc4a2ede3054793cbe9d1285))
+* **i18n:** connectors, gateways, AI connections and app reviews in English and French (ADR 0020) ([f1b8dac](https://github.com/microvac-ai/microvac/commit/f1b8dac7208c27486800fb933034a8aeba440c98))
+* **i18n:** Inbox and Activity in English and French (ADR 0020) ([756aba7](https://github.com/microvac-ai/microvac/commit/756aba783ef6a3cde4d69b9d486cb10ab5bc7f6f))
+* **i18n:** projects, routines, goals and workspaces in English and French (ADR 0020) ([a89c27b](https://github.com/microvac-ai/microvac/commit/a89c27b8dae00f13ef0a1e7d30e229faec098e32))
+* **i18n:** settings, secrets, costs, access and onboarding in English and French (ADR 0020) ([aa2a2f2](https://github.com/microvac-ai/microvac/commit/aa2a2f26a6a54e31c680e95c0842035335bcfcd1))
+* **i18n:** skills, Skill Studio, sources and team catalog in English and French (ADR 0020) ([beef9b9](https://github.com/microvac-ai/microvac/commit/beef9b911354daec15b6a6d1ff59a048a7486ff9))
+* **i18n:** task chat, agent chats and chat connectors in English and French (ADR 0020) ([f531a97](https://github.com/microvac-ai/microvac/commit/f531a975154a28d363a32f72839ffecd8425343c))
+* **i18n:** tasks, task detail and task chat in English and French (ADR 0020) ([d691266](https://github.com/microvac-ai/microvac/commit/d691266aa9bdfeccdde328a5d4b8f1d6e806e2e4))
+* **i18n:** translate the upstream agents area (ADR 0020) ([9549aa5](https://github.com/microvac-ai/microvac/commit/9549aa590b2a775a1b6fffb11c08443ac2a403f1))
+* **i18n:** translate the upstream shell area (ADR 0020) ([6cfb025](https://github.com/microvac-ai/microvac/commit/6cfb025440ba56d36cb25f2df262e883220948b8))
+* **i18n:** upstream page text lives in its own English and French namespace (ADR 0020) ([8f16e40](https://github.com/microvac-ai/microvac/commit/8f16e405af25fdbb7ea78b423c257cbce7d347e7))
+* **ui:** upstream pages follow a language change (ADR 0020) ([f830c3a](https://github.com/microvac-ai/microvac/commit/f830c3aaa43de0a9ab28f8fe6e22b13a15c0e536))
+
+# [0.2.0-rc.3](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.2...microvac-v0.2.0-rc.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* **i18n:** profile parses without a locale and the page language follows the UI (MON-1208) ([4e6ec7c](https://github.com/microvac-ai/microvac/commit/4e6ec7c1830644a045e6dc6b4febf828b9ac2565))
+
+
+### Features
+
+* **blocked:** Blocked page in English and French (MON-1208) ([9047bea](https://github.com/microvac-ai/microvac/commit/9047beaf629b274cd61d697bfaa72eca6414dba5))
+* **decisions:** Decisions page in English and French (MON-1208) ([88f6e49](https://github.com/microvac-ai/microvac/commit/88f6e49b7f4014fd1455585398b0277371d1ed4f))
+* **i18n:** account language setting, browser default and key guard (MON-1208) ([b646a1e](https://github.com/microvac-ai/microvac/commit/b646a1ec470689baa1d0cc55152c56f8bc1cb722))
+* **i18n:** translate Microvac plugin settings, cards and banners (MON-1208) ([0580dfd](https://github.com/microvac-ai/microvac/commit/0580dfdd53b46a863d48d72cea0f0e2281291cb8))
+* **i18n:** translate secret requests, secret scope and core updates (MON-1208) ([ec7c901](https://github.com/microvac-ai/microvac/commit/ec7c901780e750276a65fd44083fa93522e721b3))
+* **openui-cards:** card controls in English and French (MON-1208) ([54a28ab](https://github.com/microvac-ai/microvac/commit/54a28abbeee23a850f11839a613f74f257080ad0))
+* **task-modes:** plugin modes carry translated labels (MON-1208) ([407e1ba](https://github.com/microvac-ai/microvac/commit/407e1ba3161abe4fe0d3c686bf0c784a755ec6e4))
+* **task-routing:** task routing settings in English and French (MON-1208) ([52b0155](https://github.com/microvac-ai/microvac/commit/52b015552eb42d5e831aec64191749b6c25b3c6f))
+* **ui:** Microvac UI 1.5 lets client plugins ship their own translations (MON-1208) ([68c17b3](https://github.com/microvac-ai/microvac/commit/68c17b32bb04eba76a8c8e811cb6d217ed992d66))
+* **ui:** navigation and bottom bar labels can follow the UI language (MON-1208) ([f77940b](https://github.com/microvac-ai/microvac/commit/f77940b2076a987ec9e9f452e2937796a39e7fd1))
+* **ui:** Needs You categories and effort levels in English and French (MON-1208) ([cdebde9](https://github.com/microvac-ai/microvac/commit/cdebde9253b8c2b47f5790251776b11e7186022e))
+* **wayfinder:** Wayfinder modes and Map in English and French (MON-1208) ([9b6e386](https://github.com/microvac-ai/microvac/commit/9b6e3863cf6c122b5d23fdd2cf2dfa82773c3977))
+
+# [0.2.0-rc.2](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.1...microvac-v0.2.0-rc.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **server:** secret request expiry uses a saved deadline queue (MON-1207) ([04e056d](https://github.com/microvac-ai/microvac/commit/04e056da2a2e213e6cd358f5a84588f9163181d2))
+
+
+### Features
+
+* **db:** microvac_secret_scopes table for secret request scopes (MON-1207) ([d0e2f90](https://github.com/microvac-ai/microvac/commit/d0e2f90a3195885f0b42fdb3d5dce36882cabf54))
+* **server:** secret requests fill the vault from a masked card (MON-1207) ([ab14f42](https://github.com/microvac-ai/microvac/commit/ab14f427537d00180cbf6febca49ba2dd07c791d))
+* **shared:** secret request contract (MON-1207) ([e249d50](https://github.com/microvac-ai/microvac/commit/e249d5081f0638e2ec5b6cb882cb3e2d4d2ac479))
+* **skills:** request-secret skill for agents (MON-1207) ([58bd92e](https://github.com/microvac-ai/microvac/commit/58bd92e8e5131499b01c7e70c8325fe05e7fc073))
+* **ui:** secret request card and secret scope on the Secrets page (MON-1207) ([de655a7](https://github.com/microvac-ai/microvac/commit/de655a76bf295cc3e3fdd5d96870ab92cc62404a))
+* **ui:** secret request receipt, key icon and scope hint (MON-1207) ([dc9dabe](https://github.com/microvac-ai/microvac/commit/dc9dabee3225da808333682ba9ab8f5602a37013))
+
 # [0.2.0-rc.1](https://github.com/microvac-ai/microvac/compare/microvac-v0.1.1...microvac-v0.2.0-rc.1) (2026-12-04)
 
 

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KeyRound, Plus, ServerCog, Trash2, Variable } from "lucide-react";
 import type {
@@ -190,7 +191,7 @@ function DeliveryBadge({ mode }: { mode: "env" | "api" }) {
         variant="outline"
         className="h-5 gap-1 px-1.5 text-(length:--text-nano) font-normal border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
       >
-        <Variable className="size-3" /> Env var
+        <Variable className="size-3" /> {T("components.AgentSecretAccessEditor.envVar")}
       </Badge>
     );
   }
@@ -199,7 +200,7 @@ function DeliveryBadge({ mode }: { mode: "env" | "api" }) {
       variant="outline"
       className="h-5 gap-1 px-1.5 text-(length:--text-nano) font-normal border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300"
     >
-      <ServerCog className="size-3" /> API access
+      <ServerCog className="size-3" /> {T("components.AgentSecretAccessEditor.apiAccess")}
     </Badge>
   );
 }
@@ -373,20 +374,19 @@ export function AgentSecretAccessEditor({
                       className="ml-auto inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-(length:--text-micro) font-medium text-foreground transition-colors hover:bg-accent"
                       title={
                         envKeyOccupied
-                          ? `$${suggestedEnvKey} already exists — click to choose a new name or confirm replacement`
-                          : `Bind as $${suggestedEnvKey} under Environment variables`
+                          ? T("components.AgentSecretAccessEditor.suggestedenvkeyAlreadyExistsClick", { suggestedEnvKey })
+                          : T("components.AgentSecretAccessEditor.bindAsSuggestedenvkeyUnder", { suggestedEnvKey })
                       }
                     >
                       <Variable className="size-3" />
-                      Also bind as env var
+                      {T("components.AgentSecretAccessEditor.alsoBindAsEnv")}
                     </button>
                   ) : null}
                 </div>
                 {conflictForRow && onBindAsEnvVar ? (
                   <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1.5 text-(length:--text-micro)">
                     <span className="text-foreground">
-                      <code className="font-mono">${conflictForRow.envKey}</code> already exists under Environment
-                      variables.
+                      <code className="font-mono">${conflictForRow.envKey}</code> {T("components.AgentSecretAccessEditor.alreadyExistsUnderEnvironment")}
                     </span>
                     <button
                       type="button"
@@ -400,7 +400,7 @@ export function AgentSecretAccessEditor({
                       }}
                       className="inline-flex items-center rounded-md border border-border bg-muted/40 px-2 py-0.5 font-medium text-foreground transition-colors hover:bg-accent"
                     >
-                      Bind as {conflictForRow.availableEnvKey}
+                      {T("components.AgentSecretAccessEditor.bindAs")} {conflictForRow.availableEnvKey}
                     </button>
                     <button
                       type="button"
@@ -415,14 +415,14 @@ export function AgentSecretAccessEditor({
                       }}
                       className="inline-flex items-center rounded-md border border-destructive/40 bg-destructive/10 px-2 py-0.5 font-medium text-destructive transition-colors hover:bg-destructive/15"
                     >
-                      Replace {conflictForRow.envKey}
+                      {T("components.AgentSecretAccessEditor.replace")} {conflictForRow.envKey}
                     </button>
                     <button
                       type="button"
                       onClick={() => setPendingEnvConflict(null)}
                       className="ml-auto inline-flex items-center rounded-md px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                     >
-                      Cancel
+                      {T("components.AgentSecretAccessEditor.cancel")}
                     </button>
                   </div>
                 ) : null}
@@ -431,14 +431,14 @@ export function AgentSecretAccessEditor({
           })}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No company secret references are bound to this agent yet.</p>
+        <p className="text-sm text-muted-foreground">{T("components.AgentSecretAccessEditor.noCompanySecretReferences")}</p>
       )}
 
       {/* Pending binding proposals targeting this agent (PAP-14731). */}
       {bindingProposals.length > 0 && onApproveProposal && onRejectProposal ? (
         <div className="space-y-2">
           <div className="text-(length:--text-micro) font-medium uppercase tracking-wide text-muted-foreground">
-            Proposed access
+            {T("components.AgentSecretAccessEditor.proposedAccess")}
           </div>
           {bindingProposals.map((proposal) => {
             const secret = bindingSecretLabel(proposal);
@@ -458,7 +458,7 @@ export function AgentSecretAccessEditor({
                     {secret.pending ? <ProposedBadge /> : null}
                   </div>
                   <p className="flex flex-wrap items-center gap-1 text-muted-foreground">
-                    <span>proposed by {proposal.proposedBy.name}</span>
+                    <span>{T("components.AgentSecretAccessEditor.proposedByName", { name: proposal.proposedBy.name })}</span>
                     <span aria-hidden="true">·</span>
                     <span className="truncate italic">“{proposal.justification}”</span>
                   </p>
@@ -480,11 +480,10 @@ export function AgentSecretAccessEditor({
       <div className="space-y-2">
         <div className="space-y-1">
           <div className="text-(length:--text-micro) font-medium uppercase tracking-wide text-muted-foreground">
-            API access (no env var)
+            {T("components.AgentSecretAccessEditor.apiAccessNoEnv")}
           </div>
           <p className="text-(length:--text-micro) text-muted-foreground">
-            Processes and shell scripts will not see <code className="font-mono">$NAME</code> for API-access secrets.
-            To expose a secret as <code className="font-mono">$NAME</code>, bind it under Environment variables above.
+            {T("components.AgentSecretAccessEditor.processesAndShellScripts")} <code className="font-mono">$NAME</code> {T("components.AgentSecretAccessEditor.forApiAccessSecrets")} <code className="font-mono">$NAME</code>{T("components.AgentSecretAccessEditor.bindItUnderEnvironment")}
           </p>
         </div>
         {rows.length > 0 ? (
@@ -511,7 +510,7 @@ export function AgentSecretAccessEditor({
                           }
                         }}
                         placeholder="ALIAS"
-                        aria-label="Access alias"
+                        aria-label={T("components.AgentSecretAccessEditor.accessAlias")}
                         disabled={disabled}
                         className={cn(
                           "h-9 font-mono text-sm",
@@ -624,7 +623,7 @@ export function AgentSecretAccessEditor({
                           });
                         }}
                         disabled={disabled || !selectedSecret}
-                        aria-label="Version"
+                        aria-label={T("components.AgentSecretAccessEditor.version")}
                       >
                         <option value="latest">latest</option>
                         {selectedSecret
@@ -644,7 +643,7 @@ export function AgentSecretAccessEditor({
                       type="button"
                       onClick={() => removeRow(row.id)}
                       disabled={disabled}
-                      aria-label="Remove API access"
+                      aria-label={T("components.AgentSecretAccessEditor.removeApiAccess")}
                       className="mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
                     >
                       <Trash2 className="size-3.5" />
@@ -652,14 +651,14 @@ export function AgentSecretAccessEditor({
                   </div>
                   {aliasLooksLikeSecret ? (
                     <p className="pl-0.5 text-(length:--text-micro) text-destructive">
-                      Looks like a secret value — enter an alias name (e.g. GH_TOKEN), not the token itself
+                      {T("components.AgentSecretAccessEditor.looksLikeASecret")}
                     </p>
                   ) : aliasInvalid ? (
                     <p className="pl-0.5 text-(length:--text-micro) text-destructive">
-                      Invalid alias — use letters, digits and _
+                      {T("components.AgentSecretAccessEditor.invalidAliasUseLetters")}
                     </p>
                   ) : aliasDuplicate ? (
-                    <p className="pl-0.5 text-(length:--text-micro) text-destructive">Duplicate alias</p>
+                    <p className="pl-0.5 text-(length:--text-micro) text-destructive">{T("components.AgentSecretAccessEditor.duplicateAlias")}</p>
                   ) : null}
                 </div>
               );
@@ -674,12 +673,12 @@ export function AgentSecretAccessEditor({
           className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
         >
           <Plus className="size-3.5" />
-          Add API access
+          {T("components.AgentSecretAccessEditor.addApiAccess")}
         </button>
       </div>
 
       <p className="text-(length:--text-micro) text-muted-foreground/70">
-        {deliveryModeDescription("api")} The agent reads them by alias through <code>GET /agents/me/secrets</code>.
+        {deliveryModeDescription("api")} {T("components.AgentSecretAccessEditor.theAgentReadsThem")} <code>GET /agents/me/secrets</code>.
       </p>
     </div>
   );

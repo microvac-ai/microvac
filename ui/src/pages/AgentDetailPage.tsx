@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useMemo } from "react";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { useQuery } from "@tanstack/react-query";
@@ -29,16 +30,16 @@ function AgentPluginDetail() {
   const { setBreadcrumbs } = useBreadcrumbs();
   useEffect(() => {
     setBreadcrumbs([
-      { label: "Agents", href: "/agents" },
+      { label: T("pages.AgentDetailPage.agents"), href: "/agents" },
       { label: agent?.name ?? agentId, href: `/agents/${encodeURIComponent(agentId)}/overview` },
-      { label: slot?.displayName ?? "Plugin view" },
+      { label: slot?.displayName ?? T("pages.AgentDetailPage.pluginView") },
     ]);
   }, [setBreadcrumbs, agent?.name, agentId, slot?.displayName]);
-  if (error) return <p role="alert">Agent unavailable</p>;
-  if (!agent || isLoading || slotsLoading || environmentLoading) return <p role="status">Loading agent view…</p>;
+  if (error) return <p role="alert">{T("pages.AgentDetailPage.agentUnavailable")}</p>;
+  if (!agent || isLoading || slotsLoading || environmentLoading) return <p role="status">{T("pages.AgentDetailPage.loadingAgentView")}</p>;
   return <div className="mx-auto max-w-5xl space-y-4">
     <Link to={`/agents/${encodeURIComponent(agentId)}/overview`} className="text-sm text-muted-foreground">{agent.name}</Link>
     {slot ? <PluginSlotMount slot={slot} context={{ companyId: agent.companyId, companyPrefix: companyPrefix ?? null, entityId: agent.id, entityType: "agent" }} missingBehavior="placeholder" />
-      : <p role="status">{errorMessage ? "Agent view unavailable" : "This plugin view is unavailable"}</p>}
+      : <p role="status">{errorMessage ? T("pages.AgentDetailPage.agentViewUnavailable") : T("pages.AgentDetailPage.thisPluginViewIs")}</p>}
   </div>;
 }

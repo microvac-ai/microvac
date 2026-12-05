@@ -5,6 +5,7 @@ import {
   readIssueChangeReceipt,
 } from "../lib/issue-change-receipt";
 import { cn } from "../lib/utils";
+import { t as T } from "@/i18n";
 
 /**
  * Field-level audit receipt under an `issue.updated` row in the activity stream
@@ -89,7 +90,7 @@ export function IssueFieldChangeReceipt({
               {" · "}
             </>
           ) : null}
-          authorized by {reason}
+          {T("components.IssueFieldChangeReceipt.authorizedByReason", { reason })}
         </p>
       ) : null}
     </div>

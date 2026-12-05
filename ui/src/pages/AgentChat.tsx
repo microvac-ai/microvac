@@ -15,6 +15,7 @@ import { isUuidLike, type Issue } from "@paperclipai/shared";
 import { afterVisibleConversationPaint, OnboardingWelcomeContext, rememberOnboardingWelcome, seenOnboardingWelcome } from "@/lib/onboarding-chat";
 import { captureOnboardingStepFailed } from "@/lib/analytics/onboarding-analytics";
 import { Button } from "@/components/ui/button";
+import { t as T } from "@/i18n";
 
 export function AgentChat() {
   const { agentRef = "" } = useParams<{ agentRef: string }>();
@@ -128,14 +129,14 @@ export function AgentChat() {
     || chatView.kind === "reconnecting" || (!rosterAgent && historyView.kind === "reconnecting");
   if (!loaded || agents.isPending || session.isPending || historyAgent.isFetching && !agent || reconnecting)
     return (
-      <p className="text-sm text-muted-foreground">Loading conversation…</p>
+      <p className="text-sm text-muted-foreground">{T("pages.AgentChat.loadingConversation")}</p>
     );
   if (!enabled && !chat.data)
     return (
       <p className="text-sm text-muted-foreground">
-        Agent Chat is disabled for this instance. An administrator can enable it in{" "}
-        <Link className="underline underline-offset-4" to="/company/settings/instance/experimental#experimental-enableAgentChat">Experimental settings</Link>.
-        {" "}Your workspace preference does not change Chat availability. Existing history remains available through task links.
+        {T("pages.AgentChat.agentChatIsDisabled")}{" "}
+        <Link className="underline underline-offset-4" to="/company/settings/instance/experimental#experimental-enableAgentChat">{T("pages.AgentChat.experimentalSettings")}</Link>.
+        {" "}{T("pages.AgentChat.yourWorkspacePreferenceDoes")}
       </p>
     );
   const failed = [agentsView, chatView, ...(rosterAgent ? [] : [historyView])].find((view) => view.kind === "error");
@@ -144,22 +145,22 @@ export function AgentChat() {
       <QueryErrorState
         size="page"
         error={failed.error}
-        action="load this conversation"
+        action={T("pages.AgentChat.loadThisConversation")}
         onRetry={failed.retry}
         retrying={failed.isFetching}
       />
     );
   if (!agent)
-    return <p className="text-sm text-destructive">Agent not found.</p>;
+    return <p className="text-sm text-destructive">{T("pages.AgentChat.agentNotFound")}</p>;
   if (chat.isPending)
     return (
-      <p className="text-sm text-muted-foreground">Loading conversation…</p>
+      <p className="text-sm text-muted-foreground">{T("pages.AgentChat.loadingConversation")}</p>
     );
   return (
     <>
       {greetingError && <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
         <span>{greetingError}</span>
-        <Button variant="outline" size="sm" onClick={() => setGreetingAttempt(attempt => attempt + 1)}>Retry welcome</Button>
+        <Button variant="outline" size="sm" onClick={() => setGreetingAttempt(attempt => attempt + 1)}>{T("pages.AgentChat.retryWelcome")}</Button>
       </div>}
       <OnboardingWelcomeContext.Provider value={welcomeIssueId ? {
         runId: welcomeRun?.issueId === welcomeIssueId ? welcomeRun.runId : null,

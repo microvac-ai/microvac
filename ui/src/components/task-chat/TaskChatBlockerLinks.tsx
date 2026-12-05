@@ -17,6 +17,7 @@ import {
 } from "@/lib/issue-blockers";
 import { Link } from "@/lib/router";
 import { useStreamlinedTaskChatPresentation } from "./presentation-mode";
+import { t as T } from "@/i18n";
 
 function isUnresolved(blocker: IssueRelationIssueSummary): boolean {
   return blocker.status !== "done" && blocker.status !== "cancelled";
@@ -215,13 +216,13 @@ export function TaskChatBlockerLinks({
   placement: "top" | "bottom";
 }) {
   const streamlined = useStreamlinedTaskChatPresentation();
-  const directLabel = streamlined && placement === "bottom" ? "Still blocked by" : "Blocked by";
+  const directLabel = streamlined && placement === "bottom" ? T("components.taskChat.TaskChatBlockerLinks.stillBlockedBy") : T("components.taskChat.TaskChatBlockerLinks.blockedBy");
   const rootLabel = streamlined
-    ? placement === "bottom" ? "Root blocker remains" : "Root blocker"
-    : "Ultimately blocked by";
+    ? placement === "bottom" ? T("components.taskChat.TaskChatBlockerLinks.rootBlockerRemains") : T("components.taskChat.TaskChatBlockerLinks.rootBlocker")
+    : T("components.taskChat.TaskChatBlockerLinks.ultimatelyBlockedBy");
   return (
     <div
-      aria-label="Task blockers"
+      aria-label={T("components.taskChat.TaskChatBlockerLinks.taskBlockers")}
       data-placement={placement}
       data-testid="task-chat-blocker-links"
       className="flex min-w-0 flex-col gap-1 overflow-hidden text-(length:--text-micro) leading-4 text-amber-700 dark:text-amber-300"
@@ -249,10 +250,10 @@ export function TaskChatLiveWorkLinks({
     [liveWork],
   );
   const presentationFor = useLiveWorkStatusPresentation(companyId, listedBlockers);
-  const heading = streamlined && placement === "bottom" ? "Still waiting on live work" : "Waiting on live work";
+  const heading = streamlined && placement === "bottom" ? T("components.taskChat.TaskChatBlockerLinks.stillWaitingOnLive") : T("components.taskChat.TaskChatBlockerLinks.waitingOnLiveWork");
   return (
     <div
-      aria-label="Tasks waiting on live work"
+      aria-label={T("components.taskChat.TaskChatBlockerLinks.tasksWaitingOnLive")}
       data-placement={placement}
       data-testid="task-chat-live-work-links"
       className="flex min-w-0 flex-col gap-1.5 overflow-hidden text-(length:--text-micro) leading-4 text-blue-700 dark:text-blue-300"
@@ -283,10 +284,10 @@ export function TaskChatLiveWorkLinks({
         ))}
       </ol>
       {liveWork.nowRunning.map((blocker) => streamlined ? (
-        <LiveWorkLink key={blocker.id} blocker={blocker} presentation={presentationFor(blocker)} label="Now running" />
+        <LiveWorkLink key={blocker.id} blocker={blocker} presentation={presentationFor(blocker)} label={T("components.taskChat.TaskChatBlockerLinks.nowRunning")} />
       ) : (
         <div key={blocker.id} className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-          <span className="shrink-0 font-medium">Now running</span>
+          <span className="shrink-0 font-medium">{T("components.taskChat.TaskChatBlockerLinks.nowRunning")}</span>
           <LiveWorkGlyph presentation={presentationFor(blocker)} />
           <LiveWorkLink blocker={blocker} presentation={presentationFor(blocker)} />
         </div>

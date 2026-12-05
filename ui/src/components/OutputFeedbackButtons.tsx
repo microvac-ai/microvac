@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useState } from "react";
 import type { FeedbackDataSharingPreference, FeedbackVoteValue } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
@@ -124,7 +125,7 @@ export function OutputFeedbackButtons({
           onClick={() => handleVote("up")}
         >
           <ThumbsUp className="mr-1.5 h-3.5 w-3.5" />
-          Helpful
+          {T("components.OutputFeedbackButtons.helpful")}
         </Button>
         <Button
           type="button"
@@ -135,17 +136,17 @@ export function OutputFeedbackButtons({
           onClick={() => handleVote("down")}
         >
           <ThumbsDown className="mr-1.5 h-3.5 w-3.5" />
-          Needs work
+          {T("components.OutputFeedbackButtons.needsWork")}
         </Button>
         {rightSlot ? <div className="ml-auto">{rightSlot}</div> : null}
       </div>
       {collectingDownvoteReason ? (
         <div className="mt-2 rounded-md border border-border/60 bg-accent/20 p-3">
-          <div className="mb-2 text-sm font-medium">What could have been better?</div>
+          <div className="mb-2 text-sm font-medium">{T("components.OutputFeedbackButtons.whatCouldHaveBeen")}</div>
           <Textarea
             value={downvoteReason}
             onChange={(event) => setDownvoteReason(event.target.value)}
-            placeholder="Add a short note"
+            placeholder={T("components.OutputFeedbackButtons.addAShortNote")}
             className="min-h-20 resize-y bg-background"
             disabled={disabled || isSaving}
           />
@@ -161,7 +162,7 @@ export function OutputFeedbackButtons({
                 setDownvoteAllowSharing(undefined);
               }}
             >
-              Dismiss
+              {T("components.OutputFeedbackButtons.dismiss")}
             </Button>
             <Button
               type="button"
@@ -174,7 +175,7 @@ export function OutputFeedbackButtons({
                 });
               }}
             >
-              {isSaving ? "Saving..." : "Save note"}
+              {isSaving ? T("components.OutputFeedbackButtons.saving") : T("components.OutputFeedbackButtons.saveNote")}
             </Button>
           </div>
         </div>
@@ -191,24 +192,21 @@ export function OutputFeedbackButtons({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Save your feedback sharing preference</DialogTitle>
+            <DialogTitle>{T("components.OutputFeedbackButtons.saveYourFeedbackSharing")}</DialogTitle>
             <DialogDescription>
-              Choose whether voted AI outputs can be shared with Paperclip Labs. This
-              answer becomes the default for future thumbs up and thumbs down votes.
+              {T("components.OutputFeedbackButtons.chooseWhetherVotedAi", { product: "Paperclip" })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-sm text-muted-foreground">
             <p>
-              This vote is always saved locally.
+              {T("components.OutputFeedbackButtons.thisVoteIsAlways")}
             </p>
             <p>
-              Choose <span className="font-medium text-foreground">Always allow</span> to share
-              this vote and future voted AI outputs. Choose{" "}
-              <span className="font-medium text-foreground">Don't allow</span> to keep this vote
-              and future votes local.
+              {T("components.OutputFeedbackButtons.choose")} <span className="font-medium text-foreground">{T("components.OutputFeedbackButtons.alwaysAllow")}</span> {T("components.OutputFeedbackButtons.toShareThisVote")}{" "}
+              <span className="font-medium text-foreground">{T("components.OutputFeedbackButtons.donTAllow")}</span> {T("components.OutputFeedbackButtons.toKeepThisVote")}
             </p>
             <p>
-              You can change this later in Settings &gt; General.
+              {T("components.OutputFeedbackButtons.youCanChangeThis")}
             </p>
             {termsUrl ? (
               <a
@@ -217,7 +215,7 @@ export function OutputFeedbackButtons({
                 rel="noreferrer"
                 className="inline-flex text-sm text-foreground underline underline-offset-4"
               >
-                Read our terms of service
+                {T("components.OutputFeedbackButtons.readOurTermsOf")}
               </a>
             ) : null}
           </div>
@@ -238,7 +236,7 @@ export function OutputFeedbackButtons({
                 );
               }}
             >
-              {isSaving ? "Saving..." : "Don't allow"}
+              {isSaving ? T("components.OutputFeedbackButtons.saving") : T("components.OutputFeedbackButtons.donTAllow")}
             </Button>
             <Button
               type="button"
@@ -258,7 +256,7 @@ export function OutputFeedbackButtons({
                 );
               }}
             >
-              {isSaving ? "Saving..." : "Always allow"}
+              {isSaving ? T("components.OutputFeedbackButtons.saving") : T("components.OutputFeedbackButtons.alwaysAllow")}
             </Button>
           </DialogFooter>
         </DialogContent>

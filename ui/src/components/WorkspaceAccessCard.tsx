@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "../lib/utils";
 import type { WorkspaceAccessState } from "../lib/workspace-access-state";
+import { t as T } from "@/i18n";
 
 /**
  * Workspace access surface (PAP-17572).
@@ -31,12 +32,12 @@ const STATE_BADGE_CLASSES: Record<ActiveWorkspaceAccessState, string> = {
 };
 
 const STATE_LABELS: Record<ActiveWorkspaceAccessState, string> = {
-  provisioning: "Provisioning",
-  validating: "Validating clone",
-  ready: "Ready",
-  degraded: "Degraded",
-  repairing: "Repairing",
-  failed: "Failed",
+  get provisioning() { return T("components.WorkspaceAccessCard.provisioning"); },
+  get validating() { return T("components.WorkspaceAccessCard.validatingClone"); },
+  get ready() { return T("components.WorkspaceAccessCard.ready"); },
+  get degraded() { return T("components.WorkspaceAccessCard.degraded"); },
+  get repairing() { return T("components.WorkspaceAccessCard.repairing"); },
+  get failed() { return T("components.WorkspaceAccessCard.failed"); },
 };
 
 const ACTION_ICONS = {
@@ -116,12 +117,12 @@ export function WorkspaceAccessCard({
           </Button>
           {access.state === "ready" && !access.handoffAvailable ? (
             <span className="text-xs text-muted-foreground">
-              Signs in with the snapshot-local credentials captured when this clone was made.
+              {T("components.WorkspaceAccessCard.signsInWithThe")}
             </span>
           ) : null}
           {access.state === "ready" && access.handoffAvailable ? (
             <span className="text-xs text-muted-foreground">
-              Uses a single-use login handoff — no password needed.
+              {T("components.WorkspaceAccessCard.usesASingleUse")}
             </span>
           ) : null}
         </div>

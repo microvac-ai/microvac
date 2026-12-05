@@ -37,6 +37,12 @@ Paperclip still renders its pages in its own React root. Each `PluginSlotOutlet`
 
 A portal keeps the contexts of the root that renders it, so the host captures the page contexts the Microvac UI hooks read (query client, selected company, toasts) and the root occupant provides them again around its portal (`ui/src/microvac/kernel/host-bridge.tsx`): `useQuery`, `useSelectedCompany` and `useToast` work in a slot occupant as on a page. Router hooks are not bridged.
 
+## When a client plugin does not start
+
+The kernel names each client plugin that did not activate and why: the import error, the services it still waits for, or the error its `apply` threw (`apply failed: …`). Settings > Plugins shows the reason next to the plugin; the console logs `microvac: client plugins did not activate`.
+
+`ui/src/microvac/kernel/bundled-plugins-boot.test.ts` boots every committed `packages/*/lib/client.js` with the real slot registry and renderer bundles, so a bundle that breaks the kernel (rc.30–rc.33: a `list` slot entry without `id`) fails CI.
+
 ## Service worker
 
 `ui/public/sw.js` never caches `/plugins/*`: the bundle URLs carry their revision, and the browser fetches them from the network, so a client plugin is never served stale.

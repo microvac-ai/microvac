@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { AlertTriangle } from "lucide-react";
 export function EmailSafetyNotice() {
   return (
@@ -9,15 +10,13 @@ export function EmailSafetyNotice() {
         <AlertTriangle className="size-4 shrink-0 text-(--status-agent-paused)" />
         <div className="space-y-1">
           <p className="text-sm font-medium">
-            Anyone can email an unrestricted inbox
+            {T("components.EmailSafetyNotice.anyoneCanEmailAn")}
           </p>
           <p className="text-sm text-muted-foreground">
-            Incoming email can create tasks and trigger agent work. Set up an
-            allowlist in AgentMail to limit who can contact this inbox.
+            {T("components.EmailSafetyNotice.incomingEmailCanCreate")}
           </p>
           <p className="text-xs text-muted-foreground">
-            Paperclip does not verify sender restrictions. AgentMail controls
-            new messages and replies separately; check both lists.
+            {T("components.EmailSafetyNotice.productDoesNotVerify", { product: "Paperclip" })}
           </p>
         </div>
       </div>
@@ -28,7 +27,7 @@ export function EmailSafetyNotice() {
           rel="noreferrer"
           className="underline underline-offset-4"
         >
-          Open AgentMail ↗
+          {T("components.EmailSafetyNotice.openAgentmail")}
         </a>
         <a
           href="https://docs.agentmail.to/knowledge-base/allowlists-blocklists"
@@ -36,7 +35,7 @@ export function EmailSafetyNotice() {
           rel="noreferrer"
           className="text-muted-foreground underline underline-offset-4"
         >
-          Set up allowlists ↗
+          {T("components.EmailSafetyNotice.setUpAllowlists")}
         </a>
       </div>
     </div>

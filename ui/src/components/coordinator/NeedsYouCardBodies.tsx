@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ReactNode } from "react";
 import { FileText, TriangleAlert } from "lucide-react";
 import type { Agent, AttentionItem } from "@paperclipai/shared";
@@ -63,11 +64,11 @@ export function ReviewTaskCardBody({ item, companyId, agentMap, userLabelMap, le
   // The feed carries no acceptance checklist yet, so the panel is the state line.
   return <>
     <NeedsYouPanel>
-      <NeedsYouPanelNote>{["In review", assignee ? `Assigned to ${assignee}` : null].filter(Boolean).join(" · ")}</NeedsYouPanelNote>
+      <NeedsYouPanelNote>{[T("components.coordinator.NeedsYouCardBodies.inReview"), assignee ? T("components.coordinator.NeedsYouCardBodies.assignedToAssignee", { assignee }) : null].filter(Boolean).join(" · ")}</NeedsYouPanelNote>
     </NeedsYouPanel>
     {footerContext}
     <DecisionCardFooter leading={leading}>
-      {href ? <OpenButton href={href} onOpen={onOpen}>Open task</OpenButton> : null}
+      {href ? <OpenButton href={href} onOpen={onOpen}>{T("components.coordinator.NeedsYouCardBodies.openTask")}</OpenButton> : null}
     </DecisionCardFooter>
   </>;
 }
@@ -90,43 +91,43 @@ export function BlockedTaskCardBody({ item, companyId, agentMap, userLabelMap, l
   const blocked = blocking ? item.subject : item.relatedIssue?.id !== item.subject.id ? item.relatedIssue : null;
   const blockedCount = item.detail?.kind === "blocker" ? item.detail.blockedTaskCount ?? 0 : 0;
   const status = item.subject.status ? `${item.subject.status[0]!.toUpperCase()}${item.subject.status.slice(1).replaceAll("_", " ")}` : null;
-  const meta = stalledReview ? ["Review stalled", assignee].filter(Boolean).join(" · ")
+  const meta = stalledReview ? [T("components.coordinator.NeedsYouCardBodies.reviewStalled"), assignee].filter(Boolean).join(" · ")
     : blocking ? item.whyNow
       : [status, assignee].filter(Boolean).join(" · ") || undefined;
-  const note = stalledReview ? "No reviewer, approval or run is moving this review."
-    : blocked ? `Blocks ${taskLine(blocked)}${blockedCount > 1 ? ` and ${blockedCount - 1} more` : ""}`
-      : blockedCount > 0 ? `Blocks ${blockedCount} ${blockedCount === 1 ? "task" : "tasks"}`
+  const note = stalledReview ? T("components.coordinator.NeedsYouCardBodies.noReviewerApprovalOr")
+    : blocked ? T("components.coordinator.NeedsYouCardBodies.blocksValueValue2", { value: taskLine(blocked), value2: blockedCount > 1 ? ` and ${blockedCount - 1} more` : "" })
+      : blockedCount > 0 ? T("components.coordinator.NeedsYouCardBodies.blocksBlockedcountValue", { blockedCount, value: blockedCount === 1 ? "task" : "tasks" })
         : null;
   const panel = <NeedsYouPanel>
     {/* Without a separate blocker the task is the footer's, so the row only says its state (IA4). */}
     {blocking ? <NeedsYouPanelRow icon={<FileText />} title={taskLine(blocking)} meta={meta}
-      onOpen={href && onOpen ? () => onOpen(href) : undefined} /> : <NeedsYouPanelRow icon={<FileText />} title={meta ?? "Blocked"} />}
+      onOpen={href && onOpen ? () => onOpen(href) : undefined} /> : <NeedsYouPanelRow icon={<FileText />} title={meta ?? T("components.coordinator.NeedsYouCardBodies.blocked")} />}
     {note ? <NeedsYouPanelNote>{note}</NeedsYouPanelNote> : null}
   </NeedsYouPanel>;
   if (stalledReview) {
     return <>
       {panel}
       <StalledReviewActions presentation="card" footerSlot={leading} issueId={item.subject.id} companyId={companyId}
-        reviewPolicy={readIssueReviewPolicyMetadata(item.subject.metadata)} approveLabel="Mark task done" onResolved={() => onResolved?.()} />
+        reviewPolicy={readIssueReviewPolicyMetadata(item.subject.metadata)} approveLabel={T("components.coordinator.NeedsYouCardBodies.markTaskDone")} onResolved={() => onResolved?.()} />
     </>;
   }
   return <>
     {panel}
     {footerContext}
     <DecisionCardFooter leading={leading}>
-      {href ? <OpenButton href={href} onOpen={onOpen}>{blockingHref ? "Open blocking task" : "Open task"}</OpenButton> : null}
+      {href ? <OpenButton href={href} onOpen={onOpen}>{blockingHref ? T("components.coordinator.NeedsYouCardBodies.openBlockingTask") : T("components.coordinator.NeedsYouCardBodies.openTask")}</OpenButton> : null}
     </DecisionCardFooter>
   </>;
 }
 
 const RECOVERY_KIND_LABELS: Record<string, string> = {
-  missing_disposition: "No next step chosen",
-  deliberate_wait_without_target: "Waiting on nothing",
-  stranded_assigned_issue: "Task stranded",
-  workspace_validation: "Workspace unavailable",
-  configuration_validation: "Configuration missing",
-  active_run_watchdog: "Run gone quiet",
-  issue_graph_liveness: "Task needs a next step",
+  get missing_disposition() { return T("components.coordinator.NeedsYouCardBodies.noNextStepChosen"); },
+  get deliberate_wait_without_target() { return T("components.coordinator.NeedsYouCardBodies.waitingOnNothing"); },
+  get stranded_assigned_issue() { return T("components.coordinator.NeedsYouCardBodies.taskStranded"); },
+  get workspace_validation() { return T("components.coordinator.NeedsYouCardBodies.workspaceUnavailable"); },
+  get configuration_validation() { return T("components.coordinator.NeedsYouCardBodies.configurationMissing"); },
+  get active_run_watchdog() { return T("components.coordinator.NeedsYouCardBodies.runGoneQuiet"); },
+  get issue_graph_liveness() { return T("components.coordinator.NeedsYouCardBodies.taskNeedsANext"); },
 };
 
 /**
@@ -138,18 +139,18 @@ export function RecoveryCardBody({ item, leading, footerContext, onOpen }: Needs
   const kind = metadataString(item, "kind");
   const title = [
     kind ? RECOVERY_KIND_LABELS[kind] ?? `${kind[0]!.toUpperCase()}${kind.slice(1).replaceAll("_", " ")}` : "Recovery",
-    item.subject.status === "escalated" ? "Recovery escalated" : "Recovery paused",
+    item.subject.status === "escalated" ? T("components.coordinator.NeedsYouCardBodies.recoveryEscalated") : T("components.coordinator.NeedsYouCardBodies.recoveryPaused"),
   ].join(" · ");
   const href = item.subject.href;
   return <>
     <NeedsYouPanel>
       <NeedsYouPanelRow icon={<TriangleAlert className="text-amber-600 dark:text-amber-300" />} title={title} />
       {/* The ask above is the recovery's next action; this says where it is done. */}
-      <NeedsYouPanelNote>Resolve, reassign or cancel it in the recovery control on the task.</NeedsYouPanelNote>
+      <NeedsYouPanelNote>{T("components.coordinator.NeedsYouCardBodies.resolveReassignOrCancel")}</NeedsYouPanelNote>
     </NeedsYouPanel>
     {footerContext}
     <DecisionCardFooter leading={leading}>
-      {href ? <OpenButton href={href} onOpen={onOpen}>Open recovery</OpenButton> : null}
+      {href ? <OpenButton href={href} onOpen={onOpen}>{T("components.coordinator.NeedsYouCardBodies.openRecovery")}</OpenButton> : null}
     </DecisionCardFooter>
   </>;
 }

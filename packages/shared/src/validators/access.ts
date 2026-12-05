@@ -6,6 +6,7 @@ import {
   JOIN_REQUEST_STATUSES,
   JOIN_REQUEST_TYPES,
   PERMISSION_KEYS,
+  SUPPORTED_UI_LOCALES,
 } from "../constants.js";
 import { optionalAgentAdapterTypeSchema } from "../adapter-type.js";
 
@@ -195,6 +196,9 @@ export const currentUserProfileSchema = z.object({
     z.string().min(1).max(120).nullable(),
   ),
   image: profileImageSchema.nullable(),
+  // Explicit UI language choice, or null to follow the browser language.
+  // See `SUPPORTED_UI_LOCALES` and ADR 0020.
+  locale: z.enum(SUPPORTED_UI_LOCALES).nullable().default(null),
 });
 
 export type CurrentUserProfile = z.infer<typeof currentUserProfileSchema>;
@@ -271,6 +275,9 @@ export const updateCurrentUserProfileSchema = z.object({
     .union([profileImageSchema, z.literal(""), z.null()])
     .optional()
     .transform((value) => value === "" ? null : value),
+  // Omitted leaves the stored locale unchanged; `null` clears the explicit
+  // choice back to following the browser language.
+  locale: z.enum(SUPPORTED_UI_LOCALES).nullable().optional(),
 });
 
 export type UpdateCurrentUserProfile = z.infer<typeof updateCurrentUserProfileSchema>;

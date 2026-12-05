@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import type { AiManagedConnectionSummary, ConnectionGrant } from "@paperclipai/shared";
 import { aiConnectionsApi } from "@/api/ai-connections";
@@ -26,23 +27,23 @@ export function AiConnectionAccountDetails({ account, grant }: {
   const message = identity.error ? describeError(identity.error).body : identity.data?.message;
   const retryable = identity.isError || identity.data?.status === "error";
   return (
-    <section className="space-y-3" aria-label="Connected account">
-      <h3 className="text-sm font-semibold">Connected account</h3>
+    <section className="space-y-3" aria-label={T("components.aiConnections.AiConnectionAccountDetails.connectedAccount")}>
+      <h3 className="text-sm font-semibold">{T("components.aiConnections.AiConnectionAccountDetails.connectedAccount")}</h3>
       <dl className="grid grid-cols-2 gap-3 text-sm">
-        <dt className="text-muted-foreground">{AI_PROVIDERS[account.provider].name} account</dt>
-        <dd className={cn("break-words", ANALYTICS_MASK_CLASS)}>{accountLabel ?? "Not available"}</dd>
+        <dt className="text-muted-foreground">{AI_PROVIDERS[account.provider].name} {T("components.aiConnections.AiConnectionAccountDetails.w.account")}</dt>
+        <dd className={cn("break-words", ANALYTICS_MASK_CLASS)}>{accountLabel ?? T("components.aiConnections.AiConnectionAccountDetails.notAvailable")}</dd>
         {(isChatGpt || identity.data?.organizationLabel) && <>
-          <dt className="text-muted-foreground">{isChatGpt ? "ChatGPT workspace" : "Organization"}</dt>
-          <dd className={cn("break-words", ANALYTICS_MASK_CLASS)}>{identity.data?.organizationLabel ?? (identity.isPending && canLookUp ? "Checking…" : "Not available")}</dd>
+          <dt className="text-muted-foreground">{isChatGpt ? T("components.aiConnections.AiConnectionAccountDetails.chatgptWorkspace") : T("components.aiConnections.AiConnectionAccountDetails.organization")}</dt>
+          <dd className={cn("break-words", ANALYTICS_MASK_CLASS)}>{identity.data?.organizationLabel ?? (identity.isPending && canLookUp ? T("components.aiConnections.AiConnectionAccountDetails.checking") : T("components.aiConnections.AiConnectionAccountDetails.notAvailable"))}</dd>
         </>}
-        <dt className="text-muted-foreground">Sign-in method</dt>
+        <dt className="text-muted-foreground">{T("components.aiConnections.AiConnectionAccountDetails.signInMethod")}</dt>
         <dd>{aiMethodLabel(account.provider, account.method)}</dd>
-        <dt className="text-muted-foreground">Access</dt>
-        <dd>{account.ownership === "shared" ? "Company shared" : `Personal · ${account.ownerName ?? "Account owner"}`}</dd>
+        <dt className="text-muted-foreground">{T("components.aiConnections.AiConnectionAccountDetails.access")}</dt>
+        <dd>{account.ownership === "shared" ? T("components.aiConnections.AiConnectionAccountDetails.companyShared") : T("components.aiConnections.AiConnectionAccountDetails.personalValue", { value: account.ownerName ?? "Account owner" })}</dd>
       </dl>
-      {canLookUp && identity.isPending && <p role="status" className="text-xs text-muted-foreground">Checking account details…</p>}
+      {canLookUp && identity.isPending && <p role="status" className="text-xs text-muted-foreground">{T("components.aiConnections.AiConnectionAccountDetails.checkingAccountDetails")}</p>}
       {message && <p role={retryable ? "alert" : undefined} className="text-xs text-muted-foreground">{message}</p>}
-      {retryable && <Button variant="outline" size="sm" disabled={identity.isFetching} onClick={() => void identity.refetch()}>Retry account check</Button>}
+      {retryable && <Button variant="outline" size="sm" disabled={identity.isFetching} onClick={() => void identity.refetch()}>{T("components.aiConnections.AiConnectionAccountDetails.retryAccountCheck")}</Button>}
     </section>
   );
 }

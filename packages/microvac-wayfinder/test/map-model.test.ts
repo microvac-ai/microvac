@@ -28,12 +28,12 @@ describe("Wayfinder map", () => {
 
   it("groups children by mode in Map order, other modes last", () => {
     const map = buildMap(children, new Map(), []);
-    expect(map.groups.map((group) => [group.label, group.tasks.map((task) => task.ref)])).toEqual([
-      ["Grilling", ["MON-2", "MON-6"]],
-      ["Research", ["MON-4"]],
-      ["Plan", ["MON-3"]],
-      ["Delivery", ["MON-1"]],
-      ["Other", ["MON-5"]],
+    expect(map.groups.map((group) => [group.labelKey, group.tasks.map((task) => task.ref)])).toEqual([
+      ["group.grilling", ["MON-2", "MON-6"]],
+      ["group.research", ["MON-4"]],
+      ["group.plan", ["MON-3"]],
+      ["group.delivery", ["MON-1"]],
+      ["group.other", ["MON-5"]],
     ]);
   });
 

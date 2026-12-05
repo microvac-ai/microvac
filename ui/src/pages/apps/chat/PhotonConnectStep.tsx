@@ -8,6 +8,7 @@ import {
   type ChatEndpointSetupAction,
 } from "@/api/chatEndpoints";
 import { sanitizedSetupErrorMessage } from "./chat-setup-error";
+import { t as T } from "@/i18n";
 
 export function PhotonConnectStep({
   endpoint,
@@ -46,10 +47,9 @@ export function PhotonConnectStep({
   return (
     <div className="space-y-5">
       <div className="space-y-2">
-        <h1 className="text-xl font-bold">Connect iMessage Photon</h1>
+        <h1 className="text-xl font-bold">{T("pages.apps.chat.PhotonConnectStep.connectImessagePhoton")}</h1>
         <p className="text-sm text-muted-foreground">
-          Connect {agentName} to Photon Cloud. Pro supports direct messages through
-          a shared line. Dedicated numbers also support individually enabled groups.
+          {T("pages.apps.chat.PhotonConnectStep.connectAgentnameToPhoton", { agentName })}
         </p>
         <p className="text-sm">
           <a
@@ -58,7 +58,7 @@ export function PhotonConnectStep({
             target="_blank"
             rel="noreferrer"
           >
-            Photon dashboard
+            {T("pages.apps.chat.PhotonConnectStep.photonDashboard")}
           </a>
           {" · "}
           <a
@@ -67,19 +67,18 @@ export function PhotonConnectStep({
             target="_blank"
             rel="noreferrer"
           >
-            Photon line setup
+            {T("pages.apps.chat.PhotonConnectStep.photonLineSetup")}
           </a>
         </p>
       </div>
       {repairing && (
         <p className="text-sm text-muted-foreground">
-          Reconnect keeps this project and{" "}
-          {endpoint.photonAllocation === "shared" ? "shared DM allocation" : endpoint.botExternalId ?? "dedicated number"}. Leave the secret blank
-          to reuse the saved connection.
+          {T("pages.apps.chat.PhotonConnectStep.reconnectKeepsThisProject")}{" "}
+          {endpoint.photonAllocation === "shared" ? T("pages.apps.chat.PhotonConnectStep.sharedDmAllocation") : endpoint.botExternalId ?? T("pages.apps.chat.PhotonConnectStep.dedicatedNumber")}{T("pages.apps.chat.PhotonConnectStep.leaveTheSecretBlank")}
         </p>
       )}
       <label className="grid gap-2 text-sm font-medium">
-        Project ID
+        {T("pages.apps.chat.PhotonConnectStep.projectId")}
         <Input
           value={projectId}
           autoComplete="off"
@@ -91,7 +90,7 @@ export function PhotonConnectStep({
         />
       </label>
       <label className="grid gap-2 text-sm font-medium">
-        Project secret
+        {T("pages.apps.chat.PhotonConnectStep.projectSecret")}
         <Input
           type="password"
           value={projectSecret}
@@ -110,7 +109,7 @@ export function PhotonConnectStep({
         }
         onClick={() => inspection.mutate()}
       >
-        {inspection.isPending ? "Inspecting Photon…" : "Inspect Photon project"}
+        {inspection.isPending ? T("pages.apps.chat.PhotonConnectStep.inspectingPhoton") : T("pages.apps.chat.PhotonConnectStep.inspectPhotonProject")}
       </Button>
       {inspection.error ? (
         <p role="alert" className="text-sm text-destructive">
@@ -120,20 +119,18 @@ export function PhotonConnectStep({
       {inspection.data && (
         <fieldset className="space-y-3">
           <legend className="text-sm font-medium">
-            {inspection.data.allocation === "shared" ? "Shared DMs" : "Dedicated numbers"} in {inspection.data.projectName}
+            {inspection.data.allocation === "shared" ? T("pages.apps.chat.PhotonConnectStep.sharedDms") : T("pages.apps.chat.PhotonConnectStep.dedicatedNumbers")} in {inspection.data.projectName}
           </legend>
           {!inspection.data.eligible && (
             <p role="alert" className="text-sm text-destructive">
               {inspection.data.allocation === "shared"
-                ? "This shared project already belongs to another channel. Use a separate Photon project for each agent."
-                : "No eligible dedicated number is available. Check the line allocation in Photon and existing Paperclip channels."}
+                ? T("pages.apps.chat.PhotonConnectStep.thisSharedProjectAlready")
+                : T("pages.apps.chat.PhotonConnectStep.noEligibleDedicatedNumber", { product: "Paperclip" })}
             </p>
           )}
           {inspection.data.allocation === "shared" && inspection.data.eligible && (
             <p className="text-sm text-muted-foreground">
-              Direct messages only. Enroll each test sender in your Photon project's Users page,
-              then use the number Photon assigns to that sender. Paperclip identity linking is
-              still required. Groups cannot be enabled on this channel.
+              {T("pages.apps.chat.PhotonConnectStep.directMessagesOnlyEnroll", { product: "Paperclip" })}
             </p>
           )}
           {inspection.data.lines.map((line) => (
@@ -181,10 +178,10 @@ export function PhotonConnectStep({
           }
         >
           {pending
-            ? "Connecting…"
+            ? T("pages.apps.chat.PhotonConnectStep.connecting")
             : repairing
-              ? "Reconnect Photon"
-              : inspection.data?.allocation === "shared" ? "Connect shared DMs" : "Connect selected number"}
+              ? T("pages.apps.chat.PhotonConnectStep.reconnectPhoton")
+              : inspection.data?.allocation === "shared" ? T("pages.apps.chat.PhotonConnectStep.connectSharedDms") : T("pages.apps.chat.PhotonConnectStep.connectSelectedNumber")}
         </Button>
       </div>
     </div>

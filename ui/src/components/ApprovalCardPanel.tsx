@@ -8,6 +8,7 @@ import { getAdapterLabel } from "../adapters/adapter-display-registry";
 import { queryKeys } from "../lib/queryKeys";
 import { formatCents } from "../lib/utils";
 import { NeedsYouPanel, NeedsYouPanelNote, NeedsYouPanelRow } from "./coordinator/NeedsYouCardKit";
+import { t as T } from "@/i18n";
 
 function payloadString(payload: Record<string, unknown> | undefined, key: string): string | null {
   const value = payload?.[key];
@@ -15,9 +16,9 @@ function payloadString(payload: Record<string, unknown> | undefined, key: string
 }
 
 const APPROVAL_KIND_LABELS: Record<string, string> = {
-  request_board_approval: "Board approval request",
-  approve_ceo_strategy: "Strategy approval",
-  budget_override_required: "Budget override request",
+  get request_board_approval() { return T("components.ApprovalCardPanel.boardApprovalRequest"); },
+  get approve_ceo_strategy() { return T("components.ApprovalCardPanel.strategyApproval"); },
+  get budget_override_required() { return T("components.ApprovalCardPanel.budgetOverrideRequest"); },
 };
 
 const wholeDollars =(cents: number) => formatCents(cents).replace(/\.00$/, "");
@@ -51,8 +52,8 @@ export function ApprovalCardPanel({ item, companyId, artifactRow, onViewDetails 
       adapter ? getAdapterLabel(adapter) : null,
     ].filter(Boolean).join(" · ");
     return <NeedsYouPanel>
-      <NeedsYouPanelRow icon={<UserRound />} title={budget ? `${name} · ${wholeDollars(budget)} / month` : name} meta={meta || undefined} onOpen={onViewDetails} label="View configuration" />
-      <NeedsYouPanelNote>{budget ? "Approval creates the agent with this monthly spending limit." : "Approval creates the agent."}</NeedsYouPanelNote>
+      <NeedsYouPanelRow icon={<UserRound />} title={budget ? T("components.ApprovalCardPanel.nameValueMonth", { name, value: wholeDollars(budget) }) : name} meta={meta || undefined} onOpen={onViewDetails} label={T("components.ApprovalCardPanel.viewConfiguration")} />
+      <NeedsYouPanelNote>{budget ? T("components.ApprovalCardPanel.approvalCreatesTheAgent") : T("components.ApprovalCardPanel.approvalCreatesTheAgent2")}</NeedsYouPanelNote>
     </NeedsYouPanel>;
   }
   // The ask above already says the request's title and summary, so the panel
@@ -61,8 +62,8 @@ export function ApprovalCardPanel({ item, companyId, artifactRow, onViewDetails 
   const recommended = payloadString(payload, "recommendedAction");
   const next = payloadString(payload, "nextActionOnApproval");
   return <NeedsYouPanel>
-    <NeedsYouPanelRow icon={<FileText />} title={recommended ?? kind} meta={recommended ? kind : undefined} onOpen={onViewDetails} label="View details" />
-    {next ? <NeedsYouPanelNote>{`On approval: ${next}`}</NeedsYouPanelNote> : null}
+    <NeedsYouPanelRow icon={<FileText />} title={recommended ?? kind} meta={recommended ? kind : undefined} onOpen={onViewDetails} label={T("components.ApprovalCardPanel.viewDetails")} />
+    {next ? <NeedsYouPanelNote>{T("components.ApprovalCardPanel.onApprovalNext", { next })}</NeedsYouPanelNote> : null}
   </NeedsYouPanel>;
 }
 

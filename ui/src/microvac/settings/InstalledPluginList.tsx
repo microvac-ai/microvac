@@ -1,10 +1,12 @@
 import { ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@/lib/router";
-import { KIND_LABELS, type InstalledRow } from "./installed";
+import { useTranslation } from "@/i18n";
+import { kindLabel, type InstalledRow } from "./installed";
 import { TrustBadge } from "./TrustBadge";
 
 function RowBody({ row, update }: { row: InstalledRow; update?: string }) {
+  const { t } = useTranslation();
   return (
     <>
       <div className="min-w-0 flex-1 space-y-1">
@@ -12,12 +14,12 @@ function RowBody({ row, update }: { row: InstalledRow; update?: string }) {
           <span className="font-medium">{row.name}</span>
           {row.version ? <span className="font-mono text-xs text-muted-foreground">{row.version}</span> : null}
           <Badge variant={row.failing ? "destructive" : "outline"}>{row.status}</Badge>
-          {update ? <Badge variant="secondary">Update available: {update}</Badge> : null}
+          {update ? <Badge variant="secondary">{t("microvac.plugins.updateAvailable", { version: update })}</Badge> : null}
         </div>
         {row.description ? <p className="truncate text-sm text-muted-foreground">{row.description}</p> : null}
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <span className="hidden text-xs text-muted-foreground sm:inline">{KIND_LABELS[row.kind]}</span>
+        <span className="hidden text-xs text-muted-foreground sm:inline">{kindLabel(row.kind)}</span>
         <TrustBadge level={row.trustLevel} />
         {row.href ? <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden /> : null}
       </div>
@@ -30,8 +32,9 @@ function RowBody({ row, update }: { row: InstalledRow; update?: string }) {
  * detail. `updates` maps a row key to the newer registry version, if any.
  */
 export function InstalledPluginList({ rows, updates = {} }: { rows: InstalledRow[]; updates?: Record<string, string> }) {
+  const { t } = useTranslation();
   return (
-    <ul className="divide-y divide-border rounded-md border border-border" aria-label="Installed plugins">
+    <ul className="divide-y divide-border rounded-md border border-border" aria-label={t("microvac.plugins.installedList")}>
       {rows.map((row) => (
         <li key={row.key} data-plugin-row={row.key}>
           {row.href ? (
@@ -39,7 +42,7 @@ export function InstalledPluginList({ rows, updates = {} }: { rows: InstalledRow
               <RowBody row={row} update={updates[row.key]} />
             </Link>
           ) : (
-            <div className="flex items-center gap-4 px-4 py-3" title="Ships with Microvac">
+            <div className="flex items-center gap-4 px-4 py-3" title={t("microvac.plugins.shipsWithMicrovac")}>
               <RowBody row={row} />
             </div>
           )}

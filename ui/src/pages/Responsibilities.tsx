@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -77,7 +78,7 @@ function ProvenanceLine({
   const name = provenance.agentId ? agentName(provenance.agentId) : undefined;
   return (
     <p className="text-xs text-muted-foreground">
-      {name ? `Drafted by ${name} during onboarding.` : "Drafted during onboarding."}
+      {name ? T("pages.Responsibilities.draftedByNameDuring", { name }) : T("pages.Responsibilities.draftedDuringOnboarding")}
       {provenance.confirmedAt ? ` Confirmed by you on ${formatShortDate(provenance.confirmedAt)}.` : null}
     </p>
   );
@@ -91,7 +92,7 @@ function ProvenanceLine({
 export function Responsibilities() {
   const { selectedCompanyId } = useCompany();
   const viewer = useResolvedViewerId();
-  if (viewer.error) return <QueryErrorState error={viewer.error} action="load your dashboard" onRetry={() => { void viewer.retry(); }} />;
+  if (viewer.error) return <QueryErrorState error={viewer.error} action={T("pages.Responsibilities.loadYourDashboard")} onRetry={() => { void viewer.retry(); }} />;
   if (!selectedCompanyId || !viewer.userId) return <PageSkeleton variant="dashboard" />;
   return <OwnerDashboard key={JSON.stringify([selectedCompanyId, viewer.userId])} selectedCompanyId={selectedCompanyId} ownerUserId={viewer.userId} />;
 }
@@ -120,7 +121,7 @@ function OwnerDashboard({ selectedCompanyId, ownerUserId }: { selectedCompanyId:
   useAgentlessOnboardingAutoOpen();
 
   useEffect(() => {
-    setBreadcrumbs([{ label: "Dashboard" }]);
+    setBreadcrumbs([{ label: T("pages.Responsibilities.dashboard") }]);
   }, [setBreadcrumbs]);
 
   const overviewQuery = useQuery({
@@ -193,28 +194,28 @@ function OwnerDashboard({ selectedCompanyId, ownerUserId }: { selectedCompanyId:
                 <ToolbarSearch
                   query={search}
                   onQueryChange={setSearch}
-                  label="Search your dashboard"
-                  placeholder="Search"
+                  label={T("pages.Responsibilities.searchYourDashboard")}
+                  placeholder={T("pages.Responsibilities.search")}
                   inputType="search"
                 />
                 <ToolbarFilterPopover
                   activeCount={routineFilter === "all" ? 0 : 1}
                   onClear={clearRoutineFilter}
-                  label="Filter responsibilities"
-                  contentLabel="Filter responsibilities"
+                  label={T("pages.Responsibilities.filterResponsibilities")}
+                  contentLabel={T("pages.Responsibilities.filterResponsibilities")}
                   align="start"
                   contentClassName="w-56"
                   triggerDataAttr="data-outline-v2-filter"
                 >
                   <div className="task-filters-grid">
-                    <FilterGroup title="Routines" optionsKey="routines">
+                    <FilterGroup title={T("pages.Responsibilities.routines")} optionsKey="routines">
                       <FilterRow
-                        label="Has routines"
+                        label={T("pages.Responsibilities.hasRoutines")}
                         checked={routineFilter === "has_routines"}
                         onToggle={() => setRoutineFilter((current) => (current === "has_routines" ? "all" : "has_routines"))}
                       />
                       <FilterRow
-                        label="No routines"
+                        label={T("pages.Responsibilities.noRoutines")}
                         checked={routineFilter === "no_routines"}
                         onToggle={() => setRoutineFilter((current) => (current === "no_routines" ? "all" : "no_routines"))}
                       />
@@ -227,10 +228,10 @@ function OwnerDashboard({ selectedCompanyId, ownerUserId }: { selectedCompanyId:
           ) : null
         ) : (
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="text-2xl font-semibold text-foreground">Dashboard</h1>
+            <h1 className="text-2xl font-semibold text-foreground">{T("pages.Responsibilities.dashboard")}</h1>
             {view === "full" ? (
               <>
-                <p className="text-sm text-muted-foreground">What you own, whether each one is meeting its bar, and the work underneath.</p>
+                <p className="text-sm text-muted-foreground">{T("pages.Responsibilities.whatYouOwnWhether")}</p>
                 {overview ? <ProvenanceLine responsibilities={overview.responsibilities} agentName={agentName} /> : null}
               </>
             ) : null}
@@ -239,26 +240,26 @@ function OwnerDashboard({ selectedCompanyId, ownerUserId }: { selectedCompanyId:
         <div className="flex flex-wrap items-center justify-end gap-2">
           {visiting ? (
             <Button variant="ghost" onClick={leave} data-dashboard-back="">
-              Back
+              {T("pages.Responsibilities.back")}
             </Button>
           ) : null}
           {view === "outline_v2" ? (
             // The page's one primary action, last in the row after search.
             <Button onClick={() => setAddingArea(true)}>
               <Plus aria-hidden="true" />
-              New area
+              {T("pages.Responsibilities.newArea")}
             </Button>
           ) : null}
           {view === "full" || view === "board" ? (
             <>
               <Button variant="outline" onClick={() => setAddingArea(true)}>
                 <Plus aria-hidden="true" />
-                Add area
+                {T("pages.Responsibilities.addArea")}
               </Button>
               {isEmpty ? null : (
                 <Button onClick={() => openAdd(null)}>
                   <Plus aria-hidden="true" />
-                  Add responsibility
+                  {T("pages.Responsibilities.addResponsibility")}
                 </Button>
               )}
             </>
@@ -268,14 +269,14 @@ function OwnerDashboard({ selectedCompanyId, ownerUserId }: { selectedCompanyId:
 
       {restore.error ? (
         <p role="alert" className="text-sm text-destructive">
-          Couldn’t restore the area. {describeError(restore.error).body}
+          {T("pages.Responsibilities.couldnTRestoreThe")} {describeError(restore.error).body}
         </p>
       ) : null}
 
       <QueryView
         query={overviewQuery}
         size="page"
-        action="load your responsibilities"
+        action={T("pages.Responsibilities.loadYourResponsibilities")}
         loading={<PageSkeleton variant="dashboard" />}
       >
         {(loaded) => {
@@ -326,7 +327,7 @@ function OwnerDashboard({ selectedCompanyId, ownerUserId }: { selectedCompanyId:
         <div className="pointer-events-auto">
           {agentsView.kind === "error" ? (
             <div className="mb-2 rounded-lg border border-border bg-background px-4 py-3" data-dashboard-chat="error">
-              <QueryErrorState error={agentsView.error} size="inline" action="load your agents"
+              <QueryErrorState error={agentsView.error} size="inline" action={T("pages.Responsibilities.loadYourAgents")}
                 onRetry={agentsView.retry} retrying={agentsView.isFetching} />
             </div>
           ) : null}

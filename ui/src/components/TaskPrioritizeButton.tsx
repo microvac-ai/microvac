@@ -8,6 +8,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import type { IssuePriority } from "@paperclipai/shared";
+import { t as T } from "@/i18n";
 
 interface TaskPrioritizeButtonProps {
   /** Current priority of the task. "critical" renders the button as active. */
@@ -39,10 +40,10 @@ export function TaskPrioritizeButton({
   className,
 }: TaskPrioritizeButtonProps) {
   const isPrioritized = priority === "critical";
-  const label = isPrioritized ? "Prioritized" : "Prioritize";
+  const label = isPrioritized ? T("components.TaskPrioritizeButton.prioritized") : T("components.TaskPrioritizeButton.prioritize");
   const description = isPrioritized
-    ? "This task jumps ahead of other queued agent runs. Click to return it to normal priority."
-    : "Jump this task ahead of other queued agent runs.";
+    ? T("components.TaskPrioritizeButton.thisTaskJumpsAhead")
+    : T("components.TaskPrioritizeButton.jumpThisTaskAhead");
 
   return (
     <TooltipProvider>

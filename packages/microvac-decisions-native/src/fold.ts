@@ -9,6 +9,7 @@
  * and only when they differ, so a caller observing mutations does not loop.
  */
 import { useEffect, type RefObject } from "react";
+import { t } from "./i18n.js";
 
 /** `folded` (clamped, fits), `overflow` (clamped, longer: faded, with a toggle) or `expanded`. */
 export const FOLD_ATTRIBUTE = "data-microvac-fold";
@@ -60,7 +61,7 @@ function onToggle(event: Event) {
 }
 
 function syncToggle(toggle: HTMLButtonElement, expanded: boolean) {
-  setText(toggle, expanded ? "Show less" : "Show more");
+  setText(toggle, expanded ? t("fold.less") : t("fold.more"));
   setAttribute(toggle, "aria-expanded", String(expanded));
 }
 

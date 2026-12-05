@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Agent } from "@paperclipai/shared";
@@ -89,19 +90,19 @@ export function GiveToAgentMenu({
             variant={variant}
             className={variant === "ghost" ? "text-muted-foreground" : undefined}
             disabled={give.isPending}
-            aria-label={`Give ${item.label} to an agent`}
-            title={size === "icon-xs" ? "Give to an agent" : undefined}
+            aria-label={T("components.responsibilities.GiveToAgent.giveLabelToAn", { label: item.label })}
+            title={size === "icon-xs" ? T("components.responsibilities.GiveToAgent.giveToAnAgent") : undefined}
           >
             <Bot aria-hidden="true" />
-            {size === "xs" ? "Give to an agent" : null}
+            {size === "xs" ? T("components.responsibilities.GiveToAgent.giveToAnAgent") : null}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="max-h-(--sz-50vh) overflow-y-auto">
           <DropdownMenuLabel>
-            {item.kind === "project" ? "Who leads this project" : `Who takes this ${noun}`}
+            {item.kind === "project" ? T("components.responsibilities.GiveToAgent.whoLeadsThisProject") : T("components.responsibilities.GiveToAgent.whoTakesThisNoun", { noun })}
           </DropdownMenuLabel>
           {choices.length === 0 ? (
-            <p className="px-2 py-1.5 text-sm text-muted-foreground">No agents yet. Add an agent first.</p>
+            <p className="px-2 py-1.5 text-sm text-muted-foreground">{T("components.responsibilities.GiveToAgent.noAgentsYetAdd")}</p>
           ) : (
             <DropdownMenuRadioGroup
               value={item.currentAgentId ?? ""}
@@ -110,8 +111,8 @@ export function GiveToAgentMenu({
                 const name = choices.find((agent) => agent.id === agentId)?.name ?? "the agent";
                 setResult(null);
                 give.mutate({ item, agentId }, {
-                  onSuccess: () => setResult({ ok: true, text: item.kind === "project" ? `${name} leads it now.` : `${name} has it now.` }),
-                  onError: (error) => setResult({ ok: false, text: `Couldn’t give it to ${name}. ${describeError(error).body}` }),
+                  onSuccess: () => setResult({ ok: true, text: item.kind === "project" ? T("components.responsibilities.GiveToAgent.nameLeadsItNow", { name }) : T("components.responsibilities.GiveToAgent.nameHasItNow", { name }) }),
+                  onError: (error) => setResult({ ok: false, text: T("components.responsibilities.GiveToAgent.couldnTGiveIt", { name, body: describeError(error).body }) }),
                 });
               }}
             >

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface ShortcutEntry {
@@ -15,48 +16,48 @@ interface ShortcutSection {
 
 const sections: ShortcutSection[] = [
   {
-    title: "Inbox",
+    get title() { return T("components.KeyboardShortcutsCheatsheet.inbox"); },
     shortcuts: [
-      { keys: ["j"], label: "Move down" },
-      { keys: ["↓"], label: "Move down" },
-      { keys: ["k"], label: "Move up" },
-      { keys: ["↑"], label: "Move up" },
-      { keys: ["←"], label: "Collapse selected group" },
-      { keys: ["→"], label: "Expand selected group" },
-      { keys: ["Enter"], label: "Open selected item" },
-      { keys: ["a"], label: "Archive item" },
-      { keys: ["y"], label: "Archive item" },
-      { keys: ["r"], label: "Mark as read" },
-      { keys: ["U"], label: "Mark as unread" },
+      { keys: ["j"], get label() { return T("components.KeyboardShortcutsCheatsheet.moveDown"); } },
+      { keys: ["↓"], get label() { return T("components.KeyboardShortcutsCheatsheet.moveDown"); } },
+      { keys: ["k"], get label() { return T("components.KeyboardShortcutsCheatsheet.moveUp"); } },
+      { keys: ["↑"], get label() { return T("components.KeyboardShortcutsCheatsheet.moveUp"); } },
+      { keys: ["←"], get label() { return T("components.KeyboardShortcutsCheatsheet.collapseSelectedGroup"); } },
+      { keys: ["→"], get label() { return T("components.KeyboardShortcutsCheatsheet.expandSelectedGroup"); } },
+      { keys: ["Enter"], get label() { return T("components.KeyboardShortcutsCheatsheet.openSelectedItem"); } },
+      { keys: ["a"], get label() { return T("components.KeyboardShortcutsCheatsheet.archiveItem"); } },
+      { keys: ["y"], get label() { return T("components.KeyboardShortcutsCheatsheet.archiveItem"); } },
+      { keys: ["r"], get label() { return T("components.KeyboardShortcutsCheatsheet.markAsRead"); } },
+      { keys: ["U"], get label() { return T("components.KeyboardShortcutsCheatsheet.markAsUnread"); } },
     ],
   },
   {
-    title: "Task detail",
+    get title() { return T("components.KeyboardShortcutsCheatsheet.taskDetail"); },
     shortcuts: [
-      { keys: ["y"], label: "Quick-archive back to inbox" },
-      { keys: ["g", "i"], label: "Go to inbox" },
-      { keys: ["g", "c"], label: "Focus comment composer" },
+      { keys: ["y"], get label() { return T("components.KeyboardShortcutsCheatsheet.quickArchiveBackTo"); } },
+      { keys: ["g", "i"], get label() { return T("components.KeyboardShortcutsCheatsheet.goToInbox"); } },
+      { keys: ["g", "c"], get label() { return T("components.KeyboardShortcutsCheatsheet.focusCommentComposer"); } },
     ],
   },
   {
-    title: "Decisions",
+    get title() { return T("components.KeyboardShortcutsCheatsheet.decisions"); },
     shortcuts: [
-      { keys: ["j"], label: "Move down" },
-      { keys: ["↓"], label: "Move down" },
-      { keys: ["k"], label: "Move up" },
-      { keys: ["↑"], label: "Move up" },
-      { keys: ["Enter"], label: "Open or close selected decision" },
-      { keys: ["x"], label: "Dismiss selected decision" },
+      { keys: ["j"], get label() { return T("components.KeyboardShortcutsCheatsheet.moveDown"); } },
+      { keys: ["↓"], get label() { return T("components.KeyboardShortcutsCheatsheet.moveDown"); } },
+      { keys: ["k"], get label() { return T("components.KeyboardShortcutsCheatsheet.moveUp"); } },
+      { keys: ["↑"], get label() { return T("components.KeyboardShortcutsCheatsheet.moveUp"); } },
+      { keys: ["Enter"], get label() { return T("components.KeyboardShortcutsCheatsheet.openOrCloseSelected"); } },
+      { keys: ["x"], get label() { return T("components.KeyboardShortcutsCheatsheet.dismissSelectedDecision"); } },
     ],
   },
   {
-    title: "Global",
+    get title() { return T("components.KeyboardShortcutsCheatsheet.global"); },
     shortcuts: [
-      { keys: ["/"], label: "Search current page or quick search" },
-      { keys: ["c"], label: "New task" },
-      { keys: ["["], label: "Toggle sidebar" },
-      { keys: ["]"], label: "Toggle panel" },
-      { keys: ["?"], label: "Show keyboard shortcuts" },
+      { keys: ["/"], get label() { return T("components.KeyboardShortcutsCheatsheet.searchCurrentPageOr"); } },
+      { keys: ["c"], get label() { return T("components.KeyboardShortcutsCheatsheet.newTask"); } },
+      { keys: ["["], get label() { return T("components.KeyboardShortcutsCheatsheet.toggleSidebar"); } },
+      { keys: ["]"], get label() { return T("components.KeyboardShortcutsCheatsheet.togglePanel"); } },
+      { keys: ["?"], get label() { return T("components.KeyboardShortcutsCheatsheet.showKeyboardShortcuts"); } },
     ],
   },
 ];
@@ -105,7 +106,7 @@ export function KeyboardShortcutsCheatsheetContent() {
       </div>
       <div className="border-t border-border px-5 py-3">
         <p className="text-xs text-muted-foreground">
-          Press <KeyCap>Esc</KeyCap> to close &middot; Shortcuts are disabled in text fields
+          {T("components.KeyboardShortcutsCheatsheet.press")} <KeyCap>{T("components.KeyboardShortcutsCheatsheet.esc")}</KeyCap> {T("components.KeyboardShortcutsCheatsheet.toCloseShortcutsAre")}
         </p>
       </div>
     </>
@@ -123,7 +124,7 @@ export function KeyboardShortcutsCheatsheet({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md gap-0 p-0 overflow-hidden" showCloseButton={false}>
         <DialogHeader className="px-5 pt-5 pb-3">
-          <DialogTitle className="text-base">Keyboard shortcuts</DialogTitle>
+          <DialogTitle className="text-base">{T("components.KeyboardShortcutsCheatsheet.keyboardShortcuts")}</DialogTitle>
         </DialogHeader>
         <KeyboardShortcutsCheatsheetContent />
       </DialogContent>

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Download } from "lucide-react";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { CoreUpdatesSection } from "@/microvac/updates/CoreUpdatesSection";
+import { t as T } from "@/i18n";
 
 /**
  * Settings > Updates: version, channel, update actions, rollback and restore
@@ -14,8 +15,8 @@ export function InstanceUpdatesSettings() {
 
   useEffect(() => {
     setBreadcrumbs([
-      { label: "Settings", href: "/company/settings" },
-      { label: "Updates" },
+      { label: T("pages.InstanceUpdatesSettings.settings"), href: "/company/settings" },
+      { label: T("pages.InstanceUpdatesSettings.updates") },
     ]);
   }, [setBreadcrumbs]);
 
@@ -23,7 +24,7 @@ export function InstanceUpdatesSettings() {
     <div className="max-w-4xl space-y-8">
       <div className="flex items-center gap-2">
         <Download className="h-5 w-5 text-muted-foreground" />
-        <h1 className="text-lg font-semibold">Updates</h1>
+        <h1 className="text-lg font-semibold">{T("pages.InstanceUpdatesSettings.updates")}</h1>
       </div>
       <CoreUpdatesSection />
     </div>

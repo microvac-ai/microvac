@@ -10,6 +10,7 @@ import { queryKeys } from "../lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { CompanyPatternIcon } from "../components/CompanyPatternIcon";
 import { Field } from "../components/agent-config-primitives";
+import { t as T } from "@/i18n";
 
 /**
  * Settings > Appearance: the organization's visual identity (logo). Split out
@@ -31,8 +32,8 @@ export function CompanyAppearanceSettings() {
   useEffect(() => {
     setBreadcrumbs([
       { label: selectedCompany?.name ?? "Company", href: "/dashboard" },
-      { label: "Settings", href: "/company/settings" },
-      { label: "Appearance" },
+      { label: T("pages.CompanyAppearanceSettings.settings"), href: "/company/settings" },
+      { label: T("pages.CompanyAppearanceSettings.appearance") },
     ]);
   }, [setBreadcrumbs, selectedCompany?.name]);
 
@@ -75,7 +76,7 @@ export function CompanyAppearanceSettings() {
   if (!selectedCompany) {
     return (
       <div className="text-sm text-muted-foreground">
-        No organization selected. Select an organization from the switcher above.
+        {T("pages.CompanyAppearanceSettings.noOrganizationSelectedSelect")}
       </div>
     );
   }
@@ -84,7 +85,7 @@ export function CompanyAppearanceSettings() {
     <div className="max-w-6xl space-y-8">
       <div className="flex items-center gap-2">
         <Palette className="h-5 w-5 text-muted-foreground" />
-        <h1 className="text-lg font-semibold">Appearance</h1>
+        <h1 className="text-lg font-semibold">{T("pages.CompanyAppearanceSettings.appearance")}</h1>
       </div>
 
       <div className="max-w-2xl space-y-4">
@@ -99,8 +100,8 @@ export function CompanyAppearanceSettings() {
             </div>
             <div className="min-w-0 flex-1 space-y-3">
               <Field
-                label="Logo"
-                hint="Upload a PNG, JPEG, WEBP, GIF, or SVG logo image."
+                label={T("pages.CompanyAppearanceSettings.logo")}
+                hint={T("pages.CompanyAppearanceSettings.uploadAPngJpeg")}
               >
                 <div className="space-y-2">
                   <input
@@ -117,7 +118,7 @@ export function CompanyAppearanceSettings() {
                         onClick={handleClearLogo}
                         disabled={clearLogoMutation.isPending}
                       >
-                        {clearLogoMutation.isPending ? "Removing..." : "Remove logo"}
+                        {clearLogoMutation.isPending ? T("pages.CompanyAppearanceSettings.removing") : T("pages.CompanyAppearanceSettings.removeLogo")}
                       </Button>
                     </div>
                   )}
@@ -132,7 +133,7 @@ export function CompanyAppearanceSettings() {
                     </span>
                   )}
                   {logoUploadMutation.isPending && (
-                    <span className="text-xs text-muted-foreground">Uploading logo...</span>
+                    <span className="text-xs text-muted-foreground">{T("pages.CompanyAppearanceSettings.uploadingLogo")}</span>
                   )}
                 </div>
               </Field>

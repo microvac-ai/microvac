@@ -7,6 +7,7 @@ import {
   type PluginRecord,
 } from "@paperclipai/shared";
 import type { AdapterInfo } from "@/api/adapters";
+import { t } from "@/i18n";
 
 /**
  * One row of Settings > Plugins > Installed (ADR 0011): every kind of plugin
@@ -30,28 +31,36 @@ export interface InstalledRow {
   href: string | null;
 }
 
-export const KIND_LABELS: Record<InstalledKind, string> = {
-  microvac: "Microvac plugin",
-  builtin: "Built-in",
-  isolated: "Isolated plugin",
-  adapter: "Adapter",
-};
+export function kindLabel(kind: InstalledKind): string {
+  switch (kind) {
+    case "microvac": return t("microvac.plugins.kind.microvac");
+    case "builtin": return t("microvac.plugins.kind.builtin");
+    case "isolated": return t("microvac.plugins.kind.isolated");
+    case "adapter": return t("microvac.plugins.kind.adapter");
+  }
+}
 
-const STATE_LABELS: Record<MicrovacPluginSettings["state"], string> = {
-  running: "Running",
-  starting: "Starting",
-  failed: "Failed",
-  stopped: "Stopped",
-};
+export function stateLabel(state: MicrovacPluginSettings["state"]): string {
+  switch (state) {
+    case "running": return t("microvac.plugins.status.running");
+    case "starting": return t("microvac.plugins.status.starting");
+    case "failed": return t("microvac.plugins.status.failed");
+    case "stopped": return t("microvac.plugins.status.stopped");
+    default: return state;
+  }
+}
 
-const ISOLATED_STATUS_LABELS: Record<PluginRecord["status"], string> = {
-  installed: "Installed",
-  ready: "Running",
-  disabled: "Disabled",
-  error: "Error",
-  upgrade_pending: "Upgrade pending",
-  uninstalled: "Uninstalled",
-};
+function isolatedStatusLabel(status: PluginRecord["status"]): string {
+  switch (status) {
+    case "installed": return t("microvac.plugins.status.installed");
+    case "ready": return t("microvac.plugins.status.running");
+    case "disabled": return t("microvac.plugins.status.disabled");
+    case "error": return t("microvac.plugins.status.error");
+    case "upgrade_pending": return t("microvac.plugins.status.upgradePending");
+    case "uninstalled": return t("microvac.plugins.status.uninstalled");
+    default: return status;
+  }
+}
 
 export const SETTINGS_PLUGINS_PATH = "/company/settings/instance/cordis-plugins";
 export const ISOLATED_PLUGIN_PATH = "/company/settings/instance/plugins";
@@ -80,7 +89,7 @@ export function installedRows({ microvac, builtIns = [], isolated = [], adapters
       description: plugin.description,
       version: plugin.version,
       trustLevel: plugin.trustLevel,
-      status: plugin.disabled ? "Disabled" : STATE_LABELS[plugin.state],
+      status: plugin.disabled ? t("microvac.plugins.status.disabled") : stateLabel(plugin.state),
       failing: plugin.state === "failed",
       href: microvacPluginHref(plugin.id),
     });
@@ -94,7 +103,7 @@ export function installedRows({ microvac, builtIns = [], isolated = [], adapters
       description: plugin.description || null,
       version: plugin.version,
       trustLevel: plugin.trustLevel,
-      status: STATE_LABELS[plugin.state],
+      status: stateLabel(plugin.state),
       failing: plugin.state === "failed",
       href: null,
     });
@@ -110,7 +119,7 @@ export function installedRows({ microvac, builtIns = [], isolated = [], adapters
       version: plugin.version,
       // A plugin loaded from a local folder carries no registry identity.
       trustLevel: plugin.packagePath ? "custom" : classifyTrust({ packageName: plugin.packageName, ecosystem: "paperclip" }),
-      status: ISOLATED_STATUS_LABELS[plugin.status],
+      status: isolatedStatusLabel(plugin.status),
       failing: plugin.status === "error",
       href: `${ISOLATED_PLUGIN_PATH}/${encodeURIComponent(plugin.id)}`,
     });
@@ -126,7 +135,7 @@ export function installedRows({ microvac, builtIns = [], isolated = [], adapters
       description: null,
       version: adapter.version ?? null,
       trustLevel: adapter.isLocalPath ? "custom" : classifyTrust({ packageName, ecosystem: "paperclip" }),
-      status: adapter.disabled ? "Disabled" : adapter.loaded ? "Running" : "Not loaded",
+      status: adapter.disabled ? t("microvac.plugins.status.disabled") : adapter.loaded ? t("microvac.plugins.status.running") : t("microvac.plugins.status.notLoaded"),
       failing: false,
       href: ADAPTERS_PATH,
     });

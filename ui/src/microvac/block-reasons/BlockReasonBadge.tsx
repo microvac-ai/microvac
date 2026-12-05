@@ -2,16 +2,16 @@ import type { IssueBlockReason } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
 import { Badge } from "@/components/ui/badge";
 import { PropertyRow } from "@/components/issue-properties/primitives";
+import { t, useTranslation } from "@/i18n";
 
 /** Labels of the default block reasons; a plugin's reason shows the label it registered. */
-const LABELS: Record<string, string> = {
-  awaiting_human_answer: "Awaiting your answer",
-  agent_failed: "Agent failed",
-  blocked_by_child: "Blocked by a subtask",
-};
-
 export function blockReasonLabel(reasonId: string, fallback?: string): string {
-  return LABELS[reasonId] ?? fallback ?? reasonId;
+  switch (reasonId) {
+    case "awaiting_human_answer": return t("microvac.blockReasons.awaitingHumanAnswer");
+    case "agent_failed": return t("microvac.blockReasons.agentFailed");
+    case "blocked_by_child": return t("microvac.blockReasons.blockedByChild");
+    default: return fallback ?? reasonId;
+  }
 }
 
 /** One-line explanation of a block reason, for a tooltip or a property row. */
@@ -44,17 +44,18 @@ export function BlockReasonBadge({ reason }: { reason?: IssueBlockReason | null 
 
 /** Property row of the task panel: the reason and, when the cause sits on a subtask, a link to it. */
 export function BlockReasonPropertyRow({ reason }: { reason?: IssueBlockReason | null }) {
+  const { t } = useTranslation();
   if (!reason) return null;
   const target = reason.detail?.issueId ? (reason.detail.identifier ?? reason.detail.issueId) : null;
   return (
-    <PropertyRow label="Waiting on">
+    <PropertyRow label={t("microvac.blockReasons.waitingOn")}>
       <span className="flex min-w-0 items-center gap-2 text-sm" data-block-reason={reason.id}>
         <span className="truncate" title={blockReasonDescription(reason)}>
           {blockReasonLabel(reason.id, reason.label)}
         </span>
         {target ? (
           <Link to={`/issues/${target}`} className="shrink-0 font-mono text-xs text-muted-foreground hover:underline">
-            {reason.detail?.identifier ?? "subtask"}
+            {reason.detail?.identifier ?? t("microvac.blockReasons.subtask")}
           </Link>
         ) : null}
       </span>

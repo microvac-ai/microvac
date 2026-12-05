@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ReactNode } from "react";
 import { SidePanelFrame } from "@/components/side-panel/SidePanelFrame";
 import { ArtifactDropzone } from "./ArtifactDropzone";
@@ -15,7 +16,7 @@ export function ArtifactUploadArea({ children, header, empty = false, entries = 
   onDismiss?: (id: string) => void;
 }) {
   return <ArtifactDropzone onUpload={onUpload}>
-    <SidePanelFrame presentation="sheet" label="Task artifacts" header={header} trailingControls={<ArtifactUploadButton onUpload={onUpload} />}>
+    <SidePanelFrame presentation="sheet" label={T("components.artifacts.ArtifactUploadArea.taskArtifacts")} header={header} trailingControls={<ArtifactUploadButton onUpload={onUpload} />}>
       <ArtifactUploadContent empty={empty} entries={entries} onRetry={onRetry} onDismiss={onDismiss}>{children}</ArtifactUploadContent>
     </SidePanelFrame>
   </ArtifactDropzone>;

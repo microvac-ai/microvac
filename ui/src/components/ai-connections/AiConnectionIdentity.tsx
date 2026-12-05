@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { Building2, UserRound } from "lucide-react";
 import { aiConnectionCatalogSlug } from "@paperclipai/shared";
 import { AppLogo } from "@/pages/apps/AppLogo";
@@ -31,8 +32,8 @@ export function AiConnectionIdentity({
         <span className="flex items-center gap-1 text-xs text-muted-foreground">
           <Icon aria-hidden className="size-3" />
           {connection.ownership === "shared"
-            ? "Company shared"
-            : `Personal · ${connection.ownerName ?? "Account owner"}`}
+            ? T("components.aiConnections.AiConnectionIdentity.companyShared")
+            : T("components.aiConnections.AiConnectionIdentity.personalValue", { value: connection.ownerName ?? "Account owner" })}
         </span>
       </div>
     </div>

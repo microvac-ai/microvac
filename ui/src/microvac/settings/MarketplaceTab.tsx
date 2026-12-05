@@ -15,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { queryKeys } from "@/lib/queryKeys";
+import { t, useTranslation } from "@/i18n";
 import { InstallListingDialog } from "./InstallListingDialog";
 import { MarketplaceSources } from "./MarketplaceSources";
 import { TrustBadge } from "./TrustBadge";
@@ -38,15 +39,16 @@ export function paperclipCatalogListings(
       packageKind: "isolated",
       trustLevel: classifyTrust({ packageName: plugin.packageName, ecosystem: source.ecosystem }),
       homepage: null,
-      category: plugin.tag === "example" ? "Example" : null,
+      category: plugin.tag === "example" ? t("microvac.marketplace.example") : null,
       localPath: plugin.localPath,
     }));
 }
 
 /** DSH listings only: "compatible" says nothing, the other two say why to think twice. */
 function CompatibilityBadge({ listing }: { listing: MicrovacMarketplaceListing }) {
-  if (listing.compatibility === "unknown") return <Badge variant="outline">Compatibility unknown</Badge>;
-  if (listing.compatibility === "incompatible") return <Badge variant="destructive">Incompatible</Badge>;
+  const { t } = useTranslation();
+  if (listing.compatibility === "unknown") return <Badge variant="outline">{t("microvac.marketplace.compatibilityUnknown")}</Badge>;
+  if (listing.compatibility === "incompatible") return <Badge variant="destructive">{t("microvac.marketplace.incompatible")}</Badge>;
   return null;
 }
 
@@ -56,6 +58,7 @@ function CompatibilityBadge({ listing }: { listing: MicrovacMarketplaceListing }
  * through the trust popup.
  */
 export function MarketplaceTab({ installedNames }: { installedNames: ReadonlySet<string> }) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<MicrovacMarketplaceListing | null>(null);
@@ -90,37 +93,37 @@ export function MarketplaceTab({ installedNames }: { installedNames: ReadonlySet
     <div className="space-y-6">
       <form className="flex gap-2" onSubmit={submit} role="search">
         <Input
-          aria-label="Search the marketplace"
-          placeholder="Search plugins"
+          aria-label={t("microvac.marketplace.searchLabel")}
+          placeholder={t("microvac.marketplace.searchPlaceholder")}
           value={draft}
           maxLength={100}
           onChange={(event) => setDraft(event.target.value)}
         />
         <Button type="submit" variant="outline">
           <Search className="h-4 w-4" aria-hidden />
-          Search
+          {t("microvac.marketplace.search")}
         </Button>
       </form>
       {hiddenIncompatible > 0 || showIncompatible ? (
         <div className="flex items-center gap-2">
           <Checkbox
             id="marketplace-show-incompatible"
-            aria-label="Show incompatible plugins"
+            aria-label={t("microvac.marketplace.showIncompatible")}
             checked={showIncompatible}
             onCheckedChange={(value) => setShowIncompatible(value === true)}
           />
           <Label htmlFor="marketplace-show-incompatible" className="text-sm font-normal">
-            Show incompatible plugins
-            {hiddenIncompatible > 0 ? <span className="text-muted-foreground"> ({hiddenIncompatible} incompatible hidden)</span> : null}
+            {t("microvac.marketplace.showIncompatible")}
+            {hiddenIncompatible > 0 ? <span className="text-muted-foreground"> {t("microvac.marketplace.hiddenIncompatible", { count: hiddenIncompatible })}</span> : null}
           </Label>
         </div>
       ) : null}
       {search.error ? (
-        <p role="alert" className="text-sm text-destructive">{describeError(search.error, { action: "search the marketplace" }).body}</p>
+        <p role="alert" className="text-sm text-destructive">{describeError(search.error, { action: t("microvac.marketplace.searchAction") }).body}</p>
       ) : search.isPending ? (
-        <p className="text-sm text-muted-foreground">Searching…</p>
+        <p className="text-sm text-muted-foreground">{t("microvac.marketplace.searching")}</p>
       ) : listings.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No plugin matches{query ? ` "${query}"` : ""}.</p>
+        <p className="text-sm text-muted-foreground">{query ? t("microvac.marketplace.noMatchQuery", { query }) : t("microvac.marketplace.noMatch")}</p>
       ) : (
         <ul className="divide-y divide-border rounded-md border border-border" data-testid="marketplace-listings">
           {listings.map((listing) => (
@@ -138,14 +141,14 @@ export function MarketplaceTab({ installedNames }: { installedNames: ReadonlySet
                 </p>
                 {listing.description ? <p className="text-sm text-muted-foreground">{listing.description}</p> : null}
                 {listing.missingServices?.length ? (
-                  <p className="text-xs text-muted-foreground">Needs {listing.missingServices.join(", ")}, which Microvac does not provide.</p>
+                  <p className="text-xs text-muted-foreground">{t("microvac.marketplace.missingServices", { services: listing.missingServices.join(", ") })}</p>
                 ) : null}
               </div>
               {installedNames.has(listing.name) ? (
-                <Badge variant="secondary">Installed</Badge>
+                <Badge variant="secondary">{t("microvac.plugins.status.installed")}</Badge>
               ) : (
                 <Button type="button" size="sm" onClick={() => setPicked(listing)}>
-                  Install
+                  {t("microvac.install.install")}
                 </Button>
               )}
             </li>
@@ -153,7 +156,7 @@ export function MarketplaceTab({ installedNames }: { installedNames: ReadonlySet
         </ul>
       )}
       {failedSources.length > 0 ? (
-        <p role="status" className="text-sm text-muted-foreground">Not searched: {failedSources.join("; ")}.</p>
+        <p role="status" className="text-sm text-muted-foreground">{t("microvac.marketplace.notSearched", { sources: failedSources.join("; ") })}</p>
       ) : null}
       {sources.data ? <MarketplaceSources sources={sources.data} /> : null}
       <InstallListingDialog listing={picked} onClose={() => setPicked(null)} />

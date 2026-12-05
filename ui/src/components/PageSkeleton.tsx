@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface PageSkeletonProps {
@@ -114,12 +115,12 @@ export function PageSkeleton({ variant = "list", collectionHeading }: PageSkelet
 
   if (variant === "issues-list" || variant === "inbox") {
     return (
-      <div role="status" aria-label="Loading tasks" className="-mx-2 sm:mx-0">
+      <div role="status" aria-label={T("components.PageSkeleton.loadingTasks")} className="-mx-2 sm:mx-0">
         {collectionHeading ? (
           <div aria-hidden="true" className={collectionHeading === "date"
             ? "flex items-center justify-center py-1.5 text-(length:--text-nano)"
             : "flex items-center py-1.5 text-sm"}>
-            <span className="invisible">Loading</span>
+            <span className="invisible">{T("components.PageSkeleton.loading")}</span>
           </div>
         ) : null}
         {Array.from({ length: 8 }, (_, index) => (

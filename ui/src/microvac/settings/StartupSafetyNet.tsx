@@ -4,6 +4,7 @@ import { describeError } from "@/api/errors";
 import { microvacConfigApi } from "@/api/microvacConfig";
 import { Button } from "@/components/ui/button";
 import { queryKeys } from "@/lib/queryKeys";
+import { t, useTranslation } from "@/i18n";
 
 /**
  * The startup safety net (ADR 0014, slice 5): after a config.json change the
@@ -14,31 +15,30 @@ import { queryKeys } from "@/lib/queryKeys";
 
 type Change = NonNullable<MicrovacStartupStatus["change"]>;
 
-function minutesLeft(deadline: string | null): string {
-  if (!deadline) return "";
-  const minutes = Math.max(0, Math.ceil((new Date(deadline).getTime() - Date.now()) / 60_000));
-  return ` within ${minutes} minute${minutes === 1 ? "" : "s"}`;
-}
-
 function summary(change: Change): string | null {
   const keys = change.keys.join(", ");
+  const notKept = t("microvac.safetyNet.notKept");
   switch (change.phase) {
     case "restarting":
-      return `Microvac is restarting to apply ${keys}.`;
-    case "waiting":
-      return `Microvac restarted with ${keys}. Keep the change${minutesLeft(change.deadline)}, or the previous config.json comes back.`;
+      return t("microvac.safetyNet.restarting", { keys });
+    case "waiting": {
+      if (!change.deadline) return t("microvac.safetyNet.waiting", { keys });
+      const count = Math.max(0, Math.ceil((new Date(change.deadline).getTime() - Date.now()) / 60_000));
+      return t("microvac.safetyNet.waitingWithin", { keys, count });
+    }
     case "restoring":
-      return `Restoring the previous config.json: ${change.message ?? "the change was not kept"}.`;
+      return t("microvac.safetyNet.restoring", { message: change.message ?? notKept });
     case "restored":
-      return `The previous config.json is back (${keys}): ${change.message ?? "the change was not kept"}.`;
+      return t("microvac.safetyNet.restored", { keys, message: change.message ?? notKept });
     case "failed":
-      return `The config.json change (${keys}) needs attention: ${change.message ?? "the safety net failed"}.`;
+      return t("microvac.safetyNet.failed", { keys, message: change.message ?? t("microvac.safetyNet.netFailed") });
     default:
       return null;
   }
 }
 
 export function StartupSafetyNet() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const status = useQuery({
     queryKey: queryKeys.instance.configStartup,
@@ -69,16 +69,16 @@ export function StartupSafetyNet() {
       {change.phase === "waiting" ? (
         <div className="flex gap-2">
           <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate("keep")}>
-            Keep the change
+            {t("microvac.safetyNet.keep")}
           </Button>
           <Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => decide.mutate("restore")}>
-            Restore the previous file
+            {t("microvac.safetyNet.restore")}
           </Button>
         </div>
       ) : null}
       {decide.error ? (
         <p role="alert" className="text-destructive">
-          {describeError(decide.error, { action: "answer the safety net" }).body}
+          {describeError(decide.error, { action: t("microvac.safetyNet.errorAction") }).body}
         </p>
       ) : null}
     </div>

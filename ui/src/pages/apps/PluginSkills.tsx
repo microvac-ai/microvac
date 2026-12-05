@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, Package } from "lucide-react";
@@ -10,10 +11,10 @@ import { queryKeys } from "@/lib/queryKeys";
 
 /** Skills Paperclip applies on its own while an agent is assigned the connector (server/src/services/connector-runtime.ts). */
 const BUILT_IN_SKILLS: Record<string, { name: string; description: string }> = {
-  slack: { name: "slack", description: "How to read and post in Slack through the governed Slack tools." },
-  agentmail: { name: "agentmail", description: "How to send, read and reply to email from an assigned inbox." },
-  "browser-use-cloud": { name: "browser-use-cloud", description: "How to drive a cloud browser session for web tasks." },
-  speko: { name: "speko", description: "How to place and handle phone calls with Speko." },
+  slack: { name: "slack", get description() { return T("pages.apps.PluginSkills.howToReadAnd"); } },
+  agentmail: { name: "agentmail", get description() { return T("pages.apps.PluginSkills.howToSendRead"); } },
+  "browser-use-cloud": { name: "browser-use-cloud", get description() { return T("pages.apps.PluginSkills.howToDriveA"); } },
+  speko: { name: "speko", get description() { return T("pages.apps.PluginSkills.howToPlaceAnd"); } },
 };
 
 /** Catalog skills that pair with a connector. The pairing lives here until the catalog can declare it. */
@@ -94,20 +95,20 @@ export function PluginSkills({
   return (
     <section aria-labelledby="plugin-skills-title" className="flex flex-col gap-2">
       <h2 id="plugin-skills-title" className="flex items-baseline gap-2 px-4 text-sm text-muted-foreground">
-        Skills {count > 0 ? <span className="tabular-nums">{count}</span> : null}
+        {T("pages.apps.PluginSkills.skills")} {count > 0 ? <span className="tabular-nums">{count}</span> : null}
       </h2>
       {failed.length > 0 ? (
         <QueryErrorState
           error={failed[0].error}
-          action={`load the skills that come with ${name}`}
+          action={T("pages.apps.PluginSkills.loadTheSkillsThat", { name })}
           onRetry={() => failed.forEach((query) => void query.refetch())}
           retrying={failed.some((query) => query.isFetching)}
         />
       ) : null}
-      {count > 0 ? <ul aria-label={`Skills that come with ${name}`} className="divide-y divide-border rounded-2xl bg-muted/50">
+      {count > 0 ? <ul aria-label={T("pages.apps.PluginSkills.skillsThatComeWith", { name })} className="divide-y divide-border rounded-2xl bg-muted/50">
         {builtIn ? (
           <SkillRow name={builtIn.name} detail={builtIn.description}>
-            <span className="shrink-0 text-xs text-muted-foreground">Added for agents assigned {name}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{T("pages.apps.PluginSkills.addedForAgentsAssigned", { name })}</span>
           </SkillRow>
         ) : null}
         {published.map((skill) => (
@@ -115,11 +116,11 @@ export function PluginSkills({
             {skill.status === "approved" ? (
               <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                 <Check className="size-3.5" aria-hidden />
-                Approved
+                {T("pages.apps.PluginSkills.approved")}
               </span>
             ) : (
               <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => onNavigate("/skills")}>
-                {skill.status === "pending_review" ? "Review" : "Open in Skills"}
+                {skill.status === "pending_review" ? T("pages.apps.PluginSkills.review") : T("pages.apps.PluginSkills.openInSkills")}
               </Button>
             )}
           </SkillRow>
@@ -132,12 +133,12 @@ export function PluginSkills({
               {!installedKnown ? null : installed ? (
                 <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => onNavigate("/skills")}>
                   <Check aria-hidden />
-                  Added · choose agents
+                  {T("pages.apps.PluginSkills.addedChooseAgents")}
                 </Button>
               ) : (
-                <Button type="button" variant="outline" size="sm" className="shrink-0" disabled={pending} aria-label={`Add ${skill.name}`} onClick={() => install.mutate(skill.id)}>
+                <Button type="button" variant="outline" size="sm" className="shrink-0" disabled={pending} aria-label={T("pages.apps.PluginSkills.addName", { name: skill.name })} onClick={() => install.mutate(skill.id)}>
                   {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                  Add skill
+                  {T("pages.apps.PluginSkills.addSkill")}
                 </Button>
               )}
             </SkillRow>
@@ -149,7 +150,7 @@ export function PluginSkills({
           {describeError(install.error).body}
         </p>
       ) : null}
-      <p className="px-4 text-xs text-muted-foreground">Skills stay editable in Skills, where you choose which agents use them.</p>
+      <p className="px-4 text-xs text-muted-foreground">{T("pages.apps.PluginSkills.skillsStayEditableIn")}</p>
     </section>
   );
 }

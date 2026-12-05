@@ -25,9 +25,20 @@ export interface PageCountContext {
   companyId: string | null;
 }
 
+/**
+ * A navigation label: a string, or (Microvac UI 1.5) a function the host
+ * calls at render so a plugin's label follows the UI language.
+ */
+export type NavigationLabel = string | (() => string);
+
+/** The label to show now. */
+export function resolveNavigationLabel(label: NavigationLabel): string {
+  return typeof label === "function" ? label() : label;
+}
+
 /** The sidebar entry of a route page, shown while its plugin occupies the slot. */
 export interface PageNavigation {
-  label: string;
+  label: NavigationLabel;
   icon: ComponentType<{ className?: string }>;
   /** Company-relative path, e.g. `/blocked`. */
   to: string;

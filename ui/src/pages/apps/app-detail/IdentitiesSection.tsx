@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Building2, Loader2, Lock, RefreshCw, TriangleAlert, UserRound } from "lucide-react";
 import type {
@@ -170,7 +171,7 @@ export function IdentitiesSection({
       <section className="flex flex-col gap-3">
         <IdentitiesHeading />
         <InlineBanner tone="warning" compact>
-          We couldn't load who this connection acts as. Reload the page to try again.
+          {T("pages.apps.appDetail.IdentitiesSection.weCouldnTLoad")}
         </InlineBanner>
       </section>
     );
@@ -180,23 +181,23 @@ export function IdentitiesSection({
     const github = agentGrant?.providerTenant?.github;
     return (
       <section className="flex flex-col gap-3">
-        <h2 className={GROUP_LABEL}>GitHub identity</h2>
-        <p className="px-4 text-sm text-muted-foreground">This agent uses this GitHub account for everyone’s work, instead of the person giving instructions.</p>
+        <h2 className={GROUP_LABEL}>{T("pages.apps.appDetail.IdentitiesSection.githubIdentity")}</h2>
+        <p className="px-4 text-sm text-muted-foreground">{T("pages.apps.appDetail.IdentitiesSection.thisAgentUsesThis")}</p>
         <IdentityRow
-          title={github ? <span className={ANALYTICS_MASK_CLASS}>@{github.login}</span> : "Dedicated GitHub account"}
+          title={github ? <span className={ANALYTICS_MASK_CLASS}>@{github.login}</span> : T("pages.apps.appDetail.IdentitiesSection.dedicatedGithubAccount")}
           status={agentGrant?.status ?? null}
           detail={dedicatedAgent ? (
             <Link
               to={agentUrl(dedicatedAgent)}
               className="transition-colors hover:text-foreground hover:underline"
             >
-              Used only by {dedicatedAgent.name}
+              {T("pages.apps.appDetail.IdentitiesSection.usedOnlyByName", { name: dedicatedAgent.name })}
             </Link>
-          ) : "Dedicated to one agent"}
+          ) : T("pages.apps.appDetail.IdentitiesSection.dedicatedToOneAgent")}
           actions={!agentGrant && dedicatedAgent && capabilities?.canConfigure ? (
             <Button size="sm" disabled={connectPending} onClick={() => onConnectAgent(dedicatedAgent.id)}>
               {connectPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-              Connect dedicated account
+              {T("pages.apps.appDetail.IdentitiesSection.connectDedicatedAccount")}
             </Button>
           ) : null}
         />
@@ -237,13 +238,13 @@ export function IdentitiesSection({
           personalGrant ? null : (
             <IdentityRow
               id="personal-identity"
-              title="Personal account"
+              title={T("pages.apps.appDetail.IdentitiesSection.personalAccount")}
               status={null}
-              detail="Personal identity"
+              detail={T("pages.apps.appDetail.IdentitiesSection.personalIdentity")}
               actions={capabilities?.canConnectAsCurrentUser ? (
                   <Button size="sm" disabled={connectPending} onClick={onConnectAsMe}>
                     {connectPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-                    Connect as me
+                    {T("pages.apps.appDetail.IdentitiesSection.connectAsMe")}
                   </Button>
                 ) : null}
             />
@@ -253,18 +254,18 @@ export function IdentitiesSection({
             orgGrant.capabilities?.canEditAudience ? (
               <div className="flex justify-end px-4">
                   <Button size="sm" variant="outline" onClick={() => onOpenAudience(orgGrant.id)}>
-                    Manage access
+                    {T("pages.apps.appDetail.IdentitiesSection.manageAccess")}
                   </Button>
               </div>
             ) : null
           ) : (
             <IdentityRow
-              title="Organization account"
+              title={T("pages.apps.appDetail.IdentitiesSection.organizationAccount")}
               status={null}
-              detail="Organization identity"
+              detail={T("pages.apps.appDetail.IdentitiesSection.organizationIdentity")}
               actions={capabilities?.canCreateOrganizationGrant ? (
                   <Button size="sm" disabled={connectPending} onClick={onConnectOrganization}>
-                    Connect organization identity
+                    {T("pages.apps.appDetail.IdentitiesSection.connectOrganizationIdentity")}
                   </Button>
                 ) : null}
             />
@@ -305,17 +306,17 @@ function GitHubConnectionSummary({
       ? github.installationUrl
       : null;
   const repositoryWarning = github.repositorySelection === "all"
-    ? "All current and future repositories"
+    ? T("pages.apps.appDetail.IdentitiesSection.allCurrentAndFuture")
     : github.repositorySelection === "mixed"
-      ? "Mixed access; scope varies by installation"
+      ? T("pages.apps.appDetail.IdentitiesSection.mixedAccessScopeVaries")
       : null;
   const repositorySummary = github.repositorySelection === "none"
-    ? "No repositories selected"
-    : `${github.repositoryCount} selected ${github.repositoryCount === 1 ? "repository" : "repositories"}`;
+    ? T("pages.apps.appDetail.IdentitiesSection.noRepositoriesSelected")
+    : `${github.repositoryCount} selected ${github.repositoryCount === 1 ? T("words.repository") : T("words.repositories")}`;
   return (
     <div className="divide-y divide-border overflow-hidden rounded-2xl bg-muted/50">
       <div className="flex min-h-11 items-center justify-between gap-4 px-4 py-2">
-        <div className="text-sm text-muted-foreground">GitHub account</div>
+        <div className="text-sm text-muted-foreground">{T("pages.apps.appDetail.IdentitiesSection.githubAccount")}</div>
         <a className={cn("truncate text-sm text-foreground hover:underline", ANALYTICS_MASK_CLASS)} href={`https://github.com/${encodeURIComponent(github.login)}`} target="_blank" rel="noreferrer">
           @{github.login}
         </a>
@@ -323,7 +324,7 @@ function GitHubConnectionSummary({
       <div className="space-y-3 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-sm font-medium text-foreground">Repositories</div>
+            <div className="text-sm font-medium text-foreground">{T("pages.apps.appDetail.IdentitiesSection.repositories")}</div>
             {repositoryWarning ? (
               <div
                 role="note"
@@ -338,41 +339,41 @@ function GitHubConnectionSummary({
           </div>
           <div className="flex items-center gap-2">
             {onRefreshAccess && configurationUrl ? (
-              <Button size="icon-sm" variant="ghost" aria-label="Refresh access" title="Refresh access" disabled={refreshPending} onClick={onRefreshAccess}>
+              <Button size="icon-sm" variant="ghost" aria-label={T("pages.apps.appDetail.IdentitiesSection.refreshAccess")} title={T("pages.apps.appDetail.IdentitiesSection.refreshAccess")} disabled={refreshPending} onClick={onRefreshAccess}>
                 {refreshPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
               </Button>
             ) : null}
             {configurationUrl ? (
               <Button asChild size="sm" variant="outline">
-                <a href={configurationUrl} target="_blank" rel="noreferrer">Add More Repos on GitHub</a>
+                <a href={configurationUrl} target="_blank" rel="noreferrer">{T("pages.apps.appDetail.IdentitiesSection.addMoreReposOn")}</a>
               </Button>
             ) : onRefreshAccess ? (
               <Button size="sm" variant="outline" disabled={refreshPending} onClick={onRefreshAccess}>
                 {refreshPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
-                Load GitHub configuration
+                {T("pages.apps.appDetail.IdentitiesSection.loadGithubConfiguration")}
               </Button>
             ) : null}
           </div>
         </div>
         {github.repositories ? (
-          github.repositories.length ? <ul aria-label="Accessible GitHub repositories" tabIndex={0} className={cn("max-h-(--sz-github-repository-list) space-y-2 overflow-y-auto text-sm", ANALYTICS_MASK_CLASS)}>
+          github.repositories.length ? <ul aria-label={T("pages.apps.appDetail.IdentitiesSection.accessibleGithubRepositories")} tabIndex={0} className={cn("max-h-(--sz-github-repository-list) space-y-2 overflow-y-auto text-sm", ANALYTICS_MASK_CLASS)}>
             {github.repositories.map((repository) => (
               <li key={repository.id}>
                 <a className="flex items-center gap-2 text-muted-foreground hover:underline" href={`https://github.com/${repository.fullName.split("/").map(encodeURIComponent).join("/")}`} target="_blank" rel="noreferrer">
                   <GithubIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="break-all">{repository.fullName}</span>
-                  {repository.private === true ? <Lock className="h-3 w-3 shrink-0" role="img" aria-label="Private repository" /> : null}
+                  {repository.private === true ? <Lock className="h-3 w-3 shrink-0" role="img" aria-label={T("pages.apps.appDetail.IdentitiesSection.privateRepository")} /> : null}
                 </a>
               </li>
             ))}
           </ul> : <p role="status" className="text-sm text-muted-foreground">
-            No accessible repositories.
+            {T("pages.apps.appDetail.IdentitiesSection.noAccessibleRepositories")}
           </p>
         ) : (
-          <p className="text-sm text-muted-foreground">Refresh access to load the current repository list.</p>
+          <p className="text-sm text-muted-foreground">{T("pages.apps.appDetail.IdentitiesSection.refreshAccessToLoad")}</p>
         )}
         {configurationUrl ? <p className="text-xs text-muted-foreground">
-          Missing an organization or repository? <a href={configurationUrl} target="_blank" rel="noreferrer" className="text-foreground hover:underline">Configure access on GitHub</a>, then refresh this list.
+          {T("pages.apps.appDetail.IdentitiesSection.missingAnOrganizationOr")} <a href={configurationUrl} target="_blank" rel="noreferrer" className="text-foreground hover:underline">{T("pages.apps.appDetail.IdentitiesSection.configureAccessOnGithub")}</a>{T("pages.apps.appDetail.IdentitiesSection.thenRefreshThisList")}
         </p> : null}
       </div>
     </div>
@@ -380,7 +381,7 @@ function GitHubConnectionSummary({
 }
 
 function IdentitiesHeading() {
-  return <h2 className={GROUP_LABEL}>Which humans can use this credential?</h2>;
+  return <h2 className={GROUP_LABEL}>{T("pages.apps.appDetail.IdentitiesSection.whichHumansCanUse")}</h2>;
 }
 
 function HumanAccessCards({
@@ -405,7 +406,7 @@ function HumanAccessCards({
   return (
     <div className="space-y-3">
       <RadioCardGroup
-        ariaLabel="Which humans can use this credential"
+        ariaLabel={T("pages.apps.appDetail.IdentitiesSection.whichHumansCanUse2")}
         value={personal ? "personal" : restricted ? "selected" : "company"}
         className="*:rounded-2xl sm:grid-cols-2"
         onValueChange={(next) => {
@@ -416,22 +417,22 @@ function HumanAccessCards({
         options={personal ? [
           {
             value: "personal",
-            title: "Just me",
-            description: "Only you can use this connection.",
+            title: T("pages.apps.appDetail.IdentitiesSection.justMe"),
+            description: T("pages.apps.appDetail.IdentitiesSection.onlyYouCanUse"),
             icon: <UserRound className="h-4 w-4" />,
           },
         ] : [
           {
             value: "selected",
-            title: "Humans I pick",
-            description: "Only selected people in your company.",
+            title: T("pages.apps.appDetail.IdentitiesSection.humansIPick"),
+            description: T("pages.apps.appDetail.IdentitiesSection.onlySelectedPeopleIn"),
             icon: <UserRound className="h-4 w-4" />,
             disabled: !canEditAudience,
           },
           {
             value: "company",
-            title: "Any human in the company",
-            description: "Anyone in your company can use this connection.",
+            title: T("pages.apps.appDetail.IdentitiesSection.anyHumanInThe"),
+            description: T("pages.apps.appDetail.IdentitiesSection.anyoneInYourCompany"),
             icon: <Building2 className="h-4 w-4" />,
             disabled: !canEditAudience,
           },
@@ -511,7 +512,7 @@ export function AudienceDialog({
     <Dialog open onOpenChange={(open) => { if (!open) onCancel(); }}>
       <DialogContent className={ANALYTICS_MASK_CLASS}>
         <DialogHeader>
-          <DialogTitle>Who can use this identity</DialogTitle>
+          <DialogTitle>{T("pages.apps.appDetail.IdentitiesSection.whoCanUseThis")}</DialogTitle>
           <DialogDescription className={ANALYTICS_MASK_CLASS}>
             {grantAccountLabel(grant)} · {appName}
           </DialogDescription>
@@ -519,19 +520,19 @@ export function AudienceDialog({
 
         <div className="space-y-3">
           <RadioCardGroup
-            ariaLabel="Who can use this identity"
+            ariaLabel={T("pages.apps.appDetail.IdentitiesSection.whoCanUseThis")}
             value={scope}
             onValueChange={(next) => setScope(next as "all" | "selected")}
             options={[
               {
                 value: "all",
-                title: "All organization members",
-                description: "Anyone in this organization can have work use this identity.",
+                title: T("pages.apps.appDetail.IdentitiesSection.allOrganizationMembers"),
+                description: T("pages.apps.appDetail.IdentitiesSection.anyoneInThisOrganization"),
               },
               {
                 value: "selected",
-                title: "Selected members",
-                description: "Only the people you choose.",
+                title: T("pages.apps.appDetail.IdentitiesSection.selectedMembers"),
+                description: T("pages.apps.appDetail.IdentitiesSection.onlyThePeopleYou"),
               },
             ]}
           />
@@ -546,14 +547,13 @@ export function AudienceDialog({
               selectedUserIds={selected}
               onChange={setSelected}
               triggerLabel={selected.size === 0
-                ? "Choose people"
-                : `${selected.size} ${selected.size === 1 ? "person" : "people"} selected`}
+                ? T("pages.apps.appDetail.IdentitiesSection.choosePeople")
+                : `${selected.size} ${selected.size === 1 ? T("words.person") : T("words.people")} selected`}
             />
           ) : null}
 
           <p className="text-xs text-muted-foreground">
-            This controls whose work can use the identity. It does not change which agents have the
-            connection.
+            {T("pages.apps.appDetail.IdentitiesSection.thisControlsWhoseWork")}
           </p>
 
           {error ? (
@@ -565,14 +565,14 @@ export function AudienceDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={onCancel} disabled={pending}>
-            Cancel
+            {T("pages.apps.appDetail.IdentitiesSection.cancel")}
           </Button>
           <Button
             disabled={pending || !canSave}
             onClick={() => onSave(scope === "all" ? [] : [...selected])}
           >
             {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Save audience
+            {T("pages.apps.appDetail.IdentitiesSection.saveAudience")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -610,16 +610,16 @@ export function RevokeGrantDialog({
   const personal = grant.kind === "user";
   const title = personal
     ? isOwnIdentity
-      ? `Revoke your ${providerName} identity?`
-      : `Revoke this ${providerName} identity?`
-    : "Revoke the organization identity?";
+      ? T("pages.apps.appDetail.IdentitiesSection.revokeYourProvidernameIdentity", { providerName })
+      : T("pages.apps.appDetail.IdentitiesSection.revokeThisProvidernameIdentity", { providerName })
+    : T("pages.apps.appDetail.IdentitiesSection.revokeTheOrganizationIdentity");
   const body = personal
     ? isOwnIdentity
-      ? "Agents will stop acting as you. Work that needs this identity can ask you to connect again."
-      : "Agents will stop acting as this person. They can connect again themselves; no one else can do it for them."
+      ? T("pages.apps.appDetail.IdentitiesSection.agentsWillStopActing")
+      : T("pages.apps.appDetail.IdentitiesSection.agentsWillStopActing2")
     : credentialPolicy === "per_user"
-      ? "Installed agents lose this shared identity immediately."
-      : "Eligible members and installed agents will lose this shared identity immediately.";
+      ? T("pages.apps.appDetail.IdentitiesSection.installedAgentsLoseThis")
+      : T("pages.apps.appDetail.IdentitiesSection.eligibleMembersAndInstalled");
 
   return (
     <AlertDialog open onOpenChange={(open) => { if (!open) onCancel(); }}>
@@ -631,7 +631,7 @@ export function RevokeGrantDialog({
         {children}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending} autoFocus>
-            Cancel
+            {T("pages.apps.appDetail.IdentitiesSection.cancel")}
           </AlertDialogCancel>
           <AlertDialogAction
             disabled={pending}
@@ -640,7 +640,7 @@ export function RevokeGrantDialog({
               onConfirm();
             }}
           >
-            Revoke identity
+            {T("pages.apps.appDetail.IdentitiesSection.revokeIdentity")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
