@@ -6,7 +6,7 @@ import { useState, useEffect, useRef, useCallback, useMemo, type CSSProperties }
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountBoundMutation } from "@/hooks/useAccountBoundMutation";
 import { isPluginTaskModeId, type AgentEnvConfig, type EnvBinding, type IssueWorkMode, type TaskModeId } from "@paperclipai/shared";
-import { TaskModePicker } from "@/microvac/task-modes/TaskModePicker";
+import { TaskModeSelector } from "@/microvac/task-modes/TaskModeSelector";
 import { useDialog } from "../context/DialogContext";
 import { useCompany } from "../context/CompanyContext";
 import { executionWorkspacesApi } from "../api/execution-workspaces";
@@ -1540,11 +1540,6 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
         >
           {filesStorageError ? <p className="mb-2 text-sm text-destructive" role="alert">{filesStorageError}</p> : null}
           <TaskChatPresentationProvider mode={streamlinedUiEnabled || coordinatorEnabled ? "streamlined" : "production"}>
-            <TaskModePicker companyId={effectiveCompanyId} value={pluginMode} disabled={Boolean(visiblePending)}
-              onChange={(mode) => {
-                setPluginMode(mode?.id ?? null);
-                if (mode) setWorkMode("standard");
-              }} />
             <TaskChatComposer
               workMode={workMode}
               onWorkModeChange={(mode) => {
@@ -1811,8 +1806,24 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
                 ),
                 submitDisabled: filesRestoring || worktreeSelectionIncomplete || parentPrivacyUnresolved || Boolean(visiblePending),
                 readOnly: filesRestoring || Boolean(visiblePending),
+                hideModeControls: true,
                 contextBar: (
                   <>
+                    <TaskModeSelector
+                      companyId={effectiveCompanyId}
+                      value={pluginMode ?? workMode}
+                      disabled={submittingRecoveredCreate || Boolean(visiblePending)}
+                      onChange={(mode) => {
+                        if (isPluginTaskModeId(mode)) {
+                          setPluginMode(mode);
+                          setWorkMode("standard");
+                        } else {
+                          setPluginMode(null);
+                          setWorkMode(mode as IssueWorkMode);
+                        }
+                      }}
+                    />
+                    <div className="ml-auto flex min-w-0 items-center gap-2">
                     <InlineEntitySelector
                       value={projectId}
                       options={projectOptions}
@@ -1881,6 +1892,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
                         contentStyle={entityPickerViewportStyle}
                       />
                     ) : null}
+                    </div>
                   </>
                 ),
               }}
