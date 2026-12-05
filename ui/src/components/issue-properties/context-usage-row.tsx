@@ -38,7 +38,7 @@ export function contextCompactState(
   if (!compaction) return null;
   if (requesting || compaction.status === "pending") return { status: "pending" };
   if (compaction.status === "unavailable") {
-    return { status: "unavailable", reason: compaction.reason ?? "Compaction is unavailable right now." };
+    return { status: "unavailable", reason: compaction.reason ?? T("components.issueProperties.contextUsageRow.compactionIsUnavailableRight") };
   }
   return { status: "available", onCompact };
 }

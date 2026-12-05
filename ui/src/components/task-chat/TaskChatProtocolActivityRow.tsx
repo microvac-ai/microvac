@@ -353,7 +353,7 @@ export function TaskChatProtocolActivityRow({ item }: { item: TaskChatProtocolIt
     const severity = providerNoticeSeverity(item);
     const summary = item.summary
       ?? item.details.find((entry) => entry.label === "Summary")?.value
-      ?? "The provider reported a notice without a message.";
+      ?? T("components.taskChat.TaskChatProtocolActivityRow.theProviderReportedA");
     return (
       <div className="flex min-w-0 flex-col gap-1.5 py-1 text-xs" data-testid="task-chat-protocol-activity-row" data-activity-family="provider_notice">
         <div className="flex items-center gap-2 text-muted-foreground">

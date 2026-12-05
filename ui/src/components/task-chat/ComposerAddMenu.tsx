@@ -49,10 +49,10 @@ export function ComposerAddMenu({
   const actions: Array<{ id: string; label: string; detail?: string; Icon: LucideIcon; select: () => void; disabled?: boolean; selected?: boolean }> = [
     ...(onAttachFile ? [{ id: "composer-add-file", label: T("components.taskChat.ComposerAddMenu.filesAndImages"), Icon: Paperclip, select: onAttachFile, disabled: attachDisabled }] : []),
     ...(privacy ? [{ id: "composer-add-private", label: T("components.taskChat.ComposerAddMenu.privateTask"), detail: privacy.inherited, Icon: Lock, select: () => privacy.onChange(!privacy.private), selected: privacy.private, disabled: Boolean(privacy.inherited) }] : []),
-    ...(onGoal ? [{ id: "composer-add-goal", label: T("components.taskChat.ComposerAddMenu.goal"), detail: "Keep pursuing", Icon: Target, select: onGoal }] : []),
+    ...(onGoal ? [{ id: "composer-add-goal", label: T("components.taskChat.ComposerAddMenu.goal"), detail: T("components.taskChat.ComposerAddMenu.keepPursuing"), Icon: Target, select: onGoal }] : []),
     ...(onModeChange ? [
-      { id: "composer-add-plan", label: T("components.taskChat.ComposerAddMenu.planMode"), detail: "Plan before acting", Icon: ClipboardList, select: () => onModeChange(mode === "planning" ? "standard" : "planning"), selected: mode === "planning" },
-      { id: "composer-add-ask", label: T("components.taskChat.ComposerAddMenu.askMode"), detail: "Answer without changes", Icon: MessageCircleQuestion, select: () => onModeChange(mode === "ask" ? "standard" : "ask"), selected: mode === "ask" },
+      { id: "composer-add-plan", label: T("components.taskChat.ComposerAddMenu.planMode"), detail: T("components.taskChat.ComposerAddMenu.planBeforeActing"), Icon: ClipboardList, select: () => onModeChange(mode === "planning" ? "standard" : "planning"), selected: mode === "planning" },
+      { id: "composer-add-ask", label: T("components.taskChat.ComposerAddMenu.askMode"), detail: T("components.taskChat.ComposerAddMenu.answerWithoutChanges"), Icon: MessageCircleQuestion, select: () => onModeChange(mode === "ask" ? "standard" : "ask"), selected: mode === "ask" },
     ] : []),
   ];
   const trigger = <button type="button" aria-label={T("components.taskChat.ComposerAddMenu.addToComposer")} aria-keyshortcuts={onModeChange ? "Meta+Period Control+Period Shift+Tab" : undefined}
@@ -116,7 +116,7 @@ export function ComposerModeChip({ mode, onRemove, disabled, testId, mobile = fa
 
 export function ComposerPrivacyChip({ inherited, onRemove, disabled }: { inherited?: string; onRemove: () => void; disabled?: boolean }) {
   const [hintOpen, setHintOpen] = useState(false);
-  const explanation = inherited ?? "Only you and people you share with can read this task";
+  const explanation = inherited ?? T("components.taskChat.ComposerAddMenu.onlyYouAndPeople");
   return <TooltipProvider><Tooltip open={hintOpen} onOpenChange={setHintOpen}>
     <TooltipTrigger asChild>
       <span className="inline-flex shrink-0" role={inherited ? "button" : undefined}

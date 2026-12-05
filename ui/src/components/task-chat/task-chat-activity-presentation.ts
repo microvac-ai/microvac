@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import {
   AlertTriangle,
   BookOpen,
@@ -89,8 +90,8 @@ export function durationLabel(value: string | undefined): string | undefined {
 }
 
 function modelRouteDetail(item: TaskChatProviderActivityItem): string | undefined {
-  const from = providerDetail(item, "From Model") ?? providerDetail(item, "Requested Model");
-  const to = providerDetail(item, "Effective Model");
+  const from = providerDetail(item, T("components.taskChat.taskChatActivityPresentation.fromModel")) ?? providerDetail(item, T("components.taskChat.taskChatActivityPresentation.requestedModel"));
+  const to = providerDetail(item, T("components.taskChat.taskChatActivityPresentation.effectiveModel"));
   if (!to || to === "unknown") return undefined;
   const reason = providerDetail(item, "Reason");
   const route = from && from !== "unknown" && from !== to ? `${from} → ${to}` : to;
@@ -106,13 +107,13 @@ export function providerActivityPresentation(item: TaskChatProviderActivityItem)
       const query = providerDetail(item, "Query");
       const url = providerDetail(item, "Url");
       if (action === "open_page") {
-        return { icon: Globe, runningLabel: "Opening a web page", completedLabel: "Opened a web page", failedLabel: "Couldn’t open the web page", interruptedLabel: "Stopped opening the web page", detail: url ? compactUrl(url) : detail };
+        return { icon: Globe, runningLabel: T("components.taskChat.taskChatActivityPresentation.openingAWebPage"), completedLabel: T("components.taskChat.taskChatActivityPresentation.openedAWebPage"), failedLabel: T("components.taskChat.taskChatActivityPresentation.couldnTOpenThe"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.stoppedOpeningTheWeb"), detail: url ? compactUrl(url) : detail };
       }
       if (action === "find_in_page") {
         const pattern = providerDetail(item, "Pattern");
-        return { icon: Search, runningLabel: "Searching the page", completedLabel: "Searched the page", failedLabel: "Page search failed", interruptedLabel: "Page search stopped", detail: [pattern ? `“${pattern}”` : undefined, url ? compactUrl(url) : undefined].filter(Boolean).join(" in ") || detail };
+        return { icon: Search, runningLabel: T("components.taskChat.taskChatActivityPresentation.searchingThePage"), completedLabel: T("components.taskChat.taskChatActivityPresentation.searchedThePage"), failedLabel: T("components.taskChat.taskChatActivityPresentation.pageSearchFailed"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.pageSearchStopped"), detail: [pattern ? `“${pattern}”` : undefined, url ? compactUrl(url) : undefined].filter(Boolean).join(" in ") || detail };
       }
-      return { icon: Search, runningLabel: "Searching the web", completedLabel: "Searched the web", failedLabel: "Web search failed", interruptedLabel: "Web search stopped", detail: query ? `“${query}”` : detail };
+      return { icon: Search, runningLabel: T("components.taskChat.taskChatActivityPresentation.searchingTheWeb"), completedLabel: T("components.taskChat.taskChatActivityPresentation.searchedTheWeb"), failedLabel: T("components.taskChat.taskChatActivityPresentation.webSearchFailed"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.webSearchStopped"), detail: query ? `“${query}”` : detail };
     }
     case "tool_execution": {
       const name = providerDetail(item, "Name");
@@ -174,34 +175,34 @@ export function providerActivityPresentation(item: TaskChatProviderActivityItem)
       };
     }
     case "plan_proposal":
-      return { icon: FileText, runningLabel: "Writing a plan", completedLabel: "Proposed a plan", failedLabel: "Plan proposal failed", interruptedLabel: "Plan proposal stopped", detail };
+      return { icon: FileText, runningLabel: T("components.taskChat.taskChatActivityPresentation.writingAPlan"), completedLabel: T("components.taskChat.taskChatActivityPresentation.proposedAPlan"), failedLabel: T("components.taskChat.taskChatActivityPresentation.planProposalFailed"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.planProposalStopped"), detail };
     case "plan":
-      return { icon: ListChecks, runningLabel: "Updating the plan", completedLabel: "Updated the plan", failedLabel: "Plan update failed", interruptedLabel: "Plan update stopped", detail };
+      return { icon: ListChecks, runningLabel: T("components.taskChat.taskChatActivityPresentation.updatingThePlan"), completedLabel: T("components.taskChat.taskChatActivityPresentation.updatedThePlan"), failedLabel: T("components.taskChat.taskChatActivityPresentation.planUpdateFailed"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.planUpdateStopped"), detail };
     case "delegation": {
       const action = providerDetail(item, "Action")?.toLowerCase();
-      if (action === "message") return { icon: Users, runningLabel: "Messaging a subagent", completedLabel: "Messaged a subagent", failedLabel: "Subagent message failed", interruptedLabel: "Subagent message stopped", detail };
-      if (action === "resume") return { icon: Users, runningLabel: "Resuming a subagent", completedLabel: "Resumed a subagent", failedLabel: "Couldn’t resume the subagent", interruptedLabel: "Subagent resume stopped", detail };
-      if (action === "close") return { icon: Users, runningLabel: "Closing a subagent", completedLabel: "Closed a subagent", failedLabel: "Couldn’t close the subagent", interruptedLabel: "Subagent close stopped", detail };
-      if (action === "wait") return { icon: Users, runningLabel: "Waiting for subagents", completedLabel: "Finished waiting for subagents", failedLabel: "Subagent wait failed", interruptedLabel: "Stopped waiting for subagents", detail };
-      return { icon: Users, runningLabel: "Starting a subagent", completedLabel: "Started a subagent", failedLabel: "Subagent start failed", interruptedLabel: "Subagent start stopped", detail };
+      if (action === "message") return { icon: Users, runningLabel: T("components.taskChat.taskChatActivityPresentation.messagingASubagent"), completedLabel: T("components.taskChat.taskChatActivityPresentation.messagedASubagent"), failedLabel: T("components.taskChat.taskChatActivityPresentation.subagentMessageFailed"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.subagentMessageStopped"), detail };
+      if (action === "resume") return { icon: Users, runningLabel: T("components.taskChat.taskChatActivityPresentation.resumingASubagent"), completedLabel: T("components.taskChat.taskChatActivityPresentation.resumedASubagent"), failedLabel: T("components.taskChat.taskChatActivityPresentation.couldnTResumeThe"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.subagentResumeStopped"), detail };
+      if (action === "close") return { icon: Users, runningLabel: T("components.taskChat.taskChatActivityPresentation.closingASubagent"), completedLabel: T("components.taskChat.taskChatActivityPresentation.closedASubagent"), failedLabel: T("components.taskChat.taskChatActivityPresentation.couldnTCloseThe"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.subagentCloseStopped"), detail };
+      if (action === "wait") return { icon: Users, runningLabel: T("components.taskChat.taskChatActivityPresentation.waitingForSubagents"), completedLabel: T("components.taskChat.taskChatActivityPresentation.finishedWaitingForSubagents"), failedLabel: T("components.taskChat.taskChatActivityPresentation.subagentWaitFailed"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.stoppedWaitingForSubagents"), detail };
+      return { icon: Users, runningLabel: T("components.taskChat.taskChatActivityPresentation.startingASubagent"), completedLabel: T("components.taskChat.taskChatActivityPresentation.startedASubagent"), failedLabel: T("components.taskChat.taskChatActivityPresentation.subagentStartFailed"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.subagentStartStopped"), detail };
     }
     case "model_identity":
       return item.eventType === "model.route.changed"
-        ? { icon: Bot, runningLabel: "Switching models", completedLabel: "Switched models", failedLabel: "Model switch failed", interruptedLabel: "Model switch stopped", detail: modelRouteDetail(item) ?? detail }
-        : { icon: Bot, runningLabel: "Verifying the model", completedLabel: "Verified the model", failedLabel: "Model verification failed", interruptedLabel: "Model verification stopped", detail };
+        ? { icon: Bot, runningLabel: T("components.taskChat.taskChatActivityPresentation.switchingModels"), completedLabel: T("components.taskChat.taskChatActivityPresentation.switchedModels"), failedLabel: T("components.taskChat.taskChatActivityPresentation.modelSwitchFailed"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.modelSwitchStopped"), detail: modelRouteDetail(item) ?? detail }
+        : { icon: Bot, runningLabel: T("components.taskChat.taskChatActivityPresentation.verifyingTheModel"), completedLabel: T("components.taskChat.taskChatActivityPresentation.verifiedTheModel"), failedLabel: T("components.taskChat.taskChatActivityPresentation.modelVerificationFailed"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.modelVerificationStopped"), detail };
     case "context":
-      return { icon: Database, runningLabel: "Compacting context", completedLabel: "Compacted context", failedLabel: "Context compaction failed", interruptedLabel: "Context compaction stopped", detail };
+      return { icon: Database, runningLabel: T("components.taskChat.taskChatActivityPresentation.compactingContext"), completedLabel: T("components.taskChat.taskChatActivityPresentation.compactedContext"), failedLabel: T("components.taskChat.taskChatActivityPresentation.contextCompactionFailed"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.contextCompactionStopped"), detail };
     case "artifact": {
       const viewed = item.eventType === "artifact.viewed";
       return viewed
-        ? { icon: Box, runningLabel: "Viewing an artifact", completedLabel: "Viewed an artifact", failedLabel: "Couldn’t view the artifact", interruptedLabel: "Artifact view stopped", detail }
-        : { icon: Box, runningLabel: "Generating an artifact", completedLabel: "Generated an artifact", failedLabel: "Artifact generation failed", interruptedLabel: "Artifact generation stopped", detail };
+        ? { icon: Box, runningLabel: T("components.taskChat.taskChatActivityPresentation.viewingAnArtifact"), completedLabel: T("components.taskChat.taskChatActivityPresentation.viewedAnArtifact"), failedLabel: T("components.taskChat.taskChatActivityPresentation.couldnTViewThe"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.artifactViewStopped"), detail }
+        : { icon: Box, runningLabel: T("components.taskChat.taskChatActivityPresentation.generatingAnArtifact"), completedLabel: T("components.taskChat.taskChatActivityPresentation.generatedAnArtifact"), failedLabel: T("components.taskChat.taskChatActivityPresentation.artifactGenerationFailed"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.artifactGenerationStopped"), detail };
     }
     case "review": {
       const state = providerDetail(item, "State")?.toLowerCase();
       return state === "exited"
-        ? { icon: FileCheck2, runningLabel: "Leaving review mode", completedLabel: "Left review mode", failedLabel: "Couldn’t leave review mode", interruptedLabel: "Review-mode change stopped", detail }
-        : { icon: FileCheck2, runningLabel: "Entering review mode", completedLabel: "Entered review mode", failedLabel: "Couldn’t enter review mode", interruptedLabel: "Review-mode change stopped", detail };
+        ? { icon: FileCheck2, runningLabel: T("components.taskChat.taskChatActivityPresentation.leavingReviewMode"), completedLabel: T("components.taskChat.taskChatActivityPresentation.leftReviewMode"), failedLabel: T("components.taskChat.taskChatActivityPresentation.couldnTLeaveReview"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.reviewModeChangeStopped"), detail }
+        : { icon: FileCheck2, runningLabel: T("components.taskChat.taskChatActivityPresentation.enteringReviewMode"), completedLabel: T("components.taskChat.taskChatActivityPresentation.enteredReviewMode"), failedLabel: T("components.taskChat.taskChatActivityPresentation.couldnTEnterReview"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.reviewModeChangeStopped"), detail };
     }
     case "hook":
     case "safety": {
@@ -218,47 +219,47 @@ export function providerActivityPresentation(item: TaskChatProviderActivityItem)
       };
     }
     case "memory":
-      return { icon: BookOpen, runningLabel: "Checking memory", completedLabel: "Referenced memory", failedLabel: "Memory lookup failed", interruptedLabel: "Memory lookup stopped", detail };
+      return { icon: BookOpen, runningLabel: T("components.taskChat.taskChatActivityPresentation.checkingMemory"), completedLabel: T("components.taskChat.taskChatActivityPresentation.referencedMemory"), failedLabel: T("components.taskChat.taskChatActivityPresentation.memoryLookupFailed"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.memoryLookupStopped"), detail };
     case "terminal":
-      return { icon: TerminalSquare, runningLabel: "Sending terminal input", completedLabel: "Sent terminal input", failedLabel: "Terminal input failed", interruptedLabel: "Terminal input stopped", detail };
+      return { icon: TerminalSquare, runningLabel: T("components.taskChat.taskChatActivityPresentation.sendingTerminalInput"), completedLabel: T("components.taskChat.taskChatActivityPresentation.sentTerminalInput"), failedLabel: T("components.taskChat.taskChatActivityPresentation.terminalInputFailed"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.terminalInputStopped"), detail };
     case "wait": {
-      const planned = durationLabel(providerDetail(item, "Planned Duration Ms"));
-      const elapsed = durationLabel(providerDetail(item, "Elapsed Duration Ms"));
+      const planned = durationLabel(providerDetail(item, T("components.taskChat.taskChatActivityPresentation.plannedDurationMs")));
+      const elapsed = durationLabel(providerDetail(item, T("components.taskChat.taskChatActivityPresentation.elapsedDurationMs")));
       return {
         icon: Clock3,
-        runningLabel: planned ? `Waiting ${planned}` : "Waiting",
-        completedLabel: elapsed ?? planned ? `Waited ${elapsed ?? planned}` : "Finished waiting",
-        failedLabel: "Wait failed",
-        interruptedLabel: elapsed ? `Stopped waiting after ${elapsed}` : "Wait stopped",
+        runningLabel: planned ? T("components.taskChat.taskChatActivityPresentation.waitingPlanned", { planned }) : "Waiting",
+        completedLabel: elapsed ?? planned ? T("components.taskChat.taskChatActivityPresentation.waitedValue", { value: elapsed ?? planned }) : T("components.taskChat.taskChatActivityPresentation.finishedWaiting"),
+        failedLabel: T("components.taskChat.taskChatActivityPresentation.waitFailed"),
+        interruptedLabel: elapsed ? T("components.taskChat.taskChatActivityPresentation.stoppedWaitingAfterElapsed", { elapsed }) : T("components.taskChat.taskChatActivityPresentation.waitStopped"),
       };
     }
     case "verification": {
       const status = providerDetail(item, "Status");
       return {
         icon: status === "passed" ? CircleCheck : status === "failed" ? CircleX : CircleDashed,
-        runningLabel: "Running a check",
-        completedLabel: status === "not_run" ? "Check not run" : "Check passed",
-        failedLabel: "Check failed",
-        interruptedLabel: "Check not run",
+        runningLabel: T("components.taskChat.taskChatActivityPresentation.runningACheck"),
+        completedLabel: status === "not_run" ? T("components.taskChat.taskChatActivityPresentation.checkNotRun") : T("components.taskChat.taskChatActivityPresentation.checkPassed"),
+        failedLabel: T("components.taskChat.taskChatActivityPresentation.checkFailed"),
+        interruptedLabel: T("components.taskChat.taskChatActivityPresentation.checkNotRun"),
         detail: item.summary,
       };
     }
     case "provider_notice":
-      return { icon: providerNoticeSeverity(item) === "info" ? Info : AlertTriangle, runningLabel: "Provider notice", completedLabel: "Provider notice", failedLabel: "Provider error", interruptedLabel: "Provider notice", detail };
+      return { icon: providerNoticeSeverity(item) === "info" ? Info : AlertTriangle, runningLabel: T("components.taskChat.taskChatActivityPresentation.providerNotice"), completedLabel: T("components.taskChat.taskChatActivityPresentation.providerNotice"), failedLabel: T("components.taskChat.taskChatActivityPresentation.providerError"), interruptedLabel: T("components.taskChat.taskChatActivityPresentation.providerNotice"), detail };
   }
 }
 
 function workspaceChangePresentation(item: TaskChatWorkspaceChangeItem): TaskChatActivityPresentation {
   const count = item.totals.files || item.files.length;
   const detail = count > 0 ? `${count} ${count === 1 ? "file" : "files"}` : undefined;
-  return { icon: FilePenLine, runningLabel: "Editing files", completedLabel: "Edited files", detail };
+  return { icon: FilePenLine, runningLabel: T("components.taskChat.taskChatActivityPresentation.editingFiles"), completedLabel: T("components.taskChat.taskChatActivityPresentation.editedFiles"), detail };
 }
 
 function workspaceFilePresentation(item: TaskChatWorkspaceFileItem): TaskChatActivityPresentation {
   return {
     icon: FileText,
-    runningLabel: "Referencing a file",
-    completedLabel: "Referenced a file",
+    runningLabel: T("components.taskChat.taskChatActivityPresentation.referencingAFile"),
+    completedLabel: T("components.taskChat.taskChatActivityPresentation.referencedAFile"),
     detail: item.line == null ? item.path : `${item.path}:${item.line}`,
   };
 }
@@ -266,8 +267,8 @@ function workspaceFilePresentation(item: TaskChatWorkspaceFileItem): TaskChatAct
 function resourcePresentation(item: TaskChatMaterializedResourceItem): TaskChatActivityPresentation {
   return {
     icon: item.resourceKind === "document" ? FileText : PackageCheck,
-    runningLabel: "Saving a resource",
-    completedLabel: item.resourceKind === "document" ? "Added a document" : "Added a deliverable",
+    runningLabel: T("components.taskChat.taskChatActivityPresentation.savingAResource"),
+    completedLabel: item.resourceKind === "document" ? T("components.taskChat.taskChatActivityPresentation.addedADocument") : T("components.taskChat.taskChatActivityPresentation.addedADeliverable"),
     detail: item.title,
   };
 }
@@ -296,9 +297,9 @@ export function protocolActivityLabel(item: TaskChatProtocolItem, presentation: 
     return protocolActivityIsRunning(item) ? presentation.runningLabel : presentation.completedLabel;
   }
   if (item.status === "failed") {
-    const failed = presentation.failedLabel ?? `${presentation.completedLabel} · failed`;
+    const failed = presentation.failedLabel ?? T("components.taskChat.taskChatActivityPresentation.completedlabelFailed", { completedLabel: presentation.completedLabel });
     return item.retried ? retriedLabel(failed) : failed;
   }
-  if (item.status === "interrupted") return presentation.interruptedLabel ?? `${presentation.completedLabel} · interrupted`;
+  if (item.status === "interrupted") return presentation.interruptedLabel ?? T("components.taskChat.taskChatActivityPresentation.completedlabelInterrupted", { completedLabel: presentation.completedLabel });
   return item.status === "running" ? presentation.runningLabel : presentation.completedLabel;
 }

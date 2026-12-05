@@ -205,7 +205,7 @@ function presentation(item: Activity, active: boolean, taskLabel?: string): Acti
     .join(" · ");
   return {
     icon: Gauge,
-    label: item.label ?? "Token usage",
+    label: item.label ?? T("components.taskChat.TaskChatRunnerActivityGroup.tokenUsage"),
     target: usage || item.detail,
     mono: false,
     running: false,

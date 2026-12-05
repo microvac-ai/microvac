@@ -59,7 +59,7 @@ export function ChatExecutionDefaults({ companyId, value, resource = false, onSa
     if (pending || !dirty) return;
     setPending(true); setError(null); setSavedFrom(null);
     try { await onSave(Object.keys(current).length ? current : null); setSavedFrom(valueKey); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Couldn’t save task defaults. Try again."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : T("pages.apps.chat.ChatExecutionDefaults.couldnTSaveTask")); }
     finally { setPending(false); }
   }}>
     <div className="space-y-1">

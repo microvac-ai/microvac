@@ -660,7 +660,7 @@ export function TaskChatComposer({
     disabled: goalUnavailable && runnerGoalCapability !== null,
     disabledReason:
       runnerGoalCapability?.reason ??
-      "Session goals are unsupported by this agent.",
+      T("components.taskChat.TaskChatComposer.sessionGoalsAreUnsupported"),
   };
 
   function updatePendingAssignee(value: string | null) {
@@ -704,9 +704,9 @@ export function TaskChatComposer({
       const url = onAttachImage
         ? attachment?.contentPath
         : await onImageUpload?.(file);
-      if (!url) throw new Error("Upload did not return a file URL");
+      if (!url) throw new Error(T("components.taskChat.TaskChatComposer.uploadDidNotReturn"));
       if (!attachmentsRef.current.some((item) => item.id === id))
-        throw new Error("Attachment was removed");
+        throw new Error(T("components.taskChat.TaskChatComposer.attachmentWasRemoved"));
       setAttachments((prev) =>
         prev.map((item) =>
           item.id === id
@@ -752,7 +752,7 @@ export function TaskChatComposer({
               ? {
                   ...item,
                   status: "error",
-                  error: "This file type cannot be attached here",
+                  error: T("components.taskChat.TaskChatComposer.thisFileTypeCannot"),
                 }
               : item,
           ),
@@ -761,7 +761,7 @@ export function TaskChatComposer({
       }
       const attachment = await onAttachImage(file);
       if (!attachment?.contentPath)
-        throw new Error("Upload did not return a file URL");
+        throw new Error(T("components.taskChat.TaskChatComposer.uploadDidNotReturn"));
       const name = attachment?.originalFilename ?? file.name;
       setAttachments((prev) =>
         prev.map((item) =>
@@ -889,7 +889,7 @@ export function TaskChatComposer({
     if (creation) {
       // A swarm is started from a comment on an existing task; never create an ordinary task from it.
       if (parseSwarmCommand(bodyRef.current)) {
-        setActionError("Create the task first, then send /swarm in a comment on it.");
+        setActionError(T("components.taskChat.TaskChatComposer.createTheTaskFirst"));
         return;
       }
       // Only a composer that offers Plan mode reads /plan; elsewhere it stays text.
@@ -943,11 +943,11 @@ export function TaskChatComposer({
     // A queued edit keeps its exact text; everywhere else a leading /swarm is a request.
     const swarmCommand = queuedEdit ? null : parseSwarmCommand(submittedBody);
     if (swarmCommand && !swarmCommand.request) {
-      setActionError("Write what the swarm should do after /swarm.");
+      setActionError(T("components.taskChat.TaskChatComposer.writeWhatTheSwarm"));
       return;
     }
     if (swarmCommand && swarmCommand.request.length > SWARM_REQUEST_MAX_CHARS) {
-      setActionError(`This swarm request is too long. Keep what follows /swarm under ${SWARM_REQUEST_MAX_CHARS.toLocaleString("en-US")} characters.`);
+      setActionError(T("components.taskChat.TaskChatComposer.thisSwarmRequestIs", { value: SWARM_REQUEST_MAX_CHARS.toLocaleString("en-US") }));
       return;
     }
     const swarmSettingsRefusal = swarmCommand ? swarmRunSettingsRefusal(runSettings) : null;
@@ -956,7 +956,7 @@ export function TaskChatComposer({
       return;
     }
     if (swarmCommand && showAssignee && assigneeValue !== currentAssigneeValue) {
-      setActionError("Send /swarm without changing the assignee.");
+      setActionError(T("components.taskChat.TaskChatComposer.sendSwarmWithoutChanging"));
       return;
     }
     const trimmed = swarmCommand ? swarmCommand.request : planCommand.kind === "send" ? planCommand.text : submittedBody.trim();
@@ -964,7 +964,7 @@ export function TaskChatComposer({
       ? ({ matched: false } as const)
       : parseRunnerGoalCommand(submittedBody);
     if (goalCommand.matched && conversationMode) {
-      setActionError("Create a separate task for work that needs an ongoing execution goal.");
+      setActionError(T("components.taskChat.TaskChatComposer.createASeparateTask"));
       return;
     }
     if (goalCommand.matched) {
@@ -973,13 +973,13 @@ export function TaskChatComposer({
         return;
       }
       if (attachmentsRef.current.length > 0) {
-        setActionError("Remove attachments before using /goal.");
+        setActionError(T("components.taskChat.TaskChatComposer.removeAttachmentsBeforeUsing"));
         return;
       }
       if (!onRunnerGoalCommand) {
         setActionError(
           runnerGoalCapability?.reason ??
-            "Session goals are unsupported by this agent.",
+            T("components.taskChat.TaskChatComposer.sessionGoalsAreUnsupported"),
         );
         return;
       }
@@ -989,7 +989,7 @@ export function TaskChatComposer({
       ) {
         setActionError(
           runnerGoalCapability.reason ??
-            "Session goals are unsupported by this agent.",
+            T("components.taskChat.TaskChatComposer.sessionGoalsAreUnsupported"),
         );
         return;
       }
@@ -999,7 +999,7 @@ export function TaskChatComposer({
         if (hasReassignment && goalCommand.command.action !== "focus") {
           const reassignment = parseAssigneeValue(assigneeValue);
           if (!reassignment?.assigneeAgentId || !onRunnerGoalReassign) {
-            setActionError("Select an agent before starting a session goal.");
+            setActionError(T("components.taskChat.TaskChatComposer.selectAnAgentBefore"));
             return;
           }
           await onRunnerGoalReassign(reassignment);
@@ -1017,7 +1017,7 @@ export function TaskChatComposer({
         setActionError(
           error instanceof Error
             ? error.message
-            : "The goal action could not be applied.",
+            : T("components.taskChat.TaskChatComposer.theGoalActionCould"),
         );
       }
       return;
@@ -1283,7 +1283,7 @@ export function TaskChatComposer({
       setTakeoverError(
         cause instanceof Error
           ? cause.message
-          : "This request could not be skipped.",
+          : T("components.taskChat.TaskChatComposer.thisRequestCouldNot"),
       );
     });
   }
@@ -1662,8 +1662,8 @@ export function TaskChatComposer({
                 value={assigneeValue}
                 options={reassignOptions ?? []}
                 placeholder={T("components.taskChat.TaskChatComposer.assignee")}
-                mobileTitle="Select assignee"
-                noneLabel="No assignee"
+                mobileTitle={T("components.taskChat.TaskChatComposer.selectAssignee")}
+                noneLabel={T("components.taskChat.TaskChatComposer.noAssignee")}
                 searchPlaceholder={T("components.taskChat.TaskChatComposer.searchAssignees")}
                 emptyMessage={T("components.taskChat.TaskChatComposer.noMatches")}
                 onChange={updatePendingAssignee}

@@ -119,10 +119,10 @@ export function ManagedSlackSetup({ endpoint, disabled, saveDetails, onSaved, on
     void run(connect);
   });
   const setupError = (code: string) => code === "slack_manifest_update_pending"
-    ? "Your app was created. Retry to finish its configuration."
-    : code === "slack_creation_uncertain" ? "Slack may have created your app. Check Slack app settings before trying again."
+    ? T("pages.apps.chat.slack.ManagedSlackSetup.yourAppWasCreated")
+    : code === "slack_creation_uncertain" ? T("pages.apps.chat.slack.ManagedSlackSetup.slackMayHaveCreated")
     : slackRegistrationErrorMessage(code);
-  const message = error ?? (endpoint.setup?.slackManagerError ? setupError(endpoint.setup.slackManagerError) : null) ?? ((choicesView.kind === "error") ? "Couldn't load your Slack workspaces. Try again." : registration?.errorCode ? setupError(registration.errorCode) : null);
+  const message = error ?? (endpoint.setup?.slackManagerError ? setupError(endpoint.setup.slackManagerError) : null) ?? ((choicesView.kind === "error") ? T("pages.apps.chat.slack.ManagedSlackSetup.couldnTLoadYour") : registration?.errorCode ? setupError(registration.errorCode) : null);
   return <div className="space-y-5">
     {authorizationWindow.fallback}
     {message && <p role="alert" className="text-sm text-destructive">{message}</p>}

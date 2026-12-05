@@ -61,15 +61,15 @@ function harnessLabel(agent: Agent | undefined): string {
   const provider = composerCatalogProvider(agent);
   const binding = aiRuntimeConnectionBindingSchema.safeParse(agent?.runtimeConfig?.aiConnection).data;
   const poolId = binding?.mode === "router" ? binding.connectionId : undefined;
-  return provider === "openrouter" ? `${harness} · OpenRouter` : harness;
+  return provider === "openrouter" ? T("components.taskChat.ComposerRunSettingsPicker.harnessOpenrouter", { harness }) : harness;
 }
 
 function unavailableModelReason(agent: Agent | undefined): string {
-  if (!agent) return "Choose an agent to select its model and effort.";
-  if (agent.adapterType === "paperclip_runner" && agent.adapterConfig.provider === "muse") return "Muse chooses its model and effort. Paperclip has no per-task override.";
-  if (agent?.adapterType === "process") return "This agent runs a command. Its harness does not expose a model or effort setting.";
-  if (agent?.adapterType === "http") return "This agent calls an HTTP endpoint. The destination service chooses its model.";
-  return "This gateway chooses its model remotely; Paperclip has no per-task model setting for it.";
+  if (!agent) return T("components.taskChat.ComposerRunSettingsPicker.chooseAnAgentTo");
+  if (agent.adapterType === "paperclip_runner" && agent.adapterConfig.provider === "muse") return T("components.taskChat.ComposerRunSettingsPicker.museChoosesItsModel", { product: "Paperclip" });
+  if (agent?.adapterType === "process") return T("components.taskChat.ComposerRunSettingsPicker.thisAgentRunsA");
+  if (agent?.adapterType === "http") return T("components.taskChat.ComposerRunSettingsPicker.thisAgentCallsAn");
+  return T("components.taskChat.ComposerRunSettingsPicker.thisGatewayChoosesIts", { product: "Paperclip" });
 }
 
 function AnimatedBody({ children }: { children: ReactNode }) {

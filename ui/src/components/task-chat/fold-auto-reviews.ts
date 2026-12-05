@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type {
   TaskChatAutoReview,
   TaskChatItem,
@@ -57,8 +58,8 @@ export function foldApprovedAutoReviews(items: TaskChatItem[], runId: string): T
     const tool = items[toolIndex];
     const review: TaskChatAutoReview = {
       decision: "allowed",
-      riskLevel: detail(item, "Risk Level"),
-      userConsent: detail(item, "User Consent"),
+      riskLevel: detail(item, T("components.taskChat.foldAutoReviews.riskLevel")),
+      userConsent: detail(item, T("components.taskChat.foldAutoReviews.userConsent")),
       rationale: item.summary?.trim() || detail(item, "Rationale"),
     };
     if (tool.kind === "tool" || (tool.kind === "protocol" && tool.surface === "provider_activity")) {

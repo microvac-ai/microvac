@@ -212,7 +212,7 @@ function TaskChatBubbleContent({
   // Short notes before the timestamp: the message ran as a swarm, or came from iMessage.
   const footerNotes = [
     isHuman && item.nativeCommand === "swarm" ? "Swarm" : null,
-    sentFromIMessage ? "Sent from iMessage" : null,
+    sentFromIMessage ? T("components.taskChat.TaskChatBubble.sentFromImessage") : null,
   ].filter((note): note is string => note !== null);
   const footerLine = (
     <>

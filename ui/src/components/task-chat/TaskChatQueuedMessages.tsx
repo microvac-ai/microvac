@@ -70,7 +70,7 @@ export function reorderQueuedMessageEntries(
 export function queuedMessageLabel(entry: IssueQueuedCommentEntry): string {
   if (entry.source?.kind !== "interaction") return entry.comment.body;
   const summary = entry.source.summary?.trim();
-  return summary || entry.comment.body.split("\n")[0] || "Saved response";
+  return summary || entry.comment.body.split("\n")[0] || T("components.taskChat.TaskChatQueuedMessages.savedResponse");
 }
 
 function queueActionErrorCode(error: unknown): string | null {
@@ -339,7 +339,7 @@ export function TaskChatQueuedMessages({
     setDeferredStatus(current => {
       if (!current) return null;
       if (queue.state !== "deferred" || queue.queueId !== current.queueId || !queue.entries.length) return null;
-      const message = queue.executionWait?.message ?? "Messages are still queued. They will send when the task is ready.";
+      const message = queue.executionWait?.message ?? T("components.taskChat.TaskChatQueuedMessages.messagesAreStillQueued");
       return current.message === message ? current : { ...current, message };
     });
   }, [queue.state, queue.queueId, queue.entries.length, queue.executionWait?.message]);
@@ -375,7 +375,7 @@ export function TaskChatQueuedMessages({
   useEffect(() => {
     const fresh = [...autoSteerDeadlines.keys()].filter(id => !announcedCountdowns.current.has(id));
     for (const id of fresh) announcedCountdowns.current.add(id);
-    if (fresh.length) setAnnouncement("Queued message will be sent into the active turn in a few seconds. Edit or Cancel to keep it.");
+    if (fresh.length) setAnnouncement(T("components.taskChat.TaskChatQueuedMessages.queuedMessageWillBe"));
   }, [autoSteerDeadlines]);
 
   // Tick only while a countdown is visible.
@@ -426,7 +426,7 @@ export function TaskChatQueuedMessages({
     setReordering(true);
     setVisibleError(null);
     setAnnouncement(
-      `Moved queued message to position ${to + 1} of ${next.length}.`,
+      T("components.taskChat.TaskChatQueuedMessages.movedQueuedMessageTo", { value: to + 1, nextCount: next.length }),
     );
     try {
       await onReorder(orderedIds, queue.revision);
@@ -435,8 +435,8 @@ export function TaskChatQueuedMessages({
       setAnnouncement("");
       setVisibleError(
         queueActionErrorCode(error) === "queued_comment_revision_conflict"
-          ? "The queue changed in another session. Its latest order has been restored."
-          : "Couldn’t reorder. Previous order restored.",
+          ? T("components.taskChat.TaskChatQueuedMessages.theQueueChangedIn")
+          : T("components.taskChat.TaskChatQueuedMessages.couldnTReorderPrevious"),
       );
     } finally {
       setReordering(false);
@@ -467,10 +467,10 @@ export function TaskChatQueuedMessages({
     setVisibleError(null); setDeferredStatus(null);
     setAnnouncement(
       action === "steer"
-        ? "Steering queued message."
+        ? T("components.taskChat.TaskChatQueuedMessages.steeringQueuedMessage")
         : action === "interrupt"
-          ? "Sending queued messages."
-          : "Discarding queued message.",
+          ? T("components.taskChat.TaskChatQueuedMessages.sendingQueuedMessages")
+          : T("components.taskChat.TaskChatQueuedMessages.discardingQueuedMessage"),
     );
     try {
       if (action === "steer") await onSteer(commentId, queue.revision);
@@ -480,8 +480,8 @@ export function TaskChatQueuedMessages({
         if (updatedQueue?.state === "deferred" && !isQueuedInterruptHandoff(updatedQueue)) {
           for (const entry of updatedQueue.entries) optimisticDeliveryIds.current.delete(entry.comment.id);
           setEntries(updatedQueue.entries.filter(entry => !optimisticDeliveryIds.current.has(entry.comment.id)));
-          setDeferredStatus({ queueId: updatedQueue.queueId, message: updatedQueue.executionWait?.message ?? "Messages are still queued. They will send when the task is ready." });
-          setAnnouncement("Messages are still queued.");
+          setDeferredStatus({ queueId: updatedQueue.queueId, message: updatedQueue.executionWait?.message ?? T("components.taskChat.TaskChatQueuedMessages.messagesAreStillQueued") });
+          setAnnouncement(T("components.taskChat.TaskChatQueuedMessages.messagesAreStillQueued2"));
           return;
         }
       }
@@ -493,12 +493,12 @@ export function TaskChatQueuedMessages({
       }
       setAnnouncement(
         action === "steer"
-          ? "Message steered into the active turn."
+          ? T("components.taskChat.TaskChatQueuedMessages.messageSteeredIntoThe")
           : action === "interrupt"
             ? queue.targetRunId
-              ? "Queued messages will be sent when the previous run has stopped."
-              : "Queued messages submitted. Waiting for the agent."
-            : "Queued message discarded.",
+              ? T("components.taskChat.TaskChatQueuedMessages.queuedMessagesWillBe")
+              : T("components.taskChat.TaskChatQueuedMessages.queuedMessagesSubmittedWaiting")
+            : T("components.taskChat.TaskChatQueuedMessages.queuedMessageDiscarded"),
       );
     } catch (error) {
       for (const id of deliveredIds) optimisticDeliveryIds.current.delete(id);
@@ -511,14 +511,14 @@ export function TaskChatQueuedMessages({
       const code = queueActionErrorCode(error);
       setVisibleError(
         code === "queued_comment_already_dispatching"
-          ? "Too late to discard: this message is already being sent."
+          ? T("components.taskChat.TaskChatQueuedMessages.tooLateToDiscard")
           : action === "steer"
-            ? "Couldn’t steer. Message is still queued."
+            ? T("components.taskChat.TaskChatQueuedMessages.couldnTSteerMessage")
             : action === "interrupt"
-              ? queue.targetRunId ? "Couldn’t interrupt. Message is still queued." : "Couldn’t send. Message is still queued."
+              ? queue.targetRunId ? T("components.taskChat.TaskChatQueuedMessages.couldnTInterruptMessage") : T("components.taskChat.TaskChatQueuedMessages.couldnTSendMessage")
               : code === "queued_comment_revision_conflict"
-                ? "The queue changed in another session. Review it and try again."
-                : "Couldn’t discard. Message is still queued.",
+                ? T("components.taskChat.TaskChatQueuedMessages.theQueueChangedIn2")
+                : T("components.taskChat.TaskChatQueuedMessages.couldnTDiscardMessage"),
       );
     } finally {
       setPending(null);

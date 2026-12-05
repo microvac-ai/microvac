@@ -29,7 +29,7 @@ export function GitHubBotMention({ endpoint }: { endpoint: ChatEndpoint }) {
   return mention ? (
     <CopyText
       text={mention}
-      ariaLabel="Copy GitHub mention"
+      ariaLabel={T("pages.apps.chat.GitHubAppIdentity.copyGithubMention")}
       title={T("pages.apps.chat.GitHubAppIdentity.copyGithubMention")}
       className="break-all font-mono text-xs"
     >

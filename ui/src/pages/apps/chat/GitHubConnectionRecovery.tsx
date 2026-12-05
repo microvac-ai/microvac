@@ -82,7 +82,7 @@ export function GitHubAppRecovery({ endpoint, reconnect, credentialFields, requi
     setPending(true);
     setError("");
     try { await onConnect(replace ? credentials : undefined); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not reconnect GitHub. Try again."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : T("pages.apps.chat.GitHubConnectionRecovery.couldNotReconnectGithub")); }
     finally { setPending(false); }
   }
   async function checkSavedRotation(expected: string | null | undefined) {
@@ -94,7 +94,7 @@ export function GitHubAppRecovery({ endpoint, reconnect, credentialFields, requi
       }
       setRotationSecret("");
       setRotationGeneration(null);
-      setError("The webhook secret changed, but this page did not receive it. Generate another secret and update GitHub.");
+      setError(T("pages.apps.chat.GitHubConnectionRecovery.theWebhookSecretChanged"));
     } catch {
       // A failed status read cannot establish that the earlier secret is current.
     }
@@ -111,7 +111,7 @@ export function GitHubAppRecovery({ endpoint, reconnect, credentialFields, requi
       setRotationGeneration(result.credentialRotationId ?? null);
       setRotationUncertain(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not generate the webhook secret. Try again.");
+      setError(cause instanceof Error ? cause.message : T("pages.apps.chat.GitHubConnectionRecovery.couldNotGenerateThe"));
       setRotationUncertain(true);
       await checkSavedRotation(previousGeneration);
     }
@@ -136,7 +136,7 @@ export function GitHubAppRecovery({ endpoint, reconnect, credentialFields, requi
       {rotationSecret && !rotationUncertain && <div className="space-y-2">
         <Label htmlFor="github-rotation-secret">{T("pages.apps.chat.GitHubConnectionRecovery.newWebhookSecret")}</Label>
         <Input id="github-rotation-secret" type="password" autoComplete="off" disabled={pending} readOnly value={rotationSecret} />
-        {!pending && <CopyText text={rotationSecret} ariaLabel="Copy webhook secret" className="text-sm underline">{T("pages.apps.chat.GitHubConnectionRecovery.copyWebhookSecret")}</CopyText>}
+        {!pending && <CopyText text={rotationSecret} ariaLabel={T("pages.apps.chat.GitHubConnectionRecovery.copyWebhookSecret")} className="text-sm underline">{T("pages.apps.chat.GitHubConnectionRecovery.copyWebhookSecret")}</CopyText>}
       </div>}
     </section>}
     {error && <div role="alert" className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm">
@@ -155,13 +155,13 @@ export function GitHubAppRecovery({ endpoint, reconnect, credentialFields, requi
         {credentialFields && <p className="text-muted-foreground">{T("pages.apps.chat.GitHubConnectionRecovery.enterTheRequestedCredentials")}</p>}
       </div>
       {needsPrivateKey && <div className="space-y-2">
-        <CredentialLabel id="github-app-id" label={T("pages.apps.chat.GitHubConnectionRecovery.appId")} help="The numeric App ID on the GitHub App’s settings page. This is different from its Client ID or installation ID." />
+        <CredentialLabel id="github-app-id" label={T("pages.apps.chat.GitHubConnectionRecovery.appId")} help={T("pages.apps.chat.GitHubConnectionRecovery.theNumericAppId")} />
         <p id="github-app-id-help" className="text-sm text-muted-foreground">{T("pages.apps.chat.GitHubConnectionRecovery.copy")} <strong>{T("pages.apps.chat.GitHubConnectionRecovery.appId")}</strong> {T("pages.apps.chat.GitHubConnectionRecovery.fromTheAppS")} {reconnect && T("pages.apps.chat.GitHubConnectionRecovery.theSavedIdIs")}</p>
         <Input id="github-app-id" aria-describedby="github-app-id-help" inputMode="numeric" value={credentials.appId} disabled={pending} aria-invalid={appIdInvalid} onChange={event => setCredentials({ ...credentials, appId: event.target.value })} />
         {appIdInvalid && <p role="alert" className="text-sm text-destructive">{T("pages.apps.chat.GitHubConnectionRecovery.useTheNumericApp")}</p>}
       </div>}
       {needsPrivateKey && <div className="space-y-2">
-        <CredentialLabel id="github-private-key" label={T("pages.apps.chat.GitHubConnectionRecovery.privateKey")} help="Upload the .pem file downloaded from this GitHub App, or paste its entire contents, including the BEGIN and END lines." />
+        <CredentialLabel id="github-private-key" label={T("pages.apps.chat.GitHubConnectionRecovery.privateKey")} help={T("pages.apps.chat.GitHubConnectionRecovery.uploadThePemFile")} />
         <ol id="github-private-key-help" className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
           <li>{T("pages.apps.chat.GitHubConnectionRecovery.inTheSameApp")} <strong>{T("pages.apps.chat.GitHubConnectionRecovery.credentialsKeyPairsNew")}</strong>{T("pages.apps.chat.GitHubConnectionRecovery.onTheOlderSettings")} <strong>{T("pages.apps.chat.GitHubConnectionRecovery.privateKeysGenerateA")}</strong>.</li>
           <li>{T("pages.apps.chat.GitHubConnectionRecovery.uploadTheDownloaded")} <strong>.pem</strong> {T("pages.apps.chat.GitHubConnectionRecovery.fileBelowOrPaste")}</li>
@@ -175,7 +175,7 @@ export function GitHubAppRecovery({ endpoint, reconnect, credentialFields, requi
             const privateKey = await file.text();
             setCredentials(current => ({ ...current, privateKey }));
             setPrivateKeyDraft("");
-          } catch { setFileError("Could not read this file. Try again or paste the key below."); }
+          } catch { setFileError(T("pages.apps.chat.GitHubConnectionRecovery.couldNotReadThis")); }
         }} />
         <Input id="github-private-key" type="password" autoComplete="off" placeholder={keyLoaded ? T("pages.apps.chat.GitHubConnectionRecovery.pasteAReplacementPem") : T("pages.apps.chat.GitHubConnectionRecovery.orPasteTheComplete")} aria-describedby="github-private-key-help" disabled={pending} value={privateKeyDraft} aria-invalid={keyInvalid}
           onPaste={event => { event.preventDefault(); setCredentials({ ...credentials, privateKey: event.clipboardData.getData("text") }); setPrivateKeyDraft(""); setFileError(""); }}
@@ -186,12 +186,12 @@ export function GitHubAppRecovery({ endpoint, reconnect, credentialFields, requi
         <a className="inline-flex items-center gap-1 text-sm underline" href="https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps" target="_blank" rel="noreferrer">{T("pages.apps.chat.GitHubConnectionRecovery.githubSPrivateKey")}<ExternalLink className="size-3.5" /></a>
       </div>}
       {needsWebhookSecret && <div className="space-y-2">
-        <CredentialLabel id="github-webhook-secret" label={T("pages.apps.chat.GitHubConnectionRecovery.webhookSecret")} help="The secret configured for this App’s webhook. It must match GitHub exactly." />
+        <CredentialLabel id="github-webhook-secret" label={T("pages.apps.chat.GitHubConnectionRecovery.webhookSecret")} help={T("pages.apps.chat.GitHubConnectionRecovery.theSecretConfiguredFor")} />
         <p className="text-sm text-muted-foreground">{T("pages.apps.chat.GitHubConnectionRecovery.useTheSecretSaved")}</p>
         <Input id="github-webhook-secret" type="password" autoComplete="off" disabled={pending} value={credentials.webhookSecret} onChange={event => setCredentials({ ...credentials, webhookSecret: event.target.value })} />
       </div>}
       {credentialFields?.includes("clientSecret") && <div className="space-y-2">
-        <CredentialLabel id="github-client-secret" label={T("pages.apps.chat.GitHubConnectionRecovery.clientSecret")} help="The client secret for this GitHub App’s user authentication. Leave the saved private key in place." />
+        <CredentialLabel id="github-client-secret" label={T("pages.apps.chat.GitHubConnectionRecovery.clientSecret")} help={T("pages.apps.chat.GitHubConnectionRecovery.theClientSecretFor")} />
         <Input id="github-client-secret" type="password" autoComplete="off" disabled={pending} value={credentials.clientSecret ?? ""} onChange={event => setCredentials({ ...credentials, clientSecret: event.target.value })} />
       </div>}
     </div>}

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 /**
  * Live adapter: map a run's streaming TranscriptEntry[] (from
  * useLiveRunTranscripts — the same source the current thread consumes) into the
@@ -146,15 +147,15 @@ export function contextCompactedMarker(
   const pre = count(entry.payload.preTokens);
   const post = count(entry.payload.postTokens);
   const detail = pre !== null && post !== null
-    ? `${formatContextTokens(pre)} → ${formatContextTokens(post)} tokens`
+    ? T("components.taskChat.transcriptAdapter.valueValue2Tokens", { value: formatContextTokens(pre), value2: formatContextTokens(post) })
     : pre !== null
-      ? `from ${formatContextTokens(pre)} tokens`
+      ? T("components.taskChat.transcriptAdapter.fromValueTokens", { value: formatContextTokens(pre) })
       : undefined;
   return {
     id,
     kind: "marker",
     variant: "context_compacted",
-    label: "Context compacted",
+    label: T("components.taskChat.transcriptAdapter.contextCompacted"),
     ...(detail ? { detail } : {}),
     createdAtIso: entry.ts,
   };
@@ -272,7 +273,7 @@ export function summarizeToolInput(input: unknown): string | undefined {
  */
 export function toolDisplayName(name: string | undefined | null): string {
   const raw = (name ?? "").trim();
-  return isGenericToolName(raw) ? "Unnamed tool" : humanizeToolName(raw);
+  return isGenericToolName(raw) ? T("components.taskChat.transcriptAdapter.unnamedTool") : humanizeToolName(raw);
 }
 
 /** "Thought for Ns" once a coalesced thinking group spans ≥1s. */
@@ -287,8 +288,8 @@ function thoughtDurationLabel(
   const secs = Math.round((end - start) / 1000);
   if (secs < 1) return undefined;
   return secs < 60
-    ? `Thought for ${secs}s`
-    : `Thought for ${Math.floor(secs / 60)}m ${secs % 60}s`;
+    ? T("components.taskChat.transcriptAdapter.thoughtForSecsS", { secs })
+    : T("components.taskChat.transcriptAdapter.thoughtForValueM", { value: Math.floor(secs / 60), value2: secs % 60 });
 }
 
 /** Append token deltas onto the open logical line while preserving real newlines. */
@@ -491,7 +492,7 @@ function providerActivityItem(
                 : "pending";
             return {
               id: stringValue(step.stepId) ?? `${runId}:plan-step:${stepIndex}`,
-              label: stringValue(step.body) ?? "Plan step",
+              label: stringValue(step.body) ?? T("components.taskChat.transcriptAdapter.planStep"),
               status,
             };
           })
@@ -1231,10 +1232,10 @@ export function transcriptToTaskChatItems(
           kind: "usage",
           ...(entry.subtype === "paperclip_runner_session_usage"
             ? {
-                label: "Provider session total",
+                label: T("components.taskChat.transcriptAdapter.providerSessionTotal"),
                 detail:
                   entry.text ||
-                  "This cumulative usage can include earlier runs in the resumed provider session.",
+                  T("components.taskChat.transcriptAdapter.thisCumulativeUsageCan"),
               }
             : {}),
           usage: {
@@ -1273,8 +1274,8 @@ export function transcriptToTaskChatItems(
       ) {
         item.status = "interrupted";
         item.detail = item.detail
-          ? `${item.detail}\nInterrupted before the provider reported completion.`
-          : "Interrupted before the provider reported completion.";
+          ? T("components.taskChat.transcriptAdapter.detailInterruptedBeforeThe", { detail: item.detail })
+          : T("components.taskChat.transcriptAdapter.interruptedBeforeTheProvider");
       } else if (
         item.kind === "protocol" &&
         item.surface === "provider_activity" &&
@@ -1282,8 +1283,8 @@ export function transcriptToTaskChatItems(
       ) {
         item.status = "interrupted";
         item.summary = item.summary
-          ? `${item.summary} · Interrupted before completion.`
-          : "Interrupted before completion.";
+          ? T("components.taskChat.transcriptAdapter.summaryInterruptedBeforeCompletion", { summary: item.summary })
+          : T("components.taskChat.transcriptAdapter.interruptedBeforeCompletion");
       } else if (
         item.kind === "protocol" &&
         item.surface === "runtime_request" &&
@@ -1866,13 +1867,13 @@ function phaseSummary(
     if (count)
       phrases.push({ text: count === 1 ? singular : plural(count), count });
   };
-  add("read", "Read a file", (count) => `Read ${count} files`);
-  add("edit", "Edited a file", (count) => `Edited ${count} files`);
-  add("terminal", "Ran a command", (count) => `Ran ${count} commands`);
+  add("read", T("components.taskChat.transcriptAdapter.readAFile"), (count) => T("components.taskChat.transcriptAdapter.readCountFiles", { count }));
+  add("edit", T("components.taskChat.transcriptAdapter.editedAFile"), (count) => T("components.taskChat.transcriptAdapter.editedCountFiles", { count }));
+  add("terminal", T("components.taskChat.transcriptAdapter.ranACommand"), (count) => T("components.taskChat.transcriptAdapter.ranCountCommands", { count }));
   const searched = (counts.get("grep") ?? 0) + (counts.get("search") ?? 0);
   if (searched)
     phrases.push({
-      text: searched === 1 ? "Searched once" : `Searched ${searched} times`,
+      text: searched === 1 ? T("components.taskChat.transcriptAdapter.searchedOnce") : T("components.taskChat.transcriptAdapter.searchedSearchedTimes", { searched }),
       count: searched,
     });
   const known = new Set(["read", "edit", "terminal", "grep", "search"]);
@@ -1883,7 +1884,7 @@ function phaseSummary(
     ) + generic;
   if (other)
     phrases.push({
-      text: other === 1 ? "Used a tool" : `Used ${other} tools`,
+      text: other === 1 ? T("components.taskChat.transcriptAdapter.usedATool") : T("components.taskChat.transcriptAdapter.usedOtherTools", { other }),
       count: other,
     });
   const providerCount = (family: TaskChatProviderActivityItem["family"]) =>
@@ -1897,58 +1898,58 @@ function phaseSummary(
     if (count)
       phrases.push({ text: count === 1 ? singular : plural(count), count });
   };
-  addProvider("plan", "Updated the plan", (count) => `Updated ${count} plans`);
+  addProvider("plan", T("components.taskChat.transcriptAdapter.updatedThePlan"), (count) => T("components.taskChat.transcriptAdapter.updatedCountPlans", { count }));
   addProvider(
     "research",
-    "Searched once",
-    (count) => `Searched ${count} times`,
+    T("components.taskChat.transcriptAdapter.searchedOnce"),
+    (count) => T("components.taskChat.transcriptAdapter.searchedCountTimes", { count }),
   );
   addProvider(
     "delegation",
-    "Used a subagent",
-    (count) => `Used ${count} subagents`,
+    T("components.taskChat.transcriptAdapter.usedASubagent"),
+    (count) => T("components.taskChat.transcriptAdapter.usedCountSubagents", { count }),
   );
   addProvider(
     "model_identity",
-    "Updated the model",
-    (count) => `Updated the model ${count} times`,
+    T("components.taskChat.transcriptAdapter.updatedTheModel"),
+    (count) => T("components.taskChat.transcriptAdapter.updatedTheModelCount", { count }),
   );
   addProvider(
     "context",
-    "Compacted context",
-    (count) => `Compacted context ${count} times`,
+    T("components.taskChat.transcriptAdapter.compactedContext"),
+    (count) => T("components.taskChat.transcriptAdapter.compactedContextCountTimes", { count }),
   );
   addProvider(
     "artifact",
-    "Handled an artifact",
-    (count) => `Handled ${count} artifacts`,
+    T("components.taskChat.transcriptAdapter.handledAnArtifact"),
+    (count) => T("components.taskChat.transcriptAdapter.handledCountArtifacts", { count }),
   );
   addProvider(
     "review",
-    "Changed review mode",
-    (count) => `Changed review mode ${count} times`,
+    T("components.taskChat.transcriptAdapter.changedReviewMode"),
+    (count) => T("components.taskChat.transcriptAdapter.changedReviewModeCount", { count }),
   );
-  addProvider("hook", "Ran a hook", (count) => `Ran ${count} hooks`);
+  addProvider("hook", T("components.taskChat.transcriptAdapter.ranAHook"), (count) => T("components.taskChat.transcriptAdapter.ranCountHooks", { count }));
   addProvider(
     "memory",
-    "Referenced memory",
-    (count) => `Referenced memory ${count} times`,
+    T("components.taskChat.transcriptAdapter.referencedMemory"),
+    (count) => T("components.taskChat.transcriptAdapter.referencedMemoryCountTimes", { count }),
   );
   addProvider(
     "safety",
-    "Ran a safety review",
-    (count) => `Ran ${count} safety reviews`,
+    T("components.taskChat.transcriptAdapter.ranASafetyReview"),
+    (count) => T("components.taskChat.transcriptAdapter.ranCountSafetyReviews", { count }),
   );
   addProvider(
     "terminal",
-    "Sent terminal input",
-    (count) => `Sent terminal input ${count} times`,
+    T("components.taskChat.transcriptAdapter.sentTerminalInput"),
+    (count) => T("components.taskChat.transcriptAdapter.sentTerminalInputCount", { count }),
   );
-  addProvider("wait", "Waited", (count) => `Waited ${count} times`);
+  addProvider("wait", "Waited", (count) => T("components.taskChat.transcriptAdapter.waitedCountTimes", { count }));
   addProvider(
     "provider_notice",
-    "Received a provider notice",
-    (count) => `Received ${count} provider notices`,
+    T("components.taskChat.transcriptAdapter.receivedAProviderNotice"),
+    (count) => T("components.taskChat.transcriptAdapter.receivedCountProviderNotices", { count }),
   );
   // A canonical tool-execution row can be the only tool representation for a
   // provider. Avoid double-counting when the adapter also produced native
@@ -1962,41 +1963,41 @@ function phaseSummary(
       let text: string;
       switch (key) {
         case "command":
-          text = count === 1 ? "Ran a command" : `Ran ${count} commands`;
+          text = count === 1 ? T("components.taskChat.transcriptAdapter.ranACommand") : T("components.taskChat.transcriptAdapter.ranCountCommands", { count });
           break;
         case "read":
-          text = count === 1 ? "Read a file" : `Read ${count} files`;
+          text = count === 1 ? T("components.taskChat.transcriptAdapter.readAFile") : T("components.taskChat.transcriptAdapter.readCountFiles", { count });
           break;
         case "search":
-          text = count === 1 ? "Searched once" : `Searched ${count} times`;
+          text = count === 1 ? T("components.taskChat.transcriptAdapter.searchedOnce") : T("components.taskChat.transcriptAdapter.searchedCountTimes", { count });
           break;
         case "file_change":
-          text = count === 1 ? "Edited a file" : `Edited ${count} files`;
+          text = count === 1 ? T("components.taskChat.transcriptAdapter.editedAFile") : T("components.taskChat.transcriptAdapter.editedCountFiles", { count });
           break;
         case "delegation":
-          text = count === 1 ? "Used a subagent" : `Used ${count} subagents`;
+          text = count === 1 ? T("components.taskChat.transcriptAdapter.usedASubagent") : T("components.taskChat.transcriptAdapter.usedCountSubagents", { count });
           break;
         case "wait":
-          text = count === 1 ? "Waited" : `Waited ${count} times`;
+          text = count === 1 ? "Waited" : T("components.taskChat.transcriptAdapter.waitedCountTimes", { count });
           break;
         case "tool_search":
           text =
             count === 1
-              ? "Searched available tools"
-              : `Searched available tools ${count} times`;
+              ? T("components.taskChat.transcriptAdapter.searchedAvailableTools")
+              : T("components.taskChat.transcriptAdapter.searchedAvailableToolsCount", { count });
           break;
         case "paperclip_read":
           text =
             count === 1
-              ? "Read from Paperclip"
-              : `Read from Paperclip ${count} times`;
+              ? T("components.taskChat.transcriptAdapter.readFromProduct", { product: "Paperclip" })
+              : T("components.taskChat.transcriptAdapter.readFromProductCount", { count, product: "Paperclip" });
           break;
         case "task_operation":
           text =
-            count === 1 ? "Used Paperclip" : `Used Paperclip ${count} times`;
+            count === 1 ? T("components.taskChat.transcriptAdapter.usedProduct", { product: "Paperclip" }) : T("components.taskChat.transcriptAdapter.usedProductCountTimes", { count, product: "Paperclip" });
           break;
         default:
-          text = count === 1 ? "Used a tool" : `Used ${count} tools`;
+          text = count === 1 ? T("components.taskChat.transcriptAdapter.usedATool") : T("components.taskChat.transcriptAdapter.usedCountTools", { count });
       }
       phrases.push({
         text,
@@ -2008,8 +2009,8 @@ function phaseSummary(
     phrases.push({
       text:
         workspaceFiles === 1
-          ? "Changed a file"
-          : `Changed ${workspaceFiles} files`,
+          ? T("components.taskChat.transcriptAdapter.changedAFile")
+          : T("components.taskChat.transcriptAdapter.changedWorkspacefilesFiles", { workspaceFiles }),
       count: workspaceFiles,
     });
   if (phrases.length > 0) {
@@ -2029,15 +2030,15 @@ function phaseSummary(
   const protocolCount = items.filter((item) => item.kind === "protocol").length;
   if (protocolCount > 0)
     return protocolCount === 1
-      ? "Runner activity"
-      : `${protocolCount} runner updates`;
+      ? T("components.taskChat.transcriptAdapter.runnerActivity")
+      : T("components.taskChat.transcriptAdapter.protocolcountRunnerUpdates", { protocolCount });
   if (items.some((item) => item.kind === "thinking")) return "Reasoning";
   const interrupted = items.find(
     (item) => item.kind === "marker" && item.variant === "interrupted",
   );
   return interrupted?.kind === "marker"
     ? interrupted.label
-    : "No tool activity";
+    : T("components.taskChat.transcriptAdapter.noToolActivity");
 }
 
 /**
@@ -2695,11 +2696,11 @@ export function deriveRunStatusLabel(entries: readonly TranscriptEntry[]): {
         }
       }
       const selfTalk = flattenSelfTalk(parts.join(""));
-      return { label: "Responding", selfTalk: selfTalk || undefined };
+      return { label: T("components.taskChat.transcriptAdapter.responding"), selfTalk: selfTalk || undefined };
     }
-    if (entry.kind === "thinking") return { label: "Thinking" };
+    if (entry.kind === "thinking") return { label: T("components.taskChat.transcriptAdapter.thinking") };
     if (entry.kind === "system" && entry.text === "Reasoning started")
-      return { label: "Thinking" };
+      return { label: T("components.taskChat.transcriptAdapter.thinking") };
   }
-  return { label: "Running" };
+  return { label: T("components.taskChat.transcriptAdapter.running") };
 }

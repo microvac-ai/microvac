@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useState } from "react";
 import { Brain, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -26,10 +27,10 @@ export function TaskChatThinking({
   const shimmer = useTaskChatShimmer(item.id);
   const body = item.lines.join("\n").trim();
   const preview = latestReasoningHeadline(body) ?? flattenSelfTalk(body);
-  const baseLabel = item.channel === "detail" ? "Reasoning detail" : "Reasoning";
+  const baseLabel = item.channel === "detail" ? T("components.taskChat.TaskChatThinking.reasoningDetail") : T("components.taskChat.TaskChatThinking.reasoning");
   const label = active
-    ? body ? `${baseLabel}…` : "Thinking…"
-    : item.summaryLabel ?? (body ? baseLabel : "Thought");
+    ? body ? `${baseLabel}…` : T("components.taskChat.TaskChatThinking.thinking")
+    : item.summaryLabel ?? (body ? baseLabel : T("components.taskChat.TaskChatThinking.thought"));
 
   if (body && !active) {
     return (

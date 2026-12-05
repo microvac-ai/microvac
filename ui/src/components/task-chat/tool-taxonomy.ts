@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 /**
  * Provider-neutral tool vocabulary shared by live status, transcript rows,
  * and canonical provider activity. Exact semantic tools get purpose-specific
@@ -150,7 +151,7 @@ function sentenceCase(words: readonly string[]): string {
 
 export function humanizeToolName(name: string | undefined | null): string {
   const raw = (name ?? "").trim();
-  if (isGenericToolName(raw)) return "Unnamed tool";
+  if (isGenericToolName(raw)) return T("components.taskChat.toolTaxonomy.unnamedTool");
   const mcp = mcpToolIdentity(raw);
   return sentenceCase(identifierWords(mcp?.name ?? raw));
 }
@@ -185,76 +186,76 @@ const EXACT_ACTIONS: Record<string, ExactAction> = {
   run: { action: "run" },
   execute: { action: "run" },
   exec_command: { action: "run" },
-  apply_patch: { action: "update", running: "Applying a patch", completed: "Applied a patch" },
-  read: { action: "read", running: "Reading a file", completed: "Read a file" },
-  write: { action: "update", running: "Writing a file", completed: "Wrote a file" },
-  edit: { action: "update", running: "Editing a file", completed: "Edited a file" },
-  notebook_read: { action: "read", running: "Reading a notebook", completed: "Read a notebook" },
-  notebook_edit: { action: "update", running: "Editing a notebook", completed: "Edited a notebook" },
-  glob: { action: "search", running: "Searching files", completed: "Searched files" },
-  grep: { action: "search", running: "Searching file contents", completed: "Searched file contents", family: "grep" },
-  tool_search: { action: "search", running: "Searching available tools", completed: "Searched available tools", group: group("tool_search", "tool search", "tool searches") },
-  web_search: { action: "search", running: "Searching the web", completed: "Searched the web", family: "web" },
-  web_fetch: { action: "fetch", running: "Fetching a web page", completed: "Fetched a web page", family: "web" },
-  todo_write: { action: "update", running: "Updating the task list", completed: "Updated the task list", family: "plan", group: group("task_operation", "task operation", "task operations") },
-  task_create: { action: "create", running: "Creating a task", completed: "Created a task", family: "plan", group: group("task_operation", "task operation", "task operations") },
-  task_update: { action: "update", running: "Updating a task", completed: "Updated a task", family: "plan", group: group("task_operation", "task operation", "task operations") },
-  task_list: { action: "list", running: "Listing tasks", completed: "Listed tasks", family: "plan", group: group("task_operation", "task operation", "task operations") },
-  task_get: { action: "read", running: "Reading a task", completed: "Read a task", family: "plan", group: group("task_operation", "task operation", "task operations") },
-  enter_plan_mode: { action: "switch", running: "Entering plan mode", completed: "Entered plan mode", family: "plan" },
-  exit_plan_mode: { action: "switch", running: "Leaving plan mode", completed: "Left plan mode", family: "plan" },
-  skill: { action: "read", running: "Loading a skill", completed: "Loaded a skill" },
-  ask_user_question: { action: "request", running: "Requesting input", completed: "Requested input", family: "question" },
-  request_human_input: { action: "request", running: "Requesting input", completed: "Requested input", family: "question", group: group("task_operation", "task operation", "task operations") },
-  agent: { action: "start", running: "Starting a subagent", completed: "Started a subagent", family: "agent" },
-  task: { action: "start", running: "Starting a subagent", completed: "Started a subagent", family: "agent" },
-  task_output: { action: "read", running: "Checking subagent progress", completed: "Checked subagent progress", family: "agent" },
-  task_stop: { action: "stop", running: "Stopping a subagent", completed: "Stopped a subagent", family: "agent" },
-  send_message: { action: "post", running: "Messaging a subagent", completed: "Messaged a subagent", family: "agent" },
-  spawn_agent: { action: "start", running: "Starting a subagent", completed: "Started a subagent", family: "agent" },
-  wait_agent: { action: "wait", running: "Checking subagent progress", completed: "Checked subagent progress", family: "agent" },
-  wait_threads: { action: "wait", running: "Checking task progress", completed: "Checked task progress", family: "agent" },
-  interrupt_agent: { action: "stop", running: "Interrupting a subagent", completed: "Interrupted a subagent", family: "agent" },
-  report_findings: { action: "post", running: "Reporting findings", completed: "Reported findings", family: "safety" },
-  guardian_review: { action: "think", running: "Reviewing safety", completed: "Reviewed safety", family: "safety" },
-  lsp: { action: "read", running: "Inspecting code intelligence", completed: "Inspected code intelligence" },
-  compact_conversation: { action: "think", running: "Compacting context", completed: "Compacted context" },
-  image_generation: { action: "create", running: "Generating an image", completed: "Generated an image", family: "image" },
-  view_image: { action: "read", running: "Viewing an image", completed: "Viewed an image", family: "image" },
-  multi_tool_use_parallel: { action: "run", running: "Running tools in parallel", completed: "Ran tools in parallel" },
-  get_task_context: { action: "read", running: "Reading task context", completed: "Read task context" },
-  get_task_history: { action: "read", running: "Reading task history", completed: "Read task history" },
-  list_documents: { action: "list", running: "Listing documents", completed: "Listed documents" },
-  read_document: { action: "read", running: "Reading a document", completed: "Read a document" },
-  list_document_revisions: { action: "list", running: "Listing document revisions", completed: "Listed document revisions" },
-  report_progress: { action: "post", running: "Reporting progress", completed: "Reported progress" },
-  answer_status_question: { action: "post", running: "Answering a status question", completed: "Answered a status question" },
-  write_document: { action: "update", running: "Writing a document", completed: "Wrote a document" },
+  apply_patch: { action: "update", get running() { return T("components.taskChat.toolTaxonomy.applyingAPatch"); }, get completed() { return T("components.taskChat.toolTaxonomy.appliedAPatch"); } },
+  read: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.readingAFile"); }, get completed() { return T("components.taskChat.toolTaxonomy.readAFile"); } },
+  write: { action: "update", get running() { return T("components.taskChat.toolTaxonomy.writingAFile"); }, get completed() { return T("components.taskChat.toolTaxonomy.wroteAFile"); } },
+  edit: { action: "update", get running() { return T("components.taskChat.toolTaxonomy.editingAFile"); }, get completed() { return T("components.taskChat.toolTaxonomy.editedAFile"); } },
+  notebook_read: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.readingANotebook"); }, get completed() { return T("components.taskChat.toolTaxonomy.readANotebook"); } },
+  notebook_edit: { action: "update", get running() { return T("components.taskChat.toolTaxonomy.editingANotebook"); }, get completed() { return T("components.taskChat.toolTaxonomy.editedANotebook"); } },
+  glob: { action: "search", get running() { return T("components.taskChat.toolTaxonomy.searchingFiles"); }, get completed() { return T("components.taskChat.toolTaxonomy.searchedFiles"); } },
+  grep: { action: "search", get running() { return T("components.taskChat.toolTaxonomy.searchingFileContents"); }, get completed() { return T("components.taskChat.toolTaxonomy.searchedFileContents"); }, family: "grep" },
+  tool_search: { action: "search", get running() { return T("components.taskChat.toolTaxonomy.searchingAvailableTools"); }, get completed() { return T("components.taskChat.toolTaxonomy.searchedAvailableTools"); }, group: group("tool_search", "tool search", "tool searches") },
+  web_search: { action: "search", get running() { return T("components.taskChat.toolTaxonomy.searchingTheWeb"); }, get completed() { return T("components.taskChat.toolTaxonomy.searchedTheWeb"); }, family: "web" },
+  web_fetch: { action: "fetch", get running() { return T("components.taskChat.toolTaxonomy.fetchingAWebPage"); }, get completed() { return T("components.taskChat.toolTaxonomy.fetchedAWebPage"); }, family: "web" },
+  todo_write: { action: "update", get running() { return T("components.taskChat.toolTaxonomy.updatingTheTaskList"); }, get completed() { return T("components.taskChat.toolTaxonomy.updatedTheTaskList"); }, family: "plan", group: group("task_operation", "task operation", "task operations") },
+  task_create: { action: "create", get running() { return T("components.taskChat.toolTaxonomy.creatingATask"); }, get completed() { return T("components.taskChat.toolTaxonomy.createdATask"); }, family: "plan", group: group("task_operation", "task operation", "task operations") },
+  task_update: { action: "update", get running() { return T("components.taskChat.toolTaxonomy.updatingATask"); }, get completed() { return T("components.taskChat.toolTaxonomy.updatedATask"); }, family: "plan", group: group("task_operation", "task operation", "task operations") },
+  task_list: { action: "list", get running() { return T("components.taskChat.toolTaxonomy.listingTasks"); }, get completed() { return T("components.taskChat.toolTaxonomy.listedTasks"); }, family: "plan", group: group("task_operation", "task operation", "task operations") },
+  task_get: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.readingATask"); }, get completed() { return T("components.taskChat.toolTaxonomy.readATask"); }, family: "plan", group: group("task_operation", "task operation", "task operations") },
+  enter_plan_mode: { action: "switch", get running() { return T("components.taskChat.toolTaxonomy.enteringPlanMode"); }, get completed() { return T("components.taskChat.toolTaxonomy.enteredPlanMode"); }, family: "plan" },
+  exit_plan_mode: { action: "switch", get running() { return T("components.taskChat.toolTaxonomy.leavingPlanMode"); }, get completed() { return T("components.taskChat.toolTaxonomy.leftPlanMode"); }, family: "plan" },
+  skill: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.loadingASkill"); }, get completed() { return T("components.taskChat.toolTaxonomy.loadedASkill"); } },
+  ask_user_question: { action: "request", get running() { return T("components.taskChat.toolTaxonomy.requestingInput"); }, get completed() { return T("components.taskChat.toolTaxonomy.requestedInput"); }, family: "question" },
+  request_human_input: { action: "request", get running() { return T("components.taskChat.toolTaxonomy.requestingInput"); }, get completed() { return T("components.taskChat.toolTaxonomy.requestedInput"); }, family: "question", group: group("task_operation", "task operation", "task operations") },
+  agent: { action: "start", get running() { return T("components.taskChat.toolTaxonomy.startingASubagent"); }, get completed() { return T("components.taskChat.toolTaxonomy.startedASubagent"); }, family: "agent" },
+  task: { action: "start", get running() { return T("components.taskChat.toolTaxonomy.startingASubagent"); }, get completed() { return T("components.taskChat.toolTaxonomy.startedASubagent"); }, family: "agent" },
+  task_output: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.checkingSubagentProgress"); }, get completed() { return T("components.taskChat.toolTaxonomy.checkedSubagentProgress"); }, family: "agent" },
+  task_stop: { action: "stop", get running() { return T("components.taskChat.toolTaxonomy.stoppingASubagent"); }, get completed() { return T("components.taskChat.toolTaxonomy.stoppedASubagent"); }, family: "agent" },
+  send_message: { action: "post", get running() { return T("components.taskChat.toolTaxonomy.messagingASubagent"); }, get completed() { return T("components.taskChat.toolTaxonomy.messagedASubagent"); }, family: "agent" },
+  spawn_agent: { action: "start", get running() { return T("components.taskChat.toolTaxonomy.startingASubagent"); }, get completed() { return T("components.taskChat.toolTaxonomy.startedASubagent"); }, family: "agent" },
+  wait_agent: { action: "wait", get running() { return T("components.taskChat.toolTaxonomy.checkingSubagentProgress"); }, get completed() { return T("components.taskChat.toolTaxonomy.checkedSubagentProgress"); }, family: "agent" },
+  wait_threads: { action: "wait", get running() { return T("components.taskChat.toolTaxonomy.checkingTaskProgress"); }, get completed() { return T("components.taskChat.toolTaxonomy.checkedTaskProgress"); }, family: "agent" },
+  interrupt_agent: { action: "stop", get running() { return T("components.taskChat.toolTaxonomy.interruptingASubagent"); }, get completed() { return T("components.taskChat.toolTaxonomy.interruptedASubagent"); }, family: "agent" },
+  report_findings: { action: "post", get running() { return T("components.taskChat.toolTaxonomy.reportingFindings"); }, get completed() { return T("components.taskChat.toolTaxonomy.reportedFindings"); }, family: "safety" },
+  guardian_review: { action: "think", get running() { return T("components.taskChat.toolTaxonomy.reviewingSafety"); }, get completed() { return T("components.taskChat.toolTaxonomy.reviewedSafety"); }, family: "safety" },
+  lsp: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.inspectingCodeIntelligence"); }, get completed() { return T("components.taskChat.toolTaxonomy.inspectedCodeIntelligence"); } },
+  compact_conversation: { action: "think", get running() { return T("components.taskChat.toolTaxonomy.compactingContext"); }, get completed() { return T("components.taskChat.toolTaxonomy.compactedContext"); } },
+  image_generation: { action: "create", get running() { return T("components.taskChat.toolTaxonomy.generatingAnImage"); }, get completed() { return T("components.taskChat.toolTaxonomy.generatedAnImage"); }, family: "image" },
+  view_image: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.viewingAnImage"); }, get completed() { return T("components.taskChat.toolTaxonomy.viewedAnImage"); }, family: "image" },
+  multi_tool_use_parallel: { action: "run", get running() { return T("components.taskChat.toolTaxonomy.runningToolsInParallel"); }, get completed() { return T("components.taskChat.toolTaxonomy.ranToolsInParallel"); } },
+  get_task_context: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.readingTaskContext"); }, get completed() { return T("components.taskChat.toolTaxonomy.readTaskContext"); } },
+  get_task_history: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.readingTaskHistory"); }, get completed() { return T("components.taskChat.toolTaxonomy.readTaskHistory"); } },
+  list_documents: { action: "list", get running() { return T("components.taskChat.toolTaxonomy.listingDocuments"); }, get completed() { return T("components.taskChat.toolTaxonomy.listedDocuments"); } },
+  read_document: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.readingADocument"); }, get completed() { return T("components.taskChat.toolTaxonomy.readADocument"); } },
+  list_document_revisions: { action: "list", get running() { return T("components.taskChat.toolTaxonomy.listingDocumentRevisions"); }, get completed() { return T("components.taskChat.toolTaxonomy.listedDocumentRevisions"); } },
+  report_progress: { action: "post", get running() { return T("components.taskChat.toolTaxonomy.reportingProgress"); }, get completed() { return T("components.taskChat.toolTaxonomy.reportedProgress"); } },
+  answer_status_question: { action: "post", get running() { return T("components.taskChat.toolTaxonomy.answeringAStatusQuestion"); }, get completed() { return T("components.taskChat.toolTaxonomy.answeredAStatusQuestion"); } },
+  write_document: { action: "update", get running() { return T("components.taskChat.toolTaxonomy.writingADocument"); }, get completed() { return T("components.taskChat.toolTaxonomy.wroteADocument"); } },
   // With the file as its subject the row reads "Attached u1.txt".
-  register_deliverable: { action: "create", running: "Attaching a file", completed: "Attached a file" },
+  register_deliverable: { action: "create", get running() { return T("components.taskChat.toolTaxonomy.attachingAFile"); }, get completed() { return T("components.taskChat.toolTaxonomy.attachedAFile"); } },
   // Antigravity's swarm progress lines; the subject is the whole plain sentence.
   swarm_update: { action: "other", running: "Swarm", completed: "Swarm", family: "agent", sentence: true, group: group("swarm_update", "swarm update", "swarm updates") },
-  finish_task: { action: "finish", running: "Reporting completion", completed: "Reported completion" },
-  paperclip_finish: { action: "finish", running: "Reporting completion", completed: "Reported completion" },
-  block_task: { action: "block", running: "Reporting a blocker", completed: "Reported a blocker" },
-  paperclip_block: { action: "block", running: "Reporting a blocker", completed: "Reported a blocker" },
-  request_review: { action: "request", running: "Requesting review", completed: "Requested review" },
-  list_agents: { action: "list", running: "Listing agents", completed: "Listed agents" },
-  get_agent: { action: "read", running: "Reading agent details", completed: "Read agent details" },
-  search_tasks: { action: "search", running: "Searching tasks", completed: "Searched tasks" },
-  list_approvals: { action: "list", running: "Listing approvals", completed: "Listed approvals" },
-  get_approval: { action: "read", running: "Reading an approval", completed: "Read an approval" },
-  get_approval_context: { action: "read", running: "Reading approval context", completed: "Read approval context" },
-  get_workspace_runtime: { action: "read", running: "Reading workspace status", completed: "Read workspace status" },
-  control_workspace_service: { action: "run", running: "Controlling a workspace service", completed: "Controlled a workspace service" },
-  set_dependencies: { action: "update", running: "Updating task dependencies", completed: "Updated task dependencies" },
-  set_task_title: { action: "update", running: "Naming the task", completed: "Named the task" },
-  create_task: { action: "create", running: "Creating a task", completed: "Created a task" },
-  request_approval: { action: "request", running: "Requesting approval", completed: "Requested approval" },
-  decide_approval: { action: "update", running: "Deciding an approval", completed: "Decided an approval" },
-  comment_on_approval: { action: "post", running: "Commenting on an approval", completed: "Commented on an approval" },
-  schedule_wake: { action: "create", running: "Scheduling a wake-up", completed: "Scheduled a wake-up", family: "wait" },
-  generic_api_request: { action: "request", running: "Calling the Paperclip API", completed: "Called the Paperclip API" },
+  finish_task: { action: "finish", get running() { return T("components.taskChat.toolTaxonomy.reportingCompletion"); }, get completed() { return T("components.taskChat.toolTaxonomy.reportedCompletion"); } },
+  paperclip_finish: { action: "finish", get running() { return T("components.taskChat.toolTaxonomy.reportingCompletion"); }, get completed() { return T("components.taskChat.toolTaxonomy.reportedCompletion"); } },
+  block_task: { action: "block", get running() { return T("components.taskChat.toolTaxonomy.reportingABlocker"); }, get completed() { return T("components.taskChat.toolTaxonomy.reportedABlocker"); } },
+  paperclip_block: { action: "block", get running() { return T("components.taskChat.toolTaxonomy.reportingABlocker"); }, get completed() { return T("components.taskChat.toolTaxonomy.reportedABlocker"); } },
+  request_review: { action: "request", get running() { return T("components.taskChat.toolTaxonomy.requestingReview"); }, get completed() { return T("components.taskChat.toolTaxonomy.requestedReview"); } },
+  list_agents: { action: "list", get running() { return T("components.taskChat.toolTaxonomy.listingAgents"); }, get completed() { return T("components.taskChat.toolTaxonomy.listedAgents"); } },
+  get_agent: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.readingAgentDetails"); }, get completed() { return T("components.taskChat.toolTaxonomy.readAgentDetails"); } },
+  search_tasks: { action: "search", get running() { return T("components.taskChat.toolTaxonomy.searchingTasks"); }, get completed() { return T("components.taskChat.toolTaxonomy.searchedTasks"); } },
+  list_approvals: { action: "list", get running() { return T("components.taskChat.toolTaxonomy.listingApprovals"); }, get completed() { return T("components.taskChat.toolTaxonomy.listedApprovals"); } },
+  get_approval: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.readingAnApproval"); }, get completed() { return T("components.taskChat.toolTaxonomy.readAnApproval"); } },
+  get_approval_context: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.readingApprovalContext"); }, get completed() { return T("components.taskChat.toolTaxonomy.readApprovalContext"); } },
+  get_workspace_runtime: { action: "read", get running() { return T("components.taskChat.toolTaxonomy.readingWorkspaceStatus"); }, get completed() { return T("components.taskChat.toolTaxonomy.readWorkspaceStatus"); } },
+  control_workspace_service: { action: "run", get running() { return T("components.taskChat.toolTaxonomy.controllingAWorkspaceService"); }, get completed() { return T("components.taskChat.toolTaxonomy.controlledAWorkspaceService"); } },
+  set_dependencies: { action: "update", get running() { return T("components.taskChat.toolTaxonomy.updatingTaskDependencies"); }, get completed() { return T("components.taskChat.toolTaxonomy.updatedTaskDependencies"); } },
+  set_task_title: { action: "update", get running() { return T("components.taskChat.toolTaxonomy.namingTheTask"); }, get completed() { return T("components.taskChat.toolTaxonomy.namedTheTask"); } },
+  create_task: { action: "create", get running() { return T("components.taskChat.toolTaxonomy.creatingATask"); }, get completed() { return T("components.taskChat.toolTaxonomy.createdATask"); } },
+  request_approval: { action: "request", get running() { return T("components.taskChat.toolTaxonomy.requestingApproval"); }, get completed() { return T("components.taskChat.toolTaxonomy.requestedApproval"); } },
+  decide_approval: { action: "update", get running() { return T("components.taskChat.toolTaxonomy.decidingAnApproval"); }, get completed() { return T("components.taskChat.toolTaxonomy.decidedAnApproval"); } },
+  comment_on_approval: { action: "post", get running() { return T("components.taskChat.toolTaxonomy.commentingOnAnApproval"); }, get completed() { return T("components.taskChat.toolTaxonomy.commentedOnAnApproval"); } },
+  schedule_wake: { action: "create", get running() { return T("components.taskChat.toolTaxonomy.schedulingAWakeUp"); }, get completed() { return T("components.taskChat.toolTaxonomy.scheduledAWakeUp"); }, family: "wait" },
+  generic_api_request: { action: "request", get running() { return T("components.taskChat.toolTaxonomy.callingTheProductApi", { product: "Paperclip" }); }, get completed() { return T("components.taskChat.toolTaxonomy.calledTheProductApi", { product: "Paperclip" }); } },
 };
 
 const ACTION_PREFIXES: Record<Action, readonly string[]> = {
@@ -347,15 +348,15 @@ function actionCopy(action: Action, object: string | undefined): { running: stri
     case "create": return { running: `Creating${suffix || " an item"}`, completed: `Created${suffix || " an item"}` };
     case "delete": return { running: `Deleting${suffix || " an item"}`, completed: `Deleted${suffix || " an item"}` };
     case "move": return { running: `Moving${suffix || " an item"}`, completed: `Moved${suffix || " an item"}` };
-    case "run": return { running: "Running a command", completed: "Ran a command" };
+    case "run": return { running: T("components.taskChat.toolTaxonomy.runningACommand"), completed: T("components.taskChat.toolTaxonomy.ranACommand") };
     case "request": return { running: `Requesting${suffix || " input"}`, completed: `Requested${suffix || " input"}` };
     case "post": return { running: `Posting${suffix || " an update"}`, completed: `Posted${suffix || " an update"}` };
     case "start": return { running: `Starting${suffix || " an operation"}`, completed: `Started${suffix || " an operation"}` };
     case "stop": return { running: `Stopping${suffix || " an operation"}`, completed: `Stopped${suffix || " an operation"}` };
-    case "wait": return { running: "Waiting", completed: "Finished waiting" };
-    case "finish": return { running: "Reporting completion", completed: "Reported completion" };
-    case "block": return { running: "Reporting a blocker", completed: "Reported a blocker" };
-    case "think": return { running: "Thinking", completed: "Finished thinking" };
+    case "wait": return { running: "Waiting", completed: T("components.taskChat.toolTaxonomy.finishedWaiting") };
+    case "finish": return { running: T("components.taskChat.toolTaxonomy.reportingCompletion"), completed: T("components.taskChat.toolTaxonomy.reportedCompletion") };
+    case "block": return { running: T("components.taskChat.toolTaxonomy.reportingABlocker"), completed: T("components.taskChat.toolTaxonomy.reportedABlocker") };
+    case "think": return { running: "Thinking", completed: T("components.taskChat.toolTaxonomy.finishedThinking") };
     case "switch": return { running: `Switching${suffix || " mode"}`, completed: `Switched${suffix || " mode"}` };
     case "other": return { running: "Running", completed: "Ran" };
   }
@@ -379,7 +380,7 @@ function defaultSummaryGroup(action: Action): ToolSummaryGroup {
 }
 
 function paperclipSummaryGroup(action: Action): ToolSummaryGroup {
-  if (action === "read" || action === "list") return group("paperclip_read", "Paperclip read", "Paperclip reads");
+  if (action === "read" || action === "list") return group("paperclip_read", T("components.taskChat.toolTaxonomy.productRead", { product: "Paperclip" }), T("components.taskChat.toolTaxonomy.productReads", { product: "Paperclip" }));
   return group("task_operation", "task operation", "task operations");
 }
 
@@ -411,7 +412,7 @@ export function toolActivityPresentation(input: ToolActivityPresentationInput): 
         : isGenericToolName(semanticName)
           ? "unnamed"
           : "fallback";
-  const displayName = isGenericToolName(semanticName) ? "Unnamed tool" : humanizeToolName(semanticName);
+  const displayName = isGenericToolName(semanticName) ? T("components.taskChat.toolTaxonomy.unnamedTool") : humanizeToolName(semanticName);
   const identifierLikeName = /^[A-Za-z][A-Za-z0-9_.:-]*$/.test(semanticName);
   const objectWords = inferred && identifierLikeName && words.length > 1 ? words.slice(1) : [];
   const object = objectWords.length ? sentenceCase(objectWords).replace(/^./, (letter) => letter.toLowerCase()) : undefined;
@@ -419,8 +420,8 @@ export function toolActivityPresentation(input: ToolActivityPresentationInput): 
     ? { running: exact.running, completed: exact.completed }
     : action === "other"
       ? isGenericToolName(semanticName)
-        ? { running: "Running an unnamed tool", completed: "Ran an unnamed tool" }
-        : { running: `Running ${displayName}`, completed: `Ran ${displayName}` }
+        ? { running: T("components.taskChat.toolTaxonomy.runningAnUnnamedTool"), completed: T("components.taskChat.toolTaxonomy.ranAnUnnamedTool") }
+        : { running: T("components.taskChat.toolTaxonomy.runningDisplayname", { displayName }), completed: T("components.taskChat.toolTaxonomy.ranDisplayname", { displayName }) }
       : actionCopy(action, exact ? undefined : object);
   const semanticFamily = exact?.family ?? actionFamily(action);
   const family = transport === "mcp" ? "mcp" : semanticFamily;
@@ -438,8 +439,8 @@ export function toolActivityPresentation(input: ToolActivityPresentationInput): 
     family,
     runningLabel: copy.running,
     completedLabel: copy.completed,
-    failedLabel: `${copy.completed} · failed`,
-    interruptedLabel: `${copy.running} · stopped`,
+    failedLabel: T("components.taskChat.toolTaxonomy.completedFailed", { completed: copy.completed }),
+    interruptedLabel: T("components.taskChat.toolTaxonomy.runningStopped", { running: copy.running }),
     displayName,
     sourceLabel,
     technicalName: rawName || undefined,

@@ -96,9 +96,9 @@ export function useRunnerGoalControl(issueId: string | null, agentId: string | n
     setActionError(null);
     try {
       const current = query.data ?? (await query.refetch()).data;
-      if (!current?.agentId) throw new Error(current?.capability.reason ?? "Select an agent to use /goal.");
+      if (!current?.agentId) throw new Error(current?.capability.reason ?? T("components.taskChat.RunnerGoalWidget.selectAnAgentTo"));
       if (current.capability.availability !== "available") {
-        throw new Error(current.capability.reason ?? "Session goals are unsupported by this agent.");
+        throw new Error(current.capability.reason ?? T("components.taskChat.RunnerGoalWidget.sessionGoalsAreUnsupported"));
       }
       await mutation.mutateAsync({
         requestId: requestId(),
@@ -109,14 +109,14 @@ export function useRunnerGoalControl(issueId: string | null, agentId: string | n
         ...(action === "replace" ? { confirmReplace } : {}),
       });
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "The goal action could not be applied.");
+      setActionError(error instanceof Error ? error.message : T("components.taskChat.RunnerGoalWidget.theGoalActionCould"));
       throw error;
     }
   }, [mutation, query]);
 
   const edit = useCallback(async () => {
     const current = query.data ?? (await query.refetch()).data;
-    if (!current?.goal) throw new Error("There is no current session goal to edit.");
+    if (!current?.goal) throw new Error(T("components.taskChat.RunnerGoalWidget.thereIsNoCurrent"));
     mutation.reset();
     setActionError(null);
     setExpanded(true);
@@ -127,7 +127,7 @@ export function useRunnerGoalControl(issueId: string | null, agentId: string | n
     if (command.action === "focus") {
       const current = query.data ?? (await query.refetch()).data;
       if (!current?.goal && !current?.pendingAction) {
-        throw new Error("Add an objective after /goal to start a goal.");
+        throw new Error(T("components.taskChat.RunnerGoalWidget.addAnObjectiveAfter"));
       }
       setExpanded(true);
       return;
@@ -192,7 +192,7 @@ export function RunnerGoalWidget({ control }: { control: RunnerGoalControl }) {
   const mutationError = control.actionError ?? (control.mutation?.error instanceof Error
     ? control.mutation.error.message
     : control.mutation?.error
-      ? "The goal action could not be applied."
+      ? T("components.taskChat.RunnerGoalWidget.theGoalActionCould")
       : null);
   // Expansion controls the objective's detail, not whether an empty card exists.
   // In particular, a cleared goal must disappear even after it was expanded.

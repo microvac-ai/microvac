@@ -12,7 +12,7 @@ export function AutoApprovedBadge({ review }: { review: TaskChatAutoReview }) {
   return (
     <span
       className="inline-flex shrink-0 items-center gap-1 text-(length:--text-micro) text-muted-foreground"
-      title={["Auto-review approved", risk, review.rationale].filter(Boolean).join(" · ")}
+      title={[T("components.taskChat.TaskChatAutoReview.autoReviewApproved"), risk, review.rationale].filter(Boolean).join(" · ")}
       data-testid="task-chat-auto-approved-badge"
     >
       <ShieldCheck className="size-3" aria-hidden="true" />
@@ -23,7 +23,7 @@ export function AutoApprovedBadge({ review }: { review: TaskChatAutoReview }) {
 
 /** The review record shown when the approved tool row is expanded. */
 export function AutoReviewDetail({ review }: { review: TaskChatAutoReview }) {
-  const facts = [riskText(review), review.userConsent ? `${review.userConsent} user authorization` : undefined]
+  const facts = [riskText(review), review.userConsent ? T("components.taskChat.TaskChatAutoReview.userconsentUserAuthorization", { userConsent: review.userConsent }) : undefined]
     .filter(Boolean)
     .join(" · ");
   return (

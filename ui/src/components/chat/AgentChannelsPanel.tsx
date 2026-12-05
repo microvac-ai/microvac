@@ -13,9 +13,9 @@ import { t as T } from "@/i18n";
 const providerNames: Record<ChatProvider, string> = {
   speko: "Speko",
   slack: "Slack",
-  github: "GitHub Code Review Bot",
+  get github() { return T("components.chat.AgentChannelsPanel.githubCodeReviewBot"); },
   discord: "Discord",
-  "microsoft-teams": "Microsoft Teams",
+  get "microsoft-teams"() { return T("components.chat.AgentChannelsPanel.microsoftTeams"); },
   telegram: "Telegram",
   "imessage-photon": "iMessage Photon",
   agentmail: "AgentMail",
