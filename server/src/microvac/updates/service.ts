@@ -63,6 +63,8 @@ interface CheckRecord {
   channel: MicrovacUpdateChannel;
   latestVersion: string | null;
   installable: boolean;
+  /** Newer version of the channel still waiting for its server package. */
+  pendingVersion?: string | null;
   error: string | null;
   releaseNotes: string | null;
   releaseUrl: string | null;
@@ -281,6 +283,7 @@ export class MicrovacCoreUpdates {
         channel,
         latestVersion: published?.version ?? null,
         installable: published?.installable ?? false,
+        pendingVersion: published?.pendingVersion ?? null,
         error: null,
         releaseNotes: notes.body,
         releaseUrl: notes.url,
@@ -538,7 +541,8 @@ export class MicrovacCoreUpdates {
     }
     const check = this.state.check;
     const last = check ? Date.parse(check.checkedAt) : Number.NaN;
-    const waitingForTarball = Boolean(check?.latestVersion && !check.installable && compareMicrovacVersions(check.latestVersion, this.options.currentVersion) > 0);
+    const waiting = check?.pendingVersion ?? (check?.installable ? null : check?.latestVersion);
+    const waitingForTarball = Boolean(waiting && compareMicrovacVersions(waiting, this.options.currentVersion) > 0);
     const interval = waitingForTarball ? NOT_YET_INSTALLABLE_RECHECK_MS : MICROVAC_UPDATE_CHECK_INTERVAL_MS;
     const at = Number.isFinite(last) ? last + interval : this.now().getTime();
     this.schedule("check", at, () => this.runCheck());

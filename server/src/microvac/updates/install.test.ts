@@ -64,6 +64,36 @@ describe("update registry", () => {
     expect(await registry.latest("stable")).toEqual({ version: "0.1.0", installable: true });
   });
 
+  it("falls back to the newest installable version while the newest server package is not downloadable", async () => {
+    // npm moves `beta` to rc.10 minutes before @microvac/server@rc.10 resolves:
+    // rc.9, already downloadable, must stay on offer meanwhile.
+    const fetchStub = (async (url: string) => {
+      if (url.endsWith("/@microvac%2fcli")) {
+        return new Response(JSON.stringify({
+          "dist-tags": { latest: "0.1.1", beta: "0.2.0-rc.10" },
+          versions: { "0.1.1": {}, "0.2.0-rc.8": {}, "0.2.0-rc.9": {}, "0.2.0-rc.10": {} },
+        }));
+      }
+      return new Response("", { status: url.endsWith("/0.2.0-rc.10") ? 404 : 200 });
+    }) as typeof fetch;
+    const registry = createUpdateRegistry({ fetch: fetchStub, env: {} });
+    expect(await registry.latest("beta")).toEqual({ version: "0.2.0-rc.9", installable: true, pendingVersion: "0.2.0-rc.10" });
+  });
+
+  it("never falls back to a prerelease on the stable channel", async () => {
+    const fetchStub = (async (url: string) => {
+      if (url.endsWith("/@microvac%2fcli")) {
+        return new Response(JSON.stringify({
+          "dist-tags": { latest: "0.2.0", beta: "0.2.0" },
+          versions: { "0.1.1": {}, "0.2.0-rc.10": {}, "0.2.0": {} },
+        }));
+      }
+      return new Response("", { status: url.endsWith("/0.2.0") ? 404 : 200 });
+    }) as typeof fetch;
+    const registry = createUpdateRegistry({ fetch: fetchStub, env: {} });
+    expect(await registry.latest("stable")).toEqual({ version: "0.1.1", installable: true, pendingVersion: "0.2.0" });
+  });
+
   it("keeps the stable channel on the latest dist-tag, never on beta", async () => {
     const fetchStub = (async (url: string) => {
       if (url.endsWith("/@microvac%2fcli")) return new Response(JSON.stringify({ "dist-tags": { latest: "0.1.0-rc.14", beta: "0.1.0-rc.31" } }));
