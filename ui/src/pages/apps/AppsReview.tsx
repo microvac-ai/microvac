@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "@/lib/router";
@@ -25,13 +26,13 @@ export function AppsReview() {
   useEffect(() => {
     setBreadcrumbs([
       { label: "Plugins", href: "/apps" },
-      { label: "Reviews" },
+      { label: T("pages.apps.AppsReview.reviews") },
     ]);
     return () => setBreadcrumbs([]);
   }, [setBreadcrumbs]);
 
   if (!selectedCompanyId) {
-    return <div className="p-6 text-sm text-muted-foreground">Select an organization to review approvals.</div>;
+    return <div className="p-6 text-sm text-muted-foreground">{T("pages.apps.AppsReview.selectAnOrganizationTo")}</div>;
   }
 
   return (
@@ -41,12 +42,12 @@ export function AppsReview() {
           <Link to="/apps"><ArrowLeft className="size-4" aria-hidden />Plugins</Link>
         </Button>
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl leading-8 font-semibold tracking-tight text-foreground">Reviews</h1>
+          <h1 className="text-2xl leading-8 font-semibold tracking-tight text-foreground">{T("pages.apps.AppsReview.reviews")}</h1>
           {queue.loaded ? (
             <p className="text-sm leading-5 text-muted-foreground">
               {queue.count === 0
-                ? "Nothing is waiting on you."
-                : `${queue.count} ${queue.count === 1 ? "request" : "requests"} from your plugins ${queue.count === 1 ? "is" : "are"} waiting on you.`}
+                ? T("pages.apps.AppsReview.nothingIsWaitingOn")
+                : T("pages.apps.AppsReview.countValueFromYour", { count: queue.count, value: queue.count === 1 ? T("words.request") : T("words.requests"), value2: queue.count === 1 ? T("words.is") : T("words.are") })}
             </p>
           ) : null}
         </div>

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, ChevronRight, Download, Loader2 } from "lucide-react";
 import type { AwsConnectionSetup } from "@paperclipai/shared";
@@ -30,11 +31,11 @@ export const awsRoleSetupApiClient: AwsRoleSetupClient = {
 };
 
 const UNAVAILABLE_REASON: Record<Extract<AwsConnectionSetup, { available: false }>["reason"], string> = {
-  no_public_url: "This Paperclip instance has no public address, so AWS cannot reach it.",
-  not_https: "This Paperclip instance is not served over HTTPS, which AWS requires.",
-  has_port: "This Paperclip instance's address includes a port, which AWS does not allow.",
-  loopback: "This Paperclip instance runs on this computer only, so AWS cannot reach it.",
-  address_changed: "This Paperclip instance’s address changed after this connection was saved, so AWS would be set up for the old address.",
+  get no_public_url() { return T("features.connections.AwsRoleSetup.thisProductInstanceHas", { product: "Paperclip" }); },
+  get not_https() { return T("features.connections.AwsRoleSetup.thisProductInstanceIs", { product: "Paperclip" }); },
+  get has_port() { return T("features.connections.AwsRoleSetup.thisProductInstanceS", { product: "Paperclip" }); },
+  get loopback() { return T("features.connections.AwsRoleSetup.thisProductInstanceRuns", { product: "Paperclip" }); },
+  get address_changed() { return T("features.connections.AwsRoleSetup.thisProductInstanceS2", { product: "Paperclip" }); },
 };
 
 /**
@@ -73,10 +74,10 @@ export interface AwsRoleSetupProps {
 
 /** The steps the agent is asked to report; it may adjust them. */
 export const AWS_AGENT_SETUP_STEPS: AgentSetupStep[] = [
-  { key: "check-account", title: "Check the AWS account" },
-  { key: "check-provider", title: "Check the identity provider" },
-  { key: "deploy-stack", title: "Create the role with CloudFormation" },
-  { key: "report-role", title: "Report the role ARN" },
+  { key: "check-account", get title() { return T("features.connections.AwsRoleSetup.checkTheAwsAccount"); } },
+  { key: "check-provider", get title() { return T("features.connections.AwsRoleSetup.checkTheIdentityProvider"); } },
+  { key: "deploy-stack", get title() { return T("features.connections.AwsRoleSetup.createTheRoleWith"); } },
+  { key: "report-role", get title() { return T("features.connections.AwsRoleSetup.reportTheRoleArn"); } },
 ];
 
 /**
@@ -147,27 +148,26 @@ export function AwsRoleSetup({
   return (
     <div className="space-y-5" data-testid="aws-role-setup">
       <p className="text-sm text-foreground">
-        Paperclip saved this connection. Now create a role in your AWS account that trusts this connection only.
-        Paperclip stores no AWS keys: it proves who it is each time it needs access.
+        {T("features.connections.AwsRoleSetup.productSavedThisConnection", { product: "Paperclip" })}
       </p>
 
-      {error ? <InlineBanner tone="warning" title="AWS didn’t accept the connection yet">{error}</InlineBanner> : null}
-      {loadError ? <InlineBanner tone="danger" title="Couldn’t load the AWS setup">{loadError}</InlineBanner> : null}
+      {error ? <InlineBanner tone="warning" title={T("features.connections.AwsRoleSetup.awsDidnTAccept")}>{error}</InlineBanner> : null}
+      {loadError ? <InlineBanner tone="danger" title={T("features.connections.AwsRoleSetup.couldnTLoadThe")}>{loadError}</InlineBanner> : null}
       {setup?.available === false ? (
         setup.reason === "address_changed" ? (
-          <InlineBanner tone="warning" title="Save the connection again">
-            {UNAVAILABLE_REASON[setup.reason]} Go back and click Connect to use the current address.
+          <InlineBanner tone="warning" title={T("features.connections.AwsRoleSetup.saveTheConnectionAgain")}>
+            {UNAVAILABLE_REASON[setup.reason]} {T("features.connections.AwsRoleSetup.goBackAndClick")}
           </InlineBanner>
         ) : (
-          <InlineBanner tone="warning" title="Use an access key instead">
-            {UNAVAILABLE_REASON[setup.reason]} Go back and choose Access key.
+          <InlineBanner tone="warning" title={T("features.connections.AwsRoleSetup.useAnAccessKey")}>
+            {UNAVAILABLE_REASON[setup.reason]} {T("features.connections.AwsRoleSetup.goBackAndChoose")}
           </InlineBanner>
         )
       ) : null}
 
       {!setup && !loadError ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Preparing the AWS setup…
+          <Loader2 className="h-4 w-4 animate-spin" /> {T("features.connections.AwsRoleSetup.preparingTheAwsSetup")}
         </p>
       ) : null}
 
@@ -175,29 +175,29 @@ export function AwsRoleSetup({
         <>
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              <span className="text-foreground">Give this prompt to an agent on a computer signed in to your AWS account.</span>{" "}
-              {ready.savedRoleArn ? "It updates the existing role" : "It creates the role"} with the AWS CLI
+              <span className="text-foreground">{T("features.connections.AwsRoleSetup.giveThisPromptTo")}</span>{" "}
+              {ready.savedRoleArn ? T("features.connections.AwsRoleSetup.itUpdatesTheExisting") : T("features.connections.AwsRoleSetup.itCreatesTheRole")} {T("features.connections.AwsRoleSetup.withTheAwsCli")}
               {agentProgress.handoff
-                ? ", shows its progress here, and hands back the role when it finishes."
-                : " and tells you the role ARN to paste under Or do it by hand."}
+                ? T("features.connections.AwsRoleSetup.showsItsProgressHere")
+                : T("features.connections.AwsRoleSetup.andTellsYouThe")}
             </p>
             {agentProgress.error ? (
-              <InlineBanner tone="warning" title="Live progress isn’t available">
-                {agentProgress.error} The prompt still works; your agent just won’t show its steps here.{" "}
-                <Button type="button" variant="outline" size="sm" className="ml-1" onClick={agentProgress.renew}>Try again</Button>
+              <InlineBanner tone="warning" title={T("features.connections.AwsRoleSetup.liveProgressIsnT")}>
+                {agentProgress.error} {T("features.connections.AwsRoleSetup.thePromptStillWorks")}{" "}
+                <Button type="button" variant="outline" size="sm" className="ml-1" onClick={agentProgress.renew}>{T("features.connections.AwsRoleSetup.tryAgain")}</Button>
               </InlineBanner>
             ) : null}
             {promptReady ? (
               <AgentSetupPrompt
                 prompt={awsAgentSetupPrompt(ready, agentProgress.handoff ? agentSetupProgressInstructions(agentProgress.handoff, AWS_AGENT_SETUP_STEPS) : null)}
-                label="Set it up with your agent"
-                title="Set up AWS with your agent"
-                description="Paste this into your own agent, such as Claude Code or Codex, on a computer signed in to the AWS account agents should use. It includes a short-lived link for this setup, so don’t share it."
+                label={T("features.connections.AwsRoleSetup.setItUpWith")}
+                title={T("features.connections.AwsRoleSetup.setUpAwsWith")}
+                description={T("features.connections.AwsRoleSetup.pasteThisIntoYour")}
                 side="bottom"
               />
             ) : (
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Preparing the prompt…
+                <Loader2 className="h-4 w-4 animate-spin" /> {T("features.connections.AwsRoleSetup.preparingThePrompt")}
               </p>
             )}
             {agentProgress.handoff ? (
@@ -213,30 +213,30 @@ export function AwsRoleSetup({
           </div>
 
           {reportedArn && trimmedArn === reportedArn ? (
-            <p className="text-sm text-muted-foreground">Your agent’s role is ready. Test the connection to finish.</p>
+            <p className="text-sm text-muted-foreground">{T("features.connections.AwsRoleSetup.yourAgentSRole")}</p>
           ) : agentFinished && !reportedArn ? (
             <p className="text-sm text-muted-foreground">
-              Your agent finished without a role ARN Paperclip could use. Paste it under Or do it by hand.
+              {T("features.connections.AwsRoleSetup.yourAgentFinishedWithout", { product: "Paperclip" })}
             </p>
           ) : null}
 
           <Collapsible open={byHandOpen} onOpenChange={setByHandOpen}>
             <CollapsibleTrigger className="group flex items-center gap-1 text-sm font-medium text-foreground">
               <ChevronRight className="h-4 w-4 transition-transform group-data-[state=open]:rotate-90" />
-              Or do it by hand
+              {T("features.connections.AwsRoleSetup.orDoItBy")}
             </CollapsibleTrigger>
             <CollapsibleContent className="mt-3 space-y-6">
               <section className="space-y-3" aria-labelledby="aws-role-cloudformation">
-                <h3 id="aws-role-cloudformation" className="text-sm font-medium text-foreground">With CloudFormation</h3>
+                <h3 id="aws-role-cloudformation" className="text-sm font-medium text-foreground">{T("features.connections.AwsRoleSetup.withCloudformation")}</h3>
                 <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
                   <li>
-                    <span className="text-foreground">Download the template.</span>{" "}
+                    <span className="text-foreground">{T("features.connections.AwsRoleSetup.downloadTheTemplate")}</span>{" "}
                     {ready.accessLevel === "read_only"
-                      ? "It is made for this connection, so it needs no edits."
-                      : "It is made for this connection; it only needs the access policy you choose in step 3."}
+                      ? T("features.connections.AwsRoleSetup.itIsMadeFor")
+                      : T("features.connections.AwsRoleSetup.itIsMadeFor2")}
                     <div className="mt-2">
                       <Button type="button" variant="outline" size="sm" onClick={() => downloadTemplate(ready)}>
-                        <Download className="mr-2 h-4 w-4" /> Download template
+                        <Download className="mr-2 h-4 w-4" /> {T("features.connections.AwsRoleSetup.downloadTemplate")}
                       </Button>
                     </div>
                   </li>
@@ -247,60 +247,55 @@ export function AwsRoleSetup({
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 text-foreground underline underline-offset-4"
                     >
-                      Open CloudFormation <ArrowUpRight className="h-3.5 w-3.5" />
+                      {T("features.connections.AwsRoleSetup.openCloudformation")} <ArrowUpRight className="h-3.5 w-3.5" />
                     </a>{" "}
-                    in the AWS account agents should use, create a stack, choose Upload a template file, and select the downloaded file.
+                    {T("features.connections.AwsRoleSetup.inTheAwsAccount")}
                   </li>
                   <li>
                     {ready.accessLevel === "read_only"
-                      ? "Keep the defaults: AccessPolicyArn is ReadOnlyAccess, matching this read-only connection."
-                      : "Set AccessPolicyArn to the managed policy agents should have. This connection has full access, so there is no default."}{" "}
-                    If this AWS account already has an identity provider for this Paperclip address, set
-                    CreateIdentityProvider to false. On the last page, tick the box that acknowledges the stack creates IAM
-                    resources.
+                      ? T("features.connections.AwsRoleSetup.keepTheDefaultsAccesspolicyarn")
+                      : T("features.connections.AwsRoleSetup.setAccesspolicyarnToThe")}{" "}
+                    {T("features.connections.AwsRoleSetup.ifThisAwsAccount", { product: "Paperclip" })}
                   </li>
                   <li>
-                    When the stack finishes, copy RoleArn from its Outputs tab into the Role ARN field below. If this role came from
-                    this template before, update that stack (<span className="font-mono text-foreground">{ready.roleName}</span>)
-                    with the new template instead of creating another.
+                    {T("features.connections.AwsRoleSetup.whenTheStackFinishes")}<span className="font-mono text-foreground">{ready.roleName}</span>{T("features.connections.AwsRoleSetup.withTheNewTemplate")}
                   </li>
                 </ol>
               </section>
 
               <section className="space-y-3" aria-labelledby="aws-role-manual">
-                <h3 id="aws-role-manual" className="text-sm font-medium text-foreground">In the IAM console or AWS CLI</h3>
+                <h3 id="aws-role-manual" className="text-sm font-medium text-foreground">{T("features.connections.AwsRoleSetup.inTheIamConsole")}</h3>
                 <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
-                  <li>Add an OpenID Connect identity provider with the provider URL and audience below, unless the account already has one for it.</li>
+                  <li>{T("features.connections.AwsRoleSetup.addAnOpenidConnect")}</li>
                   <li>
-                    {ready.savedRoleArn ? "Update the role " : "Create the role "}
+                    {ready.savedRoleArn ? T("features.connections.AwsRoleSetup.updateTheRole") : T("features.connections.AwsRoleSetup.createTheRole")}
                     <span className="font-mono text-foreground">{ready.savedRoleArn ?? ready.roleName}</span>{" "}
-                    {ready.savedRoleArn ? "so its trust policy is the one below" : "with the trust policy below"}, replacing
-                    ACCOUNT_ID with your AWS account ID. The CLI commands do either.
+                    {ready.savedRoleArn ? T("features.connections.AwsRoleSetup.soItsTrustPolicy") : T("features.connections.AwsRoleSetup.withTheTrustPolicy")}{T("features.connections.AwsRoleSetup.replacingAccountIdWith")}
                   </li>
-                  <li>Attach AWSMCPSignInOAuthAccessPolicy and the permissions agents should have, then paste the role ARN below.</li>
+                  <li>{T("features.connections.AwsRoleSetup.attachAwsmcpsigninoauthaccesspolicyAndThe")}</li>
                 </ol>
-                <CopyRow label="Provider URL" value={ready.issuer} />
-                <CopyRow label="Audience" value={ready.audience} />
-                <CopyRow label="Role name" value={ready.roleName} />
-                <CopyRow label="Connection subject" value={ready.subject} />
-                <CopyBlock label="Trust policy" value={JSON.stringify(ready.trustPolicy, null, 2)} />
-                <CopyBlock label="AWS CLI commands" value={awsCliCommands(ready)} />
+                <CopyRow label={T("features.connections.AwsRoleSetup.providerUrl")} value={ready.issuer} />
+                <CopyRow label={T("features.connections.AwsRoleSetup.audience")} value={ready.audience} />
+                <CopyRow label={T("features.connections.AwsRoleSetup.roleName")} value={ready.roleName} />
+                <CopyRow label={T("features.connections.AwsRoleSetup.connectionSubject")} value={ready.subject} />
+                <CopyBlock label={T("features.connections.AwsRoleSetup.trustPolicy")} value={JSON.stringify(ready.trustPolicy, null, 2)} />
+                <CopyBlock label={T("features.connections.AwsRoleSetup.awsCliCommands")} value={awsCliCommands(ready)} />
               </section>
 
-              <section className="space-y-2" aria-label="Role ARN">
-                <label htmlFor="aws-role-arn" className="text-sm font-medium text-foreground">Role ARN</label>
+              <section className="space-y-2" aria-label={T("features.connections.AwsRoleSetup.roleArn")}>
+                <label htmlFor="aws-role-arn" className="text-sm font-medium text-foreground">{T("features.connections.AwsRoleSetup.roleArn")}</label>
                 <Input
                   id="aws-role-arn"
                   value={roleArn}
                   onChange={(event) => { setRoleArnEdited(true); setRoleArn(event.target.value); }}
-                  placeholder={`arn:aws:iam::<account ID>:role/${ready.roleName}`}
+                  placeholder={T("features.connections.AwsRoleSetup.arnAwsIamAccount", { roleName: ready.roleName })}
                   aria-invalid={arnInvalid || undefined}
                   className="font-mono text-base md:text-xs"
                   autoComplete="off"
                   spellCheck={false}
                 />
                 {arnInvalid ? (
-                  <p className="text-xs text-destructive">Use the full role ARN, like arn:aws:iam::123456789012:role/{ready.roleName}.</p>
+                  <p className="text-xs text-destructive">{T("features.connections.AwsRoleSetup.useTheFullRole", { roleName: ready.roleName })}</p>
                 ) : null}
               </section>
             </CollapsibleContent>
@@ -311,10 +306,10 @@ export function AwsRoleSetup({
       {beforeFooter}
 
       <div className="flex items-center justify-between pt-3">
-        <Button variant="ghost" onClick={onBack} disabled={testing}>Back</Button>
+        <Button variant="ghost" onClick={onBack} disabled={testing}>{T("features.connections.AwsRoleSetup.back")}</Button>
         <Button onClick={() => onTest(trimmedArn)} disabled={testing || !ready || !trimmedArn || arnInvalid}>
           {testing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {testing ? "Testing…" : "Test connection"}
+          {testing ? T("features.connections.AwsRoleSetup.testing") : T("features.connections.AwsRoleSetup.testConnection")}
         </Button>
       </div>
     </div>
@@ -409,12 +404,12 @@ function CopyButton({ value, label }: { value: string; label: string }) {
       type="button"
       variant="outline"
       size="sm"
-      aria-label={`Copy ${label}`}
+      aria-label={T("features.connections.AwsRoleSetup.copyLabel", { label })}
       onClick={async () => {
         await copyTextToClipboard(value).then(() => setCopied(true), () => setCopied(false));
       }}
     >
-      {copied ? "Copied" : "Copy"}
+      {copied ? T("features.connections.AwsRoleSetup.copied") : T("features.connections.AwsRoleSetup.copy")}
     </Button>
   );
 }

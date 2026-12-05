@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useId } from "react";
 import { Plus, UserRound } from "lucide-react";
 import {
@@ -109,7 +110,7 @@ export function AiConnectionSelect({
   return (
     <div className="space-y-2">
       <label className="text-xs text-muted-foreground" htmlFor={selectId}>
-        Connection
+        {T("components.aiConnections.AiConnectionSelect.connection")}
       </label>
       <Select
         value={
@@ -120,24 +121,24 @@ export function AiConnectionSelect({
         onValueChange={change}
         disabled={readOnly || loading || Boolean(error)}
       >
-        <SelectTrigger id={selectId} aria-label="Connection" title={selected ? aiConnectionDisplayLabel(selected) : undefined} className={cn("w-full", ANALYTICS_MASK_CLASS)}>
+        <SelectTrigger id={selectId} aria-label={T("components.aiConnections.AiConnectionSelect.connection")} title={selected ? aiConnectionDisplayLabel(selected) : undefined} className={cn("w-full", ANALYTICS_MASK_CLASS)}>
           <SelectValue
             placeholder={
-              loading ? "Loading connections…" : "Choose a connection"
+              loading ? T("components.aiConnections.AiConnectionSelect.loadingConnections") : T("components.aiConnections.AiConnectionSelect.chooseAConnection")
             }
           >
             {selected
-              ? <ConnectionLabel connection={selected} label={value?.mode === "responsible_user" ? "Responsible user’s default" : undefined} />
+              ? <ConnectionLabel connection={selected} label={value?.mode === "responsible_user" ? T("components.aiConnections.AiConnectionSelect.responsibleUserSDefault") : undefined} />
               : value?.mode === "responsible_user"
-                ? "Responsible user’s default"
-                : value ? "Unavailable connection" : onUseHarnessAuth ? "Use harness sign-in" : undefined}
+                ? T("components.aiConnections.AiConnectionSelect.responsibleUserSDefault")
+                : value ? T("components.aiConnections.AiConnectionSelect.unavailableConnection") : onUseHarnessAuth ? T("components.aiConnections.AiConnectionSelect.useHarnessSignIn") : undefined}
           </SelectValue>
         </SelectTrigger>
         <SelectContent className={ANALYTICS_MASK_CLASS}>
-          {onUseHarnessAuth && <SelectItem value="harness_auth">Use harness sign-in</SelectItem>}
+          {onUseHarnessAuth && <SelectItem value="harness_auth">{T("components.aiConnections.AiConnectionSelect.useHarnessSignIn")}</SelectItem>}
           {incompatible && selected && (
             <SelectItem value={selected.id} disabled>
-              <ConnectionLabel connection={selected} label={`${aiConnectionDisplayLabel(selected)} · Incompatible with this harness and model`} wrap />
+              <ConnectionLabel connection={selected} label={T("components.aiConnections.AiConnectionSelect.valueIncompatibleWithThis", { value: aiConnectionDisplayLabel(selected) })} wrap />
             </SelectItem>
           )}
           {compatible.map((c) => (
@@ -152,18 +153,18 @@ export function AiConnectionSelect({
           {(canUseDefault || value?.mode === "responsible_user") && (
             <SelectItem value="responsible_user" disabled={!canUseDefault}>
               <span className="flex size-5 shrink-0 items-center justify-center"><UserRound className="size-4" /></span>
-              Responsible user’s default
-              {!canUseDefault && " · Incompatible with this harness and model"}
+              {T("components.aiConnections.AiConnectionSelect.responsibleUserSDefault")}
+              {!canUseDefault && T("components.aiConnections.AiConnectionSelect.incompatibleWithThisHarness")}
             </SelectItem>
           )}
           <SelectItem value="connect">
             <span className="flex size-5 shrink-0 items-center justify-center"><Plus className="size-4" /></span>
-            Connect an account…
+            {T("components.aiConnections.AiConnectionSelect.connectAnAccount")}
           </SelectItem>
         </SelectContent>
       </Select>
       {!readOnly && onReconnect && !loading && !error && (
-        <Button type="button" variant="outline" onClick={onReconnect}>Reconnect account</Button>
+        <Button type="button" variant="outline" onClick={onReconnect}>{T("components.aiConnections.AiConnectionSelect.reconnectAccount")}</Button>
       )}
       {error && (
         <div className="space-y-2">
@@ -171,24 +172,23 @@ export function AiConnectionSelect({
             {error}
           </p>
           <Button type="button" variant="outline" onClick={onRetry}>
-            Retry connections
+            {T("components.aiConnections.AiConnectionSelect.retryConnections")}
           </Button>
         </div>
       )}
       {value?.mode === "responsible_user" && !personal && !loading && !error ? (
         <p role="alert" className="text-sm text-destructive">
-          You have no default account for this provider.{" "}
-          {!readOnly && <Button type="button" variant="link" className="h-auto p-0 text-sm" onClick={onConnect}>Connect an account</Button>}
-          {readOnly ? " Connect an account or choose another connection." : " or choose another connection."}
+          {T("components.aiConnections.AiConnectionSelect.youHaveNoDefault")}{" "}
+          {!readOnly && <Button type="button" variant="link" className="h-auto p-0 text-sm" onClick={onConnect}>{T("components.aiConnections.AiConnectionSelect.connectAnAccount2")}</Button>}
+          {readOnly ? T("components.aiConnections.AiConnectionSelect.connectAnAccountOr") : T("components.aiConnections.AiConnectionSelect.orChooseAnotherConnection")}
         </p>
       ) : unavailable ? (
         <p role="alert" className="text-sm text-destructive">
-          This connection is unavailable. Choose another connection.
+          {T("components.aiConnections.AiConnectionSelect.thisConnectionIsUnavailable")}
         </p>
       ) : incompatible ? (
         <p role="alert" className="text-sm text-destructive">
-          This connection does not support the selected harness. Choose a
-          compatible connection.
+          {T("components.aiConnections.AiConnectionSelect.thisConnectionDoesNot")}
         </p>
       ) : selected && aiConnectionProblem(selected) ? (
         <p role="alert" className="text-sm text-destructive">

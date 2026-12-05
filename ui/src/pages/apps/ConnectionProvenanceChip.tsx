@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { Blocks } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -21,10 +22,10 @@ export function ConnectionProvenanceChip({
     return (
       <span
         className={chipClass}
-        title={connectorUid ? `Credentials managed by Vercel Connect (${connectorUid})` : "Credentials managed by Vercel Connect"}
+        title={connectorUid ? T("pages.apps.ConnectionProvenanceChip.credentialsManagedByVercel", { connectorUid }) : T("pages.apps.ConnectionProvenanceChip.credentialsManagedByVercel2")}
       >
         <Blocks className="h-3 w-3" />
-        via Vercel Connect
+        {T("pages.apps.ConnectionProvenanceChip.viaVercelConnect")}
       </span>
     );
   }

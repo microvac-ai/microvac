@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { ApiError } from "@/api/client";
 import { Button } from "@/components/ui/button";
 
@@ -28,14 +29,14 @@ export function AccessRetryBanner({ message, error, pending, onRetry }: {
   const recoveryUrl = githubAccessRecoveryUrl(error);
   return (
     <div role="status">
-      <p>{message || "GitHub access could not be checked. Try again."}</p>
+      <p>{message || T("pages.apps.appDetail.AccessRetryBanner.githubAccessCouldNot")}</p>
       {recoveryUrl ? (
         <Button asChild variant="outline">
-          <a href={recoveryUrl} target="_blank" rel="noreferrer">Open installation settings on GitHub</a>
+          <a href={recoveryUrl} target="_blank" rel="noreferrer">{T("pages.apps.appDetail.AccessRetryBanner.openInstallationSettingsOn")}</a>
         </Button>
       ) : null}
       <Button variant="outline" disabled={pending} onClick={onRetry}>
-        Retry access
+        {T("pages.apps.appDetail.AccessRetryBanner.retryAccess")}
       </Button>
     </div>
   );

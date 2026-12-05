@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ConfigureRailwaySsh, ConnectionGrantsResponse, RailwaySshSetup, ToolConnection } from "@paperclipai/shared";
@@ -29,40 +30,40 @@ export function RailwayAccessPanel({ connection, grants }: { connection: ToolCon
   });
   return <section className="space-y-4" aria-labelledby={`${id}-title`}>
     <div className="space-y-2">
-      <h2 id={`${id}-title`} className="text-lg font-semibold">Railway operations</h2>
+      <h2 id={`${id}-title`} className="text-lg font-semibold">{T("pages.apps.appDetail.RailwayAccessPanel.railwayOperations")}</h2>
       <p className="text-sm text-muted-foreground">
-        {typeof connection.config?.railwayApiMessage === "string" ? connection.config?.railwayApiMessage : "Refresh actions after connecting to check service, log, and deployment access."}
+        {typeof connection.config?.railwayApiMessage === "string" ? connection.config?.railwayApiMessage : T("pages.apps.appDetail.RailwayAccessPanel.refreshActionsAfterConnecting")}
       </p>
     </div>
     <div className="space-y-2">
-      <h3 className="font-medium">Container access</h3>
-      <p className="text-sm text-muted-foreground">To allow Paperclip direct SSH access to Railway containers, you can optionally generate an SSH key pair. <a className="underline" href="https://docs.railway.com/cli/ssh" target="_blank" rel="noreferrer">Railway SSH documentation</a></p>
+      <h3 className="font-medium">{T("pages.apps.appDetail.RailwayAccessPanel.containerAccess")}</h3>
+      <p className="text-sm text-muted-foreground">{T("pages.apps.appDetail.RailwayAccessPanel.toAllowProductDirect", { product: "Paperclip" })} <a className="underline" href="https://docs.railway.com/cli/ssh" target="_blank" rel="noreferrer">{T("pages.apps.appDetail.RailwayAccessPanel.railwaySshDocumentation")}</a></p>
     </div>
-    {!canConfigure && <p className="text-sm text-muted-foreground">The connection manager and authorization owner can configure container access.</p>}
+    {!canConfigure && <p className="text-sm text-muted-foreground">{T("pages.apps.appDetail.RailwayAccessPanel.theConnectionManagerAnd")}</p>}
     {(canConfigure || canRemove) && grantId && <>
       {!setup && eligible.length > 1 && <div className="space-y-2">
-        <Label htmlFor={`${id}-grant`}>Authorization</Label>
+        <Label htmlFor={`${id}-grant`}>{T("pages.apps.appDetail.RailwayAccessPanel.authorization")}</Label>
         <select id={`${id}-grant`} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={grantId} onChange={(event) => setSelectedGrant(event.target.value)}>
-          {eligible.map((grant) => <option key={grant.id} value={grant.id}>{grant.kind === "organization" ? "Shared account" : grant.kind === "user" ? "My account" : "Agent account"}</option>)}
+          {eligible.map((grant) => <option key={grant.id} value={grant.id}>{grant.kind === "organization" ? T("pages.apps.appDetail.RailwayAccessPanel.sharedAccount") : grant.kind === "user" ? T("pages.apps.appDetail.RailwayAccessPanel.myAccount") : T("pages.apps.appDetail.RailwayAccessPanel.agentAccount")}</option>)}
         </select>
       </div>}
-      {!setup && <Button variant="outline" disabled={mutation.isPending} onClick={() => mutation.mutate({ action: "prepare", grantId })}>Generate SSH key pair</Button>}
+      {!setup && <Button variant="outline" disabled={mutation.isPending} onClick={() => mutation.mutate({ action: "prepare", grantId })}>{T("pages.apps.appDetail.RailwayAccessPanel.generateSshKeyPair")}</Button>}
       {setup && <>
         <div className="space-y-2">
-          <Label htmlFor={`${id}-public`}>Public key</Label>
+          <Label htmlFor={`${id}-public`}>{T("pages.apps.appDetail.RailwayAccessPanel.publicKey")}</Label>
           <Textarea id={`${id}-public`} readOnly value={setup.publicKey} className="font-mono text-xs" />
-          <p className="text-sm text-muted-foreground">Register this public key in the Railway account used by this authorization. The private key stays in Paperclip’s vault. <a className="underline" href="https://docs.railway.com/cli/ssh#manage-ssh-keys" target="_blank" rel="noreferrer">Railway key setup</a></p>
+          <p className="text-sm text-muted-foreground">{T("pages.apps.appDetail.RailwayAccessPanel.registerThisPublicKey", { product: "Paperclip" })} <a className="underline" href="https://docs.railway.com/cli/ssh#manage-ssh-keys" target="_blank" rel="noreferrer">{T("pages.apps.appDetail.RailwayAccessPanel.railwayKeySetup")}</a></p>
         </div>
         <div className="space-y-2">
-          <Label htmlFor={`${id}-host`}>Verified Railway host key</Label>
-          <Textarea id={`${id}-host`} value={knownHosts} onChange={(event) => setKnownHosts(event.target.value)} placeholder="ssh.railway.com ssh-ed25519 …" className="font-mono text-xs" />
-          <p className="text-sm text-muted-foreground">Paste the ssh.railway.com line from a known_hosts entry you have independently verified. Paperclip refuses untrusted or changed host keys.</p>
+          <Label htmlFor={`${id}-host`}>{T("pages.apps.appDetail.RailwayAccessPanel.verifiedRailwayHostKey")}</Label>
+          <Textarea id={`${id}-host`} value={knownHosts} onChange={(event) => setKnownHosts(event.target.value)} placeholder={T("pages.apps.appDetail.RailwayAccessPanel.sshRailwayComSsh")} className="font-mono text-xs" />
+          <p className="text-sm text-muted-foreground">{T("pages.apps.appDetail.RailwayAccessPanel.pasteTheSshRailway", { product: "Paperclip" })}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button disabled={!canConfigure || mutation.isPending || !knownHosts.trim()} onClick={() => mutation.mutate({ action: "enable", grantId, knownHosts })}>{setup.enabled ? "Update trusted host key" : "Enable container access"}</Button>
-          <Button variant="outline" disabled={mutation.isPending} onClick={() => mutation.mutate({ action: "remove", grantId })}>Remove container key</Button>
+          <Button disabled={!canConfigure || mutation.isPending || !knownHosts.trim()} onClick={() => mutation.mutate({ action: "enable", grantId, knownHosts })}>{setup.enabled ? T("pages.apps.appDetail.RailwayAccessPanel.updateTrustedHostKey") : T("pages.apps.appDetail.RailwayAccessPanel.enableContainerAccess")}</Button>
+          <Button variant="outline" disabled={mutation.isPending} onClick={() => mutation.mutate({ action: "remove", grantId })}>{T("pages.apps.appDetail.RailwayAccessPanel.removeContainerKey")}</Button>
         </div>
-        <p className="text-sm text-muted-foreground">{setup.enabled ? "Container access is enabled for this authorization." : "Register the public key and verify the host key before enabling access."} Removing the key stops new Paperclip connections. Also remove its public key from Railway.</p>
+        <p className="text-sm text-muted-foreground">{setup.enabled ? T("pages.apps.appDetail.RailwayAccessPanel.containerAccessIsEnabled") : T("pages.apps.appDetail.RailwayAccessPanel.registerThePublicKey")} {T("pages.apps.appDetail.RailwayAccessPanel.removingTheKeyStops", { product: "Paperclip" })}</p>
       </>}
     </>}
     {mutation.error ? <p role="alert" className="text-sm text-destructive">{describeError(mutation.error).body}</p> : null}

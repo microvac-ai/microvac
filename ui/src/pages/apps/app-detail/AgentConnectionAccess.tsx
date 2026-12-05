@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useMemo, useState } from "react";
 import type { Agent, ToolCatalogEntry, ToolPolicy, ToolProfileConfiguration } from "@paperclipai/shared";
 import { AgentAvatar } from "@/components/AgentAvatar";
@@ -63,8 +64,8 @@ export function AgentConnectionAccess({ connectionId, profiles, policies, catalo
 
   return <section className="flex flex-col gap-3">
     <div className="flex flex-col gap-1 px-4">
-      <h2 className="text-sm text-muted-foreground">Additional agent access</h2>
-      <p className="text-xs text-muted-foreground">These agents can use the listed actions in addition to the permissions above. Removing a grant restores their other permissions.</p>
+      <h2 className="text-sm text-muted-foreground">{T("pages.apps.appDetail.AgentConnectionAccess.additionalAgentAccess")}</h2>
+      <p className="text-xs text-muted-foreground">{T("pages.apps.appDetail.AgentConnectionAccess.theseAgentsCanUse")}</p>
     </div>
     {grants.map(profile => {
       const agentId = profile.metadata!.agentId as string;
@@ -74,10 +75,10 @@ export function AgentConnectionAccess({ connectionId, profiles, policies, catalo
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <AgentAvatar agent={agent ?? { id: agentId, name: "Agent" }} size={32} />
-            <span className="text-sm font-medium">{agent?.name ?? "Agent"}</span>
+            <span className="text-sm font-medium">{agent?.name ?? T("pages.apps.appDetail.AgentConnectionAccess.agent")}</span>
           </div>
           {canManage && <Button variant="outline" size="sm" disabled={pending !== null} onClick={() => void remove(profile.id)}>
-            {pending === profile.id ? "Removing…" : "Remove grant"}
+            {pending === profile.id ? T("pages.apps.appDetail.AgentConnectionAccess.removing") : T("pages.apps.appDetail.AgentConnectionAccess.removeGrant")}
           </Button>}
         </div>
         <ul className="space-y-2">
@@ -85,7 +86,7 @@ export function AgentConnectionAccess({ connectionId, profiles, policies, catalo
             const askFirst = approvalKeys.has(`${agentId}:${tool.id}`);
             return <li key={tool.id} className="flex items-center justify-between gap-4 text-sm">
               <span className="min-w-0 break-all">{actionLabel(tool)}</span>
-              <span className="shrink-0 text-muted-foreground">{askFirst ? "Ask first" : "Allowed"}</span>
+              <span className="shrink-0 text-muted-foreground">{askFirst ? T("pages.apps.appDetail.AgentConnectionAccess.askFirst") : T("pages.apps.appDetail.AgentConnectionAccess.allowed")}</span>
             </li>;
           })}
         </ul>

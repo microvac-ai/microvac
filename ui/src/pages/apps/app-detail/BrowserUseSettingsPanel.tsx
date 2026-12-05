@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useId, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
@@ -51,7 +52,7 @@ function CredentialSettings({
     <div className="space-y-3">
       <div className="space-y-2">
         <Label htmlFor={`${id}-limit`}>
-          Maximum cost per browser run (USD)
+          {T("pages.apps.appDetail.BrowserUseSettingsPanel.maximumCostPerBrowser")}
         </Label>
         <Input
           id={`${id}-limit`}
@@ -59,26 +60,24 @@ function CredentialSettings({
           min="0"
           step="0.01"
           value={limit}
-          placeholder="Use the remaining Paperclip budget"
+          placeholder={T("pages.apps.appDetail.BrowserUseSettingsPanel.useTheRemainingProduct", { product: "Paperclip" })}
           onChange={(e) => setLimit(e.target.value)}
         />
         <p className="text-sm text-muted-foreground">
-          The agent can choose a lower limit. Paperclip also applies any
-          remaining hard budget limit.
+          {T("pages.apps.appDetail.BrowserUseSettingsPanel.theAgentCanChoose", { product: "Paperclip" })}
         </p>
       </div>
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Allowed saved profiles</legend>
+        <legend className="text-sm font-medium">{T("pages.apps.appDetail.BrowserUseSettingsPanel.allowedSavedProfiles")}</legend>
         <p className="text-sm text-muted-foreground">
-          Fresh browsers are the default. Selected profiles let agents use their
-          saved website logins. Manage profiles in{" "}
+          {T("pages.apps.appDetail.BrowserUseSettingsPanel.freshBrowsersAreThe")}{" "}
           <a
             href="https://cloud.browser-use.com"
             target="_blank"
             rel="noreferrer"
             className="underline"
           >
-            Browser Use Cloud
+            {T("pages.apps.appDetail.BrowserUseSettingsPanel.browserUseCloud")}
           </a>
           .
         </p>
@@ -98,16 +97,16 @@ function CredentialSettings({
           </Label>
         ))}
         {profiles.data?.length === 0 && (
-          <p className="text-sm text-muted-foreground">No saved profiles.</p>
+          <p className="text-sm text-muted-foreground">{T("pages.apps.appDetail.BrowserUseSettingsPanel.noSavedProfiles")}</p>
         )}
         {(profiles.isLoading || profilesView.kind === "reconnecting") && (
-          <p className="text-sm text-muted-foreground">Loading profiles…</p>
+          <p className="text-sm text-muted-foreground">{T("pages.apps.appDetail.BrowserUseSettingsPanel.loadingProfiles")}</p>
         )}
         {profilesView.kind === "error" && (
           <QueryErrorState
             size="inline"
             error={profiles.error}
-            action="load profiles"
+            action={T("pages.apps.appDetail.BrowserUseSettingsPanel.loadProfiles")}
             onRetry={profilesView.retry}
             retrying={profilesView.isFetching}
           />
@@ -116,20 +115,19 @@ function CredentialSettings({
       {savedView.kind === "error" ? (
         <QueryErrorState
           error={saved.error}
-          action="load browser settings"
+          action={T("pages.apps.appDetail.BrowserUseSettingsPanel.loadBrowserSettings")}
           onRetry={savedView.retry}
           retrying={savedView.isFetching}
         />
       ) : null}
       {save.error ? (
         <p role="alert" className="text-sm text-destructive">
-          Could not save browser settings. Check your credential access and try
-          again.
+          {T("pages.apps.appDetail.BrowserUseSettingsPanel.couldNotSaveBrowser")}
         </p>
       ) : null}
       {save.isSuccess && (
         <p role="status" className="text-sm text-muted-foreground">
-          Browser settings saved.
+          {T("pages.apps.appDetail.BrowserUseSettingsPanel.browserSettingsSaved")}
         </p>
       )}
       <div className="flex justify-end">
@@ -144,7 +142,7 @@ function CredentialSettings({
           }
           onClick={() => save.mutate()}
         >
-          Save browser settings
+          {T("pages.apps.appDetail.BrowserUseSettingsPanel.saveBrowserSettings")}
         </Button>
       </div>
     </div>
@@ -169,10 +167,10 @@ export function BrowserUseSettingsPanel({
   const grantId = selected || eligible[0]?.id;
   return (
     <section className="space-y-4">
-      <h2 className="text-lg font-semibold">Browser settings</h2>
+      <h2 className="text-lg font-semibold">{T("pages.apps.appDetail.BrowserUseSettingsPanel.browserSettings")}</h2>
       {eligible.length > 1 && (
         <Label className="flex flex-col gap-2">
-          Credential
+          {T("pages.apps.appDetail.BrowserUseSettingsPanel.credential")}
           <select
             value={grantId}
             onChange={(e) => setSelected(e.target.value)}
@@ -180,7 +178,7 @@ export function BrowserUseSettingsPanel({
           >
             {eligible.map((g, i) => (
               <option key={g.id} value={g.id}>
-                {g.kind === "user" ? "Personal" : "Shared"} credential {i + 1}
+                {g.kind === "user" ? T("pages.apps.appDetail.BrowserUseSettingsPanel.personal") : T("pages.apps.appDetail.BrowserUseSettingsPanel.shared")} {T("pages.apps.appDetail.BrowserUseSettingsPanel.w.credential")} {i + 1}
               </option>
             ))}
           </select>
@@ -194,8 +192,7 @@ export function BrowserUseSettingsPanel({
         />
       ) : (
         <p className="text-sm text-muted-foreground">
-          The credential owner or a shared connection manager can configure
-          saved profiles and cost limits.
+          {T("pages.apps.appDetail.BrowserUseSettingsPanel.theCredentialOwnerOr")}
         </p>
       )}
     </section>
