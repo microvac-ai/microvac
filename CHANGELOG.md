@@ -1,3 +1,10 @@
+# [0.2.0-rc.10](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.9...microvac-v0.2.0-rc.10) (2026-12-05)
+
+
+### Features
+
+* **plugins:** plugin de suivi live d'une tâche agent (MON-1233) ([#119](https://github.com/microvac-ai/microvac/issues/119)) ([81c0b34](https://github.com/microvac-ai/microvac/commit/81c0b3478dfd4916e8d51b337f62419d6474c3e7))
+
 # [0.2.0-rc.9](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.8...microvac-v0.2.0-rc.9) (2026-12-05)
 
 
