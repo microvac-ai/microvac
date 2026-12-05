@@ -23,7 +23,7 @@ export function localEnvironment(env = process.env) {
 
 export function comparison(root, requestedBase) {
   let base;
-  for (const ref of requestedBase ? [requestedBase] : ["origin/master", "master"]) {
+  for (const ref of requestedBase ? [requestedBase] : ["origin/rc", "rc", "origin/master", "master"]) {
     try {
       const commit = git(root, "rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`).trim();
       base = git(root, "merge-base", "HEAD", commit).trim();
