@@ -134,6 +134,8 @@ interface TaskChatComposerProps {
     header?: ReactNode;
     details?: ReactNode;
     contextBar?: ReactNode;
+    /** The mode is chosen elsewhere (e.g. a unified selector in `contextBar`): hide the Add-menu's mode entries and the mode chip. */
+    hideModeControls?: boolean;
     submitDisabled?: boolean;
     /** Lock the editor, e.g. while a submitted create waits to resend. */
     readOnly?: boolean;
@@ -1608,7 +1610,7 @@ export function TaskChatComposer({
             <ComposerAddMenu
               privacy={creation?.privacy}
               mode={pendingMode}
-              onModeChange={!queuedEdit && onWorkModeChange ? changeMode : undefined}
+              onModeChange={!queuedEdit && onWorkModeChange && !creation?.hideModeControls ? changeMode : undefined}
               onAttachFile={canAcceptFiles ? () => fileInputRef.current?.click() : undefined}
               onGoal={!queuedEdit && !conversationMode && attachments.length === 0 &&
                 runnerGoalCapability?.availability === "available" && onRunnerGoalCommand
@@ -1625,10 +1627,10 @@ export function TaskChatComposer({
                   ? T("components.taskChat.TaskChatComposer.queuedMessageChanged")
                   : T("components.taskChat.TaskChatComposer.editingQueuedMessage")}
               </span>
-            ) : (
+            ) : !creation?.hideModeControls ? (
               <ComposerModeChip mode={pendingMode} onRemove={onWorkModeChange ? () => changeMode("standard") : undefined}
                 disabled={disabled || !!uncertainSubmission} testId="task-chat-composer-mode" mobile={mobile} />
-            )}
+            ) : null}
             </div>
 
             <div className={cn("ml-auto flex min-w-0 max-w-full items-center gap-2", mobile && !queuedEdit && "flex-1 justify-end")}>
