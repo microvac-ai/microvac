@@ -174,11 +174,13 @@
         "error": "Error",
         "upgradePending": "Upgrade pending",
         "uninstalled": "Uninstalled",
-        "notLoaded": "Not loaded"
+        "notLoaded": "Not loaded",
+        "notEnabled": "Not enabled"
       },
       "updateAvailable": "Update available: {{version}}",
       "installedList": "Installed plugins",
-      "shipsWithMicrovac": "Ships with Microvac"
+      "shipsWithMicrovac": "Ships with Microvac",
+      "enableBundled": "Enable {{name}}"
     },
     "taskModes": {
       "label": "Task mode",
