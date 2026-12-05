@@ -202,7 +202,9 @@ describe("update command", () => {
       return { stdout: "", stderr: "" };
     });
     await updateCommand({}, { paths, executablePath: executable, runCommand });
-    expect(runCommand).toHaveBeenCalledTimes(2);
+    // Microvac: version lookup, published-payload check, install — all on the public registry.
+    expect(runCommand).toHaveBeenCalledTimes(3);
+    expect(runCommand.mock.calls[1][1]).toContain("--registry=https://registry.npmjs.org");
   });
 
   it("backs up, installs side-by-side, flips, and rolls back instantly", async () => {
@@ -228,6 +230,24 @@ describe("update command", () => {
     const rolledBack = rollbackManagedInstall(paths);
     expect(rolledBack.version).toBe("1.0.0");
     expect(fs.realpathSync(paths.currentPath)).toBe(fs.realpathSync(oldPayload));
+  });
+
+  it("refuses before the backup when a pinned package is not on npm yet (Microvac)", async () => {
+    const paths = resolveInstallStorePaths(); initializeInstallStore(paths);
+    const oldPayload = payloadPathFor(paths, "npm", "1.0.0"); const executable = createPayload(oldPayload, "1.0.0"); flipCurrentAtomic(oldPayload, paths);
+    writeInstallManifestAtomic({ schemaVersion: 1, ...record(oldPayload, "1.0.0"), previous: [] }, paths);
+    const backup = vi.fn(async () => undefined);
+    const restartActiveService = vi.fn(async () => true);
+    const runCommand = vi.fn(async (_file: string, args: string[]) => {
+      if (args[0] === "view" && args[2] === "dependencies") return { stdout: JSON.stringify({ "@paperclipai/server": "npm:@paperclipai/server@2.0.0" }), stderr: "" };
+      if (args[0] === "view" && args[1] === "@paperclipai/server@2.0.0") throw new Error("npm error code E404");
+      if (args[0] === "view") return { stdout: '"2.0.0"\n', stderr: "" };
+      throw new Error(`unexpected ${args.join(" ")}`);
+    });
+    await expect(updateCommand({}, { paths, executablePath: executable, runCommand, backup, restartActiveService, hasInstanceData: () => true }))
+      .rejects.toThrow("@paperclipai/server@2.0.0 cannot be downloaded from npm yet");
+    expect(backup).not.toHaveBeenCalled();
+    expect(readInstallManifest(paths)?.version).toBe("1.0.0");
   });
 
   it("explains how to recover when the pre-update database is unreachable", async () => {
