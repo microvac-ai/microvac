@@ -14,15 +14,16 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import type { RunnerGoalComposerCommand } from "./TaskChatComposer";
+import { t as T } from "@/i18n";
 
 const PENDING_LABELS: Record<string, string> = {
-  starting: "Starting",
-  editing: "Saving",
-  replacing: "Replacing",
-  pausing: "Pausing after current turn",
-  resuming: "Resuming",
-  clearing: "Clearing",
-  continuing: "Continuing in a new run",
+  get starting() { return T("components.taskChat.RunnerGoalWidget.starting"); },
+  get editing() { return T("components.taskChat.RunnerGoalWidget.saving"); },
+  get replacing() { return T("components.taskChat.RunnerGoalWidget.replacing"); },
+  get pausing() { return T("components.taskChat.RunnerGoalWidget.pausingAfterCurrentTurn"); },
+  get resuming() { return T("components.taskChat.RunnerGoalWidget.resuming"); },
+  get clearing() { return T("components.taskChat.RunnerGoalWidget.clearing"); },
+  get continuing() { return T("components.taskChat.RunnerGoalWidget.continuingInANew"); },
 };
 
 function requestId() {
@@ -200,14 +201,14 @@ export function RunnerGoalWidget({ control }: { control: RunnerGoalControl }) {
   return (
     <section
       className="rounded-xl border border-border/80 bg-card/95 px-3 py-2 shadow-sm"
-      aria-label="Agent session goal"
+      aria-label={T("components.taskChat.RunnerGoalWidget.agentSessionGoal")}
       data-testid="runner-goal-widget"
     >
       <div className="flex items-start gap-2">
         <Flag className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold">Session goal</span>
+            <span className="text-xs font-semibold">{T("components.taskChat.RunnerGoalWidget.sessionGoal")}</span>
             {goal ? (
               <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium capitalize" role="status">
                 {goal.status.replaceAll("_", " ")}
@@ -215,7 +216,7 @@ export function RunnerGoalWidget({ control }: { control: RunnerGoalControl }) {
             ) : null}
             {goal?.workingNow ? (
               <span className="inline-flex items-center gap-1 text-xs text-primary" role="status">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" /> Working now
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" /> {T("components.taskChat.RunnerGoalWidget.workingNow")}
               </span>
             ) : null}
             {pendingLabel ? (
@@ -228,7 +229,7 @@ export function RunnerGoalWidget({ control }: { control: RunnerGoalControl }) {
             <p className={cn("mt-1 text-sm leading-snug", control.expanded ? "max-h-40 overflow-auto" : "line-clamp-2")}>{goal.objective}</p>
           ) : (
             <p className="mt-1 text-xs text-muted-foreground">
-              {capability?.reason ?? "Type /goal followed by an objective to pursue work across turns."}
+              {capability?.reason ?? T("components.taskChat.RunnerGoalWidget.typeGoalFollowedBy")}
             </p>
           )}
           {goal ? (
@@ -247,22 +248,22 @@ export function RunnerGoalWidget({ control }: { control: RunnerGoalControl }) {
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {goal && can("set") ? (
-            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => void control.edit().catch(() => {})} aria-label="Edit goal">
+            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => void control.edit().catch(() => {})} aria-label={T("components.taskChat.RunnerGoalWidget.editGoal")}>
               <Pencil className="h-3.5 w-3.5" aria-hidden />
             </Button>
           ) : null}
           {goal?.status === "active" && can("pause") ? (
-            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => void control.executeAction("pause").catch(() => {})} aria-label="Pause goal">
+            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => void control.executeAction("pause").catch(() => {})} aria-label={T("components.taskChat.RunnerGoalWidget.pauseGoal")}>
               <Pause className="h-3.5 w-3.5" aria-hidden />
             </Button>
           ) : null}
           {resumable && can("resume") ? (
-            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => void control.executeAction("resume").catch(() => {})} aria-label="Resume goal">
+            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => void control.executeAction("resume").catch(() => {})} aria-label={T("components.taskChat.RunnerGoalWidget.resumeGoal")}>
               <Play className="h-3.5 w-3.5" aria-hidden />
             </Button>
           ) : null}
           {goal && can("clear") ? (
-            <Button size="icon" variant="ghost" className={cn("h-7 w-7", "text-muted-foreground hover:text-destructive")} onClick={() => void control.executeAction("clear").catch(() => {})} aria-label="Clear goal">
+            <Button size="icon" variant="ghost" className={cn("h-7 w-7", "text-muted-foreground hover:text-destructive")} onClick={() => void control.executeAction("clear").catch(() => {})} aria-label={T("components.taskChat.RunnerGoalWidget.clearGoal")}>
               <Trash2 className="h-3.5 w-3.5" aria-hidden />
             </Button>
           ) : null}
@@ -280,15 +281,15 @@ export function RunnerGoalWidget({ control }: { control: RunnerGoalControl }) {
             void control.submitDialog();
           }}>
             <DialogHeader>
-              <DialogTitle>{control.dialog?.action === "replace" ? "Replace session goal?" : "Edit session goal"}</DialogTitle>
+              <DialogTitle>{control.dialog?.action === "replace" ? T("components.taskChat.RunnerGoalWidget.replaceSessionGoal") : T("components.taskChat.RunnerGoalWidget.editSessionGoal")}</DialogTitle>
               <DialogDescription>
                 {control.dialog?.action === "replace"
-                  ? "This clears the unfinished goal and starts a new goal with the objective below."
-                  : "Update the objective without clearing the goal's progress."}
+                  ? T("components.taskChat.RunnerGoalWidget.thisClearsTheUnfinished")
+                  : T("components.taskChat.RunnerGoalWidget.updateTheObjectiveWithout")}
               </DialogDescription>
             </DialogHeader>
             <label className="block space-y-2">
-              <span className="text-sm font-medium">Goal objective</span>
+              <span className="text-sm font-medium">{T("components.taskChat.RunnerGoalWidget.goalObjective")}</span>
               <Textarea
                 value={control.dialog?.objective ?? ""}
                 maxLength={4_000}
@@ -308,9 +309,9 @@ export function RunnerGoalWidget({ control }: { control: RunnerGoalControl }) {
             </label>
             {mutationError ? <p className="text-sm text-destructive" role="alert">{mutationError}</p> : null}
             <DialogFooter>
-              <Button type="button" variant="outline" disabled={control.mutation?.isPending} onClick={() => control.setDialog(null)}>Cancel</Button>
+              <Button type="button" variant="outline" disabled={control.mutation?.isPending} onClick={() => control.setDialog(null)}>{T("components.taskChat.RunnerGoalWidget.cancel")}</Button>
               <Button type="submit" disabled={!control.dialog?.objective.trim() || control.mutation?.isPending}>
-                {control.mutation?.isPending ? "Saving…" : control.dialog?.action === "replace" ? "Replace goal" : "Save goal"}
+                {control.mutation?.isPending ? T("components.taskChat.RunnerGoalWidget.saving2") : control.dialog?.action === "replace" ? T("components.taskChat.RunnerGoalWidget.replaceGoal") : T("components.taskChat.RunnerGoalWidget.saveGoal")}
               </Button>
             </DialogFooter>
           </form>

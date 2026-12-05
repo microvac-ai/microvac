@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { ChevronRight, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { TaskChatItem } from "./task-chat-model";
+import { t as T } from "@/i18n";
 
 /** One MCP server that the harness could not start for this run. */
 export interface TaskChatMcpStartupFailure {
@@ -52,7 +53,7 @@ function failureLine(failure: TaskChatMcpStartupFailure) {
   return (
     <>
       <span className="font-medium text-foreground">{failure.serverName}</span>
-      <span> MCP server failed to start</span>
+      <span> {T("components.taskChat.TaskChatRunHealthBanner.mcpServerFailedTo")}</span>
       {failure.reason ? <span className="text-muted-foreground">: {failure.reason}</span> : null}
     </>
   );
@@ -86,8 +87,8 @@ export function TaskChatRunHealthBanner({ failures }: { failures: readonly TaskC
         <span className={cn("min-w-0 flex-1", open ? "whitespace-normal break-words" : "truncate")}>
           {single ? failureLine(single) : (
             <>
-              <span className="font-medium text-foreground">{failures.length} MCP servers</span>
-              <span> failed to start: </span>
+              <span className="font-medium text-foreground">{T("components.taskChat.TaskChatRunHealthBanner.failurescountMcpServers", { failuresCount: failures.length })}</span>
+              <span> {T("components.taskChat.TaskChatRunHealthBanner.failedToStart")} </span>
               <span className="text-muted-foreground">{failures.map((failure) => failure.serverName).join(", ")}</span>
             </>
           )}
@@ -102,7 +103,7 @@ export function TaskChatRunHealthBanner({ failures }: { failures: readonly TaskC
           {single ? null : failures.map((failure) => (
             <p key={failure.id} className="min-w-0 whitespace-pre-wrap break-words">{failureLine(failure)}</p>
           ))}
-          <p>The agent ran without these tools. Fix the server&apos;s command or credentials, then try again.</p>
+          <p>{T("components.taskChat.TaskChatRunHealthBanner.theAgentRanWithout")}</p>
         </div>
       ) : null}
     </div>

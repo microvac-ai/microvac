@@ -5,6 +5,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { t as T } from "@/i18n";
 
 export interface SlackAvatarProps {
   agentName: string;
@@ -59,18 +60,18 @@ export function SlackAvatarContent({
           src={avatarUrl}
           width={512}
           height={512}
-          alt={`${agentName}’s Cliptoon avatar`}
+          alt={T("pages.apps.chat.SlackAvatarStep.agentnameSCliptoonAvatar", { agentName })}
           className="size-40 shrink-0 rounded-lg bg-muted object-contain"
         />
         <div className="space-y-3">
           <div className="space-y-1">
             <h2 id={`${id}-download`} className="text-sm font-semibold">
               {compact
-                ? "Download your agent’s avatar"
-                : "1. Download your agent’s avatar"}
+                ? T("pages.apps.chat.SlackAvatarStep.downloadYourAgentS")
+                : T("pages.apps.chat.SlackAvatarStep.n1DownloadYourAgent")}
             </h2>
             <p className="text-xs text-muted-foreground">
-              PNG · 512 × 512 · Ready for Slack
+              {T("pages.apps.chat.SlackAvatarStep.png512512Ready")}
             </p>
           </div>
           <Button variant="outline" asChild>
@@ -88,12 +89,12 @@ export function SlackAvatarContent({
               ) : (
                 <Download className="size-4" />
               )}
-              Download avatar
+              {T("pages.apps.chat.SlackAvatarStep.downloadAvatar")}
             </a>
           </Button>
           {downloadError && (
             <p role="alert" className="text-sm text-destructive">
-              Couldn’t download the avatar. Try downloading it again.
+              {T("pages.apps.chat.SlackAvatarStep.couldnTDownloadThe")}
             </p>
           )}
         </div>
@@ -107,16 +108,15 @@ export function SlackAvatarContent({
               : "hidden"
           }
         >
-          How to upload in Slack
+          {T("pages.apps.chat.SlackAvatarStep.howToUploadIn")}
         </summary>
         <section aria-labelledby={`${id}-upload`} className="space-y-4">
           <div className="space-y-1">
             <h2 id={`${id}-upload`} className="text-sm font-semibold">
-              {compact ? "Upload it in Slack" : "2. Upload it in Slack"}
+              {compact ? T("pages.apps.chat.SlackAvatarStep.uploadItInSlack") : T("pages.apps.chat.SlackAvatarStep.n2UploadItIn")}
             </h2>
             <p className="text-sm text-muted-foreground">
-              You’ll upload the downloaded image directly in Slack’s app
-              settings.
+              {T("pages.apps.chat.SlackAvatarStep.youLlUploadThe")}
             </p>
           </div>
           <ol className="list-decimal space-y-3 pl-5 text-sm">
@@ -127,23 +127,21 @@ export function SlackAvatarContent({
                 rel="noopener noreferrer"
                 className="underline underline-offset-4"
               >
-                Open Slack app Settings{" "}
+                {T("pages.apps.chat.SlackAvatarStep.openSlackAppSettings")}{" "}
                 <ExternalLink className="inline size-3" />
               </a>{" "}
-              and choose <strong>{appName}</strong>.
+              {T("pages.apps.chat.SlackAvatarStep.andChoose")} <strong>{appName}</strong>.
             </li>
             <li>
-              Choose <strong>Basic Information</strong>, then scroll to{" "}
-              <strong>Display Information</strong>.
+              {T("pages.apps.chat.SlackAvatarStep.choose")} <strong>{T("pages.apps.chat.SlackAvatarStep.basicInformation")}</strong>{T("pages.apps.chat.SlackAvatarStep.thenScrollTo")}{" "}
+              <strong>{T("pages.apps.chat.SlackAvatarStep.displayInformation")}</strong>.
             </li>
             <li>
-              Under <strong>App icon &amp; Preview</strong>, click the app icon
-              and upload{" "}
+              {T("pages.apps.chat.SlackAvatarStep.under")} <strong>{T("pages.apps.chat.SlackAvatarStep.appIconPreview")}</strong>{T("pages.apps.chat.SlackAvatarStep.clickTheAppIcon")}{" "}
               <span className="break-all font-mono text-xs">{filename}</span>.
             </li>
             <li>
-              Confirm the crop, then click <strong>Save Changes</strong> in
-              Slack.
+              {T("pages.apps.chat.SlackAvatarStep.confirmTheCropThen")} <strong>{T("pages.apps.chat.SlackAvatarStep.saveChanges")}</strong> {T("pages.apps.chat.SlackAvatarStep.inSlack")}
             </li>
           </ol>
         </section>
@@ -155,11 +153,11 @@ export function SlackAvatarContent({
 
 export function SlackAvatarSettings(props: SlackAvatarProps) {
   return (
-    <section className="space-y-4" aria-label="Slack avatar">
+    <section className="space-y-4" aria-label={T("pages.apps.chat.SlackAvatarStep.slackAvatar")}>
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">Agent avatar</h2>
+        <h2 className="text-lg font-semibold">{T("pages.apps.chat.SlackAvatarStep.agentAvatar")}</h2>
         <p className="text-sm text-muted-foreground">
-          Use {props.agentName}’s avatar so your team recognizes the agent
+          {T("pages.apps.chat.SlackAvatarStep.useAgentnameSAvatar", { agentName: props.agentName })}
         </p>
       </div>
       <SlackAvatarContent {...props} compact />

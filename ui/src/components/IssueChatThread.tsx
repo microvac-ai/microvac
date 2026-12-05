@@ -281,6 +281,7 @@ import { SourceTrustBadge } from "./SourceTrustBadge";
 import { CommentAttributionChip } from "./CommentAttributionChip";
 import { resolveCommentAttribution } from "../lib/comment-attribution";
 import { safeExternalHttpUrl } from "../lib/safe-url";
+import { t as T } from "@/i18n";
 
 interface IssueChatMessageContext {
   feedbackDataSharingPreference: FeedbackDataSharingPreference;
@@ -475,7 +476,7 @@ function IssueChatLiveRunStatusLine({
       : currentStatusMessage;
   const activityText = lastActivityElapsed
     ? lastActivityAgeMs !== null && lastActivityAgeMs >= 15_000
-      ? `no output for ${lastActivityElapsed} - still running`
+      ? T("components.IssueChatThread.noOutputForLastactivityelapsed", { lastActivityElapsed })
       : `${lastActivityElapsed} ago`
     : "";
   const text = [primary, activityText].filter(Boolean).join(" · ");
@@ -850,22 +851,22 @@ export function IssueAssigneePausedNotice({
           compact
           title={
             <>
-              <span className="font-medium">{agent.name}</span> is still being set up.
+              <span className="font-medium">{agent.name}</span> {T("components.IssueChatThread.isStillBeingSet")}
             </>
           }
           actions={
             stillPreparing ? undefined : (
               <Button size="sm" variant="outline" asChild>
                 <Link to={agentUrl(agent)} data-testid="issue-assignee-finish-setup">
-                  Finish setup
+                  {T("components.IssueChatThread.finishSetup")}
                 </Link>
               </Button>
             )
           }
         >
           {stillPreparing
-            ? "Its computer is being prepared. Runs start automatically when setup finishes."
-            : "Its setup isn't finished yet. Finish setup to let it start runs."}
+            ? T("components.IssueChatThread.itsComputerIsBeing")
+            : T("components.IssueChatThread.itsSetupIsnT")}
         </InlineBanner>
       </div>
     );
@@ -896,7 +897,7 @@ export function IssueAssigneePausedNotice({
         compact
         title={
           <>
-            <span className="font-medium">{agent.name}</span> is paused.
+            <span className="font-medium">{agent.name}</span> {T("components.IssueChatThread.isPaused")}
           </>
         }
         actions={
@@ -908,12 +909,12 @@ export function IssueAssigneePausedNotice({
               disabled={resuming}
               data-testid="issue-assignee-paused-resume"
             >
-              {resuming ? "Resuming…" : "Resume agent"}
+              {resuming ? T("components.IssueChatThread.resuming") : T("components.IssueChatThread.resumeAgent")}
             </Button>
           ) : undefined
         }
       >
-        New runs will not start until the agent is resumed.{pauseDetail ? ` ${pauseDetail}` : ""}
+        {T("components.IssueChatThread.newRunsWillNot")}{pauseDetail ? ` ${pauseDetail}` : ""}
       </InlineBanner>
     </div>
   );
@@ -976,11 +977,10 @@ function IssueChatFallbackThread({
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div className="space-y-1">
             <p className="font-medium">
-              Chat renderer hit an internal state error.
+              {T("components.IssueChatThread.chatRendererHitAn")}
             </p>
             <p className="text-xs opacity-80">
-              Showing a safe fallback transcript instead of crashing the tasks
-              page.
+              {T("components.IssueChatThread.showingASafeFallback")}
             </p>
           </div>
         </div>
@@ -1028,7 +1028,7 @@ function IssueChatFallbackThread({
                     ))
                   ) : (
                     <p className="text-sm text-muted-foreground">
-                      No message content.
+                      {T("components.IssueChatThread.noMessageContent")}
                     </p>
                   )}
                 </div>
@@ -1625,8 +1625,8 @@ function CopyablePreBlock({
           "absolute right-1.5 top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-md bg-background/80 text-muted-foreground opacity-0 backdrop-blur-sm transition-opacity hover:text-foreground group-hover/pre:opacity-100",
           copied && "opacity-100",
         )}
-        title="Copy"
-        aria-label="Copy"
+        title={T("components.IssueChatThread.copy")}
+        aria-label={T("components.IssueChatThread.copy")}
         onClick={() => {
           void copyTextToClipboard(children)
             .then(() => {
@@ -1635,11 +1635,11 @@ function CopyablePreBlock({
             })
             .catch((error) => {
               toastActions?.pushToast({
-                title: "Copy failed",
+                title: T("components.IssueChatThread.copyFailed"),
                 body:
                   error instanceof Error
                     ? error.message
-                    : "Unable to copy text",
+                    : T("components.IssueChatThread.unableToCopyText"),
                 tone: "error",
               });
             });
@@ -1745,7 +1745,7 @@ function IssueChatToolPart({
             {nonIntentDetails.length > 0 ? (
               <div>
                 <div className="mb-1 text-(length:--text-nano) font-semibold uppercase tracking-(--tracking-eyebrow) text-muted-foreground/60">
-                  Input
+                  {T("components.IssueChatThread.input")}
                 </div>
                 <dl className="space-y-1.5">
                   {nonIntentDetails.map((detail) => (
@@ -1769,7 +1769,7 @@ function IssueChatToolPart({
             ) : rawArgsText ? (
               <div>
                 <div className="mb-1 text-(length:--text-nano) font-semibold uppercase tracking-(--tracking-eyebrow) text-muted-foreground/60">
-                  Input
+                  {T("components.IssueChatThread.input")}
                 </div>
                 <CopyablePreBlock className="overflow-x-auto rounded-md bg-accent/30 p-2 text-(length:--text-micro) leading-4 text-foreground/70">
                   {rawArgsText}
@@ -1779,7 +1779,7 @@ function IssueChatToolPart({
             {result !== undefined ? (
               <div>
                 <div className="mb-1 text-(length:--text-nano) font-semibold uppercase tracking-(--tracking-eyebrow) text-muted-foreground/60">
-                  Result
+                  {T("components.IssueChatThread.result")}
                 </div>
                 <CopyablePreBlock className="overflow-x-auto rounded-md bg-accent/30 p-2 text-(length:--text-micro) leading-4 text-foreground/70">
                   {resultText}
@@ -1815,7 +1815,7 @@ function IssueChatProviderActivity({
       ? (value.payload as Record<string, unknown>)
       : {};
   const title =
-    typeof value.title === "string" ? value.title : "Provider activity";
+    typeof value.title === "string" ? value.title : T("components.IssueChatThread.providerActivity");
   const summary = typeof value.summary === "string" ? value.summary : "";
   const steps = Array.isArray(payload.steps) ? payload.steps.slice(0, 256) : [];
   const children = Array.isArray(payload.children)
@@ -1932,7 +1932,7 @@ function IssueChatProviderActivity({
             })}
             {effectiveModel ? (
               <div>
-                <span className="text-muted-foreground">Model</span>{" "}
+                <span className="text-muted-foreground">{T("components.IssueChatThread.model")}</span>{" "}
                 {requestedModel && requestedModel !== effectiveModel
                   ? `${requestedModel} → `
                   : ""}
@@ -2092,7 +2092,7 @@ function IssueChatUserMessage({
   const queueReason =
     typeof custom.queueReason === "string" ? custom.queueReason : null;
   const queueBadgeLabel =
-    queueReason === "hold" ? "\u23f8 Deferred wake" : "Queued";
+    queueReason === "hold" ? T("components.IssueChatThread.deferredWake") : T("components.IssueChatThread.queued");
   const pending = custom.clientStatus === "pending";
   const deleted = Boolean(custom.deletedAt);
   const queueTargetRunId =
@@ -2154,7 +2154,7 @@ function IssueChatUserMessage({
             variant="outline"
             className="text-(length:--text-nano) uppercase tracking-(--tracking-eyebrow)"
           >
-            Follow-up
+            {T("components.IssueChatThread.followUp")}
           </Badge>
         ) : null}
       </div>
@@ -2192,7 +2192,7 @@ function IssueChatUserMessage({
                 disabled={isInterruptingQueuedRun}
                 onClick={() => void onInterruptQueued(queueTargetRunId)}
               >
-                {isInterruptingQueuedRun ? "Interrupting..." : "Interrupt"}
+                {isInterruptingQueuedRun ? T("components.IssueChatThread.interrupting") : T("components.IssueChatThread.interrupt")}
               </Button>
             ) : null}
             {onCancelQueued ? (
@@ -2202,14 +2202,14 @@ function IssueChatUserMessage({
                 className="h-6 border-amber-300 px-2 text-(length:--text-micro) text-amber-900 hover:bg-amber-100/80 hover:text-amber-950 dark:border-amber-500/40 dark:text-amber-100 dark:hover:bg-amber-500/10"
                 onClick={() => onCancelQueued(commentId)}
               >
-                Cancel
+                {T("components.IssueChatThread.cancel")}
               </Button>
             ) : null}
           </div>
         ) : null}
         {deleted ? (
           <div className="text-sm italic text-muted-foreground">
-            Comment deleted
+            {T("components.IssueChatThread.commentDeleted")}
           </div>
         ) : (
           <div className="min-w-0 max-w-full space-y-3">
@@ -2223,7 +2223,7 @@ function IssueChatUserMessage({
 
       {sentFromIMessage && !deleted ? (
         <div className="mt-1 px-1 text-xs text-muted-foreground">
-          Sent from iMessage
+          {T("components.IssueChatThread.sentFromImessage")}
         </div>
       ) : null}
       {pending ? (
@@ -2233,7 +2233,7 @@ function IssueChatUserMessage({
             isCurrentUser ? "justify-end" : "justify-start",
           )}
         >
-          Sending...
+          {T("components.IssueChatThread.sending")}
         </div>
       ) : (
         <div
@@ -2259,8 +2259,8 @@ function IssueChatUserMessage({
             <button
               type="button"
               className="inline-flex h-6 w-6 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
-              title="Copy message"
-              aria-label="Copy message"
+              title={T("components.IssueChatThread.copyMessage")}
+              aria-label={T("components.IssueChatThread.copyMessage")}
               onClick={() => {
                 const text = message.content
                   .filter(
@@ -2276,11 +2276,11 @@ function IssueChatUserMessage({
                   })
                   .catch((error) => {
                     toastActions?.pushToast({
-                      title: "Copy failed",
+                      title: T("components.IssueChatThread.copyFailed"),
                       body:
                         error instanceof Error
                           ? error.message
-                          : "Unable to copy message",
+                          : T("components.IssueChatThread.unableToCopyMessage"),
                       tone: "error",
                     });
                   });
@@ -2297,8 +2297,8 @@ function IssueChatUserMessage({
             <button
               type="button"
               className="inline-flex h-6 w-6 items-center justify-center text-muted-foreground transition-colors hover:text-destructive"
-              title="Delete comment"
-              aria-label="Delete comment"
+              title={T("components.IssueChatThread.deleteComment")}
+              aria-label={T("components.IssueChatThread.deleteComment")}
               onClick={handleDeleteComment}
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -2334,9 +2334,9 @@ function IssueChatUserMessage({
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete comment?</DialogTitle>
+            <DialogTitle>{T("components.IssueChatThread.deleteComment2")}</DialogTitle>
             <DialogDescription>
-              This will replace the comment with a deleted-comment marker.
+              {T("components.IssueChatThread.thisWillReplaceThe")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -2344,10 +2344,10 @@ function IssueChatUserMessage({
               variant="outline"
               onClick={() => setDeleteDialogOpen(false)}
             >
-              Cancel
+              {T("components.IssueChatThread.cancel")}
             </Button>
             <Button variant="destructive" onClick={confirmDeleteComment}>
-              Delete comment
+              {T("components.IssueChatThread.deleteComment")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2499,8 +2499,8 @@ function IssueChatAssistantMessage({
       <button
         type="button"
         className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        title="Copy message"
-        aria-label="Copy message"
+        title={T("components.IssueChatThread.copyMessage")}
+        aria-label={T("components.IssueChatThread.copyMessage")}
         onClick={() => {
           void copyTextToClipboard(copyText)
             .then(() => {
@@ -2509,11 +2509,11 @@ function IssueChatAssistantMessage({
             })
             .catch((error) => {
               toastActions?.pushToast({
-                title: "Copy failed",
+                title: T("components.IssueChatThread.copyFailed"),
                 body:
                   error instanceof Error
                     ? error.message
-                    : "Unable to copy message",
+                    : T("components.IssueChatThread.unableToCopyMessage"),
                 tone: "error",
               });
             });
@@ -2552,30 +2552,30 @@ function IssueChatAssistantMessage({
             variant="ghost"
             size="icon-xs"
             className="text-muted-foreground hover:text-foreground"
-            title="More actions"
-            aria-label="More actions"
+            title={T("components.IssueChatThread.moreActions")}
+            aria-label={T("components.IssueChatThread.moreActions")}
           >
             <MoreHorizontal className="h-3.5 w-3.5" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {custom.origin === "fast_response" && <div className="max-w-xs px-2 py-2 text-xs text-muted-foreground">Platform-generated acknowledgement. The agent’s substantive response follows separately.</div>}
+          {custom.origin === "fast_response" && <div className="max-w-xs px-2 py-2 text-xs text-muted-foreground">{T("components.IssueChatThread.platformGeneratedAcknowledgementThe")}</div>}
           <DropdownMenuItem
             onClick={() => {
               void copyTextToClipboard(copyText).catch((error) => {
                 toastActions?.pushToast({
-                  title: "Copy failed",
+                  title: T("components.IssueChatThread.copyFailed"),
                   body:
                     error instanceof Error
                       ? error.message
-                      : "Unable to copy message",
+                      : T("components.IssueChatThread.unableToCopyMessage"),
                   tone: "error",
                 });
               });
             }}
           >
             <Copy className="mr-2 h-3.5 w-3.5" />
-            Copy message
+            {T("components.IssueChatThread.copyMessage")}
           </DropdownMenuItem>
           {canStopRun && onStopRun && runId ? (
             <DropdownMenuItem
@@ -2601,7 +2601,7 @@ function IssueChatAssistantMessage({
             <DropdownMenuItem asChild>
               <Link to={runHref} target="_blank" rel="noreferrer noopener">
                 <Search className="mr-2 h-3.5 w-3.5" />
-                View run
+                {T("components.IssueChatThread.viewRun")}
               </Link>
             </DropdownMenuItem>
           ) : null}
@@ -2648,7 +2648,7 @@ function IssueChatAssistantMessage({
                 variant="outline"
                 className="text-(length:--text-nano) uppercase tracking-(--tracking-eyebrow)"
               >
-                Follow-up
+                {T("components.IssueChatThread.followUp")}
               </Badge>
             ) : null}
           </div>
@@ -2664,7 +2664,7 @@ function IssueChatAssistantMessage({
           >
             {deleted ? (
               <div className="text-sm italic text-muted-foreground">
-                Comment deleted
+                {T("components.IssueChatThread.commentDeleted")}
               </div>
             ) : (
               <div className="min-w-0 max-w-full space-y-3">
@@ -2739,7 +2739,7 @@ function IssueChatAssistantMessage({
                   variant="outline"
                   className="text-(length:--text-nano) uppercase tracking-(--tracking-eyebrow)"
                 >
-                  Follow-up
+                  {T("components.IssueChatThread.followUp")}
                 </Badge>
               ) : null}
               {isRunning ? (
@@ -2753,7 +2753,7 @@ function IssueChatAssistantMessage({
                   )}
                 >
                   <Loader2 className="h-3 w-3 animate-spin" />
-                  Running
+                  {T("components.IssueChatThread.running")}
                 </Badge>
               ) : null}
             </div>
@@ -2761,7 +2761,7 @@ function IssueChatAssistantMessage({
 
           {deleted ? (
             <div className="rounded-sm bg-muted/40 px-3 py-2 text-sm italic text-muted-foreground">
-              Comment deleted
+              {T("components.IssueChatThread.commentDeleted")}
             </div>
           ) : !folded ? (
             <>
@@ -2904,8 +2904,8 @@ function IssueChatFeedbackButtons({
             ? "text-green-600 dark:text-green-400"
             : "text-muted-foreground hover:bg-accent hover:text-foreground",
         )}
-        title="Helpful"
-        aria-label="Helpful"
+        title={T("components.IssueChatThread.helpful")}
+        aria-label={T("components.IssueChatThread.helpful")}
         onClick={handleThumbsUp}
       >
         <ThumbsUp className="h-3.5 w-3.5" />
@@ -2921,8 +2921,8 @@ function IssueChatFeedbackButtons({
                 ? "text-amber-600 dark:text-amber-400"
                 : "text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
-            title="Needs work"
-            aria-label="Needs work"
+            title={T("components.IssueChatThread.needsWork")}
+            aria-label={T("components.IssueChatThread.needsWork")}
             onClick={handleThumbsDown}
           >
             <ThumbsDown className="h-3.5 w-3.5" />
@@ -2930,12 +2930,12 @@ function IssueChatFeedbackButtons({
         </PopoverTrigger>
         <PopoverContent side="top" align="start" className="w-80 p-3">
           <div className="mb-2 text-sm font-medium">
-            What could have been better?
+            {T("components.IssueChatThread.whatCouldHaveBeen")}
           </div>
           <Textarea
             value={downvoteReason}
             onChange={(event) => setDownvoteReason(event.target.value)}
-            placeholder="Add a short note"
+            placeholder={T("components.IssueChatThread.addAShortNote")}
             className="min-h-20 resize-y bg-background text-sm"
             disabled={isSaving}
           />
@@ -2950,7 +2950,7 @@ function IssueChatFeedbackButtons({
                 setDownvoteReason("");
               }}
             >
-              Dismiss
+              {T("components.IssueChatThread.dismiss")}
             </Button>
             <Button
               type="button"
@@ -2958,7 +2958,7 @@ function IssueChatFeedbackButtons({
               disabled={isSaving || !downvoteReason.trim()}
               onClick={handleSubmitReason}
             >
-              {isSaving ? "Saving..." : "Save note"}
+              {isSaving ? T("components.IssueChatThread.saving") : T("components.IssueChatThread.saveNote")}
             </Button>
           </div>
         </PopoverContent>
@@ -2975,23 +2975,21 @@ function IssueChatFeedbackButtons({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Save your feedback sharing preference</DialogTitle>
+            <DialogTitle>{T("components.IssueChatThread.saveYourFeedbackSharing")}</DialogTitle>
             <DialogDescription>
-              Choose whether voted AI outputs can be shared with Paperclip Labs.
-              This answer becomes the default for future thumbs up and thumbs
-              down votes.
+              {T("components.IssueChatThread.chooseWhetherVotedAi", { product: "Paperclip" })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-sm text-muted-foreground">
-            <p>This vote is always saved locally.</p>
+            <p>{T("components.IssueChatThread.thisVoteIsAlways")}</p>
             <p>
-              Choose{" "}
-              <span className="font-medium text-foreground">Always allow</span>{" "}
-              to share this vote and future voted AI outputs. Choose{" "}
-              <span className="font-medium text-foreground">Don't allow</span>{" "}
-              to keep this vote and future votes local.
+              {T("components.IssueChatThread.choose")}{" "}
+              <span className="font-medium text-foreground">{T("components.IssueChatThread.alwaysAllow")}</span>{" "}
+              {T("components.IssueChatThread.toShareThisVote")}{" "}
+              <span className="font-medium text-foreground">{T("components.IssueChatThread.donTAllow")}</span>{" "}
+              {T("components.IssueChatThread.toKeepThisVote")}
             </p>
-            <p>You can change this later in Settings &gt; General.</p>
+            <p>{T("components.IssueChatThread.youCanChangeThis")}</p>
             {termsUrl ? (
               <a
                 href={termsUrl}
@@ -2999,7 +2997,7 @@ function IssueChatFeedbackButtons({
                 rel="noreferrer"
                 className="inline-flex text-sm text-foreground underline underline-offset-4"
               >
-                Read our terms of service
+                {T("components.IssueChatThread.readOurTermsOf")}
               </a>
             ) : null}
           </div>
@@ -3018,7 +3016,7 @@ function IssueChatFeedbackButtons({
                 ).then(() => setPendingSharingDialog(null));
               }}
             >
-              {isSaving ? "Saving..." : "Don't allow"}
+              {isSaving ? T("components.IssueChatThread.saving") : T("components.IssueChatThread.donTAllow")}
             </Button>
             <Button
               type="button"
@@ -3033,7 +3031,7 @@ function IssueChatFeedbackButtons({
                 }).then(() => setPendingSharingDialog(null));
               }}
             >
-              {isSaving ? "Saving..." : "Always allow"}
+              {isSaving ? T("components.IssueChatThread.saving") : T("components.IssueChatThread.alwaysAllow")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -3098,7 +3096,7 @@ function ExpiredRequestConfirmationActivity({
         )}
       >
         <span className="font-medium text-foreground">{actorName}</span>
-        <span className="text-muted-foreground">updated this task</span>
+        <span className="text-muted-foreground">{T("components.IssueChatThread.updatedThisTask")}</span>
         <a
           href={anchorId ? `#${anchorId}` : undefined}
           className="text-xs text-muted-foreground transition-colors hover:text-foreground hover:underline"
@@ -3118,7 +3116,7 @@ function ExpiredRequestConfirmationActivity({
               expanded && "rotate-180",
             )}
           />
-          {expanded ? "Hide confirmation" : "Expired confirmation"}
+          {expanded ? T("components.IssueChatThread.hideConfirmation") : T("components.IssueChatThread.expiredConfirmation")}
         </button>
       </div>
       {expanded ? (
@@ -3373,7 +3371,7 @@ function StaleDispositionWarningDetails({
   if (sections.length === 0) {
     return (
       <div className="text-xs leading-5 text-muted-foreground">
-        No additional details.
+        {T("components.IssueChatThread.noAdditionalDetails")}
       </div>
     );
   }
@@ -3431,7 +3429,7 @@ function StaleDispositionWarningRow({
             onClick={() => setOpen((value) => !value)}
           >
             <span className="text-sm font-medium text-foreground/80">
-              Stale disposition warning
+              {T("components.IssueChatThread.staleDispositionWarning")}
             </span>
             <span className="ml-auto flex items-center gap-1.5">
               {message.createdAt ? (
@@ -3639,11 +3637,11 @@ function SystemNoticeCommentContent({
       })
       .catch((error) => {
         toastActions?.pushToast({
-          title: "Copy failed",
+          title: T("components.IssueChatThread.copyFailed"),
           body:
             error instanceof Error
               ? error.message
-              : "Unable to copy system notice",
+              : T("components.IssueChatThread.unableToCopySystem"),
           tone: "error",
         });
       });
@@ -3659,11 +3657,11 @@ function SystemNoticeCommentContent({
       })
       .catch((error) => {
         toastActions?.pushToast({
-          title: "Copy failed",
+          title: T("components.IssueChatThread.copyFailed"),
           body:
             error instanceof Error
               ? error.message
-              : "Unable to copy system notice link",
+              : T("components.IssueChatThread.unableToCopySystem2"),
           tone: "error",
         });
       });
@@ -3727,8 +3725,8 @@ function SystemNoticeCommentContent({
             <button
               type="button"
               className="inline-flex h-6 w-6 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
-              title="Copy link"
-              aria-label="Copy link to system notice"
+              title={T("components.IssueChatThread.copyLink")}
+              aria-label={T("components.IssueChatThread.copyLinkToSystem")}
               onClick={handleCopyLink}
             >
               {copiedLink ? (
@@ -3741,8 +3739,8 @@ function SystemNoticeCommentContent({
           <button
             type="button"
             className="inline-flex h-6 w-6 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
-            title="Copy notice text"
-            aria-label="Copy system notice"
+            title={T("components.IssueChatThread.copyNoticeText")}
+            aria-label={T("components.IssueChatThread.copySystemNotice")}
             onClick={handleCopy}
           >
             {copied ? (
@@ -3891,8 +3889,8 @@ function IssueChatSystemMessage({ message }: { message: ThreadMessage }) {
           <span className="font-medium text-foreground">{actorName}</span>
           <span className="text-muted-foreground">
             {custom.followUpRequested === true
-              ? "requested follow-up"
-              : "updated this task"}
+              ? T("components.IssueChatThread.requestedFollowUp")
+              : T("components.IssueChatThread.updatedThisTask")}
           </span>
           <a
             href={anchorId ? `#${anchorId}` : undefined}
@@ -3905,7 +3903,7 @@ function IssueChatSystemMessage({ message }: { message: ThreadMessage }) {
         {statusChange ? (
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-(length:--text-nano) font-medium uppercase tracking-wider text-muted-foreground/70">
-              Status
+              {T("components.IssueChatThread.status")}
             </span>
             <span className="text-muted-foreground">
               {humanizeValue(statusChange.from)}
@@ -3926,7 +3924,7 @@ function IssueChatSystemMessage({ message }: { message: ThreadMessage }) {
               )}
             >
               <span className="text-(length:--text-nano) font-medium uppercase tracking-wider text-muted-foreground/70">
-                Assignee
+                {T("components.IssueChatThread.assignee")}
               </span>
               <AssigneeChip
                 assignee={assigneeChange.from}
@@ -3951,7 +3949,7 @@ function IssueChatSystemMessage({ message }: { message: ThreadMessage }) {
         {workspaceChange ? (
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-(length:--text-nano) font-medium uppercase tracking-wider text-muted-foreground/70">
-              Workspace
+              {T("components.IssueChatThread.workspace")}
             </span>
             <span className="text-muted-foreground">
               {formatTimelineWorkspaceLabel(workspaceChange.from)}
@@ -4618,7 +4616,7 @@ function IssueChatDeletedComment({
       </div>
       <div className="min-w-0 rounded-md border border-dashed border-border bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
         <span className="font-medium text-foreground/80">{authorName}</span>
-        <span> deleted this comment</span>
+        <span> {T("components.IssueChatThread.deletedThisComment")}</span>
         {deletedDateLabel ? (
           <span className="text-xs"> · {deletedDateLabel}</span>
         ) : null}
@@ -5334,7 +5332,7 @@ const IssueChatComposer = forwardRef<
             ? {
                 ...item,
                 status: "error",
-                error: describeError(err, { action: "upload the file" }).body,
+                error: describeError(err, { action: T("components.IssueChatThread.uploadTheFile") }).body,
                 file,
               }
             : item,
@@ -5550,11 +5548,10 @@ const IssueChatComposer = forwardRef<
             </span>
             <div className="min-w-0">
               <div className="text-sm font-medium text-foreground">
-                Drop to upload
+                {T("components.IssueChatThread.dropToUpload")}
               </div>
               <div className="mt-0.5 text-xs leading-5 text-muted-foreground">
-                Images insert into the reply. Other files are added to this
-                task.
+                {T("components.IssueChatThread.imagesInsertIntoThe")}
               </div>
             </div>
           </div>
@@ -5563,8 +5560,8 @@ const IssueChatComposer = forwardRef<
 
       {draftRecovery && draftRecovery.sourceKey === sharedDraftKey ? (
         <p role="status" className="mb-3 text-sm text-muted-foreground">
-          Another tab changed the saved draft. This draft is kept separately in this tab.
-          {!draftRecovery.persisted ? " Browser storage is unavailable; copy your text before leaving." : " It will be restored if you reload this tab."}
+          {T("components.IssueChatThread.anotherTabChangedThe")}
+          {!draftRecovery.persisted ? T("components.IssueChatThread.browserStorageIsUnavailable") : T("components.IssueChatThread.itWillBeRestored")}
         </p>
       ) : null}
       {uncertainSubmission ? (
@@ -5587,7 +5584,7 @@ const IssueChatComposer = forwardRef<
         readOnly={!!uncertainSubmission}
         value={body}
         onChange={changeBody}
-        placeholder="Reply"
+        placeholder={T("components.IssueChatThread.reply")}
         mentions={mentions}
         onSubmit={handleSubmit}
         submitKey={submitKey}
@@ -5633,12 +5630,12 @@ const IssueChatComposer = forwardRef<
             const sizeLabel = formatAttachmentSize(attachment.size);
             const statusLabel =
               attachment.status === "uploading"
-                ? "Uploading to task"
+                ? T("components.IssueChatThread.uploadingToTask")
                 : attachment.status === "error"
-                  ? (attachment.error ?? "Upload failed")
+                  ? (attachment.error ?? T("components.IssueChatThread.uploadFailed"))
                   : attachment.inline
-                    ? "Inserted inline"
-                    : "Attached to task";
+                    ? T("components.IssueChatThread.insertedInline")
+                    : T("components.IssueChatThread.attachedToTask");
             return (
               <div
                 key={attachment.id}
@@ -5672,7 +5669,7 @@ const IssueChatComposer = forwardRef<
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Retry ${attachment.name}`}
+                    aria-label={T("components.IssueChatThread.retryName", { name: attachment.name })}
                     disabled={!!uncertainSubmission}
                     onClick={() => retryUpload(attachment)}
                   >
@@ -5684,7 +5681,7 @@ const IssueChatComposer = forwardRef<
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Remove ${attachment.name}`}
+                    aria-label={T("components.IssueChatThread.removeName", { name: attachment.name })}
                     disabled={!!uncertainSubmission}
                     onClick={() =>
                       setComposerAttachments((current) =>
@@ -5749,16 +5746,16 @@ const IssueChatComposer = forwardRef<
             ref={reassignTriggerRef}
             value={reassignTarget}
             options={reassignOptions}
-            placeholder="Responsible"
+            placeholder={T("components.IssueChatThread.responsible")}
             noneLabel="No responsible"
-            searchPlaceholder="Search responsible..."
-            emptyMessage="No responsible found."
+            searchPlaceholder={T("components.IssueChatThread.searchResponsible")}
+            emptyMessage={T("components.IssueChatThread.noResponsibleFound")}
             onChange={selectAssignee}
             className="h-8 text-xs"
             renderTriggerValue={(option) => {
               if (!option)
                 return (
-                  <span className="text-muted-foreground">Responsible</span>
+                  <span className="text-muted-foreground">{T("components.IssueChatThread.responsible")}</span>
                 );
               const agentId = option.id.startsWith("agent:")
                 ? option.id.slice("agent:".length)
@@ -5797,8 +5794,8 @@ const IssueChatComposer = forwardRef<
             size="icon-sm"
             disabled={stopControl.stopping}
             onClick={() => void stopControl.stop()}
-            aria-label={stopControl.stopping ? "Stopping…" : "Stop"}
-            title="Stop response"
+            aria-label={stopControl.stopping ? T("components.IssueChatThread.stopping") : T("components.IssueChatThread.stop")}
+            title={T("components.IssueChatThread.stopResponse")}
           >
             {stopControl.stopping ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -5812,7 +5809,7 @@ const IssueChatComposer = forwardRef<
             disabled={!canSubmit}
             onClick={() => void handleSubmit()}
           >
-            {submitting ? "Posting..." : "Send"}
+            {submitting ? T("components.IssueChatThread.posting") : T("components.IssueChatThread.send")}
           </Button>
         )}
       </div>
@@ -5838,11 +5835,9 @@ const IssueChatComposer = forwardRef<
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>No responsible selected</AlertDialogTitle>
+            <AlertDialogTitle>{T("components.IssueChatThread.noResponsibleSelected")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This comment will be posted without an assignee, so no agent will
-              be woken to act on it. Go back to pick a responsible, or send
-              anyway.
+              {T("components.IssueChatThread.thisCommentWillBe")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -5852,7 +5847,7 @@ const IssueChatComposer = forwardRef<
                 focusAssigneeOnDialogCloseRef.current = true;
               }}
             >
-              Go back
+              {T("components.IssueChatThread.goBack")}
             </AlertDialogCancel>
             <AlertDialogAction
               data-testid="issue-chat-no-assignee-send-anyway"
@@ -5860,7 +5855,7 @@ const IssueChatComposer = forwardRef<
                 void submitComment();
               }}
             >
-              Send anyway
+              {T("components.IssueChatThread.sendAnyway")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -6719,7 +6714,7 @@ export function IssueChatThread({
                 onClick={handleJumpToLatest}
                 className="text-xs text-muted-foreground transition-colors hover:text-foreground"
               >
-                Jump to latest
+                {T("components.IssueChatThread.jumpToLatest")}
               </button>
             </div>
           ) : null}
@@ -6814,11 +6809,10 @@ export function IssueChatThread({
                     {legacyRecoverySourceIssue ? (
                       <SystemNotice
                         tone="info"
-                        label="Legacy recovery task"
+                        label={T("components.IssueChatThread.legacyRecoveryTask")}
                         body={
                           <span>
-                            Legacy recovery task. Newer recovery actions live on
-                            the source task
+                            {T("components.IssueChatThread.legacyRecoveryTaskNewer")}
                             {legacyRecoverySourceIssue.identifier ? (
                               <>
                                 {" — "}

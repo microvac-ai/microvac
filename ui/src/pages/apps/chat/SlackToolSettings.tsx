@@ -10,6 +10,7 @@ import { slackToolsApi } from "@/api/slackTools";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { t as T } from "@/i18n";
 
 export function SlackCapabilitiesView({
   capabilities,
@@ -21,7 +22,7 @@ export function SlackCapabilitiesView({
   return (
     <section className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Read, search, and act in Slack. Some actions require approval.
+        {T("pages.apps.chat.SlackToolSettings.readSearchAndAct")}
       </p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -30,7 +31,7 @@ export function SlackCapabilitiesView({
       )}
       {!capabilities && !error && (
         <p role="status" className="text-sm text-muted-foreground">
-          Checking Slack permissions…
+          {T("pages.apps.chat.SlackToolSettings.checkingSlackPermissions")}
         </p>
       )}
       {capabilities && (
@@ -38,20 +39,19 @@ export function SlackCapabilitiesView({
           {capabilities.missingScopes.length > 0 && (
             <div className="rounded-lg border border-border bg-muted p-3 space-y-2">
               <p className="text-sm font-medium">
-                Add permissions to unlock more tools
+                {T("pages.apps.chat.SlackToolSettings.addPermissionsToUnlock")}
               </p>
               <p className="text-sm">
-                Your existing connection still works. In{" "}
+                {T("pages.apps.chat.SlackToolSettings.yourExistingConnectionStill")}{" "}
                 <a
                   className="underline underline-offset-4"
                   href="https://api.slack.com/apps"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Slack app settings
+                  {T("pages.apps.chat.SlackToolSettings.slackAppSettings")}
                 </a>
-                , choose your app, open OAuth &amp; Permissions, add these Bot
-                Token Scopes, then reinstall the app to your workspace.
+                {T("pages.apps.chat.SlackToolSettings.chooseYourAppOpen")}
               </p>
               <p className="text-xs font-mono break-words">
                 {capabilities.missingScopes.join(", ")}
@@ -98,11 +98,9 @@ export function SlackSearchView({
   };
   return (
     <section className="space-y-3">
-      <h3 className="text-sm font-semibold">Your Slack search access</h3>
+      <h3 className="text-sm font-semibold">{T("pages.apps.chat.SlackToolSettings.yourSlackSearchAccess")}</h3>
       <p className="text-sm text-muted-foreground">
-        Optional personal authorization enables private search on supported
-        runtimes. It cannot read channels the bot hasn’t joined or let the bot
-        write as you. Basic channel reading works without it.
+        {T("pages.apps.chat.SlackToolSettings.optionalPersonalAuthorizationEnables")}
       </p>
       {!status.nativeSearchAvailable && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -111,14 +109,14 @@ export function SlackSearchView({
       )}
       {status.connected ? (
         <div className="flex items-center justify-between gap-3">
-          <span className="text-sm">Slack search connected</span>
+          <span className="text-sm">{T("pages.apps.chat.SlackToolSettings.slackSearchConnected")}</span>
           <Button
             variant="outline"
             size="sm"
             disabled={pending}
             onClick={() => void perform(onDisconnect)}
           >
-            Disconnect search
+            {T("pages.apps.chat.SlackToolSettings.disconnectSearch")}
           </Button>
         </div>
       ) : (
@@ -127,19 +125,18 @@ export function SlackSearchView({
           disabled={pending || !status.configured}
           onClick={() => void perform(onConnect)}
         >
-          Connect Slack search
+          {T("pages.apps.chat.SlackToolSettings.connectSlackSearch")}
         </Button>
       )}
       {!status.configured && (
         <p className="text-sm text-muted-foreground">
-          A connection manager needs to configure your Slack app’s OAuth
-          credentials first.
+          {T("pages.apps.chat.SlackToolSettings.aConnectionManagerNeeds")}
         </p>
       )}
       {status.canConfigure && (
         <details className="text-sm">
           <summary className="cursor-pointer text-muted-foreground">
-            OAuth app configuration for connection managers
+            {T("pages.apps.chat.SlackToolSettings.oauthAppConfigurationFor")}
           </summary>
           <form
             className="mt-3 space-y-3"
@@ -152,17 +149,15 @@ export function SlackSearchView({
             }}
           >
             <p className="text-sm">
-              In Slack app settings, add this redirect URL under OAuth &amp;
-              Permissions. Add user scopes <code>search:read.public</code>,{" "}
+              {T("pages.apps.chat.SlackToolSettings.inSlackAppSettings")} <code>search:read.public</code>,{" "}
               <code>search:read.private</code> and{" "}
-              <code>search:read.files</code>. Find Client ID and Client Secret
-              under Basic Information.
+              <code>search:read.files</code>{T("pages.apps.chat.SlackToolSettings.findClientIdAnd")}
             </p>
             <p className="text-xs font-mono break-all">
-              {status.redirectUri ?? "Configure a public HTTPS URL first."}
+              {status.redirectUri ?? T("pages.apps.chat.SlackToolSettings.configureAPublicHttps")}
             </p>
             <div className="space-y-2">
-              <label htmlFor={`${id}-client`}>Client ID</label>
+              <label htmlFor={`${id}-client`}>{T("pages.apps.chat.SlackToolSettings.clientId")}</label>
               <Input
                 id={`${id}-client`}
                 value={clientId}
@@ -170,7 +165,7 @@ export function SlackSearchView({
               />
             </div>
             <div className="space-y-2">
-              <label htmlFor={`${id}-secret`}>Client Secret</label>
+              <label htmlFor={`${id}-secret`}>{T("pages.apps.chat.SlackToolSettings.clientSecret")}</label>
               <Input
                 id={`${id}-secret`}
                 type="password"
@@ -185,7 +180,7 @@ export function SlackSearchView({
                 size="sm"
                 disabled={pending || !clientId || !clientSecret}
               >
-                Save OAuth configuration
+                {T("pages.apps.chat.SlackToolSettings.saveOauthConfiguration")}
               </Button>
             </div>
           </form>
@@ -239,7 +234,7 @@ export function SlackSearchAccess({
     return (
       <QueryErrorState
         error={query.error}
-        action="load Slack search access"
+        action={T("pages.apps.chat.SlackToolSettings.loadSlackSearchAccess")}
         onRetry={view.retry}
         retrying={view.isFetching}
       />
@@ -247,7 +242,7 @@ export function SlackSearchAccess({
   if (!query.data)
     return (
       <p role="status" className="text-sm text-muted-foreground">
-        Loading search access…
+        {T("pages.apps.chat.SlackToolSettings.loadingSearchAccess")}
       </p>
     );
   return (<>

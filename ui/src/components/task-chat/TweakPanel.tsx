@@ -10,6 +10,7 @@ import {
   parseCssTimeMs,
   type MotionTokenDef,
 } from "./motion-tokens";
+import { t as T } from "@/i18n";
 
 const POS_KEY = "tc-tweak-pos";
 const OVERRIDES_KEY = "tc-tweak-overrides";
@@ -139,14 +140,14 @@ export function TweakPanel() {
         onPointerUp={onHeaderPointerUp}
       >
         <GripHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
-        <span>Motion tweak panel</span>
+        <span>{T("components.taskChat.TweakPanel.motionTweakPanel")}</span>
         <div className="ml-auto flex items-center gap-1">
-          <button type="button" title="Reset all" onClick={resetAll} className="rounded p-0.5 hover:bg-accent">
+          <button type="button" title={T("components.taskChat.TweakPanel.resetAll")} onClick={resetAll} className="rounded p-0.5 hover:bg-accent">
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
-            title={minimized ? "Expand" : "Minimize"}
+            title={minimized ? T("components.taskChat.TweakPanel.expand") : T("components.taskChat.TweakPanel.minimize")}
             onClick={() => setMinimized((m) => !m)}
             className="rounded p-0.5 hover:bg-accent"
           >
@@ -210,7 +211,7 @@ export function TweakPanel() {
               className="flex flex-1 items-center justify-center gap-1 rounded border border-border px-2 py-1 text-xs hover:bg-accent"
             >
               <Copy className="h-3.5 w-3.5" />
-              Copy as @theme
+              {T("components.taskChat.TweakPanel.copyAsTheme")}
             </button>
           </div>
 
@@ -229,10 +230,10 @@ export function TweakPanel() {
               {/* Focusing the box copies it silently; say so, or the click looks inert. */}
               <p className="mt-1 text-(length:--text-nano) text-muted-foreground" aria-live="polite">
                 {exportCopy.copied
-                  ? "Copied to clipboard"
+                  ? T("components.taskChat.TweakPanel.copiedToClipboard")
                   : exportCopy.failed
-                    ? "Copy failed — select the text and copy it manually"
-                    : "Click the box to copy"}
+                    ? T("components.taskChat.TweakPanel.copyFailedSelectThe")
+                    : T("components.taskChat.TweakPanel.clickTheBoxTo")}
               </p>
             </>
           ) : null}

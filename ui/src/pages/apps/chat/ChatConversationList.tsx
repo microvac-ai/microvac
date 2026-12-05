@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/utils";
 import { AppLogo } from "../AppLogo";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
 import { cn } from "@/lib/utils";
+import { t as T } from "@/i18n";
 
 export function conversationDestination(
   row: ChatConversation,
@@ -40,19 +41,19 @@ export function ChatConversationList({
     return (
       <EmptyState
         icon={MessageSquare}
-        message="No conversations yet"
+        message={T("pages.apps.chat.ChatConversationList.noConversationsYet")}
         description={
           provider === "speko"
-            ? "Open an assigned task and choose Talk to agent."
+            ? T("pages.apps.chat.ChatConversationList.openAnAssignedTask")
             : provider === "agentmail"
-            ? "Send an email to this agent’s address to start one."
-            : "Mention the agent in an enabled destination to start one."
+            ? T("pages.apps.chat.ChatConversationList.sendAnEmailTo")
+            : T("pages.apps.chat.ChatConversationList.mentionTheAgentIn")
         }
       />
     );
   return (
     <ul
-      aria-label="Conversations"
+      aria-label={T("pages.apps.chat.ChatConversationList.conversations")}
       className="divide-y divide-border border-y border-border"
     >
       {rows.map((row) => (
@@ -75,11 +76,11 @@ export function ChatConversationList({
                   className="break-words font-medium hover:underline"
                   to={`/issues/${row.issueId}`}
                 >
-                  {row.issueTitle ?? row.issueIdentifier ?? "Paperclip task"}
+                  {row.issueTitle ?? row.issueIdentifier ?? T("pages.apps.chat.ChatConversationList.productTask", { product: "Paperclip" })}
                 </Link>
               ) : (
                 <span className="font-medium">
-                  {row.issueTitle ?? "Waiting for task"}
+                  {row.issueTitle ?? T("pages.apps.chat.ChatConversationList.waitingForTask")}
                 </span>
               )}
             </div>
@@ -101,7 +102,7 @@ export function ChatConversationList({
                   {formatDateTime(row.updatedAt)}
                 </time>
               )}
-              {row.state === "completed" && <span>Completed</span>}
+              {row.state === "completed" && <span>{T("pages.apps.chat.ChatConversationList.completed")}</span>}
             </div>
           </div>
           {row.state !== "active" && row.state !== "completed" && (

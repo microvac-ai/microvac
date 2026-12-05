@@ -89,6 +89,7 @@ import {
 import { TaskChatPlanPreviewCard } from "./TaskChatPlanPreviewCard";
 import { TaskChatRichInput } from "./TaskChatRichInput";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
+import { t as T } from "@/i18n";
 
 const TAKEOVER_TEXTAREA_CLASS =
   "min-h-16 resize-y border-0 bg-muted/35 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0";
@@ -110,64 +111,64 @@ export interface TaskChatCompactInteractionCardProps extends SharedInteractionPr
 const KIND_COPY = {
   suggest_tasks: {
     fallbackTitle: "Suggested tasks",
-    label: "Tasks",
+    get label() { return T("components.taskChat.TaskChatCompactInteractionCard.tasks"); },
     icon: GitBranch,
   },
   ask_user_questions: {
     fallbackTitle: "Questions",
-    label: "Questions",
+    get label() { return T("components.taskChat.TaskChatCompactInteractionCard.questions"); },
     icon: CircleHelp,
   },
   request_confirmation: {
     fallbackTitle: "Confirmation",
-    label: "Confirmation",
+    get label() { return T("components.taskChat.TaskChatCompactInteractionCard.confirmation"); },
     icon: CheckCircle2,
   },
   request_checkbox_confirmation: {
     fallbackTitle: "Choose options",
-    label: "Selection",
+    get label() { return T("components.taskChat.TaskChatCompactInteractionCard.selection"); },
     icon: ListChecks,
   },
   request_item_verdicts: {
     fallbackTitle: "Review items",
-    label: "Review",
+    get label() { return T("components.taskChat.TaskChatCompactInteractionCard.review"); },
     icon: MessageSquareQuote,
   },
   connection_intent: {
     fallbackTitle: "Connect service",
-    label: "Connection",
+    get label() { return T("components.taskChat.TaskChatCompactInteractionCard.connection"); },
     icon: Plug,
   },
   suggest_routine: {
     fallbackTitle: "Routine offer",
-    label: "Routine",
+    get label() { return T("components.taskChat.TaskChatCompactInteractionCard.routine"); },
     icon: Repeat,
   },
   propose_responsibility_bar: {
     fallbackTitle: "Proposed bar",
-    label: "Bar",
+    get label() { return T("components.taskChat.TaskChatCompactInteractionCard.bar"); },
     icon: Target,
   },
   propose_automation: {
     fallbackTitle: "Proposed automation",
-    label: "Automation",
+    get label() { return T("components.taskChat.TaskChatCompactInteractionCard.automation"); },
     icon: Zap,
   },
   propose_dashboard_changes: {
     fallbackTitle: "Proposed dashboard changes",
-    label: "Dashboard",
+    get label() { return T("components.taskChat.TaskChatCompactInteractionCard.dashboard"); },
     icon: LayoutList,
   },
   // Microvac (ADR 0015): the card body is drawn by its plugin.
   plugin_card: {
     fallbackTitle: "Card",
-    label: "Card",
+    get label() { return T("components.taskChat.TaskChatCompactInteractionCard.card"); },
     icon: LayoutList,
   },
   // Microvac (ADR 0019): a masked secret request.
   request_secret: {
     fallbackTitle: "Secret requested",
-    label: "Secret",
+    get label() { return T("components.taskChat.TaskChatCompactInteractionCard.secret"); },
     icon: KeyRound,
   },
 } as const;
@@ -293,7 +294,7 @@ function Details({ children }: { children?: ReactNode }) {
   return (
     <details className="mt-2">
       <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-muted-foreground">
-        <ChevronDown aria-hidden className="h-3.5 w-3.5" /> Details
+        <ChevronDown aria-hidden className="h-3.5 w-3.5" /> {T("components.taskChat.TaskChatCompactInteractionCard.details")}
       </summary>
       <div className="mt-2 rounded-sm bg-muted/40 px-2.5 py-2 text-sm text-muted-foreground">
         {children}
@@ -424,9 +425,9 @@ function planReviewReceiptSummary(interaction: IssueThreadInteraction, reason: s
   if (interaction.kind !== "request_confirmation") return null;
   const target = interaction.payload.target;
   if (target?.type !== "issue_document" || target.key !== "plan") return null;
-  const plan = target.revisionNumber == null ? "the plan" : `Plan v${target.revisionNumber}`;
-  if (interaction.status === "accepted") return `Approved ${plan}`;
-  if (interaction.status === "rejected") return reason ? `Requested changes to ${plan}: ${reason}` : `Requested changes to ${plan}`;
+  const plan = target.revisionNumber == null ? T("components.taskChat.TaskChatCompactInteractionCard.thePlan") : T("components.taskChat.TaskChatCompactInteractionCard.planRevision", { revision: target.revisionNumber });
+  if (interaction.status === "accepted") return T("components.taskChat.TaskChatCompactInteractionCard.approvedPlan", { plan });
+  if (interaction.status === "rejected") return reason ? T("components.taskChat.TaskChatCompactInteractionCard.requestedChangesToPlanReason", { plan, reason }) : T("components.taskChat.TaskChatCompactInteractionCard.requestedChangesToPlan", { plan });
   return null;
 }
 
@@ -496,7 +497,7 @@ function ReceiptDisclosure({
                 </p>
               ) : null}
               <p className="mt-1 text-sm font-medium text-foreground">
-                Answer: {values.length > 0 ? values.join(", ") : "No answer"}
+                {T("components.taskChat.TaskChatCompactInteractionCard.answer")} {values.length > 0 ? values.join(", ") : T("components.taskChat.TaskChatCompactInteractionCard.noAnswer")}
               </p>
             </div>
           );
@@ -515,10 +516,10 @@ function ReceiptDisclosure({
         </MarkdownBody>
         {interaction.status === "accepted" ? (
           <p className="mt-1 text-sm font-medium text-foreground">
-            Answer:{" "}
+            {T("components.taskChat.TaskChatCompactInteractionCard.answer")}{" "}
             {selectedLabels.length > 0
               ? selectedLabels.join(", ")
-              : "No options selected"}
+              : T("components.taskChat.TaskChatCompactInteractionCard.noOptionsSelected")}
           </p>
         ) : null}
         {interaction.payload.detailsMarkdown ? (
@@ -555,7 +556,7 @@ function ReceiptDisclosure({
           </ul>
         ) : (
           <p className="mt-1 text-sm font-medium text-foreground">
-            No verdicts submitted
+            {T("components.taskChat.TaskChatCompactInteractionCard.noVerdictsSubmitted")}
           </p>
         )}
         {interaction.payload.detailsMarkdown ? (
@@ -586,7 +587,7 @@ function ReceiptDisclosure({
           </ul>
         ) : interaction.status === "accepted" ? (
           <p className="text-sm font-medium text-foreground">
-            No tasks created
+            {T("components.taskChat.TaskChatCompactInteractionCard.noTasksCreated")}
           </p>
         ) : null}
       </div>
@@ -594,14 +595,14 @@ function ReceiptDisclosure({
   } else if (interaction.kind === "connection_intent") {
     request = (
       <p className="text-sm text-foreground">
-        {interaction.payload.requestingAgentName} requested access to{" "}
+        {T("components.taskChat.TaskChatCompactInteractionCard.requestingagentnameRequestedAccessTo", { requestingAgentName: interaction.payload.requestingAgentName })}{" "}
         {interaction.payload.serviceName}.
       </p>
     );
   } else if (interaction.kind === "suggest_routine") {
     request = (
       <p className="text-sm text-foreground">
-        Repeat {interaction.payload.title}: {interaction.payload.cadenceLabel}.
+        {T("components.taskChat.TaskChatCompactInteractionCard.repeatTitleCadencelabel", { title: interaction.payload.title, cadenceLabel: interaction.payload.cadenceLabel })}
       </p>
     );
   } else if (interaction.kind === "propose_responsibility_bar") {
@@ -619,7 +620,7 @@ function ReceiptDisclosure({
   } else if (interaction.kind === "propose_dashboard_changes") {
     request = (
       <p className="text-sm text-foreground">
-        {interaction.payload.message ?? (interaction.payload.changes.length === 1 ? "1 change to the dashboard." : `${interaction.payload.changes.length} changes to the dashboard.`)}
+        {interaction.payload.message ?? (interaction.payload.changes.length === 1 ? T("components.taskChat.TaskChatCompactInteractionCard.n1ChangeToThe") : T("components.taskChat.TaskChatCompactInteractionCard.changescountChangesToThe", { changesCount: interaction.payload.changes.length }))}
       </p>
     );
   } else if (interaction.kind === "plugin_card") {
@@ -646,7 +647,7 @@ function ReceiptDisclosure({
               · {interaction.payload.toolAction.risk} risk
             </p>
             {interaction.payload.toolAction.expiresAt ? <p className="mt-1">
-              Expires{" "}
+              {T("components.taskChat.TaskChatCompactInteractionCard.expires")}{" "}
               {new Date(
                 interaction.payload.toolAction.expiresAt,
               ).toLocaleString()}
@@ -665,22 +666,22 @@ function ReceiptDisclosure({
         {interaction.payload.secretProposal ? (
           <dl className="grid gap-1 rounded-sm bg-muted/45 px-3 py-2.5 text-sm">
             <div>
-              <dt className="text-xs text-muted-foreground">Secret</dt>
+              <dt className="text-xs text-muted-foreground">{T("components.taskChat.TaskChatCompactInteractionCard.secret")}</dt>
               <dd>{interaction.payload.secretProposal.sourceSecretLabel}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Binding</dt>
+              <dt className="text-xs text-muted-foreground">{T("components.taskChat.TaskChatCompactInteractionCard.binding")}</dt>
               <dd className="font-mono text-xs">
                 {interaction.payload.secretProposal.configPath} →{" "}
                 {interaction.payload.secretProposal.targetAgentName}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Why</dt>
+              <dt className="text-xs text-muted-foreground">{T("components.taskChat.TaskChatCompactInteractionCard.why")}</dt>
               <dd>{interaction.payload.secretProposal.justification}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Expires</dt>
+              <dt className="text-xs text-muted-foreground">{T("components.taskChat.TaskChatCompactInteractionCard.expires")}</dt>
               <dd>
                 {new Date(
                   interaction.payload.secretProposal.expiresAt,
@@ -704,7 +705,7 @@ function ReceiptDisclosure({
       {request}
       {answerReason ? (
         <p className="text-sm text-muted-foreground">
-          <span className="font-medium">Reason:</span> {answerReason}
+          <span className="font-medium">{T("components.taskChat.TaskChatCompactInteractionCard.reason")}</span> {answerReason}
         </p>
       ) : null}
     </div>
@@ -754,7 +755,7 @@ function ReceiptDisclosure({
   return (
     <details className="mt-2">
       <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
-        View original request and resolution
+        {T("components.taskChat.TaskChatCompactInteractionCard.viewOriginalRequestAnd")}
       </summary>
       {detail}
     </details>
@@ -1008,7 +1009,7 @@ function ConfirmationCard({
         <div className="space-y-2">
           <MarkdownBody className="text-sm leading-5 text-foreground" externalReferences={externalReferences} mediaMode="reference">
             {isPlanConfirmation
-              ? "Do you accept this plan?"
+              ? T("components.taskChat.TaskChatCompactInteractionCard.doYouAcceptThis")
               : interaction.payload.prompt}
           </MarkdownBody>
           {!isPlanConfirmation ? (
@@ -1038,7 +1039,7 @@ function ConfirmationCard({
               {interaction.payload.toolAction.risk} risk
             </span>
             {interaction.payload.toolAction.expiresAt ? <span className="ml-auto text-xs text-muted-foreground">
-              Expires{" "}
+              {T("components.taskChat.TaskChatCompactInteractionCard.expires")}{" "}
               {new Date(
                 interaction.payload.toolAction.expiresAt,
               ).toLocaleString()}
@@ -1049,7 +1050,7 @@ function ConfirmationCard({
           </MarkdownBody>
           <details>
             <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
-              Arguments
+              {T("components.taskChat.TaskChatCompactInteractionCard.arguments")}
             </summary>
             <pre className={cn("mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-foreground", ANALYTICS_MASK_CLASS)}>
               {interaction.payload.toolAction.argumentsSummaryJson}
@@ -1061,22 +1062,22 @@ function ConfirmationCard({
       {interaction.payload.secretProposal ? (
         <dl className="mt-3 grid gap-2 rounded-sm bg-muted/45 px-3 py-2.5 text-sm">
           <div>
-            <dt className="text-xs text-muted-foreground">Secret</dt>
+            <dt className="text-xs text-muted-foreground">{T("components.taskChat.TaskChatCompactInteractionCard.secret")}</dt>
             <dd>{interaction.payload.secretProposal.sourceSecretLabel}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Binding</dt>
+            <dt className="text-xs text-muted-foreground">{T("components.taskChat.TaskChatCompactInteractionCard.binding")}</dt>
             <dd className="font-mono text-xs">
               {interaction.payload.secretProposal.configPath} →{" "}
               {interaction.payload.secretProposal.targetAgentName}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Why</dt>
+            <dt className="text-xs text-muted-foreground">{T("components.taskChat.TaskChatCompactInteractionCard.why")}</dt>
             <dd>{interaction.payload.secretProposal.justification}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Expires</dt>
+            <dt className="text-xs text-muted-foreground">{T("components.taskChat.TaskChatCompactInteractionCard.expires")}</dt>
             <dd>
               {new Date(
                 interaction.payload.secretProposal.expiresAt,
@@ -1091,8 +1092,8 @@ function ConfirmationCard({
             id={`${interaction.id}-reject-reason-label`}
             className="text-xs font-medium leading-4 text-foreground"
           >
-            {interaction.payload.rejectReasonLabel ?? "What should change?"}
-            {interaction.payload.rejectRequiresReason ? "" : " (optional)"}
+            {interaction.payload.rejectReasonLabel ?? T("components.taskChat.TaskChatCompactInteractionCard.whatShouldChange")}
+            {interaction.payload.rejectRequiresReason ? "" : T("components.taskChat.TaskChatCompactInteractionCard.optional")}
           </p>
           {isPlanConfirmation ? (
             <TaskChatRichInput
@@ -1100,7 +1101,7 @@ function ConfirmationCard({
               onChange={setReason}
               placeholder={
                 interaction.payload.declineReasonPlaceholder ??
-                "Describe what should change"
+                T("components.taskChat.TaskChatCompactInteractionCard.describeWhatShouldChange")
               }
               imageUploadHandler={onUploadImage}
               mentions={mentions}
@@ -1121,7 +1122,7 @@ function ConfirmationCard({
               onChange={(event) => setReason(event.target.value)}
               placeholder={
                 interaction.payload.declineReasonPlaceholder ??
-                "Add a short note"
+                T("components.taskChat.TaskChatCompactInteractionCard.addAShortNote")
               }
               className={TAKEOVER_TEXTAREA_CLASS}
               autoFocus
@@ -1143,7 +1144,7 @@ function ConfirmationCard({
                 setRejecting(false);
               }}
             >
-              Back
+              {T("components.taskChat.TaskChatCompactInteractionCard.back")}
             </Button>
             <Button
               type="button"
@@ -1161,7 +1162,7 @@ function ConfirmationCard({
               {working === "reject" ? (
                 <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
               ) : null}
-              {interaction.payload.rejectLabel ?? "Reject"}
+              {interaction.payload.rejectLabel ?? T("components.taskChat.TaskChatCompactInteractionCard.reject")}
             </Button>
           </>
         ) : (
@@ -1178,7 +1179,7 @@ function ConfirmationCard({
                   : void resolve("reject")
               }
             >
-              {interaction.payload.rejectLabel ?? "Reject"}
+              {interaction.payload.rejectLabel ?? T("components.taskChat.TaskChatCompactInteractionCard.reject")}
             </Button>
             <Button
               type="button"
@@ -1190,7 +1191,7 @@ function ConfirmationCard({
               {working === "accept" ? (
                 <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
               ) : null}
-              {interaction.payload.acceptLabel ?? "Approve"}
+              {interaction.payload.acceptLabel ?? T("components.taskChat.TaskChatCompactInteractionCard.approve")}
             </Button>
           </>
         )}
@@ -1288,9 +1289,9 @@ function CheckboxConfirmationCard({
 
   const countHint =
     maximum < Number.POSITIVE_INFINITY
-      ? `${selected.size} selected · choose ${minimum}–${maximum}`
+      ? T("components.taskChat.TaskChatCompactInteractionCard.sizeSelectedChooseMinimum", { size: selected.size, minimum, maximum })
       : minimum > 0
-        ? `${selected.size} selected · at least ${minimum}`
+        ? T("components.taskChat.TaskChatCompactInteractionCard.sizeSelectedAtLeast", { size: selected.size, minimum })
         : `${selected.size} selected`;
 
   return (
@@ -1317,8 +1318,8 @@ function CheckboxConfirmationCard({
             <Input
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
-              placeholder="Filter options"
-              aria-label="Filter options"
+              placeholder={T("components.taskChat.TaskChatCompactInteractionCard.filterOptions")}
+              aria-label={T("components.taskChat.TaskChatCompactInteractionCard.filterOptions")}
               className="pl-8"
             />
           </label>
@@ -1359,15 +1360,15 @@ function CheckboxConfirmationCard({
             htmlFor={`${interaction.id}-reject-reason`}
             className="text-xs font-medium text-foreground"
           >
-            {interaction.payload.rejectReasonLabel ?? "What should change?"}
-            {interaction.payload.rejectRequiresReason ? "" : " (optional)"}
+            {interaction.payload.rejectReasonLabel ?? T("components.taskChat.TaskChatCompactInteractionCard.whatShouldChange")}
+            {interaction.payload.rejectRequiresReason ? "" : T("components.taskChat.TaskChatCompactInteractionCard.optional")}
           </label>
           <Textarea
             id={`${interaction.id}-reject-reason`}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             placeholder={
-              interaction.payload.declineReasonPlaceholder ?? "Add a short note"
+              interaction.payload.declineReasonPlaceholder ?? T("components.taskChat.TaskChatCompactInteractionCard.addAShortNote")
             }
             className={TAKEOVER_TEXTAREA_CLASS}
             autoFocus
@@ -1386,7 +1387,7 @@ function CheckboxConfirmationCard({
               disabled={working !== null}
               onClick={() => setRejecting(false)}
             >
-              Back
+              {T("components.taskChat.TaskChatCompactInteractionCard.back")}
             </Button>
             <Button
               type="button"
@@ -1403,7 +1404,7 @@ function CheckboxConfirmationCard({
               {working === "reject" ? (
                 <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
               ) : null}
-              {interaction.payload.rejectLabel ?? "Decline"}
+              {interaction.payload.rejectLabel ?? T("components.taskChat.TaskChatCompactInteractionCard.decline")}
             </Button>
           </>
         ) : (
@@ -1420,7 +1421,7 @@ function CheckboxConfirmationCard({
                   : void resolve("reject")
               }
             >
-              {interaction.payload.rejectLabel ?? "Decline"}
+              {interaction.payload.rejectLabel ?? T("components.taskChat.TaskChatCompactInteractionCard.decline")}
             </Button>
             <Button
               type="button"
@@ -1432,7 +1433,7 @@ function CheckboxConfirmationCard({
               {working === "accept" ? (
                 <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
               ) : null}
-              {interaction.payload.acceptLabel ?? "Confirm selection"}
+              {interaction.payload.acceptLabel ?? T("components.taskChat.TaskChatCompactInteractionCard.confirmSelection")}
             </Button>
           </>
         )}
@@ -1472,7 +1473,7 @@ function SuggestedTaskRow({
           </span>
           {hiddenCount > 0 ? (
             <span className="block text-xs text-muted-foreground">
-              + {hiddenCount} hidden follow-up
+              {T("components.taskChat.TaskChatCompactInteractionCard.hiddencountHiddenFollowUp", { hiddenCount })}
             </span>
           ) : null}
         </span>
@@ -1591,7 +1592,7 @@ function SuggestedTasksCard({
 
   return (
     <div>
-      {(!coordinator || interaction.payload.tasks.length > 1) ? <p className="text-sm leading-5 text-foreground">Select the tasks to create.</p> : null}
+      {(!coordinator || interaction.payload.tasks.length > 1) ? <p className="text-sm leading-5 text-foreground">{T("components.taskChat.TaskChatCompactInteractionCard.selectTheTasksTo")}</p> : null}
       {interaction.payload.tasks.length > 10 ? (
         <label className="relative mt-3 block">
           <Search
@@ -1601,15 +1602,15 @@ function SuggestedTasksCard({
           <Input
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
-            placeholder="Filter suggested tasks"
-            aria-label="Filter suggested tasks"
+            placeholder={T("components.taskChat.TaskChatCompactInteractionCard.filterSuggestedTasks")}
+            aria-label={T("components.taskChat.TaskChatCompactInteractionCard.filterSuggestedTasks")}
             className="pl-8"
           />
         </label>
       ) : null}
       <ul
         className="mt-2 max-h-(--sz-28dvh) overflow-y-auto scrollbar-auto-hide"
-        aria-label="Suggested tasks"
+        aria-label={T("components.taskChat.TaskChatCompactInteractionCard.suggestedTasks")}
       >
         {visibleRoots.map((node) => (
           <SuggestedTaskRow
@@ -1626,13 +1627,13 @@ function SuggestedTasksCard({
             htmlFor={`${interaction.id}-reject-reason`}
             className="text-xs font-medium text-foreground"
           >
-            {coordinator ? "What should change?" : "Why should these tasks change? (optional)"}
+            {coordinator ? T("components.taskChat.TaskChatCompactInteractionCard.whatShouldChange") : T("components.taskChat.TaskChatCompactInteractionCard.whyShouldTheseTasks")}
           </label>
           <Textarea
             id={`${interaction.id}-reject-reason`}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="Add a short note"
+            placeholder={T("components.taskChat.TaskChatCompactInteractionCard.addAShortNote")}
             className={TAKEOVER_TEXTAREA_CLASS}
             autoFocus
           />
@@ -1643,7 +1644,7 @@ function SuggestedTasksCard({
         <p className="mt-3 text-xs text-muted-foreground">{selected.size} of {interaction.payload.tasks.length} selected</p>
       ) : null}
       <ActionRow
-        hint={coordinator ? null : `${selected.size} of ${interaction.payload.tasks.length} selected`}
+        hint={coordinator ? null : T("components.taskChat.TaskChatCompactInteractionCard.sizeOfTaskscountSelected", { size: selected.size, tasksCount: interaction.payload.tasks.length })}
       >
         {rejecting ? (
           <>
@@ -1654,7 +1655,7 @@ function SuggestedTasksCard({
               disabled={working !== null}
               onClick={() => setRejecting(false)}
             >
-              {coordinator ? "Cancel" : "Back"}
+              {coordinator ? T("components.taskChat.TaskChatCompactInteractionCard.cancel") : T("components.taskChat.TaskChatCompactInteractionCard.back")}
             </Button>
             <Button
               type="button"
@@ -1666,13 +1667,13 @@ function SuggestedTasksCard({
               {working === "reject" ? (
                 <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
               ) : null}
-              {coordinator ? "Request revision" : "Send back"}
+              {coordinator ? T("components.taskChat.TaskChatCompactInteractionCard.requestRevision") : T("components.taskChat.TaskChatCompactInteractionCard.sendBack")}
             </Button>
           </>
         ) : (
           <>
             {coordinator ? <Button type="button" size="sm" variant="outline" className="border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={working !== null || !onRejectInteraction}
-              onClick={() => { setReason(""); void resolve("reject", ""); }}>Reject</Button> : null}
+              onClick={() => { setReason(""); void resolve("reject", ""); }}>{T("components.taskChat.TaskChatCompactInteractionCard.reject")}</Button> : null}
             <Button
               type="button"
               size="sm"
@@ -1680,7 +1681,7 @@ function SuggestedTasksCard({
               disabled={working !== null || !onRejectInteraction}
               onClick={() => setRejecting(true)}
             >
-              {coordinator ? "Revise…" : "Revise"}
+              {coordinator ? T("components.taskChat.TaskChatCompactInteractionCard.revise") : T("components.taskChat.TaskChatCompactInteractionCard.revise2")}
             </Button>
             <Button
               type="button"
@@ -1694,7 +1695,7 @@ function SuggestedTasksCard({
               {working === "accept" ? (
                 <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
               ) : null}
-              {coordinator ? "Create" : "Create selected"}
+              {coordinator ? T("components.taskChat.TaskChatCompactInteractionCard.create") : T("components.taskChat.TaskChatCompactInteractionCard.createSelected")}
             </Button>
           </>
         )}
@@ -1776,7 +1777,7 @@ function ItemVerdictsCard({
   if (!item)
     return (
       <p className="text-sm text-muted-foreground">
-        No review items were provided.
+        {T("components.taskChat.TaskChatCompactInteractionCard.noReviewItemsWere")}
       </p>
     );
   const resolved = resolvedById.get(item.id);
@@ -1869,13 +1870,13 @@ function ItemVerdictsCard({
         <TaskChatComposerTakeoverControls>
           <nav
             className="flex shrink-0 items-center gap-1"
-            aria-label="Item pagination"
+            aria-label={T("components.taskChat.TaskChatCompactInteractionCard.itemPagination")}
           >
             <Button
               type="button"
               size="icon-xs"
               variant="ghost"
-              aria-label="Previous item"
+              aria-label={T("components.taskChat.TaskChatCompactInteractionCard.previousItem")}
               disabled={working || page === 0}
               onClick={() => setPage((current) => current - 1)}
             >
@@ -1888,7 +1889,7 @@ function ItemVerdictsCard({
               type="button"
               size="icon-xs"
               variant="ghost"
-              aria-label="Next item"
+              aria-label={T("components.taskChat.TaskChatCompactInteractionCard.nextItem")}
               disabled={
                 working ||
                 page === items.length - 1 ||
@@ -1913,7 +1914,7 @@ function ItemVerdictsCard({
           ) : null}
         </div>
         {itemHref && !itemHref.startsWith("/api/") && (itemHref.startsWith("/") || itemHref.startsWith("#")) ? (
-          <Link to={itemHref} disableIssueQuicklook className="text-xs font-medium text-primary hover:underline">Open</Link>
+          <Link to={itemHref} disableIssueQuicklook className="text-xs font-medium text-primary hover:underline">{T("components.taskChat.TaskChatCompactInteractionCard.open")}</Link>
         ) : itemHref ? (
           <a
             href={itemHref}
@@ -1921,7 +1922,7 @@ function ItemVerdictsCard({
             rel="noreferrer"
             className="text-xs font-medium text-primary hover:underline"
           >
-            Open
+            {T("components.taskChat.TaskChatCompactInteractionCard.open")}
           </a>
         ) : null}
       </div>
@@ -1941,7 +1942,7 @@ function ItemVerdictsCard({
         <div
           className="mt-3 flex flex-wrap gap-1.5"
           role="group"
-          aria-label={`Verdict for ${item.label}`}
+          aria-label={T("components.taskChat.TaskChatCompactInteractionCard.verdictForLabel", { label: item.label })}
         >
           {enabledVerdicts.map((verdict) => (
             <Button
@@ -1980,13 +1981,13 @@ function ItemVerdictsCard({
             htmlFor={`${interaction.id}-${item.id}-reason`}
             className="text-xs font-medium text-foreground"
           >
-            {interaction.payload.reasonLabel ?? "Reason"}
+            {interaction.payload.reasonLabel ?? T("components.taskChat.TaskChatCompactInteractionCard.reason2")}
           </label>
           <Textarea
             id={`${interaction.id}-${item.id}-reason`}
             value={draft.reason}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="Add a short reason"
+            placeholder={T("components.taskChat.TaskChatCompactInteractionCard.addAShortReason")}
             className={TAKEOVER_TEXTAREA_CLASS}
             autoFocus
           />
@@ -1998,7 +1999,7 @@ function ItemVerdictsCard({
               disabled={!draft.reason.trim() || working}
               onClick={confirmRejectionReason}
             >
-              Submit rejection reason
+              {T("components.taskChat.TaskChatCompactInteractionCard.submitRejectionReason")}
             </Button>
           </div>
         </div>
@@ -2022,7 +2023,7 @@ function ItemVerdictsCard({
           {working ? (
             <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
           ) : null}
-          {drafts.size > 0 ? `Apply ${drafts.size}` : "Apply decisions"}
+          {drafts.size > 0 ? T("components.taskChat.TaskChatCompactInteractionCard.applySize", { size: drafts.size }) : T("components.taskChat.TaskChatCompactInteractionCard.applyDecisions")}
         </Button>
       </ActionRow>
     </div>
@@ -2052,14 +2053,14 @@ export function TaskChatCompactInteractionCard({
     ? agentMap?.get(interaction.createdByAgentId)?.name
     : interaction.createdByUserId
       ? interaction.createdByUserId === currentUserId
-        ? "You"
+        ? T("components.taskChat.TaskChatCompactInteractionCard.you")
         : userLabelMap?.get(interaction.createdByUserId)
       : null;
   const addresseeLabel = interaction.addresseeAgentId
     ? agentMap?.get(interaction.addresseeAgentId)?.name
     : interaction.addresseeUserId
       ? interaction.addresseeUserId === currentUserId
-        ? "You"
+        ? T("components.taskChat.TaskChatCompactInteractionCard.you")
         : (userLabelMap?.get(interaction.addresseeUserId) ??
           interaction.addresseeUserId)
       : null;
@@ -2084,7 +2085,7 @@ export function TaskChatCompactInteractionCard({
   if (coordinatorEnabled && interaction.kind === "suggest_tasks") {
     return <CoordinatorTaskCommitment interaction={interaction}>
       {interaction.status === "pending" ? <div className="p-4 space-y-3">
-        <h3 className="text-sm font-medium text-foreground">Suggested Task</h3>
+        <h3 className="text-sm font-medium text-foreground">{T("components.taskChat.TaskChatCompactInteractionCard.suggestedTask")}</h3>
         {audienceLabel ? <p className="text-xs text-muted-foreground">{audienceLabel}</p> : null}
         <SuggestedTasksCard interaction={interaction} onAcceptInteraction={onAcceptInteraction}
           onRejectInteraction={onRejectInteraction} errorMessage={errorMessage} draftKey={draftKey} coordinator />

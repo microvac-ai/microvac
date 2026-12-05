@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { queryKeys } from "@/lib/queryKeys";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
+import { t as T } from "@/i18n";
 
 export function SlackTestMessageButton({ endpointId }: { endpointId: string }) {
   const queryClient = useQueryClient();
@@ -57,32 +58,32 @@ export function SlackTestMessageButton({ endpointId }: { endpointId: string }) {
   return <div className="space-y-2">
       <Button variant="outline" disabled={send.isPending || sent || Boolean(pendingConnection && !invitationExpired)} onClick={startTest}>
         {send.isPending ? <Loader2 className="size-4 animate-spin" /> : sent ? <Check className="size-4" /> : <Send className="size-4" />}
-        {send.isPending ? "Sending…" : sent ? "Test message sent" : invitationExpired ? "Request a new invitation" : pendingConnection ? "Waiting for Slack connection…" : "Send me a test message"}
+        {send.isPending ? T("pages.apps.chat.SlackTestMessageButton.sending") : sent ? T("pages.apps.chat.SlackTestMessageButton.testMessageSent") : invitationExpired ? T("pages.apps.chat.SlackTestMessageButton.requestANewInvitation") : pendingConnection ? T("pages.apps.chat.SlackTestMessageButton.waitingForSlackConnection") : T("pages.apps.chat.SlackTestMessageButton.sendMeATest")}
       </Button>
-    {pendingConnection && <p role="status" className="text-sm text-muted-foreground">{invitationExpired ? "The Slack invitation expired." : "Open the invitation in Slack to connect your account."}</p>}
+    {pendingConnection && <p role="status" className="text-sm text-muted-foreground">{invitationExpired ? T("pages.apps.chat.SlackTestMessageButton.theSlackInvitationExpired") : T("pages.apps.chat.SlackTestMessageButton.openTheInvitationIn")}</p>}
     {send.error && <div role="alert" className="max-w-sm text-sm text-destructive">
-      {describeError(send.error).body} <button className="underline" onClick={reset}>Dismiss</button>
+      {describeError(send.error).body} <button className="underline" onClick={reset}>{T("pages.apps.chat.SlackTestMessageButton.dismiss")}</button>
     </div>}
     <Dialog open={accounts !== null} onOpenChange={(open) => { if (!open && !send.isPending) setAccounts(null); }}>
       <DialogContent className={ANALYTICS_MASK_CLASS}>
         <DialogHeader>
-          <DialogTitle>Connect your Slack account</DialogTitle>
-          <DialogDescription>Choose your account. Messages to this agent will use your Paperclip permissions.</DialogDescription>
+          <DialogTitle>{T("pages.apps.chat.SlackTestMessageButton.connectYourSlackAccount")}</DialogTitle>
+          <DialogDescription>{T("pages.apps.chat.SlackTestMessageButton.chooseYourAccountMessages", { product: "Paperclip" })}</DialogDescription>
         </DialogHeader>
-        <Input aria-label="Find your Slack account" placeholder="Find your name" value={search} onChange={event => setSearch(event.target.value)} />
-        <div className="max-h-64 space-y-1 overflow-y-auto" role="radiogroup" aria-label="Your Slack account">
+        <Input aria-label={T("pages.apps.chat.SlackTestMessageButton.findYourSlackAccount")} placeholder={T("pages.apps.chat.SlackTestMessageButton.findYourName")} value={search} onChange={event => setSearch(event.target.value)} />
+        <div className="max-h-64 space-y-1 overflow-y-auto" role="radiogroup" aria-label={T("pages.apps.chat.SlackTestMessageButton.yourSlackAccount")}>
           {accounts?.filter(account => `${account.name} ${account.id}`.toLowerCase().includes(search.toLowerCase())).map(account =>
             <label key={account.id} className="flex cursor-pointer items-center gap-3 rounded-md border border-border p-3 text-sm">
               <input type="radio" name="slack-account" value={account.id} checked={selected === account.id} onChange={() => setSelected(account.id)} />
               <span className={ANALYTICS_MASK_CLASS}>{account.name} <span className="text-muted-foreground">({account.id})</span></span>
             </label>)}
-          {accounts?.length === 0 && <p className="text-sm text-muted-foreground">No available accounts found in this Slack workspace.</p>}
+          {accounts?.length === 0 && <p className="text-sm text-muted-foreground">{T("pages.apps.chat.SlackTestMessageButton.noAvailableAccountsFound")}</p>}
         </div>
-        {nextCursor && <Button variant="ghost" disabled={send.isPending} onClick={() => send.mutate({ accountCursor: nextCursor })}>Load more Slack accounts</Button>}
+        {nextCursor && <Button variant="ghost" disabled={send.isPending} onClick={() => send.mutate({ accountCursor: nextCursor })}>{T("pages.apps.chat.SlackTestMessageButton.loadMoreSlackAccounts")}</Button>}
         {send.error && <p role="alert" className="text-sm text-destructive">{describeError(send.error).body}</p>}
         <div className="flex items-center justify-between gap-3">
-          <Button variant="ghost" disabled={send.isPending} onClick={() => setAccounts(null)}>Cancel</Button>
-          <Button disabled={!selected || send.isPending} onClick={() => send.mutate({ slackUserId: selected })}>{send.isPending ? "Sending invitation…" : "Send connection invitation"}</Button>
+          <Button variant="ghost" disabled={send.isPending} onClick={() => setAccounts(null)}>{T("pages.apps.chat.SlackTestMessageButton.cancel")}</Button>
+          <Button disabled={!selected || send.isPending} onClick={() => send.mutate({ slackUserId: selected })}>{send.isPending ? T("pages.apps.chat.SlackTestMessageButton.sendingInvitation") : T("pages.apps.chat.SlackTestMessageButton.sendConnectionInvitation")}</Button>
         </div>
       </DialogContent>
     </Dialog>

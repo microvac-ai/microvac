@@ -2934,7 +2934,7 @@ function RequestConnectionAuthorizationCard({
             Icon={TriangleAlert}
             testId="connection-authorization-no-target"
             headline="This authorization link is unavailable"
-            detail={`Ask ${requestingAgentLabel ?? "the agent"} to send a fresh ${providerName} authorization link.`}
+            detail={T("components.IssueThreadInteractionCard.askAgentForFreshAuthorizationLink", { agent: requestingAgentLabel ?? T("components.taskChat.TaskChatComposer.theAgent"), provider: providerName })}
           />
         )}
         <InteractionActionError message={actionError} />
@@ -2990,7 +2990,7 @@ function RequestConnectionAuthorizationCard({
               Icon={TriangleAlert}
               testId="connection-authorization-no-target"
               headline="This authorization link is unavailable"
-              detail={`Ask ${requestingAgentLabel ?? "the agent"} to send a fresh ${providerName} authorization link.`}
+              detail={T("components.IssueThreadInteractionCard.askAgentForFreshAuthorizationLink", { agent: requestingAgentLabel ?? T("components.taskChat.TaskChatComposer.theAgent"), provider: providerName })}
             />
           )}
           <InteractionActionError message={actionError} />

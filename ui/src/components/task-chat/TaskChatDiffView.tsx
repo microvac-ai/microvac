@@ -2,6 +2,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { hunkLabel } from "./diff-lines";
 import type { TaskChatDiffLine } from "./task-chat-model";
+import { t as T } from "@/i18n";
 
 /** `+12 −3` in the diff hues. Unknown counts are omitted, not shown as zero. */
 export function TaskChatDiffCounts({
@@ -101,7 +102,7 @@ export function TaskChatDiffView({
                       line.kind === "context" ? "text-muted-foreground" : "text-foreground",
                     )}
                   >
-                    <span className="sr-only">{line.kind === "add" ? "Added: " : line.kind === "remove" ? "Removed: " : ""}</span>
+                    <span className="sr-only">{line.kind === "add" ? T("components.taskChat.TaskChatDiffView.added") : line.kind === "remove" ? T("components.taskChat.TaskChatDiffView.removed") : ""}</span>
                     {line.text || " "}
                   </td>
                 </tr>
@@ -118,10 +119,10 @@ export function TaskChatDiffView({
               className="text-foreground underline-offset-2 hover:underline"
               onClick={() => setShowAll(true)}
             >
-              Show {hidden} more {hidden === 1 ? "line" : "lines"}
+              {T("components.taskChat.TaskChatDiffView.showHiddenMore", { hidden })} {hidden === 1 ? "line" : "lines"}
             </button>
           ) : null}
-          {truncated && hidden === 0 ? <span>Diff shortened for display.</span> : null}
+          {truncated && hidden === 0 ? <span>{T("components.taskChat.TaskChatDiffView.diffShortenedForDisplay")}</span> : null}
         </div>
       ) : null}
     </div>

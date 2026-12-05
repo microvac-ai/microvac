@@ -32,6 +32,7 @@ import {
   paperclipRunnerFinalResponse,
   paperclipRunnerTimelineItems,
 } from "./transcript-adapter";
+import { t as T } from "@/i18n";
 
 function currentActivityStatusItems(
   items: readonly TaskChatItem[],
@@ -97,7 +98,7 @@ function RunnerTurnStatus({
   const elapsed = formatCompactDuration(elapsedMs);
 
   const failed = terminalStatusFailed(status);
-  const label = terminal ? (failed ? "Stopped" : "Worked") : waitingLabel ?? "Working";
+  const label = terminal ? (failed ? T("components.taskChat.TaskChatRunnerTurn.stopped") : T("components.taskChat.TaskChatRunnerTurn.worked")) : waitingLabel ?? T("components.taskChat.TaskChatRunnerTurn.working");
   const suffix = terminal
     ? elapsed ? ` ${failed ? "after" : "for"} ${elapsed}` : ""
     : elapsed ? `${waitingLabel ? " · " : " for "}${elapsed}` : "";
@@ -110,7 +111,7 @@ function RunnerTurnStatus({
       aria-live="polite"
       aria-atomic="true"
     >
-      {continuedAfterSteering ? <span data-conversation-meta="">Continued after steering · </span> : null}
+      {continuedAfterSteering ? <span data-conversation-meta="">{T("components.taskChat.TaskChatRunnerTurn.continuedAfterSteering")} </span> : null}
       {label}<span data-conversation-meta="">{suffix}</span>
     </span>
   );
@@ -126,7 +127,7 @@ function RunnerCurrentActivityTail({ status, waitingLabel, startupLabel }: {
   const heldStartupLabel = useHeldLabel(waitingLabel ? null : startupLabel ?? null);
   if (isTerminalRunStatus(status)) return null;
   return <div className="mt-2 flex min-h-8 min-w-0 items-center gap-2 px-1 py-1 text-xs text-muted-foreground" data-testid="task-chat-current-activity" data-turn-position="tail">
-    <span className={cn(!waitingLabel && shimmer && "shimmer-text shimmer-text-muted")} aria-live="polite" data-testid="task-chat-current-activity-label">{waitingLabel ?? heldStartupLabel ?? "Thinking"}</span>
+    <span className={cn(!waitingLabel && shimmer && "shimmer-text shimmer-text-muted")} aria-live="polite" data-testid="task-chat-current-activity-label">{waitingLabel ?? heldStartupLabel ?? T("components.taskChat.TaskChatRunnerTurn.thinking")}</span>
   </div>;
 }
 
@@ -305,7 +306,7 @@ export function TaskChatRunnerTurn({
           role="status"
           data-testid="task-chat-activity-unavailable"
         >
-          Live runner activity is temporarily unavailable. Retrying…
+          {T("components.taskChat.TaskChatRunnerTurn.liveRunnerActivityIs")}
         </div>
       ) : null}
       {timelineRows.length > 0 ? (

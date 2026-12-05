@@ -58,6 +58,7 @@ import {
 import { describeError } from "@/api/errors";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
 import { cn } from "@/lib/utils";
+import { t as T } from "@/i18n";
 
 const providerNames: Record<ChatProvider, string> = {
   speko: "Speko",
@@ -123,7 +124,7 @@ export function ChatConnectionPurpose({ provider, onChat, onTools, onClose, slac
 }) {
   const { setBreadcrumbs } = useBreadcrumbs();
   useEffect(() => {
-    setBreadcrumbs([{ label: "Plugins", href: "/apps" }, { label: "Choose connection" }]);
+    setBreadcrumbs([{ label: "Plugins", href: "/apps" }, { label: T("pages.apps.chat.ChatEndpointSetup.chooseConnection") }]);
     return () => setBreadcrumbs([]);
   }, [setBreadcrumbs]);
   return (
@@ -131,13 +132,13 @@ export function ChatConnectionPurpose({ provider, onChat, onTools, onClose, slac
         <ChatSetupNavigation labels={provider === "slack" ? slackLabels ?? ["Choose agent", "Connect"] : undefined} step={0} availableStep={0} onSelect={onChat} />
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-xl font-bold">Choose how to connect</h1>
+            <h1 className="text-xl font-bold">{T("pages.apps.chat.ChatEndpointSetup.chooseHowToConnect")}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              What should this {providerNames[provider]} connection do?
+              {T("pages.apps.chat.ChatEndpointSetup.whatShouldThis")} {providerNames[provider]} {T("pages.apps.chat.ChatEndpointSetup.connectionDo")}
             </p>
           </div>
           {onClose ? (
-            <Button type="button" variant="ghost" size="icon" className="-mt-1 -mr-2 shrink-0 text-muted-foreground" aria-label="Close" title="Close" onClick={onClose}>
+            <Button type="button" variant="ghost" size="icon" className="-mt-1 -mr-2 shrink-0 text-muted-foreground" aria-label={T("pages.apps.chat.ChatEndpointSetup.close")} title={T("pages.apps.chat.ChatEndpointSetup.close")} onClick={onClose}>
               <X aria-hidden />
             </Button>
           ) : null}
@@ -151,11 +152,10 @@ export function ChatConnectionPurpose({ provider, onChat, onTools, onClose, slac
             <AgentAvatar size={48} />
             <span>
               <span className="block text-sm font-semibold">
-                Chat with an agent
+                {T("pages.apps.chat.ChatEndpointSetup.chatWithAnAgent")}
               </span>
               <span className="mt-1 block text-sm text-muted-foreground">
-                People in {providerNames[provider]} can start and continue
-                Paperclip tasks.
+                {T("pages.apps.chat.ChatEndpointSetup.peopleIn")} {providerNames[provider]} {T("pages.apps.chat.ChatEndpointSetup.canStartAndContinue", { product: "Paperclip" })}
               </span>
             </span>
           </button>
@@ -169,11 +169,10 @@ export function ChatConnectionPurpose({ provider, onChat, onTools, onClose, slac
             </span>
             <span>
               <span className="block text-sm font-semibold">
-                Use this connection as an agent tool
+                {T("pages.apps.chat.ChatEndpointSetup.useThisConnectionAs")}
               </span>
               <span className="mt-1 block text-sm text-muted-foreground">
-                Let agents use {providerNames[provider]} actions and data while
-                they work.
+                {T("pages.apps.chat.ChatEndpointSetup.letAgentsUse")} {providerNames[provider]} {T("pages.apps.chat.ChatEndpointSetup.actionsAndDataWhile")}
               </span>
             </span>
           </button>
@@ -221,7 +220,7 @@ function ChatSdkEndpointSetup() {
   useEffect(() => {
     setBreadcrumbs([
       { label: "Plugins", href: "/apps" },
-      { label: "Connect chat" },
+      { label: T("pages.apps.chat.ChatEndpointSetup.connectChat") },
     ]);
     return () => setBreadcrumbs([]);
   }, [setBreadcrumbs]);
@@ -337,7 +336,7 @@ function ChatSdkEndpointSetup() {
     },
     onError: (error) =>
       pushToast({
-        title: "Couldn't start setup",
+        title: T("pages.apps.chat.ChatEndpointSetup.couldnTStartSetup"),
         body: describeError(error).body,
         tone: "error",
       }),
@@ -370,7 +369,7 @@ function ChatSdkEndpointSetup() {
       return chatEndpointsApi.update(endpoint.id, { slackSetupMethod: "automatic" });
     },
     onSuccess: next => { setManagedAutoStart(false); syncEndpointSnapshot(next); setViewedStep(1); },
-    onError: () => pushToast({ title: "Couldn't switch Slack setup", body: "Try again.", tone: "error" }),
+    onError: () => pushToast({ title: T("pages.apps.chat.ChatEndpointSetup.couldnTSwitchSlack"), body: T("pages.apps.chat.ChatEndpointSetup.tryAgain"), tone: "error" }),
   });
   const setupAction = useMutation({
     mutationFn: async ({
@@ -467,7 +466,7 @@ function ChatSdkEndpointSetup() {
     },
     onError: (error) =>
       pushToast({
-        title: "Couldn't generate webhook secret",
+        title: T("pages.apps.chat.ChatEndpointSetup.couldnTGenerateWebhook"),
         body: describeError(error).body,
         tone: "error",
       }),
@@ -480,7 +479,7 @@ function ChatSdkEndpointSetup() {
     },
     onError: (error) =>
       pushToast({
-        title: "Couldn't finish setup",
+        title: T("pages.apps.chat.ChatEndpointSetup.couldnTFinishSetup"),
         body: describeError(error).body,
         tone: "error",
       }),
@@ -493,7 +492,7 @@ function ChatSdkEndpointSetup() {
     },
     onError: (error) =>
       pushToast({
-        title: provider === "slack" ? "Couldn't finish setup" : "Test not complete",
+        title: provider === "slack" ? T("pages.apps.chat.ChatEndpointSetup.couldnTFinishSetup") : T("pages.apps.chat.ChatEndpointSetup.testNotComplete"),
         body: describeError(error).body,
         tone: "error",
       }),
@@ -548,13 +547,13 @@ function ChatSdkEndpointSetup() {
   if (!provider)
     return (
       <p className="text-sm text-destructive">
-        This chat provider is not supported.
+        {T("pages.apps.chat.ChatEndpointSetup.thisChatProviderIs")}
       </p>
     );
   if (!selectedCompanyId)
     return (
       <p className="text-sm text-muted-foreground">
-        Select an organization to connect chat.
+        {T("pages.apps.chat.ChatEndpointSetup.selectAnOrganizationTo")}
       </p>
     );
 
@@ -576,36 +575,35 @@ function ChatSdkEndpointSetup() {
           <>
             <div>
               <h1 className="text-xl font-bold">
-                Which agent do you want to chat with?
+                {T("pages.apps.chat.ChatEndpointSetup.whichAgentDoYou")}
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">
-                This agent is permanent for the connection. Connect another
-                channel to represent a different agent.
+                {T("pages.apps.chat.ChatEndpointSetup.thisAgentIsPermanent")}
               </p>
             </div>
             {endpoint ? (
-              <Input aria-label="Assigned agent" value={endpoint.assignedAgentName ?? selectedAgent?.name ?? agentId} readOnly />
+              <Input aria-label={T("pages.apps.chat.ChatEndpointSetup.assignedAgent")} value={endpoint.assignedAgentName ?? selectedAgent?.name ?? agentId} readOnly />
             ) : <AgentSelect
               agents={activeAgents}
               value={agentId}
               onChange={setAgentId}
-              placeholder="Choose an active agent"
-              emptyMessage="No active agents are available."
+              placeholder={T("pages.apps.chat.ChatEndpointSetup.chooseAnActiveAgent")}
+              emptyMessage={T("pages.apps.chat.ChatEndpointSetup.noActiveAgentsAre")}
             />}
             {isSlack && (selectedAgent || endpoint) && <SlackSetupAdvanced>
               <SlackAppDetails value={slackDetails} readOnly={!slackDetailsEditable || agentStepBusy}
                 onChange={app => setSlackDraft({ agentId, app })}
                 onBlur={() => void persistSlackDetails().catch(() => {})} />
-              {saveSlackDetails.error && <p role="alert" className="text-sm text-destructive">Couldn&apos;t save the Slack app details. Try again before continuing.</p>}
+              {saveSlackDetails.error && <p role="alert" className="text-sm text-destructive">{T("pages.apps.chat.ChatEndpointSetup.couldnTSaveThe")}</p>}
               {slackChoices.data?.defaultMethod === "managed" && (!endpoint || endpoint.setup?.slackSetupMethod === "managed") && !endpoint?.setup?.slackRegistration && <Button
                 variant="link" className="h-auto p-0 text-muted-foreground"
                 disabled={agentStepBusy || !slackDetailsValidation.success}
                 onClick={() => useOwnSlackApp.mutate()}
-              >Use your own app</Button>}
+              >{T("pages.apps.chat.ChatEndpointSetup.useYourOwnApp")}</Button>}
             </SlackSetupAdvanced>}
             {isSlack && !endpoint && !slackChoices.data && ((slackChoicesView.kind === "error")
-              ? <div role="alert" className="text-sm text-destructive">Couldn&apos;t load Slack setup. <Button variant="link" disabled={slackChoices.isFetching} onClick={() => void slackChoices.refetch()}>Retry</Button></div>
-              : <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Loading Slack…</p>)}
+              ? <div role="alert" className="text-sm text-destructive">{T("pages.apps.chat.ChatEndpointSetup.couldnTLoadSlack")} <Button variant="link" disabled={slackChoices.isFetching} onClick={() => void slackChoices.refetch()}>{T("pages.apps.chat.ChatEndpointSetup.retry")}</Button></div>
+              : <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />{T("pages.apps.chat.ChatEndpointSetup.loadingSlack")}</p>)}
             {provider === "github" && <GitHubAgentTrustWarning agent={selectedAgent} />}
             <SetupWizardFooter disabled={agentStepBusy || isSlack && !endpoint && Boolean(agentId) && !slackChoices.data} onSaveExit={() => void continueFromAgent(true)}>
               <Button
@@ -615,7 +613,7 @@ function ChatSdkEndpointSetup() {
                 {createEndpoint.isPending && (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 )}
-                Continue
+                {T("pages.apps.chat.ChatEndpointSetup.continue")}
               </Button>
             </SetupWizardFooter>
           </>
@@ -627,7 +625,7 @@ function ChatSdkEndpointSetup() {
                 role="alert"
                 className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
               >
-                <p className="font-medium">Connection failed</p>
+                <p className="font-medium">{T("pages.apps.chat.ChatEndpointSetup.connectionFailed")}</p>
                 <p className="mt-1">{setupError}</p>
               </div>
             ) : null}
@@ -678,12 +676,12 @@ function ChatSdkEndpointSetup() {
         )}
         {endpoint && step === tryStep && provider === "speko" && (
           <div className="space-y-5">
-            <h1 className="text-xl font-bold">Test your Speko voice connection</h1>
-            <p className="text-sm text-muted-foreground">Ask the agent to do some work, add a spoken follow-up, and listen for its result. Accepted work stays in Paperclip when you end the call.</p>
+            <h1 className="text-xl font-bold">{T("pages.apps.chat.ChatEndpointSetup.testYourSpekoVoice")}</h1>
+            <p className="text-sm text-muted-foreground">{T("pages.apps.chat.ChatEndpointSetup.askTheAgentTo", { product: "Paperclip" })}</p>
             <NativeVoiceConversation companyId={endpoint.companyId} endpointId={endpoint.id} agentName={selectedAgent?.name ?? endpoint.assignedAgentName} />
             <SetupWizardFooter onSaveExit={() => navigate("/apps")}>
-              <Button variant="outline" disabled={testConnection.isPending || finishSpekoWithoutTest.isPending} onClick={() => finishSpekoWithoutTest.mutate()}>{finishSpekoWithoutTest.isPending ? "Finishing…" : "Skip test & finish"}</Button>
-              <Button disabled={testConnection.isPending || finishSpekoWithoutTest.isPending} onClick={() => testConnection.mutate()}>Verify test conversation</Button>
+              <Button variant="outline" disabled={testConnection.isPending || finishSpekoWithoutTest.isPending} onClick={() => finishSpekoWithoutTest.mutate()}>{finishSpekoWithoutTest.isPending ? T("pages.apps.chat.ChatEndpointSetup.finishing") : T("pages.apps.chat.ChatEndpointSetup.skipTestFinish")}</Button>
+              <Button disabled={testConnection.isPending || finishSpekoWithoutTest.isPending} onClick={() => testConnection.mutate()}>{T("pages.apps.chat.ChatEndpointSetup.verifyTestConversation")}</Button>
             </SetupWizardFooter>
           </div>
         )}
@@ -697,16 +695,16 @@ function ChatSdkEndpointSetup() {
             <div className="flex flex-col items-center gap-3">
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <CheckCircle2 aria-hidden="true" className="size-6 text-(--status-task-done)" />
-                Success
+                {T("pages.apps.chat.ChatEndpointSetup.success")}
               </h1>
               <p className="flex flex-wrap items-center justify-center gap-2 text-base text-muted-foreground">
-                <span>You can now talk to {selectedAgent?.name ?? endpoint.assignedAgentName} in Slack</span>
+                <span>{T("pages.apps.chat.ChatEndpointSetup.youCanNowTalk")} {selectedAgent?.name ?? endpoint.assignedAgentName} {T("pages.apps.chat.ChatEndpointSetup.inSlack")}</span>
                 <img src="/brands/apps/slack.svg" alt="" aria-hidden="true" className="size-6" />
               </p>
-              <Button asChild variant="link"><a href={slackConversationUrl(endpoint, identitySettled ? userId : null)} target="_blank" rel="noopener noreferrer">Open Slack <ExternalLink className="size-4" /></a></Button>
+              <Button asChild variant="link"><a href={slackConversationUrl(endpoint, identitySettled ? userId : null)} target="_blank" rel="noopener noreferrer">{T("pages.apps.chat.ChatEndpointSetup.openSlack")} <ExternalLink className="size-4" /></a></Button>
             </div>
             <Button disabled={testConnection.isPending} onClick={finishSetup}>
-              {testConnection.isPending && <Loader2 className="size-4 animate-spin" />}Done
+              {testConnection.isPending && <Loader2 className="size-4 animate-spin" />}{T("pages.apps.chat.ChatEndpointSetup.done")}
             </Button>
           </div> : <TryStep
             endpointId={endpoint.id}
@@ -735,7 +733,7 @@ function ChatSdkEndpointSetup() {
         )}
         {step !== 0 && !isSlack && provider !== "speko" && <div className="flex justify-start">
           <Button className="text-muted-foreground" variant="ghost" onClick={() => navigate("/apps")}>
-            Save &amp; exit
+            {T("pages.apps.chat.ChatEndpointSetup.saveExit")}
           </Button>
         </div>}
       </div>
@@ -800,8 +798,8 @@ function ProviderConnectStep({
     !slackBotToken && !credentials.signingSecret?.trim();
   const reportCopyFailure = () =>
     pushToast({
-      title: "Couldn't copy to clipboard",
-      body: "Select and copy the value manually.",
+      title: T("pages.apps.chat.ChatEndpointSetup.couldnTCopyTo"),
+      body: T("pages.apps.chat.ChatEndpointSetup.selectAndCopyThe"),
       tone: "error",
     });
   const field = (key: string, label: string, type = "password") => (
@@ -829,7 +827,7 @@ function ProviderConnectStep({
       <p className="text-sm font-medium">{label}</p>
       <div className="rounded-lg border border-border bg-muted p-3 font-mono text-xs break-all">
         {value ??
-          "This endpoint is unavailable. Check the server's public URL."}
+          T("pages.apps.chat.ChatEndpointSetup.thisEndpointIsUnavailable")}
       </div>
     </div>
   );
@@ -931,15 +929,15 @@ function ProviderConnectStep({
               commands: [
                 {
                   title: "/status",
-                  description: "Show the active Paperclip task status",
+                  description: T("pages.apps.chat.ChatEndpointSetup.showTheActiveProduct", { product: "Paperclip" }),
                 },
                 {
                   title: "/new",
-                  description: "Start a new Paperclip task in this chat",
+                  description: T("pages.apps.chat.ChatEndpointSetup.startANewProduct", { product: "Paperclip" }),
                 },
                 {
                   title: "/close",
-                  description: "Close the active chat conversation",
+                  description: T("pages.apps.chat.ChatEndpointSetup.closeTheActiveChat"),
                 },
               ],
             },
@@ -973,29 +971,25 @@ function ProviderConnectStep({
     return (
       <div className="space-y-5">
         <div>
-          <h1 className="text-xl font-bold">Connect {agentName} to Discord</h1>
+          <h1 className="text-xl font-bold">{T("pages.apps.chat.ChatEndpointSetup.connectAgentnameToDiscord", { agentName })}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {repairing
-              ? "Reconnect verifies this same Discord application and server installation. It does not add or remove the bot from the server. Leave fields blank to reuse saved credentials."
-              : "Create one dedicated Discord application and bot for this Paperclip agent."}
+              ? T("pages.apps.chat.ChatEndpointSetup.reconnectVerifiesThisSame")
+              : T("pages.apps.chat.ChatEndpointSetup.createOneDedicatedDiscord", { product: "Paperclip" })}
           </p>
         </div>
       <ol className="list-decimal space-y-2 pl-5 text-sm">
           <li>
-            In Discord Developer Portal, create an application. Copy its
-            Application ID from General Information.
+            {T("pages.apps.chat.ChatEndpointSetup.inDiscordDeveloperPortal")}
           </li>
           <li>
-            Open Bot, create the bot, enable Message Content Intent, then reset
-            and copy its token.
+            {T("pages.apps.chat.ChatEndpointSetup.openBotCreateThe")}
           </li>
           <li>
-            Enable Developer Mode in Discord, right-click the target server, and
-            copy its Server ID.
+            {T("pages.apps.chat.ChatEndpointSetup.enableDeveloperModeIn")}
           </li>
           <li>
-            Enter those values below, then use the generated install link to add
-            the bot to that server.
+            {T("pages.apps.chat.ChatEndpointSetup.enterThoseValuesBelow")}
           </li>
         </ol>
         <Button
@@ -1004,7 +998,7 @@ function ProviderConnectStep({
             openProviderSetup("https://discord.com/developers/applications")
           }
         >
-          Open Discord Developer Portal <ExternalLink />
+          {T("pages.apps.chat.ChatEndpointSetup.openDiscordDeveloperPortal")} <ExternalLink />
         </Button>
         {field("applicationId", "Application ID", "text")}
         {field("guildId", "Server ID", "text")}
@@ -1012,15 +1006,12 @@ function ProviderConnectStep({
         {installUrl && (
           <Button asChild variant="outline">
             <a href={installUrl} target="_blank" rel="noreferrer">
-              Install bot in this server <ExternalLink />
+              {T("pages.apps.chat.ChatEndpointSetup.installBotInThis")} <ExternalLink />
             </a>
           </Button>
         )}
         <p className="text-sm text-muted-foreground">
-          The install link grants only View Channels, Send Messages, Create
-          Public Threads, Send Messages in Threads, Read Message History, Add
-          Reactions, Embed Links, and Attach Files. Paperclip still requires
-          each discovered channel to be enabled in Access.
+          {T("pages.apps.chat.ChatEndpointSetup.theInstallLinkGrants", { product: "Paperclip" })}
         </p>
         <Button
           disabled={
@@ -1035,7 +1026,7 @@ function ProviderConnectStep({
           }
         >
           {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-          {repairing ? "Reconnect Discord bot" : "Connect Discord bot"}
+          {repairing ? T("pages.apps.chat.ChatEndpointSetup.reconnectDiscordBot") : T("pages.apps.chat.ChatEndpointSetup.connectDiscordBot")}
         </Button>
       </div>
     );
@@ -1044,40 +1035,36 @@ function ProviderConnectStep({
     return (
       <div className="space-y-5">
         <div>
-          <h1 className="text-xl font-bold">Create {agentName} in Telegram</h1>
+          <h1 className="text-xl font-bold">{T("pages.apps.chat.ChatEndpointSetup.createAgentnameInTelegram", { agentName })}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {repairing
-              ? "Reconnect verifies this same BotFather bot and automatically refreshes its Paperclip webhook and command menu. It does not recreate the bot or change its chat memberships. Leave the token blank to reuse the saved credential."
-              : "Create a bot with BotFather, then paste the token it gives you."}
+              ? T("pages.apps.chat.ChatEndpointSetup.reconnectVerifiesThisSame2", { product: "Paperclip" })
+              : T("pages.apps.chat.ChatEndpointSetup.createABotWith")}
           </p>
         </div>
         <ol className="list-decimal space-y-2 pl-5 text-sm">
           <li>
-            Open BotFather and send <code>/newbot</code>.
+            {T("pages.apps.chat.ChatEndpointSetup.openBotfatherAndSend")} <code>/newbot</code>.
           </li>
-          <li>Enter the bot display name.</li>
+          <li>{T("pages.apps.chat.ChatEndpointSetup.enterTheBotDisplay")}</li>
           <li>
-            Choose an available username ending in <code>bot</code>.
+            {T("pages.apps.chat.ChatEndpointSetup.chooseAnAvailableUsername")} <code>bot</code>.
           </li>
         </ol>
         <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
-          Paperclip works with Telegram&apos;s default bot privacy mode and
-          registers its command menu automatically. In a group, ordinary
-          mentions are not delivered to bots: start or continue work with{" "}
-          <code>/task@bot_username &lt;request&gt;</code>, or reply directly to
-          a message from the bot.
+          {T("pages.apps.chat.ChatEndpointSetup.productWorksWithTelegram", { product: "Paperclip" })}{" "}
+          <code>/task@bot_username &lt;request&gt;</code>{T("pages.apps.chat.ChatEndpointSetup.orReplyDirectlyTo")}
         </p>
         <Button
           variant="outline"
           onClick={() => openProviderSetup("https://t.me/BotFather")}
         >
-          Open BotFather <ExternalLink />
+          {T("pages.apps.chat.ChatEndpointSetup.openBotfather")} <ExternalLink />
         </Button>
         {field("botToken", "Bot token")}
         {(!endpoint.setup?.webhookUrl || automaticSlack && !endpoint.setup?.slackOAuthCallbackUri?.startsWith("https://")) && (
           <p className="text-sm text-destructive">
-            Configure a public HTTPS URL for this Paperclip instance before
-            connecting Telegram.
+            {T("pages.apps.chat.ChatEndpointSetup.configureAPublicHttps", { product: "Paperclip" })}
           </p>
         )}
         <Button
@@ -1091,7 +1078,7 @@ function ProviderConnectStep({
           }
         >
           {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-          {repairing ? "Reconnect bot" : "Connect bot"}
+          {repairing ? T("pages.apps.chat.ChatEndpointSetup.reconnectBot") : T("pages.apps.chat.ChatEndpointSetup.connectBot")}
         </Button>
       </div>
     );
@@ -1100,42 +1087,26 @@ function ProviderConnectStep({
       <div className="space-y-5">
         <div>
           <h1 className="text-xl font-bold">
-            Connect {agentName} to Microsoft Teams
+            {T("pages.apps.chat.ChatEndpointSetup.connectAgentnameToMicrosoft", { agentName })}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {repairing
-              ? "Reconnect verifies this same Microsoft app, tenant, and bot identity. It does not upload or reinstall the Teams app. Leave fields blank to reuse saved credentials."
-              : "Use your own Microsoft app credentials for this bot."}
+              ? T("pages.apps.chat.ChatEndpointSetup.reconnectVerifiesThisSame3")
+              : T("pages.apps.chat.ChatEndpointSetup.useYourOwnMicrosoft")}
           </p>
         </div>
         <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
-          This setup requires a Microsoft 365 work or school organization where
-          you can register an Entra app, create an Azure Bot, and upload or
-          install a Teams app. Personal or free Teams accounts at teams.live.com
-          cannot complete this setup. This release supports Microsoft 365
-          commercial cloud tenants only; GCC, GCC High, DoD, and Microsoft 365
-          operated by 21Vianet are not supported yet.
+          {T("pages.apps.chat.ChatEndpointSetup.thisSetupRequiresA")}
         </p>
         <ol className="list-decimal space-y-2 pl-5 text-sm">
           <li>
-            In Microsoft Entra, create a single-tenant app registration. Copy
-            its Application (client) ID and Directory (tenant) ID, then create a
-            client secret and copy its value.
+            {T("pages.apps.chat.ChatEndpointSetup.inMicrosoftEntraCreate")}
           </li>
           <li>
-            In Azure, create an Azure Bot. Choose Single Tenant, use that
-            Application ID, set its messaging endpoint to the Paperclip URL
-            below, and add the Microsoft Teams channel.
+            {T("pages.apps.chat.ChatEndpointSetup.inAzureCreateAn", { product: "Paperclip" })}
           </li>
           <li>
-            In Teams Developer Portal, create an app, add a bot with the same
-            Application ID, then apply the manifest settings shown below. The
-            block binds the Teams resource-specific consent permissions to that
-            Entra app; these are not Microsoft Graph permissions in Entra. These
-            permissions let the installed app receive every message in a team or
-            group chat without an @mention, so describe that access to
-            installers. Download the package and install it in the target team
-            or group chat.
+            {T("pages.apps.chat.ChatEndpointSetup.inTeamsDeveloperPortal")}
           </li>
         </ol>
         <div className="flex flex-wrap gap-2">
@@ -1145,7 +1116,7 @@ function ProviderConnectStep({
               target="_blank"
               rel="noreferrer"
             >
-              Open Microsoft Entra <ExternalLink />
+              {T("pages.apps.chat.ChatEndpointSetup.openMicrosoftEntra")} <ExternalLink />
             </a>
           </Button>
           <Button asChild variant="outline">
@@ -1154,7 +1125,7 @@ function ProviderConnectStep({
               target="_blank"
               rel="noreferrer"
             >
-              Create Azure Bot <ExternalLink />
+              {T("pages.apps.chat.ChatEndpointSetup.createAzureBot")} <ExternalLink />
             </a>
           </Button>
           <Button asChild variant="outline">
@@ -1163,7 +1134,7 @@ function ProviderConnectStep({
               target="_blank"
               rel="noreferrer"
             >
-              Open Teams Developer Portal <ExternalLink />
+              {T("pages.apps.chat.ChatEndpointSetup.openTeamsDeveloperPortal")} <ExternalLink />
             </a>
           </Button>
         </div>
@@ -1177,65 +1148,51 @@ function ProviderConnectStep({
         <section className="space-y-3 rounded-lg border border-border p-4">
           <div>
             <h2 className="text-sm font-semibold">
-              Microsoft portal field map
+              {T("pages.apps.chat.ChatEndpointSetup.microsoftPortalFieldMap")}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Use these exact portal sections and reuse the same Application ID
-              in all three places.
+              {T("pages.apps.chat.ChatEndpointSetup.useTheseExactPortal")}
             </p>
           </div>
           <ol className="list-decimal space-y-3 pl-5 text-sm">
             <li>
-              <strong>Microsoft Entra admin center · App registrations</strong>:
-              select <strong>New registration</strong>, choose{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.microsoftEntraAdminCenter")}</strong>{T("pages.apps.chat.ChatEndpointSetup.select")} <strong>{T("pages.apps.chat.ChatEndpointSetup.newRegistration")}</strong>{T("pages.apps.chat.ChatEndpointSetup.choose")}{" "}
               <strong>
-                Accounts in this organizational directory only (Single tenant)
+                {T("pages.apps.chat.ChatEndpointSetup.accountsInThisOrganizational")}
               </strong>
-              , then select <strong>Register</strong>. Copy{" "}
-              <strong>Application (client) ID</strong> and{" "}
-              <strong>Directory (tenant) ID</strong>. Under{" "}
-              <strong>Certificates &amp; secrets · Client secrets</strong>,
-              select <strong>New client secret</strong> and copy its{" "}
-              <strong>Value</strong>, not its Secret ID.
+              {T("pages.apps.chat.ChatEndpointSetup.thenSelect")} <strong>{T("pages.apps.chat.ChatEndpointSetup.register")}</strong>{T("pages.apps.chat.ChatEndpointSetup.copy")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.applicationClientId")}</strong> and{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.directoryTenantId")}</strong>{T("pages.apps.chat.ChatEndpointSetup.under")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.certificatesSecretsClientSecrets")}</strong>{T("pages.apps.chat.ChatEndpointSetup.select2")} <strong>{T("pages.apps.chat.ChatEndpointSetup.newClientSecret")}</strong> {T("pages.apps.chat.ChatEndpointSetup.andCopyIts")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.value")}</strong>{T("pages.apps.chat.ChatEndpointSetup.notItsSecretId")}
             </li>
             <li>
-              <strong>Azure · Create Azure Bot</strong>: set{" "}
-              <strong>Microsoft App ID</strong> to{" "}
-              <strong>Single Tenant</strong>, set <strong>Creation type</strong>{" "}
-              to <strong>Use existing app registration</strong>, and enter the
-              Application ID and Tenant ID above. After creation, open{" "}
-              <strong>Settings · Configuration</strong> and paste the Paperclip{" "}
-              <strong>Messaging endpoint</strong>; then open{" "}
-              <strong>Settings · Channels</strong> and enable{" "}
-              <strong>Microsoft Teams</strong>.
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.azureCreateAzureBot")}</strong>{T("pages.apps.chat.ChatEndpointSetup.set")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.microsoftAppId")}</strong> to{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.singleTenant")}</strong>{T("pages.apps.chat.ChatEndpointSetup.set2")} <strong>{T("pages.apps.chat.ChatEndpointSetup.creationType")}</strong>{" "}
+              to <strong>{T("pages.apps.chat.ChatEndpointSetup.useExistingAppRegistration")}</strong>{T("pages.apps.chat.ChatEndpointSetup.andEnterTheApplication")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.settingsConfiguration")}</strong> {T("pages.apps.chat.ChatEndpointSetup.andPasteTheProduct", { product: "Paperclip" })}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.messagingEndpoint")}</strong>{T("pages.apps.chat.ChatEndpointSetup.thenOpen")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.settingsChannels")}</strong> {T("pages.apps.chat.ChatEndpointSetup.andEnable")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.microsoftTeams")}</strong>.
             </li>
             <li>
-              <strong>Teams Developer Portal · Apps</strong>: select{" "}
-              <strong>New app</strong>. Under{" "}
-              <strong>Configure · App features · Bot</strong>, add an existing
-              bot using the same Application ID; enable{" "}
-              <strong>Personal</strong>, <strong>Team</strong>, and{" "}
-              <strong>Group chat</strong> scopes plus file support. Under{" "}
-              <strong>Configure · Permissions</strong>, add the two RSC{" "}
-              <strong>Application</strong> permissions shown below. Complete the
-              required app details and icons, explain that the app can receive
-              every message in an installed team or group chat, then download
-              the app package.
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.teamsDeveloperPortalApps")}</strong>{T("pages.apps.chat.ChatEndpointSetup.select")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.newApp")}</strong>{T("pages.apps.chat.ChatEndpointSetup.under")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.configureAppFeaturesBot")}</strong>{T("pages.apps.chat.ChatEndpointSetup.addAnExistingBot")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.personal")}</strong>, <strong>{T("pages.apps.chat.ChatEndpointSetup.team")}</strong>{T("pages.apps.chat.ChatEndpointSetup.and")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.groupChat")}</strong> {T("pages.apps.chat.ChatEndpointSetup.scopesPlusFileSupport")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.configurePermissions")}</strong>{T("pages.apps.chat.ChatEndpointSetup.addTheTwoRsc")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.application")}</strong> {T("pages.apps.chat.ChatEndpointSetup.permissionsShownBelowComplete")}
             </li>
             <li>
-              <strong>Microsoft Teams · Apps · Manage your apps</strong>: select{" "}
-              <strong>Upload an app · Upload a custom app</strong>, choose the
-              downloaded package, and install it in each intended personal chat,
-              group chat, or team. One team install covers its standard
-              channels. Private and shared channels require a separate app
-              installation and are not supported by this release. If upload is
-              unavailable, a Teams administrator must enable or approve custom
-              apps.
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.microsoftTeamsAppsManage")}</strong>{T("pages.apps.chat.ChatEndpointSetup.select")}{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.uploadAnAppUpload")}</strong>{T("pages.apps.chat.ChatEndpointSetup.chooseTheDownloadedPackage")}
             </li>
           </ol>
         </section>
         <label className="grid gap-2 text-sm font-medium">
-          Required Teams app manifest block
+          {T("pages.apps.chat.ChatEndpointSetup.requiredTeamsAppManifest")}
           <Textarea
             className="min-h-80 font-mono text-xs"
             readOnly
@@ -1254,43 +1211,26 @@ function ProviderConnectStep({
             }}
           >
             {manifestCopied
-              ? "Manifest settings copied"
-              : "Copy manifest settings"}
+              ? T("pages.apps.chat.ChatEndpointSetup.manifestSettingsCopied")
+              : T("pages.apps.chat.ChatEndpointSetup.copyManifestSettings")}
           </Button>
         </div>
         <p className="text-sm text-muted-foreground">
-          Enter the Application / Client ID above before copying so the block
-          contains the real bot identity. This block contains the
-          Paperclip-specific fields to verify in Developer Portal or merge into
-          a complete Teams app manifest. It is not a complete app package;
-          Developer Portal supplies the remaining required metadata and packages
-          the manifest with your app icons.
+          {T("pages.apps.chat.ChatEndpointSetup.enterTheApplicationClient", { product: "Paperclip" })}
         </p>
         <p className="text-sm text-muted-foreground">
-          Paperclip does not use Teams single sign-on in this release. The
-          copied <code>webApplicationInfo</code> entry only associates the RSC
-          permissions with the same Entra Application ID. Its nonempty resource
-          is an RSC placeholder; you do not need to register an Entra
-          Application ID URI or add delegated Microsoft Graph permissions.
+          {T("pages.apps.chat.ChatEndpointSetup.productDoesNotUse", { product: "Paperclip" })} <code>webApplicationInfo</code> {T("pages.apps.chat.ChatEndpointSetup.entryOnlyAssociatesThe")}
         </p>
         <p className="text-sm text-muted-foreground">
-          The two application RSC permissions let the bot receive every message,
-          without an @mention, in each team or group chat where it is installed.
-          Paperclip retains and acts only on messages admitted by your Paperclip
-          reach and access rules. Make this provider access clear in the app
-          description shown to installers.
+          {T("pages.apps.chat.ChatEndpointSetup.theTwoApplicationRsc", { product: "Paperclip" })}
         </p>
         <p className="text-sm text-muted-foreground">
-          This release supports personal chats, group chats, and standard team
-          channels—not private channels. <code>supportsFiles: true</code>{" "}
-          enables native file receipt and consent-based sending in personal
-          chats; channel and group-chat files need a separate Microsoft Graph
-          connection and are not ingested here.
+          {T("pages.apps.chat.ChatEndpointSetup.thisReleaseSupportsPersonal")} <code>{T("pages.apps.chat.ChatEndpointSetup.supportsfilesTrue")}</code>{" "}
+          {T("pages.apps.chat.ChatEndpointSetup.enablesNativeFileReceipt")}
         </p>
         {!endpoint.setup?.messagingEndpoint && (
           <p className="text-sm text-destructive">
-            Configure a public HTTPS URL for this Paperclip instance before
-            connecting Microsoft Teams.
+            {T("pages.apps.chat.ChatEndpointSetup.configureAPublicHttps2", { product: "Paperclip" })}
           </p>
         )}
         <Button
@@ -1308,8 +1248,8 @@ function ProviderConnectStep({
         >
           {pending && <Loader2 className="h-4 w-4 animate-spin" />}
           {repairing
-            ? "Reconnect Microsoft app"
-            : "Verify Microsoft credentials"}
+            ? T("pages.apps.chat.ChatEndpointSetup.reconnectMicrosoftApp")
+            : T("pages.apps.chat.ChatEndpointSetup.verifyMicrosoftCredentials")}
         </Button>
       </div>
     );
@@ -1319,46 +1259,38 @@ function ProviderConnectStep({
         <div>
           <h1 className="text-xl font-bold">
             {repairing
-              ? "Reconnect GitHub App"
-              : "Create or connect a GitHub App"}
+              ? T("pages.apps.chat.ChatEndpointSetup.reconnectGithubApp")
+              : T("pages.apps.chat.ChatEndpointSetup.createOrConnectA")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {repairing
-              ? "Reconnect verifies this same App and installation, then updates its webhook URL, secret, and secure delivery settings. It does not reinstall the App or change repository access. Leave App ID and private key blank to reuse saved credentials. Keep Webhooks · Active enabled in GitHub; send a test conversation after reconnecting."
-              : "Configure its webhook and permissions, then verify the App with Paperclip."}
+              ? T("pages.apps.chat.ChatEndpointSetup.reconnectVerifiesThisSame4")
+              : T("pages.apps.chat.ChatEndpointSetup.configureItsWebhookAnd", { product: "Paperclip" })}
           </p>
         </div>
         {!repairing && (
           <ol className="list-decimal space-y-2 pl-5 text-sm">
             <li>
-              Under the target user or organization, create a new GitHub App.
-              Give it a globally unique name (34 characters or fewer), use the
-              Paperclip homepage URL below, and leave user authorization off.
+              {T("pages.apps.chat.ChatEndpointSetup.underTheTargetUser", { product: "Paperclip" })}
             </li>
             <li>
-              Keep <strong>Webhooks · Active</strong> on. Enter the Paperclip
-              webhook URL and the Paperclip-generated webhook secret below, and
-              keep <strong>Enable SSL verification</strong> selected.
+              {T("pages.apps.chat.ChatEndpointSetup.keep")} <strong>{T("pages.apps.chat.ChatEndpointSetup.webhooksActive")}</strong> {T("pages.apps.chat.ChatEndpointSetup.onEnterTheProduct", { product: "Paperclip" })} <strong>{T("pages.apps.chat.ChatEndpointSetup.enableSslVerification")}</strong> selected.
             </li>
             <li>
-              Under Repository permissions, set <strong>Issues</strong> and{" "}
-              <strong>Pull requests</strong> to{" "}
-              <strong>Read &amp; write</strong>. Leave every other permission at
-              its default; Metadata remains read-only.
+              {T("pages.apps.chat.ChatEndpointSetup.underRepositoryPermissionsSet")} <strong>{T("pages.apps.chat.ChatEndpointSetup.issues")}</strong> and{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.pullRequests")}</strong> to{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.readWrite")}</strong>{T("pages.apps.chat.ChatEndpointSetup.leaveEveryOtherPermission")}
             </li>
             <li>
-              Subscribe to <strong>Issue comment</strong> (
+              {T("pages.apps.chat.ChatEndpointSetup.subscribeTo")} <strong>{T("pages.apps.chat.ChatEndpointSetup.issueComment")}</strong> (
               <code>issue_comment</code>),{" "}
-              <strong>Pull request review comment</strong> (
-              <code>pull_request_review_comment</code>). GitHub sends{" "}
+              <strong>{T("pages.apps.chat.ChatEndpointSetup.pullRequestReviewComment")}</strong> (
+              <code>pull_request_review_comment</code>{T("pages.apps.chat.ChatEndpointSetup.githubSends")}{" "}
               <code>installation</code> and{" "}
-              <code>installation_repositories</code> to every GitHub App
-              automatically; they are not selectable here.
+              <code>installation_repositories</code> {T("pages.apps.chat.ChatEndpointSetup.toEveryGithubApp")}
             </li>
             <li>
-              Choose <strong>Only on this account</strong>, create the App, copy
-              its App ID, generate one private key, then install it on the
-              selected repositories.
+              {T("pages.apps.chat.ChatEndpointSetup.choose2")} <strong>{T("pages.apps.chat.ChatEndpointSetup.onlyOnThisAccount")}</strong>{T("pages.apps.chat.ChatEndpointSetup.createTheAppCopy")}
             </li>
           </ol>
         )}
@@ -1380,12 +1312,12 @@ function ProviderConnectStep({
             )
           }
         >
-          {repairing ? "Open GitHub App settings" : "Open new GitHub App form"}{" "}
+          {repairing ? T("pages.apps.chat.ChatEndpointSetup.openGithubAppSettings") : T("pages.apps.chat.ChatEndpointSetup.openNewGithubApp")}{" "}
           <ExternalLink />
         </Button>
         {field("appId", "GitHub App ID", "text")}
         <div className="grid gap-2 text-sm font-medium">
-          <label htmlFor="github-private-key">Private key (PEM)</label>
+          <label htmlFor="github-private-key">{T("pages.apps.chat.ChatEndpointSetup.privateKeyPem")}</label>
           <div className="relative">
             {privateKeyVisible ? (
               <Textarea
@@ -1413,7 +1345,7 @@ function ProviderConnectStep({
               size="icon"
               className="absolute right-1 top-1"
               aria-label={
-                privateKeyVisible ? "Hide private key" : "Show private key"
+                privateKeyVisible ? T("pages.apps.chat.ChatEndpointSetup.hidePrivateKey") : T("pages.apps.chat.ChatEndpointSetup.showPrivateKey")
               }
               onClick={() => setPrivateKeyVisible((visible) => !visible)}
             >
@@ -1425,7 +1357,7 @@ function ProviderConnectStep({
             type="file"
             accept=".pem,.key,application/x-pem-file,application/pkcs8,text/plain"
             className="hidden"
-            aria-label="Choose GitHub App private key file"
+            aria-label={T("pages.apps.chat.ChatEndpointSetup.chooseGithubAppPrivate")}
             onChange={loadPrivateKeyFile}
           />
           <div>
@@ -1434,7 +1366,7 @@ function ProviderConnectStep({
               variant="outline"
               onClick={() => privateKeyFileInputRef.current?.click()}
             >
-              Choose .pem file
+              {T("pages.apps.chat.ChatEndpointSetup.choosePemFile")}
             </Button>
           </div>
           {privateKeyFileError ? (
@@ -1448,7 +1380,7 @@ function ProviderConnectStep({
               aria-live="polite"
               className="text-sm text-muted-foreground"
             >
-              Reading private key file…
+              {T("pages.apps.chat.ChatEndpointSetup.readingPrivateKeyFile")}
             </p>
           ) : privateKeyFileLoaded ? (
             <p
@@ -1456,16 +1388,16 @@ function ProviderConnectStep({
               aria-live="polite"
               className="text-sm text-muted-foreground"
             >
-              Private key loaded. It stays in this form until you connect.
+              {T("pages.apps.chat.ChatEndpointSetup.privateKeyLoadedIt")}
             </p>
           ) : null}
         </div>
         <div className="grid gap-2">
-          <p className="text-sm font-medium">Webhook secret</p>
+          <p className="text-sm font-medium">{T("pages.apps.chat.ChatEndpointSetup.webhookSecret")}</p>
           {generatedWebhookSecret ? (
             <>
               <Input
-                aria-label="Generated webhook secret"
+                aria-label={T("pages.apps.chat.ChatEndpointSetup.generatedWebhookSecret")}
                 className="font-mono text-xs"
                 readOnly
                 value={generatedWebhookSecret}
@@ -1489,21 +1421,21 @@ function ProviderConnectStep({
                   }}
                 >
                   {webhookSecretCopy.copied
-                    ? "Webhook secret copied"
+                    ? T("pages.apps.chat.ChatEndpointSetup.webhookSecretCopied")
                     : webhookSecretCopy.failed
-                      ? "Couldn’t copy — select it manually"
-                      : "Copy webhook secret"}
+                      ? T("pages.apps.chat.ChatEndpointSetup.couldnTCopySelect")
+                      : T("pages.apps.chat.ChatEndpointSetup.copyWebhookSecret")}
                 </Button>
               </div>
               <p className="text-sm text-muted-foreground">
-                Copy this value now. Paperclip will not show it again.
+                {T("pages.apps.chat.ChatEndpointSetup.copyThisValueNow", { product: "Paperclip" })}
               </p>
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
               {endpoint.setup?.webhookSecretConfigured
-                ? "A webhook secret is configured and cannot be shown again."
-                : "Generate the secret in Paperclip, then paste it into the GitHub App."}
+                ? T("pages.apps.chat.ChatEndpointSetup.aWebhookSecretIs")
+                : T("pages.apps.chat.ChatEndpointSetup.generateTheSecretIn", { product: "Paperclip" })}
             </p>
           )}
           <div>
@@ -1517,15 +1449,15 @@ function ProviderConnectStep({
                 <Loader2 className="h-4 w-4 animate-spin" />
               )}
               {endpoint.setup?.webhookSecretConfigured
-                ? "Regenerate webhook secret"
-                : "Generate webhook secret"}
+                ? T("pages.apps.chat.ChatEndpointSetup.regenerateWebhookSecret")
+                : T("pages.apps.chat.ChatEndpointSetup.generateWebhookSecret")}
             </Button>
           </div>
           {endpoint.setup?.webhookSecretConfigured && (
             <p className="text-sm text-muted-foreground">
               {endpoint.providerAccountId || endpoint.botExternalId
-                ? "Regenerating immediately invalidates GitHub webhook signatures until you replace the secret in the GitHub App settings."
-                : "Generating another secret replaces the previous value. Paste the newest value into GitHub before continuing."}
+                ? T("pages.apps.chat.ChatEndpointSetup.regeneratingImmediatelyInvalidatesGithub")
+                : T("pages.apps.chat.ChatEndpointSetup.generatingAnotherSecretReplaces")}
             </p>
           )}
           {endpoint.setup?.webhookSecretConfigured && (
@@ -1533,15 +1465,14 @@ function ProviderConnectStep({
               className={`text-sm ${endpoint.setup.webhookVerifiedAt ? "text-foreground" : "text-muted-foreground"}`}
             >
               {endpoint.setup.webhookVerifiedAt
-                ? "GitHub has verified this webhook."
-                : "Waiting for GitHub to deliver its signed webhook ping…"}
+                ? T("pages.apps.chat.ChatEndpointSetup.githubHasVerifiedThis")
+                : T("pages.apps.chat.ChatEndpointSetup.waitingForGithubTo")}
             </p>
           )}
         </div>
         {(!endpoint.setup?.webhookUrl || automaticSlack && !endpoint.setup?.slackOAuthCallbackUri?.startsWith("https://")) && (
           <p className="text-sm text-destructive">
-            Configure a public HTTPS URL for this Paperclip instance before
-            connecting GitHub.
+            {T("pages.apps.chat.ChatEndpointSetup.configureAPublicHttps3", { product: "Paperclip" })}
           </p>
         )}
         <Button
@@ -1559,47 +1490,47 @@ function ProviderConnectStep({
           }
         >
           {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-          {repairing ? "Reconnect and verify" : "Connect and verify"}
+          {repairing ? T("pages.apps.chat.ChatEndpointSetup.reconnectAndVerify") : T("pages.apps.chat.ChatEndpointSetup.connectAndVerify")}
         </Button>
       </div>
     );
   const slackRequestUrlInstructions = <ol className="list-decimal space-y-2 pl-5 text-sm">
-      <li><a className="underline underline-offset-4" href={endpoint.setup?.slackRegistration?.appId ? `https://api.slack.com/apps/${encodeURIComponent(endpoint.setup.slackRegistration.appId)}/event-subscriptions` : "https://api.slack.com/apps"} target="_blank" rel="noopener noreferrer">Open Slack app Settings <ExternalLink className="inline size-3" /></a> and choose <strong>{slackApp.appName}</strong>.</li>
-      <li>Choose <strong>Event Subscriptions</strong>.</li>
-      <li>Beside the prefilled <strong>Request URL</strong>, click <strong>Retry</strong> if it isn&apos;t verified. Save changes if Slack asks.</li>
+      <li><a className="underline underline-offset-4" href={endpoint.setup?.slackRegistration?.appId ? `https://api.slack.com/apps/${encodeURIComponent(endpoint.setup.slackRegistration.appId)}/event-subscriptions` : "https://api.slack.com/apps"} target="_blank" rel="noopener noreferrer">{T("pages.apps.chat.ChatEndpointSetup.openSlackAppSettings")} <ExternalLink className="inline size-3" /></a> {T("pages.apps.chat.ChatEndpointSetup.andChoose")} <strong>{slackApp.appName}</strong>.</li>
+      <li>{T("pages.apps.chat.ChatEndpointSetup.choose2")} <strong>{T("pages.apps.chat.ChatEndpointSetup.eventSubscriptions")}</strong>.</li>
+      <li>{T("pages.apps.chat.ChatEndpointSetup.besideThePrefilled")} <strong>{T("pages.apps.chat.ChatEndpointSetup.requestUrl")}</strong>{T("pages.apps.chat.ChatEndpointSetup.click")} <strong>{T("pages.apps.chat.ChatEndpointSetup.retry")}</strong> {T("pages.apps.chat.ChatEndpointSetup.ifItIsnT")}</li>
     </ol>;
   if (slackStage === "finish")
     return (
       <div className="space-y-5">
         <div>
-          <h1 className="text-xl font-bold">{automaticSlack ? "Send a message to your agent" : "Verify Slack connection"}</h1>
-          {!automaticSlack && <p className="mt-1 text-sm text-muted-foreground">Slack needs to confirm that it can reach your Paperclip instance.</p>}
+          <h1 className="text-xl font-bold">{automaticSlack ? T("pages.apps.chat.ChatEndpointSetup.sendAMessageTo") : T("pages.apps.chat.ChatEndpointSetup.verifySlackConnection")}</h1>
+          {!automaticSlack && <p className="mt-1 text-sm text-muted-foreground">{T("pages.apps.chat.ChatEndpointSetup.slackNeedsToConfirm", { product: "Paperclip" })}</p>}
         </div>
-        {automaticSlack ? <Button asChild variant="outline"><a href={slackConversationUrl(endpoint, identitySettled ? userId : null)} target="_blank" rel="noopener noreferrer">Open Slack <ExternalLink className="size-4" /></a></Button> : slackRequestUrlInstructions}
+        {automaticSlack ? <Button asChild variant="outline"><a href={slackConversationUrl(endpoint, identitySettled ? userId : null)} target="_blank" rel="noopener noreferrer">{T("pages.apps.chat.ChatEndpointSetup.openSlack")} <ExternalLink className="size-4" /></a></Button> : slackRequestUrlInstructions}
         {endpoint.setup?.webhookVerifiedAt ? (
           <p role="status" className="flex items-center gap-2 text-sm">
             <CheckCircle2 className="size-4 text-(--status-task-done)" />
-            Your Slack connection is working.{pending ? automaticSlack ? " Finishing setup…" : " Opening the message test…" : ""}
+            {T("pages.apps.chat.ChatEndpointSetup.yourSlackConnectionIs")}{pending ? automaticSlack ? T("pages.apps.chat.ChatEndpointSetup.finishingSetup") : T("pages.apps.chat.ChatEndpointSetup.openingTheMessageTest") : ""}
           </p>
         ) : slackVerificationError ? (
-          <p role="alert" className="text-sm text-destructive">Couldn&apos;t check verification. We&apos;ll keep trying; check your connection if this continues.</p>
+          <p role="alert" className="text-sm text-destructive">{T("pages.apps.chat.ChatEndpointSetup.couldnTCheckVerification")}</p>
         ) : (
           <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> {automaticSlack ? "Waiting for your message…" : "Waiting for Slack. We’ll continue automatically."}
+            <Loader2 className="size-4 animate-spin" /> {automaticSlack ? T("pages.apps.chat.ChatEndpointSetup.waitingForYourMessage") : T("pages.apps.chat.ChatEndpointSetup.waitingForSlackWe")}
           </p>
         )}
-        <SlackSetupAdvanced label={automaticSlack ? "Didn’t work?" : "Troubleshooting"}>
+        <SlackSetupAdvanced label={automaticSlack ? T("pages.apps.chat.ChatEndpointSetup.didnTWork") : T("pages.apps.chat.ChatEndpointSetup.troubleshooting")}>
           {automaticSlack && slackRequestUrlInstructions}
-          <p className="text-muted-foreground">If the Request URL is missing or different, paste this URL into Event Subscriptions. If verification fails, check that your public HTTPS server is reachable and your Signing Secret is correct.</p>
+          <p className="text-muted-foreground">{T("pages.apps.chat.ChatEndpointSetup.ifTheRequestUrl")}</p>
           {endpointValue("Paperclip webhook URL", endpoint.setup?.webhookUrl)}
         </SlackSetupAdvanced>
         <div className="flex items-center justify-between gap-3">
-          <Button variant="ghost" className="text-muted-foreground" onClick={() => navigate("/apps")}>Save &amp; exit</Button>
+          <Button variant="ghost" className="text-muted-foreground" onClick={() => navigate("/apps")}>{T("pages.apps.chat.ChatEndpointSetup.saveExit")}</Button>
           {(!automaticSlack || endpoint.setup?.webhookVerifiedAt) && <Button disabled={pending || !endpoint.setup?.webhookVerifiedAt} onClick={() =>
             endpoint.setup?.step === "provider_setup" ? onAction("verify") : onSlackVerificationContinue()
           }>
             {pending && <Loader2 className="size-4 animate-spin" />}
-            Continue
+            {T("pages.apps.chat.ChatEndpointSetup.continue")}
           </Button>}
         </div>
       </div>
@@ -1611,10 +1542,9 @@ function ProviderConnectStep({
         <div role="alert" className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4">
           <AlertTriangle className="size-5 shrink-0 text-destructive" />
           <div className="space-y-1">
-            <p className="text-sm font-semibold">Public HTTPS URL required</p>
+            <p className="text-sm font-semibold">{T("pages.apps.chat.ChatEndpointSetup.publicHttpsUrlRequired")}</p>
             <p className="text-sm">
-              Slack needs a public HTTPS URL to send messages to Paperclip.
-              Configure one for this instance before creating or connecting your Slack app.
+              {T("pages.apps.chat.ChatEndpointSetup.slackNeedsAPublic", { product: "Paperclip" })}
             </p>
             <a
               href="https://docs.paperclip.ing/reference/deploy/https/"
@@ -1622,16 +1552,16 @@ function ProviderConnectStep({
               rel="noopener noreferrer"
               className="text-sm underline underline-offset-4"
             >
-              Learn how to set up HTTPS
+              {T("pages.apps.chat.ChatEndpointSetup.learnHowToSet")}
             </a>
           </div>
         </div>
       )}
       <div>
-        <h1 className="text-xl font-bold">{endpoint.setup?.slackSetupMethod === "managed" ? "Connect to Slack" : slackStage === "app" ? automaticSlack ? "App configuration access token" : "Create a Slack app" : automaticSlack ? "Install Slack app" : "Add Slack credentials"}</h1>
+        <h1 className="text-xl font-bold">{endpoint.setup?.slackSetupMethod === "managed" ? T("pages.apps.chat.ChatEndpointSetup.connectToSlack") : slackStage === "app" ? automaticSlack ? T("pages.apps.chat.ChatEndpointSetup.appConfigurationAccessToken") : T("pages.apps.chat.ChatEndpointSetup.createASlackApp") : automaticSlack ? T("pages.apps.chat.ChatEndpointSetup.installSlackApp") : T("pages.apps.chat.ChatEndpointSetup.addSlackCredentials")}</h1>
         {repairing && !automaticSlack && (
           <p className="mt-1 text-sm text-muted-foreground">
-            Reconnect verifies or replaces credentials for this same Slack app. It does not reinstall the app or change its workspace or channel membership. Leave credentials blank to reuse the saved values.
+            {T("pages.apps.chat.ChatEndpointSetup.reconnectVerifiesOrReplaces")}
           </p>
         )}
       </div>
@@ -1641,18 +1571,18 @@ function ProviderConnectStep({
             <Dialog>
               <DialogTrigger asChild>
                 <Button variant="link" className="h-auto p-0 text-xs text-muted-foreground underline underline-offset-4">
-                  View Slack App Manifest
+                  {T("pages.apps.chat.ChatEndpointSetup.viewSlackAppManifest")}
                 </Button>
               </DialogTrigger>
               <DialogContent className={cn("sm:max-w-2xl", ANALYTICS_MASK_CLASS)}>
                 <DialogHeader>
-                  <DialogTitle>Slack app manifest</DialogTitle>
+                  <DialogTitle>{T("pages.apps.chat.ChatEndpointSetup.slackAppManifest")}</DialogTitle>
                   <DialogDescription>
-                    Generated from your app name, bot name, and slash command. Edit those fields to update the manifest.
+                    {T("pages.apps.chat.ChatEndpointSetup.generatedFromYourApp")}
                   </DialogDescription>
                 </DialogHeader>
                 <Textarea
-                  aria-label="Slack app manifest"
+                  aria-label={T("pages.apps.chat.ChatEndpointSetup.slackAppManifest")}
                   className="h-80 font-mono text-xs"
                   readOnly
                   value={slackManifest}
@@ -1668,7 +1598,7 @@ function ProviderConnectStep({
                       );
                     }}
                   >
-                    {manifestCopied ? "Manifest copied" : "Copy manifest"}
+                    {manifestCopied ? T("pages.apps.chat.ChatEndpointSetup.manifestCopied") : T("pages.apps.chat.ChatEndpointSetup.copyManifest")}
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -1677,11 +1607,11 @@ function ProviderConnectStep({
         </div>
         {!automaticSlack && <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
           <Button variant="ghost" className="text-muted-foreground" onClick={() => void saveSlackAndExit()}>
-            Save &amp; exit
+            {T("pages.apps.chat.ChatEndpointSetup.saveExit")}
           </Button>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <Button variant="outline" disabled={openingSlackApp || !endpoint.setup?.webhookUrl || !slackValidation.success} onClick={onSlackAppCreated}>
-              I already created the app
+              {T("pages.apps.chat.ChatEndpointSetup.iAlreadyCreatedThe")}
             </Button>
             {!repairing && (
               <Button
@@ -1697,7 +1627,7 @@ function ProviderConnectStep({
                   }, 1000);
                 }}
               >
-                Create Slack app <ExternalLink />
+                {T("pages.apps.chat.ChatEndpointSetup.createSlackApp")} <ExternalLink />
               </Button>
             )}
           </div>
@@ -1718,26 +1648,26 @@ function ProviderConnectStep({
       />}
       {!automaticSlack && <div hidden={slackStage !== "credentials"} className="space-y-5">
         <p className="text-sm">
-          Now you need to find two secrets. They are in two different screens on Slack.
+          {T("pages.apps.chat.ChatEndpointSetup.nowYouNeedTo")}
         </p>
         {slackCredentialsSaved && !repairing && (
-          <p className="text-sm text-muted-foreground">Your credentials are saved. Leave the fields blank to keep them, or enter replacements.</p>
+          <p className="text-sm text-muted-foreground">{T("pages.apps.chat.ChatEndpointSetup.yourCredentialsAreSaved")}</p>
         )}
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold"><label htmlFor="slack-bot-token">Bot User OAuth Token</label></h2>
+          <h2 className="text-sm font-semibold"><label htmlFor="slack-bot-token">{T("pages.apps.chat.ChatEndpointSetup.botUserOauthToken")}</label></h2>
           <ul id="slack-bot-token-help" className="list-disc space-y-1 pl-5 text-sm">
             <li>
               <a href="https://api.slack.com/apps" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-                Open Slack app Settings <ExternalLink className="inline size-3" />
-              </a> and choose <strong>{slackApp.appName}</strong>.
+                {T("pages.apps.chat.ChatEndpointSetup.openSlackAppSettings")} <ExternalLink className="inline size-3" />
+              </a> {T("pages.apps.chat.ChatEndpointSetup.andChoose")} <strong>{slackApp.appName}</strong>.
             </li>
-            <li>Choose <strong>OAuth &amp; Permissions</strong></li>
-            <li>Copy and paste your <strong>Bot OAuth Token</strong></li>
+            <li>{T("pages.apps.chat.ChatEndpointSetup.choose2")} <strong>{T("pages.apps.chat.ChatEndpointSetup.oauthPermissions")}</strong></li>
+            <li>{T("pages.apps.chat.ChatEndpointSetup.copyAndPasteYour")} <strong>{T("pages.apps.chat.ChatEndpointSetup.botOauthToken")}</strong></li>
           </ul>
           <Input
             id="slack-bot-token"
             type="password"
-            placeholder={slackCredentialsSaved ? "Saved — leave blank to keep" : undefined}
+            placeholder={slackCredentialsSaved ? T("pages.apps.chat.ChatEndpointSetup.savedLeaveBlankTo") : undefined}
             value={credentials.botToken ?? ""}
             aria-invalid={slackBotTokenInvalid || undefined}
             aria-describedby={`slack-bot-token-help${slackBotTokenInvalid ? " slack-bot-token-warning" : ""}`}
@@ -1745,25 +1675,25 @@ function ProviderConnectStep({
           />
           {slackBotTokenInvalid && (
             <p id="slack-bot-token-warning" role="alert" className="text-sm text-destructive">
-              Your Bot User OAuth Token must start with <code>xoxb-</code>. Copy it from <strong>OAuth &amp; Permissions</strong>.
+              {T("pages.apps.chat.ChatEndpointSetup.yourBotUserOauth")} <code>xoxb-</code>{T("pages.apps.chat.ChatEndpointSetup.copyItFrom")} <strong>{T("pages.apps.chat.ChatEndpointSetup.oauthPermissions")}</strong>.
             </p>
           )}
         </section>
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold"><label htmlFor="slack-signing-secret">Signing Secret</label></h2>
+          <h2 className="text-sm font-semibold"><label htmlFor="slack-signing-secret">{T("pages.apps.chat.ChatEndpointSetup.signingSecret")}</label></h2>
           <ul id="slack-signing-secret-help" className="list-disc space-y-1 pl-5 text-sm">
             <li>
               <a href="https://api.slack.com/apps" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-                Open Slack app Settings <ExternalLink className="inline size-3" />
-              </a> and choose <strong>{slackApp.appName}</strong>.
+                {T("pages.apps.chat.ChatEndpointSetup.openSlackAppSettings")} <ExternalLink className="inline size-3" />
+              </a> {T("pages.apps.chat.ChatEndpointSetup.andChoose")} <strong>{slackApp.appName}</strong>.
             </li>
-            <li>Choose <strong>Basic Information</strong></li>
-            <li>Copy and paste your <strong>Signing Secret</strong></li>
+            <li>{T("pages.apps.chat.ChatEndpointSetup.choose2")} <strong>{T("pages.apps.chat.ChatEndpointSetup.basicInformation")}</strong></li>
+            <li>{T("pages.apps.chat.ChatEndpointSetup.copyAndPasteYour")} <strong>{T("pages.apps.chat.ChatEndpointSetup.signingSecret")}</strong></li>
           </ul>
           <Input
             id="slack-signing-secret"
             type="password"
-            placeholder={slackCredentialsSaved ? "Saved — leave blank to keep" : undefined}
+            placeholder={slackCredentialsSaved ? T("pages.apps.chat.ChatEndpointSetup.savedLeaveBlankTo") : undefined}
             value={credentials.signingSecret ?? ""}
             aria-invalid={slackSigningSecretHasTokenPrefix || undefined}
             aria-describedby={`slack-signing-secret-help${slackSigningSecretHasTokenPrefix ? " slack-signing-secret-warning" : ""}`}
@@ -1771,13 +1701,13 @@ function ProviderConnectStep({
           />
           {slackSigningSecretHasTokenPrefix && (
             <p id="slack-signing-secret-warning" role="alert" className="text-sm text-destructive">
-              Use the <strong>Signing Secret</strong>, NOT an app or bot token. The Signing Secret has no token prefix.
+              {T("pages.apps.chat.ChatEndpointSetup.useThe")} <strong>{T("pages.apps.chat.ChatEndpointSetup.signingSecret")}</strong>{T("pages.apps.chat.ChatEndpointSetup.notAnAppOr")}
             </p>
           )}
         </section>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button variant="ghost" className="text-muted-foreground" onClick={() => navigate("/apps")}>
-            Save &amp; exit
+            {T("pages.apps.chat.ChatEndpointSetup.saveExit")}
           </Button>
           <Button
             className="ml-auto"
@@ -1791,7 +1721,7 @@ function ProviderConnectStep({
               : onAction(repairing || slackCredentialsSaved ? "reconnect" : "configure", credentials)}
           >
             {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-            {continueWithSavedSlackCredentials ? "Continue" : repairing || slackCredentialsSaved ? "Reconnect Slack app" : "Connect Slack app"}
+            {continueWithSavedSlackCredentials ? T("pages.apps.chat.ChatEndpointSetup.continue") : repairing || slackCredentialsSaved ? T("pages.apps.chat.ChatEndpointSetup.reconnectSlackApp") : T("pages.apps.chat.ChatEndpointSetup.connectSlackApp")}
           </Button>
         </div>
       </div>}
@@ -1854,12 +1784,12 @@ function TryStep({
           ? "start a new channel post and mention the agent again"
           : "send a new root mention to the agent";
   const identityGuidance = provider === "slack" ? null : provider === "imessage-photon" && principalsLoaded && (identities.length === 0 || unlinkedIdentities.length > 0)
-    ? { tone: "info" as const, title: "Link your Messages identity", body: "Send one message to discover your phone number or Apple account address, then link that exact identity in Access. Send a fresh request after linking; earlier messages do not start work." }
+    ? { tone: "info" as const, title: T("pages.apps.chat.ChatEndpointSetup.linkYourMessagesIdentity"), body: T("pages.apps.chat.ChatEndpointSetup.sendOneMessageTo") }
     : principalsFailed
     ? {
         tone: "warning" as const,
-        title: "Identity readiness could not be checked",
-        body: `Review Access before expecting an agent reply. After linking the account you are testing, ${freshConversationInstruction}.`,
+        title: T("pages.apps.chat.ChatEndpointSetup.identityReadinessCouldNot"),
+        body: T("pages.apps.chat.ChatEndpointSetup.reviewAccessBeforeExpecting", { freshConversationInstruction }),
       }
     : !principalsLoaded || guestIsolationState === "loading"
       ? null
@@ -1867,31 +1797,31 @@ function TryStep({
         ? guestIsolationState === "disabled"
           ? {
               tone: "warning" as const,
-              title: "Link the account you’re testing",
+              title: T("pages.apps.chat.ChatEndpointSetup.linkTheAccountYou"),
               body:
                 provider === "telegram"
-                  ? "Tap Start in Telegram to discover your account; the welcome does not start an agent run. Link the account privately in Access, then return and send the test message."
-                  : `Your first ${providerNames[provider]} message discovers the external account, but isolated guest work is off, so it cannot safely start ${agentName}. Send it once, link that account privately in Access, then ${freshConversationInstruction}.`,
+                  ? T("pages.apps.chat.ChatEndpointSetup.tapStartInTelegram")
+                  : T("pages.apps.chat.ChatEndpointSetup.yourFirstProviderMessage", { provider: providerNames[provider], agentName, freshConversationInstruction }),
             }
           : {
               tone: "info" as const,
-              title: "Your first message identifies your account",
+              title: T("pages.apps.chat.ChatEndpointSetup.yourFirstMessageIdentifies"),
               body:
                 provider === "telegram"
-                  ? "Tap Start in Telegram to discover your account. Until linked, it is a restricted guest and still needs a sandbox-backed isolated run; test that path intentionally, or link it in Access and then send the test message."
-                  : `Until linked, the account is a restricted guest and still needs a sandbox-backed isolated run. Test that guest path intentionally, or link the account in Access and then ${freshConversationInstruction}.`,
+                  ? T("pages.apps.chat.ChatEndpointSetup.tapStartInTelegram2")
+                  : T("pages.apps.chat.ChatEndpointSetup.untilLinkedTheAccount", { freshConversationInstruction }),
             }
         : unlinkedIdentities.length > 0
           ? guestIsolationState === "disabled"
             ? {
                 tone: "warning" as const,
-                title: "Link the account you’re testing",
-                body: `An observed external account is unlinked, and isolated guest work is off, so it cannot safely start ${agentName}. Link the account in Access, then ${freshConversationInstruction}; Paperclip does not replay the refused request.`,
+                title: T("pages.apps.chat.ChatEndpointSetup.linkTheAccountYou"),
+                body: T("pages.apps.chat.ChatEndpointSetup.anObservedExternalAccount", { agentName, freshConversationInstruction, product: "Paperclip" }),
               }
             : {
                 tone: "info" as const,
-                title: "Unlinked identity detected",
-                body: `An unlinked account is a restricted guest and still needs a sandbox-backed isolated run. Test guest access intentionally, or link the account in Access and then ${freshConversationInstruction}.`,
+                title: T("pages.apps.chat.ChatEndpointSetup.unlinkedIdentityDetected"),
+                body: T("pages.apps.chat.ChatEndpointSetup.anUnlinkedAccountIs", { freshConversationInstruction }),
               }
           : null;
   const providerBotUsername = botUsername?.replace(/^@/, "");
@@ -1902,7 +1832,7 @@ function TryStep({
   const botMention = normalizedBotUsername
     ? `@${normalizedBotUsername}`
     : (botLabel ?? agentName);
-  const slackTestMessage = slackAccount?.status === "linked" ? "you there?" : `${botMention.startsWith("@") ? botMention : `@${botMention}`} you there?`;
+  const slackTestMessage = slackAccount?.status === "linked" ? T("pages.apps.chat.ChatEndpointSetup.youThere") : T("pages.apps.chat.ChatEndpointSetup.valueYouThere", { value: botMention.startsWith("@") ? botMention : `@${botMention}` });
   const instructions =
     provider === "imessage-photon" ? [
       photonAllocation === "shared" ? "In your Photon project, enroll your sender in Users and find its assigned number in Get started. Send a fresh message to that number from Apple Messages." : `Open Apple Messages and send a fresh message to ${botUsername ?? botLabel ?? "the dedicated number"}.`,
@@ -1942,16 +1872,16 @@ function TryStep({
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-bold">
-          Try {agentName} in {providerNames[provider]}
+          {T("pages.apps.chat.ChatEndpointSetup.tryAgentnameIn", { agentName })} {providerNames[provider]}
         </h1>
         {provider !== "slack" && <p className="mt-1 text-sm text-muted-foreground">
-          Complete this real conversation to finish setup.
+          {T("pages.apps.chat.ChatEndpointSetup.completeThisRealConversation")}
         </p>}
       </div>
       {provider !== "slack" && (!principalsLoaded || guestIsolationState === "loading") &&
       !principalsFailed ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Checking identity and guest readiness…
+          {T("pages.apps.chat.ChatEndpointSetup.checkingIdentityAndGuest")}
         </p>
       ) : null}
       {identityGuidance ? (
@@ -1971,29 +1901,29 @@ function TryStep({
             variant="outline"
             onClick={onOpenAccess}
           >
-            Review identity access
+            {T("pages.apps.chat.ChatEndpointSetup.reviewIdentityAccess")}
           </Button>
         </div>
       ) : null}
-      {provider === "imessage-photon" && botUsername && <div className="space-y-2"><Button variant="outline" onClick={() => { void copyTextToClipboard(botUsername).then(() => { setNumberCopied(true); setCopyError(null); }, () => setCopyError("Could not copy the number. Select it in the instructions below.")); }}>{numberCopied ? "Number copied" : `Copy ${botUsername}`}</Button>{copyError && <p role="alert" className="text-sm text-destructive">{copyError}</p>}</div>}
+      {provider === "imessage-photon" && botUsername && <div className="space-y-2"><Button variant="outline" onClick={() => { void copyTextToClipboard(botUsername).then(() => { setNumberCopied(true); setCopyError(null); }, () => setCopyError("Could not copy the number. Select it in the instructions below.")); }}>{numberCopied ? T("pages.apps.chat.ChatEndpointSetup.numberCopied") : T("pages.apps.chat.ChatEndpointSetup.copyBotusername", { botUsername })}</Button>{copyError && <p role="alert" className="text-sm text-destructive">{copyError}</p>}</div>}
       {provider === "slack" ? (
         <>
           <ol className="list-decimal space-y-4 pl-5 text-sm">
-            <li>{slackAccount?.status === "linked" ? <Button asChild variant="outline"><a href={providerUrl ?? "https://app.slack.com"} target="_blank" rel="noopener noreferrer">{slackAccount.dmChannelId ? "Open your Slack DM" : "Open Slack"}<ExternalLink /></a></Button> : <>Open a channel and invite {botMention} if needed.</>}</li>
+            <li>{slackAccount?.status === "linked" ? <Button asChild variant="outline"><a href={providerUrl ?? "https://app.slack.com"} target="_blank" rel="noopener noreferrer">{slackAccount.dmChannelId ? T("pages.apps.chat.ChatEndpointSetup.openYourSlackDm") : T("pages.apps.chat.ChatEndpointSetup.openSlack")}<ExternalLink /></a></Button> : <>{T("pages.apps.chat.ChatEndpointSetup.openAChannelAnd", { botMention })}</>}</li>
             <li>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
                 <code>{slackTestMessage}</code>
                 <Button size="sm" variant="ghost" onClick={() => {
                   void copyTextToClipboard(slackTestMessage).then(() => { setCommandCopied(true); setCommandCopyError(false); }, () => setCommandCopyError(true));
-                }}><Copy className="size-4" />{commandCopied ? "Copied" : "Copy message"}</Button>
+                }}><Copy className="size-4" />{commandCopied ? T("pages.apps.chat.ChatEndpointSetup.copied") : T("pages.apps.chat.ChatEndpointSetup.copyMessage")}</Button>
               </div>
-              {slackAccount?.status !== "linked" && <p className="mt-2 text-muted-foreground">Select the bot from Slack’s @mention suggestions.</p>}
+              {slackAccount?.status !== "linked" && <p className="mt-2 text-muted-foreground">{T("pages.apps.chat.ChatEndpointSetup.selectTheBotFrom")}</p>}
             </li>
-            <li>Continue the conversation in the thread.</li>
+            <li>{T("pages.apps.chat.ChatEndpointSetup.continueTheConversationIn")}</li>
           </ol>
-          {commandCopyError && <p role="alert" className="text-sm text-destructive">Couldn&apos;t copy. Select and copy the command above.</p>}
+          {commandCopyError && <p role="alert" className="text-sm text-destructive">{T("pages.apps.chat.ChatEndpointSetup.couldnTCopySelect2")}</p>}
           <SetupWizardFooter onSaveExit={onSaveExit} disabled={pending}>
-            <Button disabled={pending} onClick={onTest}>{pending && <Loader2 className="size-4 animate-spin" />}Done</Button>
+            <Button disabled={pending} onClick={onTest}>{pending && <Loader2 className="size-4 animate-spin" />}{T("pages.apps.chat.ChatEndpointSetup.done")}</Button>
           </SetupWizardFooter>
         </>
       ) : <>
@@ -2004,13 +1934,13 @@ function TryStep({
         {providerUrl && (
           <Button asChild variant="outline">
             <a href={providerUrl} target="_blank" rel="noopener noreferrer">
-              Open {providerNames[provider]} <ExternalLink />
+              {T("pages.apps.chat.ChatEndpointSetup.open")} {providerNames[provider]} <ExternalLink />
             </a>
           </Button>
         )}
         <Button disabled={pending} onClick={onTest}>
           {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-          I've sent the test message
+          {T("pages.apps.chat.ChatEndpointSetup.iVeSentThe")}
         </Button>
       </div>
       </>}
