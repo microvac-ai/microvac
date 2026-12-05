@@ -11,8 +11,6 @@ import { registerIssueCommands } from "../commands/client/issue.js";
 // The Microvac agent skill ships with the Hermes adapter. Keep its CLI
 // commands, flags, and JSON examples in step with the real CLI.
 const SKILL_DIR = fileURLToPath(new URL("../../../packages/adapters/hermes/skills/microvac/", import.meta.url));
-// Added by a parallel change; referenced by the skill as-is.
-const PENDING_COMMANDS = new Set(["issue monitor-pr"]);
 const UUID = "11111111-1111-4111-8111-111111111111";
 
 function skillFiles(): Array<{ name: string; text: string }> {
@@ -44,7 +42,6 @@ describe("microvac agent skill", () => {
       for (const match of text.matchAll(/microvac (agent|company|issue) ([a-z][a-z:-]*)([^`\n]*)/g)) {
         const [, group, command, rest] = match;
         const key = `${group} ${command}`;
-        if (PENDING_COMMANDS.has(key)) continue;
         const found = findCommand(root, group!, command!);
         if (!found) {
           missing.push(`${name}: ${key}`);

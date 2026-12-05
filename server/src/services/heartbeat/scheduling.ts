@@ -71,6 +71,7 @@ import {
   nextIssueMonitorWhereCondition,
   resolveScheduledMonitorDeferralUpdate,
 } from "./issue-monitor-deferral.js";
+import { createPrCiMonitorHook, type PrCiMonitorHook } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
 
 type HeartbeatQueue = ReturnType<typeof createHeartbeatQueue>;
 type RunPreparation = ReturnType<typeof createHeartbeatRunPreparation>;
@@ -82,6 +83,8 @@ export interface HeartbeatSchedulingDependencies
   issuesSvc: Pick<ReturnType<typeof issueService>, "listReviewAttention" | "create">;
   scheduleBoundedRetryForRun: ReturnType<typeof createHeartbeatRetries>["scheduleBoundedRetryForRun"];
   getSchedulingSuppression: (fresh?: boolean) => Promise<{ suppressed: boolean }>;
+  /** Microvac PR CI monitor; tests inject a fake GitHub. */
+  prCiMonitor?: PrCiMonitorHook;
 }
 
 function readNonEmptyString(value: unknown): string | null {
@@ -149,6 +152,7 @@ export function createHeartbeatScheduling(
     nextTimerHeartbeatAt,
     claimDueTimerHeartbeat,
   } = dependencies;
+  const prCiMonitor = dependencies.prCiMonitor ?? createPrCiMonitorHook(db);
 
   const issueMonitorDispatchColumns = {
     id: issues.id,
@@ -751,7 +755,19 @@ export function createHeartbeatScheduling(
         }
       : {};
 
-    if (clearReason) {
+    // Microvac: a PR CI monitor reads CI first and wakes only on a final result
+    // (docs/microvac/pr-ci-monitor.md). It applies its own attempt and timeout bounds.
+    const prCi = isProviderQuotaReviewMonitor ? null : await prCiMonitor.evaluate(claimed, {
+      monitor, nextAttemptCount, scheduledAtIso, now: input.now,
+      activitySource: input.activitySource, claimCondition: issueMonitorClaimCondition(claimed),
+    }).catch((err) => {
+      logger.warn({ err, issueId: claimed.id }, "PR CI monitor check failed; using the plain monitor wake");
+      return null;
+    });
+    if (prCi?.outcome === "rescheduled") return { outcome: "skipped" as const, reason: "pr_ci_pending" };
+    const prCiWakeContext = prCi?.outcome === "wake" ? prCi.wakeContext : null;
+
+    if (clearReason && !prCiWakeContext) {
       return clearIssueMonitorAndRecover({
         claimed,
         policy,
@@ -847,6 +863,7 @@ export function createHeartbeatScheduling(
             monitorNotes: claimed.monitorNotes ?? null,
             ...monitorMetadata,
             ...reviewRecoveryContext,
+            ...(prCiWakeContext ?? {}),
             source: input.activitySource,
           },
           requestedByActorType: input.actorType,
@@ -862,6 +879,7 @@ export function createHeartbeatScheduling(
             monitorNotes: claimed.monitorNotes ?? null,
             ...monitorMetadata,
             ...reviewRecoveryContext,
+            ...(prCiWakeContext ?? {}),
             manualTrigger: input.activitySource === "manual",
           },
         });

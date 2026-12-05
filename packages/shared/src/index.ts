@@ -3198,3 +3198,4 @@ export * from "./microvac/plugin-card.js";
 export * from "./microvac/secret-request.js";
 export * from "./microvac/updates.js";
 export * from "./microvac/task-modes.js";
+export * from "./microvac/pr-ci-monitor.js";

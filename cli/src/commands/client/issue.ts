@@ -38,6 +38,7 @@ import {
   resolveCommandContext,
   type BaseClientOptions,
 } from "./common.js";
+import { registerIssueMonitorPrCommand } from "../../microvac/issue-monitor-pr.js";
 import {
   buildFeedbackTraceQuery,
   normalizeFeedbackTraceExportFormat,
@@ -175,6 +176,7 @@ interface TreeHoldListOptions extends BaseClientOptions {
 
 export function registerIssueCommands(program: Command): void {
   const issue = program.command("issue").description("Issue operations");
+  registerIssueMonitorPrCommand(issue); // Microvac: docs/microvac/pr-ci-monitor.md
 
   addCommonClientOptions(
     issue

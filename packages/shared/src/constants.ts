@@ -1,3 +1,5 @@
+import { GITHUB_PR_CHECKS_MONITOR_KIND } from "./microvac/pr-ci-monitor.js";
+
 /**
  * UI locales a user can explicitly pick in Settings > Profile (ADR 0020).
  * `ui/src/i18n/locales` ships more locale files than this, but only these
@@ -626,7 +628,8 @@ export type IssueExecutionStageType = (typeof ISSUE_EXECUTION_STAGE_TYPES)[numbe
 export const ISSUE_MONITOR_SCHEDULED_BY = ["assignee", "board"] as const;
 export type IssueMonitorScheduledBy = (typeof ISSUE_MONITOR_SCHEDULED_BY)[number];
 
-export const ISSUE_EXECUTION_MONITOR_KINDS = ["external_service"] as const;
+// Microvac: `github_pr_checks` adds the PR CI monitor (docs/microvac/pr-ci-monitor.md).
+export const ISSUE_EXECUTION_MONITOR_KINDS = ["external_service", GITHUB_PR_CHECKS_MONITOR_KIND] as const;
 export type IssueExecutionMonitorKind = (typeof ISSUE_EXECUTION_MONITOR_KINDS)[number];
 
 export const PROVIDER_QUOTA_MONITOR_SERVICE_NAME = "AI provider quota";
