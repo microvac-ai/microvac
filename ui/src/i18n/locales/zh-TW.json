@@ -4,6 +4,18 @@
       "title": "建立您的第一家公司",
       "description": "從建立公司開始。",
       "newCompany": "新公司"
+    },
+    "cloudCreateUnavailable": "Organizations are created in Paperclip Cloud. This instance can't reach it right now — try again from your Cloud portfolio."
+  },
+  "settings": {
+    "profile": {
+      "language": {
+        "label": "Language",
+        "description": "Follows your account across devices. Save to keep this choice.",
+        "browserDefault": "Match my browser",
+        "english": "English",
+        "french": "Français"
+      }
     }
   }
 }
