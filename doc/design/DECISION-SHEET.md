@@ -211,6 +211,14 @@ Measured against the mock, every value matches and all of it resolves through to
 
 The seeded header (rendered from `headerSeed` while the issue loads) was updated in lockstep, so the eyebrow does not change shape when the real issue arrives.
 
+## Decision cards: 5-tone/4px-rail vocabulary restored (MON-1238, Dec 5 2026)
+
+**Reverses the colour/icon/severity-chrome parts of "Decision cards flattened to two types" (Jul 29/31 2026, above) — not the whole commit.** User feedback: the 2-type taxonomy (`blocked`/`in_review` borrowed from task status) reads as "pas très jolie"; wants the richer per-source-kind vocabulary back (sky/violet/rose/amber/neutral, 5 tones, one per source kind) plus the 4px left accent rail and a visible severity badge on the card, as they existed before Jul 29.
+
+**Everything else from the Jul 29/31 flattening and its four follow-up sessions (same day) stays**: the self-blocking-row fix, the missing-task-key fix, the stuck-quicklook focus fix, the keyboard-only selection ring, the "·" eyebrow separator, the standard task preview card, the quicklook trigger-text alignment, and the disclosure/crossfade motion tokens are bug fixes and accessibility/motion work unrelated to the colour taxonomy — none of them regress by keeping the restored 5-tone system. Only `AttentionQueueRow.tsx`'s per-row chrome and `lib/attention.ts`'s tone/severity helpers are targeted; `DecisionCard.tsx` (the expanded-detail content) was never touched by the Jul 29 change and keeps its own pre-existing per-decision-state tone system (pending/destructive/success/partial/failed/neutral) untouched.
+
+Full target spec, file-by-file: `doc/design/MON-1238-PLAN.md` (plan document posted to the MON-1238 issue). Implementation is a separate sub-issue — the Constitution's ban on agents contributing code to Paperclip/microvac was waived by the user specifically for this one change, on this fork only; it does not generalize to other Paperclip work.
+
 ## Collapsed-only content crossfades against the panel (design session, Jul 29 2026)
 
 Adding the disclosure animation left a seam: the panel grew smoothly, but the content it *replaces* still popped out of existence in one frame. Two things never carry across the two states — the thumbnail strip, whose counterpart is the full gallery; and an inline row's footer, which the resolver takes over once expanded.
