@@ -1,3 +1,10 @@
+# [0.2.0-rc.11](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.10...microvac-v0.2.0-rc.11) (2026-12-05)
+
+
+### Bug Fixes
+
+* **server:** keep offering the newest downloadable version while a newer one waits ([#120](https://github.com/microvac-ai/microvac/issues/120)) ([c6bef97](https://github.com/microvac-ai/microvac/commit/c6bef979cbad58f78455aed0ac29090a785d3a86))
+
 # [0.2.0-rc.10](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.9...microvac-v0.2.0-rc.10) (2026-12-05)
 
 
