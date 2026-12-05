@@ -1,6 +1,7 @@
-import { useEffect, useSyncExternalStore } from "react";
-import { isPluginTaskModeId, type TaskModeListing } from "@paperclipai/shared";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { isPluginTaskModeId, localizeTaskMode, type TaskModeListing } from "@paperclipai/shared";
 import { api } from "@/api/client";
+import { useTranslation } from "@/i18n";
 
 /**
  * The task modes of each company (ADR 0018), fetched once per company and
@@ -57,14 +58,20 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** The plugin modes a new task of the company can take. */
+/** The plugin modes a new task of the company can take, in the UI language when the plugin translates them. */
 export function usePluginTaskModes(companyId: string | null | undefined): TaskModeListing[] {
-  useSyncExternalStore(subscribe, () => version, () => version);
+  const current = useSyncExternalStore(subscribe, () => version, () => version);
+  const { i18n } = useTranslation();
+  const language = i18n.language;
   useEffect(() => {
     if (companyId) void loadTaskModes(companyId);
   }, [companyId]);
-  if (!companyId) return [];
-  return (modesByCompany.get(companyId) ?? []).filter((mode) => isPluginTaskModeId(mode.id));
+  return useMemo(() => {
+    if (!companyId) return [];
+    return (modesByCompany.get(companyId) ?? [])
+      .filter((mode) => isPluginTaskModeId(mode.id))
+      .map((mode) => localizeTaskMode(mode, language));
+  }, [companyId, current, language]);
 }
 
 /** `wayfinder.grilling` → `Grilling`, when the plugin's label is unknown. */

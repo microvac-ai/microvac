@@ -3,6 +3,7 @@ import {
   forgetTaskModeBasesForTests,
   isCoreTaskMode,
   isPluginTaskModeId,
+  localizeTaskMode,
   rememberTaskModeBase,
   resolveBaseMode,
   taskModeIdSchema,
@@ -41,6 +42,22 @@ describe("resolveBaseMode", () => {
     expect(() => rememberTaskModeBase("x.y", "skill_test" as never)).toThrow();
     expect(() => rememberTaskModeBase("planning", "ask")).toThrow();
     expect(() => rememberTaskModeBase("NoNamespace", "ask")).toThrow();
+  });
+});
+
+describe("localizeTaskMode", () => {
+  const mode = {
+    label: "Wayfinder",
+    description: "Maps an initiative.",
+    tab: { label: "Map" },
+    translations: { fr: { label: "Éclaireur", tabLabel: "Carte" } },
+  };
+
+  it("takes the language's text and keeps English where it is missing", () => {
+    expect(localizeTaskMode(mode, "fr")).toMatchObject({ label: "Éclaireur", description: "Maps an initiative.", tab: { label: "Carte" } });
+    expect(localizeTaskMode(mode, "fr-CA").label).toBe("Éclaireur");
+    expect(localizeTaskMode(mode, "en")).toBe(mode);
+    expect(localizeTaskMode({ ...mode, translations: null }, "fr")).toMatchObject({ label: "Wayfinder" });
   });
 });
 
