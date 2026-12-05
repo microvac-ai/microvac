@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   buildCauseCards,
-  CAUSE_BADGE_LABELS,
+  causeBadgeLabel,
   countStuckCauses,
   DEFAULT_SORT_MODE,
   groupCauseCardsByBadge,
@@ -121,7 +121,8 @@ describe("groupCauseCardsByBadge", () => {
     ]);
     const groups = groupCauseCardsByBadge(cards);
     expect(groups.map((group) => group.badge)).toEqual(["agent_failed", "awaiting_human", "agent_running"]);
-    expect(groups[0]!.label).toBe(CAUSE_BADGE_LABELS.agent_failed);
+    expect(groups[0]!.label).toBe(causeBadgeLabel("agent_failed"));
+    expect(groups[0]!.label).toBe("Agent failed");
     expect(groups[0]!.cards.map((card) => card.id)).toEqual(["failed-new", "failed-old"]);
   });
 

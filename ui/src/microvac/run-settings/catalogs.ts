@@ -1,5 +1,6 @@
 import type { AdapterRunSettingsCatalog } from "@paperclipai/adapter-utils";
 import { hermesRunSettings } from "@paperclipai/hermes-paperclip-adapter/ui";
+import { t } from "@/i18n";
 
 /**
  * Run settings catalogs declared by adapters. An adapter listed here gets
@@ -16,15 +17,25 @@ export function runSettingsCatalogFor(adapterType: string | null | undefined): A
   return adapterType && Object.hasOwn(CATALOGS, adapterType) ? CATALOGS[adapterType] : undefined;
 }
 
-const EFFORT_OPTION_LABELS: Record<string, string> = {
-  none: "None", off: "Off", minimal: "Minimal", low: "Low", medium: "Medium", high: "High",
-  xhigh: "Extra High", max: "Max", ultra: "Ultra",
-};
+function effortLabel(value: string): string {
+  switch (value) {
+    case "none": return t("microvac.runSettings.efforts.none");
+    case "off": return t("microvac.runSettings.efforts.off");
+    case "minimal": return t("microvac.runSettings.efforts.minimal");
+    case "low": return t("microvac.runSettings.efforts.low");
+    case "medium": return t("microvac.runSettings.efforts.medium");
+    case "high": return t("microvac.runSettings.efforts.high");
+    case "xhigh": return t("microvac.runSettings.efforts.xhigh");
+    case "max": return t("microvac.runSettings.efforts.max");
+    case "ultra": return t("microvac.runSettings.efforts.ultra");
+    default: return value;
+  }
+}
 
 /** Picker options for a catalog's efforts, with the agent's default first. */
 export function catalogEffortOptions(catalog: AdapterRunSettingsCatalog, model: string) {
   return [
-    { value: "", label: "Default" },
-    ...catalog.efforts(model).map((value) => ({ value, label: EFFORT_OPTION_LABELS[value] ?? value })),
+    { value: "", label: t("microvac.runSettings.efforts.default") },
+    ...catalog.efforts(model).map((value) => ({ value, label: effortLabel(value) })),
   ];
 }

@@ -7,7 +7,8 @@ import { MarkdownBody } from "@/components/MarkdownBody";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { invalidateInteractionRecordViews } from "@/lib/attention-record-views";
-import { SCOPE_LABELS, ScopePicker, apiErrorText, secretScopesKey } from "./SecretScope";
+import { t, useTranslation } from "@/i18n";
+import { scopeLabel, ScopePicker, apiErrorText, secretScopesKey } from "./SecretScope";
 
 /**
  * The secret request card (ADR 0019): the agent's justification, a masked
@@ -15,6 +16,7 @@ import { SCOPE_LABELS, ScopePicker, apiErrorText, secretScopesKey } from "./Secr
  * route and nowhere else: it is not kept in a draft, a query cache or a log.
  */
 export function SecretRequestCardBody({ interaction }: { interaction: SecretRequestInteraction }) {
+  const { t } = useTranslation();
   const { payload, result } = interaction;
   const queryClient = useQueryClient();
   const [value, setValue] = useState("");
@@ -38,7 +40,7 @@ export function SecretRequestCardBody({ interaction }: { interaction: SecretRequ
       invalidateInteractionRecordViews(queryClient, interaction.companyId, resolved);
       await queryClient.invalidateQueries({ queryKey: secretScopesKey(interaction.companyId) });
     } catch (cause) {
-      setError(apiErrorText(cause, "The answer was not sent."));
+      setError(apiErrorText(cause, t("microvac.cards.notSent")));
     } finally {
       setSending(false);
     }
@@ -48,12 +50,12 @@ export function SecretRequestCardBody({ interaction }: { interaction: SecretRequ
     <div className="grid min-w-0 gap-3" data-slot="secret-request-card">
       <div className="grid gap-1">
         <p className="text-sm font-medium text-foreground">
-          Secret requested: <span className="font-mono">{payload.name}</span>
+          {t("microvac.secretRequest.requested")} <span className="font-mono">{payload.name}</span>
         </p>
         {payload.description ? <p className="text-sm text-muted-foreground">{payload.description}</p> : null}
         <MarkdownBody className="text-sm text-foreground">{payload.justification}</MarkdownBody>
         <p className="text-xs text-muted-foreground">
-          Given to agents as <span className="font-mono">{payload.envKey}</span>.
+          {t("microvac.secretRequest.givenAs")} <span className="font-mono">{payload.envKey}</span>
         </p>
       </div>
 
@@ -69,8 +71,8 @@ export function SecretRequestCardBody({ interaction }: { interaction: SecretRequ
         >
           {refusing ? (
             <Input
-              aria-label="Reason (optional)"
-              placeholder="Reason (optional)"
+              aria-label={t("microvac.secretRequest.reason")}
+              placeholder={t("microvac.secretRequest.reason")}
               value={reason}
               maxLength={1000}
               onChange={(event) => setReason(event.target.value)}
@@ -79,15 +81,15 @@ export function SecretRequestCardBody({ interaction }: { interaction: SecretRequ
             <>
               <Input
                 type="password"
-                aria-label="Secret value"
-                placeholder="Secret value"
+                aria-label={t("microvac.secretRequest.value")}
+                placeholder={t("microvac.secretRequest.value")}
                 autoComplete="new-password"
                 spellCheck={false}
                 value={value}
                 disabled={sending}
                 onChange={(event) => setValue(event.target.value)}
               />
-              {tooLong ? <p className="text-xs text-destructive">The value is longer than 64 KB.</p> : null}
+              {tooLong ? <p className="text-xs text-destructive">{t("microvac.secretRequest.tooLong")}</p> : null}
               <ScopePicker companyId={interaction.companyId} value={scope} onChange={setScope} disabled={sending} />
             </>
           )}
@@ -95,7 +97,7 @@ export function SecretRequestCardBody({ interaction }: { interaction: SecretRequ
           <div className="flex flex-wrap justify-end gap-2">
             {refusing ? (
               <>
-                <Button type="button" variant="ghost" size="sm" disabled={sending} onClick={() => setRefusing(false)}>Back</Button>
+                <Button type="button" variant="ghost" size="sm" disabled={sending} onClick={() => setRefusing(false)}>{t("microvac.secretRequest.back")}</Button>
                 <Button
                   type="button"
                   variant="destructive"
@@ -103,14 +105,14 @@ export function SecretRequestCardBody({ interaction }: { interaction: SecretRequ
                   disabled={sending}
                   onClick={() => void send("refuse", { reason: reason.trim() || null })}
                 >
-                  Refuse
+                  {t("microvac.secretRequest.refuse")}
                 </Button>
               </>
             ) : (
               <>
-                <Button type="button" variant="ghost" size="sm" disabled={sending} onClick={() => setRefusing(true)}>Refuse…</Button>
+                <Button type="button" variant="ghost" size="sm" disabled={sending} onClick={() => setRefusing(true)}>{t("microvac.secretRequest.refuseEllipsis")}</Button>
                 <Button type="submit" size="sm" disabled={sending || !value || tooLong || invalidScope}>
-                  {sending ? "Saving…" : "Save secret"}
+                  {sending ? t("microvac.common.saving") : t("microvac.secretRequest.save")}
                 </Button>
               </>
             )}
@@ -119,7 +121,7 @@ export function SecretRequestCardBody({ interaction }: { interaction: SecretRequ
       ) : (
         <p className="text-sm text-muted-foreground" data-slot="secret-request-outcome">
           {secretRequestOutcome(interaction)}
-          {result?.outcome === "set" && result.scope ? ` · ${SCOPE_LABELS[result.scope.kind]}` : ""}
+          {result?.outcome === "set" && result.scope ? ` · ${scopeLabel(result.scope.kind)}` : ""}
         </p>
       )}
     </div>
@@ -128,15 +130,19 @@ export function SecretRequestCardBody({ interaction }: { interaction: SecretRequ
 
 export function secretRequestOutcome(interaction: SecretRequestInteraction): string {
   const outcome = interaction.result?.outcome;
-  if (outcome === "set") return "Secret saved in the vault";
-  if (outcome === "refused") return interaction.result?.reason ? `Refused: ${interaction.result.reason}` : "Refused";
-  if (interaction.status === "expired" || outcome === "expired") return "Expired without an answer";
-  if (interaction.status === "pending") return "Waiting for the secret";
+  if (outcome === "set") return t("microvac.secretRequest.outcome.set");
+  if (outcome === "refused") {
+    return interaction.result?.reason
+      ? t("microvac.secretRequest.outcome.refusedWithReason", { reason: interaction.result.reason })
+      : t("microvac.secretRequest.outcome.refused");
+  }
+  if (interaction.status === "expired" || outcome === "expired") return t("microvac.secretRequest.outcome.expired");
+  if (interaction.status === "pending") return t("microvac.secretRequest.outcome.pending");
   return interaction.status.replaceAll("_", " ");
 }
 
 /** One-line summary for thread rows and receipts. */
 export function secretRequestSummary(interaction: SecretRequestInteraction): string {
-  const title = interaction.title ?? `Secret requested: ${interaction.payload.name}`;
+  const title = interaction.title ?? t("microvac.secretRequest.title", { name: interaction.payload.name });
   return interaction.status === "pending" ? title : `${title} · ${secretRequestOutcome(interaction)}`;
 }

@@ -6,6 +6,7 @@ import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { queryKeys } from "@/lib/queryKeys";
+import { t, useTranslation } from "@/i18n";
 import { StartupSafetyNet } from "./StartupSafetyNet";
 
 /**
@@ -21,13 +22,13 @@ function shown(value: unknown): string {
 function actorLabel(change: MicrovacConfigChange): string {
   switch (change.actor.type) {
     case "agent":
-      return "agent";
+      return t("microvac.journal.actor.agent");
     case "mcp":
-      return "MCP client";
+      return t("microvac.journal.actor.mcp");
     case "system":
       return "Microvac";
     default:
-      return "board user";
+      return t("microvac.journal.actor.board");
   }
 }
 
@@ -41,6 +42,7 @@ export function ConfigJournalTab() {
 }
 
 function ConfigJournalList() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const journal = useQuery({ queryKey: queryKeys.instance.configJournal, queryFn: () => microvacConfigApi.journal() });
   const view = useQueryView(journal);
@@ -58,21 +60,21 @@ function ConfigJournalList() {
 
   if (journal.error) {
     return (
-      <QueryErrorState error={journal.error} action="load the configuration changes" onRetry={view.retry} retrying={view.isFetching} />
+      <QueryErrorState error={journal.error} action={t("microvac.journal.loadAction")} onRetry={view.retry} retrying={view.isFetching} />
     );
   }
-  if (!journal.data) return <p className="text-sm text-muted-foreground">Loading changes…</p>;
+  if (!journal.data) return <p className="text-sm text-muted-foreground">{t("microvac.journal.loading")}</p>;
   if (journal.data.length === 0) {
-    return <p className="text-sm text-muted-foreground">No configuration change is recorded yet.</p>;
+    return <p className="text-sm text-muted-foreground">{t("microvac.journal.empty")}</p>;
   }
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Changes to instance settings and plugin configs, newest first. Undo restores the previous value as a new change.
+        {t("microvac.journal.intro")}
       </p>
       {undo.error ? (
         <p role="alert" className="text-sm text-destructive">
-          {describeError(undo.error, { action: "undo the change" }).body}
+          {describeError(undo.error, { action: t("microvac.journal.undoAction") }).body}
         </p>
       ) : null}
       <ul className="divide-y divide-border rounded-md border border-border">
@@ -82,16 +84,16 @@ function ConfigJournalList() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-muted-foreground">#{change.number}</span>
                 <code className="break-all">{change.key}</code>
-                {change.undoOf !== null ? <Badge variant="outline">undo of #{change.undoOf}</Badge> : null}
+                {change.undoOf !== null ? <Badge variant="outline">{t("microvac.journal.undoOf", { number: change.undoOf })}</Badge> : null}
               </div>
               <p className="break-all text-muted-foreground">
                 {change.secretChange
-                  ? `Secret ${change.secretChange}`
+                  ? t("microvac.journal.secret", { change: change.secretChange })
                   : `${shown(change.before)} → ${shown(change.after)}`}
               </p>
               <p className="text-xs text-muted-foreground">
                 {new Date(change.at).toLocaleString()} · {actorLabel(change)}
-                {change.origin === "delegated" ? " · delegated" : ""}
+                {change.origin === "delegated" ? ` · ${t("microvac.journal.delegated")}` : ""}
               </p>
             </div>
             {change.undoable ? (
@@ -101,7 +103,7 @@ function ConfigJournalList() {
                 disabled={undo.isPending}
                 onClick={() => undo.mutate(change.number)}
               >
-                Undo
+                {t("microvac.journal.undo")}
               </Button>
             ) : null}
           </li>

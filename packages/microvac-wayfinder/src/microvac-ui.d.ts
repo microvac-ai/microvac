@@ -8,6 +8,15 @@ import type { ComponentType } from "react";
 type AnyComponent = ComponentType<any>;
 
 export declare const version: string;
+
+export type PluginMessages = { [key: string]: string | PluginMessages };
+export type PluginTranslate = (key: string, values?: Record<string, unknown>) => string;
+export declare const i18n: {
+  register(namespace: string, messages: Record<string, PluginMessages>): PluginTranslate;
+  useTranslation(namespace: string): { t: PluginTranslate; language: string };
+  language(): string;
+};
+
 export declare function requireVersion(range: string, plugin?: string): void;
 
 export declare function useQuery<T>(options: {

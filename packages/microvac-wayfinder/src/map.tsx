@@ -4,6 +4,7 @@
  */
 import type { MouseEvent, ReactNode } from "react";
 import { api, Badge, cn, useQuery } from "@microvac/ui";
+import { useT } from "./i18n.js";
 import {
   buildMap,
   grillingChildren,
@@ -73,26 +74,27 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
 }
 
 export function MapView({ map, context }: { map: WayfinderMap; context: MapTabContext }) {
+  const t = useT();
   const { done, total } = map.progress;
   const percent = total ? Math.round((done / total) * 100) : 0;
   return (
     <div className="space-y-6" data-testid="wayfinder-map">
-      <Section title="Progress" aside={<span className="text-xs text-muted-foreground">{done} / {total} done</span>}>
+      <Section title={t("progress")} aside={<span className="text-xs text-muted-foreground">{t("done", { done, total })}</span>}>
         <div
           className="h-2 w-full overflow-hidden rounded-full bg-muted"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={total}
           aria-valuenow={done}
-          aria-label="Children done"
+          aria-label={t("childrenDone")}
         >
           <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
         </div>
       </Section>
 
-      <Section title="Open questions" aside={<Badge variant="outline">{map.questions.length}</Badge>}>
+      <Section title={t("questions")} aside={<Badge variant="outline">{map.questions.length}</Badge>}>
         {map.questions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No question waiting for an answer.</p>
+          <p className="text-sm text-muted-foreground">{t("noQuestion")}</p>
         ) : (
           <ul className="space-y-2">
             {map.questions.map((question) => (
@@ -114,15 +116,15 @@ export function MapView({ map, context }: { map: WayfinderMap; context: MapTabCo
         )}
       </Section>
 
-      <Section title="Plan">
+      <Section title={t("plan")}>
         {map.plans.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No plan yet.</p>
+          <p className="text-sm text-muted-foreground">{t("noPlan")}</p>
         ) : (
           <ul className="space-y-1 text-sm">
             {map.plans.map((plan) => (
               <li key={plan.task.id} className="flex flex-wrap items-center gap-2">
                 <TaskLink task={plan.task} context={context} />
-                <Badge variant="outline">{plan.documentTitle ?? "No plan document"}</Badge>
+                <Badge variant="outline">{plan.documentTitle === null ? t("noPlanDocument") : plan.documentTitle || t("plan")}</Badge>
               </li>
             ))}
           </ul>
@@ -130,12 +132,12 @@ export function MapView({ map, context }: { map: WayfinderMap; context: MapTabCo
       </Section>
 
       {map.groups.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No sub-task yet: the Wayfinder task creates them as it maps the initiative.</p>
+        <p className="text-sm text-muted-foreground">{t("noChild")}</p>
       ) : (
         map.groups.map((group) => (
           <Section
             key={group.mode}
-            title={group.label}
+            title={t(group.labelKey)}
             aside={
               <span className="text-xs text-muted-foreground">
                 {group.tasks.filter((task) => task.status === "done").length} / {group.tasks.length}
@@ -158,15 +160,16 @@ export function MapView({ map, context }: { map: WayfinderMap; context: MapTabCo
 }
 
 export function MapTab({ context }: { context: MapTabContext }) {
+  const t = useT();
   const query = useQuery({
     queryKey: ["microvac", "wayfinder", "map", context.issueId],
     queryFn: () => loadMap(context),
   });
-  if (query.isPending) return <p className="text-sm text-muted-foreground">Loading the map…</p>;
+  if (query.isPending) return <p className="text-sm text-muted-foreground">{t("loading")}</p>;
   if (query.error || !query.data) {
     return (
       <p className="text-sm text-destructive" role="alert">
-        Could not load the map: {query.error instanceof Error ? query.error.message : "unknown error"}.
+        {t("loadError", { error: query.error instanceof Error ? query.error.message : t("unknownError") })}
       </p>
     );
   }

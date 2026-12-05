@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { queryKeys } from "@/lib/queryKeys";
+import { useTranslation } from "@/i18n";
 import { consentGiven, TrustConsent } from "./TrustConsent";
 
 /**
@@ -18,6 +19,7 @@ import { consentGiven, TrustConsent } from "./TrustConsent";
  * changed since the review.
  */
 export function PluginInstallCard() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const policy = useQuery({ queryKey: [...queryKeys.instance.cordisPlugins, "install-policy"], queryFn: () => microvacPluginsApi.installPolicy() });
   const [name, setName] = useState("");
@@ -51,26 +53,26 @@ export function PluginInstallCard() {
     install.reset();
   };
   const error = review.error
-    ? describeError(review.error, { action: "read the package" }).body
+    ? describeError(review.error, { action: t("microvac.install.readAction") }).body
     : install.error
-      ? describeError(install.error, { action: "install the plugin" }).body
+      ? describeError(install.error, { action: t("microvac.install.installAction") }).body
       : null;
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Install a plugin</CardTitle>
+        <CardTitle>{t("microvac.install.card.title")}</CardTitle>
         <CardDescription>
-          Installs an exact npm version next to microvac.yml and adds it to the file.{" "}
+          {t("microvac.install.card.description")}{" "}
           {policy.data.allowInstallScripts
-            ? "This instance runs npm install scripts."
-            : "npm install scripts are skipped on this instance."}
+            ? t("microvac.install.card.scriptsRun")
+            : t("microvac.install.card.scriptsSkipped")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
           <div className="space-y-2">
-            <Label htmlFor="plugin-install-name">Package</Label>
+            <Label htmlFor="plugin-install-name">{t("microvac.install.package")}</Label>
             <Input
               id="plugin-install-name"
               className="font-mono"
@@ -81,7 +83,7 @@ export function PluginInstallCard() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="plugin-install-version">Exact version</Label>
+            <Label htmlFor="plugin-install-version">{t("microvac.install.exactVersion")}</Label>
             <Input
               id="plugin-install-version"
               className="font-mono"
@@ -94,28 +96,28 @@ export function PluginInstallCard() {
         </div>
         {preview ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm" data-testid="plugin-install-preview">
-            <dt className="text-muted-foreground">Package</dt>
+            <dt className="text-muted-foreground">{t("microvac.install.package")}</dt>
             <dd className="font-mono">{preview.name}@{preview.version}</dd>
             {preview.description ? (
               <>
-                <dt className="text-muted-foreground">Description</dt>
+                <dt className="text-muted-foreground">{t("microvac.install.description")}</dt>
                 <dd>{preview.description}</dd>
               </>
             ) : null}
-            <dt className="text-muted-foreground">Integrity</dt>
+            <dt className="text-muted-foreground">{t("microvac.install.integrity")}</dt>
             <dd className="break-all font-mono text-xs">{preview.integrity}</dd>
-            <dt className="text-muted-foreground">Install scripts</dt>
+            <dt className="text-muted-foreground">{t("microvac.install.scripts")}</dt>
             <dd className="flex flex-wrap items-center gap-2">
-              {preview.installScripts.length === 0 ? "None" : preview.installScripts.map((script) => (
+              {preview.installScripts.length === 0 ? t("microvac.install.noScripts") : preview.installScripts.map((script) => (
                 <Badge key={script} variant="outline" className="font-mono">{script}</Badge>
               ))}
-              {preview.installScriptsBlocked ? <span className="text-muted-foreground">skipped; the plugin may not work without them</span> : null}
+              {preview.installScriptsBlocked ? <span className="text-muted-foreground">{t("microvac.install.skippedMayFail")}</span> : null}
             </dd>
           </dl>
         ) : null}
         {preview ? <TrustConsent level={preview.trustLevel} kind="microvac" consent={consent} onConsentChange={setConsent} /> : null}
         {preview?.alreadyListed ? (
-          <p className="text-sm text-muted-foreground">microvac.yml already lists this package. Change its version in the file.</p>
+          <p className="text-sm text-muted-foreground">{t("microvac.install.alreadyListed")}</p>
         ) : null}
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       </CardContent>
@@ -123,15 +125,15 @@ export function PluginInstallCard() {
         {preview ? (
           <>
             <Button type="button" variant="ghost" disabled={busy} onClick={() => edit(() => undefined)}>
-              Cancel
+              {t("microvac.common.cancel")}
             </Button>
             <Button type="button" disabled={busy || preview.alreadyListed || !consentGiven(preview.trustLevel, consent)} onClick={() => install.mutate(preview)}>
-              {install.isPending ? "Installing…" : "Approve and install"}
+              {install.isPending ? t("microvac.install.installing") : t("microvac.install.approve")}
             </Button>
           </>
         ) : (
           <Button type="button" disabled={busy || !name.trim() || !version.trim()} onClick={() => review.mutate()}>
-            {review.isPending ? "Reading…" : "Review package"}
+            {review.isPending ? t("microvac.install.readingShort") : t("microvac.install.review")}
           </Button>
         )}
       </CardFooter>

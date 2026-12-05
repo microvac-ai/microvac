@@ -44,6 +44,30 @@ export interface TaskModeDescriptor {
   skill?: string | null;
   /** A tab the task page shows on tasks in this mode; a client plugin fills it (`MICROVAC_TASK_MODE_TAB_SLOT`). */
   tab?: TaskModeTab | null;
+  /** Text in other UI languages, by language code (`fr`); missing text stays English. */
+  translations?: TaskModeTranslations | null;
+}
+
+/** A mode's text in one UI language. */
+export interface TaskModeTranslation {
+  label?: string;
+  description?: string;
+  tabLabel?: string;
+}
+
+/** A mode's text by UI language code. */
+export type TaskModeTranslations = Record<string, TaskModeTranslation>;
+
+/** The listing in the UI language: translated text where the mode has it, English otherwise. */
+export function localizeTaskMode<T extends Pick<TaskModeListing, "label" | "description" | "tab" | "translations">>(mode: T, language: string): T {
+  const text = mode.translations?.[language] ?? mode.translations?.[language.split("-")[0]!];
+  if (!text) return mode;
+  return {
+    ...mode,
+    label: text.label ?? mode.label,
+    description: text.description ?? mode.description,
+    tab: mode.tab ? { ...mode.tab, label: text.tabLabel ?? mode.tab.label } : mode.tab,
+  };
 }
 
 /** The tab a mode adds to its tasks' page. */
@@ -78,6 +102,8 @@ export interface TaskModeListing {
   description?: string | null;
   skill?: string | null;
   tab?: TaskModeTab | null;
+  /** Text in other UI languages (`TaskModeDescriptor.translations`). */
+  translations?: TaskModeTranslations | null;
   /** Name of the plugin that registered it; null for core modes. */
   pluginName: string | null;
 }

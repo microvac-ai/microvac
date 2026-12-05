@@ -32,6 +32,7 @@ import { AssigneePicker } from "./AssigneePicker";
 import { tasks } from "./tasks";
 import { MICROVAC_UI_VERSION, requireVersion, satisfies } from "./version";
 import { useHostBridge } from "../kernel/host-bridge";
+import { pluginI18n } from "./i18n";
 
 /**
  * Microvac UI (ADR 0010): what a client plugin builds its pages from. Client
@@ -130,6 +131,12 @@ export const microvacUi = Object.freeze({
   AssigneePicker,
   /** Icons of the host's icon set (1.2). */
   icons: Object.freeze({ LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen }),
+
+  /**
+   * Translation (1.5, ADR 0020): `register(namespace, { en, fr })` returns the
+   * plugin's `t`; `useTranslation(namespace)` re-renders on a language change.
+   */
+  i18n: pluginI18n,
 
   /** Decisions (since 1.1.0): attention feed, snooze, and an answer form per kind of decision. */
   decisions,

@@ -21,6 +21,7 @@ import {
   useViewerId,
 } from "@microvac/ui";
 import { useQuestionFold } from "./fold.js";
+import { useT } from "./i18n.js";
 import { decisionShortcut, isTouchDevice, KBD_HINT_ATTRIBUTE, answerOptions, markKeyHints, sendButton, SHORTCUT_HELP } from "./keyboard.js";
 import {
   DECISION_GROUPINGS,
@@ -32,7 +33,7 @@ import {
   DEFAULT_SORT,
   displayOrder,
   groupDecisions,
-  GROUPING_LABELS,
+  groupingLabel,
   nextOpenKey,
   parseCardParam,
   snoozePresets,
@@ -63,12 +64,14 @@ function cardSelector(key: string) {
 
 /** The Microvac Decisions page: one answer-first list, grouped, with an answer session and a keyboard. */
 export function DecisionsPage() {
+  const t = useT();
   const { companyId } = useSelectedCompany();
-  if (!companyId) return <p className="p-4 text-sm text-muted-foreground">Select a company to see its decisions.</p>;
+  if (!companyId) return <p className="p-4 text-sm text-muted-foreground">{t("page.selectCompany")}</p>;
   return <DecisionsList companyId={companyId} />;
 }
 
 function DecisionsList({ companyId }: { companyId: string }) {
+  const t = useT();
   const viewerId = useViewerId();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -114,7 +117,7 @@ function DecisionsList({ companyId }: { companyId: string }) {
       setShowSnoozed(true);
       setOpenKey(wanted);
     } else {
-      toast({ title: "This decision was already answered", tone: "info" });
+      toast({ title: t("toast.alreadyAnswered"), tone: "info" });
       setOpenKey(keys[0] ?? null);
     }
     const next = new URLSearchParams(searchParams);
@@ -152,7 +155,7 @@ function DecisionsList({ companyId }: { companyId: string }) {
         await decisions.snooze(companyId, decision.item, until.toISOString());
         await refresh();
       } catch (error) {
-        toast({ title: "Snooze failed", body: error instanceof Error ? error.message : undefined, tone: "error" });
+        toast({ title: t("toast.snoozeFailed"), body: error instanceof Error ? error.message : undefined, tone: "error" });
       }
     },
     [companyId, refresh, toast],
@@ -164,7 +167,7 @@ function DecisionsList({ companyId }: { companyId: string }) {
         await decisions.wake(companyId, decision.item);
         await refresh();
       } catch (error) {
-        toast({ title: "Wake up failed", body: error instanceof Error ? error.message : undefined, tone: "error" });
+        toast({ title: t("toast.wakeFailed"), body: error instanceof Error ? error.message : undefined, tone: "error" });
       }
     },
     [companyId, refresh, toast],
@@ -238,16 +241,16 @@ function DecisionsList({ companyId }: { companyId: string }) {
       <style>{KEY_HINT_CSS}</style>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          <h1 className="text-xl font-bold">Decisions</h1>
+          <h1 className="text-xl font-bold">{t("page.title")}</h1>
           {!state.isLoading ? (
             <span className="text-sm text-muted-foreground" data-testid="decisions-left">
-              {state.open.length} left
+              {t("page.left", { count: state.open.length })}
             </span>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
-            Group by
+            {t("page.groupBy")}
             <select
               className="rounded-md border bg-background px-2 py-1 text-xs text-foreground"
               value={grouping}
@@ -255,19 +258,19 @@ function DecisionsList({ companyId }: { companyId: string }) {
             >
               {DECISION_GROUPINGS.map((choice) => (
                 <option key={choice} value={choice}>
-                  {GROUPING_LABELS[choice]}
+                  {groupingLabel(choice)}
                 </option>
               ))}
             </select>
           </label>
           <Button variant="ghost" size="sm" onClick={() => setSort(sort === "oldest" ? "newest" : "oldest")}>
-            {sort === "oldest" ? "Oldest first" : "Newest first"}
+            {sort === "oldest" ? t("page.oldestFirst") : t("page.newestFirst")}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setHistoryOpen(true)}>
-            Decision history
+            {t("page.history")}
           </Button>
           {!touch ? (
-            <Button variant="ghost" size="sm" aria-label="Keyboard shortcuts" onClick={() => setShowHelp((shown) => !shown)}>
+            <Button variant="ghost" size="sm" aria-label={t("page.shortcuts")} onClick={() => setShowHelp((shown) => !shown)}>
               ?
             </Button>
           ) : null}
@@ -278,19 +281,19 @@ function DecisionsList({ companyId }: { companyId: string }) {
 
       {state.error ? (
         <div className="flex items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm">
-          <span>Decisions could not load: {state.error.message}</span>
+          <span>{t("page.loadError", { error: state.error.message })}</span>
           <Button variant="outline" size="sm" onClick={state.refetch}>
-            Retry
+            {t("page.retry")}
           </Button>
         </div>
       ) : null}
 
-      {state.isLoading ? <p className="text-sm text-muted-foreground">Loading decisions…</p> : null}
+      {state.isLoading ? <p className="text-sm text-muted-foreground">{t("page.loading")}</p> : null}
 
       {!state.isLoading && !state.error && state.open.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center" data-testid="decisions-empty">
-          <p className="text-sm font-medium">No decisions left</p>
-          <p className="mt-1 text-xs text-muted-foreground">Agents will ask here when they need you.</p>
+          <p className="text-sm font-medium">{t("page.emptyTitle")}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("page.emptyBody")}</p>
         </div>
       ) : null}
 
@@ -319,7 +322,7 @@ function DecisionsList({ companyId }: { companyId: string }) {
             aria-expanded={showSnoozed}
             onClick={() => setShowSnoozed((shown) => !shown)}
           >
-            {showSnoozed ? "▾" : "▸"} Snoozed {state.snoozed.length}
+            {showSnoozed ? "▾" : "▸"} {t("page.snoozed", { count: state.snoozed.length })}
           </button>
           {showSnoozed ? state.snoozed.map((decision) => <DecisionCard key={decision.key} {...cardProps(decision)} />) : null}
         </section>
@@ -331,17 +334,18 @@ function DecisionsList({ companyId }: { companyId: string }) {
 }
 
 function ShortcutHelp({ onClose }: { onClose: () => void }) {
+  const t = useT();
   return (
-    <div className="rounded-lg border bg-card p-3 text-sm" role="dialog" aria-label="Keyboard shortcuts">
+    <div className="rounded-lg border bg-card p-3 text-sm" role="dialog" aria-label={t("page.shortcuts")}>
       <div className="mb-2 flex items-center justify-between">
-        <span className="font-medium">Keyboard shortcuts</span>
+        <span className="font-medium">{t("page.shortcuts")}</span>
         <Button variant="ghost" size="sm" onClick={onClose}>
-          Close
+          {t("page.close")}
         </Button>
       </div>
       <ul className="grid gap-1 sm:grid-cols-2">
         {SHORTCUT_HELP.map((entry) => (
-          <li key={entry.label} className="flex items-center gap-2">
+          <li key={entry.labelKey} className="flex items-center gap-2">
             <span className="flex gap-1">
               {entry.keys.map((key) => (
                 <kbd key={key} className="rounded border px-1 font-mono text-[10px] text-muted-foreground">
@@ -349,7 +353,7 @@ function ShortcutHelp({ onClose }: { onClose: () => void }) {
                 </kbd>
               ))}
             </span>
-            <span className="text-muted-foreground">{entry.label}</span>
+            <span className="text-muted-foreground">{t(entry.labelKey)}</span>
           </li>
         ))}
       </ul>
@@ -370,6 +374,7 @@ interface DecisionCardProps {
 }
 
 function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMenuOpen, onSnoozeMenuChange, onSnooze, onWake }: DecisionCardProps) {
+  const t = useT();
   const { item } = decision;
   const [showContext, setShowContext] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -387,27 +392,27 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMen
       <div className="flex items-start gap-1 p-3">
         <button type="button" className="min-w-0 flex-1 text-left" aria-expanded={open} onClick={onToggle}>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            <Badge variant={decision.marker === "for-you" ? "default" : "outline"}>{decision.marker === "for-you" ? "For you" : "Anyone"}</Badge>
+            <Badge variant={decision.marker === "for-you" ? "default" : "outline"}>{decision.marker === "for-you" ? t("card.forYou") : t("card.anyone")}</Badge>
             <span>{decisionTypeLabel(item)}</span>
             {agent ? <span>· {agent}</span> : null}
             <span>· {relativeTime(decisionAskedAt(decision))}</span>
-            {decision.snoozedUntil ? <span>· snoozed until {new Date(decision.snoozedUntil).toLocaleString()}</span> : null}
+            {decision.snoozedUntil ? <span>· {t("card.snoozedUntil", { date: new Date(decision.snoozedUntil).toLocaleString() })}</span> : null}
           </div>
           <h3 className="mt-1 text-sm font-medium leading-snug">{title}</h3>
         </button>
         {decision.snoozedUntil ? (
           <Button variant="outline" size="sm" onClick={onWake}>
-            Wake up
+            {t("card.wake")}
           </Button>
         ) : (
           <DropdownMenu open={snoozeMenuOpen} onOpenChange={onSnoozeMenuChange}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" aria-label="More actions">
+              <Button variant="ghost" size="sm" aria-label={t("card.moreActions")}>
                 …
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Snooze</DropdownMenuLabel>
+              <DropdownMenuLabel>{t("card.snooze")}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {snoozePresets(new Date()).map((preset) => (
                 <DropdownMenuItem key={preset.key} onSelect={() => onSnooze(preset.until)}>
@@ -424,12 +429,12 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMen
           <div className="flex flex-wrap items-center gap-3 text-xs">
             {item.whyNow ? (
               <button type="button" className="text-muted-foreground underline-offset-2 hover:underline" onClick={() => setShowContext((shown) => !shown)}>
-                {showContext ? "Hide context" : "Show context"}
+                {showContext ? t("card.hideContext") : t("card.showContext")}
               </button>
             ) : null}
             {issue?.href ? (
               <Link to={issue.href} className="text-muted-foreground underline-offset-2 hover:underline">
-                {issue.identifier ?? "Open issue"}
+                {issue.identifier ?? t("card.openIssue")}
               </Link>
             ) : null}
           </div>

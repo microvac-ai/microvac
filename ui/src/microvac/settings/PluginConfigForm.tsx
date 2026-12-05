@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { useTranslation } from "@/i18n";
 
 /**
  * Form generated from a Cordis plugin's config schema (the form tree the
@@ -51,6 +52,7 @@ interface FieldProps {
 }
 
 function FieldControl({ id, path, node, value, secretsSet, onChange, disabled }: FieldProps) {
+  const { t } = useTranslation();
   switch (node.type) {
     case "string": {
       const configured = node.secret && secretsSet.includes(path);
@@ -60,7 +62,7 @@ function FieldControl({ id, path, node, value, secretsSet, onChange, disabled }:
           type={node.secret ? "password" : "text"}
           autoComplete={node.secret ? "new-password" : "off"}
           value={typeof value === "string" ? value : ""}
-          placeholder={configured ? "Configured — leave empty to keep it" : node.default !== undefined ? formatDefault(node.default) : undefined}
+          placeholder={configured ? t("microvac.configForm.secretSet") : node.default !== undefined ? formatDefault(node.default) : undefined}
           required={node.required}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value === "" ? undefined : event.target.value)}
@@ -104,7 +106,7 @@ function FieldControl({ id, path, node, value, secretsSet, onChange, disabled }:
           disabled={disabled}
           onChange={(event) => onChange(event.target.value === "" ? undefined : node.options[Number(event.target.value)])}
         >
-          <option value="">{node.default !== undefined ? `Default (${formatDefault(node.default)})` : "Not set"}</option>
+          <option value="">{node.default !== undefined ? t("microvac.configForm.default", { value: formatDefault(node.default) }) : t("microvac.configForm.notSet")}</option>
           {node.options.map((option, index) => (
             <option key={String(option)} value={String(index)}>
               {String(option)}
@@ -116,8 +118,8 @@ function FieldControl({ id, path, node, value, secretsSet, onChange, disabled }:
     case "unsupported":
       return (
         <p id={id} className="font-mono text-sm text-muted-foreground">
-          {value === undefined ? "Not set" : JSON.stringify(value)}
-          <span className="ml-2 font-sans">(edit in microvac.yml)</span>
+          {value === undefined ? t("microvac.configForm.notSet") : JSON.stringify(value)}
+          <span className="ml-2 font-sans">{t("microvac.configForm.editInFile")}</span>
         </p>
       );
     case "object":
@@ -192,8 +194,9 @@ function Fields({
 }
 
 export function PluginConfigForm({ idPrefix, schema, value, secretsSet, onChange, disabled }: PluginConfigFormProps) {
+  const { t } = useTranslation();
   if (schema.type !== "object") {
-    return <p className="text-sm text-muted-foreground">This plugin's config is not an object; edit it in microvac.yml.</p>;
+    return <p className="text-sm text-muted-foreground">{t("microvac.configForm.notObject")}</p>;
   }
   return (
     <div className="space-y-4">

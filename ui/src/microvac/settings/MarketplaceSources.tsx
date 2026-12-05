@@ -13,12 +13,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { queryKeys } from "@/lib/queryKeys";
+import { t, useTranslation } from "@/i18n";
 
-const KIND_LABELS: Record<MicrovacPackageKind, string> = {
-  microvac: "Microvac plugins",
-  isolated: "Isolated plugins",
-  adapter: "Adapters",
-};
+function packageKindLabel(kind: MicrovacPackageKind): string {
+  switch (kind) {
+    case "microvac": return t("microvac.marketplace.kind.microvac");
+    case "isolated": return t("microvac.marketplace.kind.isolated");
+    case "adapter": return t("microvac.marketplace.kind.adapter");
+    default: return kind;
+  }
+}
 
 const DEFAULT_IDS = new Set(DEFAULT_MICROVAC_MARKETPLACE_SOURCES.map((source) => source.id));
 
@@ -43,6 +47,7 @@ export function sourceFromInput(input: string, taken: ReadonlySet<string>): Micr
 
 /** Where the marketplace looks, saved in `microvac.yml` (ADR 0011). */
 export function MarketplaceSources({ sources }: { sources: MicrovacMarketplaceSource[] }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
   const save = useMutation({
@@ -63,9 +68,9 @@ export function MarketplaceSources({ sources }: { sources: MicrovacMarketplaceSo
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Sources</CardTitle>
+        <CardTitle className="text-base">{t("microvac.marketplace.sources.title")}</CardTitle>
         <CardDescription>
-          Saved in microvac.yml. A source only lists packages; installing still shows the trust level and asks before it runs code.
+          {t("microvac.marketplace.sources.description")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -75,7 +80,7 @@ export function MarketplaceSources({ sources }: { sources: MicrovacMarketplaceSo
               <div className="min-w-0">
                 <div className="text-sm font-medium">{source.label}</div>
                 <div className="truncate text-xs text-muted-foreground">
-                  {KIND_LABELS[source.packageKind]}
+                  {packageKindLabel(source.packageKind)}
                   {source.kind === "index" ? ` · ${source.url}` : ""}
                 </div>
               </div>
@@ -88,11 +93,11 @@ export function MarketplaceSources({ sources }: { sources: MicrovacMarketplaceSo
                     disabled={save.isPending}
                     onClick={() => save.mutate(sources.filter((entry) => entry.id !== source.id))}
                   >
-                    Remove
+                    {t("microvac.common.remove")}
                   </Button>
                 )}
                 <ToggleSwitch
-                  aria-label={`Search ${source.label}`}
+                  aria-label={t("microvac.marketplace.sources.search", { label: source.label })}
                   checked={source.enabled}
                   disabled={save.isPending}
                   onCheckedChange={(enabled: boolean) =>
@@ -104,23 +109,23 @@ export function MarketplaceSources({ sources }: { sources: MicrovacMarketplaceSo
           ))}
         </ul>
         <form className="space-y-2" onSubmit={add}>
-          <Label htmlFor="marketplace-source">Add a source</Label>
+          <Label htmlFor="marketplace-source">{t("microvac.marketplace.sources.add")}</Label>
           <div className="flex gap-2">
             <Input
               id="marketplace-source"
-              placeholder="https://…/index.json or an npm keyword"
+              placeholder={t("microvac.marketplace.sources.placeholder")}
               value={draft}
               maxLength={2048}
               onChange={(event) => setDraft(event.target.value)}
             />
             <Button type="submit" variant="outline" disabled={save.isPending || !draft.trim()}>
-              Add
+              {t("microvac.common.add")}
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">An index must use format 1, like the DSH plugin index.</p>
+          <p className="text-xs text-muted-foreground">{t("microvac.marketplace.sources.format")}</p>
         </form>
         {save.error ? (
-          <p role="alert" className="text-sm text-destructive">{describeError(save.error, { action: "save the sources" }).body}</p>
+          <p role="alert" className="text-sm text-destructive">{describeError(save.error, { action: t("microvac.marketplace.sources.saveAction") }).body}</p>
         ) : null}
       </CardContent>
     </Card>

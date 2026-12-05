@@ -17,5 +17,447 @@
         "french": "Français"
       }
     }
+  },
+  "microvac": {
+    "trust": {
+      "internal": "Interne",
+      "officialMicrovac": "Microvac officiel",
+      "officialDsh": "DSH officiel",
+      "officialPaperclip": "Paperclip officiel",
+      "communityMicrovac": "Communauté Microvac",
+      "communityDsh": "Communauté DSH",
+      "communityPaperclip": "Communauté Paperclip",
+      "custom": "Personnalisé",
+      "note": {
+        "internal": "Fourni avec Microvac.",
+        "officialMicrovac": "Publié par Microvac, avec la provenance npm de github.com/microvac-ai.",
+        "officialDsh": "Publié sous le scope @deepseek-ai.",
+        "officialPaperclip": "Publié sous le scope @paperclipai.",
+        "community": "Publié par un tiers pour {{ecosystem}}. Personne n'a relu ce code.",
+        "custom": "Issu d'un paquet ou d'une source que vous avez indiqués. Personne n'a relu ce code."
+      },
+      "consent": {
+        "isolated": "Ce plugin reçoit les droits listés ci-dessous",
+        "full": "Ce code reçoit tous les droits du serveur"
+      },
+      "isolated": {
+        "worker": "Tourne dans son propre processus, pas dans le serveur.",
+        "capabilities": "Reçoit les capacités que déclare son manifeste ; sa page de réglages les liste après l'installation."
+      },
+      "fullRights": "Il tourne dans le serveur Microvac, avec accès à ses données, ses secrets et son réseau."
+    },
+    "blockReasons": {
+      "waitingOn": "En attente de",
+      "awaitingHumanAnswer": "En attente de votre réponse",
+      "agentFailed": "Échec de l'agent",
+      "blockedByChild": "Bloquée par une sous-tâche",
+      "subtask": "sous-tâche"
+    },
+    "runSettings": {
+      "title": "Réglages du run",
+      "model": "Modèle {{model}}",
+      "defaultModel": "Modèle par défaut de l'agent",
+      "effort": "effort {{effort}}",
+      "efforts": {
+        "default": "Par défaut",
+        "none": "Aucun",
+        "off": "Désactivé",
+        "minimal": "Minimal",
+        "low": "Faible",
+        "medium": "Moyen",
+        "high": "Élevé",
+        "xhigh": "Très élevé",
+        "max": "Max",
+        "ultra": "Ultra"
+      }
+    },
+    "updates": {
+      "banner": {
+        "draining": "La mise à jour attend la fin des runs en cours. Forcez-la ou annulez-la.",
+        "failed": "La mise à jour vers {{version}} n'a pas abouti.",
+        "available": "La version {{version}} est disponible.",
+        "open": "Ouvrir les mises à jour"
+      },
+      "run": {
+        "draining": "En attente de la fin des runs en cours",
+        "drainTimeout": "Des runs sont encore en cours",
+        "running": "En cours",
+        "succeeded": "Terminé",
+        "rolledBack": "Échec, retour arrière effectué",
+        "failed": "Échec",
+        "cancelled": "Annulé"
+      },
+      "kind": {
+        "update": "Mise à jour",
+        "rollback": "Retour arrière",
+        "restore": "Restauration de version"
+      },
+      "never": "jamais",
+      "loading": "Chargement des mises à jour...",
+      "title": "Mises à jour",
+      "loadAction": "charger les mises à jour",
+      "current": "Version actuelle",
+      "runsVersion": "Cette instance tourne en version {{version}}.",
+      "lastChecked": "Dernière vérification : {{date}}.",
+      "manual": "Cette instance ne peut pas se mettre à jour depuis le tableau.",
+      "changeAction": "modifier les mises à jour",
+      "checkFailed": "La dernière vérification a échoué : {{error}}",
+      "upToDate": "Cette instance est à jour.",
+      "cancel": "Annuler la mise à jour",
+      "force": "Forcer la mise à jour",
+      "checkNow": "Vérifier maintenant",
+      "updateTo": "Mettre à jour vers {{version}}",
+      "releaseNotesFor": "Notes de version de {{version}}",
+      "releaseNotesGithub": "Notes de version sur GitHub",
+      "preferences": "Préférences de mise à jour",
+      "channel": "Canal",
+      "channelLabel": "Canal de mise à jour",
+      "stable": "Stable",
+      "beta": "Bêta",
+      "channelHint": "Changer de canal n'installe jamais une version plus ancienne.",
+      "window": "Plage de mise à jour",
+      "windowHint": "Heure de l'instance. La mise à jour automatique démarre dans l'heure qui suit.",
+      "auto": "Mettre à jour automatiquement",
+      "autoHint": "Installe la version la plus récente du canal dans la plage de mise à jour. Désactivé par défaut.",
+      "autoToggle": "Activer ou désactiver les mises à jour automatiques",
+      "push": "Notification push pour une nouvelle version",
+      "pushHint": "Envoyée aux appareils des admins de l'instance qui ont activé les notifications push. Désactivé par défaut.",
+      "pushToggle": "Activer ou désactiver la notification push des nouvelles versions",
+      "goingBack": "Revenir en arrière",
+      "goingBackHint": "Pour le dépannage seulement : les deux options restaurent la sauvegarde de base prise à cette version.",
+      "rollbackTo": "Revenir à {{version}}",
+      "noPrevious": "Aucune version précédente",
+      "restoreEllipsis": "Restaurer une version...",
+      "activeRuns_one": "({{count}} run en cours)",
+      "activeRuns_other": "({{count}} runs en cours)",
+      "reconnects": "Le tableau se reconnecte quand le serveur a redémarré.",
+      "ackLabel": "Je comprends que des données sont perdues",
+      "ack": "Je comprends que les données créées depuis cette sauvegarde sont perdues.",
+      "rollbackTitle": "Revenir à {{version}} ?",
+      "rollbackBody": "Le serveur revient à {{version}} et sa base à la sauvegarde prise avant la mise à jour. Les tâches, commentaires et runs créés depuis sont perdus.",
+      "rollbackBodyDated": "Le serveur revient à {{version}} et sa base à la sauvegarde prise avant la mise à jour ({{date}}). Les tâches, commentaires et runs créés depuis sont perdus.",
+      "rollback": "Revenir en arrière",
+      "keep": "Garder cette version",
+      "restoreTitle": "Restaurer une version",
+      "restoreBody": "Pour le dépannage seulement. Le serveur revient à la version choisie et sa base à la sauvegarde prise quand cette version a été quittée. Tout ce qui a été créé depuis cette sauvegarde est perdu.",
+      "restoreLabel": "Version à restaurer",
+      "restoreOption": "{{version}} (sauvegarde du {{date}})",
+      "restore": "Restaurer {{version}}"
+    },
+    "common": {
+      "dismiss": "Ignorer",
+      "cancel": "Annuler",
+      "remove": "Retirer",
+      "add": "Ajouter",
+      "saving": "Enregistrement…"
+    },
+    "assignee": {
+      "placeholder": "Responsable",
+      "none": "Aucun responsable",
+      "search": "Rechercher un responsable...",
+      "empty": "Aucun responsable trouvé."
+    },
+    "plugins": {
+      "kind": {
+        "microvac": "Plugin Microvac",
+        "builtin": "Intégré",
+        "isolated": "Plugin isolé",
+        "adapter": "Adaptateur"
+      },
+      "status": {
+        "running": "En marche",
+        "starting": "Démarrage",
+        "failed": "En échec",
+        "stopped": "Arrêté",
+        "installed": "Installé",
+        "disabled": "Désactivé",
+        "error": "Erreur",
+        "upgradePending": "Mise à jour en attente",
+        "uninstalled": "Désinstallé",
+        "notLoaded": "Non chargé"
+      },
+      "updateAvailable": "Mise à jour disponible : {{version}}",
+      "installedList": "Plugins installés",
+      "shipsWithMicrovac": "Fourni avec Microvac"
+    },
+    "taskModes": {
+      "label": "Mode de la tâche",
+      "mode": "Mode",
+      "badgeTitle": "Mode : {{label}}"
+    },
+    "safetyNet": {
+      "notKept": "la modification n'a pas été conservée",
+      "netFailed": "le filet de sécurité a échoué",
+      "restarting": "Microvac redémarre pour appliquer {{keys}}.",
+      "waiting": "Microvac a redémarré avec {{keys}}. Conservez la modification, sinon le config.json précédent revient.",
+      "waitingWithin_one": "Microvac a redémarré avec {{keys}}. Conservez la modification sous {{count}} minute, sinon le config.json précédent revient.",
+      "waitingWithin_other": "Microvac a redémarré avec {{keys}}. Conservez la modification sous {{count}} minutes, sinon le config.json précédent revient.",
+      "restoring": "Restauration du config.json précédent : {{message}}.",
+      "restored": "Le config.json précédent est revenu ({{keys}}) : {{message}}.",
+      "failed": "La modification de config.json ({{keys}}) demande votre attention : {{message}}.",
+      "keep": "Conserver la modification",
+      "restore": "Restaurer le fichier précédent",
+      "errorAction": "répondre au filet de sécurité"
+    },
+    "cards": {
+      "card": "Carte",
+      "withStatus": "{{title}} ({{status}})",
+      "status": {
+        "expired": "expirée",
+        "cancelled": "annulée",
+        "rejected": "refusée",
+        "accepted": "acceptée",
+        "failed": "en échec"
+      },
+      "notSent": "La réponse n'a pas été envoyée.",
+      "pluginDisabled": "Plugin {{plugin}} désactivé",
+      "seen": "Vu"
+    },
+    "decisions": {
+      "loading": "Chargement de la décision…",
+      "missingIssue": "Référence de tâche manquante pour cette décision.",
+      "answerFromPage": "Répondez à cette décision depuis sa page.",
+      "history": "Historique des décisions"
+    },
+    "push": {
+      "reason": {
+        "awaitingHumanAnswer": "un agent vous pose une question",
+        "agentFailed": "un run d'agent échoue",
+        "blockedByChild": "une sous-tâche bloque sa tâche parente"
+      },
+      "noReasons": "Aucun événement n'envoie encore de notification ; un admin de l'instance les choisit dans les réglages du plugin Cordis.",
+      "reasons": "Cet appareil est notifié quand {{reasons}}.",
+      "reasonSeparator": ", ou quand ",
+      "offOnInstance": "Les notifications push sont désactivées sur cette instance.",
+      "notSubscribed": "Ce navigateur n'est pas abonné.",
+      "title": "Notifications push",
+      "unsupported": "Ce navigateur ne peut pas recevoir de notifications push. Sur iPhone et iPad, ajoutez d'abord le tableau à l'écran d'accueil.",
+      "on": "Activées pour ce navigateur.",
+      "off": "Désactivées pour ce navigateur.",
+      "blocked": "Les notifications sont bloquées pour ce site dans les réglages du navigateur.",
+      "testSent": "Notification de test envoyée.",
+      "testRefused": "Le service push a refusé la notification de test.",
+      "errorAction": "modifier les notifications push",
+      "sendTest": "Envoyer un test",
+      "turnOff": "Désactiver",
+      "turnOn": "Activer"
+    },
+    "journal": {
+      "actor": {
+        "agent": "agent",
+        "mcp": "client MCP",
+        "board": "utilisateur du tableau"
+      },
+      "loadAction": "charger les modifications de configuration",
+      "loading": "Chargement des modifications…",
+      "empty": "Aucune modification de configuration n'est encore enregistrée.",
+      "intro": "Modifications des réglages de l'instance et des configs de plugins, les plus récentes d'abord. Annuler restaure la valeur précédente sous forme d'une nouvelle modification.",
+      "undoAction": "annuler la modification",
+      "undoOf": "annule #{{number}}",
+      "secret": "Secret {{change}}",
+      "delegated": "délégué",
+      "undo": "Annuler"
+    },
+    "install": {
+      "notReviewed": "Le paquet n'a pas été examiné",
+      "readAction": "lire le paquet",
+      "installAction": "installer le plugin",
+      "title": "Installer {{name}} ?",
+      "reading": "Lecture du paquet…",
+      "integrity": "Intégrité",
+      "scripts": "Scripts d'installation",
+      "noScripts": "Aucun",
+      "skipped": "(ignorés)",
+      "alreadyInstalled": "Déjà installé. Changez sa version depuis sa page.",
+      "installing": "Installation…",
+      "install": "Installer",
+      "card": {
+        "title": "Installer un plugin",
+        "description": "Installe une version npm exacte à côté de microvac.yml et l'ajoute au fichier.",
+        "scriptsRun": "Cette instance exécute les scripts d'installation npm.",
+        "scriptsSkipped": "Les scripts d'installation npm sont ignorés sur cette instance."
+      },
+      "package": "Paquet",
+      "exactVersion": "Version exacte",
+      "description": "Description",
+      "skippedMayFail": "ignorés ; le plugin peut ne pas fonctionner sans eux",
+      "alreadyListed": "microvac.yml liste déjà ce paquet. Changez sa version dans le fichier.",
+      "approve": "Approuver et installer",
+      "readingShort": "Lecture…",
+      "review": "Examiner le paquet"
+    },
+    "marketplace": {
+      "kind": {
+        "microvac": "Plugins Microvac",
+        "isolated": "Plugins isolés",
+        "adapter": "Adaptateurs"
+      },
+      "sources": {
+        "title": "Sources",
+        "description": "Enregistrées dans microvac.yml. Une source ne fait que lister des paquets ; l'installation affiche toujours le niveau de confiance et demande avant d'exécuter du code.",
+        "search": "Chercher dans {{label}}",
+        "add": "Ajouter une source",
+        "placeholder": "https://…/index.json ou un mot-clé npm",
+        "format": "Un index doit utiliser le format 1, comme l'index des plugins DSH.",
+        "saveAction": "enregistrer les sources"
+      },
+      "example": "Exemple",
+      "compatibilityUnknown": "Compatibilité inconnue",
+      "incompatible": "Incompatible",
+      "searchLabel": "Chercher dans la place de marché",
+      "searchPlaceholder": "Chercher des plugins",
+      "search": "Chercher",
+      "showIncompatible": "Afficher les plugins incompatibles",
+      "hiddenIncompatible_one": "({{count}} incompatible masqué)",
+      "hiddenIncompatible_other": "({{count}} incompatibles masqués)",
+      "searchAction": "chercher dans la place de marché",
+      "searching": "Recherche…",
+      "noMatch": "Aucun plugin ne correspond.",
+      "noMatchQuery": "Aucun plugin ne correspond à « {{query}} ».",
+      "missingServices": "Nécessite {{services}}, que Microvac ne fournit pas.",
+      "notSearched": "Non consultées : {{sources}}."
+    },
+    "lifecycle": {
+      "enableAction": "activer le plugin",
+      "disableAction": "désactiver le plugin",
+      "removeAction": "retirer le plugin",
+      "changeVersionAction": "changer la version",
+      "title": "Gérer",
+      "fromNpm": "Installé depuis npm à côté de microvac.yml.",
+      "shipped": "Fourni avec Microvac et change de version avec lui.",
+      "restartRequired": "Une nouvelle version est installée. Elle tourne à partir du prochain redémarrage du serveur ; d'ici là, la version précédente continue de tourner.",
+      "enabled": "Activé",
+      "stoppedHint": "Le plugin est arrêté. Ses réglages sont conservés.",
+      "disableHint": "Désactiver arrête le plugin et conserve ses réglages.",
+      "enable": "Activer",
+      "disable": "Désactiver",
+      "changeVersion": "Changer de version",
+      "approveVersion": "Approuver et installer {{version}}",
+      "reviewVersion": "Examiner la version",
+      "versionCheck": "La nouvelle version est vérifiée avant d'être conservée : si elle ne démarre pas avec ces réglages, la version actuelle est réinstallée.",
+      "removeHint": "Retirer supprime l'entrée et ses réglages de microvac.yml.",
+      "removeHintNpm": "Retirer supprime l'entrée et ses réglages de microvac.yml, ainsi que son paquet npm.",
+      "removing": "Retrait…",
+      "confirmTitle": "Retirer {{name}} ?",
+      "confirmBody": "Le plugin s'arrête et ses réglages, secrets compris, sont supprimés de microvac.yml. Cette action est irréversible.",
+      "removePlugin": "Retirer le plugin"
+    },
+    "configForm": {
+      "secretSet": "Configuré — laissez vide pour le conserver",
+      "default": "Par défaut ({{value}})",
+      "notSet": "Non défini",
+      "editInFile": "(à modifier dans microvac.yml)",
+      "notObject": "La config de ce plugin n'est pas un objet ; modifiez-la dans microvac.yml."
+    },
+    "guardrails": {
+      "mode": {
+        "confirm": "Confirmer chaque écriture (par défaut)",
+        "refuse": "Refuser et renvoyer vers l'admin",
+        "execute": "Exécuter comme une demande directe"
+      },
+      "delegationMode": "Mode de délégation",
+      "delegationHint": "Ce qui arrive à une demande qui ne vient pas directement de vous : une tâche assignée ou commentée par un agent, un run que vous n'avez pas réveillé.",
+      "delegationAction": "changer le mode de délégation",
+      "configure": "Configurer Microvac",
+      "configureHint": "Agents autorisés à lire et modifier la configuration. Les modifications risquées et déléguées attendent toujours votre réponse.",
+      "loadAgentsAction": "charger les agents",
+      "loadingAgents": "Chargement des agents…",
+      "noAgent": "Aucun agent pour l'instant.",
+      "builtIn": "intégré",
+      "permissionAction": "modifier la permission",
+      "waiting": "En attente de votre réponse",
+      "waitingHint": "Répondez à chaque modification sur la carte de sa tâche.",
+      "expires": "Expire le {{date}}",
+      "thisCompany": "cette entreprise",
+      "daneelHint": "L'agent qui configure Microvac pour {{company}} sur demande, avec les outils de config ci-dessus. Il détient Configurer Microvac et ne modifie jamais de code.",
+      "loadDaneelAction": "charger Daneel",
+      "daneelMissing": "Le plugin Daneel n'est pas dans microvac.yml.",
+      "agent": "Agent :",
+      "codeChangeAssignee": "Les tâches de modification de code vont à : {{name}}",
+      "nobody": "personne (non assignées)",
+      "reportTo": "Agent destinataire des signalements (page Bloquées) :",
+      "reportToSetting": "l'agent choisi dans le plugin Bloquées",
+      "reportToDefault": "Daneel (par défaut)",
+      "addDaneel": "Ajouter Daneel",
+      "addDaneelAction": "ajouter Daneel"
+    },
+    "pluginDetail": {
+      "saveAction": "enregistrer la config du plugin",
+      "restartNeeded": "Redémarrage nécessaire",
+      "settings": "Réglages",
+      "settingsHint": "Enregistrés dans microvac.yml et appliqués sans redémarrage.",
+      "clientFailure": "Le code de sa page n'a pas démarré : {{error}}",
+      "noSettings": "Ce plugin n'a pas de réglages.",
+      "settingsLater": "Les réglages apparaissent une fois le plugin démarré.",
+      "discard": "Abandonner les modifications",
+      "save": "Enregistrer les réglages",
+      "technical": "Détails techniques",
+      "entryId": "Id de l'entrée",
+      "unknown": "Inconnue",
+      "lastError": "Dernière erreur"
+    },
+    "pluginsPage": {
+      "notListed": "Non listés : {{lists}}.",
+      "settings": "Réglages",
+      "title": "Plugins",
+      "list": {
+        "builtIn": "plugins intégrés",
+        "isolated": "plugins isolés",
+        "adapters": "adaptateurs"
+      },
+      "all": "Tous les plugins",
+      "intro": "Tout ce que fait tourner cette instance. Ouvrez un plugin Microvac pour changer ses réglages ; les modifications enregistrées s'appliquent sans redémarrage.",
+      "loadAction": "charger les plugins",
+      "loading": "Chargement des plugins…",
+      "notFound": "Aucun plugin d'id {{id}} n'est listé dans microvac.yml.",
+      "tab": {
+        "installed": "Installés",
+        "marketplace": "Place de marché",
+        "changes": "Modifications",
+        "guardrails": "Garde-fous"
+      },
+      "empty": "Aucun plugin n'est installé. Trouvez-en un dans la place de marché ou ajoutez une entrée à microvac.yml."
+    },
+    "secretScope": {
+      "requester": "Agent demandeur seulement",
+      "all": "Tous les agents",
+      "agents": "Agents choisis",
+      "whoReceives": "Qui le reçoit",
+      "agentsError": "Les agents n'ont pas pu être chargés.",
+      "loadError": "La portée n'a pas pu être chargée.",
+      "title": "Portée",
+      "unmanaged": "Pas encore géré par une portée : définissez-en une pour donner ce secret aux agents automatiquement.",
+      "hint": "Ajouté à chaque run des agents de la portée, sauf si un agent définit lui-même cette variable.",
+      "saveError": "La portée n'a pas été enregistrée.",
+      "conflicts_one": "{{count}} agent définit déjà cette variable et garde sa propre valeur.",
+      "conflicts_other": "{{count}} agents définissent déjà cette variable et gardent leur propre valeur.",
+      "save": "Enregistrer la portée"
+    },
+    "secretRequest": {
+      "requested": "Secret demandé :",
+      "givenAs": "Donné aux agents sous",
+      "reason": "Raison (facultatif)",
+      "value": "Valeur du secret",
+      "tooLong": "La valeur dépasse 64 Ko.",
+      "back": "Retour",
+      "refuse": "Refuser",
+      "refuseEllipsis": "Refuser…",
+      "save": "Enregistrer le secret",
+      "outcome": {
+        "set": "Secret enregistré dans le coffre",
+        "refused": "Refusé",
+        "refusedWithReason": "Refusé : {{reason}}",
+        "expired": "Expiré sans réponse",
+        "pending": "En attente du secret"
+      },
+      "title": "Secret demandé : {{name}}"
+    },
+    "attention": {
+      "question": "Questions",
+      "subtask": "Sous-tâches",
+      "agentFailed": "Échecs d'agent",
+      "review": "Revues et approbations",
+      "other": "Autres"
+    }
   }
 }

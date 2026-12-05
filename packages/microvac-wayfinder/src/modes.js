@@ -18,7 +18,8 @@
  *   planReview?(task: Task): boolean,
  *   childAssignee?(child: Child): { assigneeAgentId: string | null } | undefined,
  * }} ModeHooks
- * @typedef {{ id: string, label: string, baseMode: BaseMode, description?: string, skill?: string, tab?: { label: string }, hooks?: ModeHooks }} ModeDefinition
+ * @typedef {{ label?: string, description?: string, tabLabel?: string }} ModeTranslation
+ * @typedef {{ id: string, label: string, baseMode: BaseMode, description?: string, skill?: string, tab?: { label: string }, translations?: Record<string, ModeTranslation>, hooks?: ModeHooks }} ModeDefinition
  */
 
 /** The modes a Wayfinder task's children take; the Plan child is the core Plan mode. */
@@ -34,6 +35,7 @@ export const MODES = [
     description: "Maps an initiative and creates its children: Grilling, Research, Plan, Delivery.",
     // The Map tab; the client face fills it (`src/client.tsx`).
     tab: { label: "Map" },
+    translations: { fr: { description: "Cartographie une initiative et crée ses sous-tâches : Interrogatoire, Recherche, Plan, Livraison.", tabLabel: "Carte" } },
     hooks: {
       promptSection: () => [
         "Wayfinder mode directive:",
@@ -50,6 +52,7 @@ export const MODES = [
     baseMode: "ask",
     skill: "grill-with-docs",
     description: "Asks the human in batches of question cards, writes the decisions down, ends with a plan.",
+    translations: { fr: { label: "Interrogatoire", description: "Interroge l'humain par lots de cartes de questions, consigne les décisions, finit par un plan." } },
     hooks: {
       promptSection: () => [
         "Grilling mode directive:",
@@ -68,6 +71,7 @@ export const MODES = [
     label: "Research",
     baseMode: "standard",
     description: "Spike or investigation; the result is a document on the task.",
+    translations: { fr: { label: "Recherche", description: "Prototype jetable ou enquête ; le résultat est un document sur la tâche." } },
     hooks: {
       promptSection: () => [
         "Research mode directive:",
@@ -81,6 +85,7 @@ export const MODES = [
     label: "Delivery",
     baseMode: "standard",
     description: "Implementation of a planned piece of the initiative.",
+    translations: { fr: { label: "Livraison", description: "Réalisation d'une partie planifiée de l'initiative." } },
   },
 ];
 

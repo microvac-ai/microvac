@@ -5,6 +5,7 @@ import { localeMessages, DEFAULT_LOCALE } from "./locales";
 
 const SRC_DIR = path.resolve(import.meta.dirname, "..");
 const SCANNABLE_EXTENSIONS = new Set([".ts", ".tsx"]);
+const TEST_FILE = /\.test\.tsx?$/;
 const SKIPPED_DIR_NAMES = new Set(["node_modules", "i18n"]);
 // Matches `t("a.b.c")`, `t('a.b.c', opts)`, `i18n.t(\`a.b.c\`)`. Dynamic keys
 // (built from a variable or template interpolation) are invisible to this
@@ -20,6 +21,8 @@ function collectSourceFiles(dir: string, out: string[] = []): string[] {
       collectSourceFiles(fullPath, out);
       continue;
     }
+    // Tests call `t` with their own fixture keys, not the UI's.
+    if (TEST_FILE.test(entry.name)) continue;
     if (SCANNABLE_EXTENSIONS.has(path.extname(entry.name))) out.push(fullPath);
   }
   return out;
@@ -36,6 +39,13 @@ function collectUsedKeys(): Set<string> {
   return used;
 }
 
+// i18next plural forms: `key_one` / `key_other` answer a `t("key", { count })` call.
+const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
+
+function baseKey(key: string): string {
+  return key.replace(PLURAL_SUFFIX, "");
+}
+
 function flattenLeafKeys(node: unknown, prefix: string[] = []): string[] {
   if (typeof node !== "object" || node === null) return [prefix.join(".")];
   return Object.entries(node as Record<string, unknown>).flatMap(([key, value]) =>
@@ -48,12 +58,13 @@ describe("translation key usage", () => {
   const definedKeys = new Set(flattenLeafKeys(localeMessages[DEFAULT_LOCALE]));
 
   it("has no literal t(...) key in the UI that is missing from the reference locale", () => {
-    const missing = [...usedKeys].filter((key) => !definedKeys.has(key)).sort();
+    const definedBases = new Set([...definedKeys].map(baseKey));
+    const missing = [...usedKeys].filter((key) => !definedKeys.has(key) && !definedBases.has(key)).sort();
     expect(missing).toEqual([]);
   });
 
   it("has no reference-locale key that no UI code references", () => {
-    const unused = [...definedKeys].filter((key) => !usedKeys.has(key)).sort();
+    const unused = [...definedKeys].filter((key) => !usedKeys.has(key) && !usedKeys.has(baseKey(key))).sort();
     expect(unused).toEqual([]);
   });
 });
