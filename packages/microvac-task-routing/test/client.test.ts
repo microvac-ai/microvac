@@ -13,6 +13,7 @@ const draft: TaskRoutingSettings = {
     { model: "claude-opus-5-5", effort: "", whenToUse: "Hard work" },
   ],
   projectRouting: true,
+  reservedProjects: true,
 };
 
 describe("settings panel", () => {

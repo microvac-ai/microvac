@@ -14,6 +14,24 @@ export interface TaskRoutingSettings {
   fallbackAgentId: string | null;
   allowlist: AllowlistEntry[];
   projectRouting: boolean;
+  /** Reserved projects (ADR 0021): one switch for the whole feature. */
+  reservedProjects: boolean;
+}
+
+/** `GET/PUT …/agents/:agentId/reserved-projects`. */
+export interface ReservedProjectsResponse {
+  projectIds: string[];
+  enabled: boolean;
+  canManage: boolean;
+}
+
+export function reservedProjectsPath(companyId: string, agentId: string) {
+  return `${settingsPath(companyId)}/agents/${agentId}/reserved-projects`;
+}
+
+/** Toggles a project in a reservation list, keeping the list's order. */
+export function toggleProject(projectIds: string[], projectId: string): string[] {
+  return projectIds.includes(projectId) ? projectIds.filter((id) => id !== projectId) : [...projectIds, projectId];
 }
 
 export function settingsPath(companyId: string) {

@@ -68,6 +68,7 @@ import { BuiltInBundlePanel } from "../components/BuiltInBundlePanel";
 import { ConfigureBuiltInAgentModal } from "../components/ConfigureBuiltInAgentModal";
 import { TrustPresetSection } from "../components/TrustPresetSection";
 import { AgentProjectAccessSettings } from "../components/AgentProjectAccessSettings";
+import { AgentSettingsSlot } from "../microvac/agent-settings/AgentSettingsSlot";
 import { FileTree, buildFileTree } from "../components/FileTree";
 import { ScrollToBottom } from "../components/ScrollToBottom";
 import { SourceResolvedFoldCallout } from "../components/SourceResolvedFoldCallout";
@@ -1772,6 +1773,9 @@ export function ConfigurationTab({
           })
         }
       /> : null}
+
+      {/* Microvac hook point: plugin panels for this agent (ADR 0021). */}
+      {content === "permissions" && companyId ? <AgentSettingsSlot companyId={companyId} agentId={agent.id} agentName={agent.name} /> : null}
 
       {content === "permissions" ? <AgentPanel title={T("pages.AgentDetail.capabilities")} aria-label={T("pages.AgentDetail.capabilities")}>
         <div className="flex flex-col pb-3">
