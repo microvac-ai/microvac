@@ -7,9 +7,9 @@ import {
   attentionDateBucket,
   attentionDetailLine,
   attentionIsNewToday,
-  attentionKind,
-  attentionStatus,
   attentionTaskRef,
+  attentionTone,
+  attentionToneStyle,
   buildAttentionFilterOptions,
   buildDeskShelves,
   countActiveAttentionFilters,
@@ -21,6 +21,7 @@ import {
   NO_GROUP_SENTINEL,
   planAttentionRenderRows,
   saveAttentionGroupBy,
+  severityBadge,
   severityStyle,
   sortAttentionItems,
   sourceMeta,
@@ -224,27 +225,33 @@ describe("sourceMeta + severityStyle", () => {
   });
 });
 
-// Supersedes the five-tone map (sky/violet/rose/amber/neutral) + severityBadge:
-// rows now resolve to one of two kinds, each borrowing a task status for its
-// colour and glyph, so the queue and the task list share one vocabulary.
-describe("attentionKind + attentionStatus (flattened decision types)", () => {
-  it("reads anything stuck as blocking", () => {
-    expect(attentionKind(buildItem({ sourceKind: "failed_run" }))).toBe("blocking");
-    expect(attentionKind(buildItem({ sourceKind: "agent_error_alert" }))).toBe("blocking");
-    expect(attentionKind(buildItem({ sourceKind: "blocker_attention" }))).toBe("blocking");
-    expect(attentionKind(buildItem({ sourceKind: "recovery_action" }))).toBe("blocking");
-    expect(attentionKind(buildItem({ sourceKind: "budget_alert" }))).toBe("blocking");
+// Restored 5-tone map (MON-1238): sky/violet/rose/amber/neutral, one per
+// family of decision, severity kept out of the accent (own badge instead).
+describe("attentionTone + attentionToneStyle + severityBadge (5-tone restore)", () => {
+  it("reads failures as rose", () => {
+    expect(attentionTone(buildItem({ sourceKind: "failed_run" }))).toBe("rose");
+    expect(attentionTone(buildItem({ sourceKind: "agent_error_alert" }))).toBe("rose");
   });
 
-  it("reads anything awaiting a verdict as review", () => {
-    expect(attentionKind(buildItem({ sourceKind: "approval" }))).toBe("review");
-    expect(attentionKind(buildItem({ sourceKind: "issue_thread_interaction" }))).toBe("review");
-    expect(attentionKind(buildItem({ sourceKind: "join_request" }))).toBe("review");
-    expect(attentionKind(buildItem({ sourceKind: "review" }))).toBe("review");
-    expect(attentionKind(buildItem({ sourceKind: "productivity_review" }))).toBe("review");
+  it("reads blocked/recovery/budget as amber", () => {
+    expect(attentionTone(buildItem({ sourceKind: "blocker_attention" }))).toBe("amber");
+    expect(attentionTone(buildItem({ sourceKind: "recovery_action" }))).toBe("amber");
+    expect(attentionTone(buildItem({ sourceKind: "budget_alert" }))).toBe("amber");
   });
 
-  it("keeps plan approvals in the review family whichever surface raised them", () => {
+  it("reads join requests as neutral", () => {
+    expect(attentionTone(buildItem({ sourceKind: "join_request" }))).toBe("neutral");
+  });
+
+  it("reads approvals/interactions/reviews/decisions as sky", () => {
+    expect(attentionTone(buildItem({ sourceKind: "approval" }))).toBe("sky");
+    expect(attentionTone(buildItem({ sourceKind: "issue_thread_interaction" }))).toBe("sky");
+    expect(attentionTone(buildItem({ sourceKind: "review" }))).toBe("sky");
+    expect(attentionTone(buildItem({ sourceKind: "productivity_review" }))).toBe("sky");
+    expect(attentionTone(buildItem({ sourceKind: "decision" }))).toBe("sky");
+  });
+
+  it("promotes plan approvals to violet whichever surface raised them", () => {
     const planApproval = (): AttentionItem["detail"] => ({
       kind: "plan_approval",
       issueTitle: "I",
@@ -252,25 +259,29 @@ describe("attentionKind + attentionStatus (flattened decision types)", () => {
       summaryExcerpt: null,
       images: [],
     });
-    expect(attentionStatus(buildItem({ sourceKind: "approval", detail: planApproval() }))).toBe("in_review");
-    expect(attentionStatus(buildItem({ sourceKind: "issue_thread_interaction", detail: planApproval() }))).toBe(
-      "in_review",
+    expect(attentionTone(buildItem({ sourceKind: "approval", detail: planApproval() }))).toBe("violet");
+    expect(attentionTone(buildItem({ sourceKind: "issue_thread_interaction", detail: planApproval() }))).toBe(
+      "violet",
     );
   });
 
-  it("keeps blocking and review distinct", () => {
-    expect(attentionStatus(buildItem({ sourceKind: "agent_error_alert" }))).not.toBe(
-      attentionStatus(buildItem({ sourceKind: "approval" })),
+  it("never keys colour off severity", () => {
+    expect(attentionTone(buildItem({ sourceKind: "failed_run", severity: "critical" }))).toBe(
+      attentionTone(buildItem({ sourceKind: "failed_run", severity: "low" })),
     );
   });
 
-  it("borrows exactly two task statuses — and never keys colour off severity", () => {
-    expect(attentionStatus(buildItem({ sourceKind: "agent_error_alert" }))).toBe("blocked");
-    expect(attentionStatus(buildItem({ sourceKind: "approval" }))).toBe("in_review");
-    // Same source, opposite severities → identical status (colour ≠ severity).
-    expect(attentionStatus(buildItem({ sourceKind: "failed_run", severity: "critical" }))).toBe(
-      attentionStatus(buildItem({ sourceKind: "failed_run", severity: "low" })),
-    );
+  it("resolves each tone to a distinct accent/icon/chip style", () => {
+    const rose = attentionToneStyle(buildItem({ sourceKind: "failed_run" }));
+    const sky = attentionToneStyle(buildItem({ sourceKind: "approval" }));
+    expect(rose.accent).not.toBe(sky.accent);
+  });
+
+  it("badges only critical/high severity, leaving medium/low chrome-free", () => {
+    expect(severityBadge("critical")).not.toBeNull();
+    expect(severityBadge("high")).not.toBeNull();
+    expect(severityBadge("medium")).toBeNull();
+    expect(severityBadge("low")).toBeNull();
   });
 });
 
