@@ -59,6 +59,8 @@ import { AutomationProposalCard } from "@/components/responsibilities/Automation
 import { DashboardChangesCard } from "@/components/responsibilities/DashboardChangesCard";
 import { QuestionForm } from "./task-chat/QuestionForm";
 import { useCoordinatorWorkspaceEnabled } from "@/hooks/useCoordinatorWorkspaceEnabled";
+import { useDecisionTypeColorPrefs } from "@/hooks/useDecisionTypeColorPrefs";
+import { decisionCardTypeForKind, decisionHueColorVar } from "../lib/decision-type-colors";
 import { CoordinatorTaskCommitment } from "./coordinator/CoordinatorTaskCommitment";
 
 import { DecisionCardFooter } from "./DecisionCardFooter";
@@ -4349,6 +4351,10 @@ export function IssueThreadInteractionCard({
   externalReferences,
 }: IssueThreadInteractionCardProps) {
   const { enabled: coordinatorEnabled } = useCoordinatorWorkspaceEnabled();
+  // MON-1244: company-wide "colour by decision type" setting — a small
+  // accent dot beside the existing kind/status text, never a replacement for
+  // it (see decision-type-colors.ts for why this stays additive).
+  const { prefs: decisionTypeColorPrefs } = useDecisionTypeColorPrefs();
   const compactDecision = presentationVariant === "coordinator-decision";
   // Single enforcement point (PAP-424, plan from PAP-420; extended by PAP-437):
   // a card that should never be drawn — a degenerate `ask_user_questions`
@@ -4576,6 +4582,22 @@ export function IssueThreadInteractionCard({
         </> : <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-64">
             <div className="flex flex-wrap items-center gap-2">
+              {/* MON-1225/MON-1244: opt-in decision-type accent dot, drawn only
+                  when the company enabled it in Appearance settings and this
+                  kind maps to one of the three native decision categories.
+                  Colour alone never carries the status; it only reads here. */}
+              {decisionTypeColorPrefs.enabled && !isPlan && (() => {
+                const cardType = decisionCardTypeForKind(interaction.kind);
+                if (!cardType) return null;
+                return (
+                  <span
+                    aria-hidden
+                    data-testid="decision-type-color-dot"
+                    className="inline-block h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: decisionHueColorVar(decisionTypeColorPrefs.colors[cardType]) }}
+                  />
+                );
+              })()}
               <span
                 data-testid="interaction-status-badge"
                 className={cn(

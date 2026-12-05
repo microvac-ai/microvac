@@ -4,6 +4,7 @@ import type {
   IssueThreadInteractionResolverPolicy,
   PauseReason,
 } from "../constants.js";
+import type { DecisionTypeColorPrefs } from "../decision-type-colors.js";
 
 export interface InteractionResolverKindGovernance {
   defaultPolicy?: IssueThreadInteractionResolverPolicy;
@@ -44,6 +45,14 @@ export interface Company {
   budgetOwnerUserId: string | null;
   requireBoardApprovalForNewAgents: boolean;
   interactionResolverGovernance: InteractionResolverGovernance;
+  /**
+   * MON-1244 — company-wide "colour by decision type" setting (Réglages
+   * généraux > Apparence). Elevated from the per-browser localStorage
+   * preference introduced in MON-1225: every viewer in the company now sees
+   * the same mapping. Disabled by default; `colors` always carries all three
+   * native decision types, defaulting to {@link RECOMMENDED_DECISION_TYPE_COLORS}.
+   */
+  decisionTypeColorPrefs: DecisionTypeColorPrefs;
   feedbackDataSharingEnabled: boolean;
   feedbackDataSharingConsentAt: Date | null;
   feedbackDataSharingConsentByUserId: string | null;

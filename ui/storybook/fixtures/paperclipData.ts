@@ -47,6 +47,10 @@ export const storybookCompanies: Company[] = [
     budgetOwnerUserId: null,
     requireBoardApprovalForNewAgents: true,
     interactionResolverGovernance: {},
+    decisionTypeColorPrefs: {
+      enabled: false,
+      colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
+    },
     feedbackDataSharingEnabled: true,
     feedbackDataSharingConsentAt: null,
     feedbackDataSharingConsentByUserId: null,
@@ -72,6 +76,10 @@ export const storybookCompanies: Company[] = [
     budgetOwnerUserId: null,
     requireBoardApprovalForNewAgents: false,
     interactionResolverGovernance: {},
+    decisionTypeColorPrefs: {
+      enabled: false,
+      colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
+    },
     feedbackDataSharingEnabled: false,
     feedbackDataSharingConsentAt: null,
     feedbackDataSharingConsentByUserId: null,
@@ -97,6 +105,10 @@ export const storybookCompanies: Company[] = [
     budgetOwnerUserId: null,
     requireBoardApprovalForNewAgents: true,
     interactionResolverGovernance: {},
+    decisionTypeColorPrefs: {
+      enabled: false,
+      colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
+    },
     feedbackDataSharingEnabled: false,
     feedbackDataSharingConsentAt: null,
     feedbackDataSharingConsentByUserId: null,

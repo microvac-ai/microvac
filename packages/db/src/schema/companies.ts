@@ -1,4 +1,5 @@
 import type { InteractionResolverGovernance } from "@paperclipai/shared";
+import type { DecisionTypeColorPrefs } from "@paperclipai/shared";
 import { numeric, pgTable, uuid, text, integer, timestamp, boolean, jsonb, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const companies = pgTable(
@@ -33,6 +34,16 @@ export const companies = pgTable(
       .$type<InteractionResolverGovernance>()
       .notNull()
       .default({}),
+    // MON-1244: elevated from the per-browser localStorage preference
+    // (MON-1225) to a company-wide setting. Disabled by default; the
+    // recommended colour mapping is the default once enabled.
+    decisionTypeColorPrefs: jsonb("decision_type_color_prefs")
+      .$type<DecisionTypeColorPrefs>()
+      .notNull()
+      .default({
+        enabled: false,
+        colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
+      }),
     feedbackDataSharingEnabled: boolean("feedback_data_sharing_enabled")
       .notNull()
       .default(false),
