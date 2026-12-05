@@ -786,7 +786,11 @@ function parsePrpEvent(
     const context = record(payload.context);
     const model = text(context.model, text(record(payload.model).name, T("adapters.paperclipRunner.index.productRunner", { product: "Paperclip" })));
     const sessionId = text(payload.providerSessionId, text(payload.driverSessionId, text(event.normalizedSessionId)));
-    return [{ kind: "system", ts, text: T(eventType === "session.resumed" ? "adapters.paperclipRunner.index.productSessionResumed" : "adapters.paperclipRunner.index.productSessionStarted", { model, value2: sessionId ? ` · ${sessionId}` : "", product: "Paperclip" }) }];
+    const options = { model, value2: sessionId ? ` · ${sessionId}` : "", product: "Paperclip" };
+    const label = eventType === "session.resumed"
+      ? T("adapters.paperclipRunner.index.productSessionResumed", options)
+      : T("adapters.paperclipRunner.index.productSessionStarted", options);
+    return [{ kind: "system", ts, text: label }];
   }
   if (eventType === "turn.started") return [{ kind: "system", ts, text: T("adapters.paperclipRunner.index.turnStarted") }];
   if (eventType === "turn.completed") return [{ kind: "system", ts, text: T("adapters.paperclipRunner.index.turnCompleted") }];
