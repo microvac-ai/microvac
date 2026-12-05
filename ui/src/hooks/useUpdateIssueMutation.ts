@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useMemo, useRef } from "react";
 import {
   useQueryClient,
@@ -215,7 +216,7 @@ export function useUpdateIssueMutation(options: UseUpdateIssueMutationOptions): 
       if (context) rollbackOptimisticIssueUpdate(queryClient, context.refs, context.rollback);
       if (error instanceof TaskCancellationDismissedError) return;
       if (error instanceof SubtaskCancellationError) {
-        pushToast({ title: "Some subtasks could not be canceled", body: error.message, tone: "error" });
+        pushToast({ title: T("hooks.useUpdateIssueMutation.someSubtasksCouldNot"), body: error.message, tone: "error" });
         return;
       }
       // While the connection banner is up it already explains an outage.

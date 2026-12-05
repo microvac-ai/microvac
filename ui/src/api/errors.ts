@@ -71,67 +71,67 @@ const UNAVAILABLE_BODY = "Paperclip is temporarily unavailable. Please try again
 
 const CODE_COPY: Record<string, { title: string; body: string }> = {
   tenant_app_unavailable: {
-    title: "Reconnecting to Paperclip",
-    body: "Paperclip is restarting or updating. Please try again in a moment.",
+    get title() { return T("api.errors.reconnectingToProduct", { product: "Paperclip" }); },
+    get body() { return T("api.errors.productIsRestartingOr", { product: "Paperclip" }); },
   },
   tenant_app_starting: {
-    title: "Paperclip is starting",
-    body: "Paperclip is starting up. Please try again in a few seconds.",
+    get title() { return T("api.errors.productIsStarting", { product: "Paperclip" }); },
+    get body() { return T("api.errors.productIsStartingUp", { product: "Paperclip" }); },
   },
   WORKER_UNAVAILABLE: {
-    title: "Plugin unavailable",
-    body: "This plugin is restarting. Please try again in a moment.",
+    get title() { return T("api.errors.pluginUnavailable"); },
+    get body() { return T("api.errors.thisPluginIsRestarting"); },
   },
   TIMEOUT: {
-    title: "Request timed out",
-    body: "This took too long to respond. Please try again in a moment.",
+    get title() { return T("api.errors.requestTimedOut"); },
+    get body() { return T("api.errors.thisTookTooLong"); },
   },
   // Queued message edits. The editor keeps the person's text in every case.
   queued_comment_revision_conflict: {
-    title: "Queue changed",
-    body: "The queue changed in another session. Your edit is still here; save again to apply it to the latest queue.",
+    get title() { return T("api.errors.queueChanged"); },
+    get body() { return T("api.errors.theQueueChangedIn"); },
   },
   queued_comment_stale_queue: {
-    title: "Queue changed",
-    body: "The queue changed in another session. Your edit is still here; save again to apply it to the latest queue.",
+    get title() { return T("api.errors.queueChanged"); },
+    get body() { return T("api.errors.theQueueChangedIn"); },
   },
   queued_comment_stale_target: {
-    title: "Queued message changed",
-    body: "This queued message was already sent or removed. Your text is still here; you can queue it as a new message.",
+    get title() { return T("api.errors.queuedMessageChanged"); },
+    get body() { return T("api.errors.thisQueuedMessageWas"); },
   },
   queued_comment_not_pending: {
-    title: "Queued message changed",
-    body: "This queued message was already sent or removed. Your text is still here; you can queue it as a new message.",
+    get title() { return T("api.errors.queuedMessageChanged"); },
+    get body() { return T("api.errors.thisQueuedMessageWas"); },
   },
   // Issue-thread interaction resolution (moved from lib/interaction-resolution-error.ts).
   interaction_audience_denied: {
-    title: "You can’t respond to this card",
-    body: "You are not in this card's resolver audience.",
+    get title() { return T("api.errors.youCanTRespond"); },
+    get body() { return T("api.errors.youAreNotIn"); },
   },
   interaction_forbidden: {
-    title: "You can’t respond to this card",
-    body: "You do not have permission to respond to this card.",
+    get title() { return T("api.errors.youCanTRespond"); },
+    get body() { return T("api.errors.youDoNotHave"); },
   },
   interaction_settled: {
-    title: "Already handled",
-    body: "This request is no longer waiting for a decision.",
+    get title() { return T("api.errors.alreadyHandled"); },
+    get body() { return T("api.errors.thisRequestIsNo"); },
   },
   interaction_submit_failed: {
-    title: "Couldn't submit",
-    body: "Couldn't submit. Try again.",
+    get title() { return T("api.errors.couldnTSubmit"); },
+    get body() { return T("api.errors.couldnTSubmitTry"); },
   },
 };
 
 const KIND_COPY: Record<ErrorKind, { title: string; body: string }> = {
   // Moved from `ApiUnavailableError` (api/response.ts).
-  transient: { title: "Connection interrupted", body: UNAVAILABLE_BODY },
-  auth: { title: "Signed out", body: "Your session has ended. Sign in again to continue." },
-  forbidden: { title: "Not allowed", body: "You don’t have permission to do that." },
-  not_found: { title: "Not found", body: "This item doesn’t exist or was moved." },
-  conflict: { title: "Out of date", body: "This changed since you loaded it. Refresh and try again." },
-  invalid: { title: "Check your input", body: "Some details aren’t valid. Review them and try again." },
-  aborted: { title: "Cancelled", body: "The request was cancelled." },
-  unknown: { title: "Something went wrong", body: "An unexpected error occurred. Please try again." },
+  transient: { get title() { return T("api.errors.connectionInterrupted"); }, body: UNAVAILABLE_BODY },
+  auth: { get title() { return T("api.errors.signedOut"); }, get body() { return T("api.errors.yourSessionHasEnded"); } },
+  forbidden: { get title() { return T("api.errors.notAllowed"); }, get body() { return T("api.errors.youDonTHave"); } },
+  not_found: { get title() { return T("api.errors.notFound"); }, get body() { return T("api.errors.thisItemDoesnT"); } },
+  conflict: { get title() { return T("api.errors.outOfDate"); }, get body() { return T("api.errors.thisChangedSinceYou"); } },
+  invalid: { get title() { return T("api.errors.checkYourInput"); }, get body() { return T("api.errors.someDetailsArenT"); } },
+  aborted: { get title() { return T("api.errors.cancelled"); }, get body() { return T("api.errors.theRequestWasCancelled"); } },
+  unknown: { get title() { return T("api.errors.somethingWentWrong"); }, get body() { return T("api.errors.anUnexpectedErrorOccurred"); } },
 };
 
 /** Copy for a specific code or kind, for callers that build their own messages. */

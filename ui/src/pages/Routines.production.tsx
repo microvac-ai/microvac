@@ -118,8 +118,8 @@ export function buildRoutineGroups(
     const groups = groupBy(routines, (routine) => routine.projectId ?? "__no_project");
     return Object.keys(groups)
       .sort((left, right) => {
-        const leftLabel = left === "__no_project" ? "No project" : (projectById.get(left)?.name ?? "Unknown project");
-        const rightLabel = right === "__no_project" ? "No project" : (projectById.get(right)?.name ?? "Unknown project");
+        const leftLabel = left === "__no_project" ? T("pages.RoutinesProduction.noProject") : (projectById.get(left)?.name ?? T("pages.RoutinesProduction.unknownProject"));
+        const rightLabel = right === "__no_project" ? T("pages.RoutinesProduction.noProject") : (projectById.get(right)?.name ?? T("pages.RoutinesProduction.unknownProject"));
         return leftLabel.localeCompare(rightLabel);
       })
       .map((key) => ({
@@ -132,8 +132,8 @@ export function buildRoutineGroups(
   const groups = groupBy(routines, (routine) => routine.assigneeAgentId ?? "__unassigned");
   return Object.keys(groups)
     .sort((left, right) => {
-      const leftLabel = left === "__unassigned" ? "Unassigned" : (agentById.get(left)?.name ?? "Unknown agent");
-      const rightLabel = right === "__unassigned" ? "Unassigned" : (agentById.get(right)?.name ?? "Unknown agent");
+      const leftLabel = left === "__unassigned" ? T("pages.RoutinesProduction.unassigned") : (agentById.get(left)?.name ?? T("pages.RoutinesProduction.unknownAgent"));
+      const rightLabel = right === "__unassigned" ? T("pages.RoutinesProduction.unassigned") : (agentById.get(right)?.name ?? T("pages.RoutinesProduction.unknownAgent"));
       return leftLabel.localeCompare(rightLabel);
     })
     .map((key) => ({
@@ -598,7 +598,7 @@ export function Routines() {
               <FolderChip
                 result={railFolderResult}
                 selection={folderSelection}
-                allLabel="All routines"
+                allLabel={T("pages.RoutinesProduction.allRoutines")}
                 onClick={() => setMobileFoldersOpen(true)}
               />
             </div>
@@ -650,7 +650,7 @@ export function Routines() {
             <FolderRail
               result={railFolderResult}
               selection={folderSelection}
-              allLabel="All routines"
+              allLabel={T("pages.RoutinesProduction.allRoutines")}
               itemLabelPlural="routines"
               loading={foldersLoading}
               onSelect={setFolderSelection}
@@ -817,7 +817,7 @@ export function Routines() {
         onOpenChange={setMobileFoldersOpen}
         result={railFolderResult}
         selection={folderSelection}
-        allLabel="All routines"
+        allLabel={T("pages.RoutinesProduction.allRoutines")}
         itemLabelPlural="Routines"
         onSelect={setFolderSelection}
         onCreate={() => openCreateFolder()}

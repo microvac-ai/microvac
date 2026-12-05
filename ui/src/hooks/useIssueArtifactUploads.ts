@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Issue, IssueAttachment, IssueDocument } from "@paperclipai/shared";
@@ -42,10 +43,10 @@ export function useIssueArtifactUploads(issue: Pick<Issue, "id" | "companyId">) 
           void client.invalidateQueries({ queryKey: queryKeys.issues.detail(issue.id) });
           files.current.delete(id);
           setEntries(current => current.filter(entry => entry.id !== id));
-          setAnnouncement(`${file.name} added to this task.`);
+          setAnnouncement(T("hooks.useIssueArtifactUploads.nameAddedToThis", { name: file.name }));
         } catch (error) {
           setEntries(current => current.map(entry => entry.id === id ? {
-            ...entry, status: "error", error: error instanceof Error ? error.message : "Upload failed. Try again.",
+            ...entry, status: "error", error: error instanceof Error ? error.message : T("hooks.useIssueArtifactUploads.uploadFailedTryAgain"),
           } : entry));
         }
       }

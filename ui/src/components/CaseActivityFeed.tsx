@@ -20,20 +20,20 @@ import { t as T } from "@/i18n";
 const EVENT_LABEL: Record<CaseEventKind, string> = {
   created: "created",
   updated: "updated",
-  fields_changed: "fields changed",
-  status_changed: "status changed",
-  issue_linked: "issue linked",
-  issue_unlinked: "issue unlinked",
-  document_revised: "document revised",
-  child_linked: "child linked",
-  attachment_added: "attachment added",
-  label_added: "label added",
-  label_removed: "label removed",
-  handoff_requested: "handoff requested",
-  handoff_applied: "task handed off",
-  handoff_delivered: "agent wake queued",
-  handoff_completed: "case completed",
-  handoff_cancelled: "handoff cancelled",
+  get fields_changed() { return T("components.CaseActivityFeed.fieldsChanged"); },
+  get status_changed() { return T("components.CaseActivityFeed.statusChanged"); },
+  get issue_linked() { return T("components.CaseActivityFeed.issueLinked"); },
+  get issue_unlinked() { return T("components.CaseActivityFeed.issueUnlinked"); },
+  get document_revised() { return T("components.CaseActivityFeed.documentRevised"); },
+  get child_linked() { return T("components.CaseActivityFeed.childLinked"); },
+  get attachment_added() { return T("components.CaseActivityFeed.attachmentAdded"); },
+  get label_added() { return T("components.CaseActivityFeed.labelAdded"); },
+  get label_removed() { return T("components.CaseActivityFeed.labelRemoved"); },
+  get handoff_requested() { return T("components.CaseActivityFeed.handoffRequested"); },
+  get handoff_applied() { return T("components.CaseActivityFeed.taskHandedOff"); },
+  get handoff_delivered() { return T("components.CaseActivityFeed.agentWakeQueued"); },
+  get handoff_completed() { return T("components.CaseActivityFeed.caseCompleted"); },
+  get handoff_cancelled() { return T("components.CaseActivityFeed.handoffCancelled"); },
 };
 
 /** Human label for the actor, preferring the resolved agent name. */
@@ -117,7 +117,7 @@ export function CaseActivityFeed({ events }: { events: CaseEvent[] }) {
   }
 
   const filterLabel = active.size === 0
-    ? "All activity"
+    ? T("components.CaseActivityFeed.allActivity")
     : active.size === 1
       ? EVENT_LABEL[[...active][0]!] ?? [...active][0]!
       : `${active.size} filters`;

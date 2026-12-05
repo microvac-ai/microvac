@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import {
   COMPANY_SEARCH_UPDATED_WITHIN_OPTIONS,
   ISSUE_PRIORITIES,
@@ -40,13 +41,13 @@ export interface SearchOperatorSuggestion {
 export const SEARCH_OPERATOR_QUICK_FILTERS = ["assignee:me", "is:open", "updated:>7d"] as const;
 
 export const SEARCH_OPERATOR_SUGGESTIONS: SearchOperatorSuggestion[] = [
-  { token: "status:todo", label: "Open todo tasks", description: "Filter by task status" },
-  { token: "status:blocked", label: "Blocked tasks", description: "Find blocked work" },
-  { token: "assignee:me", label: "Assigned to me", description: "Use your current board user" },
-  { token: "project:\"Paperclip App\"", label: "Project name", description: "Quote multi-word project names" },
-  { token: "label:bug", label: "Label", description: "Filter by issue label" },
-  { token: "priority:high", label: "High priority", description: "Filter by priority" },
-  { token: "updated:>7d", label: "Recently updated", description: "Updated in the last 7 days" },
+  { token: "status:todo", get label() { return T("lib.searchQueryParser.openTodoTasks"); }, get description() { return T("lib.searchQueryParser.filterByTaskStatus"); } },
+  { token: "status:blocked", get label() { return T("lib.searchQueryParser.blockedTasks"); }, get description() { return T("lib.searchQueryParser.findBlockedWork"); } },
+  { token: "assignee:me", get label() { return T("lib.searchQueryParser.assignedToMe"); }, get description() { return T("lib.searchQueryParser.useYourCurrentBoard"); } },
+  { token: "project:\"Paperclip App\"", get label() { return T("lib.searchQueryParser.projectName"); }, get description() { return T("lib.searchQueryParser.quoteMultiWordProject"); } },
+  { token: "label:bug", get label() { return T("lib.searchQueryParser.label"); }, get description() { return T("lib.searchQueryParser.filterByIssueLabel"); } },
+  { token: "priority:high", get label() { return T("lib.searchQueryParser.highPriority"); }, get description() { return T("lib.searchQueryParser.filterByPriority"); } },
+  { token: "updated:>7d", get label() { return T("lib.searchQueryParser.recentlyUpdated"); }, get description() { return T("lib.searchQueryParser.updatedInTheLast"); } },
 ];
 
 export interface SearchQueryParserContext {

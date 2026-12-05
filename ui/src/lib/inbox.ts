@@ -530,7 +530,7 @@ export function getInboxSearchSupplementIssues({
 
 function formatDefaultWorkspaceGroupLabel(name: string | null | undefined): string {
   const normalizedName = name?.trim();
-  return normalizedName ? `${normalizedName} (default)` : "Default workspace";
+  return normalizedName ? T("lib.inbox.normalizednameDefault", { normalizedName }) : T("lib.inbox.defaultWorkspace");
 }
 
 function resolveDefaultProjectWorkspaceInfo(
@@ -865,8 +865,8 @@ const inboxWorkItemKindOrder: InboxWorkItem["kind"][] = [
 const inboxWorkItemKindLabels: Record<InboxWorkItem["kind"], string> = {
   issue: "Tasks",
   approval: "Approvals",
-  failed_run: "Failed runs",
-  join_request: "Join requests",
+  get failed_run() { return T("lib.inbox.failedRuns"); },
+  get join_request() { return T("lib.inbox.joinRequests"); },
 };
 
 function resolveIssueAssigneeGroup(

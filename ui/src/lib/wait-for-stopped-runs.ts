@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { HeartbeatRun } from "@paperclipai/shared";
 import { ApiError } from "../api/client";
 import { heartbeatsApi } from "../api/heartbeats";
@@ -54,7 +55,7 @@ export async function waitForStoppedRuns(
   while (remaining.length > 0) {
     if (Date.now() >= deadline) {
       throw new StopVerificationError(transientFailure ? VERIFICATION_ERROR
-        : "The stop was requested, but work is still stopping. Try Stop again if it continues.", targets);
+        : T("lib.waitForStoppedRuns.theStopWasRequested"), targets);
     }
     let states;
     let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -63,7 +64,7 @@ export async function waitForStoppedRuns(
         Promise.all(remaining.map((id) => getRun(id))),
         new Promise<never>((_resolve, reject) => {
           timeout = setTimeout(
-            () => reject(new Error("Stop verification timed out")),
+            () => reject(new Error(T("lib.waitForStoppedRuns.stopVerificationTimedOut"))),
             Math.max(0, deadline - Date.now()),
           );
         }),
@@ -85,7 +86,7 @@ export async function waitForStoppedRuns(
     if (remaining.length === 0) return;
     if (Date.now() >= deadline) {
       throw new StopVerificationError(
-        "The stop was requested, but work is still stopping. Try Stop again if it continues.",
+        T("lib.waitForStoppedRuns.theStopWasRequested"),
         targets,
       );
     }

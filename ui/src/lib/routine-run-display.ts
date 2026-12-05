@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { RoutineRunSummary, RoutineVariable } from "@paperclipai/shared";
 
 /**
@@ -36,9 +37,9 @@ export function dedupedTriggerLabel(
  * turn it into a one-line "why" for the runs list.
  */
 const SKIP_REASON_LABELS: Record<string, string> = {
-  no_external_activity: "Skipped — no activity since last run",
-  paused: "Skipped — routine paused",
-  worktree_execution_cutoff: "Skipped — worktree execution cutoff",
+  get no_external_activity() { return T("lib.routineRunDisplay.skippedNoActivitySince"); },
+  get paused() { return T("lib.routineRunDisplay.skippedRoutinePaused"); },
+  get worktree_execution_cutoff() { return T("lib.routineRunDisplay.skippedWorktreeExecutionCutoff"); },
 };
 
 /**
@@ -54,7 +55,7 @@ export function runRowSubtitle(
   variables: readonly RoutineVariable[] | null | undefined,
 ): string {
   if (run.status === "failed") {
-    return run.failureReason?.trim() || "Run failed";
+    return run.failureReason?.trim() || T("lib.routineRunDisplay.runFailed");
   }
   if (run.status === "skipped") {
     const reason = run.failureReason?.trim();

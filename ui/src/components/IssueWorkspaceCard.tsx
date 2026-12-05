@@ -84,10 +84,10 @@ function CopyableInline({ value, label, mono }: { value: string; label?: string;
 
 function workspaceModeLabel(mode: string | null | undefined) {
   switch (mode) {
-    case "isolated_workspace": return "Isolated workspace";
-    case "operator_branch": return "Operator branch";
-    case "cloud_sandbox": return "Cloud environment";
-    case "adapter_managed": return "Adapter managed";
+    case "isolated_workspace": return T("components.IssueWorkspaceCard.isolatedWorkspace");
+    case "operator_branch": return T("components.IssueWorkspaceCard.operatorBranch");
+    case "cloud_sandbox": return T("components.IssueWorkspaceCard.cloudEnvironment");
+    case "adapter_managed": return T("components.IssueWorkspaceCard.adapterManaged");
     default: return "Workspace";
   }
 }
@@ -98,13 +98,13 @@ function configuredWorkspaceLabel(
 ) {
   switch (selection) {
     case "isolated_workspace":
-      return "New isolated workspace";
+      return T("components.IssueWorkspaceCard.newIsolatedWorkspace");
     case "reuse_existing":
       return reusableWorkspace?.mode === "isolated_workspace"
         ? "Existing isolated workspace"
         : "Reuse existing workspace";
     default:
-      return "Project default";
+      return T("components.IssueWorkspaceCard.projectDefault");
   }
 }
 

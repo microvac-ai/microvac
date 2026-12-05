@@ -262,7 +262,7 @@ export function formatJoinRequestInboxLabel(
   },
 ) {
   if (joinRequest.requestType !== "human") {
-    return `Agent join request${joinRequest.agentName ? `: ${joinRequest.agentName}` : ""}`;
+    return T("pages.LegacyInbox.agentJoinRequestValue", { value: joinRequest.agentName ? `: ${joinRequest.agentName}` : "" });
   }
 
   const requesterName = nonEmptyLabel(joinRequest.requesterUser?.name);
@@ -275,7 +275,7 @@ export function formatJoinRequestInboxLabel(
   if (requesterEmail) return requesterEmail;
   if (requesterName) return requesterName;
   if (requesterId) return requesterId;
-  return "Human join request";
+  return T("pages.LegacyInbox.humanJoinRequest");
 }
 
 
@@ -1646,7 +1646,7 @@ export function Inbox() {
       navigate(`/approvals/${id}?resolved=approved`);
     },
     onError: (err) => {
-      setActionError(describeError(err, { action: "approve this request" }).body);
+      setActionError(describeError(err, { action: T("pages.LegacyInbox.approveThisRequest") }).body);
     },
   });
 
@@ -1657,7 +1657,7 @@ export function Inbox() {
       queryClient.invalidateQueries({ queryKey: queryKeys.approvals.list(selectedCompanyId!) });
     },
     onError: (err) => {
-      setActionError(describeError(err, { action: "reject this request" }).body);
+      setActionError(describeError(err, { action: T("pages.LegacyInbox.rejectThisRequest") }).body);
     },
   });
 
@@ -1672,7 +1672,7 @@ export function Inbox() {
       queryClient.invalidateQueries({ queryKey: queryKeys.companies.all });
     },
     onError: (err) => {
-      setActionError(describeError(err, { action: "approve the join request" }).body);
+      setActionError(describeError(err, { action: T("pages.LegacyInbox.approveTheJoinRequest") }).body);
     },
   });
 
@@ -1685,7 +1685,7 @@ export function Inbox() {
       queryClient.invalidateQueries({ queryKey: queryKeys.sidebarBadges(selectedCompanyId!) });
     },
     onError: (err) => {
-      setActionError(describeError(err, { action: "reject the join request" }).body);
+      setActionError(describeError(err, { action: T("pages.LegacyInbox.rejectTheJoinRequest") }).body);
     },
   });
 
@@ -1713,7 +1713,7 @@ export function Inbox() {
     onError: (error) => {
       pushToast({
         title: T("pages.LegacyInbox.runRetryFailed"),
-        body: describeError(error, { action: "retry the run" }).body,
+        body: describeError(error, { action: T("pages.LegacyInbox.retryTheRun") }).body,
         tone: "error",
       });
     },
@@ -1786,7 +1786,7 @@ export function Inbox() {
       return { companyId: selectedCompanyId, previousData };
     },
     onError: (err, id, context) => {
-      setActionError(describeError(err, { action: "archive the task" }).body);
+      setActionError(describeError(err, { action: T("pages.LegacyInbox.archiveTheTask") }).body);
       if (context?.companyId) clearLocalInboxArchive(context.companyId, id);
       setArchivingIssueIds((prev) => {
         const next = new Set(prev);
@@ -1827,7 +1827,7 @@ export function Inbox() {
       return { companyId: selectedCompanyId };
     },
     onError: (err, id, context) => {
-      setActionError(describeError(err, { action: "undo the inbox archive" }).body);
+      setActionError(describeError(err, { action: T("pages.LegacyInbox.undoTheInboxArchive") }).body);
       if (context?.companyId) {
         beginLocalInboxArchive(context.companyId, id);
         boundLocalInboxArchive(context.companyId, id);
@@ -2243,7 +2243,7 @@ export function Inbox() {
   useWarmTaskDetailCode(Boolean(selectedCompanyId) && allLoaded && tab !== "blocked" && totalVisibleWorkItems > 0);
 
   if (!selectedCompanyId) {
-    return <EmptyState placement="upper" icon={InboxIcon} message="Select a company to view inbox." />;
+    return <EmptyState placement="upper" icon={InboxIcon} message={T("pages.LegacyInbox.selectACompanyTo")} />;
   }
 
   const hasRunFailures = failedRuns.length > 0;
@@ -2607,7 +2607,7 @@ export function Inbox() {
       )}
 
       {approvalsView.kind === "error" ? (
-        <p role="alert" className="text-sm text-destructive">{describeError(approvalsView.error, { action: "load approvals" }).body}</p>
+        <p role="alert" className="text-sm text-destructive">{describeError(approvalsView.error, { action: T("pages.LegacyInbox.loadApprovals") }).body}</p>
       ) : null}
       {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
 
@@ -2641,14 +2641,14 @@ export function Inbox() {
           icon={searchQuery.trim() ? Search : InboxIcon}
           message={
             searchQuery.trim()
-              ? "No inbox items match your search."
+              ? T("pages.LegacyInbox.noInboxItemsMatch")
               : tab === "mine"
-              ? "Inbox zero."
+              ? T("pages.LegacyInbox.inboxZero")
               : tab === "unread"
-              ? "No new inbox items."
+              ? T("pages.LegacyInbox.noNewInboxItems")
               : tab === "recent"
-                ? "No recent inbox items."
-                : "No inbox items match these filters."
+                ? T("pages.LegacyInbox.noRecentInboxItems")
+                : T("pages.LegacyInbox.noInboxItemsMatch2")
           }
         />
       )}

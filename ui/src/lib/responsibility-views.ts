@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import {
   RESPONSIBILITY_DUE_SOON_DAYS,
   RESPONSIBILITY_RECENTLY_COMPLETED_DAYS,
@@ -51,21 +52,21 @@ export type DashboardView = "full" | "outline" | "outline_v2" | "board" | "excep
 export type ResponsibilityPageView = "full" | "scorecard" | "moving" | "one_screen" | "one_screen_v2";
 
 export const DASHBOARD_VIEW_OPTIONS: readonly ViewOption<DashboardView>[] = [
-  { value: "full", label: "Full" },
-  { value: "outline", label: "Outline" },
-  { value: "outline_v2", label: "Outline v2" },
-  { value: "board", label: "Board" },
-  { value: "exceptions", label: "Exceptions" },
-  { value: "automation", label: "Automation" },
-  { value: "agent_status", label: "Agent status" },
+  { value: "full", get label() { return T("lib.responsibilityViews.full"); } },
+  { value: "outline", get label() { return T("lib.responsibilityViews.outline"); } },
+  { value: "outline_v2", get label() { return T("lib.responsibilityViews.outlineV2"); } },
+  { value: "board", get label() { return T("lib.responsibilityViews.board"); } },
+  { value: "exceptions", get label() { return T("lib.responsibilityViews.exceptions"); } },
+  { value: "automation", get label() { return T("lib.responsibilityViews.automation"); } },
+  { value: "agent_status", get label() { return T("lib.responsibilityViews.agentStatus"); } },
 ];
 
 export const RESPONSIBILITY_PAGE_VIEW_OPTIONS: readonly ViewOption<ResponsibilityPageView>[] = [
-  { value: "full", label: "Full" },
-  { value: "scorecard", label: "Scorecard" },
-  { value: "moving", label: "What's moving" },
-  { value: "one_screen", label: "One screen" },
-  { value: "one_screen_v2", label: "One screen v2" },
+  { value: "full", get label() { return T("lib.responsibilityViews.full"); } },
+  { value: "scorecard", get label() { return T("lib.responsibilityViews.scorecard"); } },
+  { value: "moving", get label() { return T("lib.responsibilityViews.whatSMoving"); } },
+  { value: "one_screen", get label() { return T("lib.responsibilityViews.oneScreen"); } },
+  { value: "one_screen_v2", get label() { return T("lib.responsibilityViews.oneScreenV2"); } },
 ];
 
 export const DASHBOARD_VIEW_STORAGE_KEY = "paperclip:responsibilities:dashboard-view";
@@ -142,18 +143,18 @@ export function overallStanding(counts: Record<ResponsibilityHealth, number>): O
 
   let sentence: string;
   if (total === 0) {
-    sentence = "You do not own any responsibilities yet.";
+    sentence = T("lib.responsibilityViews.youDoNotOwn");
   } else if (behind > 0) {
     const lead = `${count(behind, "responsibility", "responsibilities")} ${isAre(behind)} behind`;
-    sentence = atRisk > 0 ? `${lead} and ${atRisk} ${isAre(atRisk)} at risk.` : `${lead}.`;
+    sentence = atRisk > 0 ? T("lib.responsibilityViews.leadAndAtriskValue", { lead, atRisk, value: isAre(atRisk) }) : `${lead}.`;
   } else if (atRisk > 0) {
-    sentence = `Nothing is behind. ${count(atRisk, "responsibility", "responsibilities")} ${isAre(atRisk)} at risk.`;
+    sentence = T("lib.responsibilityViews.nothingIsBehindValue", { value: count(atRisk, T("lib.words.responsibility"), T("lib.words.responsibilities")), value2: isAre(atRisk) });
   } else if (onTrack > 0) {
     sentence = notMeasured === 0
-      ? "Everything you own is on track."
-      : `Nothing is behind or at risk. ${count(notMeasured, "responsibility", "responsibilities")} ${isAre(notMeasured)} not measured yet.`;
+      ? T("lib.responsibilityViews.everythingYouOwnIs")
+      : T("lib.responsibilityViews.nothingIsBehindOr", { value: count(notMeasured, T("lib.words.responsibility"), T("lib.words.responsibilities")), value2: isAre(notMeasured) });
   } else {
-    sentence = "Nothing you own is measured yet.";
+    sentence = T("lib.responsibilityViews.nothingYouOwnIs");
   }
   return { health, sentence, total };
 }
@@ -171,7 +172,7 @@ export function activeResponsibilities(responsibilities: readonly Responsibility
 export function onTrackShare(onTrack: number, total: number): { percent: number; label: string } | null {
   if (total <= 0) return null;
   const percent = Math.round((Math.max(0, Math.min(onTrack, total)) / total) * 100);
-  return { percent, label: `${percent}% on track` };
+  return { percent, label: T("lib.responsibilityViews.percentOnTrack", { percent }) };
 }
 
 export interface OutlineAreaGroup extends AreaGroup<ResponsibilityWithRollup> {
@@ -193,7 +194,7 @@ export function outlineAreaGroups(
 ): OutlineAreaGroup[] {
   return groupByArea(areas, sortByStatus(activeResponsibilities(responsibilities)), keepEmpty).map((group) => ({
     ...group,
-    ownedLabel: `${count(group.items.length, "responsibility", "responsibilities")} you own`,
+    ownedLabel: T("lib.responsibilityViews.valueYouOwn", { value: count(group.items.length, T("lib.words.responsibility"), T("lib.words.responsibilities")) }),
     share: onTrackShare(group.items.filter((item) => item.rollup.health === "on_track").length, group.items.length),
   }));
 }
@@ -246,22 +247,22 @@ export function dashboardSnapshot(overview: Pick<ResponsibilityOverview, "areas"
   return {
     areas: {
       value: owningAreas.length,
-      line: areasBehind > 0 ? `${areasBehind} with something behind` : "None with anything behind",
+      line: areasBehind > 0 ? T("lib.responsibilityViews.areasbehindWithSomethingBehind", { areasBehind }) : T("lib.responsibilityViews.noneWithAnythingBehind"),
       alert: areasBehind > 0,
     },
     responsibilities: {
       value: responsibilities,
-      line: totals.byHealth.behind > 0 ? `${totals.byHealth.behind} behind` : "None behind",
+      line: totals.byHealth.behind > 0 ? `${totals.byHealth.behind} behind` : T("lib.responsibilityViews.noneBehind"),
       alert: totals.byHealth.behind > 0,
     },
     projects: {
       value: totals.projects,
-      line: totals.lateProjects > 0 ? `${totals.lateProjects} late` : "None late",
+      line: totals.lateProjects > 0 ? `${totals.lateProjects} late` : T("lib.responsibilityViews.noneLate"),
       alert: totals.lateProjects > 0,
     },
     tasks: {
       value: totals.openTasks,
-      line: totals.blockedTasks > 0 ? `${totals.blockedTasks} blocked` : "None blocked",
+      line: totals.blockedTasks > 0 ? `${totals.blockedTasks} blocked` : T("lib.responsibilityViews.noneBlocked"),
       alert: totals.blockedTasks > 0,
     },
   };
@@ -314,7 +315,7 @@ export function responsibilityExceptions(
     if (onTrackHere.length === 0) continue;
     onTrack.push({
       areaId: group.area?.id ?? null,
-      label: `${group.area?.title ?? "Not in an area"}: ${onTrackHere.length} of ${group.items.length} on track`,
+      label: T("lib.responsibilityViews.valueOntrackherecountOfItemscount", { value: group.area?.title ?? T("lib.words.notInAnArea"), onTrackHereCount: onTrackHere.length, itemsCount: group.items.length }),
       responsibilities: onTrackHere.filter((item) => !item.rollup.metric?.stale),
     });
   }
@@ -328,9 +329,9 @@ export function responsibilityExceptions(
 export type WorkItemKind = "project" | "task" | "routine";
 
 export const WORK_ITEM_KIND_LABEL: Record<WorkItemKind, string> = {
-  project: "Project",
-  task: "Task",
-  routine: "Routine",
+  get project() { return T("lib.responsibilityViews.project"); },
+  get task() { return T("lib.responsibilityViews.task"); },
+  get routine() { return T("lib.responsibilityViews.routine"); },
 };
 
 interface WorkItemBase {
@@ -399,8 +400,8 @@ export function responsibilityWorkList(
       id: project.id,
       title: project.name,
       href: projectUrl(project),
-      attention: due?.late ? `Late · ${due.label}` : null,
-      note: due && !due.late ? `Due ${due.label}` : null,
+      attention: due?.late ? T("lib.responsibilityViews.lateLabel", { label: due.label }) : null,
+      note: due && !due.late ? T("lib.responsibilityViews.dueLabel", { label: due.label }) : null,
       project,
     });
   }
@@ -429,7 +430,7 @@ export function responsibilityWorkList(
       id: routine.id,
       title: routine.title,
       href: routinePath(routine.id),
-      attention: failed.has(routine.id) ? "Failed on its last run" : null,
+      attention: failed.has(routine.id) ? T("lib.responsibilityViews.failedOnItsLast") : null,
       note: routine.status === "paused" ? "Paused" : null,
       routine,
     });
@@ -466,19 +467,19 @@ export function responsibilityWorkCounts(
   return {
     projects: {
       value: detail.projects.filter((project) => !isFinishedProject(project)).length,
-      line: late > 0 ? `${late} late` : "None late",
+      line: late > 0 ? `${late} late` : T("lib.responsibilityViews.noneLate"),
       alert: late > 0,
     },
     tasks: {
       value: rollup.openTasks,
-      line: `${rollup.blockedTasks > 0 ? `${rollup.blockedTasks} blocked` : "None blocked"}, ${
-        rollup.agentTasks > 0 ? `${rollup.agentTasks} with agents` : "none with agents"
+      line: `${rollup.blockedTasks > 0 ? `${rollup.blockedTasks} blocked` : T("lib.responsibilityViews.noneBlocked")}, ${
+        rollup.agentTasks > 0 ? T("lib.responsibilityViews.agenttasksWithAgents", { agentTasks: rollup.agentTasks }) : T("lib.words.noneWithAgents")
       }`,
       alert: rollup.blockedTasks > 0,
     },
     routines: {
       value: rollup.routines,
-      line: routineParts.length > 0 ? routineParts.join(", ") : "None failed or paused",
+      line: routineParts.length > 0 ? routineParts.join(", ") : T("lib.responsibilityViews.noneFailedOrPaused"),
       alert: failed > 0,
     },
   };
@@ -525,14 +526,14 @@ function formatRange(low: number, high: number, unit: string | null): string {
 export function describeMetricGap(metric: MetricForGap): string | null {
   const { current, unit } = metric;
   if (current === null) return null;
-  if (metric.kind === "yes_no") return current >= 1 ? "Yes" : "Not yet";
+  if (metric.kind === "yes_no") return current >= 1 ? "Yes" : T("lib.responsibilityViews.notYet");
   if (metric.kind === "range") {
     const { low, high } = metric;
     if (low === null || low === undefined || high === null || high === undefined) return null;
     const range = formatRange(low, high, unit);
-    if (current < low) return `${formatGapAmount(roundGap(low - current), unit)} below the range ${range}`;
-    if (current > high) return `${formatGapAmount(roundGap(current - high), unit)} above the range ${range}`;
-    return `Inside the range ${range}`;
+    if (current < low) return T("lib.responsibilityViews.valueBelowTheRange", { value: formatGapAmount(roundGap(low - current), unit), range });
+    if (current > high) return T("lib.responsibilityViews.valueAboveTheRange", { value: formatGapAmount(roundGap(current - high), unit), range });
+    return T("lib.responsibilityViews.insideTheRangeRange", { range });
   }
   const { target } = metric;
   if (target === null) return null;
@@ -541,13 +542,13 @@ export function describeMetricGap(metric: MetricForGap): string | null {
   const targetText = formatMetricValue(target, unit);
   const amount = formatGapAmount(Math.abs(diff), unit);
   if (atMost) {
-    if (diff > 0) return `${amount} over the limit of ${targetText}`;
-    if (diff < 0) return `${amount} inside the limit of ${targetText}`;
-    return `Right at the limit of ${targetText}`;
+    if (diff > 0) return T("lib.responsibilityViews.amountOverTheLimit", { amount, targetText });
+    if (diff < 0) return T("lib.responsibilityViews.amountInsideTheLimit", { amount, targetText });
+    return T("lib.responsibilityViews.rightAtTheLimit", { targetText });
   }
-  if (diff > 0) return `${amount} short of ${targetText}`;
-  if (diff < 0) return `${amount} past the target of ${targetText}`;
-  return `Right at the target of ${targetText}`;
+  if (diff > 0) return T("lib.responsibilityViews.amountShortOfTargettext", { amount, targetText });
+  if (diff < 0) return T("lib.responsibilityViews.amountPastTheTarget", { amount, targetText });
+  return T("lib.responsibilityViews.rightAtTheTarget", { targetText });
 }
 
 /**
@@ -581,15 +582,15 @@ function lowerFirst(text: string): string {
 export function describeMissingMeasure(
   metric: (Pick<ResponsibilityMetricSummary, "name" | "target" | "current"> & Partial<Pick<ResponsibilityMetricSummary, "kind" | "low" | "high">>) | null,
 ): string | null {
-  if (!metric) return "No number set: add what you measure and a target.";
+  if (!metric) return T("lib.responsibilityViews.noNumberSetAdd");
   const name = lowerFirst(metric.name.trim());
-  if (metric.kind === "yes_no") return metric.current === null ? "No answer yet." : null;
+  if (metric.kind === "yes_no") return metric.current === null ? T("lib.responsibilityViews.noAnswerYet") : null;
   if (metric.kind === "range") {
-    if (metric.low === null || metric.low === undefined || metric.high === null || metric.high === undefined) return `No range set for ${name}.`;
+    if (metric.low === null || metric.low === undefined || metric.high === null || metric.high === undefined) return T("lib.responsibilityViews.noRangeSetFor", { name });
   } else if (metric.target === null) {
-    return `No target set for ${name}.`;
+    return T("lib.responsibilityViews.noTargetSetFor", { name });
   }
-  if (metric.current === null) return `No reading of ${name} yet.`;
+  if (metric.current === null) return T("lib.responsibilityViews.noReadingOfName", { name });
   return null;
 }
 
@@ -642,7 +643,7 @@ export function explainResponsibilityStatus(
   if (rollup.healthOverridden) {
     const note = responsibility.healthNote?.trim();
     const label = RESPONSIBILITY_HEALTH_LABEL[health].toLowerCase();
-    lines.push({ kind: "override", role: "note", text: note ? `You marked it ${label}: ${note}` : `You marked it ${label}.` });
+    lines.push({ kind: "override", role: "note", text: note ? T("lib.responsibilityViews.youMarkedItLabel", { label, note }) : T("lib.responsibilityViews.youMarkedItLabel2", { label }) });
   }
   const attention = workSummary.filter((signal) => signal.tone === "attention");
   let candidates: ExplanationLine[];
@@ -662,10 +663,10 @@ export function explainResponsibilityStatus(
       // Nothing flagged: say what work there is and who has it, or that there is none.
       const hasWork = rollup.projects + rollup.routines + rollup.openTasks + rollup.doneTasks > 0;
       if (!hasWork) {
-        candidates = [{ kind: "no_work", role: "holding", text: "No work is filed under this yet." }];
+        candidates = [{ kind: "no_work", role: "holding", text: T("lib.responsibilityViews.noWorkIsFiled") }];
       } else if (health !== "not_measured") {
         const present = workSummary.map((signal) => ({ kind: signal.kind, role: "note" as const, text: signal.text }));
-        candidates = present.length > 0 ? present : [{ kind: "no_open_work", role: "note", text: "Nothing under this is open right now." }];
+        candidates = present.length > 0 ? present : [{ kind: "no_open_work", role: "note", text: T("lib.responsibilityViews.nothingUnderThisIs") }];
       }
     }
   }
@@ -730,46 +731,46 @@ export function workBearings(
       const due = describeNextDue(project.targetDate, now);
       if (due?.late) {
         const days = overdue.get(project.id)?.daysOverdue ?? daysBetween(`${project.targetDate}T00:00:00`, now);
-        return { item, bearing: "holding", reason: `${days} ${days === 1 ? "day" : "days"} late (due ${due.label})`, finished: false };
+        return { item, bearing: "holding", reason: T("lib.responsibilityViews.daysValueLateDue", { days, value: days === 1 ? T("lib.words.day") : T("lib.words.days"), label: due.label }), finished: false };
       }
       const daysUntil = project.targetDate && project.targetDate >= today
         ? Math.round((new Date(`${project.targetDate}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime()) / (24 * 60 * 60 * 1000))
         : null;
       const dueSoon = daysUntil !== null && daysUntil <= RESPONSIBILITY_DUE_SOON_DAYS;
       if (project.status === "in_progress" && (dueSoon || project.leadAgentId)) {
-        const parts = [dueSoon && due ? `Due ${due.label}, in progress` : "In progress"];
+        const parts = [dueSoon && due ? T("lib.responsibilityViews.dueLabelInProgress", { label: due.label }) : T("lib.responsibilityViews.inProgress")];
         if (project.leadAgentId) parts.push(`led by ${agentLabel(project.leadAgentId, agentName)}`);
         return { item, bearing: "moving", reason: parts.join(", "), finished: false };
       }
-      const state = project.status === "backlog" || project.status === "planned" ? "Not started" : "In progress";
-      return { item, bearing: "neutral", reason: due ? `${state}, due ${due.label}` : state, finished: false };
+      const state = project.status === "backlog" || project.status === "planned" ? T("lib.responsibilityViews.notStarted") : T("lib.responsibilityViews.inProgress");
+      return { item, bearing: "neutral", reason: due ? T("lib.responsibilityViews.stateDueLabel", { state, label: due.label }) : state, finished: false };
     }
     if (item.kind === "task") {
       const { task } = item;
       if (task.status === "blocked") return { item, bearing: "holding", reason: "Blocked", finished: false };
-      if (!task.assigneeAgentId && !task.assigneeUserId) return { item, bearing: "holding", reason: "Not assigned to anyone", finished: false };
+      if (!task.assigneeAgentId && !task.assigneeUserId) return { item, bearing: "holding", reason: T("lib.responsibilityViews.notAssignedToAnyone"), finished: false };
       if (task.assigneeAgentId) {
         const name = agentLabel(task.assigneeAgentId, agentName);
-        const reason = task.status === "in_progress" ? `In progress with ${name}`
-          : task.status === "in_review" ? `In review with ${name}`
-          : `With ${name}, not started`;
+        const reason = task.status === "in_progress" ? T("lib.responsibilityViews.inProgressWithName", { name })
+          : task.status === "in_review" ? T("lib.responsibilityViews.inReviewWithName", { name })
+          : T("lib.responsibilityViews.withNameNotStarted", { name });
         return { item, bearing: "moving", reason, finished: false };
       }
       const who = task.assigneeUserId === detail.ownerUserId ? "you" : "a person";
-      return { item, bearing: "neutral", reason: task.status === "in_review" ? `In review with ${who}` : `With ${who}`, finished: false };
+      return { item, bearing: "neutral", reason: task.status === "in_review" ? T("lib.responsibilityViews.inReviewWithWho", { who }) : T("lib.responsibilityViews.withWho", { who }), finished: false };
     }
     const { routine } = item;
     if (item.attention) return { item, bearing: "holding", reason: item.attention, finished: false };
     if (routine.status === "paused") return { item, bearing: "holding", reason: "Paused", finished: false };
-    if (!routine.assigneeAgentId) return { item, bearing: "holding", reason: "No agent runs it", finished: false };
+    if (!routine.assigneeAgentId) return { item, bearing: "holding", reason: T("lib.responsibilityViews.noAgentRunsIt"), finished: false };
     const detailText = routineRunDetail(
       signals.find((signal) => signal.kind === "routine_active" && signal.refId === routine.id),
       routine.title,
     );
     if (detailText && GOOD_LAST_RUN.test(detailText)) {
-      return { item, bearing: "moving", reason: `Active, ${detailText}`, finished: false };
+      return { item, bearing: "moving", reason: T("lib.responsibilityViews.activeDetailtext", { detailText }), finished: false };
     }
-    return { item, bearing: "neutral", reason: detailText ? `Active, ${detailText}` : "Active", finished: false };
+    return { item, bearing: "neutral", reason: detailText ? T("lib.responsibilityViews.activeDetailtext", { detailText }) : T("lib.words.active"), finished: false };
   });
   const ordered = marked
     .map((entry, index) => ({ entry, index }))
@@ -782,7 +783,7 @@ export function workBearings(
     .map((task): BearingItem => ({
       item: { kind: "task", id: task.id, title: task.title, href: issueUrl(task), attention: null, note: null, task },
       bearing: "moving",
-      reason: `Completed ${describeReadingAge(task.updatedAt, now)}`,
+      reason: T("lib.responsibilityViews.completedValue", { value: describeReadingAge(task.updatedAt, now) }),
       finished: true,
     }));
   return [...ordered, ...recent];

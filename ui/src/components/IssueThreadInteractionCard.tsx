@@ -285,17 +285,17 @@ function DecisionPanelMarkdown({ markdown, lead = true, externalReferences }: {
 function interactionKindLabel(kind: IssueThreadInteraction["kind"]) {
   switch (kind) {
     case "suggest_tasks":
-      return "Suggested tasks";
+      return T("components.IssueThreadInteractionCard.suggestedTasks");
     case "ask_user_questions":
-      return "Ask user questions";
+      return T("components.IssueThreadInteractionCard.askUserQuestions");
     case "request_confirmation":
       return "Confirmation";
     case "request_checkbox_confirmation":
-      return "Checkbox confirmation";
+      return T("components.IssueThreadInteractionCard.checkboxConfirmation");
     case "request_item_verdicts":
-      return "Item verdicts";
+      return T("components.IssueThreadInteractionCard.itemVerdicts");
     case "connection_intent":
-      return "Connection request";
+      return T("components.IssueThreadInteractionCard.connectionRequest");
     default:
       return kind;
   }
@@ -1956,7 +1956,7 @@ function ToolActionResolution({
     cancelled: "Cancelled",
   };
   const Icon = state === "running" ? Loader2 : state === "executed" ? CheckCircle2 : state === "failed" ? AlertTriangle : state === "expired" ? Clock : MinusCircle;
-  const detail = state === "failed" ? result?.errorMessage?.trim() || "The action could not complete."
+  const detail = state === "failed" ? result?.errorMessage?.trim() || T("components.IssueThreadInteractionCard.theActionCouldNot")
     : state === "declined" ? interaction.result?.reason?.trim()
     : null;
   if (state === "waiting_connection") {
@@ -2455,14 +2455,14 @@ function RequestSecretProposalCard({
           <ConfirmationActionRow
             footerSlot={footerSlot}
             resetKey={`${interaction.id}:${interaction.status}`}
-            approveLabel={interaction.payload.acceptLabel ?? "Approve & bind"}
+            approveLabel={interaction.payload.acceptLabel ?? T("components.IssueThreadInteractionCard.approveBind")}
             rejectLabel={denyLabel}
             reviseLabel={`${denyLabel}…`}
             sendLabel={denyLabel}
             compact
             allowRevise={interaction.payload.rejectRequiresReason === true}
             rejectRequiresReason={interaction.payload.rejectRequiresReason === true}
-            reasonPlaceholder={interaction.payload.declineReasonPlaceholder ?? "Optional: explain why this binding should not be created."}
+            reasonPlaceholder={interaction.payload.declineReasonPlaceholder ?? T("components.IssueThreadInteractionCard.optionalExplainWhyThis")}
             working={working}
             actionError={actionError}
             preparingApproval={isInteractionPreparingApproval(interaction)}
@@ -2492,13 +2492,13 @@ function RequestSecretProposalCard({
         <ConfirmationActionRow
           footerSlot={footerSlot}
           resetKey={`${interaction.id}:${interaction.status}`}
-          approveLabel={interaction.payload.acceptLabel ?? "Approve & bind"}
-          reviseLabel="Add reason…"
-          rejectLabel={interaction.payload.rejectLabel ?? "Reject"}
+          approveLabel={interaction.payload.acceptLabel ?? T("components.IssueThreadInteractionCard.approveBind")}
+          reviseLabel={T("components.IssueThreadInteractionCard.addReason")}
+          rejectLabel={interaction.payload.rejectLabel ?? T("components.IssueThreadInteractionCard.reject")}
           approveVariant="cta"
           allowRevise={interaction.payload.allowDeclineReason !== false}
           rejectRequiresReason={interaction.payload.rejectRequiresReason === true}
-          reasonPlaceholder={interaction.payload.declineReasonPlaceholder ?? "Optional: explain why this binding should not be created."}
+          reasonPlaceholder={interaction.payload.declineReasonPlaceholder ?? T("components.IssueThreadInteractionCard.optionalExplainWhyThis")}
           working={working}
           actionError={actionError}
           preparingApproval={isInteractionPreparingApproval(interaction)}
@@ -3366,7 +3366,7 @@ function RequestCheckboxConfirmationResolution({
           <span className="font-medium">
             {selectedCount === 0
               ? T("components.IssueThreadInteractionCard.confirmedWithNoOptions")
-              : T("components.IssueThreadInteractionCard.confirmedSelectedcountOfTotaloptions", { selectedCount, totalOptions, value: totalOptions === 1 ? "option" : "options" })}
+              : T("components.IssueThreadInteractionCard.confirmedSelectedcountOfTotaloptions", { selectedCount, totalOptions, value: totalOptions === 1 ? T("lib.words.option") : T("lib.words.options") })}
           </span>
           <RequestConfirmationTargetChip interaction={interaction} target={target} />
         </div>
@@ -3589,8 +3589,8 @@ function RequestCheckboxConfirmationCard({
   }
 
   const selectionSummary = totalOptions > 0 && selectedCount === totalOptions
-    ? `All ${totalOptions} options selected`
-    : `${selectedCount} of ${totalOptions} ${totalOptions === 1 ? "option" : "options"} selected`;
+    ? T("components.IssueThreadInteractionCard.allTotaloptionsOptionsSelected", { totalOptions })
+    : T("components.IssueThreadInteractionCard.selectedcountOfTotaloptionsValue", { selectedCount, totalOptions, value: totalOptions === 1 ? T("lib.words.option") : T("lib.words.options") });
   const boundsHint = maxSelected != null
     ? T("components.IssueThreadInteractionCard.pickValue", { value: minSelected === maxSelected ? `exactly ${maxSelected}` : `${minSelected}-${maxSelected}` })
     : minSelected > 0
@@ -3648,10 +3648,10 @@ function RequestCheckboxConfirmationCard({
         <ConfirmationActionRow
           footerSlot={footerSlot}
           resetKey={`${interaction.id}:${interaction.status}`}
-          approveLabel={interaction.payload.acceptLabel ?? "Confirm"}
-          rejectLabel={interaction.payload.rejectLabel ?? "Decline"}
+          approveLabel={interaction.payload.acceptLabel ?? T("components.IssueThreadInteractionCard.confirm")}
+          rejectLabel={interaction.payload.rejectLabel ?? T("components.IssueThreadInteractionCard.decline")}
           reviseLabel={`${interaction.payload.rejectLabel ?? "Decline"}…`}
-          sendLabel={interaction.payload.rejectLabel ?? "Decline"}
+          sendLabel={interaction.payload.rejectLabel ?? T("components.IssueThreadInteractionCard.decline")}
           compact
           allowRevise={rejectRequiresReason}
           rejectRequiresReason={rejectRequiresReason}
@@ -4493,7 +4493,7 @@ export function IssueThreadInteractionCard({
           footerSlot={footerSlot}
           interaction={interaction}
           currentUserId={currentUserId}
-          addresseeLabel={addresseeLabel ?? "the addressed person"}
+          addresseeLabel={addresseeLabel ?? T("components.IssueThreadInteractionCard.theAddressedPerson")}
         />
       </div>
     );
@@ -4693,7 +4693,7 @@ export function IssueThreadInteractionCard({
               compact={compactDecision}
               isAddressee={isConnectionAddressee}
               providerName={connectionAuthorization.providerName}
-              addresseeLabel={addresseeLabel ?? "the addressed person"}
+              addresseeLabel={addresseeLabel ?? T("components.IssueThreadInteractionCard.theAddressedPerson")}
               requestingAgentLabel={connectionAuthorization.requestingAgentName ?? null}
               resolvedByLabel={resolvedByLabel}
               resolvedByAgent={resolvedByAgent}
@@ -4726,7 +4726,7 @@ export function IssueThreadInteractionCard({
               compact={compactDecision}
               artifactRow={compactDecision ? artifactRow : undefined}
               currentUserId={currentUserId}
-              addresseeLabel={addresseeLabel ?? "the addressed person"}
+              addresseeLabel={addresseeLabel ?? T("components.IssueThreadInteractionCard.theAddressedPerson")}
               addresseeName={interaction.addresseeUserId ? userLabelMap?.get(interaction.addresseeUserId) : undefined}
             />
           ) : interaction.kind === "request_item_verdicts" ? (

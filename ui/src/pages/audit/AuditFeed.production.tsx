@@ -136,12 +136,12 @@ function AuditActor({
   // deleted or authorization-filtered agents that are absent from the directory.
   const label =
     record.actorType === "plugin"
-      ? "Plugin"
+      ? T("pages.audit.AuditFeedProduction.plugin")
       : record.actorType === "agent"
-        ? "Agent"
+        ? T("pages.audit.AuditFeedProduction.agent")
         : record.actorType === "user"
-          ? "User"
-          : "System";
+          ? T("pages.audit.AuditFeedProduction.user")
+          : T("pages.audit.AuditFeedProduction.system");
   return <Identity name={label} size="sm" className="font-medium text-foreground" />;
 }
 
@@ -450,7 +450,7 @@ export function AuditFeed({
     } catch (error) {
       pushToast({
         title: T("pages.audit.AuditFeedProduction.exportFailed"),
-        body: describeError(error, { action: "export the audit log" }).body,
+        body: describeError(error, { action: T("pages.audit.AuditFeedProduction.exportTheAuditLog") }).body,
         tone: "error",
       });
     } finally {
@@ -588,7 +588,7 @@ export function AuditFeed({
       ) : feedView.kind === "error" ? (
         <QueryErrorState
           error={feedView.error}
-          action="load the audit log"
+          action={T("pages.audit.AuditFeedProduction.loadTheAuditLog")}
           onRetry={feedView.retry}
           retrying={feedView.isFetching}
         />

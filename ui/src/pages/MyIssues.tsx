@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { issuesApi } from "../api/issues";
@@ -21,7 +22,7 @@ export function MyIssues() {
   const { setBreadcrumbs } = useBreadcrumbs();
 
   useEffect(() => {
-    setBreadcrumbs([{ label: "My Tasks" }]);
+    setBreadcrumbs([{ label: T("pages.MyIssues.myTasks") }]);
   }, [setBreadcrumbs]);
 
   const issuesQuery = useQuery({
@@ -37,8 +38,8 @@ export function MyIssues() {
       <EmptyState
         icon={ListTodo}
         message={streamlinedUiEnabled
-          ? "Select an organization to view your tasks."
-          : "Select a company to view your tasks."}
+          ? T("pages.MyIssues.selectAnOrganizationTo")
+          : T("pages.MyIssues.selectACompanyTo")}
       />
     );
   }
@@ -53,7 +54,7 @@ export function MyIssues() {
       <QueryErrorState
         size="page"
         error={issuesView.error}
-        action="load your tasks"
+        action={T("pages.MyIssues.loadYourTasks")}
         onRetry={issuesView.retry}
         retrying={issuesView.isFetching}
       />
@@ -68,7 +69,7 @@ export function MyIssues() {
   return (
     <div className="space-y-4">
       {myIssues.length === 0 && (
-        <EmptyState icon={ListTodo} message="No tasks assigned to you." />
+        <EmptyState icon={ListTodo} message={T("pages.MyIssues.noTasksAssignedTo")} />
       )}
 
       {myIssues.length > 0 && (

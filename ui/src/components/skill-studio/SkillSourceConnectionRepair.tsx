@@ -43,7 +43,7 @@ export function SkillSourceConnectionRepair({ companyId, source, onClose, onSave
       <div className="min-h-0 overflow-y-auto space-y-4">
       {query.isPending && <p role="status" className="text-sm text-muted-foreground">{T("components.skillStudio.SkillSourceConnectionRepair.loadingConnections")}</p>}
       {query.error && <p role="alert" className="text-sm text-destructive">{describeError(query.error).body} <Button variant="ghost" size="sm" onClick={() => void query.refetch()}>{T("components.skillStudio.SkillSourceConnectionRepair.tryAgain")}</Button></p>}
-      <RadioCardGroup ariaLabel="GitHub connection" className={ANALYTICS_MASK_CLASS} value={connectionId} onValueChange={setConnectionId} disabled={save.isPending}
+      <RadioCardGroup ariaLabel={T("components.skillStudio.SkillSourceConnectionRepair.githubConnection")} className={ANALYTICS_MASK_CLASS} value={connectionId} onValueChange={setConnectionId} disabled={save.isPending}
         options={connections.map(connection => ({ value: connection.id, title: connection.name }))} />
       {query.isSuccess && connections.length === 0 && <p className="text-sm text-muted-foreground">{T("components.skillStudio.SkillSourceConnectionRepair.connectGithubToContinue")}</p>}
       <Button asChild variant="link" className="justify-start p-0"><Link to="/apps">{T("components.skillStudio.SkillSourceConnectionRepair.manageGithubConnections")}</Link></Button>

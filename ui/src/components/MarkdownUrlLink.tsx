@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { cloneElement, isValidElement, type CSSProperties, type ReactNode } from "react";
 import { CircleDot, ExternalLink, GitPullRequest } from "lucide-react";
 import { GithubIcon } from "./icons/github-icon";
@@ -75,7 +76,7 @@ export function MarkdownUrlLink({ href, children, title, style, knownState, exte
       title={describedBy ? undefined : title ?? (github ? `${github.description}\n${href}` : undefined)}
       style={style}
     >
-      {github ? <span className="sr-only">{github.kind === "pull_request" ? "GitHub pull request: " : github.kind === "issue" ? "GitHub issue: " : "GitHub: "}</span> : null}
+      {github ? <span className="sr-only">{github.kind === "pull_request" ? T("components.MarkdownUrlLink.githubPullRequest") : github.kind === T("lib.words.issue") ? T("components.MarkdownUrlLink.githubIssue") : T("components.MarkdownUrlLink.github")}</span> : null}
       {renderLinkBody(label, leadingIcon, trailingIcon)}
     </a>;
   };

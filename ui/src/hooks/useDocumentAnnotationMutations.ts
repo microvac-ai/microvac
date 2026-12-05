@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { DocumentAnnotationComment, DocumentAnnotationCommentReactionName, DocumentAnnotationCommentReactionSummary, DocumentAnnotationThreadStatus, DocumentAnnotationThreadWithComments } from "@paperclipai/shared";
@@ -44,8 +45,8 @@ export function useDocumentAnnotationMutations(options: MutationOptions) {
 
   const createThread = useMutation({
     mutationFn: async (body: string) => {
-      if (!options.pendingAnchor) throw new Error("No selection to anchor to.");
-      if (!options.baseRevisionId) throw new Error("Document has no revision yet.");
+      if (!options.pendingAnchor) throw new Error(T("hooks.useDocumentAnnotationMutations.noSelectionToAnchor"));
+      if (!options.baseRevisionId) throw new Error(T("hooks.useDocumentAnnotationMutations.documentHasNoRevision"));
       return documentAnnotationsApi.createForTarget(options.target, {
         baseRevisionId: options.baseRevisionId,
         baseRevisionNumber: options.baseRevisionNumber,
@@ -65,7 +66,7 @@ export function useDocumentAnnotationMutations(options: MutationOptions) {
     },
     onError: (error, _body, context) => {
       if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
-      setMutationError(messageFor(error, "Failed to create comment."));
+      setMutationError(messageFor(error, T("hooks.useDocumentAnnotationMutations.failedToCreateComment")));
     },
     onSuccess: (thread, _body, context) => {
       queryClient.setQueryData<DocumentAnnotationThreadWithComments[]>(queryKey, (current) =>
@@ -90,7 +91,7 @@ export function useDocumentAnnotationMutations(options: MutationOptions) {
     },
     onError: (error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
-      setMutationError(messageFor(error, "Failed to add reply."));
+      setMutationError(messageFor(error, T("hooks.useDocumentAnnotationMutations.failedToAddReply")));
     },
     onSuccess: (_comment, variables) => {
       setMutationError(null);
@@ -110,7 +111,7 @@ export function useDocumentAnnotationMutations(options: MutationOptions) {
     },
     onError: (error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
-      setMutationError(messageFor(error, "Failed to update comment status."));
+      setMutationError(messageFor(error, T("hooks.useDocumentAnnotationMutations.failedToUpdateComment")));
     },
     onSuccess: () => setMutationError(null),
     onSettled: invalidateAll,
@@ -182,7 +183,7 @@ export function useDocumentAnnotationMutations(options: MutationOptions) {
       if ((reactionState?.pendingCounts.get(key) ?? 0) <= 1 && context) {
         updateCommentReactions(threadId, commentId, (reactions) => replaceReaction(reactions, reaction, context.previous));
       }
-      setMutationError(messageFor(error, "Failed to update reaction."));
+      setMutationError(messageFor(error, T("hooks.useDocumentAnnotationMutations.failedToUpdateReaction")));
     },
     onSuccess: (comment, { threadId, commentId, reaction }) => {
       setMutationError(null);

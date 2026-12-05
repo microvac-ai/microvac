@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useState } from "react";
 import { PROVIDER_QUOTA_MONITOR_SERVICE_NAME } from "@paperclipai/shared";
 
@@ -68,7 +69,7 @@ export function canCheckIssueMonitorNow(issue: Pick<MonitorIssueLike, "status">,
 
 function toTimestamp(value: MonitorDate): number {
   const timestamp = new Date(value).getTime();
-  if (Number.isNaN(timestamp)) throw new RangeError("Invalid monitor date");
+  if (Number.isNaN(timestamp)) throw new RangeError(T("lib.issueMonitor.invalidMonitorDate"));
   return timestamp;
 }
 
@@ -145,7 +146,7 @@ export function formatMonitorAbsolute(
     targetYmd.year === referenceYmd.year &&
     targetYmd.month === referenceYmd.month &&
     targetYmd.day === referenceYmd.day;
-  if (isToday) return `Today, ${time}`;
+  if (isToday) return T("lib.issueMonitor.todayTime", { time });
 
   const weekday = new Intl.DateTimeFormat(options.locale, {
     weekday: "short",

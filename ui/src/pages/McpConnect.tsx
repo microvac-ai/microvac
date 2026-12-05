@@ -100,7 +100,7 @@ function McpConnectRequest({ id, device = false, agentPairingOnly = false, onEdi
   return <div className="mx-auto max-w-xl py-10">
     <Card className="block space-y-4 p-6">
       <div className="flex items-center gap-3">
-        <Paperclip className="size-8 shrink-0 text-foreground" role="img" aria-label="Paperclip" />
+        <Paperclip className="size-8 shrink-0 text-foreground" role="img" aria-label={T("pages.McpConnect.product", { product: "Paperclip" })} />
         <h1 className="min-w-0 break-words text-xl font-semibold">{T("pages.McpConnect.connect")} <bdi>{assistantName}</bdi> {T("pages.McpConnect.toProduct", { product: "Paperclip" })}</h1>
       </div>
       {clientOrigin && <ClientOrigin key={clientOrigin} origin={clientOrigin} />}

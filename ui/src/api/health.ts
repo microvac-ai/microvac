@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ServerInfoSnapshot } from "@paperclipai/shared";
 import { tenantSessionRecovery } from "@/lib/tenant-session-recovery";
 import { apiErrorFromResponse, apiFetch } from "./client";
@@ -82,7 +83,7 @@ export const healthApi = {
       const payload = await res.json().catch(() => null) as { error?: string } | null;
       const recovery = tenantSessionRecovery.recoverIfNeeded(res.status, payload);
       if (recovery) return recovery;
-      throw new Error(payload?.error ?? `Failed to request restart (${res.status})`);
+      throw new Error(payload?.error ?? T("api.health.failedToRequestRestart", { status: res.status }));
     }
   },
 };

@@ -298,10 +298,10 @@ function runSummary(
   agentMap: ReadonlyMap<string, Pick<Agent, "name">>,
 ) {
   const agentName = compactAgentName(run, agentMap);
-  if (run.status === "running") return `Running now by ${agentName}`;
-  if (run.status === "queued") return `Queued for ${agentName}`;
+  if (run.status === "running") return T("components.IssueRunLedger.runningNowByAgentname", { agentName });
+  if (run.status === "queued") return T("components.IssueRunLedger.queuedForAgentname", { agentName });
   if (run.status === "scheduled_retry")
-    return `Automatic retry scheduled for ${agentName}`;
+    return T("components.IssueRunLedger.automaticRetryScheduledFor", { agentName });
   return `${statusLabel(run.status)} by ${agentName}`;
 }
 
@@ -347,31 +347,31 @@ function stopReasonLabel(run: RunForIssue) {
 
 function stopStatusLabel(run: LedgerRun, stopReason: string | null) {
   if (stopReason) return stopReason;
-  if (run.status === "scheduled_retry") return "Retry pending";
-  if (run.status === "queued") return "Waiting to start";
-  if (run.status === "running") return "Still running";
+  if (run.status === "scheduled_retry") return T("components.IssueRunLedger.retryPending");
+  if (run.status === "queued") return T("components.IssueRunLedger.waitingToStart");
+  if (run.status === "running") return T("components.IssueRunLedger.stillRunning");
   if (!run.livenessState) return "Unavailable";
-  return "No stop reason";
+  return T("components.IssueRunLedger.noStopReason");
 }
 
 function lastUsefulActionLabel(run: LedgerRun) {
-  if (run.status === "scheduled_retry") return "Waiting for next attempt";
+  if (run.status === "scheduled_retry") return T("components.IssueRunLedger.waitingForNextAttempt");
   if (run.lastUsefulActionAt) return relativeTime(run.lastUsefulActionAt);
-  if (isActiveRun(run)) return "No action recorded yet";
+  if (isActiveRun(run)) return T("components.IssueRunLedger.noActionRecordedYet");
   if (
     run.livenessState === "plan_only" ||
     run.livenessState === "needs_followup"
   ) {
-    return "No concrete action";
+    return T("components.IssueRunLedger.noConcreteAction");
   }
-  if (run.livenessState === "empty_response") return "No useful output";
+  if (run.livenessState === "empty_response") return T("components.IssueRunLedger.noUsefulOutput");
   if (!run.livenessState) return "Unavailable";
-  return "None recorded";
+  return T("components.IssueRunLedger.noneRecorded");
 }
 
 function continuationLabel(run: LedgerRun) {
   if (!run.continuationAttempt || run.continuationAttempt <= 0) return null;
-  return `Continuation attempt ${run.continuationAttempt}`;
+  return T("components.IssueRunLedger.continuationAttemptContinuationattempt", { continuationAttempt: run.continuationAttempt });
 }
 
 function hasExhaustedContinuation(run: RunForIssue) {
@@ -432,7 +432,7 @@ function canBoardRecordWatchdogDecision(
 
 function watchdogDecisionErrorMessage(error: unknown) {
   if (error instanceof ApiError && error.status === 403) {
-    return "Only the board or the assigned recovery owner can record watchdog decisions";
+    return T("components.IssueRunLedger.onlyTheBoardOr");
   }
   return error instanceof Error && error.message.trim().length > 0
     ? error.message

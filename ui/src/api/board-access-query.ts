@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { BoardBootstrap } from "@paperclipai/shared";
 import { accessApi } from "./access";
 import { ApiError, detachInflightGet } from "./client";
@@ -22,7 +23,7 @@ export function boardAccessQueryOptions(
       const access = await accessApi.getCurrentBoardAccess();
       if (access.userId !== userId) {
         onAccountChanged();
-        throw new ApiError("The signed-in account changed. Checking your session again.", 401, { code: "session_changed" });
+        throw new ApiError(T("api.boardAccessQuery.theSignedInAccount"), 401, { code: "session_changed" });
       }
       return { userId: access.userId, isInstanceAdmin: access.isInstanceAdmin, companyIds: access.companyIds };
     },

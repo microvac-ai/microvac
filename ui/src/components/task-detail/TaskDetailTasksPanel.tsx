@@ -87,7 +87,7 @@ export function TaskDetailTasksPanel({ ancestors = [], createdFrom = null, subta
           <RelationNavigationList
             items={[...visibleAncestors].reverse()}
             emptyMessage=""
-            ariaLabel="Ancestor tasks, root to parent"
+            ariaLabel={T("components.taskDetail.TaskDetailTasksPanel.ancestorTasksRootTo")}
             issueLinkState={issueLinkState}
           />
         </TaskGroup>

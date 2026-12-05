@@ -427,7 +427,7 @@ export function IssueShareSheet({
               placeholder={T("components.IssueShareSheet.chooseAPersonOr")}
               searchPlaceholder={T("components.IssueShareSheet.searchPeopleAndAgents")}
               loading={directoryQuery.isLoading || agentsQuery.isLoading}
-              loadingMessage="Loading directory…"
+              loadingMessage={T("components.IssueShareSheet.loadingDirectory")}
               emptyMessage={T("components.IssueShareSheet.noOneLeftTo")}
               triggerClassName="w-full"
             />

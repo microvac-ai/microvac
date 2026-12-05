@@ -17,14 +17,14 @@ export function SkillImportProgress({ repository, progress, found = [], importin
   const download = phase === 'downloading' ? progress?.download : undefined;
   const total = progress?.totalSkills;
   const checking = !importing && phase === 'checking' && total != null;
-  const title = importing ? `Importing ${count} ${count === 1 ? 'skill' : 'skills'}`
+  const title = importing ? T("pages.skills.SkillImportProgress.importingCountValue", { count, value: count === 1 ? T("lib.words.skill") : T("lib.words.skills") })
     : checking ? `${total} ${total === 1 ? 'skill' : 'skills'} found`
-    : phase === 'downloading' ? download?.stage === 'resolving' ? 'Preparing repository' : 'Downloading repository'
-    : phase === 'listing' ? 'Finding skills' : 'Opening repository';
-  const detail = importing ? 'Checking package files and saving local copies…'
-    : checking ? `${progress?.checkedSkills ?? 0} of ${total} checked`
-    : phase === 'downloading' ? download ? `${download.percent}% ${download.stage === 'resolving' ? 'prepared' : 'received'}${download.receivedBytes ? ` · ${formatBytes(download.receivedBytes)}` : ''}` : 'Receiving the repository from GitHub…'
-    : phase === 'listing' ? 'Searching every folder for SKILL.md…' : 'Connecting to GitHub and resolving the branch…';
+    : phase === 'downloading' ? download?.stage === 'resolving' ? T("pages.skills.SkillImportProgress.preparingRepository") : T("pages.skills.SkillImportProgress.downloadingRepository")
+    : phase === 'listing' ? T("pages.skills.SkillImportProgress.findingSkills") : T("pages.skills.SkillImportProgress.openingRepository");
+  const detail = importing ? T("pages.skills.SkillImportProgress.checkingPackageFilesAnd")
+    : checking ? T("pages.skills.SkillImportProgress.valueOfTotalChecked", { value: progress?.checkedSkills ?? 0, total })
+    : phase === 'downloading' ? download ? `${download.percent}% ${download.stage === 'resolving' ? 'prepared' : 'received'}${download.receivedBytes ? ` · ${formatBytes(download.receivedBytes)}` : ''}` : T("pages.skills.SkillImportProgress.receivingTheRepositoryFrom")
+    : phase === 'listing' ? T("pages.skills.SkillImportProgress.searchingEveryFolderFor") : T("pages.skills.SkillImportProgress.connectingToGithubAnd");
   const recent = found.slice(-5);
   return <section className="skill-import-enter flex min-w-0 flex-col gap-5" aria-label={importing ? T("pages.skills.SkillImportProgress.importProgress") : T("pages.skills.SkillImportProgress.repositoryScanProgress")}>
     <div className="flex min-w-0 items-center gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2.5">

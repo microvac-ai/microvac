@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { OrgNode } from "../../api/agents";
 import type { ChartTask } from "./tasks";
 
@@ -12,8 +13,8 @@ export function createTaskPreview(roots: OrgNode[]): ChartTask[] {
   const engineer = engineering.reports.find(node => node.role === "engineer") ?? engineering.reports[0] ?? engineering;
   const reviewer = nodes.find(node => node.role === "qa") ?? nodes.at(-1)!;
   return [
-    { id: "preview-launch", title: "Plan product launch", identifier: null, ownerId: marketing.id, agentIds: [marketing.id] },
-    { id: "preview-onboarding", title: "Build onboarding flow", identifier: null, ownerId: engineering.id, agentIds: [...new Set([engineering.id, engineer.id])] },
-    { id: "preview-release", title: "Review release readiness", identifier: null, ownerId: reviewer.id, agentIds: [reviewer.id] },
+    { id: "preview-launch", title: T("pages.orgChart.taskPreview.planProductLaunch"), identifier: null, ownerId: marketing.id, agentIds: [marketing.id] },
+    { id: "preview-onboarding", title: T("pages.orgChart.taskPreview.buildOnboardingFlow"), identifier: null, ownerId: engineering.id, agentIds: [...new Set([engineering.id, engineer.id])] },
+    { id: "preview-release", title: T("pages.orgChart.taskPreview.reviewReleaseReadiness"), identifier: null, ownerId: reviewer.id, agentIds: [reviewer.id] },
   ];
 }

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { StopVerificationError } from "@/lib/wait-for-stopped-runs";
 
@@ -21,7 +22,7 @@ export function useComposerStop(onStop?: () => Promise<void>, pending = false, c
     try {
       await onStop();
     } catch (err) {
-      setFailure({ message: err instanceof Error ? err.message : "Unable to stop. Try again.",
+      setFailure({ message: err instanceof Error ? err.message : T("hooks.useComposerStop.unableToStopTry"),
         ...(err instanceof StopVerificationError ? { runIds: err.runIds } : {}) });
     } finally {
       inFlight.current = false;

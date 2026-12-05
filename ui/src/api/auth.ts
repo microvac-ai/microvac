@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import {
   authSessionSchema,
   currentUserProfileSchema,
@@ -199,7 +200,7 @@ export const authApi = {
     if (!res.ok) {
       const recovery = tenantSessionRecovery.recoverIfNeeded(res.status, payload);
       if (recovery) return recovery;
-      throw new Error((payload as { error?: string } | null)?.error ?? `Failed to load profile (${res.status})`);
+      throw new Error((payload as { error?: string } | null)?.error ?? T("api.auth.failedToLoadProfile", { status: res.status }));
     }
     return currentUserProfileSchema.parse(payload);
   },

@@ -114,7 +114,7 @@ export function SkillSourceTree({ candidates, selected, excludedFolders, onChang
     <div className="min-h-0 max-h-(--sz-480px) overflow-auto py-1">
       <FileTree layout="explorer" wrapLabels={false}
         nodes={nodes} selectedFile={null} expandedDirs={expanded}
-        visiblePaths={visiblePaths} disabled={disabled} ariaLabel="Discovered skills"
+        visiblePaths={visiblePaths} disabled={disabled} ariaLabel={T("pages.skills.SkillSourceTree.discoveredSkills")}
         empty={{ title: T("pages.skills.SkillSourceTree.noMatchingSkillsFound"), description: T("pages.skills.SkillSourceTree.tryAnotherSkillName") }}
         onToggleDir={path => setExpansion(previous => new Map(previous).set(path, !expanded.has(path)))}
         onSelectFile={path => { const file = included.get(path); if (file) onPreview?.(file.skill, file.filePath); }}
@@ -139,7 +139,7 @@ export function SkillSourceTree({ candidates, selected, excludedFolders, onChang
         renderNodeExtra={node => {
           const skill = skillsByPath.get(node.path);
           if (!skill) return node.kind === 'file' ? <span className="text-xs text-muted-foreground">{T("pages.skills.SkillSourceTree.included")}</span> : null;
-          const label = skill.error ? 'Needs setup' : skill.note === 'New skill' ? 'New' : skill.note === 'Already imported' ? 'Installed' : skill.note?.startsWith('Removed from source') ? 'Removed' : skill.note;
+          const label = skill.error ? T("pages.skills.SkillSourceTree.needsSetup") : skill.note === 'New skill' ? T("pages.skills.SkillSourceTree.new") : skill.note === 'Already imported' ? T("pages.skills.SkillSourceTree.installed") : skill.note?.startsWith('Removed from source') ? T("pages.skills.SkillSourceTree.removed") : skill.note;
           const count = skill.inspection?.files.length ?? skill.fileCount;
           return <>
             {label && <Badge variant="outline" className="hidden font-normal text-muted-foreground sm:inline-flex" title={skill.error ?? skill.note}>{label}</Badge>}

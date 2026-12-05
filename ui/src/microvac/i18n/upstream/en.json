@@ -378,8 +378,76 @@
     }
   },
   "api": {
+    "agents": {
+      "retryWasSkipped": "Retry was skipped.",
+      "thePreviousRetryHas": "The previous retry has already stopped. Refresh the task and retry its latest failed run.",
+      "thisRetryCouldNot": "This retry could not start. Open the task to review its current access and recovery state."
+    },
+    "announcements": {
+      "announcementRequestFailed": "Announcement request failed"
+    },
+    "audit": {
+      "exportFailedStatus": "Export failed: {{status}}"
+    },
+    "auth": {
+      "failedToLoadProfile": "Failed to load profile ({{status}})"
+    },
+    "boardAccessQuery": {
+      "theSignedInAccount": "The signed-in account changed. Checking your session again."
+    },
     "errors": {
-      "couldNotAction": "Couldn't {{action}}"
+      "alreadyHandled": "Already handled",
+      "anUnexpectedErrorOccurred": "An unexpected error occurred. Please try again.",
+      "cancelled": "Cancelled",
+      "checkYourInput": "Check your input",
+      "connectionInterrupted": "Connection interrupted",
+      "couldNotAction": "Couldn't {{action}}",
+      "couldnTSubmit": "Couldn't submit",
+      "couldnTSubmitTry": "Couldn't submit. Try again.",
+      "notAllowed": "Not allowed",
+      "notFound": "Not found",
+      "outOfDate": "Out of date",
+      "pluginUnavailable": "Plugin unavailable",
+      "productIsRestartingOr": "{{product}} is restarting or updating. Please try again in a moment.",
+      "productIsStarting": "{{product}} is starting",
+      "productIsStartingUp": "{{product}} is starting up. Please try again in a few seconds.",
+      "queueChanged": "Queue changed",
+      "queuedMessageChanged": "Queued message changed",
+      "reconnectingToProduct": "Reconnecting to {{product}}",
+      "requestTimedOut": "Request timed out",
+      "signedOut": "Signed out",
+      "someDetailsArenT": "Some details aren’t valid. Review them and try again.",
+      "somethingWentWrong": "Something went wrong",
+      "theQueueChangedIn": "The queue changed in another session. Your edit is still here; save again to apply it to the latest queue.",
+      "theRequestWasCancelled": "The request was cancelled.",
+      "thisChangedSinceYou": "This changed since you loaded it. Refresh and try again.",
+      "thisItemDoesnT": "This item doesn’t exist or was moved.",
+      "thisPluginIsRestarting": "This plugin is restarting. Please try again in a moment.",
+      "thisQueuedMessageWas": "This queued message was already sent or removed. Your text is still here; you can queue it as a new message.",
+      "thisRequestIsNo": "This request is no longer waiting for a decision.",
+      "thisTookTooLong": "This took too long to respond. Please try again in a moment.",
+      "youAreNotIn": "You are not in this card's resolver audience.",
+      "youCanTRespond": "You can’t respond to this card",
+      "youDoNotHave": "You do not have permission to respond to this card.",
+      "youDonTHave": "You don’t have permission to do that.",
+      "yourSessionHasEnded": "Your session has ended. Sign in again to continue."
+    },
+    "health": {
+      "failedToRequestRestart": "Failed to request restart ({{status}})"
+    },
+    "heartbeats": {
+      "stopWasNotAccepted": "Stop was not accepted because the run changed.",
+      "traceDownloadFailedStatus": "Trace download failed: {{status}}"
+    },
+    "issues": {
+      "chatBootstrapNeedsOne": "Chat bootstrap needs one to ten task references",
+      "theQueuedMessagesChanged": "The queued messages changed. Refresh and try again.",
+      "tooManyIssueSummary": "Too many issue summary IDs"
+    },
+    "skillSources": {
+      "liveScanUnavailableRefresh": "Live scan unavailable. Refresh the page and try again.",
+      "repositoryScanInterruptedTry": "Repository scan interrupted. Try again.",
+      "unexpectedRepositoryScanResponse": "Unexpected repository scan response. Try again."
     }
   },
   "components": {
@@ -402,6 +470,14 @@
       "providerOrBillerWindows": "Provider or biller windows that can stop traffic in real time.",
       "requestScopedUsageAnd": "Request-scoped usage and billed runs from cost_events."
     },
+    "ActiveAgentsPanel": {
+      "agentnameStatuslabelViewRun": "{{agentName}} — {{statusLabel}}. View run",
+      "hiddenruncountMoreActiveRecent": "{{hiddenRunCount}} more active/recent run{{value}}",
+      "noLinkedTask": "No linked task",
+      "scheduledHeartbeat": "Scheduled heartbeat",
+      "taskValue": "Task {{value}}",
+      "viewAllRuns": "View all runs"
+    },
     "ActivityCharts": {
       "dayTotalIssues": "{{day}}: {{total}} issues",
       "failed": "Failed",
@@ -415,6 +491,7 @@
       "activityFromYourAgents": "Activity from your agents will appear here.",
       "agentFeed": "Agent Feed",
       "all": "All",
+      "allAgentsArePaused": "All agents are paused. Resume agents from the sidebar to see activity.",
       "done": "Done",
       "earlier": "Earlier",
       "filterBy": "filter by",
@@ -425,8 +502,11 @@
       "inReview": "In Review",
       "liveActivityFromYour": "Live activity from your agents",
       "madeEventscountUpdatesTo": "made {{eventsCount}} updates to",
+      "noAgentsSetUp": "No agents set up yet. Add an agent to get started.",
+      "otherActivity": "Other activity",
       "showAllActivity": "Show all activity",
-      "showFlat": "Show flat"
+      "showFlat": "Show flat",
+      "yourAgentsAreRunning": "Your agents are running — activity will appear here shortly."
     },
     "AdapterLoginChrome": {
       "afterSigningInTo": "After signing in to Antigravity, your browser will redirect to a",
@@ -545,6 +625,11 @@
       "toShareThisVote": "to share this vote and future voted AI outputs. Choose",
       "whatCouldHaveBeen": "What could have been better?",
       "youCanChangeThis": "You can change this later in Settings > General."
+    },
+    "AgentCapsule": {
+      "agentConfiguredOffline": "agent configured, offline",
+      "agentOnline": "agent online",
+      "emptyAgentSlot": "empty agent slot"
     },
     "AgentChatPicker": {
       "awaitingApproval": "Awaiting approval",
@@ -762,6 +847,9 @@
       "noIconsMatch": "No icons match",
       "searchIcons": "Search icons..."
     },
+    "AgentIdentity": {
+      "agent": "Agent"
+    },
     "AgentLifecycleStatus": {
       "agentCleanupFailed": "Agent cleanup failed",
       "agentPauseFailed": "Agent pause failed",
@@ -842,8 +930,10 @@
       "duplicateAlias": "Duplicate alias",
       "envVar": "Env var",
       "forApiAccessSecrets": "for API-access secrets. To expose a secret as",
+      "getAgentsMeSecrets": "GET /agents/me/secrets",
       "invalidAliasUseLetters": "Invalid alias — use letters, digits and _",
       "looksLikeASecret": "Looks like a secret value — enter an alias name (e.g. GH_TOKEN), not the token itself",
+      "name": "$NAME",
       "noCompanySecretReferences": "No company secret references are bound to this agent yet.",
       "processesAndShellScripts": "Processes and shell scripts will not see",
       "proposedAccess": "Proposed access",
@@ -1003,6 +1093,10 @@
       "connections": "Connections",
       "connectors": "Connectors",
       "developer": "Developer"
+    },
+    "ArtifactFileChip": {
+      "openDisplaypathLinesuffixIn": "Open {{displayPath}}{{lineSuffix}} in the file viewer",
+      "workspaceFileDisplaypathLinesuffix": "Workspace file {{displayPath}}{{lineSuffix}}"
     },
     "ArtifactsPanel": {
       "all": "All",
@@ -1170,12 +1264,16 @@
     },
     "BlockedInboxView": {
       "couldnTLoadThe": "Couldn't load the Blocked tab.",
+      "loadTheBlockedTab": "load the Blocked tab",
       "noStoppedItemsMatch": "No stopped items match your search.",
       "noWorkIsStopped": "No work is stopped.",
       "otherInboxTabsStill": "Other Inbox tabs still work.",
       "tasksThatNeedA": "Tasks that need a decision, recovery, or external action will appear here.",
       "tryAgain": "Try again",
       "trying": "Trying…"
+    },
+    "BlockedReasonChip": {
+      "reasonLabelSeveritySeverity": "Reason: {{label}}, severity {{severity}}"
     },
     "BoardDialogs": {
       "newAgent": "New agent",
@@ -1263,6 +1361,14 @@
       "utilizationpercentOfLimit": "{{utilizationPercent}}% of limit",
       "warning": "Warning"
     },
+    "BuiltInAgentBadges": {
+      "approval": "Approval",
+      "needsAdapterModelSetup": "Needs adapter/model setup before the feature can run",
+      "needsSetup": "Needs setup",
+      "pendingApproval": "Pending approval",
+      "setup": "Setup",
+      "waitingOnBoardHire": "Waiting on board hire approval before the feature can run"
+    },
     "BuiltInAgentGate": {
       "displaynameIsPendingApproval": "{{displayName}} is pending approval",
       "isnTBeingGenerated": "isn't being generated.",
@@ -1318,9 +1424,23 @@
     },
     "CaseActivityFeed": {
       "activityFilter": "Activity filter",
+      "agentWakeQueued": "agent wake queued",
       "allActivity": "All activity",
+      "attachmentAdded": "attachment added",
+      "caseCompleted": "case completed",
+      "childLinked": "child linked",
+      "documentRevised": "document revised",
+      "fieldsChanged": "fields changed",
+      "handoffCancelled": "handoff cancelled",
+      "handoffRequested": "handoff requested",
+      "issueLinked": "issue linked",
+      "issueUnlinked": "issue unlinked",
+      "labelAdded": "label added",
+      "labelRemoved": "label removed",
       "noActivityYet": "No activity yet.",
-      "noEventsMatchThis": "No events match this filter."
+      "noEventsMatchThis": "No events match this filter.",
+      "statusChanged": "status changed",
+      "taskHandedOff": "task handed off"
     },
     "CaseAttachmentsGallery": {
       "noAttachments": "No attachments."
@@ -1367,6 +1487,9 @@
       "insertedInline": "Inserted inline",
       "uploadFailed": "Upload failed",
       "uploading": "Uploading…"
+    },
+    "ChatConnectorsExperimentalGate": {
+      "loadThisEndpoint": "load this endpoint"
     },
     "ClassicWorkspaceSetting": {
       "classicWorkspace": "Classic workspace",
@@ -1463,6 +1586,9 @@
       "searchTasksAgentsProjects": "Search tasks, agents, projects...",
       "tasks": "Tasks"
     },
+    "CommentAttributionChip": {
+      "postedOnBehalfOf": "Posted on behalf of {{user}}"
+    },
     "CommentThread": {
       "assignee": "Assignee",
       "attachImage": "Attach image",
@@ -1479,6 +1605,7 @@
       "interrupting": "Interrupting...",
       "lease": "Lease",
       "leaveAComment": "Leave a comment...",
+      "noResponsible": "No responsible",
       "noResponsibleFound": "No responsible found.",
       "noTimelineEntriesYet": "No timeline entries yet.",
       "posting": "Posting...",
@@ -1494,6 +1621,9 @@
       "timeline": "Timeline (",
       "updatedThisTask": "updated this task",
       "workspace": "Workspace"
+    },
+    "CompanyHomeRedirect": {
+      "loadYourSettings": "load your settings"
     },
     "CompanySettingsSidebar": {
       "access": "Access",
@@ -1554,6 +1684,11 @@
       "setUpTheDisplayname": "Set up the {{displayName}}",
       "thisAdapterNeedsCommand": "This adapter needs command or endpoint fields before it can run. Provision the built-in row now, then finish those fields from the full agent configuration."
     },
+    "ConnectionStatusBanner": {
+      "backOnline": "Back online.",
+      "connectionInterruptedReconnectingAutomatically": "Connection interrupted. Reconnecting automatically…",
+      "youReOfflineReconnecting": "You’re offline. Reconnecting when your network is back…"
+    },
     "ContextUsageMeter": {
       "closeToFullThe": "Close to full. The agent will compact its context soon.",
       "compactNow": "Compact now",
@@ -1570,6 +1705,10 @@
       "summarizesTheConversationSo": "Summarizes the conversation so far so the agent has room to keep working.",
       "theAgentIsSummarizing": "The agent is summarizing its conversation. This usually takes under a minute.",
       "updated": "· updated"
+    },
+    "ContextualSidebarFrame": {
+      "backFromTitle": "Back from {{title}}",
+      "organization": "Organization"
     },
     "CoordinatorAgentSwitcher": {
       "switchAgent": "Switch agent",
@@ -1648,6 +1787,11 @@
       "unknownbillingcountBillingValueUnknown": "{{unknownBillingCount}} billing {{value}} unknown",
       "viewRun": "View run"
     },
+    "CostEstimateLabel": {
+      "estimated": "Estimated",
+      "estimatedeventcountEstimatedValueCalculated": "{{estimatedEventCount}} estimated {{value}}. Calculated from token usage and published rates; provider bills may differ.",
+      "partiallyEstimated": "Partially estimated"
+    },
     "CsvPreview": {
       "columnValue": "Column {{value}}",
       "csvPreview": "CSV preview",
@@ -1664,13 +1808,17 @@
       "allTargetIssuesWere": "All target issues were completed before this was decided.",
       "anAgent": "an agent",
       "appliesTo": " · applies to ",
+      "applyEffect": "Apply effect",
       "blockedByThePermission": "blocked by the permission boundary (fail-closed)",
       "blockedStale": "Blocked · stale",
       "cancel": "Cancel",
+      "cancelTargetAndIts": "Cancel {{target}} and its sub-tree ({{value}})",
       "cancelTree": "Cancel tree",
       "cancelValue": "Cancel {{value}}",
       "cancelled": "Cancelled",
       "changedSinceThisWas": "changed since this was proposed",
+      "commentOnTarget": "Comment on {{target}}",
+      "createIssueTitleUnder": "Create issue “{{title}}” under {{parent}}",
       "decided": "Decided",
       "destructive": "Destructive",
       "dismissed": "Dismissed",
@@ -1682,6 +1830,8 @@
       "partial": "Partial",
       "pending": "Pending",
       "proposedBy": "Proposed by",
+      "reassignTarget": "Reassign {{target}}",
+      "setTargetToValue": "Set {{target}} to {{value}}",
       "someEffectsMayAlready": "Some effects may already have been applied. Review the results before asking the proposer to re-propose.",
       "theDecisionWindowClosed": "The decision window closed",
       "theEffectErroredWhile": "the effect errored while running",
@@ -1693,6 +1843,7 @@
       "toConfirm": "to confirm.",
       "type": "Type",
       "typeTheIssueIdentifier": "Type the issue identifier to confirm",
+      "unblockTargetRemoveValue": "Unblock {{target}} — remove {{value}}",
       "viewRun": "view run",
       "whileRunning": "while running",
       "willBeCancelled": "will be cancelled:"
@@ -1869,14 +2020,25 @@
       "automaticRetriesForThis": "Automatic retries for this recovery",
       "couldnTConfirmThe": "Couldn’t confirm the retry.",
       "hideDetails": "Hide details",
+      "openTheTaskTo": "Open the task to review its current state.",
       "recoveryAskedTheAssigned": "Recovery asked the assigned agent to record an outcome or a next step. Retrying keeps the same task and agent, and checks the task’s current controls before continuing.",
       "requestingRetry": "Requesting retry…",
+      "resolveTheTaskS": "Resolve the task’s blockers before retrying.",
+      "respondToThePending": "Respond to the pending question or confirmation before retrying.",
       "retryAgent": "Retry agent",
       "retryRequested": "Retry requested",
       "retryUnavailable": "Retry unavailable.",
       "stopped": "Stopped",
       "technicalReason": "Technical reason",
+      "theAssignedAgentHas": "The assigned agent has changed. Review the task before retrying.",
+      "theAssignedAgentIs": "The assigned agent is paused. Resume the agent before retrying.",
+      "theAssignedAgentIs2": "The assigned agent is no longer available.",
+      "theTaskAlreadyHas": "The task already has an active run. Wait for it to finish.",
+      "theTaskIsWaiting": "The task is waiting for a review or approval.",
+      "theTaskSRecovery": "The task’s recovery state has changed. Refresh to see the current action.",
+      "theTaskSState": "The task’s state has changed. Review its current state before retrying.",
       "theTaskWasReturned": "The task was returned to To do for {{agentName}}.",
+      "thisRecoveryNoticeIs": "This recovery notice is no longer active.",
       "viewDetails": "View details"
     },
     "DocumentAnnotationLayer": {
@@ -2070,6 +2232,7 @@
       "closeIsAllowedWith": "Close is allowed with warnings",
       "closeIsBlocked": "Close is blocked",
       "closeIsReady": "Close is ready",
+      "closeWorkspace": "Close workspace",
       "dirtyTrackedFiles": "Dirty tracked files",
       "failedToCloseWorkspace": "Failed to close workspace",
       "gitStatus": "Git status",
@@ -2081,6 +2244,7 @@
       "notSet": "Not set",
       "otherLinkedTasks": "Other linked tasks",
       "repoRoot": "Repo root:",
+      "retryClose": "Retry close",
       "thisExecutionWorkspaceCurrently": "This execution workspace currently points at the project's primary workspace path.",
       "thisExecutionWorkspaceHas": "This execution workspace has its own checkout path and can be archived independently.",
       "thisIsAShared": "This is a shared workspace session. Archiving it removes this session record but keeps the underlying project workspace.",
@@ -2093,6 +2257,12 @@
       "workspaceClosed": "Workspace closed",
       "workspacePath": "Workspace path:",
       "yes": "Yes"
+    },
+    "ExternalObjectPill": {
+      "issueNumber": "Issue {{number}}"
+    },
+    "ExternalObjectStatusSummary": {
+      "externalObjectsValue": "External objects: {{value}}"
     },
     "FeedCard": {
       "review": "Review →"
@@ -2311,6 +2481,9 @@
       "openThisRunS": "Open this run's task.run trace query in Honeycomb",
       "viewInHoneycomb": "View in Honeycomb"
     },
+    "HtmlArtifactPreview": {
+      "titleRenderedHtml": "{{title}} rendered HTML"
+    },
     "ImageGalleryModal": {
       "close": "Close",
       "download": "Download",
@@ -2396,6 +2569,9 @@
     },
     "InteractionPreparationNotice": {
       "preparingApproval": "Preparing approval…"
+    },
+    "IsolatedWorkspacesRouteGate": {
+      "loadWorkspaces": "load workspaces"
     },
     "IssueAssignedBacklogNotice": {
       "commentsStillNotifyThe": "Comments still notify the assignee for questions or triage. Leave this parked only if the work is intentionally on hold.",
@@ -2601,8 +2777,11 @@
       "subTask": "Sub-task",
       "subtreelivecountLiveBelow": "{{subtreeLiveCount}} live below",
       "subtreelivecountSubTaskValue": "{{subtreeLiveCount}} sub-task{{value}} running below",
+      "taskIdentifierLikePap": "Task identifier like PAP-1009 on the trailing edge.",
+      "taskStateIconOn": "Task state icon on the leading edge.",
       "unassigned": "Unassigned",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "updatedValue": "Updated {{value}}"
     },
     "IssueContinuationHandoff": {
       "collapseContinuationHandoff": "Collapse continuation handoff",
@@ -2611,6 +2790,14 @@
       "pasteThisIntoYour": "Paste this into your agent to continue from this handoff.",
       "taskHandoff": "Task handoff",
       "updated": "Updated"
+    },
+    "IssueDocumentAnnotations": {
+      "documentHasNoSaved": "Document has no saved revision yet.",
+      "newCommentsAreDisabled": "New comments are disabled while previewing a historical revision.",
+      "openCommentsOnDockey": "Open comments on {{docKey}}",
+      "openOpencountUnresolvedComments": "Open {{openCount}} unresolved comments on {{docKey}}",
+      "resolveTheDocumentConflict": "Resolve the document conflict before adding new comments.",
+      "saveTheDraftTo": "Save the draft to anchor new comments."
     },
     "IssueDocumentsSection": {
       "cancel": "Cancel",
@@ -2766,14 +2953,18 @@
       "updated": "Updated"
     },
     "IssuePrivacyActions": {
+      "checkingTaskPrivacy": "Checking task privacy…",
       "contentAlreadySeenBy": "Content already seen by others cannot be taken back.",
       "couldnTChangeVisibility": "Couldn't change visibility",
+      "couldnTCheckTask": "Couldn't check task privacy. Retry before making this task public.",
       "everyoneInTheCompany": "Everyone in the company will be able to read this task, its comments, documents, and run history. Existing private subtasks keep their privacy.",
       "keepPrivate": "Keep private",
       "makePrivate": "Make private",
       "makePublic": "Make public",
       "makeThisTaskPublic": "Make this task public?",
       "makingPublic": "Making public…",
+      "moveThisTaskOut": "Move this task out of its private parent before making it public.",
+      "moveThisTaskOut2": "Move this task out of its private project before making it public.",
       "retryAccessCheck": "Retry access check",
       "share": "Share…",
       "taskIsNowPrivate": "Task is now private",
@@ -2790,12 +2981,16 @@
       "activeRun": "(active run)",
       "activeWatchdog": "Active Watchdog",
       "allCompleted": "All completed",
+      "anAgentIsChoosing": "An agent is choosing the next step",
+      "anAgentWillBe": "An agent will be asked to choose the next step",
       "ancestry": "Ancestry",
       "ancestryUnknown": "Ancestry unknown",
       "ancestryVerdict": "Ancestry verdict",
       "attemptRunningNow": "Attempt running now",
       "attemptsNotBounded": "Attempts not bounded",
       "automaticAttempts": "automatic attempts.",
+      "automaticRecoveryIsExhausted": "Automatic recovery is exhausted, so the board must choose the next step. The task itself still belongs to its original owner.",
+      "automaticRetriesAreFinished": "Automatic retries are finished — a decision is needed",
       "automaticRetriesUsedUp": "Automatic retries used up",
       "baseRef": "Base ref",
       "blocked": "blocked",
@@ -2830,6 +3025,7 @@
       "forwardOnly": "Forward-only",
       "handOffToA": "Hand off to a reviewer with a real review path.",
       "handedBackToOriginal": "handed back to original owner",
+      "heldByValueValue2": "Held by {{value}}{{value2}}",
       "iVeVerifiedThis": "I've verified this — reconcile anyway",
       "iVerifiedTheOriginal": "I verified the original controller stopped on its original host.",
       "iVerifiedTheOriginal2": "I verified the original provider and its tools stopped on their original host.",
@@ -2838,8 +3034,10 @@
       "leftUntouched": "(left untouched)",
       "liveBranch": "Live branch",
       "liveCheckedOut": "Live · checked out",
+      "manualFollowUpNeeded": "Manual follow-up needed",
       "markTaskDone": "Mark task done",
       "missingDisposition": "Missing Disposition",
+      "needsAFixBefore": "Needs a fix before Retry",
       "nextAction": "Next action",
       "nextTryNow": "Next try now",
       "nextTryRetryoffset": "Next try {{retryOffset}}",
@@ -2853,6 +3051,10 @@
       "product": "{{product}}",
       "productCannotCompareProcess": "{{product}} cannot compare process IDs across hosts or kernel sessions. Stop both the controller and provider on the original host before recording evidence. The saved lease must also expire and environment/workspace cleanup must finish. Recording containment does not retry the task.",
       "productCouldNotFind": "{{product}} could not find a clear next step for this open task. Choose whether to continue work, send it for review, mark it done, or record what is blocking it.",
+      "productCouldNotRecover": "{{product}} could not recover the existing run within its retry budget. Review the recorded failure before retrying.",
+      "productHasScheduledAnother": "{{product}} has scheduled another attempt to resume the existing run.",
+      "productIsRecoveringThe": "{{product}} is recovering the existing run.",
+      "productIsRetryingThe": "{{product}} is retrying the original owner",
       "productRetriedThisTask": "{{product}} retried this task's last run, but there is still no queued run, reviewer, blocker, or other next owner. To get it moving, choose what happens next — try the task again, mark it done, or send it for review.",
       "productStoppedBeforeDispatching": "{{product}} stopped before dispatching this run because required secret/env bindings are missing.",
       "productStoppedThisRun": "{{product}} stopped this run because the task's git workspace could not be validated.",
@@ -2905,10 +3107,15 @@
       "taskOwner": "Task owner",
       "theActiveRunHas": "The active run has been silent. Recovery is observing without interrupting it.",
       "theCardStaysOpen": "The card stays open until an explicit decision is recorded.",
+      "theExistingRunStill": "The existing run still needs recovery. Review the recorded failure before retrying.",
       "theLosslessRepairCan": "— the lossless repair can't run while another workspace holds the live branch.",
+      "theOriginalOwnerCould": "The original owner could not record a next step within its retry budget. A recovery owner is now repairing the path only — the task itself still belongs to its original owner.",
       "theOriginalOwnerUsed": "The original owner used",
+      "theRetryForThe": "The retry for the existing run came due and did not start. Review the recorded failure and retry when ready.",
+      "theScheduledRetryDid": "The scheduled retry did not run — a retry or a decision is needed",
       "thisIsLosslessNo": "This is lossless — no reason required. Your uncommitted changes are committed onto a fresh rescue branch, then the recorded branch is restored so the task can resume. The live branch is left exactly as it is.",
       "thisOverridesProductS": "This overrides {{product}}'s safety check and points the recorded workspace at the live branch",
+      "thisTaskSAutomatic": "This task's automatic retry came due and did not run, so nothing is moving it forward right now. Someone must retry it or record the next step.",
       "thisTaskSLast": "This task's last run stopped to wait, but there is no reviewer, blocker, monitor, or approval to wait for. {{product}} is repairing the next step; the task stays with its owner.",
       "thisTaskSRun": "This task's run finished, but no next step was chosen. Choose what happens next — try the task again, mark it done, or send it for review.",
       "timesOut": "Times out",
@@ -2918,6 +3125,7 @@
       "uncommittedChanges": "Uncommitted changes",
       "verifyTheOriginalExecution": "Verify the original execution stopped",
       "waitWithoutATarget": "Wait Without A Target",
+      "waitingForYou": "Waiting for you",
       "withoutAnAncestryProof": "without an ancestry proof",
       "workspaceValidation": "Workspace Validation",
       "worktreeClaimedBy": "Worktree claimed by"
@@ -2925,6 +3133,11 @@
     "IssueReferenceActivitySummary": {
       "addedReferences": "Added references",
       "removedReferences": "Removed references"
+    },
+    "IssueReferencePill": {
+      "removeIssuelabelAsBlocker": "Remove {{issueLabel}} as blocker",
+      "taskIssuelabelTitle": "Task {{issueLabel}}: {{title}}",
+      "taskTitle": "Task: {{title}}"
     },
     "IssueRelatedWorkPanel": {
       "couldnTLoadExternal": "Couldn't load external objects.",
@@ -2958,10 +3171,12 @@
       "advanced": "Advanced",
       "allTotalTerminalDone": "all {{total}} terminal ({{done}} done, {{cancelled}} cancelled)",
       "anExtendedPeriod": "an extended period",
+      "automaticRetryScheduledFor": "Automatic retry scheduled for {{agentName}}",
       "blocked": "Blocked",
       "checksAfterFinish": "Checks after finish",
       "childWork": "Child work",
       "completed": "Completed",
+      "continuationAttemptContinuationattempt": "Continuation attempt {{continuationAttempt}}",
       "continueMonitoring": "Continue monitoring",
       "criticalOutputSilence": "Critical output silence",
       "criticalSilence": "Critical silence",
@@ -2980,15 +3195,22 @@
       "markFalsePositive": "Mark false positive",
       "needsFollowUp": "Needs follow-up",
       "nextAction": "Next action:",
+      "noActionRecordedYet": "No action recorded yet",
+      "noConcreteAction": "No concrete action",
       "noLivenessData": "No liveness data",
       "noRunsLinkedYet": "No runs linked yet.",
+      "noStopReason": "No stop reason",
+      "noUsefulOutput": "No useful output",
+      "noneRecorded": "None recorded",
       "olderItemsNotShown": "older items not shown",
       "onBehalfOf": "on behalf of",
+      "onlyTheBoardOr": "Only the board or the assigned recovery owner can record watchdog decisions",
       "outputSilence": "Output silence",
       "outputSilenceWatchdogWarning": "Output silence watchdog warning",
       "planOnly": "Plan only",
       "productCouldNotStart": "{{product}} could not start the trace re-run.",
       "productQueuedAnAutomatic": "{{product}} queued an automatic retry that has not started yet.",
+      "queuedForAgentname": "Queued for {{agentName}}",
       "retryOf": "Retry of",
       "retryPending": "Retry pending",
       "review": "Review",
@@ -3000,9 +3222,11 @@
       "runOrTaskDeclared": "Run or task declared a blocker.",
       "runProducedConcreteEvidence": "Run produced concrete evidence of progress.",
       "runProducedUsefulOutput": "Run produced useful output but did not prove concrete progress.",
+      "runningNowByAgentname": "Running now by {{agentName}}",
       "runsAndActivityWill": "Runs and activity will appear here once this task has history.",
       "silenceSnoozed": "Silence snoozed",
       "snooze1h": "Snooze 1h",
+      "stillRunning": "Still running",
       "stop": "Stop",
       "taskReachedATerminal": "Task reached a terminal state.",
       "taskRunLedger": "Task run ledger",
@@ -3010,7 +3234,9 @@
       "thisSignalIsInformational": "This signal is informational. {{product}} did not create new delegated recovery work.",
       "thisSignalIsInformational2": "This signal is informational. {{product}} did not create or assign a recovery task.",
       "traceReRunNot": "Trace re-run not started",
+      "waitingForNextAttempt": "Waiting for next attempt",
       "waitingForTheFirst": "Waiting for the first run record.",
+      "waitingToStart": "Waiting to start",
       "watchdogDecisionNotRecorded": "Watchdog decision not recorded"
     },
     "IssueScheduledRetryCard": {
@@ -3045,6 +3271,7 @@
       "eraseContentAlreadySeen": "erase content already seen or retained in an agent's memory.",
       "inheritedAccessManagedAt": "Inherited access — managed at its source",
       "loadAccess": "load access",
+      "loadingDirectory": "Loading directory…",
       "noOneLeftTo": "No one left to add.",
       "onlyYouCanSee": "Only you can see this task.",
       "people": "People",
@@ -3083,8 +3310,10 @@
       "addANoteDescribing": "Add a note describing the changes you want.",
       "addAShortReason": "Add a short reason for rejecting this suggestion",
       "addContextForThe": "Add context for the agent…",
+      "addReason": "Add reason…",
       "agent": "Agent",
       "agentResumeFailed": "Agent resume failed",
+      "allTotaloptionsOptionsSelected": "All {{totalOptions}} options selected",
       "allTotaltasksDraftValue": "All {{totalTasks}} draft {{value}} selected",
       "allowOnce": "Allow once",
       "allowing": "Allowing…",
@@ -3099,6 +3328,7 @@
       "approvalOptions": "Approval options",
       "approve": "Approve",
       "approveAll": "Approve all",
+      "approveBind": "Approve & bind",
       "approveRequest": "Approve request",
       "approveRun": "Approve & run",
       "approved": "Approved",
@@ -3122,12 +3352,14 @@
       "cancelled": "Cancelled",
       "cancelling": "Cancelling...",
       "changesRequested": "Changes requested",
+      "checkboxConfirmation": "Checkbox confirmation",
       "checkboxConfirmationRequested": "Checkbox confirmation requested",
       "childTask": "Child task",
       "chooseAVerdict": "Choose a verdict",
       "chooseOneAnswer": "Choose one answer.",
       "chooseOneOrMore": "Choose one or more answers.",
       "clearSelection": "Clear selection",
+      "confirm": "Confirm",
       "confirmationRequested": "Confirmation requested",
       "confirmed": "Confirmed",
       "confirmedSelectedcountOfTotaloptions": "Confirmed {{selectedCount}} of {{totalOptions}} {{value}}",
@@ -3135,6 +3367,7 @@
       "connectProvidername": "Connect {{providerName}}",
       "connectYourProvidernameTo": "Connect your {{providerName}} to continue",
       "connectedBy": "Connected by",
+      "connectionRequest": "Connection request",
       "createSelectedcountValue": "Create {{selectedCount}} {{value}}",
       "created": "Created",
       "createdAllCreatedcountDraft": "Created all {{createdCount}} draft {{value}}.",
@@ -3178,6 +3411,7 @@
       "hideResultDetails": "Hide result details",
       "inReview": "In review",
       "includeTitle": "Include {{title}}",
+      "itemVerdicts": "Item verdicts",
       "itemsToReview": "Items to review",
       "jumpToComment": "Jump to comment",
       "label": "Label",
@@ -3198,6 +3432,7 @@
       "open": "Open",
       "optional": "Optional",
       "optional2": "Optional.",
+      "optionalExplainWhyThis": "Optional: explain why this binding should not be created.",
       "other": "Other",
       "otherAnswerForPrompt": "Other answer for {{prompt}}",
       "pick": "Pick",
@@ -3254,6 +3489,7 @@
       "selectAtMostMaxselected": "Select at most {{maxSelected}} options.",
       "selectableOptions": "Selectable options",
       "selected": "Selected",
+      "selectedcountOfTotaloptionsValue": "{{selectedCount}} of {{totalOptions}} {{value}} selected",
       "selectedcountOfTotaltasksDraft": "{{selectedCount}} of {{totalTasks}} draft {{value}} selected",
       "sending": "Sending…",
       "showLess": "Show less",
@@ -3270,6 +3506,8 @@
       "suggestedTaskTree": "Suggested task tree",
       "suggestedTasks": "Suggested tasks",
       "targetAgent": "Target agent",
+      "theActionCouldNot": "The action could not complete.",
+      "theAddressedPerson": "the addressed person",
       "theBindingWasNot": "The binding was not created.",
       "theBindingWasNot2": "The binding was not created. A fresh proposal is required.",
       "theProductGithubApp": "The {{product}} GitHub App installation for this account or organization is suspended. Ask an administrator to unsuspend it on GitHub, refresh access on the Permissions page, then ask the agent to continue.",
@@ -3305,8 +3543,10 @@
     },
     "IssueWorkspaceCard": {
       "aFreshIsolatedWorkspace": "A fresh isolated workspace will be created when this task runs.",
+      "adapterManaged": "Adapter managed",
       "browseFiles": "Browse files…",
       "cancel": "Cancel",
+      "cloudEnvironment": "Cloud environment",
       "copied": "Copied!",
       "copiedToClipboard": "Copied to clipboard",
       "copy": "Copy",
@@ -3315,8 +3555,10 @@
       "edit": "Edit",
       "environment": "Environment:",
       "existingIsolatedWorkspace": "Existing isolated workspace",
+      "isolatedWorkspace": "Isolated workspace",
       "newIsolatedWorkspace": "New isolated workspace",
       "openFileByPath": "Open file by path…",
+      "operatorBranch": "Operator branch",
       "projectDefault": "Project default",
       "repo": "Repo:",
       "reuseExistingWorkspace": "Reuse existing workspace",
@@ -3379,6 +3621,7 @@
       "someBoardColumnsAre": "Some board columns are showing up to {{ISSUE_BOARD_COLUMN_RESULT_LIMIT}} tasks. Refine filters or search to reveal the rest.",
       "sort": "Sort",
       "subTasksCompletionProgress": "Sub-tasks completion progress",
+      "taskControls": "Task controls",
       "thisTaskNeedsA": "This task needs a next step",
       "totaldescendantsSubTaskValue": "({{totalDescendants}} sub-task{{value}})",
       "unableToFilterTasks": "Unable to filter tasks by external status:",
@@ -3560,6 +3803,8 @@
       "usesTheSharedChat": "Uses the shared chat-style run surface from task activity."
     },
     "ManagedRoutinesList": {
+      "configure": "Configure",
+      "managedByManagedby": "Managed by {{managedBy}}",
       "missingValue": "Missing {{value}}",
       "reconcile": "Reconcile",
       "reconciling": "Reconciling...",
@@ -3587,20 +3832,35 @@
       "wrapLines": "Wrap lines"
     },
     "MarkdownEditor": {
+      "bash": "Bash",
       "drop": "Drop",
+      "go": "Go",
       "imageUploadFailed": "Image upload failed",
+      "javascript": "JavaScript",
+      "javascriptJsx": "JavaScript (JSX)",
+      "markdown": "Markdown",
       "noImageUploadHandler": "No image upload handler",
       "project": "Project",
+      "python": "Python",
       "retryRichEditor": "Retry rich editor",
       "richEditorFailedTo": "Rich editor failed to render",
       "richEditorFailedTo2": "Rich editor failed to load content",
       "richEditorUnavailableFor": "Rich editor unavailable for this markdown. Showing raw source instead.",
       "routine": "Routine",
+      "rust": "Rust",
+      "shell": "Shell",
       "skill": "Skill",
       "task": "Task",
       "text": "Text",
       "toUpload": "to upload",
+      "typescript": "TypeScript",
+      "typescriptTsx": "TypeScript (TSX)",
       "user": "User"
+    },
+    "MarkdownUrlLink": {
+      "github": "GitHub: ",
+      "githubIssue": "GitHub issue: ",
+      "githubPullRequest": "GitHub pull request: "
     },
     "MemberMultiSelect": {
       "allowLabel": "Allow {{label}}",
@@ -3615,6 +3875,12 @@
         "and": "and",
         "more": "more"
       }
+    },
+    "MembershipAction": {
+      "join": "Join",
+      "joining": "Joining...",
+      "leave": "Leave",
+      "leaving": "Leaving..."
     },
     "MissingPluginTabPlaceholder": {
       "workspacePluginTabIs": "Workspace plugin tab is not available."
@@ -3737,12 +4003,14 @@
       "describeATask": "Describe a task…",
       "documents": "Documents",
       "failurescountStagedValueCould": "{{failuresCount}} staged {{value}} could not be added.",
+      "inPrivateProjectName": "In private project {{name}}",
       "inProgress": "In Progress",
       "isPausedAndWill": "is paused and will not start work on this task until it is resumed",
       "itArrivedPausedFrom": " — it arrived paused from an organization import",
       "lowTrustReviewAgent": "Low-trust review agent. It can only act inside its assigned review boundary; task, project, or run policy defines the concrete scope.",
       "newSubTask": "New sub-task",
       "newTask": "New task",
+      "noProject": "No project",
       "noProjectsFound": "No projects found.",
       "onlyToDeliberatelyPark": "only to deliberately park this. The assignee will not be woken until status moves to",
       "openIssueref": "Open {{issueRef}}",
@@ -3755,7 +4023,9 @@
       "retrySavedTask": "Retry saved task:",
       "savedRequestNeedsAttention": "Saved request needs attention",
       "searchProjects": "Search projects...",
+      "selectProject": "Select project",
       "subTaskOf": "Sub-task of",
+      "subtaskOfPrivateTask": "Subtask of private task {{value}}",
       "taskTitle": "Task title",
       "theSelectedWorktreeIs": "The selected worktree is no longer available. Choose another worktree or start a new one.",
       "thisTaskIsWaiting": "This task is waiting to be saved.",
@@ -3922,6 +4192,9 @@
     "OnboardingWizardVariant": {
       "setup": "Setup"
     },
+    "OpenCodeLogoIcon": {
+      "opencode": "OpenCode"
+    },
     "OrgChartControls": {
       "chartCamera": "Chart camera",
       "fitChartToScreen": "Fit chart to screen",
@@ -3984,11 +4257,23 @@
       "weCouldnTConfirm": "We couldn’t confirm whether this {{noun}} was sent.",
       "yourNounIsSaved": "Your {{noun}} is saved on this device."
     },
+    "PinnedNavigationList": {
+      "dragToReorderLabel": "Drag to reorder {{label}}",
+      "reorderPinnedLabel": "Reorder pinned {{label}}",
+      "unpinLabel": "Unpin {{label}}"
+    },
     "PluginAppShellOverlays": {
       "applicationExtensions": "Application extensions"
     },
     "PluginOrganizationSwitcher": {
       "loadingOrganization": "Loading organization"
+    },
+    "PriorityIcon": {
+      "changePriorityCurrentLabel": "Change priority (current: {{label}})",
+      "critical": "Critical",
+      "high": "High",
+      "low": "Low",
+      "medium": "Medium"
     },
     "ProjectAccessMembers": {
       "add": "Add",
@@ -4145,9 +4430,13 @@
     },
     "ProjectWorkspaceSummaryCard": {
       "branch": "Branch",
+      "branchCopied": "Branch copied",
       "closeWorkspace": "Close workspace",
+      "copyBranch": "Copy branch",
+      "copyPath": "Copy path",
       "linkedTasks": "Linked tasks",
       "path": "Path",
+      "pathCopied": "Path copied",
       "retryClose": "Retry close",
       "service": "Service",
       "startServices": "Start services",
@@ -4213,6 +4502,19 @@
         "total": "total"
       }
     },
+    "ProviderTraceStatusBadge": {
+      "framecountFramesBytecountBytes": "{{frameCount}} frames · {{byteCount}} bytes · expires {{value}}",
+      "rawProviderFrameCapture": "Raw provider-frame capture was disabled for this run.",
+      "rawTracingEnabled": "Raw tracing enabled",
+      "thisRunRequestedSensitive": "This run requested sensitive provider-frame capture.",
+      "traceCaptured": "Trace captured",
+      "traceDeleted": "Trace deleted",
+      "traceExpired": "Trace expired",
+      "traceIncomplete": "Trace incomplete",
+      "traceOff": "Trace off",
+      "traceRequested": "Trace requested",
+      "traceTruncated": "Trace truncated"
+    },
     "QueryView": {
       "reconnecting": "Reconnecting",
       "retry": "Retry",
@@ -4267,6 +4569,37 @@
       "sourceRepos": "Source repos",
       "tryAgain": "Try again"
     },
+    "ResourceStatusChip": {
+      "aProposedUpdateIs": "A proposed update is waiting for your review",
+      "drifted": "Drifted",
+      "error": "Error",
+      "expectedResourceAbsentReconcile": "Expected resource absent; reconcile will recreate it",
+      "failedToLoadOr": "Failed to load or reconcile",
+      "materializedAndMatchesThe": "Materialized and matches the shipped default",
+      "missing": "Missing",
+      "needsSetup": "Needs setup",
+      "noBackgroundWorkRuns": "No background work runs until you enable it — costs zero tokens",
+      "pendingApproval": "Pending approval",
+      "presentButNotUsable": "Present but not usable yet",
+      "proposalPending": "Proposal pending",
+      "ready": "Ready",
+      "runsOnTheWeekly": "Runs on the weekly schedule",
+      "scheduleOff": "Schedule off",
+      "uneditedANewerShipped": "Unedited — a newer shipped default can be applied",
+      "updateAvailable": "Update available",
+      "waitingOnBoardHire": "Waiting on board hire approval before it can run",
+      "weekly": "Weekly",
+      "youVeEditedThis": "You've edited this; your changes are kept, not overwritten"
+    },
+    "ResponsibilitiesGate": {
+      "loadYourSettings": "load your settings"
+    },
+    "ReusableExecutionWorkspaceSelect": {
+      "loadingWorkspaces": "Loading workspaces...",
+      "noMatchingWorkspaces": "No matching workspaces.",
+      "searchWorkspaces": "Search workspaces...",
+      "workspacesFailedToLoad": "Workspaces failed to load."
+    },
     "RouteErrorBoundary": {
       "goBack": "Go back",
       "reloadPage": "Reload page",
@@ -4313,6 +4646,7 @@
       "restoreRevRevisionnumberAs": "Restore rev {{revisionNumber}} as new revision",
       "restoreRevisionRevisionnumber": "Restore revision {{revisionNumber}}?",
       "restoreTheRevision": "restore the revision",
+      "restoreThisRevision": "Restore this revision",
       "restored": "Restored",
       "restoredRevisionRestoredfromnumberAs": "Restored revision {{restoredFromNumber}} as revision {{newNumber}}",
       "restoring": "Restoring…",
@@ -4340,6 +4674,31 @@
       "webhookSecretsAreNot": "Webhook secrets are not stored in revisions. If a restored webhook trigger needs re-creation, {{product}} mints fresh secret material at restore time.",
       "whyAreYouRestoring": "Why are you restoring? Visible in history.",
       "youChanged": "You changed"
+    },
+    "RoutineList": {
+      "archive": "Archive",
+      "archived": "Archived",
+      "disableTitle": "Disable {{title}}",
+      "draft": "Draft",
+      "enable": "Enable",
+      "enableTitle": "Enable {{title}}",
+      "moreActionsForTitle": "More actions for {{title}}",
+      "noDefaultAgent": "No default agent",
+      "noProject": "No project",
+      "noResponsibleUser": "No responsible user",
+      "off": "Off",
+      "on": "On",
+      "pause": "Pause",
+      "restore": "Restore",
+      "runNow": "Run now",
+      "runNowTitle": "Run now: {{title}}",
+      "running": "Running…",
+      "running2": "Running...",
+      "runningTitle": "Running {{title}}",
+      "selectTitle": "Select {{title}}",
+      "unavailableUser": "Unavailable user",
+      "unknownAgent": "Unknown agent",
+      "unknownProject": "Unknown project"
     },
     "RoutineRunVariablesDialog": {
       "agent": "Agent *",
@@ -4440,6 +4799,10 @@
       "sort": "Sort",
       "sortRoutines": "Sort routines",
       "viewAllTasks": "View all tasks"
+    },
+    "RunChatSurface": {
+      "noRunOutputCaptured": "No run output captured.",
+      "waitingForRunOutput": "Waiting for run output..."
     },
     "RunWorkspaceRecoverySurface": {
       "aFreshIsolatedRe": "A fresh isolated re-issue was created.",
@@ -4936,6 +5299,10 @@
       "taskRenamed": "Task renamed",
       "taskRestarted": "Task restarted"
     },
+    "SidebarSection": {
+      "collapseLabel": "Collapse {{label}}",
+      "expandLabel": "Expand {{label}}"
+    },
     "SidebarServerInfo": {
       "changeStatusUnavailable": "Change status unavailable",
       "checkoutState": "Checkout state",
@@ -4984,7 +5351,12 @@
       "thisAssetIsStored": "This asset is stored in its original binary format."
     },
     "SkillSourceProvenance": {
-      "manageSource": "Manage source"
+      "manageSource": "Manage source",
+      "notSyncingInstalledCopy": "Not syncing · installed copy retained",
+      "refreshThisSourceTo": "Refresh this source to sync all files",
+      "removedFromSourceLast": "Removed from source · last installed version retained",
+      "syncedFromGithub": "Synced from GitHub",
+      "updateFailedLastInstalled": "Update failed · last installed version retained"
     },
     "SkillsContextualSidebar": {
       "author": "Author",
@@ -5020,6 +5392,10 @@
       "sourceTask": "Source task",
       "systemAudit": "system audit",
       "thisRunWasFolded": "This run was folded as a source-resolved false positive."
+    },
+    "SourceTrustBadge": {
+      "authoredByALow": "Authored by a low-trust review agent. Raw {{artifactLabel}} is not auto-shared with higher-trust agents.",
+      "promotedFromLowTrust": "Promoted from low-trust{{value}}."
     },
     "StageSecretsPanel": {
       "loadingSecrets": "Loading secrets…",
@@ -5064,6 +5440,14 @@
       "share": "Share",
       "shareFailed": "Share failed",
       "tryOpeningThePage": "Try opening the page in your browser."
+    },
+    "StarToggle": {
+      "couldnTSaveRetry": "Couldn't save — retry",
+      "starResourcename": "Star {{resourceName}}",
+      "unstarResourcename": "Unstar {{resourceName}}"
+    },
+    "StatusIcon": {
+      "changeStatusCurrentArialabel": "Change status (current: {{ariaLabel}})"
     },
     "SubscriptionCostCard": {
       "accountIdentities": "account identities",
@@ -5164,6 +5548,10 @@
     "SwipeToArchive": {
       "archive": "Archive"
     },
+    "SystemNotice": {
+      "details": "Details",
+      "hideDetails": "Hide details"
+    },
     "TailscaleSshMachine": {
       "anInstanceAdministratorMust": "An instance administrator must configure this Tailscale machine.",
       "chooseAConnection": "Choose a connection",
@@ -5187,13 +5575,18 @@
       "couldnTStart": "Couldn't start",
       "diskFull": "Disk full",
       "documentRevLatestrevisionnumber": "Document · rev {{latestRevisionNumber}}",
+      "executionWasStopped": "Execution was stopped.",
       "interrupt": "Interrupt",
       "interrupting": "Interrupting…",
       "loadingTaskHistory": "Loading task history…",
       "modelUnavailable": "Model unavailable",
       "moreRunOutput": "More run output",
       "pendingreminderinputscountPendingInputValue": "{{pendingReminderInputsCount}} pending input{{value}}",
+      "providerOutputExceededThe": "Provider output exceeded the safe limit.",
+      "providerOutputExceededThe2": "Provider output exceeded the safe limit. {{retryDetail}}",
+      "repairTheStartingBranch": "Repair the starting branch below before retrying.",
       "retry": "Retry",
+      "retryScheduledAutomatically": "Retry scheduled automatically.",
       "runCancelled": "Run cancelled",
       "runCompleted": "Run completed",
       "runFailed": "Run failed",
@@ -5206,12 +5599,30 @@
       "stopped": "Stopped",
       "swarmDidNotFinish": "Swarm did not finish",
       "swarmDidNotStart": "Swarm did not start",
+      "swarmDidNotStart2": "Swarm did not start, and nothing was changed. Send /swarm again to try once more.",
+      "takingLongerThanUsual": "Taking longer than usual…",
+      "theAgentFilledThe": "The agent filled the disk of its computer, so the run stopped. Ask the agent to use less disk space, then retry.",
+      "theModelProviderHas": "The model provider has reached its current usage limit. Try again after the limit resets.",
+      "thePreviousExecutionMust": "The previous execution must be checked before this task can continue. Your message is preserved. View the stopped run for details.",
+      "theRunFailedCode": "The run failed ({{code}}). {{retryDetail}}",
+      "theRunWasCancelled": "The run was cancelled{{responseBoundary}}.",
+      "theRunWasInterrupted": "The run was interrupted{{responseBoundary}}.",
+      "theRunnerStoppedResponseboundary": "The runner stopped{{responseBoundary}} ({{code}}).",
+      "theRunnerTimedOut": "The runner timed out{{responseBoundary}} ({{code}}).",
+      "theSelectedProviderRuntime": "The selected provider runtime is missing a required package. Reinstall or rebuild {{product}} with its bundled provider dependencies, restart the server, then test the agent's runtime before retrying.",
+      "thisOperationRequiresApproval": "This operation requires approval, but this runner has no interactive approval handler. Review the operation and update the agent's permission setting before retrying.",
+      "thisRunStoppedBecause": "This run stopped because its AI account was unavailable.",
       "thisRunStoppedBefore": "This run stopped before a response was available. Review the task’s connection or recovery action below.",
       "usageLimitReached": "Usage limit reached",
+      "useTheConnectionCard": "Use the connection card below to continue.",
+      "valueChooseASupported": "{{value}} Choose a supported model or clear the task's model override, then retry.",
       "waitingForTranscript": "Waiting for transcript...",
       "waitingToResume": "Waiting to resume",
       "workspaceRestoreFailed": "Workspace restore failed",
-      "workspaceSetupFailedBefore": "Workspace setup failed before the agent started."
+      "workspaceSetupFailedBefore": "Workspace setup failed before the agent started.",
+      "workspaceSetupFailedBefore2": "Workspace setup failed before the agent started. {{retryDetail}}",
+      "youCanRetryThis": "You can retry this message now.",
+      "yourMessageIsPreserved": "Your message is preserved."
     },
     "TaskDecisionRecord": {
       "couldNotLoadThis": "Could not load this decision.",
@@ -5279,6 +5690,13 @@
       "thePauseWillBe": "The pause will be removed from {{tasks}}.",
       "wakeAffectedAgentsAffectedagentcount": "Wake affected agents ({{affectedAgentCount}})"
     },
+    "TaskViewsMenu": {
+      "changeViewCurrentlyLabel": "Change view — currently {{label}}"
+    },
+    "ThemeToggle": {
+      "switchToDarkMode": "Switch to dark mode",
+      "switchToLightMode": "Switch to light mode"
+    },
     "ToastPositionSettings": {
       "chooseWhichSideToast": "Choose which side toast notifications appear on. Saved to this browser.",
       "left": "Left",
@@ -5329,6 +5747,9 @@
       "viewPolicy": "View policy",
       "wantToSetMore": "Want to set more than one containment boundary?"
     },
+    "UnprefixedExecutionWorkspaceRedirect": {
+      "openThisWorkspace": "open this workspace"
+    },
     "WorkspaceAccessCard": {
       "degraded": "Degraded",
       "failed": "Failed",
@@ -5338,6 +5759,13 @@
       "signsInWithThe": "Signs in with the snapshot-local credentials captured when this clone was made.",
       "usesASingleUse": "Uses a single-use login handoff — no password needed.",
       "validatingClone": "Validating clone"
+    },
+    "WorkspaceBaseRefRecovery": {
+      "completeThePendingReview": "Complete the pending review or approval before retrying.",
+      "resolveTheTaskS": "Resolve the task’s blockers before retrying.",
+      "theAssignedAgentIs": "The assigned agent is unavailable.",
+      "thisRepairNoLonger": "This repair no longer matches the task. Refresh to review its current state.",
+      "waitForTheCurrent": "Wait for the current run to finish."
     },
     "WorkspaceBaseRefRecoveryNotice": {
       "aRetryHasBeen": ". A retry has been requested for {{agentName}}.",
@@ -5385,6 +5813,7 @@
       "forExampleTheOld2": "For example: the old server process exited and was not restarted.",
       "howDidYouConfirm": "How did you confirm that the previous server and its file copy stopped?",
       "inspectingTheRecordedFile": "Inspecting the recorded file source…",
+      "productCanTCheck": "{{product}} can’t check the saved files’ source here because the run recorded too many sources.",
       "productDoesNotApply": "{{product}} does not apply files it can’t verify.",
       "productIsWaitingTo": "{{product}} is waiting to confirm that the previous server stopped.",
       "recoverSavedFiles": "Recover saved files",
@@ -5432,6 +5861,10 @@
       "workspaceIsNoLonger": "Workspace is no longer available",
       "workspaceUnavailable": "Workspace unavailable"
     },
+    "WorkspaceFileLink": {
+      "openPathLinesuffixIn": "Open {{path}}{{lineSuffix}} in the {{value}}",
+      "workspaceValuePathLinesuffix": "Workspace {{value}} {{path}}{{lineSuffix}}"
+    },
     "WorkspaceReconstructionRecovery": {
       "aBoardMemberWith": "A board member with runtime access can continue from the surviving task attachments.",
       "allCompleted": "All completed",
@@ -5451,6 +5884,10 @@
       "selectTaskAttachmentsTo": "Select task attachments to rebuild from and record what remains missing. {{product}} starts a fresh session through its normal execution checks. Existing work limits still apply.",
       "someCompletedSomeNot": "Some completed, some not performed",
       "theOriginalWorkspaceWas": "The original workspace was destroyed before its edits were saved. Its last run will remain failed."
+    },
+    "WorkspaceRetryButton": {
+      "retry": "Retry",
+      "retrying": "Retrying…"
     },
     "WorkspaceRuntimeControls": {
       "checkTheTailscaleBroker": "Check the Tailscale broker and node HTTPS configuration.",
@@ -5482,6 +5919,8 @@
       "workspaceCommands": "Workspace commands"
     },
     "WorkspaceServiceControlBar": {
+      "copyFailed": "Copy failed",
+      "copyUrl": "Copy URL",
       "failed": "Failed",
       "manageInServicesTab": "Manage in Services tab →",
       "noUrl": "no url",
@@ -5501,6 +5940,7 @@
       "stopped": "Stopped",
       "stopping": "Stopping…",
       "unhealthy": "Unhealthy",
+      "urlCopied": "URL copied",
       "viewLogs": "View logs"
     },
     "WorktreeBanner": {
@@ -5610,6 +6050,7 @@
       "automaticallyQueueBoundedContinuation": "Automatically queue bounded continuation runs when an adapter stops because its per-run turn cap was exhausted.",
       "baseGitRefUsed": "Base git ref used when creating a worktree branch. Leave blank to use the resolved workspace ref or HEAD.",
       "browserSecurityBlocksApps": "Browser security blocks apps from reading full local paths via a file picker. Copy the absolute path and paste it into the input.",
+      "cUsersYournameDocuments": "C:\\Users\\yourname\\Documents\\project",
       "choose": "Choose",
       "clickCopyAsPath": "Click \"Copy as path\".",
       "clickCopyFolderName": "Click \"Copy <folder name> as Pathname\".",
@@ -6131,6 +6572,11 @@
         "previewPatch": "Preview patch",
         "unhealthy": "Unhealthy"
       },
+      "MediaArtifactCard": {
+        "image": "Image",
+        "openGalleryTitle": "Open gallery: {{title}}",
+        "video": "Video"
+      },
       "RichArtifactCards": {
         "checksFailed": "Checks failed",
         "checksNotAvailable": "Checks not available",
@@ -6177,6 +6623,13 @@
           "previewData": "Preview data",
           "retryPreview": "Retry preview"
         },
+        "ArtifactRow": {
+          "openName": "Open {{name}}"
+        },
+        "ArtifactTile": {
+          "openIdentifierTitleValue": "Open {{identifier}} {{title}}, {{value}}",
+          "openName": "Open {{name}}"
+        },
         "ArtifactsV1Filters": {
           "allFiles": "All files",
           "documents": "Documents",
@@ -6189,6 +6642,9 @@
         },
         "WorkProductState": {
           "unhealthy": "Unhealthy"
+        },
+        "testSubject": {
+          "anArtifact": "An artifact"
         }
       }
     },
@@ -6237,6 +6693,14 @@
         "noTaskLinked": "No task linked",
         "taskUnavailable": "Task unavailable",
         "unassigned": "Unassigned"
+      },
+      "CaseStatus": {
+        "approved": "Approved",
+        "cancelled": "Cancelled",
+        "done": "Done",
+        "draft": "Draft",
+        "inProgress": "In progress",
+        "inReview": "In review"
       },
       "CaseWorkSummary": {
         "agent": "Agent",
@@ -6433,6 +6897,9 @@
         "thisTask": "this task",
         "yourAgent": "Your agent"
       },
+      "CoordinatorChatReferences": {
+        "chatWithName": "Chat with {{name}}"
+      },
       "CoordinatorChatTaskHandoffs": {
         "createdTasksCouldnT": "Created tasks couldn’t load.",
         "loadEarlierTasks": "Load earlier tasks",
@@ -6468,6 +6935,12 @@
       "CoordinatorDecisionReceipt": {
         "for": "· for @",
         "reasonReason": "Reason: {{reason}}"
+      },
+      "CoordinatorInteractionReceipt": {
+        "answersRecorded": "Answers recorded",
+        "approved": "Approved",
+        "changesRequested": "Changes requested",
+        "viewDecisionInTask": "View decision in task"
       },
       "CoordinatorNeedsYou": {
         "agents": "Agents",
@@ -6545,6 +7018,9 @@
         "thisIsNoLonger": "This is no longer waiting on you.",
         "waitingOnYou": "Waiting on you"
       },
+      "CoordinatorRelativeTime": {
+        "justNow": "Just now"
+      },
       "CoordinatorReviewPanel": {
         "answerOnTheInbox": "Answer on the inbox card while reviewing this artifact.",
         "approval": "Approval",
@@ -6567,15 +7043,19 @@
       },
       "InboxProviderLimit": {
         "agentnameRunLog": "{{agentName}} run log",
+        "manualcountValueARetry": "{{manualCount}} {{value}} a retry after the usage limit",
+        "needsRetry": "Needs retry",
         "openTaskToRetry": "Open task to retry",
         "openTheAffectedTask": "Open the affected task to retry it when capacity is available.",
         "providerResetAt": "Provider reset at",
         "resetTimeUnknown": "Reset time unknown",
+        "retryRequested": "Retry requested",
         "retryRequestedWaitingFor": "Retry requested. Waiting for work to resume.",
         "retryScheduled": "Retry scheduled",
         "retryScheduledForScheduledcount": "Retry scheduled for {{scheduledCount}}",
         "runLog": "Run log",
         "taskcountTasksHitUsage": "{{taskCount}} tasks hit usage limits",
+        "taskscountValueByThe": "{{tasksCount}} {{value}} by the provider usage limit",
         "viewTaskscount": "View {{tasksCount}}"
       },
       "InboxRunHistory": {
@@ -6613,6 +7093,32 @@
         "taskStranded": "Task stranded",
         "waitingOnNothing": "Waiting on nothing",
         "workspaceUnavailable": "Workspace unavailable"
+      },
+      "NeedsYouCardKit": {
+        "acceptSuggestedTasks": "Accept suggested tasks",
+        "answerQuestions": "Answer questions",
+        "approveABudgetOverride": "Approve a budget override",
+        "approveARequest": "Approve a request",
+        "approveAStrategy": "Approve a strategy",
+        "approveAnAgentHire": "Approve an agent hire",
+        "approveToolOrSecret": "Approve tool or secret access",
+        "confirmOrDecline": "Confirm or decline",
+        "connectAService": "Connect a service",
+        "decisions": "Decisions",
+        "fixAFailedRun": "Fix a failed run",
+        "fixAnAgentError": "Fix an agent error",
+        "makeAChoice": "Make a choice",
+        "problems": "Problems",
+        "recoverARun": "Recover a run",
+        "resolveABudgetStop": "Resolve a budget stop",
+        "reviewABudgetWarning": "Review a budget warning",
+        "reviewADeliverable": "Review a deliverable",
+        "reviewAJoinRequest": "Review a join request",
+        "reviewAPlan": "Review a plan",
+        "reviewATask": "Review a task",
+        "reviewItems": "Review items",
+        "unblockATask": "Unblock a task",
+        "updates": "Updates"
       },
       "NeedsYouCardParts": {
         "aTeammate": "A teammate",
@@ -6811,6 +7317,16 @@
         "unsavedChanges": "Unsaved changes",
         "userSecretsResolveFrom": "User secrets resolve from the user responsible for the run. Required bindings fail until that user sets their value under Secrets → My secrets.",
         "value": "Value"
+      },
+      "model": {
+        "duplicateName": "Duplicate name",
+        "invalidNameUseLetters": "Invalid name — use letters, digits and _",
+        "looksLikeASecret": "Looks like a secret value — put the variable name here (e.g. GH_TOKEN) and store the token in Value",
+        "reservedPrefixProvidedAutomatically": "Reserved prefix — provided automatically and may be overridden",
+        "runsWillFailUntil": "Runs will fail until re-enabled or rebound.",
+        "runsWillFailUntil2": "Runs will fail until this user secret definition is re-enabled or rebound.",
+        "thisSecretNoLonger": "This secret no longer exists — runs will fail until you rebind.",
+        "thisUserSecretDefinition": "This user secret definition no longer exists — runs will fail until you rebind."
       }
     },
     "fastResponses": {
@@ -6894,6 +7410,7 @@
       "SkillFolderTree": {
         "add": "Add",
         "allSkills": "All skills",
+        "bundled": "Bundled",
         "cancel": "Cancel",
         "collapseFolder": "Collapse folder",
         "delete": "Delete",
@@ -6924,6 +7441,9 @@
         "system": "System",
         "tags": "Tags",
         "unfiled": "Unfiled"
+      },
+      "skillFolderTree": {
+        "mySkills": "My Skills"
       }
     },
     "interruptHandoff": {
@@ -6969,6 +7489,10 @@
         "fileDetailsUnavailable": "File details unavailable",
         "openFilename": "Open {{filename}}",
         "openInNewTab": "Open in new tab"
+      },
+      "OutputVideoPlayer": {
+        "videoOutput": "Video output",
+        "videoOutputTitle": "Video output: {{title}}"
       }
     },
     "issueProperties": {
@@ -7205,6 +7729,15 @@
         "references": "References",
         "retry": "Retry"
       },
+      "helpers": {
+        "default": "Default",
+        "high": "High",
+        "low": "Low",
+        "max": "Max",
+        "medium": "Medium",
+        "minimal": "Minimal",
+        "xHigh": "X-High"
+      },
       "propertyPicker": {
         "editValue": "Edit {{value}}"
       },
@@ -7425,6 +7958,15 @@
         "yourDotIsSubscribed": "Your Dot is subscribed to new assignments and messages.",
         "yourDotReceivedOur": "Your Dot received our test and replied to {{product}}.",
         "yourPersonalMuseAt": "Your personal Muse at muse.ai"
+      },
+      "ExternalAgentInviteDialog": {
+        "enableGrokBotAnd": "Enable Grok Bot and {{product}} Runner in experimental settings.",
+        "enableOpenaiDotIn": "Enable OpenAI Dot in experimental settings.",
+        "loadingAvailableAgents": "Loading available agents…",
+        "thisInstanceHasNo": "This instance has no public HTTPS URL for Muse. Ask your instance administrator to configure a stable public HTTPS address, then refresh setup. Muse cannot connect through a local-only address.",
+        "unableToLoadExperimental": "Unable to load experimental settings. Try again after refreshing.",
+        "unableToLoadExperimental2": "Unable to load experimental settings.",
+        "useAnAuthenticatedProduct": "Use an authenticated {{product}} instance with a public HTTPS URL and a company operator account. Local trusted access alone cannot connect Muse."
       },
       "GrokBotSetupContent": {
         "agentAccessConnected": "Agent access connected.",
@@ -8574,9 +9116,18 @@
         "onlyTheFirstResponsibility": "Only the first {{RESPONSIBILITY_DETAIL_TASK_LIMIT}} tasks are listed.",
         "theWork": "The work",
         "whatSMoving": "What's moving"
+      },
+      "WorkSignalList": {
+        "goingWell": "Going well",
+        "needsAttention": "Needs attention"
       }
     },
     "routinePage": {
+      "RoutineCreateDialog": {
+        "couldnTSaveValue": "Couldn’t save {{value}}. Open Edit to try again.",
+        "createTheRoutine": "create the routine",
+        "routineCreated": "Routine created"
+      },
       "RoutineEditDialog": {
         "addSchedule": "Add schedule",
         "addSecret": "Add secret",
@@ -8719,6 +9270,44 @@
         "thisWebhookHasNo": "This webhook has no key. Its URL is the shared secret, so keep it private.",
         "webhookUrl": "Webhook URL",
         "whatSSendingThe": "What’s sending the webhook?"
+      },
+      "routineForm": {
+        "theResponsibility": "the responsibility",
+        "theRoutineSDetails": "the routine’s details",
+        "theSchedule": "the schedule"
+      },
+      "routineSummary": {
+        "active": "Active",
+        "archived": "Archived",
+        "checkedEachTimeThe": "Checked each time the agent wakes up",
+        "draft": "Draft",
+        "ignoringEventsWhileThe": "Ignoring events while the routine is paused",
+        "keyRejected": "Key rejected",
+        "nextRunValue": "Next run {{value}}",
+        "noLongerRuns": "No longer runs",
+        "onlyRunsWhenYou": "Only runs when you start it",
+        "paused": "Paused",
+        "ready": "Ready",
+        "receivingEvents": "Receiving events",
+        "runNowStillWorks": "Run now still works",
+        "runsWhenAWebhook": "Runs when a webhook arrives",
+        "scheduledRunsAreSkipped": "Scheduled runs are skipped and webhook events are ignored until this routine is on.",
+        "scheduledRunsAreSkipped2": "Scheduled runs are skipped until this routine is on.",
+        "setupUnfinished": "Setup unfinished",
+        "testEventReceived": "Test event received",
+        "testing": "Testing",
+        "testingEventsDonT": "Testing · events don’t run",
+        "theLastEventWas": "The last event was rejected",
+        "waitingForATest": "Waiting for a test event",
+        "waitingForTheFirst": "Waiting for the first event",
+        "webhookEventsAreIgnored": "Webhook events are ignored until this routine is on. The sending app gets an error."
+      },
+      "useRoutineFormOptions": {
+        "loadAgents": "load agents",
+        "loadPeople": "load people",
+        "loadProjects": "load projects",
+        "loadResponsibilities": "load responsibilities",
+        "loadSecrets": "load secrets"
       }
     },
     "routineTriggers": {
@@ -8801,6 +9390,9 @@
       }
     },
     "search": {
+      "MatchSourceChip": {
+        "title": "Title"
+      },
       "SearchFilterBar": {
         "assignee": "Assignee",
         "label": "Label",
@@ -8841,6 +9433,14 @@
         "status": "Status",
         "updated": "Updated"
       },
+      "SearchResultRow": {
+        "agent": "Agent",
+        "artifact": "Artifact",
+        "comment": "Comment",
+        "description": "Description",
+        "doc": "Doc",
+        "project": "Project"
+      },
       "SearchSortMenu": {
         "sort": "Sort:",
         "sortBy": "Sort by",
@@ -8880,6 +9480,9 @@
         "closeLabel": "Close {{label}}",
         "openTabs": "Open tabs",
         "switchTabsTabscountOpen": "Switch tabs, {{tabsCount}} open"
+      },
+      "SidePanelTab": {
+        "closeLabel": "Close {{label}}"
       }
     },
     "skillStudio": {
@@ -8926,6 +9529,18 @@
         "theseAgentsWillRun": "These agents will run your copy instead of the original.",
         "youAlreadyHaveA": "You already have a copy"
       },
+      "ProjectSkillRepositoryRow": {
+        "checkingRepositoryForSkills": "Checking repository for skills… This can take a few minutes for large repositories.",
+        "defaultBranch": "Default branch",
+        "importQueuedSkillsWill": "Import queued. Skills will appear here when ready.",
+        "importRemainingSkills": "Import remaining skills",
+        "importSkills": "Import skills",
+        "importing": "Importing…",
+        "projectAccess": " · Project access",
+        "retryImport": "Retry import",
+        "skillsFromProjectname": "Skills from {{projectName}}",
+        "startingImport": "Starting import…"
+      },
       "SkillPolicySurfaces": {
         "dismiss": "Dismiss"
       },
@@ -8934,6 +9549,7 @@
         "forkedFrom": "Forked from",
         "forkedFromLabel": "Forked from {{label}}",
         "savesWriteToThe": ". Saves write to the project working tree and are not committed.",
+        "theOriginalSkill": "the original skill",
         "thisSkillLivesIn": "This skill lives in"
       },
       "SkillSourceBranchRepairDialog": {
@@ -8950,6 +9566,7 @@
         "chooseANewBranch": "Choose a new branch",
         "chooseGithubConnection": "Choose GitHub connection",
         "connectGithubToContinue": "Connect GitHub to continue.",
+        "githubConnection": "GitHub connection",
         "loadingConnections": "Loading connections…",
         "manageGithubConnections": "Manage GitHub connections",
         "saveConnection": "Save connection",
@@ -9700,6 +10317,9 @@
         "workedWithImages": "Worked with images"
       },
       "composerCommands": {
+        "goAl": "(?:go(?:al)?)?",
+        "pLAn": "(?:p(?:l(?:an?)?)?)?",
+        "sWARm": "(?:s(?:w(?:a(?:rm?)?)?)?)?",
         "swarmUsesTheAgent": "Swarm uses the agent's configured model. Clear the model and effort choices for this message, then send /swarm."
       },
       "composerRunSettings": {
@@ -9739,6 +10359,10 @@
         "subjectStoppedWithoutA": "{{subject}} stopped without a result",
         "theActionDidNot": "The action did not run.",
         "toolName": "Tool Name"
+      },
+      "motionTokens": {
+        "easeOutExpoHouse": "ease-out-expo (house)",
+        "standardHouse": "standard (house)"
       },
       "runStartupStage": {
         "connectingTools": "Connecting tools",
@@ -9889,6 +10513,29 @@
         "text": "Text",
         "video": "Video"
       },
+      "taskChatFixtures": {
+        "addARateLimiter": "Add a rate limiter to the login route.",
+        "allowOnce": "Allow once",
+        "alwaysAllow": "Always allow",
+        "approveRunningACommand": "Approve running a command?",
+        "awaitRatelimiterConsumeReq": "  await rateLimiter.consume(req.body.email);",
+        "constOkAwaitCheckpassword": "  const ok = await checkPassword(req.body);",
+        "deny": "Deny",
+        "doneAddedAPer": "Done — added a per-account token-bucket limiter and wired it into the login route. Tests pass.",
+        "editingFiles": "Editing files",
+        "ifOkReturnRes": "  if (!ok) return res.status(401).end();",
+        "interrupted": "Interrupted",
+        "onItILl": "On it — I'll add a token-bucket limiter and wire it into the login route.",
+        "responding": "Responding",
+        "routerPostLoginAsync": "router.post('/login', async (req, res) => {",
+        "running": "Running",
+        "runningTests": "Running tests",
+        "sessionStarted": "Session started",
+        "startingTheMigrationNow": "Starting the migration now…",
+        "thinking": "Thinking",
+        "turnEndedMaxTokens": "Turn ended: max tokens",
+        "turnEndedRefusal": "Turn ended: refusal"
+      },
       "taskChatStates": {
         "awaitingApproval": "Awaiting approval",
         "completedCollapsed": "Completed (collapsed)",
@@ -9907,6 +10554,9 @@
         "thinking": "Thinking",
         "toolCall": "Tool call",
         "truncated": "Truncated",
+        "working": "Working"
+      },
+      "toolCallProgress": {
         "working": "Working"
       },
       "toolTaxonomy": {
@@ -10119,18 +10769,22 @@
         "blockedSubtask": "Blocked subtask",
         "mentionedIn": "Mentioned in",
         "nextAction": "Next action",
+        "nextSubtaskAction": "Next subtask action",
         "noOtherTaskMentions": "No other task mentions this task.",
         "noRemainingSubtaskActions": "No remaining subtask actions.",
         "noSubtasksYet": "No subtasks yet.",
         "otherSubtasks": "Other subtasks",
         "progress": "Progress",
         "referenced": "Referenced",
+        "referencedTasks": "Referenced tasks",
         "rootBlocker": "Root blocker",
         "subtaskCompletion": "Subtask completion",
         "subtasks": "Subtasks",
+        "tasksThatMentionThis": "Tasks that mention this task",
         "thisTaskDoesNot": "This task does not reference another task."
       },
       "TaskDetailTasksPanel": {
+        "ancestorTasksRootTo": "Ancestor tasks, root to parent",
         "couldNotLoadAll": "Could not load all tasks.",
         "goToNameProject": "Go to {{name}} project",
         "loadingTasks": "Loading tasks…",
@@ -10154,6 +10808,10 @@
         "retry": "Retry",
         "thisFileIsToo": "This file is too large or is not supported for text preview. Download it instead.",
         "titleRawText": "{{title}} raw text"
+      },
+      "TaskBrowserActivity": {
+        "openBrowser": "Open browser",
+        "viewSession": "View session"
       },
       "TaskBrowserFooter": {
         "browserDefault": "Browser default",
@@ -10350,6 +11008,9 @@
       "readTranscriptRequest": {
         "historyReadCancelled": "History read cancelled",
         "runHistoryTookToo": "Run history took too long to load. Retry to load it."
+      },
+      "useNativeRunTranscripts": {
+        "nativeRunActivityCould": "Native run activity could not be loaded"
       }
     },
     "ui": {
@@ -10534,6 +11195,30 @@
       "designProposals": "Design proposals:",
       "off": "Off",
       "on": "On"
+    },
+    "LiveUpdatesProvider": {
+      "aNewJoinRequest": "A new join request is waiting for approval.",
+      "actorAddedAComment": "{{actor}} added a comment",
+      "actorCreatedTheTask": "{{actor}} created the task",
+      "agent": "Agent",
+      "agentValue": "Agent {{value}}",
+      "labelWantsToJoin": "{{label}} wants to join",
+      "nameCouldnTStart": "{{name}} couldn't start this chat",
+      "openChatConnections": "Open chat connections",
+      "someone": "Someone",
+      "thisExternalChatIdentity": "This external chat identity isn't linked, and isolated guest workspaces are disabled. Link the identity in Connectors or enable isolated workspaces, then start a new task.",
+      "timedOut": "timed out",
+      "triggerTriggerdetail": "Trigger: {{triggerDetail}}",
+      "unknownActor": "Unknown actor",
+      "userValue": "User {{value}}",
+      "viewAgent": "View agent",
+      "viewInbox": "View inbox",
+      "viewRun": "View run",
+      "viewTask": "View task"
+    },
+    "PrimaryAgentProvider": {
+      "couldnTChangeYour": "Couldn't change your primary agent.",
+      "retry": "Retry"
     },
     "TaskCancellationContext": {
       "activeSubtasks": "Active subtasks",
@@ -11232,11 +11917,47 @@
     }
   },
   "hooks": {
+    "useAgentChatNavigation": {
+      "chooseAnAgentFrom": "Choose an agent from this company."
+    },
     "useAgentChatRead": {
       "couldnTMarkThis": "Couldn’t mark this chat read."
     },
+    "useAttentionViews": {
+      "alreadyclosedcountAlreadyAnsweredBy": "{{alreadyClosedCount}} already answered by someone else.",
+      "archivedForYou": "Archived for you",
+      "backValue": "Back {{value}}.",
+      "claimed": "Claimed",
+      "couldNotClaimThis": "Could not claim this card",
+      "couldNotDismissThis": "Could not dismiss this receipt",
+      "couldNotHideThis": "Could not hide this card",
+      "couldNotRestoreThis": "Could not restore this card",
+      "couldNotTransferThis": "Could not transfer this card",
+      "couldNotWithdrawThis": "Could not withdraw this request",
+      "failedcountCouldNotBe": "{{failedCount}} could not be withdrawn.",
+      "requestWithdrawn": "Request withdrawn",
+      "restored": "Restored",
+      "snoozedForYou": "Snoozed for you",
+      "theCardIsNow": "The card is now in For you.",
+      "titleIsNowIn": "{{title}} is now in For you.",
+      "transferredToValue": "Transferred to @{{value}}",
+      "undo": "Undo",
+      "withdrew1StaleRequest": "Withdrew 1 stale request",
+      "withdrewWithdrawncountStaleRequests": "Withdrew {{withdrawnCount}} stale requests"
+    },
     "useAuthorizationWindow": {
+      "allowASignIn": "Allow a sign-in window and try again to refresh your account.",
       "openSignInIn": "Open sign-in in a new tab"
+    },
+    "useBrowserViewport": {
+      "browserSizeCouldNot": "Browser size could not be changed. Choose a size in Browser options to try again."
+    },
+    "useComposerStop": {
+      "unableToStopTry": "Unable to stop. Try again."
+    },
+    "useCoordinatorWorkspaceEnabled": {
+      "signInBeforeChanging": "Sign in before changing your workspace.",
+      "yourAccountChangedReload": "Your account changed. Reload your workspace preference and try again."
     },
     "useDateRange": {
       "allTime": "All Time",
@@ -11245,6 +11966,79 @@
       "n30Days": "30 Days",
       "n7Days": "7 Days",
       "yearToDate": "Year to Date"
+    },
+    "useDocumentAnnotationMutations": {
+      "documentHasNoRevision": "Document has no revision yet.",
+      "failedToAddReply": "Failed to add reply.",
+      "failedToCreateComment": "Failed to create comment.",
+      "failedToUpdateComment": "Failed to update comment status.",
+      "failedToUpdateReaction": "Failed to update reaction.",
+      "noSelectionToAnchor": "No selection to anchor to."
+    },
+    "useDurableAutosave": {
+      "automaticSavingPaused": "Automatic saving paused",
+      "couldnTSave": "Couldn't save",
+      "couldnTSaveValue": "Couldn't save ({{value}})",
+      "willSaveWhenReconnected": "Will save when reconnected"
+    },
+    "useHiddenNavigation": {
+      "couldnTResetHidden": "Couldn’t reset hidden menu items. Allow browser storage and try again.",
+      "couldnTSaveHidden": "Couldn’t save hidden menu items. Allow browser storage and try again."
+    },
+    "useIssueArtifactUploads": {
+      "nameAddedToThis": "{{name}} added to this task.",
+      "uploadFailedTryAgain": "Upload failed. Try again."
+    },
+    "useIssueExternalObjects": {
+      "documentDocumentkey": "Document: {{documentKey}}",
+      "propertyPropertykey": "Property: {{propertyKey}}"
+    },
+    "useMuseConnection": {
+      "connectionChangedRefreshBefore": "Connection changed. Refresh before recording detector cleanup."
+    },
+    "usePinnedNavigation": {
+      "couldnTSavePinned": "Couldn’t save pinned items. Allow browser storage and try again."
+    },
+    "usePrimaryNavOrder": {
+      "couldnTResetThe": "Couldn’t reset the menu order. Allow browser storage and try again.",
+      "couldnTSaveThe": "Couldn’t save the menu order. Allow browser storage and try again."
+    },
+    "useResourceMemberships": {
+      "couldnTVerbResourcename": "Couldn't {{verb}} {{resourceName}}.",
+      "selectAnOrganizationFirst": "Select an organization first.",
+      "tryAgain": "Try again."
+    },
+    "useRetryNowMutation": {
+      "couldnTRetryNow": "Couldn't retry now",
+      "missingIssueId": "Missing issue id",
+      "noScheduledRetry": "No scheduled retry",
+      "requestFailedStatus": "Request failed ({{status}})",
+      "retryAlreadyRunning": "Retry already running",
+      "retryPromoted": "Retry promoted",
+      "retryWaiting": "Retry waiting",
+      "theRequestFailedTry": "The request failed. Try again in a moment."
+    },
+    "useStagedIssueFiles": {
+      "filesCouldNotBe": "Files could not be saved in this browser. Keep this page open until you create the task.",
+      "savedFilesCouldNot": "Saved files could not be restored. Attach them again before you create the task."
+    },
+    "useTaskArchiveAction": {
+      "archiveFailed": "Archive failed",
+      "restoreFailed": "Restore failed",
+      "taskArchived": "Task archived",
+      "undo": "Undo"
+    },
+    "useTaskCancellation": {
+      "taskCancellationDismissed": "Task cancellation dismissed",
+      "taskCancellationIsUnavailable": "Task cancellation is unavailable. Refresh and try again.",
+      "theTaskWasCanceled": "The task was canceled, but its subtasks could not be refreshed. Try canceling them again.",
+      "theTaskWasCanceled2": "The task was canceled, but these subtasks could not be canceled: {{value}}. Try canceling them again."
+    },
+    "useTaskPluginPanels": {
+      "pluginPanelIsNot": "Plugin panel is not ready"
+    },
+    "useUpdateIssueMutation": {
+      "someSubtasksCouldNot": "Some subtasks could not be canceled"
     }
   },
   "lib": {
@@ -11347,6 +12141,7 @@
       "invokedAHeartbeat": "invoked a heartbeat",
       "invokedHeartbeatFor": "invoked heartbeat for",
       "isStillWorkingTo": "is still working to save the previous run's files on",
+      "itsLastConnectionWas": "Its last connection was removed.",
       "linkedAChildTo": "linked a child to",
       "linkedATaskTo": "linked a task to",
       "lockedADocument": "locked a document",
@@ -11442,6 +12237,107 @@
       "withdrewTheRequest": "withdrew the request",
       "withdrewTheRequestOn": "withdrew the request on"
     },
+    "adapterTestEnvironment": {
+      "sandboxProviderIsActive": "sandbox provider is active, then retry the test.",
+      "thisInstanceRunsAgents": "This instance runs agents only in its managed sandbox environment, but no "
+    },
+    "agentConfiguration": {
+      "channels": {
+        "aChannelProviderCannot": "A channel provider cannot be changed. Create a new channel instead.",
+        "channelActionId": "Channel {{action}}: {{id}}",
+        "channelEndpointid": "Channel {{endpointId}}",
+        "channelEndpointidCannotBe": "Channel {{endpointId}} cannot be removed and have its identities edited in the same save.",
+        "channelId": "Channel {{id}}",
+        "channelIdCannotBe": "Channel {{id}} cannot be edited and removed in the same save.",
+        "channelIdIsBoth": "Channel {{id}} is both removed and configured.",
+        "channelResourceId": "Channel resource {{id}}",
+        "channelResourcesId": "Channel resources: {{id}}",
+        "channelSettingsId": "Channel settings: {{id}}",
+        "createProviderChannel": "Create {{provider}} channel",
+        "identityPrincipalid": "Identity {{principalId}}",
+        "removeChannelId": "Remove channel: {{id}}",
+        "revokeChannelIdentityPrincipalid": "Revoke channel identity: {{principalId}}"
+      },
+      "load": {
+        "channelOwnershipChangedReload": "Channel ownership changed. Reload configuration."
+      },
+      "resolve": {
+        "channelId": "Channel {{id}}",
+        "channelResourceId": "Channel resource {{id}}",
+        "instructionFilePathCannot": "Instruction file {{path}} cannot be edited as text.",
+        "observedIsReadOnly": "observed is read-only. Remove this block and edit spec to change configuration.",
+        "profileValue": "Profile {{value}}"
+      },
+      "save": {
+        "aRejectedSecretProposal": "A rejected secret proposal requires a reason.",
+        "accessAliasChangedBefore": "access.{{alias}} changed before secret binding. Reload saved before saving.",
+        "agentConfiguration": "Agent configuration",
+        "agentConfigurationChangedWhile": "Agent configuration changed while you were editing. Reload saved before saving.",
+        "apiKeyId": "API key {{id}}",
+        "apiKeyName": "API key: {{name}}",
+        "ceoAgentsAndAgents": "CEO agents and agents that can create agents also have task assignment authority. Set canAssignTasks to true.",
+        "chooseManagedOrExternal": "Choose managed or external instructions mode before adding files.",
+        "chooseManagedOrExternal2": "Choose managed or external instructions mode.",
+        "createApiKeyName": "Create API key: {{name}}",
+        "createSecretName": "Create secret: {{name}}",
+        "envKeyChangedBefore": "env.{{key}} changed before secret binding. Reload saved before saving.",
+        "externalInstructionsRequireAn": "External instructions require an absolute rootPath.",
+        "instructionFilePathCannot": "Instruction file {{path}} cannot be edited as text.",
+        "instructionsLocationLoadThe": "Instructions location (load the destination files)",
+        "instructionsPath": "Instructions: {{path}}",
+        "keyChangedWhileYou": "{{key}} changed while you were editing. Reload saved before saving.",
+        "observedIsReadOnly": "observed is read-only. Edit spec to change configuration.",
+        "permissionsAndTrust": "Permissions and trust",
+        "removeInstructionFilePath": "Remove instruction file: {{path}}",
+        "restoreARevisionIn": "Restore a revision in its own save, then edit the restored configuration.",
+        "restoreConfigurationRevision": "Restore configuration revision",
+        "revisionId": "Revision {{id}}",
+        "revokeApiKeyName": "Revoke API key: {{name}}",
+        "rotateSecretId": "Rotate secret: {{id}}",
+        "saveTheInstructionsLocation": "Save the instructions location or entry file first, then edit the files loaded from that location.",
+        "secretId": "Secret {{id}}",
+        "secretIdChangedReload": "Secret {{id}} changed. Reload saved before saving.",
+        "secretName": "Secret: {{name}}",
+        "secretProposalId": "Secret proposal {{id}}",
+        "secretProposalId2": "Secret proposal: {{id}}",
+        "setAccessAliasEither": "Set access.{{alias}} either in adapterConfig or secrets.create.bind, not both in one save.",
+        "setEnvKeyEither": "Set env.{{key}} either in adapterConfig or secrets.create.bind, not both in one save.",
+        "skillsAndVersionPins": "Skills and version pins",
+        "theInstructionsEntryFile": "The instructions entry file cannot be removed.",
+        "theManagedInstructionsRoot": "The managed instructions root is assigned by {{product}}. Choose external mode to use another folder.",
+        "toolProfileProfileidChanged": "Tool profile {{profileId}} changed while you were editing. Reload saved before saving.",
+        "updateSecretId": "Update secret: {{id}}",
+        "useTheValueSection": "Use the {{value}} section instead of adapterConfig.{{key}}.",
+        "valueCouldNotComplete": "{{value}}Could not complete {{label}}: {{value2}}. Some changes may have been saved. Reload saved before saving again."
+      },
+      "steps": {
+        "fieldContainsDuplicateEntries": "{{field}} contains duplicate entries.",
+        "keepPathKeyExplicit": "Keep {{path}}.{{key}} explicit; use null, false, an empty string, or an empty list to clear it where supported.",
+        "labelIsNotIn": "{{label}} is not in this agent’s saved configuration. Reload before editing it."
+      },
+      "tools": {
+        "agentPolicyId": "Agent policy {{id}}",
+        "connectionConnectionid": "Connection {{connectionId}}",
+        "installationForNameChanged": "Installation for {{name}} changed. Reload before saving.",
+        "nameIsInstalledOrganization": "{{name}} is installed organization-wide. Its inherited installation cannot be overridden for one agent.",
+        "profileNameIsShared": "Profile {{name}} is shared with other targets. Set updateSharedDefinition: true to change its shared definition, or create a separate profile with profileId: null.",
+        "profileProfileid": "Profile {{profileId}}",
+        "removeToolPolicyName": "Remove tool policy: {{name}}",
+        "toolInstallationName": "Tool installation: {{name}}",
+        "toolPolicyName": "Tool policy: {{name}}",
+        "toolProfileValueName": "Tool profile{{value}}: {{name}}",
+        "toolsPoliciesMustBe": "tools.policies must be scoped only to this agent.",
+        "unbindToolProfileName": "Unbind tool profile: {{name}}"
+      }
+    },
+    "agentCreator": {
+      "formerMember": "Former member",
+      "unknownUser": "Unknown user"
+    },
+    "agentQueueWait": {
+      "positionOfQueuedcountIn": "{{position}} of {{queuedCount}} in line",
+      "waitingForAgentname": "Waiting for {{agentName}}"
+    },
     "agentRosterFilters": {
       "assignedConnection": "Assigned connection",
       "connectionPool": "Connection pool",
@@ -11451,6 +12347,132 @@
       "notAvailableYet": "Not available yet",
       "notConfigured": "Not configured",
       "responsibleUserSDefault": "Responsible user's default"
+    },
+    "agentSetupFields": {
+      "grokBuildUsesIts": "Grok Build uses its CLI sign-in. Run grok login on the selected environment's host, then test the connection here.",
+      "useACursorApi": "Use a Cursor API key, or run agent login on the selected environment's host.",
+      "useAGeminiApi": "Use a Gemini API key, or an existing supported Gemini CLI login on the selected environment's host.",
+      "useAKimiApi": "Use a Kimi API key and model settings below, or run kimi login on the selected environment's host.",
+      "useAProviderApi": "Use a provider API key, or the existing Hermes provider configuration on the selected environment's host."
+    },
+    "announcementPreview": {
+      "agentsPlanBuildAnd": "Agents plan, build and review work together.",
+      "bringAgentsProjectsAnd": "Bring agents, projects, and work together. Set the direction, then follow your team’s progress in {{product}}.",
+      "exploreYourProjects": "Explore your projects",
+      "giveYourNextIdea": "Give your next idea a team",
+      "learnMore": "Learn more",
+      "newInProduct": "New in {{product}}",
+      "productIdeasBecomeWork": "{{product}} — ideas become work"
+    },
+    "appGalleryCopy": {
+      "connectRailwayForDeployments": "Connect Railway for deployments, logs, and container access.",
+      "connectWithASuperagent": "Connect with a Superagent API key. Billable and destructive tools stay under action policies.",
+      "createUpdateAndRead": "Create, update and read tickets.",
+      "exploreProductUsageErrors": "Explore product usage, errors, flags, and experiments.",
+      "findReadAndCreate": "Find, read, and create files in Drive.",
+      "giveYourAgentsAccess": "Give your agents access to this app.",
+      "inspectServicesReadLogs": "Inspect services, read logs, and manage deployments.",
+      "lookUpContactsAnd": "Look up contacts and people in your directory.",
+      "lookUpContactsAnd2": "Look up contacts and update deal stages.",
+      "lookUpUpTo": "Look up up-to-date docs for your libraries.",
+      "managePostgresProjectsBranches": "Manage Postgres projects, branches, and queries.",
+      "reach9000Apps": "Reach 9,000+ apps your team already uses.",
+      "reach9000Apps2": "Reach 9,000+ apps from your agents.",
+      "readAndReplyTo": "Read and reply to customer conversations.",
+      "readAndUpdateDocuments": "Read and update documents.",
+      "readAndUpdatePages": "Read and update pages in your workspace.",
+      "readAndUpdatePresentations": "Read and update presentations.",
+      "readAndUpdateSelected": "Read and update selected spreadsheets.",
+      "readCodeAndPull": "Read code and pull requests, comment on issues.",
+      "readConversationsAndSend": "Read conversations and send messages.",
+      "readCustomersInvoicesAnd": "Read customers, invoices, and payouts.",
+      "readFilesAndPost": "Read files and post comments on frames.",
+      "readMailAndCreate": "Read mail and create drafts for your review.",
+      "readSpreadsheetsOrUpdate": "Read spreadsheets or update the files you choose.",
+      "reuseApprovedProductCopy": "Reuse approved product copy and follow your style guide.",
+      "reviewCalendarsAndManage": "Review calendars and manage events.",
+      "reviewSecurityFindingsAnd": "Review security findings and run red-team checks.",
+      "searchAcrossYourGoogle": "Search across your Google workspace.",
+      "searchMeetingNotesTranscripts": "Search meeting notes, transcripts, and action items.",
+      "sendAndReadMessages": "Send and read messages in your team's channels.",
+      "sendAndReadMessages2": "Send and read messages in your channels.",
+      "signInWithCircleback": "Sign in with Circleback. Meetings appear as cards in chat.",
+      "signInWithDitto": "Sign in with Ditto. API keys are optional.",
+      "signInWithGauge": "Sign in with Gauge and pick an organization. API keys are optional.",
+      "signInWithNeon": "Sign in with Neon. Project pinning and read-only mode are optional.",
+      "signInWithPosthog": "Sign in with PostHog. Project pinning and access controls are optional.",
+      "trackYourBrandIn": "Track your brand in AI answers and run content workflows.",
+      "yourAppnameKey": "Your {{appName}} key"
+    },
+    "artifactCardData": {
+      "csvCouldNotBe": "CSV could not be previewed. Download the file to view it.",
+      "csvCouldNotBe2": "CSV could not be loaded. Try again or download the file.",
+      "csvHasTooMany": "CSV has too many columns to preview. Download the file to view it.",
+      "csvIsTooLarge": "CSV is too large to preview. Download the file to view it.",
+      "csvPreviewIsUnavailable": "CSV preview is unavailable. Download the file to view it."
+    },
+    "attention": {
+      "agentError": "Agent error",
+      "approval": "Approval",
+      "blockedByIdTitle": "Blocked by {{id}}{{title}}",
+      "blockedByIdentifier": "Blocked by {{identifier}}",
+      "blockedDependency": "Blocked dependency",
+      "budget": "Budget",
+      "critical": "Critical",
+      "decideNow": "Decide now",
+      "decision": "Decision",
+      "decisionRequested": "Decision requested",
+      "earlier": "Earlier",
+      "failedRun": "Failed run",
+      "high": "High",
+      "joinRequest": "Join request",
+      "low": "Low",
+      "medium": "Medium",
+      "newToday": "New today",
+      "noProject": "No project",
+      "notSet": "Not set",
+      "recovery": "Recovery",
+      "review": "Review",
+      "task": "Task",
+      "thisWeek": "This week",
+      "today": "Today",
+      "valueOfBudgetUsed": "{{value}}% of budget used ({{value2}} / {{value3}})",
+      "valueToVerdict": "{{value}} to verdict",
+      "yesterday": "Yesterday"
+    },
+    "attentionClose": {
+      "alreadyAnswered": "Already answered",
+      "alreadyAnsweredByAn": "Already answered by an agent",
+      "alreadyAnsweredByValue": "Already answered by @{{value}}",
+      "archivedValue": "Archived {{value}}",
+      "backValue": "Back {{value}}",
+      "thisIsForName": "This is for @{{name}}. Withdraw anyway?",
+      "thisIsForName2": "This is for @{{name}}. Continue?"
+    },
+    "attentionObligations": {
+      "alsoFailed": "Also failed",
+      "approvalThisAnswers": "Approval this answers",
+      "blockedByThisRun": "Blocked by this run",
+      "blockedWork": "Blocked work",
+      "taskInReview": "Task in review",
+      "taskWaitingOnThis": "Task waiting on this approval"
+    },
+    "attentionViews": {
+      "anyBoardMemberCan": "Any board member can answer it{{too}}.",
+      "anyoneCanAnswerIt": "Anyone can answer it.",
+      "anyoneElseCanAnswer": "Anyone else can answer it too.",
+      "anyoneExceptValueCan": "Anyone except {{value}} can answer it{{too}}.",
+      "archived": "Archived",
+      "company": "Company",
+      "countCardsNeedAn": "{{count}} cards need an owner",
+      "everyone": "Everyone",
+      "forYou": "For you",
+      "noOwnerYetResponders": "No owner yet. {{responders}}",
+      "onlyValueCanAnswer": "Only @{{value}} can answer it.",
+      "onlyYouCanAnswer": "Only you can answer it.",
+      "transferredBy": "Transferred by",
+      "unassigned": "Unassigned",
+      "valueOrAnyBoard": "{{value}} or any board member can answer it{{too}}."
     },
     "blockedInbox": {
       "blockedChainStalled": "Blocked chain stalled",
@@ -11470,21 +12492,714 @@
       "reviewWithoutActionPath": "Review without action path",
       "unassignedBlocker": "Unassigned blocker"
     },
+    "builtInAgentToast": {
+      "displaynameIsPaused": "{{displayName}} is paused",
+      "resumeTheAgentTo": "Resume the agent to generate this {{noun}}.",
+      "viewAgent": "View agent"
+    },
+    "bulkAgentSettings": {
+      "assignedConnection": "Assigned connection",
+      "connectionAndModelAre": "Connection and model are managed externally",
+      "connectionPool": "Connection pool",
+      "editConnectionPoolMembers": "Edit connection pool members on the agent's configuration page",
+      "localCredentials": "Local credentials",
+      "responsibleUserSDefault": "Responsible user's default",
+      "thisAgentIsNot": "This agent is not available for bulk edits",
+      "thisHarnessIsNot": "This harness is not available on {{product}} Cloud"
+    },
+    "clipboard": {
+      "clipboardUnavailable": "Clipboard unavailable"
+    },
+    "commentSubmitResult": {
+      "weCouldnTConfirm": "We couldn’t confirm whether this comment was saved. Review the conversation before starting another draft."
+    },
+    "connectionTransportLabel": {
+      "localCommand": "Local command",
+      "remoteHttp": "Remote HTTP"
+    },
+    "coordinatorAttention": {
+      "agentHitAnError": "{{agent}} hit an error and needs help",
+      "answered": "Answered",
+      "approvalTitle": "Approval · {{title}}",
+      "approveTitle": "Approve “{{title}}”?",
+      "approved": "Approved",
+      "cancelled": "Cancelled",
+      "changesRequested": "Changes requested",
+      "closedWithTask": "Closed with task",
+      "decided": "Decided",
+      "everyone": "Everyone",
+      "expired": "Expired",
+      "getTitleMovingAgain": "Get “{{title}}” moving again",
+      "handledByMeOr": "Handled by me or for me",
+      "holdingOneIsWorking": "{{holding}} one is working on it. Unblock it, reassign it, or nudge its owner.",
+      "itSHoldingUp": "It's holding up {{count}} {{value}}, and no",
+      "letTitleJoinThe": "Let {{title}} join the company?",
+      "reviewTitle": "Review “{{title}}”",
+      "withdrawn": "Withdrawn",
+      "withdrawnByActorlabel": "Withdrawn by @{{actorLabel}}"
+    },
+    "credentialAccessNotice": {
+      "thisAgent": "This agent"
+    },
+    "csvPreview": {
+      "aQuotedFieldIs": "A quoted field is incomplete. Switch to raw view to inspect the file."
+    },
+    "externalObjects": {
+      "archived": "Archived",
+      "asana": "Asana",
+      "authorizationRequired": "Authorization required",
+      "blocked": "Blocked",
+      "closed": "Closed",
+      "failed": "Failed",
+      "fresh": "Fresh",
+      "github": "GitHub",
+      "hubspot": "HubSpot",
+      "jira": "Jira",
+      "linear": "Linear",
+      "notYetRefreshed": "Not yet refreshed",
+      "notYetResolved": "Not yet resolved",
+      "notion": "Notion",
+      "open": "Open",
+      "rateLimited": "Rate limited",
+      "requiresAuth": "Requires auth",
+      "running": "Running",
+      "stale": "Stale",
+      "statusUnavailable": "Status unavailable",
+      "succeeded": "Succeeded",
+      "unreachable": "Unreachable",
+      "waiting": "Waiting"
+    },
+    "githubLink": {
+      "github": "GitHub",
+      "githubRepositoryRepo": "GitHub repository: {{repo}}",
+      "githubValueLabel": "GitHub {{value}}: {{label}}"
+    },
     "inbox": {
+      "defaultWorkspace": "Default workspace",
+      "failedRuns": "Failed runs",
+      "joinRequests": "Join requests",
       "noProject": "No project",
       "noWorkspace": "No workspace",
+      "normalizednameDefault": "{{normalizedName}} (default)",
       "unassigned": "Unassigned"
     },
+    "interactionAudience": {
+      "addressed": "Addressed",
+      "anyone": "Anyone",
+      "anyoneCanRespond": "Anyone can respond",
+      "anyoneExceptCreator": "Anyone except creator",
+      "anyoneExceptCreatorCan": "Anyone except {{creator}} can respond",
+      "anyoneInTheOrganization": "Anyone in the organization can respond — the board or any agent, including the one that asked.",
+      "anyoneInTheOrganization2": "Anyone in the organization except the agent that created the card, and its run. Use this when the answer has to come from someone else.",
+      "anyoneInTheOrganization3": "Anyone in the organization except {{creator}} can respond.",
+      "assignedToAddresseeBoard": "Assigned to {{addressee}} · board only",
+      "createdBeforeAnyoneBecame": "Created before Anyone became the default, so it stays restricted. A new card would be open.",
+      "humanOnly": "Human only",
+      "onlyAPersonOn": "Only a person on the board can respond. Agents are turned away.",
+      "onlyAddresseeCanRespond": "Only {{addressee}} can respond.",
+      "onlyAddresseeCanRespond2": "Only {{addressee}} can respond",
+      "onlyAddresseeOrA": "Only {{addressee}} or a person on the board can respond.",
+      "onlyAddresseeOrThe": "Only {{addressee}} or the board can respond",
+      "onlyTheBoardCan": "Only the board can respond",
+      "organizationInteractionGovernanceNarrowed": "Organization interaction governance narrowed this from {{requestedPolicy}} to {{policy}}.",
+      "thisCardRunsA": "This card runs a governed action, so it stays human-only whatever audience was requested.",
+      "valueOnlyAPerson": "{{value}}Only a person on the board can respond — agents cannot resolve this card."
+    },
+    "interactionResolutionError": {
+      "reasonTryAgain": "{{reason}} Try again."
+    },
+    "interruptHandoff": {
+      "agentOwned": "Agent-owned",
+      "anAgent": "An agent",
+      "clearResponsibleNoAgent": "Clear responsible — no agent will be notified",
+      "handOffTo": "Hand off to",
+      "heldTheyWonT": "held — they won't start until you resume",
+      "humanOwned": "Human-owned",
+      "interruptAssign": "Interrupt & assign",
+      "interruptCurrentRunHand": "Interrupt current run, hand off to",
+      "interruptTheCurrentRun": "Interrupt the current run?",
+      "interruptedNowReQueued": "interrupted now, re-queued when you resume",
+      "liveAgentRuns": "Live agent runs",
+      "noAgentWillBe": "No agent will be notified. Use @ to mention an agent.",
+      "noResponsibleNothingWas": "no responsible; nothing was going to run",
+      "notCreatedNoAgent": "not created — no agent selected. Mention @agent or pick a responsible to dispatch.",
+      "notify": "Notify",
+      "ownedByABoard": "owned by a board user; pausing won't notify them",
+      "queuedWakes": "Queued wakes",
+      "responsibleAgentNoRun": "responsible agent; no run is live",
+      "static": "Static",
+      "timedOut": "timed out",
+      "wake": "Wake",
+      "whoIsRunningChanging": "{{who}} is running — changing the responsible will interrupt this run."
+    },
+    "issueChangeReceipt": {
+      "assignee": "Assignee",
+      "assigneeUser": "Assignee (user)",
+      "billingCode": "Billing code",
+      "blockers": "Blockers",
+      "boardActor": "board actor",
+      "cancelled": "Cancelled",
+      "checkoutRun": "Checkout run",
+      "completed": "Completed",
+      "defaultOpenWriteOn": "default-open write on a visible task",
+      "directParentReport": "direct parent report",
+      "executionPolicy": "Execution policy",
+      "executionRun": "Execution run",
+      "executionWorkspace": "Execution workspace",
+      "explicitPermissionGrant": "explicit permission grant",
+      "goal": "Goal",
+      "hidden": "Hidden",
+      "instanceAdmin": "instance admin",
+      "internalAgentWrite": "internal agent write",
+      "labels": "Labels",
+      "localBoard": "local board",
+      "lowTrustBoundaryAllowance": "low-trust boundary allowance",
+      "mentionGrant": "mention grant",
+      "ownTask": "own task",
+      "parent": "Parent",
+      "project": "Project",
+      "projectWorkspace": "Project workspace",
+      "requestDepth": "Request depth",
+      "responsibleUser": "Responsible user",
+      "scopedAgentWrite": "scoped agent write",
+      "sourceTrust": "Source trust",
+      "started": "Started",
+      "whoCanApprove": "Who can approve",
+      "workMode": "Work mode"
+    },
+    "issueChatMessages": {
+      "actornameRequestedFollowUp": "{{actorName}} requested follow-up",
+      "actornameUpdatedThisIssue": "{{actorName}} updated this issue",
+      "cancelledAfterDurationtext": "Cancelled after {{durationText}}",
+      "failedAfterDurationtext": "Failed after {{durationText}}",
+      "finishedWork": "Finished work",
+      "hoursHourValueMinutes": "{{hours}} hour{{value}} {{minutes}} minute{{value2}}",
+      "interruptedByBoard": "Interrupted by board",
+      "interruptedByBoardAfter": "Interrupted by board after {{durationText}}",
+      "pausedByBoard": "Paused by board",
+      "pausedByBoardAfter": "Paused by board after {{durationText}}",
+      "providerActivity": "Provider activity",
+      "queued": "Queued...",
+      "runCancelled": "Run cancelled",
+      "runErrorValue": "Run error: {{value}}",
+      "runFailed": "Run failed",
+      "runFinished": "Run finished",
+      "runTimedOut": "Run timed out",
+      "timedOutAfterDurationtext": "Timed out after {{durationText}}",
+      "workedForDurationtext": "Worked for {{durationText}}",
+      "working": "Working..."
+    },
+    "issueFilters": {
+      "active": "Active",
+      "all": "All",
+      "anyFailed": "Any failed",
+      "anyRunning": "Any running",
+      "anyTime": "Any time",
+      "anyWaiting": "Any waiting",
+      "authRequired": "Auth required",
+      "backlog": "Backlog",
+      "customRange": "Custom range",
+      "done": "Done",
+      "last24Hours": "Last 24 hours",
+      "last30Days": "Last 30 days",
+      "last3Days": "Last 3 days",
+      "last7Days": "Last 7 days",
+      "noExternalObjects": "No external objects",
+      "rateLimited": "Rate limited",
+      "stale": "Stale",
+      "unreachable": "Unreachable"
+    },
+    "issueMonitor": {
+      "invalidMonitorDate": "Invalid monitor date",
+      "todayTime": "Today, {{time}}"
+    },
+    "issueThreadInteractions": {
+      "accepted1Task": "Accepted 1 task",
+      "acceptedCreatedcountOfCount": "Accepted {{createdCount}} of {{count}} tasks",
+      "acceptedCreatedcountTasks": "Accepted {{createdCount}} tasks",
+      "answered1Question": "Answered 1 question",
+      "answeredCountQuestions": "Answered {{count}} questions",
+      "answeredQuestions": "Answered questions",
+      "asked1Question": "Asked 1 question",
+      "askedCountQuestions": "Asked {{count}} questions",
+      "automationSetUpTitle": "Automation set up: {{title}}",
+      "barSetStandard": "Bar set: {{standard}}",
+      "cancelled1Question": "Cancelled 1 question",
+      "cancelledCountQuestions": "Cancelled {{count}} questions",
+      "cancelledWhenAddresseeWas": "Cancelled when addressee was deleted",
+      "confirmationExpired": "Confirmation expired",
+      "confirmationExpiredAfterComment": "Confirmation expired after comment",
+      "confirmationExpiredAfterTarget": "Confirmation expired after target changed",
+      "confirmed1OfOptioncount": "Confirmed 1 of {{optionCount}} options",
+      "confirmedRequest": "Confirmed request",
+      "confirmedSelectedcountOfOptioncount": "Confirmed {{selectedCount}} of {{optionCount}} options",
+      "confirmedWithNoOptions": "Confirmed with no options selected",
+      "connectServicename": "Connect {{serviceName}}",
+      "dashboardChangedValue": "Dashboard changed{{value}}",
+      "decidedOfTotalDecided": "{{decided}} of {{total}} decided",
+      "declinedRequest": "Declined request",
+      "declinedSelection": "Declined selection",
+      "expiredWhenIssueClosed": "Expired when issue closed",
+      "noAnswer": "No answer",
+      "otherOthertext": "Other: {{otherText}}",
+      "proposedAutomationClosed": "Proposed automation closed",
+      "proposedAutomationNotRight": "Proposed automation: not right",
+      "proposedAutomationReplaced": "Proposed automation replaced",
+      "proposedAutomationTitle": "Proposed automation: {{title}}",
+      "proposedBarClosed": "Proposed bar closed",
+      "proposedBarNotRight": "Proposed bar: not right",
+      "proposedBarReplaced": "Proposed bar replaced",
+      "proposedBarStandard": "Proposed bar: {{standard}}",
+      "proposedDashboardChanges": "Proposed dashboard changes",
+      "proposedDashboardChangesClosed": "Proposed dashboard changes closed",
+      "proposedDashboardChangesNot": "Proposed dashboard changes: not right",
+      "proposedDashboardChangesReplaced": "Proposed dashboard changes replaced",
+      "questionExpired": "Question expired",
+      "questionExpiredAfterComment": "Question expired after comment",
+      "questionsExpired": "Questions expired",
+      "questionsExpiredAfterComment": "Questions expired after comment",
+      "rejected1Task": "Rejected 1 task",
+      "rejectedCountTasks": "Rejected {{count}} tasks",
+      "repeatTitle": "Repeat {{title}}?",
+      "requestedASelectionFrom": "Requested a selection from 1 option",
+      "requestedASelectionFrom2": "Requested a selection from {{optionCount}} options",
+      "requestedConfirmation": "Requested confirmation",
+      "routineOfferClosed": "Routine offer closed",
+      "routineOfferDeclined": "Routine offer declined",
+      "routineSetUpTitle": "Routine set up: {{title}}",
+      "selectedRejectlabel": "Selected “{{rejectLabel}}”",
+      "selectionExpired": "Selection expired",
+      "selectionExpiredAfterComment": "Selection expired after comment",
+      "selectionExpiredAfterTarget": "Selection expired after target changed",
+      "servicenameRequestExpired": "{{serviceName}} request expired",
+      "servicenameRequestSuperseded": "{{serviceName}} request superseded",
+      "skippedInteraction": "Skipped interaction",
+      "suggested1Task": "Suggested 1 task",
+      "suggestedCountTasks": "Suggested {{count}} tasks",
+      "verdictsExpired": "Verdicts expired",
+      "verdictsExpiredAfterComment": "Verdicts expired after comment",
+      "verdictsExpiredAfterTarget": "Verdicts expired after target changed",
+      "withdrawnInteraction": "Withdrawn interaction"
+    },
+    "metricCharts": {
+      "atMost": "At most",
+      "barsPerWeek": "Bars per week",
+      "formOfTitleLatest": "{{form}} of {{title}}: {{latest}}{{value}}{{tail}}.",
+      "formOfTitleNo": "{{form}} of {{title}}: no readings yet{{tail}}.",
+      "formOfTitleSpan": "{{form}} of {{title}}: {{span}}, between {{low}} and {{high}}, latest {{latest}}{{tail}}.",
+      "highValue": "High {{value}}",
+      "lineOverTime": "Line over time",
+      "lowValue": "Low {{value}}",
+      "readingscountReadingsFromValue": "{{readingsCount}} readings from {{value}} to {{value2}}",
+      "readingscountWeeksFromValue": "{{readingsCount}} weeks from {{value}}"
+    },
+    "modelRetryRefusal": {
+      "modelStillUnavailable": "Model still unavailable",
+      "openValueModelSettings": "Open {{value}} model settings",
+      "theSelectedModelIs": "The selected model is still unavailable."
+    },
+    "nativeRunStop": {
+      "stopWasNotAccepted": "Stop was not accepted because the run changed.",
+      "stopWasNotAccepted2": "Stop was not accepted because your session changed.",
+      "thisStopRequestBelongs": "This Stop request belongs to another operator."
+    },
+    "oauthHandoff": {
+      "productCloudCouldNot": "{{product}} Cloud could not authorize this connection for your account.",
+      "productCloudCouldnT": "{{product}} Cloud couldn’t prepare secure sign-in. Try again.",
+      "productCloudReturnedAn": "{{product}} Cloud returned an invalid sign-in handoff.",
+      "productCloudReturnedAn2": "{{product}} Cloud returned an invalid provider sign-in address.",
+      "thisSignInExpired": "This sign-in expired. Start the connection again."
+    },
+    "onboardingConnectionTest": {
+      "theConnectionTestTook": "The connection test took too long. Try connecting again."
+    },
+    "pendingSend": {
+      "yourAccountChangedThe": "Your account changed. The original request is kept for its owner."
+    },
+    "qualifyClaudeSetup": {
+      "couldNotConfirmRunner": "Could not confirm runner availability for this environment. Retry setup.",
+      "theEnvironmentSPlatform": "The environment's platform qualification could not be confirmed. Retry the connection probe."
+    },
+    "quotaRefresh": {
+      "showingTheLastAvailable": "Showing the last available quota. Updates will resume automatically.",
+      "subscriptionQuotaIsCurrently": "Subscription quota is currently unavailable. Check usage with your provider."
+    },
+    "recoveryDisplay": {
+      "observingActiveRun": "Observing active run",
+      "recoveryEscalated": "Recovery escalated",
+      "recoveryInProgress": "Recovery in progress",
+      "recoveryInProgressValue": "Recovery in progress · {{value}}/{{maxAttempts}}",
+      "recoveryNeeded": "Recovery needed",
+      "workspaceRecoveryNeeded": "Workspace recovery needed"
+    },
+    "recoveryLineage": {
+      "attemptValueOfMaxattempts": "Attempt {{value}} of {{maxAttempts}}"
+    },
+    "responsibilities": {
+      "aHighBound": "a high bound",
+      "aLowBound": "a low bound",
+      "aShareFrom0": "A share from 0 to 100",
+      "aTarget": "a target",
+      "aboveTheLowBound": "Above the low bound",
+      "atLeastHigherIs": "At least (higher is better)",
+      "atMostLowerIs": "At most (lower is better)",
+      "atRisk": "At risk",
+      "behind": "Behind",
+      "daysDaysAgo": "{{days}} days ago",
+      "getNameBackOn": "Get “{{name}}” back on schedule",
+      "handleItAndTell": "Handle it and tell me",
+      "nameCurrentNoTarget": "{{name}}: {{current}}, no target set",
+      "nameCurrentTargetAt": "{{name}}: {{current}}, target at most {{target}}",
+      "nameNoReadingYet": "{{name}}: no reading yet, {{targetLabel}}",
+      "nameValueNoRange": "{{name}}: {{value}}, no range set",
+      "nameValueRangeRange": "{{name}}: {{value}}, range {{range}}",
+      "noOpenTasks": "No open tasks",
+      "noTargetSet": "no target set",
+      "notMeasured": "Not measured",
+      "notUpdatedInDays": "Not updated in {{days}} {{value}}",
+      "onTrack": "On track",
+      "planItWithMe": "Plan it with me",
+      "prepareItIDecide": "Prepare it, I decide",
+      "targetAtMostTarget": "target at most {{target}}",
+      "theAgentDoesIt": "The agent does it end to end and tells you what it did.",
+      "theAgentDoesThe": "The agent does the groundwork and brings the decision back to you.",
+      "theAgentProposesA": "The agent proposes a plan and waits for your approval before doing the work.",
+      "theBar": "the bar",
+      "theCurrentReading": "the current reading",
+      "theUnit": "the unit",
+      "vsAtMostTarget": "vs. at most {{target}}",
+      "whatYouMeasure": "what you measure"
+    },
+    "responsibilityAgentStatus": {
+      "aPerson": "A person",
+      "allTotalOfYour": "All {{total}} of your statuses are written.",
+      "anAgent": "An agent",
+      "atRisk": "At risk",
+      "behind": "Behind",
+      "byagentWrittenByValue": "{{byAgent}} written by {{value}}",
+      "bypersonWrittenByA": "{{byPerson}} written by a person",
+      "canttellCanTTell": "{{cantTell}} can't tell yet",
+      "daysDaysAgo": "{{days}} days ago",
+      "everyOneHasA": "Every one has a status",
+      "fromnumberFromTheValue": "{{fromNumber}} from the {{value}}",
+      "inValue": "In {{value}}",
+      "noAgentHasWritten": "No agent has written a status yet. Every status below comes from the numbers.",
+      "noneOfTheWritten": "None of the written ones is behind or at risk.",
+      "noneRightNow": "None right now",
+      "notmeasuredNotMeasured": "{{notMeasured}} not measured",
+      "ofValue": "Of {{value}}",
+      "onTrack": "On track",
+      "ontrackOfValueOn": "{{onTrack}} of {{value}} on track",
+      "outofdateOutOfDate": "{{outOfDate}} out of date",
+      "theyPutValue": "They put {{value}}.",
+      "unclear": "Unclear",
+      "valueForValue2": "{{value}}, for {{value2}}",
+      "writtencountOfYourTotal": "{{writtenCount}} of your {{total}} statuses are written; the rest come from the numbers.",
+      "youDoNotOwn": "You do not own any responsibilities yet.",
+      "yourOneStatusIs": "Your one status is written."
+    },
+    "responsibilityAutomation": {
+      "anAgentOfferedTo": "An agent offered to repeat it",
+      "automateWithWho": "Automate with {{who}}",
+      "continueWithWho": "Continue with {{who}}",
+      "doneByHandValue": "Done by hand {{value}}",
+      "doneByValueValue2": "Done by {{value}} {{value2}}",
+      "everyResponsibilityYouOwn": "Every responsibility you own has something automated; {{tail}}",
+      "everythingYouOwnIs": "Everything you own is automated.",
+      "manualOfYourTotal": "{{manual}} of your {{total}} responsibilities {{value}} nothing automated yet",
+      "noAgentToRun": "No agent to run it",
+      "noAutomationsAndNo": "No automations and no recent manual tasks.",
+      "noRecentManualTasks": "No recent manual tasks to automate.",
+      "noneOfYourTotal": "None of your {{total}} responsibilities has anything automated yet",
+      "notRunningValueDoesn": "Not running: {{value}} doesn’t wake up on its own (heartbeat off)",
+      "nothingElseHereLooks": "Nothing else here looks worth automating.",
+      "nothingIsFiledUnder": "Nothing is filed under this yet.",
+      "onRequest": "On request",
+      "percentAutomated": "{{percent}}% automated",
+      "reviewWhoSProposal": "Review {{who}}’s proposal",
+      "theAutomationsAreCovering": "The automations are covering the work.",
+      "valueCouldBeAutomated": "{{value}} could be automated.",
+      "withValueNow": "With {{value}} now",
+      "youDoNotOwn": "You do not own any responsibilities yet.",
+      "yourAgent": "Your agent",
+      "yourResponsibilityHasNothing": "Your responsibility has nothing automated yet"
+    },
+    "responsibilityDashboard": {
+      "alsoRenamedForValue": "Also renamed for {{value}}",
+      "anAgent": "An agent",
+      "letGo": "Let go",
+      "movedFromFromareaname": "Moved from {{fromAreaName}}",
+      "movedHere": "Moved here",
+      "nameForYou": "{{name}}, for you",
+      "restoredAnEarlierVersion": "Restored an earlier version."
+    },
+    "responsibilityOneScreenV2": {
+      "cancelled": "Cancelled",
+      "doneOfTotalValue": "{{done}} of {{total}} {{value}} done",
+      "dueInDaysDays": "Due in {{days}} days",
+      "dueToday": "Due today",
+      "dueTomorrow": "Due tomorrow",
+      "failed": "Failed",
+      "failedWhen": "Failed {{when}}",
+      "lastSuccessfulRunWhen": "Last successful run {{when}}",
+      "notRunYet": "Not run yet",
+      "queuedValue": "Queued {{value}}",
+      "runningStartedValue": "Running, started {{value}}",
+      "runningStartedWhen": "Running, started {{when}}",
+      "succeeded": "Succeeded",
+      "timedOut": "Timed out",
+      "valueDAgo": "{{value}}d ago",
+      "valueDaysLate": "{{value}} days late",
+      "valueHAgo": "{{value}}h ago",
+      "valueMAgo": "{{value}}m ago",
+      "valueMoAgo": "{{value}}mo ago",
+      "valueWAgo": "{{value}}w ago"
+    },
+    "responsibilitySummary": {
+      "aiSummaryOnThe": "AI summary on the way"
+    },
+    "responsibilityViews": {
+      "activeDetailtext": "Active, {{detailText}}",
+      "agentStatus": "Agent status",
+      "agenttasksWithAgents": "{{agentTasks}} with agents",
+      "amountInsideTheLimit": "{{amount}} inside the limit of {{targetText}}",
+      "amountOverTheLimit": "{{amount}} over the limit of {{targetText}}",
+      "amountPastTheTarget": "{{amount}} past the target of {{targetText}}",
+      "amountShortOfTargettext": "{{amount}} short of {{targetText}}",
+      "areasbehindWithSomethingBehind": "{{areasBehind}} with something behind",
+      "automation": "Automation",
+      "board": "Board",
+      "completedValue": "Completed {{value}}",
+      "daysValueLateDue": "{{days}} {{value}} late (due {{label}})",
+      "dueLabel": "Due {{label}}",
+      "dueLabelInProgress": "Due {{label}}, in progress",
+      "everythingYouOwnIs": "Everything you own is on track.",
+      "exceptions": "Exceptions",
+      "failedOnItsLast": "Failed on its last run",
+      "full": "Full",
+      "inProgress": "In progress",
+      "inProgressWithName": "In progress with {{name}}",
+      "inReviewWithName": "In review with {{name}}",
+      "inReviewWithWho": "In review with {{who}}",
+      "insideTheRangeRange": "Inside the range {{range}}",
+      "lateLabel": "Late · {{label}}",
+      "leadAndAtriskValue": "{{lead}} and {{atRisk}} {{value}} at risk.",
+      "noAgentRunsIt": "No agent runs it",
+      "noAnswerYet": "No answer yet.",
+      "noNumberSetAdd": "No number set: add what you measure and a target.",
+      "noRangeSetFor": "No range set for {{name}}.",
+      "noReadingOfName": "No reading of {{name}} yet.",
+      "noTargetSetFor": "No target set for {{name}}.",
+      "noWorkIsFiled": "No work is filed under this yet.",
+      "noneBehind": "None behind",
+      "noneBlocked": "None blocked",
+      "noneFailedOrPaused": "None failed or paused",
+      "noneLate": "None late",
+      "noneWithAnythingBehind": "None with anything behind",
+      "notAssignedToAnyone": "Not assigned to anyone",
+      "notStarted": "Not started",
+      "notYet": "Not yet",
+      "nothingIsBehindOr": "Nothing is behind or at risk. {{value}} {{value2}} not measured yet.",
+      "nothingIsBehindValue": "Nothing is behind. {{value}} {{value2}} at risk.",
+      "nothingUnderThisIs": "Nothing under this is open right now.",
+      "nothingYouOwnIs": "Nothing you own is measured yet.",
+      "oneScreen": "One screen",
+      "oneScreenV2": "One screen v2",
+      "outline": "Outline",
+      "outlineV2": "Outline v2",
+      "percentOnTrack": "{{percent}}% on track",
+      "project": "Project",
+      "rightAtTheLimit": "Right at the limit of {{targetText}}",
+      "rightAtTheTarget": "Right at the target of {{targetText}}",
+      "routine": "Routine",
+      "scorecard": "Scorecard",
+      "stateDueLabel": "{{state}}, due {{label}}",
+      "task": "Task",
+      "valueAboveTheRange": "{{value}} above the range {{range}}",
+      "valueBelowTheRange": "{{value}} below the range {{range}}",
+      "valueOntrackherecountOfItemscount": "{{value}}: {{onTrackHereCount}} of {{itemsCount}} on track",
+      "valueYouOwn": "{{value}} you own",
+      "whatSMoving": "What's moving",
+      "withNameNotStarted": "With {{name}}, not started",
+      "withWho": "With {{who}}",
+      "youDoNotOwn": "You do not own any responsibilities yet.",
+      "youMarkedItLabel": "You marked it {{label}}: {{note}}",
+      "youMarkedItLabel2": "You marked it {{label}}."
+    },
+    "reusableExecutionWorkspaces": {
+      "allWorkspaces": "All workspaces",
+      "recent": "Recent"
+    },
+    "reviewPolicy": {
+      "anyoneElse": "Anyone else",
+      "anyoneElse2": "anyone else",
+      "anyoneExceptWhoeverAsked": "Anyone except whoever asked for the review can approve it.",
+      "humanOnly": "Human only",
+      "humanOnly2": "human only",
+      "onlyAPersonCan": "Only a person can approve this review. Agents cannot give the verdict."
+    },
+    "routineRunDisplay": {
+      "runFailed": "Run failed",
+      "skippedNoActivitySince": "Skipped — no activity since last run",
+      "skippedRoutinePaused": "Skipped — routine paused",
+      "skippedWorktreeExecutionCutoff": "Skipped — worktree execution cutoff"
+    },
+    "runCancellationLabel": {
+      "stopProductWork": "Stop {{product}} work",
+      "stoppingProductWork": "Stopping {{product}} work…"
+    },
+    "runRetryState": {
+      "assignmentRecovery": "Assignment recovery",
+      "attemptAttempt": "Attempt {{attempt}}",
+      "automaticRetriesExhausted": "Automatic retries exhausted",
+      "continuationExhausted": "Continuation exhausted",
+      "continuationNeeded": "Continuation needed",
+      "continuationScheduled": "Continuation scheduled",
+      "continuedRun": "Continued run",
+      "exhaustedreasonManualInterventionRequired": "{{exhaustedReason}} Manual intervention required.",
+      "maxTurnContinuation": "Max-turn continuation",
+      "missingTaskComment": "Missing task comment",
+      "modelAtCapacity": "Model at capacity",
+      "nextContinuation": "Next continuation",
+      "nextRetry": "Next retry",
+      "poolExhausted": "Pool exhausted",
+      "processLost": "Process lost",
+      "retriedRun": "Retried run",
+      "retryExhausted": "Retry exhausted",
+      "retryScheduled": "Retry scheduled",
+      "transientFailure": "Transient failure",
+      "valuePendingSchedule": "{{value}} pending schedule",
+      "waitingForPoolUsage": "Waiting for pool usage to recover"
+    },
+    "savedProviderCredentials": {
+      "nameCompanyShared": "{{name}} (Company shared)",
+      "nameOrganizationKey": "{{name}} (Organization key)",
+      "nameYourDefault": "{{name}} (Your default)",
+      "nameYourKey": "{{name}} (Your key)"
+    },
     "searchFilters": {
+      "assigneeValue": "Assignee: {{value}}",
+      "labelValue": "Label: {{value}}",
       "last24Hours": "Last 24 hours",
       "last30Days": "Last 30 days",
       "last7Days": "Last 7 days",
       "last90Days": "Last 90 days",
       "newestCreated": "Newest created",
       "priority": "Priority",
+      "priorityValue": "Priority: {{value}}",
+      "projectValue": "Project: {{value}}",
       "recentlyUpdated": "Recently updated",
       "relevance": "Relevance",
-      "updatedValue": "Updated ≤ {{value}}"
+      "statusValue": "Status: {{value}}",
+      "updatedValue": "Updated ≤ {{value}}",
+      "updatedValue2": "Updated: {{value}}",
+      "updatedWindow": "Updated window"
+    },
+    "searchQueryParser": {
+      "assignedToMe": "Assigned to me",
+      "blockedTasks": "Blocked tasks",
+      "filterByIssueLabel": "Filter by issue label",
+      "filterByPriority": "Filter by priority",
+      "filterByTaskStatus": "Filter by task status",
+      "findBlockedWork": "Find blocked work",
+      "highPriority": "High priority",
+      "label": "Label",
+      "openTodoTasks": "Open todo tasks",
+      "projectName": "Project name",
+      "quoteMultiWordProject": "Quote multi-word project names",
+      "recentlyUpdated": "Recently updated",
+      "updatedInTheLast": "Updated in the last 7 days",
+      "useYourCurrentBoard": "Use your current board user"
+    },
+    "secretDelivery": {
+      "agentApi": "Agent API",
+      "apiAccess": "API access",
+      "envVar": "Env var",
+      "fetchedOnDemandVia": "Fetched on demand via the run-bound agent API. Not injected as a $NAME environment variable.",
+      "injectedAsAnEnvironment": "Injected as an environment variable at run start.",
+      "pluginWorker": "Plugin worker",
+      "providedThroughAdapterConfiguration": "Provided through adapter configuration.",
+      "toolConnection": "Tool connection"
+    },
+    "skillFork": {
+      "countAgentsCurrentlyUse": "{{count}} agents currently use this skill",
+      "noAgentsCurrentlyUse": "No agents currently use this skill",
+      "oneAgentCurrentlyUses": "1 agent currently uses this skill"
+    },
+    "skillPolicyDenial": {
+      "actionlabelIsRestrictedBy": "{{actionLabel}} is restricted by your organization policy.",
+      "fixTheFlaggedIssue": "Fix the flagged issue and try again.",
+      "fixTheFlaggedSource": "Fix the flagged source and retry.",
+      "importFromAConfigured": "Import from a configured {{product}} workspace or the organization managed-skill directory.",
+      "openTheSkillFrom": "Open the skill from the organization that owns it.",
+      "removeTheFetchAnd": "Remove the fetch-and-execute or unsafe pattern before saving.",
+      "removeTheSecretValue": "Remove the secret value before saving.",
+      "retryFromAnAccount": "Retry from an account with access to this action.",
+      "signInAndTry": "Sign in and try again.",
+      "signInToManage": "Sign in to manage skills.",
+      "thisActionIsBlocked": "This action is blocked by a platform safety rule.",
+      "thisActionIsRestricted": "This action is restricted by your organization policy.",
+      "thisActionIsnT": "This action isn't available for the current actor.",
+      "thisChangeNeedsAdministration": "This change needs administration access.",
+      "thisSkillBelongsTo": "This skill belongs to another organization.",
+      "thisSkillContainsUnsafe": "This skill contains unsafe content.",
+      "thisSkillExposesA": "This skill exposes a secret value.",
+      "thisSkillSourceFailed": "This skill source failed validation.",
+      "thisSkillSourceIs": "This skill source is outside an allowed workspace."
+    },
+    "skillStudio": {
+      "aRunIsAlready": "A run is already in progress",
+      "addOrPasteInput": "Add or paste input text to run",
+      "pickAnAgentTo": "Pick an agent to run",
+      "saveSkillEditsBefore": "Save skill edits before running",
+      "storedRunSnapshotsAre": "Stored run snapshots are still shown. Harness documents, attachments, and work products are no longer available.",
+      "testTaskDeleted": "Test task deleted",
+      "testTaskExpired": "Test task expired",
+      "testTaskUnavailable": "Test task unavailable",
+      "thisSkillHasNo": "This skill has no files to test",
+      "unknownEditor": "Unknown editor"
+    },
+    "sourceResolvedWatchdogFold": {
+      "noProcessMetadata": "no process metadata",
+      "notRunning": "not running",
+      "skippedNonLocalAdapter": "skipped (non-local adapter)",
+      "terminationSentStillRunning": "termination sent (still running)"
+    },
+    "spekoVoiceMedia": {
+      "audioPlaybackRemainsBlocked": "Audio playback remains blocked"
+    },
+    "stagedIssueFiles": {
+      "draftFileStorageIs": "Draft file storage is blocked"
+    },
+    "statusCardState": {
+      "anUpdateIsStreaming": "An update is streaming in now.",
+      "archived": "Archived",
+      "changesArePendingSince": "Changes are pending since the last update.",
+      "error": "Error",
+      "fresh": "Fresh",
+      "justCreatedSettingUp": "Just created; setting up and generating the first summary.",
+      "noAutoUpdatesAnd": "No auto-updates and no watches. Restore to start watching again.",
+      "outsideActiveHoursChanges": "Outside active hours; changes batch into one update at window open.",
+      "pausedBudget": "Paused — budget",
+      "pausedHours": "Paused — hours",
+      "settingUp": "Setting up",
+      "stale": "Stale",
+      "summaryReflectsAllKnown": "Summary reflects all known changes; nothing pending.",
+      "theDailyTokenCap": "The daily token cap was hit; auto-updates are suspended.",
+      "theLastRunFailed": "The last run failed; the last good summary stays visible.",
+      "updating": "Updating"
+    },
+    "systemNoticeComment": {
+      "systemAlert": "System alert",
+      "systemNotice": "System notice",
+      "systemWarning": "System warning"
+    },
+    "systemNoticeHumanizer": {
+      "taskCouldNotContinue": "Task could not continue",
+      "taskPausedASecret": "Task paused — a secret/config binding is missing",
+      "taskPausedClaudeNeeds": "Task paused — Claude needs re-authentication",
+      "taskPausedWaitingOn": "Task paused — waiting on {{owner}}",
+      "taskPausedWorkspaceProblem": "Task paused — workspace problem"
     },
     "taskList": {
       "assignee": "Assignee",
@@ -11502,6 +13217,19 @@
       "mine": "Mine",
       "needsAttention": "Needs attention",
       "unread": "Unread"
+    },
+    "taskStatusPresentation": {
+      "blockedAttentioncopy": "Blocked · {{attentionCopy}}",
+      "blockedAttentioncopyCoveredcountCovered": "Blocked · {{attentionCopy}}; {{coveredCount}} covered by active work",
+      "blockedCountReviewsStalled": "Blocked · {{count}} reviews stalled with no clear next step",
+      "blockedCoveredBy1": "Blocked · covered by 1 active dependency",
+      "blockedCoveredByActive": "Blocked · covered by active dependency {{sampleBlockerIdentifier}}",
+      "blockedCoveredByCount": "Blocked · covered by {{count}} active dependencies",
+      "blockedReviewStalledOn": "Blocked · review stalled on {{leaf}}",
+      "blockedReviewStalledWith": "Blocked · review stalled with no clear next step",
+      "blockedWaitingOn1": "Blocked · waiting on 1 active sub-task",
+      "blockedWaitingOnActive": "Blocked · waiting on active sub-task {{sampleBlockerIdentifier}}",
+      "blockedWaitingOnCount": "Blocked · waiting on {{count}} active sub-tasks"
     },
     "taskViews": {
       "active": "Active",
@@ -11528,6 +13256,223 @@
       "tasksWithPendingDecisions": "Tasks with pending decisions",
       "tasksYouTouchedWith": "Tasks you touched with new activity",
       "unread": "Unread"
+    },
+    "textPreview": {
+      "couldNotLoadFile": "Could not load file ({{status}}).",
+      "filePreviewIsUnavailable": "File preview is unavailable. Download the file to view it.",
+      "theFileResponseIs": "The file response is empty.",
+      "thisFileContainsBinary": "This file contains binary data. Download it instead.",
+      "thisFileIsToo": "This file is too large to preview. Download it instead."
+    },
+    "timeAgo": {
+      "dDAgo": "{{d}}d ago",
+      "hHAgo": "{{h}}h ago",
+      "mMAgo": "{{m}}m ago",
+      "moMoAgo": "{{mo}}mo ago",
+      "wWAgo": "{{w}}w ago"
+    },
+    "toolInstalls": {
+      "installingAddsAppnameS": "Installing adds {{appName}}'s tools to the agent's context on every run — install only where it will actually be used.",
+      "installingOnAgentnameWill": "Installing on {{agentName}} will also grant access. A tool can't be installed on an agent that isn't allowed to use it, so we'll add {{agentName2}} to who can use it. This is logged."
+    },
+    "transcriptPresentation": {
+      "command": "Command",
+      "executingCommand": "Executing command",
+      "failedWithExitCode": "Failed with exit code {{exitCode}}",
+      "input": "Input",
+      "inspectNameInput": "Inspect {{name}} input",
+      "noNameInput": "No {{name}} input",
+      "pathscountPathsStartingWith": "{{pathsCount}} paths, starting with {{first}}",
+      "toolFailed": "Tool failed",
+      "waitingForResult": "Waiting for result"
+    },
+    "trustPolicyUi": {
+      "containedForHostileOr": "Contained for hostile or untrusted input. Narrow {{product}} API, quarantined output. Use for PR review and external-content triage.",
+      "issueValue": "Issue {{value}}",
+      "lowTrustReview": "Low-trust review",
+      "lowTrustSource": "Low-trust source",
+      "noBoundarySelected": "No boundary selected",
+      "organizationVisibleCollaborationThis": "Organization-visible collaboration. This is the default for normal work.",
+      "projectValue": "Project {{value}}",
+      "promotedFromLowTrust": "Promoted from low-trust",
+      "rootIssueValue": "Root issue {{value}}",
+      "standard": "Standard"
+    },
+    "useCopyAction": {
+      "couldnTCopyTo": "Couldn’t copy to clipboard",
+      "selectAndCopyThe": "Select and copy the value manually."
+    },
+    "utils": {
+      "anthropicOauth": "Anthropic OAuth",
+      "awsBedrock": "AWS Bedrock",
+      "byokFee": "BYOK fee",
+      "chatgptWham": "ChatGPT WHAM",
+      "claudeCli": "Claude CLI",
+      "codexAppServer": "Codex app server",
+      "creditExpiry": "Credit expiry",
+      "creditPurchase": "Credit purchase",
+      "creditRefund": "Credit refund",
+      "customModelImport": "Custom model import",
+      "customModelStorage": "Custom model storage",
+      "diffdayDAgo": "{{diffDay}}d ago",
+      "diffhrHAgo": "{{diffHr}}h ago",
+      "diffminMAgo": "{{diffMin}}m ago",
+      "gatewayOverhead": "Gateway overhead",
+      "inferenceCharge": "Inference charge",
+      "jetbrainsAi": "JetBrains AI",
+      "logStorage": "Log storage",
+      "manualAdjustment": "Manual adjustment",
+      "meteredApi": "Metered API",
+      "ollamaCloud": "Ollama Cloud",
+      "platformFee": "Platform fee",
+      "provisionedCapacity": "Provisioned capacity",
+      "subscriptionOverage": "Subscription overage"
+    },
+    "voiceSessionController": {
+      "aTaskUpdateCould": "A task update could not be delivered to voice. Open the task to read it.",
+      "aTaskUpdateIs": "A task update is available.",
+      "audioPlaybackIsBlocked": "Audio playback is blocked. Check this browser’s sound settings.",
+      "microphoneStateCouldNot": "Microphone state could not be changed. Try again or end the call.",
+      "spekoNeedsCreditsBefore": "Speko needs credits before starting a call. Add credits in Speko, then try again.",
+      "theAnswerCouldNot": "The answer could not be repeated. Open the task to read it.",
+      "theCallCouldNot": "The call could not be fully closed. Retry ending it before starting another call.",
+      "theCallNeedsCleanup": "The call needs cleanup before reconnecting",
+      "thePreviousCallWas": "The previous call was closed. Start voice again to reconnect; your task is preserved.",
+      "voiceCouldNotConnect": "Voice could not connect. Check microphone permissions and your connection, then try again."
+    },
+    "waitForStoppedRuns": {
+      "stopVerificationTimedOut": "Stop verification timed out",
+      "theStopWasRequested": "The stop was requested, but work is still stopping. Try Stop again if it continues."
+    },
+    "words": {
+      "active": "Active",
+      "agent": "agent",
+      "agentLabel": "Agent",
+      "agents": "agents",
+      "anAgent": "an agent",
+      "andSeparator": " and ",
+      "area": "area",
+      "areas": "areas",
+      "charge": "charge",
+      "charges": "charges",
+      "day": "day",
+      "days": "days",
+      "document": "Document",
+      "failed": "Failed",
+      "file": "file",
+      "fileViewer": "file viewer",
+      "folder": "folder",
+      "has": "has",
+      "have": "have",
+      "issue": "issue",
+      "item": "item",
+      "itsAgent": "its agent",
+      "label": "Label",
+      "manualTask": "manual task",
+      "manualTasks": "manual tasks",
+      "me": "Me",
+      "nextContinuation": "Next continuation",
+      "nextRetry": "Next retry",
+      "noOne": "No",
+      "noReadingYet": "no reading yet",
+      "noneWithAgents": "none with agents",
+      "notInAnArea": "Not in an area",
+      "number": "number",
+      "numberLabel": "Number",
+      "numbers": "numbers",
+      "oneOtherPerson": "1 other person",
+      "oneReadingSoFar": ", one reading so far",
+      "option": "option",
+      "options": "options",
+      "percentage": "Percentage",
+      "project": "Project",
+      "property": "Property",
+      "pullRequest": "pull request",
+      "requestFailed": "Request failed",
+      "responsibilities": "responsibilities",
+      "responsibility": "responsibility",
+      "sharedDefinitionSuffix": " (shared definition)",
+      "skill": "skill",
+      "skills": "skills",
+      "task": "task",
+      "taskNeeds": "task needs",
+      "taskPaused": "task paused",
+      "tasks": "tasks",
+      "tasksNeed": "tasks need",
+      "tasksPaused": "tasks paused",
+      "theAddressedAgent": "The addressed agent",
+      "theAddressedPerson": "the addressed person",
+      "theAgentThatAsked": "the agent that asked",
+      "update": "update",
+      "updates": "updates",
+      "user": "User",
+      "workspaceBrowser": "workspace browser"
+    },
+    "workModeMeta": {
+      "askMode": "Ask mode",
+      "askModeForThis": "Ask mode for this submission. Click to change. The responsible will answer in this thread; no implementation work.",
+      "autoMode": "Auto mode",
+      "autoModeForThis": "Auto mode for this submission. Click to change.",
+      "planMode": "Plan mode",
+      "planModeIsOn": "Plan mode is on for this submission. Click to change."
+    },
+    "workspaceAccessState": {
+      "anEarlierCloneAttempt": "An earlier clone attempt failed, but the workspace later became usable.",
+      "databaseProvisioningFailed": "Database provisioning failed",
+      "lastRecordedPhasePhase": "Last recorded phase: {{phase}}.",
+      "noClonedUserHas": "No cloned user has an active organization membership.",
+      "noHealthyRuntimeService": "No healthy runtime service is publishing a URL for this workspace yet.",
+      "oneBoundedRepairReplaces": "One bounded repair replaces the isolated database.",
+      "onlyTheIsolatedDatabase": "Only the isolated database is replaced; the git worktree and your files are preserved. Current phase: {{phase}}.",
+      "onlyTheIsolatedDatabase2": "Only the isolated database is replaced; the git worktree and your files are preserved.",
+      "openWorkspace": "Open workspace",
+      "openingTheBoardWill": "Opening the board will ask for the credentials captured in this snapshot.",
+      "openingTheWorkspaceSigns": "Opening the workspace signs you in to the cloned board without a password.",
+      "productIsStartingThe": "{{product}} is starting the workspace runtime and waiting for its board URL.",
+      "productIsStillConfirming": "{{product}} is still confirming the clone.",
+      "provisioning": "Provisioning",
+      "provisioningDatabase": "Provisioning database",
+      "ready": "Ready",
+      "readySnapshotLocalSign": "Ready — snapshot-local sign-in",
+      "repairFailed": "Repair failed",
+      "repairInProgress": "Repair in progress",
+      "repairWorkspace": "Repair workspace",
+      "repairingWorkspaceDatabase": "Repairing workspace database",
+      "restoringTheIsolatedDatabase": "Restoring the isolated database clone for this workspace. This runs once before the first start.",
+      "startTheWorkspaceRuntime": "Start the workspace runtime to publish its board.",
+      "startWorkspace": "Start workspace",
+      "startingWorkspace": "Starting workspace",
+      "theCloneDidNot": "The clone did not finish, so this workspace has no usable database yet.",
+      "theCloneFailedDuring": "The clone failed during {{seedPhase}}. Repairing replaces only the isolated database.",
+      "theCloneRestoredNo": "The clone restored no organization or issue rows.",
+      "theClonedDatabaseIs": "The cloned database is not ready to accept a login yet.",
+      "theClonedIdentityTables": "The cloned identity tables could not be read.",
+      "theClonedProductTables": "The cloned product tables could not be read.",
+      "theEarlierCloneAttempt": "The earlier clone attempt failed during {{phase}}. The workspace later became usable.",
+      "theIsolatedDatabaseIs": "The isolated database is not answering.",
+      "theRepairStoppedBefore": "The repair stopped before the workspace became usable. The pre-repair backup was kept.",
+      "theRepairStoppedDuring": "The repair stopped during {{phase}}. The pre-repair backup was kept.",
+      "theRuntimeIsUp": "The runtime is up but did not report a usable database, so {{product}} will not publish it as ready.",
+      "theRuntimeRowIs": "The runtime row is publishing a URL {{product}} cannot open.",
+      "theSeedManifestIs": "The seed manifest is unreadable, so the restore cannot be trusted.",
+      "theWorkspaceIsServing": "The workspace is serving, but its clone did not pass the readiness contract.",
+      "theWorkspaceWasStarted": "The workspace was started without a login handoff key.",
+      "thisInstanceHasNo": "This instance has no workspace login handoff configured, so opening the board falls back to snapshot-local credentials.",
+      "validating": "Validating",
+      "validatingClone": "Validating clone",
+      "viewProvisioningLog": "View provisioning log",
+      "viewRepairLog": "View repair log",
+      "workspaceIsDegraded": "Workspace is degraded",
+      "workspaceIsNotRunning": "Workspace is not running",
+      "workspaceIsStarting": "Workspace is starting",
+      "yourSessionHasNo": "Your session has no cloned user to sign in as, so opening the board falls back to snapshot-local credentials."
+    },
+    "workspaceRestoreMarker": {
+      "affectedPathRelativepath": "Affected path: {{relativePath}}.",
+      "noFinalResponseWas": "No final response was recorded.",
+      "workspaceFilesNeedRecovery": "Workspace files need recovery.",
+      "workspaceRestoreFailed": "Workspace restore failed.",
+      "workspaceRestoreFailedAfter": "Workspace restore failed after the plan was saved. The saved plan is available."
     }
   },
   "pages": {
@@ -11546,6 +13491,7 @@
       "builtIn": "Built-in",
       "builtInAdapters": "Built-in Adapters",
       "cancel": "Cancel",
+      "createserveradapter": "createServerAdapter()",
       "current": "Current",
       "external": "External",
       "externalAdapters": "External Adapters",
@@ -12236,6 +14182,7 @@
       "outlineOurFirst30": "Outline our first 30 days",
       "resizeBoardChatAnd": "Resize board chat and agent feed",
       "selectAnOrganizationTo": "Select an organization to start chatting with your board concierge.",
+      "sendMessage": "Send message",
       "thinking": "Thinking...",
       "writeAnIntroPitch": "Write an intro pitch",
       "yourOrganization": "Your organization"
@@ -12848,6 +14795,7 @@
       "all": "All",
       "allCategories": "All categories",
       "allCategorytotal": "All ({{categoryTotal}})",
+      "allSkills": "All skills",
       "anExistingSkillWith": "An existing skill with key",
       "availableToInstall": "Available to install",
       "back": "Back",
@@ -12878,6 +14826,8 @@
       "compatibility": "Compatibility",
       "compatible": "Compatible",
       "copied": "Copied",
+      "copiedHash": "Copied hash",
+      "copiedPath": "Copied path",
       "copyContentHash": "Copy content hash",
       "copyFailed": "Copy failed",
       "copyPath": "Copy path",
@@ -13156,6 +15106,7 @@
       "all": "All",
       "allCategories": "All categories",
       "allCategorytotal": "All ({{categoryTotal}})",
+      "allSkills": "All skills",
       "allSources": "All sources",
       "alphabetical": "Alphabetical",
       "anExistingSkillWith": "An existing skill with key",
@@ -13187,6 +15138,8 @@
       "compatibility": "Compatibility",
       "compatible": "Compatible",
       "copied": "Copied",
+      "copiedHash": "Copied hash",
+      "copiedPath": "Copied path",
       "copyContentHash": "Copy content hash",
       "copyFailed": "Copy failed",
       "copyPath": "Copy path",
@@ -13809,10 +15762,12 @@
     },
     "Inbox": {
       "agentHas": "agent has",
+      "agentJoinRequestValue": "Agent join request{{value}}",
       "agentsHave": "agents have",
       "alerts": "Alerts",
       "all": "All",
       "approve": "Approve",
+      "approveThisRequest": "approve this request",
       "archived": "Archived",
       "asRead": "as read.",
       "blocked": "Blocked",
@@ -13829,6 +15784,8 @@
       "failedRun": "Failed run",
       "fromIp": "from IP",
       "group": "Group",
+      "humanJoinRequest": "Human join request",
+      "inboxZero": "Inbox zero.",
       "markAllAsRead": "Mark all as read",
       "markAllAsRead2": "Mark all as read?",
       "markAsRead": "Mark as read",
@@ -13836,13 +15793,21 @@
       "me": "Me",
       "mine": "Mine",
       "newTaskInLabel": "New task in {{label}}",
+      "noInboxItemsMatch": "No inbox items match your search.",
+      "noInboxItemsMatch2": "No inbox items match these filters.",
+      "noNewInboxItems": "No new inbox items.",
+      "noRecentInboxItems": "No recent inbox items.",
       "otherResults": "Other results",
       "recent": "Recent",
       "reject": "Reject",
+      "rejectThisRequest": "reject this request",
       "requestedByRequestername": "requested by {{requesterName}}",
       "retry": "Retry",
+      "retryMissingItems": "Retry missing items",
       "runRetryFailed": "Run retry failed",
       "searchValue": "Search {{value}}…",
+      "selectAnOrganizationTo": "Select an organization to view {{value}}.",
+      "someInboxItemsCouldn": "Some inbox items couldn’t load. Showing available items.",
       "sort": "Sort",
       "taskArchived": "Task archived",
       "thinking": "Thinking",
@@ -14389,6 +16354,7 @@
     },
     "LegacyInbox": {
       "agentHas": "agent has",
+      "agentJoinRequestValue": "Agent join request{{value}}",
       "agentsHave": "agents have",
       "alerts": "Alerts",
       "all": "All",
@@ -14397,6 +16363,9 @@
       "approvalStatus": "Approval status",
       "approvals": "Approvals",
       "approve": "Approve",
+      "approveTheJoinRequest": "approve the join request",
+      "approveThisRequest": "approve this request",
+      "archiveTheTask": "archive the task",
       "archived": "Archived",
       "asRead": "as read.",
       "blocked": "Blocked",
@@ -14415,8 +16384,11 @@
       "failedRuns": "Failed runs",
       "fromIp": "from IP",
       "group": "Group",
+      "humanJoinRequest": "Human join request",
       "inbox": "Inbox",
+      "inboxZero": "Inbox zero.",
       "joinRequests": "Join requests",
+      "loadApprovals": "load approvals",
       "markAllAsRead": "Mark all as read",
       "markAllAsRead2": "Mark all as read?",
       "markAsRead": "Mark as read",
@@ -14426,17 +16398,26 @@
       "myRecentTasks": "My recent tasks",
       "needsAction": "Needs action",
       "newTaskInLabel": "New task in {{label}}",
+      "noInboxItemsMatch": "No inbox items match your search.",
+      "noInboxItemsMatch2": "No inbox items match these filters.",
+      "noNewInboxItems": "No new inbox items.",
+      "noRecentInboxItems": "No recent inbox items.",
       "otherResults": "Other results",
       "recent": "Recent",
       "reject": "Reject",
+      "rejectTheJoinRequest": "reject the join request",
+      "rejectThisRequest": "reject this request",
       "requestedByRequestername": "requested by {{requesterName}}",
       "resolved": "Resolved",
       "retry": "Retry",
+      "retryTheRun": "retry the run",
       "retrying": "Retrying…",
       "runRetryFailed": "Run retry failed",
       "searchInbox": "Search inbox…",
+      "selectACompanyTo": "Select a company to view inbox.",
       "sort": "Sort",
       "thisWillMarkUnreadissueidscount": "This will mark {{unreadIssueIdsCount}} unread",
+      "undoTheInboxArchive": "undo the inbox archive",
       "unread": "Unread",
       "utilizationThisMonth": "utilization this month"
     },
@@ -14478,6 +16459,7 @@
       "organizationCompanyname": "Organization: {{companyName}}",
       "pairingCode": "Pairing code",
       "permissions": "Permissions",
+      "product": "{{product}}",
       "readAllOfYour": "Read all of your {{product}} data",
       "readAndEditWork": "Read and edit work",
       "readOnly": "Read only",
@@ -14494,6 +16476,17 @@
       "writeAllOfYour": "Write all of your {{product}} data",
       "yourRoleInThis": "Your role in this organization is read-only."
     },
+    "MyIssues": {
+      "loadYourTasks": "load your tasks",
+      "myTasks": "My Tasks",
+      "noTasksAssignedTo": "No tasks assigned to you.",
+      "selectACompanyTo": "Select a company to view your tasks.",
+      "selectAnOrganizationTo": "Select an organization to view your tasks."
+    },
+    "NewAgent": {
+      "agents": "Agents",
+      "newAgent": "New agent"
+    },
     "NotFound": {
       "goHome": "Go home",
       "noOrganizationMatchesPrefix": "No organization matches prefix \"{{value}}\".",
@@ -14503,6 +16496,12 @@
       "pageNotFound": "Page not found",
       "requestedPath": "Requested path:",
       "thisRouteDoesNot": "This route does not exist."
+    },
+    "Org": {
+      "loadTheOrgChart": "load the org chart",
+      "noAgentsInThe": "No agents in the organization. Create agents to build your org chart.",
+      "orgChart": "Org Chart",
+      "selectAnOrganizationTo": "Select an organization to view org chart."
     },
     "OrgChart": {
       "exportOrganization": "Export organization",
@@ -14868,7 +16867,28 @@
       "thisResponsibilityIsNot": "This responsibility is not available",
       "undo": "Undo"
     },
+    "RoutineDetail": {
+      "auditLog": "Audit log",
+      "loadThisRoutine": "load this routine",
+      "loadThisRoutineS": "load this routine’s responsibilities",
+      "loadThisRoutineS2": "load this routine’s tasks",
+      "refreshThisRoutine": "refresh this routine",
+      "reloadTheRoutine": "reload the routine",
+      "removeTheWebhook": "remove the webhook",
+      "restoreTheWebhook": "restore the webhook",
+      "routineArchived": "Routine archived",
+      "routineIsOn": "Routine is on",
+      "routinePaused": "Routine paused",
+      "routineRunStarted": "Routine run started",
+      "routineSaved": "Routine saved",
+      "routines": "Routines",
+      "saveTheRoutine": "save the routine",
+      "selectAnOrganizationTo": "Select an organization to view routines.",
+      "versionHistory": "Version history",
+      "weCouldnTLoad": "We couldn't load this routine."
+    },
     "Routines": {
+      "allRoutines": "All routines",
       "builtInRoutines": "Built-in routines",
       "createRoutine": "Create routine",
       "customRoutines": "Custom routines",
@@ -15004,6 +17024,7 @@
       "tryWideningTheScope": ". Try widening the scope or rephrasing your query.",
       "typeToSearchOrganization": "Type to search organization memory.",
       "unknownError": "Unknown error",
+      "updated7d": "updated:>7d",
       "updating": "Updating…",
       "useAnIdentifierShortcut": "Use an identifier shortcut like",
       "weCouldnTFind": "We couldn’t find a match in",
@@ -15373,6 +17394,7 @@
       "importRemainingProjectSkills": "Import remaining project skills",
       "importRepository": "Import repository",
       "importSelectedcountValue": "Import {{selectedCount}} {{value}}",
+      "importedSkills": "Imported skills",
       "importingSkills": "· Importing skills…",
       "installedSkillsFromFullname": "Installed skills from {{fullName}}",
       "keepEditableCopies": "Keep editable copies",
@@ -15939,6 +17961,12 @@
       "willImportFromSource": "Will import from source",
       "willInstallFromCatalog": "Will install from catalog"
     },
+    "TeamCatalogFixtures": {
+      "aLeanGrowthSquad": "A lean growth squad: a head of growth managing a content marketer and a data analyst, wired to a launch project and a weekly metrics routine.",
+      "aStarterExecutiveTeam": "A starter executive team: a CEO who manages a CTO and a CMO, plus a launch project and a weekly standup routine. Installs ready-to-run agents you can customize.",
+      "aTwoPersonSupport": "A two-person support desk with a lead and an agent, plus a triage routine.",
+      "anOptionalPlatformPod": "An optional platform pod with a tech lead and two engineers."
+    },
     "Timeline": {
       "agents": "Agents",
       "automation": "Automation",
@@ -16112,6 +18140,11 @@
         "theEntryFileHas": "The entry file has to sit inside the root path.",
         "useAnAbsolutePath": "Use an absolute path that starts with / or ~.",
         "useManagedBundle": "Use managed bundle"
+      },
+      "instructionFileDate": {
+        "dateCreatedValue": "Date created {{value}}",
+        "dateUnavailable": "Date unavailable",
+        "lastUpdatedValue": "Last updated {{value}}"
       }
     },
     "agentDetailNavigation": {
@@ -16175,6 +18208,12 @@
         "savingSoon": "Saving soon…",
         "searchSkills": "Search skills",
         "trackedOnly": "Tracked only"
+      },
+      "agentSkillSource": {
+        "github": "GitHub",
+        "githubRepo": "GitHub · {{repo}}",
+        "localFolder": "Local folder",
+        "skillsShRepo": "skills.sh · {{repo}}"
       }
     },
     "apps": {
@@ -17250,6 +19289,10 @@
           "askFirstFor": "Ask first for",
           "offFor": "Off for"
         }
+      },
+      "appTabs": {
+        "permissions": "Permissions",
+        "review": "Review"
       },
       "chat": {
         "ChatCommunicationInstructions": {
@@ -18587,6 +20630,13 @@
           "revoked": "Revoked",
           "signInExpiredReconnect": "Sign-in expired — reconnect to restore access."
         },
+        "gatewayTabs": {
+          "activity": "Activity",
+          "advanced": "Advanced",
+          "appsTools": "Apps & tools",
+          "overview": "Overview",
+          "tokens": "Tokens"
+        },
         "panels": {
           "AppsToolsPanel": {
             "app": "App",
@@ -18862,18 +20912,21 @@
         "everythingHappeningInYour": "Everything happening in your organization, newest first — people, agents, and the system. Each line is one recorded action.",
         "exportCsv": "Export CSV",
         "exportFailed": "Export failed",
+        "exportTheAuditLog": "export the audit log",
         "exporting": "Exporting…",
         "from": "From",
         "fromDate": "From date",
         "goal": "Goal",
         "goals": "Goals",
         "loadMore": "Load more",
+        "loadTheAuditLog": "load the audit log",
         "loading": "Loading…",
         "noActionsMatchThese": "No actions match these filters",
         "nothingHereYet": "Nothing here yet",
         "onBehalfOfResponsiblelabel": "on behalf of {{responsibleLabel}}",
         "organization": "Organization",
         "permissionToViewIt": "permission to view it.",
+        "plugin": "Plugin",
         "project": "Project",
         "projects": "Projects",
         "recordedByProductEntries": "Recorded by {{product}} — entries can't be edited. Sensitive values are never stored.",
@@ -18885,6 +20938,7 @@
         "scopedToOneAgent": "Scoped to one agent",
         "scopedToRunValue": "Scoped to run {{value}}",
         "scopedToValue": "Scoped to {{value}}",
+        "system": "System",
         "task": "Task",
         "tasks": "Tasks",
         "theAgentAuditLog": "The agent audit log gives you a searchable, exportable record of everything your agents did — every comment, task change, approval, and run — with the responsible person for each action. Ask an administrator to grant you the",
@@ -18893,6 +20947,7 @@
         "to": "To",
         "toDate": "To date",
         "tryAWiderDate": "Try a wider date range or different filters.",
+        "user": "User",
         "viewRun": "View run",
         "yourCsvDownloadHas": "Your CSV download has started."
       },
@@ -18922,22 +20977,26 @@
         "everythingHappeningInYour": "Everything happening in your company, newest first — people, agents, and the system. Each line is one recorded action.",
         "exportCsv": "Export CSV",
         "exportFailed": "Export failed",
+        "exportTheAuditLog": "export the audit log",
         "exporting": "Exporting…",
         "fromDate": "From date",
         "goal": "Goal",
         "goals": "Goals",
         "loadMore": "Load more",
+        "loadTheAuditLog": "load the audit log",
         "loading": "Loading…",
         "noActionsMatchThese": "No actions match these filters",
         "nothingHereYet": "Nothing here yet",
         "onBehalfOfResponsiblelabel": "on behalf of {{responsibleLabel}}",
         "permissionToViewIt": "permission to view it.",
+        "plugin": "Plugin",
         "project": "Project",
         "projects": "Projects",
         "recordedByProductEntries": "Recorded by {{product}} — entries can't be edited. Sensitive values are never stored.",
         "refreshingAuditAccess": "Refreshing audit access…",
         "responsibleUser": "Responsible user",
         "runs": "Runs",
+        "system": "System",
         "task": "Task",
         "tasks": "Tasks",
         "theAgentAuditLog": "The agent audit log gives you a searchable, exportable record of everything your agents did — every comment, task change, approval, and run — with the responsible person for each action. Ask an administrator to grant you the",
@@ -18945,11 +21004,13 @@
         "toDate": "To date",
         "tools": "Tools",
         "tryAWiderDate": "Try a wider date range or different filters.",
+        "user": "User",
         "viewRun": "View run",
         "yourCsvDownloadHas": "Your CSV download has started."
       },
       "AuditHub": {
-        "audit": "Audit"
+        "audit": "Audit",
+        "selectAnOrganizationTo": "Select an organization to view Audit."
       },
       "AuditRuns": {
         "agent": "Agent",
@@ -18975,6 +21036,10 @@
         "status": "Status",
         "unknownAgent": "Unknown agent"
       },
+      "CompanyActivity": {
+        "activity": "Activity",
+        "selectAnOrganizationTo": "Select an organization to view activity."
+      },
       "RoutineAuditActivity": {
         "loadRoutineActivity": "load routine activity",
         "loadingRoutineActivity": "Loading routine activity…",
@@ -18988,6 +21053,13 @@
         "costs": "Costs",
         "runs": "Runs",
         "timeline": "Timeline"
+      }
+    },
+    "orgChart": {
+      "taskPreview": {
+        "buildOnboardingFlow": "Build onboarding flow",
+        "planProductLaunch": "Plan product launch",
+        "reviewReleaseReadiness": "Review release readiness"
       }
     },
     "secrets": {
@@ -19260,6 +21332,20 @@
         "setInOtherusecountValue": "Set in {{otherUseCount}} {{value}}",
         "theValueIsNever": ". The value is never shown again.",
         "whenARunStarts": "When a run starts, the agent finds it as an environment variable, such as"
+      },
+      "secretOrigin": {
+        "agentObservability": "Agent observability",
+        "chatChannels": "Chat channels",
+        "connections": "Connections",
+        "modelProviderKey": "Model provider key",
+        "modelSignIns": "Model sign-ins",
+        "routineWebhookSecret": "Routine webhook secret",
+        "routineWebhooks": "Routine webhooks",
+        "traceExporterHeaders": "Trace exporter headers"
+      },
+      "userSecretPresentation": {
+        "notSet": "Not set",
+        "valueSet": "Value set"
       }
     },
     "skills": {
@@ -19335,8 +21421,15 @@
         "yourAccountDoesnT": "Your account doesn't have permission to add skills to this organization. Ask an owner to grant the skills permission, then try again."
       },
       "SkillImportProgress": {
+        "checkingPackageFilesAnd": "Checking package files and saving local copies…",
+        "connectingToGithubAnd": "Connecting to GitHub and resolving the branch…",
+        "downloadingRepository": "Downloading repository",
+        "findingSkills": "Finding skills",
         "importProgress": "Import progress",
+        "importingCountValue": "Importing {{count}} {{value}}",
+        "openingRepository": "Opening repository",
         "preparingRepository": "Preparing repository",
+        "receivingTheRepositoryFrom": "Receiving the repository from GitHub…",
         "recentlyChecked": "Recently checked",
         "repositoryDownload": "Repository download",
         "repositoryScanProgress": "Repository scan progress",
@@ -19344,12 +21437,14 @@
         "savingSkillSnapshots": "Saving skill snapshots",
         "scanStages": "Scan stages",
         "scanningRepository": "Scanning repository",
+        "searchingEveryFolderFor": "Searching every folder for SKILL.md…",
         "selectedSkills": "Selected skills",
         "skillsBeingImported": "Skills being imported",
         "skillsChecked": "Skills checked",
         "skillsCheckedSoFar": "Skills checked so far",
         "thisMayTakeA": "This may take a moment for larger packages.",
         "validationIssue": "Validation issue",
+        "valueOfTotalChecked": "{{value}} of {{total}} checked",
         "waitingForRepositoryContents": "Waiting for repository contents…",
         "youLlChooseWhat": "You’ll choose what to import after every package has been checked."
       },
@@ -19362,6 +21457,7 @@
         "contentAuditWarningscount": "Content audit · {{warningsCount}}",
         "executable": " · executable",
         "filesNotIncluded": "Files not included",
+        "includedPackageFiles": "Included package files",
         "includedRepositoryFiles": "Included repository files",
         "loadThePreview": "load the preview",
         "loadingPreview": "Loading preview…",
@@ -19381,11 +21477,16 @@
       },
       "SkillSourceTree": {
         "collapseAll": "Collapse all",
+        "discoveredSkills": "Discovered skills",
         "expandAll": "Expand all",
         "importFolderRepository": "Import folder Repository",
         "included": "Included",
         "inspectName": "Inspect {{name}}",
+        "installed": "Installed",
+        "needsSetup": "Needs setup",
+        "new": "New",
         "noMatchingSkillsFound": "No matching skills found.",
+        "removed": "Removed",
         "searchDiscoveredSkills": "Search discovered skills",
         "searchSkillsOrFiles": "Search skills or files…",
         "selectWholeSkillPackages": "Select whole skill packages. Expand a skill to see its included files. Nested skills are selected separately.",
@@ -20018,6 +22119,31 @@
           "toolId": "tool ID",
           "toolNamePattern": "Tool name pattern",
           "verbToolsMatchingValue": "{{verb}} tools matching {{value}}"
+        },
+        "profileModel": {
+          "allNameExceptN": "All {{name}} except {{n}}",
+          "allNameToolsTotal": "All {{name}} tools ({{total}})",
+          "anEmptyProfileYou": "An empty profile you build up tool by tool.",
+          "copyAnExistingProfile": "Copy an existing profile",
+          "destructive": "Destructive",
+          "everydayWork": "Everyday work",
+          "everythingEveryConnectedApp": "Everything every connected app offers.",
+          "fullAccess": "Full access",
+          "makesChanges": "Makes changes",
+          "noneSelected": "None selected",
+          "readAndMakeRoutine": "Read and make routine changes — no destructive tools.",
+          "readOnly": "Read-only",
+          "seeAndFetchBut": "See and fetch, but never change anything.",
+          "startFromAProfile": "Start from a profile you already have.",
+          "startFromScratch": "Start from scratch"
+        },
+        "profileSummary": {
+          "active": "Active",
+          "archived": "Archived",
+          "draft": "Draft",
+          "notAssignedYet": "Not assigned yet",
+          "off": "Off",
+          "organizationDefault": "Organization default"
         }
       },
       "shared": {
@@ -20025,6 +22151,29 @@
         "rateLimited": "rate limited",
         "requireApproval": "require approval",
         "trackedIn": "Tracked in"
+      },
+      "smokeLabMatrix": {
+        "allowedRead": "Allowed read",
+        "askFirstWrite": "Ask-first write",
+        "auditEvidence": "Audit evidence",
+        "connect": "Connect",
+        "deniedCall": "Denied call",
+        "discoverCatalog": "Discover catalog",
+        "governanceSurfaces": "Governance surfaces",
+        "localStdioTemplate": "Local stdio (template)",
+        "pasteAConfigImport": "Paste-a-config import",
+        "pluginIntegration": "Plugin integration",
+        "remoteHttpApiKey": "Remote HTTP · API key",
+        "remoteHttpOauth": "Remote HTTP · OAuth",
+        "revoke": "Revoke",
+        "schemaChangeQuarantine": "Schema-change quarantine",
+        "tokenBrokerGateway": "Token broker / gateway"
+      },
+      "toolTabs": {
+        "gateways": "Gateways",
+        "pasteAConfig": "Paste a config",
+        "profiles": "Profiles",
+        "smokeLab": "Smoke Lab"
       }
     }
   },

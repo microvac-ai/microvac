@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ToolOAuthStartResult } from "@paperclipai/shared";
 import { resolveAuthorizationTarget } from "./authorizationUrl";
 
@@ -34,7 +35,7 @@ export class OAuthHandoffError extends Error {
 function parseHandoff(value: unknown): { kind: "paperclip_cloud"; session: string } | null {
   if (value === undefined) return null;
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new OAuthHandoffError("Paperclip Cloud returned an invalid sign-in handoff.", "invalid_handoff");
+    throw new OAuthHandoffError(T("lib.oauthHandoff.productCloudReturnedAn", { product: "Paperclip" }), "invalid_handoff");
   }
   const handoff = value as Record<string, unknown>;
   if (
@@ -44,19 +45,19 @@ function parseHandoff(value: unknown): { kind: "paperclip_cloud"; session: strin
     || handoff.session.length > 512
     || !/^[A-Za-z0-9_-]+$/.test(handoff.session)
   ) {
-    throw new OAuthHandoffError("Paperclip Cloud returned an invalid sign-in handoff.", "invalid_handoff");
+    throw new OAuthHandoffError(T("lib.oauthHandoff.productCloudReturnedAn", { product: "Paperclip" }), "invalid_handoff");
   }
   return { kind: "paperclip_cloud", session: handoff.session };
 }
 
 function handoffFailure(status: number, code: unknown): OAuthHandoffError {
   if (status === 404 || code === "SESSION_NOT_AVAILABLE") {
-    return new OAuthHandoffError("This sign-in expired. Start the connection again.", "expired");
+    return new OAuthHandoffError(T("lib.oauthHandoff.thisSignInExpired"), "expired");
   }
   if (status === 401 || status === 403) {
-    return new OAuthHandoffError("Paperclip Cloud could not authorize this connection for your account.", "forbidden");
+    return new OAuthHandoffError(T("lib.oauthHandoff.productCloudCouldNot", { product: "Paperclip" }), "forbidden");
   }
-  return new OAuthHandoffError("Paperclip Cloud couldn’t prepare secure sign-in. Try again.", "unavailable");
+  return new OAuthHandoffError(T("lib.oauthHandoff.productCloudCouldnT", { product: "Paperclip" }), "unavailable");
 }
 
 async function postCloudHandoff(
@@ -84,7 +85,7 @@ async function postCloudHandoff(
   }
   if (response) return response;
   throw new OAuthHandoffError(
-    lastError instanceof Error ? lastError.message : "Paperclip Cloud couldn’t prepare secure sign-in. Try again.",
+    lastError instanceof Error ? lastError.message : T("lib.oauthHandoff.productCloudCouldnT", { product: "Paperclip" }),
     "unavailable",
   );
 }
@@ -139,7 +140,7 @@ export async function prepareOAuthNavigation(
     typeof body?.authorizationUrl === "string" ? body.authorizationUrl : undefined,
   );
   if (!authorization.ok) {
-    throw new OAuthHandoffError("Paperclip Cloud returned an invalid provider sign-in address.", "invalid_handoff");
+    throw new OAuthHandoffError(T("lib.oauthHandoff.productCloudReturnedAn2", { product: "Paperclip" }), "invalid_handoff");
   }
   return { kind: "authorization", url: authorization.url, host: authorization.host };
 }
@@ -149,7 +150,7 @@ export function savePendingCloudHandoff(
   storage: Pick<Storage, "setItem"> = window.sessionStorage,
 ): void {
   const handoff = parseHandoff({ kind: "paperclip_cloud", session });
-  if (!handoff) throw new OAuthHandoffError("Paperclip Cloud returned an invalid sign-in handoff.", "invalid_handoff");
+  if (!handoff) throw new OAuthHandoffError(T("lib.oauthHandoff.productCloudReturnedAn", { product: "Paperclip" }), "invalid_handoff");
   const pending: PendingCloudHandoff = { version: 1, session: handoff.session, savedAt: Date.now() };
   storage.setItem(PENDING_HANDOFF_KEY, JSON.stringify(pending));
 }

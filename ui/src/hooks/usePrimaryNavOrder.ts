@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 
 const UPDATED = "paperclip:primary-nav-order-updated";
@@ -58,7 +59,7 @@ export function usePrimaryNavOrder(userId: string | null | undefined, defaultOrd
       setFailure(null);
       window.dispatchEvent(new CustomEvent(UPDATED, { detail: key }));
     } catch {
-      setFailure({ key, message: "Couldn’t save the menu order. Allow browser storage and try again." });
+      setFailure({ key, message: T("hooks.usePrimaryNavOrder.couldnTSaveThe") });
     }
   }
 
@@ -69,7 +70,7 @@ export function usePrimaryNavOrder(userId: string | null | undefined, defaultOrd
       setFailure(null);
       window.dispatchEvent(new CustomEvent(UPDATED, { detail: key }));
     } catch {
-      setFailure({ key, message: "Couldn’t reset the menu order. Allow browser storage and try again." });
+      setFailure({ key, message: T("hooks.usePrimaryNavOrder.couldnTResetThe") });
     }
   }
 

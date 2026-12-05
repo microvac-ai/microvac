@@ -264,7 +264,7 @@ export function formatActivityEntityLabel(entityType: string, details?: Record<s
 
 export function formatActivityOutcome(action: string, details?: Record<string, unknown> | null): string | null {
   if (action === "tool_application.archived" && details?.reason === "last_connection_removed") {
-    return "Its last connection was removed.";
+    return T("lib.activityFormat.itsLastConnectionWas");
   }
   return null;
 }

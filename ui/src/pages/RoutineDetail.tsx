@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Issue, RoutineDetail as RoutineDetailType, RoutineTrigger } from "@paperclipai/shared";
@@ -62,7 +63,7 @@ export function RoutineDetail() {
   const { routineId, section } = useParams<{ routineId: string; section?: string }>();
   const [searchParams] = useSearchParams();
   const { selectedCompanyId } = useCompany();
-  if (!selectedCompanyId) return <EmptyState icon={Repeat} message="Select an organization to view routines." />;
+  if (!selectedCompanyId) return <EmptyState icon={Repeat} message={T("pages.RoutineDetail.selectAnOrganizationTo")} />;
   if (!routineId) return <Navigate to="/routines" replace />;
   const address = resolveRoutineAddress({ routineId, section, legacyTab: searchParams.get("tab") });
   if (address.redirectTo) return <Navigate to={address.redirectTo} replace />;
@@ -197,7 +198,7 @@ function RoutineDetailPage({ companyId, routineId, view }: { companyId: string; 
     mutationFn: (status: "active" | "paused" | "archived") => routinesApi.update(routineId, { status }),
     onSuccess: async (_saved, status) => {
       pushToast({
-        title: status === "active" ? "Routine is on" : status === "paused" ? "Routine paused" : "Routine archived",
+        title: status === "active" ? T("pages.RoutineDetail.routineIsOn") : status === "paused" ? T("pages.RoutineDetail.routinePaused") : T("pages.RoutineDetail.routineArchived"),
         tone: "success",
       });
       await refreshRoutine();
@@ -216,7 +217,7 @@ function RoutineDetailPage({ companyId, routineId, view }: { companyId: string; 
         ...(data?.executionWorkspaceSettings !== undefined ? { executionWorkspaceSettings: data.executionWorkspaceSettings } : {}),
       }),
     onSuccess: async () => {
-      pushToast({ title: "Routine run started", tone: "success" });
+      pushToast({ title: T("pages.RoutineDetail.routineRunStarted"), tone: "success" });
       setRunOpen(false);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: routineHistoryQueryKey(companyId, routineId) }),
@@ -293,7 +294,7 @@ function RoutineDetailPage({ companyId, routineId, view }: { companyId: string; 
     onSuccess: async (warnings) => {
       setEditOpen(false);
       setRemovedWebhooks([]);
-      pushToast(warnings ? { title: "Routine saved", body: warnings, tone: "warn" } : { title: "Routine saved", tone: "success" });
+      pushToast(warnings ? { title: T("pages.RoutineDetail.routineSaved"), body: warnings, tone: "warn" } : { title: T("pages.RoutineDetail.routineSaved"), tone: "success" });
       await refreshRoutine();
     },
     onError: (error) => {
@@ -301,7 +302,7 @@ function RoutineDetailPage({ companyId, routineId, view }: { companyId: string; 
         setSaveConflict(true);
         return;
       }
-      setSaveError(error instanceof PartialRoutineSaveError ? error.message : describeError(error, { action: "save the routine" }).body);
+      setSaveError(error instanceof PartialRoutineSaveError ? error.message : describeError(error, { action: T("pages.RoutineDetail.saveTheRoutine") }).body);
       void refreshRoutine().catch(() => undefined);
     },
   });
@@ -347,7 +348,7 @@ function RoutineDetailPage({ companyId, routineId, view }: { companyId: string; 
       setSaveConflict(false);
       setSaveError(null);
     } catch (error) {
-      setSaveError(describeError(error, { action: "reload the routine" }).body);
+      setSaveError(describeError(error, { action: T("pages.RoutineDetail.reloadTheRoutine") }).body);
     }
   }, [loadDirectResponsibility, refreshRoutine]);
 
@@ -357,7 +358,7 @@ function RoutineDetailPage({ companyId, routineId, view }: { companyId: string; 
       setRemovedWebhooks((current) => current.filter((item) => item.id !== trigger.id));
       await refreshRoutine();
     },
-    onError: (error) => setSaveError(describeError(error, { action: "restore the webhook" }).body),
+    onError: (error) => setSaveError(describeError(error, { action: T("pages.RoutineDetail.restoreTheWebhook") }).body),
   });
   const removeWebhook = useMutation({
     mutationFn: (trigger: RoutineTrigger) => routinesApi.updateTrigger(trigger.id, { archived: true }),
@@ -365,7 +366,7 @@ function RoutineDetailPage({ companyId, routineId, view }: { companyId: string; 
       setRemovedWebhooks((current) => [...current, trigger]);
       await refreshRoutine();
     },
-    onError: (error) => setSaveError(describeError(error, { action: "remove the webhook" }).body),
+    onError: (error) => setSaveError(describeError(error, { action: T("pages.RoutineDetail.removeTheWebhook") }).body),
   });
 
   const onRestoreSecretMaterials = useCallback(
@@ -399,11 +400,11 @@ function RoutineDetailPage({ companyId, routineId, view }: { companyId: string; 
     if (!routineTitle) return;
     setBreadcrumbs(
       view === "routine"
-        ? [{ label: "Routines", href: "/routines" }, { label: routineTitle }]
+        ? [{ label: T("pages.RoutineDetail.routines"), href: "/routines" }, { label: routineTitle }]
         : [
-            { label: "Routines", href: "/routines" },
+            { label: T("pages.RoutineDetail.routines"), href: "/routines" },
             { label: routineTitle, href: routinePath(routineId) },
-            { label: view === "history" ? "Version history" : "Audit log" },
+            { label: view === "history" ? T("pages.RoutineDetail.versionHistory") : T("pages.RoutineDetail.auditLog") },
           ],
     );
   }, [routineId, routineTitle, setBreadcrumbs, view]);
@@ -482,13 +483,13 @@ function RoutineDetailPage({ companyId, routineId, view }: { companyId: string; 
       <QueryErrorState
         size="page"
         error={routineView.error}
-        action="load this routine"
+        action={T("pages.RoutineDetail.loadThisRoutine")}
         onRetry={routineView.retry}
         retrying={routineView.isFetching}
       />
     );
   }
-  if (!routine) return <EmptyState icon={AlertCircle} message="We couldn't load this routine." />;
+  if (!routine) return <EmptyState icon={AlertCircle} message={T("pages.RoutineDetail.weCouldnTLoad")} />;
 
   const agent = options.allAgents.find((candidate) => candidate.id === routine.assigneeAgentId)
     ?? (routine.assignee ? { id: routine.assignee.id, name: routine.assignee.name, urlKey: routine.assignee.urlKey } : null);
@@ -503,11 +504,11 @@ function RoutineDetailPage({ companyId, routineId, view }: { companyId: string; 
   const loadErrors = [
     // The routine stays on screen through a failed refresh; say so instead of showing stale data silently.
     ...(routineView.kind === "error"
-      ? [{ action: "refresh this routine", error: routineView.error, retry: routineView.retry, retrying: routineView.isFetching }]
+      ? [{ action: T("pages.RoutineDetail.refreshThisRoutine"), error: routineView.error, retry: routineView.retry, retrying: routineView.isFetching }]
       : []),
     ...options.loadErrors,
     ...(linksView.kind === "error"
-      ? [{ action: "load this routine’s responsibilities", error: linksView.error, retry: linksView.retry, retrying: linksView.isFetching }]
+      ? [{ action: T("pages.RoutineDetail.loadThisRoutineS"), error: linksView.error, retry: linksView.retry, retrying: linksView.isFetching }]
       : []),
   ];
   const webhooks = routine.triggers.filter((trigger) => trigger.kind === "webhook");
@@ -532,7 +533,7 @@ function RoutineDetailPage({ companyId, routineId, view }: { companyId: string; 
             <QueryErrorState
               size="inline"
               error={historyView.error}
-              action="load this routine’s tasks"
+              action={T("pages.RoutineDetail.loadThisRoutineS2")}
               onRetry={historyView.retry}
               retrying={historyView.isFetching}
             />
@@ -589,7 +590,7 @@ function RoutineDetailPage({ companyId, routineId, view }: { companyId: string; 
     ) : (
       <RoutineSubpage
         routineTitle={routine.title}
-        title={view === "history" ? "Version history" : "Audit log"}
+        title={view === "history" ? T("pages.RoutineDetail.versionHistory") : T("pages.RoutineDetail.auditLog")}
         onBack={() => navigate(routinePath(routine.id))}
       >
         {view === "history" ? (

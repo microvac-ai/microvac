@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { ChevronLeft, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCompany } from "@/context/CompanyContext";
@@ -50,10 +51,10 @@ export function ContextualSidebarFrame({
             type="button"
             onClick={goBack}
             className="flex items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label={`Back from ${title}`}
+            aria-label={T("components.ContextualSidebarFrame.backFromTitle", { title })}
           >
             <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">{selectedCompany?.name ?? "Organization"}</span>
+            <span className="truncate">{selectedCompany?.name ?? T("components.ContextualSidebarFrame.organization")}</span>
           </button>
           <div className="flex min-w-0 items-center gap-2 px-2 py-1">
             {Icon ? <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}

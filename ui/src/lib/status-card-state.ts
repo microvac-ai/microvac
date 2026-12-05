@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { StatusCard, StatusCardRefreshPolicy } from "@paperclipai/shared";
 
 /**
@@ -52,60 +53,60 @@ export const STATUS_CARD_LIFECYCLE_PRESENTATION: Record<
   StatusCardLifecyclePresentation
 > = {
   compiling: {
-    label: "Setting up",
+    get label() { return T("lib.statusCardState.settingUp"); },
     dotClassName: "bg-cyan-400 animate-pulse",
-    description: "Just created; setting up and generating the first summary.",
+    get description() { return T("lib.statusCardState.justCreatedSettingUp"); },
     dashedBorder: true,
     keepsLastSummary: false,
   },
   fresh: {
-    label: "Fresh",
+    get label() { return T("lib.statusCardState.fresh"); },
     dotClassName: "bg-emerald-400",
-    description: "Summary reflects all known changes; nothing pending.",
+    get description() { return T("lib.statusCardState.summaryReflectsAllKnown"); },
     dashedBorder: false,
     keepsLastSummary: true,
   },
   stale: {
-    label: "Stale",
+    get label() { return T("lib.statusCardState.stale"); },
     dotClassName: "bg-amber-400",
-    description: "Changes are pending since the last update.",
+    get description() { return T("lib.statusCardState.changesArePendingSince"); },
     dashedBorder: false,
     keepsLastSummary: true,
   },
   updating: {
     // Blue (distinct from fresh-emerald and compiling-cyan) so an in-flight
     // update never reads as "fresh" on a glance-scan of the board.
-    label: "Updating",
+    get label() { return T("lib.statusCardState.updating"); },
     dotClassName: "bg-blue-500 animate-pulse",
-    description: "An update is streaming in now.",
+    get description() { return T("lib.statusCardState.anUpdateIsStreaming"); },
     dashedBorder: false,
     keepsLastSummary: true,
   },
   error: {
-    label: "Error",
+    get label() { return T("lib.statusCardState.error"); },
     dotClassName: "bg-red-500",
-    description: "The last run failed; the last good summary stays visible.",
+    get description() { return T("lib.statusCardState.theLastRunFailed"); },
     dashedBorder: false,
     keepsLastSummary: true,
   },
   paused_budget: {
-    label: "Paused — budget",
+    get label() { return T("lib.statusCardState.pausedBudget"); },
     dotClassName: "bg-orange-400",
-    description: "The daily token cap was hit; auto-updates are suspended.",
+    get description() { return T("lib.statusCardState.theDailyTokenCap"); },
     dashedBorder: false,
     keepsLastSummary: true,
   },
   paused_hours: {
-    label: "Paused — hours",
+    get label() { return T("lib.statusCardState.pausedHours"); },
     dotClassName: "bg-orange-400",
-    description: "Outside active hours; changes batch into one update at window open.",
+    get description() { return T("lib.statusCardState.outsideActiveHoursChanges"); },
     dashedBorder: false,
     keepsLastSummary: true,
   },
   archived: {
-    label: "Archived",
+    get label() { return T("lib.statusCardState.archived"); },
     dotClassName: "bg-muted-foreground/50",
-    description: "No auto-updates and no watches. Restore to start watching again.",
+    get description() { return T("lib.statusCardState.noAutoUpdatesAnd"); },
     dashedBorder: false,
     keepsLastSummary: true,
   },

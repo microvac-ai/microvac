@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import {
   ATTENTION_CLAIMABLE_SOURCE_KINDS,
   attentionStaleReasonText,
@@ -85,15 +86,15 @@ export function attentionHiddenState(item: AttentionItem): AttentionHiddenState 
 /** "Archived Oct 29" or "Back Fri, Oct 31, 9:00 AM" (local time). */
 export function attentionHiddenText(hidden: AttentionHiddenState): string {
   if (hidden.kind === "snoozed") {
-    return `Back ${new Date(hidden.until).toLocaleString(undefined, {
+    return T("lib.attentionClose.backValue", { value: new Date(hidden.until).toLocaleString(undefined, {
       weekday: "short",
       month: "short",
       day: "numeric",
       hour: "numeric",
       minute: "2-digit",
-    })}`;
+    }) });
   }
-  return `Archived ${new Date(hidden.since).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  return T("lib.attentionClose.archivedValue", { value: new Date(hidden.since).toLocaleDateString(undefined, { month: "short", day: "numeric" }) });
 }
 
 /**
@@ -167,10 +168,10 @@ export function attentionAlreadyClosedText(
   details: AttentionAlreadyClosedDetails,
   userLabelMap: ReadonlyMap<string, string> | null | undefined,
 ): string {
-  if (details.resolvedByUserId) return `Already answered by @${attentionUserLabel(details.resolvedByUserId, userLabelMap)}`;
-  return details.resolvedByAgentId ? "Already answered by an agent" : "Already answered";
+  if (details.resolvedByUserId) return T("lib.attentionClose.alreadyAnsweredByValue", { value: attentionUserLabel(details.resolvedByUserId, userLabelMap) });
+  return details.resolvedByAgentId ? T("lib.attentionClose.alreadyAnsweredByAn") : T("lib.attentionClose.alreadyAnswered");
 }
 
 export function attentionForOtherText(name: string, verb: "withdraw" | "continue"): string {
-  return verb === "withdraw" ? `This is for @${name}. Withdraw anyway?` : `This is for @${name}. Continue?`;
+  return verb === "withdraw" ? T("lib.attentionClose.thisIsForName", { name }) : T("lib.attentionClose.thisIsForName2", { name });
 }

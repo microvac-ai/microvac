@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { FolderListItem, FolderListResult } from "@paperclipai/shared";
 
 /**
@@ -148,7 +149,7 @@ export function folderBreadcrumbTrail(
 export function reservedRootLabel(folder: Pick<FolderListItem, "systemKey" | "name">): string {
   switch (folder.systemKey) {
     case "my":
-      return "My Skills";
+      return T("components.folders.skillFolderTree.mySkills");
     case "projects":
       return "Projects";
     case "bundled":

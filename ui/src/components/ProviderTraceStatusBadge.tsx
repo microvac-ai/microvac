@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ProviderTraceMetadata } from "@paperclipai/shared";
 import { Bug, CircleOff } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -31,23 +32,23 @@ export function ProviderTraceStatusBadge({
     ? new Date(trace.expiresAt).getTime() <= Date.now()
     : false;
   const label = expired
-    ? "Trace expired"
+    ? T("components.ProviderTraceStatusBadge.traceExpired")
     : status === "capturing"
-      ? "Raw tracing enabled"
+      ? T("components.ProviderTraceStatusBadge.rawTracingEnabled")
       : status === "complete"
-        ? "Trace captured"
+        ? T("components.ProviderTraceStatusBadge.traceCaptured")
         : status === "incomplete"
-          ? "Trace incomplete"
+          ? T("components.ProviderTraceStatusBadge.traceIncomplete")
           : status === "truncated"
-            ? "Trace truncated"
+            ? T("components.ProviderTraceStatusBadge.traceTruncated")
             : status === "expired"
-              ? "Trace expired"
+              ? T("components.ProviderTraceStatusBadge.traceExpired")
               : status === "deleted"
-                ? "Trace deleted"
+                ? T("components.ProviderTraceStatusBadge.traceDeleted")
                 : requested
-                  ? "Trace requested"
+                  ? T("components.ProviderTraceStatusBadge.traceRequested")
                   : showOff
-                    ? "Trace off"
+                    ? T("components.ProviderTraceStatusBadge.traceOff")
                     : null;
   if (!label) return null;
   const warning =
@@ -70,10 +71,10 @@ export function ProviderTraceStatusBadge({
       )}
       title={
         trace
-          ? `${trace.frameCount} frames · ${trace.byteCount} bytes · expires ${new Date(trace.expiresAt).toLocaleString()}`
+          ? T("components.ProviderTraceStatusBadge.framecountFramesBytecountBytes", { frameCount: trace.frameCount, byteCount: trace.byteCount, value: new Date(trace.expiresAt).toLocaleString() })
           : requested
-            ? "This run requested sensitive provider-frame capture."
-            : "Raw provider-frame capture was disabled for this run."
+            ? T("components.ProviderTraceStatusBadge.thisRunRequestedSensitive")
+            : T("components.ProviderTraceStatusBadge.rawProviderFrameCapture")
       }
     >
       <Icon className="h-3 w-3" />

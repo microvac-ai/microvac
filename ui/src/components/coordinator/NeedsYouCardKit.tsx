@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { attentionCardKind, attentionCardType, type AttentionCardType, type AttentionItem } from "@paperclipai/shared";
@@ -12,45 +13,45 @@ import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
  */
 
 const CARD_TYPE_LABELS: Record<AttentionCardType, string> = {
-  answer_questions: "Answer questions",
-  make_choice: "Make a choice",
-  review_plan: "Review a plan",
-  confirm: "Confirm or decline",
-  suggested_tasks: "Accept suggested tasks",
-  review_deliverable: "Review a deliverable",
-  review_items: "Review items",
-  board_approval: "Approve a request",
-  join_request: "Review a join request",
-  tool_access: "Approve tool or secret access",
-  connect_service: "Connect a service",
-  review_task: "Review a task",
-  failed_run: "Fix a failed run",
-  budget_stop: "Resolve a budget stop",
-  blocked_task: "Unblock a task",
-  recovery: "Recover a run",
+  get answer_questions() { return T("components.coordinator.NeedsYouCardKit.answerQuestions"); },
+  get make_choice() { return T("components.coordinator.NeedsYouCardKit.makeAChoice"); },
+  get review_plan() { return T("components.coordinator.NeedsYouCardKit.reviewAPlan"); },
+  get confirm() { return T("components.coordinator.NeedsYouCardKit.confirmOrDecline"); },
+  get suggested_tasks() { return T("components.coordinator.NeedsYouCardKit.acceptSuggestedTasks"); },
+  get review_deliverable() { return T("components.coordinator.NeedsYouCardKit.reviewADeliverable"); },
+  get review_items() { return T("components.coordinator.NeedsYouCardKit.reviewItems"); },
+  get board_approval() { return T("components.coordinator.NeedsYouCardKit.approveARequest"); },
+  get join_request() { return T("components.coordinator.NeedsYouCardKit.reviewAJoinRequest"); },
+  get tool_access() { return T("components.coordinator.NeedsYouCardKit.approveToolOrSecret"); },
+  get connect_service() { return T("components.coordinator.NeedsYouCardKit.connectAService"); },
+  get review_task() { return T("components.coordinator.NeedsYouCardKit.reviewATask"); },
+  get failed_run() { return T("components.coordinator.NeedsYouCardKit.fixAFailedRun"); },
+  get budget_stop() { return T("components.coordinator.NeedsYouCardKit.resolveABudgetStop"); },
+  get blocked_task() { return T("components.coordinator.NeedsYouCardKit.unblockATask"); },
+  get recovery() { return T("components.coordinator.NeedsYouCardKit.recoverARun"); },
 };
 
 const APPROVAL_LABELS: Record<string, string> = {
-  hire_agent: "Approve an agent hire",
-  approve_ceo_strategy: "Approve a strategy",
-  budget_override_required: "Approve a budget override",
+  get hire_agent() { return T("components.coordinator.NeedsYouCardKit.approveAnAgentHire"); },
+  get approve_ceo_strategy() { return T("components.coordinator.NeedsYouCardKit.approveAStrategy"); },
+  get budget_override_required() { return T("components.coordinator.NeedsYouCardKit.approveABudgetOverride"); },
 };
 
 /** The card's type, said as what to do ("Review a plan"). */
 export function needsYouCardLabel(item: AttentionItem): string {
   const type = attentionCardType(item);
   if (type === "board_approval") return APPROVAL_LABELS[String(item.subject.metadata?.type ?? "")] ?? CARD_TYPE_LABELS.board_approval;
-  if (type === "failed_run" && item.sourceKind === "agent_error_alert") return "Fix an agent error";
-  if (type === "budget_stop" && item.subject.metadata?.thresholdType === "soft") return "Review a budget warning";
+  if (type === "failed_run" && item.sourceKind === "agent_error_alert") return T("components.coordinator.NeedsYouCardKit.fixAnAgentError");
+  if (type === "budget_stop" && item.subject.metadata?.thresholdType === "soft") return T("components.coordinator.NeedsYouCardKit.reviewABudgetWarning");
   return CARD_TYPE_LABELS[type];
 }
 
 export type NeedsYouSection = "decisions" | "problems" | "updates";
 
 export const NEEDS_YOU_SECTIONS: Record<NeedsYouSection, { title: string }> = {
-  decisions: { title: "Decisions" },
-  problems: { title: "Problems" },
-  updates: { title: "Updates" },
+  decisions: { get title() { return T("components.coordinator.NeedsYouCardKit.decisions"); } },
+  problems: { get title() { return T("components.coordinator.NeedsYouCardKit.problems"); } },
+  updates: { get title() { return T("components.coordinator.NeedsYouCardKit.updates"); } },
 };
 
 export function needsYouSection(item: AttentionItem): NeedsYouSection {

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { deriveAgentUrlKey, deriveProjectUrlKey, normalizeProjectUrlKey, hasNonAsciiContent } from "@paperclipai/shared";
@@ -79,11 +80,11 @@ export function relativeTime(date: Date | string): string {
   const diffSec = Math.round((now - then) / 1000);
   if (diffSec < 60) return "just now";
   const diffMin = Math.round(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffMin < 60) return T("lib.utils.diffminMAgo", { diffMin });
   const diffHr = Math.round(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
+  if (diffHr < 24) return T("lib.utils.diffhrHAgo", { diffHr });
   const diffDay = Math.round(diffHr / 24);
-  if (diffDay < 30) return `${diffDay}d ago`;
+  if (diffDay < 30) return T("lib.utils.diffdayDAgo", { diffDay });
   return formatDate(date);
 }
 
@@ -116,24 +117,24 @@ export function formatDurationMs(ms: number): string {
 export function providerDisplayName(provider: string): string {
   const map: Record<string, string> = {
     anthropic: "Anthropic",
-    aws_bedrock: "AWS Bedrock",
+    aws_bedrock: T("lib.utils.awsBedrock"),
     openai: "OpenAI",
     openrouter: "OpenRouter",
     ollama: "Ollama",
-    "ollama-cloud": "Ollama Cloud",
+    "ollama-cloud": T("lib.utils.ollamaCloud"),
     chatgpt: "ChatGPT",
     google: "Google",
     cursor: "Cursor",
-    jetbrains: "JetBrains AI",
+    jetbrains: T("lib.utils.jetbrainsAi"),
   };
   return map[provider.toLowerCase()] ?? provider;
 }
 
 export function billingTypeDisplayName(billingType: BillingType): string {
   const map: Record<BillingType, string> = {
-    metered_api: "Metered API",
+    metered_api: T("lib.utils.meteredApi"),
     subscription_included: "Subscription",
-    subscription_overage: "Subscription overage",
+    subscription_overage: T("lib.utils.subscriptionOverage"),
     credits: "Credits",
     fixed: "Fixed",
     unknown: "Unknown",
@@ -143,11 +144,11 @@ export function billingTypeDisplayName(billingType: BillingType): string {
 
 export function quotaSourceDisplayName(source: string): string {
   const map: Record<string, string> = {
-    "anthropic-oauth": "Anthropic OAuth",
-    "claude-cli": "Claude CLI",
-    "bedrock": "AWS Bedrock",
-    "codex-rpc": "Codex app server",
-    "codex-wham": "ChatGPT WHAM",
+    "anthropic-oauth": T("lib.utils.anthropicOauth"),
+    "claude-cli": T("lib.utils.claudeCli"),
+    "bedrock": T("lib.utils.awsBedrock"),
+    "codex-rpc": T("lib.utils.codexAppServer"),
+    "codex-wham": T("lib.utils.chatgptWham"),
   };
   return map[source] ?? source;
 }
@@ -226,20 +227,20 @@ export function visibleRunCostUsd(
 
 export function financeEventKindDisplayName(eventKind: FinanceEventKind): string {
   const map: Record<FinanceEventKind, string> = {
-    inference_charge: "Inference charge",
-    platform_fee: "Platform fee",
-    credit_purchase: "Credit purchase",
-    credit_refund: "Credit refund",
-    credit_expiry: "Credit expiry",
-    byok_fee: "BYOK fee",
-    gateway_overhead: "Gateway overhead",
-    log_storage_charge: "Log storage",
+    inference_charge: T("lib.utils.inferenceCharge"),
+    platform_fee: T("lib.utils.platformFee"),
+    credit_purchase: T("lib.utils.creditPurchase"),
+    credit_refund: T("lib.utils.creditRefund"),
+    credit_expiry: T("lib.utils.creditExpiry"),
+    byok_fee: T("lib.utils.byokFee"),
+    gateway_overhead: T("lib.utils.gatewayOverhead"),
+    log_storage_charge: T("lib.utils.logStorage"),
     logpush_charge: "Logpush",
-    provisioned_capacity_charge: "Provisioned capacity",
+    provisioned_capacity_charge: T("lib.utils.provisionedCapacity"),
     training_charge: "Training",
-    custom_model_import_charge: "Custom model import",
-    custom_model_storage_charge: "Custom model storage",
-    manual_adjustment: "Manual adjustment",
+    custom_model_import_charge: T("lib.utils.customModelImport"),
+    custom_model_storage_charge: T("lib.utils.customModelStorage"),
+    manual_adjustment: T("lib.utils.manualAdjustment"),
   };
   return map[eventKind];
 }

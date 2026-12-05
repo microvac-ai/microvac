@@ -483,7 +483,7 @@ export function AgentSecretAccessEditor({
             {T("components.AgentSecretAccessEditor.apiAccessNoEnv")}
           </div>
           <p className="text-(length:--text-micro) text-muted-foreground">
-            {T("components.AgentSecretAccessEditor.processesAndShellScripts")} <code className="font-mono">$NAME</code> {T("components.AgentSecretAccessEditor.forApiAccessSecrets")} <code className="font-mono">$NAME</code>{T("components.AgentSecretAccessEditor.bindItUnderEnvironment")}
+            {T("components.AgentSecretAccessEditor.processesAndShellScripts")} <code className="font-mono">{T("components.AgentSecretAccessEditor.name")}</code> {T("components.AgentSecretAccessEditor.forApiAccessSecrets")} <code className="font-mono">{T("components.AgentSecretAccessEditor.name")}</code>{T("components.AgentSecretAccessEditor.bindItUnderEnvironment")}
           </p>
         </div>
         {rows.length > 0 ? (
@@ -678,7 +678,7 @@ export function AgentSecretAccessEditor({
       </div>
 
       <p className="text-(length:--text-micro) text-muted-foreground/70">
-        {deliveryModeDescription("api")} {T("components.AgentSecretAccessEditor.theAgentReadsThem")} <code>GET /agents/me/secrets</code>.
+        {deliveryModeDescription("api")} {T("components.AgentSecretAccessEditor.theAgentReadsThem")} <code>{T("components.AgentSecretAccessEditor.getAgentsMeSecrets")}</code>.
       </p>
     </div>
   );

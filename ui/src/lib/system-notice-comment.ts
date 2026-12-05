@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type {
   IssueCommentMetadata,
   IssueCommentMetadataRow,
@@ -11,11 +12,11 @@ import type {
 } from "../components/SystemNotice";
 
 const TONE_LABEL: Record<SystemNoticeTone, string> = {
-  neutral: "System notice",
-  info: "System notice",
-  success: "System notice",
-  warning: "System warning",
-  danger: "System alert",
+  get neutral() { return T("lib.systemNoticeComment.systemNotice"); },
+  get info() { return T("lib.systemNoticeComment.systemNotice"); },
+  get success() { return T("lib.systemNoticeComment.systemNotice"); },
+  get warning() { return T("lib.systemNoticeComment.systemWarning"); },
+  get danger() { return T("lib.systemNoticeComment.systemAlert"); },
 };
 
 function metadataRowText(row: { label?: string | null }, fallback: string) {

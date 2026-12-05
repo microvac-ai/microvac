@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { motion, useReducedMotion } from "motion/react";
 import * as React from "react";
 
@@ -46,9 +47,9 @@ const SIZE_PRESETS: Record<AgentCapsuleSizePreset, { width: number; height: numb
 };
 
 const STATE_ARIA: Record<AgentCapsuleState, string> = {
-  slot: "empty agent slot",
-  configured: "agent configured, offline",
-  online: "agent online",
+  get slot() { return T("components.AgentCapsule.emptyAgentSlot"); },
+  get configured() { return T("components.AgentCapsule.agentConfiguredOffline"); },
+  get online() { return T("components.AgentCapsule.agentOnline"); },
 };
 
 export interface AgentCapsuleProps
