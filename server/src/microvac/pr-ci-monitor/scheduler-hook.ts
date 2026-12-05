@@ -6,7 +6,8 @@
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { issueComments, issues, type Db } from "@paperclipai/db";
 import { GITHUB_PR_CHECKS_MONITOR_KIND, type IssueCommentPresentationTone } from "@paperclipai/shared";
-import { resolveGitHubApiCredential } from "../../services/git-credentials.js";
+import { resolveGitHubApiCredential, resolveManagedGitHubCredential } from "../../services/git-credentials.js";
+import { secretService } from "../../services/secrets.js";
 import { insertIssueComment } from "../../services/issue-comment-writes.js";
 import { notifyStatusCardIssueChange } from "../../services/status-card-notifications.js";
 import { DELIVERY_QUEUES, notifyDeliveryWork } from "../../services/delivery-work-notifications.js";
@@ -15,9 +16,48 @@ import { decidePrCiMonitor, type PrCiCredential, type PrCiWakeContext } from "./
 import type { PrCiFetch } from "./github.js";
 
 export interface PrCiMonitorHookDeps {
-  /** Default: company `GITHUB_TOKEN`/`GH_TOKEN`/`PAPERCLIP_GITHUB_TOKEN` secret, then the server env token. */
-  resolveCredential?: (companyId: string) => Promise<PrCiCredential | null>;
+  /** Default: `resolvePrCiCredential` (the GitHub connection, then secrets, then the server env token). */
+  resolveCredential?: (companyId: string, issueId: string) => Promise<PrCiCredential | null>;
   fetch?: PrCiFetch;
+}
+
+export interface PrCiCredentialSources {
+  managed: (companyId: string, context: { issueId: string; responsibleUserId: string | null; agentId: string | null }) =>
+    Promise<{ configured: boolean; credential?: { token: string }; error?: string }>;
+  legacy: (companyId: string) => Promise<PrCiCredential | null>;
+  issue: (companyId: string, issueId: string) => Promise<{ responsibleUserId: string | null; assigneeAgentId: string | null } | null>;
+}
+
+/**
+ * The GitHub token a PR CI check uses: the company's GitHub connection (the one
+ * the assignee pushes with: dedicated agent grant, the issue's responsible user,
+ * or a standing delegation), then a `GITHUB_TOKEN`-like company secret, then the
+ * server env token. A connection that is configured but unusable falls back:
+ * this is a read-only status check, unlike a git push.
+ */
+export async function resolvePrCiCredential(
+  companyId: string, issueId: string, sources: PrCiCredentialSources,
+): Promise<PrCiCredential | null> {
+  const issue = await sources.issue(companyId, issueId);
+  const managed = await sources.managed(companyId, {
+    issueId, responsibleUserId: issue?.responsibleUserId ?? null, agentId: issue?.assigneeAgentId ?? null,
+  }).catch(() => ({ configured: false as const }));
+  if (managed.configured && managed.credential?.token) {
+    return { token: managed.credential.token, source: "managed_connection" };
+  }
+  return sources.legacy(companyId);
+}
+
+function defaultCredentialSources(db: Db): PrCiCredentialSources {
+  return {
+    managed: (companyId, context) => resolveManagedGitHubCredential(db, secretService(db), companyId, context),
+    legacy: (companyId) => resolveGitHubApiCredential(db, companyId),
+    issue: async (companyId, issueId) => {
+      const [row] = await db.select({ responsibleUserId: issues.responsibleUserId, assigneeAgentId: issues.assigneeAgentId })
+        .from(issues).where(and(eq(issues.id, issueId), eq(issues.companyId, companyId))).limit(1);
+      return row ?? null;
+    },
+  };
 }
 
 interface ClaimedMonitorRow {
@@ -59,7 +99,7 @@ function commentTitle(context: PrCiWakeContext) {
 
 export function createPrCiMonitorHook(db: Db, deps: PrCiMonitorHookDeps = {}) {
   const resolveCredential = deps.resolveCredential
-    ?? ((companyId: string) => resolveGitHubApiCredential(db, companyId));
+    ?? ((companyId: string, issueId: string) => resolvePrCiCredential(companyId, issueId, defaultCredentialSources(db)));
 
   function isPrCiMonitor(monitor: PrCiMonitorView | null | undefined) {
     return monitor?.kind === GITHUB_PR_CHECKS_MONITOR_KIND;
@@ -155,7 +195,7 @@ export function createPrCiMonitorHook(db: Db, deps: PrCiMonitorHookDeps = {}) {
       timeoutAt: input.monitor?.timeoutAt,
       now: input.now,
       manual: input.activitySource === "manual",
-      resolveCredential: () => resolveCredential(claimed.companyId),
+      resolveCredential: () => resolveCredential(claimed.companyId, claimed.id),
       fetch: deps.fetch,
     });
     if (decision.action === "reschedule") {

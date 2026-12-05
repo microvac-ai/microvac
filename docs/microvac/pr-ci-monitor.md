@@ -46,13 +46,14 @@ A wake keeps the reason `issue_monitor_due`. The wake payload and the run contex
 
 ## Credentials
 
-The hook uses `resolveGitHubApiCredential` (`server/src/services/git-credentials.ts`), in this order:
+The hook uses `resolvePrCiCredential` (`server/src/microvac/pr-ci-monitor/scheduler-hook.ts`), in this order:
 
-1. A company secret named `GITHUB_TOKEN`, `GH_TOKEN` or `PAPERCLIP_GITHUB_TOKEN` (`source: company_secret`).
-2. The server environment `GITHUB_TOKEN` or `GH_TOKEN` (`source: server_env`). The server token is instance-wide, so the hook uses it only for a public repository. For a private or not-found repository it wakes with `unchecked` / `company_token_required`.
-3. No token: the hook does not call GitHub. It wakes the agent at the scheduled time with `unchecked` / `no_credential`.
+1. The company's GitHub connection (Settings > Connections), resolved like a git push by the assignee: the agent's dedicated grant, else the grant of the issue's responsible user, else a standing delegation to the agent (`source: managed_connection`). A connection that is configured but unusable (expired, ambiguous) falls through to the next sources: this is a read-only check.
+2. A company secret named `GITHUB_TOKEN`, `GH_TOKEN` or `PAPERCLIP_GITHUB_TOKEN` (`source: company_secret`).
+3. The server environment `GITHUB_TOKEN` or `GH_TOKEN` (`source: server_env`). The server token is instance-wide, so the hook uses it only for a public repository. For a private or not-found repository it wakes with `unchecked` / `company_token_required`.
+4. No token: the hook does not call GitHub. It wakes the agent at the scheduled time with `unchecked` / `no_credential`.
 
-A managed GitHub connection is run-scoped and is not available to the scheduler. The token goes only into the `Authorization` header. It is never written to the wake payload, the comment or the activity log.
+The token goes only into the `Authorization` header. It is never written to the wake payload, the comment or the activity log.
 
 ## Code
 
