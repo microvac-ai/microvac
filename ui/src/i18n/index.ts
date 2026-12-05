@@ -2,6 +2,7 @@ import i18n, { type InitOptions, type TOptions } from "i18next";
 import { initReactI18next, useTranslation as useReactI18nextTranslation } from "react-i18next";
 
 import { DEFAULT_LOCALE, i18nextResources, supportedLocales } from "./locales";
+import { registerUpstreamMessages } from "../microvac/i18n/upstream";
 
 /**
  * Picks the best already-shipped locale for the browser's language list, or
@@ -35,6 +36,8 @@ const i18nextOptions: InitOptions = {
 void i18n.use(initReactI18next).init(i18nextOptions).catch((error: unknown) => {
   console.error("Failed to initialize i18next", error);
 });
+// Microvac: text of the upstream pages, English and French (ADR 0020).
+registerUpstreamMessages(i18n);
 
 export function t(key: string, options: TOptions = {}) {
   return i18n.t(key, options);

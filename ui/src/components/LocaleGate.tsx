@@ -1,8 +1,8 @@
-import { useEffect } from "react";
+import { Fragment, useEffect, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { authApi } from "@/api/auth";
 import { queryKeys } from "@/lib/queryKeys";
-import { setLocale } from "@/i18n";
+import { setLocale, useTranslation } from "@/i18n";
 
 /**
  * Applies the signed-in account's stored UI language once the session
@@ -28,4 +28,16 @@ export function LocaleGate() {
   }, [session, locale]);
 
   return null;
+}
+
+/**
+ * Renders `children` again from scratch when the UI language changes.
+ * Upstream pages read their text with the plain `t` function at render time
+ * (ADR 0020), so nothing else tells them the language changed. Language
+ * changes are rare (session load, Settings > Profile), and the query cache
+ * lives above this point, so a remount only resets local UI state.
+ */
+export function LocaleRemount({ children }: { children: ReactNode }) {
+  const { i18n } = useTranslation();
+  return <Fragment key={i18n.language}>{children}</Fragment>;
 }
