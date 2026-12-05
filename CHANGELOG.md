@@ -1,3 +1,10 @@
+# [0.2.0-rc.15](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.14...microvac-v0.2.0-rc.15) (2026-12-05)
+
+
+### Features
+
+* **projects:** jalons futurs par projet (D022, MON-1252) ([#128](https://github.com/microvac-ai/microvac/issues/128)) ([46036d3](https://github.com/microvac-ai/microvac/commit/46036d34850c3cf05124ec6809cea57f0f15b9ca))
+
 # [0.2.0-rc.14](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.13...microvac-v0.2.0-rc.14) (2026-12-05)
 
 
