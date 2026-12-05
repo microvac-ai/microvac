@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { resolveBrowserLocale } from "./index";
+import { resolveBrowserLocale, setLocale } from "./index";
 
 describe("resolveBrowserLocale", () => {
   it("picks an exact locale tag match first", () => {
@@ -16,5 +17,14 @@ describe("resolveBrowserLocale", () => {
 
   it("defaults to English for an empty language list", () => {
     expect(resolveBrowserLocale([])).toBe("en");
+  });
+});
+
+describe("setLocale", () => {
+  it("sets the page language", async () => {
+    setLocale("fr");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.documentElement.lang).toBe("fr");
+    setLocale("en");
   });
 });

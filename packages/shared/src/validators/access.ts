@@ -198,7 +198,7 @@ export const currentUserProfileSchema = z.object({
   image: profileImageSchema.nullable(),
   // Explicit UI language choice, or null to follow the browser language.
   // See `SUPPORTED_UI_LOCALES` and ADR 0020.
-  locale: z.enum(SUPPORTED_UI_LOCALES).nullable(),
+  locale: z.enum(SUPPORTED_UI_LOCALES).nullable().default(null),
 });
 
 export type CurrentUserProfile = z.infer<typeof currentUserProfileSchema>;

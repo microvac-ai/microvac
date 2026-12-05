@@ -45,5 +45,10 @@ export function setLocale(locale: string | null) {
   void i18n.changeLanguage(locale ?? resolveBrowserLocale());
 }
 
+// Screen readers and the browser's spell check read the page language.
+i18n.on("languageChanged", (language) => {
+  if (typeof document !== "undefined") document.documentElement.lang = language;
+});
+
 export const useTranslation = useReactI18nextTranslation;
 export { i18n };
