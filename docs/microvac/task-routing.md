@@ -90,6 +90,30 @@ All six held; none needed an alternative.
 - `server/src/microvac/task-routing/`: the `taskRoutingPort` service the plugin injects (`port.ts`), the settings store and the `GET/PUT /api/companies/:companyId/microvac/task-routing` routes (reading: company access; writing: board users who manage AI connections).
 - `server/src/microvac/run-settings-policy.ts`: the `issue.runSettings.check` hook point, called on task create, child create and update when an agent sets run settings.
 
+## Reserved projects and routing refusal (ADR 0021)
+
+- **Reserved projects**: per-agent list edited on the agent page, next to the routing card. Empty = any project.
+- **Candidates**: for a task with a project, drop agents whose reserved projects exclude it. Tasks without a project keep every agent.
+- **Decider state**: when the task has a project, send its name and description; the assignee instruction says the project is authoritative.
+- **Consistency**: for a task without a project, keep one call; an answer pairing a project with an agent reserved elsewhere is a hesitation.
+- **Agents assigning**: create, child create and update by an agent that would assign a reserved agent outside its projects answer **422** with the agent's reserved projects (same hook point as the model allowlist). Humans are never limited.
+- **Routing refusal**: the wake of a routed task tells the agent to unassign itself with a short comment and start nothing when the task is outside its routing card. The router re-routes without every agent that refused; the second refusal on the same task is a hesitation.
+- **Setting**: per company, "Reserved projects" on by default in the task routing panel.
+- **Trace**: activity `task_routing.hesitated` with reason `inconsistent_project` or `refused_twice`.
+
+### Unproven assumptions
+
+| Assumption | Why it matters | Blocks |
+| --- | --- | --- |
+| The agent page can host a Microvac field next to `capabilities` (plugin slot or core field) | where reserved projects are edited and stored | storage choice, UI |
+| The routed task's wake prompt can carry an extra instruction from the plugin for every adapter | routing refusal | refusal instruction |
+| Unassignments by the assignee after `task_routing.applied` are readable from the activity log | refusal counter | hesitation after 2 refusals |
+
+### Reference instance (MON)
+
+- Kael - Lead Dev Nefald and Noa - Product Manager Nefald: reserved projects = Nefald.
+- Kael's routing card: "Plugins" made explicit as "Minecraft (Java) plugins".
+
 ## Out of scope (later topics)
 
 - ~~**Run concurrency plugin**: instance-wide and per-provider limits on parallel agent runs (replaces the wrapper's slots). Next grill.~~ Built in the core instead, without a grill (MON-1176, `server/src/services/heartbeat/instance-run-slots.ts`): runs wait in Microvac for an instance slot or a shared Hermes profile. It stays in the core (decision of 2026-12-04).
