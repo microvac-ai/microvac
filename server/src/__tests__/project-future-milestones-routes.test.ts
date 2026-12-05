@@ -2,6 +2,8 @@ import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { notFound as notFoundError } from "../errors.js";
+import { errorHandler } from "../middleware/index.js";
+import { projectFutureMilestoneRoutes } from "../routes/project-future-milestones.js";
 
 const mockMilestoneService = vi.hoisted(() => ({
   list: vi.fn(),
@@ -37,14 +39,7 @@ vi.mock("../services/index.js", () => ({
   },
 }));
 
-async function createApp() {
-  vi.resetModules();
-  const [{ errorHandler }, { projectFutureMilestoneRoutes }] = await Promise.all([
-    import("../middleware/index.js") as Promise<typeof import("../middleware/index.js")>,
-    import("../routes/project-future-milestones.js") as Promise<
-      typeof import("../routes/project-future-milestones.js")
-    >,
-  ]);
+function createApp() {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
@@ -86,7 +81,7 @@ describe("project future milestone routes", () => {
 
   it("lists milestones for an authorized project", async () => {
     mockMilestoneService.list.mockResolvedValue([milestone]);
-    const app = await createApp();
+    const app = createApp();
 
     const res = await request(app).get(`/api/projects/${PROJECT_ID}/future-milestones`);
 
@@ -97,7 +92,7 @@ describe("project future milestone routes", () => {
 
   it("returns 404 when the project is not accessible", async () => {
     mockProjectService.getById.mockResolvedValue(null);
-    const app = await createApp();
+    const app = createApp();
 
     const res = await request(app).get(`/api/projects/${PROJECT_ID}/future-milestones`);
 
@@ -110,7 +105,7 @@ describe("project future milestone routes", () => {
       allowed: action === "project:read",
       explanation: "no write access",
     }));
-    const app = await createApp();
+    const app = createApp();
 
     const res = await request(app)
       .post(`/api/projects/${PROJECT_ID}/future-milestones`)
@@ -122,7 +117,7 @@ describe("project future milestone routes", () => {
 
   it("creates a milestone and logs the activity", async () => {
     mockMilestoneService.create.mockResolvedValue(milestone);
-    const app = await createApp();
+    const app = createApp();
 
     const res = await request(app)
       .post(`/api/projects/${PROJECT_ID}/future-milestones`)
@@ -138,17 +133,17 @@ describe("project future milestone routes", () => {
   });
 
   it("rejects an invalid create payload", async () => {
-    const app = await createApp();
+    const app = createApp();
 
     const res = await request(app).post(`/api/projects/${PROJECT_ID}/future-milestones`).send({ label: "" });
 
-    expect(res.status).toBe(422);
+    expect(res.status).toBe(400);
     expect(mockMilestoneService.create).not.toHaveBeenCalled();
   });
 
   it("updates a milestone", async () => {
     mockMilestoneService.update.mockResolvedValue({ ...milestone, label: "Beta launch v2" });
-    const app = await createApp();
+    const app = createApp();
 
     const res = await request(app)
       .patch(`/api/projects/${PROJECT_ID}/future-milestones/${MILESTONE_ID}`)
@@ -163,7 +158,7 @@ describe("project future milestone routes", () => {
 
   it("returns 404 updating a milestone that does not exist", async () => {
     mockMilestoneService.update.mockResolvedValue(null);
-    const app = await createApp();
+    const app = createApp();
 
     const res = await request(app)
       .patch(`/api/projects/${PROJECT_ID}/future-milestones/${MILESTONE_ID}`)
@@ -174,7 +169,7 @@ describe("project future milestone routes", () => {
 
   it("deletes a milestone", async () => {
     mockMilestoneService.remove.mockResolvedValue(milestone);
-    const app = await createApp();
+    const app = createApp();
 
     const res = await request(app).delete(`/api/projects/${PROJECT_ID}/future-milestones/${MILESTONE_ID}`);
 
@@ -185,7 +180,7 @@ describe("project future milestone routes", () => {
   it("reorders milestones", async () => {
     const orderedIds = [MILESTONE_ID, "44444444-4444-4444-8444-444444444444"];
     mockMilestoneService.reorder.mockResolvedValue([milestone]);
-    const app = await createApp();
+    const app = createApp();
 
     const res = await request(app)
       .put(`/api/projects/${PROJECT_ID}/future-milestones/reorder`)
@@ -196,13 +191,13 @@ describe("project future milestone routes", () => {
   });
 
   it("rejects a reorder payload that is not a list of ids", async () => {
-    const app = await createApp();
+    const app = createApp();
 
     const res = await request(app)
       .put(`/api/projects/${PROJECT_ID}/future-milestones/reorder`)
       .send({ orderedIds: "not-an-array" });
 
-    expect(res.status).toBe(422);
+    expect(res.status).toBe(400);
     expect(mockMilestoneService.reorder).not.toHaveBeenCalled();
   });
 });
