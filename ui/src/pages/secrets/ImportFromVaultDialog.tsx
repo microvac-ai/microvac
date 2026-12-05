@@ -94,13 +94,13 @@ function formatRelativeShort(value: string | null | undefined): string {
   const diff = Date.now() - date.getTime();
   if (diff < 0) return date.toLocaleDateString();
   const seconds = Math.floor(diff / 1000);
-  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 60) return T("pages.secrets.ImportFromVaultDialog.secondsSAgo", { seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return T("pages.secrets.ImportFromVaultDialog.minutesMAgo", { minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours}h ago`;
+  if (hours < 48) return T("pages.secrets.ImportFromVaultDialog.hoursHAgo", { hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return T("pages.secrets.ImportFromVaultDialog.daysDAgo", { days });
   return date.toLocaleDateString();
 }
 
@@ -225,7 +225,7 @@ function secretNoun(count: number) {
   return count === 1 ? "secret" : "secrets";
 }
 
-const DEFAULT_FAILURE_REASON = "Paperclip could not link this secret.";
+const DEFAULT_FAILURE_REASON = T("pages.secrets.ImportFromVaultDialog.productCouldNotLink", { product: "Paperclip" });
 
 function normalizeDraftKey(input: string): string {
   return input

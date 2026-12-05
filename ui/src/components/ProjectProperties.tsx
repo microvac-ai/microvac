@@ -68,17 +68,17 @@ const SHARED_WORKSPACE_CONCURRENCY_OPTIONS: {
   {
     value: "auto",
     get label() { return T("components.ProjectProperties.auto"); },
-    help: "Concurrent runs on local/SSH runners; runs take turns in cloud environments.",
+    get help() { return T("components.ProjectProperties.concurrentRunsOnLocal"); },
   },
   {
     value: "serialize",
     get label() { return T("components.ProjectProperties.serialize"); },
-    help: "Sandbox runs take turns in the shared project workspace. Local/SSH folders allow concurrent runs.",
+    get help() { return T("components.ProjectProperties.sandboxRunsTakeTurns"); },
   },
   {
     value: "allow",
     get label() { return T("components.ProjectProperties.allow"); },
-    help: "Runs never wait for the workspace; concurrent edits are possible.",
+    get help() { return T("components.ProjectProperties.runsNeverWaitFor"); },
   },
 ];
 
@@ -254,7 +254,7 @@ export function ProjectProperties({ project, repositories, onUpdate, onFieldUpda
   });
   const createSecret = useMutation({
     mutationFn: (input: { name: string; value: string }) => {
-      if (!selectedCompanyId) throw new Error("Select an organization to create secrets");
+      if (!selectedCompanyId) throw new Error(T("components.ProjectProperties.selectAnOrganizationTo"));
       return secretsApi.create(selectedCompanyId, input);
     },
     onSuccess: () => {
@@ -421,7 +421,7 @@ export function ProjectProperties({ project, repositories, onUpdate, onFieldUpda
       return;
     }
     if (!isAbsolutePath(cwd)) {
-      setWorkspaceError("Local folder must be a full absolute path.");
+      setWorkspaceError(T("components.ProjectProperties.localFolderMustBe"));
       return;
     }
     setWorkspaceError(null);

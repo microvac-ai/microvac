@@ -323,7 +323,7 @@ function ModelSourceMark({
 export { ONBOARDING_STORAGE_KEY } from "../lib/onboarding-state";
 
 const INCOMPLETE_ONBOARDING_STATE_MESSAGE =
-  "Onboarding state is incomplete. Please restart onboarding and try again.";
+  T("components.OnboardingWizard.onboardingStateIsIncomplete");
 
 /**
  * Thin gate in front of {@link OnboardingWizardInner}. The inner component's
@@ -1050,7 +1050,7 @@ function OnboardingWizardInner({
       if (hire.approval) {
         await approvalsApi.approve(
           hire.approval.id,
-          "Approved during onboarding starter-credit setup.",
+          T("components.OnboardingWizard.approvedDuringOnboardingStarter"),
         );
         queryClient.invalidateQueries({ queryKey: queryKeys.approvals.list(createdCompanyId) });
       }
@@ -1059,7 +1059,7 @@ function OnboardingWizardInner({
       setCreatedAgentId(hire.agent.id);
       setStep(5);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not start right away");
+      setError(err instanceof Error ? err.message : T("components.OnboardingWizard.couldNotStartRight"));
     } finally {
       setStartingCloudTrial(false);
     }
@@ -1075,7 +1075,7 @@ function OnboardingWizardInner({
         visibleEnvironmentIds: loginEnvironmentList.map((environment) => environment.id),
       }), error: null };
     } catch (error) {
-      return { environmentId: null, error: error instanceof Error ? error.message : "Could not resolve the execution environment." };
+      return { environmentId: null, error: error instanceof Error ? error.message : T("components.OnboardingWizard.couldNotResolveThe") };
     }
   }, [
     restoredSetup, createdCompanyId,
@@ -1115,11 +1115,11 @@ function OnboardingWizardInner({
     || (loginEnvironmentSettingsReady
       && runnerDiscovery.isSuccess && !runnerDiscovery.isFetching && resolvedRunner !== undefined);
   const runnerDiscoveryError = needsRunnerDiscovery && (loginEnvironmentsFailed || loginSettingsFailed || loginPolicyFailed)
-    ? "Could not load execution environment settings. Retry setup."
+    ? T("components.OnboardingWizard.couldNotLoadExecution")
     : needsRunnerDiscovery && (runnerDiscoveryView.kind === "error")
-      ? "Could not load runner availability. Retry setup."
+      ? T("components.OnboardingWizard.couldNotLoadRunner")
     : needsRunnerDiscovery && runnerDiscovery.isSuccess && resolvedRunner === undefined
-      ? "Runner availability is missing for this harness. Retry setup."
+      ? T("components.OnboardingWizard.runnerAvailabilityIsMissing")
       : null;
   async function retryRunnerAvailability() {
     if (!loginEnvironmentSettingsReady) {
@@ -1153,7 +1153,7 @@ function OnboardingWizardInner({
     autoConnectStartedRef.current = true;
     setLoading(false);
     setAdapterEnvLoading(false);
-    setError("Configuration changed during setup. Connect again to test the current settings.");
+    setError(T("components.OnboardingWizard.configurationChangedDuringSetup"));
   }, [claudeSetupSelectionKey]);
   const adapterSetupSelectionRef = useRef("");
   const adapterEnvErrorSelectionRef = useRef<string | null>(null);
@@ -1242,7 +1242,7 @@ function OnboardingWizardInner({
   const loginOnOwnComputer = loginRequiresAgent && loginComputer.ownComputer;
   const loginComputerReadFailed = loginRequiresAgent && !loginComputerReady && loginAgentQuery.isError;
   const loginComputerError = !loginRequiresAgent || loginComputerReady ? null
-    : loginComputerReadFailed ? "Could not check your agent's computer." : loginAgent?.lifecycleError ?? null;
+    : loginComputerReadFailed ? T("components.OnboardingWizard.couldNotCheckYour") : loginAgent?.lifecycleError ?? null;
   const [retryingLoginComputer, setRetryingLoginComputer] = useState(false);
   async function retryLoginComputer() {
     if (!createdCompanyId || retryingLoginComputer) return;
@@ -1256,7 +1256,7 @@ function OnboardingWizardInner({
       queryClient.setQueryData(queryKeys.agents.detail(agent.id), agent);
       setError(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not retry preparing your agent's computer.");
+      setError(cause instanceof Error ? cause.message : T("components.OnboardingWizard.couldNotRetryPreparing"));
     } finally {
       setRetryingLoginComputer(false);
     }
@@ -1501,7 +1501,7 @@ function OnboardingWizardInner({
         }
       }
       const provisionalAdapter = disabledTypes.has("process") ? recommendedAdapters[0]?.type : "process";
-      if (!sourceSelected && !provisionalAdapter) throw new Error("No agent adapters are available on this instance.");
+      if (!sourceSelected && !provisionalAdapter) throw new Error(T("components.OnboardingWizard.noAgentAdaptersAre"));
       const createAdapter = sourceSelected ? adapterType : provisionalAdapter!;
       if (!stillTheSameCompany(companyId) || mobileDesktopHandoffAvailableRef.current) return null;
       setSetupAgentId(id);
@@ -1556,7 +1556,7 @@ function OnboardingWizardInner({
     }).catch(cause => {
       if (!stillTheSameCompany(companyId)) return;
       setSetupError(true);
-      setError(cause instanceof Error ? cause.message : "Could not create agent setup.");
+      setError(cause instanceof Error ? cause.message : T("components.OnboardingWizard.couldNotCreateAgent"));
     }).finally(() => {
       preparingSetup.current.delete(companyId);
       setSetupAttempt(attempt => attempt + 1);
@@ -1608,7 +1608,7 @@ function OnboardingWizardInner({
   const connectCollapsed =
     connectPhase !== "idle" && connectPhase !== "unwindRow" && sourceSelected;
   const loginComputerPreparing = connectStepNeedsLogin && !loginComputerReady && !loginComputerError;
-  const connectProgress = sourceSelected && !setupPrepared && !createdAgentId && !setupError ? "Creating your agent…" : loginComputerPreparing ? "Preparing your agent's computer…" : adapterEnvLoading ? "Testing connection…" : loading ? "Connecting…" : null;
+  const connectProgress = sourceSelected && !setupPrepared && !createdAgentId && !setupError ? T("components.OnboardingWizard.creatingYourAgent") : loginComputerPreparing ? T("components.OnboardingWizard.preparingYourAgentS") : adapterEnvLoading ? T("components.OnboardingWizard.testingConnection") : loading ? T("components.OnboardingWizard.connecting") : null;
   const connectHasCard = credentialMode === "api" || connectStepNeedsLogin || connectStepHasNoSandbox || Boolean(connectProgress);
   const connectCardLive =
     connectHasCard &&
@@ -2121,7 +2121,7 @@ function OnboardingWizardInner({
     if (companyIdNow === companyIdAtStart || companyIdNow === returnedCompanyId) {
       return true;
     }
-    setError("Organization created, but onboarding switched to another organization.");
+    setError(T("components.OnboardingWizard.organizationCreatedButOnboarding"));
     return false;
   }
 
@@ -2171,7 +2171,7 @@ function OnboardingWizardInner({
     } catch (err) {
       captureOnboardingStepCompleted("launch", "failed");
       captureOnboardingStepFailed({ step: "launch", reason: "launch_failed" });
-      setError(err instanceof Error ? err.message : "Failed to open your chat. Please try again.");
+      setError(err instanceof Error ? err.message : T("components.OnboardingWizard.failedToOpenYour"));
     } finally {
       setLoading(false);
     }
@@ -2226,8 +2226,8 @@ function OnboardingWizardInner({
         });
         setError(
           err instanceof Error
-            ? `Could not store the API key: ${describeError(err).body}`
-            : "Could not store the API key.",
+            ? T("components.OnboardingWizard.couldNotStoreThe", { body: describeError(err).body })
+            : T("components.OnboardingWizard.couldNotStoreThe2"),
         );
       }
       return false;
@@ -2279,7 +2279,7 @@ function OnboardingWizardInner({
       grantId = selected?.grantId;
     }
     if (!isCurrent()) return;
-    if (!grantId) throw new Error("Choose a subscription account in Connections, then retry setup.");
+    if (!grantId) throw new Error(T("components.OnboardingWizard.chooseASubscriptionAccount"));
     managedSubscriptionRef.current = { companyId, binding, grantId };
     await selectManagedDefault(companyId, binding.provider, grantId, isCurrent, visibleDefault);
   }
@@ -2400,7 +2400,7 @@ function OnboardingWizardInner({
         await agentsApi.update(id, JSON.parse(setupSnapshot), companyId);
       });
       void setupSave.current.catch(cause => {
-        if (stillTheSameCompany(companyId)) setError(cause instanceof Error ? cause.message : "Could not save agent setup.");
+        if (stillTheSameCompany(companyId)) setError(cause instanceof Error ? cause.message : T("components.OnboardingWizard.couldNotSaveAgent"));
       });
     };
     if (step !== 3) { save(); return; }
@@ -2418,7 +2418,7 @@ function OnboardingWizardInner({
     if (!runnerDiscoveryReady) return null;
     if (!createdCompanyId) {
       setAdapterEnvError(
-        "Create or select an organization before testing adapter environment."
+        T("components.OnboardingWizard.createOrSelectAn")
       );
       return null;
     }
@@ -2463,7 +2463,7 @@ function OnboardingWizardInner({
             method: credentialMode === "api" ? "api_key" : "subscription",
           });
           setAdapterEnvError(
-            "Could not load environment settings to determine which environment to test in. Retry the test.",
+            T("components.OnboardingWizard.couldNotLoadEnvironment"),
           );
           return null;
         }
@@ -2499,7 +2499,7 @@ function OnboardingWizardInner({
           const native = adapters.find(adapter => adapter.type === "paperclip_runner");
           if (!codex || (codex.defaultRunner !== "paperclip" && codex.defaultRunner !== "legacy")
             || !codex.supportedRunners?.includes(codex.defaultRunner)) {
-            throw new Error("Could not confirm Codex runner availability for this environment. Retry setup.");
+            throw new Error(T("components.OnboardingWizard.couldNotConfirmCodex"));
           }
           if (codex.defaultRunner !== "paperclip" && !codex?.disabled && !codex?.overriddenBuiltin
             && !native?.disabled && !native?.overriddenBuiltin) {
@@ -2509,7 +2509,7 @@ function OnboardingWizardInner({
               || typeof probe.details.leaseId !== "string" || !probe.details.leaseId) {
               throw new Error(typeof probe.details?.platformQualificationDiagnostic === "string"
                 ? probe.details.platformQualificationDiagnostic
-                : probe.summary || "The environment's platform qualification could not be confirmed. Retry the connection probe.");
+                : probe.summary || T("components.OnboardingWizard.theEnvironmentSPlatform"));
             }
             const refreshed = await queryClient.fetchQuery({ queryKey: availabilityKey, staleTime: 0,
               queryFn: () => adaptersApi.list({ companyId: createdCompanyId, environmentId }, { signal }) });
@@ -2518,7 +2518,7 @@ function OnboardingWizardInner({
             const defaultRunner = refreshedCodex?.defaultRunner;
             if ((defaultRunner !== "paperclip" && defaultRunner !== "legacy")
               || !refreshedCodex?.supportedRunners?.includes(defaultRunner)) {
-              throw new Error("Could not confirm the environment's default runner. Retry setup.");
+              throw new Error(T("components.OnboardingWizard.couldNotConfirmThe"));
             }
           }
         }
@@ -2574,7 +2574,7 @@ function OnboardingWizardInner({
       });
       adapterEnvErrorSelectionRef.current = selection || null;
       setAdapterEnvError(
-        err instanceof Error ? err.message : "Adapter environment test failed"
+        err instanceof Error ? err.message : T("components.OnboardingWizard.adapterEnvironmentTestFailed")
       );
       return null;
     } finally {
@@ -2616,7 +2616,7 @@ function OnboardingWizardInner({
       setSelectedCompanyId(company.id);
       setStep(3);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create organization");
+      setError(err instanceof Error ? err.message : T("components.OnboardingWizard.failedToCreateOrganization"));
     } finally {
       creatingCompanyRef.current = false;
       setLoading(false);
@@ -2631,7 +2631,7 @@ function OnboardingWizardInner({
     if (!createdCompanyId) return;
     if (!setupPrepared && !createdAgentId) return;
     if (!connectionModelReady) {
-      setError("Choose a model for this gateway connection before connecting your agent.");
+      setError(T("components.OnboardingWizard.chooseAModelFor2"));
       return;
     }
     const defaultSelection = defaultSelectionsRef.current.get(JSON.stringify([createdCompanyId, managedProvider]));
@@ -2658,7 +2658,7 @@ function OnboardingWizardInner({
         const selectedModelId = model.trim();
         if (!isValidOpenCodeModelId(selectedModelId)) {
           setError(
-            "OpenCode requires an explicit model in provider/model format."
+            T("components.OnboardingWizard.opencodeRequiresAnExplicit")
           );
           return;
         }
@@ -2666,13 +2666,13 @@ function OnboardingWizardInner({
           setError(
             adapterModelsError instanceof Error
               ? adapterModelsError.message
-              : "Failed to load OpenCode models."
+              : T("components.OnboardingWizard.failedToLoadOpencode")
           );
           return;
         }
         if (adapterModelsLoading || adapterModelsFetching) {
           setError(
-            "OpenCode models are still loading. Please wait and try again."
+            T("components.OnboardingWizard.opencodeModelsAreStill")
           );
           return;
         }
@@ -2680,8 +2680,8 @@ function OnboardingWizardInner({
         if (!discoveredModels.some((entry) => entry.id === selectedModelId)) {
           setError(
             discoveredModels.length === 0
-              ? "No OpenCode models discovered. Run `opencode models` and authenticate providers."
-              : `Configured OpenCode model is unavailable: ${selectedModelId}`
+              ? T("components.OnboardingWizard.noOpencodeModelsDiscovered")
+              : T("components.OnboardingWizard.configuredOpencodeModelIs", { selectedModelId })
           );
           return;
         }
@@ -2711,7 +2711,7 @@ function OnboardingWizardInner({
       }
       if (credentialMode === "api" && selectedApiKey?.aiConnection?.mode === "responsible_user") {
         const grantId = selectedApiKey.id.startsWith("ai:") ? selectedApiKey.id.slice(3) : undefined;
-        if (!grantId) throw new Error("Choose a connected API account before continuing.");
+        if (!grantId) throw new Error(T("components.OnboardingWizard.chooseAConnectedApi"));
         if (!await selectManagedDefault(createdCompanyId, selectedApiKey.aiConnection.provider, grantId, isCurrent, grantId)) return;
       }
       if (credentialMode !== "api" && canUseLocalLogin && managedProvider && !managedBindingForStep() && !savedSubscription && !savedKeys.storedLogin.data) {
@@ -2725,7 +2725,7 @@ function OnboardingWizardInner({
       const existingAgent = createdAgentId ? await agentsApi.get(createdAgentId, createdCompanyId) : undefined;
       if (!isCurrent()) return;
       if (existingAgent?.runtimeConfig.aiConnection && credentialMode === "api" && selectedApiKey?.binding && !managedBinding) {
-        throw new Error("Choose a connected API account or Enter a new API key to replace this agent’s connected account.");
+        throw new Error(T("components.OnboardingWizard.chooseAConnectedApi2"));
       }
       const existingRunner = existingAgent && runner === "auto" && agentHarnessType(existingAgent.adapterType, existingAgent.adapterConfig) === adapterType
         ? agentRunner(existingAgent.adapterType) : undefined;
@@ -2785,9 +2785,9 @@ function OnboardingWizardInner({
           setError(
             nativeCodexError || (result.status === "fail"
               ? cloudInstance
-                ? "Paperclip couldn't finish connecting this agent. Try connecting again."
-                : "The environment test failed. Fix the reported checks before you hire this agent."
-              : "No working authentication was found. Fix the reported checks before you hire this agent."),
+                ? T("components.OnboardingWizard.productCouldnTFinish", { product: "Paperclip" })
+                : T("components.OnboardingWizard.theEnvironmentTestFailed")
+              : T("components.OnboardingWizard.noWorkingAuthenticationWas")),
           );
           return;
         }
@@ -2870,7 +2870,7 @@ function OnboardingWizardInner({
       if (hire.approval) {
         await approvalsApi.approve(
           hire.approval.id,
-          "Approved during onboarding first-agent setup."
+          T("components.OnboardingWizard.approvedDuringOnboardingFirst")
         );
         queryClient.invalidateQueries({
           queryKey: queryKeys.approvals.list(createdCompanyId)
@@ -2898,7 +2898,7 @@ function OnboardingWizardInner({
         provider: managedProvider ?? adapterType,
         method: credentialMode === "api" ? "api_key" : "subscription",
       });
-      setError(err instanceof Error ? err.message : "Failed to create agent");
+      setError(err instanceof Error ? err.message : T("components.OnboardingWizard.failedToCreateAgent"));
     } finally {
       if (hiringAgentRef.current === attempt) hiringAgentRef.current = null;
       if (activeClaudeQualification.current?.attempt === attempt) activeClaudeQualification.current = null;
@@ -2953,14 +2953,14 @@ function OnboardingWizardInner({
       const result = await runAdapterEnvironmentTest(configWithUnset);
       if (result?.status === "fail") {
         setError(
-          "Retried with ANTHROPIC_API_KEY unset in adapter config, but the environment test is still failing."
+          T("components.OnboardingWizard.retriedWithAnthropicApi")
         );
       }
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Failed to unset ANTHROPIC_API_KEY and retry."
+          : T("components.OnboardingWizard.failedToUnsetAnthropic")
       );
     } finally {
       setUnsetAnthropicLoading(false);

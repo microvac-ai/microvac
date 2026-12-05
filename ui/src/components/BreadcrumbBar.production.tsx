@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { Link } from "@/lib/router";
 import { Menu } from "lucide-react";
 import { useBreadcrumbs } from "../context/BreadcrumbContext";
@@ -76,7 +77,7 @@ export function BreadcrumbBar() {
       size="icon-sm"
       className="mr-2 shrink-0"
       onClick={toggleSidebar}
-      aria-label="Open sidebar"
+      aria-label={T("components.BreadcrumbBarProduction.openSidebar")}
     >
       <Menu className="h-5 w-5" />
     </Button>

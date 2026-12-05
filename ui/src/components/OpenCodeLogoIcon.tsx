@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { cn } from "../lib/utils";
 
 interface OpenCodeLogoIconProps {

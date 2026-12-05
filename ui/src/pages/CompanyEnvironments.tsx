@@ -292,7 +292,7 @@ function createEnvironmentFormFromEnvironment(environment: Environment): Environ
   };
 }
 
-const DISCARD_ENVIRONMENT_CHANGES_MESSAGE = "Discard unsaved environment changes?";
+const DISCARD_ENVIRONMENT_CHANGES_MESSAGE = T("pages.CompanyEnvironments.discardUnsavedEnvironmentChanges");
 
 function stableJsonStringify(value: unknown): string {
   if (Array.isArray(value)) {
@@ -479,14 +479,14 @@ function customImageTerminalCloseReasonCopy(reason: unknown) {
     && reason !== "setup_finished"
     && reason !== "setup_cancelled"
   ) {
-    return typeof reason === "string" && reason.trim() ? "Terminal closed." : null;
+    return typeof reason === "string" && reason.trim() ? T("pages.CompanyEnvironments.terminalClosed") : null;
   }
 
   switch (reason) {
     case "expired":
       return T("pages.CompanyEnvironments.setupSessionExpired");
     case "ssh_closed":
-      return "SSH session closed.";
+      return T("pages.CompanyEnvironments.sshSessionClosed");
     case "server_shutdown":
       return T("pages.CompanyEnvironments.terminalServerShutDown");
     case "setup_finished":
@@ -674,7 +674,7 @@ function EnvironmentCustomImageBrowserTerminal({
   const connectTerminal = useCallback(async () => {
     if (typeof WebSocket === "undefined") {
       setConnectionState("error");
-      setErrorMessage("Browser terminal is unavailable in this browser.");
+      setErrorMessage(T("pages.CompanyEnvironments.browserTerminalIsUnavailable"));
       return;
     }
 
@@ -722,7 +722,7 @@ function EnvironmentCustomImageBrowserTerminal({
 
         if (frame.type === "error") {
           setConnectionState("error");
-          setErrorMessage(typeof frame.message === "string" ? frame.message : "Terminal connection failed.");
+          setErrorMessage(typeof frame.message === "string" ? frame.message : T("pages.CompanyEnvironments.terminalConnectionFailed"));
           return;
         }
 
@@ -741,7 +741,7 @@ function EnvironmentCustomImageBrowserTerminal({
       socket.onerror = () => {
         if (socketRef.current !== socket) return;
         setConnectionState("error");
-        setErrorMessage("Terminal websocket connection failed.");
+        setErrorMessage(T("pages.CompanyEnvironments.terminalWebsocketConnectionFailed"));
       };
     } catch (error) {
       setConnectionState("error");
@@ -818,7 +818,7 @@ function capabilityState(capability: EnvironmentProviderCapability | null | unde
     return {
       kind: "unsupported" as const,
       label: T("pages.CompanyEnvironments.unsupportedProvider"),
-      reason: "This provider does not advertise interactive template setup.",
+      reason: T("pages.CompanyEnvironments.thisProviderDoesNot2"),
     };
   }
 
@@ -826,7 +826,7 @@ function capabilityState(capability: EnvironmentProviderCapability | null | unde
     return {
       kind: "capture_unavailable" as const,
       label: T("pages.CompanyEnvironments.setupCaptureUnavailable"),
-      reason: "This provider advertises setup, but image capture is unavailable.",
+      reason: T("pages.CompanyEnvironments.thisProviderAdvertisesSetup"),
     };
   }
 
@@ -884,9 +884,9 @@ function relinkDriftWarning(conflict: EnvironmentCustomImageRelinkConflict): str
     if (valued) {
       return `The base image changed: ${valued.path} ${formatRelinkDriftValue(valued.from)} -> ${formatRelinkDriftValue(valued.to)}.`;
     }
-    return "The base image changed since this image was captured.";
+    return T("pages.CompanyEnvironments.theBaseImageChanged");
   }
-  return "The server cannot verify the boot source; the snapshot will override the current base image.";
+  return T("pages.CompanyEnvironments.theServerCannotVerify");
 }
 
 function EnvironmentImageTemplatePanel({
@@ -1454,7 +1454,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
   });
   const createSecret = useMutation({
     mutationFn: (input: { name: string; value: string }) => {
-      if (!selectedCompanyId) throw new Error("Select an organization to create secrets");
+      if (!selectedCompanyId) throw new Error(T("pages.CompanyEnvironments.selectAnOrganizationTo"));
       return secretsApi.create(selectedCompanyId, input);
     },
     onSuccess: async () => {
@@ -1477,7 +1477,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
   // shape the floor admits.
   const managedEnvironmentEnvVarsMutation = useMutation({
     mutationFn: async (envVars: EnvironmentFormState["envVars"]) => {
-      if (!editingEnvironmentId) throw new Error("No environment selected");
+      if (!editingEnvironmentId) throw new Error(T("pages.CompanyEnvironments.noEnvironmentSelected"));
       return await environmentsApi.update(editingEnvironmentId, { envVars }, selectedCompanyId);
     },
     onSuccess: async (environment) => {
@@ -1514,7 +1514,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
         return await environmentsApi.update(editingEnvironmentId, body, selectedCompanyId);
       }
 
-      if (!selectedCompanyId) throw new Error("Select a company to create environments");
+      if (!selectedCompanyId) throw new Error(T("pages.CompanyEnvironments.selectACompanyTo"));
       return await environmentsApi.create(selectedCompanyId!, body);
     },
     onSuccess: async (environment) => {
@@ -1685,7 +1685,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
 
   const draftEnvironmentProbeMutation = useMutation({
     mutationFn: async (form: EnvironmentFormState) => {
-      if (!selectedCompanyId) throw new Error("Select a company to test environments");
+      if (!selectedCompanyId) throw new Error(T("pages.CompanyEnvironments.selectACompanyTo2"));
       const body = buildEnvironmentPayload(form);
       return await environmentsApi.probeConfig(selectedCompanyId, body);
     },
@@ -1949,7 +1949,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
   if (deleteBlastRadius && !deleteBlockMessage) {
     if (deleteBlastRadius.staticReferences.agentDefaultCount > agentsUsingEnvironment.length) {
       deleteImpactNotes.push(
-        "Other references to this environment (agents in other organizations or terminated agents) fall back to the instance default.",
+        T("pages.CompanyEnvironments.otherReferencesToThis"),
       );
     }
     const selectionCount =
@@ -1958,16 +1958,16 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
       deleteBlastRadius.staticReferences.projectSelectionCount;
     if (selectionCount > 0) {
       deleteImpactNotes.push(
-        `${selectionCount} workspace, issue, or project environment ${selectionCount === 1 ? "selection" : "selections"} will be cleared.`,
+        T("pages.CompanyEnvironments.selectioncountWorkspaceIssueOr", { selectionCount, value: selectionCount === 1 ? "selection" : "selections" }),
       );
     }
     if (deleteBlastRadius.staticReferences.secretBindingCount > 0) {
       deleteImpactNotes.push(
-        `${deleteBlastRadius.staticReferences.secretBindingCount} secret ${deleteBlastRadius.staticReferences.secretBindingCount === 1 ? "binding" : "bindings"} will be removed.`,
+        T("pages.CompanyEnvironments.secretbindingcountSecretValueWill", { secretBindingCount: deleteBlastRadius.staticReferences.secretBindingCount, value: deleteBlastRadius.staticReferences.secretBindingCount === 1 ? "binding" : "bindings" }),
       );
     }
     if (deleteBlastRadius.activeRuntimeUse.hasActiveRuntimeUse) {
-      deleteImpactNotes.push("Active runs or sandbox leases currently resolve to this environment.");
+      deleteImpactNotes.push(T("pages.CompanyEnvironments.activeRunsOrSandbox"));
     }
   }
   // One row per workspace holding blocking sandbox leases (several leases can
@@ -2116,9 +2116,9 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                           // "sandbox provider" next to the default environment
                           // is noise the product avoids.
                           if (isPlatformManagedEnvironment(environment)) {
-                            return summary ?? "Provisioned and maintained for you.";
+                            return summary ?? T("pages.CompanyEnvironments.provisionedAndMaintainedFor");
                           }
-                          return `${sandboxProviderDisplayName} sandbox provider${summary ? ` · ${summary}` : ""}`;
+                          return T("pages.CompanyEnvironments.sandboxproviderdisplaynameSandboxProviderValue", { sandboxProviderDisplayName, value: summary ? ` · ${summary}` : "" });
                         })()}
                       </div>
                     ) : (
@@ -2635,13 +2635,13 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
                         : deleteBlockMessage
                           ?? ([
                             reusableLeaseOnlyBlock && deleteBlastRadius
-                              ? `${deleteBlastRadius.reusableSandboxLeaseCount === 1 ? "1 reusable sandbox" : `${deleteBlastRadius.reusableSandboxLeaseCount} reusable sandboxes`} will be destroyed; the workspaces holding them stay open and provision a fresh sandbox on their next run.`
+                              ? T("pages.CompanyEnvironments.valueWillBeDestroyed", { value: deleteBlastRadius.reusableSandboxLeaseCount === 1 ? "1 reusable sandbox" : `${deleteBlastRadius.reusableSandboxLeaseCount} reusable sandboxes` })
                               : null,
                             reusableLeaseOnlyBlock && retainedFailureSourceCount > 0
-                              ? `${retainedFailureSourceCount === 1 ? "1 of them is" : `${retainedFailureSourceCount} of them are`} a failed run's workspace copy kept for file recovery; destroying it loses the files only it holds.`
+                              ? T("pages.CompanyEnvironments.valueAFailedRun", { value: retainedFailureSourceCount === 1 ? "1 of them is" : `${retainedFailureSourceCount} of them are` })
                               : null,
                             agentsUsingEnvironment.length > 0
-                              ? `${agentsUsingEnvironment.length === 1 ? "1 agent uses" : `${agentsUsingEnvironment.length} agents use`} this environment as their default. Choose the environment those agents should be reassigned to.`
+                              ? T("pages.CompanyEnvironments.valueThisEnvironmentAs", { value: agentsUsingEnvironment.length === 1 ? "1 agent uses" : `${agentsUsingEnvironment.length} agents use` })
                               : null,
                           ]
                             .filter(Boolean)

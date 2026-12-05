@@ -177,7 +177,7 @@ export function EnvironmentVariableRow({
       version: "latest",
       textValue: "",
     });
-    onToast(`Secret ${created.name} created`);
+    onToast(T("components.environmentVariablesEditor.Row.secretNameCreated", { name: created.name }));
     setSecretPopover(null);
   }
 
@@ -190,7 +190,7 @@ export function EnvironmentVariableRow({
       version: "latest",
       textValue: "",
     });
-    onToast(`Bound existing secret ${existing.name}`);
+    onToast(T("components.environmentVariablesEditor.Row.boundExistingSecretName", { name: existing.name }));
     setSecretPopover(null);
   }
 
@@ -205,7 +205,7 @@ export function EnvironmentVariableRow({
       version: "latest",
       textValue: "",
     });
-    onToast(`Saved new version of ${rotated.name} (v${rotated.latestVersion})`);
+    onToast(T("components.environmentVariablesEditor.Row.savedNewVersionOf", { name: rotated.name, latestVersion: rotated.latestVersion }));
     setSecretPopover(null);
   }
 

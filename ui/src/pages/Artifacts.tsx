@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowLeft, Layers, Package } from "lucide-react";
@@ -219,16 +220,16 @@ export function Artifacts() {
   useEffect(() => {
     if (viewingSelectedStack && selectedGroup) {
       setBreadcrumbs([
-        { label: "Artifacts", href: "/artifacts" },
+        { label: T("pages.Artifacts.artifacts"), href: "/artifacts" },
         { label: `${selectedGroup.issue.identifier} · ${selectedGroup.title}` },
       ]);
     } else {
-      setBreadcrumbs([{ label: "Artifacts" }]);
+      setBreadcrumbs([{ label: T("pages.Artifacts.artifacts") }]);
     }
   }, [setBreadcrumbs, viewingSelectedStack, selectedGroup]);
 
   if (!selectedCompanyId) {
-    return <EmptyState icon={Package} message="Select an organization to view artifacts." />;
+    return <EmptyState icon={Package} message={T("pages.Artifacts.selectAnOrganizationTo")} />;
   }
 
   const showGroupCards = viewingStackList;
@@ -236,15 +237,15 @@ export function Artifacts() {
 
   const emptyMessage = showGroupCards
     ? searching
-      ? "No artifact stacks match this search."
-      : "No artifact stacks yet."
+      ? T("pages.Artifacts.noArtifactStacksMatch")
+      : T("pages.Artifacts.noArtifactStacksYet")
     : searching
-      ? "No artifacts match this search."
+      ? T("pages.Artifacts.noArtifactsMatchThis")
       : viewingSelectedStack
-        ? "No artifacts in this stack match the current filters."
+        ? T("pages.Artifacts.noArtifactsInThis")
         : kind === "all"
-          ? "No artifacts yet. Outputs attached to tasks will appear here."
-          : "No artifacts of this type yet.";
+          ? T("pages.Artifacts.noArtifactsYetOutputs")
+          : T("pages.Artifacts.noArtifactsOfThis");
 
   return (
     <div className="w-full max-w-6xl space-y-5">
@@ -266,7 +267,7 @@ export function Artifacts() {
             className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            All stacks
+            {T("pages.Artifacts.allStacks")}
           </Link>
           {selectedGroup ? (
             <span className="truncate text-muted-foreground">
@@ -284,7 +285,7 @@ export function Artifacts() {
       ) : artifactsView.kind === "error" ? (
         <QueryErrorState
           error={artifactsView.error}
-          action="load artifacts"
+          action={T("pages.Artifacts.loadArtifacts")}
           onRetry={artifactsView.retry}
           retrying={artifactsView.isFetching}
         />
@@ -319,7 +320,7 @@ export function Artifacts() {
                 ))}
           </ArtifactTileGrid>
           <div ref={loadMoreRef} className="flex min-h-10 items-center justify-center pb-2 text-xs text-muted-foreground">
-            {isFetchingNextPage ? "Loading more artifacts..." : hasNextPage ? null : isFetching ? "Updating artifacts..." : null}
+            {isFetchingNextPage ? T("pages.Artifacts.loadingMoreArtifacts") : hasNextPage ? null : isFetching ? T("pages.Artifacts.updatingArtifacts") : null}
           </div>
         </>
       ) : (
@@ -335,11 +336,11 @@ export function Artifacts() {
           </div>
           <div ref={loadMoreRef} className="flex min-h-10 items-center justify-center pb-2 text-xs text-muted-foreground">
             {isFetchingNextPage
-              ? "Loading more artifacts..."
+              ? T("pages.Artifacts.loadingMoreArtifacts")
               : hasNextPage
                 ? null
                 : isFetching
-                  ? "Updating artifacts..."
+                  ? T("pages.Artifacts.updatingArtifacts")
                   : null}
           </div>
         </>

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useLocation } from "@/lib/router";
 import { ChatDetailMobileNav, ChatDetailSidebar } from "./chat/ChatDetailSidebar";
 import { ChatSetupSidebar } from "./chat/ChatSetupNavigation";
@@ -50,7 +51,7 @@ export function AppsSidebar() {
         className={contextualSidebarStyles.nav}
       >
         <div data-slot="contextual-sidebar-group" className={contextualSidebarStyles.group}>
-          <SidebarNavItem to="/apps" label="All plugins" icon={Store} end />
+          <SidebarNavItem to="/apps" label={T("components.AppsSidebar.allPlugins")} icon={Store} end />
         </div>
         {developerTabs.length > 0 ? (
           <div data-slot="contextual-sidebar-section" className={contextualSidebarStyles.section}>
@@ -58,13 +59,13 @@ export function AppsSidebar() {
               data-slot="contextual-sidebar-section-label"
               className={contextualSidebarStyles.sectionLabel}
             >
-              Developer
+              {T("components.AppsSidebar.developer")}
             </div>
             <p
               data-slot="contextual-sidebar-section-description"
               className={contextualSidebarStyles.sectionDescription}
             >
-              Advanced setup for developers.
+              {T("components.AppsSidebar.advancedSetupForDevelopers")}
             </p>
             <div data-slot="contextual-sidebar-group" className={contextualSidebarStyles.group}>
               {developerTabs.map((tab) => (
@@ -100,7 +101,7 @@ export function AppsMobileNav() {
       groups={[
         {
           key: "plugins",
-          items: [{ key: "all-plugins", to: "/apps", label: "All plugins", icon: Store, end: true }],
+          items: [{ key: "all-plugins", to: "/apps", label: T("components.AppsSidebar.allPlugins"), icon: Store, end: true }],
         },
         {
           key: "developer",

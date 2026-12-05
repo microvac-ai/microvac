@@ -329,8 +329,8 @@ function StaticTriggerRow({
 export function triggerTitle(trigger: RoutineTrigger): string {
   if (trigger.kind === "schedule") return describeScheduleTrigger(trigger);
   if (trigger.kind === "webhook") return webhookTitle(trigger);
-  if (trigger.kind === "heartbeat") return "Standing check";
-  return "API trigger";
+  if (trigger.kind === "heartbeat") return T("components.routinePage.RoutinePage.standingCheck");
+  return T("components.routinePage.RoutinePage.apiTrigger");
 }
 
 function Instructions({
@@ -518,7 +518,7 @@ export function RoutinePage({
               <StaticTriggerRow
                 icon={Radar}
                 title={T("components.routinePage.RoutinePage.standingCheck")}
-                detail="Each time the agent wakes up"
+                detail={T("components.routinePage.RoutinePage.eachTimeTheAgent")}
                 description={T("components.routinePage.RoutinePage.theAgentCarriesOut")}
                 trigger={standingCheck}
                 routineActive={active}
@@ -530,7 +530,7 @@ export function RoutinePage({
               <StaticTriggerRow
                 icon={Terminal}
                 title="API"
-                detail="Started by an API call"
+                detail={T("components.routinePage.RoutinePage.startedByAnApi")}
                 description={T("components.routinePage.RoutinePage.startsThisRoutineWhen")}
                 trigger={apiTrigger}
                 routineActive={active}

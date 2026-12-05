@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { ArrowRight, ArrowUpRight, Hand, Mail, UserRound, X } from "lucide-react";
 import {
   type AttentionItem,
@@ -44,7 +45,7 @@ export function AttentionViewSwitch({
 }) {
   return (
     <Tabs value={value} onValueChange={(next) => onChange(next as AttentionPersonalView)} className={className}>
-      <TabsList variant="line" aria-label="Decision views" className="p-0">
+      <TabsList variant="line" aria-label={T("components.AttentionViews.decisionViews")} className="p-0">
         {attentionViewsFor(everyone).map((view) => (
           <TabsTrigger key={view} value={view} data-attention-view={view}>
             {ATTENTION_VIEW_LABELS[view]}
@@ -74,7 +75,7 @@ export function AttentionUnassignedBanner({ count, onOpen }: { count: number; on
         {unassignedBannerText(count)}
       </span>
       <Button type="button" variant="ghost" size="xs" onClick={onOpen}>
-        Open Unassigned
+        {T("components.AttentionViews.openUnassigned")}
         <ArrowRight className="h-3 w-3" />
       </Button>
     </div>
@@ -110,7 +111,7 @@ export function AttentionAudienceLine({
   if (description.kind === "mine") {
     return (
       <p className={base} data-attention-audience="mine">
-        <span className="font-medium text-foreground">Why me?</span>
+        <span className="font-medium text-foreground">{T("components.AttentionViews.whyMe")}</span>
         <span data-attention-transferred-by={description.transferredByUserId}>
           {description.transferredByUserId
             ? `${description.text} @${userLabelMap?.get(description.transferredByUserId) ?? "someone"}`
@@ -126,7 +127,7 @@ export function AttentionAudienceLine({
       <div className={base} data-attention-audience="other">
         <Badge variant="outline" data-attention-for-user={description.userId}>
           <UserRound aria-hidden="true" />
-          For @{name}
+          {T("components.AttentionViews.forName", { name })}
         </Badge>
         {responders ? <span data-attention-responders>{responders}</span> : null}
       </div>
@@ -143,7 +144,7 @@ export function AttentionAudienceLine({
         <Button asChild variant="outline" size="xs">
           <Link to={alternative.href} disableIssueQuicklook data-attention-open-to-assign onClick={(event) => event.stopPropagation()}>
             <UserRound className="h-3 w-3" />
-            Open to assign
+            {T("components.AttentionViews.openToAssign")}
           </Link>
         </Button>
       ) : null}
@@ -159,7 +160,7 @@ export function AttentionAudienceLine({
           }}
         >
           <Hand className="h-3 w-3" />
-          {claiming ? "Claiming…" : "Claim"}
+          {claiming ? T("components.AttentionViews.claiming") : T("components.AttentionViews.claim")}
         </Button>
       ) : null}
     </div>
@@ -189,7 +190,7 @@ export function AttentionReceiptList({
 }) {
   if (receipts.length === 0) return null;
   return (
-    <section aria-label="Receipts" data-attention-receipts className={cn("space-y-2", className)}>
+    <section aria-label={T("components.AttentionViews.receipts")} data-attention-receipts className={cn("space-y-2", className)}>
       {receipts.map((receipt) => {
         const href = receipt.href ?? receipt.issue?.href ?? null;
         return (
@@ -203,7 +204,7 @@ export function AttentionReceiptList({
             <div className="min-w-0 flex-1 space-y-0.5">
               <p className="font-medium text-foreground">{attentionReceiptLine(receipt, userLabelMap)}</p>
               {receipt.title ? <p className="truncate text-muted-foreground">{receipt.title}</p> : null}
-              {receipt.reason ? <p className="text-muted-foreground">Reason: {receipt.reason}</p> : null}
+              {receipt.reason ? <p className="text-muted-foreground">{T("components.AttentionViews.reasonReason", { reason: receipt.reason })}</p> : null}
               <p className="text-xs text-muted-foreground">
                 {receipt.issue?.identifier ? `${receipt.issue.identifier} · ` : null}
                 <time dateTime={receipt.createdAt}>{timeAgo(receipt.createdAt)}</time>
@@ -211,7 +212,7 @@ export function AttentionReceiptList({
             </div>
             {href && onOpen ? (
               <Button type="button" variant="ghost" size="xs" onClick={() => onOpen(href)}>
-                Open
+                {T("components.AttentionViews.open")}
                 <ArrowUpRight className="h-3 w-3" />
               </Button>
             ) : null}
@@ -219,7 +220,7 @@ export function AttentionReceiptList({
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="Dismiss receipt"
+              aria-label={T("components.AttentionViews.dismissReceipt")}
               disabled={dismissingId === receipt.id}
               onClick={() => onDismiss(receipt)}
             >

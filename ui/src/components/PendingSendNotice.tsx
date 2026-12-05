@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -30,16 +31,16 @@ export function PendingSendNotice({
 }) {
   const replayable = Boolean(onResendNow);
   const title = !replayable
-    ? `We couldn’t confirm whether this ${noun} was sent.`
+    ? T("components.PendingSendNotice.weCouldnTConfirm", { noun })
     : resending
-      ? "Sending…"
+      ? T("components.PendingSendNotice.sending")
       : stalled
-        ? `Couldn’t send this ${noun} yet.`
-        : "Sending when reconnected…";
+        ? T("components.PendingSendNotice.couldnTSendThis", { noun })
+        : T("components.PendingSendNotice.sendingWhenReconnected");
   const detail = replayable
-    ? persisted ? `Your ${noun} is saved on this device.`
-      : "Browser storage is unavailable. Keep this tab open or copy your text before leaving."
-    : "It may already be in the conversation. Check it before sending again; Cancel keeps your text.";
+    ? persisted ? T("components.PendingSendNotice.yourNounIsSaved", { noun })
+      : T("components.PendingSendNotice.browserStorageIsUnavailable")
+    : T("components.PendingSendNotice.itMayAlreadyBe");
   return (
     <div
       role="status"
@@ -55,11 +56,11 @@ export function PendingSendNotice({
       <div className="flex items-center gap-2">
         {onResendNow ? (
           <Button type="button" size="sm" variant="outline" disabled={resending} onClick={onResendNow}>
-            Resend now
+            {T("components.PendingSendNotice.resendNow")}
           </Button>
         ) : null}
         <Button type="button" size="sm" variant="ghost" disabled={resending} onClick={onCancel}>
-          Cancel
+          {T("components.PendingSendNotice.cancel")}
         </Button>
       </div>
     </div>

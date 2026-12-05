@@ -208,7 +208,7 @@ function useMutationErrorToast() {
         return;
       }
       const body =
-        error instanceof Error && error.message ? error.message : "Please try again.";
+        error instanceof Error && error.message ? error.message : T("pages.SkillStudio.pleaseTryAgain");
       toast?.pushToast({ tone: "error", title, body });
     },
     [toast],
@@ -1223,7 +1223,7 @@ function SkillSwitcher({
   skills,
   loading,
   onSelectSkill,
-  emptyLabel = "Select skill",
+  emptyLabel = T("pages.SkillStudio.selectSkill"),
 }: {
   skill: CompanySkillDetail | null;
   skills: CompanySkillListItem[];
@@ -1248,7 +1248,7 @@ function SkillSwitcher({
       value={skill?.id ?? ""}
       groups={groups}
       loading={loading}
-      loadingMessage="Loading skills..."
+      loadingMessage={T("pages.SkillStudio.loadingSkills")}
       placeholder={emptyLabel}
       searchPlaceholder={T("pages.SkillStudio.searchSkills")}
       emptyMessage={T("pages.SkillStudio.noMatchingSkills")}
@@ -1387,14 +1387,14 @@ function SkillPane({
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) setVersionConflict(true);
-      onError("Couldn't save file")(error);
+      onError(T("pages.SkillStudio.couldnTSaveFile"))(error);
     },
   });
 
   async function loadLatestSavedFile() {
     if (dirty && !window.confirm(T("pages.SkillStudio.discardUnsavedEditsAnd2"))) return;
     const result = await fileQuery.refetch();
-    if (result.error) { onError("Couldn't load latest file")(result.error); return; }
+    if (result.error) { onError(T("pages.SkillStudio.couldnTLoadLatest"))(result.error); return; }
     if (!result.data) return;
     // Discard confirmation covers only the draft that started this request.
     const current = currentDraftRef.current;
@@ -1426,7 +1426,7 @@ function SkillPane({
         queryKey: queryKeys.companySkills.versions(companyId, skillId),
       });
     },
-    onError: onError("Couldn't create file"),
+    onError: onError(T("pages.SkillStudio.couldnTCreateFile")),
   });
 
   const deleteMutation = useMutation({
@@ -1449,7 +1449,7 @@ function SkillPane({
         queryKey: queryKeys.companySkills.versions(companyId, skillId),
       });
     },
-    onError: onError("Couldn't delete file"),
+    onError: onError(T("pages.SkillStudio.couldnTDeleteFile")),
   });
 
   // Read-only skills (bundled Paperclip, remote GitHub, URL, skills.sh) reject
@@ -1541,7 +1541,7 @@ function SkillPane({
             }
             onSelectFile={selectFile}
             showCheckboxes={false}
-            ariaLabel="Skill files"
+            ariaLabel={T("pages.SkillStudio.skillFiles")}
           />
         </div>
         <SkillSourceProvenance skill={skill} />
@@ -1806,19 +1806,19 @@ function SkillPathDialog({
     setError(null);
   }, [currentFolder, mode, open]);
 
-  const title = mode === "folder" ? "Add folder" : "Add file";
-  const label = mode === "folder" ? "Folder path" : "File path";
+  const title = mode === "folder" ? T("pages.SkillStudio.addFolder") : T("pages.SkillStudio.addFile");
+  const label = mode === "folder" ? T("pages.SkillStudio.folderPath") : T("pages.SkillStudio.filePath");
 
   function submit() {
     if (!mode) return;
     const normalized = normalizeStudioPath(pathValue);
     if (!normalized) {
-      setError(`${label} is required.`);
+      setError(T("pages.SkillStudio.labelIsRequired", { label }));
       return;
     }
     if (mode === "file") {
       if (existingPaths.has(normalized)) {
-        setError("A file already exists at that path.");
+        setError(T("pages.SkillStudio.aFileAlreadyExists"));
         return;
       }
       onSubmit(normalized, "");
@@ -1827,7 +1827,7 @@ function SkillPathDialog({
 
     const folderPath = normalized.replace(/\/+$/, "");
     if ([...existingPaths].some((path) => path.startsWith(`${folderPath}/`))) {
-      setError("A folder already exists at that path.");
+      setError(T("pages.SkillStudio.aFolderAlreadyExists"));
       return;
     }
     onSubmit(folderSeedFile(folderPath), folderSeedContent(folderPath));
@@ -1898,16 +1898,16 @@ function DeleteFolderDialog({
   function submit() {
     const normalized = normalizeStudioPath(pathValue).replace(/\/+$/, "");
     if (!normalized) {
-      setError("Folder path is required.");
+      setError(T("pages.SkillStudio.folderPathIsRequired"));
       return;
     }
     const matchingFiles = [...existingPaths].filter((path) => path.startsWith(`${normalized}/`));
     if (matchingFiles.length === 0) {
-      setError("No files exist under that folder.");
+      setError(T("pages.SkillStudio.noFilesExistUnder"));
       return;
     }
     if (matchingFiles.includes("SKILL.md")) {
-      setError("SKILL.md cannot be deleted.");
+      setError(T("pages.SkillStudio.skillMdCannotBe2"));
       return;
     }
     onSubmit(normalized);
@@ -2061,7 +2061,7 @@ function InputPane({
         queryKey: queryKeys.companySkills.testInputs(companyId, skillId),
       });
     },
-    onError: onError("Couldn't save input"),
+    onError: onError(T("pages.SkillStudio.couldnTSaveInput")),
   });
   const deleteMutation = useMutation({
     mutationFn: (inputId: string) => companySkillsApi.deleteTestInput(companyId, skillId, inputId),
@@ -2073,7 +2073,7 @@ function InputPane({
         queryKey: queryKeys.companySkills.testInputs(companyId, skillId),
       });
     },
-    onError: onError("Couldn't delete input"),
+    onError: onError(T("pages.SkillStudio.couldnTDeleteInput")),
   });
 
   return (
@@ -2171,7 +2171,7 @@ function InputPane({
                             <DropdownMenuItem
                               onClick={() => {
                                 const input = inputs.find((i) => i.id === id);
-                                if (input) void copyWithToast(input.content, "Input content copied");
+                                if (input) void copyWithToast(input.content, T("pages.SkillStudio.inputContentCopied"));
                               }}
                             >
                               <Copy className="mr-2 h-4 w-4" /> {T("pages.SkillStudio.copyContent")}
@@ -2187,7 +2187,7 @@ function InputPane({
                         </DropdownMenu>
                       );
                     }}
-                    ariaLabel="Test inputs"
+                    ariaLabel={T("pages.SkillStudio.testInputs")}
                   />
                 </>
               )}
@@ -2463,9 +2463,9 @@ function RunsPane({
     hasUnsavedSkillEdits: skillDirty,
   });
   const templateGateReason = templatesQuery.isLoading
-    ? "Loading run templates"
+    ? T("pages.SkillStudio.loadingRunTemplates")
     : (templatesQueryView.kind === "error")
-      ? "Run templates couldn't load"
+      ? T("pages.SkillStudio.runTemplatesCouldnT")
       : null;
 
   const createTemplateMutation = useMutation({
@@ -2483,7 +2483,7 @@ function RunsPane({
         body: T("pages.SkillStudio.nameIsReadyFor", { name: template.name }),
       });
     },
-    onError: onError("Couldn't save template"),
+    onError: onError(T("pages.SkillStudio.couldnTSaveTemplate")),
   });
 
   const updateTemplateMutation = useMutation({
@@ -2503,7 +2503,7 @@ function RunsPane({
         body: T("pages.SkillStudio.nameIsReadyFor", { name: template.name }),
       });
     },
-    onError: onError("Couldn't update template"),
+    onError: onError(T("pages.SkillStudio.couldnTUpdateTemplate")),
   });
 
   const deleteTemplateMutation = useMutation({
@@ -2522,26 +2522,26 @@ function RunsPane({
         body: T("pages.SkillStudio.nameWasRemovedFrom", { name: template.name }),
       });
     },
-    onError: onError("Couldn't delete template"),
+    onError: onError(T("pages.SkillStudio.couldnTDeleteTemplate")),
   });
 
   const selectedTemplate = selectedTemplateId === null
     ? null
     : templates.find((template) => template.id === selectedTemplateId) ?? null;
   const selectedTemplateName = selectedTemplateId === null
-    ? "No template"
-    : selectedTemplate?.name ?? "Default test template";
+    ? T("pages.SkillStudio.noTemplate")
+    : selectedTemplate?.name ?? T("pages.SkillStudio.defaultTestTemplate");
   const runDisabledReason = gate.reason ?? templateGateReason;
 
   const createRunMutation = useMutation({
     mutationFn: () => {
       if (!templatesQuery.isSuccess) {
-        throw new Error(templateGateReason ?? "Run templates are not ready.");
+        throw new Error(templateGateReason ?? T("pages.SkillStudio.runTemplatesAreNot"));
       }
       const resolution = resolveRunTemplateSelection(selectedTemplateId, templates);
       if (resolution.recovered) {
         updateTemplateSelection(resolution.selection);
-        throw new Error("Selected run template is no longer available. The selection was reset.");
+        throw new Error(T("pages.SkillStudio.selectedRunTemplateIs"));
       }
       return companySkillsApi.createTestRun(companyId, skillId, buildCreateRunRequest({
         agentId: selectedAgentId!,
@@ -2556,7 +2556,7 @@ function RunsPane({
       });
       onSelectRun(run.id);
     },
-    onError: onError("Couldn't start run"),
+    onError: onError(T("pages.SkillStudio.couldnTStartRun")),
   });
 
   if (selectedRunId) {
@@ -2780,7 +2780,7 @@ function RunTemplateAdvancedPanel({
                 groups={templateGroups}
                 loading={templatesLoading}
                 disabled={templatesLoading || templatesError}
-                loadingMessage="Loading templates..."
+                loadingMessage={T("pages.SkillStudio.loadingTemplates")}
                 placeholder={T("pages.SkillStudio.selectTemplate")}
                 searchPlaceholder={T("pages.SkillStudio.searchTemplates")}
                 emptyMessage={T("pages.SkillStudio.noTemplates")}
@@ -2916,10 +2916,10 @@ function RunTemplateDialog({
   }, [source, state]);
 
   const title = state?.mode === "edit"
-    ? "Edit run template"
+    ? T("pages.SkillStudio.editRunTemplate")
     : source?.builtIn
-      ? "Duplicate built-in template"
-      : "Create run template";
+      ? T("pages.SkillStudio.duplicateBuiltInTemplate")
+      : T("pages.SkillStudio.createRunTemplate");
   const descriptionText = state?.mode === "edit"
     ? T("pages.SkillStudio.updateTheCustomRun")
     : T("pages.SkillStudio.saveReusableRunInstructions");
@@ -3118,7 +3118,7 @@ function RunDetailView({
       queryClient.invalidateQueries({
         queryKey: queryKeys.companySkills.testRunDetail(companyId, skillId, runId),
       }),
-    onError: onError("Couldn't cancel run"),
+    onError: onError(T("pages.SkillStudio.couldnTCancelRun")),
   });
 
   // Re-run reproduces the VIEWED run's snapshots — pinned skill version, saved
@@ -3128,7 +3128,7 @@ function RunDetailView({
   const reRunMutation = useMutation({
     mutationFn: () => {
       const d = detailQuery.data;
-      if (!d) throw new Error("Run details are still loading.");
+      if (!d) throw new Error(T("pages.SkillStudio.runDetailsAreStill"));
       return companySkillsApi.createTestRun(companyId, skillId, buildReRunRequest(d));
     },
     onSuccess: (run) => {
@@ -3137,7 +3137,7 @@ function RunDetailView({
       });
       onSelectRun(run.id);
     },
-    onError: onError("Couldn't re-run"),
+    onError: onError(T("pages.SkillStudio.couldnTReRun")),
   });
 
   const deleteMutation = useMutation({
@@ -3148,7 +3148,7 @@ function RunDetailView({
       });
       onSelectRun(null);
     },
-    onError: onError("Couldn't delete run"),
+    onError: onError(T("pages.SkillStudio.couldnTDeleteRun")),
   });
 
   const detail = detailQuery.data ?? null;

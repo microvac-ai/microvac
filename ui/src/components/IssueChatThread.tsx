@@ -470,7 +470,7 @@ function IssueChatLiveRunStatusLine({
   if (!active) return null;
 
   const primary = currentToolName
-    ? `Using ${currentToolName}`
+    ? T("components.IssueChatThread.usingCurrenttoolname", { currentToolName })
     : lastAssistantSnippet
       ? lastAssistantSnippet
       : currentStatusMessage;
@@ -874,15 +874,15 @@ export function IssueAssigneePausedNotice({
 
   const pauseDetail =
     agent.pauseReason === "budget"
-      ? "It was paused by a budget hard stop."
+      ? T("components.IssueChatThread.itWasPausedBy")
       : agent.pauseReason === "import"
-        ? "It arrived paused from an organization import — imported agents stay parked until you resume them."
+        ? T("components.IssueChatThread.itArrivedPausedFrom")
         : agent.pauseReason === "system"
-          ? "It was paused by the system."
+          ? T("components.IssueChatThread.itWasPausedBy2")
           : agent.pauseReason === "company_archived"
-            ? "It was paused because its company is archived."
+            ? T("components.IssueChatThread.itWasPausedBecause")
             : agent.pauseReason === "manual"
-              ? "It was paused manually."
+              ? T("components.IssueChatThread.itWasPausedManually")
               : "";
   // Budget pauses clear on their own when the budget resets and archive pauses
   // clear when the company is restored; resuming by hand would fight either, so
@@ -939,10 +939,10 @@ function fallbackTextParts(message: ThreadMessage) {
       continue;
     }
     if (part.type === "tool-call") {
-      const lines = [`Tool: ${part.toolName}`];
-      if (part.argsText?.trim()) lines.push(`Args:\n${part.argsText}`);
+      const lines = [T("components.IssueChatThread.toolToolname", { toolName: part.toolName })];
+      if (part.argsText?.trim()) lines.push(T("components.IssueChatThread.argsArgstext", { argsText: part.argsText }));
       if (typeof part.result === "string" && part.result.trim())
-        lines.push(`Result:\n${part.result}`);
+        lines.push(T("components.IssueChatThread.resultResult", { result: part.result }));
       contentLines.push(lines.join("\n\n"));
     }
   }
@@ -1897,7 +1897,7 @@ function IssueChatProviderActivity({
               return (
                 <div key={String(child.childId ?? index)}>
                   <span className="font-medium">
-                    {String(child.role ?? "Child agent")}
+                    {String(child.role ?? T("components.IssueChatThread.childAgent"))}
                   </span>{" "}
                   · {String(child.status ?? "unknown")}
                   {child.summary ? ` — ${String(child.summary)}` : ""}
@@ -1922,7 +1922,7 @@ function IssueChatProviderActivity({
                       {String(source.title ?? href)}
                     </a>
                   ) : (
-                    <span>{String(source.title ?? "Unavailable source")}</span>
+                    <span>{String(source.title ?? T("components.IssueChatThread.unavailableSource"))}</span>
                   )}{" "}
                   <span className="text-muted-foreground">
                     (provider-reported)
@@ -2373,7 +2373,7 @@ function IssueChatAssistantMessage({
     onVote,
     agentMap,
     onStopRun,
-    stopRunLabel = "Stop run",
+    stopRunLabel = T("components.IssueChatThread.stopRun"),
     stoppingRunLabel = "Stopping...",
     stopRunVariant = "stop",
     runFinalizationActions = [],
@@ -5287,7 +5287,7 @@ const IssueChatComposer = forwardRef<
       } else if (onAttachImage) {
         const attachment = await onAttachImage(file);
         if (!attachment?.contentPath)
-          throw new Error("Upload did not return a file URL");
+          throw new Error(T("components.IssueChatThread.uploadDidNotReturn"));
         if (
           !composerAttachmentsRef.current.some(
             (item) => item.id === attachmentId,
@@ -5319,7 +5319,7 @@ const IssueChatComposer = forwardRef<
               ? {
                   ...item,
                   status: "error",
-                  error: "This file type cannot be attached here",
+                  error: T("components.IssueChatThread.thisFileTypeCannot"),
                 }
               : item,
           ),
@@ -5592,7 +5592,7 @@ const IssueChatComposer = forwardRef<
           canAcceptFiles
             ? async (file) => {
                 const url = await attachFile(file, false);
-                if (!url) throw new Error("Upload did not return a file URL");
+                if (!url) throw new Error(T("components.IssueChatThread.uploadDidNotReturn"));
                 return url;
               }
             : undefined
@@ -5747,7 +5747,7 @@ const IssueChatComposer = forwardRef<
             value={reassignTarget}
             options={reassignOptions}
             placeholder={T("components.IssueChatThread.responsible")}
-            noneLabel="No responsible"
+            noneLabel={T("components.IssueChatThread.noResponsible")}
             searchPlaceholder={T("components.IssueChatThread.searchResponsible")}
             emptyMessage={T("components.IssueChatThread.noResponsibleFound")}
             onChange={selectAssignee}
@@ -6691,8 +6691,8 @@ export function IssueChatThread({
   const resolvedEmptyMessage =
     emptyMessage ??
     (variant === "embedded"
-      ? "No run output yet."
-      : "This task conversation is empty. Start with a message below.");
+      ? T("components.IssueChatThread.noRunOutputYet")
+      : T("components.IssueChatThread.thisTaskConversationIs"));
   const previousErrorBoundaryMessagesRef = useRef<
     readonly ThreadMessage[] | null
   >(null);
@@ -6771,7 +6771,7 @@ export function IssueChatThread({
                   <TaskChatRunnerTurn items={[]} status="queued" startedAtMs={null}
                     agent={agentMap?.get(issueAssigneeAgentId)}
                     agentName={agentMap?.get(issueAssigneeAgentId)?.name}
-                    preparationLabel={submissionTakingLonger ? "Taking longer than usual…" : undefined} />
+                    preparationLabel={submissionTakingLonger ? T("components.IssueChatThread.takingLongerThanUsual") : undefined} />
                 ) : null}
                 {showComposer ? (
                   <div

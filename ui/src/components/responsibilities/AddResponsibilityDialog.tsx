@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ResponsibilityArea, ResponsibilityWithRollup } from "@paperclipai/shared";
@@ -60,7 +61,7 @@ export function AddResponsibilityDialog({
   const create = useMutation({
     mutationFn: async () => {
       const checked = validateBarDraft(draft);
-      if (!checked.ok) throw new Error("The form is incomplete");
+      if (!checked.ok) throw new Error(T("components.responsibilities.AddResponsibilityDialog.theFormIsIncomplete"));
       let areaId: string | null = areaChoice === NO_AREA || areaChoice === NEW_AREA ? null : areaChoice;
       if (areaChoice === NEW_AREA) {
         // An existing area with this name comes back instead of a duplicate.
@@ -113,60 +114,60 @@ export function AddResponsibilityDialog({
       <DialogContent className="sm:max-w-xl">
         <form className="flex flex-col gap-5" onSubmit={submit} noValidate>
           <DialogHeader>
-            <DialogTitle>Add a responsibility</DialogTitle>
+            <DialogTitle>{T("components.responsibilities.AddResponsibilityDialog.addAResponsibility")}</DialogTitle>
             <DialogDescription>
-              Something you own, with a bar for success and a number that shows whether you are meeting it.
+              {T("components.responsibilities.AddResponsibilityDialog.somethingYouOwnWith")}
             </DialogDescription>
           </DialogHeader>
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-foreground">What do you own?</span>
+            <span className="font-medium text-foreground">{T("components.responsibilities.AddResponsibilityDialog.whatDoYouOwn")}</span>
             <Input
               autoFocus
               value={title}
               maxLength={200}
-              placeholder="e.g. Investor pipeline"
+              placeholder={T("components.responsibilities.AddResponsibilityDialog.eGInvestorPipeline")}
               aria-invalid={titleMissing || undefined}
               onChange={(event) => setTitle(event.target.value)}
             />
-            {titleMissing ? <span className="text-xs text-destructive">Name what you own</span> : null}
+            {titleMissing ? <span className="text-xs text-destructive">{T("components.responsibilities.AddResponsibilityDialog.nameWhatYouOwn")}</span> : null}
           </label>
           <div className="flex flex-col gap-1.5 text-sm">
             <label className="flex flex-col gap-1.5">
-              <span className="font-medium text-foreground">Area</span>
+              <span className="font-medium text-foreground">{T("components.responsibilities.AddResponsibilityDialog.area")}</span>
               <NativeSelect value={areaChoice} onChange={(event) => setAreaChoice(event.target.value)}>
-                <option value={NO_AREA}>No area</option>
+                <option value={NO_AREA}>{T("components.responsibilities.AddResponsibilityDialog.noArea")}</option>
                 {areas.map((area) => (
                   <option key={area.id} value={area.id}>{area.title}</option>
                 ))}
-                <option value={NEW_AREA}>New area…</option>
+                <option value={NEW_AREA}>{T("components.responsibilities.AddResponsibilityDialog.newArea")}</option>
               </NativeSelect>
             </label>
             {areaChoice === NEW_AREA ? (
               <>
                 <Input
-                  aria-label="New area name"
+                  aria-label={T("components.responsibilities.AddResponsibilityDialog.newAreaName")}
                   value={newAreaTitle}
                   maxLength={200}
-                  placeholder="e.g. Fundraising"
+                  placeholder={T("components.responsibilities.AddResponsibilityDialog.eGFundraising")}
                   aria-invalid={newAreaMissing || undefined}
                   onChange={(event) => setNewAreaTitle(event.target.value)}
                 />
-                {newAreaMissing ? <span className="text-xs text-destructive">Name the new area</span> : null}
+                {newAreaMissing ? <span className="text-xs text-destructive">{T("components.responsibilities.AddResponsibilityDialog.nameTheNewArea")}</span> : null}
               </>
             ) : null}
           </div>
           <ResponsibilityBarFields draft={draft} onChange={setDraft} missing={missing} invalid={invalid} problems={problems} showCurrent />
           {create.error ? (
             <p role="alert" className="text-sm text-destructive">
-              Couldn’t add the responsibility. {describeError(create.error).body}
+              {T("components.responsibilities.AddResponsibilityDialog.couldnTAddThe")} {describeError(create.error).body}
             </p>
           ) : null}
           <DialogFooter className="items-center sm:justify-between">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {T("components.responsibilities.AddResponsibilityDialog.cancel")}
             </Button>
             <Button type="submit" disabled={create.isPending}>
-              {create.isPending ? "Adding…" : "Add responsibility"}
+              {create.isPending ? T("components.responsibilities.AddResponsibilityDialog.adding") : T("components.responsibilities.AddResponsibilityDialog.addResponsibility")}
             </Button>
           </DialogFooter>
         </form>

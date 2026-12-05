@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { fastResponsesApi } from "@/api/fast-responses";
 import { DecisionHistoryTable } from "@/components/decision-models/DecisionHistory";
@@ -28,16 +29,16 @@ export function FastResponseHistory({
   });
   if (query.isPending)
     return (
-      <p className="text-sm text-muted-foreground">Loading fast responses…</p>
+      <p className="text-sm text-muted-foreground">{T("components.fastResponses.FastResponseHistory.loadingFastResponses")}</p>
     );
   if (query.error)
     return (
       <div role="alert">
         <p className="text-sm text-destructive">
-          Could not load fast responses.
+          {T("components.fastResponses.FastResponseHistory.couldNotLoadFast")}
         </p>
         <Button variant="outline" onClick={() => void query.refetch()}>
-          Try again
+          {T("components.fastResponses.FastResponseHistory.tryAgain")}
         </Button>
       </div>
     );

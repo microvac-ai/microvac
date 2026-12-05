@@ -415,7 +415,7 @@ const BUILTIN_VARIABLE_DOCS: BuiltinVariableDoc[] = [
   },
   {
     name: "timestamp",
-    example: "April 28, 2026 at 12:17 PM UTC",
+    get example() { return T("components.RoutineVariablesEditor.april282026At"); },
     get description() { return T("components.RoutineVariablesEditor.humanReadableDateAnd"); },
   },
 ];

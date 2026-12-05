@@ -132,14 +132,14 @@ function parseRuntimeConfigJson(value: string) {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return {
         ok: false as const,
-        error: "Workspace commands JSON must be a JSON object.",
+        error: T("pages.ProjectWorkspaceDetail.workspaceCommandsJsonMust"),
       };
     }
     return { ok: true as const, value: parsed as Record<string, unknown> };
   } catch (error) {
     return {
       ok: false as const,
-      error: error instanceof Error ? error.message : "Invalid JSON.",
+      error: error instanceof Error ? error.message : T("pages.ProjectWorkspaceDetail.invalidJson"),
     };
   }
 }
@@ -183,21 +183,21 @@ function validateWorkspaceForm(form: WorkspaceFormState) {
 
   if (form.sourceType === "remote_managed") {
     if (!remoteWorkspaceRef && !repoUrl) {
-      return "Remote-managed workspaces require a remote workspace ref or repo URL.";
+      return T("pages.ProjectWorkspaceDetail.remoteManagedWorkspacesRequire");
     }
   } else if (!cwd && !repoUrl) {
-    return "Workspace requires at least one local path or repo URL.";
+    return T("pages.ProjectWorkspaceDetail.workspaceRequiresAtLeast");
   }
 
   if (cwd && (form.sourceType === "local_path" || form.sourceType === "non_git_path") && !isAbsolutePath(cwd)) {
-    return "Local workspace path must be absolute.";
+    return T("pages.ProjectWorkspaceDetail.localWorkspacePathMust");
   }
 
   if (repoUrl) {
     try {
       new URL(repoUrl);
     } catch {
-      return "Repo URL must be a valid URL.";
+      return T("pages.ProjectWorkspaceDetail.repoUrlMustBe");
     }
   }
 
@@ -348,7 +348,7 @@ export function ProjectWorkspaceDetail() {
       setErrorMessage(null);
     },
     onError: (error) => {
-      setErrorMessage(error instanceof Error ? error.message : "Failed to save workspace.");
+      setErrorMessage(error instanceof Error ? error.message : T("pages.ProjectWorkspaceDetail.failedToSaveWorkspace"));
     },
   });
 
@@ -359,7 +359,7 @@ export function ProjectWorkspaceDetail() {
       setErrorMessage(null);
     },
     onError: (error) => {
-      setErrorMessage(error instanceof Error ? error.message : "Failed to update workspace.");
+      setErrorMessage(error instanceof Error ? error.message : T("pages.ProjectWorkspaceDetail.failedToUpdateWorkspace"));
     },
   });
 
@@ -371,17 +371,17 @@ export function ProjectWorkspaceDetail() {
       setErrorMessage(null);
       setRuntimeActionMessage(
         request.action === "run"
-          ? "Workspace job completed."
+          ? T("pages.ProjectWorkspaceDetail.workspaceJobCompleted")
           : request.action === "stop"
-            ? "Workspace service stopped. Task execution is not paused."
+            ? T("pages.ProjectWorkspaceDetail.workspaceServiceStoppedTask")
             : request.action === "restart"
-              ? "Workspace service restarted. Task execution is not paused."
-              : "Workspace service started.",
+              ? T("pages.ProjectWorkspaceDetail.workspaceServiceRestartedTask")
+              : T("pages.ProjectWorkspaceDetail.workspaceServiceStarted"),
       );
     },
     onError: (error) => {
       setRuntimeActionMessage(null);
-      setErrorMessage(error instanceof Error ? error.message : "Failed to control workspace commands.");
+      setErrorMessage(error instanceof Error ? error.message : T("pages.ProjectWorkspaceDetail.failedToControlWorkspace"));
     },
   });
 
@@ -720,11 +720,11 @@ export function ProjectWorkspaceDetail() {
               pendingRequest={pendingRuntimeAction}
               serviceEmptyMessage={
                 workspace.runtimeConfig?.workspaceRuntime
-                  ? "No services have been started for this workspace yet."
-                  : "No workspace command config is defined for this workspace yet."
+                  ? T("pages.ProjectWorkspaceDetail.noServicesHaveBeen")
+                  : T("pages.ProjectWorkspaceDetail.noWorkspaceCommandConfig")
               }
-              jobEmptyMessage="No one-shot jobs are configured for this workspace yet."
-              disabledHint="Project workspaces need a working directory before local commands can run, and services also need runtime config."
+              jobEmptyMessage={T("pages.ProjectWorkspaceDetail.noOneShotJobs")}
+              disabledHint={T("pages.ProjectWorkspaceDetail.projectWorkspacesNeedA")}
               onAction={(request) => controlRuntimeServices.mutate(request)}
             />
           </Card>
@@ -752,7 +752,7 @@ export function ProjectWorkspaceDetail() {
         ) : (
           <MissingPluginTabPlaceholder
             defaultTabHref={`${projectWorkspaceUrl(project, routeWorkspaceId)}?tab=configuration`}
-            defaultTabLabel="Back to configuration"
+            defaultTabLabel={T("pages.ProjectWorkspaceDetail.backToConfiguration")}
           />
         )
       ) : null}

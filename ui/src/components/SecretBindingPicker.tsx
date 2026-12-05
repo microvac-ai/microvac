@@ -64,7 +64,7 @@ const VERSION_LATEST: SecretVersionSelector = "latest";
 function describeSecret(secret: CompanySecret): string {
   const provider = secret.provider.replaceAll("_", " ");
   if (secret.managedMode === "external_reference") {
-    return `External · ${provider}`;
+    return T("components.SecretBindingPicker.externalProvider", { provider });
   }
   return provider;
 }
@@ -88,9 +88,9 @@ export function SecretBindingPicker({
   value,
   onChange,
   label = "Secret",
-  placeholder = "Select secret",
+  placeholder = T("components.SecretBindingPicker.selectSecret"),
   allowVersionSelector = true,
-  emptyHint = "No matching secrets. Create one to bind it here.",
+  emptyHint = T("components.SecretBindingPicker.noMatchingSecretsCreate"),
   className,
   disabled,
   statusFilter = ["active"],
@@ -149,7 +149,7 @@ export function SecretBindingPicker({
       setCreateError(null);
     },
     onError: (error) => {
-      setCreateError(error instanceof Error ? error.message : "Failed to create secret");
+      setCreateError(error instanceof Error ? error.message : T("components.SecretBindingPicker.failedToCreateSecret"));
     },
   });
 

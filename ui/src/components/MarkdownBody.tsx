@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { PatchLines } from "./PatchLines";
 import { MarkdownWordStreaming, rehypeStreamingWords } from "./MarkdownWordStreaming";
 import { isValidElement, memo, useContext, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -202,7 +203,7 @@ function MarkdownIssueLink({
   // Same presentation inputs as every task view, so a covered blocked task is
   // the blue in-queue glyph here too, not the red blocked one (BUG-07).
   const statusIconProps = data && status ? taskStatusIconProps({ ...data, status }) : null;
-  const issueLabel = title !== identifier ? `Issue ${identifier}: ${title}` : `Issue ${identifier}`;
+  const issueLabel = title !== identifier ? T("components.MarkdownBody.issueIdentifierTitle", { identifier, title }) : T("components.MarkdownBody.issueIdentifier", { identifier });
 
   // Until the fetch settles we don't yet know whether this viewer can read the
   // issue. Keep the mention a plain link (clickable, styled as today) but hold
@@ -254,7 +255,7 @@ function MarkdownCaseLink({
       to={caseHref(identifier)}
       data-mention-kind="case"
       className={cn("paperclip-markdown-case-ref", "font-normal underline")}
-      aria-label={`Case ${identifier}`}
+      aria-label={T("components.MarkdownBody.caseIdentifier", { identifier })}
     >
       {children}
     </Link>
@@ -645,8 +646,8 @@ function CodeBlock({
     }, 1500);
   }, [children, patchText]);
 
-  const copyLabel = failed ? "Copy failed" : copied ? "Copied!" : "Copy";
-  const wrapLabel = wrapLines ? "Unwrap lines" : "Wrap lines";
+  const copyLabel = failed ? T("components.MarkdownBody.copyFailed") : copied ? T("components.MarkdownBody.copied") : T("components.MarkdownBody.copy");
+  const wrapLabel = wrapLines ? T("components.MarkdownBody.unwrapLines") : T("components.MarkdownBody.wrapLines");
 
   return (
     <div className="paperclip-markdown-codeblock" data-wrap-lines={wrapLines || undefined}>
@@ -693,7 +694,7 @@ function CodeBlock({
         <button
           type="button"
           onClick={handleCopy}
-          aria-label="Copy code"
+          aria-label={T("components.MarkdownBody.copyCode")}
           title={copyLabel}
           className="paperclip-markdown-codeblock-action paperclip-markdown-codeblock-copy"
           style={codeBlockActionStyle}
@@ -740,7 +741,7 @@ function MermaidDiagramBlock({ source, darkMode }: { source: string; darkMode: b
         const message =
           err instanceof Error && err.message
             ? err.message
-            : "Failed to render Mermaid diagram.";
+            : T("components.MarkdownBody.failedToRenderMermaid");
         setError(message);
       });
 
@@ -756,7 +757,7 @@ function MermaidDiagramBlock({ source, darkMode }: { source: string; darkMode: b
       ) : (
         <>
           <p className={cn("paperclip-mermaid-status", error && "paperclip-mermaid-status-error")}>
-            {error ? `Unable to render Mermaid diagram: ${error}` : "Rendering Mermaid diagram..."}
+            {error ? T("components.MarkdownBody.unableToRenderMermaid", { error }) : T("components.MarkdownBody.renderingMermaidDiagram")}
           </p>
           <pre className="paperclip-mermaid-source">
             <code className="language-mermaid">{source}</code>
@@ -863,7 +864,7 @@ function MarkdownBodyImpl({
       <div
         className="paperclip-markdown-table-scroll max-w-full overflow-x-auto"
         role="region"
-        aria-label="Scrollable table"
+        aria-label={T("components.MarkdownBody.scrollableTable")}
         tabIndex={0}
       >
         <table {...tableProps} style={tableStyle as React.CSSProperties | undefined}>
@@ -1006,7 +1007,7 @@ function MarkdownBodyImpl({
     } else if (mediaMode === "reference") {
       map.img = ({ src, alt, title }) => (
         <span data-markdown-image-reference title={title}>
-          Image: {alt || "Untitled image"}{src ? ` (${src})` : ""}
+          {T("components.MarkdownBody.image")} {alt || T("components.MarkdownBody.untitledImage")}{src ? ` (${src})` : ""}
         </span>
       );
     } else if (resolveImageSrc || onImageClick) {
@@ -1021,7 +1022,7 @@ function MarkdownBodyImpl({
             alt={alt ?? ""}
             role={clickSrc ? "button" : undefined}
             tabIndex={clickSrc ? 0 : undefined}
-            aria-label={clickSrc ? `Open image: ${alt || "Untitled image"}` : undefined}
+            aria-label={clickSrc ? T("components.MarkdownBody.openImageValue", { value: alt || "Untitled image" }) : undefined}
             onClick={onImageClick && clickSrc ? (e) => {
               e.preventDefault();
               e.stopPropagation();

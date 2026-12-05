@@ -88,7 +88,7 @@ const providerNames: Record<ChatProvider, string> = {
   slack: "Slack",
   github: "GitHub",
   discord: "Discord",
-  "microsoft-teams": "Microsoft Teams",
+  get "microsoft-teams"() { return T("pages.apps.chat.ChatEndpointDetail.microsoftTeams"); },
   telegram: "Telegram",
   "imessage-photon": "iMessage Photon",
 };
@@ -98,52 +98,42 @@ const providerLifecycleGuidance: Record<
   { reconnect: string; remove: string }
 > = {
   speko: {
-    reconnect: "Reverify this voice persona and update its signed session tools. Existing task assignments stay attached to their history.",
-    remove: "Stop this connection from accepting voice requests. Accepted work and task history remain in Paperclip.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reverifyThisVoicePersona"); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.stopThisConnectionFrom", { product: "Paperclip" }); },
   },
-  agentmail: { reconnect: "Reconnect the same email inbox.", remove: "Disconnect email and retain task history." },
+  agentmail: { get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectTheSameEmail"); }, get remove() { return T("pages.apps.chat.ChatEndpointDetail.disconnectEmailAndRetain"); } },
   slack: {
-    reconnect:
-      "Reconnect verifies or replaces credentials for this same Slack app. It does not reinstall the app or change its workspace or channel membership.",
-    remove:
-      "Paperclip archives the endpoint, stops new ingress, and retires its saved Slack credentials. It does not uninstall the Slack app: the app remains installed, and its bot remains in channels, until you remove them in Slack.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectVerifiesOrReplaces"); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.productArchivesTheEndpoint", { product: "Paperclip" }); },
   },
   github: {
-    reconnect:
-      "Reconnect verifies this same App and installation, then updates its webhook URL, secret, and secure delivery settings. It does not reinstall the App or change repository access.",
-    remove:
-      "Paperclip archives the endpoint, stops new ingress, and retires its saved App key and webhook secret. It does not uninstall the GitHub App: the App, its installations, and its webhook settings remain until you remove or update them on GitHub.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectVerifiesThisSame"); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.productArchivesTheEndpoint2", { product: "Paperclip" }); },
   },
   discord: {
-    reconnect:
-      "Reconnect verifies this same Discord application and server installation. It does not add or remove the bot from the server.",
-    remove:
-      "Paperclip archives the endpoint, stops its Paperclip Gateway connection, and retires its saved bot token. It does not uninstall the bot: the bot remains in the Discord server, and the application remains in the Developer Portal, until you remove them there.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectVerifiesThisSame2"); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.productArchivesTheEndpoint3", { product: "Paperclip" }); },
   },
   "microsoft-teams": {
-    reconnect:
-      "Reconnect verifies this same Microsoft app, tenant, and bot identity. It does not upload or reinstall the Teams app.",
-    remove:
-      "Paperclip archives the endpoint, stops new ingress, and retires its saved client secret. It does not uninstall the Teams app: the Entra app registration, Azure Bot, custom Teams app, and Teams installations remain until you remove them in Microsoft.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectVerifiesThisSame3"); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.productArchivesTheEndpoint4", { product: "Paperclip" }); },
   },
   "imessage-photon": {
-    reconnect: "Reconnect verifies the same Photon project and line allocation, then recovers eligible missed messages.",
-    remove: "Disconnect archives this channel and removes its saved secret. Your Photon project, number, subscription, and Messages history remain in Photon.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectVerifiesTheSame"); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.disconnectArchivesThisChannel"); },
   },
   telegram: {
-    reconnect:
-      "Reconnect verifies this same BotFather bot and automatically refreshes its Paperclip webhook and command menu.",
-    remove:
-      "Paperclip archives the endpoint and queues durable removal of its Telegram webhook and command menu. After Telegram confirms that cleanup, Paperclip retires the saved token. The BotFather bot and its chat memberships remain until you remove them in Telegram.",
+    get reconnect() { return T("pages.apps.chat.ChatEndpointDetail.reconnectVerifiesThisSame4", { product: "Paperclip" }); },
+    get remove() { return T("pages.apps.chat.ChatEndpointDetail.productArchivesTheEndpoint5", { product: "Paperclip" }); },
   },
 };
 
 const activityKindLabels: Record<ChatActivityItem["kind"], string> = {
-  delivery: "Inbound delivery",
-  publication: "Outbound publication",
+  get delivery() { return T("pages.apps.chat.ChatEndpointDetail.inboundDelivery"); },
+  get publication() { return T("pages.apps.chat.ChatEndpointDetail.outboundPublication"); },
   get action() { return T("pages.apps.chat.ChatEndpointDetail.providerAction"); },
-  health: "Connection health",
-  repair: "Connection repair",
+  get health() { return T("pages.apps.chat.ChatEndpointDetail.connectionHealth"); },
+  get repair() { return T("pages.apps.chat.ChatEndpointDetail.connectionRepair"); },
 };
 
 const replayableFailureStates = new Set(["failed"]);
@@ -230,12 +220,12 @@ export function connectionHealthPresentation(
 ) {
   // Health events outlive pause/removal. They are history, not lifecycle state.
   const lifecycleMessages = {
-    draft: "Connection setup is incomplete.",
-    verifying: "Connection verification is in progress.",
-    paused: "Connection is paused. Resume it to receive new messages.",
-    attention: "Connection needs attention.",
-    revoked: "Connection access is revoked. Reconnect to verify access.",
-    archived: "Connection has been removed from Paperclip.",
+    draft: T("pages.apps.chat.ChatEndpointDetail.connectionSetupIsIncomplete"),
+    verifying: T("pages.apps.chat.ChatEndpointDetail.connectionVerificationIsIn"),
+    paused: T("pages.apps.chat.ChatEndpointDetail.connectionIsPausedResume"),
+    attention: T("pages.apps.chat.ChatEndpointDetail.connectionNeedsAttention"),
+    revoked: T("pages.apps.chat.ChatEndpointDetail.connectionAccessIsRevoked"),
+    archived: T("pages.apps.chat.ChatEndpointDetail.connectionHasBeenRemoved", { product: "Paperclip" }),
   };
   const lifecycleMessage =
     endpoint.status === "active" ? null : lifecycleMessages[endpoint.status];
@@ -245,7 +235,7 @@ export function connectionHealthPresentation(
     error: endpoint.lastError ?? null,
     errorLabel: ["active", "attention", "revoked"].includes(endpoint.status)
       ? "Reason"
-      : "Last reported error",
+      : T("pages.apps.chat.ChatEndpointDetail.lastReportedError"),
   };
 }
 
@@ -355,8 +345,8 @@ export function ChatEndpointDetail() {
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
               <span>{endpoint.botExternalId}</span>
               <Button variant="ghost" size="sm" aria-label={T("pages.apps.chat.ChatEndpointDetail.copyDedicatedNumber")} onClick={async () => {
-                try { await copyTextToClipboard(endpoint.botExternalId!); setCopyStatus("Number copied"); }
-                catch { setCopyStatus("Could not copy the number. Select and copy it manually."); }
+                try { await copyTextToClipboard(endpoint.botExternalId!); setCopyStatus(T("pages.apps.chat.ChatEndpointDetail.numberCopied")); }
+                catch { setCopyStatus(T("pages.apps.chat.ChatEndpointDetail.couldNotCopyThe")); }
               }}><Copy className="size-4" />{T("pages.apps.chat.ChatEndpointDetail.copyNumber")}</Button>
               <span role="status" className="text-muted-foreground">{copyStatus}</span>
             </div>
@@ -613,7 +603,7 @@ function Settings({
             label={T("pages.apps.chat.ChatEndpointDetail.allowDirectMessages")}
             detail={
               endpoint.provider === "discord"
-                ? "People must also enable Direct Messages in their shared Discord server’s Privacy Settings."
+                ? T("pages.apps.chat.ChatEndpointDetail.peopleMustAlsoEnable")
                 : undefined
             }
             checked={endpoint.allowDirectMessages ?? false}
@@ -625,7 +615,7 @@ function Settings({
           {endpoint.provider === "slack" && (
             <SettingToggle
               label={T("pages.apps.chat.ChatEndpointDetail.requireAtMentionIn")}
-              detail="In channels, require an @mention to start a conversation with this bot. Replies in existing threads and direct messages do not require an @mention. Direct messages must be allowed above."
+              detail={T("pages.apps.chat.ChatEndpointDetail.inChannelsRequireAn")}
               checked={endpoint.requireAtMention ?? false}
               pending={updateEndpoint.isPending}
               onChange={(requireAtMention) =>
@@ -636,7 +626,7 @@ function Settings({
           {endpoint.provider === "microsoft-teams" && (
             <SettingToggle
               label={T("pages.apps.chat.ChatEndpointDetail.allowGroupChats")}
-              detail="The bot may participate in group chats where it is installed."
+              detail={T("pages.apps.chat.ChatEndpointDetail.theBotMayParticipate")}
               checked={endpoint.allowGroupChats ?? false}
               pending={updateEndpoint.isPending}
               onChange={(allowGroupChats) =>
@@ -767,7 +757,7 @@ function Access({
                 }}>{joinCommandCopied ? <Check className="size-4" /> : <Copy className="size-4" />}{joinCommandCopied ? T("pages.apps.chat.ChatEndpointDetail.copied") : T("pages.apps.chat.ChatEndpointDetail.copyCommand")}</Button>
                 <Button onClick={() => {
                   const workspace = endpoint.providerAccountId ? `https://app.slack.com/client/${encodeURIComponent(endpoint.providerAccountId)}` : "https://app.slack.com/";
-                  void copyTextToClipboard(`Talk to ${endpoint.assignedAgentName} in Slack: ${workspace}\nSend ${joinCommand}, then open the bot’s private link and sign in to Paperclip to confirm your account. If you’re new to the organization, request access for an admin to approve.`).then(() => setInviteCopied(true), () => pushToast({ title: T("pages.apps.chat.ChatEndpointDetail.couldnTCopyInvitation"), tone: "error" }));
+                  void copyTextToClipboard(T("pages.apps.chat.ChatEndpointDetail.talkToAssignedagentnameIn", { assignedAgentName: endpoint.assignedAgentName, workspace, joinCommand, product: "Paperclip" })).then(() => setInviteCopied(true), () => pushToast({ title: T("pages.apps.chat.ChatEndpointDetail.couldnTCopyInvitation"), tone: "error" }));
                 }}>{inviteCopied ? <Check className="size-4" /> : <Copy className="size-4" />}{inviteCopied ? T("pages.apps.chat.ChatEndpointDetail.invitationCopied") : T("pages.apps.chat.ChatEndpointDetail.copyInvitation")}</Button>
               </div>
             </div>
@@ -860,7 +850,7 @@ function Access({
       </div>
       <SlackSetupAdvanced label={T("pages.apps.chat.ChatEndpointDetail.guestAccess")}>
         <SettingToggle label={T("pages.apps.chat.ChatEndpointDetail.allowUnlinkedPeople")}
-          detail="People without linked accounts can start isolated tasks. They cannot approve actions, spend, or manage access. Requests are refused when isolation is unavailable."
+          detail={T("pages.apps.chat.ChatEndpointDetail.peopleWithoutLinkedAccounts")}
           checked={allowUnlinked} pending={updatePolicy.isPending} onChange={value => updatePolicy.mutate(value)} />
       </SlackSetupAdvanced>
       {endpoint.provider === "slack" && <SlackSetupAdvanced label={T("pages.apps.chat.ChatEndpointDetail.personalSlackSearch")}><SlackSearchAccess companyId={endpoint.companyId} endpointId={endpointId} /></SlackSetupAdvanced>}
@@ -1227,9 +1217,9 @@ function Activity({
             </div>
           )}
           {endpoint.provider === "speko" && !cursor && [
-            calls.error && `Call activity could not be loaded. ${calls.error}`,
-            calls.incomingError && `Unapproved calls could not be loaded. ${calls.incomingError}`,
-            calls.endError && `The call could not be ended. ${calls.endError}`,
+            calls.error && T("pages.apps.chat.ChatEndpointDetail.callActivityCouldNot", { error: calls.error }),
+            calls.incomingError && T("pages.apps.chat.ChatEndpointDetail.unapprovedCallsCouldNot", { incomingError: calls.incomingError }),
+            calls.endError && T("pages.apps.chat.ChatEndpointDetail.theCallCouldNot", { endError: calls.endError }),
           ].filter(Boolean).map((message) => <div key={String(message)} className="flex flex-wrap items-center justify-between gap-3 py-4"><p role="alert" className="text-sm text-destructive">{message}</p><Button size="sm" variant="outline" onClick={calls.onRetry}>{T("pages.apps.chat.ChatEndpointDetail.retryCalls")}</Button></div>)}
           {activityEntries.map(entry => {
             if (entry.kind === "call") return <SpekoCallActivityItem key={entry.id} entry={entry.entry} presentation="activity" onEnd={calls.onEnd} ending={calls.endingSessionId === entry.entry.session.id} />;

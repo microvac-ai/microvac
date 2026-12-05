@@ -319,13 +319,13 @@ function formatRelative(value: Date | string | null | undefined): string {
   const diff = Date.now() - date.getTime();
   if (diff < 0) return date.toLocaleString();
   const seconds = Math.floor(diff / 1000);
-  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 60) return T("pages.Secrets.secondsSAgo", { seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return T("pages.Secrets.minutesMAgo", { minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours}h ago`;
+  if (hours < 48) return T("pages.Secrets.hoursHAgo", { hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return T("pages.Secrets.daysDAgo", { days });
   return date.toLocaleDateString();
 }
 
@@ -373,7 +373,7 @@ function normalizeUserSecretKeyForPreview(input: string) {
 
 
 function modeLabel(managedMode: SecretManagedMode) {
-  return managedMode === "paperclip_managed" ? "Paperclip-managed" : "Linked external";
+  return managedMode === "paperclip_managed" ? T("pages.Secrets.productManaged", { product: "Paperclip" }) : T("pages.Secrets.linkedExternal");
 }
 
 function modeDescription(managedMode: SecretManagedMode, canWriteExternalValue = false) {
@@ -381,8 +381,8 @@ function modeDescription(managedMode: SecretManagedMode, canWriteExternalValue =
     return T("pages.Secrets.productOwnsCreateAnd", { product: "Paperclip" });
   }
   return canWriteExternalValue
-    ? "Paperclip resolves this provider reference and can write new values to it via Update value."
-    : "Paperclip resolves this provider reference but does not rotate the provider value.";
+    ? T("pages.Secrets.productResolvesThisProvider", { product: "Paperclip" })
+    : T("pages.Secrets.productResolvesThisProvider2", { product: "Paperclip" });
 }
 
 function statusLabel(status: SecretStatus) {
@@ -431,8 +431,8 @@ function providerIndicatorLabel(
   const custody = modeLabel(secret.managedMode);
   return [
     `${custody} · ${provider}`,
-    vault ? `Vault: ${vault}` : null,
-    secret.externalRef ? `Reference: ${secret.externalRef}` : null,
+    vault ? T("pages.Secrets.vaultVault", { vault }) : null,
+    secret.externalRef ? T("pages.Secrets.referenceExternalref", { externalRef: secret.externalRef }) : null,
   ]
     .filter(Boolean)
     .join("\n");
@@ -499,12 +499,12 @@ export function getCreateProviderBlockReason(
   health: SecretProviderHealthResponse | null,
   providerConfig?: CompanySecretProviderConfig | null,
 ) {
-  if (!provider) return "Select a provider.";
+  if (!provider) return T("pages.Secrets.selectAProvider");
   if (mode === "managed" && provider.supportsManagedValues === false) {
-    return `${provider.label} does not support Paperclip-managed secret values.`;
+    return T("pages.Secrets.labelDoesNotSupport", { label: provider.label, product: "Paperclip" });
   }
   if (mode === "external" && provider.supportsExternalReferences === false) {
-    return `${provider.label} does not support linked external references.`;
+    return T("pages.Secrets.labelDoesNotSupport2", { label: provider.label });
   }
   const selectedProviderConfigBlockReason = providerConfig?.provider === provider.id
     ? getProviderConfigBlockReason(providerConfig)
@@ -516,14 +516,14 @@ export function getCreateProviderBlockReason(
     if (selectedProviderConfigBlockReason) return selectedProviderConfigBlockReason;
     const healthEntry = healthEntryForProvider(health, provider.id);
     const deploymentMessage = T("pages.Secrets.labelIsNotSet", { label: provider.label, product: "Paperclip" });
-    const nextStep = " Choose a vault that is ready, or ask your administrator to set it up.";
+    const nextStep = T("pages.Secrets.chooseAVaultThat");
     return healthEntry?.message
       ? `${deploymentMessage}${nextStep} ${healthEntry.message}`
       : `${deploymentMessage}${nextStep}`;
   }
   const healthEntry = healthEntryForProvider(health, provider.id);
   if (healthEntry?.status === "error") {
-    return `${provider.label} health check failed: ${healthEntry.message}`;
+    return T("pages.Secrets.labelHealthCheckFailed", { label: provider.label, message: healthEntry.message });
   }
   return null;
 }
@@ -537,10 +537,10 @@ export function getProviderConfigBlockReason(
   config: CompanySecretProviderConfig | null | undefined,
 ) {
   if (!config) return null;
-  if (config.status === "disabled") return "This vault is disabled.";
-  if (config.status === "coming_soon") return "Paperclip can't store or read secrets in this vault yet.";
+  if (config.status === "disabled") return T("pages.Secrets.thisVaultIsDisabled2");
+  if (config.status === "coming_soon") return T("pages.Secrets.productCanTStore2", { product: "Paperclip" });
   if (config.healthStatus === "error") {
-    return config.healthMessage ?? "Paperclip couldn't reach this vault.";
+    return config.healthMessage ?? T("pages.Secrets.productCouldnTReach", { product: "Paperclip" });
   }
   return null;
 }
@@ -644,7 +644,7 @@ export function buildCreateVaultOptions(input: {
         value: createVaultOptionValue(provider.id, config.id),
         provider: provider.id,
         providerConfigId: config.id,
-        label: `${config.displayName} · ${vaultKindLabel(input.providers, provider.id)}${config.id === defaultLocalConfigId ? " (default)" : ""}`,
+        label: `${config.displayName} · ${vaultKindLabel(input.providers, provider.id)}${config.id === defaultLocalConfigId ? T("pages.Secrets.default") : ""}`,
         blockReason:
           getProviderConfigBlockReason(config) ??
           getCreateProviderBlockReason(provider, input.mode, input.health, config),
@@ -665,8 +665,8 @@ export function parseEnvAssignment(text: string): { name: string; value: string 
 }
 
 function providerVaultLabel(configs: CompanySecretProviderConfig[], id: string | null | undefined) {
-  if (!id) return "Paperclip's default";
-  return configs.find((config) => config.id === id)?.displayName ?? "Unknown vault";
+  if (!id) return T("pages.Secrets.productSDefault", { product: "Paperclip" });
+  return configs.find((config) => config.id === id)?.displayName ?? T("pages.Secrets.unknownVault");
 }
 
 function buildProviderVaultConfig(form: ProviderVaultForm): Record<string, unknown> {
@@ -975,24 +975,24 @@ export function Secrets() {
   // the company secret's name as an environment variable.
   const createEnvKey =
     secretValueProvider === "user" ? createForm.key.trim() : envKeyFromSecretName(secretLeafName(createForm.name));
-  const createNameError = !createLeafName.trim() ? "Give the secret a name." : null;
+  const createNameError = !createLeafName.trim() ? T("pages.Secrets.giveTheSecretA") : null;
   const createValueError =
     secretValueProvider !== "company"
       ? null
       : createMode === "managed"
         ? createForm.value
           ? null
-          : "Paste the value to store."
+          : T("pages.Secrets.pasteTheValueTo")
         : createForm.externalRef.trim()
           ? null
-          : "Paste the secret's ARN or path.";
+          : T("pages.Secrets.pasteTheSecretS");
   const createKeyError =
     secretValueProvider === "user" && !editingDefinition && !createForm.key.trim()
-      ? "Add the environment variable name agents will read."
+      ? T("pages.Secrets.addTheEnvironmentVariable")
       : null;
   const createAccessError =
     createAgentIds.size > 0 && !ENV_KEY_PATTERN.test(createEnvKey)
-      ? "Agents can only read names made of letters, digits and underscores that don't start with a digit. Rename the secret, or remove the agents and give access later."
+      ? T("pages.Secrets.agentsCanOnlyRead")
       : null;
   const createBlocked = Boolean(
     createNameError ||
@@ -1035,10 +1035,10 @@ export function Secrets() {
     }));
   }
 
-  const vaultNameError = vaultForm.displayName.trim() ? null : "Give the vault a name your team will recognize.";
+  const vaultNameError = vaultForm.displayName.trim() ? null : T("pages.Secrets.giveTheVaultA");
   const vaultRegionError =
     vaultForm.provider === "aws_secrets_manager" && !vaultForm.region.trim()
-      ? "Enter the AWS region, such as us-east-1."
+      ? T("pages.Secrets.enterTheAwsRegion")
       : null;
 
   const unifiedRows = useMemo<UnifiedSecretRow[]>(
@@ -1357,7 +1357,7 @@ export function Secrets() {
 
   const rotateMutation = useMutation({
     mutationFn: () => {
-      if (!selectedSecret) throw new Error("Select a secret first");
+      if (!selectedSecret) throw new Error(T("pages.Secrets.selectASecretFirst"));
       if (selectedSecret.managedMode === "external_reference" && rotateMode === "reference") {
         return secretsApi.rotate(selectedSecret.id, {
           externalRef: rotateExternalRef.trim() || selectedSecret.externalRef || undefined,
@@ -1715,8 +1715,8 @@ export function Secrets() {
 
   function rotateActionLabel(secret: CompanySecret) {
     return secret.managedMode === "external_reference" && !secretSupportsExternalValueWrite(secret)
-      ? "Change reference"
-      : "Replace value";
+      ? T("pages.Secrets.changeReference")
+      : T("pages.Secrets.replaceValue");
   }
 
   function openRotateSecret(secret: CompanySecret) {
@@ -1971,7 +1971,7 @@ export function Secrets() {
   }
 
   function renderSecretsBreadcrumb() {
-    const currentName = breadcrumbs.length > 0 ? breadcrumbs[breadcrumbs.length - 1].name : "All secrets";
+    const currentName = breadcrumbs.length > 0 ? breadcrumbs[breadcrumbs.length - 1].name : T("pages.Secrets.allSecrets");
     const parentLabel = parentFolderPath ? parentFolderPath.split("/").pop()! : T("pages.Secrets.allSecrets");
     const fullTrail: { name: string; path: string }[] = [
       { name: "All secrets", path: "" },
@@ -2063,7 +2063,7 @@ export function Secrets() {
     const provider = vaultKindLabel(providers, secret.provider);
     return {
       linked,
-      text: `${linked ? "Linked from" : "Stored in"} ${config ? `${config.displayName} · ${provider}` : provider}`,
+      text: `${linked ? T("pages.Secrets.linkedFrom") : T("pages.Secrets.storedIn")} ${config ? `${config.displayName} · ${provider}` : provider}`,
       unavailable: Boolean(getProviderConfigBlockReason(config)),
     };
   }
@@ -2129,11 +2129,11 @@ export function Secrets() {
     const updatedTooltip =
       row.kind === "company"
         ? [
-            `Updated: ${formatRelative(row.secret.updatedAt)}`,
-            `Value replaced: ${formatRelative(row.secret.lastRotatedAt)}`,
-            `Last used: ${formatRelative(row.secret.lastResolvedAt)}`,
+            T("pages.Secrets.updatedValue", { value: formatRelative(row.secret.updatedAt) }),
+            T("pages.Secrets.valueReplacedValue", { value: formatRelative(row.secret.lastRotatedAt) }),
+            T("pages.Secrets.lastUsedValue", { value: formatRelative(row.secret.lastResolvedAt) }),
           ].join("\n")
-        : `Updated: ${formatRelative(row.definition.updatedAt)}`;
+        : T("pages.Secrets.updatedValue", { value: formatRelative(row.definition.updatedAt) });
     return (
       <div
         key={row.id}
@@ -4733,7 +4733,7 @@ function AgentAccessSection({
               <AgentAvatar agent={agent} size={24} />
               <span className="min-w-0 flex-1 truncate text-sm">{agent.name}</span>
               <span className="min-w-0 shrink truncate font-mono text-xs text-muted-foreground">
-                {[...envKeys, ...apiAliases.map((alias) => `API · ${alias}`)].join(", ")}
+                {[...envKeys, ...apiAliases.map((alias) => T("pages.Secrets.apiAlias", { alias }))].join(", ")}
               </span>
               <Button
                 type="button"

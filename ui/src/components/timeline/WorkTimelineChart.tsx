@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { agentAvatarUrl } from "@/lib/agent-avatar-url";
 import { resolveAgentAppearance } from "@paperclipai/shared";
 /**
@@ -141,23 +142,23 @@ export function formatVisibleDurationMinutes(minutes: number): string {
   const rounded = Math.max(1, Math.round(minutes));
   if (rounded >= 7 * 24 * 60 && rounded % (7 * 24 * 60) === 0) {
     const weeks = rounded / (7 * 24 * 60);
-    return `${weeks} week${weeks === 1 ? "" : "s"} visible`;
+    return T("components.timeline.WorkTimelineChart.weeksWeekValueVisible", { weeks, value: weeks === 1 ? "" : "s" });
   }
   if (rounded >= 24 * 60 && rounded % (24 * 60) === 0) {
     const days = rounded / (24 * 60);
-    return `${days} day${days === 1 ? "" : "s"} visible`;
+    return T("components.timeline.WorkTimelineChart.daysDayValueVisible", { days, value: days === 1 ? "" : "s" });
   }
   if (rounded >= 24 * 60) {
     const days = Math.floor(rounded / (24 * 60));
     const hours = Math.round((rounded % (24 * 60)) / 60);
-    return `${days}d${hours > 0 ? ` ${hours}h` : ""} visible`;
+    return T("components.timeline.WorkTimelineChart.daysDValueVisible", { days, value: hours > 0 ? ` ${hours}h` : "" });
   }
   if (rounded >= 60 && rounded % 60 === 0) {
     const hours = rounded / 60;
-    return `${hours} hour${hours === 1 ? "" : "s"} visible`;
+    return T("components.timeline.WorkTimelineChart.hoursHourValueVisible", { hours, value: hours === 1 ? "" : "s" });
   }
-  if (rounded >= 60) return `${Math.floor(rounded / 60)}h ${rounded % 60}m visible`;
-  return `${rounded} minutes visible`;
+  if (rounded >= 60) return T("components.timeline.WorkTimelineChart.valueHValue2M", { value: Math.floor(rounded / 60), value2: rounded % 60 });
+  return T("components.timeline.WorkTimelineChart.roundedMinutesVisible", { rounded });
 }
 
 function truncate(text: string, n = 42): string {
@@ -797,8 +798,8 @@ function Tooltip({ tooltip, now }: { tooltip: TooltipState; now: number }) {
       </div>
       {bar.kickoff && (
         <div className="text-muted-foreground">
-          kicked off by: {(bar.kickoff as WorkTimelineActor).name}
-          {bar.span.retryOfRunId ? " · retry" : ""}
+          {T("components.timeline.WorkTimelineChart.kickedOffByName", { name: (bar.kickoff as WorkTimelineActor).name })}
+          {bar.span.retryOfRunId ? T("components.timeline.WorkTimelineChart.retry") : ""}
         </div>
       )}
       {tooltip.connectorHint && (
@@ -946,7 +947,7 @@ function MiniMap({
           height={H - 2}
           width={handleW}
           testId="timeline-minimap-left-handle"
-          label="Drag left edge to resize visible range"
+          label={T("components.timeline.WorkTimelineChart.dragLeftEdgeTo")}
           onMouseDown={(e) => startRangeDrag("left", e)}
         />
         <MiniMapHandle
@@ -955,7 +956,7 @@ function MiniMap({
           height={H - 2}
           width={handleW}
           testId="timeline-minimap-right-handle"
-          label="Drag right edge to resize visible range"
+          label={T("components.timeline.WorkTimelineChart.dragRightEdgeTo")}
           onMouseDown={(e) => startRangeDrag("right", e)}
         />
       </svg>

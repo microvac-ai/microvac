@@ -228,7 +228,7 @@ export function RoutineEditDialog({
             <MarkdownEditor
               ref={editorRef}
               bordered={false}
-              ariaLabel="Instructions"
+              ariaLabel={T("components.routinePage.RoutineEditDialog.instructions")}
               value={draft.description}
               onChange={(description) => patch({ description })}
               placeholder="What should the agent do each time? Type / for skills and routines, @ to mention, {{name}} to ask for a value."
@@ -363,7 +363,7 @@ export function RoutineEditDialog({
                 value={draft.assigneeAgentId}
                 options={agents.map((agent) => ({ id: agent.id, label: agent.name }))}
                 placeholder={T("components.routinePage.RoutineEditDialog.chooseAnAgent")}
-                noneLabel="No default agent"
+                noneLabel={T("components.routinePage.RoutineEditDialog.noDefaultAgent")}
                 searchPlaceholder={T("components.routinePage.RoutineEditDialog.searchAgents")}
                 emptyMessage={T("components.routinePage.RoutineEditDialog.noAgentsFound")}
                 disablePortal
@@ -398,7 +398,7 @@ export function RoutineEditDialog({
                 value={draft.projectId}
                 options={projects.map((project) => ({ id: project.id, label: project.name }))}
                 placeholder={T("components.routinePage.RoutineEditDialog.noProject")}
-                noneLabel="No project"
+                noneLabel={T("components.routinePage.RoutineEditDialog.noProject")}
                 searchPlaceholder={T("components.routinePage.RoutineEditDialog.searchProjects")}
                 emptyMessage={T("components.routinePage.RoutineEditDialog.noProjectsFound")}
                 disablePortal
@@ -440,7 +440,7 @@ export function RoutineEditDialog({
                     searchText: responsibility.areaTitle ?? "",
                   }))}
                   placeholder={T("components.routinePage.RoutineEditDialog.noResponsibility")}
-                  noneLabel="No responsibility"
+                  noneLabel={T("components.routinePage.RoutineEditDialog.noResponsibility")}
                   searchPlaceholder={T("components.routinePage.RoutineEditDialog.searchResponsibilities")}
                   emptyMessage={T("components.routinePage.RoutineEditDialog.noResponsibilitiesFound")}
                   disablePortal
@@ -473,7 +473,7 @@ export function RoutineEditDialog({
                 value={draft.responsibleUserId}
                 options={people.map((person) => ({ id: person.id, label: person.name }))}
                 placeholder={T("components.routinePage.RoutineEditDialog.chooseAPerson")}
-                noneLabel="No one"
+                noneLabel={T("components.routinePage.RoutineEditDialog.noOne")}
                 // A responsible user can be changed but not cleared; "No one" only shows while there is none.
                 hideNone={Boolean(initial.responsibleUserId)}
                 searchPlaceholder={T("components.routinePage.RoutineEditDialog.findAPerson")}
@@ -503,7 +503,7 @@ export function RoutineEditDialog({
                 footerHint={null}
                 hideDraftActions
                 startWithEmptyRow
-                addLabel="Add secret"
+                addLabel={T("components.routinePage.RoutineEditDialog.addSecret")}
               />
             ) : (
               <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setSecretsOpen(true)}>
