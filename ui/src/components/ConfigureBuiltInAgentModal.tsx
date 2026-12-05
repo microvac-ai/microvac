@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { describeError } from "@/api/errors";
 import { useMemo, useState } from "react";
 import { agentHarnessType } from "@paperclipai/shared";
@@ -114,7 +115,7 @@ export function ConfigureBuiltInAgentModal({
     models.some((candidate) => candidate.id === normalizedModel);
   const modelError = modelKnown
     ? null
-    : `Model “${normalizedModel}” is not available for ${adapterType}. Choose a known model.`;
+    : T("components.ConfigureBuiltInAgentModal.modelNormalizedmodelIsNot", { normalizedModel, adapterType });
   const budgetMonthlyCents = parseBudgetMonthlyCents(budgetDollars);
   const budgetValid = !budgetDollars.trim() || budgetMonthlyCents !== undefined;
   const canSubmit =
@@ -122,8 +123,8 @@ export function ConfigureBuiltInAgentModal({
     modelKnown &&
     (setupSupportedInModal ? !modelRequired || normalizedModel.length > 0 : true);
   const submitLabel = setupSupportedInModal
-    ? `Configure & enable ${definition.displayName}`
-    : `Provision ${definition.displayName}`;
+    ? T("components.ConfigureBuiltInAgentModal.configureEnableDisplayname", { displayName: definition.displayName })
+    : T("components.ConfigureBuiltInAgentModal.provisionDisplayname", { displayName: definition.displayName });
 
   const provision = useMutation({
     mutationFn: async () => {
@@ -152,7 +153,7 @@ export function ConfigureBuiltInAgentModal({
       onOpenChange(false);
     },
     onError: (err) => {
-      setError(err instanceof ApiError ? err.message : "Failed to configure the built-in agent.");
+      setError(err instanceof ApiError ? err.message : T("components.ConfigureBuiltInAgentModal.failedToConfigureThe"));
     },
   });
 
@@ -160,18 +161,17 @@ export function ConfigureBuiltInAgentModal({
     <Dialog open={open} onOpenChange={(next) => (provision.isPending ? undefined : onOpenChange(next))}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Set up the {definition.displayName}</DialogTitle>
+          <DialogTitle>{T("components.ConfigureBuiltInAgentModal.setUpTheDisplayname", { displayName: definition.displayName })}</DialogTitle>
           <DialogDescription>{definition.shortPurpose}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <InlineBanner tone="info" compact>
-            Creates <strong>{definition.displayName}</strong> in your roster, badged{" "}
-            <strong>Built-in</strong>. Organizations that require hire approval will queue this for the
-            board.
+            {T("components.ConfigureBuiltInAgentModal.creates")} <strong>{definition.displayName}</strong> {T("components.ConfigureBuiltInAgentModal.inYourRosterBadged")}{" "}
+            <strong>{T("components.ConfigureBuiltInAgentModal.builtIn")}</strong>{T("components.ConfigureBuiltInAgentModal.organizationsThatRequireHire")}
           </InlineBanner>
 
-          <Field label="Harness">
+          <Field label={T("components.ConfigureBuiltInAgentModal.harness")}>
             <AdapterTypeDropdown
               value={adapterType}
               onChange={(next) => {
@@ -206,12 +206,11 @@ export function ConfigureBuiltInAgentModal({
 
           {!setupSupportedInModal && (
             <InlineBanner tone="warning" compact>
-              This adapter needs command or endpoint fields before it can run. Provision the
-              built-in row now, then finish those fields from the full agent configuration.
+              {T("components.ConfigureBuiltInAgentModal.thisAdapterNeedsCommand")}
             </InlineBanner>
           )}
 
-          <Field label="Monthly budget (optional)" hint="Leave blank for no cap.">
+          <Field label={T("components.ConfigureBuiltInAgentModal.monthlyBudgetOptional")} hint={T("components.ConfigureBuiltInAgentModal.leaveBlankForNo")}>
             <div className="flex items-center gap-2">
               <span className="text-sm text-muted-foreground">$</span>
               <Input
@@ -241,7 +240,7 @@ export function ConfigureBuiltInAgentModal({
             onClick={() => onOpenChange(false)}
             disabled={provision.isPending}
           >
-            Not now
+            {T("components.ConfigureBuiltInAgentModal.notNow")}
           </Button>
           <Button
             onClick={() => {
@@ -250,7 +249,7 @@ export function ConfigureBuiltInAgentModal({
             }}
             disabled={!canSubmit || provision.isPending}
           >
-            {provision.isPending ? "Configuring…" : submitLabel}
+            {provision.isPending ? T("components.ConfigureBuiltInAgentModal.configuring") : submitLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -37,11 +38,11 @@ const KEY_LABELS: Record<string, string> = {
 };
 
 export function revisionSummary(revision: Pick<AgentConfigRevision, "changedKeys" | "rolledBackFromRevisionId">): string {
-  if (revision.rolledBackFromRevisionId) return "Restored an earlier version";
-  if (revision.changedKeys.length === 0) return "Saved with no tracked changes";
+  if (revision.rolledBackFromRevisionId) return T("pages.agentDetail.AgentHistoryDialog.restoredAnEarlierVersion");
+  if (revision.changedKeys.length === 0) return T("pages.agentDetail.AgentHistoryDialog.savedWithNoTracked");
   const labels = revision.changedKeys.map((key) => KEY_LABELS[key] ?? key);
   const sentence = labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
-  return `Changed ${sentence}`;
+  return T("pages.agentDetail.AgentHistoryDialog.changedSentence", { sentence });
 }
 
 function useRevisionAuthor(agent: AgentDetailRecord, companyId: string | undefined) {
@@ -55,11 +56,11 @@ function useRevisionAuthor(agent: AgentDetailRecord, companyId: string | undefin
   });
   return (revision: AgentConfigRevision) => {
     if (revision.createdByAgentId) {
-      return agents?.find((candidate) => candidate.id === revision.createdByAgentId)?.name ?? "An agent";
+      return agents?.find((candidate) => candidate.id === revision.createdByAgentId)?.name ?? T("pages.agentDetail.AgentHistoryDialog.anAgent");
     }
     if (revision.createdByUserId && revision.createdByUserId !== "local-board") {
       const entry = directory?.users.find((candidate) => candidate.principalId === revision.createdByUserId);
-      return entry?.user?.name?.trim() || entry?.user?.email || "Former member";
+      return entry?.user?.name?.trim() || entry?.user?.email || T("pages.agentDetail.AgentHistoryDialog.formerMember");
     }
     return "Board";
   };
@@ -99,28 +100,28 @@ export function AgentHistoryDialog({
   const restoreError = rollback.error
     ? rollback.error instanceof Error && rollback.error.message
       ? rollback.error.message
-      : "Could not restore that version."
+      : T("pages.agentDetail.AgentHistoryDialog.couldNotRestoreThat")
     : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-(--agent-detail-dialog-max-h) flex-col gap-5 sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="text-base">Agent history</DialogTitle>
-          <DialogDescription>Every saved change to {agent.name}&rsquo;s identity and configuration. Restore any version.</DialogDescription>
+          <DialogTitle className="text-base">{T("pages.agentDetail.AgentHistoryDialog.agentHistory")}</DialogTitle>
+          <DialogDescription>{T("pages.agentDetail.AgentHistoryDialog.everySavedChangeTo", { name: agent.name })}</DialogDescription>
         </DialogHeader>
         {error ? (
-          <p role="alert" className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load agent history."}</p>
+          <p role="alert" className="text-sm text-destructive">{error instanceof Error ? error.message : T("pages.agentDetail.AgentHistoryDialog.couldNotLoadAgent")}</p>
         ) : isLoading ? (
-          <p role="status" className="text-sm text-muted-foreground">Loading agent history…</p>
+          <p role="status" className="text-sm text-muted-foreground">{T("pages.agentDetail.AgentHistoryDialog.loadingAgentHistory")}</p>
         ) : (revisions ?? []).length === 0 ? (
-          <p className="text-sm text-muted-foreground">No saved changes yet.</p>
+          <p className="text-sm text-muted-foreground">{T("pages.agentDetail.AgentHistoryDialog.noSavedChangesYet")}</p>
         ) : (
           <div className="min-h-0 overflow-y-auto rounded-lg border border-border">
             <div className={`${agentTableHeadClass} grid-cols-(--agent-detail-history-cols)`}>
-              <span>Configuration</span>
-              <span>Team member</span>
-              <span>Date configured</span>
+              <span>{T("pages.agentDetail.AgentHistoryDialog.configuration")}</span>
+              <span>{T("pages.agentDetail.AgentHistoryDialog.teamMember")}</span>
+              <span>{T("pages.agentDetail.AgentHistoryDialog.dateConfigured")}</span>
               <span aria-hidden />
             </div>
             {(revisions ?? []).map((revision) => (
@@ -150,7 +151,7 @@ export function AgentHistoryDialog({
                   disabled={rollback.isPending}
                 >
                   <RotateCcw />
-                  Restore
+                  {T("pages.agentDetail.AgentHistoryDialog.restore")}
                 </Button>
               </div>
             ))}
@@ -163,17 +164,17 @@ export function AgentHistoryDialog({
       <AlertDialog open={pending !== null} onOpenChange={(next) => (next ? undefined : setPending(null))}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Restore this version?</AlertDialogTitle>
+            <AlertDialogTitle>{T("pages.agentDetail.AgentHistoryDialog.restoreThisVersion")}</AlertDialogTitle>
             <AlertDialogDescription>
               {pending
-                ? `Continuing will restore ${agent.name}’s identity and configuration to the version saved on ${formatDate(pending.createdAt)}. Anything changed since then will be replaced. The current version stays in Agent history.`
+                ? T("pages.agentDetail.AgentHistoryDialog.continuingWillRestoreName", { name: agent.name, value: formatDate(pending.createdAt) })
                 : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {pending ? (
             <div className="flex flex-col gap-2 rounded-lg bg-(--agent-detail-tile) p-4">
               <span className="text-xs text-muted-foreground">
-                {formatDate(pending.createdAt)} · By: {authorOf(pending)}
+                {formatDate(pending.createdAt)} {T("pages.agentDetail.AgentHistoryDialog.by")} {authorOf(pending)}
               </span>
               <span className="text-sm text-foreground">{revisionSummary(pending)}</span>
               {pending.changedKeys.length > 0 ? (
@@ -191,7 +192,7 @@ export function AgentHistoryDialog({
             <p role="alert" className="text-sm text-destructive">{restoreError}</p>
           ) : null}
           <AlertDialogFooter className="sm:justify-between">
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{T("pages.agentDetail.AgentHistoryDialog.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={rollback.isPending}
               onClick={(event) => {
@@ -200,7 +201,7 @@ export function AgentHistoryDialog({
               }}
             >
               <RotateCcw />
-              {rollback.isPending ? "Restoring…" : "Restore version"}
+              {rollback.isPending ? T("pages.agentDetail.AgentHistoryDialog.restoring") : T("pages.agentDetail.AgentHistoryDialog.restoreVersion")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type {
   WorkspaceCommandDefinition,
   RuntimeExposureStatus,
@@ -117,7 +118,7 @@ function buildJobItem(
     workspaceCommandId: command.id,
     runtimeServiceId: null,
     serviceIndex: null,
-    disabledReason: command.disabledReason ?? (!command.command ? "This job is missing a command." : null),
+    disabledReason: command.disabledReason ?? (!command.command ? T("components.WorkspaceRuntimeControls.thisJobIsMissing") : null),
   };
 }
 
@@ -167,7 +168,7 @@ export function buildWorkspaceRuntimeControlSections(input: {
       workspaceCommandId: null,
       runtimeServiceId: runtimeService.id,
       serviceIndex: runtimeService.configIndex ?? null,
-      disabledReason: "This runtime service no longer matches a configured workspace command.",
+      disabledReason: T("components.WorkspaceRuntimeControls.thisRuntimeServiceNo"),
     }));
 
   return {
@@ -193,14 +194,14 @@ function isActiveStatusLabel(statusLabel: string) {
 function exposureFailureCopy(exposure: RuntimeExposureStatus | null) {
   if (exposure?.state === "failed") {
     return {
-      label: "HTTPS unavailable",
-      remediation: "Check the Tailscale broker and node HTTPS configuration.",
+      label: T("components.WorkspaceRuntimeControls.httpsUnavailable"),
+      remediation: T("components.WorkspaceRuntimeControls.checkTheTailscaleBroker"),
     };
   }
   if (exposure?.state === "cleanup_pending") {
     return {
-      label: "HTTPS cleanup pending",
-      remediation: "Restart the host broker before reusing this port.",
+      label: T("components.WorkspaceRuntimeControls.httpsCleanupPending"),
+      remediation: T("components.WorkspaceRuntimeControls.restartTheHostBroker"),
     };
   }
   return null;
@@ -268,14 +269,14 @@ export function buildWorkspaceServiceControlEntries(input: {
 
     const runtimeService = item.runtimeServiceId ? runtimeServicesById.get(item.runtimeServiceId) ?? null : null;
     const failureDetail = state === "failed"
-      ? `Service failed${runtimeService?.stoppedAt ? ` · ${timeAgo(runtimeService.stoppedAt)}` : ""}`
+      ? T("components.WorkspaceRuntimeControls.serviceFailedValue", { value: runtimeService?.stoppedAt ? ` · ${timeAgo(runtimeService.stoppedAt)}` : "" })
       : null;
     const exposure = runtimeService?.exposure ?? item.exposure;
     const exposureFailure = exposureFailureCopy(exposure);
     const exposureDetail = exposure?.state === "pending"
-      ? "Provisioning HTTPS…"
+      ? T("components.WorkspaceRuntimeControls.provisioningHttps")
       : exposure?.state === "ready"
-        ? "HTTPS ready"
+        ? T("components.WorkspaceRuntimeControls.httpsReady")
         : exposureFailure
           ? `${exposureFailure.label} · ${exposureFailure.remediation}`
           : null;
@@ -374,12 +375,12 @@ function CommandActionButtons({
         const request = buildRequest(item, action);
         const Icon = action === "stop" ? Square : action === "restart" ? RotateCcw : Play;
         const label = action === "run"
-          ? "Run"
+          ? T("components.WorkspaceRuntimeControls.run")
           : action === "start"
-            ? "Start"
+            ? T("components.WorkspaceRuntimeControls.start")
             : action === "stop"
-              ? "Stop"
-              : "Restart";
+              ? T("components.WorkspaceRuntimeControls.stop")
+              : T("components.WorkspaceRuntimeControls.restart");
         const showSpinner = isPending && requestMatchesPending(pendingRequest, request);
         const disabled =
           isPending
@@ -477,7 +478,7 @@ function CommandSection({
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   ) : null}
-                  {item.port ? <div>Port {item.port}</div> : null}
+                  {item.port ? <div>{T("components.WorkspaceRuntimeControls.port")} {item.port}</div> : null}
                   {item.command ? <div className="break-all font-mono">{item.command}</div> : null}
                   {item.cwd && !hideHostPaths ? <div className="break-all font-mono">{item.cwd}</div> : null}
                   {item.disabledReason ? <div>{item.disabledReason}</div> : null}
@@ -510,8 +511,8 @@ export function WorkspaceRuntimeControls({
   sections,
   isPending = false,
   pendingRequest = null,
-  serviceEmptyMessage = "No services are configured for this workspace.",
-  jobEmptyMessage = "No one-shot jobs are configured for this workspace.",
+  serviceEmptyMessage = T("components.WorkspaceRuntimeControls.noServicesAreConfigured"),
+  jobEmptyMessage = T("components.WorkspaceRuntimeControls.noOneShotJobs"),
   disabledHint = null,
   onAction,
   className,
@@ -526,7 +527,7 @@ export function WorkspaceRuntimeControls({
     <div className={cn("space-y-4", className)}>
       <div className={cn("border border-border/70 bg-background p-3", square ? "rounded-none" : "rounded-xl")}>
         <div className="space-y-1">
-          <div className="text-xs font-medium uppercase tracking-(--tracking-eyebrow) text-muted-foreground">Workspace commands</div>
+          <div className="text-xs font-medium uppercase tracking-(--tracking-eyebrow) text-muted-foreground">{T("components.WorkspaceRuntimeControls.workspaceCommands")}</div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline"
               className={cn(
@@ -537,12 +538,12 @@ export function WorkspaceRuntimeControls({
               )}
             >
               <Activity className="h-3.5 w-3.5" />
-              {runningCount > 0 ? `${runningCount} services running` : "No services running"}
+              {runningCount > 0 ? T("components.WorkspaceRuntimeControls.runningcountServicesRunning", { runningCount }) : T("components.WorkspaceRuntimeControls.noServicesRunning")}
             </Badge>
             <span className="text-xs text-muted-foreground">
               {sections.jobs.length > 0
-                ? `${sections.jobs.length} job${sections.jobs.length === 1 ? "" : "s"} available to run on demand.`
-                : "Each command can be controlled independently."}
+                ? T("components.WorkspaceRuntimeControls.jobscountJobValueAvailable", { jobsCount: sections.jobs.length, value: sections.jobs.length === 1 ? "" : "s" })
+                : T("components.WorkspaceRuntimeControls.eachCommandCanBe")}
             </span>
           </div>
           {visibleDisabledHint ? <p className="text-xs text-muted-foreground">{visibleDisabledHint}</p> : null}
@@ -550,8 +551,8 @@ export function WorkspaceRuntimeControls({
       </div>
 
       <CommandSection
-        title="Services"
-        description="Long-running commands that Paperclip can supervise for this workspace."
+        title={T("components.WorkspaceRuntimeControls.services")}
+        description={T("components.WorkspaceRuntimeControls.longRunningCommandsThat", { product: "Paperclip" })}
         items={sections.services}
         emptyMessage={serviceEmptyMessage}
         disabledHint={visibleDisabledHint}
@@ -562,8 +563,8 @@ export function WorkspaceRuntimeControls({
       />
 
       <CommandSection
-        title="Jobs"
-        description="One-shot commands that run now and exit when they finish."
+        title={T("components.WorkspaceRuntimeControls.jobs")}
+        description={T("components.WorkspaceRuntimeControls.oneShotCommandsThat")}
         items={sections.jobs}
         emptyMessage={jobEmptyMessage}
         isPending={isPending}
@@ -574,8 +575,8 @@ export function WorkspaceRuntimeControls({
 
       {sections.otherServices.length > 0 ? (
         <CommandSection
-          title="Untracked services"
-          description="Running services that no longer match the current workspace command config."
+          title={T("components.WorkspaceRuntimeControls.untrackedServices")}
+          description={T("components.WorkspaceRuntimeControls.runningServicesThatNo")}
           items={sections.otherServices}
           emptyMessage=""
           isPending={isPending}

@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ClipboardEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Copy, Check, Loader2 } from "lucide-react";
@@ -50,10 +51,10 @@ export type AdapterLoginChrome = "panel" | "onboarding";
  * otherwise, this is the one to delete.
  */
 export const CONNECT_SOURCE_NAMES: Record<string, string> = {
-  claude_local: "Claude",
-  codex_local: "OpenAI",
-  grok_local: "Grok",
-  antigravity_runtime: "Antigravity",
+  get claude_local() { return T("components.AdapterLoginChrome.claude"); },
+  get codex_local() { return T("components.AdapterLoginChrome.openai"); },
+  get grok_local() { return T("components.AdapterLoginChrome.grok"); },
+  get antigravity_runtime() { return T("components.AdapterLoginChrome.antigravity"); },
 };
 
 /** The provider name for a source, falling back to the type when unlisted. */
@@ -106,7 +107,7 @@ export function OnboardingLoginCard({
           {children}
         </div>
         {loading && (
-          <div role="status" aria-label="Preparing the sign-in" className="absolute inset-0 grid place-items-center">
+          <div role="status" aria-label={T("components.AdapterLoginChrome.preparingTheSignIn")} className="absolute inset-0 grid place-items-center">
             <Loader2 className="size-4 animate-spin text-muted-foreground" />
           </div>
         )}
@@ -119,7 +120,7 @@ export function OnboardingLoginCard({
       <div
         className="flex min-h-(--sz-108px) items-center justify-center rounded-xl bg-muted/40"
         role="status"
-        aria-label="Preparing the sign-in"
+        aria-label={T("components.AdapterLoginChrome.preparingTheSignIn")}
       >
         <Loader2 className="size-4 animate-spin text-muted-foreground" />
       </div>
@@ -330,13 +331,13 @@ export function OnboardingLoginCodeRow({
             animate={{ opacity: 1, y: 0, transition: COPIED_REVEAL }}
             exit={{ opacity: 0, transition: COPIED_REVEAL }}
           >
-            Copied!
+            {T("components.AdapterLoginChrome.copied")}
           </motion.span>
         )}
       </AnimatePresence>
       <LoginCardCopyButton
         value={code}
-        label="Copy the code"
+        label={T("components.AdapterLoginChrome.copyTheCode")}
         onCopied={() => {
           // No wait here. A press is a direct action, and delaying its
           // acknowledgement would read as the button having missed.
@@ -390,10 +391,10 @@ export function OnboardingCardField({
   onSubmit,
   onPaste,
   disabled,
-  label = "Authorization code",
+  label = T("components.AdapterLoginChrome.authorizationCode"),
   description,
   describedBy,
-  placeholder = "Paste authorization code here",
+  placeholder = T("components.AdapterLoginChrome.pasteAuthorizationCodeHere"),
   masked = false,
   autoFocus = false,
   className,
@@ -494,12 +495,12 @@ export function ProviderSubscriptionCard({
   if (mark && failure) {
     return (
       <OnboardingLoginCard revealTogether instruction={<span role="alert" className="grid gap-1">
-        <span>{failureMessage ?? (failure === "expired" ? "This sign-in expired. Retry signing in to get a new code." : "Sign-in didn’t finish. Try signing in again.")}</span>
-        <span>Your setup is saved.</span>
+        <span>{failureMessage ?? (failure === "expired" ? T("components.AdapterLoginChrome.thisSignInExpired") : T("components.AdapterLoginChrome.signInDidnT"))}</span>
+        <span>{T("components.AdapterLoginChrome.yourSetupIsSaved")}</span>
       </span>}>
         <div className="flex min-h-(--sz-44px) items-center gap-3">
           {retry && <Button type="button" className="gap-1 rounded-full py-0 pl-3 pr-6" onClick={retry}>
-            <span className="size-(--sz-30px) shrink-0">{mark}</span>Retry sign in
+            <span className="size-(--sz-30px) shrink-0">{mark}</span>{T("components.AdapterLoginChrome.retrySignIn")}
           </Button>}
           {children}
         </div>
@@ -508,19 +509,19 @@ export function ProviderSubscriptionCard({
   }
   if (mark && (mode === "submitted_code" || mode === "displayed_code")) {
     const waiting = authorizationOpened || Boolean(openedUrl && openedUrl === authorizationUrl);
-    const signInInstruction = `Sign into your ${providerName} account`;
+    const signInInstruction = T("components.AdapterLoginChrome.signIntoYourProvidername", { providerName });
     return (
       <OnboardingLoginCard revealTogether loading={loading} instruction={
         <span className="grid gap-1">
-          <span>1. {signInInstruction}{mode === "submitted_code" && " and copy the authorization code"}.</span>
-          <span>2. {mode === "submitted_code" ? "Return to this window and enter the authorization code." : "Enter the code below in the sign-in window."}</span>
+          <span>1. {signInInstruction}{mode === "submitted_code" && T("components.AdapterLoginChrome.andCopyTheAuthorization")}.</span>
+          <span>2. {mode === "submitted_code" ? T("components.AdapterLoginChrome.returnToThisWindow") : T("components.AdapterLoginChrome.enterTheCodeBelow")}</span>
         </span>
       }>
         <div className="flex flex-wrap items-center gap-3">
           {waiting ? (
             <Button type="button" disabled className="rounded-full px-5">
               <Loader2 className="size-4 motion-safe:animate-spin" />
-              {mode === "submitted_code" ? "Waiting for code…" : "Waiting…"}
+              {mode === "submitted_code" ? T("components.AdapterLoginChrome.waitingForCode") : T("components.AdapterLoginChrome.waiting")}
             </Button>
           ) : <Button type="button" disabled={!authorizationUrl} className="gap-1 rounded-full py-0 pl-3 pr-6" onClick={() => {
             if (!authorizationUrl) return;
@@ -528,7 +529,7 @@ export function ProviderSubscriptionCard({
             if (onOpenAuthorization) onOpenAuthorization();
             else window.open(authorizationUrl, "_blank", "noopener,noreferrer");
           }}>
-            <span className="size-(--sz-30px) shrink-0">{mark}</span>Sign in
+            <span className="size-(--sz-30px) shrink-0">{mark}</span>{T("components.AdapterLoginChrome.signIn")}
           </Button>}
           <div className="min-h-(--sz-44px) min-w-0 flex-1 basis-44">{children}</div>
         </div>
@@ -538,7 +539,7 @@ export function ProviderSubscriptionCard({
   return (
     <OnboardingLoginCard
       loading={loading}
-      instruction={failure ? (failure === "expired" ? "This sign-in expired" : "Sign-in didn’t finish") : (
+      instruction={failure ? (failure === "expired" ? T("components.AdapterLoginChrome.thisSignInExpiredTitle") : T("components.AdapterLoginChrome.signInDidnTTitle")) : (
         <>
           <a
             href={authorizationUrl}
@@ -551,20 +552,20 @@ export function ProviderSubscriptionCard({
             rel="noreferrer noopener"
             className="underline underline-offset-2 hover:text-foreground"
           >
-            Sign in to {providerName}
+            {T("components.AdapterLoginChrome.signInToProvidername", { providerName })}
           </a>
-          {mode === "hosted_redirect" ? " then paste the redirect URL below"
-            : mode === "browser_redirect" ? " then return here"
+          {mode === "hosted_redirect" ? T("components.AdapterLoginChrome.thenPasteTheRedirect")
+            : mode === "browser_redirect" ? T("components.AdapterLoginChrome.thenReturnHere")
             : mode === "submitted_code"
-            ? " then come back and enter authorization code"
-            : " by providing the authorization code below"}
+            ? T("components.AdapterLoginChrome.thenComeBackAnd")
+            : T("components.AdapterLoginChrome.byProvidingTheAuthorization")}
         </>
       )}
     >
       {failure && (
         <div className="flex flex-col items-start gap-3 px-2">
-          <p role="alert" className="text-sm text-muted-foreground">{failureMessage ?? "Retry sign-in to get a fresh code. Your setup is saved."}</p>
-          {onRetry && <Button type="button" variant="outline" onClick={onRetry}>Retry sign-in</Button>}
+          <p role="alert" className="text-sm text-muted-foreground">{failureMessage ?? T("components.AdapterLoginChrome.retrySignInTo")}</p>
+          {onRetry && <Button type="button" variant="outline" onClick={onRetry}>{T("components.AdapterLoginChrome.retrySignIn2")}</Button>}
         </div>
       )}
       {children}
@@ -580,9 +581,9 @@ export function ProviderApiKeyCard({
 }) {
   return (
     <OnboardingLoginCard
-      instruction={`Provide your ${providerName} API key to connect`}
+      instruction={T("components.AdapterLoginChrome.provideYourProvidernameApi", { providerName })}
     >
-      <OnboardingCardField {...field} label="API key" masked />
+      <OnboardingCardField {...field} label={T("components.AdapterLoginChrome.apiKey")} masked />
     </OnboardingLoginCard>
   );
 }
@@ -624,32 +625,32 @@ export function resolveLocalLoginPrimaryAction({
   if (!login || login.status === "ready") return null;
   const browserLogin = adapterType === "claude_local" || adapterType === "codex_local" || adapterType === "antigravity_runtime";
   if (login.preparing) {
-    return { kind: "preparing", label: "Preparing sign-in…", icon: "spinner", disabled: true };
+    return { kind: "preparing", label: T("components.AdapterLoginChrome.preparingSignIn"), icon: "spinner", disabled: true };
   }
   if (Boolean(login.error) || login.status === "expired") {
     return {
       kind: "retry",
-      label: login.isolated === false ? "Check again" : "Start sign in",
+      label: login.isolated === false ? T("components.AdapterLoginChrome.checkAgain") : T("components.AdapterLoginChrome.startSignIn"),
       icon: "arrow",
       disabled: false,
     };
   }
   if (submitting) {
-    return { kind: "connecting", label: "Connecting", icon: "spinner", disabled: true };
+    return { kind: "connecting", label: T("components.AdapterLoginChrome.connecting"), icon: "spinner", disabled: true };
   }
   if (browserLogin && isHttpAuthorizationUrl(login.authorizationUrl)) {
     return {
       kind: "open_sign_in",
-      label: `Sign in to ${connectSourceName(adapterType)}`,
+      label: T("components.AdapterLoginChrome.signInToValue", { value: connectSourceName(adapterType) }),
       icon: "none",
       disabled: false,
       url: login.authorizationUrl,
     };
   }
   if (browserLogin && !login.authorizationUrl) {
-    return { kind: "preparing", label: "Preparing sign-in…", icon: "spinner", disabled: true };
+    return { kind: "preparing", label: T("components.AdapterLoginChrome.preparingSignIn"), icon: "spinner", disabled: true };
   }
-  return { kind: "waiting", label: "Connect", icon: "arrow", disabled: true };
+  return { kind: "waiting", label: T("components.AdapterLoginChrome.connect"), icon: "arrow", disabled: true };
 }
 
 /** Shared controller hook that wires local/hosted sign-in state to a host's FooterNav primary CTA. */
@@ -765,7 +766,7 @@ export function LocalProviderLoginInstructions({ adapterType, login, hostedRedir
     setBrowserCode(value);
     void submitBrowserCode(value);
   }
-  if (login?.preparing) return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Preparing sign-in…</p>;
+  if (login?.preparing) return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />{T("components.AdapterLoginChrome.preparingSignIn")}</p>;
   const ready = login?.status === "ready";
   const needsRetry = Boolean(login?.error) || login?.status === "expired";
   const safeAuthorizationUrl = isHttpAuthorizationUrl(login?.authorizationUrl) ? login.authorizationUrl : null;
@@ -780,16 +781,16 @@ export function LocalProviderLoginInstructions({ adapterType, login, hostedRedir
   }
   return <div className="min-w-0 max-w-full space-y-3 text-sm text-muted-foreground">
     {ready ? <>
-      <p role="status" className={cn("flex items-center gap-2 text-foreground", ANALYTICS_MASK_CLASS)}><Check className="size-4 shrink-0 text-(--status-task-icon-done)" />{login?.accountLabel ?? provider} is signed in. Click Connect to use this account.</p>
-      {!showCommand && <button type="button" className="underline underline-offset-4" onClick={() => browserLogin ? login?.retry() : setShowCommand(true)}>Use a different account</button>}
-    </> : !browserLogin && <p>{isolated ? `Sign in to ${provider} for this connection on the machine running Paperclip. Your existing terminal login stays separate.` : `Connect uses your local ${provider} account on the machine running Paperclip.`}</p>}
+      <p role="status" className={cn("flex items-center gap-2 text-foreground", ANALYTICS_MASK_CLASS)}><Check className="size-4 shrink-0 text-(--status-task-icon-done)" />{login?.accountLabel ?? provider} {T("components.AdapterLoginChrome.isSignedInClick")}</p>
+      {!showCommand && <button type="button" className="underline underline-offset-4" onClick={() => browserLogin ? login?.retry() : setShowCommand(true)}>{T("components.AdapterLoginChrome.useADifferentAccount")}</button>}
+    </> : !browserLogin && <p>{isolated ? T("components.AdapterLoginChrome.signInToProvider", { provider, product: "Paperclip" }) : T("components.AdapterLoginChrome.connectUsesYourLocal", { provider, product: "Paperclip" })}</p>}
     {awaitingBrowserSignIn && <p role="status" className={cn("flex items-center gap-2", onboardingSignIn && "justify-center")}>
       <Loader2 aria-hidden="true" className="size-4 shrink-0 motion-safe:animate-spin" />
-      Preparing browser sign-in…
+      {T("components.AdapterLoginChrome.preparingBrowserSignIn")}
     </p>}
     {(submitting || codeSubmitted) && !ready && !needsRetry && <p role="status" className="flex items-center gap-2">
       <Loader2 aria-hidden="true" className="size-4 shrink-0 animate-spin" />
-      Finishing sign-in…
+      {T("components.AdapterLoginChrome.finishingSignIn")}
     </p>}
     {browserLogin && !ready && !submitting && !codeSubmitted && !needsRetry && safeAuthorizationUrl && <ProviderSubscriptionCard
       providerName={connectSourceName(adapterType)}
@@ -806,16 +807,16 @@ export function LocalProviderLoginInstructions({ adapterType, login, hostedRedir
           onSubmit={() => void submitBrowserCode()}
           disabled={submitting}
         />
-        {!onboardingSignIn && <Button type="button" disabled={!browserCode.trim() || submitting} onClick={() => void submitBrowserCode()}>Submit code</Button>}
+        {!onboardingSignIn && <Button type="button" disabled={!browserCode.trim() || submitting} onClick={() => void submitBrowserCode()}>{T("components.AdapterLoginChrome.submitCode")}</Button>}
       </div> : hostedGoogleRedirect ? <div className="flex flex-col gap-2">
         <p className="px-2 text-xs text-muted-foreground">
           {optionalHostedGoogleRedirect
-            ? <>Finish signing in in the Antigravity browser window, then return here. If your browser is on another machine and the <code className="font-mono">127.0.0.1</code> redirect page won’t load, copy the full URL from your address bar and paste it below.</>
-            : <>After signing in to Antigravity, your browser will redirect to a <code className="font-mono">127.0.0.1</code> page that won’t load. Copy the full URL from your browser’s address bar and paste it below.</>}
+            ? <>{T("components.AdapterLoginChrome.finishSigningInIn")} <code className="font-mono">127.0.0.1</code> {T("components.AdapterLoginChrome.redirectPageWonT")}</>
+            : <>{T("components.AdapterLoginChrome.afterSigningInTo")} <code className="font-mono">127.0.0.1</code> {T("components.AdapterLoginChrome.pageThatWonT")}</>}
         </p>
         <OnboardingCardField
-          label="Antigravity redirect URL"
-          placeholder="Paste http://127.0.0.1:... URL here"
+          label={T("components.AdapterLoginChrome.antigravityRedirectUrl")}
+          placeholder={T("components.AdapterLoginChrome.pasteHttp1270")}
           className={cn(ANALYTICS_MASK_CLASS, ANALYTICS_NO_CAPTURE_CLASS)}
           value={browserCode}
           onChange={(value) => {
@@ -826,18 +827,18 @@ export function LocalProviderLoginInstructions({ adapterType, login, hostedRedir
           onSubmit={() => void submitBrowserCode()}
           disabled={submitting}
         />
-        <Button type="button" disabled={!browserCode.trim() || submitting} onClick={() => void submitBrowserCode()}>Submit redirect URL</Button>
+        <Button type="button" disabled={!browserCode.trim() || submitting} onClick={() => void submitBrowserCode()}>{T("components.AdapterLoginChrome.submitRedirectUrl")}</Button>
         {submitError && <p role="alert" className="px-2 text-xs text-destructive">{submitError}</p>}
-      </div> : adapterType === "antigravity_runtime" ? <p>Finish signing in in the Antigravity browser window, then return here.</p> : <OnboardingLoginCodeRow code={login?.code ?? ""} />}
+      </div> : adapterType === "antigravity_runtime" ? <p>{T("components.AdapterLoginChrome.finishSigningInIn2")}</p> : <OnboardingLoginCodeRow code={login?.code ?? ""} />}
     </ProviderSubscriptionCard>}
     {!browserLogin && (!ready || showCommand) && !needsRetry && <>
-      <p>Run this in a terminal on that machine and finish signing in in your browser. We’ll check automatically when you return.</p>
+      <p>{T("components.AdapterLoginChrome.runThisInA")}</p>
       {command && <div className="flex min-w-0 max-w-full items-start gap-2 rounded-md border bg-muted p-3 text-foreground">
         <pre className={cn("min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-xs", ANALYTICS_NO_CAPTURE_CLASS)}><code>{command}</code></pre>
-        <LoginCardCopyButton value={command} label="Copy sign-in command" />
+        <LoginCardCopyButton value={command} label={T("components.AdapterLoginChrome.copySignInCommand")} />
       </div>}
     </>}
     {login?.error && <p role="alert">{login.error}</p>}
-    {showInlineRetry && <button type="button" className="underline underline-offset-4" onClick={login!.retry}>{isolated ? "Start sign-in again" : "Check again"}</button>}
+    {showInlineRetry && <button type="button" className="underline underline-offset-4" onClick={login!.retry}>{isolated ? T("components.AdapterLoginChrome.startSignInAgain") : T("components.AdapterLoginChrome.checkAgain")}</button>}
   </div>;
 }

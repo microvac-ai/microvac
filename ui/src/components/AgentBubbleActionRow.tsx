@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useState, type ReactNode } from "react";
 import type {
   FeedbackDataSharingPreference,
@@ -49,7 +50,7 @@ export function agentBubbleDateLabel(date: Date | string | undefined): string {
  */
 export function BubbleCopyButton({ copyText }: { copyText: string }) {
   const { copied, failed, copy } = useCopyAction(2000);
-  const label = failed ? "Couldn’t copy message" : "Copy message";
+  const label = failed ? T("components.AgentBubbleActionRow.couldnTCopyMessage") : T("components.AgentBubbleActionRow.copyMessage");
 
   return (
     <button
@@ -145,8 +146,8 @@ export function AgentBubbleActionRow({
             variant="ghost"
             size="icon-xs"
             className="text-muted-foreground hover:text-foreground"
-            title="More actions"
-            aria-label="More actions"
+            title={T("components.AgentBubbleActionRow.moreActions")}
+            aria-label={T("components.AgentBubbleActionRow.moreActions")}
           >
             <MoreHorizontal className="h-3.5 w-3.5" />
           </Button>
@@ -154,11 +155,11 @@ export function AgentBubbleActionRow({
         <DropdownMenuContent align="end">
           <DropdownMenuItem
             onClick={() => {
-              void copyWithToast(copyText, "Message copied");
+              void copyWithToast(copyText, T("components.AgentBubbleActionRow.messageCopied"));
             }}
           >
             <Copy className="mr-2 h-3.5 w-3.5" />
-            Copy message
+            {T("components.AgentBubbleActionRow.copyMessage")}
           </DropdownMenuItem>
           {menuItems}
         </DropdownMenuContent>
@@ -262,8 +263,8 @@ export function IssueChatFeedbackButtons({
             ? "text-green-600 dark:text-green-400"
             : "text-muted-foreground hover:bg-accent hover:text-foreground",
         )}
-        title="Helpful"
-        aria-label="Helpful"
+        title={T("components.AgentBubbleActionRow.helpful")}
+        aria-label={T("components.AgentBubbleActionRow.helpful")}
         onClick={handleThumbsUp}
       >
         <ThumbsUp className="h-3.5 w-3.5" />
@@ -279,19 +280,19 @@ export function IssueChatFeedbackButtons({
                 ? "text-amber-600 dark:text-amber-400"
                 : "text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
-            title="Needs work"
-            aria-label="Needs work"
+            title={T("components.AgentBubbleActionRow.needsWork")}
+            aria-label={T("components.AgentBubbleActionRow.needsWork")}
             onClick={handleThumbsDown}
           >
             <ThumbsDown className="h-3.5 w-3.5" />
           </button>
         </PopoverTrigger>
         <PopoverContent side="top" align="start" className="w-80 p-3">
-          <div className="mb-2 text-sm font-medium">What could have been better?</div>
+          <div className="mb-2 text-sm font-medium">{T("components.AgentBubbleActionRow.whatCouldHaveBeen")}</div>
           <Textarea
             value={downvoteReason}
             onChange={(event) => setDownvoteReason(event.target.value)}
-            placeholder="Add a short note"
+            placeholder={T("components.AgentBubbleActionRow.addAShortNote")}
             className="min-h-20 resize-y bg-background text-sm"
             disabled={isSaving}
           />
@@ -306,7 +307,7 @@ export function IssueChatFeedbackButtons({
                 setDownvoteReason("");
               }}
             >
-              Dismiss
+              {T("components.AgentBubbleActionRow.dismiss")}
             </Button>
             <Button
               type="button"
@@ -314,7 +315,7 @@ export function IssueChatFeedbackButtons({
               disabled={isSaving || !downvoteReason.trim()}
               onClick={handleSubmitReason}
             >
-              {isSaving ? "Saving..." : "Save note"}
+              {isSaving ? T("components.AgentBubbleActionRow.saving") : T("components.AgentBubbleActionRow.saveNote")}
             </Button>
           </div>
         </PopoverContent>
@@ -331,21 +332,18 @@ export function IssueChatFeedbackButtons({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Save your feedback sharing preference</DialogTitle>
+            <DialogTitle>{T("components.AgentBubbleActionRow.saveYourFeedbackSharing")}</DialogTitle>
             <DialogDescription>
-              Choose whether voted AI outputs can be shared with Paperclip Labs. This
-              answer becomes the default for future thumbs up and thumbs down votes.
+              {T("components.AgentBubbleActionRow.chooseWhetherVotedAi", { product: "Paperclip" })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-sm text-muted-foreground">
-            <p>This vote is always saved locally.</p>
+            <p>{T("components.AgentBubbleActionRow.thisVoteIsAlways")}</p>
             <p>
-              Choose <span className="font-medium text-foreground">Always allow</span> to share
-              this vote and future voted AI outputs. Choose{" "}
-              <span className="font-medium text-foreground">Don't allow</span> to keep this vote
-              and future votes local.
+              {T("components.AgentBubbleActionRow.choose")} <span className="font-medium text-foreground">{T("components.AgentBubbleActionRow.alwaysAllow")}</span> {T("components.AgentBubbleActionRow.toShareThisVote")}{" "}
+              <span className="font-medium text-foreground">{T("components.AgentBubbleActionRow.donTAllow")}</span> {T("components.AgentBubbleActionRow.toKeepThisVote")}
             </p>
-            <p>You can change this later in Settings &gt; General.</p>
+            <p>{T("components.AgentBubbleActionRow.youCanChangeThis")}</p>
             {termsUrl ? (
               <a
                 href={termsUrl}
@@ -353,7 +351,7 @@ export function IssueChatFeedbackButtons({
                 rel="noreferrer"
                 className="inline-flex text-sm text-foreground underline underline-offset-4"
               >
-                Read our terms of service
+                {T("components.AgentBubbleActionRow.readOurTermsOf")}
               </a>
             ) : null}
           </div>
@@ -370,7 +368,7 @@ export function IssueChatFeedbackButtons({
                 ).then(() => setPendingSharingDialog(null));
               }}
             >
-              {isSaving ? "Saving..." : "Don't allow"}
+              {isSaving ? T("components.AgentBubbleActionRow.saving") : T("components.AgentBubbleActionRow.donTAllow")}
             </Button>
             <Button
               type="button"
@@ -383,7 +381,7 @@ export function IssueChatFeedbackButtons({
                 }).then(() => setPendingSharingDialog(null));
               }}
             >
-              {isSaving ? "Saving..." : "Always allow"}
+              {isSaving ? T("components.AgentBubbleActionRow.saving") : T("components.AgentBubbleActionRow.alwaysAllow")}
             </Button>
           </DialogFooter>
         </DialogContent>
