@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useState } from "react";
 import { Link } from "@/lib/router";
 import { useQuery } from "@tanstack/react-query";
@@ -90,7 +91,7 @@ export function Org() {
   const { setBreadcrumbs } = useBreadcrumbs();
 
   useEffect(() => {
-    setBreadcrumbs([{ label: "Org Chart" }]);
+    setBreadcrumbs([{ label: T("pages.Org.orgChart") }]);
   }, [setBreadcrumbs]);
 
   const orgQuery = useQuery({
@@ -102,7 +103,7 @@ export function Org() {
   const orgView = useQueryView(orgQuery);
 
   if (!selectedCompanyId) {
-    return <EmptyState icon={GitBranch} message="Select an organization to view org chart." />;
+    return <EmptyState icon={GitBranch} message={T("pages.Org.selectAnOrganizationTo")} />;
   }
 
   // Keep a loaded chart on screen through a failed refetch; only a real
@@ -115,7 +116,7 @@ export function Org() {
       <QueryErrorState
         size="page"
         error={orgView.error}
-        action="load the org chart"
+        action={T("pages.Org.loadTheOrgChart")}
         onRetry={orgView.retry}
         retrying={orgView.isFetching}
       />
@@ -127,7 +128,7 @@ export function Org() {
       {data && data.length === 0 && (
         <EmptyState
           icon={GitBranch}
-          message="No agents in the organization. Create agents to build your org chart."
+          message={T("pages.Org.noAgentsInThe")}
         />
       )}
 

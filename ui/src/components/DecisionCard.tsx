@@ -101,26 +101,26 @@ function effectSummary(
   const target = issueLabel(resolve(effect.targetIssueId), effect.targetIssueId);
   switch (effect.type) {
     case "comment_on_issue":
-      return `Comment on ${target}`;
+      return T("components.DecisionCard.commentOnTarget", { target });
     case "create_issue": {
       const parent = effect.draft.parentId
         ? issueLabel(resolve(effect.draft.parentId), effect.draft.parentId)
         : target;
-      return `Create issue “${effect.draft.title}” under ${parent}`;
+      return T("components.DecisionCard.createIssueTitleUnder", { title: effect.draft.title, parent });
     }
     case "update_issue_status":
-      return `Set ${target} to ${humanStatus(effect.status)}`;
+      return T("components.DecisionCard.setTargetToValue", { target, value: humanStatus(effect.status) });
     case "assign_issue":
-      return `Reassign ${target}`;
+      return T("components.DecisionCard.reassignTarget", { target });
     case "resolve_blocker":
-      return `Unblock ${target} — remove ${pluralize(effect.removeBlockedByIssueIds.length, "blocker")}`;
+      return T("components.DecisionCard.unblockTargetRemoveValue", { target, value: pluralize(effect.removeBlockedByIssueIds.length, "blocker") });
     case "cancel_issue_tree": {
       const snapshot = snapshots[effect.targetIssueId];
       const descendantCount = snapshot?.descendantCount ?? snapshot?.descendantIds?.length ?? snapshot?.childCount ?? 0;
-      return `Cancel ${target} and its sub-tree (${pluralize(descendantCount + 1, "issue")})`;
+      return T("components.DecisionCard.cancelTargetAndIts", { target, value: pluralize(descendantCount + 1, T("lib.words.issue")) });
     }
     default:
-      return "Apply effect";
+      return T("components.DecisionCard.applyEffect");
   }
 }
 

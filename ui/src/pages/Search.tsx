@@ -625,7 +625,7 @@ export function Search() {
             <span className="truncate">
               {T("pages.Search.try")} <code className="rounded bg-muted px-1 py-0.5 text-(length:--text-micro)">status:todo</code>,{" "}
               <code className="rounded bg-muted px-1 py-0.5 text-(length:--text-micro)">assignee:me</code>,{" "}
-              {T("pages.Search.or")} <code className="rounded bg-muted px-1 py-0.5 text-(length:--text-micro)">{"updated:>7d"}</code>.
+              {T("pages.Search.or")} <code className="rounded bg-muted px-1 py-0.5 text-(length:--text-micro)">{T("pages.Search.updated7d")}</code>.
             </span>
           )}
         </div>

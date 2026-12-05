@@ -116,7 +116,7 @@ function CopyUrlButton({ url, disabled }: { url: string; disabled?: boolean }) {
   useEffect(() => () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
   }, []);
-  const copyLabel = copyState === "copied" ? "URL copied" : copyState === "failed" ? "Copy failed" : "Copy URL";
+  const copyLabel = copyState === "copied" ? T("components.WorkspaceServiceControlBar.urlCopied") : copyState === "failed" ? T("components.WorkspaceServiceControlBar.copyFailed") : T("components.WorkspaceServiceControlBar.copyUrl");
   return (
     <Button
       variant="ghost"

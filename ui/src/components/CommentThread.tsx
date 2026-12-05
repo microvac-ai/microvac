@@ -1064,7 +1064,7 @@ export function CommentThread({
                 value={reassignTarget}
                 options={reassignOptions}
                 placeholder={T("components.CommentThread.responsible")}
-                noneLabel="No responsible"
+                noneLabel={T("components.CommentThread.noResponsible")}
                 searchPlaceholder={T("components.CommentThread.searchResponsible")}
                 emptyMessage={T("components.CommentThread.noResponsibleFound")}
                 onChange={selectAssignee}

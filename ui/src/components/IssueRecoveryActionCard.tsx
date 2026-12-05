@@ -758,14 +758,14 @@ function readWakePolicySummary(action: IssueRecoveryAction): string | null {
   if (!policy) return null;
   const type = readEvidenceString(policy.type);
   if (!type) return null;
-  if (type === "wake_owner") return "An agent will be asked to choose the next step";
+  if (type === "wake_owner") return T("components.IssueRecoveryActionCard.anAgentWillBe");
   if (type === "bounded_owner_disposition_repair") {
-    return "Paperclip is retrying the original owner";
+    return T("components.IssueRecoveryActionCard.productIsRetryingThe", { product: "Paperclip" });
   }
-  if (type === "bounded_recovery_owner") return "An agent is choosing the next step";
-  if (type === "board_escalation") return "Waiting for you";
-  if (type === "manual") return "Manual follow-up needed";
-  if (type === "manual_repair_required") return "Needs a fix before Retry";
+  if (type === "bounded_recovery_owner") return T("components.IssueRecoveryActionCard.anAgentIsChoosing");
+  if (type === "board_escalation") return T("components.IssueRecoveryActionCard.waitingForYou");
+  if (type === "manual") return T("components.IssueRecoveryActionCard.manualFollowUpNeeded");
+  if (type === "manual_repair_required") return T("components.IssueRecoveryActionCard.needsAFixBefore");
   if (type === "monitor") {
     const interval = readEvidenceString(policy.intervalLabel);
     return interval ? `Check scheduled · ${interval}` : "Check scheduled";
@@ -901,16 +901,16 @@ function formatTimeAbsolute(value: string | Date | null | undefined): string | n
  */
 function lineageHeadline(lineage: RecoveryRetryLineage): string {
   if (lineage.lane === "native_run") {
-    if (lineage.liveRunId) return "Paperclip is recovering the existing run.";
-    if (lineage.exhausted) return "Paperclip could not recover the existing run within its retry budget. Review the recorded failure before retrying.";
-    if (lineage.retryExpired) return "The retry for the existing run came due and did not start. Review the recorded failure and retry when ready.";
-    if (lineage.nextRetryAt) return "Paperclip has scheduled another attempt to resume the existing run.";
-    return "The existing run still needs recovery. Review the recorded failure before retrying.";
+    if (lineage.liveRunId) return T("components.IssueRecoveryActionCard.productIsRecoveringThe", { product: "Paperclip" });
+    if (lineage.exhausted) return T("components.IssueRecoveryActionCard.productCouldNotRecover", { product: "Paperclip" });
+    if (lineage.retryExpired) return T("components.IssueRecoveryActionCard.theRetryForThe");
+    if (lineage.nextRetryAt) return T("components.IssueRecoveryActionCard.productHasScheduledAnother", { product: "Paperclip" });
+    return T("components.IssueRecoveryActionCard.theExistingRunStill");
   }
   // An attempt that came due and never ran leaves nobody working on this task, even though
   // attempts remain on paper. Say so before any lane wording that ends in "no action needed".
   if (lineage.retryExpired) {
-    return "This task's automatic retry came due and did not run, so nothing is moving it forward right now. Someone must retry it or record the next step.";
+    return T("components.IssueRecoveryActionCard.thisTaskSAutomatic");
   }
   if (lineage.lane === "source_owner") {
     return lineage.exhausted
@@ -918,9 +918,9 @@ function lineageHeadline(lineage: RecoveryRetryLineage): string {
       : "This task's last run stopped to wait, but nothing was waiting for it. Paperclip is retrying the original owner to record a real next step. The task stays with its owner, and no action is needed yet.";
   }
   if (lineage.lane === "recovery_owner") {
-    return "The original owner could not record a next step within its retry budget. A recovery owner is now repairing the path only — the task itself still belongs to its original owner.";
+    return T("components.IssueRecoveryActionCard.theOriginalOwnerCould");
   }
-  return "Automatic recovery is exhausted, so the board must choose the next step. The task itself still belongs to its original owner.";
+  return T("components.IssueRecoveryActionCard.automaticRecoveryIsExhausted");
 }
 
 /** Spent/remaining attempts as pips. The readable count lives beside it in text. */
@@ -1024,9 +1024,9 @@ export function IssueRecoveryActionCard({
   // A lane with no path left must not keep advertising a retry that will never run — whether
   // the budget ran out or the scheduled attempt simply never fired.
   const wakeSummary = lineage?.retryExpired
-    ? "The scheduled retry did not run — a retry or a decision is needed"
+    ? T("components.IssueRecoveryActionCard.theScheduledRetryDid")
     : lineage?.exhausted && !lineage.liveRunId && lineage.lane !== "board"
-    ? "Automatic retries are finished — a decision is needed"
+    ? T("components.IssueRecoveryActionCard.automaticRetriesAreFinished")
     : readWakePolicySummary(action);
   const evidenceSummary = pickEvidenceSummary(action);
   const sourceRunId = readEvidenceRunId(action, "sourceRunId") ?? readEvidenceRunId(action, "latestRunId");
@@ -1105,7 +1105,7 @@ export function IssueRecoveryActionCard({
     divergence !== null &&
     divergence.cleanliness === "dirty";
   const repairDisabledReason = repairContention
-    ? `Held by ${contentionLabel(repairContention)}${showReissueAction ? " — re-issue on an isolated workspace instead." : "."}`
+    ? T("components.IssueRecoveryActionCard.heldByValueValue2", { value: contentionLabel(repairContention), value2: showReissueAction ? " — re-issue on an isolated workspace instead." : "." })
     : null;
   // When contended, the re-issue is the recommended path, so it takes the primary emphasis and a
   // "Recommended" hint while the repair button is disabled.

@@ -417,7 +417,7 @@ export function AdapterManager() {
             <DialogHeader>
               <DialogTitle>{T("pages.AdapterManager.installExternalAdapter")}</DialogTitle>
               <DialogDescription>
-                {T("pages.AdapterManager.addAnAdapterFrom")} <code className="text-xs bg-muted px-1 py-0.5 rounded">createServerAdapter()</code>.
+                {T("pages.AdapterManager.addAnAdapterFrom")} <code className="text-xs bg-muted px-1 py-0.5 rounded">{T("pages.AdapterManager.createserveradapter")}</code>.
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">

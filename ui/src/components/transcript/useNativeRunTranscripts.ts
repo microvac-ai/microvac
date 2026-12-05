@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { TranscriptSequence } from "../../lib/transcript-sequence";
 import { useTranscriptLiveStream } from "../../context/LiveUpdatesProvider";
 import { usePageVisibility } from "../../lib/page-visibility";
@@ -231,7 +232,7 @@ export function useNativeRunTranscripts(runs: readonly NativeRunTranscriptSource
           if (previous.has(run.id)) return previous;
           const next = new Map(previous);
           next.set(run.id, {
-            message: error instanceof Error ? error.message : "Native run activity could not be loaded",
+            message: error instanceof Error ? error.message : T("components.transcript.useNativeRunTranscripts.nativeRunActivityCould"),
             failedAt: new Date().toISOString(),
           });
           return next;

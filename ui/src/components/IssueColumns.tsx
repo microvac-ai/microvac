@@ -59,10 +59,10 @@ export function issueColumnDescription(
   presentation: "legacy" | "task" = "legacy",
 ): string {
   if (column === "id" && presentation === "task") {
-    return "Task identifier like PAP-1009 on the trailing edge.";
+    return T("components.IssueColumns.taskIdentifierLikePap");
   }
   if (column === "status" && presentation === "task") {
-    return "Task state icon on the leading edge.";
+    return T("components.IssueColumns.taskStateIconOn");
   }
   return issueColumnDescriptions[column];
 }
@@ -72,7 +72,7 @@ export function issueActivityTimestamp(issue: Issue): string {
 }
 
 export function issueActivityText(issue: Issue): string {
-  return `Updated ${issueActivityTimestamp(issue)}`;
+  return T("components.IssueColumns.updatedValue", { value: issueActivityTimestamp(issue) });
 }
 
 function issueTrailingGridTemplate(columns: InboxIssueColumn[]): string {

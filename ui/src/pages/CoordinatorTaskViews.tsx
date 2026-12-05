@@ -51,7 +51,7 @@ export function CoordinatorTaskViews() {
   if (definition.surface === "issues") return <CoordinatorTasks viewControl={views} />;
   return <section className="coordinator-task-list" aria-label={T("pages.CoordinatorTaskViews.tasks")}><Inbox
     tab={definition.inboxTab}
-    surfaceLabel="Tasks"
+    surfaceLabel={T("pages.CoordinatorTaskViews.tasks")}
     toolbarContext={<div className="flex min-w-0 items-center gap-2">{views}<Button variant="outline" size="sm" onClick={() => openNewIssue()}><Plus className="size-4" />{T("pages.CoordinatorTaskViews.newTask")}</Button></div>}
   /></section>;
 }

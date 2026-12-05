@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { Boxes, Folder, Link2, Paperclip, type LucideIcon } from "lucide-react";
 import { GithubIcon } from "@/components/icons/github-icon";
 import type { CompanySkillListItem } from "@paperclipai/shared";
@@ -78,7 +79,7 @@ function isFilesystemLikeLabel(value: string) {
 
 function displayLocalSourceLabel(label: string | null | undefined) {
   const trimmed = label?.trim();
-  if (!trimmed || isFilesystemLikeLabel(trimmed)) return "Local folder";
+  if (!trimmed || isFilesystemLikeLabel(trimmed)) return T("pages.agentSkills.agentSkillSource.localFolder");
   return trimmed;
 }
 
@@ -91,12 +92,12 @@ function displayCatalogSourceLabel(label: string | null | undefined) {
 export function buildAgentSkillSourceMeta(skill: SourceSkill): AgentSkillSourceMeta {
   if (skill.sourceBadge === "github" || skill.sourceType === "github") {
     const repo = githubRepoLabel(skill.sourceLabel) ?? githubRepoLabel(skill.sourceLocator);
-    return { icon: GithubIcon, label: repo ? `GitHub · ${repo}` : "GitHub" };
+    return { icon: GithubIcon, label: repo ? T("pages.agentSkills.agentSkillSource.githubRepo", { repo }) : T("pages.agentSkills.agentSkillSource.github") };
   }
 
   if (skill.sourceBadge === "skills_sh" || skill.sourceType === "skills_sh") {
     const repo = githubRepoLabel(skill.sourceLabel) ?? githubRepoLabel(skill.sourceLocator);
-    return { icon: GithubIcon, label: repo ? `skills.sh · ${repo}` : "skills.sh" };
+    return { icon: GithubIcon, label: repo ? T("pages.agentSkills.agentSkillSource.skillsShRepo", { repo }) : "skills.sh" };
   }
 
   if (skill.sourceBadge === "url" || skill.sourceType === "url") {

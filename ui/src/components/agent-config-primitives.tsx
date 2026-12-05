@@ -422,7 +422,7 @@ export function ChoosePathButton() {
                 <li>{T("components.agentConfigPrimitives.pasteTheResultInto")}</li>
               </ol>
               <p className="rounded-md bg-muted px-2 py-1 font-mono text-xs">
-                C:\Users\yourname\Documents\project
+                {T("components.agentConfigPrimitives.cUsersYournameDocuments")}
               </p>
             </section>
             <section className="space-y-1.5">

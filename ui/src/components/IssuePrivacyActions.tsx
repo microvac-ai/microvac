@@ -67,13 +67,13 @@ export function IssuePrivacyActions({
   });
   const constraintsView = useQueryView(constraintsQuery);
   const publicBlockedReason = constraintsView.kind === "error"
-    ? "Couldn't check task privacy. Retry before making this task public."
+    ? T("components.IssuePrivacyActions.couldnTCheckTask")
     : constraintsView.kind === "loading" || constraintsView.kind === "reconnecting" || constraintsView.isFetching
-      ? "Checking task privacy…"
+      ? T("components.IssuePrivacyActions.checkingTaskPrivacy")
       : constraintsView.data?.publicBlockedBy === "parent"
-        ? "Move this task out of its private parent before making it public."
+        ? T("components.IssuePrivacyActions.moveThisTaskOut")
         : constraintsView.data?.publicBlockedBy === "project"
-          ? "Move this task out of its private project before making it public."
+          ? T("components.IssuePrivacyActions.moveThisTaskOut2")
           : null;
 
   const visibilityMutation = useMutation({

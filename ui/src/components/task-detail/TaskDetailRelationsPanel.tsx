@@ -162,7 +162,7 @@ export function TaskDetailSubtasksPanel({
           <RelationNavigationList
             items={[rootBlocker]}
             emptyMessage=""
-            ariaLabel="Root blocker"
+            ariaLabel={T("components.taskDetail.TaskDetailRelationsPanel.rootBlocker")}
             issueLinkState={issueLinkState}
           />
         </section>
@@ -175,7 +175,7 @@ export function TaskDetailSubtasksPanel({
           </h3>
           <TaskDetailTaskList
             items={[nextAction]}
-            ariaLabel="Next subtask action"
+            ariaLabel={T("components.taskDetail.TaskDetailRelationsPanel.nextSubtaskAction")}
             issueLinkState={issueLinkState}
           />
         </section>
@@ -194,7 +194,7 @@ export function TaskDetailSubtasksPanel({
           </h3>
           <TaskDetailTaskList
             items={remainingItems}
-            ariaLabel={nextAction ? "Other subtasks" : "Subtasks"}
+            ariaLabel={nextAction ? T("components.taskDetail.TaskDetailRelationsPanel.otherSubtasks") : T("components.taskDetail.TaskDetailRelationsPanel.subtasks")}
             issueLinkState={issueLinkState}
           />
         </section>
@@ -228,7 +228,7 @@ export function TaskDetailReferencesPanel({
         <RelationNavigationList
           items={referenced}
           emptyMessage={T("components.taskDetail.TaskDetailRelationsPanel.thisTaskDoesNot")}
-          ariaLabel="Referenced tasks"
+          ariaLabel={T("components.taskDetail.TaskDetailRelationsPanel.referencedTasks")}
           issueLinkState={issueLinkState}
         />
       </section>
@@ -239,7 +239,7 @@ export function TaskDetailReferencesPanel({
         <RelationNavigationList
           items={mentionedIn}
           emptyMessage={T("components.taskDetail.TaskDetailRelationsPanel.noOtherTaskMentions")}
-          ariaLabel="Tasks that mention this task"
+          ariaLabel={T("components.taskDetail.TaskDetailRelationsPanel.tasksThatMentionThis")}
           issueLinkState={issueLinkState}
         />
       </section>

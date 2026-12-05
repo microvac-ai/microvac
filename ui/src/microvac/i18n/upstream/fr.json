@@ -491,6 +491,7 @@
       "activityFromYourAgents": "L'activité de vos agents apparaîtra ici.",
       "agentFeed": "Flux des agents",
       "all": "Tout",
+      "allAgentsArePaused": "Tous les agents sont en pause. Relancez-les depuis la barre latérale pour voir l'activité.",
       "done": "Terminé",
       "earlier": "Plus tôt",
       "filterBy": "filtrer par",
@@ -501,8 +502,11 @@
       "inReview": "En revue",
       "liveActivityFromYour": "Activité en direct de vos agents",
       "madeEventscountUpdatesTo": "a fait {{eventsCount}} mises à jour sur",
+      "noAgentsSetUp": "Aucun agent configuré. Ajoutez un agent pour commencer.",
+      "otherActivity": "Autre activité",
       "showAllActivity": "Afficher toute l'activité",
-      "showFlat": "Afficher à plat"
+      "showFlat": "Afficher à plat",
+      "yourAgentsAreRunning": "Vos agents tournent : l'activité apparaîtra ici sous peu."
     },
     "AdapterLoginChrome": {
       "afterSigningInTo": "Après la connexion à Antigravity, votre navigateur sera redirigé vers une",
@@ -621,6 +625,11 @@
       "toShareThisVote": "pour partager ce vote et les prochaines sorties IA votées. Choisissez",
       "whatCouldHaveBeen": "Qu'est-ce qui aurait pu être mieux ?",
       "youCanChangeThis": "Vous pourrez changer cela plus tard dans Réglages > Général."
+    },
+    "AgentCapsule": {
+      "agentConfiguredOffline": "agent configuré, hors ligne",
+      "agentOnline": "agent en ligne",
+      "emptyAgentSlot": "emplacement d'agent vide"
     },
     "AgentChatPicker": {
       "awaitingApproval": "En attente d'approbation",
@@ -838,6 +847,9 @@
       "noIconsMatch": "Aucune icône ne correspond",
       "searchIcons": "Rechercher des icônes..."
     },
+    "AgentIdentity": {
+      "agent": "Agent"
+    },
     "AgentLifecycleStatus": {
       "agentCleanupFailed": "Échec du nettoyage de l'agent",
       "agentPauseFailed": "Échec de la mise en pause de l'agent",
@@ -918,8 +930,10 @@
       "duplicateAlias": "Alias en double",
       "envVar": "Variable d'env.",
       "forApiAccessSecrets": "pour les secrets d'accès API. Pour exposer un secret comme",
+      "getAgentsMeSecrets": "GET /agents/me/secrets",
       "invalidAliasUseLetters": "Alias invalide — utilisez des lettres, des chiffres et _",
       "looksLikeASecret": "Cela ressemble à une valeur secrète — saisissez un nom d'alias (ex. GH_TOKEN), pas le jeton lui-même",
+      "name": "$NAME",
       "noCompanySecretReferences": "Aucune référence de secret de l'organisation n'est encore liée à cet agent.",
       "processesAndShellScripts": "Les processus et scripts shell ne verront pas",
       "proposedAccess": "Accès proposé",
@@ -1079,6 +1093,10 @@
       "connections": "Connexions",
       "connectors": "Connecteurs",
       "developer": "Développeur"
+    },
+    "ArtifactFileChip": {
+      "openDisplaypathLinesuffixIn": "Ouvrir {{displayPath}}{{lineSuffix}} dans la visionneuse de fichiers",
+      "workspaceFileDisplaypathLinesuffix": "Fichier de l'espace de travail {{displayPath}}{{lineSuffix}}"
     },
     "ArtifactsPanel": {
       "all": "Tout",
@@ -1246,12 +1264,16 @@
     },
     "BlockedInboxView": {
       "couldnTLoadThe": "Impossible de charger l'onglet Bloquées.",
+      "loadTheBlockedTab": "charger l'onglet Bloqués",
       "noStoppedItemsMatch": "Aucun élément arrêté ne correspond à votre recherche.",
       "noWorkIsStopped": "Aucun travail n'est arrêté.",
       "otherInboxTabsStill": "Les autres onglets de la boîte de réception fonctionnent toujours.",
       "tasksThatNeedA": "Les tâches qui demandent une décision, une reprise ou une action externe apparaîtront ici.",
       "tryAgain": "Réessayer",
       "trying": "Tentative…"
+    },
+    "BlockedReasonChip": {
+      "reasonLabelSeveritySeverity": "Raison : {{label}}, gravité {{severity}}"
     },
     "BoardDialogs": {
       "newAgent": "Nouvel agent",
@@ -1339,6 +1361,14 @@
       "utilizationpercentOfLimit": "{{utilizationPercent}} % de la limite",
       "warning": "Avertissement"
     },
+    "BuiltInAgentBadges": {
+      "approval": "Approbation",
+      "needsAdapterModelSetup": "L'adaptateur ou le modèle doit être configuré avant que la fonctionnalité puisse tourner",
+      "needsSetup": "À configurer",
+      "pendingApproval": "En attente d'approbation",
+      "setup": "Configuration",
+      "waitingOnBoardHire": "En attente de l'approbation de recrutement par le board avant que la fonctionnalité puisse tourner"
+    },
     "BuiltInAgentGate": {
       "displaynameIsPendingApproval": "{{displayName}} attend une approbation",
       "isnTBeingGenerated": "n'est pas généré.",
@@ -1394,9 +1424,23 @@
     },
     "CaseActivityFeed": {
       "activityFilter": "Filtre d'activité",
+      "agentWakeQueued": "réveil d'agent en file",
       "allActivity": "Toute l'activité",
+      "attachmentAdded": "pièce jointe ajoutée",
+      "caseCompleted": "cas terminé",
+      "childLinked": "enfant lié",
+      "documentRevised": "document révisé",
+      "fieldsChanged": "champs modifiés",
+      "handoffCancelled": "passation annulée",
+      "handoffRequested": "passation demandée",
+      "issueLinked": "issue liée",
+      "issueUnlinked": "issue déliée",
+      "labelAdded": "libellé ajouté",
+      "labelRemoved": "libellé retiré",
       "noActivityYet": "Aucune activité pour l'instant.",
-      "noEventsMatchThis": "Aucun événement ne correspond à ce filtre."
+      "noEventsMatchThis": "Aucun événement ne correspond à ce filtre.",
+      "statusChanged": "statut modifié",
+      "taskHandedOff": "tâche transmise"
     },
     "CaseAttachmentsGallery": {
       "noAttachments": "Aucune pièce jointe."
@@ -1443,6 +1487,9 @@
       "insertedInline": "Inséré en ligne",
       "uploadFailed": "Échec du téléversement",
       "uploading": "Téléversement…"
+    },
+    "ChatConnectorsExperimentalGate": {
+      "loadThisEndpoint": "charger ce point d'accès"
     },
     "ClassicWorkspaceSetting": {
       "classicWorkspace": "Espace de travail classique",
@@ -1539,6 +1586,9 @@
       "searchTasksAgentsProjects": "Rechercher tâches, agents, projets...",
       "tasks": "Tâches"
     },
+    "CommentAttributionChip": {
+      "postedOnBehalfOf": "Publié au nom de {{user}}"
+    },
     "CommentThread": {
       "assignee": "Assigné",
       "attachImage": "Joindre une image",
@@ -1555,6 +1605,7 @@
       "interrupting": "Interruption...",
       "lease": "Bail",
       "leaveAComment": "Laisser un commentaire...",
+      "noResponsible": "Aucun responsable",
       "noResponsibleFound": "Aucun responsable trouvé.",
       "noTimelineEntriesYet": "Aucune entrée dans la chronologie pour l'instant.",
       "posting": "Publication...",
@@ -1571,6 +1622,9 @@
       "updatedThisTask": "a mis à jour cette tâche",
       "workspace": "Espace de travail"
     },
+    "CompanyHomeRedirect": {
+      "loadYourSettings": "charger vos réglages"
+    },
     "CompanySettingsSidebar": {
       "access": "Accès",
       "adapters": "Adaptateurs",
@@ -1583,6 +1637,7 @@
       "general": "Général",
       "import": "Importer",
       "members": "Membres",
+      "plugins": "Plugins",
       "profile": "Profil",
       "secrets": "Secrets",
       "settings": "Réglages",
@@ -1601,6 +1656,7 @@
       "import": "Importer",
       "invites": "Invitations",
       "members": "Membres",
+      "plugins": "Plugins",
       "profile": "Profil",
       "secrets": "Secrets"
     },
@@ -1630,6 +1686,11 @@
       "setUpTheDisplayname": "Configurer le {{displayName}}",
       "thisAdapterNeedsCommand": "Cet adaptateur a besoin de champs de commande ou de point de terminaison avant de pouvoir s'exécuter. Provisionnez la ligne intégrée maintenant, puis complétez ces champs depuis la configuration complète de l'agent."
     },
+    "ConnectionStatusBanner": {
+      "backOnline": "De nouveau en ligne.",
+      "connectionInterruptedReconnectingAutomatically": "Connexion interrompue. Reconnexion automatique…",
+      "youReOfflineReconnecting": "Vous êtes hors ligne. Reconnexion dès le retour du réseau…"
+    },
     "ContextUsageMeter": {
       "closeToFullThe": "Presque plein. L'agent va bientôt compacter son contexte.",
       "compactNow": "Compacter maintenant",
@@ -1646,6 +1707,10 @@
       "summarizesTheConversationSo": "Résume la conversation jusqu'ici pour laisser de la place à l'agent.",
       "theAgentIsSummarizing": "L'agent résume sa conversation. Cela prend généralement moins d'une minute.",
       "updated": "· mis à jour"
+    },
+    "ContextualSidebarFrame": {
+      "backFromTitle": "Retour depuis {{title}}",
+      "organization": "Entreprise"
     },
     "CoordinatorAgentSwitcher": {
       "switchAgent": "Changer d'agent",
@@ -1724,6 +1789,11 @@
       "unknownbillingcountBillingValueUnknown": "{{unknownBillingCount}} facturation {{value}} inconnue",
       "viewRun": "Voir le run"
     },
+    "CostEstimateLabel": {
+      "estimated": "Estimé",
+      "estimatedeventcountEstimatedValueCalculated": "{{estimatedEventCount}} {{value}} estimé(s). Calculé à partir de l'usage de jetons et des tarifs publiés ; les factures du fournisseur peuvent différer.",
+      "partiallyEstimated": "Partiellement estimé"
+    },
     "CsvPreview": {
       "columnValue": "Colonne {{value}}",
       "csvPreview": "Aperçu CSV",
@@ -1740,13 +1810,17 @@
       "allTargetIssuesWere": "Toutes les tâches cibles ont été terminées avant cette décision.",
       "anAgent": "un agent",
       "appliesTo": " · s'applique à ",
+      "applyEffect": "Appliquer l'effet",
       "blockedByThePermission": "bloquée par la limite de permission (échec sûr)",
       "blockedStale": "Bloquée · obsolète",
       "cancel": "Annuler",
+      "cancelTargetAndIts": "Annuler {{target}} et sa sous-arborescence ({{value}})",
       "cancelTree": "Annuler l'arborescence",
       "cancelValue": "Annuler {{value}}",
       "cancelled": "Annulée",
       "changedSinceThisWas": "a changé depuis cette proposition",
+      "commentOnTarget": "Commenter {{target}}",
+      "createIssueTitleUnder": "Créer l'issue « {{title}} » sous {{parent}}",
       "decided": "Décidée",
       "destructive": "Destructive",
       "dismissed": "Ignorée",
@@ -1758,6 +1832,8 @@
       "partial": "Partiel",
       "pending": "En attente",
       "proposedBy": "Proposée par",
+      "reassignTarget": "Réassigner {{target}}",
+      "setTargetToValue": "Passer {{target}} à {{value}}",
       "someEffectsMayAlready": "Certains effets ont peut-être déjà été appliqués. Examinez les résultats avant de demander au proposant de reproposer.",
       "theDecisionWindowClosed": "La fenêtre de décision est fermée",
       "theEffectErroredWhile": "l'effet a échoué pendant l'exécution",
@@ -1769,6 +1845,7 @@
       "toConfirm": "pour confirmer.",
       "type": "Type",
       "typeTheIssueIdentifier": "Saisissez l'identifiant de la tâche pour confirmer",
+      "unblockTargetRemoveValue": "Débloquer {{target}} : retirer {{value}}",
       "viewRun": "voir le run",
       "whileRunning": "pendant l'exécution",
       "willBeCancelled": "seront annulées :"
@@ -1945,14 +2022,25 @@
       "automaticRetriesForThis": "Relances automatiques pour cette récupération",
       "couldnTConfirmThe": "Impossible de confirmer la relance.",
       "hideDetails": "Masquer les détails",
+      "openTheTaskTo": "Ouvrez la tâche pour voir son état actuel.",
       "recoveryAskedTheAssigned": "La récupération a demandé à l'agent assigné de consigner un résultat ou une prochaine étape. Réessayer garde la même tâche et le même agent, et vérifie les contrôles actuels de la tâche avant de continuer.",
       "requestingRetry": "Demande de relance…",
+      "resolveTheTaskS": "Levez les blocages de la tâche avant de relancer.",
+      "respondToThePending": "Répondez à la question ou confirmation en attente avant de réessayer.",
       "retryAgent": "Relancer l'agent",
       "retryRequested": "Relance demandée",
       "retryUnavailable": "Relance indisponible.",
       "stopped": "Arrêté",
       "technicalReason": "Raison technique",
+      "theAssignedAgentHas": "L'agent assigné a changé. Vérifiez la tâche avant de relancer.",
+      "theAssignedAgentIs": "L'agent assigné est en pause. Relancez l'agent avant de relancer la tâche.",
+      "theAssignedAgentIs2": "L'agent assigné n'est plus disponible.",
+      "theTaskAlreadyHas": "La tâche a déjà un run actif. Attendez qu'il se termine.",
+      "theTaskIsWaiting": "La tâche attend une revue ou une approbation.",
+      "theTaskSRecovery": "L'état de récupération de la tâche a changé. Actualisez pour voir l'action en cours.",
+      "theTaskSState": "L'état de la tâche a changé. Vérifiez son état actuel avant de relancer.",
       "theTaskWasReturned": "La tâche a été remise à faire pour {{agentName}}.",
+      "thisRecoveryNoticeIs": "Cet avis de récupération n'est plus actif.",
       "viewDetails": "Voir les détails"
     },
     "DocumentAnnotationLayer": {
@@ -2146,6 +2234,7 @@
       "closeIsAllowedWith": "Fermeture possible avec avertissements",
       "closeIsBlocked": "Fermeture bloquée",
       "closeIsReady": "Prêt à fermer",
+      "closeWorkspace": "Fermer l'espace de travail",
       "dirtyTrackedFiles": "Fichiers suivis modifiés",
       "failedToCloseWorkspace": "Impossible de fermer l'espace de travail",
       "gitStatus": "Statut git",
@@ -2157,6 +2246,7 @@
       "notSet": "Non défini",
       "otherLinkedTasks": "Autres tâches liées",
       "repoRoot": "Racine du dépôt :",
+      "retryClose": "Relancer la fermeture",
       "thisExecutionWorkspaceCurrently": "Cet espace de travail d'exécution pointe actuellement vers le chemin de l'espace de travail principal du projet.",
       "thisExecutionWorkspaceHas": "Cet espace de travail d'exécution a son propre chemin de checkout et peut être archivé indépendamment.",
       "thisIsAShared": "Ceci est une session d'espace de travail partagé. L'archiver supprime cet enregistrement de session mais conserve l'espace de travail du projet.",
@@ -2169,6 +2259,12 @@
       "workspaceClosed": "Espace de travail fermé",
       "workspacePath": "Chemin de l'espace de travail :",
       "yes": "Oui"
+    },
+    "ExternalObjectPill": {
+      "issueNumber": "Issue {{number}}"
+    },
+    "ExternalObjectStatusSummary": {
+      "externalObjectsValue": "Objets externes : {{value}}"
     },
     "FeedCard": {
       "review": "Revue →"
@@ -2387,6 +2483,9 @@
       "openThisRunS": "Ouvrir la requête de trace task.run de ce run dans Honeycomb",
       "viewInHoneycomb": "Voir dans Honeycomb"
     },
+    "HtmlArtifactPreview": {
+      "titleRenderedHtml": "Rendu HTML de {{title}}"
+    },
     "ImageGalleryModal": {
       "close": "Fermer",
       "download": "Télécharger",
@@ -2472,6 +2571,9 @@
     },
     "InteractionPreparationNotice": {
       "preparingApproval": "Préparation de l'approbation…"
+    },
+    "IsolatedWorkspacesRouteGate": {
+      "loadWorkspaces": "charger les espaces de travail"
     },
     "IssueAssignedBacklogNotice": {
       "commentsStillNotifyThe": "Les commentaires notifient toujours l'assigné pour les questions ou le tri. Ne laissez cette tâche en attente que si le travail est volontairement suspendu.",
@@ -2677,8 +2779,11 @@
       "subTask": "Sous-tâche",
       "subtreelivecountLiveBelow": "{{subtreeLiveCount}} en cours en dessous",
       "subtreelivecountSubTaskValue": "{{subtreeLiveCount}} sous-tâche{{value}} en cours en dessous",
+      "taskIdentifierLikePap": "Identifiant de tâche du type PAP-1009 sur le bord de fin.",
+      "taskStateIconOn": "Icône d'état de la tâche sur le bord de début.",
       "unassigned": "Non assignée",
-      "unknown": "Inconnu"
+      "unknown": "Inconnu",
+      "updatedValue": "Mise à jour {{value}}"
     },
     "IssueContinuationHandoff": {
       "collapseContinuationHandoff": "Replier la passation de continuation",
@@ -2687,6 +2792,14 @@
       "pasteThisIntoYour": "Collez ceci dans votre agent pour reprendre à partir de cette passation.",
       "taskHandoff": "Passation de la tâche",
       "updated": "Mis à jour"
+    },
+    "IssueDocumentAnnotations": {
+      "documentHasNoSaved": "Le document n'a pas encore de révision enregistrée.",
+      "newCommentsAreDisabled": "Les nouveaux commentaires sont désactivés pendant l'aperçu d'une ancienne révision.",
+      "openCommentsOnDockey": "Ouvrir les commentaires de {{docKey}}",
+      "openOpencountUnresolvedComments": "Ouvrir les {{openCount}} commentaires non résolus de {{docKey}}",
+      "resolveTheDocumentConflict": "Résolvez le conflit du document avant d'ajouter des commentaires.",
+      "saveTheDraftTo": "Enregistrez le brouillon pour ancrer de nouveaux commentaires."
     },
     "IssueDocumentsSection": {
       "cancel": "Annuler",
@@ -2842,14 +2955,18 @@
       "updated": "Mis à jour"
     },
     "IssuePrivacyActions": {
+      "checkingTaskPrivacy": "Vérification de la confidentialité de la tâche…",
       "contentAlreadySeenBy": "Un contenu déjà vu par d'autres ne peut pas être retiré.",
       "couldnTChangeVisibility": "Impossible de changer la visibilité",
+      "couldnTCheckTask": "Impossible de vérifier la confidentialité de la tâche. Réessayez avant de la rendre publique.",
       "everyoneInTheCompany": "Tout le monde dans l'entreprise pourra lire cette tâche, ses commentaires, documents et historique de runs. Les sous-tâches privées existantes restent privées.",
       "keepPrivate": "Garder privé",
       "makePrivate": "Rendre privée",
       "makePublic": "Rendre publique",
       "makeThisTaskPublic": "Rendre cette tâche publique ?",
       "makingPublic": "Passage en public…",
+      "moveThisTaskOut": "Sortez cette tâche de son parent privé avant de la rendre publique.",
+      "moveThisTaskOut2": "Sortez cette tâche de son projet privé avant de la rendre publique.",
       "retryAccessCheck": "Revérifier l'accès",
       "share": "Partager…",
       "taskIsNowPrivate": "La tâche est maintenant privée",
@@ -2866,12 +2983,16 @@
       "activeRun": "(run actif)",
       "activeWatchdog": "Surveillance active",
       "allCompleted": "Toutes terminées",
+      "anAgentIsChoosing": "Un agent choisit l'étape suivante",
+      "anAgentWillBe": "Un agent sera chargé de choisir l'étape suivante",
       "ancestry": "Ascendance",
       "ancestryUnknown": "Ascendance inconnue",
       "ancestryVerdict": "Verdict d'ascendance",
       "attemptRunningNow": "Tentative en cours",
       "attemptsNotBounded": "Tentatives non limitées",
       "automaticAttempts": "tentatives automatiques.",
+      "automaticRecoveryIsExhausted": "La récupération automatique est épuisée : le board doit choisir l'étape suivante. La tâche appartient toujours à son propriétaire d'origine.",
+      "automaticRetriesAreFinished": "Les tentatives automatiques sont terminées : une décision est nécessaire",
       "automaticRetriesUsedUp": "Relances automatiques épuisées",
       "baseRef": "Ref de base",
       "blocked": "bloquée",
@@ -2906,6 +3027,7 @@
       "forwardOnly": "Vers l'avant seulement",
       "handOffToA": "Passer la main à un relecteur avec un vrai chemin de revue.",
       "handedBackToOriginal": "rendue au propriétaire d'origine",
+      "heldByValueValue2": "Détenu par {{value}}{{value2}}",
       "iVeVerifiedThis": "J'ai vérifié — réconcilier quand même",
       "iVerifiedTheOriginal": "J'ai vérifié que le contrôleur d'origine s'est arrêté sur son hôte d'origine.",
       "iVerifiedTheOriginal2": "J'ai vérifié que le fournisseur d'origine et ses outils se sont arrêtés sur leur hôte d'origine.",
@@ -2914,8 +3036,10 @@
       "leftUntouched": "(laissé intact)",
       "liveBranch": "Branche active",
       "liveCheckedOut": "En direct · extraite",
+      "manualFollowUpNeeded": "Suivi manuel nécessaire",
       "markTaskDone": "Marquer la tâche terminée",
       "missingDisposition": "Disposition manquante",
+      "needsAFixBefore": "À corriger avant de relancer",
       "nextAction": "Prochaine action",
       "nextTryNow": "Prochain essai maintenant",
       "nextTryRetryoffset": "Prochain essai {{retryOffset}}",
@@ -2929,6 +3053,10 @@
       "product": "{{product}}",
       "productCannotCompareProcess": "{{product}} ne peut pas comparer les ID de processus entre hôtes ou sessions noyau. Arrêtez le contrôleur et le fournisseur sur l'hôte d'origine avant de consigner les preuves. Le bail enregistré doit aussi expirer et le nettoyage de l'environnement et de l'espace de travail doit se terminer. Consigner le confinement ne relance pas la tâche.",
       "productCouldNotFind": "{{product}} n'a pas trouvé de prochaine étape claire pour cette tâche ouverte. Choisissez de continuer le travail, de l'envoyer en revue, de la marquer terminée ou de consigner ce qui la bloque.",
+      "productCouldNotRecover": "{{product}} n'a pas pu récupérer le run existant dans son budget de tentatives. Examinez l'échec enregistré avant de relancer.",
+      "productHasScheduledAnother": "{{product}} a planifié une nouvelle tentative pour reprendre le run existant.",
+      "productIsRecoveringThe": "{{product}} récupère le run existant.",
+      "productIsRetryingThe": "{{product}} relance le propriétaire d'origine",
       "productRetriedThisTask": "{{product}} a relancé le dernier run de cette tâche, mais il n'y a toujours ni run en file, ni relecteur, ni bloqueur, ni autre prochain propriétaire. Pour la faire avancer, choisissez la suite : réessayer la tâche, la marquer terminée ou l'envoyer en revue.",
       "productStoppedBeforeDispatching": "{{product}} s'est arrêté avant de lancer ce run car des liaisons secret/env obligatoires manquent.",
       "productStoppedThisRun": "{{product}} a arrêté ce run car l'espace de travail git de la tâche n'a pas pu être validé.",
@@ -2981,10 +3109,15 @@
       "taskOwner": "Propriétaire de la tâche",
       "theActiveRunHas": "Le run actif est silencieux. La récupération observe sans l'interrompre.",
       "theCardStaysOpen": "La carte reste ouverte jusqu'à ce qu'une décision explicite soit consignée.",
+      "theExistingRunStill": "Le run existant doit encore être récupéré. Examinez l'échec enregistré avant de relancer.",
       "theLosslessRepairCan": "— la réparation sans perte ne peut pas s'exécuter tant qu'un autre espace de travail détient la branche active.",
+      "theOriginalOwnerCould": "Le propriétaire d'origine n'a pas pu enregistrer d'étape suivante dans son budget de tentatives. Un responsable de récupération répare maintenant le chemin seulement : la tâche appartient toujours à son propriétaire d'origine.",
       "theOriginalOwnerUsed": "Le propriétaire d'origine a utilisé",
+      "theRetryForThe": "La nouvelle tentative du run existant est arrivée à échéance sans démarrer. Examinez l'échec enregistré et relancez quand vous êtes prêt.",
+      "theScheduledRetryDid": "La nouvelle tentative planifiée n'a pas tourné : une relance ou une décision est nécessaire",
       "thisIsLosslessNo": "Sans perte — aucune raison requise. Vos changements non commités sont commités sur une nouvelle branche de secours, puis la branche enregistrée est restaurée pour que la tâche puisse reprendre. La branche active reste exactement telle quelle.",
       "thisOverridesProductS": "Cela contourne le contrôle de sécurité de {{product}} et fait pointer l'espace de travail enregistré vers la branche active",
+      "thisTaskSAutomatic": "La nouvelle tentative automatique de cette tâche est arrivée à échéance sans tourner : rien ne la fait avancer pour l'instant. Quelqu'un doit la relancer ou enregistrer l'étape suivante.",
       "thisTaskSLast": "Le dernier run de cette tâche s'est arrêté pour attendre, mais il n'y a ni relecteur, ni bloqueur, ni moniteur, ni approbation à attendre. {{product}} répare la prochaine étape ; la tâche reste à son propriétaire.",
       "thisTaskSRun": "Le run de cette tâche est terminé, mais aucune prochaine étape n'a été choisie. Choisissez la suite : réessayer la tâche, la marquer terminée ou l'envoyer en revue.",
       "timesOut": "Expire dans",
@@ -2994,6 +3127,7 @@
       "uncommittedChanges": "Changements non commités",
       "verifyTheOriginalExecution": "Vérifier que l'exécution d'origine s'est arrêtée",
       "waitWithoutATarget": "Attente sans cible",
+      "waitingForYou": "En attente de vous",
       "withoutAnAncestryProof": "sans preuve d'ascendance",
       "workspaceValidation": "Validation de l'espace de travail",
       "worktreeClaimedBy": "Worktree revendiqué par"
@@ -3001,6 +3135,11 @@
     "IssueReferenceActivitySummary": {
       "addedReferences": "Références ajoutées",
       "removedReferences": "Références retirées"
+    },
+    "IssueReferencePill": {
+      "removeIssuelabelAsBlocker": "Retirer {{issueLabel}} des bloqueurs",
+      "taskIssuelabelTitle": "Tâche {{issueLabel}} : {{title}}",
+      "taskTitle": "Tâche : {{title}}"
     },
     "IssueRelatedWorkPanel": {
       "couldnTLoadExternal": "Impossible de charger les objets externes.",
@@ -3034,10 +3173,12 @@
       "advanced": "Avancé",
       "allTotalTerminalDone": "toutes les {{total}} terminées ({{done}} faites, {{cancelled}} annulées)",
       "anExtendedPeriod": "une longue période",
+      "automaticRetryScheduledFor": "Nouvelle tentative automatique planifiée pour {{agentName}}",
       "blocked": "Bloquées",
       "checksAfterFinish": "Vérifications après la fin",
       "childWork": "Travail enfant",
       "completed": "Terminée",
+      "continuationAttemptContinuationattempt": "Tentative de continuation {{continuationAttempt}}",
       "continueMonitoring": "Continuer la surveillance",
       "criticalOutputSilence": "Silence de sortie critique",
       "criticalSilence": "Silence critique",
@@ -3056,15 +3197,22 @@
       "markFalsePositive": "Marquer comme faux positif",
       "needsFollowUp": "Suite requise",
       "nextAction": "Prochaine action :",
+      "noActionRecordedYet": "Aucune action enregistrée pour l'instant",
+      "noConcreteAction": "Aucune action concrète",
       "noLivenessData": "Aucune donnée de vivacité",
       "noRunsLinkedYet": "Aucun run lié pour l'instant.",
+      "noStopReason": "Aucune raison d'arrêt",
+      "noUsefulOutput": "Aucune sortie utile",
+      "noneRecorded": "Rien d'enregistré",
       "olderItemsNotShown": "éléments plus anciens non affichés",
       "onBehalfOf": "au nom de",
+      "onlyTheBoardOr": "Seuls le board ou le responsable de récupération assigné peuvent enregistrer les décisions du watchdog",
       "outputSilence": "Silence de sortie",
       "outputSilenceWatchdogWarning": "Alerte de surveillance : silence de sortie",
       "planOnly": "Plan seulement",
       "productCouldNotStart": "{{product}} n'a pas pu démarrer la relance de la trace.",
       "productQueuedAnAutomatic": "{{product}} a mis en file une relance automatique qui n'a pas encore démarré.",
+      "queuedForAgentname": "En file pour {{agentName}}",
       "retryOf": "Relance de",
       "retryPending": "Relance en attente",
       "review": "Revue",
@@ -3076,9 +3224,11 @@
       "runOrTaskDeclared": "Le run ou la tâche a déclaré un bloqueur.",
       "runProducedConcreteEvidence": "Le run a produit une preuve concrète de progression.",
       "runProducedUsefulOutput": "Le run a produit une sortie utile sans prouver de progression concrète.",
+      "runningNowByAgentname": "En cours, par {{agentName}}",
       "runsAndActivityWill": "Les runs et l'activité apparaîtront ici une fois que cette tâche aura un historique.",
       "silenceSnoozed": "Silence mis en sourdine",
       "snooze1h": "Sourdine 1 h",
+      "stillRunning": "Toujours en cours",
       "stop": "Arrêter",
       "taskReachedATerminal": "La tâche a atteint un état final.",
       "taskRunLedger": "Registre des runs de la tâche",
@@ -3086,7 +3236,9 @@
       "thisSignalIsInformational": "Ce signal est informatif. {{product}} n'a pas créé de nouveau travail de récupération délégué.",
       "thisSignalIsInformational2": "Ce signal est informatif. {{product}} n'a pas créé ni assigné de tâche de récupération.",
       "traceReRunNot": "Relance de la trace non démarrée",
+      "waitingForNextAttempt": "En attente de la prochaine tentative",
       "waitingForTheFirst": "En attente du premier enregistrement de run.",
+      "waitingToStart": "En attente de démarrage",
       "watchdogDecisionNotRecorded": "Décision de surveillance non consignée"
     },
     "IssueScheduledRetryCard": {
@@ -3121,6 +3273,7 @@
       "eraseContentAlreadySeen": "effacer un contenu déjà vu ou retenu dans la mémoire d'un agent.",
       "inheritedAccessManagedAt": "Accès hérité — géré à sa source",
       "loadAccess": "charger les accès",
+      "loadingDirectory": "Chargement du dossier…",
       "noOneLeftTo": "Plus personne à ajouter.",
       "onlyYouCanSee": "Vous seul voyez cette tâche.",
       "people": "Personnes",
@@ -3159,8 +3312,10 @@
       "addANoteDescribing": "Ajoutez une note décrivant les changements souhaités.",
       "addAShortReason": "Ajoutez une courte raison au refus de cette suggestion",
       "addContextForThe": "Ajoutez du contexte pour l'agent…",
+      "addReason": "Ajouter une raison…",
       "agent": "Agent",
       "agentResumeFailed": "Échec de la reprise de l'agent",
+      "allTotaloptionsOptionsSelected": "Les {{totalOptions}} options sont sélectionnées",
       "allTotaltasksDraftValue": "Les {{totalTasks}} {{value}} en brouillon sont sélectionnées",
       "allowOnce": "Autoriser une fois",
       "allowing": "Autorisation…",
@@ -3175,6 +3330,7 @@
       "approvalOptions": "Options d'approbation",
       "approve": "Approuver",
       "approveAll": "Tout approuver",
+      "approveBind": "Approuver et lier",
       "approveRequest": "Approuver la demande",
       "approveRun": "Approuver et lancer",
       "approved": "Approuvée",
@@ -3198,12 +3354,14 @@
       "cancelled": "Annulée",
       "cancelling": "Annulation...",
       "changesRequested": "Modifications demandées",
+      "checkboxConfirmation": "Confirmation par case à cocher",
       "checkboxConfirmationRequested": "Confirmation par case à cocher demandée",
       "childTask": "Tâche enfant",
       "chooseAVerdict": "Choisir un verdict",
       "chooseOneAnswer": "Choisissez une réponse.",
       "chooseOneOrMore": "Choisissez une ou plusieurs réponses.",
       "clearSelection": "Effacer la sélection",
+      "confirm": "Confirmer",
       "confirmationRequested": "Confirmation demandée",
       "confirmed": "Confirmée",
       "confirmedSelectedcountOfTotaloptions": "{{selectedCount}} {{value}} confirmée(s) sur {{totalOptions}}",
@@ -3211,6 +3369,7 @@
       "connectProvidername": "Connecter {{providerName}}",
       "connectYourProvidernameTo": "Connectez votre {{providerName}} pour continuer",
       "connectedBy": "Connectée par",
+      "connectionRequest": "Demande de connexion",
       "createSelectedcountValue": "Créer {{selectedCount}} {{value}}",
       "created": "Créé",
       "createdAllCreatedcountDraft": "Les {{createdCount}} {{value}} en brouillon ont été créées.",
@@ -3254,6 +3413,7 @@
       "hideResultDetails": "Masquer les détails du résultat",
       "inReview": "En revue",
       "includeTitle": "Inclure {{title}}",
+      "itemVerdicts": "Verdicts par élément",
       "itemsToReview": "Éléments à examiner",
       "jumpToComment": "Aller au commentaire",
       "label": "Libellé",
@@ -3274,6 +3434,7 @@
       "open": "Ouvrir",
       "optional": "Facultatif",
       "optional2": "Facultatif.",
+      "optionalExplainWhyThis": "Facultatif : expliquez pourquoi cette liaison ne doit pas être créée.",
       "other": "Autre",
       "otherAnswerForPrompt": "Autre réponse pour {{prompt}}",
       "pick": "Choisir",
@@ -3330,6 +3491,7 @@
       "selectAtMostMaxselected": "Sélectionnez au plus {{maxSelected}} options.",
       "selectableOptions": "Options sélectionnables",
       "selected": "Sélectionnée",
+      "selectedcountOfTotaloptionsValue": "{{selectedCount}} {{value}} sur {{totalOptions}} sélectionné(s)",
       "selectedcountOfTotaltasksDraft": "{{selectedCount}} {{value}} en brouillon sélectionnée(s) sur {{totalTasks}}",
       "sending": "Envoi…",
       "showLess": "Afficher moins",
@@ -3346,6 +3508,8 @@
       "suggestedTaskTree": "Arborescence de tâches suggérée",
       "suggestedTasks": "Tâches suggérées",
       "targetAgent": "Agent cible",
+      "theActionCouldNot": "L'action n'a pas pu aboutir.",
+      "theAddressedPerson": "la personne destinataire",
       "theBindingWasNot": "La liaison n'a pas été créée.",
       "theBindingWasNot2": "La liaison n'a pas été créée. Une nouvelle proposition est requise.",
       "theProductGithubApp": "L'installation de l'app GitHub {{product}} pour ce compte ou cette organisation est suspendue. Demandez à un administrateur de la réactiver sur GitHub, actualisez l'accès sur la page Permissions, puis demandez à l'agent de continuer.",
@@ -3381,8 +3545,10 @@
     },
     "IssueWorkspaceCard": {
       "aFreshIsolatedWorkspace": "Un nouvel espace de travail isolé sera créé quand cette tâche s'exécutera.",
+      "adapterManaged": "Géré par l'adaptateur",
       "browseFiles": "Parcourir les fichiers…",
       "cancel": "Annuler",
+      "cloudEnvironment": "Environnement cloud",
       "copied": "Copié !",
       "copiedToClipboard": "Copié dans le presse-papiers",
       "copy": "Copier",
@@ -3391,8 +3557,10 @@
       "edit": "Modifier",
       "environment": "Environnement :",
       "existingIsolatedWorkspace": "Espace de travail isolé existant",
+      "isolatedWorkspace": "Espace de travail isolé",
       "newIsolatedWorkspace": "Nouvel espace de travail isolé",
       "openFileByPath": "Ouvrir un fichier par chemin…",
+      "operatorBranch": "Branche de l'opérateur",
       "projectDefault": "Défaut du projet",
       "repo": "Dépôt :",
       "reuseExistingWorkspace": "Réutiliser un espace de travail existant",
@@ -3455,6 +3623,7 @@
       "someBoardColumnsAre": "Certaines colonnes du tableau affichent jusqu'à {{ISSUE_BOARD_COLUMN_RESULT_LIMIT}} tâches. Affinez les filtres ou la recherche pour voir le reste.",
       "sort": "Trier",
       "subTasksCompletionProgress": "Progression des sous-tâches",
+      "taskControls": "Commandes de la tâche",
       "thisTaskNeedsA": "Cette tâche requiert une prochaine étape",
       "totaldescendantsSubTaskValue": "({{totalDescendants}} sous-tâche{{value}})",
       "unableToFilterTasks": "Impossible de filtrer les tâches par statut externe :",
@@ -3636,6 +3805,8 @@
       "usesTheSharedChat": "Utilise la même surface de run en mode chat que l'activité des tâches."
     },
     "ManagedRoutinesList": {
+      "configure": "Configurer",
+      "managedByManagedby": "Géré par {{managedBy}}",
       "missingValue": "{{value}} manquant",
       "reconcile": "Réconcilier",
       "reconciling": "Réconciliation...",
@@ -3663,20 +3834,35 @@
       "wrapLines": "Retour à la ligne"
     },
     "MarkdownEditor": {
+      "bash": "Bash",
       "drop": "Déposer",
+      "go": "Aller",
       "imageUploadFailed": "Échec du téléversement de l'image",
+      "javascript": "JavaScript",
+      "javascriptJsx": "JavaScript (JSX)",
+      "markdown": "Markdown",
       "noImageUploadHandler": "Aucun gestionnaire de téléversement d'image",
       "project": "Projet",
+      "python": "Python",
       "retryRichEditor": "Réessayer l'éditeur enrichi",
       "richEditorFailedTo": "L'éditeur enrichi n'a pas pu s'afficher",
       "richEditorFailedTo2": "L'éditeur enrichi n'a pas pu charger le contenu",
       "richEditorUnavailableFor": "Éditeur enrichi indisponible pour ce markdown. Affichage de la source brute.",
       "routine": "Routine",
+      "rust": "Rust",
+      "shell": "Shell",
       "skill": "Compétence",
       "task": "Tâche",
       "text": "Texte",
       "toUpload": "pour téléverser",
+      "typescript": "TypeScript",
+      "typescriptTsx": "TypeScript (TSX)",
       "user": "Utilisateur"
+    },
+    "MarkdownUrlLink": {
+      "github": "GitHub : ",
+      "githubIssue": "Issue GitHub : ",
+      "githubPullRequest": "Pull request GitHub : "
     },
     "MemberMultiSelect": {
       "allowLabel": "Autoriser {{label}}",
@@ -3691,6 +3877,12 @@
         "and": "et",
         "more": "de plus"
       }
+    },
+    "MembershipAction": {
+      "join": "Rejoindre",
+      "joining": "Connexion…",
+      "leave": "Quitter",
+      "leaving": "Départ..."
     },
     "MissingPluginTabPlaceholder": {
       "workspacePluginTabIs": "L'onglet plugin de l'espace de travail n'est pas disponible."
@@ -3813,12 +4005,14 @@
       "describeATask": "Décrivez une tâche…",
       "documents": "Documents",
       "failurescountStagedValueCould": "{{failuresCount}} {{value}} préparé(s) n'ont pas pu être ajouté(s).",
+      "inPrivateProjectName": "Dans le projet privé {{name}}",
       "inProgress": "En cours",
       "isPausedAndWill": "est en pause et ne commencera pas le travail sur cette tâche avant d'être relancé",
       "itArrivedPausedFrom": " — elle est arrivée en pause depuis un import d'organisation",
       "lowTrustReviewAgent": "Agent de revue à faible confiance. Il ne peut agir que dans le périmètre de revue qui lui est assigné ; la politique de la tâche, du projet ou du run définit le périmètre concret.",
       "newSubTask": "Nouvelle sous-tâche",
       "newTask": "Nouvelle tâche",
+      "noProject": "Aucun projet",
       "noProjectsFound": "Aucun projet trouvé.",
       "onlyToDeliberatelyPark": "seulement pour mettre cette tâche volontairement de côté. L'assigné ne sera pas réveillé tant que le statut ne passe pas à",
       "openIssueref": "Ouvrir {{issueRef}}",
@@ -3831,7 +4025,9 @@
       "retrySavedTask": "Relancer la tâche enregistrée :",
       "savedRequestNeedsAttention": "La demande enregistrée requiert votre attention",
       "searchProjects": "Rechercher des projets...",
+      "selectProject": "Choisir un projet",
       "subTaskOf": "Sous-tâche de",
+      "subtaskOfPrivateTask": "Sous-tâche de la tâche privée {{value}}",
       "taskTitle": "Titre de la tâche",
       "theSelectedWorktreeIs": "Le worktree sélectionné n'est plus disponible. Choisissez un autre worktree ou démarrez-en un nouveau.",
       "thisTaskIsWaiting": "Cette tâche attend d'être enregistrée.",
@@ -3998,6 +4194,9 @@
     "OnboardingWizardVariant": {
       "setup": "Configuration"
     },
+    "OpenCodeLogoIcon": {
+      "opencode": "OpenCode"
+    },
     "OrgChartControls": {
       "chartCamera": "Caméra du graphique",
       "fitChartToScreen": "Ajuster le graphique à l'écran",
@@ -4060,11 +4259,23 @@
       "weCouldnTConfirm": "Impossible de confirmer si ce {{noun}} a été envoyé.",
       "yourNounIsSaved": "Votre {{noun}} est enregistré sur cet appareil."
     },
+    "PinnedNavigationList": {
+      "dragToReorderLabel": "Glisser pour réordonner {{label}}",
+      "reorderPinnedLabel": "Réordonner l'épinglé {{label}}",
+      "unpinLabel": "Désépingler {{label}}"
+    },
     "PluginAppShellOverlays": {
       "applicationExtensions": "Extensions d'application"
     },
     "PluginOrganizationSwitcher": {
       "loadingOrganization": "Chargement de l'organisation"
+    },
+    "PriorityIcon": {
+      "changePriorityCurrentLabel": "Changer la priorité (actuelle : {{label}})",
+      "critical": "Critique",
+      "high": "Haute",
+      "low": "Basse",
+      "medium": "Moyenne"
     },
     "ProjectAccessMembers": {
       "add": "Ajouter",
@@ -4221,9 +4432,13 @@
     },
     "ProjectWorkspaceSummaryCard": {
       "branch": "Branche",
+      "branchCopied": "Branche copiée",
       "closeWorkspace": "Fermer l'espace de travail",
+      "copyBranch": "Copier la branche",
+      "copyPath": "Copier le chemin",
       "linkedTasks": "Tâches liées",
       "path": "Chemin",
+      "pathCopied": "Chemin copié",
       "retryClose": "Relancer la fermeture",
       "service": "Service",
       "startServices": "Démarrer les services",
@@ -4289,6 +4504,19 @@
         "total": "au total"
       }
     },
+    "ProviderTraceStatusBadge": {
+      "framecountFramesBytecountBytes": "{{frameCount}} trames · {{byteCount}} octets · expire {{value}}",
+      "rawProviderFrameCapture": "La capture brute des trames du fournisseur était désactivée pour ce run.",
+      "rawTracingEnabled": "Traçage brut activé",
+      "thisRunRequestedSensitive": "Ce run a demandé une capture sensible des trames du fournisseur.",
+      "traceCaptured": "Trace capturée",
+      "traceDeleted": "Trace supprimée",
+      "traceExpired": "Trace expirée",
+      "traceIncomplete": "Trace incomplète",
+      "traceOff": "Trace désactivée",
+      "traceRequested": "Trace demandée",
+      "traceTruncated": "Trace tronquée"
+    },
     "QueryView": {
       "reconnecting": "Reconnexion",
       "retry": "Réessayer",
@@ -4342,6 +4570,37 @@
       "searchGithubRepos": "Rechercher des dépôts GitHub…",
       "sourceRepos": "Dépôts sources",
       "tryAgain": "Réessayer"
+    },
+    "ResourceStatusChip": {
+      "aProposedUpdateIs": "Une mise à jour proposée attend votre examen",
+      "drifted": "Divergent",
+      "error": "Erreur",
+      "expectedResourceAbsentReconcile": "Ressource attendue absente ; la réconciliation va la recréer",
+      "failedToLoadOr": "Échec du chargement ou de la réconciliation",
+      "materializedAndMatchesThe": "Matérialisé et identique à la valeur livrée par défaut",
+      "missing": "Manquant",
+      "needsSetup": "À configurer",
+      "noBackgroundWorkRuns": "Aucun travail de fond ne tourne tant que vous ne l'activez pas : zéro jeton consommé",
+      "pendingApproval": "En attente d'approbation",
+      "presentButNotUsable": "Présent mais pas encore utilisable",
+      "proposalPending": "Proposition en attente",
+      "ready": "Prêt",
+      "runsOnTheWeekly": "S'exécute selon le planning hebdomadaire",
+      "scheduleOff": "Planning désactivé",
+      "uneditedANewerShipped": "Non modifié : une valeur par défaut plus récente peut être appliquée",
+      "updateAvailable": "Mise à jour disponible",
+      "waitingOnBoardHire": "En attente de l'approbation de recrutement par le board avant de pouvoir tourner",
+      "weekly": "Hebdomadaire",
+      "youVeEditedThis": "Vous avez modifié ceci : vos changements sont conservés, pas écrasés"
+    },
+    "ResponsibilitiesGate": {
+      "loadYourSettings": "charger vos réglages"
+    },
+    "ReusableExecutionWorkspaceSelect": {
+      "loadingWorkspaces": "Chargement des espaces de travail...",
+      "noMatchingWorkspaces": "Aucun espace de travail correspondant.",
+      "searchWorkspaces": "Rechercher des espaces de travail...",
+      "workspacesFailedToLoad": "Impossible de charger les espaces de travail."
     },
     "RouteErrorBoundary": {
       "goBack": "Retour",
@@ -4542,6 +4801,10 @@
       "sort": "Trier",
       "sortRoutines": "Trier les routines",
       "viewAllTasks": "Voir toutes les tâches"
+    },
+    "RunChatSurface": {
+      "noRunOutputCaptured": "Aucune sortie de run capturée.",
+      "waitingForRunOutput": "En attente de la sortie du run…"
     },
     "RunWorkspaceRecoverySurface": {
       "aFreshIsolatedRe": "Une nouvelle réémission isolée a été créée.",
@@ -5038,6 +5301,10 @@
       "taskRenamed": "Tâche renommée",
       "taskRestarted": "Tâche redémarrée"
     },
+    "SidebarSection": {
+      "collapseLabel": "Replier {{label}}",
+      "expandLabel": "Déplier {{label}}"
+    },
     "SidebarServerInfo": {
       "changeStatusUnavailable": "Changement de statut indisponible",
       "checkoutState": "État du checkout",
@@ -5086,7 +5353,12 @@
       "thisAssetIsStored": "Cette ressource est stockée dans son format binaire d'origine."
     },
     "SkillSourceProvenance": {
-      "manageSource": "Gérer la source"
+      "manageSource": "Gérer la source",
+      "notSyncingInstalledCopy": "Pas de synchronisation · copie installée conservée",
+      "refreshThisSourceTo": "Actualisez cette source pour synchroniser tous les fichiers",
+      "removedFromSourceLast": "Retiré de la source · dernière version installée conservée",
+      "syncedFromGithub": "Synchronisé depuis GitHub",
+      "updateFailedLastInstalled": "Échec de la mise à jour · dernière version installée conservée"
     },
     "SkillsContextualSidebar": {
       "author": "Auteur",
@@ -5122,6 +5394,10 @@
       "sourceTask": "Tâche source",
       "systemAudit": "audit système",
       "thisRunWasFolded": "Ce run a été replié comme faux positif résolu à la source."
+    },
+    "SourceTrustBadge": {
+      "authoredByALow": "Rédigé par un agent de revue peu fiable. Le {{artifactLabel}} brut n'est pas partagé automatiquement avec les agents plus fiables.",
+      "promotedFromLowTrust": "Promu depuis une source peu fiable{{value}}."
     },
     "StageSecretsPanel": {
       "loadingSecrets": "Chargement des secrets…",
@@ -5166,6 +5442,14 @@
       "share": "Partager",
       "shareFailed": "Échec du partage",
       "tryOpeningThePage": "Essayez d'ouvrir la page dans votre navigateur."
+    },
+    "StarToggle": {
+      "couldnTSaveRetry": "Échec de l'enregistrement : réessayer",
+      "starResourcename": "Ajouter {{resourceName}} aux favoris",
+      "unstarResourcename": "Retirer {{resourceName}} des favoris"
+    },
+    "StatusIcon": {
+      "changeStatusCurrentArialabel": "Changer le statut (actuel : {{ariaLabel}})"
     },
     "SubscriptionCostCard": {
       "accountIdentities": "identités de compte",
@@ -5266,6 +5550,10 @@
     "SwipeToArchive": {
       "archive": "Archiver"
     },
+    "SystemNotice": {
+      "details": "Détails",
+      "hideDetails": "Masquer les détails"
+    },
     "TailscaleSshMachine": {
       "anInstanceAdministratorMust": "Un administrateur de l'instance doit configurer cette machine Tailscale.",
       "chooseAConnection": "Choisir une connexion",
@@ -5289,13 +5577,18 @@
       "couldnTStart": "Impossible de démarrer",
       "diskFull": "Disque plein",
       "documentRevLatestrevisionnumber": "Document · rév. {{latestRevisionNumber}}",
+      "executionWasStopped": "L'exécution a été arrêtée.",
       "interrupt": "Interrompre",
       "interrupting": "Interruption…",
       "loadingTaskHistory": "Chargement de l'historique de la tâche…",
       "modelUnavailable": "Modèle indisponible",
       "moreRunOutput": "Plus de sortie du run",
       "pendingreminderinputscountPendingInputValue": "{{pendingReminderInputsCount}} saisie{{value}} en attente",
+      "providerOutputExceededThe": "La sortie du fournisseur a dépassé la limite de sécurité.",
+      "providerOutputExceededThe2": "La sortie du fournisseur a dépassé la limite de sécurité. {{retryDetail}}",
+      "repairTheStartingBranch": "Réparez la branche de départ ci-dessous avant de relancer.",
       "retry": "Réessayer",
+      "retryScheduledAutomatically": "Nouvelle tentative planifiée automatiquement.",
       "runCancelled": "Run annulé",
       "runCompleted": "Run terminé",
       "runFailed": "Échec du run",
@@ -5308,12 +5601,30 @@
       "stopped": "Arrêté",
       "swarmDidNotFinish": "L'essaim n'a pas terminé",
       "swarmDidNotStart": "L'essaim n'a pas démarré",
+      "swarmDidNotStart2": "Le swarm n'a pas démarré et rien n'a été modifié. Renvoyez /swarm pour réessayer.",
+      "takingLongerThanUsual": "Plus long que d'habitude…",
+      "theAgentFilledThe": "L'agent a rempli le disque de son ordinateur, le run s'est donc arrêté. Demandez à l'agent d'utiliser moins d'espace disque, puis relancez.",
+      "theModelProviderHas": "Le fournisseur du modèle a atteint sa limite d'usage. Réessayez après sa réinitialisation.",
+      "thePreviousExecutionMust": "L'exécution précédente doit être vérifiée avant que cette tâche puisse continuer. Votre message est conservé. Consultez le run arrêté pour les détails.",
+      "theRunFailedCode": "Le run a échoué ({{code}}). {{retryDetail}}",
+      "theRunWasCancelled": "Le run a été annulé{{responseBoundary}}.",
+      "theRunWasInterrupted": "Le run a été interrompu{{responseBoundary}}.",
+      "theRunnerStoppedResponseboundary": "Le runner s'est arrêté{{responseBoundary}} ({{code}}).",
+      "theRunnerTimedOut": "Le runner a dépassé son délai{{responseBoundary}} ({{code}}).",
+      "theSelectedProviderRuntime": "Il manque un paquet requis au runtime du fournisseur choisi. Réinstallez ou reconstruisez {{product}} avec les dépendances fournisseur incluses, redémarrez le serveur, puis testez le runtime de l'agent avant de relancer.",
+      "thisOperationRequiresApproval": "Cette opération demande une approbation, mais ce runner n'a pas de gestionnaire d'approbation interactif. Examinez l'opération et modifiez les permissions de l'agent avant de relancer.",
+      "thisRunStoppedBecause": "Ce run s'est arrêté car son compte IA était indisponible.",
       "thisRunStoppedBefore": "Ce run s'est arrêté avant qu'une réponse soit disponible. Vérifiez la connexion de la tâche ou l'action de récupération ci-dessous.",
       "usageLimitReached": "Limite d'utilisation atteinte",
+      "useTheConnectionCard": "Utilisez la carte de connexion ci-dessous pour continuer.",
+      "valueChooseASupported": "{{value}} Choisissez un modèle pris en charge ou retirez le modèle imposé à la tâche, puis relancez.",
       "waitingForTranscript": "En attente de la transcription...",
       "waitingToResume": "En attente de reprise",
       "workspaceRestoreFailed": "Échec de la restauration de l'espace de travail",
-      "workspaceSetupFailedBefore": "La configuration de l'espace de travail a échoué avant le démarrage de l'agent."
+      "workspaceSetupFailedBefore": "La configuration de l'espace de travail a échoué avant le démarrage de l'agent.",
+      "workspaceSetupFailedBefore2": "La configuration de l'espace de travail a échoué avant le démarrage de l'agent. {{retryDetail}}",
+      "youCanRetryThis": "Vous pouvez renvoyer ce message maintenant.",
+      "yourMessageIsPreserved": "Votre message est conservé."
     },
     "TaskDecisionRecord": {
       "couldNotLoadThis": "Impossible de charger cette décision.",
@@ -5381,6 +5692,13 @@
       "thePauseWillBe": "La pause sera retirée de {{tasks}}.",
       "wakeAffectedAgentsAffectedagentcount": "Réveiller les agents concernés ({{affectedAgentCount}})"
     },
+    "TaskViewsMenu": {
+      "changeViewCurrentlyLabel": "Changer de vue (actuelle : {{label}})"
+    },
+    "ThemeToggle": {
+      "switchToDarkMode": "Passer en mode sombre",
+      "switchToLightMode": "Passer en mode clair"
+    },
     "ToastPositionSettings": {
       "chooseWhichSideToast": "Choisissez de quel côté apparaissent les notifications. Enregistré dans ce navigateur.",
       "left": "Gauche",
@@ -5431,6 +5749,9 @@
       "viewPolicy": "Voir la politique",
       "wantToSetMore": "Vous voulez définir plusieurs limites de confinement ?"
     },
+    "UnprefixedExecutionWorkspaceRedirect": {
+      "openThisWorkspace": "ouvrir cet espace de travail"
+    },
     "WorkspaceAccessCard": {
       "degraded": "Dégradé",
       "failed": "Échec",
@@ -5440,6 +5761,13 @@
       "signsInWithThe": "Se connecte avec les identifiants locaux capturés lors de la création de ce clone.",
       "usesASingleUse": "Utilise une passation de connexion à usage unique — pas de mot de passe.",
       "validatingClone": "Validation du clone"
+    },
+    "WorkspaceBaseRefRecovery": {
+      "completeThePendingReview": "Terminez la revue ou l'approbation en attente avant de relancer.",
+      "resolveTheTaskS": "Levez les blocages de la tâche avant de relancer.",
+      "theAssignedAgentIs": "L'agent assigné est indisponible.",
+      "thisRepairNoLonger": "Cette réparation ne correspond plus à la tâche. Actualisez pour voir son état actuel.",
+      "waitForTheCurrent": "Attendez la fin du run en cours."
     },
     "WorkspaceBaseRefRecoveryNotice": {
       "aRetryHasBeen": ". Une relance a été demandée pour {{agentName}}.",
@@ -5487,6 +5815,7 @@
       "forExampleTheOld2": "Par exemple : l'ancien processus du serveur s'est arrêté et n'a pas été relancé.",
       "howDidYouConfirm": "Comment avez-vous confirmé que le serveur précédent et sa copie de fichiers se sont arrêtés ?",
       "inspectingTheRecordedFile": "Inspection de la source de fichiers enregistrée…",
+      "productCanTCheck": "{{product}} ne peut pas vérifier ici la source des fichiers enregistrés : le run a enregistré trop de sources.",
       "productDoesNotApply": "{{product}} n'applique pas les fichiers qu'il ne peut pas vérifier.",
       "productIsWaitingTo": "{{product}} attend de confirmer que le serveur précédent s'est arrêté.",
       "recoverSavedFiles": "Récupérer les fichiers enregistrés",
@@ -5534,6 +5863,10 @@
       "workspaceIsNoLonger": "L'espace de travail n'est plus disponible",
       "workspaceUnavailable": "Espace de travail indisponible"
     },
+    "WorkspaceFileLink": {
+      "openPathLinesuffixIn": "Ouvrir {{path}}{{lineSuffix}} dans {{value}}",
+      "workspaceValuePathLinesuffix": "Espace de travail, {{value}} {{path}}{{lineSuffix}}"
+    },
     "WorkspaceReconstructionRecovery": {
       "aBoardMemberWith": "Un membre du board ayant l'accès à l'exécution peut continuer à partir des pièces jointes restantes de la tâche.",
       "allCompleted": "Toutes terminées",
@@ -5553,6 +5886,10 @@
       "selectTaskAttachmentsTo": "Sélectionnez les pièces jointes de la tâche à partir desquelles reconstruire et consignez ce qui manque encore. {{product}} démarre une nouvelle session via ses contrôles d'exécution habituels. Les limites de travail existantes s'appliquent toujours.",
       "someCompletedSomeNot": "Certaines effectuées, d'autres non",
       "theOriginalWorkspaceWas": "L'espace de travail d'origine a été détruit avant l'enregistrement de ses modifications. Son dernier run restera en échec."
+    },
+    "WorkspaceRetryButton": {
+      "retry": "Réessayer",
+      "retrying": "Nouvelle tentative…"
     },
     "WorkspaceRuntimeControls": {
       "checkTheTailscaleBroker": "Vérifiez le broker Tailscale et la configuration HTTPS du nœud.",
@@ -5584,6 +5921,8 @@
       "workspaceCommands": "Commandes de l'espace de travail"
     },
     "WorkspaceServiceControlBar": {
+      "copyFailed": "La copie a échoué",
+      "copyUrl": "Copier l'URL",
       "failed": "Échec",
       "manageInServicesTab": "Gérer dans l'onglet Services →",
       "noUrl": "pas d'url",
@@ -5603,6 +5942,7 @@
       "stopped": "Arrêté",
       "stopping": "Arrêt…",
       "unhealthy": "En mauvaise santé",
+      "urlCopied": "URL copiée",
       "viewLogs": "Voir les journaux"
     },
     "WorktreeBanner": {
@@ -5623,6 +5963,7 @@
         "general": "Général",
         "import": "Importer",
         "members": "Membres",
+        "plugins": "Plugins",
         "profile": "Profil",
         "secrets": "Secrets",
         "updates": "Mises à jour"
@@ -5712,6 +6053,7 @@
       "automaticallyQueueBoundedContinuation": "Met automatiquement en file des runs de continuation limités quand un adaptateur s'arrête faute de tours restants dans son run.",
       "baseGitRefUsed": "Réf. git de base utilisée pour créer une branche de worktree. Laissez vide pour utiliser la réf. résolue de l'espace de travail ou HEAD.",
       "browserSecurityBlocksApps": "La sécurité du navigateur empêche les apps de lire les chemins locaux complets via un sélecteur de fichiers. Copiez le chemin absolu et collez-le dans le champ.",
+      "cUsersYournameDocuments": "C:\\Users\\yourname\\Documents\\project",
       "choose": "Choisir",
       "clickCopyAsPath": "Cliquez sur « Copier en tant que chemin d'accès ».",
       "clickCopyFolderName": "Cliquez sur « Copier <nom du dossier> comme chemin d'accès ».",
@@ -6233,6 +6575,11 @@
         "previewPatch": "Prévisualiser le patch",
         "unhealthy": "En mauvaise santé"
       },
+      "MediaArtifactCard": {
+        "image": "Image",
+        "openGalleryTitle": "Ouvrir la galerie : {{title}}",
+        "video": "Vidéo"
+      },
       "RichArtifactCards": {
         "checksFailed": "Échec des vérifications",
         "checksNotAvailable": "Vérifications indisponibles",
@@ -6279,6 +6626,13 @@
           "previewData": "Données d'aperçu",
           "retryPreview": "Relancer l'aperçu"
         },
+        "ArtifactRow": {
+          "openName": "Ouvrir {{name}}"
+        },
+        "ArtifactTile": {
+          "openIdentifierTitleValue": "Ouvrir {{identifier}} {{title}}, {{value}}",
+          "openName": "Ouvrir {{name}}"
+        },
         "ArtifactsV1Filters": {
           "allFiles": "Tous les fichiers",
           "documents": "Documents",
@@ -6291,6 +6645,9 @@
         },
         "WorkProductState": {
           "unhealthy": "En mauvaise santé"
+        },
+        "testSubject": {
+          "anArtifact": "Un artefact"
         }
       }
     },
@@ -6339,6 +6696,14 @@
         "noTaskLinked": "Aucune tâche liée",
         "taskUnavailable": "Tâche indisponible",
         "unassigned": "Non assignée"
+      },
+      "CaseStatus": {
+        "approved": "Approuvée",
+        "cancelled": "Annulée",
+        "done": "Terminé",
+        "draft": "Brouillon",
+        "inProgress": "En cours",
+        "inReview": "En revue"
       },
       "CaseWorkSummary": {
         "agent": "Agent",
@@ -7048,6 +7413,7 @@
       "SkillFolderTree": {
         "add": "Ajouter",
         "allSkills": "Toutes les compétences",
+        "bundled": "Fournie",
         "cancel": "Annuler",
         "collapseFolder": "Replier le dossier",
         "delete": "Supprimer",
@@ -7078,6 +7444,9 @@
         "system": "Système",
         "tags": "Étiquettes",
         "unfiled": "Non classés"
+      },
+      "skillFolderTree": {
+        "mySkills": "Mes compétences"
       }
     },
     "interruptHandoff": {
@@ -7123,6 +7492,10 @@
         "fileDetailsUnavailable": "Détails du fichier indisponibles",
         "openFilename": "Ouvrir {{filename}}",
         "openInNewTab": "Ouvrir dans un nouvel onglet"
+      },
+      "OutputVideoPlayer": {
+        "videoOutput": "Sortie vidéo",
+        "videoOutputTitle": "Sortie vidéo : {{title}}"
       }
     },
     "issueProperties": {
@@ -7358,6 +7731,15 @@
         "issueNumber": "Issue {{number}}",
         "references": "Références",
         "retry": "Réessayer"
+      },
+      "helpers": {
+        "default": "Par défaut",
+        "high": "Haute",
+        "low": "Basse",
+        "max": "Max",
+        "medium": "Moyenne",
+        "minimal": "Minimal",
+        "xHigh": "Très élevé"
       },
       "propertyPicker": {
         "editValue": "Modifier {{value}}"
@@ -9011,6 +9393,9 @@
       }
     },
     "search": {
+      "MatchSourceChip": {
+        "title": "Titre"
+      },
       "SearchFilterBar": {
         "assignee": "Assigné",
         "label": "Libellé",
@@ -9051,6 +9436,14 @@
         "status": "Statut",
         "updated": "Mis à jour"
       },
+      "SearchResultRow": {
+        "agent": "Agent",
+        "artifact": "Artefact",
+        "comment": "Commenter",
+        "description": "Description",
+        "doc": "Doc",
+        "project": "Projet"
+      },
       "SearchSortMenu": {
         "sort": "Tri :",
         "sortBy": "Trier par",
@@ -9090,6 +9483,9 @@
         "closeLabel": "Fermer {{label}}",
         "openTabs": "Onglets ouverts",
         "switchTabsTabscountOpen": "Changer d'onglet, {{tabsCount}} ouverts"
+      },
+      "SidePanelTab": {
+        "closeLabel": "Fermer {{label}}"
       }
     },
     "skillStudio": {
@@ -9924,6 +10320,9 @@
         "workedWithImages": "A travaillé avec des images"
       },
       "composerCommands": {
+        "goAl": "(?:go(?:al)?)?",
+        "pLAn": "(?:p(?:l(?:an?)?)?)?",
+        "sWARm": "(?:s(?:w(?:a(?:rm?)?)?)?)?",
         "swarmUsesTheAgent": "Swarm utilise le modèle configuré de l'agent. Effacez les choix de modèle et d'effort pour ce message, puis envoyez /swarm."
       },
       "composerRunSettings": {
@@ -9963,6 +10362,10 @@
         "subjectStoppedWithoutA": "{{subject}} s'est arrêté sans résultat",
         "theActionDidNot": "L'action n'a pas été exécutée.",
         "toolName": "Nom de l'outil"
+      },
+      "motionTokens": {
+        "easeOutExpoHouse": "ease-out-expo (house)",
+        "standardHouse": "standard (house)"
       },
       "runStartupStage": {
         "connectingTools": "Connexion des outils",
@@ -10113,6 +10516,29 @@
         "text": "Texte",
         "video": "Vidéo"
       },
+      "taskChatFixtures": {
+        "addARateLimiter": "Ajouter un limiteur de débit à la route de connexion.",
+        "allowOnce": "Autoriser une fois",
+        "alwaysAllow": "Toujours autoriser",
+        "approveRunningACommand": "Autoriser l'exécution d'une commande ?",
+        "awaitRatelimiterConsumeReq": "  await rateLimiter.consume(req.body.email);",
+        "constOkAwaitCheckpassword": "  const ok = await checkPassword(req.body);",
+        "deny": "Refuser",
+        "doneAddedAPer": "Fait : limiteur par compte à seau de jetons ajouté et branché sur la route de connexion. Les tests passent.",
+        "editingFiles": "Modifie des fichiers",
+        "ifOkReturnRes": "  if (!ok) return res.status(401).end();",
+        "interrupted": "Interrompu",
+        "onItILl": "Je m'en occupe : j'ajoute un limiteur à seau de jetons et je le branche sur la route de connexion.",
+        "responding": "Répond",
+        "routerPostLoginAsync": "router.post('/login', async (req, res) => {",
+        "running": "En cours",
+        "runningTests": "Tests en cours",
+        "sessionStarted": "Session démarrée",
+        "startingTheMigrationNow": "Lancement de la migration…",
+        "thinking": "Réflexion",
+        "turnEndedMaxTokens": "Tour terminé : jetons maximum atteints",
+        "turnEndedRefusal": "Tour terminé : refus"
+      },
       "taskChatStates": {
         "awaitingApproval": "En attente d'approbation",
         "completedCollapsed": "Terminé (replié)",
@@ -10131,6 +10557,9 @@
         "thinking": "Réflexion",
         "toolCall": "Appel d'outil",
         "truncated": "Tronqué",
+        "working": "En cours"
+      },
+      "toolCallProgress": {
         "working": "En cours"
       },
       "toolTaxonomy": {
@@ -10343,18 +10772,22 @@
         "blockedSubtask": "Sous-tâche bloquée",
         "mentionedIn": "Mentionnée dans",
         "nextAction": "Prochaine action",
+        "nextSubtaskAction": "Action suivante sur la sous-tâche",
         "noOtherTaskMentions": "Aucune autre tâche ne mentionne cette tâche.",
         "noRemainingSubtaskActions": "Aucune action restante sur les sous-tâches.",
         "noSubtasksYet": "Aucune sous-tâche pour l'instant.",
         "otherSubtasks": "Autres sous-tâches",
         "progress": "Progression",
         "referenced": "Référencée",
+        "referencedTasks": "Tâches référencées",
         "rootBlocker": "Bloqueur racine",
         "subtaskCompletion": "Avancement des sous-tâches",
         "subtasks": "Sous-tâches",
+        "tasksThatMentionThis": "Tâches qui mentionnent cette tâche",
         "thisTaskDoesNot": "Cette tâche ne référence pas d'autre tâche."
       },
       "TaskDetailTasksPanel": {
+        "ancestorTasksRootTo": "Tâches ancêtres, de la racine au parent",
         "couldNotLoadAll": "Impossible de charger toutes les tâches.",
         "goToNameProject": "Aller au projet {{name}}",
         "loadingTasks": "Chargement des tâches…",
@@ -10378,6 +10811,10 @@
         "retry": "Réessayer",
         "thisFileIsToo": "Ce fichier est trop volumineux ou n'est pas pris en charge pour l'aperçu texte. Téléchargez-le plutôt.",
         "titleRawText": "Texte brut de {{title}}"
+      },
+      "TaskBrowserActivity": {
+        "openBrowser": "Ouvrir le navigateur",
+        "viewSession": "Voir la session"
       },
       "TaskBrowserFooter": {
         "browserDefault": "Navigateur par défaut",
@@ -10574,6 +11011,9 @@
       "readTranscriptRequest": {
         "historyReadCancelled": "Lecture de l'historique annulée",
         "runHistoryTookToo": "L'historique des runs a mis trop de temps à charger. Réessayez."
+      },
+      "useNativeRunTranscripts": {
+        "nativeRunActivityCould": "Impossible de charger l'activité du run natif"
       }
     },
     "ui": {
@@ -12916,10 +13356,15 @@
       "andSeparator": " et ",
       "area": "domaine",
       "areas": "domaines",
+      "charge": "frais",
+      "charges": "frais",
       "day": "jour",
       "days": "jours",
       "document": "Document",
       "failed": "Échec",
+      "file": "fichier",
+      "fileViewer": "la visionneuse de fichiers",
+      "folder": "dossier",
       "has": "a",
       "have": "ont",
       "issue": "issue",
@@ -12940,6 +13385,8 @@
       "numbers": "chiffres",
       "oneOtherPerson": "1 autre personne",
       "oneReadingSoFar": ", une seule mesure pour l'instant",
+      "option": "option",
+      "options": "options",
       "percentage": "Pourcentage",
       "project": "Projet",
       "property": "Propriété",
@@ -12961,7 +13408,8 @@
       "theAgentThatAsked": "l'agent qui a demandé",
       "update": "mise à jour",
       "updates": "mises à jour",
-      "user": "Utilisateur"
+      "user": "Utilisateur",
+      "workspaceBrowser": "l'explorateur de l'espace de travail"
     },
     "workModeMeta": {
       "askMode": "Mode question",
@@ -13046,6 +13494,7 @@
       "builtIn": "Intégré",
       "builtInAdapters": "Adaptateurs intégrés",
       "cancel": "Annuler",
+      "createserveradapter": "createServerAdapter()",
       "current": "Actuel",
       "external": "Externe",
       "externalAdapters": "Adaptateurs externes",
@@ -13736,6 +14185,7 @@
       "outlineOurFirst30": "Esquisser nos 30 premiers jours",
       "resizeBoardChatAnd": "Redimensionner le chat du board et le fil de l'agent",
       "selectAnOrganizationTo": "Sélectionnez une organisation pour discuter avec votre concierge du board.",
+      "sendMessage": "Envoyer le message",
       "thinking": "Réflexion...",
       "writeAnIntroPitch": "Rédiger une présentation",
       "yourOrganization": "Votre organisation"
@@ -15315,10 +15765,12 @@
     },
     "Inbox": {
       "agentHas": "agent a",
+      "agentJoinRequestValue": "Demande{{value}} d'adhésion d'agent",
       "agentsHave": "agents ont",
       "alerts": "Alertes",
       "all": "Tout",
       "approve": "Approuver",
+      "approveThisRequest": "approuver cette demande",
       "archived": "Archivé",
       "asRead": "comme lues.",
       "blocked": "Bloquées",
@@ -15335,6 +15787,8 @@
       "failedRun": "Run en échec",
       "fromIp": "depuis l'IP",
       "group": "Grouper",
+      "humanJoinRequest": "Demande d'adhésion humaine",
+      "inboxZero": "Boîte de réception vide.",
       "markAllAsRead": "Tout marquer comme lu",
       "markAllAsRead2": "Tout marquer comme lu ?",
       "markAsRead": "Marquer comme lu",
@@ -15342,13 +15796,21 @@
       "me": "Moi",
       "mine": "Les miennes",
       "newTaskInLabel": "Nouvelle tâche dans {{label}}",
+      "noInboxItemsMatch": "Aucun élément de la boîte de réception ne correspond à votre recherche.",
+      "noInboxItemsMatch2": "Aucun élément de la boîte de réception ne correspond à ces filtres.",
+      "noNewInboxItems": "Aucun nouvel élément dans la boîte de réception.",
+      "noRecentInboxItems": "Aucun élément récent dans la boîte de réception.",
       "otherResults": "Autres résultats",
       "recent": "Récent",
       "reject": "Refuser",
+      "rejectThisRequest": "rejeter cette demande",
       "requestedByRequestername": "demandé par {{requesterName}}",
       "retry": "Réessayer",
+      "retryMissingItems": "Relancer les éléments manquants",
       "runRetryFailed": "Échec de la relance du run",
       "searchValue": "Rechercher {{value}}…",
+      "selectAnOrganizationTo": "Sélectionnez une organisation pour voir {{value}}.",
+      "someInboxItemsCouldn": "Certains éléments de la boîte de réception n'ont pas pu être chargés. Affichage des éléments disponibles.",
       "sort": "Trier",
       "taskArchived": "Tâche archivée",
       "thinking": "Réflexion",
@@ -15895,6 +16357,7 @@
     },
     "LegacyInbox": {
       "agentHas": "agent a",
+      "agentJoinRequestValue": "Demande{{value}} d'adhésion d'agent",
       "agentsHave": "agents ont",
       "alerts": "Alertes",
       "all": "Tout",
@@ -15903,6 +16366,9 @@
       "approvalStatus": "Statut d'approbation",
       "approvals": "Approbations",
       "approve": "Approuver",
+      "approveTheJoinRequest": "approuver la demande d'adhésion",
+      "approveThisRequest": "approuver cette demande",
+      "archiveTheTask": "archiver la tâche",
       "archived": "Archivé",
       "asRead": "comme lues.",
       "blocked": "Bloquées",
@@ -15921,8 +16387,11 @@
       "failedRuns": "Runs en échec",
       "fromIp": "depuis l'IP",
       "group": "Grouper",
+      "humanJoinRequest": "Demande d'adhésion humaine",
       "inbox": "Boîte de réception",
+      "inboxZero": "Boîte de réception vide.",
       "joinRequests": "Demandes d'adhésion",
+      "loadApprovals": "charger les approbations",
       "markAllAsRead": "Tout marquer comme lu",
       "markAllAsRead2": "Tout marquer comme lu ?",
       "markAsRead": "Marquer comme lu",
@@ -15932,17 +16401,26 @@
       "myRecentTasks": "Mes tâches récentes",
       "needsAction": "Action requise",
       "newTaskInLabel": "Nouvelle tâche dans {{label}}",
+      "noInboxItemsMatch": "Aucun élément de la boîte de réception ne correspond à votre recherche.",
+      "noInboxItemsMatch2": "Aucun élément de la boîte de réception ne correspond à ces filtres.",
+      "noNewInboxItems": "Aucun nouvel élément dans la boîte de réception.",
+      "noRecentInboxItems": "Aucun élément récent dans la boîte de réception.",
       "otherResults": "Autres résultats",
       "recent": "Récent",
       "reject": "Refuser",
+      "rejectTheJoinRequest": "refuser la demande d'adhésion",
+      "rejectThisRequest": "rejeter cette demande",
       "requestedByRequestername": "demandé par {{requesterName}}",
       "resolved": "Résolu",
       "retry": "Réessayer",
+      "retryTheRun": "relancer le run",
       "retrying": "Nouvelle tentative…",
       "runRetryFailed": "Échec de la relance du run",
       "searchInbox": "Rechercher dans la boîte de réception…",
+      "selectACompanyTo": "Sélectionnez une company pour voir la boîte de réception.",
       "sort": "Trier",
       "thisWillMarkUnreadissueidscount": "Cela marquera {{unreadIssueIdsCount}} non lues",
+      "undoTheInboxArchive": "annuler l'archivage de la boîte de réception",
       "unread": "Non lues",
       "utilizationThisMonth": "d'utilisation ce mois-ci"
     },
@@ -15984,6 +16462,7 @@
       "organizationCompanyname": "Organisation : {{companyName}}",
       "pairingCode": "Code d'appairage",
       "permissions": "Permissions",
+      "product": "{{product}}",
       "readAllOfYour": "Lire toutes vos données {{product}}",
       "readAndEditWork": "Lire et modifier le travail",
       "readOnly": "Lecture seule",
@@ -16000,6 +16479,17 @@
       "writeAllOfYour": "Écrire toutes vos données {{product}}",
       "yourRoleInThis": "Votre rôle dans cette organisation est en lecture seule."
     },
+    "MyIssues": {
+      "loadYourTasks": "charger vos tâches",
+      "myTasks": "Mes tâches",
+      "noTasksAssignedTo": "Aucune tâche ne vous est assignée.",
+      "selectACompanyTo": "Sélectionnez une company pour voir vos tâches.",
+      "selectAnOrganizationTo": "Sélectionnez une organisation pour voir vos tâches."
+    },
+    "NewAgent": {
+      "agents": "Agents",
+      "newAgent": "Nouvel agent"
+    },
     "NotFound": {
       "goHome": "Accueil",
       "noOrganizationMatchesPrefix": "Aucune organisation ne correspond au préfixe « {{value}} ».",
@@ -16009,6 +16499,12 @@
       "pageNotFound": "Page introuvable",
       "requestedPath": "Chemin demandé :",
       "thisRouteDoesNot": "Cette route n'existe pas."
+    },
+    "Org": {
+      "loadTheOrgChart": "charger l'organigramme",
+      "noAgentsInThe": "Aucun agent dans l'organisation. Créez des agents pour construire l'organigramme.",
+      "orgChart": "Organigramme",
+      "selectAnOrganizationTo": "Sélectionnez une organisation pour voir l'organigramme."
     },
     "OrgChart": {
       "exportOrganization": "Exporter l'organisation",
@@ -16531,6 +17027,7 @@
       "tryWideningTheScope": ". Essayez d'élargir le périmètre ou de reformuler votre requête.",
       "typeToSearchOrganization": "Tapez pour chercher dans la mémoire de l'organisation.",
       "unknownError": "Erreur inconnue",
+      "updated7d": "updated:>7d",
       "updating": "Mise à jour…",
       "useAnIdentifierShortcut": "Utilisez un raccourci d'identifiant comme",
       "weCouldnTFind": "Aucune correspondance trouvée dans",
@@ -16900,6 +17397,7 @@
       "importRemainingProjectSkills": "Importer les compétences restantes du projet",
       "importRepository": "Importer le dépôt",
       "importSelectedcountValue": "Importer {{selectedCount}} {{value}}",
+      "importedSkills": "Compétences importées",
       "importingSkills": "· Import des compétences…",
       "installedSkillsFromFullname": "Compétences installées depuis {{fullName}}",
       "keepEditableCopies": "Garder des copies modifiables",
@@ -17466,6 +17964,12 @@
       "willImportFromSource": "Sera importée depuis la source",
       "willInstallFromCatalog": "Sera installée depuis le catalogue"
     },
+    "TeamCatalogFixtures": {
+      "aLeanGrowthSquad": "Une équipe croissance légère : un responsable croissance qui encadre un rédacteur marketing et un analyste de données, reliés à un projet de lancement et à une routine de métriques hebdomadaire.",
+      "aStarterExecutiveTeam": "Une équipe de direction de départ : un CEO qui encadre un CTO et un CMO, plus un projet de lancement et une routine de point hebdomadaire. Installe des agents prêts à l'emploi que vous pouvez personnaliser.",
+      "aTwoPersonSupport": "Un support à deux, avec un responsable et un agent, plus une routine de tri.",
+      "anOptionalPlatformPod": "Un pôle plateforme facultatif, avec un tech lead et deux ingénieurs."
+    },
     "Timeline": {
       "agents": "Agents",
       "automation": "Automatisation",
@@ -17639,6 +18143,11 @@
         "theEntryFileHas": "Le fichier d'entrée doit se trouver dans le chemin racine.",
         "useAnAbsolutePath": "Utilisez un chemin absolu commençant par / ou ~.",
         "useManagedBundle": "Utiliser le paquet géré"
+      },
+      "instructionFileDate": {
+        "dateCreatedValue": "Créé le {{value}}",
+        "dateUnavailable": "Date indisponible",
+        "lastUpdatedValue": "Mis à jour {{value}}"
       }
     },
     "agentDetailNavigation": {
@@ -17702,6 +18211,12 @@
         "savingSoon": "Enregistrement imminent…",
         "searchSkills": "Rechercher des compétences",
         "trackedOnly": "Suivi uniquement"
+      },
+      "agentSkillSource": {
+        "github": "GitHub",
+        "githubRepo": "GitHub · {{repo}}",
+        "localFolder": "Dossier local",
+        "skillsShRepo": "skills.sh · {{repo}}"
       }
     },
     "apps": {
@@ -20400,18 +20915,21 @@
         "everythingHappeningInYour": "Tout ce qui se passe dans votre entreprise, le plus récent en premier — personnes, agents et système. Chaque ligne est une action enregistrée.",
         "exportCsv": "Exporter en CSV",
         "exportFailed": "Échec de l'export",
+        "exportTheAuditLog": "exporter le journal d'audit",
         "exporting": "Export…",
         "from": "De",
         "fromDate": "Date de début",
         "goal": "Objectif",
         "goals": "Objectifs",
         "loadMore": "Charger plus",
+        "loadTheAuditLog": "charger le journal d'audit",
         "loading": "Chargement…",
         "noActionsMatchThese": "Aucune action ne correspond à ces filtres",
         "nothingHereYet": "Rien ici pour l'instant",
         "onBehalfOfResponsiblelabel": "au nom de {{responsibleLabel}}",
         "organization": "Entreprise",
         "permissionToViewIt": "pour la consulter.",
+        "plugin": "Plugin",
         "project": "Projet",
         "projects": "Projets",
         "recordedByProductEntries": "Enregistré par {{product}} — les entrées ne peuvent pas être modifiées. Les valeurs sensibles ne sont jamais stockées.",
@@ -20423,6 +20941,7 @@
         "scopedToOneAgent": "Limité à un agent",
         "scopedToRunValue": "Limité au run {{value}}",
         "scopedToValue": "Limité à {{value}}",
+        "system": "Système",
         "task": "Tâche",
         "tasks": "Tâches",
         "theAgentAuditLog": "Le journal d'audit des agents vous donne un historique consultable et exportable de tout ce que vos agents ont fait — chaque commentaire, changement de tâche, approbation et run — avec la personne responsable de chaque action. Demandez à un administrateur de vous accorder la permission",
@@ -20431,6 +20950,7 @@
         "to": "À",
         "toDate": "Date de fin",
         "tryAWiderDate": "Essayez une période plus large ou d'autres filtres.",
+        "user": "Utilisateur",
         "viewRun": "Voir le run",
         "yourCsvDownloadHas": "Votre téléchargement CSV a commencé."
       },
@@ -20460,22 +20980,26 @@
         "everythingHappeningInYour": "Tout ce qui se passe dans votre entreprise, le plus récent en premier — personnes, agents et système. Chaque ligne est une action enregistrée.",
         "exportCsv": "Exporter en CSV",
         "exportFailed": "Échec de l'export",
+        "exportTheAuditLog": "exporter le journal d'audit",
         "exporting": "Export…",
         "fromDate": "Date de début",
         "goal": "Objectif",
         "goals": "Objectifs",
         "loadMore": "Charger plus",
+        "loadTheAuditLog": "charger le journal d'audit",
         "loading": "Chargement…",
         "noActionsMatchThese": "Aucune action ne correspond à ces filtres",
         "nothingHereYet": "Rien ici pour l'instant",
         "onBehalfOfResponsiblelabel": "au nom de {{responsibleLabel}}",
         "permissionToViewIt": "pour la consulter.",
+        "plugin": "Plugin",
         "project": "Projet",
         "projects": "Projets",
         "recordedByProductEntries": "Enregistré par {{product}} — les entrées ne peuvent pas être modifiées. Les valeurs sensibles ne sont jamais stockées.",
         "refreshingAuditAccess": "Actualisation de l'accès à l'audit…",
         "responsibleUser": "Responsable",
         "runs": "Runs",
+        "system": "Système",
         "task": "Tâche",
         "tasks": "Tâches",
         "theAgentAuditLog": "Le journal d'audit des agents vous donne un historique consultable et exportable de tout ce que vos agents ont fait — chaque commentaire, changement de tâche, approbation et run — avec la personne responsable de chaque action. Demandez à un administrateur de vous accorder la permission",
@@ -20483,11 +21007,13 @@
         "toDate": "Date de fin",
         "tools": "Outils",
         "tryAWiderDate": "Essayez une période plus large ou d'autres filtres.",
+        "user": "Utilisateur",
         "viewRun": "Voir le run",
         "yourCsvDownloadHas": "Votre téléchargement CSV a commencé."
       },
       "AuditHub": {
-        "audit": "Audit"
+        "audit": "Audit",
+        "selectAnOrganizationTo": "Sélectionnez une organisation pour voir l'audit."
       },
       "AuditRuns": {
         "agent": "Agent",
@@ -20513,6 +21039,10 @@
         "status": "Statut",
         "unknownAgent": "Agent inconnu"
       },
+      "CompanyActivity": {
+        "activity": "Activité",
+        "selectAnOrganizationTo": "Sélectionnez une organisation pour voir l'activité."
+      },
       "RoutineAuditActivity": {
         "loadRoutineActivity": "charger l'activité de la routine",
         "loadingRoutineActivity": "Chargement de l'activité de la routine…",
@@ -20526,6 +21056,13 @@
         "costs": "Coûts",
         "runs": "Runs",
         "timeline": "Chronologie"
+      }
+    },
+    "orgChart": {
+      "taskPreview": {
+        "buildOnboardingFlow": "Construire le parcours d'accueil",
+        "planProductLaunch": "Planifier le lancement du produit",
+        "reviewReleaseReadiness": "Vérifier que la version est prête"
       }
     },
     "secrets": {

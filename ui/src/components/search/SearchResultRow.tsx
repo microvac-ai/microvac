@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { AgentAvatar } from "../AgentAvatar";
 import { AgentIdentity } from "../AgentIdentity";
 import { memo, type ComponentType, type SVGProps } from "react";
@@ -17,10 +18,10 @@ type SnippetStyle = {
 };
 
 const SNIPPET_STYLES: Record<string, SnippetStyle> = {
-  comment: { Icon: MessageSquare, label: "Comment" },
-  document: { Icon: FileText, label: "Doc" },
-  artifact: { Icon: Paperclip, label: "Artifact" },
-  description: { Icon: Quote, label: "Description" },
+  comment: { Icon: MessageSquare, get label() { return T("components.search.SearchResultRow.comment"); } },
+  document: { Icon: FileText, get label() { return T("components.search.SearchResultRow.doc"); } },
+  artifact: { Icon: Paperclip, get label() { return T("components.search.SearchResultRow.artifact"); } },
+  description: { Icon: Quote, get label() { return T("components.search.SearchResultRow.description"); } },
 };
 
 function snippetStyle(field: string, fallbackLabel: string): SnippetStyle {
@@ -81,7 +82,7 @@ function SearchResultRowImpl({
               text={result.snippets[0]?.text ?? result.snippet}
               highlights={result.snippets[0]?.highlights}
               field="agent"
-              fallbackLabel={result.sourceLabel ?? "Agent"}
+              fallbackLabel={result.sourceLabel ?? T("components.search.SearchResultRow.agent")}
             />
           ) : null}
         </div>
@@ -104,7 +105,7 @@ function SearchResultRowImpl({
               text={result.snippets[0]?.text ?? result.snippet}
               highlights={result.snippets[0]?.highlights}
               field="project"
-              fallbackLabel={result.sourceLabel ?? "Project"}
+              fallbackLabel={result.sourceLabel ?? T("components.search.SearchResultRow.project")}
             />
           ) : null}
         </div>
@@ -136,7 +137,7 @@ function SearchResultRowImpl({
               text={result.snippets[0]?.text ?? result.snippet}
               highlights={result.snippets[0]?.highlights}
               field="artifact"
-              fallbackLabel={result.sourceLabel ?? "Artifact"}
+              fallbackLabel={result.sourceLabel ?? T("components.search.SearchResultRow.artifact")}
               multiline
             />
           ) : null}

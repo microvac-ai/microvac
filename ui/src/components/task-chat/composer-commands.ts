@@ -28,7 +28,7 @@ function normalizeActionCommandText(value: string, command: "goal" | "plan" | "s
   // exact whole-document shape it generates so the action still cannot fall
   // through as a comment. Ordinary Markdown links remain ordinary comments.
   // The label is any prefix of the command typed before it was selected.
-  const label = command === "goal" ? "(?:go(?:al)?)?" : command === "swarm" ? "(?:s(?:w(?:a(?:rm?)?)?)?)?" : "(?:p(?:l(?:an?)?)?)?";
+  const label = command === "goal" ? T("components.taskChat.composerCommands.goAl") : command === "swarm" ? T("components.taskChat.composerCommands.sWARm") : T("components.taskChat.composerCommands.pLAn");
   const relativeAutolink = trimmed.match(
     new RegExp(`^\\[\\/${label}[ \\t\\u00a0]*\\]\\(<(\\/${command}(?:[ \\t\\u00a0].*)?)>\\)$`, "s"),
   );

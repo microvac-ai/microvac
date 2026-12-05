@@ -102,21 +102,21 @@ function appStatusLabel(label: AppStatus["label"]): string {
  * pill's `attention` tone and the row highlight are now the *same* predicate.
  */
 function statusFor(application: ToolApplication, connections: ToolConnection[]): AppStatus {
-  if (connections.some(isRetiredComposioConnection)) return { label: T("pages.apps.Connections.retired"), tone: "attention" };
+  if (connections.some(isRetiredComposioConnection)) return { label: "Retired", tone: "attention" };
   if (connections.length === 0) {
-    return { label: T("pages.apps.Connections.notConnected"), tone: "not_connected" };
+    return { label: "Not connected", tone: "not_connected" };
   }
   if (
     application.status === "disabled" ||
     application.status === "archived" ||
     connections.every((connection) => connection.enabled === false || connection.status === "disabled")
   ) {
-    return { label: T("pages.apps.Connections.paused"), tone: "paused" };
+    return { label: "Paused", tone: "paused" };
   }
   if (connections.some((connection) => isAttentionHealthStatus(connection.healthStatus))) {
-    return { label: T("pages.apps.Connections.needsAttention"), tone: "attention" };
+    return { label: "Needs attention", tone: "attention" };
   }
-  return { label: T("pages.apps.Connections.healthy"), tone: "connected" };
+  return { label: "Healthy", tone: "connected" };
 }
 
 /** The single health-derived predicate that drives highlight, pill, banner, filter (F6). */

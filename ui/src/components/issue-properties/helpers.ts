@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { AdapterModel } from "../../api/agents";
 import type { Issue, Project } from "@paperclipai/shared";
 import { extractProviderIdWithFallback } from "../../lib/model-utils";
@@ -56,19 +57,19 @@ export function toDateTimeLocalValue(value: string | null | undefined) {
 
 export const ISSUE_THINKING_EFFORT_OPTIONS = {
   claude_local: [
-    { value: "", label: "Default" },
-    { value: "low", label: "Low" },
-    { value: "medium", label: "Medium" },
-    { value: "high", label: "High" },
+    { value: "", get label() { return T("components.issueProperties.helpers.default"); } },
+    { value: "low", get label() { return T("components.issueProperties.helpers.low"); } },
+    { value: "medium", get label() { return T("components.issueProperties.helpers.medium"); } },
+    { value: "high", get label() { return T("components.issueProperties.helpers.high"); } },
   ],
   opencode_local: [
-    { value: "", label: "Default" },
-    { value: "minimal", label: "Minimal" },
-    { value: "low", label: "Low" },
-    { value: "medium", label: "Medium" },
-    { value: "high", label: "High" },
-    { value: "xhigh", label: "X-High" },
-    { value: "max", label: "Max" },
+    { value: "", get label() { return T("components.issueProperties.helpers.default"); } },
+    { value: "minimal", get label() { return T("components.issueProperties.helpers.minimal"); } },
+    { value: "low", get label() { return T("components.issueProperties.helpers.low"); } },
+    { value: "medium", get label() { return T("components.issueProperties.helpers.medium"); } },
+    { value: "high", get label() { return T("components.issueProperties.helpers.high"); } },
+    { value: "xhigh", get label() { return T("components.issueProperties.helpers.xHigh"); } },
+    { value: "max", get label() { return T("components.issueProperties.helpers.max"); } },
   ],
 } as const;
 

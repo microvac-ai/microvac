@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { Link } from "@/lib/router";
 import { ChevronRight } from "lucide-react";
@@ -159,7 +160,7 @@ function SidebarSectionHeader({
               type="button"
               data-slot="icon-button"
               className="absolute -left-4 flex h-5 w-5 items-center justify-center rounded-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-              aria-label={collapsible.open ? `Collapse ${label}` : `Expand ${label}`}
+              aria-label={collapsible.open ? T("components.SidebarSection.collapseLabel", { label }) : T("components.SidebarSection.expandLabel", { label })}
             >
               <ChevronRight className={caretClassName} aria-hidden="true" />
             </button>

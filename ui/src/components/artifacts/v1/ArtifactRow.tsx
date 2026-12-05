@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import type { CSSProperties, ReactNode } from "react";
 import type { To } from "react-router-dom";
 import { Link } from "@/lib/router";
@@ -148,7 +149,7 @@ export function ArtifactRow({ subject, to, href, external = false, onClick, expa
       </span>
     </>
   );
-  const label = `Open ${name}`;
+  const label = T("components.artifacts.v1.ArtifactRow.openName", { name });
   const safeHref = safeNavigableUrl(href);
   const control = to ? (
     <Link to={to} aria-label={label} data-testid={`${testId}-open`} className={CONTROL_CLASS}>

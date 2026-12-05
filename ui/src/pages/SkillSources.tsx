@@ -224,7 +224,7 @@ function DisconnectSourceDialog({ source, pending, error, stale, onReload, onClo
         <DialogTitle>{source.enabled ? T("pages.SkillSources.disconnect") : T("pages.SkillSources.remove")} {source.fullName}?</DialogTitle>
         <DialogDescription>{count ? T("pages.SkillSources.removeThisRepositoryFrom", { count, value: count === 1 ? 'skill' : 'skills' }) : T("pages.SkillSources.removeThisRepositoryFrom2")}</DialogDescription>
       </DialogHeader>
-      {count > 0 && <RadioCardGroup ariaLabel="Imported skills" value={choice}
+      {count > 0 && <RadioCardGroup ariaLabel={T("pages.SkillSources.importedSkills")} value={choice}
         onValueChange={value => { setChoice(value as SkillSourceDisconnectRequest['skills']); onChoiceChange(); }} disabled={pending}
         options={[
           { value: 'copy', title: T("pages.SkillSources.keepEditableCopies"), description: source.accessScope === 'projects' ? T("pages.SkillSources.moveThemToMy") : T("pages.SkillSources.moveThemToMy2") },

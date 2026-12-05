@@ -39,21 +39,21 @@ export function useDispositionRecoverySnapshot(metadata: IssueCommentMetadata | 
 
 /** UI affordance only; the server rechecks the current action and all execution gates. */
 export function dispositionRetryUnavailableReason(snapshot: DispositionRecoverySnapshot, context: DispositionRecoveryContextValue | null): string | null {
-  if (!context) return "Open the task to review its current state.";
+  if (!context) return T("components.DispositionRecoveryNotice.openTheTaskTo");
   const { issue } = context;
   const action = issue.activeRecoveryAction;
-  if (!action || action.id !== snapshot.actionId || action.status !== "active") return "This recovery notice is no longer active.";
-  if (issue.status !== "blocked") return "The task’s state has changed. Review its current state before retrying.";
-  if (action.kind !== "deliberate_wait_without_target" || action.ownerType !== "board" || action.wakePolicy?.type !== "board_escalation") return "The task’s recovery state has changed. Refresh to see the current action.";
-  if (!snapshot.assigneeAgentId || issue.assigneeAgentId !== snapshot.assigneeAgentId || action.returnOwnerAgentId !== snapshot.assigneeAgentId) return "The assigned agent has changed. Review the task before retrying.";
+  if (!action || action.id !== snapshot.actionId || action.status !== "active") return T("components.DispositionRecoveryNotice.thisRecoveryNoticeIs");
+  if (issue.status !== "blocked") return T("components.DispositionRecoveryNotice.theTaskSState");
+  if (action.kind !== "deliberate_wait_without_target" || action.ownerType !== "board" || action.wakePolicy?.type !== "board_escalation") return T("components.DispositionRecoveryNotice.theTaskSRecovery");
+  if (!snapshot.assigneeAgentId || issue.assigneeAgentId !== snapshot.assigneeAgentId || action.returnOwnerAgentId !== snapshot.assigneeAgentId) return T("components.DispositionRecoveryNotice.theAssignedAgentHas");
   if (context.unavailableReason) return context.unavailableReason;
-  if (context.hasPendingInteraction) return "Respond to the pending question or confirmation before retrying.";
-  if (issue.executionRunId || issue.checkoutRunId) return "The task already has an active run. Wait for it to finish.";
-  if (issue.executionState?.status === "pending") return "The task is waiting for a review or approval.";
-  if (issue.blockedBy?.some(blocker => blocker.status !== "done" && blocker.status !== "cancelled")) return "Resolve the task’s blockers before retrying.";
+  if (context.hasPendingInteraction) return T("components.DispositionRecoveryNotice.respondToThePending");
+  if (issue.executionRunId || issue.checkoutRunId) return T("components.DispositionRecoveryNotice.theTaskAlreadyHas");
+  if (issue.executionState?.status === "pending") return T("components.DispositionRecoveryNotice.theTaskIsWaiting");
+  if (issue.blockedBy?.some(blocker => blocker.status !== "done" && blocker.status !== "cancelled")) return T("components.DispositionRecoveryNotice.resolveTheTaskS");
   const agent = context.agentMap?.get(snapshot.assigneeAgentId);
-  if (agent?.status === "paused") return "The assigned agent is paused. Resume the agent before retrying.";
-  if (agent?.status === "terminated") return "The assigned agent is no longer available.";
+  if (agent?.status === "paused") return T("components.DispositionRecoveryNotice.theAssignedAgentIs");
+  if (agent?.status === "terminated") return T("components.DispositionRecoveryNotice.theAssignedAgentIs2");
   return null;
 }
 

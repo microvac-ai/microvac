@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useConnectivity, type ConnectivityStatus } from "@/lib/connectivity";
 
@@ -112,10 +113,10 @@ export function ConnectionStatusMessage({
 }) {
   const pending = view === "back_online" ? null : pendingWritesCopy(pendingWrites);
   const message = view === "back_online"
-    ? "Back online."
+    ? T("components.ConnectionStatusBanner.backOnline")
     : view === "offline"
-      ? "You’re offline. Reconnecting when your network is back…"
-      : "Connection interrupted. Reconnecting automatically…";
+      ? T("components.ConnectionStatusBanner.youReOfflineReconnecting")
+      : T("components.ConnectionStatusBanner.connectionInterruptedReconnectingAutomatically");
 
   // Fixed, not in flow: the desktop shell is exactly `h-dvh` with clipped
   // overflow, so an in-flow banner would push the board's bottom off screen.

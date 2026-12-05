@@ -960,7 +960,7 @@ export function BoardChat() {
               surface="translucent"
               submitting={sending}
               disabled={sending}
-              sendLabel="Send message"
+              sendLabel={T("pages.BoardChat.sendMessage")}
               className="pointer-events-auto"
             />
           </div>

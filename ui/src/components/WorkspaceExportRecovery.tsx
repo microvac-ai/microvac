@@ -221,7 +221,7 @@ type RecoveryInput = { actionId: string; runId: string };
 function unverifiedSourceText(inspected: WorkspaceSourceInspection | undefined): string {
   if (!inspected || inspected.status === "verified") return "";
   if (inspected.status === "not_inspected")
-    return "Paperclip can’t check the saved files’ source here because the run recorded too many sources.";
+    return T("components.WorkspaceExportRecovery.productCanTCheck", { product: "Paperclip" });
   const code = inspected.sourceVerification?.reason ?? inspected.failureCode;
   return code === "allocation_ownership_ambiguous"
     ? "Paperclip can’t confirm that this run alone used the sandbox that holds the saved files."
