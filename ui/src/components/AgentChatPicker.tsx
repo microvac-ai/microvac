@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command";
+import { t as T } from "@/i18n";
 
 export interface AgentChatPickerProps {
   agents: Agent[];
@@ -26,8 +27,8 @@ export function AgentChatPicker({ open, onOpenChange, trigger, ...props }: Agent
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent aria-describedby={undefined} className="gap-0 overflow-hidden p-0 sm:max-w-md">
         <div className="px-4 pt-4 pb-3">
-          <DialogTitle>Chat with an agent</DialogTitle>
-          {props.existingChatAgentIds && <p className="mt-2 text-sm text-muted-foreground">One conversation per agent. Pick up where you left off.</p>}
+          <DialogTitle>{T("components.AgentChatPicker.chatWithAnAgent")}</DialogTitle>
+          {props.existingChatAgentIds && <p className="mt-2 text-sm text-muted-foreground">{T("components.AgentChatPicker.oneConversationPerAgent")}</p>}
         </div>
         {/* The dialog unmounts its content on close, so each search starts empty. */}
         <AgentChatPickerResults key={String(open)} {...props} onComplete={() => onOpenChange(false)} />
@@ -65,29 +66,29 @@ function AgentChatPickerResults({ agents, onSelect, onComplete, loading, error, 
   return (
     <Command>
       <CommandInput
-        aria-label="Search agents by name or role"
-        placeholder="Search by name or role…"
+        aria-label={T("components.AgentChatPicker.searchAgentsByName")}
+        placeholder={T("components.AgentChatPicker.searchByNameOr")}
         value={search}
         onValueChange={setSearch}
       />
       {selectionError && <p role="alert" className="px-4 py-3 text-sm text-destructive">{selectionError}</p>}
-      {openingId && <p role="status" className="sr-only">Opening conversation…</p>}
+      {openingId && <p role="status" className="sr-only">{T("components.AgentChatPicker.openingConversation")}</p>}
       {error ? (
         <div role="alert" className="flex flex-col items-start gap-2 p-4 text-sm">
-          <p>Couldn’t load agents. Try again.</p>
-          {onRetry && <Button variant="outline" size="sm" onClick={onRetry}>Retry</Button>}
+          <p>{T("components.AgentChatPicker.couldnTLoadAgents")}</p>
+          {onRetry && <Button variant="outline" size="sm" onClick={onRetry}>{T("components.AgentChatPicker.retry")}</Button>}
         </div>
       ) : loading ? (
-        <p role="status" className="p-4 text-sm text-muted-foreground">Loading agents…</p>
+        <p role="status" className="p-4 text-sm text-muted-foreground">{T("components.AgentChatPicker.loadingAgents")}</p>
       ) : (
         <CommandList>
           <CommandEmpty>
             <div className="flex flex-col items-center gap-2 px-4">
-              <span>{agents.length ? `No agents match “${search}”` : "No agents yet."}</span>
+              <span>{agents.length ? T("components.AgentChatPicker.noAgentsMatchSearch", { search }) : T("components.AgentChatPicker.noAgentsYet")}</span>
               {agents.length ? <>
-                <span className="text-xs text-muted-foreground">Try another name or role.</span>
-                <Button variant="ghost" size="sm" onClick={() => setSearch("")}>Clear search</Button>
-              </> : <span className="text-xs text-muted-foreground">Create an agent from the Agents page to start chatting.</span>}
+                <span className="text-xs text-muted-foreground">{T("components.AgentChatPicker.tryAnotherNameOr")}</span>
+                <Button variant="ghost" size="sm" onClick={() => setSearch("")}>{T("components.AgentChatPicker.clearSearch")}</Button>
+              </> : <span className="text-xs text-muted-foreground">{T("components.AgentChatPicker.createAnAgentFrom")}</span>}
             </div>
           </CommandEmpty>
           <CommandGroup>
@@ -107,11 +108,11 @@ function AgentChatPickerResults({ agents, onSelect, onComplete, loading, error, 
                     <span className="truncate font-medium">{agent.name}</span>
                     <span className="truncate text-xs text-muted-foreground">{agent.title ?? agent.role}</span>
                   </span>
-                  {unreadCount > 0 && <Badge variant="ghost" aria-label={`${unreadCount} unread ${unreadCount === 1 ? "message" : "messages"} from ${agent.name}`} className="shrink-0 bg-primary font-mono tabular-nums text-primary-foreground">{unreadCount}</Badge>}
-                  {existingChatAgentIds && <span className="shrink-0 text-xs text-muted-foreground">{existingIds.has(agent.id) ? "Open chat" : "New chat"}</span>}
-                  {agent.status === "paused" && <span className="text-xs text-(--status-agent-paused)">Paused</span>}
-                  {agent.status === "terminated" && <span className="text-xs text-muted-foreground">Terminated</span>}
-                  {agent.status === "pending_approval" && <span className="text-xs text-muted-foreground">Awaiting approval</span>}
+                  {unreadCount > 0 && <Badge variant="ghost" aria-label={T("components.AgentChatPicker.unreadcountUnreadValueFrom", { unreadCount, value: unreadCount === 1 ? "message" : "messages", name: agent.name })} className="shrink-0 bg-primary font-mono tabular-nums text-primary-foreground">{unreadCount}</Badge>}
+                  {existingChatAgentIds && <span className="shrink-0 text-xs text-muted-foreground">{existingIds.has(agent.id) ? T("components.AgentChatPicker.openChat") : T("components.AgentChatPicker.newChat")}</span>}
+                  {agent.status === "paused" && <span className="text-xs text-(--status-agent-paused)">{T("components.AgentChatPicker.paused")}</span>}
+                  {agent.status === "terminated" && <span className="text-xs text-muted-foreground">{T("components.AgentChatPicker.terminated")}</span>}
+                  {agent.status === "pending_approval" && <span className="text-xs text-muted-foreground">{T("components.AgentChatPicker.awaitingApproval")}</span>}
                 </CommandItem>
               );
             })}

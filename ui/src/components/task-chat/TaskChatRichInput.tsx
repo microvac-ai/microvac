@@ -6,6 +6,7 @@ import {
   type MentionOption,
 } from "@/components/MarkdownEditor";
 import { Button } from "@/components/ui/button";
+import { t as T } from "@/i18n";
 
 interface TaskChatRichInputProps {
   value: string;
@@ -135,9 +136,9 @@ export function TaskChatRichInput({
             ) : (
               <ImagePlus aria-hidden className="h-3.5 w-3.5" />
             )}
-            Attach image
+            {T("components.taskChat.TaskChatRichInput.attachImage")}
           </Button>
-          <span>or drop/paste an image into the note</span>
+          <span>{T("components.taskChat.TaskChatRichInput.orDropPasteAn")}</span>
         </div>
       ) : null}
       {uploadError ? (

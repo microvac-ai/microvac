@@ -9,11 +9,12 @@ import { useAgentChatNavigation, useOpenAgentChat } from "@/hooks/useAgentChatNa
 import { recordedAgentChatIssueId, useRecentAgentChats } from "@/lib/recent-agent-chats";
 import { Link, useNavigate } from "@/lib/router";
 import { agentRouteRef } from "@/lib/utils";
+import { t as T } from "@/i18n";
 
 export function AgentChats() {
   const { setBreadcrumbs } = useBreadcrumbs();
   const { companyId, userId, enabled, loaded, agents, chats, session } = useAgentChatNavigation();
-  useEffect(() => setBreadcrumbs([{ label: "Chat" }]), [setBreadcrumbs]);
+  useEffect(() => setBreadcrumbs([{ label: T("pages.AgentChats.chat") }]), [setBreadcrumbs]);
   return <AgentChatsContent key={`${companyId}:${userId}`} companyId={companyId} userId={userId}
     enabled={enabled} loaded={loaded} agents={agents} chats={chats} session={session} />;
 }
@@ -57,20 +58,20 @@ function AgentChatsContent({ companyId, userId, enabled, loaded, agents, chats, 
   useEffect(() => {
     if (entryPath) navigate(entryPath, { replace: true });
   }, [navigate, entryPath]);
-  if (!loaded) return <p role="status" className="text-sm text-muted-foreground">Loading chat…</p>;
-  if (!enabled) return <p className="text-sm text-muted-foreground">Agent Chat is off for this instance. An administrator can enable it in <Link className="underline underline-offset-4" to="/company/settings/instance/experimental#experimental-enableAgentChat">Experimental settings</Link>. Your workspace preference does not change Chat availability.</p>;
-  if (!companyId) return <p className="text-sm text-muted-foreground">Select a company to start a conversation.</p>;
-  if (reconnecting) return <p role="status" className="text-sm text-muted-foreground">Loading chat…</p>;
-  if (resolvingRecent || entryPath || primary?.loading) return <p role="status" className="text-sm text-muted-foreground">Opening chat…</p>;
+  if (!loaded) return <p role="status" className="text-sm text-muted-foreground">{T("pages.AgentChats.loadingChat")}</p>;
+  if (!enabled) return <p className="text-sm text-muted-foreground">{T("pages.AgentChats.agentChatIsOff")} <Link className="underline underline-offset-4" to="/company/settings/instance/experimental#experimental-enableAgentChat">{T("pages.AgentChats.experimentalSettings")}</Link>{T("pages.AgentChats.yourWorkspacePreferenceDoes")}</p>;
+  if (!companyId) return <p className="text-sm text-muted-foreground">{T("pages.AgentChats.selectACompanyTo")}</p>;
+  if (reconnecting) return <p role="status" className="text-sm text-muted-foreground">{T("pages.AgentChats.loadingChat")}</p>;
+  if (resolvingRecent || entryPath || primary?.loading) return <p role="status" className="text-sm text-muted-foreground">{T("pages.AgentChats.openingChat")}</p>;
   const error = blockingError ?? (recentIds.length > 0 && chatsView.kind === "error" ? chats.error : null);
   return <div className="mx-auto flex h-full max-w-xl flex-col justify-center gap-6 px-4 py-12">
     <div className="flex flex-col gap-3">
       <MessageCircle className="size-6 text-muted-foreground" />
-      <h1 className="text-xl font-semibold">Who would you like to talk to?</h1>
-      <p className="text-sm leading-relaxed text-muted-foreground">Ask a question, think through an idea, or plan the next step with your team.</p>
+      <h1 className="text-xl font-semibold">{T("pages.AgentChats.whoWouldYouLike")}</h1>
+      <p className="text-sm leading-relaxed text-muted-foreground">{T("pages.AgentChats.askAQuestionThink")}</p>
     </div>
-    {error ? <QueryErrorState error={error} action="load your chats" onRetry={() => { agentsView.retry(); chatsView.retry(); sessionView.retry(); }} />
-      : agents.isPending || session.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading agents…</p>
+    {error ? <QueryErrorState error={error} action={T("pages.AgentChats.loadYourChats")} onRetry={() => { agentsView.retry(); chatsView.retry(); sessionView.retry(); }} />
+      : agents.isPending || session.isPending ? <p role="status" className="text-sm text-muted-foreground">{T("pages.AgentChats.loadingAgents")}</p>
       : <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {(agents.data ?? []).slice(0, 6).map(agent => <button key={agent.id} type="button" disabled={openingId !== null}
           onClick={async () => {
@@ -78,11 +79,11 @@ function AgentChatsContent({ companyId, userId, enabled, loaded, agents, chats, 
             try { await openChat(agent); } catch (error) { setOpenError(error instanceof Error ? error.message : "Couldn’t open chat. Try again."); } finally { setOpeningId(null); }
           }} className="flex items-center gap-3 rounded-lg border border-border p-4 text-left hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
           <AgentAvatar agent={agent} size={32} />
-          <span className="flex min-w-0 flex-col gap-1"><span className="truncate text-sm font-medium">{agent.name}</span><span className="text-xs text-muted-foreground">{openingId === agent.id ? "Opening chat…" : agent.title ?? agent.role}</span></span>
+          <span className="flex min-w-0 flex-col gap-1"><span className="truncate text-sm font-medium">{agent.name}</span><span className="text-xs text-muted-foreground">{openingId === agent.id ? T("pages.AgentChats.openingChat") : agent.title ?? agent.role}</span></span>
         </button>)}
       </div>}
     {openError && <p role="alert" className="text-sm text-destructive">{openError}</p>}
-    {agents.data?.length === 0 && <p className="text-sm text-muted-foreground">Add an agent to start a conversation.</p>}
-    <Button variant="ghost" className="self-start" asChild><Link to="/agents/all">Browse all agents</Link></Button>
+    {agents.data?.length === 0 && <p className="text-sm text-muted-foreground">{T("pages.AgentChats.addAnAgentTo")}</p>}
+    <Button variant="ghost" className="self-start" asChild><Link to="/agents/all">{T("pages.AgentChats.browseAllAgents")}</Link></Button>
   </div>;
 }

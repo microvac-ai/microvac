@@ -11,6 +11,7 @@ import type {
 } from "./task-chat-model";
 
 import { TaskChatRunnerActivityGroup } from "./TaskChatRunnerActivityGroup";
+import { t as T } from "@/i18n";
 
 export type { TaskChatSubagent, TaskChatSubagentStatus } from "./task-chat-model";
 
@@ -31,10 +32,10 @@ function formatElapsed(ms: number | null): string | null {
 }
 
 const STATUS_LABEL: Record<TaskChatSubagentStatus, string> = {
-  running: "Running",
-  completed: "Done",
-  failed: "Failed",
-  cancelled: "Stopped",
+  get running() { return T("components.taskChat.TaskChatSubagentCard.running"); },
+  get completed() { return T("components.taskChat.TaskChatSubagentCard.done"); },
+  get failed() { return T("components.taskChat.TaskChatSubagentCard.failed"); },
+  get cancelled() { return T("components.taskChat.TaskChatSubagentCard.stopped"); },
 };
 
 export function TaskChatSubagentStatusDot({ status }: { status: TaskChatSubagentStatus }) {
@@ -93,7 +94,7 @@ function SubagentBody({ subagent }: { subagent: TaskChatSubagent }) {
         <details className="group min-w-0 text-xs text-muted-foreground">
           <summary className="flex cursor-pointer list-none items-center gap-1 hover:text-foreground">
             <ChevronRight className="size-3.5 shrink-0 group-open:rotate-90" aria-hidden />
-            Prompt{subagent.model ? <span className="font-mono"> · {subagent.model}</span> : null}
+            {T("components.taskChat.TaskChatSubagentCard.prompt")}{subagent.model ? <span className="font-mono"> · {subagent.model}</span> : null}
           </summary>
           <div className="mt-1 whitespace-pre-wrap break-words rounded-md bg-muted/40 p-2 leading-relaxed">{subagent.prompt}</div>
         </details>
@@ -181,17 +182,17 @@ export function TaskChatSubagentTree({ subagents }: { subagents: readonly TaskCh
   const running = subagents.filter((subagent) => subagent.status === "running").length;
   const failed = subagents.filter((subagent) => subagent.status === "failed").length;
   const label = running > 0
-    ? `Running ${subagents.length} subagents · ${subagents.length - running} done`
+    ? T("components.taskChat.TaskChatSubagentCard.runningSubagentscountSubagentsValue", { subagentsCount: subagents.length, value: subagents.length - running })
     : failed > 0
-      ? `Ran ${subagents.length} subagents · ${failed} failed`
-      : `Ran ${subagents.length} subagents`;
+      ? T("components.taskChat.TaskChatSubagentCard.ranSubagentscountSubagentsFailed", { subagentsCount: subagents.length, failed })
+      : T("components.taskChat.TaskChatSubagentCard.ranSubagentscountSubagents", { subagentsCount: subagents.length });
   return (
     <section className="min-w-0 rounded-lg border border-border bg-card" data-testid="task-chat-subagent-tree">
       <div className="flex min-h-9 items-center gap-2 px-3 pt-2 text-xs text-muted-foreground">
         <span className="flex size-5 items-center justify-center"><Bot className="size-3.5" aria-hidden /></span>
         <span className={cn(running > 0 && "text-foreground")}>{label}</span>
       </div>
-      <ol className="ml-5 flex min-w-0 flex-col gap-0.5 border-l border-border py-1 pl-2 pr-1 pb-2" aria-label="Subagents">
+      <ol className="ml-5 flex min-w-0 flex-col gap-0.5 border-l border-border py-1 pl-2 pr-1 pb-2" aria-label={T("components.taskChat.TaskChatSubagentCard.subagents")}>
         {subagents.map((subagent) => (
           <li key={subagent.id} className="min-w-0">
             <TaskChatSubagentCard subagent={subagent} nested />

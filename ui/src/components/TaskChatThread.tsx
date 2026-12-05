@@ -165,6 +165,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { TaskChatPresentationProvider } from "@/components/task-chat/presentation-mode";
 import { isRunStopConfirmed } from "@/lib/wait-for-stopped-runs";
 import { safeNavigableUrl } from "@/lib/safe-url";
+import { t as T } from "@/i18n";
 
 const EMPTY_BROWSERS: TaskBrowser[] = [];
 const COMPACT_RUN_LOG_READ_LIMIT_BYTES = 32_000;
@@ -1436,7 +1437,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
           surface: "resource",
           resourceKind: "document",
           title: documentDisplayTitle(document),
-          subtitle: `Document · rev ${document.latestRevisionNumber}`,
+          subtitle: T("components.TaskChatThread.documentRevLatestrevisionnumber", { latestRevisionNumber: document.latestRevisionNumber }),
           href: buildDocumentAnnotationHash({
             documentKey: document.key,
             threadId: null,
@@ -1533,7 +1534,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
           id,
           kind: "browser",
           browser,
-          label: browsers.length > 1 ? `Browser ${index + 1}` : "Browser",
+          label: browsers.length > 1 ? T("components.TaskChatThread.browserValue", { value: index + 1 }) : T("components.TaskChatThread.browser"),
           timestamp: browser.createdAt,
         },
       });
@@ -1736,7 +1737,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
             id,
             item: {
               id, kind: "marker", variant: "interrupted", tone: "neutral",
-              label: "Waiting to resume",
+              label: T("components.TaskChatThread.waitingToResume"),
               detail: "The previous execution needs to be checked before work can continue. See the task’s execution hold for the next action. Individual checks remain in the run history.",
             },
           });
@@ -1845,24 +1846,24 @@ export function TaskChatThread(props: TaskChatThreadProps) {
             : "native_runner_process_exited");
         const label =
           code === "native_provider_runtime_missing" && source.status === "failed"
-            ? "Runtime missing"
+            ? T("components.TaskChatThread.runtimeMissing")
             : code === "native_provider_model_rejected" && source.status === "failed"
-            ? "Model unavailable"
+            ? T("components.TaskChatThread.modelUnavailable")
             : code === "antigravity_swarm_unavailable" && source.status === "failed"
-            ? swarmFailureNeedsAction(meta?.resultJson) ? "Swarm did not start" : "Swarm did not finish"
+            ? swarmFailureNeedsAction(meta?.resultJson) ? T("components.TaskChatThread.swarmDidNotStart") : T("components.TaskChatThread.swarmDidNotFinish")
             : code === "native_provider_approval_required" && source.status === "failed"
-            ? "Approval required"
+            ? T("components.TaskChatThread.approvalRequired")
             : code === "native_provider_usage_limit" && source.status === "failed"
-            ? "Usage limit reached"
+            ? T("components.TaskChatThread.usageLimitReached")
             : code === "sandbox_disk_full" && source.status === "failed"
-            ? "Disk full"
+            ? T("components.TaskChatThread.diskFull")
             : source.status === "cancelled"
-              ? "Run cancelled"
+              ? T("components.TaskChatThread.runCancelled")
               : source.status === "interrupted"
-                ? "Run interrupted"
+                ? T("components.TaskChatThread.runInterrupted")
                 : source.status === "timed_out"
-                  ? "Run timed out"
-                  : "Run failed";
+                  ? T("components.TaskChatThread.runTimedOut")
+                  : T("components.TaskChatThread.runFailed");
         const responseBoundary = sourceHasNativeResponse
           ? " after returning a final response"
           : "";
@@ -1977,7 +1978,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
             id,
             kind: "marker",
             variant: "interrupted",
-            label: branchUnavailable ? "Starting branch unavailable" : restoreFailed ? "Workspace restore failed" : aiRequest?.status === "pending" ? "AI connection needed" : source.status === "cancelled" ? (meta?.startedAt ? "Stopped" : "Couldn't start") : "Run failed",
+            label: branchUnavailable ? T("components.TaskChatThread.startingBranchUnavailable") : restoreFailed ? T("components.TaskChatThread.workspaceRestoreFailed") : aiRequest?.status === "pending" ? T("components.TaskChatThread.aiConnectionNeeded") : source.status === "cancelled" ? (meta?.startedAt ? T("components.TaskChatThread.stopped") : T("components.TaskChatThread.couldnTStart")) : T("components.TaskChatThread.runFailed"),
             runId: source.status === "cancelled" ? undefined : source.id,
             ...(branchUnavailable || aiRequest?.status === "pending" ? { retryable: false } : {}),
             ...(restoreFailed ? {
@@ -2062,7 +2063,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
               id,
               kind: "marker",
               variant: "turn_boundary",
-              label: source.status === "cancelled" ? "Stopped" : "Run completed",
+              label: source.status === "cancelled" ? T("components.TaskChatThread.stopped") : T("components.TaskChatThread.runCompleted"),
               detail: source.status === "cancelled" ? "This turn was cancelled before it returned a response." : "The runner returned no user-facing response.",
             },
           });
@@ -2095,7 +2096,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
             id,
             kind: "marker",
             variant: "turn_boundary",
-            label: "Run completed",
+            label: T("components.TaskChatThread.runCompleted"),
             detail: "The runner returned no user-facing response.",
           },
         });
@@ -3029,7 +3030,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
           disabled={isInterrupting}
           onClick={() => void onInterruptQueued(runId)}
         >
-          {isInterrupting ? "Interrupting…" : "Interrupt"}
+          {isInterrupting ? T("components.TaskChatThread.interrupting") : T("components.TaskChatThread.interrupt")}
         </Button>
       );
     },
@@ -3097,7 +3098,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
   const historyControl = props.historyControl ?? (
     props.compactHistory && props.onExpandHistory
     && (deferredTranscriptRunIds.size > 0 || logRuns.some((run) => truncatedRunIds?.has(run.id)))
-      ? <Button type="button" variant="ghost" size="sm" onClick={props.onExpandHistory}>More run output</Button>
+      ? <Button type="button" variant="ghost" size="sm" onClick={props.onExpandHistory}>{T("components.TaskChatThread.moreRunOutput")}</Button>
       : null
   );
   const renderBrief = useCallback(
@@ -3426,10 +3427,10 @@ export function TaskChatThread(props: TaskChatThreadProps) {
                   role="status"
                   className="absolute inset-x-0 top-0 z-20 mx-auto flex w-full max-w-(--tc-shell-max-w) items-center gap-2 border border-border bg-background px-4 py-2 text-sm text-muted-foreground"
                 >
-                  {historyError ? "Some task history could not be loaded." : "Some task history is still loading."}
+                  {historyError ? T("components.TaskChatThread.someTaskHistoryCould") : T("components.TaskChatThread.someTaskHistoryIs")}
                   {historyError ? (
                     <Button variant="ghost" size="sm" onClick={retryHistory}>
-                      Retry
+                      {T("components.TaskChatThread.retry")}
                     </Button>
                   ) : null}
                 </div>
@@ -3463,7 +3464,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
                           </div>
                         ) : null}
                         <div role={historyPending ? "status" : undefined} className="px-3 py-10 text-center text-sm text-muted-foreground">
-                          {historyPending ? "Loading task history…" : emptyMessage}
+                          {historyPending ? T("components.TaskChatThread.loadingTaskHistory") : emptyMessage}
                         </div>
                         {bottomBlockerLinks ? (
                           <div
@@ -3586,9 +3587,9 @@ export function TaskChatThread(props: TaskChatThreadProps) {
                                                 : null) ||
                                               (tailStatus === "failed"
                                                 ? linkedRunMetaById.get(tailRunId ?? "")?.errorCode?.startsWith("workspace_git_scan_")
-                                                  ? "Workspace setup failed before the agent started."
-                                                  : "This run stopped before a response was available. Review the task’s connection or recovery action below."
-                                                : "Waiting for transcript...")
+                                                  ? T("components.TaskChatThread.workspaceSetupFailedBefore")
+                                                  : T("components.TaskChatThread.thisRunStoppedBefore")
+                                                : T("components.TaskChatThread.waitingForTranscript"))
                                         }
                                       />
                                     </TaskChatShimmerScope>
@@ -3737,7 +3738,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
                             pendingReminderInputs.length > 0
                               ? {
                                   count: pendingReminderInputs.length,
-                                  label: `${pendingReminderInputs.length} pending input${pendingReminderInputs.length === 1 ? "" : "s"}`,
+                                  label: T("components.TaskChatThread.pendingreminderinputscountPendingInputValue", { pendingReminderInputsCount: pendingReminderInputs.length, value: pendingReminderInputs.length === 1 ? "" : "s" }),
                                   onOpen: openPendingTakeover,
                                 }
                               : null
