@@ -1,3 +1,4 @@
+import { t as T } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { AiConnectionLoginIntent, LocalAiLoginAttempt, LocalAiLoginStatus } from "@paperclipai/shared";
 import { aiConnectionsApi } from "@/api/ai-connections";
@@ -73,7 +74,7 @@ export function useLocalAiLogin(companyId: string | null, intent: AiConnectionLo
         setAuthorizationUrl(next.authorizationUrl ?? null);
         setCode(next.code ?? null);
         setAccountLabel(next.accountLabel ?? null);
-        setError(next.error ?? (next.status === "expired" ? "This sign-in attempt expired. Start sign-in again." : null));
+        setError(next.error ?? (next.status === "expired" ? T("components.aiConnections.useLocalAiLogin.thisSignInAttempt") : null));
         // Stop polling a verified account. Focus rechecks after the provider
         // browser visit; sign-in never requires repeated Connect clicks.
         if (next.status === "sign_in_required" && !next.error) {
@@ -123,7 +124,7 @@ export function useLocalAiLogin(companyId: string | null, intent: AiConnectionLo
     },
     retry: () => { restartRequested.current = true; cancelCurrent(); setGeneration((value) => value + 1); },
     submitCode: async (browserCode: string) => {
-      if (!companyId || !attempt) throw new Error("Start sign-in before submitting a code.");
+      if (!companyId || !attempt) throw new Error(T("components.aiConnections.useLocalAiLogin.startSignInBefore"));
       try {
         await aiConnectionsApi.submitLocalLoginCode(companyId, attempt.sessionId, browserCode);
         setError(null);
@@ -133,14 +134,14 @@ export function useLocalAiLogin(companyId: string | null, intent: AiConnectionLo
         if (latestIntent.current.provider === "google") {
           void checkRef.current?.();
         } else {
-          setError("Could not submit the authorization code. Start sign-in again.");
+          setError(T("components.aiConnections.useLocalAiLogin.couldNotSubmitThe"));
         }
         throw cause;
       }
     },
     connect: (input = intent) => {
-      if (!companyId) throw new Error("Choose a company before connecting.");
-      if (isolated && !attempt) throw new Error("Prepare local sign-in before connecting.");
+      if (!companyId) throw new Error(T("components.aiConnections.useLocalAiLogin.chooseACompanyBefore"));
+      if (isolated && !attempt) throw new Error(T("components.aiConnections.useLocalAiLogin.prepareLocalSignIn"));
       return aiConnectionsApi.connectLocal(companyId, { ...input, ...(attempt ? { localSessionId: attempt.sessionId } : {}) });
     },
   };

@@ -143,7 +143,7 @@ function ApiKeyConnectionStep({ companyId, provider, connectionId, name: initial
     </Select>}
     {environmentError && <p role="alert" className="text-sm text-destructive">{environmentError}</p>}
     {defaults}
-    <ProviderApiKeyCard providerName={copilot ? "GitHub Copilot" : provider === "google" ? "Antigravity" : "OpenRouter"} value={apiKey} onChange={setApiKey} onSubmit={() => { if (!preparing && !environmentError && name.trim() && apiKey.trim()) save.mutate(); }} disabled={disabled || save.isPending || preparing || Boolean(environmentError)} placeholder={copilot ? "github_pat_..." : T("components.aiConnections.AiConnectionCredentialStep.enterApiKeyHere")} autoFocus />
+    <ProviderApiKeyCard providerName={copilot ? T("components.aiConnections.AiConnectionCredentialStep.githubCopilot") : provider === "google" ? "Antigravity" : "OpenRouter"} value={apiKey} onChange={setApiKey} onSubmit={() => { if (!preparing && !environmentError && name.trim() && apiKey.trim()) save.mutate(); }} disabled={disabled || save.isPending || preparing || Boolean(environmentError)} placeholder={copilot ? "github_pat_..." : T("components.aiConnections.AiConnectionCredentialStep.enterApiKeyHere")} autoFocus />
     <div className="flex justify-between gap-2"><Button variant="ghost" onClick={onCancel}>{T("components.aiConnections.AiConnectionCredentialStep.cancel")}</Button><Button disabled={disabled || !name.trim() || !apiKey.trim() || save.isPending || preparing || Boolean(environmentError)} onClick={() => save.mutate()}>{save.isPending ? T("components.aiConnections.AiConnectionCredentialStep.connecting") : T("components.aiConnections.AiConnectionCredentialStep.connect")}</Button></div>
   </div>;
 }

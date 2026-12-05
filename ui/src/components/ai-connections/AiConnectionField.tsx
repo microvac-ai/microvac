@@ -195,7 +195,7 @@ export function AiConnectionField({
           </DialogHeader>
           {pendingAdoption?.mode !== "router" && <p className={cn("text-sm", ANALYTICS_MASK_CLASS)}>
             {pendingAdoption?.mode === "responsible_user"
-              ? T("components.aiConnections.AiConnectionField.responsibleUserSDefault", { value: pendingAccount ? aiConnectionDisplayLabel(pendingAccount) : T("pages.apps.Connections.notConnected") })
+              ? T("components.aiConnections.AiConnectionField.responsibleUserSDefault", { value: pendingAccount ? aiConnectionDisplayLabel(pendingAccount) : "Not connected" })
               : pendingAccount && aiConnectionDisplayLabel(pendingAccount)}
           </p>}
           {pendingAdoption?.mode !== "router" && <p className="text-xs text-muted-foreground">

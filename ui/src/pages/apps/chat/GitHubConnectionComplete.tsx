@@ -42,7 +42,7 @@ export function GitHubConnectionComplete({
   });
   const repositoriesView = useQueryView(repositories);
   const avatar = agent ?? { id: endpoint.assignedAgentId, name: endpoint.assignedAgentName };
-  const mention = `${gitHubBotMention(endpoint) || "@your-bot"} review this pull request`;
+  const mention = T("pages.apps.chat.GitHubConnectionComplete.valueReviewThisPull", { value: gitHubBotMention(endpoint) || "@your-bot" });
   const count = repositories.data?.enabledCount;
   const incomplete = runtimeChecks?.filter((check) => !check.ok) ?? [];
   return (
