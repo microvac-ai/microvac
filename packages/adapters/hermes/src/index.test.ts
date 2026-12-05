@@ -78,6 +78,7 @@ test("Hermes keeps the operational Paperclip skill linked after an empty replace
       companyId: "22222222-2222-4222-8222-222222222222",
       config: {
         env: { HOME: home },
+        microvacAgentSkill: false,
         paperclipRuntimeSkills: [{
           key: "paperclipai/paperclip/paperclip",
           runtimeName: "paperclip",
@@ -111,6 +112,7 @@ test("Hermes rejects a conflicting operational skill target", async () => {
       companyId: "22222222-2222-4222-8222-222222222222",
       config: {
         env: { HOME: home },
+        microvacAgentSkill: false,
         paperclipRuntimeSkills: [{
           key: "paperclipai/paperclip/paperclip",
           runtimeName: "paperclip",
@@ -143,6 +145,7 @@ test("Hermes rejects a live symlink owned by another operational skill", async (
       companyId: "22222222-2222-4222-8222-222222222222",
       config: {
         env: { HOME: home },
+        microvacAgentSkill: false,
         paperclipRuntimeSkills: [{
           key: "paperclipai/paperclip/paperclip",
           runtimeName: "paperclip",
