@@ -54,6 +54,7 @@ const nonServerProjects = [
   "@microvac/plugin-blocked",
   "@microvac/plugin-task-routing",
   "@microvac/plugin-wayfinder",
+  "@microvac/plugin-sales",
   "@microvac/plugin-bottom-bar",
   "@microvac/plugin-decisions-classic",
   "@microvac/plugin-decisions-native",
