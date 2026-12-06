@@ -4318,6 +4318,21 @@
       "viewAgentAccess": "Voir l'accès de l'agent",
       "workspaceSetup": "Préparation de l'espace de travail"
     },
+    "HermesSummaryCard": {
+      "generating": "Génération en cours",
+      "refresh": "Actualiser",
+      "requestFailed": "La demande de résumé a échoué",
+      "loadFailed": "Charger le résumé",
+      "generationFailed": "La génération du résumé a échoué",
+      "retrying": "Nouvelle tentative…",
+      "retry": "Réessayer",
+      "generationEnded": "La tâche de génération s'est terminée sans produire de résumé.",
+      "generatingBody": "Un agent Hermes génère actuellement le résumé de ce projet…",
+      "noSummaryYet": "Aucun résumé pour le moment",
+      "generateDescription": "Génère un résumé concis de l'état du projet à partir de ses issues et commentaires.",
+      "generate": "Générer un résumé",
+      "updated": "Mis à jour"
+    },
     "ProjectFutureMilestonesCard": {
       "title": "Jalons futurs",
       "empty": "Aucun jalon futur pour le moment.",

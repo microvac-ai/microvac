@@ -27,7 +27,7 @@ import { PageSkeleton } from "../components/PageSkeleton";
 import { QueryErrorState, useQueryView } from "../components/QueryView";
 import { PageTabBar } from "../components/PageTabBar";
 import { ProjectWorkspacesContent } from "../components/ProjectWorkspacesContent";
-import { SummarySlotCard } from "../components/SummarySlotCard";
+import { HermesSummaryCard } from "../components/HermesSummaryCard";
 import { ProjectFutureMilestonesCard } from "../components/ProjectFutureMilestonesCard";
 import { MembershipAction } from "../components/MembershipAction";
 import { useCoordinatorWorkspaceEnabled } from "../hooks/useCoordinatorWorkspaceEnabled";
@@ -835,10 +835,9 @@ export function ProjectDetail() {
         )}
       </div>
 
-      <SummarySlotCard
+      <HermesSummaryCard
+        projectId={project.id}
         companyId={resolvedCompanyId}
-        scopeKind="project"
-        scopeId={project.id}
         title={T("pages.ProjectDetail.projectSummary")}
         description={T("pages.ProjectDetail.summarizerKeepsTheLatest")}
       />

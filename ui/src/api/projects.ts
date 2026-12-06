@@ -1,4 +1,6 @@
 import type {
+  GetProjectHermesSummaryResponse,
+  GenerateProjectHermesSummaryResponse,
   Project,
   ProjectAccessMember,
   ProjectFutureMilestone,
@@ -110,4 +112,10 @@ export const projectsApi = {
       projectPath(projectId, companyId, "/future-milestones/reorder"),
       { orderedIds },
     ),
+  // D023 (MON-1253): distinct from the native `summary-slots` channel used by
+  // SummarySlotCard — a Hermes agent is forbidden from writing there.
+  getHermesSummary: (projectId: string, companyId?: string) =>
+    api.get<GetProjectHermesSummaryResponse>(projectPath(projectId, companyId, "/hermes-summary")),
+  generateHermesSummary: (projectId: string, companyId?: string) =>
+    api.post<GenerateProjectHermesSummaryResponse>(projectPath(projectId, companyId, "/hermes-summary/generate"), {}),
 };

@@ -848,6 +848,20 @@ export {
 } from "./validators/project-future-milestone.js";
 
 export {
+  writeProjectHermesSummarySchema,
+  type WriteProjectHermesSummaryInput,
+} from "./validators/project-hermes-summary.js";
+export type {
+  ProjectHermesSummaryStatus,
+  ProjectHermesSummary,
+  ProjectHermesSummaryGeneratingIssueRef,
+  GetProjectHermesSummaryResponse,
+  GenerateProjectHermesSummaryResponse,
+  WriteProjectHermesSummaryRequest,
+  WriteProjectHermesSummaryResponse,
+} from "./types/project-hermes-summary.js";
+
+export {
   ALL_INTERFACES_BIND_HOST,
   LOOPBACK_BIND_HOST,
   inferBindModeFromHost,
