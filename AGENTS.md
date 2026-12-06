@@ -195,6 +195,7 @@ returns consistent HTTP errors. See [`rules/api-route-expectations.mdc`](rules/a
 - Use company selection context for company-scoped pages
 - Surface failures clearly; do not silently ignore API errors
 - Follow `DESIGN.md` for every UI design decision, including the token-only rule and form footers.
+- Find the surface that actually renders the page before you change it. Microvac replaces several upstream Paperclip pages with its own plugins and kernel slots: the Decisions page and interaction card come from `packages/microvac-decisions-native`, and the Plugins list in Settings is `company/settings/instance/cordis-plugins` (`ui/src/microvac/settings/`), not `ui/src/pages/PluginManager.tsx`. Open the production URL the requester uses (for example `/MON/decisions`), trace the component that draws it, and change that one. A plugin with a committed `lib/` build must be rebuilt and the build committed.
 
 ## 10. Fixing a Bug
 
@@ -219,3 +220,4 @@ A change is done when all are true:
 3. Contracts are synced across db/shared/server/ui
 4. Docs updated when behavior or commands change. `doc/DEVELOPING.md` holds setup, commands, and everyday workflow only, and `doc/DATABASE.md` holds database setup and the rules for every schema change. Put a note about how a subsystem behaves in that subsystem's doc (see "More documentation" in `doc/DEVELOPING.md`), or leave it in the PR description when the code and tests already say it.
 5. PR description follows the [PR template](.github/PULL_REQUEST_TEMPLATE.md) with all sections filled in (including Model Used)
+6. For a UI change: a dark-mode screenshot of the exact URL the requester uses, taken after the change runs (locally or on the deployed release), shows the requested result. Green CI on another component does not count.
