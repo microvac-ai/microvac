@@ -1,3 +1,15 @@
+# [0.2.0-rc.16](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.15...microvac-v0.2.0-rc.16) (2026-12-06)
+
+
+### Bug Fixes
+
+* **plugins:** toggle active/inactive state in installed plugins list (MON-1254) ([#130](https://github.com/microvac-ai/microvac/issues/130)) ([eea7101](https://github.com/microvac-ai/microvac/commit/eea71014b0989875114caaad4e6048781bc305fd)), closes [#124](https://github.com/microvac-ai/microvac/issues/124)
+
+
+### Features
+
+* **projects:** résumé généré par agent Hermes (Étape 2, D023, MON-1253) ([#129](https://github.com/microvac-ai/microvac/issues/129)) ([cc4e252](https://github.com/microvac-ai/microvac/commit/cc4e2522911cb638cd0ad71263eb628a11f29331))
+
 # [0.2.0-rc.15](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.14...microvac-v0.2.0-rc.15) (2026-12-05)
 
 
