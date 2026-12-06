@@ -25,6 +25,14 @@ export interface HookPoints {
       primary: string;
     };
   };
+  /**
+   * Status a new issue starts with when nothing explicit (a page's prefill, a
+   * restored draft) chose one. The value is Paperclip's choice, `"todo"`.
+   */
+  "issue/default-status": {
+    value: string;
+    context: Record<string, never>;
+  };
 }
 
 export type HookName = keyof HookPoints & string;

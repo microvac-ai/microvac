@@ -416,6 +416,11 @@ function shouldWarnAboutRunUserSecrets(status: string, assigneeAgentId: string |
   return Boolean(assigneeAgentId) && (status === "todo" || status === "in_progress");
 }
 
+/** Status a new issue starts with when nothing explicit chose one (`issue/default-status`). */
+function defaultIssueStatus(): string {
+  return applyHook("issue/default-status", "todo", {});
+}
+
 function defaultExecutionWorkspaceModeForIssueDefaults(
   defaults: {
     executionWorkspaceId?: unknown;
@@ -953,7 +958,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
     setIsPrivate(draft.isPrivate ?? false);
     setIssueText(draft.title, draft.description);
     setComposerSettings(draft.composerSettings ?? null);
-    setStatus(draft.status || "todo");
+    setStatus(draft.status || defaultIssueStatus());
     setPriority(draft.priority);
     setAssigneeValue(
       defaults.assigneeAgentId || defaults.assigneeUserId
@@ -1048,7 +1053,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
         defaultProject,
       );
       setIssueText(newIssueDefaults.title ?? "", newIssueDefaults.description ?? "");
-      setStatus(newIssueDefaults.status ?? "todo");
+      setStatus(newIssueDefaults.status ?? defaultIssueStatus());
       setPriority(newIssueDefaults.priority ?? "");
       setProjectId(defaultProjectId);
       setProjectWorkspaceId(defaultProjectWorkspaceId);
@@ -1065,7 +1070,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
     } else if (newIssueDefaults.title || newIssueDefaults.description) {
       const nextWorkMode = isIssueWorkMode(newIssueDefaults.workMode) ? newIssueDefaults.workMode : "standard";
       setIssueText(newIssueDefaults.title ?? "", newIssueDefaults.description ?? "");
-      setStatus(newIssueDefaults.status ?? "todo");
+      setStatus(newIssueDefaults.status ?? defaultIssueStatus());
       setPriority(newIssueDefaults.priority ?? "");
       const defaultProjectId = newIssueDefaults.projectId ?? "";
       const defaultProject = orderedProjects.find((project) => project.id === defaultProjectId);
@@ -1097,7 +1102,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
       const defaultProject = orderedProjects.find((project) => project.id === defaultProjectId);
       const hasExplicitProjectWorkspaceId = newIssueDefaults.projectWorkspaceId !== undefined;
       setIssueText("", "");
-      setStatus(newIssueDefaults.status ?? "todo");
+      setStatus(newIssueDefaults.status ?? defaultIssueStatus());
       setPriority(newIssueDefaults.priority ?? "");
       setProjectId(defaultProjectId);
       setProjectWorkspaceId(newIssueDefaults.projectWorkspaceId ?? defaultProjectWorkspaceIdForProject(defaultProject));

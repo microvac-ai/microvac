@@ -41,7 +41,7 @@ The loader resolves a plugin's package from `microvac.yml`'s directory, which ha
 
 | Plugin | Package | What it does |
 | --- | --- | --- |
-| `issue-defaults` | `packages/microvac-issue-defaults` | A new issue starts unassigned. `policy`: `unassigned` (default), `last-used` (Paperclip's behaviour), `primary-agent`. Explicit prefills (agent page, assignee group, sub-issue) and restored drafts are kept; recent assignees still sort the list. |
+| `issue-defaults` | `packages/microvac-issue-defaults` | A new issue starts unassigned, in `todo`. `policy`: `unassigned` (default), `last-used` (Paperclip's behaviour), `primary-agent`. `status`: `todo` (default, routed and woken up right away), `backlog` (left alone). Explicit prefills (agent page, assignee group, sub-issue) and restored drafts are kept; recent assignees still sort the list. An API, agent or Hermes create without an explicit status gets the same `status` setting, read server-side (`server/src/microvac/issue-default-status.ts`). |
 | `bottom-bar` | `packages/microvac-bottom-bar` | Instance layout of the mobile bottom bar. `entries`: ids in order (default `home, chat, new-task, tasks, decisions, inbox`); page plugins add ids. Disable it for the upstream bar. See `page-plugins.md`. |
 | `decisions-classic` | `packages/microvac-decisions-classic` | Provides the upstream Decisions page and interaction card through the page slots, untouched. No setting. Not in the defaults; enable it instead of `decisions-native` to get the upstream page back. |
 | `decisions-native` | `packages/microvac-decisions-native` | The Microvac Decisions page (one answer-first list, grouping, snooze, answer session, keyboard) and the answer-first interaction card. No setting. See `decisions.md`. |

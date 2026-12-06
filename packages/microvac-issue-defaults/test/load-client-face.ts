@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 export type Policy = "unassigned" | "last-used" | "primary-agent";
+export type Status = "todo" | "backlog";
 export type Context = { recent: string; primary: string };
 export type Handler = (value: string, context: Context) => string;
 
@@ -9,10 +10,11 @@ export interface ClientFace {
   name: string;
   inject: string[];
   POLICIES: Policy[];
+  STATUSES: Status[];
   Config?: unknown;
   apply(
     ctx: { hooks: { register(name: string, handler: Handler): () => void } },
-    config: { policy?: { get(): Policy | undefined } },
+    config: { policy?: { get(): Policy | undefined }; status?: { get(): Status | undefined } },
   ): void;
 }
 
