@@ -13,12 +13,12 @@ import type { ComponentType } from "react";
  */
 
 /**
- * Slots the host reads: route pages (`decisions`, `blocked`) and components
+ * Slots the host reads: route pages (`decisions`, `blocked`, `sales`) and components
  * placed inside upstream pages (`interaction-card`, the card of an agent
  * interaction, in the issue thread and on the Decisions page). Plugins may
  * provide others; nothing shows them yet.
  */
-export type PageSlotName = "decisions" | "blocked" | "interaction-card" | (string & {});
+export type PageSlotName = "decisions" | "blocked" | "sales" | "interaction-card" | (string & {});
 
 export interface PageCountContext {
   /** The selected company, `null` while none is selected. */
