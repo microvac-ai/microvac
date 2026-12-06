@@ -2,11 +2,11 @@
 /**
  * Client face of the `issue-defaults` plugin, in the page module loader's
  * format (`dsh-client-modules` serves it under `/plugins` as is). It decides
- * the assignee a new issue starts with, through the UI hook point
- * `issue/default-assignee`. A page's prefill or a restored draft never reach
- * the hook point, so they are kept.
+ * the assignee and the status a new issue starts with, through the UI hook
+ * points `issue/default-assignee` and `issue/default-status`. A page's
+ * prefill or a restored draft never reach either hook point, so they are kept.
  *
- * The policy is the host face's volatile `policy` field, synced by
+ * `policy` and `status` are the host face's volatile fields, synced by
  * `dsh-client-modules`; the client face must not declare a Config of its own.
  */
 window.__ModuleLoader__.load({
@@ -20,6 +20,9 @@ window.__ModuleLoader__.load({
      *   first agent).
      */
     const POLICIES = ["unassigned", "last-used", "primary-agent"];
+
+    /** `todo`: routed and woken up right away. `backlog`: left alone. */
+    const STATUSES = ["todo", "backlog"];
 
     /**
      * @param {string} policy
@@ -37,13 +40,15 @@ window.__ModuleLoader__.load({
       name: "@microvac/plugin-issue-defaults",
       inject: ["hooks"],
       POLICIES,
+      STATUSES,
       /**
-       * @param {{ hooks: { register(name: string, handler: (value: string, context: { recent: string, primary: string }) => string): () => void } }} ctx
-       * @param {{ policy?: { get(): string | undefined } }} config
+       * @param {{ hooks: { register(name: string, handler: (value: string, context: any) => string): () => void } }} ctx
+       * @param {{ policy?: { get(): string | undefined }, status?: { get(): string | undefined } }} config
        */
       apply(ctx, config) {
         ctx.hooks.register("issue/default-assignee", (value, context) =>
           resolveDefaultAssignee(config.policy?.get() ?? "unassigned", value, context));
+        ctx.hooks.register("issue/default-status", () => config.status?.get() ?? "todo");
       },
     };
   },

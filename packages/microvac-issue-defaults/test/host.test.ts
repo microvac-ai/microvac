@@ -20,4 +20,16 @@ describe("issue-defaults host face", () => {
     const fromFile: unknown = JSON.parse('{ "policy": "ceo" }');
     expect(() => Config(fromFile as Parameters<typeof Config>[0])).toThrow(/policy/);
   });
+
+  it("defaults the status to todo and syncs it to the browser", () => {
+    expect(Config({}).status.get()).toBe("todo");
+    expect(Config.dict!.status!.meta.volatile).toBe(true);
+  });
+
+  it("accepts the statuses the client face applies, and nothing else", () => {
+    for (const status of loadClientFace().STATUSES) expect(Config({ status }).status.get()).toBe(status);
+    expect(loadClientFace().STATUSES).toEqual(["todo", "backlog"]);
+    const fromFile: unknown = JSON.parse('{ "status": "in_progress" }');
+    expect(() => Config(fromFile as Parameters<typeof Config>[0])).toThrow(/status/);
+  });
 });
