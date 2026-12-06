@@ -242,6 +242,16 @@ export class PushNotifier {
     }
   }
 
+  /** Sends `payload` to the company's board users who subscribed (a plugin's alert, e.g. sales quotas). */
+  async notifyCompany(companyId: string, payload: PushNotificationPayload): Promise<number> {
+    const recipients = await this.source.recipients(companyId);
+    if (recipients.length === 0) return 0;
+    const subscriptions = await this.deps.store.subscriptionsOf(recipients);
+    if (subscriptions.length === 0) return 0;
+    const outcomes = await this.deliver(subscriptions, payload);
+    return outcomes.filter((outcome) => outcome !== "failed" && outcome !== "gone").length;
+  }
+
   /** Sends `payload` to each subscription; drops the ones the push service says are gone. */
   async deliver(subscriptions: Awaited<ReturnType<PushStore["subscriptionsOf"]>>, payload: PushNotificationPayload) {
     const vapid = { subject: vapidSubject(this.deps.config.subject), keys: await this.deps.store.vapidKeys() };
