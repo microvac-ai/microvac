@@ -26,6 +26,9 @@ const mocks = vi.hoisted(() => ({
   listBundled: vi.fn(),
   listAvailableBundled: vi.fn(),
   enableBundled: vi.fn(),
+  isolatedEnable: vi.fn(),
+  isolatedDisable: vi.fn(),
+  adapterSetDisabled: vi.fn(),
   setBreadcrumbs: vi.fn(),
 }));
 vi.mock("@/api/microvacPlugins", () => ({
@@ -46,8 +49,10 @@ vi.mock("@/api/microvacPlugins", () => ({
     updates: mocks.updates,
   },
 }));
-vi.mock("@/api/plugins", () => ({ pluginsApi: { list: mocks.listIsolated, listBundled: mocks.listBundled } }));
-vi.mock("@/api/adapters", () => ({ adaptersApi: { list: mocks.listAdapters } }));
+vi.mock("@/api/plugins", () => ({
+  pluginsApi: { list: mocks.listIsolated, listBundled: mocks.listBundled, enable: mocks.isolatedEnable, disable: mocks.isolatedDisable },
+}));
+vi.mock("@/api/adapters", () => ({ adaptersApi: { list: mocks.listAdapters, setDisabled: mocks.adapterSetDisabled } }));
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompany: null }), useOptionalCompany: () => null }));
 vi.mock("@/context/BreadcrumbContext", () => ({ useBreadcrumbs: () => ({ setBreadcrumbs: mocks.setBreadcrumbs }) }));
 
@@ -260,6 +265,50 @@ describe("CordisPluginSettings", () => {
     expect(row("isolated:p-1").textContent).toContain("Error");
     expect(row("adapter:acme_cli").querySelector("a")!.getAttribute("href")).toBe("/company/settings/instance/adapters");
     expect(container.querySelector('[data-plugin-row="adapter:claude_local"]')).toBeNull();
+  });
+
+  it("gives every disableable row its own toggle, red-flagging the built-in as having none", async () => {
+    const builtIn: MicrovacBuiltInPlugin = {
+      id: "paperclip-server", name: "@paperclipai/server", displayName: "Paperclip server",
+      description: "The upstream control plane.", version: "0.3.1", state: "running", trustLevel: "internal",
+    };
+    const isolatedRunning = {
+      id: "p-1", pluginKey: "acme.linear", packageName: "paperclip-plugin-linear", version: "2.0.0", status: "ready",
+      packagePath: null, lastError: null, manifestJson: { displayName: "Linear sync", description: "Syncs issues." },
+    } as unknown as PluginRecord;
+    mocks.list.mockResolvedValue([plugin]);
+    mocks.listBuiltIns.mockResolvedValue([builtIn]);
+    mocks.listIsolated.mockResolvedValue([isolatedRunning]);
+    mocks.listAdapters.mockResolvedValue([
+      { type: "acme_cli", label: "Acme CLI", source: "external", packageName: "acme-adapter", version: "1.0.0", loaded: true, disabled: true },
+    ]);
+    await renderList();
+    await vi.waitFor(() => expect(container.querySelectorAll("[data-plugin-row]")).toHaveLength(4));
+
+    const row = (key: string) => container.querySelector(`[data-plugin-row="${key}"]`)!;
+    expect(row("builtin:paperclip-server").querySelector('button[role="switch"]')).toBeNull();
+
+    const microvacSwitch = row("microvac:issue-defaults").querySelector('button[role="switch"]') as HTMLButtonElement;
+    expect(microvacSwitch.getAttribute("aria-checked")).toBe("true");
+    mocks.setDisabled.mockResolvedValue({ ...plugin, disabled: true });
+    act(() => microvacSwitch.click());
+    await flush();
+    expect(mocks.setDisabled).toHaveBeenCalledWith("issue-defaults", true);
+
+    const isolatedSwitch = row("isolated:p-1").querySelector('button[role="switch"]') as HTMLButtonElement;
+    expect(isolatedSwitch.getAttribute("aria-checked")).toBe("true");
+    mocks.isolatedDisable.mockResolvedValue({ ok: true });
+    act(() => isolatedSwitch.click());
+    await flush();
+    expect(mocks.isolatedDisable).toHaveBeenCalledWith("p-1");
+    expect(mocks.isolatedEnable).not.toHaveBeenCalled();
+
+    const adapterSwitch = row("adapter:acme_cli").querySelector('button[role="switch"]') as HTMLButtonElement;
+    expect(adapterSwitch.getAttribute("aria-checked")).toBe("false");
+    mocks.adapterSetDisabled.mockResolvedValue({ type: "acme_cli", disabled: false, changed: true });
+    act(() => adapterSwitch.click());
+    await flush();
+    expect(mocks.adapterSetDisabled).toHaveBeenCalledWith("acme_cli", false);
   });
 
   it("flags an npm plugin the registry has a newer version of", async () => {

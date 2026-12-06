@@ -35,6 +35,18 @@ export interface InstalledRow {
    * plugin not yet listed in `microvac.yml`; null otherwise (ADR 0011).
    */
   bundledName: string | null;
+  /**
+   * Current disabled state for a row that can be toggled in place; null
+   * when the row carries no enable/disable affordance of its own (a
+   * read-only built-in, or a not-yet-enabled bundled plugin, which gets
+   * `bundledName`'s one-way enable toggle instead).
+   */
+  disabled: boolean | null;
+  /**
+   * Id (or adapter type) to pass to the enable/disable API for this row's
+   * kind; null exactly when `disabled` is null.
+   */
+  toggleId: string | null;
 }
 
 export function kindLabel(kind: InstalledKind): string {
@@ -107,6 +119,8 @@ export function installedRows({
       failing: plugin.state === "failed",
       href: microvacPluginHref(plugin.id),
       bundledName: null,
+      disabled: plugin.disabled,
+      toggleId: plugin.id,
     });
   }
   for (const plugin of availableBundled) {
@@ -123,6 +137,8 @@ export function installedRows({
       failing: false,
       href: null,
       bundledName: plugin.name,
+      disabled: null,
+      toggleId: null,
     });
   }
   for (const plugin of builtIns) {
@@ -138,6 +154,9 @@ export function installedRows({
       failing: plugin.state === "failed",
       href: null,
       bundledName: null,
+      // Kernel built-ins ship with the server and have no on/off switch.
+      disabled: null,
+      toggleId: null,
     });
   }
   for (const plugin of isolated) {
@@ -155,6 +174,8 @@ export function installedRows({
       failing: plugin.status === "error",
       href: `${ISOLATED_PLUGIN_PATH}/${encodeURIComponent(plugin.id)}`,
       bundledName: null,
+      disabled: plugin.status === "disabled",
+      toggleId: plugin.id,
     });
   }
   for (const adapter of adapters) {
@@ -172,6 +193,8 @@ export function installedRows({
       failing: false,
       href: ADAPTERS_PATH,
       bundledName: null,
+      disabled: adapter.disabled,
+      toggleId: adapter.type,
     });
   }
   return rows;

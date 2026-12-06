@@ -180,7 +180,8 @@
       "updateAvailable": "Mise à jour disponible : {{version}}",
       "installedList": "Plugins installés",
       "shipsWithMicrovac": "Fourni avec Microvac",
-      "enableBundled": "Activer {{name}}"
+      "enableBundled": "Activer {{name}}",
+      "toggleLine": "Activer ou désactiver {{name}}"
     },
     "taskModes": {
       "label": "Mode de la tâche",

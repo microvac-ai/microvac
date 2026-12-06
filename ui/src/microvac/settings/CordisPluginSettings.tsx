@@ -25,7 +25,7 @@ import { MarketplaceTab } from "./MarketplaceTab";
 import { ConfigJournalTab } from "./ConfigJournalTab";
 import { ConfigGuardrailsTab } from "./ConfigGuardrailsTab";
 import { t, useTranslation } from "@/i18n";
-import { installedRows, SETTINGS_PLUGINS_PATH, stateLabel } from "./installed";
+import { installedRows, SETTINGS_PLUGINS_PATH, stateLabel, type InstalledRow } from "./installed";
 import { TrustBadge } from "./TrustBadge";
 
 /**
@@ -221,6 +221,35 @@ export function CordisPluginSettings() {
       ]);
     },
   });
+  // One row-scoped toggle for every disableable installed kind: Microvac
+  // plugins, isolated plugins and npm adapters each keep their own
+  // enable/disable endpoint and state shape (installed.ts normalizes them
+  // into InstalledRow.disabled / toggleId).
+  const toggleDisabled = useMutation<void, unknown, InstalledRow>({
+    mutationFn: async (row) => {
+      if (!row.toggleId) throw new Error(`Row ${row.key} has no toggle target`);
+      switch (row.kind) {
+        case "microvac":
+          await microvacPluginsApi.setDisabled(row.toggleId, !row.disabled);
+          return;
+        case "isolated":
+          await (row.disabled ? pluginsApi.enable(row.toggleId) : pluginsApi.disable(row.toggleId));
+          return;
+        case "adapter":
+          await adaptersApi.setDisabled(row.toggleId, !row.disabled);
+          return;
+        default:
+          throw new Error(`Row kind ${row.kind} is not toggleable`);
+      }
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.instance.cordisPlugins }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.plugins.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.adapters.all }),
+      ]);
+    },
+  });
   const updatesQuery = useQuery({
     queryKey: [...queryKeys.instance.cordisPlugins, "updates"],
     queryFn: () => microvacPluginsApi.updates(),
@@ -311,11 +340,18 @@ export function CordisPluginSettings() {
                 updates={updateBadges(updatesQuery.data)}
                 onEnableBundled={(name) => enableBundled.mutate(name)}
                 enablingBundledName={enableBundled.isPending ? (enableBundled.variables ?? null) : null}
+                onToggleDisabled={(row) => toggleDisabled.mutate(row)}
+                togglingRowKey={toggleDisabled.isPending ? (toggleDisabled.variables?.key ?? null) : null}
               />
             )}
             {enableBundled.error ? (
               <p role="alert" className="text-sm text-destructive">
                 {describeError(enableBundled.error, { action: t("microvac.lifecycle.enableAction") }).body}
+              </p>
+            ) : null}
+            {toggleDisabled.error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {describeError(toggleDisabled.error, { action: t("microvac.lifecycle.enableAction") }).body}
               </p>
             ) : null}
             <OptionalListNote errors={listErrors} />
