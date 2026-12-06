@@ -1,3 +1,10 @@
+# [0.2.0-rc.18](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.17...microvac-v0.2.0-rc.18) (2026-12-06)
+
+
+### Bug Fixes
+
+* **microvac:** toggle on the real Settings > Plugins page (MON-1254) ([#133](https://github.com/microvac-ai/microvac/issues/133)) ([cf5267e](https://github.com/microvac-ai/microvac/commit/cf5267eb6521278a4da0dad31a14834db0d81728)), closes [#124](https://github.com/microvac-ai/microvac/issues/124) [124/#130](https://github.com/microvac-ai/microvac/issues/130)
+
 # [0.2.0-rc.17](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.16...microvac-v0.2.0-rc.17) (2026-12-06)
 
 
