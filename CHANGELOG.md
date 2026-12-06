@@ -1,3 +1,20 @@
+# [0.2.0-rc.17](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.16...microvac-v0.2.0-rc.17) (2026-12-06)
+
+
+### Bug Fixes
+
+* **sales:** let agent links reach the Sales board route (MON-1259) ([f918427](https://github.com/microvac-ai/microvac/commit/f91842734d6bdb02b588816fb80c82b5e0c240d7))
+
+
+### Features
+
+* **push:** notify a company's subscribed board users from a plugin (MON-1259) ([bedee1d](https://github.com/microvac-ai/microvac/commit/bedee1df1b4d524d90854d90b30963da9cc3bacd))
+* **sales:** Gumroad, Bluesky and YouTube providers with injected fetch, mandate lifecycle (MON-1259) ([4d83a77](https://github.com/microvac-ai/microvac/commit/4d83a778c18f61d9bc59273cf625474cedb24780))
+* **sales:** mandate guard, monthly quotas and UTM attribution (MON-1259) ([e92c07f](https://github.com/microvac-ai/microvac/commit/e92c07f77a8b89648ee7a82fb3d827512e7fa7cc))
+* **sales:** sales desk and publication tool over the sales port (MON-1259) ([9526522](https://github.com/microvac-ai/microvac/commit/95265228d036f6e9cacf26e8d1153dcb0e6a40b3))
+* **sales:** Sales page with EN/FR text and sidebar entry (MON-1259) ([f9e55d0](https://github.com/microvac-ai/microvac/commit/f9e55d0822446a6c88b6a4f3545e149ceb5fbbf4))
+* **sales:** server sales port, state store and company-scoped routes (MON-1259) ([45974dc](https://github.com/microvac-ai/microvac/commit/45974dc8e1aba24d377d730c76256106e6c2ce09))
+
 # [0.2.0-rc.16](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.15...microvac-v0.2.0-rc.16) (2026-12-06)
 
 
