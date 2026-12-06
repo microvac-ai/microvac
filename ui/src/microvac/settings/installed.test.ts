@@ -38,6 +38,20 @@ describe("installedRows", () => {
       failing: false,
       href: null,
       bundledName: "@microvac/plugin-wayfinder",
+      disabled: null,
+      toggleId: null,
     }]);
+  });
+
+  it("carries a disabled flag and toggle id for every kind that can be toggled in place", () => {
+    const microvac = { id: "m", name: "@microvac/plugin-sales", displayName: "Sales", description: null, version: "1.0.0", trustLevel: "internal", state: "running", disabled: false, config: {}, secretsSet: [], schema: null, restartRequired: false, source: "bundled", integrity: null, lastError: null } as never;
+    const isolated = { id: "i", packageName: "@paperclipai/plugin-x", version: "1.0.0", status: "disabled", packagePath: null, manifestJson: null } as unknown as PluginRecord;
+    const adapter = { type: "slack", label: "Slack", source: "external", isLocalPath: false, loaded: true, disabled: true } as never;
+    const rows = installedRows({ microvac: [microvac], isolated: [isolated], adapters: [adapter] });
+    expect(rows.map((row) => [row.key, row.disabled, row.toggleId])).toEqual([
+      ["microvac:m", false, "m"],
+      ["isolated:i", true, "i"],
+      ["adapter:slack", true, "slack"],
+    ]);
   });
 });

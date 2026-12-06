@@ -180,7 +180,8 @@
       "updateAvailable": "Update available: {{version}}",
       "installedList": "Installed plugins",
       "shipsWithMicrovac": "Ships with Microvac",
-      "enableBundled": "Enable {{name}}"
+      "enableBundled": "Enable {{name}}",
+      "toggleLine": "Enable or disable {{name}}"
     },
     "taskModes": {
       "label": "Task mode",
