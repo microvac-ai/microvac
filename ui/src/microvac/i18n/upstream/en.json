@@ -4318,6 +4318,21 @@
       "viewAgentAccess": "View agent access",
       "workspaceSetup": "Workspace setup"
     },
+    "HermesSummaryCard": {
+      "generating": "Generating",
+      "refresh": "Refresh",
+      "requestFailed": "Summary request failed",
+      "loadFailed": "Load the summary",
+      "generationFailed": "Summary generation failed",
+      "retrying": "Retrying…",
+      "retry": "Retry",
+      "generationEnded": "The generation task ended without producing a summary.",
+      "generatingBody": "A Hermes agent is generating this project's summary…",
+      "noSummaryYet": "No summary yet",
+      "generateDescription": "Generate a concise status summary from this project's issues and comments.",
+      "generate": "Generate a summary",
+      "updated": "Updated"
+    },
     "ProjectFutureMilestonesCard": {
       "title": "Future milestones",
       "empty": "No future milestones yet.",

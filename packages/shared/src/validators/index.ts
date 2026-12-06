@@ -147,6 +147,10 @@ export {
   type ReorderProjectFutureMilestonesInput,
 } from "./project-future-milestone.js";
 export {
+  writeProjectHermesSummarySchema,
+  type WriteProjectHermesSummaryInput,
+} from "./project-hermes-summary.js";
+export {
   generateSummarySlotSchema,
   summarySlotKeySchema,
   summarySlotQuerySchema,

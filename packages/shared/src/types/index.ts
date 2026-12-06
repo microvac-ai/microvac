@@ -32,6 +32,15 @@ export type {
   ReorderProjectFutureMilestonesRequest,
 } from "./project-future-milestone.js";
 export type {
+  ProjectHermesSummaryStatus,
+  ProjectHermesSummary,
+  ProjectHermesSummaryGeneratingIssueRef,
+  GetProjectHermesSummaryResponse,
+  GenerateProjectHermesSummaryResponse,
+  WriteProjectHermesSummaryRequest,
+  WriteProjectHermesSummaryResponse,
+} from "./project-hermes-summary.js";
+export type {
   GenerateSummarySlotRequest,
   GenerateSummarySlotResponse,
   GetSummarySlotResponse,

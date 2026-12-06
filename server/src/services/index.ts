@@ -35,6 +35,7 @@ export {
 } from "./issue-continuation-summary.js";
 export { projectService } from "./projects.js";
 export { projectFutureMilestoneService, requireProjectFutureMilestone } from "./project-future-milestones.js";
+export { projectHermesSummaryService } from "./project-hermes-summaries.js";
 export {
   clampIssueListLimit,
   ISSUE_LIST_DEFAULT_LIMIT,
