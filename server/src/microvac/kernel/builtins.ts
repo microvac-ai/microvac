@@ -43,6 +43,12 @@ export const KERNEL_BUILT_INS = {
     displayName: "Task routing port",
     description: "Reads and assigns tasks for the task routing plugin.",
   },
+  sales: {
+    id: "sales-port",
+    name: "cordis:microvac/sales-port",
+    displayName: "Sales port",
+    description: "State, vault, decision cards and runs for the sales plugin.",
+  },
   taskModes: {
     id: "task-modes",
     name: "cordis:microvac/task-modes",

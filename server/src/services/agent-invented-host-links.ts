@@ -17,6 +17,8 @@ export const BOARD_ROUTE_ROOTS = new Set([
   "design-guide", "search", "settings", "timeline", "cases", "status", "status-cards",
   // Microvac: Blocked page (ui/src/lib/company-routes.ts).
   "blocked",
+  // Microvac: Sales page of the sales plugin (ui/src/lib/company-routes.ts).
+  "sales",
 ]);
 
 const URL_PATTERN = /https?:\/\/(?:\[[0-9A-Fa-f:.]+\](?::\d+)?|[^\s/?#()<>[\]"'`]+)[^\s()<>[\]"'`]*/gi;
