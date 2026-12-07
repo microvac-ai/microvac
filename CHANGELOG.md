@@ -1,3 +1,10 @@
+# [0.2.0-rc.20](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.19...microvac-v0.2.0-rc.20) (2026-12-07)
+
+
+### Bug Fixes
+
+* **microvac:** expose vocabulaire 5-tons/rail/severite dans decisions-native (MON-1238, [#136](https://github.com/microvac-ai/microvac/issues/136)) ([7fef48c](https://github.com/microvac-ai/microvac/commit/7fef48c89c99d0388886e9f7e563fc91cf9da20a))
+
 # [0.2.0-rc.19](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.18...microvac-v0.2.0-rc.19) (2026-12-07)
 
 
