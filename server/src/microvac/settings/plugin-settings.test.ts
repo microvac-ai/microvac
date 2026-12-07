@@ -89,7 +89,10 @@ describe("plugin settings", () => {
     });
     expect(plugins[1].schema).toMatchObject({
       type: "object",
-      fields: [{ key: "policy", node: { type: "choice", options: ["unassigned", "last-used", "primary-agent"] } }],
+      fields: [
+        { key: "policy", node: { type: "choice", options: ["unassigned", "last-used", "primary-agent"] } },
+        { key: "status", node: { type: "choice", options: ["todo", "backlog"] } },
+      ],
     });
     expect(JSON.stringify(plugins)).not.toContain("s3cret");
     expect(plugins[1]).toMatchObject({
