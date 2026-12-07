@@ -1,3 +1,10 @@
+# [0.2.0-rc.28](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.27...microvac-v0.2.0-rc.28) (2026-12-07)
+
+
+### Features
+
+* **microvac-ui:** refonte visuelle des cartes de décision (MON-1336) ([#147](https://github.com/microvac-ai/microvac/issues/147)) ([5e5e444](https://github.com/microvac-ai/microvac/commit/5e5e444f8b42f0753ef280a728661e5f6aecbb94))
+
 # [0.2.0-rc.27](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.26...microvac-v0.2.0-rc.27) (2026-12-07)
 
 
