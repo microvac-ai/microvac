@@ -10,6 +10,9 @@ import { queryKeys } from "@/lib/queryKeys";
 import { decisionQueuesApi } from "@/api/decisionQueues";
 import { inboxDismissalsApi } from "@/api/inboxDismissals";
 import { foldAttentionObligations } from "@/lib/attention-obligations";
+import { attentionToneStyle, severityBadge, sourceMeta } from "@/lib/attention";
+import { decisionCardTypeForKind, decisionHueColorVar } from "@/lib/decision-type-colors";
+import { useDecisionTypeColorPrefs } from "@/hooks/useDecisionTypeColorPrefs";
 import { t, useTranslation } from "@/i18n";
 
 /**
@@ -164,4 +167,24 @@ export const decisions = Object.freeze({
   wake,
   AnswerForm: DecisionAnswerForm,
   History: DecisionHistory,
+  /**
+   * The 5-tone vocabulary (MON-1238, since 1.6.0): accent/icon/chip classes
+   * for a card's tone, its per-source label+icon, and the Critical/High-only
+   * severity badge. Pulled from `@/lib/attention` so a native-plugin card
+   * reads identically to the upstream queue row.
+   */
+  tone: attentionToneStyle,
+  sourceMeta,
+  severityBadge,
+  /**
+   * The company-wide "colour by decision type" setting (MON-1244, since
+   * 1.6.0): whether it's on, the kind→bucket mapping and the CSS var for a
+   * bucket's hue — the same three helpers `IssueThreadInteractionCard` uses
+   * for its accent dot.
+   */
+  typeColor: Object.freeze({
+    useDecisionTypeColorPrefs,
+    cardTypeForKind: decisionCardTypeForKind,
+    hueColorVar: decisionHueColorVar,
+  }),
 });

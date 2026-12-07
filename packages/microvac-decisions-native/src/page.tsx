@@ -383,17 +383,43 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMen
   const agent = decisionAgentName(item);
   const title = item.subject.title ?? item.relatedIssue?.title ?? decisionTypeLabel(item);
   const issue = item.relatedIssue ?? (item.subject.href ? item.subject : null);
+  // MON-1238: the 5-tone vocabulary (left rail, tinted source icon, severity badge).
+  const tone = decisions.tone(item);
+  const source = decisions.sourceMeta(item.sourceKind);
+  const SourceIcon = source.icon;
+  const severity = decisions.severityBadge(item.severity);
+  // MON-1244: company-wide "colour by decision type" accent dot, additive only.
+  const { prefs: typeColorPrefs } = decisions.typeColor.useDecisionTypeColorPrefs();
+  const cardType =
+    item.sourceKind === "issue_thread_interaction" && typeof item.subject.metadata?.kind === "string"
+      ? decisions.typeColor.cardTypeForKind(item.subject.metadata.kind)
+      : null;
   return (
     <article
       data-decision-key={decision.key}
       data-open={open || undefined}
-      className={cn("rounded-lg border bg-card", open && "ring-1 ring-primary/40")}
+      className={cn("relative overflow-hidden rounded-lg border bg-card", open && "ring-1 ring-primary/40")}
     >
-      <div className="flex items-start gap-1 p-3">
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", tone.accent)} />
+      <div className="flex items-start gap-1 p-3 pl-4">
         <button type="button" className="min-w-0 flex-1 text-left" aria-expanded={open} onClick={onToggle}>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <Badge variant={decision.marker === "for-you" ? "default" : "outline"}>{decision.marker === "for-you" ? t("card.forYou") : t("card.anyone")}</Badge>
+            <SourceIcon aria-hidden className={cn("h-3.5 w-3.5", tone.icon)} />
             <span>{decisionTypeLabel(item)}</span>
+            {typeColorPrefs.enabled && cardType ? (
+              <span
+                aria-hidden
+                data-testid="decision-type-color-dot"
+                className="inline-block h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: decisions.typeColor.hueColorVar(typeColorPrefs.colors[cardType]) }}
+              />
+            ) : null}
+            {severity ? (
+              <span data-testid="decision-severity-badge" className={cn("rounded-full border px-1.5 py-0.5 text-[10px] font-medium", severity.className)}>
+                {severity.label}
+              </span>
+            ) : null}
             {agent ? <span>· {agent}</span> : null}
             <span>· {relativeTime(decisionAskedAt(decision))}</span>
             {decision.snoozedUntil ? <span>· {t("card.snoozedUntil", { date: new Date(decision.snoozedUntil).toLocaleString() })}</span> : null}

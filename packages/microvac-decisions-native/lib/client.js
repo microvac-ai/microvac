@@ -1,7 +1,7 @@
 window.__ModuleLoader__.load({
   id: "@microvac/plugin-decisions-native",
   factory: (require) => {
-    require("@microvac/ui").requireVersion("^1.5.0", "@microvac/plugin-decisions-native");
+    require("@microvac/ui").requireVersion("^1.6.0", "@microvac/plugin-decisions-native");
 const module = { exports: {} };
     const exports = module.exports;
 "use strict";
@@ -870,18 +870,36 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle: onToggle2
   const agent = decisionAgentName(item);
   const title = item.subject.title ?? item.relatedIssue?.title ?? decisionTypeLabel(item);
   const issue = item.relatedIssue ?? (item.subject.href ? item.subject : null);
+  const tone = import_ui3.decisions.tone(item);
+  const source = import_ui3.decisions.sourceMeta(item.sourceKind);
+  const SourceIcon = source.icon;
+  const severity = import_ui3.decisions.severityBadge(item.severity);
+  const { prefs: typeColorPrefs } = import_ui3.decisions.typeColor.useDecisionTypeColorPrefs();
+  const cardType = item.sourceKind === "issue_thread_interaction" && typeof item.subject.metadata?.kind === "string" ? import_ui3.decisions.typeColor.cardTypeForKind(item.subject.metadata.kind) : null;
   return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
     "article",
     {
       "data-decision-key": decision.key,
       "data-open": open || void 0,
-      className: (0, import_ui3.cn)("rounded-lg border bg-card", open && "ring-1 ring-primary/40"),
+      className: (0, import_ui3.cn)("relative overflow-hidden rounded-lg border bg-card", open && "ring-1 ring-primary/40"),
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-start gap-1 p-3", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": true, className: (0, import_ui3.cn)("absolute inset-y-0 left-0 w-1", tone.accent) }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-start gap-1 p-3 pl-4", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { type: "button", className: "min-w-0 flex-1 text-left", "aria-expanded": open, onClick: onToggle2, children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground", children: [
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Badge, { variant: decision.marker === "for-you" ? "default" : "outline", children: decision.marker === "for-you" ? t2("card.forYou") : t2("card.anyone") }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SourceIcon, { "aria-hidden": true, className: (0, import_ui3.cn)("h-3.5 w-3.5", tone.icon) }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: decisionTypeLabel(item) }),
+              typeColorPrefs.enabled && cardType ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+                "span",
+                {
+                  "aria-hidden": true,
+                  "data-testid": "decision-type-color-dot",
+                  className: "inline-block h-2 w-2 shrink-0 rounded-full",
+                  style: { backgroundColor: import_ui3.decisions.typeColor.hueColorVar(typeColorPrefs.colors[cardType]) }
+                }
+              ) : null,
+              severity ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "data-testid": "decision-severity-badge", className: (0, import_ui3.cn)("rounded-full border px-1.5 py-0.5 text-[10px] font-medium", severity.className), children: severity.label }) : null,
               agent ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
                 "\xB7 ",
                 agent
