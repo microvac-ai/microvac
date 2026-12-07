@@ -590,7 +590,7 @@ describe("issue validators", () => {
     expect(parsed.requestDepth).toBe(MAX_ISSUE_REQUEST_DEPTH);
   });
 
-  it("defaults omitted create status to todo when an assignee is present", () => {
+  it("defaults omitted create status to todo regardless of assignee (MON-1276)", () => {
     expect(
       createIssueSchema.parse({
         title: "Assigned work",
@@ -598,7 +598,7 @@ describe("issue validators", () => {
       }).status,
     ).toBe("todo");
     expect(createIssueSchema.parse({ title: "Unassigned work" }).status).toBe(
-      "backlog",
+      "todo",
     );
     expect(
       createIssueSchema.parse({
