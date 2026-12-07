@@ -31,6 +31,23 @@ Decisions: grill of 2026-12-07, ADR 0023. Terms: GLOSSARY.md (Secret provider, P
 | Migration | Command `microvac secrets migrate --to <vaultId> [--dry-run]`. It copies the values of existing `local_encrypted` secrets into the shared collection as managed secrets, re-points the bindings, and keeps the old local versions until an explicit purge. Run only after validation on the real instance. |
 | Agent access | Unchanged: per-agent bindings and secret scope decide which agent gets which secret in its runs. |
 
+## Implementation (PR feat/bitwarden-secret-provider)
+
+| Piece | Where |
+| --- | --- |
+| Kernel service and core hook | `server/src/microvac/kernel/secret-providers.ts`, `server/src/secrets/provider-registry.ts`; `SecretProvider` = built-in ids or any registered plugin id (`isBuiltinSecretProvider` in `packages/shared/src/constants.ts`). |
+| Plugin | `packages/microvac-bitwarden` (`provider.js`, `cli.js` single `bw` queue, `binary.js` pinned `bw` 2026.11.1 with SHA-256). `bw` app data under `<instance>/secret-providers/bitwarden_password_manager/`. |
+| Vault panel | Generic: the provider descriptor carries a `vaultPanel` (guide, config fields, actions), drawn in Company Settings → Secrets → Vaults (`ui/src/microvac/secret-providers/PluginVault.tsx`). Actions go to `POST /api/microvac/companies/:companyId/secret-provider-configs/:configId/actions/:action`, a path kept out of the HTTP logs; only the action name reaches the activity log. |
+| Sealed vault | `SealedVaultError` (HTTP 423). A run whose secret resolution meets it fails with `configuration_incomplete`, reason `vault_sealed` (`classifySealedVaultFailure` in `run-preparation.ts`), so the existing recovery does not retry it. An unlock card (a `request_secret` card with `vaultUnlock`, server-only, the value goes to the provider's `unlock` action and is never stored) is posted on the issue, and the block reason `vault_sealed` shows it on the board. An unlock, from the card or the panel, wakes the assignee of each parked run. |
+| Default vault | `secretService.companyDefaultVault`: the company's default vault when it is a running plugin vault; the secret-request cards (ADR 0019) create their secrets there. |
+| Migration | `microvac secrets migrate -C <companyId> --to <vaultId> [--dry-run]` → `POST /api/microvac/companies/:companyId/secret-provider-configs/:vaultId/migrate` (`migrate.ts`). Each secret keeps its id, so bindings follow; a binding pinned to the moved version is re-pointed to the new one. Skips the vaults' own credentials, secrets pinned to an older version, system and personal secrets. Old local versions stay as `previous`; the purge is not implemented yet. |
+
+Deviations from the behaviour table:
+
+- The plugin panel lives on the vault card (Secrets → Vaults), not on the plugin's detail page under Settings → Plugins: the panel acts on a company vault, and Settings → Plugins is instance-wide. The plugin itself is still enabled in `microvac.yml` / Settings → Plugins.
+- "A waiting state" reuses `configuration_incomplete` (a failed run with reason `vault_sealed` that recovery leaves alone) plus a block reason and an explicit wake, rather than a new run status.
+- Versions: resolution returns the current Bitwarden value; a changed fingerprint is not yet recorded as a new Microvac version (the provider cannot write version rows from `resolveVersion`).
+
 ## Human setup (guide in the plugin panel)
 
 1. Create the dedicated Bitwarden account (bitwarden.com, US region) and enable its personal API key.
