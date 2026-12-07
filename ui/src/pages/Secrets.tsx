@@ -3949,7 +3949,7 @@ function ProviderVaultCard({
           {isOverallDefault ? (
             <Badge variant="secondary">{T("pages.Secrets.default2")}</Badge>
           ) : config.isDefault && config.provider !== "local_encrypted" ? (
-            <Badge variant="outline" className="text-muted-foreground">{T("pages.Secrets.defaultForProvidername", { providerName })}</Badge>
+            <Badge variant="outline" className="max-w-full whitespace-normal text-muted-foreground">{T("pages.Secrets.defaultForProvidername", { providerName })}</Badge>
           ) : null}
           {config.status === "disabled" ? (
             <Badge variant="outline" className="text-muted-foreground">{T("pages.Secrets.disabled")}</Badge>
