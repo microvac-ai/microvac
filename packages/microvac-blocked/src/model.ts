@@ -3,6 +3,8 @@ import type { BlockedTask } from "./types.js";
 
 /** Tasks waiting on a human answer are on the Decisions page, not here. */
 export const DECISION_REASON = "awaiting_human_answer";
+/** A sealed vault (ADR 0023): a human unlocks it from the card on the task. */
+const VAULT_SEALED_REASON = "vault_sealed";
 
 /** A task set to `backlog` was deliberately shelved: never on the Blocked page. */
 const EXCLUDED_STATUS = "backlog";
@@ -124,7 +126,7 @@ function causeBadgeFor(orderedTasks: readonly BlockedTask[]): CauseBadge {
   const last = orderedTasks[orderedTasks.length - 1];
   const leaf = last ? effectiveReasonId(last) : null;
   if (leaf === "agent_failed") return "agent_failed";
-  if (leaf === DECISION_REASON) return "awaiting_human";
+  if (leaf === DECISION_REASON || leaf === VAULT_SEALED_REASON) return "awaiting_human";
   const attention = orderedTasks.map((task) => task.blockerAttention).find((value) => value);
   if (attention?.state === "covered") return "agent_running";
   return "agent_failed";

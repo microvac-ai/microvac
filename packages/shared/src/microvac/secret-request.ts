@@ -55,10 +55,10 @@ const secretRequestBaseSchema = z.object({
 /** What the agent sends. The environment variable defaults from the name. */
 export const createSecretRequestPayloadSchema = secretRequestBaseSchema.extend({
   envKey: z.string().trim().max(120).regex(ENV_KEY_RE, "envKey must be an environment variable name").optional(),
-}).transform((payload) => ({
+}).transform(({ vaultUnlock, ...payload }) => ({
   ...payload,
+  ...(vaultUnlock ? { vaultUnlock } : {}),
   description: payload.description ?? null,
-  vaultUnlock: payload.vaultUnlock ?? null,
   envKey: payload.envKey ?? secretRequestEnvKey(payload.name),
   requesterAgentId: null as string | null,
 }));

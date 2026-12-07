@@ -46,7 +46,7 @@ function PanelField({
   const { t } = useTranslation();
   const id = fieldId(scope, field.key);
   return (
-    <div className="grid gap-1.5">
+    <div className="grid content-start gap-1.5">
       <label className="text-sm font-medium" htmlFor={id}>
         {field.label}
         {field.required ? null : <span className="font-normal text-muted-foreground"> {t("microvac.vaultPanel.optional")}</span>}
@@ -54,7 +54,7 @@ function PanelField({
       {field.type === "select" ? (
         <select
           id={id}
-          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm text-foreground"
+          className="h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-sm text-foreground"
           value={value || field.defaultValue || ""}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}

@@ -73,6 +73,11 @@ describe("buildCauseCards", () => {
     expect(buildCauseCards([[task("1", { blockReason: childOf("2", "awaiting_human_answer") })]])[0]!.badge).toBe("awaiting_human");
   });
 
+  it("badges awaiting_human for a sealed vault, its own or a chain's inherited leaf (ADR 0023)", () => {
+    expect(buildCauseCards([[task("1", { blockReason: { id: "vault_sealed", label: "Vault sealed", priority: 5 } })]])[0]!.badge).toBe("awaiting_human");
+    expect(buildCauseCards([[task("1", { blockReason: childOf("2", "vault_sealed") })]])[0]!.badge).toBe("awaiting_human");
+  });
+
   it("badges agent_running when the blocker chain is covered (active work, no action needed)", () => {
     const cards = buildCauseCards([[task("1", { blockReason: plugin, blockerAttention: { state: "covered" } })]]);
     expect(cards[0]!.badge).toBe("agent_running");
