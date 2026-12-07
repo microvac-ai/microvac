@@ -237,15 +237,18 @@ const statusColors: Record<string, string> = {
   backlog: "var(--project-none)",
 };
 
-const statusLabels: Record<string, string> = {
-  todo: "To Do",
-  in_progress: "In Progress",
-  in_review: "In Review",
-  done: "Done",
-  blocked: "Blocked",
-  cancelled: "Cancelled",
-  backlog: "Backlog",
-};
+function translatedStatusLabel(status: string): string {
+  switch (status) {
+    case "todo": return T("components.ActivityCharts.todo");
+    case "in_progress": return T("components.ActivityCharts.inProgress");
+    case "in_review": return T("components.ActivityCharts.inReview");
+    case "done": return T("components.ActivityCharts.done");
+    case "blocked": return T("components.ActivityCharts.blocked");
+    case "cancelled": return T("components.ActivityCharts.cancelled");
+    case "backlog": return T("components.ActivityCharts.backlog");
+    default: return status;
+  }
+}
 
 export function IssueStatusChart({ issues }: { issues: { status: string; createdAt: Date }[] }) {
   const days = getLast14Days();
@@ -261,6 +264,9 @@ export function IssueStatusChart({ issues }: { issues: { status: string; created
   }
 
   const statusOrder = ["todo", "in_progress", "in_review", "done", "blocked", "cancelled", "backlog"].filter(s => allStatuses.has(s));
+  const statusLabels: Record<string, string> = Object.fromEntries(
+    statusOrder.map((status) => [status, translatedStatusLabel(status)]),
+  );
   const maxValue = Math.max(...Array.from(grouped.values()).map(v => Object.values(v).reduce((a, b) => a + b, 0)), 1);
   const hasData = allStatuses.size > 0;
 
