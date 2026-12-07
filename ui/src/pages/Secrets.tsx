@@ -52,11 +52,19 @@ import type {
   SecretProvider,
   SecretProviderConfigStatus,
   SecretProviderDescriptor,
+  SecretProviderVaultPanel,
   SecretStatus,
   UserSecretCoverageSummary,
   UserSecretDefinition,
 } from "@paperclipai/shared";
-import { hidesCompanySection } from "@paperclipai/shared";
+import { hidesCompanySection, isBuiltinSecretProvider } from "@paperclipai/shared";
+import {
+  isImportableProvider,
+  PluginVaultActions,
+  PluginVaultConfigFields,
+  pluginVaultConfigFromValues,
+  pluginVaultFormValues,
+} from "@/microvac/secret-providers/PluginVault";
 import { useCompany } from "../context/CompanyContext";
 import { useHiddenSettings } from "../hooks/useHiddenSettings";
 import { useBreadcrumbs } from "../context/BreadcrumbContext";
@@ -204,6 +212,8 @@ type ProviderVaultForm = {
   address: string;
   mountPath: string;
   secretPathPrefix: string;
+  /** Microvac (ADR 0023): config of a plugin-provided vault, drawn from its panel. */
+  pluginConfig: Record<string, string>;
 };
 
 type SafeProviderErrorDetails = {
@@ -255,6 +265,7 @@ function emptyProviderVaultForm(provider: SecretProvider = "local_encrypted"): P
     address: "",
     mountPath: "",
     secretPathPrefix: "",
+    pluginConfig: {},
   };
 }
 
@@ -309,6 +320,7 @@ function providerVaultFormFromConfig(config: CompanySecretProviderConfig): Provi
     address: providerConfigValue(config.config, "address"),
     mountPath: providerConfigValue(config.config, "mountPath"),
     secretPathPrefix: providerConfigValue(config.config, "secretPathPrefix"),
+    pluginConfig: pluginVaultFormValues(undefined, config.config as Record<string, unknown>),
   };
 }
 
@@ -698,7 +710,7 @@ function buildProviderVaultConfig(form: ProviderVaultForm): Record<string, unkno
         secretPathPrefix: compact(form.secretPathPrefix),
       };
     default:
-      return {};
+      return isBuiltinSecretProvider(form.provider) ? {} : pluginVaultConfigFromValues(form.pluginConfig);
   }
 }
 
@@ -1657,7 +1669,10 @@ export function Secrets() {
 
   function openCreateVault(provider: SecretProvider = "local_encrypted") {
     setEditingVault(null);
-    setVaultForm(emptyProviderVaultForm(provider));
+    setVaultForm({
+      ...emptyProviderVaultForm(provider),
+      pluginConfig: pluginVaultFormValues(providers.find((entry) => entry.id === provider)?.vaultPanel, null),
+    });
     setVaultAttempted(false);
     setVaultAdvancedOpen(false);
     setVaultError(null);
@@ -3361,10 +3376,10 @@ export function Secrets() {
                   />
                   {T("pages.Secrets.namingAndTags")}
                 </button>
-                {vaultAdvancedOpen ? <ProviderVaultFields form={vaultForm} onChange={setVaultForm} /> : null}
+                {vaultAdvancedOpen ? <ProviderVaultFields form={vaultForm} onChange={setVaultForm} providers={providers} /> : null}
               </div>
             ) : (
-              <ProviderVaultFields form={vaultForm} onChange={setVaultForm} />
+              <ProviderVaultFields form={vaultForm} onChange={setVaultForm} providers={providers} />
             )}
             {!editingVault && vaultForm.provider === "aws_secrets_manager" ? (
               <AwsProviderVaultDiscoveryPanel
@@ -3810,7 +3825,12 @@ export function ProviderVaultsTab({
   }
 
   const providerMap = new Map(providers.map((provider) => [provider.id, provider]));
-  const orderedConfigs = PROVIDER_ORDER.flatMap((providerId) =>
+  // Microvac (ADR 0023): vaults a running plugin provides come after the built-in ones.
+  const providerOrder: SecretProvider[] = [
+    ...PROVIDER_ORDER,
+    ...providers.map((provider) => provider.id).filter((id) => !isBuiltinSecretProvider(id)),
+  ];
+  const orderedConfigs = providerOrder.flatMap((providerId) =>
     providerConfigs.filter((config) => config.provider === providerId),
   );
   // New secrets start in Paperclip's own storage unless the organization has a
@@ -3831,7 +3851,7 @@ export function ProviderVaultsTab({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64">
-            {PROVIDER_ORDER.map((providerId) => {
+            {providerOrder.map((providerId) => {
               const comingSoon = providerId === "gcp_secret_manager" || providerId === "vault";
               return (
                 <DropdownMenuItem key={providerId} disabled={comingSoon} onSelect={() => onCreate(providerId)}>
@@ -3877,6 +3897,7 @@ export function ProviderVaultsTab({
             onSetDefault={() => onSetDefault(config)}
             onHealthCheck={() => onHealthCheck(config)}
             onImportSecrets={() => onImportSecrets(config)}
+            vaultPanel={providerMap.get(config.provider)?.vaultPanel}
           />
         ))}
       </ul>
@@ -3897,6 +3918,7 @@ function ProviderVaultCard({
   onSetDefault,
   onHealthCheck,
   onImportSecrets,
+  vaultPanel,
 }: {
   config: CompanySecretProviderConfig;
   providerName: string;
@@ -3911,6 +3933,7 @@ function ProviderVaultCard({
   onSetDefault: () => void;
   onHealthCheck: () => void;
   onImportSecrets: () => void;
+  vaultPanel?: SecretProviderVaultPanel;
 }) {
   const blockReason = getProviderConfigBlockReason(config);
   const details = config.healthDetails;
@@ -3971,6 +3994,9 @@ function ProviderVaultCard({
         ) : (
           <p className="text-xs text-muted-foreground">{T("pages.Secrets.notCheckedYet")}</p>
         )}
+        {vaultPanel && !unavailable ? (
+          <PluginVaultActions config={config} panel={vaultPanel} onDone={onHealthCheck} />
+        ) : null}
       </div>
       {secretCount !== null ? (
         <span className="shrink-0 pt-0.5 text-sm tabular-nums text-muted-foreground">
@@ -3996,7 +4022,7 @@ function ProviderVaultCard({
           <DropdownMenuItem onSelect={onHealthCheck}>
             <RefreshCw className="h-4 w-4" /> {T("pages.Secrets.checkConnection")}
           </DropdownMenuItem>
-          {config.provider === "aws_secrets_manager" ? (
+          {isImportableProvider(config.provider) ? (
             <DropdownMenuItem
               onSelect={onImportSecrets}
               disabled={Boolean(blockReason)}
@@ -4034,13 +4060,26 @@ function ProviderVaultCard({
 function ProviderVaultFields({
   form,
   onChange,
+  providers,
 }: {
   form: ProviderVaultForm;
   onChange: React.Dispatch<React.SetStateAction<ProviderVaultForm>>;
+  providers?: SecretProviderDescriptor[];
 }) {
   const setField = (key: keyof ProviderVaultForm, value: string | boolean) => {
     onChange((current) => ({ ...current, [key]: value }));
   };
+
+  if (!isBuiltinSecretProvider(form.provider)) {
+    const panel = providers?.find((entry) => entry.id === form.provider)?.vaultPanel;
+    return panel ? (
+      <PluginVaultConfigFields
+        panel={panel}
+        values={form.pluginConfig}
+        onChange={(pluginConfig) => onChange((current) => ({ ...current, pluginConfig }))}
+      />
+    ) : null;
+  }
 
   if (form.provider === "local_encrypted") {
     return (

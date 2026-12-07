@@ -51,7 +51,8 @@
       "awaitingHumanAnswer": "Awaiting your answer",
       "agentFailed": "Agent failed",
       "blockedByChild": "Blocked by a subtask",
-      "subtask": "subtask"
+      "subtask": "subtask",
+      "vaultSealed": "Vault sealed"
     },
     "runSettings": {
       "title": "Run settings",
@@ -450,9 +451,14 @@
         "refused": "Refused",
         "refusedWithReason": "Refused: {{reason}}",
         "expired": "Expired without an answer",
-        "pending": "Waiting for the secret"
+        "pending": "Waiting for the secret",
+        "unlocked": "Vault unlocked"
       },
-      "title": "Secret requested: {{name}}"
+      "title": "Secret requested: {{name}}",
+      "unlockTitle": "Unlock the vault {{vault}}",
+      "unlockHint": "The vault is sealed, so runs that need its secrets are waiting. The master password stays in server memory only; it is not stored.",
+      "masterPassword": "Master password",
+      "unlock": "Unlock"
     },
     "attention": {
       "question": "Questions",
@@ -460,6 +466,15 @@
       "agentFailed": "Agent failures",
       "review": "Reviews and approvals",
       "other": "Other"
+    },
+    "vaultPanel": {
+      "optional": "(optional)",
+      "setup": "Setup",
+      "done": "Done.",
+      "doneWoken_one": "Done. {{count}} waiting run resumes.",
+      "doneWoken_other": "Done. {{count}} waiting runs resume.",
+      "failed": "The vault action failed.",
+      "cancel": "Cancel"
     }
   }
 }

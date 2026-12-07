@@ -38,6 +38,7 @@ import {
 import { cn } from "../../lib/utils";
 import { describeError } from "@/api/errors";
 import { t as T } from "@/i18n";
+import { isImportableProvider } from "@/microvac/secret-providers/PluginVault";
 
 type Step = "select" | "review" | "result";
 
@@ -63,7 +64,7 @@ const KEY_PATTERN = /^[a-z0-9_.-]+$/;
 const PAGE_SIZE = 50;
 
 function isAwsSelectable(config: CompanySecretProviderConfig) {
-  if (config.provider !== "aws_secrets_manager") return false;
+  if (!isImportableProvider(config.provider)) return false;
   return config.status === "ready" || config.status === "warning";
 }
 
@@ -84,7 +85,7 @@ function pickDefaultVault(
 }
 
 function awsVaultOptions(configs: CompanySecretProviderConfig[]): CompanySecretProviderConfig[] {
-  return configs.filter((vault) => vault.provider === "aws_secrets_manager");
+  return configs.filter((vault) => isImportableProvider(vault.provider));
 }
 
 function formatRelativeShort(value: string | null | undefined): string {
