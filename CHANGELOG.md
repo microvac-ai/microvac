@@ -1,3 +1,10 @@
+# [0.2.0-rc.24](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.23...microvac-v0.2.0-rc.24) (2026-12-07)
+
+
+### Bug Fixes
+
+* **microvac:** apply issue-defaults plugin status at the create route, not just the service fallback (MON-1276) ([#141](https://github.com/microvac-ai/microvac/issues/141)) ([ff4b587](https://github.com/microvac-ai/microvac/commit/ff4b58711bb1c8641028404bbab1244a013f29d0)), closes [#134](https://github.com/microvac-ai/microvac/issues/134)
+
 # [0.2.0-rc.23](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.22...microvac-v0.2.0-rc.23) (2026-12-07)
 
 
