@@ -51,7 +51,8 @@
       "awaitingHumanAnswer": "En attente de votre réponse",
       "agentFailed": "Échec de l'agent",
       "blockedByChild": "Bloquée par une sous-tâche",
-      "subtask": "sous-tâche"
+      "subtask": "sous-tâche",
+      "vaultSealed": "Coffre scellé"
     },
     "runSettings": {
       "title": "Réglages du run",
@@ -450,9 +451,14 @@
         "refused": "Refusé",
         "refusedWithReason": "Refusé : {{reason}}",
         "expired": "Expiré sans réponse",
-        "pending": "En attente du secret"
+        "pending": "En attente du secret",
+        "unlocked": "Coffre déverrouillé"
       },
-      "title": "Secret demandé : {{name}}"
+      "title": "Secret demandé : {{name}}",
+      "unlockTitle": "Déverrouiller le coffre {{vault}}",
+      "unlockHint": "Le coffre est scellé : les exécutions qui ont besoin de ses secrets attendent. Le mot de passe maître reste dans la mémoire du serveur ; il n'est pas enregistré.",
+      "masterPassword": "Mot de passe maître",
+      "unlock": "Déverrouiller"
     },
     "attention": {
       "question": "Questions",
@@ -460,6 +466,15 @@
       "agentFailed": "Échecs d'agent",
       "review": "Revues et approbations",
       "other": "Autres"
+    },
+    "vaultPanel": {
+      "optional": "(facultatif)",
+      "setup": "Mise en place",
+      "done": "Fait.",
+      "doneWoken_one": "Fait. {{count}} exécution en attente reprend.",
+      "doneWoken_other": "Fait. {{count}} exécutions en attente reprennent.",
+      "failed": "L'action sur le coffre a échoué.",
+      "cancel": "Annuler"
     }
   }
 }

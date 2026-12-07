@@ -4968,7 +4968,12 @@ export function issueThreadInteractionService(
       if (data.kind === "request_secret") {
         // Microvac (ADR 0019): the requester is the calling agent, never the payload.
         if (data.addresseeAgentId) throw unprocessable("Secret requests are answered by a human; omit addresseeAgentId");
-        data.payload = { ...data.payload, requesterAgentId: actor.agentId ?? null };
+        // Only the server posts a vault unlock card (ADR 0023): no agent can ask for an unlock password.
+        data.payload = {
+          ...data.payload,
+          requesterAgentId: actor.agentId ?? null,
+          vaultUnlock: actor.agentId ? null : data.payload.vaultUnlock ?? null,
+        };
         data.resolverPolicy = "human_only";
       }
       const qualityItems = data.kind === "request_confirmation" && data.payload.qualityReview

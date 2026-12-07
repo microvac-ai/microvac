@@ -111,6 +111,8 @@ export function isPrivateMicrovacPluginConfigHttpRequest(url: string | undefined
   const pathname = normalizePath(url).replace(/^https?:\/\/[^/]*/i, "");
   // Microvac (ADR 0019): secret request routes carry the vault value.
   if (/^\/api\/microvac\/issues\/[^/]+\/secret-requests(?:\/|\?|$)/i.test(pathname)) return true;
+  // Microvac (ADR 0023): vault actions carry provider credentials and unlock passwords.
+  if (/^\/api\/microvac\/companies\/[^/]+\/secret-provider-configs(?:\/|\?|$)/i.test(pathname)) return true;
   return /^\/api\/microvac\/(?:plugins|config)(?:\/|\?|$)/i.test(pathname);
 }
 

@@ -117,4 +117,25 @@ describe("SecretRequestCardBody", () => {
     expect(container.textContent).toContain("Secret saved in the vault · All agents");
     expect(secretRequestSummary(set)).toBe("Secret requested: openai/api-key · Secret saved in the vault");
   });
+
+  it("asks for a vault's master password without a scope picker (ADR 0023)", async () => {
+    mocks.post.mockResolvedValue(request({ status: "answered" }));
+    const base = request();
+    render(request({
+      payload: { ...base.payload, name: "vault/unlock", vaultUnlock: { providerConfigId: "v-1", provider: "bitwarden_password_manager", vaultName: "Team vault" } },
+    } as Partial<SecretRequestInteraction>));
+    expect(container.textContent).toContain("Unlock the vault Team vault");
+    expect(container.textContent).not.toContain("All agents");
+    const field = container.querySelector<HTMLInputElement>('input[aria-label="Master password"]')!;
+    expect(field.type).toBe("password");
+    type(field, "fake-pw");
+    await act(async () => {
+      container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(mocks.post).toHaveBeenCalledWith(
+      "/microvac/issues/issue-1/secret-requests/card-1/fulfil",
+      { value: "fake-pw", scope: { kind: "requester" } },
+    );
+    expect(field.value).toBe("");
+  });
 });

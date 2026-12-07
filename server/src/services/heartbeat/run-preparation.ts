@@ -2,6 +2,8 @@ import { isUniqueViolation } from "../../db-errors.js";
 import { skillPackageStore, skillVersionMetadataColumns } from "../skill-package-store.js";
 import { skillAccessService } from "../skill-access.js";
 import { taskModeSkillKeys } from "../../microvac/task-modes/skill.js";
+import { noteSealedVault } from "../../microvac/secret-providers/sealed-notice.js";
+import { findSealedVaultError } from "../../secrets/types.js";
 import { buildReviewPathRecoveryDisposition } from "../recovery/review-path-recovery.js";
 import { readByEarlierTurnCommentIds } from "../queued-comment-delivery.js";
 import type { AuthorizationActor } from "../authorization.js";
@@ -171,6 +173,40 @@ export function classifyManagedProjectAuthFailure(error: unknown, agentId: strin
   return new ConfigurationIncompleteFailure(error.message, {
     configurationIncomplete: { reason: "ai_connection_incompatible", actionUrl: `/agents/${agentId}/runtime` },
   });
+}
+
+export const VAULT_SEALED_REASON = "vault_sealed";
+
+/**
+ * A run that needs a secret from a sealed vault (ADR 0023, manual unlock
+ * mode) waits instead of failing: it ends `configuration_incomplete` with
+ * reason `vault_sealed`, a human is asked to unlock the vault on the issue,
+ * and the unlock wakes the agent again.
+ */
+export async function classifySealedVaultFailure<T>(
+  resolution: Promise<T>,
+  run: { companyId: string; agentId: string; issueId: string | null },
+): Promise<T> {
+  try {
+    return await resolution;
+  } catch (error) {
+    const sealed = findSealedVaultError(error);
+    if (!sealed) throw error;
+    noteSealedVault({ companyId: run.companyId, issueId: run.issueId, providerConfigId: sealed.providerConfigId });
+    throw new ConfigurationIncompleteFailure(
+      "configuration incomplete: the secret vault is sealed; a human must unlock it before the run can continue",
+      {
+        configurationIncomplete: {
+          reason: VAULT_SEALED_REASON,
+          companyId: run.companyId,
+          agentId: run.agentId,
+          issueId: run.issueId,
+          provider: sealed.provider,
+          providerConfigId: sealed.providerConfigId,
+        },
+      },
+    );
+  }
 }
 
 const ISSUE_RESPONSIBLE_USER_WAKE_REASONS = new Set([

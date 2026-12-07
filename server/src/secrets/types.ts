@@ -52,6 +52,7 @@ export type SecretProviderClientErrorCode =
   | "conflict"
   | "invalid_request"
   | "provider_unavailable"
+  | "provider_sealed"
   | "provider_error";
 
 export interface SecretProviderClientErrorOptions {
@@ -71,6 +72,8 @@ const SECRET_PROVIDER_CLIENT_ERROR_STATUS: Record<SecretProviderClientErrorCode,
   conflict: 409,
   invalid_request: 422,
   provider_unavailable: 503,
+  /** The vault is locked until a human unlocks it (ADR 0023, manual unlock mode). */
+  provider_sealed: 423,
   provider_error: 502,
 };
 
@@ -103,6 +106,46 @@ export function isSecretProviderClientError(error: unknown): error is SecretProv
   return error instanceof SecretProviderClientError;
 }
 
+/** The provider vault a sealed-vault error came from, or null. */
+export interface SealedVaultErrorDetails {
+  provider: SecretProvider;
+  providerConfigId: string | null;
+}
+
+/**
+ * Error a provider throws when its vault is sealed (ADR 0023): resolution must
+ * wait for a human to unlock it rather than fail the run.
+ */
+export class SealedVaultError extends SecretProviderClientError {
+  readonly providerConfigId: string | null;
+
+  constructor(input: { provider: SecretProvider; providerConfigId: string | null; operation: string; message?: string }) {
+    super({
+      code: "provider_sealed",
+      provider: input.provider,
+      operation: input.operation,
+      message: input.message ?? "The secret vault is sealed until a human unlocks it",
+    });
+    this.name = "SealedVaultError";
+    this.providerConfigId = input.providerConfigId;
+  }
+}
+
+/** Finds a sealed-vault error in `error` or its causes. */
+export function findSealedVaultError(error: unknown): SealedVaultErrorDetails | null {
+  let current: unknown = error;
+  for (let depth = 0; current && depth < 5; depth += 1) {
+    if (isSecretProviderClientError(current) && current.code === "provider_sealed") {
+      return {
+        provider: current.provider,
+        providerConfigId: current instanceof SealedVaultError ? current.providerConfigId : null,
+      };
+    }
+    current = (current as { cause?: unknown }).cause;
+  }
+  return null;
+}
+
 export interface SecretProviderRuntimeContext {
   companyId: string;
   secretId: string;
@@ -112,6 +155,8 @@ export interface SecretProviderRuntimeContext {
 
 export interface SecretProviderVaultRuntimeConfig {
   id: string;
+  /** Owning company; set for stored vaults, absent on drafts. */
+  companyId?: string;
   provider: SecretProvider;
   status: string;
   config: Record<string, unknown>;
@@ -194,4 +239,33 @@ export interface SecretProviderModule {
     strictMode?: boolean;
     providerConfig?: SecretProviderVaultRuntimeConfig | null;
   }): Promise<SecretProviderHealthCheck>;
+  /**
+   * Provider-specific vault operations (for example storing credentials or
+   * unlocking a sealed vault). The route that calls it has checked board
+   * access to the vault's company. The result goes back to the browser, so it
+   * must never carry a credential or a secret value.
+   */
+  runAction?(input: SecretProviderActionInput): Promise<SecretProviderActionResult>;
+  /**
+   * Parses and normalises a vault config for a plugin-provided provider (the
+   * shared validators only know the built-in shapes). Throws on invalid input.
+   * The config is returned by the API, so it must hold no credential.
+   */
+  parseVaultConfig?(config: Record<string, unknown>): Record<string, unknown>;
+}
+
+export interface SecretProviderActionResult {
+  /** Shown to the browser: never a credential or a secret value. */
+  result: Record<string, unknown>;
+  /** Keys merged into the vault config and saved (for example credential secret ids). */
+  configPatch?: Record<string, unknown>;
+  /** The action unlocked a sealed vault: runs that waited on it are woken. */
+  unlocked?: boolean;
+}
+
+export interface SecretProviderActionInput {
+  action: string;
+  input: Record<string, unknown>;
+  providerConfig: SecretProviderVaultRuntimeConfig;
+  actor: { userId: string | null };
 }

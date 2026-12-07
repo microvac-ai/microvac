@@ -16,12 +16,14 @@ import {
   type SecretRequestInteraction,
   type SecretRequestResult,
   type SecretRequestScope,
+  type SecretRequestVaultUnlock,
   type UpdateSecretAgentScope,
 } from "@paperclipai/shared";
 import { conflict, notFound, unprocessable } from "../../errors.js";
 import { logActivity } from "../../services/activity-log.js";
 import { issueThreadInteractionService } from "../../services/issue-thread-interactions.js";
 import { secretService } from "../../services/secrets.js";
+import { runVaultAction } from "../secret-providers/actions.js";
 
 /**
  * Secret requests (ADR 0019). The human's value goes from the fulfil route
@@ -173,17 +175,65 @@ export function secretRequestService(db: Db) {
     }), { system });
   }
 
+  /**
+   * Unlock card (ADR 0023): the value is the vault's unlock password. It goes
+   * to the provider's `unlock` action and is never stored; no secret is
+   * created. A wrong password throws and leaves the card pending.
+   */
+  async function unlockVault(
+    issue: { id: string; companyId: string },
+    cardId: string,
+    vaultUnlock: SecretRequestVaultUnlock,
+    password: string,
+    actor: Actor,
+  ) {
+    const outcome = await runVaultAction(db, {
+      companyId: issue.companyId,
+      providerConfigId: vaultUnlock.providerConfigId,
+      action: "unlock",
+      input: { password },
+      actorUserId: actor.userId,
+    });
+    await logActivity(db, {
+      companyId: issue.companyId,
+      actorType: "user",
+      actorId: actor.userId,
+      action: "secret_provider_config.action",
+      entityType: "secret_provider_config",
+      entityId: vaultUnlock.providerConfigId,
+      details: { provider: outcome.provider, action: "unlock", secretRequestId: cardId, wokenRuns: outcome.woken },
+    });
+    return {
+      status: "answered" as const,
+      result: {
+        version: 1,
+        outcome: "unlocked",
+        reason: null,
+        secretId: null,
+        secretName: null,
+        envKey: null,
+        scope: null,
+        boundAgentIds: [],
+        conflictAgentIds: [],
+      } satisfies SecretRequestResult,
+    };
+  }
+
   return {
     /** Saves the human's value in the vault, applies the chosen scope and closes the card as set. */
     async fulfil(issue: { id: string; companyId: string }, interactionId: string, body: FulfilSecretRequest, actor: Actor) {
       return interactions().resolveSecretRequest(issue, interactionId, { userId: actor.userId }, async (tx, card) => {
         const { payload } = card;
+        if (payload.vaultUnlock) return unlockVault(issue, card.id, payload.vaultUnlock, body.value, actor);
+        // ADR 0023: the company's default plugin vault (Bitwarden) when one runs, else the local vault.
+        const vault = await secretService(tx).companyDefaultVault(issue.companyId);
         const created = await secretService(tx).create(
           issue.companyId,
           {
             name: payload.name,
             key: payload.envKey,
-            provider: "local_encrypted",
+            provider: vault?.provider ?? "local_encrypted",
+            providerConfigId: vault?.providerConfigId ?? null,
             value: body.value,
             description: payload.description,
           },
