@@ -59,8 +59,11 @@ export function ExternalObjectStatusSummary({
 
   const object = dominantObject(summary);
   const category = object?.statusCategory ?? dominantCategory(summary);
+  const merged = object?.statusIconKey === "git-merge";
   const Icon = externalObjectIconForKey(object?.statusIconKey) ?? externalObjectIconForCategory(category);
-  const badgeClass = externalObjectStatusBadge[category] ?? externalObjectStatusBadgeDefault;
+  const badgeClass = merged
+    ? externalObjectStatusBadge.merged
+    : externalObjectStatusBadge[category] ?? externalObjectStatusBadgeDefault;
   const dominantCount = externalObjectDominantCount(summary);
   const title = buildBreakdownTitle(summary);
   const animateClass = category === "running" && !reducedMotion ? "animate-spin" : "";

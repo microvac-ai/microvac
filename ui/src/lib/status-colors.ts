@@ -360,6 +360,10 @@ export const externalObjectStatusBadge: Record<string, string> = {
   waiting: "bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300",
   running: "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300", // Gallery feedback r2: running = status blue (now shares tint with `open`; liveness animation differentiates).
   succeeded: "bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-300",
+  // Merged PRs resolve to the "succeeded" category (no dedicated category exists),
+  // so callers must special-case `statusIconKey === "git-merge"` onto this entry
+  // instead of indexing by category — see `isMergedExternalObject`-style helpers.
+  merged: "bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300",
   failed: "bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300",
   blocked: "bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300",
   closed: "bg-muted text-muted-foreground",
