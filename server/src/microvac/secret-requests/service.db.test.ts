@@ -179,6 +179,23 @@ describeEmbeddedPostgres("secret requests (ADR 0019)", () => {
       .rejects.toMatchObject({ status: 422 });
   });
 
+  it("defaults the envKey of a pre-existing secret to its UPPER_SNAKE name, not its lowercase key", async () => {
+    const { issue, requester } = await seed();
+    const created = await secretService(db).create(
+      issue.companyId,
+      { name: "OVH_CONSUMER_KEY", key: "ovh_consumer_key", provider: "local_encrypted", value: VALUE, description: null },
+      { userId: "local-board", agentId: null },
+    );
+    const svc = secretRequestService(db);
+    const applied = await svc.setScope(issue.companyId, created.id, { scope: { kind: "agents", agentIds: [requester] } }, { userId: "local-board" });
+    expect(applied.envKey).toBe("OVH_CONSUMER_KEY");
+    expect(await svc.listScopes(issue.companyId)).toEqual([
+      { secretId: created.id, scope: "agents", envKey: "OVH_CONSUMER_KEY", agentIds: [requester] },
+    ]);
+    const bindings = await db.select().from(companySecretBindings).where(eq(companySecretBindings.secretId, created.id));
+    expect(bindings.map((row) => row.configPath)).toEqual(["env.OVH_CONSUMER_KEY"]);
+  });
+
   it("refuses, then expires pending requests after 14 days", async () => {
     const { issue, requester } = await seed();
     const svc = secretRequestService(db);

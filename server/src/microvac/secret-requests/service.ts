@@ -10,6 +10,7 @@ import {
 } from "@paperclipai/db";
 import {
   SECRET_REQUEST_EXPIRY_MS,
+  secretRequestEnvKey,
   type FulfilSecretRequest,
   type SecretAgentScope,
   type SecretRequestInteraction,
@@ -284,7 +285,7 @@ export function secretRequestService(db: Db) {
           .from(companySecrets).where(and(eq(companySecrets.id, secretId), eq(companySecrets.companyId, companyId))).for("update");
         if (!secret) throw notFound("Secret not found");
         const [current] = await tx.select().from(microvacSecretScopes).where(eq(microvacSecretScopes.secretId, secretId));
-        const envKey = input.envKey ?? current?.envKey ?? secret.key;
+        const envKey = input.envKey ?? current?.envKey ?? secretRequestEnvKey(secret.name);
         if (!envKey) throw unprocessable("envKey is required for a secret without a key");
         if (current && current.envKey !== envKey) {
           throw conflict("The environment variable of a scoped secret cannot change; create another secret");
