@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isPrivateWebhookHttpRequest,
+  isPrivateMicrovacPluginConfigHttpRequest,
   isPrivateMuseHttpRequest,
   isSecretSensitiveHttpRequest,
   shouldSilenceHttpSuccessLog,
@@ -227,5 +228,14 @@ describe("Muse HTTP privacy",()=>{
     expect(isPrivateMuseHttpRequest("/api/issues/task")).toBe(false);
     expect(shouldSilenceHttpSuccessLog("GET","/api/muse/v1/signal",200)).toBe(true);
     expect(shouldSilenceHttpSuccessLog("GET","/api/muse/v1/signal",503)).toBe(false);
+  });
+});
+
+describe("isPrivateMicrovacPluginConfigHttpRequest (ADR 0023)", () => {
+  it("keeps vault actions private: their bodies carry provider credentials and unlock passwords", () => {
+    expect(isPrivateMicrovacPluginConfigHttpRequest("/api/microvac/companies/c1/secret-provider-configs/v1/actions/unlock")).toBe(true);
+    expect(isPrivateMicrovacPluginConfigHttpRequest("/api/microvac/companies/c1/secret-provider-configs/v1/actions/credentials?x=1")).toBe(true);
+    expect(isPrivateMicrovacPluginConfigHttpRequest("/api/microvac/issues/i1/secret-requests/s1/fulfil")).toBe(true);
+    expect(isPrivateMicrovacPluginConfigHttpRequest("/api/microvac/companies/c1/sales")).toBe(false);
   });
 });

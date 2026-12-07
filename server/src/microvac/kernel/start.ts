@@ -7,6 +7,8 @@ import type { PluginWorkerManager } from "../../services/plugin-worker-manager.j
 import { activePluginSettings, mountPluginSettings } from "../settings/plugin-settings.js";
 import * as hermesAdapterPlugin from "@paperclipai/hermes-paperclip-adapter/cordis";
 import { AdapterHost } from "./adapters.js";
+import { SecretProviderHost } from "./secret-providers.js";
+import * as vaultSealedBlockReason from "../secret-providers/block-reason.js";
 import { BuiltInPlugins, CLIENT_BUILT_IN_DESCRIPTIONS, KERNEL_BUILT_INS, mountBuiltInPlugins } from "./builtins.js";
 import * as defaultBlockReasons from "../block-reasons/defaults.js";
 import { BlockReasonRegistry } from "../block-reasons/registry.js";
@@ -117,6 +119,8 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     root.plugin(configJournalPlugin(path.join(path.dirname(options.configPath), CONFIG_JOURNAL_FILENAME)));
     root.plugin(mcpSessionsPlugin());
     root.plugin(AdapterHost);
+    // Secret providers from trusted plugins (ADR 0023), Bitwarden first.
+    root.plugin(SecretProviderHost);
     // The task routing port (ADR 0016): the server side the bundled task routing plugin injects.
     const taskRoutingStore = new TaskRoutingSettingsStore(path.join(path.dirname(options.configPath), TASK_ROUTING_STORE_FILENAME));
     root.effect(() => mountTaskRoutingStore(taskRoutingStore), "microvac/task-routing-store");
@@ -129,6 +133,7 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     builtIns.add(KERNEL_BUILT_INS.hermes, root.plugin(hermesAdapterPlugin));
     builtIns.add(KERNEL_BUILT_INS.blockReasons, root.plugin(BlockReasonRegistry));
     root.plugin(defaultBlockReasons);
+    root.plugin(vaultSealedBlockReason);
     builtIns.add(KERNEL_BUILT_INS.taskModes, root.plugin(TaskModeRegistry));
     builtIns.add(KERNEL_BUILT_INS.isolatedHost, root.plugin(isolatedPluginHostPlugin(options.createPluginWorkerManager)));
     builtIns.add(

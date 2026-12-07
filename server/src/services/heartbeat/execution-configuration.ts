@@ -38,7 +38,7 @@ import type { createHeartbeatLifecycle } from "./run-lifecycle.js";
 import { createHeartbeatPreparationTiming } from "./preparation-timing.js";
 import { mcpAppViewsService, renderMcpAppRunContext } from "../mcp-app-views.js";
 import {
-  ConfigurationIncompleteFailure, applyRunScopedMentionedSkillKeys, resolveExecutionRunAdapterConfig,
+  ConfigurationIncompleteFailure, applyRunScopedMentionedSkillKeys, classifySealedVaultFailure, resolveExecutionRunAdapterConfig,
   resolveRunScopedMentionedSkillKeys, type createHeartbeatRunPreparation, type resolveAcceptedPlanWakeRoutingDecision,
 } from "./run-preparation.js";
 import { buildExecutionWorkspaceConfigSnapshot, stripWorkspaceRuntimeFromExecutionRunConfig } from "./workspaces.js";
@@ -213,7 +213,7 @@ export async function prepareHeartbeatExecutionConfiguration(db: Db, input: Hear
   const isCloudTrial = !aiBinding && isAgentUsingCloudTrialInference(agent.runtimeConfig);
   const stripAiEnv = Boolean(aiBinding) || isCloudTrial;
   const { resolvedConfig, configuredTaskEnvironment, secretKeys, secretManifest } =
-    await time("configuration_secrets", () => resolveExecutionRunAdapterConfig({
+    await time("configuration_secrets", () => classifySealedVaultFailure(resolveExecutionRunAdapterConfig({
       managedAiCredentials: stripAiEnv,
       managedGitHubCredentials: !useHostGitHub,
       companyId: agent.companyId,
@@ -232,7 +232,7 @@ export async function prepareHeartbeatExecutionConfiguration(db: Db, input: Hear
       routineEnv: stripAiEnv ? stripAiAuthBindings(routineEnvContext.env) : routineEnvContext.env,
       secretsSvc,
       trustPreset,
-    }));
+    }), { companyId: agent.companyId, agentId: agent.id, issueId: issueId ?? null }));
   onFailureSecretsResolved(() => collectRunFailureSecretValues(resolvedConfig.env, secretKeys));
   identityRedactor.addSecretValues(secretEnvironmentValues(resolvedConfig.env, secretKeys));
   if (aiBinding) {
