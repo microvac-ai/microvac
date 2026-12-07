@@ -1,3 +1,15 @@
+# [0.2.0-rc.19](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.18...microvac-v0.2.0-rc.19) (2026-12-07)
+
+
+### Bug Fixes
+
+* **microvac:** cover issue-defaults status field in plugin-settings schema test (MON-1276) ([#135](https://github.com/microvac-ai/microvac/issues/135)) ([8e46c88](https://github.com/microvac-ai/microvac/commit/8e46c88f867509fb99496feb8abfb92ed1c35906))
+
+
+### Features
+
+* **microvac:** issue-defaults plugin gains a status setting (MON-1276) ([#134](https://github.com/microvac-ai/microvac/issues/134)) ([f11af94](https://github.com/microvac-ai/microvac/commit/f11af94b6d163432de23059e96f8edb83e3c3653))
+
 # [0.2.0-rc.18](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.17...microvac-v0.2.0-rc.18) (2026-12-06)
 
 
