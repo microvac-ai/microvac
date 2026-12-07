@@ -3753,7 +3753,7 @@ describe("TaskChatComposer", () => {
         (button) => button.textContent?.trim() === "Production",
       );
       expect(staging?.getAttribute("data-recommended")).toBe("true");
-      expect(staging?.className.split(" ")).toContain("bg-muted/50");
+      expect(staging?.className.split(" ")).toContain("bg-muted/70");
       expect(
         production?.className
           .split(" ")
@@ -3764,7 +3764,8 @@ describe("TaskChatComposer", () => {
 
       flushSync(() => staging?.click());
       expect(staging?.getAttribute("data-selected")).toBe("true");
-      expect(staging?.className.split(" ")).toContain("bg-foreground/5");
+      expect(staging?.className.split(" ")).toContain("border-primary");
+      expect(staging?.className.split(" ")).toContain("bg-primary/10");
     });
 
     it("hides Skip when the takeover already provides a request-changes path", () => {

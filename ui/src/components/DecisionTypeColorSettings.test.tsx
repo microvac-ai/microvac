@@ -82,12 +82,13 @@ afterEach(() => {
 });
 
 describe("DecisionTypeColorSettings (MON-1244)", () => {
-  it("defaults to the 3 recommended colours, disabled, when the company has no value saved", async () => {
+  it("defaults to the 3 recommended colours, enabled, when the company has no value saved (MON-1336)", async () => {
     const el = await renderSettings();
     const checkbox = el.querySelector("input[type=checkbox]") as HTMLInputElement;
-    expect(checkbox.checked).toBe(false);
-    // Disabled: the per-type colour pickers are not rendered.
-    expect(el.querySelectorAll("select").length).toBe(0);
+    expect(checkbox.checked).toBe(true);
+    // Enabled by default: the per-type colour pickers are rendered.
+    const selects = Array.from(el.querySelectorAll("select")) as HTMLSelectElement[];
+    expect(selects.map((s) => s.value)).toEqual(["blue", "amber", "violet"]);
   });
 
   it("prefills the colour pickers from the saved company value when enabled", async () => {
@@ -100,7 +101,7 @@ describe("DecisionTypeColorSettings (MON-1244)", () => {
     expect(selects.map((s) => s.value)).toEqual(["red", "green", "neutral"]);
   });
 
-  it("writes through companiesApi.update with the company id when the toggle is flipped", async () => {
+  it("writes through companiesApi.update with the company id when the toggle is flipped off from the default", async () => {
     companiesApiMock.update.mockResolvedValue({});
     const el = await renderSettings();
     const checkbox = el.querySelector("input[type=checkbox]") as HTMLInputElement;
@@ -113,7 +114,7 @@ describe("DecisionTypeColorSettings (MON-1244)", () => {
       "company-1",
       {
         decisionTypeColorPrefs: {
-          enabled: true,
+          enabled: false,
           colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
         },
       },

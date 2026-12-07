@@ -10,9 +10,9 @@ import {
 } from "./decision-type-colors.js";
 
 describe("decision-type-colors", () => {
-  it("defaults to disabled with the recommended palette", () => {
+  it("defaults to enabled with the recommended palette (MON-1336)", () => {
     const prefs = defaultDecisionTypeColorPrefs();
-    expect(prefs.enabled).toBe(false);
+    expect(prefs.enabled).toBe(true);
     expect(prefs.colors).toEqual(RECOMMENDED_DECISION_TYPE_COLORS);
   });
 
@@ -40,7 +40,7 @@ describe("decision-type-colors", () => {
   });
 
   describe("decisionTypeColorPrefsSchema", () => {
-    it("defaults a missing/empty body to the recommended, disabled palette", () => {
+    it("defaults a missing/empty body to the recommended, enabled palette (MON-1336)", () => {
       expect(decisionTypeColorPrefsSchema.parse({})).toEqual(defaultDecisionTypeColorPrefs());
     });
 
