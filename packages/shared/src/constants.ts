@@ -909,7 +909,20 @@ export const SECRET_PROVIDERS = [
   "gcp_secret_manager",
   "vault",
 ] as const;
-export type SecretProvider = (typeof SECRET_PROVIDERS)[number];
+/** A provider built into the core registry. */
+export type BuiltinSecretProvider = (typeof SECRET_PROVIDERS)[number];
+/**
+ * A secret provider id: a built-in one, or the id of a provider a Microvac
+ * plugin registers through the kernel `secretProviders` service (ADR 0023).
+ * The server rejects an id no running provider answers to.
+ */
+export type SecretProvider = BuiltinSecretProvider | (string & {});
+/** Shape of a provider id, built-in or plugin-provided. */
+export const SECRET_PROVIDER_ID_RE = /^[a-z][a-z0-9_]{1,63}$/;
+
+export function isBuiltinSecretProvider(provider: string): provider is BuiltinSecretProvider {
+  return (SECRET_PROVIDERS as readonly string[]).includes(provider);
+}
 
 export const SECRET_PROVIDER_CONFIG_STATUSES = [
   "ready",
