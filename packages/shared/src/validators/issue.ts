@@ -773,6 +773,14 @@ type IssueCreateStatusDefaultInput = {
 
 export function resolveCreateIssueStatusDefault(
   input: IssueCreateStatusDefaultInput,
+  // Status a caller gets when it left `status` unset. Callers that know the
+  // `issue-defaults` plugin's configured value (server routes, via
+  // `defaultIssueCreateStatus()`) pass it in; other callers (e.g. UI-side
+  // schema parsing without server state) fall back to the historical
+  // "todo" default. This applies uniformly regardless of assignee (MON-1276):
+  // a backlog-bound issue that nothing wakes or routes must not become the
+  // silent default just because no assignee was given at creation.
+  defaultStatus: (typeof ISSUE_STATUSES)[number] = "todo",
 ): {
   status: (typeof ISSUE_STATUSES)[number];
   defaulted: boolean;
@@ -792,7 +800,7 @@ export function resolveCreateIssueStatusDefault(
     (typeof input.assigneeUserId === "string" &&
       input.assigneeUserId.length > 0);
   return {
-    status: hasAssignee ? "todo" : "backlog",
+    status: defaultStatus,
     defaulted: true,
     reason: hasAssignee
       ? "assigned_omitted_status"
