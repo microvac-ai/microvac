@@ -1,3 +1,10 @@
+# [0.2.0-rc.23](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.22...microvac-v0.2.0-rc.23) (2026-12-07)
+
+
+### Bug Fixes
+
+* **i18n:** translate task/inbox date-group separators (Today/Yesterday/Earlier) ([#139](https://github.com/microvac-ai/microvac/issues/139)) ([013beae](https://github.com/microvac-ai/microvac/commit/013beaea01219a7d02837ba56b9266b52ee492ad))
+
 # [0.2.0-rc.22](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.21...microvac-v0.2.0-rc.22) (2026-12-07)
 
 
