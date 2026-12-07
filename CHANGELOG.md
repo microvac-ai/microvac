@@ -1,3 +1,11 @@
+# [0.2.0-rc.21](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.20...microvac-v0.2.0-rc.21) (2026-12-07)
+
+
+### Bug Fixes
+
+* **i18n:** translate Dashboard activity-chart status legend (ADR 0020) ([db227cf](https://github.com/microvac-ai/microvac/commit/db227cf55205e09210bd440bff00f2580e367d06))
+* **i18n:** translate remaining hardcoded status/time strings ([0418c8a](https://github.com/microvac-ai/microvac/commit/0418c8aab46382223fd735a47cdb8d7975128c43))
+
 # [0.2.0-rc.20](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.19...microvac-v0.2.0-rc.20) (2026-12-07)
 
 
