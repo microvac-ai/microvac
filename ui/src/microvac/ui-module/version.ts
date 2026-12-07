@@ -3,7 +3,7 @@
  * (ADR 0010). It is a public contract: removing or changing an export is a
  * major bump, adding one a minor bump.
  */
-export const MICROVAC_UI_VERSION = "1.5.0";
+export const MICROVAC_UI_VERSION = "1.6.0";
 
 type Triple = [number, number, number];
 
