@@ -1,3 +1,10 @@
+# [0.2.0-rc.25](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.24...microvac-v0.2.0-rc.25) (2026-12-07)
+
+
+### Bug Fixes
+
+* **issue-thread:** dériver le garde des cartes request_secret/plugin_card (MON-1303) ([ad25a08](https://github.com/microvac-ai/microvac/commit/ad25a08d00cae578807ad2ae7f5031efa7171d6b))
+
 # [0.2.0-rc.24](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.23...microvac-v0.2.0-rc.24) (2026-12-07)
 
 
