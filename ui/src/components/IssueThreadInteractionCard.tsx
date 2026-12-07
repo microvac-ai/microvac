@@ -4567,6 +4567,16 @@ export function IssueThreadInteractionCard({
   const summaryIsRepeated = [...bodyContext, ...(compactDecision ? [compactTitle] : [])].some(text => text?.trim() === interaction.summary?.trim());
   const addressedElsewhere = Boolean(interaction.addresseeAgentId
     || (interaction.addresseeUserId && interaction.addresseeUserId !== currentUserId));
+  // MON-1225/MON-1244/MON-1336: opt-in decision-type accent, drawn only when
+  // the company enabled it in Appearance settings and this kind maps to one
+  // of the three native decision categories. Colour alone never carries the
+  // status; it only reinforces the kind already named by the badge text.
+  const decisionAccentType = decisionTypeColorPrefs.enabled && !isPlan
+    ? decisionCardTypeForKind(interaction.kind)
+    : null;
+  const decisionAccentColor = decisionAccentType
+    ? decisionHueColorVar(decisionTypeColorPrefs.colors[decisionAccentType])
+    : null;
 
   return (
     // Every nested subcard resolves the same interaction, so they all explain a
@@ -4577,7 +4587,19 @@ export function IssueThreadInteractionCard({
           (rounded-2xl, bg-background/82, p-4, text-sm) — the border/badge
           palette already matched (see DecisionCard.tsx's SHELL/BADGE
           comment), only the card silhouette had drifted. */}
-      <div data-presentation={presentationVariant} className={compactDecision ? cn("coordinator-decision-content space-y-4", ANALYTICS_MASK_CLASS) : cn("rounded-2xl border bg-background/82 p-4 text-sm shadow-none", styles.shell, ANALYTICS_MASK_CLASS)}>
+      <div
+        data-presentation={presentationVariant}
+        data-decision-accent-type={decisionAccentType ?? undefined}
+        style={decisionAccentColor ? { borderLeftColor: decisionAccentColor } : undefined}
+        className={compactDecision
+          ? cn("coordinator-decision-content space-y-4", decisionAccentColor && "border-l-4 pl-3", ANALYTICS_MASK_CLASS)
+          : cn(
+              "rounded-2xl border bg-background/82 p-4 text-sm shadow-none",
+              decisionAccentColor && "border-l-4",
+              styles.shell,
+              ANALYTICS_MASK_CLASS,
+            )}
+      >
         {compactDecision ? <>
           {!bodyNamesDecision ? <CompactDecisionAsk><PromptText>{compactTitle}</PromptText></CompactDecisionAsk> : null}
           {/* Questions and confirmations put the note under their ask (UI1). */}
@@ -4586,22 +4608,12 @@ export function IssueThreadInteractionCard({
         </> : <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-64">
             <div className="flex flex-wrap items-center gap-2">
-              {/* MON-1225/MON-1244: opt-in decision-type accent dot, drawn only
-                  when the company enabled it in Appearance settings and this
-                  kind maps to one of the three native decision categories.
-                  Colour alone never carries the status; it only reads here. */}
-              {decisionTypeColorPrefs.enabled && !isPlan && (() => {
-                const cardType = decisionCardTypeForKind(interaction.kind);
-                if (!cardType) return null;
-                return (
-                  <span
-                    aria-hidden
-                    data-testid="decision-type-color-dot"
-                    className="inline-block h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: decisionHueColorVar(decisionTypeColorPrefs.colors[cardType]) }}
-                  />
-                );
-              })()}
+              {/* MON-1225/MON-1244/MON-1336: the former 2px dot is now the
+                  left-border accent on the shell above — stronger without
+                  touching the status badge's own semantic colour (this
+                  module's header: "never a replacement border or
+                  background" — status stays the one systematic palette,
+                  DESIGN.md principle 5). */}
               <span
                 data-testid="interaction-status-badge"
                 className={cn(

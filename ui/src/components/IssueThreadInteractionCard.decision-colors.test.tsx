@@ -106,56 +106,56 @@ afterEach(() => {
   companyMock.decisionTypeColorPrefs = undefined;
 });
 
-describe("IssueThreadInteractionCard decision-type colour dot (MON-1244)", () => {
-  it("renders no accent dot when the company setting is disabled (default)", () => {
+describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1336)", () => {
+  it("renders no accent when the company setting is disabled", () => {
     companyMock.decisionTypeColorPrefs = {
       enabled: false,
       colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
     };
     const el = renderCard(pendingAskUserQuestionsInteraction);
     expect(el.querySelector('[data-testid="interaction-status-badge"]')).not.toBeNull();
-    expect(el.querySelectorAll('[data-testid="decision-type-color-dot"]').length).toBe(0);
+    expect(el.querySelector("[data-decision-accent-type]")).toBeNull();
   });
 
-  it("renders the configured accent dot for a grill question when enabled", () => {
+  it("renders the configured left-border accent for a grill question when enabled", () => {
     companyMock.decisionTypeColorPrefs = {
       enabled: true,
       colors: { grill_question: "red", gate_confirmation: "amber", artifact_validation: "violet" },
     };
     const el = renderCard(pendingAskUserQuestionsInteraction);
-    const dot = el.querySelector('[data-testid="decision-type-color-dot"]') as HTMLElement | null;
-    expect(dot).not.toBeNull();
-    expect(dot?.style.backgroundColor).toBe("var(--status-task-blocked)");
+    const shell = el.querySelector('[data-decision-accent-type="grill_question"]') as HTMLElement | null;
+    expect(shell).not.toBeNull();
+    expect(shell?.style.borderLeftColor).toBe("var(--status-task-blocked)");
   });
 
-  it("renders the configured accent dot for a gate confirmation when enabled", () => {
+  it("renders the configured left-border accent for a gate confirmation when enabled", () => {
     companyMock.decisionTypeColorPrefs = {
       enabled: true,
       colors: { grill_question: "blue", gate_confirmation: "green", artifact_validation: "violet" },
     };
     const el = renderCard(genericPendingRequestConfirmationInteraction);
-    const dot = el.querySelector('[data-testid="decision-type-color-dot"]') as HTMLElement | null;
-    expect(dot).not.toBeNull();
-    expect(dot?.style.backgroundColor).toBe("var(--status-task-done)");
+    const shell = el.querySelector('[data-decision-accent-type="gate_confirmation"]') as HTMLElement | null;
+    expect(shell).not.toBeNull();
+    expect(shell?.style.borderLeftColor).toBe("var(--status-task-done)");
   });
 
-  it("renders the configured accent dot for an artifact validation when enabled", () => {
+  it("renders the configured left-border accent for an artifact validation when enabled", () => {
     companyMock.decisionTypeColorPrefs = {
       enabled: true,
       colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "neutral" },
     };
     const el = renderCard(pendingRequestItemVerdictsInteraction);
-    const dot = el.querySelector('[data-testid="decision-type-color-dot"]') as HTMLElement | null;
-    expect(dot).not.toBeNull();
-    expect(dot?.style.backgroundColor).toBe("var(--status-task-backlog)");
+    const shell = el.querySelector('[data-decision-accent-type="artifact_validation"]') as HTMLElement | null;
+    expect(shell).not.toBeNull();
+    expect(shell?.style.borderLeftColor).toBe("var(--status-task-backlog)");
   });
 
-  it("renders no dot for an interaction kind outside the three native decision types, even when enabled", () => {
+  it("renders no accent for an interaction kind outside the three native decision types, even when enabled", () => {
     companyMock.decisionTypeColorPrefs = {
       enabled: true,
       colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
     };
     const el = renderCard(pendingSuggestedTasksInteraction);
-    expect(el.querySelectorAll('[data-testid="decision-type-color-dot"]').length).toBe(0);
+    expect(el.querySelector("[data-decision-accent-type]")).toBeNull();
   });
 });

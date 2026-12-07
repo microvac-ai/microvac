@@ -1,0 +1,11 @@
+/* MON-1336: the A/B/C marker is rendered as generated content (not a text
+ * node) on purpose — dozens of existing tests match an option/answer button
+ * by its exact visible label (`button.textContent === "Yes"`), and a real
+ * text node would silently prefix every one of them with the letter. Screen
+ * readers already get the full label from the button's accessible name;
+ * the letter is a sighted-only reading aid, so leaving it out of the a11y
+ * tree (the badge carries aria-hidden) and the DOM text is correct, not a
+ * workaround. */
+.tc-question-option-letter::before {
+  content: attr(data-letter);
+}

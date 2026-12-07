@@ -92,7 +92,10 @@ export interface DecisionTypeColorPrefs {
 }
 
 export function defaultDecisionTypeColorPrefs(): DecisionTypeColorPrefs {
-  return { enabled: false, colors: { ...RECOMMENDED_DECISION_TYPE_COLORS } };
+  // MON-1336: the accent reads as a left border + tinted badge now (not a
+  // 2px dot), visible enough to be a sane default — companies still turn it
+  // off in Réglages généraux > Apparence if they prefer the neutral look.
+  return { enabled: true, colors: { ...RECOMMENDED_DECISION_TYPE_COLORS } };
 }
 
 /** Validates a company's stored preference, falling back to the recommended
@@ -101,7 +104,8 @@ export function defaultDecisionTypeColorPrefs(): DecisionTypeColorPrefs {
  * storage. */
 export const decisionTypeColorPrefsSchema = z
   .object({
-    enabled: z.boolean().optional().default(false),
+    // MON-1336: keep in lock-step with defaultDecisionTypeColorPrefs() above.
+    enabled: z.boolean().optional().default(true),
     colors: z
       .object({
         grill_question: z.enum(DECISION_HUE_TOKENS).optional(),
