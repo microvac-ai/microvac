@@ -71,6 +71,7 @@ COPY packages/microvac-openui-cards/package.json packages/microvac-openui-cards/
 COPY packages/microvac-task-routing/package.json packages/microvac-task-routing/
 COPY packages/microvac-wayfinder/package.json packages/microvac-wayfinder/
 COPY packages/microvac-sales/package.json packages/microvac-sales/
+COPY packages/microvac-bitwarden/package.json packages/microvac-bitwarden/
 COPY packages/adapters/claude-local/package.json packages/adapters/claude-local/
 COPY packages/adapters/codex-local/package.json packages/adapters/codex-local/
 COPY packages/adapters/cursor-cloud/package.json packages/adapters/cursor-cloud/
