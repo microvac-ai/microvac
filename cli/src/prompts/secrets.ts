@@ -1,5 +1,5 @@
 import * as p from "@clack/prompts";
-import type { SecretProvider } from "@paperclipai/shared";
+import type { BuiltinSecretProvider } from "@paperclipai/shared";
 import type { SecretsConfig } from "../config/schema.js";
 import { resolveDefaultSecretsKeyFilePath, resolvePaperclipInstanceId } from "../config/home.js";
 
@@ -94,7 +94,7 @@ export async function promptSecrets(current?: SecretsConfig): Promise<SecretsCon
   }
 
   return {
-    provider: provider as SecretProvider,
+    provider: provider as BuiltinSecretProvider,
     strictMode,
     localEncrypted: {
       keyFilePath,

@@ -7,11 +7,13 @@ import { logActivity } from "../../services/activity-log.js";
 import { heartbeatService } from "../../services/heartbeat.js";
 import type { PluginWorkerManager } from "../../services/plugin-worker-manager.js";
 import { runVaultAction } from "./actions.js";
+import { migrateLocalSecretsToVault } from "./migrate.js";
 import { attachSecretProvidersDatabase } from "./host.js";
 import { sealedVaultNotifier } from "./sealed.js";
 import { setSealedVaultNotifier } from "./sealed-notice.js";
 
 const actionBodySchema = z.record(z.string(), z.unknown());
+const migrateBodySchema = z.object({ dryRun: z.boolean().default(true) }).strict();
 
 /**
  * Vault actions of plugin-provided secret providers (ADR 0023). The body may
@@ -56,6 +58,24 @@ export function microvacSecretProviderRoutes(
         details: { provider: outcome.provider, action, wokenRuns: outcome.woken },
       });
       res.json({ ...outcome.result, wokenRuns: outcome.woken });
+    },
+  );
+
+  // `microvac secrets migrate --to <vaultId> [--dry-run]` (ADR 0023). A dry run unless the body says otherwise.
+  router.post(
+    "/microvac/companies/:companyId/secret-provider-configs/:configId/migrate",
+    validate(migrateBodySchema),
+    async (req, res) => {
+      assertBoard(req);
+      const companyId = req.params.companyId as string;
+      assertCompanyAccess(req, companyId);
+      const body = req.body as z.infer<typeof migrateBodySchema>;
+      res.json(await migrateLocalSecretsToVault(db, {
+        companyId,
+        vaultId: req.params.configId as string,
+        dryRun: body.dryRun,
+        actorUserId: req.actor.userId ?? null,
+      }));
     },
   );
 

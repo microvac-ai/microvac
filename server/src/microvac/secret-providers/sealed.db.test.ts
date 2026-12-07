@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   activityLog,
@@ -33,6 +34,7 @@ import { issueThreadInteractionService } from "../../services/issue-thread-inter
 import { secretService } from "../../services/secrets.js";
 import { secretRequestService } from "../secret-requests/service.js";
 import { runVaultAction } from "./actions.js";
+import { migrateLocalSecretsToVault } from "./migrate.js";
 import { vaultSealed } from "./block-reason.js";
 import { attachSecretProvidersDatabase, detachSecretProvidersDatabase } from "./host.js";
 import { postVaultUnlockCard, sealedVaultNotifier } from "./sealed.js";
@@ -301,5 +303,54 @@ describeEmbeddedPostgres("sealed vault (ADR 0023)", () => {
     unprovide?.();
     unprovide = null;
     expect(await secretService(db).companyDefaultVault(issue.companyId)).toBeNull();
+  });
+
+  it("secrets migrate: a dry run writes nothing, then each secret keeps its id and bindings and moves into the vault", async () => {
+    const { issue, agentId, vaultId } = await seed();
+    vault.state.unlocked = true;
+    const svc = secretService(db);
+    const moving = await svc.create(issue.companyId, { name: "OPENAI_API_KEY", provider: "local_encrypted", value: VALUE } as never);
+    const credential = await svc.create(issue.companyId, { name: "VAULT_CLIENT_ID", provider: "local_encrypted", value: "client-id" } as never);
+    const pinned = await svc.create(issue.companyId, { name: "PINNED", provider: "local_encrypted", value: "v1" } as never);
+    await svc.rotate(pinned.id, { value: "v2" });
+    await db.update(companySecretProviderConfigs).set({ config: { clientIdSecretId: credential.id } });
+    await db.insert(companySecretBindings).values([
+      { companyId: issue.companyId, secretId: moving.id, targetType: "agent", targetId: agentId, configPath: "env.OPENAI_API_KEY", versionSelector: "1" },
+      { companyId: issue.companyId, secretId: pinned.id, targetType: "agent", targetId: agentId, configPath: "env.PINNED", versionSelector: "1" },
+    ]);
+
+    const dry = await migrateLocalSecretsToVault(db, { companyId: issue.companyId, vaultId, dryRun: true, actorUserId: "u" });
+    expect(dry.migrated.map((secret) => secret.name)).toEqual(["OPENAI_API_KEY"]);
+    expect(dry.skipped).toEqual(expect.arrayContaining([
+      { id: credential.id, name: "VAULT_CLIENT_ID", reason: "vault_credential" },
+      { id: pinned.id, name: "PINNED", reason: "pinned_binding" },
+    ]));
+    expect(vault.state.items.size).toBe(0);
+    expect((await svc.getById(moving.id))!.provider).toBe("local_encrypted");
+
+    const done = await migrateLocalSecretsToVault(db, { companyId: issue.companyId, vaultId, dryRun: false, actorUserId: "u" });
+    expect(done.migrated).toEqual([{ id: moving.id, name: "OPENAI_API_KEY", version: 2 }]);
+    expect(done.failed).toEqual([]);
+    expect(await svc.getById(moving.id)).toMatchObject({ provider: PROVIDER, providerConfigId: vaultId, latestVersion: 2 });
+    expect(await svc.resolveSecretValue(issue.companyId, moving.id, "latest")).toBe(VALUE);
+    const versions = await db.select().from(companySecretVersions).where(eq(companySecretVersions.secretId, moving.id));
+    expect(versions.map((version) => [version.version, version.status]).sort()).toEqual([[1, "previous"], [2, "current"]]);
+    const [binding] = await db.select().from(companySecretBindings).where(eq(companySecretBindings.secretId, moving.id));
+    expect(binding!.versionSelector).toBe("2");
+    expect((await svc.getById(credential.id))!.provider).toBe("local_encrypted");
+    expect(JSON.stringify([done, await db.select().from(activityLog)])).not.toContain(VALUE);
+
+    const again = await migrateLocalSecretsToVault(db, { companyId: issue.companyId, vaultId, dryRun: false, actorUserId: "u" });
+    expect(again.migrated).toEqual([]);
+  });
+
+  it("secrets migrate refuses a built-in vault and another company's vault", async () => {
+    const { issue, vaultId } = await seed();
+    await expect(migrateLocalSecretsToVault(db, { companyId: randomUUID(), vaultId, dryRun: true, actorUserId: "u" }))
+      .rejects.toMatchObject({ status: 404 });
+    const localId = randomUUID();
+    await db.insert(companySecretProviderConfigs).values({ id: localId, companyId: issue.companyId, provider: "local_encrypted", displayName: "Local", config: {} });
+    await expect(migrateLocalSecretsToVault(db, { companyId: issue.companyId, vaultId: localId, dryRun: true, actorUserId: "u" }))
+      .rejects.toMatchObject({ status: 422 });
   });
 });

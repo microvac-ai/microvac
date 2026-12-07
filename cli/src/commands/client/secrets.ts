@@ -618,6 +618,33 @@ export function registerSecretCommands(program: Command): void {
   addCompanySecretJsonPost(secrets, "remote-import:preview", "Preview remote secret import", "secrets/remote-import/preview");
   addCompanySecretJsonPost(secrets, "remote-import", "Import selected remote secrets", "secrets/remote-import");
 
+  // Microvac (ADR 0023): move local_encrypted secrets into a plugin vault such as Bitwarden.
+  addCommonClientOptions(
+    secrets
+      .command("migrate")
+      .description("Move the company's local_encrypted secrets into a plugin-provided vault")
+      .requiredOption("-C, --company-id <id>", "Company ID")
+      .requiredOption("--to <vaultId>", "Target vault (secret provider config) ID")
+      .option("--dry-run", "List what would move without writing anything", false)
+      .action(async (opts: SecretMigrateToVaultOptions) => {
+        try {
+          const ctx = resolveCommandContext(opts, { requireCompany: true });
+          const report = await ctx.api.post<SecretMigrationReportOutput>(
+            apiPath`/api/microvac/companies/${ctx.companyId}/secret-provider-configs/${opts.to}/migrate`,
+            { dryRun: Boolean(opts.dryRun) },
+          );
+          if (ctx.json || !report) {
+            printOutput(report, { json: true });
+            return;
+          }
+          console.log(formatMigrationReport(report));
+          if (report.failed.length > 0) process.exitCode = 1;
+        } catch (err) {
+          handleCommandError(err);
+        }
+      }),
+  );
+
   addCommonClientOptions(
     secrets
       .command("migrate-inline-env")
@@ -723,4 +750,34 @@ function addSecretProviderConfigDelete(parent: Command, name: string, descriptio
 
 function parseJson(value: string): unknown {
   return JSON.parse(value) as unknown;
+}
+
+interface SecretMigrateToVaultOptions extends BaseClientOptions {
+  to: string;
+  dryRun?: boolean;
+}
+
+interface SecretMigrationReportOutput {
+  vaultId: string;
+  provider: string;
+  dryRun: boolean;
+  migrated: Array<{ id: string; name: string; version: number }>;
+  skipped: Array<{ id: string; name: string; reason: string }>;
+  failed: Array<{ id: string; name: string; error: string }>;
+}
+
+/** Names, ids and reasons only: a migration report never carries a value. */
+export function formatMigrationReport(report: SecretMigrationReportOutput): string {
+  const lines = [
+    `${report.dryRun ? "Dry run: would move" : "Moved"} ${report.migrated.length} secret(s) to ${report.provider} vault ${report.vaultId}`,
+    ...report.migrated.map((secret) => `  ${report.dryRun ? "~" : "+"} ${secret.name} (${secret.id})`),
+  ];
+  if (report.skipped.length > 0) {
+    lines.push(`Skipped ${report.skipped.length}:`, ...report.skipped.map((secret) => `  - ${secret.name} (${secret.reason})`));
+  }
+  if (report.failed.length > 0) {
+    lines.push(`Failed ${report.failed.length}:`, ...report.failed.map((secret) => `  ! ${secret.name}: ${secret.error}`));
+  }
+  if (report.dryRun && report.migrated.length > 0) lines.push("Run again without --dry-run to move them.");
+  return lines.join("\n");
 }
