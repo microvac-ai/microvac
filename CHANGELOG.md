@@ -1,3 +1,10 @@
+# [0.2.0-rc.22](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.21...microvac-v0.2.0-rc.22) (2026-12-07)
+
+
+### Features
+
+* **bottom-bar:** per-user order and hide/show for the mobile bar (MON-1202) ([#138](https://github.com/microvac-ai/microvac/issues/138)) ([263bb1e](https://github.com/microvac-ai/microvac/commit/263bb1e481e096bb1307c0dd1b3e0774b486fb41))
+
 # [0.2.0-rc.21](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.20...microvac-v0.2.0-rc.21) (2026-12-07)
 
 
