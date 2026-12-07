@@ -10,6 +10,7 @@ import { useBreadcrumbs } from "../context/BreadcrumbContext";
 import { useCompany } from "../context/CompanyContext";
 import { queryKeys } from "../lib/queryKeys";
 import { InboxAgentPolicyControl } from "@/components/InboxAgentPolicyControl";
+import { BottomBarOrderSettings } from "@/components/BottomBarOrderSettings";
 import { SidebarOrderSettings } from "@/components/SidebarOrderSettings";
 import { ToastPositionSettings } from "@/components/ToastPositionSettings";
 import { PushNotificationsCard } from "@/microvac/push/PushNotificationsCard";
@@ -342,6 +343,7 @@ export function ProfileSettings() {
         <PushNotificationsCard />
         <ToastPositionSettings />
         <SidebarOrderSettings />
+        <BottomBarOrderSettings />
       </section>
     </div>
   );
