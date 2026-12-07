@@ -1,4 +1,5 @@
 import { t as T } from "@/i18n";
+import { ISSUE_THREAD_INTERACTION_KINDS } from "@paperclipai/shared";
 export type {
   AskUserQuestionsAnswer,
   AskUserQuestionsInteraction,
@@ -48,6 +49,7 @@ import type {
   AskUserQuestionsQuestion,
   ConnectionIntentInteraction,
   IssueThreadInteraction,
+  IssueThreadInteractionKind,
   RequestCheckboxConfirmationPayload,
   RequestCheckboxConfirmationResult,
   RequestConfirmationInteraction,
@@ -102,6 +104,34 @@ export function interactionReplacesComposerSkip(
     || interaction.kind === "suggest_tasks";
 }
 
+/**
+ * Kinds this card renders through the generic issue-thread surfaces
+ * (Décisions, the issue chat thread). Excludes the server-authored
+ * responsibility-conversation kinds that are never created through the
+ * generic interactions endpoint and are drawn by their own conversation UI
+ * instead (see the matching comments on `ISSUE_THREAD_INTERACTION_KINDS` in
+ * `packages/shared/src/constants.ts`).
+ */
+const NON_GENERIC_ISSUE_THREAD_INTERACTION_KINDS: ReadonlySet<IssueThreadInteractionKind> = new Set([
+  "suggest_routine",
+  "propose_responsibility_bar",
+  "propose_automation",
+  "propose_dashboard_changes",
+]);
+
+/**
+ * Every kind `IssueThreadInteractionCard` knows how to draw, derived from the
+ * shared source of truth rather than hand-duplicated here (MON-1303): a kind
+ * added to `ISSUE_THREAD_INTERACTION_KINDS` that this card can render is
+ * picked up automatically instead of silently failing the guard below like
+ * `request_secret` and `plugin_card` did.
+ */
+const RENDERABLE_ISSUE_THREAD_INTERACTION_KINDS: ReadonlySet<string> = new Set(
+  ISSUE_THREAD_INTERACTION_KINDS.filter(
+    (kind) => !NON_GENERIC_ISSUE_THREAD_INTERACTION_KINDS.has(kind),
+  ),
+);
+
 export function isIssueThreadInteraction(
   value: unknown,
 ): value is IssueThreadInteraction {
@@ -110,14 +140,8 @@ export function isIssueThreadInteraction(
   return typeof candidate.id === "string"
     && typeof candidate.companyId === "string"
     && typeof candidate.issueId === "string"
-    && (
-      candidate.kind === "suggest_tasks"
-      || candidate.kind === "ask_user_questions"
-      || candidate.kind === "request_confirmation"
-      || candidate.kind === "request_checkbox_confirmation"
-      || candidate.kind === "request_item_verdicts"
-      || candidate.kind === "connection_intent"
-    );
+    && typeof candidate.kind === "string"
+    && RENDERABLE_ISSUE_THREAD_INTERACTION_KINDS.has(candidate.kind);
 }
 
 export interface ItemVerdictProgress {
