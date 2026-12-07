@@ -479,13 +479,20 @@
       "viewAllRuns": "View all runs"
     },
     "ActivityCharts": {
+      "backlog": "Backlog",
+      "blocked": "Blocked",
+      "cancelled": "Cancelled",
       "dayTotalIssues": "{{day}}: {{total}} issues",
+      "done": "Done",
       "failed": "Failed",
+      "inProgress": "In Progress",
+      "inReview": "In Review",
       "noRunsYet": "No runs yet",
       "noTasks": "No tasks",
       "other": "Other",
       "recovered": "Recovered",
-      "succeeded": "Succeeded"
+      "succeeded": "Succeeded",
+      "todo": "To Do"
     },
     "ActivityFeed": {
       "activityFromYourAgents": "Activity from your agents will appear here.",

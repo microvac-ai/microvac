@@ -479,13 +479,20 @@
       "viewAllRuns": "Voir tous les runs"
     },
     "ActivityCharts": {
+      "backlog": "Backlog",
+      "blocked": "Bloquée",
+      "cancelled": "Annulée",
       "dayTotalIssues": "{{day}} : {{total}} tâches",
+      "done": "Terminée",
       "failed": "Échec",
+      "inProgress": "En cours",
+      "inReview": "En revue",
       "noRunsYet": "Aucun run pour l'instant",
       "noTasks": "Aucune tâche",
       "other": "Autre",
       "recovered": "Rétabli",
-      "succeeded": "Réussi"
+      "succeeded": "Réussi",
+      "todo": "À faire"
     },
     "ActivityFeed": {
       "activityFromYourAgents": "L'activité de vos agents apparaîtra ici.",
