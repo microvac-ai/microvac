@@ -1,3 +1,24 @@
+# [0.2.0-rc.26](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.25...microvac-v0.2.0-rc.26) (2026-12-07)
+
+
+### Bug Fixes
+
+* **adapter-utils:** fence wake comment bodies as untrusted data ([1793f39](https://github.com/microvac-ai/microvac/commit/1793f39124de79be40e6dd6437efb9d672f4f585))
+* **secrets:** default setScope envKey to UPPER_SNAKE name (MON-1315) ([#143](https://github.com/microvac-ai/microvac/issues/143)) ([73ac6c3](https://github.com/microvac-ai/microvac/commit/73ac6c3da87e87490be5aab24ee104c64de74b86))
+* **secrets:** keep vaultUnlock null on ordinary request cards to match the stored payload type ([9b65b49](https://github.com/microvac-ai/microvac/commit/9b65b49fd589033d2a11dfde9d8b145e53e064d7))
+* **secrets:** only attach vaultUnlock to unlock cards; show sealed vault as waiting on human ([8d05f6d](https://github.com/microvac-ai/microvac/commit/8d05f6d4acfac4e9d5fbea25e0a1375915dd2464))
+* **ui:** badge de listing violet pour une PR mergée (MON-1306) ([#142](https://github.com/microvac-ai/microvac/issues/142)) ([470de71](https://github.com/microvac-ai/microvac/commit/470de7129e04407070f2b17a3f28fe6bfdfeeaca))
+* **ui:** let the provider-default vault badge wrap on mobile ([11111ce](https://github.com/microvac-ai/microvac/commit/11111ce0f3ddb2cffd757f45173bd80f764d22e3))
+
+
+### Features
+
+* **bitwarden:** Bitwarden Password Manager provider plugin over the bw CLI ([c7185aa](https://github.com/microvac-ai/microvac/commit/c7185aa1269cbf4cd316d0f56a71ca59c96c92ff))
+* **secrets:** microvac secrets migrate --to <vaultId> [--dry-run] (ADR 0023) ([8abe9ec](https://github.com/microvac-ai/microvac/commit/8abe9ecdfb464c99dc266ee13a6cc7ea772a6002))
+* **secrets:** sealed vault parks runs, unlock card wakes them (ADR 0023) ([4760397](https://github.com/microvac-ai/microvac/commit/4760397531f8584a84cfd7799c86e4696e9946be))
+* **secrets:** secretProviders kernel service and plugin-provided provider ids (ADR 0023) ([4e00fac](https://github.com/microvac-ai/microvac/commit/4e00fac970cfde87555765d567ec833b9f45f8ab))
+* **ui:** plugin vault panel, vault unlock card and vault sealed reason (ADR 0023) ([29a2095](https://github.com/microvac-ai/microvac/commit/29a209515385a88e8547b604280a6a84c3f5cff6))
+
 # [0.2.0-rc.25](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.24...microvac-v0.2.0-rc.25) (2026-12-07)
 
 
