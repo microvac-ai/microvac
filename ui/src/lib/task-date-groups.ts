@@ -1,10 +1,20 @@
+import { t as T } from "@/i18n";
+
 export type TaskDateGroup = "today" | "yesterday" | "earlier";
 
+// Reuses lib.attention's date-bucket strings (same semantics, same copy) so
+// this module does not maintain a second, untranslated set of literals.
 export const taskDateGroupLabels: Record<TaskDateGroup, string> = {
-  today: "Today",
-  yesterday: "Yesterday",
-  earlier: "Earlier",
-};
+  get today() {
+    return T("lib.attention.today");
+  },
+  get yesterday() {
+    return T("lib.attention.yesterday");
+  },
+  get earlier() {
+    return T("lib.attention.earlier");
+  },
+} as Record<TaskDateGroup, string>;
 
 function localCalendarOrdinal(date: Date): number {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
