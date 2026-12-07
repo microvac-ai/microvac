@@ -1,3 +1,10 @@
+# [0.2.0-rc.27](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.26...microvac-v0.2.0-rc.27) (2026-12-07)
+
+
+### Bug Fixes
+
+* **ui:** align thread decision card shell with Decisions tab (MON-1324) ([#146](https://github.com/microvac-ai/microvac/issues/146)) ([0e70d48](https://github.com/microvac-ai/microvac/commit/0e70d48fced37bc3ddf7290b3a5cf836347c99af))
+
 # [0.2.0-rc.26](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.25...microvac-v0.2.0-rc.26) (2026-12-07)
 
 
