@@ -6001,6 +6001,7 @@
         "access": "Access",
         "adapters": "Adapters",
         "appearance": "Appearance",
+        "authentication": "Authentication",
         "connections": "Connections",
         "environments": "Environments",
         "experimental": "Experimental",
