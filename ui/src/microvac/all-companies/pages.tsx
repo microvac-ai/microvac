@@ -100,11 +100,66 @@ export function AllCompaniesIssueList({ filters, emptyMessage }: { filters: AllC
   );
 }
 
+const TASKS_VIEW_STORAGE_KEY = "microvac.allCompanies.tasks.view";
+type TasksView = "all" | "blocked";
+
+function loadTasksView(): TasksView {
+  try {
+    return globalThis.localStorage?.getItem(TASKS_VIEW_STORAGE_KEY) === "blocked" ? "blocked" : "all";
+  } catch {
+    return "all";
+  }
+}
+
+function saveTasksView(value: TasksView): void {
+  try {
+    globalThis.localStorage?.setItem(TASKS_VIEW_STORAGE_KEY, value);
+  } catch {
+    // Private mode or a full quota: the preference just is not remembered.
+  }
+}
+
+/** « Tâches » / « Bloqués » in All companies mode: the same `attention=blocked`
+ * filter the single-company Tasks page sends for its Bloqués tab (ADR 0026),
+ * applied to every accessible company through the existing issues read. */
 export function AllCompaniesIssuesPage() {
   const { t } = useTranslation();
+  const [view, setView] = useState<TasksView>(() => loadTasksView());
+  const setViewAndSave = (value: TasksView) => {
+    setView(value);
+    saveTasksView(value);
+  };
+  const viewLabels: Record<TasksView, string> = {
+    all: t("microvac.allCompanies.tasksView.all"),
+    blocked: t("microvac.allCompanies.tasksView.blocked"),
+  };
+  const filters: AllCompaniesIssueFilters = view === "blocked"
+    ? { attention: "blocked", sortField: "updated", sortDir: "desc" }
+    : { sortField: "updated", sortDir: "desc" };
   return (
     <PageFrame title={t("microvac.allCompanies.pages.issues")}>
-      <AllCompaniesIssueList filters={{ sortField: "updated", sortDir: "desc" }} emptyMessage={t("microvac.allCompanies.empty.issues")} />
+      <div className="flex items-center gap-2 text-xs text-muted-foreground" role="group" aria-label={t("microvac.allCompanies.tasksView.label")}>
+        <span>{t("microvac.allCompanies.tasksView.label")}</span>
+        <div className="flex gap-1">
+          {(["all", "blocked"] as const).map((value) => (
+            <Button
+              key={value}
+              type="button"
+              size="sm"
+              variant={view === value ? "secondary" : "ghost"}
+              aria-pressed={view === value}
+              onClick={() => setViewAndSave(value)}
+              data-tasks-view={value}
+            >
+              {viewLabels[value]}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <AllCompaniesIssueList
+        filters={filters}
+        emptyMessage={view === "blocked" ? t("microvac.allCompanies.empty.blocked") : t("microvac.allCompanies.empty.issues")}
+      />
     </PageFrame>
   );
 }

@@ -493,7 +493,8 @@
         "issues": "No tasks in your companies.",
         "inbox": "Nothing in your inbox across your companies.",
         "decisions": "No decision is waiting in your companies.",
-        "goals": "No goals in your companies."
+        "goals": "No goals in your companies.",
+        "blocked": "No blocked task in your companies."
       },
       "pickCompany": {
         "title": "Choose a company",
@@ -517,6 +518,11 @@
         "collapse": "Collapse",
         "missingIssue": "This decision's task could not be found.",
         "answerFromPage": "Open the task to answer this."
+      },
+      "tasksView": {
+        "label": "View",
+        "all": "All",
+        "blocked": "Blocked"
       }
     }
   }
