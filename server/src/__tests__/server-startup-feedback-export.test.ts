@@ -666,6 +666,7 @@ vi.mock("../startup-banner.js", () => ({
 vi.mock("../board-claim.js", () => ({
   getBoardClaimWarningUrl: vi.fn(() => null),
   initializeBoardClaimChallenge: vi.fn(async () => undefined),
+  takeBoardClaimSeed: vi.fn(async () => null),
 }));
 
 vi.mock("../services/native-runtime/native-harness-backup-expiration.js", () => ({
