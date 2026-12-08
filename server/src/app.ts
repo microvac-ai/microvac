@@ -228,6 +228,7 @@ import { microvacSalesRoutes } from "./microvac/sales/routes.js";
 import { microvacTaskModeRoutes } from "./microvac/task-modes/routes.js";
 import { microvacSecretRequestRoutes } from "./microvac/secret-requests/routes.js";
 import { microvacSecretProviderRoutes } from "./microvac/secret-providers/routes.js";
+import { microvacAllCompaniesRoutesFor } from "./microvac/all-companies/routes.js";
 import { staticUiCacheControl } from "./static-ui-cache.js";
 import { staticUiCompression } from "./middleware/static-ui-compression.js";
 import { applyUiBranding } from "./ui-branding.js";
@@ -982,6 +983,7 @@ export async function createApp(
   api.use(microvacTaskModeRoutes());
   api.use(microvacSecretRequestRoutes(db, { pluginWorkerManager: workerManager }));
   api.use(microvacSecretProviderRoutes(db, { pluginWorkerManager: workerManager }));
+  api.use(microvacAllCompaniesRoutesFor(db, api));
   api.use(ephemeralEnrollmentRoutes(db));
   if (opts.databaseBackupService) {
     api.use(instanceDatabaseBackupRoutes(opts.databaseBackupService));

@@ -37,6 +37,8 @@ import { MobileBottomNav } from "./MobileBottomNav";
 import { WorktreeBanner } from "./WorktreeBanner";
 import { DevRestartBanner } from "./DevRestartBanner";
 import { CoreUpdateBanner } from "@/microvac/updates/CoreUpdateBanner";
+import { MicrovacCompanyOutlet } from "@/microvac/all-companies/MicrovacCompanyOutlet";
+import { isAllCompaniesPrefix } from "@/microvac/all-companies/mode";
 import { StandaloneBrowserControls } from "./StandaloneBrowserControls";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { SidebarShell } from "./SidebarShell.production";
@@ -174,7 +176,8 @@ export function Layout() {
     Boolean(companyPrefix) &&
     !companiesLoading &&
     companies.length > 0 &&
-    !matchedCompany;
+    !matchedCompany &&
+    !isAllCompaniesPrefix(companyPrefix);
   const pluginRoutePath = useMemo(
     () =>
       matchedPluginRoutePath?.toLowerCase() ??
@@ -593,7 +596,7 @@ export function Layout() {
                   />
                 ) : (
                   <RouteErrorBoundary>
-                    <Outlet />
+                    <MicrovacCompanyOutlet companyPrefix={companyPrefix} matchedCompany={matchedCompany} />
                   </RouteErrorBoundary>
                 )}
               </main>

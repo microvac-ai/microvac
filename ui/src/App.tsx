@@ -49,6 +49,7 @@ import { useStreamlinedUiEnabled } from "./hooks/useStreamlinedUiEnabled";
 import { cloudStackCreateUrl } from "./lib/cloudLinks";
 import { navigateTopLevel } from "@/lib/browserNavigation";
 import { PageSlot } from "./microvac/pages/PageSlot";
+import { allCompaniesPath, readAllCompaniesMode } from "@/microvac/all-companies/mode";
 
 const AuthPage = lazy(() => import("./pages/Auth").then((module) => ({ default: module.AuthPage })));
 const BoardClaimPage = lazy(() => import("./pages/BoardClaim").then((module) => ({ default: module.BoardClaimPage })));
@@ -698,6 +699,7 @@ function CompanyRootRedirect() {
     return <NoCompaniesStartPage />;
   }
 
+  if (readAllCompaniesMode()) return <Navigate to={allCompaniesPath(home.path)} replace />;
   return <Navigate to={`/${targetCompany.issuePrefix}${home.path}`} replace />;
 }
 

@@ -1,0 +1,162 @@
+import express, { Router } from "express";
+import request from "supertest";
+import { describe, expect, it } from "vitest";
+import { errorHandler } from "../../middleware/index.js";
+import { microvacAllCompaniesRoutes, type AllCompaniesCompany } from "./routes.js";
+
+const companies: AllCompaniesCompany[] = [
+  { id: "c1", name: "Monolith", issuePrefix: "MON", status: "active" },
+  { id: "c2", name: "Engawa", issuePrefix: "ENG", status: "active" },
+  { id: "c3", name: "Hidden", issuePrefix: "HID", status: "active" },
+  { id: "c4", name: "Old", issuePrefix: "OLD", status: "archived" },
+];
+
+const board = (companyIds: string[]) => ({
+  type: "board",
+  userId: "u1",
+  source: "session",
+  isInstanceAdmin: false,
+  companyIds,
+  memberships: companyIds.map((companyId) => ({ companyId, status: "active", membershipRole: "owner" })),
+});
+
+const issue = (companyId: string, id: string, updatedAt: string, createdAt = updatedAt) => ({ id, companyId, updatedAt, createdAt });
+
+/** Stand-ins for the upstream per-company routes the aggregate reads through. */
+function fakeUpstream(calls: string[]) {
+  const api = Router();
+  const issues: Record<string, ReturnType<typeof issue>[]> = {
+    c1: [issue("c1", "m3", "2026-12-08T10:00:00Z"), issue("c1", "m2", "2026-12-06T10:00:00Z"), issue("c1", "m1", "2026-12-01T10:00:00Z")],
+    c2: [issue("c2", "e2", "2026-12-07T10:00:00Z"), issue("c2", "e1", "2026-12-05T10:00:00Z")],
+    c3: [issue("c3", "h1", "2026-12-09T10:00:00Z")],
+  };
+  api.get("/companies/:companyId/issues", (req, res) => {
+    const companyId = String(req.params.companyId);
+    // The upstream route keeps its own company check.
+    if (!(req.actor.companyIds ?? []).includes(companyId)) {
+      res.status(403).json({ error: "forbidden" });
+      return;
+    }
+    calls.push(req.originalUrl);
+    const limit = Number(req.query.limit);
+    const offset = Number(req.query.offset ?? 0);
+    const rows = [...(issues[companyId] ?? [])];
+    if (req.query.sortDir === "asc") rows.reverse();
+    res.json(rows.slice(offset, offset + limit));
+  });
+  api.get("/companies/:companyId/attention", (req, res) => {
+    const companyId = String(req.params.companyId);
+    calls.push(req.originalUrl);
+    const view = String(req.query.view);
+    const byView: Record<string, { id: string; companyId: string; activityAt: string }[]> = {
+      mine: [{ id: `${companyId}-a`, companyId, activityAt: companyId === "c1" ? "2026-12-08T09:00:00Z" : "2026-12-08T11:00:00Z" }],
+      unassigned: [{ id: `${companyId}-a`, companyId, activityAt: "2026-12-01T00:00:00Z" }],
+      company: [{ id: `${companyId}-b`, companyId, activityAt: "2026-12-02T00:00:00Z" }],
+    };
+    res.json({ items: byView[view] ?? [] });
+  });
+  api.get("/companies/:companyId/goals", (req, res) => {
+    res.json([{ id: `${req.params.companyId}-g`, companyId: req.params.companyId }]);
+  });
+  api.get("/companies/:companyId/dashboard", (req, res) => {
+    if (req.params.companyId === "c2") {
+      res.status(500).json({ error: "boom" });
+      return;
+    }
+    res.json({ companyId: req.params.companyId, tasks: { open: 1 } });
+  });
+  return api;
+}
+
+function createApp(actor: unknown, calls: string[] = []) {
+  const app = express();
+  app.use((req, _res, next) => {
+    req.actor = actor as never;
+    next();
+  });
+  const api = Router();
+  api.use(microvacAllCompaniesRoutes({ api: fakeUpstream(calls), listCompanies: async () => companies }));
+  app.use("/api", api);
+  app.use(errorHandler);
+  return app;
+}
+
+describe("GET /api/microvac/all-companies/issues", () => {
+  it("merges the accessible companies' tasks in one order, newest first", async () => {
+    const res = await request(createApp(board(["c1", "c2"]))).get("/api/microvac/all-companies/issues?limit=3");
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((row: { id: string }) => row.id)).toEqual(["m3", "e2", "m2"]);
+    expect(res.body.nextOffset).toBe(3);
+  });
+
+  it("pages across companies without gaps or repeats", async () => {
+    const app = createApp(board(["c1", "c2"]));
+    const second = await request(app).get("/api/microvac/all-companies/issues?limit=3&offset=3");
+    expect(second.body.items.map((row: { id: string }) => row.id)).toEqual(["e1", "m1"]);
+    expect(second.body.nextOffset).toBeNull();
+  });
+
+  it("follows the requested sort direction", async () => {
+    const res = await request(createApp(board(["c1", "c2"]))).get("/api/microvac/all-companies/issues?limit=2&sortDir=asc");
+    expect(res.body.items.map((row: { id: string }) => row.id)).toEqual(["m1", "e1"]);
+  });
+
+  it("reads only the companies the person belongs to, never archived ones", async () => {
+    const calls: string[] = [];
+    const res = await request(createApp(board(["c1", "c4"]), calls)).get("/api/microvac/all-companies/issues?limit=10");
+    expect(res.body.items.map((row: { companyId: string }) => row.companyId)).toEqual(["c1", "c1", "c1"]);
+    expect(calls.every((call) => call.startsWith("/api/companies/c1/"))).toBe(true);
+  });
+
+  it("forwards the list filters and asks each company for enough rows", async () => {
+    const calls: string[] = [];
+    await request(createApp(board(["c1"]), calls))
+      .get("/api/microvac/all-companies/issues?limit=5&offset=10&status=todo,in_progress&touchedByUserId=me&q=foo&view=index&unknown=x");
+    const url = new URL(calls[0]!, "http://x");
+    expect(url.searchParams.get("status")).toBe("todo,in_progress");
+    expect(url.searchParams.get("touchedByUserId")).toBe("me");
+    expect(url.searchParams.get("q")).toBe("foo");
+    expect(url.searchParams.get("view")).toBe("index");
+    expect(url.searchParams.get("unknown")).toBeNull();
+    expect(url.searchParams.get("offset")).toBe("0");
+    expect(url.searchParams.get("limit")).toBe("16");
+  });
+
+  it("rejects a window past the upstream list limit", async () => {
+    const res = await request(createApp(board(["c1"]))).get("/api/microvac/all-companies/issues?limit=100&offset=950");
+    expect(res.status).toBe(400);
+  });
+
+  it("refuses agent keys, which never span companies", async () => {
+    const res = await request(createApp({ type: "agent", agentId: "a1", companyId: "c1" })).get("/api/microvac/all-companies/issues");
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("GET /api/microvac/all-companies/decisions", () => {
+  it("merges the three decision feeds of every company, once per card, by latest activity", async () => {
+    const res = await request(createApp(board(["c1", "c2"]))).get("/api/microvac/all-companies/decisions");
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((row: { id: string }) => row.id)).toEqual(["c2-a", "c1-a", "c1-b", "c2-b"]);
+  });
+});
+
+describe("GET /api/microvac/all-companies/goals", () => {
+  it("lists every accessible company's goals", async () => {
+    const res = await request(createApp(board(["c1", "c2"]))).get("/api/microvac/all-companies/goals");
+    expect(res.body.items.map((row: { id: string }) => row.id)).toEqual(["c1-g", "c2-g"]);
+  });
+});
+
+describe("GET /api/microvac/all-companies/dashboard", () => {
+  it("fails as a whole when one company cannot be read", async () => {
+    const res = await request(createApp(board(["c1", "c2"]))).get("/api/microvac/all-companies/dashboard");
+    expect(res.status).toBe(502);
+    expect(res.body.error).toContain("ENG");
+  });
+
+  it("returns one summary per company", async () => {
+    const res = await request(createApp(board(["c1"]))).get("/api/microvac/all-companies/dashboard");
+    expect(res.body.items).toEqual([{ companyId: "c1", tasks: { open: 1 } }]);
+  });
+});
