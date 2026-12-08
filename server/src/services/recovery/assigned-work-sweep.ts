@@ -279,7 +279,7 @@ export function assignedWorkSweep(db: Db, deps: AssignedWorkDeps) {
           sql`${agentTaskSessions.goalStatus} is not null`, sql`${agentTaskSessions.goalStatus} <> 'complete'`)),
       database.select({ issueId: issueThreadInteractions.issueId, count: sql<number>`count(*)::int` }).from(issueThreadInteractions)
         .where(and(eq(issueThreadInteractions.companyId, companyId), inArray(issueThreadInteractions.issueId, ids),
-          eq(issueThreadInteractions.status, "pending"), activeIssueInteractionCondition()))
+          eq(issueThreadInteractions.status, "pending"), activeIssueInteractionCondition({ wakeOnAnswerHolds: true })))
         .groupBy(issueThreadInteractions.issueId),
       database.select({ issueId: issueApprovals.issueId, count: sql<number>`count(*)::int` }).from(issueApprovals)
         .innerJoin(approvals, eq(approvals.id, issueApprovals.approvalId))
@@ -581,7 +581,7 @@ export function assignedWorkSweep(db: Db, deps: AssignedWorkDeps) {
           and ${queuedRunStalledSql(aliasedRun("wake_run"), at)})))`,
       sql`not exists (select 1 from ${issueThreadInteractions} where ${issueThreadInteractions.companyId} = ${issues.companyId}
         and ${issueThreadInteractions.issueId} = ${issues.id} and ${issueThreadInteractions.status} = 'pending'
-        and ${activeIssueInteractionCondition()})`,
+        and ${activeIssueInteractionCondition({ wakeOnAnswerHolds: true })})`,
       // Plain waits on someone else, decided without the full read. The
       // predicate re-checks every task this lets through.
       sql`not exists (select 1 from issue_relations rel inner join issues blocker
