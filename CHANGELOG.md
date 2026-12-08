@@ -1,3 +1,15 @@
+# [0.2.0-rc.33](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.32...microvac-v0.2.0-rc.33) (2026-12-08)
+
+
+### Features
+
+* **all-companies:** grouper les décisions par entreprise (MON-1361) ([#156](https://github.com/microvac-ai/microvac/issues/156)) ([ac69570](https://github.com/microvac-ai/microvac/commit/ac69570c3b824104a3895b479f5b0ce1e8e006d5))
+* **all-companies:** réponse inline aux décisions (MON-1361 tranche 2/4) ([#158](https://github.com/microvac-ai/microvac/issues/158)) ([23b1979](https://github.com/microvac-ai/microvac/commit/23b1979fa72f4d2dd614742e6a36c40b41c4b975)), closes [#156](https://github.com/microvac-ai/microvac/issues/156)
+* **all-companies:** vue Bloqués en mode Toutes les compagnies (MON-1361 tranche 3/4) ([#159](https://github.com/microvac-ai/microvac/issues/159)) ([aa8d49c](https://github.com/microvac-ai/microvac/commit/aa8d49c447fc9c0e3f270f11fb6d5d929e0a4022))
+* **hermes:** stream Hermes runs as stream-json events (ADR 0029) ([aaf3d3d](https://github.com/microvac-ai/microvac/commit/aaf3d3dd2950802a01594b812885adde042e4cd9))
+* **task-chat:** compact / detailed toggle for the live transcript ([6eeed9b](https://github.com/microvac-ai/microvac/commit/6eeed9b394a8d7964270f46d53dd92c869806f78))
+* **task-chat:** keep each tool call's full input on its chat item ([8d1334d](https://github.com/microvac-ai/microvac/commit/8d1334d2e8755fa0c1bcc1b5a1791a732d148a69))
+
 # [0.2.0-rc.32](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.31...microvac-v0.2.0-rc.32) (2026-12-08)
 
 
