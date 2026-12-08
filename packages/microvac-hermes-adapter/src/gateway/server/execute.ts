@@ -257,6 +257,7 @@ function createTextRedactor(secrets: Array<string | null | undefined>): TextReda
     .sort((a, b) => b.length - a.length)
     .map((secret) => ({
       secret,
+      // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- the secret is escaped into a literal pattern (copied from the upstream adapter)
       regex: new RegExp(escapeRegExp(secret), "g"),
     }));
 
