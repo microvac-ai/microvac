@@ -16,6 +16,7 @@
  *   --checkpoints      filesystem checkpoints
  *   --yolo             bypass dangerous-command approval prompts (agents have no TTY)
  *   --source           session source tag for filtering
+ *   --format           stream-json: one JSON event per stdout line (ADR 0029)
  */
 
 import fs from "node:fs/promises";
@@ -54,6 +55,12 @@ import {
   detectModel,
   resolveProvider,
 } from "./detect-model.js";
+import {
+  hermesStreamUsage,
+  parseHermesStreamEvent,
+  type HermesStreamEvent,
+  type HermesStreamResultEvent,
+} from "../shared/stream-json.js";
 import { hermesReasoningArgs } from "./microvac/reasoning.js";
 import { reconcileHermesPaperclipSkills } from "./skills.js";
 
@@ -274,7 +281,28 @@ function cleanResponse(raw: string): string {
 // Output parsing
 // ---------------------------------------------------------------------------
 
-export function parseHermesOutput(stdout: string, stderr: string): ParsedOutput {
+/**
+ * Split stdout into stream-json events and the remaining text lines. Event
+ * lines carry tool traffic, so they must never reach the text scrapers.
+ */
+function splitStreamJson(stdout: string): { events: HermesStreamEvent[]; text: string } {
+  const events: HermesStreamEvent[] = [];
+  const textLines: string[] = [];
+  for (const line of stdout.split("\n")) {
+    const event = parseHermesStreamEvent(line);
+    if (event) events.push(event);
+    else textLines.push(line);
+  }
+  return { events, text: textLines.join("\n") };
+}
+
+export function parseHermesOutput(rawStdout: string, stderr: string): ParsedOutput {
+  const { events, text: stdout } = splitStreamJson(rawStdout);
+  const resultEvent = [...events].reverse().find(
+    (event): event is HermesStreamResultEvent => event.type === "result",
+  );
+  if (resultEvent) return parseHermesStreamResult(resultEvent, events, stdout, stderr);
+
   const combined = stdout + "\n" + stderr;
   const result: ParsedOutput = {};
 
@@ -322,16 +350,60 @@ export function parseHermesOutput(stdout: string, stderr: string): ParsedOutput 
     }
   }
 
-  // Check for error patterns in stderr
-  if (stderr.trim()) {
-    const errorLines = stderr
-      .split("\n")
-      .filter((line) => /error|exception|traceback|failed/i.test(line))
-      .filter((line) => !/INFO|DEBUG|warn/i.test(line)); // skip log-level noise
-    if (errorLines.length > 0) {
-      result.errorMessage = errorLines.slice(0, 5).join("\n");
-    }
+  const stderrError = stderrErrorMessage(stderr);
+  if (stderrError) result.errorMessage = stderrError;
+
+  return result;
+}
+
+/** Error lines Hermes wrote to stderr, without log-level noise. */
+function stderrErrorMessage(stderr: string): string | undefined {
+  if (!stderr.trim()) return undefined;
+  const errorLines = stderr
+    .split("\n")
+    .filter((line) => /error|exception|traceback|failed/i.test(line))
+    .filter((line) => !/INFO|DEBUG|warn/i.test(line)); // skip log-level noise
+  return errorLines.length > 0 ? errorLines.slice(0, 5).join("\n") : undefined;
+}
+
+/**
+ * Read a stream-json run from its terminal `result` event (ADR 0029): final
+ * answer, session id, token usage and error. Stderr error lines keep priority
+ * over the event's error, as they did in text mode.
+ */
+function parseHermesStreamResult(
+  event: HermesStreamResultEvent,
+  events: HermesStreamEvent[],
+  textStdout: string,
+  stderr: string,
+): ParsedOutput {
+  const result: ParsedOutput = {};
+
+  const initSessionId = events.find(
+    (e): e is Extract<HermesStreamEvent, { type: "system" }> => e.type === "system",
+  )?.session_id;
+  const stderrSessionId = stderr.match(SESSION_ID_REGEX)?.[1];
+  const sessionId = cfgString(event.session_id) || cfgString(initSessionId) || stderrSessionId;
+  if (sessionId) result.sessionId = sessionId;
+
+  const response = typeof event.text === "string" ? event.text.trim() : "";
+  if (response) result.response = response;
+
+  if (event.tokens) result.usage = hermesStreamUsage(event.tokens);
+
+  // Hermes does not report cost in stream-json; keep reading it from what it
+  // writes outside the event stream, never from tool output.
+  const costMatch = `${textStdout}\n${stderr}`.match(COST_REGEX);
+  if (costMatch?.[1]) {
+    const cost = parseFloat(costMatch[1]);
+    if (Number.isFinite(cost)) result.costUsd = cost;
   }
+
+  // The event's error names a failed run only; a successful run keeps no
+  // error message, as in text mode.
+  const eventError = event.exit_code ? cfgString(event.error?.trim()) : undefined;
+  const errorMessage = stderrErrorMessage(stderr) || eventError;
+  if (errorMessage) result.errorMessage = errorMessage;
 
   return result;
 }
@@ -476,6 +548,11 @@ export async function execute(
     ? ["chat", "--query-file", promptFilePath]
     : ["chat", "-q", prompt];
   if (useQuiet) args.push("-Q");
+
+  // Stream each step as JSONL so the live transcript shows text and tool calls
+  // while the run is going; the final answer, session id and usage come from
+  // the terminal `result` event (ADR 0029).
+  args.push("--format", "stream-json");
 
   if (model) {
     args.push("-m", model);
