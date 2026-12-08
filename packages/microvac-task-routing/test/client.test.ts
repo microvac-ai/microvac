@@ -14,6 +14,7 @@ const draft: TaskRoutingSettings = {
   ],
   projectRouting: true,
   reservedProjects: true,
+  decisionOrder: "project-first",
 };
 
 describe("settings panel", () => {

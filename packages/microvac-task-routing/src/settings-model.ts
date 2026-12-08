@@ -16,6 +16,8 @@ export interface TaskRoutingSettings {
   projectRouting: boolean;
   /** Reserved projects (ADR 0021): one switch for the whole feature. */
   reservedProjects: boolean;
+  /** ADR 0025: the project first, then the agent among its candidates; or both in one call. */
+  decisionOrder?: "project-first" | "together";
 }
 
 /** `GET/PUT …/agents/:agentId/reserved-projects`. */

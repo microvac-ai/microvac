@@ -60,7 +60,7 @@ var en = {
   reserved: {
     section: "Reserved projects",
     title: "Reserved projects",
-    description: "Projects {{agent}} works on. Task routing does not send it tasks of other projects, and agents may not assign it one. Tasks without project stay open to it. None: any project.",
+    description: "Projects {{agent}} works on. Task routing sends it neither tasks of other projects nor tasks without project, and agents may not assign it a task of another project. None: any project.",
     disabled: "Reserved projects are off for this company (Settings \u203A Plugins \u203A Task routing).",
     readOnly: "You need the right to manage AI connections to change reserved projects.",
     any: "Any project",
@@ -73,6 +73,9 @@ var en = {
   },
   minProbability: "Minimum confidence",
   minMargin: "Minimum margin over the next agent",
+  decisionOrder: "Decision order",
+  decisionOrderProjectFirst: "Project first, then the agent among that project's agents",
+  decisionOrderTogether: "Project and agent in one call",
   hesitation: "When routing hesitates",
   hesitationCard: "Ask on the task (top 3 agents)",
   hesitationFallback: "Assign a fallback agent",
@@ -105,7 +108,7 @@ var fr = {
   reserved: {
     section: "Projets r\xE9serv\xE9s",
     title: "Projets r\xE9serv\xE9s",
-    description: "Les projets sur lesquels {{agent}} travaille. L'aiguillage ne lui envoie pas de t\xE2che d'un autre projet, et aucun agent ne peut lui en assigner une. Les t\xE2ches sans projet lui restent ouvertes. Aucun : tout projet.",
+    description: "Les projets sur lesquels {{agent}} travaille. L'aiguillage ne lui envoie ni t\xE2che d'un autre projet ni t\xE2che sans projet, et aucun agent ne peut lui assigner une t\xE2che d'un autre projet. Aucun : tout projet.",
     disabled: "Les projets r\xE9serv\xE9s sont d\xE9sactiv\xE9s pour cette entreprise (R\xE9glages \u203A Plugins \u203A Aiguillage des t\xE2ches).",
     readOnly: "Il vous faut le droit de g\xE9rer les connexions IA pour modifier les projets r\xE9serv\xE9s.",
     any: "Tout projet",
@@ -118,6 +121,9 @@ var fr = {
   },
   minProbability: "Confiance minimale",
   minMargin: "Marge minimale sur l'agent suivant",
+  decisionOrder: "Ordre de d\xE9cision",
+  decisionOrderProjectFirst: "Le projet d'abord, puis l'agent parmi ceux du projet",
+  decisionOrderTogether: "Projet et agent en un seul appel",
   hesitation: "Quand l'aiguillage h\xE9site",
   hesitationCard: "Demander sur la t\xE2che (3 meilleurs agents)",
   hesitationFallback: "Assigner un agent de repli",
@@ -338,6 +344,22 @@ function TaskRoutingSettingsPanel() {
           }
         )
       ] })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_ui3.Label, { className: "flex flex-col gap-1", children: [
+      t2("decisionOrder"),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+        "select",
+        {
+          className: SELECT_CLASS,
+          value: draft.decisionOrder ?? "project-first",
+          disabled: readOnly,
+          onChange: (event) => update({ decisionOrder: event.target.value }),
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "project-first", children: t2("decisionOrderProjectFirst") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "together", children: t2("decisionOrderTogether") })
+          ]
+        }
+      )
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "flex flex-wrap items-end gap-4", children: [
       /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_ui3.Label, { className: "flex flex-col gap-1", children: [
