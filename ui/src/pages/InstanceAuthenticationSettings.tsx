@@ -5,6 +5,7 @@ import type {
   MicrovacAuthSetting,
   MicrovacAuthenticationStatus,
   MicrovacAuthenticationUpdate,
+  MicrovacAuthenticationUpdateResult,
   MicrovacMcpPrerequisite,
 } from "@paperclipai/shared";
 import { describeError } from "@/api/errors";
@@ -108,10 +109,10 @@ function State({ status }: { status: MicrovacAuthenticationStatus }) {
       <h2 id="auth-state-title" className="text-base font-semibold">{T("pages.InstanceAuthenticationSettings.stateTitle")}</h2>
       {pending ? <p className="text-sm text-muted-foreground">{T("pages.InstanceAuthenticationSettings.pendingRestart")}</p> : null}
       <dl className="divide-y divide-border">
-        <Row label={T("pages.InstanceAuthenticationSettings.deploymentMode")} value={modeLabel(status.running.deploymentMode)} setting={status.deploymentMode} />
+        <Row label={T("pages.InstanceAuthenticationSettings.deploymentMode")} value={modeLabel(status.deploymentMode.value)} setting={status.deploymentMode} />
         <Row
           label={T("pages.InstanceAuthenticationSettings.exposure")}
-          value={status.running.exposure === "public" ? T("pages.InstanceAuthenticationSettings.exposurePublic") : T("pages.InstanceAuthenticationSettings.exposurePrivate")}
+          value={status.exposure.value === "public" ? T("pages.InstanceAuthenticationSettings.exposurePublic") : T("pages.InstanceAuthenticationSettings.exposurePrivate")}
           setting={status.exposure}
         />
         <Row
@@ -143,14 +144,38 @@ function EnvNote({ setting }: { setting: MicrovacAuthSetting<unknown> }) {
   return <p className="text-xs text-muted-foreground">{T("pages.InstanceAuthenticationSettings.envReadOnly", { name: setting.envVar ?? "" })}</p>;
 }
 
-function SettingsForm({ status }: { status: MicrovacAuthenticationStatus }) {
+function SaveResult({ result }: { result: MicrovacAuthenticationUpdateResult }) {
+  if (result.status !== "applied") return null;
+  return (
+    <div role="status" className="space-y-2 rounded-md border border-border p-3 text-sm">
+      <p>{T("pages.InstanceAuthenticationSettings.saved")}</p>
+      {result.boardClaimPath ? (
+        <p>
+          {T("pages.InstanceAuthenticationSettings.boardClaim")}{" "}
+          <a className="break-all font-mono text-xs underline" href={result.boardClaimPath}>
+            {`${window.location.origin}${result.boardClaimPath}`}
+          </a>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function SettingsForm({
+  status,
+  onSaved,
+}: {
+  status: MicrovacAuthenticationStatus;
+  onSaved: (result: MicrovacAuthenticationUpdateResult) => void;
+}) {
   const queryClient = useQueryClient();
   const [mode, setMode] = useState(status.deploymentMode.value);
   const [publicUrl, setPublicUrl] = useState(status.publicUrl.source === "file" ? status.publicUrl.value ?? "" : "");
   const [signUpDisabled, setSignUpDisabled] = useState(status.signUpDisabled.value);
   const save = useMutation({
     mutationFn: (update: MicrovacAuthenticationUpdate) => microvacConfigApi.updateAuthentication(update),
-    onSuccess: () => {
+    onSuccess: (result) => {
+      onSaved(result);
       void queryClient.invalidateQueries({ queryKey: queryKeys.instance.authentication });
       void queryClient.invalidateQueries({ queryKey: queryKeys.instance.configStartup });
       void queryClient.invalidateQueries({ queryKey: queryKeys.instance.configJournal });
@@ -239,20 +264,6 @@ function SettingsForm({ status }: { status: MicrovacAuthenticationStatus }) {
           {describeError(save.error, { action: T("pages.InstanceAuthenticationSettings.saveAction") }).body}
         </p>
       ) : null}
-      {save.data?.status === "applied" ? (
-        <div role="status" className="space-y-2 text-sm">
-          <p>{T("pages.InstanceAuthenticationSettings.saved")}</p>
-          {save.data.boardClaimPath ? (
-            <p>
-              {T("pages.InstanceAuthenticationSettings.boardClaim")}{" "}
-              <a className="break-all font-mono text-xs underline" href={save.data.boardClaimPath}>
-                {`${window.location.origin}${save.data.boardClaimPath}`}
-              </a>
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
       <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
         <Button type="submit" disabled={!dirty || save.isPending}>
           {save.isPending ? T("pages.InstanceAuthenticationSettings.saving") : T("pages.InstanceAuthenticationSettings.save")}
@@ -265,6 +276,9 @@ function SettingsForm({ status }: { status: MicrovacAuthenticationStatus }) {
 export function InstanceAuthenticationSettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
   const isAdmin = useIsInstanceAdmin();
+  // Kept here: a save refetches the status, which remounts the form, and the
+  // board claim link must survive that.
+  const [saved, setSaved] = useState<MicrovacAuthenticationUpdateResult | null>(null);
   const status = useQuery({
     queryKey: queryKeys.instance.authentication,
     queryFn: () => microvacConfigApi.authentication(),
@@ -293,9 +307,10 @@ export function InstanceAuthenticationSettings() {
       ) : (
         <>
           <StartupSafetyNet />
+          {saved ? <SaveResult result={saved} /> : null}
           <McpPrerequisites mcp={status.data.mcp} />
           <State status={status.data} />
-          <SettingsForm key={JSON.stringify(status.data)} status={status.data} />
+          <SettingsForm key={JSON.stringify(status.data)} status={status.data} onSaved={setSaved} />
         </>
       )}
     </div>

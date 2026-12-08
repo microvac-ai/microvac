@@ -49,6 +49,11 @@ describe("authentication settings", () => {
     expect(settings.baseUrlMode.value).toBe("auto");
   });
 
+  it("shows a public URL as its origin, as the server rewrites it with a trailing slash at start", () => {
+    const settings = authenticationSettings(localFile({ auth: { baseUrlMode: "explicit", publicBaseUrl: "https://mv.example.com/" } }), {});
+    expect(settings.publicUrl).toEqual({ value: "https://mv.example.com", source: "file", envVar: null });
+  });
+
   it("accepts an HTTPS origin or an HTTP loopback origin as public URL", () => {
     expect(normalizePublicUrl("https://mv.example.com/")).toBe("https://mv.example.com");
     expect(normalizePublicUrl(" http://localhost:3190 ")).toBe("http://localhost:3190");
@@ -108,6 +113,8 @@ describe("authentication update plan", () => {
 
   it("leaves out what does not change", () => {
     expect(planAuthenticationUpdate(localFile(), {}, { deploymentMode: "local_trusted", signUpDisabled: false }, accounts).entries).toEqual([]);
+    const withUrl = localFile({ auth: { baseUrlMode: "explicit", publicBaseUrl: "https://mv.example.com/" } });
+    expect(planAuthenticationUpdate(withUrl, {}, { publicUrl: "https://mv.example.com" }, accounts).entries).toEqual([]);
   });
 });
 

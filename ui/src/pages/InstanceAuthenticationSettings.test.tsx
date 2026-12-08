@@ -119,8 +119,13 @@ describe("Settings > Authentication", () => {
     expect(container.textContent).toContain("Set by the environment variable PAPERCLIP_PUBLIC_URL: change it where the server's environment is defined");
   });
 
-  it("saves only what changed and hands back the board claim link", async () => {
-    mocks.authentication.mockResolvedValue(localStatus());
+  it("saves only what changed and keeps the board claim link once the status reloads", async () => {
+    mocks.authentication.mockResolvedValueOnce(localStatus()).mockResolvedValue(
+      localStatus({
+        deploymentMode: { value: "authenticated", source: "file", envVar: null },
+        publicUrl: { value: "https://mv.example.com", source: "file", envVar: null },
+      }),
+    );
     mocks.updateAuthentication.mockResolvedValue({ status: "applied", changes: [], boardClaimPath: "/board-claim/abc?code=def" });
     await render(createElement(InstanceAuthenticationSettings));
     const authenticated = container.querySelector<HTMLInputElement>('input[value="authenticated"]')!;
@@ -133,7 +138,13 @@ describe("Settings > Authentication", () => {
     });
     await act(async () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
     expect(mocks.updateAuthentication).toHaveBeenCalledWith({ deploymentMode: "authenticated", publicUrl: "https://mv.example.com" });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(mocks.authentication).toHaveBeenCalledTimes(2);
     expect(container.querySelector('a[href="/board-claim/abc?code=def"]')).not.toBeNull();
+    // The state shows what the next start uses, with its source.
+    expect(container.querySelector("dl")?.textContent).toContain("AuthenticatedFrom config.json");
   });
 
   it("says the page is for instance admins only", async () => {

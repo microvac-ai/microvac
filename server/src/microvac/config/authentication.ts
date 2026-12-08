@@ -66,11 +66,11 @@ export function authenticationSettings(file: Record<string, unknown>, env: Env):
   const filePublicUrl = typeof auth.publicBaseUrl === "string" && auth.publicBaseUrl.trim() ? auth.publicBaseUrl.trim() : null;
   const managedUrl = present(env, "PAPERCLIP_MANAGED_RUNTIME_PUBLIC_URL");
   const publicUrl: MicrovacAuthSetting<string | null> = publicUrlEnvVar
-    ? { value: present(env, publicUrlEnvVar), source: "env", envVar: publicUrlEnvVar }
+    ? { value: originOf(present(env, publicUrlEnvVar)!), source: "env", envVar: publicUrlEnvVar }
     : filePublicUrl
-      ? { value: filePublicUrl, source: "file", envVar: null }
+      ? { value: originOf(filePublicUrl), source: "file", envVar: null }
       : managedUrl
-        ? { value: managedUrl, source: "managed", envVar: "PAPERCLIP_MANAGED_RUNTIME_PUBLIC_URL" }
+        ? { value: originOf(managedUrl), source: "managed", envVar: "PAPERCLIP_MANAGED_RUNTIME_PUBLIC_URL" }
         : { value: null, source: "default", envVar: null };
 
   const baseUrlMode = fromEnvOrFile(
@@ -98,6 +98,21 @@ export function authenticationSettings(file: Record<string, unknown>, env: Env):
     [],
   );
   return { deploymentMode, exposure, publicUrl, baseUrlMode, signUpDisabled, allowedHostnames };
+}
+
+/**
+ * `value` as an origin when it is one: the server stores `auth.publicBaseUrl`
+ * with a trailing slash at start, and the screen compares it with the origin
+ * the running server uses.
+ */
+function originOf(value: string): string {
+  try {
+    const url = new URL(value);
+    if (url.pathname === "/" && !url.search && !url.hash && !url.username && !url.password) return url.origin;
+  } catch {
+    // Not a URL: shown as written, so the admin sees what to fix.
+  }
+  return value;
 }
 
 /**
