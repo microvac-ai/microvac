@@ -31,6 +31,8 @@ import { MobileBottomNav } from "./MobileBottomNav";
 import { WorktreeBanner } from "./WorktreeBanner";
 import { DevRestartBanner } from "./DevRestartBanner";
 import { CoreUpdateBanner } from "@/microvac/updates/CoreUpdateBanner";
+import { MicrovacCompanyOutlet } from "@/microvac/all-companies/MicrovacCompanyOutlet";
+import { isAllCompaniesPrefix } from "@/microvac/all-companies/mode";
 import { StandaloneBrowserControls } from "./StandaloneBrowserControls";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { AgentConversationsSidebar } from "./AgentConversationsSidebar";
@@ -178,7 +180,8 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
     return companies.find((company) => company.issuePrefix.toUpperCase() === requestedPrefix) ?? null;
   }, [companies, companyPrefix]);
   const hasUnknownCompanyPrefix =
-    Boolean(companyPrefix) && !companiesLoading && companies.length > 0 && !matchedCompany;
+    Boolean(companyPrefix) && !companiesLoading && companies.length > 0 && !matchedCompany &&
+    !isAllCompaniesPrefix(companyPrefix);
   const pluginRoutePath = useMemo(
     () => matchedPluginRoutePath?.toLowerCase() ?? getCompanyRouteSegment(location.pathname, companyPrefix),
     [companyPrefix, location.pathname, matchedPluginRoutePath],
@@ -670,7 +673,7 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
                 />
               ) : (
                 <RouteErrorBoundary>
-                  <Outlet />
+                  <MicrovacCompanyOutlet companyPrefix={companyPrefix} matchedCompany={matchedCompany} />
                 </RouteErrorBoundary>
               )}
               </main>
