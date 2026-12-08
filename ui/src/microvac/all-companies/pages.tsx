@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Bot, CircleDot, Clock, Layers, ListTodo, ShieldCheck, Target } from "lucide-react";
 import type { AttentionItem, Company, CompactIssue, Issue } from "@paperclipai/shared";
@@ -123,11 +123,70 @@ function decisionLink(item: AttentionItem, company: Company | undefined): string
   return subject.href ?? null;
 }
 
+const DECISIONS_GROUP_BY_STORAGE_KEY = "microvac.allCompanies.decisions.groupBy";
+type DecisionsGroupBy = "none" | "company";
+
+function loadDecisionsGroupBy(): DecisionsGroupBy {
+  try {
+    const stored = globalThis.localStorage?.getItem(DECISIONS_GROUP_BY_STORAGE_KEY);
+    return stored === "company" ? "company" : "none";
+  } catch {
+    return "none";
+  }
+}
+
+function saveDecisionsGroupBy(value: DecisionsGroupBy): void {
+  try {
+    globalThis.localStorage?.setItem(DECISIONS_GROUP_BY_STORAGE_KEY, value);
+  } catch {
+    // Private mode or a full quota: the preference just is not remembered.
+  }
+}
+
+function DecisionRow({ item, company }: { item: AttentionItem; company: Company | undefined }) {
+  const href = decisionLink(item, company);
+  const body = (
+    <>
+      <CompanyChip company={company} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium text-foreground">
+          {item.subject.title ?? item.subject.identifier ?? item.whyNow}
+        </span>
+        <span className="block truncate text-xs text-muted-foreground">{item.whyNow}</span>
+      </span>
+      {item.subject.identifier ? <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{item.subject.identifier}</span> : null}
+    </>
+  );
+  return (
+    <li key={`${item.companyId}:${item.id}`} data-decision-row={item.id}>
+      {href ? (
+        <Link to={href} className="flex items-center gap-3 px-3 py-2.5 hover:bg-accent/40">{body}</Link>
+      ) : (
+        <div className="flex items-center gap-3 px-3 py-2.5">{body}</div>
+      )}
+    </li>
+  );
+}
+
 export function AllCompaniesDecisionsPage() {
   const { t } = useTranslation();
   const companiesById = useCompaniesById();
   const query = useQuery({ queryKey: allCompaniesQueryKeys.decisions, queryFn: () => allCompaniesApi.decisions() });
+  const [groupBy, setGroupBy] = useState<DecisionsGroupBy>(() => loadDecisionsGroupBy());
   const items = query.data?.items ?? [];
+
+  const setGroupByAndSave = (value: DecisionsGroupBy) => {
+    setGroupBy(value);
+    saveDecisionsGroupBy(value);
+  };
+
+  const groups = useMemo(() => {
+    if (groupBy !== "company") return null;
+    const byCompany = new Map<string, AttentionItem[]>();
+    for (const item of items) byCompany.set(item.companyId, [...(byCompany.get(item.companyId) ?? []), item]);
+    return [...byCompany.entries()];
+  }, [groupBy, items]);
+
   return (
     <PageFrame title={t("microvac.allCompanies.pages.decisions")}>
       {query.isPending ? <PageSkeleton variant="list" /> : query.isError ? (
@@ -135,33 +194,52 @@ export function AllCompaniesDecisionsPage() {
       ) : items.length === 0 ? (
         <EmptyState icon={CircleDot} message={t("microvac.allCompanies.empty.decisions")} />
       ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
-          {items.map((item) => {
-            const company = companiesById.get(item.companyId);
-            const href = decisionLink(item, company);
-            const body = (
-              <>
-                <CompanyChip company={company} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-foreground">
-                    {item.subject.title ?? item.subject.identifier ?? item.whyNow}
-                  </span>
-                  <span className="block truncate text-xs text-muted-foreground">{item.whyNow}</span>
-                </span>
-                {item.subject.identifier ? <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{item.subject.identifier}</span> : null}
-              </>
-            );
-            return (
-              <li key={`${item.companyId}:${item.id}`} data-decision-row={item.id}>
-                {href ? (
-                  <Link to={href} className="flex items-center gap-3 px-3 py-2.5 hover:bg-accent/40">{body}</Link>
-                ) : (
-                  <div className="flex items-center gap-3 px-3 py-2.5">{body}</div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground" role="group" aria-label={t("microvac.allCompanies.groupBy.label")}>
+            <span>{t("microvac.allCompanies.groupBy.label")}</span>
+            <div className="flex gap-1">
+              {(["none", "company"] as const).map((value) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="sm"
+                  variant={groupBy === value ? "secondary" : "ghost"}
+                  aria-pressed={groupBy === value}
+                  onClick={() => setGroupByAndSave(value)}
+                  data-decisions-group-by={value}
+                >
+                  {t(`microvac.allCompanies.groupBy.${value}`)}
+                </Button>
+              ))}
+            </div>
+          </div>
+          {groups ? (
+            <div className="flex flex-col gap-4">
+              {groups.map(([companyId, groupItems]) => {
+                const company = companiesById.get(companyId);
+                return (
+                  <section key={companyId} className="flex flex-col gap-2" data-decision-group-company={company?.issuePrefix}>
+                    <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                      <CompanyChip company={company} />
+                      {company?.name}
+                    </h2>
+                    <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+                      {groupItems.map((item) => (
+                        <DecisionRow key={`${item.companyId}:${item.id}`} item={item} company={company} />
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
+          ) : (
+            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+              {items.map((item) => (
+                <DecisionRow key={`${item.companyId}:${item.id}`} item={item} company={companiesById.get(item.companyId)} />
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </PageFrame>
   );

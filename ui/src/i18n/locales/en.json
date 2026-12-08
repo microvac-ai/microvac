@@ -506,6 +506,11 @@
         "running": "Running agents",
         "approvals": "Pending approvals",
         "companyLine": "{{open}} open · {{inProgress}} in progress · {{blocked}} blocked"
+      },
+      "groupBy": {
+        "label": "Group by",
+        "none": "None",
+        "company": "Company"
       }
     }
   }
