@@ -499,6 +499,11 @@
         "title": "Choisissez une company",
         "message": "Cette page concerne une seule company. Choisissez celle où l'ouvrir."
       },
+      "groupBy": {
+        "label": "Grouper par",
+        "none": "Aucun",
+        "company": "Entreprise"
+      },
       "dashboard": {
         "open": "Tâches ouvertes",
         "inProgress": "En cours",
