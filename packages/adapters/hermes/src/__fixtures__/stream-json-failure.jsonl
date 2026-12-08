@@ -1,0 +1,4 @@
+{"type": "system", "subtype": "init", "model": "", "session_id": "", "timestamp": 1796754700000}
+{"type": "tool_use", "name": "terminal", "tool_call_id": "toolu_fixture_02", "input": {"command": "cat /missing"}, "timestamp": 1796754701000}
+{"type": "tool_result", "name": "terminal", "tool_call_id": "toolu_fixture_02", "output": "cat: /missing: No such file or directory", "duration_ms": 42, "is_error": true, "timestamp": 1796754701042}
+{"type": "result", "session_id": "local-0f3a9c2b7d1e4a6f8b5c0d2e9f1a3b7c", "exit_code": 1, "text": "", "tokens": {"input": 1200, "output": 30, "total": 1230, "cache_read": 0, "cache_write": 0}, "duration_ms": 2100, "error": "Provider returned 529 overloaded", "timestamp": 1796754702100}
