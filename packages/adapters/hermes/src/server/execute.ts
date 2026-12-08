@@ -155,9 +155,13 @@ function compactSessionHandoff(handoff: string, wakePrompt: string, wake: any, r
   try {
     const packet = JSON.parse(lines[lines.length - 1]);
     if (packet.schema !== "paperclip.native-session-handoff.v1" || !Array.isArray(packet.entries)) return handoff;
-    const continuationStart = wakePrompt.indexOf("\n## Current request and continuation context\n");
-    const evidenceStart = wakePrompt.indexOf("\n### Untrusted continuation evidence\n", continuationStart);
-    if (continuationStart < 0 || evidenceStart < 0) return handoff;
+    const continuationMarker = "\n## Current request and continuation context\n";
+    const evidenceMarker = "\n### Untrusted continuation evidence\n";
+    const continuationStart = wakePrompt.indexOf(continuationMarker);
+    const evidenceStart = wakePrompt.indexOf(evidenceMarker, continuationStart);
+    if (continuationStart < 0 || evidenceStart < 0 ||
+      wakePrompt.indexOf(continuationMarker, continuationStart + 1) !== -1 ||
+      wakePrompt.indexOf(evidenceMarker, evidenceStart + 1) !== -1) return handoff;
     const section = wakePrompt.slice(continuationStart, evidenceStart);
     const encodedContext = section.match(/```text\n([^\n]*)\n```\s*$/)?.[1];
     if (!encodedContext) return handoff;
