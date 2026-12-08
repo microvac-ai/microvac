@@ -1,3 +1,16 @@
+# [0.2.0-rc.29](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.28...microvac-v0.2.0-rc.29) (2026-12-08)
+
+
+### Bug Fixes
+
+* **scheduling:** dispatch-while-hidden flag for system-generated issues (MON-1343) ([14a56ca](https://github.com/microvac-ai/microvac/commit/14a56ca90083204eae3d193321401002f638cbed))
+* **server:** refresh issue-detail golden fixture for dispatchWhileHidden (MON-1343) ([f26a837](https://github.com/microvac-ai/microvac/commit/f26a8374fb05b7543101c601e67ebefa7b50170a)), closes [#148](https://github.com/microvac-ai/microvac/issues/148)
+
+
+### Features
+
+* **inbox:** bouton pour marquer tous les « done » comme lus (MON-1345) ([#149](https://github.com/microvac-ai/microvac/issues/149)) ([b46ade7](https://github.com/microvac-ai/microvac/commit/b46ade72424586388b648c96d41122113565a714))
+
 # [0.2.0-rc.28](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.27...microvac-v0.2.0-rc.28) (2026-12-07)
 
 
