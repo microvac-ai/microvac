@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 
 import { flushSync } from "react-dom";
+import type { ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import type { AttentionItem, Company } from "@paperclipai/shared";
+import type { AttentionItem, Company, CompactIssue } from "@paperclipai/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BreadcrumbProvider } from "@/context/BreadcrumbContext";
-import { AllCompaniesDecisionsPage } from "./pages";
+import { AllCompaniesDecisionsPage, AllCompaniesIssuesPage } from "./pages";
+import type { AllCompaniesIssueFilters } from "./api";
 
 const monolith = { id: "c1", name: "Monolith", issuePrefix: "MON", status: "active", logoUrl: null } as Company;
 const engawa = { id: "c2", name: "Engawa", issuePrefix: "ENG", status: "active", logoUrl: null } as Company;
@@ -23,6 +25,7 @@ vi.mock("@/context/CompanyContext", () => ({
 }));
 
 const decisionsState = vi.hoisted(() => ({ items: [] as AttentionItem[] }));
+const issuesState = vi.hoisted(() => ({ items: [] as CompactIssue[], calls: [] as AllCompaniesIssueFilters[] }));
 
 vi.mock("./api", async () => {
   const actual = await vi.importActual<typeof import("./api")>("./api");
@@ -31,6 +34,10 @@ vi.mock("./api", async () => {
     allCompaniesApi: {
       ...actual.allCompaniesApi,
       decisions: () => Promise.resolve({ items: decisionsState.items, nextOffset: null }),
+      issues: (filters: AllCompaniesIssueFilters) => {
+        issuesState.calls.push(filters);
+        return Promise.resolve({ items: issuesState.items, nextOffset: null });
+      },
     },
   };
 });
@@ -50,14 +57,14 @@ function item(id: string, companyId: string, title: string): AttentionItem {
 let container: HTMLDivElement;
 let root: Root;
 
-async function render() {
+async function render(ui: ReactElement = <AllCompaniesDecisionsPage />) {
   const client = new QueryClient();
   flushSync(() => {
     root.render(
       <QueryClientProvider client={client}>
         <MemoryRouter>
           <BreadcrumbProvider>
-            <AllCompaniesDecisionsPage />
+            {ui}
           </BreadcrumbProvider>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -77,6 +84,8 @@ describe("the all-companies decisions page grouping", () => {
       item("MON-1", "c1", "Monolith decision"),
       item("ENG-9", "c2", "Engawa decision"),
     ];
+    issuesState.items = [];
+    issuesState.calls = [];
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -112,5 +121,38 @@ describe("the all-companies decisions page grouping", () => {
     expect(container.querySelector('[data-decision-row-answer="MON-1"]')).not.toBeNull();
     flushSync(() => (toggle as HTMLButtonElement).click());
     expect(container.querySelector('[data-decision-row-answer="MON-1"]')).toBeNull();
+  });
+});
+
+describe("the all-companies tasks page view switch", () => {
+  beforeEach(() => {
+    companyState.companies = [monolith, engawa];
+    issuesState.items = [];
+    issuesState.calls = [];
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    flushSync(() => root.unmount());
+    container.remove();
+  });
+
+  it("reads the plain issue list by default, no attention filter", async () => {
+    await render(<AllCompaniesIssuesPage />);
+    expect(issuesState.calls.at(-1)?.attention).toBeUndefined();
+    expect(container.querySelector('[data-tasks-view="all"][aria-pressed="true"]')).not.toBeNull();
+  });
+
+  it("forwards attention=blocked to every company once Bloqués is selected", async () => {
+    await render(<AllCompaniesIssuesPage />);
+    const toggle = container.querySelector('[data-tasks-view="blocked"]');
+    expect(toggle).not.toBeNull();
+    flushSync(() => (toggle as HTMLButtonElement).click());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flushSync(() => undefined);
+    expect(issuesState.calls.at(-1)?.attention).toBe("blocked");
+    expect(container.querySelector('[data-tasks-view="blocked"][aria-pressed="true"]')).not.toBeNull();
   });
 });
