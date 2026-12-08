@@ -129,6 +129,8 @@ function scopeLabel(scopeKind: SummarySlotScopeKind): string {
       return "execution workspace";
     case "workspaces_overview":
       return "workspaces overview";
+    case "dashboard_activity":
+      return "dashboard activity";
     default:
       return "target";
   }
@@ -157,7 +159,7 @@ export function summarySlotService(db: Db) {
 
   /** Enforce that the scope target exists inside the company boundary. */
   async function assertTargetVisible(sel: ResolvedSelector): Promise<void> {
-    if (sel.scopeKind === "workspaces_overview") return;
+    if (sel.scopeKind === "workspaces_overview" || sel.scopeKind === "dashboard_activity") return;
     if (!sel.scopeId) {
       // Guaranteed by the selector schema, but keep the invariant explicit.
       throw unprocessable(`${sel.scopeKind} summary slots require scopeId`);
@@ -353,13 +355,21 @@ export function summarySlotService(db: Db) {
     return [];
   }
 
-  async function buildScopeSnapshot(sel: ResolvedSelector, previousGeneratedAt: Date | null): Promise<string> {
+  async function buildScopeSnapshot(
+    sel: ResolvedSelector,
+    previousGeneratedAt: Date | null,
+    windowSince: Date | null = null,
+  ): Promise<string> {
     const commonConditions = [
       eq(issues.companyId, sel.companyId),
       isNull(issues.hiddenAt),
       ...scopeIssueConditions(sel),
     ];
-    const recentlyDoneSince = previousGeneratedAt
+    // MON-1346: a rolling-window scope (e.g. "dashboard_activity") always
+    // reports "recently done" over the fixed configured period, never over
+    // whatever elapsed since the previous generation.
+    const recentlyDoneSince = windowSince
+      ?? previousGeneratedAt
       ?? new Date(Date.now() - SUMMARY_SNAPSHOT_INITIAL_LOOKBACK_MS);
     const selectFields = {
       identifier: issues.identifier,
@@ -471,6 +481,7 @@ export function summarySlotService(db: Db) {
   async function generate(
     input: SummarySlotSelectorInput,
     actor: SummaryGenerateActor,
+    options: { windowSince?: Date } = {},
   ): Promise<GenerateSummarySlotResponse> {
     const sel = resolveSelector(input);
     await assertTargetVisible(sel);
@@ -498,7 +509,7 @@ export function summarySlotService(db: Db) {
     }
 
     const { projectId, projectWorkspaceId, executionWorkspaceId } = await resolveGenerationTargetProject(sel);
-    const scopeSnapshot = await buildScopeSnapshot(sel, existing?.lastGeneratedAt ?? null);
+    const scopeSnapshot = await buildScopeSnapshot(sel, existing?.lastGeneratedAt ?? null, options.windowSince ?? null);
     const createdAt = new Date();
     const generationVersion = existing?.generatingIssueId ?? existing?.updatedAt.toISOString() ?? "initial";
     let issueDeduplicated = false;

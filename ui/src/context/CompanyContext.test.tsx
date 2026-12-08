@@ -63,6 +63,7 @@ function makeCompany(id: string): Company {
       enabled: false,
       colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
     },
+    dashboardActivitySummaryPrefs: { enabled: false, periodHours: 24 },
     feedbackDataSharingEnabled: false,
     feedbackDataSharingConsentAt: null,
     feedbackDataSharingConsentByUserId: null,

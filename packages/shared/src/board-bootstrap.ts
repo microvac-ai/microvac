@@ -2,6 +2,7 @@ import { z } from "zod";
 import { COMPANY_STATUSES, PAUSE_REASONS } from "./constants.js";
 import { interactionResolverGovernanceSchema } from "./validators/company.js";
 import { decisionTypeColorPrefsSchema } from "./decision-type-colors.js";
+import { dashboardActivitySummaryPrefsSchema } from "./dashboard-activity-summary.js";
 import type { BoardBootstrap } from "./types/board-bootstrap.js";
 import type { Company } from "./types/company.js";
 
@@ -22,6 +23,7 @@ const companySnapshotSchema: z.ZodType<Company> = z.object({
   requireBoardApprovalForNewAgents: z.boolean(),
   interactionResolverGovernance: interactionResolverGovernanceSchema,
   decisionTypeColorPrefs: decisionTypeColorPrefsSchema,
+  dashboardActivitySummaryPrefs: dashboardActivitySummaryPrefsSchema,
   feedbackDataSharingEnabled: z.boolean(),
   feedbackDataSharingConsentAt: z.coerce.date().nullable(),
   feedbackDataSharingConsentByUserId: z.string().nullable(),
