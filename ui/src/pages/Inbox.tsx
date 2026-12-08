@@ -146,6 +146,7 @@ import {
   buildInboxIssueGroupCreateDefaults,
   buildInboxKeyboardNavEntries,
   getAvailableInboxIssueColumns,
+  getDoneUnreadIssueIds,
   getInboxWorkItemKey,
   getApprovalsForTab,
   getArchivedInboxSearchIssues,
@@ -2759,6 +2760,8 @@ function StreamlinedInbox({
   const unreadIssueIds = markAllReadIssues
     .map((issue) => issue.id);
   const canMarkAllRead = unreadIssueIds.length > 0;
+  const doneUnreadIssueIds = getDoneUnreadIssueIds(markAllReadIssues);
+  const canMarkDoneRead = doneUnreadIssueIds.length > 0;
   const activeIssueFilterCount = countActiveIssueFilters(issueFilters, true);
   const activeInboxScopeFilterCount = tab === "all"
     ? Number(allCategoryFilter !== "everything")
@@ -3023,6 +3026,19 @@ function StreamlinedInbox({
                 iconOnly
                 rowPresentation={streamlinedUiEnabled ? "task" : "legacy"}
               />
+              {canMarkDoneRead && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 shrink-0"
+                  onClick={() => markAllReadMutation.mutate(doneUnreadIssueIds)}
+                  disabled={markAllReadMutation.isPending}
+                  data-testid="inbox-mark-done-read"
+                >
+                  {markAllReadMutation.isPending ? T("pages.Inbox.marking") : T("pages.Inbox.markDoneAsRead")}
+                </Button>
+              )}
               {canMarkAllRead && (
                 <>
                   <Button

@@ -136,6 +136,7 @@ import {
   buildInboxIssueGroupCreateDefaults,
   buildInboxKeyboardNavEntries,
   getAvailableInboxIssueColumns,
+  getDoneUnreadIssueIds,
   getInboxWorkItemKey,
   getApprovalsForTab,
   getArchivedInboxSearchIssues,
@@ -2282,6 +2283,8 @@ export function Inbox() {
   const unreadIssueIds = markAllReadIssues
     .map((issue) => issue.id);
   const canMarkAllRead = unreadIssueIds.length > 0;
+  const doneUnreadIssueIds = getDoneUnreadIssueIds(markAllReadIssues);
+  const canMarkDoneRead = doneUnreadIssueIds.length > 0;
   const activeIssueFilterCount = countActiveIssueFilters(issueFilters, true);
   const showGeneralIssueToolbarControls = tab !== "blocked";
   return (
@@ -2526,6 +2529,19 @@ export function Inbox() {
                 title={T("pages.LegacyInbox.chooseWhichInboxColumns")}
                 iconOnly
               />
+              {canMarkDoneRead && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 shrink-0"
+                  onClick={() => markAllReadMutation.mutate(doneUnreadIssueIds)}
+                  disabled={markAllReadMutation.isPending}
+                  data-testid="inbox-mark-done-read"
+                >
+                  {markAllReadMutation.isPending ? T("pages.LegacyInbox.marking") : T("pages.LegacyInbox.markDoneAsRead")}
+                </Button>
+              )}
               {canMarkAllRead && (
                 <>
                   <Button
