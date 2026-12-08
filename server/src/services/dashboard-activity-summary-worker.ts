@@ -76,12 +76,17 @@ export async function loadEnabledCompanies(db: Db): Promise<DueCompanyRow[]> {
 }
 
 export function registerDashboardActivitySummaryWork(db: Db, coordinator: Coordinator) {
-  const svc = summarySlotService(db);
-  const heartbeat = heartbeatService(db);
+  // Lazy: constructed on first actual use, not at server-boot registration
+  // time. summarySlotService() pulls in builtInAgentService -> routineService
+  // -> heartbeatService, a heavy chain most tests never exercise; building it
+  // eagerly here made every server start (including unrelated test suites)
+  // depend on that full chain being mockable.
   const settings = instanceSettingsService(db);
   let nextDeadline: number | null = null;
 
   async function generateFor(company: DueCompanyRow): Promise<void> {
+    const svc = summarySlotService(db);
+    const heartbeat = heartbeatService(db);
     const windowSince = new Date(Date.now() - company.periodHours * 60 * 60 * 1000);
     const result = await svc.generate(
       { companyId: company.companyId, scopeKind: SCOPE_KIND, slotKey: SLOT_KEY, scopeId: null },
