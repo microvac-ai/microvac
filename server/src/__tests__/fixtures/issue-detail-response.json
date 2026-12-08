@@ -67,6 +67,7 @@
   "completedAt": null,
   "cancelledAt": null,
   "hiddenAt": null,
+  "dispatchWhileHidden": false,
   "createdAt": "<time>",
   "updatedAt": "<time>",
   "displayStatus": "todo",
