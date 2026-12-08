@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { createServerAdapter } from "../../index.js";
 import { MICROVAC_SKILL_KEY, MICROVAC_SKILL_SOURCE } from "./agent-skill.js";
+import { runSkillsDir } from "./run-skills-dir.js";
 
 const AGENT_ID = "11111111-1111-4111-8111-111111111111";
 const COMPANY_ID = "22222222-2222-4222-8222-222222222222";
@@ -41,7 +42,7 @@ test("the bundled microvac skill exists", async () => {
 test("Hermes links the microvac skill instead of the upstream paperclip skill", async () => {
   await withHome(async (home, source) => {
     const snapshot = await sync(home, source);
-    const skills = path.join(home, ".hermes", "skills");
+    const skills = runSkillsDir(AGENT_ID);
 
     expect(snapshot?.desiredSkills).toContain(MICROVAC_SKILL_KEY);
     expect(snapshot?.desiredSkills).not.toContain("paperclipai/paperclip/paperclip");
@@ -82,6 +83,6 @@ test("microvacAgentSkill: false keeps the upstream paperclip skill", async () =>
 
     expect(snapshot?.desiredSkills).toContain("paperclipai/paperclip/paperclip");
     expect(snapshot?.desiredSkills).not.toContain(MICROVAC_SKILL_KEY);
-    expect((await fs.lstat(path.join(home, ".hermes", "skills", "paperclip"))).isSymbolicLink()).toBe(true);
+    expect((await fs.lstat(path.join(runSkillsDir(AGENT_ID), "paperclip"))).isSymbolicLink()).toBe(true);
   });
 });

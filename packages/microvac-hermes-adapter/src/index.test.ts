@@ -10,6 +10,7 @@ import {
   hermesGatewayType,
 } from "./index.js";
 import { createServerAdapter as createGatewayServerAdapterFromSubpath } from "./gateway/index.js";
+import { runSkillsDir } from "./server/microvac/run-skills-dir.js";
 
 test("root package export exposes Paperclip external adapter entrypoint", () => {
   const adapter = createServerAdapter();
@@ -89,7 +90,7 @@ test("Hermes keeps the operational Paperclip skill linked after an empty replace
     }, []);
 
     expect(snapshot?.desiredSkills).toContain("paperclipai/paperclip/paperclip");
-    expect((await fs.lstat(path.join(home, ".hermes", "skills", "paperclip"))).isSymbolicLink()).toBe(true);
+    expect((await fs.lstat(path.join(runSkillsDir("11111111-1111-4111-8111-111111111111"), "paperclip"))).isSymbolicLink()).toBe(true);
   } finally {
     await fs.rm(home, { recursive: true, force: true });
   }

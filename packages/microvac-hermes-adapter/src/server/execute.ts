@@ -55,7 +55,8 @@ import {
   resolveProvider,
 } from "./detect-model.js";
 import { hermesReasoningArgs } from "./microvac/reasoning.js";
-import { reconcileHermesPaperclipSkills } from "./skills.js";
+import { reconcileHermesPaperclipSkills, resolveHermesHome } from "./skills.js";
+import { MICROVAC_SKILLS_DIR_ENV, profileReadsRunSkillsDir } from "./microvac/run-skills-dir.js";
 
 // ---------------------------------------------------------------------------
 // Config helpers
@@ -363,18 +364,27 @@ export async function execute(
   // The server adds this runtime inventory at the run boundary. Requiring the
   // marker avoids touching a developer's real Hermes home in direct unit or
   // library calls that did not opt into Paperclip runtime skills.
+  let runSkillsDirPath: string | null = null;
   if (Object.prototype.hasOwnProperty.call(config, "paperclipRuntimeSkills")) {
     try {
-      const selectedSkills = await reconcileHermesPaperclipSkills(config);
-      if (selectedSkills.length > 0) {
+      const hermesHome = resolveHermesHome(config);
+      if (!(await profileReadsRunSkillsDir(hermesHome))) {
+        throw new Error(
+          `the Hermes profile ${hermesHome} does not read Microvac skills. Add to its config.yaml:\n` +
+            `skills:\n  external_dirs:\n    - \${${MICROVAC_SKILLS_DIR_ENV}}`,
+        );
+      }
+      const selected = await reconcileHermesPaperclipSkills(config, ctx.agent?.id || ctx.runId);
+      runSkillsDirPath = selected.dir;
+      if (selected.desiredSkills.length > 0) {
         await ctx.onLog(
           "stdout",
-          `[hermes] Reconciled ${selectedSkills.length} Paperclip-managed skill(s) into the Hermes skills home.\n`,
+          `[hermes] Linked ${selected.desiredSkills.length} Microvac skill(s) into ${selected.dir}.\n`,
         );
       }
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
-      await ctx.onLog("stderr", `[hermes] Cannot start without the required Paperclip-managed skills: ${reason}\n`);
+      await ctx.onLog("stderr", `[hermes] Cannot start without the required Microvac skills: ${reason}\n`);
       throw err;
     }
   }
@@ -537,6 +547,7 @@ export async function execute(
   ]);
 
   if (ctx.runId) env.PAPERCLIP_RUN_ID = ctx.runId;
+  if (runSkillsDirPath) env[MICROVAC_SKILLS_DIR_ENV] = runSkillsDirPath;
 
   // PAPERCLIP_API_KEY is never accepted from config — the harness-minted run
   // token is the only source of Paperclip API identity.

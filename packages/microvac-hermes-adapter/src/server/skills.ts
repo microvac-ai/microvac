@@ -7,16 +7,14 @@ import type {
   AdapterSkillSnapshot,
 } from "@paperclipai/adapter-utils";
 import {
-  ensurePaperclipSkillSymlink,
   isPaperclipSkillSourceMissing,
-  readInstalledSkillTargets,
   readPaperclipRuntimeSkillEntries,
   resolveLegacyPaperclipDesiredSkillNames,
 } from "@paperclipai/adapter-utils/server-utils";
 import { fileURLToPath } from "node:url";
 
 import { removeUpstreamOperationalSkillLink, withMicrovacOperationalSkill } from "./microvac/agent-skill.js";
-import { releaseOtherCompanySkillLink } from "./microvac/shared-profile-skills.js";
+import { assertProfileDoesNotHide, removeMicrovacLinksFromProfile, runSkillsDir, writeRunSkillsDir } from "./microvac/run-skills-dir.js";
 
 const __moduleDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -28,7 +26,7 @@ function asString(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 
-function resolveHermesHome(config: Record<string, unknown>): string {
+export function resolveHermesHome(config: Record<string, unknown>): string {
   const env =
     typeof config.env === "object" && config.env !== null && !Array.isArray(config.env)
       ? (config.env as Record<string, unknown>)
@@ -220,10 +218,17 @@ export async function listHermesSkills(
   return buildHermesSkillSnapshot(ctx.config);
 }
 
+/**
+ * Links the agent's desired Microvac skills into its run skills directory
+ * (ADR 0028) and returns the desired keys and that directory. The run hands
+ * the directory to Hermes through MICROVAC_SKILLS_DIR; the profile's own
+ * `skills/` directory only loses the links older Microvac versions left there.
+ */
 export async function reconcileHermesPaperclipSkills(
   config: Record<string, unknown>,
+  agentId: string,
   requestedDesiredSkills?: string[],
-): Promise<string[]> {
+): Promise<{ desiredSkills: string[]; dir: string }> {
   const runtimeEntries = await readPaperclipRuntimeSkillEntries(config, __moduleDir);
   const { entries: availableEntries, desiredSkills } = withMicrovacOperationalSkill(
     config,
@@ -236,43 +241,24 @@ export async function reconcileHermesPaperclipSkills(
       : resolveLegacyPaperclipDesiredSkillNames(config, runtimeEntries),
   );
   const desiredSet = new Set(desiredSkills);
-  const skillsHome = path.join(resolveHermesHome(config), "skills");
-  await fs.mkdir(skillsHome, { recursive: true });
-  const installed = await readInstalledSkillTargets(skillsHome);
-  const availableByRuntimeName = new Map(availableEntries.map((entry) => [entry.runtimeName, entry]));
+  const wanted = availableEntries.filter((entry) => desiredSet.has(entry.key) && !isPaperclipSkillSourceMissing(entry));
 
-  for (const entry of availableEntries) {
-    if (!desiredSet.has(entry.key) || isPaperclipSkillSourceMissing(entry)) continue;
-    const target = path.join(skillsHome, entry.runtimeName);
-    await releaseOtherCompanySkillLink(entry.source, target);
-    await ensurePaperclipSkillSymlink(entry.source, target);
-    const linkedSource = await fs.readlink(target).catch(() => null);
-    const resolvedSource = linkedSource
-      ? path.resolve(path.dirname(target), linkedSource)
-      : null;
-    if (resolvedSource !== path.resolve(entry.source)) {
-      throw new Error(
-        `Cannot reconcile Hermes skill "${entry.key}" because ${target} is occupied by another installation.`,
-      );
-    }
-  }
+  const profileSkills = path.join(resolveHermesHome(config), "skills");
+  await removeMicrovacLinksFromProfile(profileSkills, availableEntries.map((entry) => entry.runtimeName));
+  await removeUpstreamOperationalSkillLink(config, profileSkills, desiredSkills);
+  await assertProfileDoesNotHide(profileSkills, wanted);
 
-  for (const [name, installedEntry] of installed.entries()) {
-    const available = availableByRuntimeName.get(name);
-    if (!available || desiredSet.has(available.key)) continue;
-    if (installedEntry.targetPath !== available.source) continue;
-    await fs.unlink(path.join(skillsHome, name)).catch(() => {});
-  }
-  await removeUpstreamOperationalSkillLink(config, skillsHome, desiredSkills);
+  const dir = runSkillsDir(agentId);
+  await writeRunSkillsDir(dir, wanted);
 
-  return desiredSkills;
+  return { desiredSkills, dir };
 }
 
 export async function syncHermesSkills(
   ctx: AdapterSkillContext,
   desiredSkills: string[],
 ): Promise<AdapterSkillSnapshot> {
-  await reconcileHermesPaperclipSkills(ctx.config, desiredSkills);
+  await reconcileHermesPaperclipSkills(ctx.config, ctx.agentId, desiredSkills);
   return buildHermesSkillSnapshot(ctx.config);
 }
 
