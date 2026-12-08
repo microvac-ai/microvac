@@ -1,3 +1,11 @@
+# [0.2.0-rc.35](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.34...microvac-v0.2.0-rc.35) (2026-12-08)
+
+
+### Bug Fixes
+
+* **recovery:** stop continuation wakes while a wake-on-answer question waits (MON-1365) ([f3c3e88](https://github.com/microvac-ai/microvac/commit/f3c3e882711ef1f2142d80bb794a32bdd8323bd7))
+* **test:** normalize interaction timestamp for typecheck ([5eacdc5](https://github.com/microvac-ai/microvac/commit/5eacdc505fa2e71a8980dd9673716f3962f42bf4))
+
 # [0.2.0-rc.34](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.33...microvac-v0.2.0-rc.34) (2026-12-08)
 
 
