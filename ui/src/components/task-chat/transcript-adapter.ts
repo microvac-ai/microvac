@@ -309,6 +309,22 @@ function appendThinkingText(
 }
 
 const DETAIL_MAX = 600;
+const TOOL_INPUT_MAX = 4 * 1024;
+
+/** A tool call's full input for the detailed view, or undefined when empty. */
+export function formatToolInputDetail(input: unknown): string | undefined {
+  if (input == null) return undefined;
+  if (typeof input === "object" && Object.keys(input as object).length === 0) return undefined;
+  let text: string;
+  try {
+    text = typeof input === "string" ? input : JSON.stringify(input, null, 2);
+  } catch {
+    return undefined;
+  }
+  const trimmed = text?.trim();
+  if (!trimmed) return undefined;
+  return trimmed.length > TOOL_INPUT_MAX ? `${trimmed.slice(0, TOOL_INPUT_MAX - 1)}…` : trimmed;
+}
 const PROTOCOL_OUTPUT_MAX = 8 * 1024;
 
 function objectRecord(value: unknown): Record<string, unknown> {
@@ -928,6 +944,7 @@ export function transcriptToTaskChatItems(
             name: toolDisplayName(entry.name),
             rawName: entry.name ?? undefined,
             target: summarizeToolInput(entry.input),
+            ...(formatToolInputDetail(entry.input) ? { input: formatToolInputDetail(entry.input) } : {}),
             ...(toolInputTaskRef(entry.input) ? { taskRefId: toolInputTaskRef(entry.input) } : {}),
             ...(wrappedAppToolName(entry.name, entry.input) ? { appToolName: wrappedAppToolName(entry.name, entry.input) } : {}),
             status: "in_progress",
