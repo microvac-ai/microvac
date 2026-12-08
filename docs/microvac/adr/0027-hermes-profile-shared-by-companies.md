@@ -1,6 +1,6 @@
 # 27. A Hermes profile shared by several companies
 
-- Status: accepted
+- Status: superseded by [ADR 0028](0028-microvac-hermes-adapter-external-skills.md)
 - Date: 2026-12-08
 - Source: company-os ADR 0028 (companies and interim agents), first run of the Nefald company
 
