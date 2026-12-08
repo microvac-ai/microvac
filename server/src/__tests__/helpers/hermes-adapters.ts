@@ -1,4 +1,4 @@
-import { hermesServerAdapters } from "@paperclipai/hermes-paperclip-adapter/cordis";
+import { hermesServerAdapters } from "@microvac/hermes-adapter/cordis";
 import { provideBuiltinServerAdapter } from "../../adapters/registry.js";
 
 /**

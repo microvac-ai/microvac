@@ -12,6 +12,7 @@ export const WORKSPACES_B_PROJECT_DURATIONS_MS = Object.freeze({
   "@paperclipai/adapter-codex-local": 17_500,
   "@paperclipai/adapter-gemini-local": 8_800,
   "@paperclipai/hermes-paperclip-adapter": 7_900,
+  "@microvac/hermes-adapter": 7_900,
   "@paperclipai/adapter-grok-local": 7_400,
   "@paperclipai/shared": 6_500,
   "@paperclipai/plugin-sdk": 6_000,

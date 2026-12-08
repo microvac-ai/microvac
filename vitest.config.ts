@@ -24,6 +24,7 @@ export default defineConfig({
       "packages/adapters/gemini-local",
       "packages/adapters/grok-local",
       "packages/adapters/hermes",
+      "packages/microvac-hermes-adapter",
       "packages/adapters/kimi-local",
       "packages/adapters/openclaw-gateway",
       "packages/adapters/opencode-local",

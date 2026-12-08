@@ -1,0 +1,116 @@
+{
+  "name": "@microvac/hermes-adapter",
+  "version": "0.0.0",
+  "description": "Microvac's Hermes Agent adapter (hermes_local, hermes_gateway): a fork of @paperclipai/hermes-paperclip-adapter that hands Microvac skills to Hermes as an external skills directory instead of linking them into the profile (ADR 0028).",
+  "type": "module",
+  "license": "MIT",
+  "author": "Microvac",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/microvac-ai/microvac",
+    "directory": "packages/microvac-hermes-adapter"
+  },
+  "bugs": {
+    "url": "https://github.com/microvac-ai/microvac/issues"
+  },
+  "homepage": "https://github.com/microvac-ai/microvac/tree/rc/packages/microvac-hermes-adapter#readme",
+  "keywords": [
+    "microvac",
+    "hermes",
+    "hermes-agent",
+    "adapter"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts",
+    "./ui": "./src/ui/index.ts",
+    "./cli": "./src/cli/index.ts",
+    "./ui-parser": "./ui-parser.cjs",
+    "./gateway": "./src/gateway/index.ts",
+    "./gateway/server": "./src/gateway/server/index.ts",
+    "./gateway/ui": "./src/gateway/ui/index.ts",
+    "./gateway/cli": "./src/gateway/cli/index.ts",
+    "./gateway/ui-parser": "./gateway-ui-parser.cjs",
+    "./cordis": "./src/cordis.ts"
+  },
+  "paperclip": {
+    "adapterUiParser": "1.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "import": "./dist/server/index.js"
+      },
+      "./ui": {
+        "types": "./dist/ui/index.d.ts",
+        "import": "./dist/ui/index.js"
+      },
+      "./cli": {
+        "types": "./dist/cli/index.d.ts",
+        "import": "./dist/cli/index.js"
+      },
+      "./ui-parser": "./ui-parser.cjs",
+      "./gateway": {
+        "types": "./dist/gateway/index.d.ts",
+        "import": "./dist/gateway/index.js"
+      },
+      "./gateway/server": {
+        "types": "./dist/gateway/server/index.d.ts",
+        "import": "./dist/gateway/server/index.js"
+      },
+      "./gateway/ui": {
+        "types": "./dist/gateway/ui/index.d.ts",
+        "import": "./dist/gateway/ui/index.js"
+      },
+      "./gateway/cli": {
+        "types": "./dist/gateway/cli/index.d.ts",
+        "import": "./dist/gateway/cli/index.js"
+      },
+      "./gateway/ui-parser": "./gateway-ui-parser.cjs",
+      "./cordis": {
+        "types": "./dist/cordis.d.ts",
+        "import": "./dist/cordis.js"
+      }
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "provenance": true
+  },
+  "files": [
+    "dist",
+    "skills",
+    "ui-parser.cjs",
+    "gateway-ui-parser.cjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "lint": "eslint src/",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:command-resolution": "vitest run src/server/command-resolution.test.ts",
+    "prepack": "node scripts/prepare-publish-package.mjs",
+    "postpack": "node scripts/restore-dev-package.mjs",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@paperclipai/adapter-utils": "workspace:*",
+    "picocolors": "^1.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.3"
+  },
+  "engines": {
+    "node": ">=24.11.0"
+  }
+}
