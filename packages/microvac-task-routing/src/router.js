@@ -6,12 +6,10 @@
  */
 import {
   adapterConfigFor,
-  allowlistKey,
   buildRequest,
   candidatesFor,
   isConfident,
   isReservedElsewhere,
-  KEEP_MODEL,
   NO_PROJECT,
   normalizeSettings,
   percent,
@@ -19,6 +17,7 @@ import {
   readChoice,
   routedComment,
 } from "./routing.js";
+import { chooseRunSettings, providersInPlay, runSettingsLabel } from "./run-settings.js";
 
 /**
  * @typedef {import("./routing.js").Task} Task
@@ -77,10 +76,15 @@ function isRecord(value) {
 export class TaskRouter {
   /**
    * @param {TaskRoutingPort} port
-   * @param {{ debounceMs?: number, logger?: { warn(data: unknown, message?: string): void } }} [options]
+   * @param {{
+   *   debounceMs?: number,
+   *   logger?: { warn(data: unknown, message?: string): void },
+   *   usage?: (providers: string[]) => Promise<Record<string, number>>,
+   * }} [options] `usage`: used percent per provider (`quotas.js`); none: quotas unknown.
    */
   constructor(port, options = {}) {
     this.port = port;
+    this.usage = options.usage ?? (async () => ({}));
     this.debounceMs = options.debounceMs ?? 1500;
     this.logger = options.logger ?? console;
     /** @type {Set<string>} */
@@ -294,15 +298,20 @@ export class TaskRouter {
       details.projectId = project.choice;
       details.projectProbability = project.top;
     }
-    /** @type {AllowlistEntry | null} */
-    let entry = null;
-    if (runSettings && runSettings.choice !== KEEP_MODEL && isConfident(runSettings, settings)) {
-      entry = settings.allowlist.find((candidate) => allowlistKey(candidate) === runSettings.choice) ?? null;
-      if (entry) {
-        patch.adapterConfig = adapterConfigFor(entry);
-        details.runSettings = { model: entry.model, effort: entry.effort };
-      }
-    }
+    const usage = asked.runSettings ? await this.readUsage(settings, agents) : {};
+    /**
+     * The run settings for the agent the task goes to: never over a fixed
+     * model or a low quota (MON-1368). Sets the override and the trace.
+     * @param {Agent} agent
+     */
+    const runSettingsFor = (agent) => {
+      const choice = chooseRunSettings({ reading: runSettings, agent, settings, usage });
+      if (choice.entry) patch.adapterConfig = adapterConfigFor(choice.entry);
+      else delete patch.adapterConfig;
+      if (choice.model) details.runSettings = { model: choice.model, effort: choice.effort, source: choice.source, ...(choice.quota ? { quota: choice.quota } : {}) };
+      else delete details.runSettings;
+      return runSettingsLabel(choice);
+    };
 
     if (!assignee) {
       // Project-only question on an assigned root task. A project the
@@ -332,14 +341,17 @@ export class TaskRouter {
     const refusedTwice = refused.length >= MAX_REFUSALS;
     if (inconsistent) details.reason = "inconsistent_project";
     else if (refusedTwice) details.reason = "refused_twice";
+    const agentOf = (/** @type {string} */ id) =>
+      agents.find((agent) => agent.id === id) ?? { id, name: id, title: null, capabilities: null, status: "idle", model: null, effort: null };
     if (!inconsistent && !refusedTwice && isConfident(assignee, settings)) {
+      const model = runSettingsFor(agentOf(assignee.choice));
       const applied = await this.port.apply(companyId, issueId, { ...patch, assigneeAgentId: assignee.choice }, {
         action: ACTIONS.applied,
         comment: routedComment({
           agent: { name: nameOf(assignee.choice), probability: assignee.top },
           next: next && next.probability > 0 ? { name: nameOf(next.key), probability: next.probability } : null,
           project: projectName,
-          runSettings: entry,
+          model,
         }),
         details: { ...details, agentId: assignee.choice },
       });
@@ -358,14 +370,17 @@ export class TaskRouter {
           ) ?? null
         : null;
     if (fallback) {
+      const model = runSettingsFor(fallback);
       const applied = await this.port.apply(companyId, issueId, { ...patch, assigneeAgentId: fallback.id }, {
         action: ACTIONS.hesitated,
-        comment: routedComment({ agent: { name: fallback.name, probability: assignee.top }, fallback: true, project: projectName, runSettings: entry }),
+        comment: routedComment({ agent: { name: fallback.name, probability: assignee.top }, fallback: true, project: projectName, model }),
         details: { ...details, policy: "fallback-agent", agentId: fallback.id, ranking: ranking.slice(0, CARD_OPTIONS) },
       });
       return applied ? "applied" : "skipped";
     }
 
+    // The agent is chosen on the card: its fixed model is honoured on the answer.
+    runSettingsFor(agentOf(""));
     const top = offered.slice(0, CARD_OPTIONS);
     const interactionId = await this.port.postCard(companyId, issueId, {
       idempotencyKey: `${CARD_KEY_PREFIX}${issueId}:${result.invocationId || projectInvocationId}`,
@@ -403,6 +418,23 @@ export class TaskRouter {
   }
 
   /**
+   * Used percent per provider in play; unknown (empty) when it cannot be read.
+   * @param {CompanySettings} settings
+   * @param {Agent[]} agents
+   * @returns {Promise<Record<string, number>>}
+   */
+  async readUsage(settings, agents) {
+    const providers = providersInPlay(settings.allowlist, agents);
+    if (providers.length === 0) return {};
+    try {
+      return await this.usage(providers);
+    } catch (error) {
+      this.logger.warn({ err: error }, "task routing: provider quota unreadable");
+      return {};
+    }
+  }
+
+  /**
    * An answered task routing card: assigns the chosen agent, with the
    * project and run settings decided at hesitation time, in one update.
    * @param {string} companyId
@@ -422,10 +454,18 @@ export class TaskRouter {
     /** @type {RoutingPatch} */
     const patch = { assigneeAgentId: agent.id };
     if (typeof hesitation.projectId === "string" && !task.projectId) patch.projectId = hesitation.projectId;
-    if (isRecord(hesitation.adapterConfig)) patch.adapterConfig = hesitation.adapterConfig;
+    const settings = normalizeSettings(await this.port.settings(companyId));
+    const pinned = settings.pinnedModelAgentIds.includes(agent.id);
+    if (isRecord(hesitation.adapterConfig) && !pinned) patch.adapterConfig = hesitation.adapterConfig;
+    const override = patch.adapterConfig;
+    const model = runSettingsLabel(
+      override && typeof override.model === "string"
+        ? { entry: null, model: override.model, effort: typeof override.reasoningEffort === "string" ? override.reasoningEffort : null, source: "decider" }
+        : { entry: null, model: agent.model, effort: agent.effort, source: pinned ? "pinned" : "agent" },
+    );
     const applied = await this.port.apply(companyId, card.issueId, patch, {
       action: ACTIONS.applied,
-      comment: `Routed to ${agent.name} (chosen on the decision card)`,
+      comment: `Routed to ${agent.name} (chosen on the decision card)${model ? ` · ${model}` : ""}`,
       details: { source: "decision-card", interactionId, agentId: agent.id, ...(patch.projectId ? { projectId: patch.projectId } : {}) },
     });
     return applied ? "applied" : "skipped";

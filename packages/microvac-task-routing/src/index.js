@@ -14,9 +14,15 @@
  *     # microvac.yml
  *     - id: task-routing
  *       name: "@microvac/plugin-task-routing"
+ *       config:
+ *         quotaCommand: [hermes, usage, --provider, "{provider}", --json]
+ *
+ * `quotaCommand` (optional) reads a provider's quota so routing never picks a
+ * model whose provider is over the company's quota limit (MON-1368).
  */
 import z from "@deepseek-ai/schemastery";
 import { checkRunSettings } from "./allowlist.js";
+import { createUsageReader } from "./quotas.js";
 import { checkAssignment, refusalSections } from "./reservations.js";
 import { TaskRouter } from "./router.js";
 
@@ -29,6 +35,12 @@ export const Config = z.object({
     .natural()
     .default(10)
     .description("Minutes between two sweeps for tasks the event path missed. 0: no sweep."),
+  quotaCommand: z
+    .array(z.string())
+    .default([])
+    .description(
+      'Command printing a provider\'s usage as JSON ({ windows: [{ used_percent }] }), "{provider}" replaced, run without a shell. Empty: quotas unknown.',
+    ),
 });
 
 /**
@@ -46,7 +58,7 @@ export const Config = z.object({
 
 /**
  * @param {TaskRoutingContext} ctx
- * @param {{ sweepMinutes?: number }} [config]
+ * @param {{ sweepMinutes?: number, quotaCommand?: string[] }} [config]
  */
 export function apply(ctx, config = {}) {
   const port = ctx.taskRoutingPort;
@@ -61,7 +73,7 @@ export function apply(ctx, config = {}) {
     let stopRouter = null;
     const detach = port.whenAttached(() => {
       if (stopRouter) return;
-      const router = new TaskRouter(port);
+      const router = new TaskRouter(port, { usage: createUsageReader({ command: config.quotaCommand ?? [] }) });
       const unsubscribe = port.subscribe((event) => router.handleEvent(event));
       const minutes = config.sweepMinutes ?? 10;
       const timer = minutes > 0 ? setInterval(() => void router.sweep(), minutes * 60_000) : undefined;

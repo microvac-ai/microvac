@@ -30,6 +30,17 @@ describe("settings panel", () => {
     expect(cleanSettings({ ...draft, hesitation: "fallback-agent" }).fallbackAgentId).toBe("haruki");
   });
 
+  it("keeps the providers, the pinned agents and the quota limit it does not edit (MON-1368)", () => {
+    const saved = cleanSettings({
+      ...draft,
+      allowlist: [{ model: "gpt-6.1-terra", effort: "medium", provider: " openai-codex " }],
+      pinnedModelAgentIds: ["rei"],
+      quotaLimit: 85,
+    });
+    expect(saved.allowlist).toEqual([{ model: "gpt-6.1-terra", effort: "medium", provider: "openai-codex" }]);
+    expect(saved).toMatchObject({ pinnedModelAgentIds: ["rei"], quotaLimit: 85 });
+  });
+
   it("reads and writes the company's settings", () => {
     expect(settingsPath("c1")).toBe("/companies/c1/microvac/task-routing");
   });
