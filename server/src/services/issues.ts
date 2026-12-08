@@ -5401,6 +5401,7 @@ const issueListSelect = {
   completedAt: issues.completedAt,
   cancelledAt: issues.cancelledAt,
   hiddenAt: issues.hiddenAt,
+  dispatchWhileHidden: issues.dispatchWhileHidden,
   createdAt: issues.createdAt,
   updatedAt: issues.updatedAt,
 };

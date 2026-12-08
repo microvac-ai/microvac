@@ -181,6 +181,10 @@ export function projectHermesSummaryService(db: Db) {
       createdByAgentId: actor.agentId ?? null,
       createdByUserId: actor.userId ?? null,
       hiddenAt: createdAt,
+      // Hidden from the board, but still an assigned todo task: every wake
+      // query must still pick it up (MON-1343). See the column comment on
+      // `issues.dispatchWhileHidden`.
+      dispatchWhileHidden: true,
       idempotencyKey: ["project-hermes-summary-generation", project.id, generationVersion].join(":"),
       onDeduplicated: (reason: string) => {
         issueDeduplicated = reason === "idempotency_key";
