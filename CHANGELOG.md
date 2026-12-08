@@ -1,3 +1,10 @@
+# [0.2.0-rc.31](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.30...microvac-v0.2.0-rc.31) (2026-12-08)
+
+
+### Bug Fixes
+
+* **adapter-hermes:** a profile shared by several companies takes its skill links back (ADR 0027) ([9056f40](https://github.com/microvac-ai/microvac/commit/9056f4080ec3df89c513821b63cdcd186c00aaa1))
+
 # [0.2.0-rc.30](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.29...microvac-v0.2.0-rc.30) (2026-12-08)
 
 
