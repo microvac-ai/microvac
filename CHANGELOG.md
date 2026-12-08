@@ -1,3 +1,10 @@
+# [0.2.0-rc.32](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.31...microvac-v0.2.0-rc.32) (2026-12-08)
+
+
+### Features
+
+* **dashboard:** encart périodique de résumé d'activité (MON-1346) ([#154](https://github.com/microvac-ai/microvac/issues/154)) ([f3cab57](https://github.com/microvac-ai/microvac/commit/f3cab573b46172c6667de8de3b59d8927d460045))
+
 # [0.2.0-rc.31](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.30...microvac-v0.2.0-rc.31) (2026-12-08)
 
 
