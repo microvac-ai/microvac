@@ -165,6 +165,7 @@ function cleanSettings(draft) {
     allowlist: draft.allowlist.map((entry) => ({
       model: entry.model.trim(),
       effort: entry.effort?.trim() ? entry.effort.trim() : null,
+      ...entry.provider?.trim() ? { provider: entry.provider.trim() } : {},
       ...entry.whenToUse?.trim() ? { whenToUse: entry.whenToUse.trim() } : {}
     })).filter((entry) => entry.model)
   };

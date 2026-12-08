@@ -48,21 +48,32 @@ Interface `Decider.decide(task, candidates, projects, allowlist) → answers | h
 
 ## Model allowlist (per company)
 
-Entries `{ model, effort, whenToUse }`. "Keep the agent's model" is always offered. The agent's base model is its adapter config.
+Entries `{ model, effort, provider, whenToUse }`, **cheapest first**. "Keep the agent's model" is always offered. The agent's base model is its adapter config. `provider` (`anthropic`, `openai-codex`…) goes to the adapter with the model, and names the quota checked.
+
+### Model choice, fixed models and quotas (MON-1368)
+
+The decider picks the cheapest entry that does the task well (a triage or a check: a small model; design or hard development: a strong one). Then, for the agent the task goes to (`run-settings.js`):
+
+1. Agent in `pinnedModelAgentIds` (its model is fixed by a human): its own model, always. Same on a decision card answer.
+2. Run settings set by a human on the task: the question is not asked (`runSettingsSetByHuman`).
+3. Confident choice whose provider is under `quotaLimit` (default 90 % used): applied.
+4. Otherwise, never over a quota: the decider's next ranked option with quota, else the nearest cheaper entry with quota, else the cheapest one with quota; every provider over: the cheapest entry of the least used provider. Kept models move off a provider over its quota the same way.
+
+Quota: `quotaCommand` in the plugin config (`microvac.yml`), e.g. `[hermes, usage, --provider, "{provider}", --json]`, run without a shell per provider in play, cached 5 min; the fullest window's `used_percent` counts. Unreadable or no command: unknown, so usable.
 
 - Agents creating or updating a task may set run settings only from the allowlist: anything else answers **422** listing the allowed entries. Needs a hook point in the issue create/update path.
 - Humans are never limited by the allowlist.
 
 ## Trace
 
-- Short **English** comment on the task, e.g. `Routed to Takumi (96 %, next: Kael 3 %) · project Tsuzuri · Sonnet 5 · medium`. Translation comes later with i18n.
+- Short **English** comment on the task, e.g. `Routed to Takumi (96 %, next: Kael 3 %) · project Tsuzuri · claude-sonnet-5 · medium`. The model the run uses is always named: `(agent's model)`, `(agent's fixed model)`, or `(anthropic quota at 93 %)` when the quota moved it. Activity details carry `runSettings: { model, effort, source, quota? }`. Translation comes later with i18n.
 - Activity entry `task_routing.applied` / `task_routing.hesitated` / `task_routing.failed`.
 - Cost: Activity › Costs › Decisions (decision model ledger).
 
 ## Settings
 
-- `microvac.yml`: entry `task-routing` (on/off only).
-- Per company, in the plugin's panel (Settings › Plugins › Task routing, company selector): enabled, thresholds, hesitation policy (+ fallback agent), model allowlist, project routing on/off, decision order.
+- `microvac.yml`: entry `task-routing` (on/off), `config.sweepMinutes`, `config.quotaCommand`.
+- Per company, in the plugin's panel (Settings › Plugins › Task routing, company selector): enabled, thresholds, hesitation policy (+ fallback agent), model allowlist, project routing on/off, decision order. API only for now: `allowlist[].provider`, `pinnedModelAgentIds`, `quotaLimit` (the panel keeps them on save).
 
 ## Reference instance (MON) values
 

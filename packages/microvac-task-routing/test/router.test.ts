@@ -423,7 +423,7 @@ describe("TaskRouter events and sweep", () => {
       "c1",
       "t1",
       { assigneeAgentId: "haruki", adapterConfig: { model: "m" } },
-      expect.objectContaining({ comment: "Routed to Haruki (chosen on the decision card)" }),
+      expect.objectContaining({ comment: "Routed to Haruki (chosen on the decision card) · m" }),
     );
   });
 
@@ -439,5 +439,109 @@ describe("TaskRouter events and sweep", () => {
     });
     await new TaskRouter(port).sweep();
     expect(port.decide).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("TaskRouter run settings (MON-1368)", () => {
+  const fleet: Agent[] = [
+    { id: "kaito", name: "Kaito", title: null, capabilities: "Code", status: "idle", model: "claude-sonnet-5", effort: "medium", provider: "anthropic" },
+    { id: "rei", name: "Rei", title: null, capabilities: "Ops", status: "idle", model: "claude-opus-5-5", effort: "medium", provider: "anthropic" },
+  ];
+  const companySettings = {
+    enabled: true,
+    projectRouting: false,
+    pinnedModelAgentIds: ["rei"],
+    allowlist: [
+      { model: "claude-haiku-5-5", effort: "low", provider: "anthropic" },
+      { model: "gpt-6.1-terra", effort: "medium", provider: "openai-codex" },
+      { model: "claude-opus-5-5", effort: "high", provider: "anthropic" },
+    ],
+  };
+  function decided(agentId: string, runSettings: string) {
+    return vi.fn(async () => ({
+      status: "succeeded" as const,
+      invocationId: "inv",
+      answers: {
+        assignee: { type: "choice", choice: agentId, probabilities: { [agentId]: 0.95 } },
+        runSettings: { type: "choice", choice: runSettings, probabilities: { [runSettings]: 0.9 } },
+      },
+    }));
+  }
+  function routerPort(agentId: string, runSettings: string) {
+    return makePort({ settings: vi.fn(async () => companySettings), agents: vi.fn(async () => fleet), decide: decided(agentId, runSettings) }).port;
+  }
+
+  it("sends a simple task to a cheaper model than a design task, and says which", async () => {
+    const simple = routerPort("kaito", "claude-haiku-5-5@low");
+    await new TaskRouter(simple, { usage: async () => ({ anthropic: 40 }) }).route("c1", "t1");
+    expect(simple.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { assigneeAgentId: "kaito", adapterConfig: { model: "claude-haiku-5-5", reasoningEffort: "low", provider: "anthropic" } },
+      expect.objectContaining({
+        comment: "Routed to Kaito (95 %) · claude-haiku-5-5 · low",
+        details: expect.objectContaining({ runSettings: { model: "claude-haiku-5-5", effort: "low", source: "decider" } }),
+      }),
+    );
+    const design = routerPort("kaito", "claude-opus-5-5@high");
+    await new TaskRouter(design, { usage: async () => ({ anthropic: 40 }) }).route("c1", "t1");
+    expect(design.apply.mock.calls[0]![2]).toMatchObject({ adapterConfig: { model: "claude-opus-5-5", reasoningEffort: "high" } });
+  });
+
+  it("names the agent's own model when it keeps it", async () => {
+    const port = routerPort("kaito", "keep");
+    await new TaskRouter(port).route("c1", "t1");
+    expect(port.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { assigneeAgentId: "kaito" },
+      expect.objectContaining({ comment: "Routed to Kaito (95 %) · claude-sonnet-5 · medium (agent's model)" }),
+    );
+  });
+
+  it("goes to Codex instead of a Claude model over its quota, and reads only the providers in play", async () => {
+    const port = routerPort("kaito", "claude-opus-5-5@high");
+    const usage = vi.fn(async () => ({ anthropic: 94, "openai-codex": 3 }));
+    await new TaskRouter(port, { usage }).route("c1", "t1");
+    expect(usage).toHaveBeenCalledWith(["anthropic", "openai-codex"]);
+    expect(port.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { assigneeAgentId: "kaito", adapterConfig: { model: "gpt-6.1-terra", reasoningEffort: "medium", provider: "openai-codex" } },
+      expect.objectContaining({ comment: "Routed to Kaito (95 %) · gpt-6.1-terra · medium (anthropic quota at 94 %)" }),
+    );
+  });
+
+  it("never changes the model of an agent whose model is fixed", async () => {
+    const port = routerPort("rei", "claude-haiku-5-5@low");
+    await new TaskRouter(port, { usage: async () => ({ anthropic: 99 }) }).route("c1", "t1");
+    expect(port.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { assigneeAgentId: "rei" },
+      expect.objectContaining({ comment: "Routed to Rei (95 %) · claude-opus-5-5 · medium (agent's fixed model)" }),
+    );
+  });
+
+  it("keeps routing when the quota cannot be read", async () => {
+    const port = routerPort("kaito", "claude-opus-5-5@high");
+    await new TaskRouter(port, { usage: async () => { throw new Error("down"); }, logger: { warn: vi.fn() } }).route("c1", "t1");
+    expect(port.apply.mock.calls[0]![2]).toMatchObject({ adapterConfig: { model: "claude-opus-5-5" } });
+  });
+
+  it("drops the card's run settings when the chosen agent's model is fixed", async () => {
+    const { port } = makePort({
+      settings: vi.fn(async () => companySettings),
+      agents: vi.fn(async () => fleet),
+      card: vi.fn(async () => ({ issueId: "t1", idempotencyKey: "task-routing:t1:inv2", answers: [{ questionId: "assignee", optionIds: ["rei"] }] })),
+      hesitation: vi.fn(async () => ({ adapterConfig: { model: "claude-haiku-5-5", reasoningEffort: "low" } })),
+    });
+    await new TaskRouter(port).answer("c1", "card1");
+    expect(port.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { assigneeAgentId: "rei" },
+      expect.objectContaining({ comment: "Routed to Rei (chosen on the decision card) · claude-opus-5-5 · medium (agent's fixed model)" }),
+    );
   });
 });

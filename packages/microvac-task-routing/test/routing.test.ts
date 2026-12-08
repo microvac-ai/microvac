@@ -154,7 +154,7 @@ describe("trace", () => {
         agent: { name: "Kaito", probability: 0.82 },
         next: { name: "Haruki", probability: 0.1 },
         project: "Site",
-        runSettings: { model: "claude-opus-5-5", effort: "high" },
+        model: "claude-opus-5-5 · high",
       }),
     ).toBe("Routed to Kaito (82 %, next: Haruki 10 %) · project Site · claude-opus-5-5 · high");
     expect(routedComment({ project: "Site" })).toBe("Routed to project Site");
