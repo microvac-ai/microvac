@@ -1,6 +1,6 @@
 ---
-description: The known instance-wide data is announcement dismissals, the announcement publication-ID registry, personal workspace presentation preferences, the per-user sidebar company order, the instance-admin server metrics snapshot, Microvac push subscriptions with their VAPID key pair, and the Microvac core update state; these grant no authority, and a new exception must be added to this list.
-globs: "packages/db/src/schema/announcement_dismissals.ts,packages/shared/src/announcements.ts,server/src/routes/announcements.ts,server/src/services/announcements.ts,server/src/services/announcement-feed.ts,packages/db/src/schema/user_workspace_preferences.ts,packages/shared/src/workspace-preferences.ts,server/src/routes/workspace-preferences.ts,server/src/services/workspace-preferences.ts,packages/db/src/schema/user_sidebar_preferences.ts,packages/shared/src/types/sidebar-preferences.ts,server/src/routes/sidebar-preferences.ts,server/src/services/sidebar-preferences.ts,server/src/routes/instance-server-metrics.ts,server/src/services/server-metrics.ts,server/src/microvac/push/store.ts,server/src/microvac/push/routes.ts,server/src/microvac/push/notifier.ts,server/src/microvac/updates/**"
+description: The known instance-wide data is announcement dismissals, the announcement publication-ID registry, personal workspace presentation preferences, the per-user sidebar company order, the instance-admin server metrics snapshot, Microvac push subscriptions with their VAPID key pair, the Microvac core update state, and the Microvac all-companies reads; these grant no authority, and a new exception must be added to this list.
+globs: "packages/db/src/schema/announcement_dismissals.ts,packages/shared/src/announcements.ts,server/src/routes/announcements.ts,server/src/services/announcements.ts,server/src/services/announcement-feed.ts,packages/db/src/schema/user_workspace_preferences.ts,packages/shared/src/workspace-preferences.ts,server/src/routes/workspace-preferences.ts,server/src/services/workspace-preferences.ts,packages/db/src/schema/user_sidebar_preferences.ts,packages/shared/src/types/sidebar-preferences.ts,server/src/routes/sidebar-preferences.ts,server/src/services/sidebar-preferences.ts,server/src/routes/instance-server-metrics.ts,server/src/services/server-metrics.ts,server/src/microvac/push/store.ts,server/src/microvac/push/routes.ts,server/src/microvac/push/notifier.ts,server/src/microvac/updates/**,server/src/microvac/all-companies/**"
 alwaysApply: false
 ---
 
@@ -47,6 +47,14 @@ company scope here.
   every company: its version, update channel, update window, last check and the
   update in progress. Only an instance admin can read or change it. It holds no
   company data, and each change is written to the activity log of every company.
+- **The Microvac all-companies reads** (`/api/microvac/all-companies/*`,
+  `server/src/microvac/all-companies/`, ADR 0026) list the tasks, decisions,
+  goals and dashboard summaries of every company a board person belongs to in
+  one response, because the « All companies » mode mixes them in one sorted,
+  paged list. They store nothing and write nothing. Agent keys are refused.
+  Archived companies and companies without the person's membership are left
+  out, and each company is read through its own upstream route as the same
+  person, so that route's company check and filters still apply.
 
 ## Requirements
 
