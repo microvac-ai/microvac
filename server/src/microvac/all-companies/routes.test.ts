@@ -111,11 +111,12 @@ describe("GET /api/microvac/all-companies/issues", () => {
   it("forwards the list filters and asks each company for enough rows", async () => {
     const calls: string[] = [];
     await request(createApp(board(["c1"]), calls))
-      .get("/api/microvac/all-companies/issues?limit=5&offset=10&status=todo,in_progress&touchedByUserId=me&q=foo&unknown=x");
+      .get("/api/microvac/all-companies/issues?limit=5&offset=10&status=todo,in_progress&touchedByUserId=me&q=foo&view=index&unknown=x");
     const url = new URL(calls[0]!, "http://x");
     expect(url.searchParams.get("status")).toBe("todo,in_progress");
     expect(url.searchParams.get("touchedByUserId")).toBe("me");
     expect(url.searchParams.get("q")).toBe("foo");
+    expect(url.searchParams.get("view")).toBe("index");
     expect(url.searchParams.get("unknown")).toBeNull();
     expect(url.searchParams.get("offset")).toBe("0");
     expect(url.searchParams.get("limit")).toBe("16");
