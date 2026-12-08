@@ -1,3 +1,10 @@
+# [0.2.0-rc.34](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.33...microvac-v0.2.0-rc.34) (2026-12-08)
+
+
+### Features
+
+* **task-routing:** choisir le modèle selon la difficulté et le quota, sans écraser un modèle fixé (MON-1368) ([#160](https://github.com/microvac-ai/microvac/issues/160)) ([d64973b](https://github.com/microvac-ai/microvac/commit/d64973b622bdd17717d8acee10f951e878b75dbc))
+
 # [0.2.0-rc.33](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.32...microvac-v0.2.0-rc.33) (2026-12-08)
 
 
