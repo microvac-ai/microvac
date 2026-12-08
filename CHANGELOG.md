@@ -1,3 +1,19 @@
+# [0.2.0-rc.30](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.29...microvac-v0.2.0-rc.30) (2026-12-08)
+
+
+### Bug Fixes
+
+* **server:** transmettre les filtres de la boîte de réception aux lectures toutes companies ([7990468](https://github.com/microvac-ai/microvac/commit/7990468b629fd86965271d64045968eaa70ac48d))
+
+
+### Features
+
+* **server:** lectures toutes companies (tâches, décisions, objectifs, tableau de bord) (ADR 0026) ([1d93601](https://github.com/microvac-ai/microvac/commit/1d9360149bc9527fc9b320ae5f4e332f185b8f80))
+* **task-routing:** ordre de décision, le projet d'abord puis l'agent (ADR 0025) ([e6feeeb](https://github.com/microvac-ai/microvac/commit/e6feeebc282fcdd0030629da1a577abd7fa4ee6e))
+* **ui:** choix de la company à la création d'une tâche en mode toutes companies ([8a6e1e0](https://github.com/microvac-ai/microvac/commit/8a6e1e02a8a87feb9c9571f578d9c7cabd3e11a1))
+* **ui:** entrée « Toutes les companies » et pages mixtes avec chip company ([18aaf40](https://github.com/microvac-ai/microvac/commit/18aaf402d3dbbc9c967fe624db3ab56dda8e70c6))
+* **ui:** préfixe d'URL /ALL-COMPANIES et mémorisation du mode toutes companies (ADR 0026) ([fb5bc20](https://github.com/microvac-ai/microvac/commit/fb5bc20488a80eacd63934369f0e38db517c28aa))
+
 # [0.2.0-rc.29](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.28...microvac-v0.2.0-rc.29) (2026-12-08)
 
 
