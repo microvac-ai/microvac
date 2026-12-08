@@ -18,7 +18,7 @@ export async function readIdleQuotaSchedule(tx: Pick<Db, "select">, now: number,
     id: issues.id, companyId: issues.companyId, assigneeAgentId: issues.assigneeAgentId, assigneeUserId: issues.assigneeUserId,
     status: issues.status, monitorNextCheckAt: issues.monitorNextCheckAt, monitorWakeRequestedAt: issues.monitorWakeRequestedAt,
     monitorAttemptCount: issues.monitorAttemptCount, executionRunId: issues.executionRunId, checkoutRunId: issues.checkoutRunId,
-    hiddenAt: issues.hiddenAt, conversationAgentId: issues.conversationAgentId, executionState: issues.executionState,
+    hiddenAt: issues.hiddenAt, dispatchWhileHidden: issues.dispatchWhileHidden, conversationAgentId: issues.conversationAgentId, executionState: issues.executionState,
     executionPolicy: sql<Record<string, unknown>>`jsonb_build_object('monitor', ${issues.executionPolicy}->'monitor', 'stages', coalesce(${issues.executionPolicy}->'stages', '[]'::jsonb))`,
     revision: sql<string>`${issues}.xmin::text`,
   }, source: { id: heartbeatRuns.id, companyId: heartbeatRuns.companyId, agentId: heartbeatRuns.agentId,
@@ -67,7 +67,7 @@ export async function readIdleQuotaSchedule(tx: Pick<Db, "select">, now: number,
     const at = issue.monitorNextCheckAt?.getTime() ?? NaN;
     if (!policy.success || !isFutureIdleDeadline(at, now) || Date.parse(policy.data.nextCheckAt) !== at
       || issue.monitorWakeRequestedAt || !["in_progress", "in_review"].includes(issue.status) || issue.assigneeUserId
-      || issue.hiddenAt || issue.executionRunId || issue.checkoutRunId || issue.conversationAgentId
+      || (issue.hiddenAt && !issue.dispatchWhileHidden) || issue.executionRunId || issue.checkoutRunId || issue.conversationAgentId
       || !Number.isSafeInteger(issue.monitorAttemptCount) || issue.monitorAttemptCount < 0
       || (policy.data.timeoutAt && Date.parse(policy.data.timeoutAt) <= at)
       || (policy.data.maxAttempts !== null && issue.monitorAttemptCount >= policy.data.maxAttempts)

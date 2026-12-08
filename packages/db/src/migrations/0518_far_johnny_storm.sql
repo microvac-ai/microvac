@@ -1,0 +1,1 @@
+ALTER TABLE "issues" ADD COLUMN "dispatch_while_hidden" boolean DEFAULT false NOT NULL;

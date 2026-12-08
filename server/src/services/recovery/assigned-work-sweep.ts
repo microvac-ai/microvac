@@ -89,7 +89,14 @@ const PROVIDER_LIMIT_CAUSES = ["provider_quota", "native_provider_usage_limit"];
 
 type IssueRow = Pick<typeof issues.$inferSelect, "id" | "companyId" | "status" | "assigneeAgentId" | "assigneeUserId" | "hiddenAt"
   | "blockedTransitionAt" | "updatedAt" | "unblockDescriptor" | "monitorNextCheckAt" | "conversationAgentId" | "originKind"
-  | "projectId" | "statusVersion" | "executionState" | "identifier" | "createdAt" | "blockedOwnerNotifiedAt">;
+  | "projectId" | "statusVersion" | "executionState" | "identifier" | "createdAt" | "blockedOwnerNotifiedAt" | "dispatchWhileHidden">;
+
+/** A hidden issue is excluded from wake-eligibility queries unless it opted
+ * into dispatch while hidden (MON-1343): hidden means off the board, not
+ * never dispatched. */
+function notHiddenFromDispatch() {
+  return sql`(${issues.hiddenAt} is null or ${issues.dispatchWhileHidden})`;
+}
 
 /** TS twin of `latestRunFailedBeforeProviderWork` for the loaded facts. */
 function chatFailedBeforeProviderWork(latest: RunRow | null, issue: Pick<IssueRow, "assigneeAgentId">, at: Date): boolean {
@@ -487,7 +494,7 @@ export function assignedWorkSweep(db: Db, deps: AssignedWorkDeps) {
     updatedAt: issues.updatedAt, unblockDescriptor: issues.unblockDescriptor, monitorNextCheckAt: issues.monitorNextCheckAt,
     conversationAgentId: issues.conversationAgentId, originKind: issues.originKind, projectId: issues.projectId,
     statusVersion: issues.statusVersion, executionState: issues.executionState, identifier: issues.identifier,
-    createdAt: issues.createdAt, blockedOwnerNotifiedAt: issues.blockedOwnerNotifiedAt,
+    createdAt: issues.createdAt, blockedOwnerNotifiedAt: issues.blockedOwnerNotifiedAt, dispatchWhileHidden: issues.dispatchWhileHidden,
   };
 
   async function loadIssues(companyId: string, issueId?: string, limit = ASSIGNED_WORK_REPORT_LIMIT,
@@ -499,7 +506,7 @@ export function assignedWorkSweep(db: Db, deps: AssignedWorkDeps) {
       inArray(issues.status, [...OPEN_STATUSES]),
       sql`${issues.assigneeAgentId} is not null`,
       isNull(issues.assigneeUserId),
-      isNull(issues.hiddenAt),
+      notHiddenFromDispatch(),
     )).orderBy(desc(issues.updatedAt)).limit(limit);
   }
 
@@ -555,7 +562,7 @@ export function assignedWorkSweep(db: Db, deps: AssignedWorkDeps) {
       inArray(issues.status, [...OPEN_STATUSES]),
       sql`${issues.assigneeAgentId} is not null`,
       isNull(issues.assigneeUserId),
-      isNull(issues.hiddenAt),
+      notHiddenFromDispatch(),
       isNull(issues.conversationAgentId),
       sql`(coalesce(${issues.originKind}, '') <> 'chat_channel'
         or (${issues.status} = 'blocked' and ${latestRunFailedBeforeProviderWork(at)}))`,
@@ -987,7 +994,7 @@ export function assignedWorkSweep(db: Db, deps: AssignedWorkDeps) {
     // violation count is a lower bound: it covers only the newest tasks read.
     const [total] = truncated ? await db.select({ count: sql<number>`count(*)::int` }).from(issues).where(and(
       eq(issues.companyId, companyId), options.readCondition, inArray(issues.status, [...OPEN_STATUSES]),
-      sql`${issues.assigneeAgentId} is not null`, isNull(issues.assigneeUserId), isNull(issues.hiddenAt))) : [{ count: rows.length }];
+      sql`${issues.assigneeAgentId} is not null`, isNull(issues.assigneeUserId), notHiddenFromDispatch())) : [{ count: rows.length }];
     const at = now();
     const summary = { checked: rows.length, openTasks: Number(total?.count ?? rows.length), truncated,
       violationCountIsLowerBound: truncated, ok: {} as Record<string, number>,
