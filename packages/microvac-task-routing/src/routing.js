@@ -17,6 +17,7 @@
  *   projectRouting: boolean,
  *   reservedProjects: boolean,
  *   reservations: Record<string, string[]>,
+ *   decisionOrder: "project-first" | "together",
  * }} CompanySettings
  * @typedef {{
  *   id: string, companyId: string, identifier: string | null, title: string, description: string | null,
@@ -52,6 +53,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   projectRouting: true,
   reservedProjects: true,
   reservations: Object.freeze({}),
+  decisionOrder: "project-first",
 });
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
@@ -107,6 +109,7 @@ export function normalizeSettings(raw) {
     projectRouting: value.projectRouting !== false,
     reservedProjects: value.reservedProjects !== false,
     reservations,
+    decisionOrder: value.decisionOrder === "together" ? "together" : "project-first",
   };
 }
 
@@ -147,9 +150,20 @@ export function isReservedElsewhere(agentId, projectId, settings) {
 }
 
 /**
+ * Whether an agent is reserved to some projects (ADR 0021), the switch on.
+ * @param {string} agentId
+ * @param {Pick<CompanySettings, "reservedProjects" | "reservations">} settings
+ */
+export function isReserved(agentId, settings) {
+  const reserved = settings.reservations[agentId];
+  return settings.reservedProjects && Array.isArray(reserved) && reserved.length > 0;
+}
+
+/**
  * Agents a task can go to: every company agent but paused, terminated or
  * pending approval ones (agents in error stay), minus the excluded ones and,
  * for a task with a project, minus the agents reserved to other projects.
+ * A task without project never goes to a reserved agent (ADR 0025).
  * @param {Agent[]} agents
  * @param {Iterable<string>} excluded
  * @param {{ projectId: string | null, settings: Pick<CompanySettings, "reservedProjects" | "reservations"> }} [scope]
@@ -162,7 +176,7 @@ export function candidatesFor(agents, excluded, scope) {
       agent.status !== "paused" &&
       agent.status !== "terminated" &&
       agent.status !== "pending_approval" &&
-      !(scope && isReservedElsewhere(agent.id, scope.projectId, scope.settings)),
+      !(scope && (scope.projectId ? isReservedElsewhere(agent.id, scope.projectId, scope.settings) : isReserved(agent.id, scope.settings))),
   );
 }
 

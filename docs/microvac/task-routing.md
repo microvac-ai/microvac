@@ -1,6 +1,6 @@
 # Task routing
 
-Bundled Microvac plugin `task-routing` (package `packages/microvac-task-routing`, `@microvac/plugin-task-routing`). Decision record: ADR 0016. Terms: `GLOSSARY.md` (Task routing, Decider, Routing card, Model allowlist, Hesitation, Sweep).
+Bundled Microvac plugin `task-routing` (package `packages/microvac-task-routing`, `@microvac/plugin-task-routing`). Decision records: ADR 0016, 0021, 0025. Terms: `GLOSSARY.md` (Task routing, Decider, Routing card, Model allowlist, Hesitation, Sweep).
 
 ## Eligible task
 
@@ -27,7 +27,8 @@ A task an instance user un-assigns becomes eligible again; the agent just remove
 
 - Sub-tasks without project inherit their nearest ancestor's project, without a decider call.
 - A root task already assigned but without project gets only the project question, tried once.
-- Candidates: the company's agents except paused, terminated or pending approval. Agents in error stay candidates.
+- Candidates: the company's agents except paused, terminated or pending approval. Agents in error stay candidates. With reserved projects on, an agent reserved to some projects is not a candidate for a task without project (ADR 0025).
+- Decision order (ADR 0025, per company): `project-first` (default) asks the project in a first call, then the agent (and run settings) among that project's candidates in a second call; `together` asks everything in one call.
 - Routing card per candidate: name, title, `capabilities` field.
 - Thresholds per company, defaults: top probability ≥ 0.70 **and** margin over the second ≥ 0.15.
 - All answers are applied in **one** issue update (assignee, project, `assigneeAdapterOverrides`) so the assignee wakes with them.
@@ -36,7 +37,7 @@ A task an instance user un-assigns becomes eligible again; the agent just remove
 
 Interface `Decider.decide(task, candidates, projects, allowlist) → answers | hesitation | failure`.
 
-- V1: `DecisionModelDecider` on `decisionModelService` with a feature `defineDecisionFeature("tasks.route", { background: true })`, one call per task, questions as `choice`. Request ≤ 32 KB (service limit): routing cards are truncated (cap per card) to stay under it.
+- V1: `DecisionModelDecider` on `decisionModelService` with a feature `defineDecisionFeature("tasks.route", { background: true })`, one call per task (two with the `project-first` order: project, then agent), questions as `choice`. Request ≤ 32 KB (service limit): routing cards are truncated (cap per card) to stay under it.
 - Failure (not configured, budget, timeout, invalid answer) is **not** hesitation: the task is left as is and the sweep retries. Refusals and invalid answers never become assignments.
 - Later: an agent decider (out of scope).
 
@@ -61,7 +62,7 @@ Entries `{ model, effort, whenToUse }`. "Keep the agent's model" is always offer
 ## Settings
 
 - `microvac.yml`: entry `task-routing` (on/off only).
-- Per company, in the plugin's panel (Settings › Plugins › Task routing, company selector): enabled, thresholds, hesitation policy (+ fallback agent), model allowlist, project routing on/off.
+- Per company, in the plugin's panel (Settings › Plugins › Task routing, company selector): enabled, thresholds, hesitation policy (+ fallback agent), model allowlist, project routing on/off, decision order.
 
 ## Reference instance (MON) values
 
@@ -95,9 +96,9 @@ All six held; none needed an alternative.
 ## Reserved projects and routing refusal (ADR 0021)
 
 - **Reserved projects**: per-agent list edited on the agent page, next to the routing card. Empty = any project.
-- **Candidates**: for a task with a project, drop agents whose reserved projects exclude it. Tasks without a project keep every agent.
+- **Candidates**: for a task with a project, drop agents whose reserved projects exclude it. Since ADR 0025, tasks without a project drop every reserved agent.
 - **Decider state**: when the task has a project, send its name and description; the assignee instruction says the project is authoritative.
-- **Consistency**: for a task without a project, keep one call; an answer pairing a project with an agent reserved elsewhere is a hesitation.
+- **Consistency** (`together` order only): for a task without a project, keep one call; an answer pairing a project with an agent reserved elsewhere is a hesitation.
 - **Agents assigning**: create, child create and update by an agent that would assign a reserved agent outside its projects answer **422** with the agent's reserved projects (same hook point as the model allowlist). Humans are never limited.
 - **Routing refusal**: the wake of a routed task tells the agent to unassign itself with a short comment and start nothing when the task is outside its routing card. The router re-routes without every agent that refused; the second refusal on the same task is a hesitation.
 - **Setting**: per company, "Reserved projects" on by default in the task routing panel.
@@ -117,7 +118,8 @@ The 422 for agents uses a sibling hook point, `issue.assignment.check` (`server/
 
 ### Reference instance (MON)
 
-- Kael - Lead Dev Nefald and Noa - Product Manager Nefald: reserved projects = Nefald.
+- Kael - Lead Dev Nefald and Noa - Product Manager Nefald: reserved projects = Nefald until 2026-12-08, when they moved to the Nefald company (NEF) and the MON reservations were removed.
+- Decision order (ADR 0025): `project-first`.
 - Kael's routing card: "Plugins" made explicit as "Minecraft (Java) plugins".
 
 ## Out of scope (later topics)
@@ -126,3 +128,4 @@ The 422 for agents uses a sibling hook point, `issue.assignment.check` (`server/
 - **Task types plugin**: decided 2026-12-04 as plugin task modes, see `task-modes.md` (ADR 0018).
 - **i18n**: decided 2026-12-04 for the whole UI, see `i18n.md` (ADR 0020). Text agents write stays out of scope.
 - Agent decider.
+- Decision order (ADR 0025): `project-first`.

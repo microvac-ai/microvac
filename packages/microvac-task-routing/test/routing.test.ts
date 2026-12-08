@@ -169,6 +169,12 @@ describe("reserved projects (ADR 0021)", () => {
     ).toMatchObject({ reservedProjects: false, reservations: { kael: ["p1"] } });
   });
 
+  it("normalizes the decision order: project first by default (ADR 0025)", () => {
+    expect(normalizeSettings(null).decisionOrder).toBe("project-first");
+    expect(normalizeSettings({ decisionOrder: "together" }).decisionOrder).toBe("together");
+    expect(normalizeSettings({ decisionOrder: "agent-first" }).decisionOrder).toBe("project-first");
+  });
+
   it("knows which agents are reserved elsewhere than a project", () => {
     const settings = normalizeSettings({ reservations: { kael: ["nefald"] } });
     expect(isReservedElsewhere("kael", "microvac", settings)).toBe(true);
@@ -178,12 +184,13 @@ describe("reserved projects (ADR 0021)", () => {
     expect(isReservedElsewhere("kael", "microvac", { ...settings, reservedProjects: false })).toBe(false);
   });
 
-  it("drops agents reserved elsewhere from a project's candidates, keeps them without project", () => {
+  it("drops agents reserved elsewhere from a project's candidates, and reserved agents without project (ADR 0025)", () => {
     const settings = normalizeSettings({ reservations: { kael: ["nefald"] } });
     const all = [agent("kael"), agent("takumi")];
     expect(candidatesFor(all, [], { projectId: "microvac", settings }).map((a) => a.id)).toEqual(["takumi"]);
     expect(candidatesFor(all, [], { projectId: "nefald", settings }).map((a) => a.id)).toEqual(["kael", "takumi"]);
-    expect(candidatesFor(all, [], { projectId: null, settings }).map((a) => a.id)).toEqual(["kael", "takumi"]);
+    expect(candidatesFor(all, [], { projectId: null, settings }).map((a) => a.id)).toEqual(["takumi"]);
+    expect(candidatesFor(all, [], { projectId: null, settings: { ...settings, reservedProjects: false } }).map((a) => a.id)).toEqual(["kael", "takumi"]);
   });
 
   it("sends the task's project to the decider and says it is authoritative", () => {

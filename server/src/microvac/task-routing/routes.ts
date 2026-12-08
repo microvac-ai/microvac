@@ -37,6 +37,8 @@ export const taskRoutingSettingsSchema = z
     allowlist: z.array(allowlistEntrySchema).max(19),
     projectRouting: z.boolean(),
     reservedProjects: z.boolean().default(true),
+    /** ADR 0025: the project first, then the agent; or both in one call. */
+    decisionOrder: z.enum(["project-first", "together"]).default("project-first"),
   })
   .strict();
 
@@ -53,6 +55,7 @@ export const DEFAULT_TASK_ROUTING_SETTINGS: TaskRoutingSettings = {
   allowlist: [],
   projectRouting: true,
   reservedProjects: true,
+  decisionOrder: "project-first",
 };
 
 export interface TaskRoutingScope {
@@ -137,6 +140,7 @@ export function microvacTaskRoutingRoutes(db: Db, deps: TaskRoutingRoutesDeps = 
         allowlistSize: settings.allowlist.length,
         projectRouting: settings.projectRouting,
         reservedProjects: settings.reservedProjects,
+        decisionOrder: settings.decisionOrder,
       },
     });
     res.json({ settings, canManage: true });

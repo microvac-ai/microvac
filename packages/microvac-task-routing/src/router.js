@@ -163,8 +163,9 @@ export class TaskRouter {
   }
 
   /**
-   * Routes one task: inherits a project, asks the decider, applies its answers
-   * in one update or follows the hesitation policy.
+   * Routes one task: inherits a project, asks the decider (the project first,
+   * then the agent, by default), applies its answers in one update or follows
+   * the hesitation policy.
    * @param {string} companyId
    * @param {string} issueId
    * @returns {Promise<Outcome>}
@@ -210,19 +211,46 @@ export class TaskRouter {
     // Agents that refused this task after a routing (ADR 0021): never again.
     const refused = questions.assignee ? await this.port.refusedAgentIds(companyId, issueId) : [];
     const excluded = [...new Set([...(removed ? [removed] : []), ...refused])];
-    const candidates = candidatesFor(agents, excluded, { projectId: task.projectId, settings });
-    if (questions.assignee && candidates.length === 0) {
-      await this.port.log(companyId, issueId, ACTIONS.failed, { reason: "no_candidates" });
-      return "failed";
-    }
     const needProjects = questions.project || (questions.assignee && Boolean(task.projectId));
     const projects = needProjects ? await this.port.projects(companyId) : [];
     if (questions.project && projects.length === 0) questions.project = false;
-    const taskProject = task.projectId ? projects.find((entry) => entry.id === task.projectId) ?? null : null;
+
+    // Decision order (ADR 0025): project first, then the agent among that
+    // project's candidates, unless the company keeps one call for both.
+    const projectFirst = settings.decisionOrder === "project-first" && questions.assignee && questions.project;
+    /** @type {import("./routing.js").Reading | null} */
+    let project = null;
+    let projectInvocationId = "";
+    if (projectFirst) {
+      const projectQuestion = { assignee: false, project: true, runSettings: false };
+      const first = buildRequest({ task, questions: projectQuestion, candidates: [], projects, allowlist: settings.allowlist });
+      const decided = await this.port.decide(companyId, issueId, first);
+      if (decided.status === "unavailable") return "unavailable";
+      if (decided.status === "failed") {
+        await this.port.log(companyId, issueId, ACTIONS.failed, { reason: decided.errorCode, invocationId: decided.invocationId });
+        return "failed";
+      }
+      projectInvocationId = decided.invocationId;
+      project = readChoice(decided.answers.project, Object.keys(first.questions.project?.criteria ?? {}));
+      if (!project) {
+        await this.port.log(companyId, issueId, ACTIONS.failed, { reason: "invalid_answer", invocationId: decided.invocationId });
+        return "failed";
+      }
+    }
+    const chosenProjectId =
+      project && project.choice !== NO_PROJECT && isConfident(project, settings) ? project.choice : null;
+    const scopeProjectId = chosenProjectId ?? task.projectId;
+
+    const candidates = candidatesFor(agents, excluded, { projectId: scopeProjectId, settings });
+    if (questions.assignee && candidates.length === 0) {
+      await this.port.log(companyId, issueId, ACTIONS.failed, { reason: "no_candidates", ...(projectInvocationId ? { invocationId: projectInvocationId } : {}) });
+      return "failed";
+    }
+    const taskProject = scopeProjectId ? projects.find((entry) => entry.id === scopeProjectId) ?? null : null;
     // A single candidate needs no decision (a choice needs two options).
     const sole = questions.assignee && candidates.length === 1 ? candidates[0] : null;
     const routingAssignee = questions.assignee;
-    const asked = { ...questions, assignee: questions.assignee && !sole };
+    const asked = { ...questions, project: questions.project && !projectFirst, assignee: questions.assignee && !sole };
     if (!routingAssignee && !asked.project) return "skipped";
 
     const request = buildRequest({ task, questions: asked, candidates, projects, allowlist: settings.allowlist, project: taskProject });
@@ -243,7 +271,7 @@ export class TaskRouter {
       : asked.assignee
         ? readChoice(answers.assignee, Object.keys(request.questions.assignee?.criteria ?? {}))
         : null;
-    const project = asked.project ? readChoice(answers.project, Object.keys(request.questions.project?.criteria ?? {})) : null;
+    if (asked.project) project = readChoice(answers.project, Object.keys(request.questions.project?.criteria ?? {}));
     const runSettings = asked.runSettings
       ? readChoice(answers.runSettings, Object.keys(request.questions.runSettings?.criteria ?? {}))
       : null;
@@ -255,7 +283,10 @@ export class TaskRouter {
     /** @type {RoutingPatch} */
     const patch = {};
     /** @type {Record<string, unknown>} */
-    const details = result.invocationId ? { invocationId: result.invocationId } : {};
+    const details = {
+      ...(projectInvocationId ? { projectInvocationId } : {}),
+      ...(result.invocationId ? { invocationId: result.invocationId } : {}),
+    };
     let projectName = null;
     if (project && project.choice !== NO_PROJECT && isConfident(project, settings)) {
       patch.projectId = project.choice;
@@ -337,7 +368,7 @@ export class TaskRouter {
 
     const top = offered.slice(0, CARD_OPTIONS);
     const interactionId = await this.port.postCard(companyId, issueId, {
-      idempotencyKey: `${CARD_KEY_PREFIX}${issueId}:${result.invocationId}`,
+      idempotencyKey: `${CARD_KEY_PREFIX}${issueId}:${result.invocationId || projectInvocationId}`,
       title: "Who should take this task?",
       payload: {
         version: 1,
