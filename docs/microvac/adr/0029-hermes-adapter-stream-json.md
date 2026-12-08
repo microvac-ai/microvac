@@ -1,6 +1,6 @@
 # 29. The Hermes adapter reads Hermes's stream-json output
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-08
 - Source: grill « transcript live dans le chat agent » (`docs/microvac/agent-chat-live-transcript.md`)
 
