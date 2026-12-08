@@ -16,6 +16,7 @@ import {
 import { fileURLToPath } from "node:url";
 
 import { removeUpstreamOperationalSkillLink, withMicrovacOperationalSkill } from "./microvac/agent-skill.js";
+import { releaseOtherCompanySkillLink } from "./microvac/shared-profile-skills.js";
 
 const __moduleDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -243,6 +244,7 @@ export async function reconcileHermesPaperclipSkills(
   for (const entry of availableEntries) {
     if (!desiredSet.has(entry.key) || isPaperclipSkillSourceMissing(entry)) continue;
     const target = path.join(skillsHome, entry.runtimeName);
+    await releaseOtherCompanySkillLink(entry.source, target);
     await ensurePaperclipSkillSymlink(entry.source, target);
     const linkedSource = await fs.readlink(target).catch(() => null);
     const resolvedSource = linkedSource
