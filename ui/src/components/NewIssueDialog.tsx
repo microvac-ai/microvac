@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountBoundMutation } from "@/hooks/useAccountBoundMutation";
 import { isPluginTaskModeId, type AgentEnvConfig, type EnvBinding, type IssueWorkMode, type TaskModeId } from "@paperclipai/shared";
 import { TaskModeSelector } from "@/microvac/task-modes/TaskModeSelector";
+import { AllCompaniesTaskCompanyPicker } from "@/microvac/all-companies/AllCompaniesTaskCompanyPicker";
 import { useDialog } from "../context/DialogContext";
 import { useCompany } from "../context/CompanyContext";
 import { executionWorkspacesApi } from "../api/execution-workspaces";
@@ -1814,6 +1815,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
                 hideModeControls: true,
                 contextBar: (
                   <>
+                    <AllCompaniesTaskCompanyPicker disabled={submittingRecoveredCreate || Boolean(visiblePending)} />
                     <TaskModeSelector
                       companyId={effectiveCompanyId}
                       value={pluginMode ?? workMode}
