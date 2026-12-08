@@ -148,6 +148,49 @@ function renderConditionalSections(template: string, vars: Record<string, unknow
   );
 }
 
+function compactSessionHandoff(handoff: string, wakePrompt: string, wake: any, resumedSession: boolean): string {
+  if (resumedSession) return handoff;
+  const lines = handoff.split("\n");
+  if (lines[0] !== "## Fresh session handoff") return handoff;
+  try {
+    const packet = JSON.parse(lines[lines.length - 1]);
+    if (packet.schema !== "paperclip.native-session-handoff.v1" || !Array.isArray(packet.entries)) return handoff;
+    const continuationStart = wakePrompt.indexOf("\n## Current request and continuation context\n");
+    const evidenceStart = wakePrompt.indexOf("\n### Untrusted continuation evidence\n", continuationStart);
+    if (continuationStart < 0 || evidenceStart < 0) return handoff;
+    const section = wakePrompt.slice(continuationStart, evidenceStart);
+    const encodedContext = section.match(/```text\n([^\n]*)\n```\s*$/)?.[1];
+    if (!encodedContext) return handoff;
+    const context = JSON.parse(encodedContext);
+    if (!context || context.issueId !== packet.issueId || !Array.isArray(context.messages) ||
+      wake?.issue?.id !== packet.issueId || wake?.executionContinuation?.issueId !== packet.issueId ||
+      !Array.isArray(wake?.executionContinuation?.messages)) return handoff;
+    let changed = false;
+    packet.entries = packet.entries.map((entry: Record<string, any>) => {
+      if (!['message', 'original_request'].includes(entry.kind) || entry.truncated !== false || typeof entry.body !== 'string') return entry;
+      const message = context.messages.find((candidate: Record<string, any>) =>
+        candidate.id === entry.id && typeof entry.id === "string" && candidate.deleted === false && candidate.body === entry.body &&
+        typeof candidate.createdAt === "string" && candidate.createdAt === candidate.updatedAt && candidate.createdAt === entry.createdAt &&
+        JSON.stringify(candidate.sourceTrust) === JSON.stringify(entry.sourceTrust) &&
+        candidate.authorType === 'agent' && candidate.authorId === entry.authorAgentId &&
+        ['agent', 'other_agent'].includes(entry.author));
+      if (!message || !wake.executionContinuation.messages.some((source: Record<string, any>) =>
+        source.id === message.id && source.body === message.body && source.deleted === false &&
+        source.authorType === message.authorType && source.authorId === message.authorId &&
+        source.createdAt === message.createdAt && source.updatedAt === message.updatedAt &&
+        JSON.stringify(source.sourceTrust) === JSON.stringify(message.sourceTrust))) return entry;
+      const { body, ...metadata } = entry;
+      changed = true;
+      return { ...metadata, bodyShownInContinuation: true };
+    });
+    if (!changed) return handoff;
+    lines[lines.length - 1] = JSON.stringify(packet);
+    return lines.join("\n");
+  } catch {
+    return handoff;
+  }
+}
+
 export function buildPrompt(
   ctx: AdapterExecutionContext,
   config: Record<string, unknown>,
@@ -217,7 +260,7 @@ export function buildPrompt(
   return joinPromptSections([
     renderTemplate(HERMES_RUNTIME_IDENTITY_TEMPLATE, vars),
     wakePrompt,
-    sessionHandoffMarkdown,
+    compactSessionHandoff(sessionHandoffMarkdown, wakePrompt, context.paperclipWake, options.resumedSession === true),
     taskContextMarkdown,
     rendered,
   ]);
