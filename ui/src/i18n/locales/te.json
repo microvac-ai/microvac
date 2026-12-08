@@ -511,6 +511,12 @@
         "label": "Group by",
         "none": "None",
         "company": "Company"
+      },
+      "decisionRow": {
+        "reply": "Reply",
+        "collapse": "Collapse",
+        "missingIssue": "This decision's task could not be found.",
+        "answerFromPage": "Open the task to answer this."
       }
     }
   }

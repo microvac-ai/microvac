@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Bot, CircleDot, Clock, Layers, ListTodo, ShieldCheck, Target } from "lucide-react";
+import { AlertTriangle, Bot, ChevronDown, ChevronRight, CircleDot, Clock, Layers, ListTodo, ShieldCheck, Target } from "lucide-react";
 import type { AttentionItem, Company, CompactIssue, Issue } from "@paperclipai/shared";
+import { AttentionInteractionResolver } from "@/components/AttentionInteractionResolver";
+import { ApprovalResolver, JoinRequestResolver } from "@/components/AttentionQueueRow";
+import { BudgetAlertActions } from "@/components/AttentionInlineVerbs";
+import { DecisionResolver } from "@/components/DecisionResolver";
 import { GoalTree } from "@/components/GoalTree";
 import { IssueRow } from "@/components/IssueRow";
 import { MetricCard } from "@/components/MetricCard";
@@ -10,6 +14,7 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { Button } from "@/components/ui/button";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { useCompany } from "@/context/CompanyContext";
+import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
 import { useTranslation } from "@/i18n";
 import { Link, useNavigate } from "@/lib/router";
 import { allCompaniesApi, allCompaniesQueryKeys, type AllCompaniesIssueFilters } from "./api";
@@ -143,7 +148,54 @@ function saveDecisionsGroupBy(value: DecisionsGroupBy): void {
   }
 }
 
-function DecisionRow({ item, company }: { item: AttentionItem; company: Company | undefined }) {
+/** Answers one card in place (PAP-775 pattern reused across companies): same
+ * answer forms as the single-company Decisions / Needs You pages, keyed off
+ * the card's own `sourceKind` and `companyId` so the mutation hits the right
+ * company regardless of which one is selected in the sidebar. */
+function DecisionAnswerPanel({ item, companyId, currentUserId }: { item: AttentionItem; companyId: string; currentUserId?: string | null }) {
+  const { t } = useTranslation();
+  switch (item.sourceKind) {
+    case "issue_thread_interaction": {
+      const issueId = (item.subject.metadata?.issueId as string | undefined) ?? item.relatedIssue?.id;
+      if (!issueId) return <p className="px-3 py-2 text-xs text-muted-foreground">{t("microvac.allCompanies.decisionRow.missingIssue")}</p>;
+      return (
+        <AttentionInteractionResolver
+          companyId={companyId}
+          issueId={issueId}
+          interactionId={item.subject.id}
+          currentUserId={currentUserId}
+          presentation="coordinator-decision"
+          audienceStated
+        />
+      );
+    }
+    case "decision":
+      return <DecisionResolver companyId={companyId} decisionId={item.subject.id} originIssue={item.relatedIssue} />;
+    case "approval":
+      return <ApprovalResolver item={item} companyId={companyId} toggle={null} presentation="card" />;
+    case "join_request":
+      return <JoinRequestResolver item={item} companyId={companyId} toggle={null} presentation="card" />;
+    case "budget_alert":
+      return <BudgetAlertActions item={item} companyId={companyId} presentation="card" />;
+    default:
+      return <p className="px-3 py-2 text-xs text-muted-foreground">{t("microvac.allCompanies.decisionRow.answerFromPage")}</p>;
+  }
+}
+
+function DecisionRow({
+  item,
+  company,
+  currentUserId,
+  expanded,
+  onToggleExpanded,
+}: {
+  item: AttentionItem;
+  company: Company | undefined;
+  currentUserId?: string | null;
+  expanded: boolean;
+  onToggleExpanded: () => void;
+}) {
+  const { t } = useTranslation();
   const href = decisionLink(item, company);
   const body = (
     <>
@@ -159,11 +211,30 @@ function DecisionRow({ item, company }: { item: AttentionItem; company: Company 
   );
   return (
     <li key={`${item.companyId}:${item.id}`} data-decision-row={item.id}>
-      {href ? (
-        <Link to={href} className="flex items-center gap-3 px-3 py-2.5 hover:bg-accent/40">{body}</Link>
-      ) : (
-        <div className="flex items-center gap-3 px-3 py-2.5">{body}</div>
-      )}
+      <div className="flex items-center gap-1 px-1">
+        {href ? (
+          <Link to={href} className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2.5 hover:bg-accent/40">{body}</Link>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2.5">{body}</div>
+        )}
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="shrink-0 gap-1 text-xs"
+          aria-expanded={expanded}
+          data-decision-row-toggle={item.id}
+          onClick={onToggleExpanded}
+        >
+          {expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+          {expanded ? t("microvac.allCompanies.decisionRow.collapse") : t("microvac.allCompanies.decisionRow.reply")}
+        </Button>
+      </div>
+      {expanded ? (
+        <div className="border-t border-border bg-muted/20 px-2 py-2" data-decision-row-answer={item.id}>
+          <DecisionAnswerPanel item={item} companyId={item.companyId} currentUserId={currentUserId} />
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -173,7 +244,10 @@ export function AllCompaniesDecisionsPage() {
   const companiesById = useCompaniesById();
   const query = useQuery({ queryKey: allCompaniesQueryKeys.decisions, queryFn: () => allCompaniesApi.decisions() });
   const [groupBy, setGroupBy] = useState<DecisionsGroupBy>(() => loadDecisionsGroupBy());
+  const { userId: currentUserId } = useResolvedViewerId();
+  const [expandedRowKey, setExpandedRowKey] = useState<string | null>(null);
   const items = query.data?.items ?? [];
+  const toggleRow = (key: string) => setExpandedRowKey((current) => (current === key ? null : key));
 
   const setGroupByAndSave = (value: DecisionsGroupBy) => {
     setGroupBy(value);
@@ -186,6 +260,11 @@ export function AllCompaniesDecisionsPage() {
     for (const item of items) byCompany.set(item.companyId, [...(byCompany.get(item.companyId) ?? []), item]);
     return [...byCompany.entries()];
   }, [groupBy, items]);
+
+  const groupByLabels: Record<DecisionsGroupBy, string> = {
+    none: t("microvac.allCompanies.groupBy.none"),
+    company: t("microvac.allCompanies.groupBy.company"),
+  };
 
   return (
     <PageFrame title={t("microvac.allCompanies.pages.decisions")}>
@@ -208,7 +287,7 @@ export function AllCompaniesDecisionsPage() {
                   onClick={() => setGroupByAndSave(value)}
                   data-decisions-group-by={value}
                 >
-                  {t(`microvac.allCompanies.groupBy.${value}`)}
+                  {groupByLabels[value]}
                 </Button>
               ))}
             </div>
@@ -224,9 +303,19 @@ export function AllCompaniesDecisionsPage() {
                       {company?.name}
                     </h2>
                     <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
-                      {groupItems.map((item) => (
-                        <DecisionRow key={`${item.companyId}:${item.id}`} item={item} company={company} />
-                      ))}
+                      {groupItems.map((item) => {
+                        const rowKey = `${item.companyId}:${item.id}`;
+                        return (
+                          <DecisionRow
+                            key={rowKey}
+                            item={item}
+                            company={company}
+                            currentUserId={currentUserId}
+                            expanded={expandedRowKey === rowKey}
+                            onToggleExpanded={() => toggleRow(rowKey)}
+                          />
+                        );
+                      })}
                     </ul>
                   </section>
                 );
@@ -234,9 +323,19 @@ export function AllCompaniesDecisionsPage() {
             </div>
           ) : (
             <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
-              {items.map((item) => (
-                <DecisionRow key={`${item.companyId}:${item.id}`} item={item} company={companiesById.get(item.companyId)} />
-              ))}
+              {items.map((item) => {
+                const rowKey = `${item.companyId}:${item.id}`;
+                return (
+                  <DecisionRow
+                    key={rowKey}
+                    item={item}
+                    company={companiesById.get(item.companyId)}
+                    currentUserId={currentUserId}
+                    expanded={expandedRowKey === rowKey}
+                    onToggleExpanded={() => toggleRow(rowKey)}
+                  />
+                );
+              })}
             </ul>
           )}
         </>

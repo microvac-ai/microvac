@@ -102,4 +102,15 @@ describe("the all-companies decisions page grouping", () => {
     expect(groups.length).toBe(2);
     expect([...groups].map((group) => group.getAttribute("data-decision-group-company")).sort()).toEqual(["ENG", "MON"]);
   });
+
+  it("answers a decision in place without leaving the page", async () => {
+    await render();
+    expect(container.querySelector('[data-decision-row-answer="MON-1"]')).toBeNull();
+    const toggle = container.querySelector('[data-decision-row-toggle="MON-1"]');
+    expect(toggle).not.toBeNull();
+    flushSync(() => (toggle as HTMLButtonElement).click());
+    expect(container.querySelector('[data-decision-row-answer="MON-1"]')).not.toBeNull();
+    flushSync(() => (toggle as HTMLButtonElement).click());
+    expect(container.querySelector('[data-decision-row-answer="MON-1"]')).toBeNull();
+  });
 });

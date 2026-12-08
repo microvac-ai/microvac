@@ -511,6 +511,12 @@
         "running": "Agents actifs",
         "approvals": "Approbations en attente",
         "companyLine": "{{open}} ouvertes · {{inProgress}} en cours · {{blocked}} bloquées"
+      },
+      "decisionRow": {
+        "reply": "Répondre",
+        "collapse": "Fermer",
+        "missingIssue": "La tâche de cette décision est introuvable.",
+        "answerFromPage": "Ouvrez la tâche pour répondre."
       }
     }
   }
