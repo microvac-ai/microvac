@@ -16,6 +16,7 @@ import {
   Upload,
   UserRoundPen,
   Users,
+  LockKeyhole,
 } from "lucide-react";
 import type { PluginRecord } from "@paperclipai/shared";
 import { sidebarBadgesApi } from "@/api/sidebarBadges";
@@ -32,7 +33,7 @@ import { usePluginSlots } from "@/plugins/slots";
 import { SidebarNavItem } from "./SidebarNavItem";
 import { ContextualSidebarFrame } from "./ContextualSidebarFrame";
 import { primarySidebarStyles } from "./primary-sidebar-styles";
-import { useCoreUpdateBadge } from "@/microvac/updates/useCoreUpdates";
+import { useCoreUpdateBadge, useIsInstanceAdmin } from "@/microvac/updates/useCoreUpdates";
 import { t as T } from "@/i18n";
 
 /**
@@ -50,6 +51,7 @@ function isSandboxProviderOnly(plugin: PluginRecord): boolean {
 export function CompanySettingsSidebar() {
   const { selectedCompanyId } = useCompany();
   const coreUpdateBadge = useCoreUpdateBadge();
+  const isInstanceAdmin = useIsInstanceAdmin();
   const { hidden: hiddenSettings } = useHiddenSettings();
   const showPage = (pageKey: string) => !hiddenSettings.has(pageKey);
   const showPlugins = showPage("instance.plugins");
@@ -111,6 +113,14 @@ export function CompanySettingsSidebar() {
           <SidebarNavItem to="/company/settings" label={T("components.CompanySettingsSidebar.general")} icon={SlidersHorizontal} end />
           <SidebarNavItem to="/company/settings/appearance" label={T("components.CompanySettingsSidebar.appearance")} icon={Palette} end />
           <SidebarNavItem {...coreUpdateBadge} to="/company/settings/instance/updates" label={T("components.CompanySettingsSidebar.updates")} icon={RefreshCw} end />
+          {isInstanceAdmin && (
+            <SidebarNavItem
+              to={`${INSTANCE_SETTINGS_PATH_PREFIX}/authentication`}
+              label={T("components.CompanySettingsSidebar.authentication")}
+              icon={LockKeyhole}
+              end
+            />
+          )}
           {showPage("instance.profile") && (
             <SidebarNavItem
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/profile`}

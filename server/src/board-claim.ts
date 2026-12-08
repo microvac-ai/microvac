@@ -1,5 +1,7 @@
 import { notifyMuseContactVerification } from "./modules/external-agents/index.js";
 import { randomBytes } from "node:crypto";
+import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import { companies, companyMemberships, instanceUserRoles } from "@paperclipai/db";
@@ -43,9 +45,52 @@ function getChallengeStatus(token: string, code: string | undefined): ChallengeS
   return "available";
 }
 
+/**
+ * Microvac: the challenge Settings > Authentication creates when it switches
+ * the instance to authenticated, so the admin gets the claim link in the
+ * browser rather than in the server log. Written next to `config.json`
+ * (mode 0600), adopted once by the next start, then deleted.
+ */
+export const BOARD_CLAIM_SEED_FILENAME = "microvac-board-claim.json";
+
+export type BoardClaimSeed = { token: string; code: string; expiresAt: string };
+
+export async function writeBoardClaimSeed(directory: string, now = new Date()): Promise<BoardClaimSeed> {
+  const challenge = createChallenge(now);
+  const seed = { token: challenge.token, code: challenge.code, expiresAt: challenge.expiresAt.toISOString() };
+  const filename = path.join(directory, BOARD_CLAIM_SEED_FILENAME);
+  await mkdir(directory, { recursive: true });
+  const temporary = `${filename}.${process.pid}.tmp`;
+  await writeFile(temporary, `${JSON.stringify(seed)}\n`, { mode: 0o600 });
+  await chmod(temporary, 0o600);
+  await rename(temporary, filename);
+  return seed;
+}
+
+/** The seed a settings change left, or null; deleted on read so a link serves one start only. */
+export async function takeBoardClaimSeed(directory: string): Promise<BoardClaimSeed | null> {
+  const filename = path.join(directory, BOARD_CLAIM_SEED_FILENAME);
+  let raw: string;
+  try {
+    raw = await readFile(filename, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+  await rm(filename, { force: true });
+  try {
+    const parsed = JSON.parse(raw) as Partial<BoardClaimSeed>;
+    if (typeof parsed.token !== "string" || typeof parsed.code !== "string" || typeof parsed.expiresAt !== "string") return null;
+    if (!(new Date(parsed.expiresAt).getTime() > Date.now())) return null;
+    return { token: parsed.token, code: parsed.code, expiresAt: parsed.expiresAt };
+  } catch {
+    return null;
+  }
+}
+
 export async function initializeBoardClaimChallenge(
   db: Db,
-  opts: { deploymentMode: DeploymentMode },
+  opts: { deploymentMode: DeploymentMode; seed?: BoardClaimSeed | null },
 ): Promise<void> {
   if (opts.deploymentMode !== "authenticated") {
     activeChallenge = null;
@@ -60,6 +105,19 @@ export async function initializeBoardClaimChallenge(
   const onlyLocalBoardAdmin = admins.length === 1 && admins[0]?.userId === LOCAL_BOARD_USER_ID;
   if (!onlyLocalBoardAdmin) {
     activeChallenge = null;
+    return;
+  }
+
+  if (opts.seed) {
+    const expiresAt = new Date(opts.seed.expiresAt);
+    activeChallenge = {
+      token: opts.seed.token,
+      code: opts.seed.code,
+      createdAt: new Date(expiresAt.getTime() - CLAIM_TTL_MS),
+      expiresAt,
+      claimedAt: null,
+      claimedByUserId: null,
+    };
     return;
   }
 

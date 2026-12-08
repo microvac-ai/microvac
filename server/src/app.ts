@@ -975,7 +975,16 @@ export async function createApp(
     input => resourceLifecycleDelivery.prepareForIdleSleep(input)));
   api.use(microvacPluginSettingsRoutes(db));
   api.use(microvacPushRoutes(db));
-  api.use(microvacConfigRoutes(db));
+  api.use(microvacConfigRoutes(db, {
+    authentication: {
+      running: () => ({
+        deploymentMode: opts.deploymentMode,
+        exposure: opts.deploymentExposure,
+        publicUrl: mcpConfig?.origin ?? opts.authPublicBaseUrl ?? null,
+        publicMcp: mcpConfig !== null,
+      }),
+    },
+  }));
   api.use(microvacUpdatesRoutes(db));
   api.use(microvacTaskRoutingRoutes(db));
   api.use(microvacSalesRoutes(db, { storage: opts.storageService }));

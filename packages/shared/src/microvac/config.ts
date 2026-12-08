@@ -215,3 +215,58 @@ export interface MicrovacStartupStatus {
     message: string | null;
   } | null;
 }
+
+/** Where an authentication setting comes from (ADR 0024). */
+export type MicrovacAuthSettingSource = "env" | "file" | "default" | "managed";
+
+/** One authentication setting: its value for the next start, and where it comes from. */
+export interface MicrovacAuthSetting<T> {
+  value: T;
+  source: MicrovacAuthSettingSource;
+  /** The environment variable that sets it, when `source` is `env`: change it there, not here. */
+  envVar: string | null;
+}
+
+/** A prerequisite of assistant connections (MCP), checked on the running server. */
+export interface MicrovacMcpPrerequisite {
+  id: "public_url" | "authenticated" | "instance_admin";
+  met: boolean;
+}
+
+/** `GET /microvac/config/authentication`: the instance's authentication (ADR 0024). */
+export interface MicrovacAuthenticationStatus {
+  /** Values `config.json` and the environment give the next start. */
+  deploymentMode: MicrovacAuthSetting<"local_trusted" | "authenticated">;
+  exposure: MicrovacAuthSetting<"private" | "public">;
+  publicUrl: MicrovacAuthSetting<string | null>;
+  baseUrlMode: MicrovacAuthSetting<"auto" | "explicit">;
+  signUpDisabled: MicrovacAuthSetting<boolean>;
+  allowedHostnames: MicrovacAuthSetting<string[]>;
+  /** What the running server uses; differs from the values above until a restart applies them. */
+  running: { deploymentMode: "local_trusted" | "authenticated"; exposure: "private" | "public"; publicUrl: string | null };
+  /** Whether this server may rewrite its `config.json` (not on a cloud-managed instance). */
+  editable: boolean;
+  /** Accounts of real people (not the local board user), and whether one is an instance admin. */
+  accounts: { users: number; instanceAdmins: number };
+  /** Assistant connections (MCP): available once every prerequisite is met. */
+  mcp: { available: boolean; prerequisites: MicrovacMcpPrerequisite[] };
+}
+
+/** `POST /microvac/config/authentication`: what the instance admin changes; absent fields stay. */
+export interface MicrovacAuthenticationUpdate {
+  deploymentMode?: "local_trusted" | "authenticated";
+  /** An HTTPS origin, or an HTTP loopback origin; null clears it (back to automatic). */
+  publicUrl?: string | null;
+  signUpDisabled?: boolean;
+}
+
+/** The answer to an authentication update: the `config.json` write, and how to take the instance over after a switch. */
+export interface MicrovacAuthenticationUpdateResult {
+  status: "applied" | "unchanged";
+  changes: MicrovacConfigChange[];
+  /**
+   * After a switch to `authenticated` while no real person is instance admin:
+   * the one-time link (path) that hands the instance to the account opening it.
+   */
+  boardClaimPath: string | null;
+}

@@ -300,24 +300,8 @@ export class ConfigService {
       before = instanceKeys(parsed.section, previous).filter((candidate) => candidate.key === key);
       after = instanceKeys(parsed.section, next).filter((candidate) => candidate.key === key);
     } else if (parsed.kind === "startup") {
-      const restarter = this.startupRestarter();
-      await restarter.assertIdle();
-      const previous = await restarter.file.read();
-      let next = setAt(previous, parsed.path, checked === null ? undefined : checked);
-      const meta = previous.$meta;
-      if (meta && typeof meta === "object" && !Array.isArray(meta)) {
-        next = { ...next, $meta: { ...(meta as Record<string, unknown>), updatedAt: new Date().toISOString() } };
-      }
-      const issues = startupFileIssues(next);
-      if (issues.length > 0) throw unprocessable(`Invalid value for "${key}"`, { code: "config_value_invalid", issues });
-      before = startupKeys(previous).filter((candidate) => candidate.key === key);
-      after = startupKeys(next).filter((candidate) => candidate.key === key);
-      if (sameJson(before[0]?.value, after[0]?.value)) return { status: "unchanged", changes: [], key: after[0] ?? entry };
-      const write = await restarter.write(next, [key]);
-      const changes = await journal.append(diffKeys(before, after, context));
-      await write.record(changes);
-      if (changes.length > 0) await this.deps.recordActivity?.(context.actor, changes.map((change) => change.key));
-      return { status: "applied", changes, key: after[0] ?? entry };
+      const { status, changes, after: written } = await this.writeStartup([{ key, path: parsed.path, value: checked }], context);
+      return { status, changes, key: written[0] ?? entry };
     } else if (parsed.kind === "policy") {
       const store = this.policyStore();
       const previous = await store.get();
@@ -349,6 +333,65 @@ export class ConfigService {
     const changes = await journal.append(diffKeys(before, after, context));
     if (changes.length > 0) await this.deps.recordActivity?.(context.actor, changes.map((change) => change.key));
     return { status: changes.length > 0 ? "applied" : "unchanged", changes, key: after[0] ?? entry };
+  }
+
+  /**
+   * Writes several `config.json` keys as one change: one file write, one
+   * restart under the startup safety net, one journal entry per key. For a
+   * human instance admin saving a settings screen, which is the confirmation
+   * itself (ADR 0014, slice 2); never for an agent.
+   */
+  async setStartupKeys(
+    entries: Array<{ key: string; value: unknown }>,
+    context: ConfigWriteContext,
+  ): Promise<{ status: "applied" | "unchanged"; changes: MicrovacConfigChange[] }> {
+    if (context.actor.type !== "user") {
+      throw forbidden("Only a human instance admin changes several config.json keys at once", { code: "config_startup_human_only" });
+    }
+    const writes: Array<{ key: string; path: string[]; value: unknown }> = [];
+    for (const { key, value } of entries) {
+      const entry = await this.key(key);
+      const parsed = parseKey(key);
+      if (parsed?.kind !== "startup" || entry.secret) {
+        throw unprocessable(`"${key}" is not a setting of config.json this screen writes`, { code: "config_value_invalid" });
+      }
+      writes.push({ key, path: parsed.path, value: this.validate(parsed, key, value) });
+    }
+    if (writes.length === 0) return { status: "unchanged", changes: [] };
+    const { status, changes } = await this.writeStartup(writes, context);
+    return { status, changes };
+  }
+
+  /** Writes `config.json` once with every value of `writes`, then restarts under the safety net. */
+  private async writeStartup(
+    writes: Array<{ key: string; path: string[]; value: unknown }>,
+    context: ConfigWriteContext & { undoOf?: number | null },
+  ): Promise<{ status: "applied" | "unchanged"; changes: MicrovacConfigChange[]; after: MicrovacConfigKey[] }> {
+    const journal = this.journal();
+    const restarter = this.startupRestarter();
+    await restarter.assertIdle();
+    const previous = await restarter.file.read();
+    let next = previous;
+    for (const write of writes) next = setAt(next, write.path, write.value === null ? undefined : write.value);
+    const meta = previous.$meta;
+    if (meta && typeof meta === "object" && !Array.isArray(meta)) {
+      next = { ...next, $meta: { ...(meta as Record<string, unknown>), updatedAt: new Date().toISOString() } };
+    }
+    const keys = new Set(writes.map((write) => write.key));
+    const issues = startupFileIssues(next);
+    if (issues.length > 0) {
+      const label = writes.length === 1 ? `"${writes[0]!.key}"` : writes.map((write) => `"${write.key}"`).join(", ");
+      throw unprocessable(`Invalid value for ${label}`, { code: "config_value_invalid", issues });
+    }
+    const before = startupKeys(previous).filter((candidate) => keys.has(candidate.key));
+    const after = startupKeys(next).filter((candidate) => keys.has(candidate.key));
+    const changed = after.filter((candidate) => !sameJson(before.find((old) => old.key === candidate.key)?.value, candidate.value));
+    if (changed.length === 0) return { status: "unchanged", changes: [], after };
+    const write = await restarter.write(next, changed.map((candidate) => candidate.key));
+    const changes = await journal.append(diffKeys(before, after, context));
+    await write.record(changes);
+    if (changes.length > 0) await this.deps.recordActivity?.(context.actor, changes.map((change) => change.key));
+    return { status: "applied", changes, after };
   }
 
   /**
@@ -451,6 +494,11 @@ export class ConfigService {
     const store = this.deps.policy?.();
     if (!store) throw new HttpError(503, "The Microvac kernel is not running");
     return store;
+  }
+
+  /** The `config.json` this server restarts under the safety net, or null when it manages none. */
+  startupFile(): StartupRestarter["file"] | null {
+    return this.deps.startup?.()?.file ?? null;
   }
 
   private startupRestarter(): StartupRestarter {
