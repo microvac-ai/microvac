@@ -1016,7 +1016,7 @@ describePostgres("assigned-work invariant sweep", () => {
         selectionMode: "single", required: true, options: [{ id: "keep", label: "Keep" }, { id: "draft", label: "Draft a reply" }] }] },
     } as never, { userId: "local-board" });
     await db.insert(issueComments).values({ companyId: f.companyId, issueId, authorUserId: "local-board", body: "Daily mail digest",
-      createdAt: new Date(card.createdAt.getTime() + 2 * 60_000) });
+      createdAt: new Date(new Date(card.createdAt).getTime() + 2 * 60_000) });
 
     let clock = Date.now() + 5 * 60_000;
     const queue = wakeQueue();
