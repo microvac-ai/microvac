@@ -1,3 +1,10 @@
+# [0.2.0-rc.38](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.37...microvac-v0.2.0-rc.38) (2026-12-09)
+
+
+### Bug Fixes
+
+* **i18n:** renommer Compétences en Skills dans l'UI FR Microvac (MON-1242) ([#167](https://github.com/microvac-ai/microvac/issues/167)) ([14145e1](https://github.com/microvac-ai/microvac/commit/14145e15482e232c88ac915224db6891557b0246))
+
 # [0.2.0-rc.37](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.36...microvac-v0.2.0-rc.37) (2026-12-09)
 
 
