@@ -60,7 +60,7 @@ import { DashboardChangesCard } from "@/components/responsibilities/DashboardCha
 import { QuestionForm } from "./task-chat/QuestionForm";
 import { useCoordinatorWorkspaceEnabled } from "@/hooks/useCoordinatorWorkspaceEnabled";
 import { useDecisionTypeColorPrefs } from "@/hooks/useDecisionTypeColorPrefs";
-import { decisionCardTypeForKind, decisionHueColorVar, decisionCardSurfaceVars } from "../lib/decision-type-colors";
+import { decisionCardTypeForKind, decisionHueColorVar, decisionHueTintVars } from "../lib/decision-type-colors";
 import { CoordinatorTaskCommitment } from "./coordinator/CoordinatorTaskCommitment";
 
 import { DecisionCardFooter } from "./DecisionCardFooter";
@@ -4578,16 +4578,18 @@ export function IssueThreadInteractionCard({
     ? decisionTypeColorPrefs.colors[decisionAccentType]
     : null;
   const decisionAccentColor = decisionAccentHue ? decisionHueColorVar(decisionAccentHue) : null;
-  // MON-1410 (Sakura, round 2): the neutral elevated surface only applies
-  // while the decision is still open — an "open question", exactly what the
-  // typology colour (left-edge accent, kept as-is below) is meant to flag.
-  // Once resolved, the card is an outcome record again and keeps the
-  // systematic status shell (green/red/amber) undiluted. Round 1 tinted this
-  // surface by the type hue; review said that painted "the project on the
-  // whole card" — reverted to a hue-independent surface, colour narrowed back
-  // to the left border alone.
-  const decisionSurface = decisionAccentHue && interaction.status === "pending"
-    ? decisionCardSurfaceVars()
+  // MON-1410 (Sakura, round 3): the whole shell (bg + full perimeter border,
+  // same colour on all four sides) tints by the typology hue while the
+  // decision is still open — an "open question", exactly what the colour is
+  // meant to flag. Once resolved, the card is an outcome record again and
+  // keeps the systematic status shell (green/red/amber) undiluted. Round 2's
+  // "neutral surface + a coloured left edge only" read, on review, as a
+  // coloured badge on a neutral card, not a coloured card — rejected
+  // ("pas juste des badges [...] les cartes complètes qui prennent cette
+  // couleur-là"). The uniform border is now the one typology marker; no
+  // separate stronger left-edge override.
+  const decisionTint = decisionAccentHue && interaction.status === "pending"
+    ? decisionHueTintVars(decisionAccentHue)
     : null;
 
   return (
@@ -4602,8 +4604,8 @@ export function IssueThreadInteractionCard({
       <div
         data-presentation={presentationVariant}
         data-decision-accent-type={decisionAccentType ?? undefined}
-        style={decisionSurface
-          ? { ...decisionSurface, borderLeftColor: decisionAccentColor ?? undefined }
+        style={!compactDecision && decisionTint
+          ? decisionTint
           : decisionAccentColor
             ? { borderLeftColor: decisionAccentColor }
             : undefined}
@@ -4611,8 +4613,8 @@ export function IssueThreadInteractionCard({
           ? cn("coordinator-decision-content space-y-4", decisionAccentColor && "border-l-4 pl-3", ANALYTICS_MASK_CLASS)
           : cn(
               "rounded-2xl border bg-background/82 p-4 text-sm shadow-none",
-              decisionAccentColor && "border-l-4",
-              decisionSurface ? "border" : styles.shell,
+              decisionAccentColor && !decisionTint && "border-l-4",
+              decisionTint ? "border" : styles.shell,
               ANALYTICS_MASK_CLASS,
             )}
       >

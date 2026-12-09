@@ -358,17 +358,25 @@
   --status-task-blocked: #dc2626;
   --status-task-cancelled: #a8aeb2;
 
-  /* MON-1410 (Sakura, round 2): a neutral elevated surface for an *open*
-     decision card — lighter bg + perimeter than the page, independent of
-     theme and of the card's typology colour. Round 1 derived this per hue
-     (see git history, round-1 decisionHueTintVars) and tinted the whole shell; review
-     said that read as "the project painted on the whole card", not the
-     wanted look. Colour stays the left-edge accent's job alone
-     (decisionHueColorVar) — DESIGN.md principle 5. color-mix() over the
-     existing --background/--foreground pair, no new hex; tuned low (5%/14%)
-     so it reads as "raised", not as its own colour. */
-  --decision-card-surface-bg: color-mix(in oklch, var(--foreground) 5%, var(--background));
-  --decision-card-surface-border: color-mix(in oklch, var(--foreground) 14%, var(--background));
+  /* MON-1410 (Sakura, round 3): the whole open decision card shell (bg + full
+     perimeter border, all four sides) tinted by its typology hue. Same
+     color-mix() recipe as --tc-status-notice-warning-* above (8%/40% over the
+     --status-task-* source, no new hex): round 2's lighter 6%/24% read as a
+     neutral card with a coloured badge, not a coloured card — rejected on
+     review ("pas juste des badges [...] les cartes complètes qui prennent
+     cette couleur-là"). One set per DecisionHueToken. */
+  --decision-card-tint-neutral-bg: color-mix(in oklch, var(--status-task-backlog) 8%, transparent);
+  --decision-card-tint-neutral-border: color-mix(in oklch, var(--status-task-backlog) 40%, transparent);
+  --decision-card-tint-blue-bg: color-mix(in oklch, var(--status-task-in_progress) 8%, transparent);
+  --decision-card-tint-blue-border: color-mix(in oklch, var(--status-task-in_progress) 40%, transparent);
+  --decision-card-tint-amber-bg: color-mix(in oklch, var(--status-task-todo) 8%, transparent);
+  --decision-card-tint-amber-border: color-mix(in oklch, var(--status-task-todo) 40%, transparent);
+  --decision-card-tint-violet-bg: color-mix(in oklch, var(--status-task-in_review) 8%, transparent);
+  --decision-card-tint-violet-border: color-mix(in oklch, var(--status-task-in_review) 40%, transparent);
+  --decision-card-tint-green-bg: color-mix(in oklch, var(--status-task-done) 8%, transparent);
+  --decision-card-tint-green-border: color-mix(in oklch, var(--status-task-done) 40%, transparent);
+  --decision-card-tint-red-bg: color-mix(in oklch, var(--status-task-blocked) 8%, transparent);
+  --decision-card-tint-red-border: color-mix(in oklch, var(--status-task-blocked) 40%, transparent);
 
   /* Task status ICON hues (PAP-238 3b) — AA-tuned (every glyph ≥ 3:1 against
      its surface, WCAG 2.1 AA, both modes). Distinct from the

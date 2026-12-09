@@ -117,7 +117,7 @@ describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1
     expect(el.querySelector("[data-decision-accent-type]")).toBeNull();
   });
 
-  it("renders the configured left-border accent for a grill question when enabled", () => {
+  it("tints the whole shell for a grill question when enabled", () => {
     companyMock.decisionTypeColorPrefs = {
       enabled: true,
       colors: { grill_question: "red", gate_confirmation: "amber", artifact_validation: "violet" },
@@ -125,10 +125,11 @@ describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1
     const el = renderCard(pendingAskUserQuestionsInteraction);
     const shell = el.querySelector('[data-decision-accent-type="grill_question"]') as HTMLElement | null;
     expect(shell).not.toBeNull();
-    expect(shell?.style.borderLeftColor).toBe("var(--status-task-blocked)");
+    expect(shell?.style.backgroundColor).toBe("var(--decision-card-tint-red-bg)");
+    expect(shell?.style.borderColor).toBe("var(--decision-card-tint-red-border)");
   });
 
-  it("renders the configured left-border accent for a gate confirmation when enabled", () => {
+  it("tints the whole shell for a gate confirmation when enabled", () => {
     companyMock.decisionTypeColorPrefs = {
       enabled: true,
       colors: { grill_question: "blue", gate_confirmation: "green", artifact_validation: "violet" },
@@ -136,10 +137,11 @@ describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1
     const el = renderCard(genericPendingRequestConfirmationInteraction);
     const shell = el.querySelector('[data-decision-accent-type="gate_confirmation"]') as HTMLElement | null;
     expect(shell).not.toBeNull();
-    expect(shell?.style.borderLeftColor).toBe("var(--status-task-done)");
+    expect(shell?.style.backgroundColor).toBe("var(--decision-card-tint-green-bg)");
+    expect(shell?.style.borderColor).toBe("var(--decision-card-tint-green-border)");
   });
 
-  it("renders the configured left-border accent for an artifact validation when enabled", () => {
+  it("tints the whole shell for an artifact validation when enabled", () => {
     companyMock.decisionTypeColorPrefs = {
       enabled: true,
       colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "neutral" },
@@ -147,7 +149,8 @@ describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1
     const el = renderCard(pendingRequestItemVerdictsInteraction);
     const shell = el.querySelector('[data-decision-accent-type="artifact_validation"]') as HTMLElement | null;
     expect(shell).not.toBeNull();
-    expect(shell?.style.borderLeftColor).toBe("var(--status-task-backlog)");
+    expect(shell?.style.backgroundColor).toBe("var(--decision-card-tint-neutral-bg)");
+    expect(shell?.style.borderColor).toBe("var(--decision-card-tint-neutral-border)");
   });
 
   it("renders no accent for an interaction kind outside the three native decision types, even when enabled", () => {
@@ -159,10 +162,10 @@ describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1
     expect(el.querySelector("[data-decision-accent-type]")).toBeNull();
   });
 
-  // MON-1410 (Sakura, round 2): the neutral elevated surface — background and
-  // perimeter border lighter than the page, hue-independent — with the
-  // left-edge accent kept at full strength as the one typology marker.
-  it("gives the shell a neutral elevated surface (bg + border) for a pending decision card", () => {
+  // MON-1410 (Sakura, round 3): the whole shell (bg + full perimeter border,
+  // same colour on all four sides) tinted by the decision's typology hue —
+  // the uniform border is the typology marker, no stronger left-edge override.
+  it("tints the whole shell (bg + uniform border) by hue for a pending decision card", () => {
     companyMock.decisionTypeColorPrefs = {
       enabled: true,
       colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
@@ -170,18 +173,11 @@ describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1
     const el = renderCard(pendingAskUserQuestionsInteraction);
     const shell = el.querySelector('[data-decision-accent-type="grill_question"]') as HTMLElement | null;
     expect(shell).not.toBeNull();
-    expect(shell?.style.backgroundColor).toBe("var(--decision-card-surface-bg)");
-    // The whole shell's border is set as explicit longhands (not the
-    // `border-color` shorthand), so each untouched side reads back verbatim.
-    expect(shell?.style.borderTopColor).toBe("var(--decision-card-surface-border)");
-    expect(shell?.style.borderRightColor).toBe("var(--decision-card-surface-border)");
-    expect(shell?.style.borderBottomColor).toBe("var(--decision-card-surface-border)");
-    // Colour stays the left edge's job alone — the surface itself never
-    // carries the type hue (round 1 did, and review rejected it).
-    expect(shell?.style.borderLeftColor).toBe("var(--status-task-in_progress)");
+    expect(shell?.style.backgroundColor).toBe("var(--decision-card-tint-blue-bg)");
+    expect(shell?.style.borderColor).toBe("var(--decision-card-tint-blue-border)");
   });
 
-  it("keeps the systematic status shell (no neutral surface) once a decision is resolved", () => {
+  it("keeps the systematic status shell (no hue tint) once a decision is resolved", () => {
     companyMock.decisionTypeColorPrefs = {
       enabled: true,
       colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
@@ -190,7 +186,7 @@ describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1
     const shell = el.querySelector('[data-decision-accent-type="gate_confirmation"]') as HTMLElement | null;
     expect(shell).not.toBeNull();
     expect(shell?.style.backgroundColor).toBe("");
-    expect(shell?.style.borderTopColor).toBe("");
+    expect(shell?.style.borderColor).toBe("");
     // The left-edge accent still names the typology on a resolved card.
     expect(shell?.style.borderLeftColor).toBe("var(--status-task-todo)");
   });

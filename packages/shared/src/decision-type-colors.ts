@@ -69,35 +69,38 @@ export function decisionHueColorVar(hue: DecisionHueToken): string {
   return `var(${HUE_CSS_VAR[hue]})`;
 }
 
+const HUE_TINT_VAR: Record<DecisionHueToken, { bg: string; border: string }> = {
+  neutral: { bg: "--decision-card-tint-neutral-bg", border: "--decision-card-tint-neutral-border" },
+  blue: { bg: "--decision-card-tint-blue-bg", border: "--decision-card-tint-blue-border" },
+  amber: { bg: "--decision-card-tint-amber-bg", border: "--decision-card-tint-amber-border" },
+  violet: { bg: "--decision-card-tint-violet-bg", border: "--decision-card-tint-violet-border" },
+  green: { bg: "--decision-card-tint-green-bg", border: "--decision-card-tint-green-border" },
+  red: { bg: "--decision-card-tint-red-bg", border: "--decision-card-tint-red-border" },
+};
+
 /**
- * MON-1410 (Sakura, round 2) — a neutral, lighter elevated surface (bg +
- * perimeter border) for an *open* decision card, so it reads as raised above
- * the page in either theme. Deliberately hue-independent: the round-1 fix
- * (tinting the whole shell by the type hue, see git history) read back as
- * "the project painted on the whole card" on review — close, but not the
- * aesthetic wanted. Colour stays the left-edge accent's sole job (see
- * {@link decisionHueColorVar}); this covers only the "background and
- * perimeter a bit lighter" half of the ask. Derived token only
- * (`ui/src/index.css`, `--decision-card-surface-*`), itself `color-mix()`
- * over the existing `--background`/`--foreground` pair — no new hex.
- * Returns explicit top/right/bottom longhands (not the `border-color`
- * shorthand): the caller always narrows border-left-color to the stronger
- * full-strength hue afterwards, and some DOM style implementations drop the
- * shorthand once its own longhands stop matching.
+ * MON-1410 (Sakura, round 3) — the whole shell (background + the full
+ * perimeter border, all four sides the same colour) tinted by the decision's
+ * typology hue, for an *open* decision card. Round 2's "neutral surface + a
+ * coloured left edge only" read, on review, as "a badge, not a coloured
+ * card" — explicitly rejected ("je veux que ça soit les cartes complètes qui
+ * prennent cette couleur-là [...] pas juste des badges"). Round 3 restores
+ * the whole-card tint from round 1 and tunes it to the same intensity as the
+ * product's existing notice/callout treatment (`--tc-status-notice-warning-*`
+ * in `ui/src/index.css`: 8% background / 40% border over the source hue) so
+ * it reads as clearly "this colour" in both themes, not a pastel hint. One
+ * colour, one job: the uniform border is now the sole typology marker — no
+ * separate stronger left-edge override. Derived tokens only
+ * (`ui/src/index.css`, `--decision-card-tint-*`), themselves `color-mix()`
+ * over the same `--status-task-*` source as {@link decisionHueColorVar} — no
+ * new hex.
  */
-export function decisionCardSurfaceVars(): {
+export function decisionHueTintVars(hue: DecisionHueToken): {
   backgroundColor: string;
-  borderTopColor: string;
-  borderRightColor: string;
-  borderBottomColor: string;
+  borderColor: string;
 } {
-  const border = "var(--decision-card-surface-border)";
-  return {
-    backgroundColor: "var(--decision-card-surface-bg)",
-    borderTopColor: border,
-    borderRightColor: border,
-    borderBottomColor: border,
-  };
+  const vars = HUE_TINT_VAR[hue];
+  return { backgroundColor: `var(${vars.bg})`, borderColor: `var(${vars.border})` };
 }
 
 /**
