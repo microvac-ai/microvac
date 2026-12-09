@@ -1,3 +1,31 @@
+# [0.2.0-rc.39](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.38...microvac-v0.2.0-rc.39) (2026-12-09)
+
+
+### Bug Fixes
+
+* **i18n:** uniformiser les libellés skill en français ([#170](https://github.com/microvac-ai/microvac/issues/170)) ([36239ea](https://github.com/microvac-ai/microvac/commit/36239eaeee68a28a0a2fee12ddffa888f7b993f0))
+
+# [0.2.0-rc.38](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.37...microvac-v0.2.0-rc.38) (2026-12-09)
+
+
+### Bug Fixes
+
+* **i18n:** renommer Compétences en Skills dans l'UI FR Microvac (MON-1242) ([#167](https://github.com/microvac-ai/microvac/issues/167)) ([14145e1](https://github.com/microvac-ai/microvac/commit/14145e15482e232c88ac915224db6891557b0246))
+
+# [0.2.0-rc.37](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.36...microvac-v0.2.0-rc.37) (2026-12-09)
+
+
+### Features
+
+* **plugins:** bundled Microvac live-watch plugin (MON-1233) ([#165](https://github.com/microvac-ai/microvac/issues/165)) ([d5bd637](https://github.com/microvac-ai/microvac/commit/d5bd6376fe424f6757de8b01d36e76b59fe7709e)), closes [#119](https://github.com/microvac-ai/microvac/issues/119)
+
+# [0.2.0-rc.36](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.35...microvac-v0.2.0-rc.36) (2026-12-09)
+
+
+### Bug Fixes
+
+* **hermes:** reject ambiguous continuation boundaries ([37e37a6](https://github.com/microvac-ai/microvac/commit/37e37a617cc284e5daa4bf9bd71f6ae2d678dea5))
+
 # [0.2.0-rc.35](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.34...microvac-v0.2.0-rc.35) (2026-12-08)
 
 

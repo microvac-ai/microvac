@@ -400,7 +400,7 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMen
       data-open={open || undefined}
       className={cn("relative overflow-hidden rounded-lg border bg-card", open && "ring-1 ring-primary/40")}
     >
-      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", tone.accent)} />
+      <span aria-hidden data-decision-rail className={cn("absolute inset-y-0 left-0 w-1", !typeColorPrefs.enabled || !cardType ? tone.accent : undefined)} style={typeColorPrefs.enabled && cardType ? { backgroundColor: decisions.typeColor.hueColorVar(typeColorPrefs.colors[cardType]) } : undefined} />
       <div className="flex items-start gap-1 p-3 pl-4">
         <button type="button" className="min-w-0 flex-1 text-left" aria-expanded={open} onClick={onToggle}>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
