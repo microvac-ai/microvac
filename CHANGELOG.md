@@ -1,3 +1,10 @@
+# [0.2.0-rc.36](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.35...microvac-v0.2.0-rc.36) (2026-12-09)
+
+
+### Bug Fixes
+
+* **hermes:** reject ambiguous continuation boundaries ([37e37a6](https://github.com/microvac-ai/microvac/commit/37e37a617cc284e5daa4bf9bd71f6ae2d678dea5))
+
 # [0.2.0-rc.35](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.34...microvac-v0.2.0-rc.35) (2026-12-08)
 
 
