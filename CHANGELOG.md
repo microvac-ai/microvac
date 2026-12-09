@@ -1,3 +1,10 @@
+# [0.2.0-rc.39](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.38...microvac-v0.2.0-rc.39) (2026-12-09)
+
+
+### Bug Fixes
+
+* **i18n:** uniformiser les libellés skill en français ([#170](https://github.com/microvac-ai/microvac/issues/170)) ([36239ea](https://github.com/microvac-ai/microvac/commit/36239eaeee68a28a0a2fee12ddffa888f7b993f0))
+
 # [0.2.0-rc.38](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.37...microvac-v0.2.0-rc.38) (2026-12-09)
 
 
