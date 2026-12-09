@@ -5,6 +5,7 @@ export * from "./analytics-consent.js";
 export * from "./routine-suggestions.js";
 export * from "./responsibility-automation.js";
 export * from "./decision-type-colors.js";
+export * from "./dashboard-activity-summary.js";
 export * from "./standing-checks.js";
 export * from "./responsibility-bars.js";
 export * from "./responsibility-dashboard.js";

@@ -39,6 +39,7 @@ import { InlineBanner } from "../components/InlineBanner";
 import type { Agent, CompactIssue, Issue, IssueSummary } from "@paperclipai/shared";
 import { PluginSlotOutlet } from "@/plugins/slots";
 import { SmokeLabDashboardCard } from "../components/SmokeLabDashboardCard";
+import { SummarySlotCard } from "../components/SummarySlotCard";
 import { taskStatusIconProps } from "@/lib/task-status-presentation";
 
 const DASHBOARD_ACTIVITY_LIMIT = 10;
@@ -99,7 +100,7 @@ export function derivePausedAgentBanner(agents: Agent[] | undefined): PausedAgen
 
 export function Dashboard() {
   const designSandbox = useDesignSandbox();
-  const { selectedCompanyId, companies } = useCompany();
+  const { selectedCompanyId, companies, selectedCompany } = useCompany();
   const { openOnboarding } = useDialogActions();
   const { setBreadcrumbs } = useBreadcrumbs();
   const [animatedActivityIds, setAnimatedActivityIds] = useState<Set<string>>(new Set());
@@ -338,6 +339,15 @@ export function Dashboard() {
 
   return (
     <div className="space-y-6">
+      {selectedCompany?.dashboardActivitySummaryPrefs?.enabled && (
+        <SummarySlotCard
+          companyId={selectedCompanyId}
+          scopeKind="dashboard_activity"
+          title="Résumé d'activité"
+          description="Généré automatiquement par période réglable — voir Réglages > Apparence."
+        />
+      )}
+
       {pausedBanner?.kind === "imported" ? (
         <InlineBanner
           tone="warning"

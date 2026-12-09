@@ -257,6 +257,9 @@ export const SUMMARY_SLOT_SCOPE_KINDS = [
   "workspaces_overview",
   "project_workspace",
   "execution_workspace",
+  // MON-1346: company-wide Dashboard "activity since last period" card.
+  // scopeId is always null — company-scoped, not per-project/workspace.
+  "dashboard_activity",
 ] as const;
 export type SummarySlotScopeKind = (typeof SUMMARY_SLOT_SCOPE_KINDS)[number];
 export const SUMMARY_SLOT_KEYS = ["header"] as const;

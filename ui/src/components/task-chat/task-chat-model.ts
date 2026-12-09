@@ -239,6 +239,11 @@ export interface TaskChatToolItem {
    */
   target?: string;
   /**
+   * The call's full input, pretty-printed and clipped. Shown in the detailed
+   * view of a live transcript; the compact view keeps the target summary.
+   */
+  input?: string;
+  /**
    * Task the call is about, when its input named one by UUID. Rows show the
    * task's identifier for it; the UUID itself is never rendered.
    */

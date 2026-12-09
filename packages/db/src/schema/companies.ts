@@ -1,5 +1,6 @@
 import type { InteractionResolverGovernance } from "@paperclipai/shared";
 import type { DecisionTypeColorPrefs } from "@paperclipai/shared";
+import type { DashboardActivitySummaryPrefs } from "@paperclipai/shared";
 import { numeric, pgTable, uuid, text, integer, timestamp, boolean, jsonb, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const companies = pgTable(
@@ -44,6 +45,13 @@ export const companies = pgTable(
         enabled: false,
         colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
       }),
+    // MON-1346: company-wide toggle + rolling-window period for the
+    // dashboard's periodic "activity since last period" narrative summary
+    // card. Disabled by default; server-side cadence (not per-user).
+    dashboardActivitySummaryPrefs: jsonb("dashboard_activity_summary_prefs")
+      .$type<DashboardActivitySummaryPrefs>()
+      .notNull()
+      .default({ enabled: false, periodHours: 24 }),
     feedbackDataSharingEnabled: boolean("feedback_data_sharing_enabled")
       .notNull()
       .default(false),

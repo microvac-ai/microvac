@@ -1,0 +1,1 @@
+ALTER TABLE "companies" ADD COLUMN "dashboard_activity_summary_prefs" jsonb DEFAULT '{"enabled":false,"periodHours":24}'::jsonb NOT NULL;

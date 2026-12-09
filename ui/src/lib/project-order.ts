@@ -91,6 +91,18 @@ export function writeProjectSortMode(storageKey: string, sortMode: ProjectSideba
   }
 }
 
+export function groupProjectsByCompany<T extends { companyId: string }, C extends { id: string }>(
+  projects: T[],
+  companies: C[],
+): Array<{ company: C; projects: T[] }> {
+  return companies
+    .map((company) => ({
+      company,
+      projects: projects.filter((project) => project.companyId === company.id),
+    }))
+    .filter((group) => group.projects.length > 0);
+}
+
 export function sortProjectsByStoredOrder(projects: Project[], orderedIds: string[]): Project[] {
   if (projects.length === 0) return [];
   if (orderedIds.length === 0) return projects;

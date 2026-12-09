@@ -757,6 +757,13 @@ export function getUnreadTouchedIssues(issues: Issue[]): Issue[] {
   return issues.filter((issue) => issue.isUnreadForMe);
 }
 
+/** Issue ids among the given (already-unread) issues whose status is "done". */
+export function getDoneUnreadIssueIds(issues: Issue[]): string[] {
+  return issues
+    .filter((issue) => (issue.displayStatus ?? issue.status) === "done")
+    .map((issue) => issue.id);
+}
+
 /** Sorted distinct execution workspaces the given issue lists reference. */
 export function collectReferencedExecutionWorkspaceIds(
   ...issueLists: ReadonlyArray<ReadonlyArray<Pick<Issue, "executionWorkspaceId">>>

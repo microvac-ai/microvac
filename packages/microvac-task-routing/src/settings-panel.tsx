@@ -1,7 +1,7 @@
 /**
  * The per-company task routing settings (`GET/PUT
  * /companies/:companyId/microvac/task-routing`): on/off, thresholds, what to
- * do on hesitation, project routing, reserved projects and the model allowlist.
+ * do on hesitation, project routing, the decision order, reserved projects and the model allowlist.
  */
 import { useEffect, useState } from "react";
 import { useT } from "./i18n.js";
@@ -124,6 +124,18 @@ export function TaskRoutingSettingsPanel() {
           />
         </Label>
       </div>
+      <Label className="flex flex-col gap-1">
+        {t("decisionOrder")}
+        <select
+          className={SELECT_CLASS}
+          value={draft.decisionOrder ?? "project-first"}
+          disabled={readOnly}
+          onChange={(event) => update({ decisionOrder: event.target.value as NonNullable<TaskRoutingSettings["decisionOrder"]> })}
+        >
+          <option value="project-first">{t("decisionOrderProjectFirst")}</option>
+          <option value="together">{t("decisionOrderTogether")}</option>
+        </select>
+      </Label>
       <div className="flex flex-wrap items-end gap-4">
         <Label className="flex flex-col gap-1">
           {t("hesitation")}

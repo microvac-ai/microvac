@@ -1,4 +1,5 @@
 import { useTaskChatExpansion } from "./expansion-state";
+import { useTaskChatDetailedView } from "./live-transcript-view";
 import { cn } from "@/lib/utils";
 import {
   Check,
@@ -64,8 +65,12 @@ export function TaskChatToolCard({ item, progress: givenProgress }: {
   const shimmer = useTaskChatShimmer(item.id);
   const RowIcon = toolTaxonomy(item.rawName ?? item.name).icon;
   const providerIcons = useProviderToolIcons(item.rawName ?? item.name);
-  const [showDetail, setShowDetail] = useTaskChatExpansion(item.id, false);
-  const expandable = Boolean(item.target || item.detail || item.diff);
+  const [showDetailByHand, setShowDetail] = useTaskChatExpansion(item.id, false);
+  // The detailed view of a live transcript opens every call with its full input.
+  const detailed = useTaskChatDetailedView();
+  const showDetail = showDetailByHand || detailed;
+  const shownInput = detailed ? item.input ?? item.target : item.target;
+  const expandable = Boolean(shownInput || item.detail || item.diff);
 
   return (
     <div data-testid="task-chat-tool-card" className="flex min-w-0 max-w-full flex-col text-xs">
@@ -142,12 +147,12 @@ export function TaskChatToolCard({ item, progress: givenProgress }: {
         </span>
       </button>
       {progress ? <TaskChatToolProgress progress={progress} /> : null}
-      {item.target && showDetail && !item.diff?.lines?.length ? (
+      {shownInput && showDetail && !item.diff?.lines?.length ? (
         <div
-          className="task-chat-expanded-line-wrap ml-1.5 mt-0.5 min-w-0 max-w-full overflow-hidden border-l-2 border-border py-1 pl-2.5 font-mono text-(length:--text-micro) leading-relaxed text-muted-foreground"
+          className={cn("task-chat-expanded-line-wrap ml-1.5 mt-0.5 min-w-0 max-w-full overflow-hidden border-l-2 border-border py-1 pl-2.5 font-mono text-(length:--text-micro) leading-relaxed text-muted-foreground", detailed && "whitespace-pre-wrap")}
           data-testid="task-chat-tool-target-detail"
         >
-          {item.target}
+          {shownInput}
         </div>
       ) : null}
       {item.detail && showDetail ? (

@@ -23,6 +23,8 @@ const allowlistEntrySchema = z
   .object({
     model: z.string().trim().min(1).max(200),
     effort: z.string().trim().min(1).max(40).nullable(),
+    /** The provider the model runs on (e.g. `anthropic`, `openai-codex`): sent to the adapter, and whose quota is checked. */
+    provider: z.string().trim().min(1).max(64).optional(),
     whenToUse: z.string().trim().max(1000).optional(),
   })
   .strict();
@@ -37,6 +39,12 @@ export const taskRoutingSettingsSchema = z
     allowlist: z.array(allowlistEntrySchema).max(19),
     projectRouting: z.boolean(),
     reservedProjects: z.boolean().default(true),
+    /** ADR 0025: the project first, then the agent; or both in one call. */
+    decisionOrder: z.enum(["project-first", "together"]).default("project-first"),
+    /** Agents whose own model routing never changes (MON-1368). */
+    pinnedModelAgentIds: z.array(z.string().uuid()).max(100).default([]),
+    /** Used percent of a provider's quota from which routing avoids its models. */
+    quotaLimit: z.number().min(1).max(100).default(90),
   })
   .strict();
 
@@ -53,6 +61,9 @@ export const DEFAULT_TASK_ROUTING_SETTINGS: TaskRoutingSettings = {
   allowlist: [],
   projectRouting: true,
   reservedProjects: true,
+  decisionOrder: "project-first",
+  pinnedModelAgentIds: [],
+  quotaLimit: 90,
 };
 
 export interface TaskRoutingScope {
@@ -137,6 +148,9 @@ export function microvacTaskRoutingRoutes(db: Db, deps: TaskRoutingRoutesDeps = 
         allowlistSize: settings.allowlist.length,
         projectRouting: settings.projectRouting,
         reservedProjects: settings.reservedProjects,
+        decisionOrder: settings.decisionOrder,
+        pinnedModelAgentIds: settings.pinnedModelAgentIds,
+        quotaLimit: settings.quotaLimit,
       },
     });
     res.json({ settings, canManage: true });

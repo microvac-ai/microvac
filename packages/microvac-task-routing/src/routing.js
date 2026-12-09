@@ -6,7 +6,7 @@
  */
 
 /**
- * @typedef {{ model: string, effort: string | null, whenToUse?: string }} AllowlistEntry
+ * @typedef {{ model: string, effort: string | null, provider?: string, whenToUse?: string }} AllowlistEntry
  * @typedef {{
  *   enabled: boolean,
  *   minProbability: number,
@@ -17,6 +17,9 @@
  *   projectRouting: boolean,
  *   reservedProjects: boolean,
  *   reservations: Record<string, string[]>,
+ *   decisionOrder: "project-first" | "together",
+ *   pinnedModelAgentIds: string[],
+ *   quotaLimit: number,
  * }} CompanySettings
  * @typedef {{
  *   id: string, companyId: string, identifier: string | null, title: string, description: string | null,
@@ -24,7 +27,7 @@
  *   projectId: string | null, parentId: string | null, originKind: string, labels: string[],
  *   hidden: boolean, runSettingsSetByHuman: boolean,
  * }} Task
- * @typedef {{ id: string, name: string, title: string | null, capabilities: string | null, status: string, model: string | null, effort: string | null }} Agent
+ * @typedef {{ id: string, name: string, title: string | null, capabilities: string | null, status: string, model: string | null, effort: string | null, provider?: string | null }} Agent
  * @typedef {{ id: string, name: string, description: string | null }} Project
  * @typedef {{ assignee: boolean, project: boolean, runSettings: boolean }} Questions
  */
@@ -52,6 +55,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   projectRouting: true,
   reservedProjects: true,
   reservations: Object.freeze({}),
+  decisionOrder: "project-first",
+  pinnedModelAgentIds: [],
+  quotaLimit: 90,
 });
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
@@ -85,7 +91,8 @@ export function normalizeSettings(raw) {
       const model = text(entry.model);
       if (!model) continue;
       const whenToUse = text(entry.whenToUse);
-      allowlist.push({ model, effort: text(entry.effort), ...(whenToUse ? { whenToUse } : {}) });
+      const provider = text(entry.provider);
+      allowlist.push({ model, effort: text(entry.effort), ...(provider ? { provider } : {}), ...(whenToUse ? { whenToUse } : {}) });
     }
   }
   /** @type {Record<string, string[]>} */
@@ -107,6 +114,14 @@ export function normalizeSettings(raw) {
     projectRouting: value.projectRouting !== false,
     reservedProjects: value.reservedProjects !== false,
     reservations,
+    decisionOrder: value.decisionOrder === "together" ? "together" : "project-first",
+    pinnedModelAgentIds: Array.isArray(value.pinnedModelAgentIds)
+      ? [...new Set(value.pinnedModelAgentIds.map(text).filter((id) => id !== null))]
+      : [],
+    quotaLimit:
+      typeof value.quotaLimit === "number" && Number.isFinite(value.quotaLimit) && value.quotaLimit > 0 && value.quotaLimit <= 100
+        ? value.quotaLimit
+        : DEFAULT_SETTINGS.quotaLimit,
   };
 }
 
@@ -147,9 +162,20 @@ export function isReservedElsewhere(agentId, projectId, settings) {
 }
 
 /**
+ * Whether an agent is reserved to some projects (ADR 0021), the switch on.
+ * @param {string} agentId
+ * @param {Pick<CompanySettings, "reservedProjects" | "reservations">} settings
+ */
+export function isReserved(agentId, settings) {
+  const reserved = settings.reservations[agentId];
+  return settings.reservedProjects && Array.isArray(reserved) && reserved.length > 0;
+}
+
+/**
  * Agents a task can go to: every company agent but paused, terminated or
  * pending approval ones (agents in error stay), minus the excluded ones and,
  * for a task with a project, minus the agents reserved to other projects.
+ * A task without project never goes to a reserved agent (ADR 0025).
  * @param {Agent[]} agents
  * @param {Iterable<string>} excluded
  * @param {{ projectId: string | null, settings: Pick<CompanySettings, "reservedProjects" | "reservations"> }} [scope]
@@ -162,7 +188,7 @@ export function candidatesFor(agents, excluded, scope) {
       agent.status !== "paused" &&
       agent.status !== "terminated" &&
       agent.status !== "pending_approval" &&
-      !(scope && isReservedElsewhere(agent.id, scope.projectId, scope.settings)),
+      !(scope && (scope.projectId ? isReservedElsewhere(agent.id, scope.projectId, scope.settings) : isReserved(agent.id, scope.settings))),
   );
 }
 
@@ -243,7 +269,7 @@ export function buildRequest({ task, questions, candidates, projects, allowlist,
       const listed = allowlist.slice(0, MAX_OPTIONS - 1);
       decisionQuestions.runSettings = {
         type: "choice",
-        instructions: `Pick the model and reasoning effort this task needs. Answer "${KEEP_MODEL}" when the agent's own model fits.`,
+        instructions: `Pick the cheapest model and reasoning effort that can do this task well: a simple task (triage, check, comment) does not need a strong model; design or hard development does. Options run cheapest first. Answer "${KEEP_MODEL}" when the agent's own model fits.`,
         criteria: {
           ...Object.fromEntries(
             listed.map((entry) => [
@@ -313,11 +339,15 @@ export function isConfident(reading, thresholds) {
 
 /**
  * The run settings an allowlist answer puts in `assigneeAdapterOverrides.adapterConfig`.
- * The Hermes adapter reads `reasoningEffort`.
+ * The Hermes adapter reads `reasoningEffort`, and `provider` over the agent's own.
  * @param {AllowlistEntry} entry
  */
 export function adapterConfigFor(entry) {
-  return { model: entry.model, ...(entry.effort ? { reasoningEffort: entry.effort } : {}) };
+  return {
+    model: entry.model,
+    ...(entry.effort ? { reasoningEffort: entry.effort } : {}),
+    ...(entry.provider ? { provider: entry.provider } : {}),
+  };
 }
 
 /** @param {number} value */
@@ -327,7 +357,8 @@ export function percent(value) {
 
 /**
  * The short English comment left on a routed task.
- * @param {{ agent?: { name: string, probability: number } | null, next?: { name: string, probability: number } | null, project?: string | null, runSettings?: AllowlistEntry | null, fallback?: boolean }} trace
+ * `model`: the run settings label (`runSettingsLabel`), the model the run uses.
+ * @param {{ agent?: { name: string, probability: number } | null, next?: { name: string, probability: number } | null, project?: string | null, model?: string | null, fallback?: boolean }} trace
  */
 export function routedComment(trace) {
   const parts = [];
@@ -338,6 +369,6 @@ export function routedComment(trace) {
     parts.push(head);
   }
   if (trace.project) parts.push(trace.agent ? `project ${trace.project}` : `Routed to project ${trace.project}`);
-  if (trace.runSettings) parts.push(allowlistLabel(trace.runSettings));
+  if (trace.model) parts.push(trace.model);
   return parts.join(" · ");
 }

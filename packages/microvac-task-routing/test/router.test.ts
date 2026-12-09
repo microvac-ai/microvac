@@ -86,7 +86,7 @@ describe("TaskRouter.route", () => {
   it("does not send the task back to the agent that gave it back", async () => {
     const { port } = makePort({ lastUnassignedAgentId: vi.fn(async () => "kaito") });
     await new TaskRouter(port).route("c1", "t1");
-    const request = port.decide.mock.calls[0]![2] as { questions: { assignee: { criteria: Record<string, string> } } };
+    const request = port.decide.mock.calls.at(-1)![2] as { questions: { assignee: { criteria: Record<string, string> } } };
     expect(Object.keys(request.questions.assignee.criteria)).toEqual(["haruki", "mika"]);
   });
 
@@ -216,30 +216,21 @@ describe("TaskRouter with reserved projects (ADR 0021)", () => {
     expect(request.state.project).toEqual({ name: "Microvac", description: "Control plane" });
   });
 
-  it("keeps a reserved agent for a task without project", async () => {
-    const { port } = makePort({ settings: vi.fn(async () => reserved), decide: confident("kaito") });
+  it("never offers a reserved agent a task left without project (ADR 0025)", async () => {
+    const { port } = makePort({ settings: vi.fn(async () => reserved), decide: confident("haruki") });
     expect(await new TaskRouter(port).route("c1", "t1")).toBe("applied");
-    expect(port.apply).toHaveBeenCalledWith("c1", "t1", { assigneeAgentId: "kaito" }, expect.anything());
+    const request = port.decide.mock.calls.at(-1)![2] as { questions: { assignee: { criteria: Record<string, string> } } };
+    expect(Object.keys(request.questions.assignee.criteria)).toEqual(["haruki", "mika"]);
+    expect(port.apply).toHaveBeenCalledWith("c1", "t1", { assigneeAgentId: "haruki" }, expect.anything());
   });
 
-  it("treats a project paired with an agent reserved elsewhere as a hesitation", async () => {
-    const { port } = makePort({
-      settings: vi.fn(async () => reserved),
-      projects: vi.fn(async () => [{ id: "microvac", name: "Microvac", description: null }, { id: "nefald", name: "Nefald", description: null }]),
-      decide: vi.fn(async () => ({
-        status: "succeeded" as const,
-        invocationId: "inv10",
-        answers: {
-          assignee: { type: "choice", choice: "kaito", probabilities: { kaito: 0.87, haruki: 0.1, mika: 0.03 } },
-          project: { type: "choice", choice: "microvac", probabilities: { microvac: 0.9, none: 0.1 } },
-        },
-      })),
-    });
-    expect(await new TaskRouter(port).route("c1", "t1")).toBe("hesitated");
-    expect(port.apply).not.toHaveBeenCalled();
-    const card = port.postCard.mock.calls[0]![2] as { payload: { questions: { options: { id: string }[] }[] } };
-    expect(card.payload.questions[0]!.options.map((option) => option.id)).toEqual(["haruki", "mika"]);
-    expect(port.log).toHaveBeenCalledWith("c1", "t1", "task_routing.hesitated", expect.objectContaining({ reason: "inconsistent_project", projectId: "microvac" }));
+  it("asks everything in one call in the one-call order", async () => {
+    const { port } = makePort({ settings: vi.fn(async () => ({ ...reserved, decisionOrder: "together" })), decide: confident("haruki") });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("applied");
+    expect(port.decide).toHaveBeenCalledTimes(1);
+    const request = port.decide.mock.calls[0]![2] as { questions: Record<string, { criteria: Record<string, string> }> };
+    expect(Object.keys(request.questions).sort()).toEqual(["assignee", "project"]);
+    expect(Object.keys(request.questions.assignee!.criteria)).toEqual(["haruki", "mika"]);
   });
 
   it("does not check consistency with the switch off", async () => {
@@ -254,7 +245,7 @@ describe("TaskRouter with reserved projects (ADR 0021)", () => {
   it("excludes every agent that refused the task", async () => {
     const { port } = makePort({ refusedAgentIds: vi.fn(async () => ["mika"]), lastUnassignedAgentId: vi.fn(async () => "mika") });
     await new TaskRouter(port).route("c1", "t1");
-    const request = port.decide.mock.calls[0]![2] as { questions: { assignee: { criteria: Record<string, string> } } };
+    const request = port.decide.mock.calls.at(-1)![2] as { questions: { assignee: { criteria: Record<string, string> } } };
     expect(Object.keys(request.questions.assignee.criteria)).toEqual(["kaito", "haruki"]);
   });
 
@@ -298,6 +289,111 @@ describe("TaskRouter with reserved projects (ADR 0021)", () => {
   });
 });
 
+describe("TaskRouter decision order: project first, then agent (ADR 0025)", () => {
+  const projects = [
+    { id: "site", name: "Site", description: "The public site" },
+    { id: "nefald", name: "Nefald", description: "Minecraft server" },
+  ];
+  const twoCalls = (project: { choice: string; probabilities: Record<string, number> }, assignee: { choice: string; probabilities: Record<string, number> }) =>
+    vi
+      .fn()
+      .mockResolvedValueOnce({ status: "succeeded", invocationId: "invP", answers: { project: { type: "choice", ...project } } })
+      .mockResolvedValueOnce({ status: "succeeded", invocationId: "invA", answers: { assignee: { type: "choice", ...assignee } } });
+
+  it("chooses the project first, then the agent among that project's candidates, in one update", async () => {
+    const { port } = makePort({
+      settings: vi.fn(async () => ({ enabled: true, reservations: { kaito: ["nefald"] } })),
+      projects: vi.fn(async () => projects),
+      decide: twoCalls({ choice: "nefald", probabilities: { nefald: 0.9, site: 0.05, none: 0.05 } }, { choice: "kaito", probabilities: { kaito: 0.8, haruki: 0.1, mika: 0.1 } }),
+    });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("applied");
+    expect(port.decide).toHaveBeenCalledTimes(2);
+    const first = port.decide.mock.calls[0]![2] as { questions: Record<string, unknown> };
+    expect(Object.keys(first.questions)).toEqual(["project"]);
+    const second = port.decide.mock.calls[1]![2] as { state: Record<string, unknown>; questions: { assignee: { criteria: Record<string, string>; instructions: string } } };
+    expect(Object.keys(second.questions)).toEqual(["assignee"]);
+    expect(Object.keys(second.questions.assignee.criteria)).toEqual(["kaito", "haruki", "mika"]);
+    expect(second.state.project).toEqual({ name: "Nefald", description: "Minecraft server" });
+    expect(second.questions.assignee.instructions).toMatch(/project is authoritative/);
+    expect(port.apply).toHaveBeenCalledTimes(1);
+    expect(port.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { projectId: "nefald", assigneeAgentId: "kaito" },
+      expect.objectContaining({
+        action: "task_routing.applied",
+        details: expect.objectContaining({ projectInvocationId: "invP", invocationId: "invA", projectId: "nefald", agentId: "kaito" }),
+      }),
+    );
+  });
+
+  it("drops agents reserved to other projects after the project choice", async () => {
+    const { port } = makePort({
+      settings: vi.fn(async () => ({ enabled: true, reservations: { kaito: ["nefald"] } })),
+      projects: vi.fn(async () => projects),
+      decide: twoCalls({ choice: "site", probabilities: { site: 0.9, nefald: 0.05, none: 0.05 } }, { choice: "haruki", probabilities: { haruki: 0.9, mika: 0.1 } }),
+    });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("applied");
+    const second = port.decide.mock.calls[1]![2] as { questions: { assignee: { criteria: Record<string, string> } } };
+    expect(Object.keys(second.questions.assignee.criteria)).toEqual(["haruki", "mika"]);
+    expect(port.apply).toHaveBeenCalledWith("c1", "t1", { projectId: "site", assigneeAgentId: "haruki" }, expect.anything());
+  });
+
+  it("goes on without project when the project answer hesitates, and without reserved agents", async () => {
+    const { port } = makePort({
+      settings: vi.fn(async () => ({ enabled: true, reservations: { kaito: ["nefald"] } })),
+      projects: vi.fn(async () => projects),
+      decide: twoCalls({ choice: "site", probabilities: { site: 0.5, nefald: 0.4, none: 0.1 } }, { choice: "haruki", probabilities: { haruki: 0.9, mika: 0.1 } }),
+    });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("applied");
+    const second = port.decide.mock.calls[1]![2] as { state: Record<string, unknown>; questions: { assignee: { criteria: Record<string, string> } } };
+    expect(second.state).not.toHaveProperty("project");
+    expect(Object.keys(second.questions.assignee.criteria)).toEqual(["haruki", "mika"]);
+    expect(port.apply).toHaveBeenCalledWith("c1", "t1", { assigneeAgentId: "haruki" }, expect.anything());
+  });
+
+  it("asks the run settings with the agent, in the second call", async () => {
+    const { port } = makePort();
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("applied");
+    const [first, second] = port.decide.mock.calls.map((call) => Object.keys((call[2] as { questions: Record<string, unknown> }).questions));
+    expect(first).toEqual(["project"]);
+    expect(second).toEqual(["assignee", "runSettings"]);
+  });
+
+  it("assigns the only candidate of the chosen project without a second call", async () => {
+    const { port } = makePort({
+      settings: vi.fn(async () => ({ enabled: true, reservations: { kaito: ["nefald"], haruki: ["site"], mika: ["site"] } })),
+      projects: vi.fn(async () => projects),
+      decide: twoCalls({ choice: "nefald", probabilities: { nefald: 0.95, site: 0.05 } }, { choice: "kaito", probabilities: { kaito: 1 } }),
+    });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("applied");
+    expect(port.decide).toHaveBeenCalledTimes(1);
+    expect(port.apply).toHaveBeenCalledWith("c1", "t1", { projectId: "nefald", assigneeAgentId: "kaito" }, expect.anything());
+  });
+
+  it("logs a failed project call without asking the agent", async () => {
+    const { port } = makePort({
+      projects: vi.fn(async () => projects),
+      decide: vi.fn(async () => ({ status: "failed" as const, invocationId: "invP", errorCode: "timeout" })),
+    });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("failed");
+    expect(port.decide).toHaveBeenCalledTimes(1);
+    expect(port.log).toHaveBeenCalledWith("c1", "t1", "task_routing.failed", { reason: "timeout", invocationId: "invP" });
+  });
+
+  it("posts the hesitation card with the agent call's invocation", async () => {
+    const { port } = makePort({
+      settings: vi.fn(async () => ({ enabled: true })),
+      projects: vi.fn(async () => projects),
+      decide: twoCalls({ choice: "site", probabilities: { site: 0.9, none: 0.1 } }, { choice: "kaito", probabilities: { kaito: 0.5, haruki: 0.4, mika: 0.1 } }),
+    });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("hesitated");
+    const card = port.postCard.mock.calls[0]![2] as { idempotencyKey: string };
+    expect(card.idempotencyKey).toBe("task-routing:t1:invA");
+    expect(port.log).toHaveBeenCalledWith("c1", "t1", "task_routing.hesitated", expect.objectContaining({ projectId: "site", policy: "decision-card" }));
+  });
+});
+
 describe("TaskRouter events and sweep", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -327,7 +423,7 @@ describe("TaskRouter events and sweep", () => {
       "c1",
       "t1",
       { assigneeAgentId: "haruki", adapterConfig: { model: "m" } },
-      expect.objectContaining({ comment: "Routed to Haruki (chosen on the decision card)" }),
+      expect.objectContaining({ comment: "Routed to Haruki (chosen on the decision card) · m" }),
     );
   });
 
@@ -343,5 +439,109 @@ describe("TaskRouter events and sweep", () => {
     });
     await new TaskRouter(port).sweep();
     expect(port.decide).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("TaskRouter run settings (MON-1368)", () => {
+  const fleet: Agent[] = [
+    { id: "kaito", name: "Kaito", title: null, capabilities: "Code", status: "idle", model: "claude-sonnet-5", effort: "medium", provider: "anthropic" },
+    { id: "rei", name: "Rei", title: null, capabilities: "Ops", status: "idle", model: "claude-opus-5-5", effort: "medium", provider: "anthropic" },
+  ];
+  const companySettings = {
+    enabled: true,
+    projectRouting: false,
+    pinnedModelAgentIds: ["rei"],
+    allowlist: [
+      { model: "claude-haiku-5-5", effort: "low", provider: "anthropic" },
+      { model: "gpt-6.1-terra", effort: "medium", provider: "openai-codex" },
+      { model: "claude-opus-5-5", effort: "high", provider: "anthropic" },
+    ],
+  };
+  function decided(agentId: string, runSettings: string) {
+    return vi.fn(async () => ({
+      status: "succeeded" as const,
+      invocationId: "inv",
+      answers: {
+        assignee: { type: "choice", choice: agentId, probabilities: { [agentId]: 0.95 } },
+        runSettings: { type: "choice", choice: runSettings, probabilities: { [runSettings]: 0.9 } },
+      },
+    }));
+  }
+  function routerPort(agentId: string, runSettings: string) {
+    return makePort({ settings: vi.fn(async () => companySettings), agents: vi.fn(async () => fleet), decide: decided(agentId, runSettings) }).port;
+  }
+
+  it("sends a simple task to a cheaper model than a design task, and says which", async () => {
+    const simple = routerPort("kaito", "claude-haiku-5-5@low");
+    await new TaskRouter(simple, { usage: async () => ({ anthropic: 40 }) }).route("c1", "t1");
+    expect(simple.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { assigneeAgentId: "kaito", adapterConfig: { model: "claude-haiku-5-5", reasoningEffort: "low", provider: "anthropic" } },
+      expect.objectContaining({
+        comment: "Routed to Kaito (95 %) · claude-haiku-5-5 · low",
+        details: expect.objectContaining({ runSettings: { model: "claude-haiku-5-5", effort: "low", source: "decider" } }),
+      }),
+    );
+    const design = routerPort("kaito", "claude-opus-5-5@high");
+    await new TaskRouter(design, { usage: async () => ({ anthropic: 40 }) }).route("c1", "t1");
+    expect(design.apply.mock.calls[0]![2]).toMatchObject({ adapterConfig: { model: "claude-opus-5-5", reasoningEffort: "high" } });
+  });
+
+  it("names the agent's own model when it keeps it", async () => {
+    const port = routerPort("kaito", "keep");
+    await new TaskRouter(port).route("c1", "t1");
+    expect(port.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { assigneeAgentId: "kaito" },
+      expect.objectContaining({ comment: "Routed to Kaito (95 %) · claude-sonnet-5 · medium (agent's model)" }),
+    );
+  });
+
+  it("goes to Codex instead of a Claude model over its quota, and reads only the providers in play", async () => {
+    const port = routerPort("kaito", "claude-opus-5-5@high");
+    const usage = vi.fn(async () => ({ anthropic: 94, "openai-codex": 3 }));
+    await new TaskRouter(port, { usage }).route("c1", "t1");
+    expect(usage).toHaveBeenCalledWith(["anthropic", "openai-codex"]);
+    expect(port.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { assigneeAgentId: "kaito", adapterConfig: { model: "gpt-6.1-terra", reasoningEffort: "medium", provider: "openai-codex" } },
+      expect.objectContaining({ comment: "Routed to Kaito (95 %) · gpt-6.1-terra · medium (anthropic quota at 94 %)" }),
+    );
+  });
+
+  it("never changes the model of an agent whose model is fixed", async () => {
+    const port = routerPort("rei", "claude-haiku-5-5@low");
+    await new TaskRouter(port, { usage: async () => ({ anthropic: 99 }) }).route("c1", "t1");
+    expect(port.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { assigneeAgentId: "rei" },
+      expect.objectContaining({ comment: "Routed to Rei (95 %) · claude-opus-5-5 · medium (agent's fixed model)" }),
+    );
+  });
+
+  it("keeps routing when the quota cannot be read", async () => {
+    const port = routerPort("kaito", "claude-opus-5-5@high");
+    await new TaskRouter(port, { usage: async () => { throw new Error("down"); }, logger: { warn: vi.fn() } }).route("c1", "t1");
+    expect(port.apply.mock.calls[0]![2]).toMatchObject({ adapterConfig: { model: "claude-opus-5-5" } });
+  });
+
+  it("drops the card's run settings when the chosen agent's model is fixed", async () => {
+    const { port } = makePort({
+      settings: vi.fn(async () => companySettings),
+      agents: vi.fn(async () => fleet),
+      card: vi.fn(async () => ({ issueId: "t1", idempotencyKey: "task-routing:t1:inv2", answers: [{ questionId: "assignee", optionIds: ["rei"] }] })),
+      hesitation: vi.fn(async () => ({ adapterConfig: { model: "claude-haiku-5-5", reasoningEffort: "low" } })),
+    });
+    await new TaskRouter(port).answer("c1", "card1");
+    expect(port.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { assigneeAgentId: "rei" },
+      expect.objectContaining({ comment: "Routed to Rei (chosen on the decision card) · claude-opus-5-5 · medium (agent's fixed model)" }),
+    );
   });
 });

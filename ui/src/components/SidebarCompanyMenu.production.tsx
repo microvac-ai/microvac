@@ -42,6 +42,8 @@ import { cn } from "@/lib/utils";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
 import { useSidebar } from "../context/SidebarContext";
 import { CompanyPatternIcon } from "./CompanyPatternIcon";
+import { AllCompaniesIcon, AllCompaniesMenuItem } from "@/microvac/all-companies/CompanyChip";
+import { allCompaniesTargetFor, companyTargetFromAll, useAllCompaniesMode, writeAllCompaniesMode } from "@/microvac/all-companies/mode";
 
 import { PluginOrganizationSwitcher } from "./PluginOrganizationSwitcher";
 import { t as T } from "@/i18n";
@@ -195,6 +197,8 @@ function BuiltinCompanyMenu({ open: controlledOpen, onOpenChange }: SidebarCompa
     !hidesCompanyPage(hiddenSettings, "company.invites");
   const switcherNoun = "company";
   const currentName = selectedCompany?.name ?? null;
+  const allCompaniesMode = useAllCompaniesMode();
+  const triggerName = allCompaniesMode ? T("microvac.allCompanies.label") : currentName;
   // Managed hosts forbid local company creation. Their extension owns that action.
   const companyCreationManaged = Boolean(useCloudInstance());
 
@@ -212,6 +216,14 @@ function BuiltinCompanyMenu({ open: controlledOpen, onOpenChange }: SidebarCompa
   }
 
   function selectCompany(company: Company) {
+    const fromAllCompanies = companyTargetFromAll(location.pathname, location.search, company.issuePrefix);
+    writeAllCompaniesMode(false);
+    if (fromAllCompanies) {
+      setSelectedCompanyId(company.id);
+      closeNavigationChrome();
+      navigate(fromAllCompanies);
+      return;
+    }
     const pathPrefix = location.pathname.split("/")[1]?.toUpperCase();
     const isCompanyRoute = sidebarCompanies.some((sidebarCompany) => (
       sidebarCompany.issuePrefix.toUpperCase() === pathPrefix
@@ -225,6 +237,12 @@ function BuiltinCompanyMenu({ open: controlledOpen, onOpenChange }: SidebarCompa
     if (shouldLeaveCurrentRoute) {
       navigate(`/${company.issuePrefix}/dashboard`);
     }
+  }
+
+  function selectAllCompanies() {
+    writeAllCompaniesMode(true);
+    closeNavigationChrome();
+    navigate(allCompaniesTargetFor(location.pathname));
   }
 
   function addCompany() {
@@ -267,23 +285,23 @@ function BuiltinCompanyMenu({ open: controlledOpen, onOpenChange }: SidebarCompa
           // trigger past the sidebar and pushes the chevron out of bounds.
           className="h-9 min-w-0 flex-1 justify-start gap-2 px-4 text-left hover:bg-accent/50 hover:text-foreground has-[>svg]:px-4 dark:hover:bg-accent/50"
           aria-label={
-            currentName
-              ? T("components.SidebarCompanyMenuProduction.openCurrentnameSwitchernounSwitcher", { currentName, switcherNoun })
+            triggerName
+              ? T("components.SidebarCompanyMenuProduction.openCurrentnameSwitchernounSwitcher", { currentName: triggerName, switcherNoun })
               : T("components.SidebarCompanyMenuProduction.openSwitchernounSwitcher", { switcherNoun })
           }
         >
           {/* Customer data: the organization name stays masked in session replay. */}
           <span className={cn("flex min-w-0 flex-1 items-center gap-2", ANALYTICS_MASK_CLASS)}>
-            {selectedCompany ? <WorkspaceIcon company={selectedCompany} /> : null}
+            {allCompaniesMode ? <AllCompaniesIcon className={TRIGGER_WORKSPACE_ICON_CLASS} /> : selectedCompany ? <WorkspaceIcon company={selectedCompany} /> : null}
             {/* The header has room for ~110px of name beside the collapse
                 control (~142px on mobile, which hides it) — search moved to
                 the nav to buy that width. A name that still
                 truncates stays hover-recoverable via title. */}
             <span
               className="min-w-0 truncate text-sm font-bold text-foreground"
-              title={currentName ?? undefined}
+              title={triggerName ?? undefined}
             >
-              {currentName ?? T("components.SidebarCompanyMenuProduction.selectSwitchernoun", { switcherNoun })}
+              {triggerName ?? T("components.SidebarCompanyMenuProduction.selectSwitchernoun", { switcherNoun })}
             </span>
           </span>
           <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
@@ -311,6 +329,14 @@ function BuiltinCompanyMenu({ open: controlledOpen, onOpenChange }: SidebarCompa
           </button>
         </div>
         <div className="flex max-h-96 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2 pt-1">
+          {isEditingOrder ? null : (
+            <AllCompaniesMenuItem
+              selected={allCompaniesMode}
+              onSelect={selectAllCompanies}
+              className={ORGANIZATION_ROW_CLASS}
+              iconClassName={POPOVER_WORKSPACE_ICON_CLASS}
+            />
+          )}
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
@@ -325,7 +351,7 @@ function BuiltinCompanyMenu({ open: controlledOpen, onOpenChange }: SidebarCompa
                   key={company.id}
                   company={company}
                   isEditing={isEditingOrder}
-                  isSelected={company.id === selectedCompany?.id}
+                  isSelected={!allCompaniesMode && company.id === selectedCompany?.id}
                   onSelect={selectCompany}
                 />
               ))}

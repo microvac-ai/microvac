@@ -119,7 +119,99 @@ function isThinkingLine(line) {
   );
 }
 
+// Hermes `--format stream-json` events (ADR 0029). Mirrors
+// src/shared/stream-json.ts and the stream branch of src/ui/parse-stdout.ts.
+const STREAM_EVENT_TYPES = new Set(["system", "text", "tool_use", "tool_result", "result"]);
+
+function parseStreamEvent(line) {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  return typeof parsed.type === "string" && STREAM_EVENT_TYPES.has(parsed.type) ? parsed : null;
+}
+
+function tokenCount(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+
+function streamUsage(tokens) {
+  const input = tokenCount(tokens && tokens.input);
+  const cacheRead = Math.min(tokenCount(tokens && tokens.cache_read), input);
+  return { inputTokens: input - cacheRead, outputTokens: tokenCount(tokens && tokens.output), cachedTokens: cacheRead };
+}
+
+const pendingToolIdsByName = new Map();
+
+function streamToolUseId(name, callId) {
+  if (typeof callId === "string" && callId) return callId;
+  const id = syntheticToolUseId();
+  const queue = pendingToolIdsByName.get(name) || [];
+  queue.push(id);
+  pendingToolIdsByName.set(name, queue);
+  return id;
+}
+
+function streamToolResultId(name, callId) {
+  if (typeof callId === "string" && callId) return callId;
+  const queue = pendingToolIdsByName.get(name);
+  return (queue && queue.shift()) || syntheticToolUseId();
+}
+
+function parseStreamEventEntries(event, ts) {
+  switch (event.type) {
+    case "system":
+      return [{ kind: "init", ts, model: event.model || "", sessionId: event.session_id || "" }];
+    case "text":
+      return typeof event.text === "string" && event.text
+        ? [{ kind: "assistant", ts, text: event.text, delta: true }]
+        : [];
+    case "tool_use": {
+      const name = event.name || "tool";
+      return [{ kind: "tool_call", ts, name, input: event.input || {}, toolUseId: streamToolUseId(name, event.tool_call_id) }];
+    }
+    case "tool_result": {
+      const name = event.name || "tool";
+      return [{
+        kind: "tool_result",
+        ts,
+        toolUseId: streamToolResultId(name, event.tool_call_id),
+        toolName: name,
+        content: typeof event.output === "string" ? event.output : "",
+        isError: event.is_error === true,
+      }];
+    }
+    case "result": {
+      const usage = streamUsage(event.tokens);
+      const failed = Boolean(event.exit_code);
+      const error = typeof event.error === "string" ? event.error.trim() : "";
+      return [{
+        kind: "result",
+        ts,
+        text: "",
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        cachedTokens: usage.cachedTokens,
+        costUsd: 0,
+        subtype: failed ? "error" : "success",
+        isError: failed,
+        errors: failed && error ? [error] : [],
+      }];
+    }
+    default:
+      return [];
+  }
+}
+
 function parseStdoutLine(line, ts) {
+  const streamEvent = parseStreamEvent(line);
+  if (streamEvent) return parseStreamEventEntries(streamEvent, ts);
+
   const trimmed = stripAnsi(line).trim();
   if (!trimmed) return [];
 

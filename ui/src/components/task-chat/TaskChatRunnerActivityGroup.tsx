@@ -13,6 +13,7 @@ import { useReducedMotion } from "motion/react";
 import { MarkdownBody } from "@/components/MarkdownBody";
 import { cn } from "@/lib/utils";
 import { useTaskChatExpansion } from "./expansion-state";
+import { useTaskChatDetailedView } from "./live-transcript-view";
 import type { TaskChatActivityPhaseItem, TaskChatAutoReview } from "./task-chat-model";
 import { AutoApprovedBadge, AutoReviewDetail } from "./TaskChatAutoReview";
 import {
@@ -406,6 +407,7 @@ function ActivityDetails({ item }: { item: Activity }) {
 }
 
 function ActivityDetailsBody({ item }: { item: Activity }) {
+  const detailed = useTaskChatDetailedView();
   if (item.kind === "thinking")
     return <TaskChatReasoningSummary text={item.lines.join("\n")} streaming={Boolean(item.streaming)} />;
   if (item.kind === "usage") return <TaskChatUsageReadout item={item} />;
@@ -424,7 +426,11 @@ function ActivityDetailsBody({ item }: { item: Activity }) {
   return (
     <>
       {item.description ? <p>{item.description}</p> : null}
-      {item.target ? (
+      {detailed && item.input ? (
+        <pre className={cn("whitespace-pre-wrap break-words font-mono", ANALYTICS_MASK_CLASS)} data-testid="task-chat-tool-input">
+          {item.input}
+        </pre>
+      ) : item.target ? (
         <p className="break-all font-mono">{item.target}</p>
       ) : null}
       {item.blockedReason ? <p className="text-destructive">{T("components.taskChat.TaskChatRunnerActivityGroup.blockedBlockedreason", { blockedReason: item.blockedReason })}</p> : null}
@@ -443,13 +449,13 @@ function ActivityDetailsBody({ item }: { item: Activity }) {
   );
 }
 
-function hasActivityDetails(item: Activity): boolean {
+function hasActivityDetails(item: Activity, detailed = false): boolean {
   if (itemAutoReview(item)) return true;
   if (item.kind === "protocol") return hasTaskChatProtocolActivityDetails(item);
   if (item.kind === "thinking") return item.lines.some((line) => line.trim());
   if (item.kind === "tool")
     return Boolean(
-      item.target?.trim() || item.detail?.trim() || item.diff || item.decision || item.blockedReason || item.description,
+      item.target?.trim() || (detailed && item.input) || item.detail?.trim() || item.diff || item.decision || item.blockedReason || item.description,
     );
   if (item.kind === "marker") return Boolean(item.detail?.trim());
   return Boolean(
@@ -468,12 +474,15 @@ function ExpandedActivity({
   item: Activity;
   active: boolean;
 }) {
-  const [open, setOpen] = useTaskChatExpansion(
+  const [openByHand, setOpen] = useTaskChatExpansion(
     `runner-detail:${item.id}`,
     false,
   );
+  // The detailed view opens every step; compact keeps the hand-picked ones.
+  const detailed = useTaskChatDetailedView();
+  const open = openByHand || detailed;
   const detailId = useId();
-  const expandable = hasActivityDetails(item);
+  const expandable = hasActivityDetails(item, detailed);
   const content = <ActivityContent item={item} active={active} />;
   const row = presentation(item, active);
   const note = row?.note;
@@ -548,7 +557,9 @@ function readRunPreview(items: ToolActivity[]): string {
 
 function ReadRunActivity({ items }: { items: ToolActivity[] }) {
   const id = `runner-reads:${items[0]!.id}`;
-  const [open, setOpen] = useTaskChatExpansion(id, false);
+  const [openByHand, setOpen] = useTaskChatExpansion(id, false);
+  const detailed = useTaskChatDetailedView();
+  const open = openByHand || detailed;
   const listId = useId();
   return (
     <li className="min-w-0" data-activity-read-run={items.length}>
@@ -589,10 +600,12 @@ export function TaskChatRunnerActivityGroup({
   item: TaskChatActivityPhaseItem;
   defaultExpanded?: boolean;
 }) {
-  const [expanded, setExpanded] = useTaskChatExpansion(
+  const [expandedByHand, setExpanded] = useTaskChatExpansion(
     item.id,
     defaultExpanded,
   );
+  const detailed = useTaskChatDetailedView();
+  const expanded = expandedByHand || detailed;
   const historyId = useId();
   const activities = item.items.filter(
     (activity) => presentation(activity, false) !== null,

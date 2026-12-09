@@ -57,7 +57,8 @@ Greptile setup.
 - `packages/shared/`: shared types, constants, validators, API path constants
 - `packages/adapters/`: agent adapter implementations (Claude, Codex, Cursor, etc.)
 - `packages/adapter-utils/`: shared adapter utilities
-- `packages/plugins/`: plugin system packages
+- `packages/plugins/`: upstream plugin SDK, examples and sandbox providers; never put a new Microvac plugin here (see section 9)
+- `packages/microvac-*/`: Microvac plugins, shipped bundled with every release
 - `packages/skills-catalog/`: app-shipped skills catalog (`@paperclipai/skills-catalog`)
 - `packages/teams-catalog/`: app-shipped teams catalog (`@paperclipai/teams-catalog`)
 - `cli/`: `paperclipai` CLI package (published bin, agent-facing commands)
@@ -196,6 +197,12 @@ returns consistent HTTP errors. See [`rules/api-route-expectations.mdc`](rules/a
 - Surface failures clearly; do not silently ignore API errors
 - Follow `DESIGN.md` for every UI design decision, including the token-only rule and form footers.
 - Find the surface that actually renders the page before you change it. Microvac replaces several upstream Paperclip pages with its own plugins and kernel slots: the Decisions page and interaction card come from `packages/microvac-decisions-native`, and the Plugins list in Settings is `company/settings/instance/cordis-plugins` (`ui/src/microvac/settings/`), not `ui/src/pages/PluginManager.tsx`. Open the production URL the requester uses (for example `/MON/decisions`), trace the component that draws it, and change that one. A plugin with a committed `lib/` build must be rebuilt and the build committed.
+- Every plugin built for Microvac ships bundled with Microvac. An npm install has no `packages/plugins/` folder, so a plugin there (or any `private: true` plugin) never reaches production: CI goes green, the PR merges, and the user cannot install it (MON-1233). Copy an existing `packages/microvac-*` plugin and do all four steps:
+  1. Create it as `packages/microvac-<name>`, named `@microvac/plugin-<name>`, not private, so `scripts/microvac/publish-npm.mjs` publishes it with the release.
+  2. Add it to the `dependencies` of `server/package.json`.
+  3. Add it to `BUNDLED_PLUGINS` in `server/src/microvac/kernel/bundled-plugins.ts`.
+  4. Build and commit its `lib/client.js` (`node scripts/microvac/build-client-plugin.mjs`).
+  The plugin is done when the published rc carries it (`npm view @microvac/plugin-<name>@<version>`) and the installed release shows it in Settings > Plugins.
 
 ## 10. Fixing a Bug
 
@@ -220,4 +227,4 @@ A change is done when all are true:
 3. Contracts are synced across db/shared/server/ui
 4. Docs updated when behavior or commands change. `doc/DEVELOPING.md` holds setup, commands, and everyday workflow only, and `doc/DATABASE.md` holds database setup and the rules for every schema change. Put a note about how a subsystem behaves in that subsystem's doc (see "More documentation" in `doc/DEVELOPING.md`), or leave it in the PR description when the code and tests already say it.
 5. PR description follows the [PR template](.github/PULL_REQUEST_TEMPLATE.md) with all sections filled in (including Model Used)
-6. For a UI change: a dark-mode screenshot of the exact URL the requester uses, taken after the change runs (locally or on the deployed release), shows the requested result. Green CI on another component does not count.
+6. For a UI change: a dark-mode screenshot of the exact URL the requester uses, taken on the installed npm release that carries the merge (`GET /api/health` shows that version or a later one; the release is installed by the scheduled update), shows each requested element. A local dev server, a disposable instance, a Storybook story or green CI does not count: they prove the code you changed, not the screen the requester sees. Until that screenshot exists, the task stays open after the merge. MON-1336 merged a redesign of `QuestionForm.tsx` while `/MON/decisions` draws its cards with `IssueThreadInteractionCard.tsx`, and closed with no screenshot: nothing changed for the user.

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, useLocation } from "@/lib/router";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { FolderOpen, Lock, Loader2, LogOut, MoreHorizontal, Plus } from "lucide-react";
 import {
   DndContext,
@@ -16,11 +16,12 @@ import { useCompany } from "../context/CompanyContext";
 import { useDialogActions } from "../context/DialogContext";
 import { useSidebar } from "../context/SidebarContext";
 import { authApi } from "../api/auth";
+import { resourceMembershipsApi } from "../api/resourceMemberships";
 import { SIDEBAR_SCROLL_RESET_STATE } from "../lib/navigation-scroll";
 import { queryKeys } from "../lib/queryKeys";
 import { cn, projectRouteRef } from "../lib/utils";
 import { useProjectOrder } from "../hooks/useProjectOrder";
-import { resourceMembershipState, useResourceMembershipMutation, useResourceMemberships } from "../hooks/useResourceMemberships";
+import { resourceMembershipState, useResourceMembershipMutation } from "../hooks/useResourceMemberships";
 import { useProjectExternalObjectSummary } from "../hooks/useIssueExternalObjects";
 import { BudgetSidebarMarker } from "./BudgetSidebarMarker";
 import { ExternalObjectStatusSummary } from "./ExternalObjectStatusSummary";
@@ -36,6 +37,7 @@ import {
 import { PluginSlotMount, usePluginSlots } from "@/plugins/slots";
 import {
   getProjectSortModeStorageKey,
+  groupProjectsByCompany,
   PROJECT_SORT_MODE_UPDATED_EVENT,
   readProjectSortMode,
   type ProjectSortModeUpdatedDetail,
@@ -63,8 +65,6 @@ type ProjectItemProps = {
   project: Project;
   projectSidebarSlots: ProjectSidebarSlot[];
   setSidebarOpen: (open: boolean) => void;
-  onLeaveProject: (project: Project) => void;
-  leaving?: boolean;
   isDragging?: boolean;
 };
 
@@ -117,12 +117,15 @@ function ProjectItem({
   project,
   projectSidebarSlots,
   setSidebarOpen,
-  onLeaveProject,
-  leaving = false,
   isDragging = false,
 }: ProjectItemProps) {
   const routeRef = projectRouteRef(project);
   const { summary: externalObjectsSummary } = useProjectExternalObjectSummary(project.id);
+  const membershipMutation = useResourceMembershipMutation(project.companyId);
+  const leaving = membershipMutation.isPending
+    && membershipMutation.variables?.resourceType === "project"
+    && membershipMutation.variables.resourceId === project.id
+    && membershipMutation.variables.state === "left";
 
   const link = (
     <NavLink
@@ -175,7 +178,12 @@ function ProjectItem({
             <DropdownMenuItem
               onClick={() => {
                 if (leaving) return;
-                onLeaveProject(project);
+                membershipMutation.mutate({
+                  resourceType: "project",
+                  resourceId: project.id,
+                  resourceName: project.name,
+                  state: "left",
+                });
               }}
               disabled={leaving}
             >
@@ -237,18 +245,31 @@ function SortableProjectItem(props: ProjectItemProps) {
 
 export function SidebarProjects() {
   const [open, setOpen] = useState(true);
-  const { selectedCompany, selectedCompanyId } = useCompany();
+  const { companies, selectedCompany, selectedCompanyId } = useCompany();
   const { openNewProject } = useDialogActions();
   const { isMobile, setSidebarOpen } = useSidebar();
   const fineReorderPointer = useFineReorderPointer();
   const location = useLocation();
 
-  const { data: projects } = useQuery({
-    ...companyProjectsQuery(selectedCompanyId!),
-    enabled: !!selectedCompanyId,
+  const projectCompanyIds = useMemo(
+    () => selectedCompanyId
+      ? [selectedCompanyId]
+      : companies.filter((company) => company.status !== "archived").map((company) => company.id),
+    [companies, selectedCompanyId],
+  );
+  const projectQueries = useQueries({
+    queries: projectCompanyIds.map((companyId) => companyProjectsQuery(companyId)),
   });
-  const membershipsQuery = useResourceMemberships(selectedCompanyId);
-  const membershipMutation = useResourceMembershipMutation(selectedCompanyId);
+  const projects = useMemo(
+    () => projectQueries.flatMap((query) => query.data ?? []),
+    [projectQueries],
+  );
+  const membershipQueries = useQueries({
+    queries: projectCompanyIds.map((companyId) => ({
+      queryKey: queryKeys.resourceMemberships.mine(companyId),
+      queryFn: () => resourceMembershipsApi.listMine(companyId),
+    })),
+  });
   const { data: session } = useQuery({
     queryKey: queryKeys.auth.session,
     queryFn: () => authApi.getSession(),
@@ -272,10 +293,12 @@ export function SidebarProjects() {
 
   const visibleProjects = useMemo(
     () => (projects ?? []).filter((project: Project) => {
-      if (!membershipsQuery.isSuccess) return true;
+      const membershipIndex = projectCompanyIds.indexOf(project.companyId);
+      const membershipsQuery = membershipQueries[membershipIndex];
+      if (!membershipsQuery?.isSuccess) return true;
       return resourceMembershipState(membershipsQuery.data, "project", project.id) !== "left";
     }),
-    [membershipsQuery.data, membershipsQuery.isSuccess, projects],
+    [membershipQueries, projectCompanyIds, projects],
   );
   const { orderedProjects, persistOrder } = useProjectOrder({
     projects: visibleProjects,
@@ -286,8 +309,18 @@ export function SidebarProjects() {
     () => sortProjects(orderedProjects, sortMode),
     [orderedProjects, sortMode],
   );
+  const projectsByCompany = useMemo(() => {
+    if (selectedCompanyId) return [];
+    return groupProjectsByCompany(
+      sortedProjects,
+      companies.filter((company) => company.status !== "archived"),
+    ).map((group) => ({
+      ...group,
+      projects: sortProjects(group.projects, sortMode),
+    }));
+  }, [companies, selectedCompanyId, sortMode, sortedProjects]);
   const isTopMode = sortMode === "top";
-  const canReorderProjects = isTopMode && !isMobile && fineReorderPointer;
+  const canReorderProjects = Boolean(selectedCompanyId) && isTopMode && !isMobile && fineReorderPointer;
 
   const projectMatch = location.pathname.match(/^\/(?:[^/]+\/)?projects\/([^/]+)/);
   const activeProjectRef = projectMatch?.[1] ?? null;
@@ -355,23 +388,6 @@ export function SidebarProjects() {
     [isTopMode, orderedProjects, persistOrder],
   );
 
-  const leaveProject = useCallback(
-    (project: Project) => membershipMutation.mutate({
-      resourceType: "project",
-      resourceId: project.id,
-      resourceName: project.name,
-      state: "left",
-    }),
-    [membershipMutation],
-  );
-  const projectLeaving = useCallback(
-    (project: Project) =>
-      membershipMutation.isPending &&
-      membershipMutation.variables?.resourceType === "project" &&
-      membershipMutation.variables.resourceId === project.id,
-    [membershipMutation.isPending, membershipMutation.variables],
-  );
-
   const renderProject = (project: Project) => (
     <ProjectItem
       key={project.id}
@@ -382,8 +398,6 @@ export function SidebarProjects() {
       project={project}
       projectSidebarSlots={projectSidebarSlots}
       setSidebarOpen={setSidebarOpen}
-      onLeaveProject={leaveProject}
-      leaving={projectLeaving(project)}
     />
   );
 
@@ -429,16 +443,27 @@ export function SidebarProjects() {
                   project={project}
                   projectSidebarSlots={projectSidebarSlots}
                   setSidebarOpen={setSidebarOpen}
-                  onLeaveProject={leaveProject}
-                  leaving={projectLeaving(project)}
                 />
               ))}
             </div>
           </SortableContext>
         </DndContext>
-      ) : (
+      ) : selectedCompanyId ? (
         <div className="flex flex-col gap-0.5">
           {sortedProjects.map((project: Project) => renderProject(project))}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {projectsByCompany.map(({ company, projects: companyProjects }) => (
+            <section key={company.id} aria-label={company.name}>
+              <h3 className="px-3 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                {company.name}
+              </h3>
+              <div className="flex flex-col gap-0.5">
+                {companyProjects.map((project) => renderProject(project))}
+              </div>
+            </section>
+          ))}
         </div>
       )}
     </SidebarSection>

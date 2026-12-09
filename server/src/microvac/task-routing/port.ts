@@ -362,6 +362,7 @@ export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, dep
         ...agent,
         model: typeof adapterConfig.model === "string" ? adapterConfig.model : null,
         effort: effortOf(adapterConfig),
+        provider: typeof adapterConfig.provider === "string" ? adapterConfig.provider : null,
       }));
     },
 

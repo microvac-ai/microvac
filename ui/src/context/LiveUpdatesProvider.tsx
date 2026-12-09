@@ -101,7 +101,7 @@ interface LiveEventSubscription {
   subscribe: (handler: CompanyLiveEventHandler) => () => void;
 }
 
-const LiveEventSubscriptionContext =
+export const LiveEventSubscriptionContext =
   createContext<LiveEventSubscription | null>(null);
 
 const CompanyLiveConnectionContext = createContext<string | null>(null);

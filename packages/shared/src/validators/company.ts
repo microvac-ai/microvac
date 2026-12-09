@@ -4,6 +4,7 @@ import {
   ISSUE_THREAD_INTERACTION_RESOLVER_POLICIES,
 } from "../constants.js";
 import { decisionTypeColorPrefsSchema } from "../decision-type-colors.js";
+import { dashboardActivitySummaryPrefsSchema } from "../dashboard-activity-summary.js";
 import { objectWithoutDefaults } from "./partial.js";
 
 const logoAssetIdSchema = z.string().guid().nullable().optional();
@@ -46,6 +47,7 @@ export const updateCompanySchema = objectWithoutDefaults(
       requireBoardApprovalForNewAgents: z.boolean().optional(),
       interactionResolverGovernance: interactionResolverGovernanceSchema.optional(),
       decisionTypeColorPrefs: decisionTypeColorPrefsSchema.optional(),
+      dashboardActivitySummaryPrefs: dashboardActivitySummaryPrefsSchema.optional(),
       feedbackDataSharingEnabled: z.boolean().optional(),
       feedbackDataSharingConsentAt: z.coerce.date().nullable().optional(),
       feedbackDataSharingConsentByUserId: z.string().min(1).nullable().optional(),

@@ -131,7 +131,7 @@ function dailyCostConditions(scope: SQL, now: Date) {
   return and(scope, gte(costEvents.occurredAt, start), lt(costEvents.occurredAt, end));
 }
 function actionableConditions(scope: SQL) {
-  return and(scope, isNull(issues.assigneeUserId), isNull(issues.hiddenAt),
+  return and(scope, isNull(issues.assigneeUserId), sql`(${issues.hiddenAt} is null or ${issues.dispatchWhileHidden})`,
     inArray(issues.status, [...TIMER_ACTIONABLE_ISSUE_STATUSES]), isNull(issues.conversationAgentId), nonIdleSlackIssueCondition());
 }
 export function heartbeatDailyCapFromTotals(policy: TimerPolicy, totals: { runs?: number; cost?: string },
