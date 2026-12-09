@@ -1,3 +1,10 @@
+# [0.2.0-rc.37](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.36...microvac-v0.2.0-rc.37) (2026-12-09)
+
+
+### Features
+
+* **plugins:** bundled Microvac live-watch plugin (MON-1233) ([#165](https://github.com/microvac-ai/microvac/issues/165)) ([d5bd637](https://github.com/microvac-ai/microvac/commit/d5bd6376fe424f6757de8b01d36e76b59fe7709e)), closes [#119](https://github.com/microvac-ai/microvac/issues/119)
+
 # [0.2.0-rc.36](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.35...microvac-v0.2.0-rc.36) (2026-12-09)
 
 
