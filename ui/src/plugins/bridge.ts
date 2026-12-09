@@ -735,7 +735,24 @@ export function useAgentRunWatch(
 ): PluginAgentRunWatchResult {
   const { hostContext } = usePluginBridgeContext();
   const effectiveCompanyId = options?.companyId ?? hostContext.companyId ?? undefined;
-  const enabled = options?.enabled !== false && Boolean(issueId);
+  return useAgentRunWatchCore(issueId, effectiveCompanyId, options?.enabled !== false);
+}
+
+/**
+ * Same behavior as `useAgentRunWatch`, without the legacy sandboxed-plugin
+ * bridge dependency (`PluginBridgeContext`): the Microvac UI facade
+ * (`ui-module`) exposes this one to Cordis client plugins, whose components
+ * render inside `HostBridgeProvider` (page contexts), not a plugin bridge
+ * scope. `companyId` is required here since there is no host context to fall
+ * back on.
+ */
+export function useAgentRunWatchCore(
+  issueId: string | null | undefined,
+  companyId: string | undefined,
+  enabledOption: boolean = true,
+): PluginAgentRunWatchResult {
+  const effectiveCompanyId = companyId;
+  const enabled = enabledOption !== false && Boolean(issueId);
 
   const issueQuery = useQuery({
     queryKey: queryKeys.issues.detail(issueId ?? "unknown"),

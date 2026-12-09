@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
  * which reads their `package.json`) resolve the packages it lists from that
  * file's directory, which has no `node_modules`.
  */
-export const BUNDLED_PLUGINS: readonly string[] = ["@microvac/plugin-issue-defaults", "@microvac/plugin-bottom-bar", "@microvac/plugin-decisions-classic", "@microvac/plugin-decisions-native", "@microvac/plugin-blocked", "@microvac/plugin-openui-cards", "@microvac/plugin-task-routing", "@microvac/plugin-wayfinder", "@microvac/plugin-sales", "@microvac/plugin-bitwarden"];
+export const BUNDLED_PLUGINS: readonly string[] = ["@microvac/plugin-issue-defaults", "@microvac/plugin-bottom-bar", "@microvac/plugin-decisions-classic", "@microvac/plugin-decisions-native", "@microvac/plugin-blocked", "@microvac/plugin-openui-cards", "@microvac/plugin-task-routing", "@microvac/plugin-wayfinder", "@microvac/plugin-sales", "@microvac/plugin-bitwarden", "@microvac/plugin-agent-live-watch"];
 
 const fromServer = createRequire(new URL("../../../package.json", import.meta.url));
 

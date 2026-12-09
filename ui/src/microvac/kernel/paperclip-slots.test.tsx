@@ -6,6 +6,8 @@ import { MICROVAC_AGENT_SETTINGS_SLOT, MICROVAC_PLUGIN_SETTINGS_SLOT, MICROVAC_T
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it } from "vitest";
 import { ToastProvider } from "@/context/ToastContext";
+import { __liveUpdatesTestUtils, useCompanyLiveEvent, useTranscriptLiveStream, type CompanyLiveEventHandler } from "@/context/LiveUpdatesProvider";
+import { LiveTranscriptInterests } from "@/lib/live-transcript-interests";
 import { microvacUi } from "../ui-module";
 import {
   KernelSlotHost,
@@ -150,6 +152,52 @@ describe("PaperclipSlotsPlugin", () => {
     act(() => roots[0]!.render(createElement(registration.component, { renderSlot })));
     expect(renders).toBe(0);
     expect(kernelRoot).toBeDefined();
+  });
+
+  it("shares the outlet's live subscription with the slot occupant and cleans up", async () => {
+    const { registration } = await rootRegistration();
+    const listeners = new Set<CompanyLiveEventHandler>();
+    const subscription = {
+      companyId: "company-1",
+      subscribe(handler: CompanyLiveEventHandler) {
+        listeners.add(handler);
+        return () => { listeners.delete(handler); };
+      },
+    };
+    const LiveContext = __liveUpdatesTestUtils.LiveEventSubscriptionContext;
+    const outlet = mount(createElement(LiveContext.Provider, { value: subscription },
+      createElement(KernelSlotHost, { slotTypes: ["sidebar"], context: {} })));
+    function Occupant() {
+      useCompanyLiveEvent(() => {});
+      return null;
+    }
+    mount(createElement(registration.component, { renderSlot: () => createElement(Occupant) }));
+    expect(listeners.size).toBe(1);
+    act(() => roots[0]!.unmount());
+    roots.shift();
+    expect(listeners.size).toBe(0);
+    expect(outlet.textContent).toBe("");
+  });
+
+  it("shares run interests with the outlet and releases them on close", async () => {
+    const { registration } = await rootRegistration();
+    const transcripts = new LiveTranscriptInterests();
+    const sent: Array<{ runIds?: string[] }> = [];
+    transcripts.open({ send: text => sent.push(JSON.parse(text)) });
+    transcripts.receive({ type: "live.capabilities", version: 1, capabilities: ["run-interests"] });
+    const subscription = { companyId: "company-1", transcripts, subscribe: () => () => {} };
+    const LiveContext = __liveUpdatesTestUtils.LiveEventSubscriptionContext;
+    mount(createElement(LiveContext.Provider, { value: subscription },
+      createElement(KernelSlotHost, { slotTypes: ["sidebar"], context: {} })));
+    function Occupant() {
+      useTranscriptLiveStream(["run-1"], { companyId: "company-1" }, () => {});
+      return null;
+    }
+    mount(createElement(registration.component, { renderSlot: () => createElement(Occupant) }));
+    expect(sent.at(-1)?.runIds).toEqual(["run-1"]);
+    act(() => roots[0]!.unmount());
+    roots.shift();
+    expect(sent.at(-1)?.runIds).toEqual([]);
   });
 
   it("gives what it renders into an outlet the page contexts around that outlet", async () => {

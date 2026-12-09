@@ -49,10 +49,10 @@ afterEach(() => {
 
 describe("Microvac UI 1.2", () => {
   it("exports what 1.0 did, plus tasks, block reasons, the assignee picker and icons", () => {
-    expect(microvacUi.version).toBe("1.6.0");
+    expect(microvacUi.version).toBe("1.7.0");
     for (const key of ["api", "ApiError", "queryKeys", "useQuery", "useMutation", "useQueryClient", "useSelectedCompany",
       "useViewerId", "useToast", "Link", "useNavigate", "useLocation", "useSearchParams", "Button", "Badge", "cn",
-      "relativeTime", "upstream", "tasks", "blockReasons", "AssigneePicker", "icons"] as const) {
+      "relativeTime", "upstream", "tasks", "blockReasons", "AssigneePicker", "icons", "useAgentRunWatch"] as const) {
       expect(microvacUi[key], key).toBeDefined();
     }
     expect(Object.keys(microvacUi.tasks).sort()).toEqual(["create", "list", "retry", "update"]);
