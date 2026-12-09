@@ -79,17 +79,19 @@ const HUE_TINT_VAR: Record<DecisionHueToken, { bg: string; border: string }> = {
 };
 
 /**
- * MON-1410 (Sakura, round 3) — the whole shell (background + the full
+ * MON-1410 (Sakura, round 3→4) — the whole shell (background + the full
  * perimeter border, all four sides the same colour) tinted by the decision's
  * typology hue, for an *open* decision card. Round 2's "neutral surface + a
  * coloured left edge only" read, on review, as "a badge, not a coloured
  * card" — explicitly rejected ("je veux que ça soit les cartes complètes qui
- * prennent cette couleur-là [...] pas juste des badges"). Round 3 restores
- * the whole-card tint from round 1 and tunes it to the same intensity as the
- * product's existing notice/callout treatment (`--tc-status-notice-warning-*`
- * in `ui/src/index.css`: 8% background / 40% border over the source hue) so
- * it reads as clearly "this colour" in both themes, not a pastel hint. One
- * colour, one job: the uniform border is now the sole typology marker — no
+ * prennent cette couleur-là [...] pas juste des badges"). Round 3 restored
+ * the whole-card tint from round 1, tuned to the product's existing
+ * notice/callout treatment (`--tc-status-notice-warning-*` in
+ * `ui/src/index.css`). Round 4 picked this "full-colour card" direction (its
+ * "D" option in the round 4 A/B/C/D mockup vote) then asked for the
+ * background to read a little closer to the border's hue — background moved
+ * from 8% to 14% over the source hue, border unchanged at 40%. One colour,
+ * one job: the uniform border is still the sole typology marker — no
  * separate stronger left-edge override. Derived tokens only
  * (`ui/src/index.css`, `--decision-card-tint-*`), themselves `color-mix()`
  * over the same `--status-task-*` source as {@link decisionHueColorVar} — no
