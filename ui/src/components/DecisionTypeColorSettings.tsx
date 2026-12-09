@@ -27,6 +27,7 @@ const TYPE_HINT: Record<DecisionCardType, string> = {
 const HUE_LABEL: Record<DecisionHueToken, string> = {
   neutral: "Gris (inerte)",
   blue: "Bleu (en cours)",
+  cyan: "Cyan (turquoise)",
   amber: "Ambre (attention)",
   violet: "Violet (en revue)",
   green: "Vert (fait)",
