@@ -1,4 +1,5 @@
 import { createAgentSetupProgressSchema, setAgentSetupChecklistSchema, updateAgentSetupItemSchema, finishAgentSetupSchema } from "@paperclipai/shared";
+import { createProjectFutureMilestoneSchema, updateProjectFutureMilestoneSchema, reorderProjectFutureMilestonesSchema, writeProjectHermesSummarySchema } from "@paperclipai/shared";
 import { catalogTeamInstallSchema, catalogTeamPreviewSchema, updateWorkspacePreferenceSchema, issueDocumentBatchQuerySchema } from "@paperclipai/shared";
 import { MUSE_ASSET_VERSION, museStopBoundarySchema, museDetectorCleanupAttestationSchema, createGrokInvitationSchema, configureGrokRoutineSchema, verifyGrokRoutineSchema, recoverGrokRoutineSchema, pairGrokBindingSchema, stopGrokWorkSchema, retryGrokDeliverySchema, updateFastResponseSchema } from "@paperclipai/shared";
 import { slackTestMessageSchema, slackTestMessageResultSchema, slackManagerAuthorizationSchema, slackSetupOptionsSchema, slackManagedProvisionSchema, slackManagedResultSchema, slackRegistrationSchema, slackSetupActionSchema, slackInstallAuthorizationSchema, slackRegistrationStateSchema, slackAppConfigurationSchema, slackAvatarStateSchema, slackAccountStateSchema } from "@paperclipai/shared";
@@ -3659,6 +3660,153 @@ registry.registerPath({
     404: r.notFound,
     409: r.conflict,
     422: r.unprocessable,
+  },
+});
+
+const projectFutureMilestoneParams = z.object({
+  projectId: z.string(),
+});
+
+const projectFutureMilestoneIdParams = z.object({
+  projectId: z.string(),
+  id: z.string(),
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/projects/{projectId}/future-milestones",
+  tags: ["projects"],
+  summary: "List a project's future milestones (free-text horizon, D022)",
+  request: { params: projectFutureMilestoneParams },
+  responses: {
+    200: r.ok(),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/projects/{projectId}/future-milestones",
+  tags: ["projects"],
+  summary: "Create a future milestone on a project",
+  request: {
+    params: projectFutureMilestoneParams,
+    body: jsonBody(createProjectFutureMilestoneSchema),
+  },
+  responses: {
+    201: r.ok(),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/projects/{projectId}/future-milestones/{id}",
+  tags: ["projects"],
+  summary: "Update a project's future milestone",
+  request: {
+    params: projectFutureMilestoneIdParams,
+    body: jsonBody(updateProjectFutureMilestoneSchema),
+  },
+  responses: {
+    200: r.ok(),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/projects/{projectId}/future-milestones/{id}",
+  tags: ["projects"],
+  summary: "Delete a project's future milestone",
+  request: { params: projectFutureMilestoneIdParams },
+  responses: {
+    204: { description: "Deleted" },
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/api/projects/{projectId}/future-milestones/reorder",
+  tags: ["projects"],
+  summary: "Reorder a project's future milestones",
+  request: {
+    params: projectFutureMilestoneParams,
+    body: jsonBody(reorderProjectFutureMilestonesSchema),
+  },
+  responses: {
+    200: r.ok(),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+const projectHermesSummaryParams = z.object({
+  projectId: z.string(),
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/projects/{projectId}/hermes-summary",
+  tags: ["projects"],
+  summary: "Get a project's Hermes-generated summary (D023, MON-1253)",
+  description: "Distinct from the native summary-slots channel: a Hermes agent is forbidden from writing there "
+    + "(server/src/services/summary-slots.ts), so this reads the dedicated project_hermes_summaries row instead.",
+  request: { params: projectHermesSummaryParams },
+  responses: {
+    200: r.ok(),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/projects/{projectId}/hermes-summary/generate",
+  tags: ["projects"],
+  summary: "Trigger generation of a project's Hermes summary (D023, MON-1253)",
+  description: "Creates (or returns the already-running) generation task assigned to the project's lead Hermes agent.",
+  request: { params: projectHermesSummaryParams },
+  responses: {
+    200: r.ok(),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    422: r.unprocessable,
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/api/projects/{projectId}/hermes-summary",
+  tags: ["projects"],
+  summary: "Write a project's Hermes summary (D023, MON-1253)",
+  description: "Only the project's lead Hermes agent, running the run checked out on the active generation task, "
+    + "may write. Never the built-in summarizer agent.",
+  request: {
+    params: projectHermesSummaryParams,
+    body: jsonBody(writeProjectHermesSummarySchema),
+  },
+  responses: {
+    200: r.ok(),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
   },
 });
 

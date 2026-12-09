@@ -4,6 +4,8 @@ export * from "./slack-app-manifest.js";
 export * from "./analytics-consent.js";
 export * from "./routine-suggestions.js";
 export * from "./responsibility-automation.js";
+export * from "./decision-type-colors.js";
+export * from "./dashboard-activity-summary.js";
 export * from "./standing-checks.js";
 export * from "./responsibility-bars.js";
 export * from "./responsibility-dashboard.js";
@@ -560,6 +562,8 @@ export {
   APPROVAL_TYPES,
   APPROVAL_STATUSES,
   SECRET_PROVIDERS,
+  SECRET_PROVIDER_ID_RE,
+  isBuiltinSecretProvider,
   SECRET_PROVIDER_CONFIG_STATUSES,
   SECRET_PROVIDER_CONFIG_HEALTH_STATUSES,
   SECRET_PROJECTION_CLASSES,
@@ -761,6 +765,7 @@ export {
   type ApprovalType,
   type ApprovalStatus,
   type SecretProvider,
+  type BuiltinSecretProvider,
   type SecretProviderConfigStatus,
   type SecretProviderConfigHealthStatus,
   type SecretProjectionClass,
@@ -838,6 +843,29 @@ export {
 } from "./validators/summary-slot.js";
 
 export {
+  createProjectFutureMilestoneSchema,
+  updateProjectFutureMilestoneSchema,
+  reorderProjectFutureMilestonesSchema,
+  type CreateProjectFutureMilestoneInput,
+  type UpdateProjectFutureMilestoneInput,
+  type ReorderProjectFutureMilestonesInput,
+} from "./validators/project-future-milestone.js";
+
+export {
+  writeProjectHermesSummarySchema,
+  type WriteProjectHermesSummaryInput,
+} from "./validators/project-hermes-summary.js";
+export type {
+  ProjectHermesSummaryStatus,
+  ProjectHermesSummary,
+  ProjectHermesSummaryGeneratingIssueRef,
+  GetProjectHermesSummaryResponse,
+  GenerateProjectHermesSummaryResponse,
+  WriteProjectHermesSummaryRequest,
+  WriteProjectHermesSummaryResponse,
+} from "./types/project-hermes-summary.js";
+
+export {
   ALL_INTERFACES_BIND_HOST,
   LOOPBACK_BIND_HOST,
   inferBindModeFromHost,
@@ -871,6 +899,10 @@ export type {
   SummarySlotScopeSelector,
   WriteSummarySlotRequest,
   WriteSummarySlotResponse,
+  ProjectFutureMilestone,
+  CreateProjectFutureMilestoneRequest,
+  UpdateProjectFutureMilestoneRequest,
+  ReorderProjectFutureMilestonesRequest,
   Environment,
   EnvironmentDeleteBlastRadius,
   EnvironmentDeleteReusableLeaseHolder,
@@ -1562,6 +1594,9 @@ export type {
   SecretBindingTargetType,
   SecretManagedMode,
   SecretProviderDescriptor,
+  SecretProviderPanelAction,
+  SecretProviderPanelField,
+  SecretProviderVaultPanel,
   SecretStatus,
   SecretVersionSelector,
   SecretVersionStatus,
@@ -2408,6 +2443,7 @@ export {
   gcpSecretManagerProviderConfigSchema,
   vaultProviderConfigSchema,
   secretProviderConfigPayloadSchema,
+  secretProviderIdSchema,
   createSecretBindingSchema,
   rotateSecretSchema,
   secretBindingTargetSchema,
@@ -3189,6 +3225,7 @@ export { antigravitySwarmAvailable, antigravitySwarmWorkModeAllows, isAntigravit
 export * from "./cloud-inference.js";
 export * from "./upstream-failure-codes.js";
 export * from "./microvac/plugin-settings.js";
+export * from "./microvac/agent-settings.js";
 export * from "./microvac/block-reasons.js";
 export * from "./microvac/push.js";
 export * from "./microvac/trust.js";

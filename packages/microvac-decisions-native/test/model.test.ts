@@ -28,6 +28,7 @@ function item(id: string, extra: Partial<AttentionItem> = {}): AttentionItem {
     archivedAt: null,
     snoozedUntil: null,
     detail: null,
+    severity: "medium",
     ...extra,
   };
 }

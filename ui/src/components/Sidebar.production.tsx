@@ -174,6 +174,9 @@ export function Sidebar() {
               <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} badgeTone="danger" />
             )}
           </PageNavEntry>
+          <PageNavEntry slot="sales" companyId={selectedCompanyId}>
+            {(entry) => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}
+          </PageNavEntry>
           {showStatusCards ? (
             <SidebarNavItem to="/status" label={T("components.SidebarProduction.status")} icon={LayoutGrid} textBadge="beta" />
           ) : null}

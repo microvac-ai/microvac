@@ -1,4 +1,5 @@
 import { parsePullRequestReference, prCiWatchService, pullRequestUrl as pullRequestUrlFor } from "../services/pr-ci-watch.js";
+import { defaultIssueCreateStatus } from "../microvac/issue-default-status.js";
 import { assertAgentInteraction } from "../services/agent-interaction-policy.js";
 import { isAppQuestionCardKey } from "../services/mcp-elicitation.js";
 import { listStalledDependencies } from "../services/recovery/blocker-stall-wakeups.js";
@@ -439,6 +440,7 @@ import {
   withBlockReasons,
 } from "../microvac/block-reasons/registry.js";
 import { assertAgentRunSettingsAllowed } from "../microvac/run-settings-policy.js";
+import { assertAgentAssignmentAllowed } from "../microvac/assignment-policy.js";
 
 const MAX_ISSUE_COMMENT_LIMIT = 500;
 const updateIssueRouteSchema = updateIssueSchema.extend({
@@ -576,6 +578,7 @@ function applyCreateIssueStatusDefault(
 
   const resolution = resolveCreateIssueStatusDefault(
     req.body as Record<string, unknown>,
+    defaultIssueCreateStatus(),
   );
   res.locals.createIssueStatusDefault = resolution;
   if (resolution.defaulted) {
@@ -5300,8 +5303,9 @@ export function issueRoutes(
       },
       scope: assignmentScope ?? null,
     });
-    if (decision.allowed) return;
-    throw forbidden(decision.explanation, authorizationDeniedDetails(decision));
+    if (!decision.allowed) throw forbidden(decision.explanation, authorizationDeniedDetails(decision));
+    // Microvac hook point (ADR 0021): reserved projects limit agents, never humans.
+    await assertAgentAssignmentAllowed(req, companyId, assignmentScope);
   }
 
   async function assertCanReuseCreatedIssue(req: Request, issue: typeof issueRows.$inferSelect) {

@@ -131,6 +131,42 @@ export interface SecretProviderDescriptor {
   supportsExternalReferences?: boolean;
   supportsExternalValueWrites?: boolean;
   configured?: boolean;
+  /**
+   * Set by a plugin-provided provider (ADR 0023): the vault form and the
+   * actions the Secrets page draws for it, so the core UI never knows the
+   * provider. Absent on built-in providers.
+   */
+  vaultPanel?: SecretProviderVaultPanel;
+}
+
+/** A field of a plugin-provided provider's vault form or action. */
+export interface SecretProviderPanelField {
+  key: string;
+  label: string;
+  /** `password` fields are masked and never echoed back. */
+  type: "text" | "password" | "select";
+  help?: string;
+  required?: boolean;
+  options?: Array<{ value: string; label: string }>;
+  defaultValue?: string;
+}
+
+/** A provider action shown on a stored vault (POST `.../secret-provider-configs/:id/actions/:action`). */
+export interface SecretProviderPanelAction {
+  id: string;
+  label: string;
+  description?: string;
+  fields: SecretProviderPanelField[];
+  /** Shown only when the vault's last health check reported this code (for example `vault_sealed`). */
+  whenHealthCode?: string;
+}
+
+export interface SecretProviderVaultPanel {
+  /** Setup steps shown above the vault form. */
+  guide?: string[];
+  /** Vault config fields (stored in the vault config, never secret). */
+  configFields: SecretProviderPanelField[];
+  actions: SecretProviderPanelAction[];
 }
 
 export interface LocalEncryptedProviderConfig {

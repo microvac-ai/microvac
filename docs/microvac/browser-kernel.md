@@ -15,7 +15,7 @@ The Microvac UI runs a second `@deepseek-ai/cordis` kernel in the page (ADR 0002
 
 `main.tsx` calls `startBrowserKernel()` (`boot.ts`). When the page was not served by a server kernel (no `__ModuleLoader__`), it does nothing. Otherwise it builds the module system, starts every served client plugin and mounts the slot renderer. A served client plugin that does not activate is reported by name.
 
-Before the loader, it starts the `hooks` service (`BrowserHooks`, `hooks.ts`): synchronous UI hook points. Upstream UI code calls `applyHook(name, value, context)`, which returns `value` unchanged when no kernel runs; client plugins inject `hooks` and call `ctx.hooks.register(name, handler)`. Handlers run by priority, then in registration order, and are removed with the plugin. Declare a hook point by augmenting `HookPoints` in `hooks.ts`. `issue/default-assignee` decides the assignee a new issue starts with.
+Before the loader, it starts the `hooks` service (`BrowserHooks`, `hooks.ts`): synchronous UI hook points. Upstream UI code calls `applyHook(name, value, context)`, which returns `value` unchanged when no kernel runs; client plugins inject `hooks` and call `ctx.hooks.register(name, handler)`. Handlers run by priority, then in registration order, and are removed with the plugin. Declare a hook point by augmenting `HookPoints` in `hooks.ts`. `issue/default-assignee` decides the assignee a new issue starts with; `issue/default-status` decides its status (`todo` or `backlog`).
 
 The server renders the page for a signed-in board user as the kernel's owner (`shellPeer`, `web-carrier.ts`), so client plugins receive the configured values of their synced fields; agents and anonymous visitors get the defaults.
 
@@ -27,7 +27,7 @@ The module system hands the page document-relative references (`plugins/…`). T
 
 The `slots` service of `dsh-client-ui-slots` is the only slot registry. `PaperclipSlotsPlugin` (`paperclip-slots.tsx`):
 
-- occupies the `root` slot and declares one `list` slot per Paperclip slot type, keyed `paperclip.<type>` (for example `paperclip.sidebar`), plus Microvac's own slots (`microvac.plugin-settings`, `microvac.task-mode-tab`);
+- occupies the `root` slot and declares one `list` slot per Paperclip slot type, keyed `paperclip.<type>` (for example `paperclip.sidebar`), plus Microvac's own slots (`microvac.plugin-settings`, `microvac.task-mode-tab`, `microvac.agent-settings`);
 - is plugged before the loader, so it declares those slots as soon as the `slots` entry provides its service, before any client plugin registers into one. Registering into an undeclared slot throws, which fails the plugin and the whole browser kernel;
 - installs a `session` scope adapter that always yields the absent binding. The renderer renders `root` inside the `session-maybe` scope, and Paperclip pages keep their own state, so the browser kernel has no session.
 

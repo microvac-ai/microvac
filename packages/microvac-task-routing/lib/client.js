@@ -26,6 +26,8 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // src/client.tsx
 var client_exports = {};
 __export(client_exports, {
+  AGENT_SETTINGS_SLOT: () => AGENT_SETTINGS_SLOT,
+  AgentSettingsOccupant: () => AgentSettingsOccupant,
   PLUGIN_SETTINGS_SLOT: () => PLUGIN_SETTINGS_SLOT,
   SettingsOccupant: () => SettingsOccupant,
   apply: () => apply,
@@ -34,7 +36,7 @@ __export(client_exports, {
 });
 module.exports = __toCommonJS(client_exports);
 
-// src/settings-panel.tsx
+// src/reserved-projects-panel.tsx
 var import_react = require("react");
 
 // src/i18n.ts
@@ -54,8 +56,26 @@ var en = {
   readOnly: "You need the right to manage AI connections to change these settings.",
   enabled: "Route unassigned tasks",
   projectRouting: "Also choose a project for root tasks without one",
+  reservedProjects: "Reserved projects: keep agents to the projects set on their page, and let routed agents refuse a task",
+  reserved: {
+    section: "Reserved projects",
+    title: "Reserved projects",
+    description: "Projects {{agent}} works on. Task routing sends it neither tasks of other projects nor tasks without project, and agents may not assign it a task of another project. None: any project.",
+    disabled: "Reserved projects are off for this company (Settings \u203A Plugins \u203A Task routing).",
+    readOnly: "You need the right to manage AI connections to change reserved projects.",
+    any: "Any project",
+    loadError: "Reserved projects could not be loaded: {{error}}",
+    loading: "Loading reserved projects\u2026",
+    save: "Save reserved projects",
+    saving: "Saving\u2026",
+    saved: "Reserved projects saved",
+    notSaved: "Reserved projects not saved"
+  },
   minProbability: "Minimum confidence",
   minMargin: "Minimum margin over the next agent",
+  decisionOrder: "Decision order",
+  decisionOrderProjectFirst: "Project first, then the agent among that project's agents",
+  decisionOrderTogether: "Project and agent in one call",
   hesitation: "When routing hesitates",
   hesitationCard: "Ask on the task (top 3 agents)",
   hesitationFallback: "Assign a fallback agent",
@@ -84,8 +104,26 @@ var fr = {
   readOnly: "Il vous faut le droit de g\xE9rer les connexions IA pour modifier ces r\xE9glages.",
   enabled: "Aiguiller les t\xE2ches sans responsable",
   projectRouting: "Choisir aussi un projet pour les t\xE2ches racines qui n'en ont pas",
+  reservedProjects: "Projets r\xE9serv\xE9s : garder les agents sur les projets choisis sur leur page, et laisser un agent aiguill\xE9 refuser une t\xE2che",
+  reserved: {
+    section: "Projets r\xE9serv\xE9s",
+    title: "Projets r\xE9serv\xE9s",
+    description: "Les projets sur lesquels {{agent}} travaille. L'aiguillage ne lui envoie ni t\xE2che d'un autre projet ni t\xE2che sans projet, et aucun agent ne peut lui assigner une t\xE2che d'un autre projet. Aucun : tout projet.",
+    disabled: "Les projets r\xE9serv\xE9s sont d\xE9sactiv\xE9s pour cette entreprise (R\xE9glages \u203A Plugins \u203A Aiguillage des t\xE2ches).",
+    readOnly: "Il vous faut le droit de g\xE9rer les connexions IA pour modifier les projets r\xE9serv\xE9s.",
+    any: "Tout projet",
+    loadError: "Les projets r\xE9serv\xE9s n'ont pas pu \xEAtre charg\xE9s : {{error}}",
+    loading: "Chargement des projets r\xE9serv\xE9s\u2026",
+    save: "Enregistrer les projets r\xE9serv\xE9s",
+    saving: "Enregistrement\u2026",
+    saved: "Projets r\xE9serv\xE9s enregistr\xE9s",
+    notSaved: "Projets r\xE9serv\xE9s non enregistr\xE9s"
+  },
   minProbability: "Confiance minimale",
   minMargin: "Marge minimale sur l'agent suivant",
+  decisionOrder: "Ordre de d\xE9cision",
+  decisionOrderProjectFirst: "Le projet d'abord, puis l'agent parmi ceux du projet",
+  decisionOrderTogether: "Projet et agent en un seul appel",
   hesitation: "Quand l'aiguillage h\xE9site",
   hesitationCard: "Demander sur la t\xE2che (3 meilleurs agents)",
   hesitationFallback: "Assigner un agent de repli",
@@ -111,6 +149,12 @@ function useT() {
 }
 
 // src/settings-model.ts
+function reservedProjectsPath(companyId, agentId) {
+  return `${settingsPath(companyId)}/agents/${agentId}/reserved-projects`;
+}
+function toggleProject(projectIds, projectId) {
+  return projectIds.includes(projectId) ? projectIds.filter((id) => id !== projectId) : [...projectIds, projectId];
+}
 function settingsPath(companyId) {
   return `/companies/${companyId}/microvac/task-routing`;
 }
@@ -121,47 +165,115 @@ function cleanSettings(draft) {
     allowlist: draft.allowlist.map((entry) => ({
       model: entry.model.trim(),
       effort: entry.effort?.trim() ? entry.effort.trim() : null,
+      ...entry.provider?.trim() ? { provider: entry.provider.trim() } : {},
       ...entry.whenToUse?.trim() ? { whenToUse: entry.whenToUse.trim() } : {}
     })).filter((entry) => entry.model)
   };
 }
 
-// src/settings-panel.tsx
+// src/reserved-projects-panel.tsx
 var import_ui2 = require("@microvac/ui");
 var import_jsx_runtime = require("react/jsx-runtime");
-var SELECT_CLASS = "h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground";
-function TaskRoutingSettingsPanel() {
+function ReservedProjectsPanel({ companyId, agentId, agentName }) {
   const t2 = useT();
-  const { companyId } = (0, import_ui2.useSelectedCompany)();
   const queryClient = (0, import_ui2.useQueryClient)();
   const toast = (0, import_ui2.useToast)();
+  const key = ["microvac", "task-routing", "reserved-projects", companyId, agentId];
   const query = (0, import_ui2.useQuery)({
-    queryKey: ["microvac", "task-routing", companyId],
-    queryFn: () => import_ui2.api.get(settingsPath(companyId)),
-    enabled: Boolean(companyId)
+    queryKey: key,
+    queryFn: () => import_ui2.api.get(reservedProjectsPath(companyId, agentId))
   });
-  const agentsQuery = (0, import_ui2.useQuery)({
-    queryKey: ["microvac", "task-routing", "agents", companyId],
-    queryFn: () => import_ui2.api.get(`/companies/${companyId}/agents`),
-    enabled: Boolean(companyId)
+  const projectsQuery = (0, import_ui2.useQuery)({
+    queryKey: ["microvac", "task-routing", "projects", companyId],
+    queryFn: () => import_ui2.api.get(`/companies/${companyId}/projects`)
   });
   const [draft, setDraft] = (0, import_react.useState)(null);
   const [saving, setSaving] = (0, import_react.useState)(false);
   (0, import_react.useEffect)(() => {
+    if (query.data) setDraft(query.data.projectIds);
+  }, [query.data]);
+  const error = query.error ?? projectsQuery.error;
+  if (error) {
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { role: "alert", className: "text-sm text-destructive", children: t2("reserved.loadError", { error: String(error.message ?? error) }) });
+  }
+  if (!draft || !query.data || !projectsQuery.data) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("reserved.loading") });
+  const readOnly = !query.data.canManage;
+  const projects = projectsQuery.data.filter((project) => !project.archivedAt || draft.includes(project.id));
+  const dirty = draft.join("\n") !== query.data.projectIds.join("\n");
+  const save = async () => {
+    setSaving(true);
+    try {
+      await import_ui2.api.put(reservedProjectsPath(companyId, agentId), { projectIds: draft });
+      await queryClient.invalidateQueries({ queryKey: key });
+      toast({ title: t2("reserved.saved"), tone: "success" });
+    } catch (failure) {
+      toast({ title: t2("reserved.notSaved"), body: String(failure.message ?? failure), tone: "error" });
+    } finally {
+      setSaving(false);
+    }
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "flex flex-col gap-3 rounded-lg border border-border p-4", "aria-label": t2("reserved.section"), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-col gap-1", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { className: "text-sm font-medium", children: t2("reserved.title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("reserved.description", { agent: agentName }) }),
+      !query.data.enabled ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("reserved.disabled") }) : null,
+      readOnly ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("reserved.readOnly") }) : null
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-col gap-2", "data-testid": "reserved-projects", children: [
+      projects.map((project) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Label, { className: "flex items-center gap-2", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+          import_ui2.Checkbox,
+          {
+            checked: draft.includes(project.id),
+            disabled: readOnly,
+            onCheckedChange: () => setDraft(toggleProject(draft, project.id))
+          }
+        ),
+        project.name
+      ] }, project.id)),
+      draft.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("reserved.any") }) : null
+    ] }),
+    readOnly ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "flex items-center justify-end gap-2", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Button, { disabled: saving || !dirty, onClick: () => void save(), children: saving ? t2("reserved.saving") : t2("reserved.save") }) })
+  ] });
+}
+
+// src/settings-panel.tsx
+var import_react2 = require("react");
+var import_ui3 = require("@microvac/ui");
+var import_jsx_runtime2 = require("react/jsx-runtime");
+var SELECT_CLASS = "h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground";
+function TaskRoutingSettingsPanel() {
+  const t2 = useT();
+  const { companyId } = (0, import_ui3.useSelectedCompany)();
+  const queryClient = (0, import_ui3.useQueryClient)();
+  const toast = (0, import_ui3.useToast)();
+  const query = (0, import_ui3.useQuery)({
+    queryKey: ["microvac", "task-routing", companyId],
+    queryFn: () => import_ui3.api.get(settingsPath(companyId)),
+    enabled: Boolean(companyId)
+  });
+  const agentsQuery = (0, import_ui3.useQuery)({
+    queryKey: ["microvac", "task-routing", "agents", companyId],
+    queryFn: () => import_ui3.api.get(`/companies/${companyId}/agents`),
+    enabled: Boolean(companyId)
+  });
+  const [draft, setDraft] = (0, import_react2.useState)(null);
+  const [saving, setSaving] = (0, import_react2.useState)(false);
+  (0, import_react2.useEffect)(() => {
     if (query.data) setDraft(query.data.settings);
   }, [query.data]);
-  if (!companyId) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("selectCompany") });
+  if (!companyId) return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("selectCompany") });
   if (query.error) {
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { role: "alert", className: "text-sm text-destructive", children: t2("loadError", { error: String(query.error.message ?? query.error) }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { role: "alert", className: "text-sm text-destructive", children: t2("loadError", { error: String(query.error.message ?? query.error) }) });
   }
-  if (!draft || !query.data) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("loading") });
+  if (!draft || !query.data) return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("loading") });
   const readOnly = !query.data.canManage;
   const update = (patch) => setDraft({ ...draft, ...patch });
   const updateEntry = (index, patch) => update({ allowlist: draft.allowlist.map((entry, at) => at === index ? { ...entry, ...patch } : entry) });
   const save = async () => {
     setSaving(true);
     try {
-      await import_ui2.api.put(settingsPath(companyId), cleanSettings(draft));
+      await import_ui3.api.put(settingsPath(companyId), cleanSettings(draft));
       await queryClient.invalidateQueries({ queryKey: ["microvac", "task-routing", companyId] });
       toast({ title: t2("saved"), tone: "success" });
     } catch (error) {
@@ -170,19 +282,19 @@ function TaskRoutingSettingsPanel() {
       setSaving(false);
     }
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "flex flex-col gap-4", "aria-label": t2("section"), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-col gap-1", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { className: "text-sm font-medium", children: t2("title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("description") }),
-      readOnly ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("readOnly") }) : null
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "flex flex-col gap-4", "aria-label": t2("section"), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "flex flex-col gap-1", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h3", { className: "text-sm font-medium", children: t2("title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("description") }),
+      readOnly ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("readOnly") }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Label, { className: "flex items-center gap-2", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Checkbox, { checked: draft.enabled, disabled: readOnly, onCheckedChange: (value) => update({ enabled: value === true }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_ui3.Label, { className: "flex items-center gap-2", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_ui3.Checkbox, { checked: draft.enabled, disabled: readOnly, onCheckedChange: (value) => update({ enabled: value === true }) }),
       t2("enabled")
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Label, { className: "flex items-center gap-2", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-        import_ui2.Checkbox,
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_ui3.Label, { className: "flex items-center gap-2", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+        import_ui3.Checkbox,
         {
           checked: draft.projectRouting,
           disabled: readOnly,
@@ -191,11 +303,22 @@ function TaskRoutingSettingsPanel() {
       ),
       t2("projectRouting")
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap gap-4", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Label, { className: "flex flex-col gap-1", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_ui3.Label, { className: "flex items-center gap-2", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+        import_ui3.Checkbox,
+        {
+          checked: draft.reservedProjects !== false,
+          disabled: readOnly,
+          onCheckedChange: (value) => update({ reservedProjects: value === true })
+        }
+      ),
+      t2("reservedProjects")
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "flex flex-wrap gap-4", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_ui3.Label, { className: "flex flex-col gap-1", children: [
         t2("minProbability"),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-          import_ui2.Input,
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          import_ui3.Input,
           {
             type: "number",
             min: 0,
@@ -207,10 +330,10 @@ function TaskRoutingSettingsPanel() {
           }
         )
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Label, { className: "flex flex-col gap-1", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_ui3.Label, { className: "flex flex-col gap-1", children: [
         t2("minMargin"),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-          import_ui2.Input,
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          import_ui3.Input,
           {
             type: "number",
             min: 0,
@@ -223,10 +346,26 @@ function TaskRoutingSettingsPanel() {
         )
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-end gap-4", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Label, { className: "flex flex-col gap-1", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_ui3.Label, { className: "flex flex-col gap-1", children: [
+      t2("decisionOrder"),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+        "select",
+        {
+          className: SELECT_CLASS,
+          value: draft.decisionOrder ?? "project-first",
+          disabled: readOnly,
+          onChange: (event) => update({ decisionOrder: event.target.value }),
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "project-first", children: t2("decisionOrderProjectFirst") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "together", children: t2("decisionOrderTogether") })
+          ]
+        }
+      )
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "flex flex-wrap items-end gap-4", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_ui3.Label, { className: "flex flex-col gap-1", children: [
         t2("hesitation"),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
           "select",
           {
             className: SELECT_CLASS,
@@ -234,15 +373,15 @@ function TaskRoutingSettingsPanel() {
             disabled: readOnly,
             onChange: (event) => update({ hesitation: event.target.value }),
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: "decision-card", children: t2("hesitationCard") }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: "fallback-agent", children: t2("hesitationFallback") })
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "decision-card", children: t2("hesitationCard") }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "fallback-agent", children: t2("hesitationFallback") })
             ]
           }
         )
       ] }),
-      draft.hesitation === "fallback-agent" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui2.Label, { className: "flex flex-col gap-1", children: [
+      draft.hesitation === "fallback-agent" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_ui3.Label, { className: "flex flex-col gap-1", children: [
         t2("fallbackAgent"),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
           "select",
           {
             className: SELECT_CLASS,
@@ -250,19 +389,19 @@ function TaskRoutingSettingsPanel() {
             disabled: readOnly,
             onChange: (event) => update({ fallbackAgentId: event.target.value || null }),
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: "", children: t2("chooseAgent") }),
-              (agentsQuery.data ?? []).filter((agent) => agent.status !== "terminated").map((agent) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: agent.id, children: agent.name }, agent.id))
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "", children: t2("chooseAgent") }),
+              (agentsQuery.data ?? []).filter((agent) => agent.status !== "terminated").map((agent) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: agent.id, children: agent.name }, agent.id))
             ]
           }
         )
       ] }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-col gap-2", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", { className: "text-sm font-medium", children: t2("allowlist") }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("allowlistHint") }),
-      draft.allowlist.map((entry, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-center gap-2", "data-testid": "allowlist-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-          import_ui2.Input,
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "flex flex-col gap-2", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h4", { className: "text-sm font-medium", children: t2("allowlist") }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("allowlistHint") }),
+      draft.allowlist.map((entry, index) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "flex flex-wrap items-center gap-2", "data-testid": "allowlist-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          import_ui3.Input,
           {
             "aria-label": t2("model"),
             placeholder: t2("model"),
@@ -271,8 +410,8 @@ function TaskRoutingSettingsPanel() {
             onChange: (event) => updateEntry(index, { model: event.target.value })
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-          import_ui2.Input,
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          import_ui3.Input,
           {
             "aria-label": t2("effort"),
             placeholder: t2("effortPlaceholder"),
@@ -281,8 +420,8 @@ function TaskRoutingSettingsPanel() {
             onChange: (event) => updateEntry(index, { effort: event.target.value })
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-          import_ui2.Input,
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          import_ui3.Input,
           {
             "aria-label": t2("whenToUse"),
             placeholder: t2("whenToUse"),
@@ -291,8 +430,8 @@ function TaskRoutingSettingsPanel() {
             onChange: (event) => updateEntry(index, { whenToUse: event.target.value })
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-          import_ui2.Button,
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          import_ui3.Button,
           {
             variant: "ghost",
             size: "sm",
@@ -302,8 +441,8 @@ function TaskRoutingSettingsPanel() {
           }
         )
       ] }, index)),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-        import_ui2.Button,
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+        import_ui3.Button,
         {
           variant: "outline",
           size: "sm",
@@ -313,20 +452,30 @@ function TaskRoutingSettingsPanel() {
         }
       ) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "flex items-center justify-end gap-2", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui2.Button, { disabled: readOnly || saving, onClick: () => void save(), children: saving ? t2("saving") : t2("save") }) })
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "flex items-center justify-end gap-2", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_ui3.Button, { disabled: readOnly || saving, onClick: () => void save(), children: saving ? t2("saving") : t2("save") }) })
   ] });
 }
 
 // src/client.tsx
-var import_jsx_runtime2 = require("react/jsx-runtime");
+var import_jsx_runtime3 = require("react/jsx-runtime");
 var name = "@microvac/plugin-task-routing";
 var inject = ["slots"];
 var PLUGIN_SETTINGS_SLOT = "microvac.plugin-settings";
+var AGENT_SETTINGS_SLOT = "microvac.agent-settings";
 function SettingsOccupant(props) {
-  return props.context?.pluginName === name ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(TaskRoutingSettingsPanel, {}) : null;
+  return props.context?.pluginName === name ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(TaskRoutingSettingsPanel, {}) : null;
+}
+function AgentSettingsOccupant(props) {
+  const context = props.context;
+  if (!context?.companyId || !context.agentId) return null;
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(ReservedProjectsPanel, { companyId: context.companyId, agentId: context.agentId, agentName: context.agentName ?? "" });
 }
 function apply(ctx) {
   ctx.effect(() => ctx.slots.register({ name: PLUGIN_SETTINGS_SLOT, id: name }, SettingsOccupant), "task-routing: settings panel");
+  ctx.effect(
+    () => ctx.slots.register({ name: AGENT_SETTINGS_SLOT, id: name }, AgentSettingsOccupant),
+    "task-routing: reserved projects panel"
+  );
 }
 
     return module.exports;

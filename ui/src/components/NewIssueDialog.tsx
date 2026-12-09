@@ -6,7 +6,8 @@ import { useState, useEffect, useRef, useCallback, useMemo, type CSSProperties }
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountBoundMutation } from "@/hooks/useAccountBoundMutation";
 import { isPluginTaskModeId, type AgentEnvConfig, type EnvBinding, type IssueWorkMode, type TaskModeId } from "@paperclipai/shared";
-import { TaskModePicker } from "@/microvac/task-modes/TaskModePicker";
+import { TaskModeSelector } from "@/microvac/task-modes/TaskModeSelector";
+import { AllCompaniesTaskCompanyPicker } from "@/microvac/all-companies/AllCompaniesTaskCompanyPicker";
 import { useDialog } from "../context/DialogContext";
 import { useCompany } from "../context/CompanyContext";
 import { executionWorkspacesApi } from "../api/execution-workspaces";
@@ -414,6 +415,11 @@ function uniqueRequiredUserSecretKeys(
 
 function shouldWarnAboutRunUserSecrets(status: string, assigneeAgentId: string | null | undefined) {
   return Boolean(assigneeAgentId) && (status === "todo" || status === "in_progress");
+}
+
+/** Status a new issue starts with when nothing explicit chose one (`issue/default-status`). */
+function defaultIssueStatus(): string {
+  return applyHook("issue/default-status", "todo", {});
 }
 
 function defaultExecutionWorkspaceModeForIssueDefaults(
@@ -953,7 +959,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
     setIsPrivate(draft.isPrivate ?? false);
     setIssueText(draft.title, draft.description);
     setComposerSettings(draft.composerSettings ?? null);
-    setStatus(draft.status || "todo");
+    setStatus(draft.status || defaultIssueStatus());
     setPriority(draft.priority);
     setAssigneeValue(
       defaults.assigneeAgentId || defaults.assigneeUserId
@@ -1048,7 +1054,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
         defaultProject,
       );
       setIssueText(newIssueDefaults.title ?? "", newIssueDefaults.description ?? "");
-      setStatus(newIssueDefaults.status ?? "todo");
+      setStatus(newIssueDefaults.status ?? defaultIssueStatus());
       setPriority(newIssueDefaults.priority ?? "");
       setProjectId(defaultProjectId);
       setProjectWorkspaceId(defaultProjectWorkspaceId);
@@ -1065,7 +1071,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
     } else if (newIssueDefaults.title || newIssueDefaults.description) {
       const nextWorkMode = isIssueWorkMode(newIssueDefaults.workMode) ? newIssueDefaults.workMode : "standard";
       setIssueText(newIssueDefaults.title ?? "", newIssueDefaults.description ?? "");
-      setStatus(newIssueDefaults.status ?? "todo");
+      setStatus(newIssueDefaults.status ?? defaultIssueStatus());
       setPriority(newIssueDefaults.priority ?? "");
       const defaultProjectId = newIssueDefaults.projectId ?? "";
       const defaultProject = orderedProjects.find((project) => project.id === defaultProjectId);
@@ -1097,7 +1103,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
       const defaultProject = orderedProjects.find((project) => project.id === defaultProjectId);
       const hasExplicitProjectWorkspaceId = newIssueDefaults.projectWorkspaceId !== undefined;
       setIssueText("", "");
-      setStatus(newIssueDefaults.status ?? "todo");
+      setStatus(newIssueDefaults.status ?? defaultIssueStatus());
       setPriority(newIssueDefaults.priority ?? "");
       setProjectId(defaultProjectId);
       setProjectWorkspaceId(newIssueDefaults.projectWorkspaceId ?? defaultProjectWorkspaceIdForProject(defaultProject));
@@ -1540,11 +1546,6 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
         >
           {filesStorageError ? <p className="mb-2 text-sm text-destructive" role="alert">{filesStorageError}</p> : null}
           <TaskChatPresentationProvider mode={streamlinedUiEnabled || coordinatorEnabled ? "streamlined" : "production"}>
-            <TaskModePicker companyId={effectiveCompanyId} value={pluginMode} disabled={Boolean(visiblePending)}
-              onChange={(mode) => {
-                setPluginMode(mode?.id ?? null);
-                if (mode) setWorkMode("standard");
-              }} />
             <TaskChatComposer
               workMode={workMode}
               onWorkModeChange={(mode) => {
@@ -1811,8 +1812,25 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
                 ),
                 submitDisabled: filesRestoring || worktreeSelectionIncomplete || parentPrivacyUnresolved || Boolean(visiblePending),
                 readOnly: filesRestoring || Boolean(visiblePending),
+                hideModeControls: true,
                 contextBar: (
                   <>
+                    <AllCompaniesTaskCompanyPicker disabled={submittingRecoveredCreate || Boolean(visiblePending)} />
+                    <TaskModeSelector
+                      companyId={effectiveCompanyId}
+                      value={pluginMode ?? workMode}
+                      disabled={submittingRecoveredCreate || Boolean(visiblePending)}
+                      onChange={(mode) => {
+                        if (isPluginTaskModeId(mode)) {
+                          setPluginMode(mode);
+                          setWorkMode("standard");
+                        } else {
+                          setPluginMode(null);
+                          setWorkMode(mode as IssueWorkMode);
+                        }
+                      }}
+                    />
+                    <div className="ml-auto flex min-w-0 items-center gap-2">
                     <InlineEntitySelector
                       value={projectId}
                       options={projectOptions}
@@ -1881,6 +1899,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
                         contentStyle={entityPickerViewportStyle}
                       />
                     ) : null}
+                    </div>
                   </>
                 ),
               }}

@@ -31,6 +31,8 @@ describe("secret request contract (ADR 0019)", () => {
       suggestedScope: { kind: "requester" },
       envKey: "OPENAI_API_KEY",
       requesterAgentId: null,
+      // Ordinary request cards carry no vault unlock; only the server posts one (ADR 0023).
+      vaultUnlock: null,
     });
     expect(secretRequestPayloadSchema.parse(parsed.payload)).not.toHaveProperty("value");
   });

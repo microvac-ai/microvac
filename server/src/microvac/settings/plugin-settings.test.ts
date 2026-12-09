@@ -89,7 +89,10 @@ describe("plugin settings", () => {
     });
     expect(plugins[1].schema).toMatchObject({
       type: "object",
-      fields: [{ key: "policy", node: { type: "choice", options: ["unassigned", "last-used", "primary-agent"] } }],
+      fields: [
+        { key: "policy", node: { type: "choice", options: ["unassigned", "last-used", "primary-agent"] } },
+        { key: "status", node: { type: "choice", options: ["todo", "backlog"] } },
+      ],
     });
     expect(JSON.stringify(plugins)).not.toContain("s3cret");
     expect(plugins[1]).toMatchObject({
@@ -237,6 +240,22 @@ describe("plugin settings", () => {
     writeConfig(greeterEntry("salut"));
     await vi.waitFor(() => expect(applied.at(-1)?.greeting).toBe("salut"), { timeout: 5000, interval: 50 });
     expect(activePluginSettings()!.list()[0].config).toEqual({ greeting: "salut" });
+  });
+
+  it("lists bundled packages microvac.yml does not list yet, and drops one once added", async () => {
+    writeConfig(greeterEntry("hi"));
+    started = await startMicrovacServer(options);
+    const settings = activePluginSettings()!;
+    const available = settings.listAvailableBundled();
+    expect(available.map((plugin) => plugin.name)).toContain("@microvac/plugin-wayfinder");
+    expect(available.find((plugin) => plugin.name === "@microvac/plugin-wayfinder")).toMatchObject({
+      displayName: "Wayfinder",
+      version: expect.stringMatching(/^\d+\.\d+\.\d+/),
+      description: expect.any(String),
+    });
+    await settings.add("@microvac/plugin-wayfinder");
+    expect(settings.listAvailableBundled().map((plugin) => plugin.name)).not.toContain("@microvac/plugin-wayfinder");
+    expect(settings.list().map((plugin) => plugin.name)).toContain("@microvac/plugin-wayfinder");
   });
 
   it("is only available while the kernel runs", async () => {

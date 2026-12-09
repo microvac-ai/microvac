@@ -1,0 +1,1 @@
+ALTER TABLE "companies" ADD COLUMN "decision_type_color_prefs" jsonb DEFAULT '{"enabled":false,"colors":{"grill_question":"blue","gate_confirmation":"amber","artifact_validation":"violet"}}'::jsonb NOT NULL;

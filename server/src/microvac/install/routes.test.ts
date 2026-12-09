@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import type { MicrovacPluginSettings } from "@paperclipai/shared";
+import type { MicrovacAvailableBundledPlugin, MicrovacPluginSettings } from "@paperclipai/shared";
 import { errorHandler } from "../../middleware/index.js";
 import { PluginNotFoundError, type PluginSettings } from "../settings/plugin-settings.js";
 import type { MicrovacPluginActivity } from "../settings/routes.js";
@@ -32,6 +32,7 @@ function createApp(
     installed?: Record<string, string>;
     inspect?: () => Promise<typeof info>;
     fetch?: FetchLike;
+    availableBundled?: MicrovacAvailableBundledPlugin[];
   } = {},
 ) {
   const recordActivity = vi.fn<(activity: MicrovacPluginActivity) => Promise<void>>(async () => {});
@@ -68,6 +69,7 @@ function createApp(
     markRestartRequired: vi.fn((id: string) => {
       entries.set(id, { ...settings.get(id), restartRequired: true });
     }),
+    listAvailableBundled: vi.fn((): MicrovacAvailableBundledPlugin[] => options.availableBundled ?? []),
   };
   const app = express();
   app.use(express.json());
@@ -171,6 +173,56 @@ describe("microvac plugin install routes", () => {
   it("reads the policy from the environment: on by default, install scripts off by default", () => {
     expect(pluginInstallPolicyFromEnv({})).toEqual({ enabled: true, allowInstallScripts: false });
     expect(pluginInstallPolicyFromEnv({ PAPERCLIP_CORDIS_UI_INSTALL: "false", PAPERCLIP_CORDIS_INSTALL_SCRIPTS: "true" })).toEqual({ enabled: false, allowInstallScripts: true });
+  });
+});
+
+describe("microvac bundled plugin routes", () => {
+  it("lists packages the server ships that microvac.yml does not list yet", async () => {
+    const available: MicrovacAvailableBundledPlugin[] = [
+      { name: "@microvac/plugin-wayfinder", displayName: "Wayfinder", description: "Guided initiatives", version: "0.2.0-rc.7" },
+    ];
+    const { app } = createApp(admin, { availableBundled: available });
+    const response = await request(app).get("/api/microvac/plugins/bundled-available");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(available);
+  });
+
+  it("reads the list even on an operator-managed page, but refuses non admins", async () => {
+    const previous = process.env.PAPERCLIP_HIDDEN_SETTINGS;
+    process.env.PAPERCLIP_HIDDEN_SETTINGS = "instance.cordis-plugins";
+    try {
+      expect((await request(createApp(admin).app).get("/api/microvac/plugins/bundled-available")).status).toBe(200);
+    } finally {
+      if (previous === undefined) delete process.env.PAPERCLIP_HIDDEN_SETTINGS;
+      else process.env.PAPERCLIP_HIDDEN_SETTINGS = previous;
+    }
+    expect((await request(createApp(member).app).get("/api/microvac/plugins/bundled-available")).status).toBe(403);
+  });
+
+  it("enables a bundled package: adds the entry to microvac.yml and records it, without an npm install", async () => {
+    const { app, add, install, recordActivity } = createApp(admin);
+    const response = await request(app).post("/api/microvac/plugins/bundled/enable").send({ name: "@microvac/plugin-wayfinder" });
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual(added);
+    expect(add).toHaveBeenCalledWith("@microvac/plugin-wayfinder");
+    expect(install).not.toHaveBeenCalled();
+    expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({
+      action: "microvac.plugin.enabled", pluginId: "abc123", pluginName: "@microvac/plugin-wayfinder", details: { bundled: true },
+    }));
+  });
+
+  it("refuses a name the server does not ship, and a package microvac.yml already lists", async () => {
+    const { app, add } = createApp(admin, { listed: ["@microvac/plugin-wayfinder"] });
+    const unknown = await request(app).post("/api/microvac/plugins/bundled/enable").send({ name: "@acme/not-bundled" });
+    expect(unknown.status).toBe(400);
+    const already = await request(app).post("/api/microvac/plugins/bundled/enable").send({ name: "@microvac/plugin-wayfinder" });
+    expect(already.status).toBe(409);
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it("refuses non admins", async () => {
+    const response = await request(createApp(member).app).post("/api/microvac/plugins/bundled/enable").send({ name: "@microvac/plugin-wayfinder" });
+    expect(response.status).toBe(403);
   });
 });
 

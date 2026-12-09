@@ -51,12 +51,15 @@ import {
   SECRET_SHAPED_ENV_NAME_ERROR,
   secretProviderConfigPayloadSchema,
   secretProviderConfigDiscoveryPreviewSchema,
+  SECRET_PROVIDERS,
+  isBuiltinSecretProvider,
   updateSecretProviderConfigSchema,
 } from "@paperclipai/shared";
 import { conflict, forbidden, HttpError, notFound, unprocessable } from "../errors.js";
 import { logger } from "../middleware/logger.js";
 import {
   checkSecretProviders,
+  findSecretProvider,
   getSecretProvider,
   listSecretProviders,
 } from "../secrets/provider-registry.js";
@@ -1293,6 +1296,7 @@ export function secretService(db: Db | DbTransaction) {
     if (!providerConfig) return null;
     return {
       id: providerConfig.id,
+      companyId: providerConfig.companyId,
       provider: providerConfig.provider as SecretProvider,
       status: providerConfig.status,
       config: providerConfig.config ?? {},
@@ -1316,6 +1320,19 @@ export function secretService(db: Db | DbTransaction) {
     provider: SecretProvider,
     config: Record<string, unknown>,
   ): Record<string, unknown> {
+    if (!isBuiltinSecretProvider(provider)) {
+      // A plugin-provided provider (ADR 0023) must be running and parses its own config.
+      const module = getSecretProvider(provider);
+      if (!module.parseVaultConfig) return config;
+      try {
+        return module.parseVaultConfig(config);
+      } catch (error) {
+        throw unprocessable("Invalid provider vault config", {
+          formErrors: [error instanceof Error ? error.message : "Invalid config"],
+          fieldErrors: {},
+        });
+      }
+    }
     const parsed = secretProviderConfigPayloadSchema.safeParse({ provider, config });
     if (!parsed.success) {
       throw unprocessable("Invalid provider vault config", parsed.error.flatten());
@@ -1389,7 +1406,10 @@ export function secretService(db: Db | DbTransaction) {
       status,
       message: input.health.message,
       details: {
-        code: input.health.status === "ok" ? "provider_ready" : "provider_needs_attention",
+        // A provider may name its own condition (for example `vault_sealed`, ADR 0023).
+        code: typeof input.health.details?.code === "string"
+          ? input.health.details.code
+          : input.health.status === "ok" ? "provider_ready" : "provider_needs_attention",
         message: input.health.message,
         guidance: guidance.length > 0 ? guidance : undefined,
       },
@@ -3904,6 +3924,29 @@ export function secretService(db: Db | DbTransaction) {
         .where(eq(companySecretProviderConfigs.id, id))
         .returning()
         .then((rows) => rows[0] ?? null),
+
+    /**
+     * The vault new company secrets go to when the request names no provider
+     * (ADR 0023): the default vault of a running plugin-provided provider,
+     * newest first. Null keeps the instance's configured provider.
+     */
+    companyDefaultVault: async (companyId: string): Promise<{ provider: SecretProvider; providerConfigId: string } | null> => {
+      const rows = await db
+        .select({
+          id: companySecretProviderConfigs.id,
+          provider: companySecretProviderConfigs.provider,
+        })
+        .from(companySecretProviderConfigs)
+        .where(and(
+          eq(companySecretProviderConfigs.companyId, companyId),
+          eq(companySecretProviderConfigs.isDefault, true),
+          notInArray(companySecretProviderConfigs.status, ["coming_soon", "disabled"]),
+          notInArray(companySecretProviderConfigs.provider, [...SECRET_PROVIDERS]),
+        ))
+        .orderBy(desc(companySecretProviderConfigs.updatedAt));
+      const row = rows.find((candidate) => findSecretProvider(candidate.provider) !== null);
+      return row ? { provider: row.provider, providerConfigId: row.id } : null;
+    },
 
     setDefaultProviderConfig: async (id: string) => {
       const existing = await getProviderConfigById(id);

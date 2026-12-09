@@ -4,6 +4,7 @@ import {
   buildRequest,
   byteLength,
   candidatesFor,
+  isReservedElsewhere,
   isConfident,
   MAX_REQUEST_BYTES,
   normalizeSettings,
@@ -153,9 +154,57 @@ describe("trace", () => {
         agent: { name: "Kaito", probability: 0.82 },
         next: { name: "Haruki", probability: 0.1 },
         project: "Site",
-        runSettings: { model: "claude-opus-5-5", effort: "high" },
+        model: "claude-opus-5-5 · high",
       }),
     ).toBe("Routed to Kaito (82 %, next: Haruki 10 %) · project Site · claude-opus-5-5 · high");
     expect(routedComment({ project: "Site" })).toBe("Routed to project Site");
+  });
+});
+
+describe("reserved projects (ADR 0021)", () => {
+  it("normalizes the switch (on by default) and the reservations", () => {
+    expect(normalizeSettings(null)).toMatchObject({ reservedProjects: true, reservations: {} });
+    expect(
+      normalizeSettings({ reservedProjects: false, reservations: { kael: ["p1", " ", 3, "p1"], noa: [], bad: "p1" } }),
+    ).toMatchObject({ reservedProjects: false, reservations: { kael: ["p1"] } });
+  });
+
+  it("normalizes the decision order: project first by default (ADR 0025)", () => {
+    expect(normalizeSettings(null).decisionOrder).toBe("project-first");
+    expect(normalizeSettings({ decisionOrder: "together" }).decisionOrder).toBe("together");
+    expect(normalizeSettings({ decisionOrder: "agent-first" }).decisionOrder).toBe("project-first");
+  });
+
+  it("knows which agents are reserved elsewhere than a project", () => {
+    const settings = normalizeSettings({ reservations: { kael: ["nefald"] } });
+    expect(isReservedElsewhere("kael", "microvac", settings)).toBe(true);
+    expect(isReservedElsewhere("kael", "nefald", settings)).toBe(false);
+    expect(isReservedElsewhere("kael", null, settings)).toBe(false);
+    expect(isReservedElsewhere("takumi", "microvac", settings)).toBe(false);
+    expect(isReservedElsewhere("kael", "microvac", { ...settings, reservedProjects: false })).toBe(false);
+  });
+
+  it("drops agents reserved elsewhere from a project's candidates, and reserved agents without project (ADR 0025)", () => {
+    const settings = normalizeSettings({ reservations: { kael: ["nefald"] } });
+    const all = [agent("kael"), agent("takumi")];
+    expect(candidatesFor(all, [], { projectId: "microvac", settings }).map((a) => a.id)).toEqual(["takumi"]);
+    expect(candidatesFor(all, [], { projectId: "nefald", settings }).map((a) => a.id)).toEqual(["kael", "takumi"]);
+    expect(candidatesFor(all, [], { projectId: null, settings }).map((a) => a.id)).toEqual(["takumi"]);
+    expect(candidatesFor(all, [], { projectId: null, settings: { ...settings, reservedProjects: false } }).map((a) => a.id)).toEqual(["kael", "takumi"]);
+  });
+
+  it("sends the task's project to the decider and says it is authoritative", () => {
+    const request = buildRequest({
+      task: task({ projectId: "p1" }),
+      questions: { assignee: true, project: false, runSettings: false },
+      candidates: [agent("a"), agent("b")],
+      projects: [],
+      allowlist: [],
+      project: { id: "p1", name: "Microvac", description: "The control plane" },
+    });
+    expect(request.state).toMatchObject({ project: { name: "Microvac", description: "The control plane" } });
+    expect(request.questions.assignee?.instructions).toMatch(/project is authoritative/);
+    const plain = buildRequest({ task: task(), questions: { assignee: true, project: false, runSettings: false }, candidates: [agent("a"), agent("b")], projects: [], allowlist: [] });
+    expect(plain.state).not.toHaveProperty("project");
   });
 });

@@ -5,16 +5,25 @@
  * settings, through the server's task routing port (`taskRoutingPort`).
  * Triggers: company live events, plus a sweep every `sweepMinutes`. It also
  * fills the `issue.runSettings.check` hook point with each company's model
- * allowlist. Per-company settings live in the plugin's panel
+ * allowlist, and, for reserved projects (ADR 0021), `issue.assignment.check`
+ * (agents may not assign outside them) and `issue.wakePrompt.sections` (the
+ * routing refusal instruction). Per-company settings live in the plugin's panel
  * (Settings › Plugins › Task routing); the client face (`src/client.tsx`,
  * built into `lib/client.js`) draws it.
  *
  *     # microvac.yml
  *     - id: task-routing
  *       name: "@microvac/plugin-task-routing"
+ *       config:
+ *         quotaCommand: [hermes, usage, --provider, "{provider}", --json]
+ *
+ * `quotaCommand` (optional) reads a provider's quota so routing never picks a
+ * model whose provider is over the company's quota limit (MON-1368).
  */
 import z from "@deepseek-ai/schemastery";
 import { checkRunSettings } from "./allowlist.js";
+import { createUsageReader } from "./quotas.js";
+import { checkAssignment, refusalSections } from "./reservations.js";
 import { TaskRouter } from "./router.js";
 
 export const name = "@microvac/plugin-task-routing";
@@ -26,12 +35,19 @@ export const Config = z.object({
     .natural()
     .default(10)
     .description("Minutes between two sweeps for tasks the event path missed. 0: no sweep."),
+  quotaCommand: z
+    .array(z.string())
+    .default([])
+    .description(
+      'Command printing a provider\'s usage as JSON ({ windows: [{ used_percent }] }), "{provider}" replaced, run without a shell. Empty: quotas unknown.',
+    ),
 });
 
 /**
  * @typedef {import("./router.js").TaskRoutingPort & {
  *   subscribe(listener: (event: { companyId: string, type: string, payload: Record<string, unknown> }) => void): () => void,
  *   whenAttached(start: () => void): () => void,
+ *   routedAwaitingAnswer(companyId: string, issueId: string, agentId: string): Promise<boolean>,
  * }} HostPort
  * @typedef {{
  *   hooks: { register(name: string, handler: (value: any, context: any) => any): unknown },
@@ -42,20 +58,22 @@ export const Config = z.object({
 
 /**
  * @param {TaskRoutingContext} ctx
- * @param {{ sweepMinutes?: number }} [config]
+ * @param {{ sweepMinutes?: number, quotaCommand?: string[] }} [config]
  */
 export function apply(ctx, config = {}) {
   const port = ctx.taskRoutingPort;
   ctx.hooks.register("issue.runSettings.check", (value, context) =>
     checkRunSettings(value, context, (companyId) => port.settings(companyId)),
   );
+  ctx.hooks.register("issue.assignment.check", (value, context) => checkAssignment(value, context, port));
+  ctx.hooks.register("issue.wakePrompt.sections", (value, context) => refusalSections(value, context, port));
   ctx.effect(() => {
     // The router reads the database, so it waits until the server attaches one.
     /** @type {(() => void) | null} */
     let stopRouter = null;
     const detach = port.whenAttached(() => {
       if (stopRouter) return;
-      const router = new TaskRouter(port);
+      const router = new TaskRouter(port, { usage: createUsageReader({ command: config.quotaCommand ?? [] }) });
       const unsubscribe = port.subscribe((event) => router.handleEvent(event));
       const minutes = config.sweepMinutes ?? 10;
       const timer = minutes > 0 ? setInterval(() => void router.sweep(), minutes * 60_000) : undefined;

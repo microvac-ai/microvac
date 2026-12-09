@@ -1,0 +1,48 @@
+{
+  "name": "@microvac/plugin-sales",
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "Microvac plugin: sales of several products from Gumroad, campaign mandates, quotas, and a publication tool guarded by the active mandate.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/host.d.ts",
+      "default": "./src/index.js"
+    },
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "lib"
+  ],
+  "microvac": {
+    "ui": "^1.5.0"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "pages"
+      ],
+      "external": [
+        "@microvac/ui"
+      ],
+      "immediately": true
+    }
+  },
+  "scripts": {
+    "build:client": "node ../../scripts/microvac/build-client-plugin.mjs .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.5",
+    "jsdom": "^30.0.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "typescript": "^7.0.2"
+  }
+}

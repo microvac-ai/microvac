@@ -15,12 +15,14 @@ export const fake = {
   snoozed: [] as [string, string][],
   woken: [] as string[],
   listeners: new Set<Listener>(),
+  decisionTypeColorPrefs: { enabled: false, colors: { grill_question: "blue", gate_confirmation: "violet", artifact_validation: "green" } as Record<string, string> },
   reset() {
     this.feeds = { mine: [], unassigned: [], company: [] };
     this.search = new URLSearchParams();
     this.toasts = [];
     this.snoozed = [];
     this.woken = [];
+    this.decisionTypeColorPrefs = { enabled: false, colors: { grill_question: "blue", gate_confirmation: "violet", artifact_validation: "green" } };
   },
   /** Replaces the feed and re-renders the readers, like a refetch. */
   publish(feeds: Partial<Feeds>) {
@@ -110,6 +112,16 @@ export const decisions = {
   wake: async (_companyId: string, item: AttentionItem) => void fake.woken.push(item.id),
   AnswerForm,
   History: () => null,
+  tone: (_item: AttentionItem) => ({ accent: "bg-sky-500", icon: "text-sky-600", chip: "border-sky-500/60" }),
+  sourceMeta: (kind: string) => ({ label: kind, icon: (props: { className?: string }) => createElement("svg", { "data-source-icon": kind, className: props.className }) }),
+  severityBadge: (severity: string) =>
+    severity === "critical" || severity === "high" ? { label: severity, className: `severity-${severity}` } : null,
+  typeColor: {
+    useDecisionTypeColorPrefs: () => ({ prefs: fake.decisionTypeColorPrefs }),
+    cardTypeForKind: (kind: string) =>
+      kind === "ask_user_questions" ? "grill_question" : kind === "request_confirmation" ? "gate_confirmation" : kind === "artifact_validation" ? "artifact_validation" : null,
+    hueColorVar: (hue: string) => `var(--fake-${hue})`,
+  },
 };
 
 export const upstream = {

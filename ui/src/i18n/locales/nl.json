@@ -51,7 +51,8 @@
       "awaitingHumanAnswer": "Awaiting your answer",
       "agentFailed": "Agent failed",
       "blockedByChild": "Blocked by a subtask",
-      "subtask": "subtask"
+      "subtask": "subtask",
+      "vaultSealed": "Vault sealed"
     },
     "runSettings": {
       "title": "Run settings",
@@ -174,15 +175,17 @@
         "error": "Error",
         "upgradePending": "Upgrade pending",
         "uninstalled": "Uninstalled",
-        "notLoaded": "Not loaded"
+        "notLoaded": "Not loaded",
+        "notEnabled": "Not enabled"
       },
       "updateAvailable": "Update available: {{version}}",
       "installedList": "Installed plugins",
-      "shipsWithMicrovac": "Ships with Microvac"
+      "shipsWithMicrovac": "Ships with Microvac",
+      "enableBundled": "Enable {{name}}",
+      "toggleLine": "Enable or disable {{name}}"
     },
     "taskModes": {
       "label": "Task mode",
-      "mode": "Mode",
       "badgeTitle": "Mode: {{label}}"
     },
     "safetyNet": {
@@ -448,9 +451,14 @@
         "refused": "Refused",
         "refusedWithReason": "Refused: {{reason}}",
         "expired": "Expired without an answer",
-        "pending": "Waiting for the secret"
+        "pending": "Waiting for the secret",
+        "unlocked": "Vault unlocked"
       },
-      "title": "Secret requested: {{name}}"
+      "title": "Secret requested: {{name}}",
+      "unlockTitle": "Unlock the vault {{vault}}",
+      "unlockHint": "The vault is sealed, so runs that need its secrets are waiting. The master password stays in server memory only; it is not stored.",
+      "masterPassword": "Master password",
+      "unlock": "Unlock"
     },
     "attention": {
       "question": "Questions",
@@ -458,6 +466,64 @@
       "agentFailed": "Agent failures",
       "review": "Reviews and approvals",
       "other": "Other"
+    },
+    "vaultPanel": {
+      "optional": "(optional)",
+      "setup": "Setup",
+      "done": "Done.",
+      "doneWoken_one": "Done. {{count}} waiting run resumes.",
+      "doneWoken_other": "Done. {{count}} waiting runs resume.",
+      "failed": "The vault action failed.",
+      "cancel": "Cancel"
+    },
+    "allCompanies": {
+      "label": "All companies",
+      "loadMore": "Load more",
+      "loadError": "Some companies could not be read. Try again.",
+      "retry": "Try again",
+      "newTaskCompany": "Company",
+      "pages": {
+        "dashboard": "Dashboard",
+        "inbox": "Inbox",
+        "issues": "Tasks",
+        "decisions": "Decisions",
+        "goals": "Goals"
+      },
+      "empty": {
+        "issues": "No tasks in your companies.",
+        "inbox": "Nothing in your inbox across your companies.",
+        "decisions": "No decision is waiting in your companies.",
+        "goals": "No goals in your companies.",
+        "blocked": "No blocked task in your companies."
+      },
+      "pickCompany": {
+        "title": "Choose a company",
+        "message": "This page belongs to one company. Pick the company to open it in."
+      },
+      "dashboard": {
+        "open": "Open tasks",
+        "inProgress": "In progress",
+        "blocked": "Blocked",
+        "running": "Running agents",
+        "approvals": "Pending approvals",
+        "companyLine": "{{open}} open · {{inProgress}} in progress · {{blocked}} blocked"
+      },
+      "groupBy": {
+        "label": "Group by",
+        "none": "None",
+        "company": "Company"
+      },
+      "decisionRow": {
+        "reply": "Reply",
+        "collapse": "Collapse",
+        "missingIssue": "This decision's task could not be found.",
+        "answerFromPage": "Open the task to answer this."
+      },
+      "tasksView": {
+        "label": "View",
+        "all": "All",
+        "blocked": "Blocked"
+      }
     }
   }
 }

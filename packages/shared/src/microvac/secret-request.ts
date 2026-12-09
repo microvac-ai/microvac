@@ -32,11 +32,24 @@ export function secretRequestEnvKey(name: string): string {
   return safe.slice(0, 120);
 }
 
+/**
+ * Set on a card the server posts when a run needs a sealed vault (ADR 0023):
+ * the masked value is the vault's unlock password, kept only in server
+ * memory, and no secret is created. Only the server sets it.
+ */
+export const secretRequestVaultUnlockSchema = z.object({
+  providerConfigId: z.string().guid(),
+  provider: z.string().min(1).max(64),
+  vaultName: z.string().max(200),
+});
+export type SecretRequestVaultUnlock = z.infer<typeof secretRequestVaultUnlockSchema>;
+
 const secretRequestBaseSchema = z.object({
   name: z.string().trim().min(1).max(200).regex(SECRET_NAME_RE, "Secret name must be a slash-separated path without empty segments"),
   description: z.string().trim().max(1000).nullable().optional(),
   justification: z.string().trim().min(1).max(4000),
   suggestedScope: secretRequestScopeSchema.default({ kind: "requester" }),
+  vaultUnlock: secretRequestVaultUnlockSchema.nullable().optional(),
 });
 
 /** What the agent sends. The environment variable defaults from the name. */
@@ -45,6 +58,7 @@ export const createSecretRequestPayloadSchema = secretRequestBaseSchema.extend({
 }).transform((payload) => ({
   ...payload,
   description: payload.description ?? null,
+  vaultUnlock: payload.vaultUnlock ?? null,
   envKey: payload.envKey ?? secretRequestEnvKey(payload.name),
   requesterAgentId: null as string | null,
 }));
@@ -54,6 +68,7 @@ export const secretRequestPayloadSchema = secretRequestBaseSchema.extend({
   description: z.string().nullable().default(null),
   envKey: z.string().regex(ENV_KEY_RE),
   requesterAgentId: z.string().guid().nullable().default(null),
+  vaultUnlock: secretRequestVaultUnlockSchema.nullable().default(null),
 });
 
 /** Body of the Microvac fulfil route. The only place a value travels. */
@@ -68,7 +83,7 @@ export const fulfilSecretRequestSchema = z.object({
 export const secretRequestResultSchema = z.object({
   version: z.literal(1),
   /** `set` when the human saved the value; otherwise how the card closed. */
-  outcome: z.enum(["set", "refused", "expired", "withdrawn", "issue_closed", "addressee_deleted", "skipped"]),
+  outcome: z.enum(["set", "unlocked", "refused", "expired", "withdrawn", "issue_closed", "addressee_deleted", "skipped"]),
   reason: z.string().nullable().optional(),
   secretId: z.string().guid().nullable().default(null),
   secretName: z.string().nullable().default(null),

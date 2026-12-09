@@ -29,10 +29,11 @@ import {
   attentionDetailImages,
   attentionDetailLine,
   attentionImageUrl,
-  attentionStatus,
   attentionTaskRef,
+  attentionToneStyle,
   decideByLabel,
   isInlineResolvable,
+  severityBadge,
   sourceMeta,
 } from "../lib/attention";
 import { cn, relativeTime } from "../lib/utils";
@@ -41,7 +42,6 @@ import { InteractionAudienceLine } from "./InteractionAudienceLine";
 import { AttentionAudienceLine } from "./AttentionViews";
 import { attentionAudienceLineNamesResponders } from "../lib/attention-views";
 import { AttentionObligationEvidence } from "./AttentionObligationEvidence";
-import { StatusGlyph } from "./StatusGlyph";
 import { Button } from "./ui/button";
 import { Collapsible, CollapsibleContent } from "./ui/collapsible";
 import { Textarea } from "./ui/textarea";
@@ -59,25 +59,6 @@ import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
 // row's own container is wide enough (`@xl` ≈ 576px). Container-query driven so
 // the row also reflows correctly inside narrow side panels, not just on phones.
 const ACTION_BTN = "h-9 gap-1.5 px-3 text-sm @xl:h-6 @xl:gap-1 @xl:px-2 @xl:text-xs";
-
-/**
- * Row tone for the two borrowed task statuses (DESIGN.md principle 5: colour
- * stays unified to `blocked`/`in_review`, never a per-source-kind palette).
- * MON-1205 borrows the question cards' (IssueThreadInteractionCard) own
- * tinted-border + pill treatment for these same two hues, instead of the flat
- * neutral `border-border` the queue used before — so a Décisions row reads
- * with the same colour and badge language as the cards it resolves into.
- */
-const ATTENTION_ROW_TONE: Record<"blocked" | "in_review", { shell: string; badge: string }> = {
-  blocked: {
-    shell: "border-red-400/70 dark:border-red-500/50",
-    badge: "border-red-500/60 bg-red-500/10 text-red-900 dark:bg-red-500/15 dark:text-red-100",
-  },
-  in_review: {
-    shell: "border-violet-400/70 dark:border-violet-500/50",
-    badge: "border-violet-500/60 bg-violet-500/10 text-violet-900 dark:bg-violet-500/15 dark:text-violet-100",
-  },
-};
 
 interface AttentionQueueRowProps {
   item: AttentionItem;
@@ -149,9 +130,12 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
   evidence,
 }: AttentionQueueRowProps) {
   const meta = sourceMeta(item.sourceKind);
-  // Colour + glyph are borrowed wholesale from the task status system, so a
-  // blocking decision reads exactly like a blocked task (DESIGN.md principle 5).
-  const status = attentionStatus(item);
+  const Icon = meta.icon;
+  // Colour, icon tint and the 4px rail all key off the restored 5-tone
+  // vocabulary (MON-1238) — sky/violet/rose/amber/neutral, one per family of
+  // decision, independent of severity (which gets its own small badge).
+  const tone = attentionToneStyle(item);
+  const severity = severityBadge(item.severity);
   // The task this row belongs to, whichever field the feed put it in.
   const taskRef = attentionTaskRef(item);
   const inline = isInlineResolvable(item);
@@ -253,12 +237,10 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
     );
   };
 
-  const tone = ATTENTION_ROW_TONE[status];
   return (
     <div
       className={cn(
-        "@container relative flex flex-col gap-4 overflow-hidden rounded-xl border bg-card px-4 pt-3 pb-4",
-        tone.shell,
+        "@container relative flex flex-col gap-4 overflow-hidden rounded-xl border border-border bg-card px-4 pt-3 pb-4",
         // The feed is uncapped, so off-screen rows must not cost layout/paint
         // while scrolling. The intrinsic-size estimate only matters before a
         // row's first paint; `auto` keeps the real measured height afterwards.
@@ -272,20 +254,31 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
       data-attention-source={item.sourceKind}
       data-attention-severity={item.severity}
     >
+      {/* Rail: 4px left accent bar, tinted by the row's tone (MON-1238). */}
+      <span className={cn("absolute inset-y-0 left-0 w-1", tone.accent)} aria-hidden />
+
       {/* Meta band: one breadcrumb of identity on the left (kind → task →
           project), recency + overflow on the right. Not part of the clickable
           headline, so the menu never toggles it. */}
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1">
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-(length:--text-nano) font-medium uppercase tracking-(--tracking-eyebrow)",
-              tone.badge,
-            )}
-          >
-            <StatusGlyph status={status} size="sm" />
+          <span className="inline-flex items-center gap-1 text-(length:--text-nano) font-medium uppercase tracking-(--tracking-eyebrow) text-muted-foreground">
+            <Icon className={cn("h-3.5 w-3.5", tone.icon)} aria-hidden />
             {meta.label}
           </span>
+          {severity && (
+            <>
+              <EyebrowSeparator />
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-full border px-2 py-0.5 text-(length:--text-nano) font-medium uppercase tracking-(--tracking-eyebrow)",
+                  severity.className,
+                )}
+              >
+                {severity.label}
+              </span>
+            </>
+          )}
           {taskRef && (
             <>
               <EyebrowSeparator />

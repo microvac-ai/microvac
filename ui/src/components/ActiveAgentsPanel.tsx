@@ -23,15 +23,18 @@ const DASHBOARD_MAX_CHUNKS_PER_RUN = 40;
 const EMPTY_TRANSCRIPT: TranscriptEntry[] = [];
 const EMPTY_RUNS: LiveRunForIssue[] = [];
 
-const runStatusLabels: Record<string, string> = {
-  running: "Running",
-  queued: "Queued",
-  succeeded: "Succeeded",
-  failed: "Failed",
-  timed_out: "Timed out",
-  cancelled: "Cancelled",
-  interrupted: "Interrupted",
-};
+function runStatusLabel(status: string): string {
+  switch (status) {
+    case "running": return T("components.ActiveAgentsPanel.runStatusRunning");
+    case "queued": return T("components.ActiveAgentsPanel.runStatusQueued");
+    case "succeeded": return T("components.ActiveAgentsPanel.runStatusSucceeded");
+    case "failed": return T("components.ActiveAgentsPanel.runStatusFailed");
+    case "timed_out": return T("components.ActiveAgentsPanel.runStatusTimedOut");
+    case "cancelled": return T("components.ActiveAgentsPanel.runStatusCancelled");
+    case "interrupted": return T("components.ActiveAgentsPanel.runStatusInterrupted");
+    default: return status.replace(/[_-]/g, " ");
+  }
+}
 
 interface ActiveAgentsPanelProps {
   companyId: string;
@@ -187,13 +190,15 @@ export const AgentRunCard = memo(function AgentRunCard({
   issueLoadFailed?: boolean;
   className?: string;
 }) {
-  const statusLabel = runStatusLabels[run.status] ?? run.status.replace(/[_-]/g, " ");
+  const statusLabel = runStatusLabel(run.status);
   const runUrl = `/agents/${run.agentId}/runs/${run.id}`;
   const timestamp = run.finishedAt
-    ? `Finished ${relativeTime(run.finishedAt)}`
-    : run.startedAt ? `Started ${relativeTime(run.startedAt)}` : `Queued ${relativeTime(run.createdAt)}`;
+    ? T("components.ActiveAgentsPanel.runFinished", { time: relativeTime(run.finishedAt) })
+    : run.startedAt
+      ? T("components.ActiveAgentsPanel.runStarted", { time: relativeTime(run.startedAt) })
+      : T("components.ActiveAgentsPanel.runQueued", { time: relativeTime(run.createdAt) });
   const taskStatus = issue?.status === "in_review" && issue.externalConversationState === "waiting" ? "idle" : issue?.status ?? "backlog";
-  const taskTitle = issue?.title ?? (issueLoadFailed ? "Task unavailable" : "Loading task…");
+  const taskTitle = issue?.title ?? (issueLoadFailed ? T("components.ActiveAgentsPanel.taskUnavailable") : T("components.ActiveAgentsPanel.loadingTask"));
 
   return (
     <div className={cn(

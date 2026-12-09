@@ -2,6 +2,7 @@ import { recordMcpAttachmentCleanup, type McpAttachmentCleanup } from "./public-
 import { assertAgentInteraction } from "./agent-interaction-policy.js";
 import { instancePublicOrigin, mayContainInventedHostLink, relativizeInventedHostLinks } from "./agent-invented-host-links.js";
 import { currentPluginInteractionOrigin } from "./plugin-interaction-context.js";
+import { defaultIssueCreateStatus } from "../microvac/issue-default-status.js";
 import type { IssueDisplayStatus, IssueInboxArchiveFilter } from "@paperclipai/shared";
 import { issueDisplayStatusSql } from "./issue-display-status.js";
 import { notifyStrandedAgentStatus, notifyActiveRunSilence } from "./live-run-recovery-notifications.js";
@@ -5400,6 +5401,7 @@ const issueListSelect = {
   completedAt: issues.completedAt,
   cancelledAt: issues.cancelledAt,
   hiddenAt: issues.hiddenAt,
+  dispatchWhileHidden: issues.dispatchWhileHidden,
   createdAt: issues.createdAt,
   updatedAt: issues.updatedAt,
 };
@@ -10671,6 +10673,9 @@ export function issueService(db: Db) {
         expectedParentId,
         ...issueData
       } = data;
+      if (issueData.status === undefined) {
+        issueData.status = defaultIssueCreateStatus();
+      }
       // The parent the caller asked for. It still drives provenance, privacy and
       // workspace inheritance when the depth policy places the task elsewhere.
       const requestedParentId = issueData.parentId ?? null;

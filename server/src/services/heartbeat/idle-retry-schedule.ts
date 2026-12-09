@@ -60,7 +60,7 @@ export async function readIdleRetrySchedule(tx: Pick<Db, "select">, now: number,
   }, agent: { id: agents.id, companyId: agents.companyId, status: agents.status, revision: sql<string>`${agents}.xmin::text` },
     company: { id: companies.id, status: companies.status, revision: sql<string>`${companies}.xmin::text` },
     issue: { id: issues.id, companyId: issues.companyId, assigneeAgentId: issues.assigneeAgentId, assigneeUserId: issues.assigneeUserId,
-      status: issues.status, hiddenAt: issues.hiddenAt, executionRunId: issues.executionRunId, checkoutRunId: issues.checkoutRunId,
+      status: issues.status, hiddenAt: issues.hiddenAt, dispatchWhileHidden: issues.dispatchWhileHidden, executionRunId: issues.executionRunId, checkoutRunId: issues.checkoutRunId,
       conversationAgentId: issues.conversationAgentId, monitorNextCheckAt: issues.monitorNextCheckAt,
       monitorWakeRequestedAt: issues.monitorWakeRequestedAt, executionState: issues.executionState,
       executionPolicy: sql<Record<string, unknown>>`jsonb_build_object('monitor', ${issues.executionPolicy}->'monitor', 'stages', coalesce(${issues.executionPolicy}->'stages', '[]'::jsonb))`,
@@ -106,7 +106,7 @@ export async function readIdleRetrySchedule(tx: Pick<Db, "select">, now: number,
       if (run.scopeKind !== "issue" || run.runtimeMode !== "legacy" || run.nativeIssueId || run.nativeSessionId
         || run.processPid || run.processGroupId || run.controllerBootId || run.controllerLeaseExpiresAt
         || run.issueId !== issue.id || issue.companyId !== run.companyId
-        || issue.assigneeUserId || issue.hiddenAt || issue.conversationAgentId
+        || issue.assigneeUserId || (issue.hiddenAt && !issue.dispatchWhileHidden) || issue.conversationAgentId
         || issue.monitorNextCheckAt || issue.monitorWakeRequestedAt || issue.executionPolicy?.monitor
         || !run.responsibleUserActive || !run.agentMemberActive
         || !execution || typeof currentStageId !== "string" || currentStageId.length === 0
@@ -131,7 +131,7 @@ export async function readIdleRetrySchedule(tx: Pick<Db, "select">, now: number,
       || source.nativeIssueId !== null || source.nativeSessionId !== null || source.runtimeMode !== "legacy"
       || source.settled !== true || source.hasCancellation !== false || !legacySourceProcessSettled(source)
       || !issue || issue.companyId !== run.companyId || issue.assigneeAgentId !== run.agentId || issue.assigneeUserId
-      || !["todo", "in_progress"].includes(issue.status) || issue.hiddenAt
+      || !["todo", "in_progress"].includes(issue.status) || (issue.hiddenAt && !issue.dispatchWhileHidden)
       || issue.conversationAgentId || issue.monitorNextCheckAt || issue.monitorWakeRequestedAt || issue.executionPolicy?.monitor
       || (issue.executionState !== null && (!execution || execution.status !== "idle"))
       || (issue.executionRunId !== null && issue.executionRunId !== run.id)

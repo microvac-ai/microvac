@@ -1,6 +1,6 @@
 # Task routing
 
-Bundled Microvac plugin `task-routing` (package `packages/microvac-task-routing`, `@microvac/plugin-task-routing`). Decision record: ADR 0016. Terms: `GLOSSARY.md` (Task routing, Decider, Routing card, Model allowlist, Hesitation, Sweep).
+Bundled Microvac plugin `task-routing` (package `packages/microvac-task-routing`, `@microvac/plugin-task-routing`). Decision records: ADR 0016, 0021, 0025. Terms: `GLOSSARY.md` (Task routing, Decider, Routing card, Model allowlist, Hesitation, Sweep).
 
 ## Eligible task
 
@@ -27,7 +27,8 @@ A task an instance user un-assigns becomes eligible again; the agent just remove
 
 - Sub-tasks without project inherit their nearest ancestor's project, without a decider call.
 - A root task already assigned but without project gets only the project question, tried once.
-- Candidates: the company's agents except paused, terminated or pending approval. Agents in error stay candidates.
+- Candidates: the company's agents except paused, terminated or pending approval. Agents in error stay candidates. With reserved projects on, an agent reserved to some projects is not a candidate for a task without project (ADR 0025).
+- Decision order (ADR 0025, per company): `project-first` (default) asks the project in a first call, then the agent (and run settings) among that project's candidates in a second call; `together` asks everything in one call.
 - Routing card per candidate: name, title, `capabilities` field.
 - Thresholds per company, defaults: top probability ≥ 0.70 **and** margin over the second ≥ 0.15.
 - All answers are applied in **one** issue update (assignee, project, `assigneeAdapterOverrides`) so the assignee wakes with them.
@@ -36,7 +37,7 @@ A task an instance user un-assigns becomes eligible again; the agent just remove
 
 Interface `Decider.decide(task, candidates, projects, allowlist) → answers | hesitation | failure`.
 
-- V1: `DecisionModelDecider` on `decisionModelService` with a feature `defineDecisionFeature("tasks.route", { background: true })`, one call per task, questions as `choice`. Request ≤ 32 KB (service limit): routing cards are truncated (cap per card) to stay under it.
+- V1: `DecisionModelDecider` on `decisionModelService` with a feature `defineDecisionFeature("tasks.route", { background: true })`, one call per task (two with the `project-first` order: project, then agent), questions as `choice`. Request ≤ 32 KB (service limit): routing cards are truncated (cap per card) to stay under it.
 - Failure (not configured, budget, timeout, invalid answer) is **not** hesitation: the task is left as is and the sweep retries. Refusals and invalid answers never become assignments.
 - Later: an agent decider (out of scope).
 
@@ -47,21 +48,32 @@ Interface `Decider.decide(task, candidates, projects, allowlist) → answers | h
 
 ## Model allowlist (per company)
 
-Entries `{ model, effort, whenToUse }`. "Keep the agent's model" is always offered. The agent's base model is its adapter config.
+Entries `{ model, effort, provider, whenToUse }`, **cheapest first**. "Keep the agent's model" is always offered. The agent's base model is its adapter config. `provider` (`anthropic`, `openai-codex`…) goes to the adapter with the model, and names the quota checked.
+
+### Model choice, fixed models and quotas (MON-1368)
+
+The decider picks the cheapest entry that does the task well (a triage or a check: a small model; design or hard development: a strong one). Then, for the agent the task goes to (`run-settings.js`):
+
+1. Agent in `pinnedModelAgentIds` (its model is fixed by a human): its own model, always. Same on a decision card answer.
+2. Run settings set by a human on the task: the question is not asked (`runSettingsSetByHuman`).
+3. Confident choice whose provider is under `quotaLimit` (default 90 % used): applied.
+4. Otherwise, never over a quota: the decider's next ranked option with quota, else the nearest cheaper entry with quota, else the cheapest one with quota; every provider over: the cheapest entry of the least used provider. Kept models move off a provider over its quota the same way.
+
+Quota: `quotaCommand` in the plugin config (`microvac.yml`), e.g. `[hermes, usage, --provider, "{provider}", --json]`, run without a shell per provider in play, cached 5 min; the fullest window's `used_percent` counts. Unreadable or no command: unknown, so usable.
 
 - Agents creating or updating a task may set run settings only from the allowlist: anything else answers **422** listing the allowed entries. Needs a hook point in the issue create/update path.
 - Humans are never limited by the allowlist.
 
 ## Trace
 
-- Short **English** comment on the task, e.g. `Routed to Takumi (96 %, next: Kael 3 %) · project Tsuzuri · Sonnet 5 · medium`. Translation comes later with i18n.
+- Short **English** comment on the task, e.g. `Routed to Takumi (96 %, next: Kael 3 %) · project Tsuzuri · claude-sonnet-5 · medium`. The model the run uses is always named: `(agent's model)`, `(agent's fixed model)`, or `(anthropic quota at 93 %)` when the quota moved it. Activity details carry `runSettings: { model, effort, source, quota? }`. Translation comes later with i18n.
 - Activity entry `task_routing.applied` / `task_routing.hesitated` / `task_routing.failed`.
 - Cost: Activity › Costs › Decisions (decision model ledger).
 
 ## Settings
 
-- `microvac.yml`: entry `task-routing` (on/off only).
-- Per company, in the plugin's panel (Settings › Plugins › Task routing, company selector): enabled, thresholds, hesitation policy (+ fallback agent), model allowlist, project routing on/off.
+- `microvac.yml`: entry `task-routing` (on/off), `config.sweepMinutes`, `config.quotaCommand`.
+- Per company, in the plugin's panel (Settings › Plugins › Task routing, company selector): enabled, thresholds, hesitation policy (+ fallback agent), model allowlist, project routing on/off, decision order. API only for now: `allowlist[].provider`, `pinnedModelAgentIds`, `quotaLimit` (the panel keeps them on save).
 
 ## Reference instance (MON) values
 
@@ -89,6 +101,37 @@ All six held; none needed an alternative.
 - `packages/microvac-task-routing`: rules (`routing.js`), loop (`router.js`), allowlist hook (`allowlist.js`), host face (`index.js`), settings panel (`client.tsx`).
 - `server/src/microvac/task-routing/`: the `taskRoutingPort` service the plugin injects (`port.ts`), the settings store and the `GET/PUT /api/companies/:companyId/microvac/task-routing` routes (reading: company access; writing: board users who manage AI connections).
 - `server/src/microvac/run-settings-policy.ts`: the `issue.runSettings.check` hook point, called on task create, child create and update when an agent sets run settings.
+- `server/src/microvac/assignment-policy.ts`: the `issue.assignment.check` hook point (422 `agent_reserved_to_projects`); `server/src/microvac/wake-prompt.ts`: the `issue.wakePrompt.sections` hook point. The plugin fills both in `src/reservations.js`.
+- `ui/src/microvac/agent-settings/AgentSettingsSlot.tsx`: the `microvac.agent-settings` slot on the agent page; the plugin's `src/reserved-projects-panel.tsx` occupies it.
+
+## Reserved projects and routing refusal (ADR 0021)
+
+- **Reserved projects**: per-agent list edited on the agent page, next to the routing card. Empty = any project.
+- **Candidates**: for a task with a project, drop agents whose reserved projects exclude it. Since ADR 0025, tasks without a project drop every reserved agent.
+- **Decider state**: when the task has a project, send its name and description; the assignee instruction says the project is authoritative.
+- **Consistency** (`together` order only): for a task without a project, keep one call; an answer pairing a project with an agent reserved elsewhere is a hesitation.
+- **Agents assigning**: create, child create and update by an agent that would assign a reserved agent outside its projects answer **422** with the agent's reserved projects (same hook point as the model allowlist). Humans are never limited.
+- **Routing refusal**: the wake of a routed task tells the agent to unassign itself with a short comment and start nothing when the task is outside its routing card. The router re-routes without every agent that refused; the second refusal on the same task is a hesitation.
+- **Setting**: per company, "Reserved projects" on by default in the task routing panel.
+- **Trace**: activity `task_routing.hesitated` with reason `inconsistent_project` or `refused_twice`.
+
+### Assumptions checked (2026-12-05)
+
+All three held, each with one new outlet in the core (hook points only, no migration).
+
+| Assumption | Result |
+| --- | --- |
+| The agent page can host a Microvac field next to `capabilities` (plugin slot or core field) | Held with a new slot. The routing card (`capabilities`) has no editor in the UI; the closest place is the agent's Settings › Permissions view, whose "Capabilities" panel lists what the agent may do. A Microvac slot `microvac.agent-settings` (context: company id, agent id, agent name) now follows that panel; the task routing plugin fills it with the reserved projects field. Storage: the plugin's settings store (`microvac-task-routing.json`), per company `reservations: { agentId: projectId[] }`, written by `PUT /api/companies/:companyId/microvac/task-routing/agents/:agentId/reserved-projects`. No database migration. |
+| The routed task's wake prompt can carry an extra instruction from the plugin for every adapter | Held with a new hook point `issue.wakePrompt.sections` (`server/src/microvac/wake-prompt.ts`), applied in `services/heartbeat/task-context.ts`. Its sections are appended to `paperclipTaskMarkdown` and its assignment / compact variants, which every adapter renders: `renderPaperclipWakePrompt` in `adapter-utils` (Claude, Codex, Cursor, Gemini, Grok, Kimi, OpenCode, Pi, OpenClaw), the Hermes adapter (reads `paperclipTaskMarkdown`) and the native runner (`native-execution-input.ts`). |
+| Unassignments by the assignee after `task_routing.applied` are readable from the activity log | Held. `PATCH /api/issues/:id` by an agent logs `issue.updated` with the agent as actor, `assigneeAgentId: null` and `_previous.assigneeAgentId`; `POST /api/issues/:id/release` logs `issue.released` with the agent as actor. Routing traces carry `agentId`. A refusal is such an unassignment by the agent the last routing trace named. |
+
+The 422 for agents uses a sibling hook point, `issue.assignment.check` (`server/src/microvac/assignment-policy.ts`), called from the route's `assertCanAssignTasks` after the access check. The model allowlist hook runs before the assignee reference is resolved and the project inherited; the assignment check needs both. It covers task create, child create, the children batch, update, suggested-task creation and checkout.
+
+### Reference instance (MON)
+
+- Kael - Lead Dev Nefald and Noa - Product Manager Nefald: reserved projects = Nefald until 2026-12-08, when they moved to the Nefald company (NEF) and the MON reservations were removed.
+- Decision order (ADR 0025): `project-first`.
+- Kael's routing card: "Plugins" made explicit as "Minecraft (Java) plugins".
 
 ## Out of scope (later topics)
 
@@ -96,3 +139,4 @@ All six held; none needed an alternative.
 - **Task types plugin**: decided 2026-12-04 as plugin task modes, see `task-modes.md` (ADR 0018).
 - **i18n**: decided 2026-12-04 for the whole UI, see `i18n.md` (ADR 0020). Text agents write stays out of scope.
 - Agent decider.
+- Decision order (ADR 0025): `project-first`.

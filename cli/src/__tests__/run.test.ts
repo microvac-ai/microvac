@@ -48,6 +48,10 @@ describe("run inspection commands", () => {
         invocationSource: "on_demand",
       }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
+        trace: { id: "trace-1" },
+        rawPayloadRevealed: false,
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
         text: "hello",
         offset: 0,
         nextOffset: 5,
@@ -73,6 +77,12 @@ describe("run inspection commands", () => {
     ], { from: "user" });
 
     await createProgram().parseAsync([
+      "run", "provider-trace", RUN_ID,
+      "--api-base", "http://localhost:3100",
+      "--api-key", "board-token",
+    ], { from: "user" });
+
+    await createProgram().parseAsync([
       "run", "log", RUN_ID,
       "--api-base", "http://localhost:3100",
       "--api-key", "board-token",
@@ -91,11 +101,12 @@ describe("run inspection commands", () => {
       `http://localhost:3100/api/companies/${COMPANY_ID}/heartbeat-runs?agentId=${AGENT_ID}&limit=25`,
     );
     expect(fetchMock.mock.calls[1]?.[0]).toBe(`http://localhost:3100/api/heartbeat-runs/${RUN_ID}`);
-    expect(fetchMock.mock.calls[2]?.[0]).toBe(
+    expect(fetchMock.mock.calls[2]?.[0]).toBe(`http://localhost:3100/api/heartbeat-runs/${RUN_ID}/provider-trace`);
+    expect(fetchMock.mock.calls[3]?.[0]).toBe(
       `http://localhost:3100/api/heartbeat-runs/${RUN_ID}/log?offset=4&limitBytes=100`,
     );
-    expect(fetchMock.mock.calls[3]?.[0]).toBe(`http://localhost:3100/api/heartbeat-runs/${RUN_ID}/cancel`);
-    expect(fetchMock.mock.calls[3]?.[1]?.method).toBe("POST");
+    expect(fetchMock.mock.calls[4]?.[0]).toBe(`http://localhost:3100/api/heartbeat-runs/${RUN_ID}/cancel`);
+    expect(fetchMock.mock.calls[4]?.[1]?.method).toBe("POST");
   });
 
   it("supports run events, issues, workspace operations, and watchdog decisions", async () => {

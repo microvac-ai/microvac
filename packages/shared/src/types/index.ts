@@ -26,6 +26,21 @@ export type {
   InteractionResolverKindGovernance,
 } from "./company.js";
 export type {
+  ProjectFutureMilestone,
+  CreateProjectFutureMilestoneRequest,
+  UpdateProjectFutureMilestoneRequest,
+  ReorderProjectFutureMilestonesRequest,
+} from "./project-future-milestone.js";
+export type {
+  ProjectHermesSummaryStatus,
+  ProjectHermesSummary,
+  ProjectHermesSummaryGeneratingIssueRef,
+  GetProjectHermesSummaryResponse,
+  GenerateProjectHermesSummaryResponse,
+  WriteProjectHermesSummaryRequest,
+  WriteProjectHermesSummaryResponse,
+} from "./project-hermes-summary.js";
+export type {
   GenerateSummarySlotRequest,
   GenerateSummarySlotResponse,
   GetSummarySlotResponse,
@@ -997,6 +1012,9 @@ export type {
   SecretManagedMode,
   SecretScope,
   SecretProviderDescriptor,
+  SecretProviderPanelAction,
+  SecretProviderPanelField,
+  SecretProviderVaultPanel,
   SecretStatus,
   SecretVersionStatus,
   SecretProposalKind,

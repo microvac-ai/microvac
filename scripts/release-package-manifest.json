@@ -190,6 +190,16 @@
     "publishFromCi": true
   },
   {
+    "dir": "packages/microvac-sales",
+    "name": "@microvac/plugin-sales",
+    "publishFromCi": true
+  },
+  {
+    "dir": "packages/microvac-bitwarden",
+    "name": "@microvac/plugin-bitwarden",
+    "publishFromCi": true
+  },
+  {
     "dir": "packages/microvac-bottom-bar",
     "name": "@microvac/plugin-bottom-bar",
     "publishFromCi": true

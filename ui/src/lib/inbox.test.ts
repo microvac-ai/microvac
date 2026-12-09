@@ -18,6 +18,7 @@ import {
   buildInboxDismissedAtByKey,
   getArchivedInboxSearchIssues,
   getAvailableInboxIssueColumns,
+  getDoneUnreadIssueIds,
   getInboxWorkItemKey,
   getApprovalsForTab,
   getInboxWorkItems,
@@ -323,6 +324,14 @@ describe("inbox helpers", () => {
 
     expect(getUnreadTouchedIssues(issues).map((issue) => issue.id)).toEqual(["1"]);
     expect(issues).toHaveLength(2);
+  });
+
+  it("selects only done issues for the mark-done-as-read action", () => {
+    const done = { ...makeIssue("1", true), status: "done" as const };
+    const doneByDisplayStatus = { ...makeIssue("2", true), status: "in_progress" as const, displayStatus: "done" as const };
+    const notDone = { ...makeIssue("3", true), status: "in_progress" as const };
+
+    expect(getDoneUnreadIssueIds([done, doneByDisplayStatus, notDone])).toEqual(["1", "2"]);
   });
 
   it("shows actionable approvals on mine, while recent and unread stay company-wide", () => {

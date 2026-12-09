@@ -1,6 +1,6 @@
 {
-  "id": "2c12d78f-f183-4367-896f-04509372b114",
-  "prevId": "7f786763-4c05-4a17-9b9e-4e9d84fffb05",
+  "id": "e59d2748-d3e1-4b7b-9637-ce070c75bb3b",
+  "prevId": "2c12d78f-f183-4367-896f-04509372b114",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16734,6 +16734,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::jsonb"
+        },
+        "decision_type_color_prefs": {
+          "name": "decision_type_color_prefs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"enabled\":false,\"colors\":{\"grill_question\":\"blue\",\"gate_confirmation\":\"amber\",\"artifact_validation\":\"violet\"}}'::jsonb"
         },
         "feedback_data_sharing_enabled": {
           "name": "feedback_data_sharing_enabled",

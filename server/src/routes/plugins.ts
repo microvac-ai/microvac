@@ -2128,7 +2128,7 @@ export function pluginRoutes(
    * Request body (optional):
    * - reason: Human-readable reason for disabling
    *
-   * The plugin transitions to 'installed' state and stops processing events.
+   * The plugin transitions to 'disabled' state and stops processing events.
    *
    * Response: PluginRecord
    * Errors: 404 if plugin not found, 400 for lifecycle errors

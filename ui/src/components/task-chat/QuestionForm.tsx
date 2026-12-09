@@ -16,6 +16,7 @@ import { NeedsYouPanel } from "@/components/coordinator/NeedsYouCardKit";
 import { MarkdownBody } from "@/components/MarkdownBody";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import "./question-form.css";
 import {
   clearDraft,
   loadStructuredDraft,
@@ -120,6 +121,13 @@ function answerError(
   return null;
 }
 
+/** A, B, C… for the first 26 options, then numeric (27, 28…) so a huge list
+ * never silently repeats a letter (keyboard shortcuts above only cover 1-9
+ * anyway, see the digit handler in QuestionFormForRequest). */
+function optionLetter(index: number): string {
+  return index < 26 ? String.fromCharCode(65 + index) : String(index + 1);
+}
+
 function SelectOption({
   id,
   label,
@@ -128,6 +136,7 @@ function SelectOption({
   selected,
   multiple,
   disabled,
+  letter,
   onClick,
 }: {
   id: string;
@@ -137,6 +146,9 @@ function SelectOption({
   selected: boolean;
   multiple: boolean;
   disabled: boolean;
+  /** Visible A/B/C… marker derived from the option's index; the free-text
+   * "Other" toggle has none, since it is not an enumerated option (MON-1336). */
+  letter?: string;
   onClick: () => void;
 }) {
   return (
@@ -149,10 +161,10 @@ function SelectOption({
       className={cn(
         "tc-question-option flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
         selected
-          ? "bg-foreground/5"
+          ? "border border-primary bg-primary/10"
           : recommended
-            ? "bg-muted/50"
-            : "hover:bg-muted/40",
+            ? "bg-muted/70"
+            : "hover:bg-muted/60",
       )}
       data-selected={selected ? "true" : "false"}
       data-recommended={recommended ? "true" : "false"}
@@ -160,20 +172,30 @@ function SelectOption({
     >
       <span
         aria-hidden
+        data-letter={letter}
         className={cn(
-          "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center border",
+          "relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border text-(length:--text-micro) font-semibold",
           multiple ? "rounded-sm" : "rounded-full",
+          letter && "tc-question-option-letter",
           selected
             ? "border-primary bg-primary text-primary-foreground"
-            : "border-muted-foreground/50",
+            : "border-muted-foreground/50 text-muted-foreground",
         )}
       >
-        {selected ? (
+        {!letter && selected ? (
           multiple ? (
             <Check className="h-3 w-3" />
           ) : (
             <span className="h-1.5 w-1.5 rounded-full bg-current" />
           )
+        ) : null}
+        {letter && selected ? (
+          <span
+            aria-hidden
+            className="absolute -bottom-1 -right-1 flex h-3 w-3 items-center justify-center rounded-full border border-background bg-primary text-primary-foreground"
+          >
+            <Check className="h-2 w-2" />
+          </span>
         ) : null}
       </span>
       <span className="min-w-0 flex-1">
@@ -636,7 +658,7 @@ function QuestionFormForRequest({
               />
             </label>
           ) : null}
-          {visibleOptions.map((option) => (
+          {visibleOptions.map((option, optionIndex) => (
             <SelectOption
               key={option.id}
               id={`${id}-${question.id}-${option.id}`}
@@ -646,6 +668,7 @@ function QuestionFormForRequest({
               selected={selected.includes(option.id)}
               multiple={multiple}
               disabled={disabled || working != null}
+              letter={optionLetter(optionIndex)}
               onClick={() => toggleOption(option.id)}
             />
           ))}

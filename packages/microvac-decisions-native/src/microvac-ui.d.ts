@@ -4,7 +4,7 @@
  * here for type checking; the build keeps it external.
  */
 import type { ComponentType, ReactNode } from "react";
-import type { AttentionFeed, AttentionItem } from "./types.js";
+import type { AttentionFeed, AttentionItem, AttentionSeverity, AttentionSourceKind } from "./types.js";
 
 type AnyComponent = ComponentType<any>;
 
@@ -66,6 +66,26 @@ export declare const decisions: {
   wake(companyId: string, item: AttentionItem): Promise<void>;
   AnswerForm: ComponentType<{ item: AttentionItem; companyId: string; currentUserId?: string | null; leading?: ReactNode }>;
   History: ComponentType<{ companyId: string; open: boolean; onOpenChange: (open: boolean) => void }>;
+  /**
+   * The 5-tone vocabulary (MON-1238, since Microvac UI 1.6.0): a card's
+   * accent/icon/chip classes, its per-source label+icon, and the
+   * Critical/High-only severity badge (`null` for medium/low).
+   */
+  tone(item: AttentionItem): { accent: string; icon: string; chip: string };
+  sourceMeta(kind: AttentionSourceKind): { label: string; icon: ComponentType<{ className?: string }> };
+  severityBadge(severity: AttentionSeverity): { label: string; className: string } | null;
+  /**
+   * The company-wide "colour by decision type" setting (MON-1244, since
+   * Microvac UI 1.6.0): read it, map an interaction `kind` to its bucket, and
+   * resolve a bucket's hue to a CSS `var(...)` for the accent dot.
+   */
+  typeColor: {
+    useDecisionTypeColorPrefs(): {
+      prefs: { enabled: boolean; colors: Record<"grill_question" | "gate_confirmation" | "artifact_validation", string> };
+    };
+    cardTypeForKind(kind: string): "grill_question" | "gate_confirmation" | "artifact_validation" | null;
+    hueColorVar(hue: string): string;
+  };
 };
 
 /** Card body registry (since 1.3.0, ADR 0015). Only the host frame is used here. */

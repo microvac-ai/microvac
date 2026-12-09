@@ -98,6 +98,13 @@ export const issues = pgTable(
     completedAt: timestamp("completed_at", { withTimezone: true }),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    // A hidden issue is normally excluded from every wake-eligibility query
+    // (sweeps, idle/monitor retries, timer heartbeats): hidden means "off the
+    // board", not "never dispatched". System-generated issues that must stay
+    // hidden from the board but still need to run (e.g. Hermes project
+    // summary generation, MON-1343) set this flag so wake queries treat them
+    // like a visible issue while the board still hides them.
+    dispatchWhileHidden: boolean("dispatch_while_hidden").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

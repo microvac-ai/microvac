@@ -1,11 +1,17 @@
 import path from "node:path";
 import { Router, type Request } from "express";
 import { z } from "zod";
-import { classifyTrust, type MicrovacPluginInstallPreview, type MicrovacPluginSettings } from "@paperclipai/shared";
+import {
+  classifyTrust,
+  type MicrovacAvailableBundledPlugin,
+  type MicrovacPluginInstallPreview,
+  type MicrovacPluginSettings,
+} from "@paperclipai/shared";
 import { badRequest, conflict, forbidden, HttpError, notFound, unprocessable } from "../../errors.js";
 import { validate } from "../../middleware/validate.js";
 import { assertInstanceAdmin, getActorInfo } from "../../routes/authz.js";
 import { getHiddenSettings } from "../../services/settings-visibility.js";
+import { BUNDLED_PLUGINS } from "../kernel/bundled-plugins.js";
 import { activePluginSettings, PluginNotFoundError, type PluginSettings } from "../settings/plugin-settings.js";
 import type { MicrovacPluginActivity } from "../settings/routes.js";
 import { PluginInstaller, PluginInstallError } from "./installer.js";
@@ -56,6 +62,7 @@ export interface PluginInstallRouteDeps {
 const specSchema = z.object({ name: z.string().min(1).max(214), version: z.string().min(1).max(64) }).strict();
 const installSchema = specSchema.extend({ integrity: z.string().min(1).max(256) }).strict();
 const disabledSchema = z.object({ disabled: z.boolean() }).strict();
+const bundledEnableSchema = z.object({ name: z.string().min(1).max(214) }).strict();
 const versionSchema = z.object({ version: z.string().min(1).max(64), integrity: z.string().min(1).max(256) }).strict();
 
 function toHttpError(error: unknown): unknown {
@@ -114,6 +121,35 @@ export function microvacPluginInstallRoutes(deps: Pick<PluginInstallRouteDeps, "
     assertInstanceAdmin(req);
     const policy = policyOf();
     res.json({ enabled: policy.enabled && !getHiddenSettings().has("instance.cordis-plugins"), allowInstallScripts: policy.allowInstallScripts });
+  });
+
+  // Packages the server ships but `microvac.yml` does not list yet (Settings > Plugins > Installed, ADR 0011). A read: stays open even when the hosting operator hides the page.
+  router.get("/microvac/plugins/bundled-available", (req, res) => {
+    assertInstanceAdmin(req);
+    const settings = settingsOf();
+    if (!settings) throw new HttpError(503, "The Microvac kernel is not running");
+    res.json(settings.listAvailableBundled() satisfies MicrovacAvailableBundledPlugin[]);
+  });
+
+  // Adds the entry to `microvac.yml` and starts it: no npm install, no restart.
+  router.post("/microvac/plugins/bundled/enable", validate(bundledEnableSchema), async (req, res) => {
+    const { settings } = managed(req);
+    const { name } = req.body as z.infer<typeof bundledEnableSchema>;
+    if (!BUNDLED_PLUGINS.includes(name)) {
+      throw badRequest(`${name} is not a plugin bundled with the server`);
+    }
+    if (settings.list().some((plugin) => plugin.name === name)) {
+      throw conflict(`${name} is already listed in microvac.yml`);
+    }
+    const added = await settings.add(name);
+    await recordActivity({
+      actor: getActorInfo(req),
+      action: "microvac.plugin.enabled",
+      pluginId: added.id,
+      pluginName: name,
+      details: { bundled: true },
+    });
+    res.status(201).json(added);
   });
 
   router.post("/microvac/plugins/install/preview", validate(specSchema), async (req, res) => {

@@ -1,3 +1,263 @@
+# [0.2.0-rc.35](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.34...microvac-v0.2.0-rc.35) (2026-12-08)
+
+
+### Bug Fixes
+
+* **recovery:** stop continuation wakes while a wake-on-answer question waits (MON-1365) ([f3c3e88](https://github.com/microvac-ai/microvac/commit/f3c3e882711ef1f2142d80bb794a32bdd8323bd7))
+* **test:** normalize interaction timestamp for typecheck ([5eacdc5](https://github.com/microvac-ai/microvac/commit/5eacdc505fa2e71a8980dd9673716f3962f42bf4))
+
+# [0.2.0-rc.34](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.33...microvac-v0.2.0-rc.34) (2026-12-08)
+
+
+### Features
+
+* **task-routing:** choisir le modèle selon la difficulté et le quota, sans écraser un modèle fixé (MON-1368) ([#160](https://github.com/microvac-ai/microvac/issues/160)) ([d64973b](https://github.com/microvac-ai/microvac/commit/d64973b622bdd17717d8acee10f951e878b75dbc))
+
+# [0.2.0-rc.33](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.32...microvac-v0.2.0-rc.33) (2026-12-08)
+
+
+### Features
+
+* **all-companies:** grouper les décisions par entreprise (MON-1361) ([#156](https://github.com/microvac-ai/microvac/issues/156)) ([ac69570](https://github.com/microvac-ai/microvac/commit/ac69570c3b824104a3895b479f5b0ce1e8e006d5))
+* **all-companies:** réponse inline aux décisions (MON-1361 tranche 2/4) ([#158](https://github.com/microvac-ai/microvac/issues/158)) ([23b1979](https://github.com/microvac-ai/microvac/commit/23b1979fa72f4d2dd614742e6a36c40b41c4b975)), closes [#156](https://github.com/microvac-ai/microvac/issues/156)
+* **all-companies:** vue Bloqués en mode Toutes les compagnies (MON-1361 tranche 3/4) ([#159](https://github.com/microvac-ai/microvac/issues/159)) ([aa8d49c](https://github.com/microvac-ai/microvac/commit/aa8d49c447fc9c0e3f270f11fb6d5d929e0a4022))
+* **hermes:** stream Hermes runs as stream-json events (ADR 0029) ([aaf3d3d](https://github.com/microvac-ai/microvac/commit/aaf3d3dd2950802a01594b812885adde042e4cd9))
+* **task-chat:** compact / detailed toggle for the live transcript ([6eeed9b](https://github.com/microvac-ai/microvac/commit/6eeed9b394a8d7964270f46d53dd92c869806f78))
+* **task-chat:** keep each tool call's full input on its chat item ([8d1334d](https://github.com/microvac-ai/microvac/commit/8d1334d2e8755fa0c1bcc1b5a1791a732d148a69))
+
+# [0.2.0-rc.32](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.31...microvac-v0.2.0-rc.32) (2026-12-08)
+
+
+### Features
+
+* **dashboard:** encart périodique de résumé d'activité (MON-1346) ([#154](https://github.com/microvac-ai/microvac/issues/154)) ([f3cab57](https://github.com/microvac-ai/microvac/commit/f3cab573b46172c6667de8de3b59d8927d460045))
+
+# [0.2.0-rc.31](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.30...microvac-v0.2.0-rc.31) (2026-12-08)
+
+
+### Bug Fixes
+
+* **adapter-hermes:** a profile shared by several companies takes its skill links back (ADR 0027) ([9056f40](https://github.com/microvac-ai/microvac/commit/9056f4080ec3df89c513821b63cdcd186c00aaa1))
+
+# [0.2.0-rc.30](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.29...microvac-v0.2.0-rc.30) (2026-12-08)
+
+
+### Bug Fixes
+
+* **server:** transmettre les filtres de la boîte de réception aux lectures toutes companies ([7990468](https://github.com/microvac-ai/microvac/commit/7990468b629fd86965271d64045968eaa70ac48d))
+
+
+### Features
+
+* **server:** lectures toutes companies (tâches, décisions, objectifs, tableau de bord) (ADR 0026) ([1d93601](https://github.com/microvac-ai/microvac/commit/1d9360149bc9527fc9b320ae5f4e332f185b8f80))
+* **task-routing:** ordre de décision, le projet d'abord puis l'agent (ADR 0025) ([e6feeeb](https://github.com/microvac-ai/microvac/commit/e6feeebc282fcdd0030629da1a577abd7fa4ee6e))
+* **ui:** choix de la company à la création d'une tâche en mode toutes companies ([8a6e1e0](https://github.com/microvac-ai/microvac/commit/8a6e1e02a8a87feb9c9571f578d9c7cabd3e11a1))
+* **ui:** entrée « Toutes les companies » et pages mixtes avec chip company ([18aaf40](https://github.com/microvac-ai/microvac/commit/18aaf402d3dbbc9c967fe624db3ab56dda8e70c6))
+* **ui:** préfixe d'URL /ALL-COMPANIES et mémorisation du mode toutes companies (ADR 0026) ([fb5bc20](https://github.com/microvac-ai/microvac/commit/fb5bc20488a80eacd63934369f0e38db517c28aa))
+
+# [0.2.0-rc.29](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.28...microvac-v0.2.0-rc.29) (2026-12-08)
+
+
+### Bug Fixes
+
+* **scheduling:** dispatch-while-hidden flag for system-generated issues (MON-1343) ([14a56ca](https://github.com/microvac-ai/microvac/commit/14a56ca90083204eae3d193321401002f638cbed))
+* **server:** refresh issue-detail golden fixture for dispatchWhileHidden (MON-1343) ([f26a837](https://github.com/microvac-ai/microvac/commit/f26a8374fb05b7543101c601e67ebefa7b50170a)), closes [#148](https://github.com/microvac-ai/microvac/issues/148)
+
+
+### Features
+
+* **inbox:** bouton pour marquer tous les « done » comme lus (MON-1345) ([#149](https://github.com/microvac-ai/microvac/issues/149)) ([b46ade7](https://github.com/microvac-ai/microvac/commit/b46ade72424586388b648c96d41122113565a714))
+
+# [0.2.0-rc.28](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.27...microvac-v0.2.0-rc.28) (2026-12-07)
+
+
+### Features
+
+* **microvac-ui:** refonte visuelle des cartes de décision (MON-1336) ([#147](https://github.com/microvac-ai/microvac/issues/147)) ([5e5e444](https://github.com/microvac-ai/microvac/commit/5e5e444f8b42f0753ef280a728661e5f6aecbb94))
+
+# [0.2.0-rc.27](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.26...microvac-v0.2.0-rc.27) (2026-12-07)
+
+
+### Bug Fixes
+
+* **ui:** align thread decision card shell with Decisions tab (MON-1324) ([#146](https://github.com/microvac-ai/microvac/issues/146)) ([0e70d48](https://github.com/microvac-ai/microvac/commit/0e70d48fced37bc3ddf7290b3a5cf836347c99af))
+
+# [0.2.0-rc.26](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.25...microvac-v0.2.0-rc.26) (2026-12-07)
+
+
+### Bug Fixes
+
+* **adapter-utils:** fence wake comment bodies as untrusted data ([1793f39](https://github.com/microvac-ai/microvac/commit/1793f39124de79be40e6dd6437efb9d672f4f585))
+* **secrets:** default setScope envKey to UPPER_SNAKE name (MON-1315) ([#143](https://github.com/microvac-ai/microvac/issues/143)) ([73ac6c3](https://github.com/microvac-ai/microvac/commit/73ac6c3da87e87490be5aab24ee104c64de74b86))
+* **secrets:** keep vaultUnlock null on ordinary request cards to match the stored payload type ([9b65b49](https://github.com/microvac-ai/microvac/commit/9b65b49fd589033d2a11dfde9d8b145e53e064d7))
+* **secrets:** only attach vaultUnlock to unlock cards; show sealed vault as waiting on human ([8d05f6d](https://github.com/microvac-ai/microvac/commit/8d05f6d4acfac4e9d5fbea25e0a1375915dd2464))
+* **ui:** badge de listing violet pour une PR mergée (MON-1306) ([#142](https://github.com/microvac-ai/microvac/issues/142)) ([470de71](https://github.com/microvac-ai/microvac/commit/470de7129e04407070f2b17a3f28fe6bfdfeeaca))
+* **ui:** let the provider-default vault badge wrap on mobile ([11111ce](https://github.com/microvac-ai/microvac/commit/11111ce0f3ddb2cffd757f45173bd80f764d22e3))
+
+
+### Features
+
+* **bitwarden:** Bitwarden Password Manager provider plugin over the bw CLI ([c7185aa](https://github.com/microvac-ai/microvac/commit/c7185aa1269cbf4cd316d0f56a71ca59c96c92ff))
+* **secrets:** microvac secrets migrate --to <vaultId> [--dry-run] (ADR 0023) ([8abe9ec](https://github.com/microvac-ai/microvac/commit/8abe9ecdfb464c99dc266ee13a6cc7ea772a6002))
+* **secrets:** sealed vault parks runs, unlock card wakes them (ADR 0023) ([4760397](https://github.com/microvac-ai/microvac/commit/4760397531f8584a84cfd7799c86e4696e9946be))
+* **secrets:** secretProviders kernel service and plugin-provided provider ids (ADR 0023) ([4e00fac](https://github.com/microvac-ai/microvac/commit/4e00fac970cfde87555765d567ec833b9f45f8ab))
+* **ui:** plugin vault panel, vault unlock card and vault sealed reason (ADR 0023) ([29a2095](https://github.com/microvac-ai/microvac/commit/29a209515385a88e8547b604280a6a84c3f5cff6))
+
+# [0.2.0-rc.25](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.24...microvac-v0.2.0-rc.25) (2026-12-07)
+
+
+### Bug Fixes
+
+* **issue-thread:** dériver le garde des cartes request_secret/plugin_card (MON-1303) ([ad25a08](https://github.com/microvac-ai/microvac/commit/ad25a08d00cae578807ad2ae7f5031efa7171d6b))
+
+# [0.2.0-rc.24](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.23...microvac-v0.2.0-rc.24) (2026-12-07)
+
+
+### Bug Fixes
+
+* **microvac:** apply issue-defaults plugin status at the create route, not just the service fallback (MON-1276) ([#141](https://github.com/microvac-ai/microvac/issues/141)) ([ff4b587](https://github.com/microvac-ai/microvac/commit/ff4b58711bb1c8641028404bbab1244a013f29d0)), closes [#134](https://github.com/microvac-ai/microvac/issues/134)
+
+# [0.2.0-rc.23](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.22...microvac-v0.2.0-rc.23) (2026-12-07)
+
+
+### Bug Fixes
+
+* **i18n:** translate task/inbox date-group separators (Today/Yesterday/Earlier) ([#139](https://github.com/microvac-ai/microvac/issues/139)) ([013beae](https://github.com/microvac-ai/microvac/commit/013beaea01219a7d02837ba56b9266b52ee492ad))
+
+# [0.2.0-rc.22](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.21...microvac-v0.2.0-rc.22) (2026-12-07)
+
+
+### Features
+
+* **bottom-bar:** per-user order and hide/show for the mobile bar (MON-1202) ([#138](https://github.com/microvac-ai/microvac/issues/138)) ([263bb1e](https://github.com/microvac-ai/microvac/commit/263bb1e481e096bb1307c0dd1b3e0774b486fb41))
+
+# [0.2.0-rc.21](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.20...microvac-v0.2.0-rc.21) (2026-12-07)
+
+
+### Bug Fixes
+
+* **i18n:** translate Dashboard activity-chart status legend (ADR 0020) ([db227cf](https://github.com/microvac-ai/microvac/commit/db227cf55205e09210bd440bff00f2580e367d06))
+* **i18n:** translate remaining hardcoded status/time strings ([0418c8a](https://github.com/microvac-ai/microvac/commit/0418c8aab46382223fd735a47cdb8d7975128c43))
+
+# [0.2.0-rc.20](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.19...microvac-v0.2.0-rc.20) (2026-12-07)
+
+
+### Bug Fixes
+
+* **microvac:** expose vocabulaire 5-tons/rail/severite dans decisions-native (MON-1238, [#136](https://github.com/microvac-ai/microvac/issues/136)) ([7fef48c](https://github.com/microvac-ai/microvac/commit/7fef48c89c99d0388886e9f7e563fc91cf9da20a))
+
+# [0.2.0-rc.19](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.18...microvac-v0.2.0-rc.19) (2026-12-07)
+
+
+### Bug Fixes
+
+* **microvac:** cover issue-defaults status field in plugin-settings schema test (MON-1276) ([#135](https://github.com/microvac-ai/microvac/issues/135)) ([8e46c88](https://github.com/microvac-ai/microvac/commit/8e46c88f867509fb99496feb8abfb92ed1c35906))
+
+
+### Features
+
+* **microvac:** issue-defaults plugin gains a status setting (MON-1276) ([#134](https://github.com/microvac-ai/microvac/issues/134)) ([f11af94](https://github.com/microvac-ai/microvac/commit/f11af94b6d163432de23059e96f8edb83e3c3653))
+
+# [0.2.0-rc.18](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.17...microvac-v0.2.0-rc.18) (2026-12-06)
+
+
+### Bug Fixes
+
+* **microvac:** toggle on the real Settings > Plugins page (MON-1254) ([#133](https://github.com/microvac-ai/microvac/issues/133)) ([cf5267e](https://github.com/microvac-ai/microvac/commit/cf5267eb6521278a4da0dad31a14834db0d81728)), closes [#124](https://github.com/microvac-ai/microvac/issues/124) [124/#130](https://github.com/microvac-ai/microvac/issues/130)
+
+# [0.2.0-rc.17](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.16...microvac-v0.2.0-rc.17) (2026-12-06)
+
+
+### Bug Fixes
+
+* **sales:** let agent links reach the Sales board route (MON-1259) ([f918427](https://github.com/microvac-ai/microvac/commit/f91842734d6bdb02b588816fb80c82b5e0c240d7))
+
+
+### Features
+
+* **push:** notify a company's subscribed board users from a plugin (MON-1259) ([bedee1d](https://github.com/microvac-ai/microvac/commit/bedee1df1b4d524d90854d90b30963da9cc3bacd))
+* **sales:** Gumroad, Bluesky and YouTube providers with injected fetch, mandate lifecycle (MON-1259) ([4d83a77](https://github.com/microvac-ai/microvac/commit/4d83a778c18f61d9bc59273cf625474cedb24780))
+* **sales:** mandate guard, monthly quotas and UTM attribution (MON-1259) ([e92c07f](https://github.com/microvac-ai/microvac/commit/e92c07f77a8b89648ee7a82fb3d827512e7fa7cc))
+* **sales:** sales desk and publication tool over the sales port (MON-1259) ([9526522](https://github.com/microvac-ai/microvac/commit/95265228d036f6e9cacf26e8d1153dcb0e6a40b3))
+* **sales:** Sales page with EN/FR text and sidebar entry (MON-1259) ([f9e55d0](https://github.com/microvac-ai/microvac/commit/f9e55d0822446a6c88b6a4f3545e149ceb5fbbf4))
+* **sales:** server sales port, state store and company-scoped routes (MON-1259) ([45974dc](https://github.com/microvac-ai/microvac/commit/45974dc8e1aba24d377d730c76256106e6c2ce09))
+
+# [0.2.0-rc.16](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.15...microvac-v0.2.0-rc.16) (2026-12-06)
+
+
+### Bug Fixes
+
+* **plugins:** toggle active/inactive state in installed plugins list (MON-1254) ([#130](https://github.com/microvac-ai/microvac/issues/130)) ([eea7101](https://github.com/microvac-ai/microvac/commit/eea71014b0989875114caaad4e6048781bc305fd)), closes [#124](https://github.com/microvac-ai/microvac/issues/124)
+
+
+### Features
+
+* **projects:** résumé généré par agent Hermes (Étape 2, D023, MON-1253) ([#129](https://github.com/microvac-ai/microvac/issues/129)) ([cc4e252](https://github.com/microvac-ai/microvac/commit/cc4e2522911cb638cd0ad71263eb628a11f29331))
+
+# [0.2.0-rc.15](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.14...microvac-v0.2.0-rc.15) (2026-12-05)
+
+
+### Features
+
+* **projects:** jalons futurs par projet (D022, MON-1252) ([#128](https://github.com/microvac-ai/microvac/issues/128)) ([46036d3](https://github.com/microvac-ai/microvac/commit/46036d34850c3cf05124ec6809cea57f0f15b9ca))
+
+# [0.2.0-rc.14](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.13...microvac-v0.2.0-rc.14) (2026-12-05)
+
+
+### Features
+
+* **appearance:** palette de couleurs par type de décision devient un réglage de compagnie (MON-1244) ([#127](https://github.com/microvac-ai/microvac/issues/127)) ([bb97939](https://github.com/microvac-ai/microvac/commit/bb97939c0d893d11a80b96eb273a74b1253d19e6))
+
+# [0.2.0-rc.13](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.12...microvac-v0.2.0-rc.13) (2026-12-05)
+
+
+### Bug Fixes
+
+* **i18n:** drop the unused microvac.taskModes.mode key ([f9dc198](https://github.com/microvac-ai/microvac/commit/f9dc198f06eb8ac5b9b2aa516cd94cb32dc9a7e3))
+* **plugins:** allow enabling installed plugins and scope toggle pending state per row ([#124](https://github.com/microvac-ai/microvac/issues/124)) ([bed796b](https://github.com/microvac-ai/microvac/commit/bed796bb431245d1e1a4595134644e193f5518d5))
+* **task-routing:** refusal instruction puts the task back to todo ([e7d63db](https://github.com/microvac-ai/microvac/commit/e7d63dbe8d05847026aa546abfe05876da1e9890))
+
+
+### Features
+
+* **decisions:** restaurer le vocabulaire 5 tons / rail 4px (MON-1238) ([81a795f](https://github.com/microvac-ai/microvac/commit/81a795fb46c267ac0ace9c9cdd0b5edb6ee398aa))
+* **microvac:** issue.assignment.check and issue.wakePrompt.sections hook points ([cbce311](https://github.com/microvac-ai/microvac/commit/cbce31171a6d7b03da559a4816fdd85e071d4707))
+* **task-modes:** sélecteur de mode unifié dans la création de tâche (MON-1236) ([#122](https://github.com/microvac-ai/microvac/issues/122)) ([53fd73e](https://github.com/microvac-ai/microvac/commit/53fd73eb3f2379bb2b801c5f5335d1faab2e82c6))
+* **task-routing:** project-aware routing, consistency check and refusal counter in the router ([d925579](https://github.com/microvac-ai/microvac/commit/d925579fa1d0887bdc60d3d025e7a6769950c315))
+* **task-routing:** read routing refusals from the activity log ([07dc4e9](https://github.com/microvac-ai/microvac/commit/07dc4e9d218325f5a1ba40967e226d019d15fef7))
+* **task-routing:** reserved projects 422 and routing refusal instruction ([ee723cc](https://github.com/microvac-ai/microvac/commit/ee723cca3dac2fc4d9ae235000c96556e7419196))
+* **task-routing:** reserved projects panel on the agent page (microvac.agent-settings slot) ([6f6127c](https://github.com/microvac-ai/microvac/commit/6f6127ca2c8d2ba643f4b438732e68dc31d8c10c))
+* **task-routing:** reserved projects rules and project in the decider state ([a39a0f5](https://github.com/microvac-ai/microvac/commit/a39a0f55e9695a2b5fd020e4c45e0fe8dbc8a1f0))
+* **task-routing:** store and expose per-agent reserved projects ([1cfa3d3](https://github.com/microvac-ai/microvac/commit/1cfa3d3a14c6d521ac8ffdcc2999cc41e009ead3))
+
+# [0.2.0-rc.12](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.11...microvac-v0.2.0-rc.12) (2026-12-05)
+
+
+### Features
+
+* **cli:** expose heartbeat run provider-trace for troubleshooting ([f1c4fe5](https://github.com/microvac-ai/microvac/commit/f1c4fe51e34b67893da4c1e19c89c4b424266228))
+
+# [0.2.0-rc.11](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.10...microvac-v0.2.0-rc.11) (2026-12-05)
+
+
+### Bug Fixes
+
+* **server:** keep offering the newest downloadable version while a newer one waits ([#120](https://github.com/microvac-ai/microvac/issues/120)) ([c6bef97](https://github.com/microvac-ai/microvac/commit/c6bef979cbad58f78455aed0ac29090a785d3a86))
+
+# [0.2.0-rc.10](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.9...microvac-v0.2.0-rc.10) (2026-12-05)
+
+
+### Features
+
+* **plugins:** plugin de suivi live d'une tâche agent (MON-1233) ([#119](https://github.com/microvac-ai/microvac/issues/119)) ([81c0b34](https://github.com/microvac-ai/microvac/commit/81c0b3478dfd4916e8d51b337f62419d6474c3e7))
+
+# [0.2.0-rc.9](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.8...microvac-v0.2.0-rc.9) (2026-12-05)
+
+
+### Features
+
+* **microvac-plugins:** list bundled-but-not-enabled plugins in Installed (MON-1227) ([908195b](https://github.com/microvac-ai/microvac/commit/908195bb42a1c5bfa359530cbe633bdc9183b255))
+
 # [0.2.0-rc.8](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.7...microvac-v0.2.0-rc.8) (2026-12-05)
 
 

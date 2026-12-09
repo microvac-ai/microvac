@@ -59,6 +59,8 @@ import { AutomationProposalCard } from "@/components/responsibilities/Automation
 import { DashboardChangesCard } from "@/components/responsibilities/DashboardChangesCard";
 import { QuestionForm } from "./task-chat/QuestionForm";
 import { useCoordinatorWorkspaceEnabled } from "@/hooks/useCoordinatorWorkspaceEnabled";
+import { useDecisionTypeColorPrefs } from "@/hooks/useDecisionTypeColorPrefs";
+import { decisionCardTypeForKind, decisionHueColorVar } from "../lib/decision-type-colors";
 import { CoordinatorTaskCommitment } from "./coordinator/CoordinatorTaskCommitment";
 
 import { DecisionCardFooter } from "./DecisionCardFooter";
@@ -4349,6 +4351,10 @@ export function IssueThreadInteractionCard({
   externalReferences,
 }: IssueThreadInteractionCardProps) {
   const { enabled: coordinatorEnabled } = useCoordinatorWorkspaceEnabled();
+  // MON-1244: company-wide "colour by decision type" setting — a small
+  // accent dot beside the existing kind/status text, never a replacement for
+  // it (see decision-type-colors.ts for why this stays additive).
+  const { prefs: decisionTypeColorPrefs } = useDecisionTypeColorPrefs();
   const compactDecision = presentationVariant === "coordinator-decision";
   // Single enforcement point (PAP-424, plan from PAP-420; extended by PAP-437):
   // a card that should never be drawn — a degenerate `ask_user_questions`
@@ -4561,13 +4567,39 @@ export function IssueThreadInteractionCard({
   const summaryIsRepeated = [...bodyContext, ...(compactDecision ? [compactTitle] : [])].some(text => text?.trim() === interaction.summary?.trim());
   const addressedElsewhere = Boolean(interaction.addresseeAgentId
     || (interaction.addresseeUserId && interaction.addresseeUserId !== currentUserId));
+  // MON-1225/MON-1244/MON-1336: opt-in decision-type accent, drawn only when
+  // the company enabled it in Appearance settings and this kind maps to one
+  // of the three native decision categories. Colour alone never carries the
+  // status; it only reinforces the kind already named by the badge text.
+  const decisionAccentType = decisionTypeColorPrefs.enabled && !isPlan
+    ? decisionCardTypeForKind(interaction.kind)
+    : null;
+  const decisionAccentColor = decisionAccentType
+    ? decisionHueColorVar(decisionTypeColorPrefs.colors[decisionAccentType])
+    : null;
 
   return (
     // Every nested subcard resolves the same interaction, so they all explain a
     // denial with the same audience the header states (PAP-17287).
     <InteractionAudienceContext.Provider value={audience}>
       <CompactArtifactRowContext.Provider value={compactDecision ? artifactRow : null}>
-      <div data-presentation={presentationVariant} className={compactDecision ? cn("coordinator-decision-content space-y-4", ANALYTICS_MASK_CLASS) : cn("rounded-lg border p-5 shadow-none", styles.shell, ANALYTICS_MASK_CLASS)}>
+      {/* MON-1324: shape/spacing matches the Decisions tab's DecisionCard shell
+          (rounded-2xl, bg-background/82, p-4, text-sm) — the border/badge
+          palette already matched (see DecisionCard.tsx's SHELL/BADGE
+          comment), only the card silhouette had drifted. */}
+      <div
+        data-presentation={presentationVariant}
+        data-decision-accent-type={decisionAccentType ?? undefined}
+        style={decisionAccentColor ? { borderLeftColor: decisionAccentColor } : undefined}
+        className={compactDecision
+          ? cn("coordinator-decision-content space-y-4", decisionAccentColor && "border-l-4 pl-3", ANALYTICS_MASK_CLASS)
+          : cn(
+              "rounded-2xl border bg-background/82 p-4 text-sm shadow-none",
+              decisionAccentColor && "border-l-4",
+              styles.shell,
+              ANALYTICS_MASK_CLASS,
+            )}
+      >
         {compactDecision ? <>
           {!bodyNamesDecision ? <CompactDecisionAsk><PromptText>{compactTitle}</PromptText></CompactDecisionAsk> : null}
           {/* Questions and confirmations put the note under their ask (UI1). */}
@@ -4576,6 +4608,12 @@ export function IssueThreadInteractionCard({
         </> : <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-64">
             <div className="flex flex-wrap items-center gap-2">
+              {/* MON-1225/MON-1244/MON-1336: the former 2px dot is now the
+                  left-border accent on the shell above — stronger without
+                  touching the status badge's own semantic colour (this
+                  module's header: "never a replacement border or
+                  background" — status stays the one systematic palette,
+                  DESIGN.md principle 5). */}
               <span
                 data-testid="interaction-status-badge"
                 className={cn(

@@ -646,6 +646,20 @@ describeEmbeddedPostgres("issueService.list participantAgentId", () => {
     expect((await svc.getById(issueId))?.executionPolicy).toEqual(cancellation);
   });
 
+  it("defaults a create left without a status to todo, and keeps an explicit backlog", async () => {
+    const companyId = randomUUID();
+    await seedIssueCompany(db, companyId);
+    const unset = await svc.create(companyId, { title: "No status given", description: null, priority: "medium" });
+    expect(unset.status).toBe("todo");
+    const explicit = await svc.create(companyId, {
+      title: "Left in backlog on purpose",
+      description: null,
+      status: "backlog",
+      priority: "medium",
+    });
+    expect(explicit.status).toBe("backlog");
+  });
+
   it("promotes prepared backlog tasks only at the observed status version", async () => {
     const companyId = randomUUID();
     await seedIssueCompany(db, companyId);

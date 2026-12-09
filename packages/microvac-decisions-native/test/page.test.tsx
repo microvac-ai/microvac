@@ -28,6 +28,7 @@ function card(id: string, createdAt: string, extra: Partial<AttentionItem> = {})
     archivedAt: null,
     snoozedUntil: null,
     detail: { kind: "approval", approvalType: "hire_agent" },
+    severity: "medium",
     ...extra,
   };
 }
@@ -181,5 +182,52 @@ describe("native Decisions page", () => {
     } finally {
       restoreLayout();
     }
+  });
+
+  it("MON-1238: gives every card a 4px tone rail and a tinted source icon", async () => {
+    fake.feeds.company = [card("1", "2026-12-02T09:00:00Z")];
+    await render();
+    const article = container.querySelector("[data-decision-key='approval:1']") as HTMLElement;
+    const rail = article.querySelector("span.bg-sky-500");
+    expect(rail).not.toBeNull();
+    expect(article.querySelector("svg[data-source-icon='approval']")).not.toBeNull();
+  });
+
+  it("MON-1238: shows a severity badge only for critical/high cards, not medium/low", async () => {
+    fake.feeds.company = [
+      card("1", "2026-12-02T09:00:00Z", { severity: "critical" }),
+      card("2", "2026-12-02T10:00:00Z", { severity: "medium" }),
+    ];
+    await render();
+    const critical = container.querySelector("[data-decision-key='approval:1'] [data-testid='decision-severity-badge']");
+    const medium = container.querySelector("[data-decision-key='approval:2'] [data-testid='decision-severity-badge']");
+    expect(critical?.textContent).toBe("critical");
+    expect(medium).toBeNull();
+  });
+
+  it("MON-1244: hides the decision-type colour dot when the company preference is disabled", async () => {
+    fake.decisionTypeColorPrefs = { enabled: false, colors: { grill_question: "blue", gate_confirmation: "violet", artifact_validation: "green" } };
+    fake.feeds.company = [
+      card("1", "2026-12-02T09:00:00Z", {
+        sourceKind: "issue_thread_interaction",
+        subject: { id: "1", title: "Décider", identifier: null, href: null, metadata: { kind: "ask_user_questions" } },
+      }),
+    ];
+    await render();
+    expect(container.querySelector("[data-testid='decision-type-color-dot']")).toBeNull();
+  });
+
+  it("MON-1244: shows the decision-type colour dot, hued per bucket, once the company preference is enabled", async () => {
+    fake.decisionTypeColorPrefs = { enabled: true, colors: { grill_question: "blue", gate_confirmation: "violet", artifact_validation: "green" } };
+    fake.feeds.company = [
+      card("1", "2026-12-02T09:00:00Z", {
+        sourceKind: "issue_thread_interaction",
+        subject: { id: "1", title: "Décider", identifier: null, href: null, metadata: { kind: "ask_user_questions" } },
+      }),
+    ];
+    await render();
+    const dot = container.querySelector<HTMLElement>("[data-testid='decision-type-color-dot']");
+    expect(dot).not.toBeNull();
+    expect(dot!.style.backgroundColor).toBe("var(--fake-blue)");
   });
 });

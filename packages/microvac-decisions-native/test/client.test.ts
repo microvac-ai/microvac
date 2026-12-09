@@ -44,7 +44,7 @@ describe("decisions-native client face", () => {
     const { face, ids, required } = load({ ...modules, "@microvac/ui": { ...ui, requireVersion: (wanted: string) => void (range = wanted) } });
     expect(ids).toEqual(["@microvac/plugin-decisions-native"]);
     expect([...required].every((id) => id in modules)).toBe(true);
-    expect(range).toBe("^1.5.0");
+    expect(range).toBe("^1.6.0");
     expect([...face.inject]).toEqual(["pages"]);
   });
 

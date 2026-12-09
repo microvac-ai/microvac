@@ -130,6 +130,7 @@ var import_ui3 = require("@microvac/ui");
 
 // src/model.ts
 var DECISION_REASON = "awaiting_human_answer";
+var VAULT_SEALED_REASON = "vault_sealed";
 var EXCLUDED_STATUS = "backlog";
 var DEFAULT_SORT_MODE = "by_type";
 var SORT_MODE_STORAGE_PREFIX = "paperclip:microvac-blocked:sort-mode";
@@ -185,7 +186,7 @@ function causeBadgeFor(orderedTasks) {
   const last = orderedTasks[orderedTasks.length - 1];
   const leaf = last ? effectiveReasonId(last) : null;
   if (leaf === "agent_failed") return "agent_failed";
-  if (leaf === DECISION_REASON) return "awaiting_human";
+  if (leaf === DECISION_REASON || leaf === VAULT_SEALED_REASON) return "awaiting_human";
   const attention = orderedTasks.map((task) => task.blockerAttention).find((value) => value);
   if (attention?.state === "covered") return "agent_running";
   return "agent_failed";

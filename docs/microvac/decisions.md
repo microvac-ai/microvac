@@ -40,7 +40,7 @@ UI text stays in English; card content is what agents write (French here).
 
 ## Bottom bar (mobile)
 
-Entries come from a registry that page plugins contribute to. V1: an instance default in the settings — Home, Chat, New Task, Tasks, Decisions, Inbox (Decisions replaces Agents). A per-user choice comes later.
+Entries come from a registry that page plugins contribute to. V1: an instance default in the settings — Home, Chat, New Task, Tasks, Decisions, Inbox (Decisions replaces Agents). A per-user order and hide/show choice (MON-1202), same pattern as the left menu (MON-1197): saved to this browser for the account (`paperclip.coordinator.bottom-bar-order.v1:<userId>` / `paperclip.coordinator.hidden-bottom-bar.v1:<userId>`), edited from Settings (`BottomBarOrderSettings`), reorders and filters on top of the instance default or layout. Hiding is presentation-only (the route stays reachable) and never empties the bar — `MobileBottomNav` falls back to the full set if a personal choice would clear it.
 
 ## Delivery order
 

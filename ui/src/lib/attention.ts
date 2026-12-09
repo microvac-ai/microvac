@@ -1,4 +1,18 @@
 import { t as T } from "@/i18n";
+import {
+  AlertTriangle,
+  Ban,
+  DollarSign,
+  Eye,
+  LifeBuoy,
+  MessageSquareQuote,
+  RefreshCw,
+  Scale,
+  ShieldCheck,
+  UserPlus,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import type {
   AttentionDetailImage,
   AttentionFeed,
@@ -52,32 +66,33 @@ export function isInlineResolvable(item: AttentionItem): boolean {
 }
 
 /**
- * Per-source wording only. The icon used to live here too — one glyph per
- * source kind — but rows now borrow the task-status glyph for their kind (see
- * `attentionStatus` below), so a source contributes its *name* and nothing
- * visual.
+ * Per-source wording and icon. Pre-29-july-2026 vocabulary restored
+ * (MON-1238): each source kind carries its own glyph again, tinted by its
+ * tone (see `attentionTone` below) instead of borrowing the task-status
+ * glyph.
  */
 interface SourceMeta {
   label: string;
+  icon: LucideIcon;
 }
 
 const SOURCE_META: Record<AttentionSourceKind, SourceMeta> = {
-  approval: { get label() { return T("lib.attention.approval"); } },
-  decision: { get label() { return T("lib.attention.decision"); } },
-  issue_thread_interaction: { get label() { return T("lib.attention.decisionRequested"); } },
-  join_request: { get label() { return T("lib.attention.joinRequest"); } },
-  recovery_action: { get label() { return T("lib.attention.recovery"); } },
+  approval: { get label() { return T("lib.attention.approval"); }, icon: ShieldCheck },
+  decision: { get label() { return T("lib.attention.decision"); }, icon: Scale },
+  issue_thread_interaction: { get label() { return T("lib.attention.decisionRequested"); }, icon: MessageSquareQuote },
+  join_request: { get label() { return T("lib.attention.joinRequest"); }, icon: UserPlus },
+  recovery_action: { get label() { return T("lib.attention.recovery"); }, icon: LifeBuoy },
   // Read compatibility for persisted decisions from the retired feature.
-  productivity_review: { get label() { return T("lib.attention.task"); } },
-  blocker_attention: { get label() { return T("lib.attention.blockedDependency"); } },
-  review: { get label() { return T("lib.attention.review"); } },
-  failed_run: { get label() { return T("lib.attention.failedRun"); } },
-  budget_alert: { get label() { return T("lib.attention.budget"); } },
-  agent_error_alert: { get label() { return T("lib.attention.agentError"); } },
+  productivity_review: { get label() { return T("lib.attention.task"); }, icon: Zap },
+  blocker_attention: { get label() { return T("lib.attention.blockedDependency"); }, icon: Ban },
+  review: { get label() { return T("lib.attention.review"); }, icon: Eye },
+  failed_run: { get label() { return T("lib.attention.failedRun"); }, icon: RefreshCw },
+  budget_alert: { get label() { return T("lib.attention.budget"); }, icon: DollarSign },
+  agent_error_alert: { get label() { return T("lib.attention.agentError"); }, icon: AlertTriangle },
 };
 
 export function sourceMeta(kind: AttentionSourceKind): SourceMeta {
-  return SOURCE_META[kind] ?? { label: kind.replaceAll("_", " ") };
+  return SOURCE_META[kind] ?? { label: kind.replaceAll("_", " "), icon: AlertTriangle };
 }
 
 interface SeverityStyle {
@@ -99,62 +114,112 @@ export function severityStyle(severity: AttentionSeverity): SeverityStyle {
 }
 
 // ---------------------------------------------------------------------------
-// Decision kind → borrowed task status (supersedes the PAP-13409 §4 tone map)
+// Canonical type → color map (PAP-13409 §4, restored MON-1238)
 //
-// The queue used to run five parallel colour/icon vocabularies (sky / violet /
-// rose / amber / neutral), one glyph per source kind, plus an orange-or-red
-// severity badge — so two rows demanding the same response from an operator
-// could look completely unrelated. The system is flattened to TWO kinds, and
-// each one *borrows the task status it corresponds to* instead of declaring a
-// palette of its own:
+// The row color is driven by the *kind of decision*, never by severity — one
+// map, sourced from `IssueThreadInteractionCard`'s palette so a plan approval or
+// confirmation reads identically in the queue and on the issue thread:
+//   • confirmations / questions / suggested-tasks / verdicts / reviews / decisions → sky
+//   • plan approvals                                                               → violet
+//   • failures (failed run, agent error)                                          → rose
+//   • blocked / recovery / budget                                                 → amber
+//   • join request                                                                → neutral
+// Severity only ever surfaces as a small Critical/High badge (never the accent).
 //
-//   • blocking — failed run, agent error, blocked dependency, recovery, budget
-//       → task status `blocked`    (red, CircleMinus)
-//   • review   — approval, confirmation, review, join request, everything else
-//       → task status `in_review`  (violet, CircleDot)
-//
-// Colour and glyph therefore resolve through <StatusGlyph> and the
-// `--status-task-icon-*` tokens, so the decision queue and the task list stay
-// in lockstep by construction — an operator learns the vocabulary once
-// (DESIGN.md principle 5). Source kinds keep their own *wording* ("Approval",
-// "Agent error", …); only colour and icon merge.
-//
-// Severity is no longer chrome. It survives as a filter/group dimension in the
-// toolbar, which is where an operator goes when they want to rank by urgency.
+// This supersedes the 2026-07-29 regression (commit 492555aaf9) that flattened
+// the queue to two borrowed task statuses (`blocked` / `in_review`). Restored
+// per MON-1238 (Antoine: "pas très jolie", wants the richer pre-regression
+// vocabulary back) — see doc/design/MON-1238-PLAN.md for the full rationale.
 // ---------------------------------------------------------------------------
 
-export type AttentionKind = "blocking" | "review";
+export type AttentionTone = "sky" | "violet" | "rose" | "amber" | "neutral";
 
-/** The task status each decision kind renders as. */
-export const ATTENTION_KIND_STATUS: Record<AttentionKind, "blocked" | "in_review"> = {
-  blocking: "blocked",
-  review: "in_review",
+export interface AttentionToneStyle {
+  /** Left accent bar background (the 4px rail). */
+  accent: string;
+  /** Source-icon tint. */
+  icon: string;
+  /** Chip / badge border+bg+text (matches the interaction card badge palette). */
+  chip: string;
+}
+
+const TONE_STYLE: Record<AttentionTone, AttentionToneStyle> = {
+  sky: {
+    accent: "bg-sky-500",
+    icon: "text-sky-600 dark:text-sky-400",
+    chip: "border-sky-500/60 bg-sky-500/10 text-sky-900 dark:bg-sky-500/15 dark:text-sky-100",
+  },
+  violet: {
+    accent: "bg-violet-500",
+    icon: "text-violet-600 dark:text-violet-400",
+    chip: "border-violet-500/60 bg-violet-500/10 text-violet-900 dark:bg-violet-500/15 dark:text-violet-100",
+  },
+  rose: {
+    accent: "bg-rose-500",
+    icon: "text-rose-600 dark:text-rose-400",
+    chip: "border-rose-500/60 bg-rose-500/10 text-rose-900 dark:bg-rose-500/15 dark:text-rose-100",
+  },
+  amber: {
+    accent: "bg-amber-500",
+    icon: "text-amber-600 dark:text-amber-400",
+    chip: "border-amber-500/60 bg-amber-500/10 text-amber-900 dark:bg-amber-500/15 dark:text-amber-100",
+  },
+  neutral: {
+    accent: "bg-muted-foreground/40",
+    icon: "text-muted-foreground",
+    chip: "border-border/70 bg-muted/50 text-muted-foreground",
+  },
 };
 
-/** Does this row report something stuck, or something waiting on a verdict? */
-export function attentionKind(item: AttentionItem): AttentionKind {
+/**
+ * Resolve the canonical tone for a row. A plan approval is violet regardless of
+ * which surface tagged it (approval flow *or* issue-thread confirmation), so we
+ * check the T1 detail discriminant first, then fall back to the source kind.
+ *
+ * `decision` (Décisions v1, commit 9c1f8e7887) did not exist at the time of
+ * the pre-regression vocabulary this restores; it is a decision to be made,
+ * not an alert, so it joins the `sky` family alongside `approval` /
+ * `issue_thread_interaction` (flagged in the PR per MON-1238-PLAN.md).
+ */
+export function attentionTone(item: AttentionItem): AttentionTone {
+  if (item.detail?.kind === "plan_approval") return "violet";
   switch (item.sourceKind) {
-    case "decision":
-      return "review";
     case "failed_run":
     case "agent_error_alert":
+      return "rose";
     case "blocker_attention":
     case "recovery_action":
     case "budget_alert":
-      return "blocking";
+      return "amber";
+    case "join_request":
+      return "neutral";
+    case "decision":
     case "approval":
     case "issue_thread_interaction":
-    case "join_request":
     case "review":
     case "productivity_review":
     default:
-      return "review";
+      return "sky";
   }
 }
 
-/** Task status a row borrows its glyph and colour from — feeds <StatusGlyph>. */
-export function attentionStatus(item: AttentionItem): "blocked" | "in_review" {
-  return ATTENTION_KIND_STATUS[attentionKind(item)];
+export function attentionToneStyle(item: AttentionItem): AttentionToneStyle {
+  return TONE_STYLE[attentionTone(item)];
+}
+
+/**
+ * Severity is demoted to a small badge — and only when it is genuinely
+ * escalated (Critical/High). Medium/Low return `null` so most rows carry no
+ * severity chrome at all.
+ */
+export function severityBadge(severity: AttentionSeverity): { label: string; className: string } | null {
+  if (severity === "critical") {
+    return { label: T("lib.attention.critical"), className: "border-red-500/60 bg-red-500/10 text-red-700 dark:text-red-300" };
+  }
+  if (severity === "high") {
+    return { label: T("lib.attention.high"), className: "border-orange-500/60 bg-orange-500/10 text-orange-700 dark:text-orange-300" };
+  }
+  return null;
 }
 
 /**

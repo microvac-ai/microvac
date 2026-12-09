@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-03
+- Amended by: ADR 0021 (reserved projects, project-aware routing, routing refusal)
 
 ## Context
 

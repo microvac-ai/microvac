@@ -4,6 +4,8 @@ import type {
   IssueThreadInteractionResolverPolicy,
   PauseReason,
 } from "../constants.js";
+import type { DecisionTypeColorPrefs } from "../decision-type-colors.js";
+import type { DashboardActivitySummaryPrefs } from "../dashboard-activity-summary.js";
 
 export interface InteractionResolverKindGovernance {
   defaultPolicy?: IssueThreadInteractionResolverPolicy;
@@ -44,6 +46,20 @@ export interface Company {
   budgetOwnerUserId: string | null;
   requireBoardApprovalForNewAgents: boolean;
   interactionResolverGovernance: InteractionResolverGovernance;
+  /**
+   * MON-1244 — company-wide "colour by decision type" setting (Réglages
+   * généraux > Apparence). Elevated from the per-browser localStorage
+   * preference introduced in MON-1225: every viewer in the company now sees
+   * the same mapping. Disabled by default; `colors` always carries all three
+   * native decision types, defaulting to {@link RECOMMENDED_DECISION_TYPE_COLORS}.
+   */
+  decisionTypeColorPrefs: DecisionTypeColorPrefs;
+  /**
+   * MON-1346 — company-wide toggle + rolling-window period (hours) for the
+   * Dashboard's periodic activity summary card. Disabled by default;
+   * generation runs on an autonomous server cadence, not per-user visits.
+   */
+  dashboardActivitySummaryPrefs: DashboardActivitySummaryPrefs;
   feedbackDataSharingEnabled: boolean;
   feedbackDataSharingConsentAt: Date | null;
   feedbackDataSharingConsentByUserId: string | null;

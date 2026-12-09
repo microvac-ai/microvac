@@ -129,7 +129,7 @@ describe("startMicrovacServer", () => {
   it("registers the default block reasons while the kernel runs", async () => {
     expect(listBlockReasonIds()).toBeNull();
     const started = await startMicrovacServer(options);
-    expect(listBlockReasonIds()).toEqual(["awaiting_human_answer", "agent_failed", "blocked_by_child"]);
+    expect(listBlockReasonIds()).toEqual(["vault_sealed", "awaiting_human_answer", "agent_failed", "blocked_by_child"]);
     await started.shutdown("SIGTERM");
     expect(listBlockReasonIds()).toBeNull();
   });

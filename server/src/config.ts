@@ -16,7 +16,7 @@ import {
   AUTH_BASE_URL_MODES,
   BIND_MODES,
   DEPLOYMENT_EXPOSURES,
-  SECRET_PROVIDERS,
+  isBuiltinSecretProvider,
   type BindMode,
   type AuthBaseUrlMode,
   type DeploymentExposure,
@@ -167,8 +167,8 @@ export function loadConfig(override?: PaperclipConfig | null): Config {
 
   const providerFromEnvRaw = process.env.PAPERCLIP_SECRETS_PROVIDER;
   const providerFromEnv =
-    providerFromEnvRaw && SECRET_PROVIDERS.includes(providerFromEnvRaw as SecretProvider)
-      ? (providerFromEnvRaw as SecretProvider)
+    providerFromEnvRaw && isBuiltinSecretProvider(providerFromEnvRaw)
+      ? providerFromEnvRaw
       : null;
   const providerFromFile = fileSecrets?.provider;
   const secretsProvider: SecretProvider = providerFromEnv ?? providerFromFile ?? "local_encrypted";

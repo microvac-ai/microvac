@@ -137,16 +137,19 @@ function findIssuesScrollContainer(element: HTMLElement | null): HTMLElement | n
   return null;
 }
 const boardIssueStatuses = [...ISSUE_STATUSES, "monitoring"] as const;
-const issueStatusLabels: Record<IssueDisplayStatus, string> = {
-  backlog: "Backlog",
-  todo: "Todo",
-  in_progress: "In progress",
-  monitoring: "Monitoring",
-  in_review: "In review",
-  done: "Done",
-  blocked: "Blocked",
-  cancelled: "Cancelled",
-};
+function issueStatusLabel(status: IssueDisplayStatus): string {
+  switch (status) {
+    case "backlog": return T("components.ActivityCharts.backlog");
+    case "todo": return T("components.ActivityCharts.todo");
+    case "in_progress": return T("components.ActivityCharts.inProgress");
+    case "monitoring": return T("components.IssuesList.statusMonitoring");
+    case "in_review": return T("components.ActivityCharts.inReview");
+    case "done": return T("components.ActivityCharts.done");
+    case "blocked": return T("components.ActivityCharts.blocked");
+    case "cancelled": return T("components.ActivityCharts.cancelled");
+    default: return status;
+  }
+}
 const progressSegmentClasses: Record<IssueDisplayStatus, string> = {
   backlog: "bg-muted-foreground/40",
   todo: "bg-blue-500",
@@ -629,7 +632,7 @@ function SubIssueProgressSummaryStrip({
                 key={status}
                 className={cn("h-full", progressSegmentClasses[status])}
                 style={{ width: `${(count / summary.totalCount) * 100}%` }}
-                title={`${issueStatusLabels[status]}: ${count}`}
+                title={`${issueStatusLabel(status)}: ${count}`}
                 aria-hidden="true"
               />
             ))}

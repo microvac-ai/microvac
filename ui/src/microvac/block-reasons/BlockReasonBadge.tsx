@@ -10,6 +10,7 @@ export function blockReasonLabel(reasonId: string, fallback?: string): string {
     case "awaiting_human_answer": return t("microvac.blockReasons.awaitingHumanAnswer");
     case "agent_failed": return t("microvac.blockReasons.agentFailed");
     case "blocked_by_child": return t("microvac.blockReasons.blockedByChild");
+    case "vault_sealed": return t("microvac.blockReasons.vaultSealed");
     default: return fallback ?? reasonId;
   }
 }

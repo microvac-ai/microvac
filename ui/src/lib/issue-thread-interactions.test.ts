@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { ISSUE_THREAD_INTERACTION_KINDS } from "@paperclipai/shared";
+import type { IssueThreadInteractionKind } from "@paperclipai/shared";
 import { pendingRequestConfirmationInteraction } from "../fixtures/issueThreadInteractionFixtures";
 import {
   buildAnsweredQuestionsDeliveryText,
@@ -14,6 +16,7 @@ import {
   interactionReadinessRefetchInterval,
   isDegenerateAskUserQuestions,
   isDeferredConversationInteraction,
+  isIssueThreadInteraction,
   isSupersededByNewerSiblingInteraction,
   shouldHideInteractionCard,
   normalizeRequestConfirmationTargetHref,
@@ -736,5 +739,64 @@ describe("interaction readiness polling", () => {
     expect(interactionReadinessRefetchInterval([pendingRequestConfirmationInteraction], 20_000)).toBe(20_000);
     expect(interactionReadinessRefetchInterval([{ ...preparing, status: "expired" }])).toBe(false);
     expect(interactionReadinessRefetchInterval(undefined)).toBe(false);
+  });
+});
+
+function threadInteractionCandidate(kind: IssueThreadInteractionKind | string) {
+  return {
+    id: "interaction-1",
+    companyId: "company-1",
+    issueId: "issue-1",
+    kind,
+  };
+}
+
+describe("isIssueThreadInteraction guard (MON-1303)", () => {
+  // Every kind `IssueThreadInteractionCard` knows how to draw. The four
+  // excluded kinds are the server-authored responsibility-conversation cards
+  // (see the matching comments on `ISSUE_THREAD_INTERACTION_KINDS` in
+  // packages/shared/src/constants.ts): they are never created through the
+  // generic interactions endpoint and are drawn by their own conversation
+  // surface, never by Décisions or the issue thread.
+  const RENDERED: readonly IssueThreadInteractionKind[] = [
+    "suggest_tasks",
+    "ask_user_questions",
+    "request_confirmation",
+    "request_checkbox_confirmation",
+    "request_item_verdicts",
+    "connection_intent",
+    "plugin_card",
+    "request_secret",
+  ];
+  const NOT_RENDERED: readonly IssueThreadInteractionKind[] = [
+    "suggest_routine",
+    "propose_responsibility_bar",
+    "propose_automation",
+    "propose_dashboard_changes",
+  ];
+
+  it("accounts for every kind in the shared constant exactly once", () => {
+    // Guards the derivation itself: a kind added to `ISSUE_THREAD_INTERACTION_KINDS`
+    // that is missing from both lists above fails here instead of silently
+    // passing or failing the guard below.
+    expect([...RENDERED, ...NOT_RENDERED].sort()).toEqual([...ISSUE_THREAD_INTERACTION_KINDS].sort());
+  });
+
+  it("accepts every kind the card can render, including request_secret and plugin_card", () => {
+    for (const kind of RENDERED) {
+      expect(isIssueThreadInteraction(threadInteractionCandidate(kind))).toBe(true);
+    }
+  });
+
+  it("rejects the responsibility-conversation kinds with no issue-thread renderer", () => {
+    for (const kind of NOT_RENDERED) {
+      expect(isIssueThreadInteraction(threadInteractionCandidate(kind))).toBe(false);
+    }
+  });
+
+  it("rejects an unknown kind and malformed values", () => {
+    expect(isIssueThreadInteraction(threadInteractionCandidate("not_a_real_kind"))).toBe(false);
+    expect(isIssueThreadInteraction(null)).toBe(false);
+    expect(isIssueThreadInteraction({ id: "1" })).toBe(false);
   });
 });

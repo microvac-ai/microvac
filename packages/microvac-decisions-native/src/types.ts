@@ -12,6 +12,9 @@ export type AttentionSourceKind =
   | "join_request"
   | (string & {});
 
+/** MON-1238: severity is demoted to a small Critical/High-only badge, never the card's accent. */
+export type AttentionSeverity = "critical" | "high" | "medium" | "low";
+
 export interface AttentionSubject {
   id: string;
   title: string | null;
@@ -44,6 +47,8 @@ export interface AttentionItem {
   archivedAt: string | null;
   snoozedUntil: string | null;
   detail: ({ kind: string; approvalType?: string } & Record<string, unknown>) | null;
+  /** MON-1238: drives the card's tone via `decisions.tone`/`decisions.severityBadge`. */
+  severity: AttentionSeverity;
 }
 
 export interface AttentionFeed {

@@ -24,6 +24,11 @@ function stripAnsi(text: string): string {
 import type { TranscriptEntry } from "@paperclipai/adapter-utils";
 
 import { TOOL_OUTPUT_PREFIX } from "../shared/constants.js";
+import {
+  hermesStreamUsage,
+  parseHermesStreamEvent,
+  type HermesStreamEvent,
+} from "../shared/stream-json.js";
 
 // ── Kaomoji / noise stripping ──────────────────────────────────────────────
 
@@ -178,10 +183,84 @@ function isThinkingLine(line: string): boolean {
   );
 }
 
+// ── Stream-json events (ADR 0029) ───────────────────────────────────────────
+
+/** Synthetic ids of tool calls Hermes sent without a call id, per tool name. */
+const pendingToolIdsByName = new Map<string, string[]>();
+
+function streamToolUseId(name: string, callId: unknown): string {
+  if (typeof callId === "string" && callId) return callId;
+  const id = syntheticToolUseId();
+  const queue = pendingToolIdsByName.get(name) ?? [];
+  queue.push(id);
+  pendingToolIdsByName.set(name, queue);
+  return id;
+}
+
+function streamToolResultId(name: string, callId: unknown): string {
+  if (typeof callId === "string" && callId) return callId;
+  const queue = pendingToolIdsByName.get(name);
+  return queue?.shift() ?? syntheticToolUseId();
+}
+
+/** Map one Hermes stream-json event to transcript entries. */
+function parseHermesStreamEventEntries(event: HermesStreamEvent, ts: string): TranscriptEntry[] {
+  switch (event.type) {
+    case "system":
+      return [{ kind: "init", ts, model: event.model ?? "", sessionId: event.session_id ?? "" }];
+    case "text":
+      return event.text ? [{ kind: "assistant", ts, text: event.text, delta: true }] : [];
+    case "tool_use": {
+      const name = event.name || "tool";
+      return [{
+        kind: "tool_call",
+        ts,
+        name,
+        input: event.input ?? {},
+        toolUseId: streamToolUseId(name, event.tool_call_id),
+      }];
+    }
+    case "tool_result": {
+      const name = event.name || "tool";
+      return [{
+        kind: "tool_result",
+        ts,
+        toolUseId: streamToolResultId(name, event.tool_call_id),
+        toolName: name,
+        content: typeof event.output === "string" ? event.output : "",
+        isError: event.is_error === true,
+      }];
+    }
+    case "result": {
+      const usage = hermesStreamUsage(event.tokens);
+      const failed = Boolean(event.exit_code);
+      const error = typeof event.error === "string" ? event.error.trim() : "";
+      return [{
+        kind: "result",
+        ts,
+        // The answer already streamed as assistant text; this entry carries usage.
+        text: "",
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        cachedTokens: usage.cachedInputTokens,
+        costUsd: 0,
+        subtype: failed ? "error" : "success",
+        isError: failed,
+        errors: failed && error ? [error] : [],
+      }];
+    }
+  }
+}
+
 // ── Main parser ────────────────────────────────────────────────────────────
 
 /**
  * Parse a single line of Hermes stdout into transcript entries.
+ *
+ * Hermes runs with `--format stream-json` emit one JSON event per line; those
+ * map to assistant text deltas, tool calls with input and output, and usage.
+ * Other lines (adapter preamble, text output of an older Hermes) keep the
+ * text heuristics below.
  *
  * Emits structured tool_call/tool_result pairs (with synthetic IDs) so
  * Paperclip renders proper tool cards with status icons and expand/collapse.
@@ -194,6 +273,9 @@ export function parseHermesStdoutLine(
   line: string,
   ts: string,
 ): TranscriptEntry[] {
+  const streamEvent = parseHermesStreamEvent(line);
+  if (streamEvent) return parseHermesStreamEventEntries(streamEvent, ts);
+
   const trimmed = stripAnsi(line).trim();
   if (!trimmed) return [];
 

@@ -7,6 +7,7 @@ import {
   classifyTrust,
   ecosystemFromPackage,
   pluginDisplayName,
+  type MicrovacAvailableBundledPlugin,
   type MicrovacPluginSettings,
   type MicrovacPluginSource,
 } from "@paperclipai/shared";
@@ -130,6 +131,19 @@ export class PluginSettings {
     return this.tree.root.data.flatMap((options) =>
       Object.hasOwn(this.tree.store, options.id) ? [this.describe(this.tree.store[options.id]!)] : [],
     );
+  }
+
+  /**
+   * Packages the server ships (`BUNDLED_PLUGINS`) that `microvac.yml` does
+   * not list yet, in declaration order. Shown in Settings > Plugins >
+   * Installed with a toggle calling `add` (ADR 0011).
+   */
+  listAvailableBundled(): MicrovacAvailableBundledPlugin[] {
+    const listed = new Set(this.list().map((plugin) => plugin.name));
+    return BUNDLED_PLUGINS.filter((name) => !listed.has(name)).map((name) => {
+      const pkg = serverPackageJson(name);
+      return { name, displayName: pluginDisplayName(name), description: text(pkg?.description), version: text(pkg?.version) };
+    });
   }
 
   /**

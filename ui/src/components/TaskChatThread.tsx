@@ -51,6 +51,7 @@ import {
 } from "@/components/transcript/useLiveRunTranscripts";
 import { useNativeRunTranscripts } from "@/components/transcript/useNativeRunTranscripts";
 import { TaskChatLiveTail } from "@/components/task-chat/TaskChatLiveTail";
+import { TaskChatLiveTranscript } from "@/components/task-chat/live-transcript-view";
 import { McpAppIssueProvider } from "@/components/mcp-app/McpAppIssueContext";
 import { ProviderToolIconsProvider } from "@/components/ProviderToolIcon";
 import { McpAppTurnViews, mcpAppRunRefreshKey } from "@/components/mcp-app/McpAppTurnViews";
@@ -3516,7 +3517,11 @@ export function TaskChatThread(props: TaskChatThreadProps) {
                               {tailRunId || optimisticRunnerStartup ? (
                                 <div data-testid="task-chat-live-transcript">
                                   <TaskChatShimmerScope items={tailItems}>
+                                  <TaskChatLiveTranscript
+                                    runId={optimisticRunnerStartup ? null : tailRunId}
+                                    header={(liveViewToggle) => (
                                   <TaskChatRunnerHeader
+                                    accessory={liveViewToggle}
                                     runId={tailRunId}
                                     agentName={visibleTailAgentName}
                                     agentIcon={visibleTailAgentIcon}
@@ -3532,6 +3537,8 @@ export function TaskChatThread(props: TaskChatThreadProps) {
                                         startedAtMs={tailStartedAtMs} finishedAtMs={tailFinishedAtMs} toolSummary={tailToolSummary} />
                                     ) : undefined}
                                   />
+                                    )}
+                                  >
                                   {tailRunSource?.adapterType === "paperclip_runner" ||
                                   optimisticRunnerStartup ? (
                                     <TaskChatRunnerTurn
@@ -3594,6 +3601,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
                                       />
                                     </TaskChatShimmerScope>
                                   )}
+                                  </TaskChatLiveTranscript>
                                   </TaskChatShimmerScope>
                                 </div>
                               ) : null}

@@ -24,12 +24,19 @@ const mocks = vi.hoisted(() => ({
   marketplaceSources: vi.fn(),
   updates: vi.fn(),
   listBundled: vi.fn(),
+  listAvailableBundled: vi.fn(),
+  enableBundled: vi.fn(),
+  isolatedEnable: vi.fn(),
+  isolatedDisable: vi.fn(),
+  adapterSetDisabled: vi.fn(),
   setBreadcrumbs: vi.fn(),
 }));
 vi.mock("@/api/microvacPlugins", () => ({
   microvacPluginsApi: {
     list: mocks.list,
     listBuiltIns: mocks.listBuiltIns,
+    listAvailableBundled: mocks.listAvailableBundled,
+    enableBundled: mocks.enableBundled,
     updateConfig: mocks.updateConfig,
     installPolicy: mocks.installPolicy,
     previewInstall: mocks.previewInstall,
@@ -42,8 +49,10 @@ vi.mock("@/api/microvacPlugins", () => ({
     updates: mocks.updates,
   },
 }));
-vi.mock("@/api/plugins", () => ({ pluginsApi: { list: mocks.listIsolated, listBundled: mocks.listBundled } }));
-vi.mock("@/api/adapters", () => ({ adaptersApi: { list: mocks.listAdapters } }));
+vi.mock("@/api/plugins", () => ({
+  pluginsApi: { list: mocks.listIsolated, listBundled: mocks.listBundled, enable: mocks.isolatedEnable, disable: mocks.isolatedDisable },
+}));
+vi.mock("@/api/adapters", () => ({ adaptersApi: { list: mocks.listAdapters, setDisabled: mocks.adapterSetDisabled } }));
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompany: null }), useOptionalCompany: () => null }));
 vi.mock("@/context/BreadcrumbContext", () => ({ useBreadcrumbs: () => ({ setBreadcrumbs: mocks.setBreadcrumbs }) }));
 
@@ -83,6 +92,7 @@ beforeEach(() => {
   mocks.marketplaceSources.mockResolvedValue([]);
   mocks.searchMarketplace.mockResolvedValue({ listings: [], errors: [], hiddenIncompatible: 0 });
   mocks.listBundled.mockResolvedValue([]);
+  mocks.listAvailableBundled.mockResolvedValue([]);
   container = document.body.appendChild(document.createElement("div"));
 });
 
@@ -257,6 +267,50 @@ describe("CordisPluginSettings", () => {
     expect(container.querySelector('[data-plugin-row="adapter:claude_local"]')).toBeNull();
   });
 
+  it("gives every disableable row its own toggle, red-flagging the built-in as having none", async () => {
+    const builtIn: MicrovacBuiltInPlugin = {
+      id: "paperclip-server", name: "@paperclipai/server", displayName: "Paperclip server",
+      description: "The upstream control plane.", version: "0.3.1", state: "running", trustLevel: "internal",
+    };
+    const isolatedRunning = {
+      id: "p-1", pluginKey: "acme.linear", packageName: "paperclip-plugin-linear", version: "2.0.0", status: "ready",
+      packagePath: null, lastError: null, manifestJson: { displayName: "Linear sync", description: "Syncs issues." },
+    } as unknown as PluginRecord;
+    mocks.list.mockResolvedValue([plugin]);
+    mocks.listBuiltIns.mockResolvedValue([builtIn]);
+    mocks.listIsolated.mockResolvedValue([isolatedRunning]);
+    mocks.listAdapters.mockResolvedValue([
+      { type: "acme_cli", label: "Acme CLI", source: "external", packageName: "acme-adapter", version: "1.0.0", loaded: true, disabled: true },
+    ]);
+    await renderList();
+    await vi.waitFor(() => expect(container.querySelectorAll("[data-plugin-row]")).toHaveLength(4));
+
+    const row = (key: string) => container.querySelector(`[data-plugin-row="${key}"]`)!;
+    expect(row("builtin:paperclip-server").querySelector('button[role="switch"]')).toBeNull();
+
+    const microvacSwitch = row("microvac:issue-defaults").querySelector('button[role="switch"]') as HTMLButtonElement;
+    expect(microvacSwitch.getAttribute("aria-checked")).toBe("true");
+    mocks.setDisabled.mockResolvedValue({ ...plugin, disabled: true });
+    act(() => microvacSwitch.click());
+    await flush();
+    expect(mocks.setDisabled).toHaveBeenCalledWith("issue-defaults", true);
+
+    const isolatedSwitch = row("isolated:p-1").querySelector('button[role="switch"]') as HTMLButtonElement;
+    expect(isolatedSwitch.getAttribute("aria-checked")).toBe("true");
+    mocks.isolatedDisable.mockResolvedValue({ ok: true });
+    act(() => isolatedSwitch.click());
+    await flush();
+    expect(mocks.isolatedDisable).toHaveBeenCalledWith("p-1");
+    expect(mocks.isolatedEnable).not.toHaveBeenCalled();
+
+    const adapterSwitch = row("adapter:acme_cli").querySelector('button[role="switch"]') as HTMLButtonElement;
+    expect(adapterSwitch.getAttribute("aria-checked")).toBe("false");
+    mocks.adapterSetDisabled.mockResolvedValue({ type: "acme_cli", disabled: false, changed: true });
+    act(() => adapterSwitch.click());
+    await flush();
+    expect(mocks.adapterSetDisabled).toHaveBeenCalledWith("acme_cli", false);
+  });
+
   it("flags an npm plugin the registry has a newer version of", async () => {
     mocks.list.mockResolvedValue([plugin, { ...plugin, id: "ci", name: "@acme/ci", displayName: "Ci", source: "npm", version: "1.0.0" }]);
     mocks.updates.mockResolvedValue({ ci: "2.0.0" });
@@ -294,6 +348,41 @@ describe("CordisPluginSettings", () => {
     mocks.list.mockResolvedValue([plugin]);
     mount("/company/settings/instance/cordis-plugins?plugin=gone");
     await vi.waitFor(() => expect(container.textContent).toContain("No plugin with the id gone"));
+  });
+
+  it("enables a bundled plugin in place with the toggle, then refreshes the list", async () => {
+    mocks.list.mockResolvedValue([plugin]);
+    mocks.listAvailableBundled.mockResolvedValue([
+      { name: "@microvac/plugin-wayfinder", displayName: "Wayfinder", description: "Guided initiatives", version: "0.2.0-rc.7" },
+    ]);
+    mocks.enableBundled.mockResolvedValue({ ...plugin, id: "wayfinder", name: "@microvac/plugin-wayfinder", displayName: "Wayfinder" });
+    await renderList();
+    await vi.waitFor(() => expect(container.querySelector('[data-plugin-row="bundled:@microvac/plugin-wayfinder"]')).not.toBeNull());
+    const row = container.querySelector('[data-plugin-row="bundled:@microvac/plugin-wayfinder"]')!;
+    expect(row.textContent).toContain("Not enabled");
+    expect(row.querySelector("a")).toBeNull();
+
+    mocks.list.mockResolvedValue([plugin, { ...plugin, id: "wayfinder", name: "@microvac/plugin-wayfinder", displayName: "Wayfinder" }]);
+    mocks.listAvailableBundled.mockResolvedValue([]);
+    act(() => (row.querySelector('button[role="switch"]') as HTMLButtonElement).click());
+    await flush();
+
+    expect(mocks.enableBundled).toHaveBeenCalledWith({ name: "@microvac/plugin-wayfinder" });
+    await vi.waitFor(() => expect(container.querySelector('[data-plugin-row="bundled:@microvac/plugin-wayfinder"]')).toBeNull());
+    expect(container.querySelector('[data-plugin-row="microvac:wayfinder"]')).not.toBeNull();
+  });
+
+  it("shows why enabling a bundled plugin failed", async () => {
+    mocks.list.mockResolvedValue([plugin]);
+    mocks.listAvailableBundled.mockResolvedValue([
+      { name: "@microvac/plugin-wayfinder", displayName: "Wayfinder", description: null, version: "0.2.0-rc.7" },
+    ]);
+    mocks.enableBundled.mockRejectedValue(new ApiError("conflict", 409, { error: "already listed" }));
+    await renderList();
+    const row = await vi.waitFor(() => container.querySelector('[data-plugin-row="bundled:@microvac/plugin-wayfinder"]')!);
+    act(() => (row.querySelector('button[role="switch"]') as HTMLButtonElement).click());
+    await vi.waitFor(() => expect(container.querySelector('[role="alert"]')).not.toBeNull());
+    expect(container.querySelector('[role="alert"]')!.textContent).toContain("already listed");
   });
 });
 

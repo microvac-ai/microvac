@@ -20,6 +20,12 @@ export interface PublishedVersion {
    * resolves, and installing it then fails.
    */
   installable: boolean;
+  /**
+   * A newer version of the channel whose server package is not downloadable
+   * yet. `version` is then the newest version that already is, so the instance
+   * keeps an update on offer instead of none.
+   */
+  pendingVersion?: string;
 }
 
 export interface ReleaseNotes {
@@ -50,6 +56,18 @@ function newestOfChannel(distTags: Record<string, string>, channel: MicrovacUpda
   return compareMicrovacVersions(stable, own) > 0 ? stable : own;
 }
 
+/** At most this many older versions are probed for a downloadable server package. */
+const MAX_FALLBACK_PROBES = 3;
+
+/** Older versions the channel may fall back to, newest first. Stable never takes a prerelease. */
+function fallbackCandidates(versions: string[], newest: string, channel: MicrovacUpdateChannel): string[] {
+  return versions
+    .filter((version) => compareMicrovacVersions(version, newest) < 0)
+    .filter((version) => channel !== "stable" || !version.includes("-"))
+    .sort((left, right) => compareMicrovacVersions(right, left))
+    .slice(0, MAX_FALLBACK_PROBES);
+}
+
 /**
  * Reads the public registry and GitHub releases. `MICROVAC_NPM_REGISTRY` and
  * `MICROVAC_RELEASES_REPO` point a deployment at its own mirror or fork.
@@ -66,11 +84,18 @@ export function createUpdateRegistry(options: { fetch?: Fetch; env?: NodeJS.Proc
     async latest(channel) {
       const response = await get(packageUrl(registry, CLI_PACKAGE), { accept: "application/vnd.npm.install-v1+json" });
       if (!response.ok) throw new Error(`npm registry answered ${response.status} for ${CLI_PACKAGE}`);
-      const body = (await response.json()) as { "dist-tags"?: Record<string, string> };
+      const body = (await response.json()) as { "dist-tags"?: Record<string, string>; versions?: Record<string, unknown> };
       const version = newestOfChannel(body["dist-tags"] ?? {}, channel);
       if (!version) return null;
-      const server = await get(`${packageUrl(registry, SERVER_PACKAGE)}/${encodeURIComponent(version)}`);
-      return { version, installable: server.ok };
+      const serverResolves = async (candidate: string) =>
+        (await get(`${packageUrl(registry, SERVER_PACKAGE)}/${encodeURIComponent(candidate)}`)).ok;
+      if (await serverResolves(version)) return { version, installable: true };
+      // npm moves the CLI dist-tag ~15-20 min before the server tarball resolves:
+      // keep offering the newest version that is already downloadable meanwhile.
+      for (const candidate of fallbackCandidates(Object.keys(body.versions ?? {}), version, channel)) {
+        if (await serverResolves(candidate)) return { version: candidate, installable: true, pendingVersion: version };
+      }
+      return { version, installable: false };
     },
     async releaseNotes(version) {
       const tag = `microvac-v${encodeURIComponent(version)}`;

@@ -4,8 +4,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { enableReattachPhase, joinReattachPhase, resetReattachPhaseForTests, settleReattachRun } from "../services/heartbeat/run-admission.js";
 import {
   activityLog, agents, agentTaskSessions, agentWakeupRequests, approvals, companies, createDb, heartbeatRuns, issueApprovals,
-  issueRecoveryActions, issueRelations, issues, issueThreadInteractions, nativeRunFinalizations,
+  issueComments, issueRecoveryActions, issueRelations, issues, issueThreadInteractions, nativeRunFinalizations,
 } from "@paperclipai/db";
+import { issueThreadInteractionService } from "../services/issue-thread-interactions.js";
+import { questionResponseDeliveryService } from "../services/question-response-delivery.js";
 import { recoveryService } from "../services/recovery/service.js";
 import { heartbeatService } from "../services/heartbeat.js";
 import { assignedWorkSweep, ASSIGNED_WORK_CONTINUED_ACTION, ASSIGNED_WORK_REPAIRS_PER_MINUTE } from "../services/recovery/assigned-work-sweep.js";
@@ -995,5 +997,61 @@ describePostgres("assigned-work invariant sweep", () => {
     expect(suspects.ms).toBeLessThan(1_000);
     expect(one.ms).toBeLessThan(1_000);
   }, 240_000);
+
+  it("does not continue a task every 15 minutes while its wake-on-answer question waits, even after a later user comment; the answer wakes it once", async () => {
+    // Measured on production (2026-12-02): an in_progress task whose agent
+    // asked a human-only question with continuationPolicy wake_assignee and
+    // ended its run successfully. A user-authored digest comment was posted
+    // two minutes later. That comment made the question "historical", so the
+    // sweep saw nothing pending and continued the task at 2, 4, 8 and then
+    // every 15 minutes: 89 wakes only to read that the card was still pending.
+    const f = await seedCompany();
+    const issueId = await f.issue();
+    const run = await f.run(issueId, { invocationSource: "automation", status: "succeeded", errorCode: null,
+      livenessState: "completed", startedAt: new Date(Date.now() - 2 * HOUR), finishedAt: new Date(Date.now() - 2 * HOUR + 60_000) });
+    const interactions = issueThreadInteractionService(db);
+    const card = await interactions.create({ id: issueId, companyId: f.companyId }, {
+      kind: "ask_user_questions", continuationPolicy: "wake_assignee", resolverPolicy: "human_only",
+      payload: { version: 1, title: "Mails to decide", supersedeOnUserComment: false, questions: [{ id: "mail", prompt: "Reply?",
+        selectionMode: "single", required: true, options: [{ id: "keep", label: "Keep" }, { id: "draft", label: "Draft a reply" }] }] },
+    } as never, { userId: "local-board" });
+    await db.insert(issueComments).values({ companyId: f.companyId, issueId, authorUserId: "local-board", body: "Daily mail digest",
+      createdAt: new Date(new Date(card.createdAt).getTime() + 2 * 60_000) });
+
+    let clock = Date.now() + 5 * 60_000;
+    const queue = wakeQueue();
+    const sweep = assignedWorkSweep(db, { enqueueWakeup: queue.enqueueWakeup, now: () => new Date(clock) });
+    const stranded = recoveryService(db, { enqueueWakeup: queue.enqueueWakeup, scheduleRecoveryRetry: async () => null });
+    for (let pass = 0; pass < 8; pass += 1) {
+      await stranded.reconcileStrandedAssignedIssues({ companyId: f.companyId, issueId, skipRelatedRecovery: true });
+      expect(await sweep.checkIssue({ companyId: f.companyId, issueId }))
+        .toMatchObject({ outcome: "ok", verdict: { kind: "ok", clause: "waiting", reason: "question" } });
+      expect((await sweep.listSuspects({ companyId: f.companyId }, null, 100)).map(row => row.id)).not.toContain(issueId);
+      clock += 15 * 60_000;
+    }
+    expect(queue.calls).toHaveLength(0);
+    expect(await db.select().from(activityLog).where(and(eq(activityLog.entityId, issueId),
+      eq(activityLog.action, ASSIGNED_WORK_CONTINUED_ACTION)))).toHaveLength(0);
+
+    // The person answers: the card's own delivery wakes the assignee exactly once.
+    await interactions.answerQuestions({ id: issueId, companyId: f.companyId, status: "in_progress" }, card.id,
+      { answers: [{ questionId: "mail", optionIds: ["keep"] }] }, { userId: "local-board" });
+    const wakeup = vi.fn(async (agentId: string, opts: { reason?: string; payload?: Record<string, unknown>; idempotencyKey?: string }) => {
+      await db.insert(agentWakeupRequests).values({ companyId: f.companyId, agentId, source: "automation", triggerDetail: "system",
+        reason: opts.reason ?? null, payload: opts.payload ?? null, idempotencyKey: opts.idempotencyKey ?? null, status: "queued" });
+      return null;
+    });
+    const delivery = questionResponseDeliveryService(db, { heartbeat: { wakeup } as never });
+    expect(await delivery.deliver(card.id)).toMatchObject({ status: "fallback_queued" });
+    expect(await delivery.deliver(card.id)).toMatchObject({ status: "fallback_queued" });
+    expect(wakeup).toHaveBeenCalledTimes(1);
+    expect(wakeup.mock.calls[0]).toEqual([f.agentId, expect.objectContaining({ reason: "issue_commented",
+      payload: expect.objectContaining({ issueId, interactionId: card.id, interactionStatus: "answered" }) })]);
+    // The sweep sees that wake as the task's pending path and adds none of its own.
+    expect(await sweep.checkIssue({ companyId: f.companyId, issueId }))
+      .toMatchObject({ outcome: "ok", verdict: { clause: "pending_intent", intent: "queued_wake" } });
+    expect(queue.calls).toHaveLength(0);
+    expect(run.status).toBe("succeeded");
+  }, 60_000);
 });
 

@@ -1646,7 +1646,8 @@ describe("IssueThreadInteractionCard tool-action card", () => {
     // Withdrawn is a neutral administrative retraction — it must NOT wear the
     // cancelled/rejected costume (rose/red border + XCircle). The shell is muted
     // (border-border), never a rose/red alarm colour (design review R2).
-    const cardRoot = host.querySelector("div.rounded-lg.p-5.shadow-none");
+    // MON-1324: shell shape now matches DecisionCard (rounded-2xl, p-4, bg-background/82).
+    const cardRoot = host.querySelector("div.rounded-2xl.p-4.shadow-none");
     expect(cardRoot?.className).toContain("border-border");
     expect(cardRoot?.className).not.toMatch(/border-(rose|red)/);
     // The header status icon is MinusCircle ("retracted"), never XCircle ("denied").
