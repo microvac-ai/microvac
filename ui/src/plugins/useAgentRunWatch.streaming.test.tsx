@@ -33,6 +33,11 @@ it("displays live output emitted by a legacy run", async () => {
     expect(listeners.size).toBeGreaterThan(0);
     expect(sent.at(-1)?.runIds).toEqual(["run-1"]);
     await act(async () => { transcripts.receive({ type: "live.subscribed", version: 1, revision: sent.at(-1)?.revision }); });
+    const logCalls = vi.mocked(heartbeatsApi.log).mock.calls.length;
+    vi.useFakeTimers();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    vi.useRealTimers();
+    expect(heartbeatsApi.log).toHaveBeenCalledTimes(logCalls);
     const event: LiveEvent = { id: 1, companyId: "company-1", type: "heartbeat.run.log", createdAt: "2026-01-01T00:00:00Z", payload: { runId: "run-1", stream: "stdout", seq: 1, chunk: "legacy live output" } };
     await act(async () => { for (const listener of listeners) listener(event); });
     expect(JSON.stringify(result?.events)).toContain("legacy live output");
