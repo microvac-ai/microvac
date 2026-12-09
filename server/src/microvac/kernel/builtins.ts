@@ -27,9 +27,9 @@ export const KERNEL_BUILT_INS = {
   },
   hermes: {
     id: "hermes-adapter",
-    name: "@paperclipai/hermes-paperclip-adapter",
+    name: "@microvac/hermes-adapter",
     displayName: "Hermes adapter",
-    description: "Runs Hermes agents, on the local CLI or through a Hermes gateway.",
+    description: "Runs Hermes agents, on the local CLI or through a Hermes gateway. Microvac skills reach Hermes as an external skills directory per agent (ADR 0028).",
   },
   blockReasons: {
     id: "block-reasons",

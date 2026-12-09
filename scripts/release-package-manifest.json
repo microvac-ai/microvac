@@ -180,6 +180,11 @@
     "publishFromCi": true
   },
   {
+    "dir": "packages/microvac-hermes-adapter",
+    "name": "@microvac/hermes-adapter",
+    "publishFromCi": true
+  },
+  {
     "dir": "packages/microvac-task-routing",
     "name": "@microvac/plugin-task-routing",
     "publishFromCi": true

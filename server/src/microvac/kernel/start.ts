@@ -5,7 +5,7 @@ import Include from "@deepseek-ai/cordis-plugin-include";
 import Loader from "@deepseek-ai/cordis-plugin-loader";
 import type { PluginWorkerManager } from "../../services/plugin-worker-manager.js";
 import { activePluginSettings, mountPluginSettings } from "../settings/plugin-settings.js";
-import * as hermesAdapterPlugin from "@paperclipai/hermes-paperclip-adapter/cordis";
+import * as hermesAdapterPlugin from "@microvac/hermes-adapter/cordis";
 import { AdapterHost } from "./adapters.js";
 import { SecretProviderHost } from "./secret-providers.js";
 import * as vaultSealedBlockReason from "../secret-providers/block-reason.js";
