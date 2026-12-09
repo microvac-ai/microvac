@@ -8,6 +8,7 @@ import { __liveUpdatesTestUtils, type CompanyLiveEventHandler } from "@/context/
 import { LiveTranscriptInterests } from "@/lib/live-transcript-interests";
 import { useAgentRunWatchCore } from "./bridge";
 import { heartbeatsApi } from "@/api/heartbeats";
+import { issuesApi } from "@/api/issues";
 
 vi.mock("@/api/issues", () => ({ issuesApi: { getCore: vi.fn().mockResolvedValue({ id: "issue-1", executionRunId: "run-1" }) } }));
 vi.mock("@/api/heartbeats", () => ({ heartbeatsApi: { liveRunsForIssue: vi.fn().mockResolvedValue([{ id: "run-1", runtimeMode: "legacy", adapterType: "hermes", status: "running" }]), log: vi.fn().mockResolvedValue({ content: "", nextOffset: 0 }), events: vi.fn().mockResolvedValue([]), conversationEvents: vi.fn().mockResolvedValue([]) } }));
@@ -38,6 +39,53 @@ it("displays live output emitted by a legacy run", async () => {
     await act(async () => root.unmount());
     expect(sent.at(-1)?.runIds).toEqual([]);
     expect(listeners.size).toBe(0);
+  } finally { await act(async () => root.unmount()); client.clear(); }
+});
+
+it("releases the live interest when issue access is lost", async () => {
+  const listeners = new Set<CompanyLiveEventHandler>();
+  const transcripts = new LiveTranscriptInterests();
+  const sent: Array<{ revision?: number; runIds?: string[] }> = [];
+  transcripts.open({ send: text => sent.push(JSON.parse(text)) });
+  transcripts.receive({ type: "live.capabilities", version: 1, capabilities: ["run-interests"] });
+  const subscription = { companyId: "company-1", transcripts, subscribe(fn: CompanyLiveEventHandler) { listeners.add(fn); return () => { listeners.delete(fn); }; } };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const root = createRoot(document.createElement("div"));
+  let result: ReturnType<typeof useAgentRunWatchCore> | undefined;
+  function Probe() { result = useAgentRunWatchCore("issue-1", "company-1"); return null; }
+  try {
+    await act(async () => { root.render(<QueryClientProvider client={client}><__liveUpdatesTestUtils.LiveEventSubscriptionContext.Provider value={subscription}><Probe /></__liveUpdatesTestUtils.LiveEventSubscriptionContext.Provider></QueryClientProvider>); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(sent.at(-1)?.runIds).toEqual(["run-1"]);
+    vi.mocked(issuesApi.getCore).mockRejectedValueOnce(new Error("Access denied"));
+    await act(async () => { await client.invalidateQueries({ queryKey: ["issues"] }); await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(result?.accessLost).toBe(true);
+    expect(result?.events).toEqual([]);
+    expect(sent.at(-1)?.runIds).toEqual([]);
+  } finally { await act(async () => root.unmount()); client.clear(); }
+});
+
+it("moves the live interest when the active run changes", async () => {
+  const listeners = new Set<CompanyLiveEventHandler>();
+  const transcripts = new LiveTranscriptInterests();
+  const sent: Array<{ revision?: number; runIds?: string[] }> = [];
+  transcripts.open({ send: text => sent.push(JSON.parse(text)) });
+  transcripts.receive({ type: "live.capabilities", version: 1, capabilities: ["run-interests"] });
+  const subscription = { companyId: "company-1", transcripts, subscribe(fn: CompanyLiveEventHandler) { listeners.add(fn); return () => { listeners.delete(fn); }; } };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const root = createRoot(document.createElement("div"));
+  function Probe() { useAgentRunWatchCore("issue-1", "company-1"); return null; }
+  try {
+    await act(async () => { root.render(<QueryClientProvider client={client}><__liveUpdatesTestUtils.LiveEventSubscriptionContext.Provider value={subscription}><Probe /></__liveUpdatesTestUtils.LiveEventSubscriptionContext.Provider></QueryClientProvider>); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(sent.at(-1)?.runIds).toEqual(["run-1"]);
+    vi.mocked(heartbeatsApi.liveRunsForIssue).mockResolvedValue([{ id: "run-2", runtimeMode: "legacy", adapterType: "hermes", status: "running" }] as Awaited<ReturnType<typeof heartbeatsApi.liveRunsForIssue>>);
+    vi.mocked(issuesApi.getCore).mockResolvedValueOnce({ id: "issue-1", executionRunId: "run-2" } as Awaited<ReturnType<typeof issuesApi.getCore>>);
+    await act(async () => { await client.invalidateQueries({ queryKey: ["issues"] }); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); });
+    expect(sent.at(-1)?.runIds).toEqual(["run-2"]);
+    await act(async () => root.unmount());
+    expect(sent.at(-1)?.runIds).toEqual([]);
   } finally { await act(async () => root.unmount()); client.clear(); }
 });
 
