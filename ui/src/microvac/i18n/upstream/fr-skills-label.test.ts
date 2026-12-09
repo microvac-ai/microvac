@@ -7,6 +7,6 @@ import { upstreamMessages } from "./index";
 describe("fr.json skills label", () => {
   it("never reintroduces the retired 'Compétences' label", () => {
     const serialized = JSON.stringify(upstreamMessages.fr);
-    expect(serialized.includes("Compétences")).toBe(false);
+    expect(/compétences?/i.test(serialized)).toBe(false);
   });
 });
