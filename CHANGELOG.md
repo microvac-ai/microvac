@@ -1,3 +1,10 @@
+# [0.2.0-rc.40](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.39...microvac-v0.2.0-rc.40) (2026-12-09)
+
+
+### Bug Fixes
+
+* show legacy agent run output in live watch ([#171](https://github.com/microvac-ai/microvac/issues/171)) ([ef04e12](https://github.com/microvac-ai/microvac/commit/ef04e12744c09ff8228f03b17879875cb5b3873e)), closes [#119](https://github.com/microvac-ai/microvac/issues/119)
+
 # [0.2.0-rc.39](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.38...microvac-v0.2.0-rc.39) (2026-12-09)
 
 
