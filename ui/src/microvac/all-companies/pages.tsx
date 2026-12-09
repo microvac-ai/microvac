@@ -63,7 +63,7 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
 }
 
 /** A task list mixing every company, newest activity first, one company chip per row. */
-export function AllCompaniesIssueList({ filters, emptyMessage }: { filters: AllCompaniesIssueFilters; emptyMessage: string }) {
+export function AllCompaniesIssueList({ filters, emptyMessage, groupByCompany = false }: { filters: AllCompaniesIssueFilters; emptyMessage: string; groupByCompany?: boolean }) {
   const { t } = useTranslation();
   const companiesById = useCompaniesById();
   const query = useInfiniteQuery({
@@ -73,24 +73,35 @@ export function AllCompaniesIssueList({ filters, emptyMessage }: { filters: AllC
     getNextPageParam: (page) => page.nextOffset ?? undefined,
   });
   const rows: CompactIssue[] = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
+  const groups = useMemo(() => {
+    if (!groupByCompany) return null;
+    const result = new Map<string, CompactIssue[]>();
+    for (const row of rows) {
+      const group = result.get(row.companyId) ?? [];
+      group.push(row);
+      result.set(row.companyId, group);
+    }
+    return [...result.entries()];
+  }, [groupByCompany, rows]);
+  const renderRow = (issue: CompactIssue) => {
+    const chip = <CompanyChip company={companiesById.get(issue.companyId)} />;
+    return <IssueRow key={issue.id} issue={issue as unknown as Issue} desktopMetaLeading={chip} mobileMeta={chip} />;
+  };
   if (query.isPending) return <PageSkeleton variant="list" />;
   if (query.isError) return <LoadError onRetry={() => void query.refetch()} />;
   if (rows.length === 0) return <EmptyState icon={ListTodo} message={emptyMessage} />;
   return (
     <div className="flex flex-col">
-      <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
-        {rows.map((issue) => {
-          const chip = <CompanyChip company={companiesById.get(issue.companyId)} />;
-          return (
-            <IssueRow
-              key={issue.id}
-              issue={issue as unknown as Issue}
-              desktopMetaLeading={chip}
-              mobileMeta={chip}
-            />
-          );
-        })}
-      </div>
+      {groups ? (
+        <div className="flex flex-col gap-4">
+          {groups.map(([companyId, group]) => (
+            <section key={companyId} className="flex flex-col gap-2" data-inbox-group-company={companyId}>
+              <h2 className="text-sm font-semibold text-foreground"><CompanyChip company={companiesById.get(companyId)} /></h2>
+              <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">{group.map(renderRow)}</div>
+            </section>
+          ))}
+        </div>
+      ) : <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">{rows.map(renderRow)}</div>}
       {query.hasNextPage ? (
         <Button className="mt-3 self-center" variant="outline" size="sm" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
           {t("microvac.allCompanies.loadMore")}
@@ -167,9 +178,16 @@ export function AllCompaniesIssuesPage() {
 /** The person's own work across companies: the tasks they touched, as the Inbox « Mine » tab. */
 export function AllCompaniesInboxPage() {
   const { t } = useTranslation();
+  const [groupByCompany, setGroupByCompany] = useState(false);
   return (
     <PageFrame title={t("microvac.allCompanies.pages.inbox")}>
+      <div className="flex items-center gap-2 text-xs text-muted-foreground" role="group" aria-label={t("microvac.allCompanies.groupBy.label")}>
+        <span>{t("microvac.allCompanies.groupBy.label")}</span>
+        <Button type="button" size="sm" variant={!groupByCompany ? "secondary" : "ghost"} aria-pressed={!groupByCompany} onClick={() => setGroupByCompany(false)}>{t("microvac.allCompanies.groupBy.none")}</Button>
+        <Button type="button" size="sm" variant={groupByCompany ? "secondary" : "ghost"} aria-pressed={groupByCompany} onClick={() => setGroupByCompany(true)} data-inbox-group-by="company">{t("microvac.allCompanies.groupBy.company")}</Button>
+      </div>
       <AllCompaniesIssueList
+        groupByCompany={groupByCompany}
         filters={{ touchedByUserId: "me", inboxArchivedByUserId: "me", view: "index", sortField: "updated", sortDir: "desc" }}
         emptyMessage={t("microvac.allCompanies.empty.inbox")}
       />

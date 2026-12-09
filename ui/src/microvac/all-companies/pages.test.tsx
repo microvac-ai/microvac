@@ -8,7 +8,7 @@ import { MemoryRouter } from "react-router-dom";
 import type { AttentionItem, Company, CompactIssue } from "@paperclipai/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BreadcrumbProvider } from "@/context/BreadcrumbContext";
-import { AllCompaniesDecisionsPage, AllCompaniesIssuesPage } from "./pages";
+import { AllCompaniesDecisionsPage, AllCompaniesInboxPage, AllCompaniesIssuesPage } from "./pages";
 import type { AllCompaniesIssueFilters } from "./api";
 
 const monolith = { id: "c1", name: "Monolith", issuePrefix: "MON", status: "active", logoUrl: null } as Company;
@@ -26,6 +26,8 @@ vi.mock("@/context/CompanyContext", () => ({
 
 const decisionsState = vi.hoisted(() => ({ items: [] as AttentionItem[] }));
 const issuesState = vi.hoisted(() => ({ items: [] as CompactIssue[], calls: [] as AllCompaniesIssueFilters[] }));
+
+vi.mock("@/components/IssueRow", () => ({ IssueRow: ({ issue }: { issue: CompactIssue }) => <div data-issue-id={issue.id}>{issue.title}</div> }));
 
 vi.mock("./api", async () => {
   const actual = await vi.importActual<typeof import("./api")>("./api");
@@ -121,6 +123,37 @@ describe("the all-companies decisions page grouping", () => {
     expect(container.querySelector('[data-decision-row-answer="MON-1"]')).not.toBeNull();
     flushSync(() => (toggle as HTMLButtonElement).click());
     expect(container.querySelector('[data-decision-row-answer="MON-1"]')).toBeNull();
+  });
+});
+
+describe("the all-companies inbox", () => {
+  beforeEach(() => {
+    companyState.companies = [monolith, engawa];
+    issuesState.items = [];
+    issuesState.calls = [];
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    flushSync(() => root.unmount());
+    container.remove();
+  });
+
+  it("offers grouping by company while preserving the inbox query", async () => {
+    issuesState.items = [
+      { id: "a", companyId: "c1", title: "First" } as CompactIssue,
+      { id: "b", companyId: "c2", title: "Second" } as CompactIssue,
+      { id: "c", companyId: "c1", title: "Third" } as CompactIssue,
+    ];
+    await render(<AllCompaniesInboxPage />);
+    expect(issuesState.calls.at(-1)?.touchedByUserId).toBe("me");
+    expect(container.querySelectorAll("[data-inbox-group-company]")).toHaveLength(0);
+    const toggle = container.querySelector('[data-inbox-group-by="company"]') as HTMLButtonElement;
+    flushSync(() => toggle.click());
+    expect([...container.querySelectorAll('[data-inbox-group-company="c1"] [data-issue-id]')].map((row) => row.getAttribute("data-issue-id"))).toEqual(["a", "c"]);
+    expect(container.querySelector('[data-inbox-group-company="c2"] [data-issue-id="b"]')).not.toBeNull();
   });
 });
 
