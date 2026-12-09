@@ -69,35 +69,35 @@ export function decisionHueColorVar(hue: DecisionHueToken): string {
   return `var(${HUE_CSS_VAR[hue]})`;
 }
 
-const HUE_TINT_VAR: Record<DecisionHueToken, { bg: string; border: string }> = {
-  neutral: { bg: "--decision-card-tint-neutral-bg", border: "--decision-card-tint-neutral-border" },
-  blue: { bg: "--decision-card-tint-blue-bg", border: "--decision-card-tint-blue-border" },
-  amber: { bg: "--decision-card-tint-amber-bg", border: "--decision-card-tint-amber-border" },
-  violet: { bg: "--decision-card-tint-violet-bg", border: "--decision-card-tint-violet-border" },
-  green: { bg: "--decision-card-tint-green-bg", border: "--decision-card-tint-green-border" },
-  red: { bg: "--decision-card-tint-red-bg", border: "--decision-card-tint-red-border" },
-};
-
 /**
- * MON-1410 (Sakura) — a lighter wash + a lightly tinted perimeter border for
- * an *open* decision card, so the type hue reads across the whole shell, not
- * only the left-edge accent. Derived tokens only (`ui/src/index.css`,
- * `--decision-card-tint-*`), themselves `color-mix()` over the same
- * `--status-task-*` source as {@link decisionHueColorVar} — no new hex.
+ * MON-1410 (Sakura, round 2) — a neutral, lighter elevated surface (bg +
+ * perimeter border) for an *open* decision card, so it reads as raised above
+ * the page in either theme. Deliberately hue-independent: the round-1 fix
+ * (tinting the whole shell by the type hue, see git history) read back as
+ * "the project painted on the whole card" on review — close, but not the
+ * aesthetic wanted. Colour stays the left-edge accent's sole job (see
+ * {@link decisionHueColorVar}); this covers only the "background and
+ * perimeter a bit lighter" half of the ask. Derived token only
+ * (`ui/src/index.css`, `--decision-card-surface-*`), itself `color-mix()`
+ * over the existing `--background`/`--foreground` pair — no new hex.
  * Returns explicit top/right/bottom longhands (not the `border-color`
  * shorthand): the caller always narrows border-left-color to the stronger
  * full-strength hue afterwards, and some DOM style implementations drop the
  * shorthand once its own longhands stop matching.
  */
-export function decisionHueTintVars(hue: DecisionHueToken): {
+export function decisionCardSurfaceVars(): {
   backgroundColor: string;
   borderTopColor: string;
   borderRightColor: string;
   borderBottomColor: string;
 } {
-  const vars = HUE_TINT_VAR[hue];
-  const border = `var(${vars.border})`;
-  return { backgroundColor: `var(${vars.bg})`, borderTopColor: border, borderRightColor: border, borderBottomColor: border };
+  const border = "var(--decision-card-surface-border)";
+  return {
+    backgroundColor: "var(--decision-card-surface-bg)",
+    borderTopColor: border,
+    borderRightColor: border,
+    borderBottomColor: border,
+  };
 }
 
 /**

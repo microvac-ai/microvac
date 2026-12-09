@@ -60,7 +60,7 @@ import { DashboardChangesCard } from "@/components/responsibilities/DashboardCha
 import { QuestionForm } from "./task-chat/QuestionForm";
 import { useCoordinatorWorkspaceEnabled } from "@/hooks/useCoordinatorWorkspaceEnabled";
 import { useDecisionTypeColorPrefs } from "@/hooks/useDecisionTypeColorPrefs";
-import { decisionCardTypeForKind, decisionHueColorVar, decisionHueTintVars } from "../lib/decision-type-colors";
+import { decisionCardTypeForKind, decisionHueColorVar, decisionCardSurfaceVars } from "../lib/decision-type-colors";
 import { CoordinatorTaskCommitment } from "./coordinator/CoordinatorTaskCommitment";
 
 import { DecisionCardFooter } from "./DecisionCardFooter";
@@ -4578,12 +4578,16 @@ export function IssueThreadInteractionCard({
     ? decisionTypeColorPrefs.colors[decisionAccentType]
     : null;
   const decisionAccentColor = decisionAccentHue ? decisionHueColorVar(decisionAccentHue) : null;
-  // MON-1410 (Sakura): the whole-shell tint only applies while the decision is
-  // still open — an "open question", exactly what the typology colour is
-  // meant to flag. Once resolved, the card is an outcome record again and
-  // keeps the systematic status shell (green/red/amber) undiluted.
-  const decisionTint = decisionAccentHue && interaction.status === "pending"
-    ? decisionHueTintVars(decisionAccentHue)
+  // MON-1410 (Sakura, round 2): the neutral elevated surface only applies
+  // while the decision is still open — an "open question", exactly what the
+  // typology colour (left-edge accent, kept as-is below) is meant to flag.
+  // Once resolved, the card is an outcome record again and keeps the
+  // systematic status shell (green/red/amber) undiluted. Round 1 tinted this
+  // surface by the type hue; review said that painted "the project on the
+  // whole card" — reverted to a hue-independent surface, colour narrowed back
+  // to the left border alone.
+  const decisionSurface = decisionAccentHue && interaction.status === "pending"
+    ? decisionCardSurfaceVars()
     : null;
 
   return (
@@ -4598,8 +4602,8 @@ export function IssueThreadInteractionCard({
       <div
         data-presentation={presentationVariant}
         data-decision-accent-type={decisionAccentType ?? undefined}
-        style={decisionTint
-          ? { ...decisionTint, borderLeftColor: decisionAccentColor ?? undefined }
+        style={decisionSurface
+          ? { ...decisionSurface, borderLeftColor: decisionAccentColor ?? undefined }
           : decisionAccentColor
             ? { borderLeftColor: decisionAccentColor }
             : undefined}
@@ -4608,7 +4612,7 @@ export function IssueThreadInteractionCard({
           : cn(
               "rounded-2xl border bg-background/82 p-4 text-sm shadow-none",
               decisionAccentColor && "border-l-4",
-              decisionTint ? "border" : styles.shell,
+              decisionSurface ? "border" : styles.shell,
               ANALYTICS_MASK_CLASS,
             )}
       >

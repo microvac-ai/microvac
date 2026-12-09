@@ -159,9 +159,10 @@ describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1
     expect(el.querySelector("[data-decision-accent-type]")).toBeNull();
   });
 
-  // MON-1410 (Sakura): the whole-shell tint — background and perimeter border
-  // washed in the type hue, left-edge accent kept at full strength.
-  it("tints the whole shell (bg + border) for a pending decision card", () => {
+  // MON-1410 (Sakura, round 2): the neutral elevated surface — background and
+  // perimeter border lighter than the page, hue-independent — with the
+  // left-edge accent kept at full strength as the one typology marker.
+  it("gives the shell a neutral elevated surface (bg + border) for a pending decision card", () => {
     companyMock.decisionTypeColorPrefs = {
       enabled: true,
       colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
@@ -169,16 +170,18 @@ describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1
     const el = renderCard(pendingAskUserQuestionsInteraction);
     const shell = el.querySelector('[data-decision-accent-type="grill_question"]') as HTMLElement | null;
     expect(shell).not.toBeNull();
-    expect(shell?.style.backgroundColor).toBe("var(--decision-card-tint-blue-bg)");
+    expect(shell?.style.backgroundColor).toBe("var(--decision-card-surface-bg)");
     // The whole shell's border is set as explicit longhands (not the
     // `border-color` shorthand), so each untouched side reads back verbatim.
-    expect(shell?.style.borderTopColor).toBe("var(--decision-card-tint-blue-border)");
-    expect(shell?.style.borderRightColor).toBe("var(--decision-card-tint-blue-border)");
-    expect(shell?.style.borderBottomColor).toBe("var(--decision-card-tint-blue-border)");
+    expect(shell?.style.borderTopColor).toBe("var(--decision-card-surface-border)");
+    expect(shell?.style.borderRightColor).toBe("var(--decision-card-surface-border)");
+    expect(shell?.style.borderBottomColor).toBe("var(--decision-card-surface-border)");
+    // Colour stays the left edge's job alone — the surface itself never
+    // carries the type hue (round 1 did, and review rejected it).
     expect(shell?.style.borderLeftColor).toBe("var(--status-task-in_progress)");
   });
 
-  it("keeps the systematic status shell (no type tint) once a decision is resolved", () => {
+  it("keeps the systematic status shell (no neutral surface) once a decision is resolved", () => {
     companyMock.decisionTypeColorPrefs = {
       enabled: true,
       colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },

@@ -358,25 +358,17 @@
   --status-task-blocked: #dc2626;
   --status-task-cancelled: #a8aeb2;
 
-  /* MON-1410 (Sakura): decision-type tinted card shell. Same color-mix recipe
-     as --tc-status-notice-warning-* above — a light wash + a lightly tinted
-     perimeter border so the whole open decision card reads as "this hue",
-     with the left-edge accent (full-strength hue, see decisionHueColorVar)
-     staying the stronger, more legible typology marker. One set per
-     DecisionHueToken; each still derives from the single --status-task-*
-     source (no new hex introduced). */
-  --decision-card-tint-neutral-bg: color-mix(in oklch, var(--status-task-backlog) 6%, transparent);
-  --decision-card-tint-neutral-border: color-mix(in oklch, var(--status-task-backlog) 24%, transparent);
-  --decision-card-tint-blue-bg: color-mix(in oklch, var(--status-task-in_progress) 6%, transparent);
-  --decision-card-tint-blue-border: color-mix(in oklch, var(--status-task-in_progress) 24%, transparent);
-  --decision-card-tint-amber-bg: color-mix(in oklch, var(--status-task-todo) 6%, transparent);
-  --decision-card-tint-amber-border: color-mix(in oklch, var(--status-task-todo) 24%, transparent);
-  --decision-card-tint-violet-bg: color-mix(in oklch, var(--status-task-in_review) 6%, transparent);
-  --decision-card-tint-violet-border: color-mix(in oklch, var(--status-task-in_review) 24%, transparent);
-  --decision-card-tint-green-bg: color-mix(in oklch, var(--status-task-done) 6%, transparent);
-  --decision-card-tint-green-border: color-mix(in oklch, var(--status-task-done) 24%, transparent);
-  --decision-card-tint-red-bg: color-mix(in oklch, var(--status-task-blocked) 6%, transparent);
-  --decision-card-tint-red-border: color-mix(in oklch, var(--status-task-blocked) 24%, transparent);
+  /* MON-1410 (Sakura, round 2): a neutral elevated surface for an *open*
+     decision card — lighter bg + perimeter than the page, independent of
+     theme and of the card's typology colour. Round 1 derived this per hue
+     (see git history, round-1 decisionHueTintVars) and tinted the whole shell; review
+     said that read as "the project painted on the whole card", not the
+     wanted look. Colour stays the left-edge accent's job alone
+     (decisionHueColorVar) — DESIGN.md principle 5. color-mix() over the
+     existing --background/--foreground pair, no new hex; tuned low (5%/14%)
+     so it reads as "raised", not as its own colour. */
+  --decision-card-surface-bg: color-mix(in oklch, var(--foreground) 5%, var(--background));
+  --decision-card-surface-border: color-mix(in oklch, var(--foreground) 14%, var(--background));
 
   /* Task status ICON hues (PAP-238 3b) — AA-tuned (every glyph ≥ 3:1 against
      its surface, WCAG 2.1 AA, both modes). Distinct from the
