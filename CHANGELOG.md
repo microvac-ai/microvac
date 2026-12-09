@@ -1,3 +1,10 @@
+# [0.2.0-rc.41](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.40...microvac-v0.2.0-rc.41) (2026-12-09)
+
+
+### Bug Fixes
+
+* **companies:** allowlist CEO-agent schema for PATCH /:companyId (MON-1404) ([#172](https://github.com/microvac-ai/microvac/issues/172)) ([d498c62](https://github.com/microvac-ai/microvac/commit/d498c627e71bcdac06c0e56d32fafac64e2634e6))
+
 # [0.2.0-rc.40](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.39...microvac-v0.2.0-rc.40) (2026-12-09)
 
 
