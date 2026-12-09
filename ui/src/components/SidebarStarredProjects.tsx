@@ -168,14 +168,19 @@ export function SidebarStarredProjects() {
   const projectMatch = location.pathname.match(/^\/(?:[^/]+\/)?projects\/([^/]+)/);
   const activeProjectRef = projectMatch?.[1] ?? null;
 
+  // A company's membership query can fail independently (access revoked, outage,
+  // etc.); that must only hide that company's favorites, not every company's.
+  const anyMembershipLoading = membershipQueries.length > 0
+    && membershipQueries.some((query) => query.isSuccess === false && query.isError === false);
+
   const starredProjects = useMemo(() => {
-    if (membershipQueries.length === 0 || !membershipQueries.every((query) => query.isSuccess)) return [];
     const projectsByCompany = new Map<string, Project[]>();
     projectQueries.forEach((query, index) => {
       const companyId = projectCompanyIds[index];
       projectsByCompany.set(companyId, (query.data ?? []) as Project[]);
     });
     return projectCompanyIds.flatMap((companyId, index) => {
+      if (!membershipQueries[index]?.isSuccess) return [];
       const memberships = membershipQueries[index].data as ResourceMemberships;
       const starredIds = new Set(starredResourceIds(memberships, "project"));
       const byId = new Map((projectsByCompany.get(companyId) ?? []).map((project) => [project.id, project]));
@@ -187,8 +192,10 @@ export function SidebarStarredProjects() {
     });
   }, [membershipQueries, projectCompanyIds, projectQueries]);
 
-  // Don't render anything until all membership lists load — no skeleton flash in the nav.
-  if (membershipQueries.length === 0 || !membershipQueries.every((query) => query.isSuccess)) return null;
+  // Don't render anything while every list is still loading — no skeleton flash in
+  // the nav. Once at least one company has resolved (success or failure), render
+  // whatever starred projects are available from the companies that did load.
+  if (membershipQueries.length === 0 || anyMembershipLoading) return null;
   if (starredProjects.length === 0) return null;
 
   const companyPrefixById = new Map(companies.map((company) => [company.id, company.issuePrefix]));

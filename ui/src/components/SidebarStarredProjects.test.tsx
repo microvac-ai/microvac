@@ -122,4 +122,11 @@ describe("SidebarStarredProjects in All companies mode", () => {
     expect(container.textContent).toContain("Alpha");
     expect(container.textContent).not.toContain("Beta");
   });
+
+  it("still shows other companies' favorites when one company's membership query fails", () => {
+    harness.membershipLists.delete("company-2");
+    render();
+    expect(container.textContent).toContain("Alpha");
+    expect(container.textContent).not.toContain("Beta");
+  });
 });
