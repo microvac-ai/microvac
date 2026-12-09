@@ -1,3 +1,37 @@
+# [0.2.0-rc.36](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.35...microvac-v0.2.0-rc.36) (2026-12-09)
+
+
+### Bug Fixes
+
+* **hermes:** reject ambiguous continuation boundaries ([37e37a6](https://github.com/microvac-ai/microvac/commit/37e37a617cc284e5daa4bf9bd71f6ae2d678dea5))
+
+# [0.2.0-rc.35](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.34...microvac-v0.2.0-rc.35) (2026-12-08)
+
+
+### Bug Fixes
+
+* **recovery:** stop continuation wakes while a wake-on-answer question waits (MON-1365) ([f3c3e88](https://github.com/microvac-ai/microvac/commit/f3c3e882711ef1f2142d80bb794a32bdd8323bd7))
+* **test:** normalize interaction timestamp for typecheck ([5eacdc5](https://github.com/microvac-ai/microvac/commit/5eacdc505fa2e71a8980dd9673716f3962f42bf4))
+
+# [0.2.0-rc.34](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.33...microvac-v0.2.0-rc.34) (2026-12-08)
+
+
+### Features
+
+* **task-routing:** choisir le modèle selon la difficulté et le quota, sans écraser un modèle fixé (MON-1368) ([#160](https://github.com/microvac-ai/microvac/issues/160)) ([d64973b](https://github.com/microvac-ai/microvac/commit/d64973b622bdd17717d8acee10f951e878b75dbc))
+
+# [0.2.0-rc.33](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.32...microvac-v0.2.0-rc.33) (2026-12-08)
+
+
+### Features
+
+* **all-companies:** grouper les décisions par entreprise (MON-1361) ([#156](https://github.com/microvac-ai/microvac/issues/156)) ([ac69570](https://github.com/microvac-ai/microvac/commit/ac69570c3b824104a3895b479f5b0ce1e8e006d5))
+* **all-companies:** réponse inline aux décisions (MON-1361 tranche 2/4) ([#158](https://github.com/microvac-ai/microvac/issues/158)) ([23b1979](https://github.com/microvac-ai/microvac/commit/23b1979fa72f4d2dd614742e6a36c40b41c4b975)), closes [#156](https://github.com/microvac-ai/microvac/issues/156)
+* **all-companies:** vue Bloqués en mode Toutes les compagnies (MON-1361 tranche 3/4) ([#159](https://github.com/microvac-ai/microvac/issues/159)) ([aa8d49c](https://github.com/microvac-ai/microvac/commit/aa8d49c447fc9c0e3f270f11fb6d5d929e0a4022))
+* **hermes:** stream Hermes runs as stream-json events (ADR 0029) ([aaf3d3d](https://github.com/microvac-ai/microvac/commit/aaf3d3dd2950802a01594b812885adde042e4cd9))
+* **task-chat:** compact / detailed toggle for the live transcript ([6eeed9b](https://github.com/microvac-ai/microvac/commit/6eeed9b394a8d7964270f46d53dd92c869806f78))
+* **task-chat:** keep each tool call's full input on its chat item ([8d1334d](https://github.com/microvac-ai/microvac/commit/8d1334d2e8755fa0c1bcc1b5a1791a732d148a69))
+
 # [0.2.0-rc.32](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.31...microvac-v0.2.0-rc.32) (2026-12-08)
 
 

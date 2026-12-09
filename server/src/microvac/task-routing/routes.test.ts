@@ -136,6 +136,27 @@ describe("task routing settings routes", () => {
     expect((await request(app).get("/api/companies/c1/microvac/task-routing")).body.settings.decisionOrder).toBe("together");
     expect((await request(app).put("/api/companies/c1/microvac/task-routing").send({ ...settings, decisionOrder: "agent-first" })).status).toBe(400);
   });
+
+  it("saves the pinned-model agents, the quota limit and the allowlist providers (MON-1368)", async () => {
+    const { app, store } = createApp(board("u1"));
+    expect((await request(app).put("/api/companies/c1/microvac/task-routing").send(settings)).status).toBe(200);
+    expect(await store.get("c1")).toMatchObject({ pinnedModelAgentIds: [], quotaLimit: 90 });
+    const pinned = "11111111-1111-4111-8111-111111111111";
+    const next = {
+      ...settings,
+      pinnedModelAgentIds: [pinned],
+      quotaLimit: 85,
+      allowlist: [{ model: "gpt-6.1-terra", effort: "medium", provider: "openai-codex" }],
+    };
+    expect((await request(app).put("/api/companies/c1/microvac/task-routing").send(next)).status).toBe(200);
+    expect((await request(app).get("/api/companies/c1/microvac/task-routing")).body.settings).toMatchObject({
+      pinnedModelAgentIds: [pinned],
+      quotaLimit: 85,
+      allowlist: [{ model: "gpt-6.1-terra", effort: "medium", provider: "openai-codex" }],
+    });
+    expect((await request(app).put("/api/companies/c1/microvac/task-routing").send({ ...settings, quotaLimit: 0 })).status).toBe(400);
+    expect((await request(app).put("/api/companies/c1/microvac/task-routing").send({ ...settings, pinnedModelAgentIds: ["rei"] })).status).toBe(400);
+  });
 });
 
 describe("reserved projects routes (ADR 0021)", () => {

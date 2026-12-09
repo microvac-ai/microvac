@@ -67,6 +67,13 @@ export function activeIssueInteractionCondition(input: {
   conversationMode?: boolean;
   responsibleUserId?: string | null;
   responsibleUser?: SQL;
+  /**
+   * Keep a question whose answer wakes the assignee active after a later
+   * human message makes it historical. The assigned-work sweep uses this:
+   * the answer is that task's pending path, so a continuation wake would only
+   * re-read the same pending card.
+   */
+  wakeOnAnswerHolds?: boolean;
 } = {}) {
   const responsibleUser = input.responsibleUser ?? (input.responsibleUserId
     ? sql`${input.responsibleUserId}`
@@ -75,7 +82,10 @@ export function activeIssueInteractionCondition(input: {
           and ${heartbeatRuns.companyId} = ${issueThreadInteractions.companyId})`
       : null);
   return and(
-    sql`not ${historicalQuestionCondition()}`,
+    input.wakeOnAnswerHolds
+      ? sql`(not ${historicalQuestionCondition()}
+        or ${issueThreadInteractions.continuationPolicy} in ('wake_assignee', 'wake_assignee_on_accept'))`
+      : sql`not ${historicalQuestionCondition()}`,
     sql`not ${deferredInteractionCondition()}`,
     // A routine offer is an optional follow-up on finished work; it never
     // holds a task in a waiting posture or gates its completion.
