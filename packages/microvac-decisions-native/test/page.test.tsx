@@ -63,6 +63,15 @@ afterEach(() => {
 });
 
 describe("native Decisions page", () => {
+  it("uses the configured decision type on the visible rail", async () => {
+    fake.decisionTypeColorPrefs.enabled = true;
+    fake.feeds.company = [card("1", "2026-12-02T09:00:00Z", {
+      sourceKind: "issue_thread_interaction",
+      subject: { id: "1", title: "Question", identifier: null, href: null, metadata: { kind: "ask_user_questions" } },
+    })];
+    await render();
+    expect(container.querySelector("article [data-decision-rail]")?.getAttribute("style")).toContain("--fake-blue");
+  });
   it("lists every decision once, oldest first, marking the ones for the viewer, with a counter", async () => {
     fake.feeds.mine = [card("2", "2026-12-02T10:00:00Z")];
     fake.feeds.company = [card("1", "2026-12-02T09:00:00Z"), card("2", "2026-12-02T10:00:00Z")];
