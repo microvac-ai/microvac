@@ -137,6 +137,7 @@ const InstanceAccess = lazy(() => import("./pages/InstanceAccess").then((module)
 const ProfileSettings = lazy(() => import("./pages/ProfileSettings").then((module) => ({ default: module.ProfileSettings })));
 const CompanyAppearanceSettings = lazy(() => import("./pages/CompanyAppearanceSettings").then((module) => ({ default: module.CompanyAppearanceSettings })));
 const InstanceUpdatesSettings = lazy(() => import("./pages/InstanceUpdatesSettings").then((module) => ({ default: module.InstanceUpdatesSettings })));
+const InstanceAuthenticationSettings = lazy(() => import("./pages/InstanceAuthenticationSettings").then((module) => ({ default: module.InstanceAuthenticationSettings })));
 const CordisPluginSettings = lazy(() => import("./microvac/settings/CordisPluginSettings").then((module) => ({ default: module.CordisPluginSettings })));
 const PluginManager = lazy(() => import("./pages/PluginManager").then((module) => ({ default: module.PluginManager })));
 const PluginSettings = lazy(() => import("./pages/PluginSettings").then((module) => ({ default: module.PluginSettings })));
@@ -266,6 +267,7 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
         <Route path="company/settings/instance/profile" element={<ProfileSettings />} />
       </Route>
       <Route path="company/settings/instance/updates" element={<InstanceUpdatesSettings />} />
+      <Route path="company/settings/instance/authentication" element={<InstanceAuthenticationSettings />} />
       <Route path="company/settings/instance/general" element={<Navigate to="/company/settings" replace />} />
       <Route path="company/settings/instance/heartbeats" element={<Navigate to="/company/settings" replace />} />
       <Route element={<HiddenSettingsPageGate pageKey="instance.environments" />}>

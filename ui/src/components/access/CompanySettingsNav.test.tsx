@@ -11,6 +11,7 @@ const mockUseHiddenSettings = vi.fn();
 const mockUseCloudInstance = vi.fn();
 const mockUseCompany = vi.fn();
 const mockUsePluginSlots = vi.fn();
+const mockUseIsInstanceAdmin = vi.fn();
 
 vi.mock("@/lib/router", () => ({
   useLocation: () => mockUseLocation(),
@@ -33,6 +34,10 @@ vi.mock("@/plugins/slots", () => ({
   usePluginSlots: (...args: unknown[]) => mockUsePluginSlots(...args),
 }));
 
+vi.mock("@/microvac/updates/useCoreUpdates", () => ({
+  useIsInstanceAdmin: () => mockUseIsInstanceAdmin(),
+}));
+
 vi.mock("@/context/SidebarContext", () => ({
   useSidebar: () => ({ isMobile: true }),
 }));
@@ -48,6 +53,7 @@ describe("CompanySettingsNav", () => {
     mockUseHiddenSettings.mockReturnValue({ hidden: new Set<string>() });
     mockUseCloudInstance.mockReturnValue(false);
     mockUseCompany.mockReturnValue({ selectedCompanyId: "company-1" });
+    mockUseIsInstanceAdmin.mockReturnValue(true);
     mockUsePluginSlots.mockReturnValue({
       slots: [
         {
@@ -151,5 +157,21 @@ describe("CompanySettingsNav", () => {
     expect(getCompanySettingsTab("/PAP/company/settings/instance/plugins")).toBe("instance-cordis-plugins");
     expect(getCompanySettingsTab("/PAP/company/settings/instance/plugins/plugin-1")).toBe("instance-cordis-plugins");
     expect(getCompanySettingsTab("/PAP/company/settings/instance/cordis-plugins")).toBe("instance-cordis-plugins");
+  });
+
+  it("shows Authentication to an instance admin only, and highlights it on its page", () => {
+    root = createRoot(container);
+    flushSync(() => {
+      root!.render(<CompanySettingsNav />);
+    });
+    const options = () => Array.from((container.querySelector("select") as HTMLSelectElement).options).map((opt) => opt.value);
+    expect(options()).toContain("instance-authentication");
+    expect(getCompanySettingsTab("/PAP/company/settings/instance/authentication")).toBe("instance-authentication");
+
+    mockUseIsInstanceAdmin.mockReturnValue(false);
+    flushSync(() => {
+      root!.render(<CompanySettingsNav />);
+    });
+    expect(options()).not.toContain("instance-authentication");
   });
 });

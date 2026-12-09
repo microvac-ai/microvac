@@ -2,8 +2,10 @@ import path from "node:path";
 import { Router, type Request } from "express";
 import { asc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
-import { agents, companies, heartbeatRuns, type Db } from "@paperclipai/db";
+import { agents, authUsers, companies, heartbeatRuns, instanceUserRoles, type Db } from "@paperclipai/db";
 import type {
+  MicrovacAuthenticationStatus,
+  MicrovacAuthenticationUpdateResult,
   MicrovacConfigActor,
   MicrovacConfigChange,
   MicrovacConfigConfirmation,
@@ -15,6 +17,7 @@ import type {
   MicrovacStartupStatus,
 } from "@paperclipai/shared";
 import { forbidden, notFound } from "../../errors.js";
+import { writeBoardClaimSeed } from "../../board-claim.js";
 import { validate } from "../../middleware/validate.js";
 import { assertInstanceAdmin, getActorInfo } from "../../routes/authz.js";
 import { instanceSettingsService, logActivity } from "../../services/index.js";
@@ -25,6 +28,7 @@ import { logger } from "../../middleware/logger.js";
 import { resolvePaperclipConfigPath } from "../../paths.js";
 import { getServerProcessStartedAt } from "../../server-info.js";
 import { serverVersion } from "../../version.js";
+import { authenticationSettings, mcpPrerequisites, planAuthenticationUpdate } from "./authentication.js";
 import { DEFAULT_CONFIG_POLICY } from "./policy.js";
 import { StartupConfigFile } from "./startup-file.js";
 import { activeStartupRestarter, mountStartupRestarter, StartupRestarter } from "./startup-restart.js";
@@ -52,6 +56,13 @@ const setSchema = z.object({ key: z.string().min(1).max(300), value: z.unknown()
 const undoSchema = z.object({ change: z.number().int().positive() }).strict();
 const grantSchema = z.object({ granted: z.boolean() }).strict();
 const startupDecisionSchema = z.object({ decision: z.enum(["keep", "restore"]) }).strict();
+const authenticationSchema = z
+  .object({
+    deploymentMode: z.enum(["local_trusted", "authenticated"]).optional(),
+    publicUrl: z.string().max(2048).nullable().optional(),
+    signUpDisabled: z.boolean().optional(),
+  })
+  .strict();
 const CONFIRMATION_STATUSES = ["pending", "applied", "rejected", "expired", "failed"] as const;
 
 /** The upstream instance settings service, seen one section at a time. */
@@ -151,10 +162,38 @@ export function createConfigService(db: Db, overrides: Partial<ConfigServiceDeps
   });
 }
 
+/** What Settings > Authentication reads beyond `config.json` (ADR 0024). */
+export interface AuthenticationRouteDeps {
+  env?: NodeJS.ProcessEnv;
+  /** What the running server resolved at start; `publicMcp` is whether it mounted assistant connections. */
+  running?: () => MicrovacAuthenticationStatus["running"] & { publicMcp: boolean };
+  /** Accounts of real people, the local board user aside. */
+  accounts?: () => Promise<MicrovacAuthenticationStatus["accounts"]>;
+  /** Where the board claim seed goes: next to `config.json`. */
+  claimDirectory?: string;
+}
+
 export interface ConfigRouteDeps {
   service?: ConfigService;
   grants?: () => ConfigGrants | null;
   runs?: RunSource;
+  authentication?: AuthenticationRouteDeps;
+}
+
+const LOCAL_BOARD_USER_ID = "local-board";
+
+/** People with an account, and those of them who are instance admin. */
+function databaseAccounts(db: Db): () => Promise<MicrovacAuthenticationStatus["accounts"]> {
+  return async () => {
+    const [users, admins] = await Promise.all([
+      db.select({ id: authUsers.id }).from(authUsers).where(ne(authUsers.id, LOCAL_BOARD_USER_ID)),
+      db
+        .select({ userId: instanceUserRoles.userId })
+        .from(instanceUserRoles)
+        .where(eq(instanceUserRoles.role, "instance_admin")),
+    ]);
+    return { users: users.length, instanceAdmins: admins.filter((admin) => admin.userId !== LOCAL_BOARD_USER_ID).length };
+  };
 }
 
 /**
@@ -266,6 +305,61 @@ export function microvacConfigRoutes(db: Db, deps: ConfigRouteDeps = {}) {
     }
     const { decision } = req.body as z.infer<typeof startupDecisionSchema>;
     res.json((await service.decideStartup(decision, getActorInfo(req).actorId)) satisfies MicrovacStartupStatus);
+  });
+
+  const auth = deps.authentication ?? {};
+  const authEnv = () => auth.env ?? process.env;
+  const authAccounts = auth.accounts ?? databaseAccounts(db);
+  const authRunning =
+    auth.running ??
+    (() => ({ deploymentMode: "local_trusted" as const, exposure: "private" as const, publicUrl: null, publicMcp: false }));
+
+  async function authenticationFile(): Promise<Record<string, unknown>> {
+    const file = service.startupFile();
+    return file ? await file.read() : {};
+  }
+
+  /** Settings > Authentication: what the next start uses, what runs now, and the assistant connection prerequisites. */
+  router.get("/microvac/config/authentication", async (req, res) => {
+    assertInstanceAdmin(req);
+    const [file, accounts] = await Promise.all([authenticationFile(), authAccounts()]);
+    const { publicMcp, ...running } = authRunning();
+    const status: MicrovacAuthenticationStatus = {
+      ...authenticationSettings(file, authEnv()),
+      running,
+      editable: !isCloudManagedInstance() && service.startupFile() !== null,
+      accounts,
+      mcp: mcpPrerequisites({ publicMcp, deploymentMode: running.deploymentMode, accounts }),
+    };
+    res.json(status);
+  });
+
+  /**
+   * Writes the changed authentication keys of `config.json` in one change,
+   * under the startup safety net (ADR 0014, slice 5): a human instance admin
+   * only, the save being the confirmation. Switching to authenticated while
+   * no real person is instance admin hands back the board claim link.
+   */
+  router.post("/microvac/config/authentication", validate(authenticationSchema), async (req, res) => {
+    assertInstanceAdmin(req);
+    const source = req.actor.type === "board" ? req.actor.source : undefined;
+    if (source !== "session" && source !== "local_implicit" && source !== "cloud_tenant") {
+      throw forbidden("Only a human instance admin changes the authentication", { code: "auth_settings_human_only" });
+    }
+    const file = service.startupFile();
+    if (isCloudManagedInstance() || !file) {
+      throw forbidden("Authentication is managed by the hosting operator on this instance", { code: "settings_operator_managed" });
+    }
+    const accounts = await authAccounts();
+    const plan = planAuthenticationUpdate(await file.read(), authEnv(), req.body as z.infer<typeof authenticationSchema>, accounts);
+    const actor = configActor(getActorInfo(req));
+    const written = await service.setStartupKeys(plan.entries, { actor, origin: "direct", confirmed: true });
+    let boardClaimPath: string | null = null;
+    if (written.status === "applied" && plan.switchesToAuthenticated && accounts.instanceAdmins === 0) {
+      const seed = await writeBoardClaimSeed(auth.claimDirectory ?? path.dirname(file.filename));
+      boardClaimPath = `/board-claim/${seed.token}?code=${seed.code}`;
+    }
+    res.json({ status: written.status, changes: written.changes, boardClaimPath } satisfies MicrovacAuthenticationUpdateResult);
   });
 
   router.get("/microvac/config/grants", async (req, res) => {

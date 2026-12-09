@@ -19,6 +19,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
 import { cn } from "@/lib/utils";
 import { PluginTile } from "./PluginMarketplace";
+import { useIsInstanceAdmin } from "@/microvac/updates/useCoreUpdates";
 
 export const ASSISTANT_CONNECTION_PATH = "/apps/assistant-connection";
 const connectionsKey = ["mcp-connections"];
@@ -115,6 +116,7 @@ function setupUnavailableCopy(errorKind: "auth" | "not_found"): string {
 export function AssistantConnection({ initialAssistant = "codex" }: { initialAssistant?: Assistant } = {}) {
   const { selectedCompany, selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const isInstanceAdmin = useIsInstanceAdmin();
   const client = useQueryClient();
   const [assistant, setAssistant] = useState<Assistant>(initialAssistant);
   const setup = useQuery({ queryKey: ["mcp-setup"], queryFn: publicMcpApi.setup, refetchOnWindowFocus: "always", refetchOnMount: "always" });
@@ -141,7 +143,7 @@ export function AssistantConnection({ initialAssistant = "codex" }: { initialAss
     </header>
     {(setup.isPending || setupView.kind === "reconnecting") && <p className="text-sm text-muted-foreground">{T("pages.apps.AssistantConnection.loadingAssistantSetup")}</p>}
     {setupView.kind === "error" && (setupView.errorKind === "auth" || setupView.errorKind === "not_found"
-      ? <div role="alert" className="space-y-3"><p className="text-sm text-destructive">{setupUnavailableCopy(setupView.errorKind)}</p><Button variant="outline" disabled={setupView.isFetching} onClick={setupView.retry}>{T("pages.apps.AssistantConnection.tryAgain")}</Button></div>
+      ? <div role="alert" className="space-y-3"><p className="text-sm text-destructive">{setupUnavailableCopy(setupView.errorKind)}</p><div className="flex flex-wrap items-center gap-2">{isInstanceAdmin && <Button asChild variant="outline"><Link to="/company/settings/instance/authentication">{T("pages.apps.AssistantConnection.openAuthenticationSettings")}</Link></Button>}<Button variant="outline" disabled={setupView.isFetching} onClick={setupView.retry}>{T("pages.apps.AssistantConnection.tryAgain")}</Button></div></div>
       : <QueryErrorState error={setup.error} action={T("pages.apps.AssistantConnection.loadAssistantSetup")} onRetry={setupView.retry} retrying={setupView.isFetching} />)}
     {setup.data && <>
       <section className="space-y-4" aria-label={T("pages.apps.AssistantConnection.inviteYourAssistant")}>

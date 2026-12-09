@@ -8,6 +8,7 @@ import { useHiddenSettings } from "@/hooks/useHiddenSettings";
 import { INSTANCE_SETTINGS_PATH_PREFIX } from "@/lib/instance-settings";
 import { useLocation, useNavigate } from "@/lib/router";
 import { usePluginSlots } from "@/plugins/slots";
+import { useIsInstanceAdmin } from "@/microvac/updates/useCoreUpdates";
 
 interface CompanySettingsPluginSlotLike {
   id: string;
@@ -22,12 +23,14 @@ interface CompanySettingsNavItem {
   href: string;
   hiddenKey?: string;
   hideOnCloud?: boolean;
+  instanceAdminOnly?: boolean;
 }
 
 const builtInPrefixItems: readonly CompanySettingsNavItem[] = [
   { value: "general", get label() { return T("components.access.CompanySettingsNav.general"); }, href: "/company/settings" },
   { value: "appearance", get label() { return T("components.access.CompanySettingsNav.appearance"); }, href: "/company/settings/appearance" },
   { value: "instance-updates", get label() { return T("components.access.CompanySettingsNav.updates"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/updates` },
+  { value: "instance-authentication", get label() { return T("components.access.CompanySettingsNav.authentication"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/authentication`, instanceAdminOnly: true },
   { value: "instance-profile", get label() { return T("components.access.CompanySettingsNav.profile"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/profile`, hiddenKey: "instance.profile" },
   { value: "members", get label() { return T("components.access.CompanySettingsNav.members"); }, href: "/company/settings/members", hiddenKey: "company.members" },
 ];
@@ -53,6 +56,7 @@ export type CompanySettingsTab =
   | "secrets"
   | "instance-profile"
   | "instance-updates"
+  | "instance-authentication"
   | "instance-environments"
   | "connections"
   | "instance-access"
@@ -90,6 +94,10 @@ export function getCompanySettingsTab(
 
   if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/updates`)) {
     return "instance-updates";
+  }
+
+  if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/authentication`)) {
+    return "instance-authentication";
   }
 
   if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/environments`)) {
@@ -169,6 +177,7 @@ export function CompanySettingsNav() {
   // Import is floored server-side on cloud-managed instances (403 cloud_managed), so the
   // tab is suppressed there rather than dead-ending.
   const isCloud = Boolean(useCloudInstance());
+  const isInstanceAdmin = useIsInstanceAdmin();
   const { slots: companySettingsPluginSlots } = usePluginSlots({
     slotTypes: ["companySettingsPage"],
     companyId: selectedCompanyId,
@@ -189,9 +198,10 @@ export function CompanySettingsNav() {
 
     return [...builtInPrefixItems, ...pluginItems, ...builtInSuffixItems].filter((item) => {
       if (item.hideOnCloud && isCloud) return false;
+      if (item.instanceAdminOnly && !isInstanceAdmin) return false;
       return !item.hiddenKey || !hiddenSettings.has(item.hiddenKey);
     });
-  }, [companySettingsPluginSlots, hiddenSettings, isCloud]);
+  }, [companySettingsPluginSlots, hiddenSettings, isCloud, isInstanceAdmin]);
 
   const activeTab = getCompanySettingsTab(location.pathname, companySettingsPluginSlots);
 

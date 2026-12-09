@@ -1,4 +1,7 @@
 import type {
+  MicrovacAuthenticationStatus,
+  MicrovacAuthenticationUpdate,
+  MicrovacAuthenticationUpdateResult,
   MicrovacConfigChange,
   MicrovacConfigConfirmation,
   MicrovacConfigGrant,
@@ -31,6 +34,9 @@ export const microvacConfigApi = {
   startup: () => api.get<MicrovacStartupStatus>("/microvac/config/startup"),
   decideStartup: (decision: "keep" | "restore") =>
     api.post<MicrovacStartupStatus>("/microvac/config/startup/decision", { decision }),
+  authentication: () => api.get<MicrovacAuthenticationStatus>("/microvac/config/authentication"),
+  updateAuthentication: (update: MicrovacAuthenticationUpdate) =>
+    api.post<MicrovacAuthenticationUpdateResult>("/microvac/config/authentication", update),
   confirmations: (status?: MicrovacConfigConfirmation["status"]) =>
     api.get<MicrovacConfigConfirmation[]>(`/microvac/config/confirmations${status ? `?status=${status}` : ""}`),
   grants: () => api.get<MicrovacConfigGrant[]>("/microvac/config/grants"),
