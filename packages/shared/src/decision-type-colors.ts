@@ -69,6 +69,37 @@ export function decisionHueColorVar(hue: DecisionHueToken): string {
   return `var(${HUE_CSS_VAR[hue]})`;
 }
 
+const HUE_TINT_VAR: Record<DecisionHueToken, { bg: string; border: string }> = {
+  neutral: { bg: "--decision-card-tint-neutral-bg", border: "--decision-card-tint-neutral-border" },
+  blue: { bg: "--decision-card-tint-blue-bg", border: "--decision-card-tint-blue-border" },
+  amber: { bg: "--decision-card-tint-amber-bg", border: "--decision-card-tint-amber-border" },
+  violet: { bg: "--decision-card-tint-violet-bg", border: "--decision-card-tint-violet-border" },
+  green: { bg: "--decision-card-tint-green-bg", border: "--decision-card-tint-green-border" },
+  red: { bg: "--decision-card-tint-red-bg", border: "--decision-card-tint-red-border" },
+};
+
+/**
+ * MON-1410 (Sakura) — a lighter wash + a lightly tinted perimeter border for
+ * an *open* decision card, so the type hue reads across the whole shell, not
+ * only the left-edge accent. Derived tokens only (`ui/src/index.css`,
+ * `--decision-card-tint-*`), themselves `color-mix()` over the same
+ * `--status-task-*` source as {@link decisionHueColorVar} — no new hex.
+ * Returns explicit top/right/bottom longhands (not the `border-color`
+ * shorthand): the caller always narrows border-left-color to the stronger
+ * full-strength hue afterwards, and some DOM style implementations drop the
+ * shorthand once its own longhands stop matching.
+ */
+export function decisionHueTintVars(hue: DecisionHueToken): {
+  backgroundColor: string;
+  borderTopColor: string;
+  borderRightColor: string;
+  borderBottomColor: string;
+} {
+  const vars = HUE_TINT_VAR[hue];
+  const border = `var(${vars.border})`;
+  return { backgroundColor: `var(${vars.bg})`, borderTopColor: border, borderRightColor: border, borderBottomColor: border };
+}
+
 /**
  * Recommended palette (Sakura, MON-1225): each native type borrows the
  * systematic hue whose existing meaning already matches it, so recognising

@@ -358,6 +358,26 @@
   --status-task-blocked: #dc2626;
   --status-task-cancelled: #a8aeb2;
 
+  /* MON-1410 (Sakura): decision-type tinted card shell. Same color-mix recipe
+     as --tc-status-notice-warning-* above — a light wash + a lightly tinted
+     perimeter border so the whole open decision card reads as "this hue",
+     with the left-edge accent (full-strength hue, see decisionHueColorVar)
+     staying the stronger, more legible typology marker. One set per
+     DecisionHueToken; each still derives from the single --status-task-*
+     source (no new hex introduced). */
+  --decision-card-tint-neutral-bg: color-mix(in oklch, var(--status-task-backlog) 6%, transparent);
+  --decision-card-tint-neutral-border: color-mix(in oklch, var(--status-task-backlog) 24%, transparent);
+  --decision-card-tint-blue-bg: color-mix(in oklch, var(--status-task-in_progress) 6%, transparent);
+  --decision-card-tint-blue-border: color-mix(in oklch, var(--status-task-in_progress) 24%, transparent);
+  --decision-card-tint-amber-bg: color-mix(in oklch, var(--status-task-todo) 6%, transparent);
+  --decision-card-tint-amber-border: color-mix(in oklch, var(--status-task-todo) 24%, transparent);
+  --decision-card-tint-violet-bg: color-mix(in oklch, var(--status-task-in_review) 6%, transparent);
+  --decision-card-tint-violet-border: color-mix(in oklch, var(--status-task-in_review) 24%, transparent);
+  --decision-card-tint-green-bg: color-mix(in oklch, var(--status-task-done) 6%, transparent);
+  --decision-card-tint-green-border: color-mix(in oklch, var(--status-task-done) 24%, transparent);
+  --decision-card-tint-red-bg: color-mix(in oklch, var(--status-task-blocked) 6%, transparent);
+  --decision-card-tint-red-border: color-mix(in oklch, var(--status-task-blocked) 24%, transparent);
+
   /* Task status ICON hues (PAP-238 3b) — AA-tuned (every glyph ≥ 3:1 against
      its surface, WCAG 2.1 AA, both modes). Distinct from the
      `--status-task-*` chip base hues: a status chip carries its own bg/text

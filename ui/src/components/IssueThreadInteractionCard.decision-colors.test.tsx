@@ -158,4 +158,37 @@ describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1
     const el = renderCard(pendingSuggestedTasksInteraction);
     expect(el.querySelector("[data-decision-accent-type]")).toBeNull();
   });
+
+  // MON-1410 (Sakura): the whole-shell tint — background and perimeter border
+  // washed in the type hue, left-edge accent kept at full strength.
+  it("tints the whole shell (bg + border) for a pending decision card", () => {
+    companyMock.decisionTypeColorPrefs = {
+      enabled: true,
+      colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
+    };
+    const el = renderCard(pendingAskUserQuestionsInteraction);
+    const shell = el.querySelector('[data-decision-accent-type="grill_question"]') as HTMLElement | null;
+    expect(shell).not.toBeNull();
+    expect(shell?.style.backgroundColor).toBe("var(--decision-card-tint-blue-bg)");
+    // The whole shell's border is set as explicit longhands (not the
+    // `border-color` shorthand), so each untouched side reads back verbatim.
+    expect(shell?.style.borderTopColor).toBe("var(--decision-card-tint-blue-border)");
+    expect(shell?.style.borderRightColor).toBe("var(--decision-card-tint-blue-border)");
+    expect(shell?.style.borderBottomColor).toBe("var(--decision-card-tint-blue-border)");
+    expect(shell?.style.borderLeftColor).toBe("var(--status-task-in_progress)");
+  });
+
+  it("keeps the systematic status shell (no type tint) once a decision is resolved", () => {
+    companyMock.decisionTypeColorPrefs = {
+      enabled: true,
+      colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
+    };
+    const el = renderCard({ ...genericPendingRequestConfirmationInteraction, status: "accepted" });
+    const shell = el.querySelector('[data-decision-accent-type="gate_confirmation"]') as HTMLElement | null;
+    expect(shell).not.toBeNull();
+    expect(shell?.style.backgroundColor).toBe("");
+    expect(shell?.style.borderTopColor).toBe("");
+    // The left-edge accent still names the typology on a resolved card.
+    expect(shell?.style.borderLeftColor).toBe("var(--status-task-todo)");
+  });
 });
