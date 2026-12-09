@@ -358,6 +358,14 @@
   --status-task-blocked: #dc2626;
   --status-task-cancelled: #a8aeb2;
 
+  /* MON-1410 round 5 — dedicated to the decision-card cyan hue only (Antoine
+     asked for cyan/turquoise instead of blue on the grill-question card).
+     Not a task/agent status — no --status-task-* value is cyan — so it is
+     named separately, but still pinned to an existing design-system colour
+     (Tailwind's cyan-600, same family as OrgChart's --hex-22d3ee "running"
+     dot) rather than a one-off literal. See decision-type-colors.ts. */
+  --decision-hue-cyan: var(--color-cyan-600);
+
   /* MON-1410 (Sakura, round 4): the whole open decision card shell (bg + full
      perimeter border, all four sides) tinted by its typology hue — direction
      "D" (full-colour card, chosen via the round 4 A/B/C/D mockup vote).
@@ -371,6 +379,8 @@
   --decision-card-tint-neutral-border: color-mix(in oklch, var(--status-task-backlog) 40%, transparent);
   --decision-card-tint-blue-bg: color-mix(in oklch, var(--status-task-in_progress) 14%, transparent);
   --decision-card-tint-blue-border: color-mix(in oklch, var(--status-task-in_progress) 40%, transparent);
+  --decision-card-tint-cyan-bg: color-mix(in oklch, var(--decision-hue-cyan) 14%, transparent);
+  --decision-card-tint-cyan-border: color-mix(in oklch, var(--decision-hue-cyan) 40%, transparent);
   --decision-card-tint-amber-bg: color-mix(in oklch, var(--status-task-todo) 14%, transparent);
   --decision-card-tint-amber-border: color-mix(in oklch, var(--status-task-todo) 40%, transparent);
   --decision-card-tint-violet-bg: color-mix(in oklch, var(--status-task-in_review) 14%, transparent);
