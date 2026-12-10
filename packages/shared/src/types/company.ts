@@ -6,6 +6,7 @@ import type {
 } from "../constants.js";
 import type { DecisionTypeColorPrefs } from "../decision-type-colors.js";
 import type { DashboardActivitySummaryPrefs } from "../dashboard-activity-summary.js";
+import type { ProjectPausePrefs } from "../project-pause.js";
 
 export interface InteractionResolverKindGovernance {
   defaultPolicy?: IssueThreadInteractionResolverPolicy;
@@ -60,6 +61,12 @@ export interface Company {
    * generation runs on an autonomous server cadence, not per-user visits.
    */
   dashboardActivitySummaryPrefs: DashboardActivitySummaryPrefs;
+  /**
+   * Microvac ADR 0030 — the resume behaviour of a snooze that reaches its
+   * date, and the default of « Reactivate the project » on task create/assign.
+   * Omitted by older servers/fixtures: use {@link defaultProjectPausePrefs}.
+   */
+  projectPausePrefs?: ProjectPausePrefs;
   feedbackDataSharingEnabled: boolean;
   feedbackDataSharingConsentAt: Date | null;
   feedbackDataSharingConsentByUserId: string | null;

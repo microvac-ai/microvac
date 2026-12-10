@@ -5,6 +5,7 @@ import type {
   WorkspaceRuntimeService,
 } from "./workspace-runtime.js";
 import type { AgentEnvConfig } from "./secrets.js";
+import type { ProjectPauseActorType, ProjectResumeBehaviour } from "../project-pause.js";
 
 export interface ProjectGitAuthorization {
   grantId: string | null;
@@ -157,6 +158,17 @@ export interface Project {
   env: AgentEnvConfig | null;
   pauseReason: PauseReason | null;
   pausedAt: Date | null;
+  /**
+   * Microvac ADR 0030: a manual pause (`pauseReason = "manual"`) carries who
+   * set it and an optional note; a snooze also carries its resume date and,
+   * when set, the resume behaviour that overrides the company setting.
+   * Omitted by older servers/fixtures.
+   */
+  resumeAt?: Date | null;
+  pausedByActorType?: ProjectPauseActorType | null;
+  pausedByActorId?: string | null;
+  pauseNote?: string | null;
+  resumeBehaviour?: ProjectResumeBehaviour | null;
   executionWorkspacePolicy: ProjectExecutionWorkspacePolicy | null;
   workspaceProvider?: ProjectWorkspaceProviderConfiguration;
   codebase: ProjectCodebase;
