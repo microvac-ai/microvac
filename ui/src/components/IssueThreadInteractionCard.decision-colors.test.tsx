@@ -75,7 +75,7 @@ async function act(callback: () => void | Promise<void>) {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-function renderCard(interaction: IssueThreadInteraction) {
+function renderCard(interaction: IssueThreadInteraction, presentationVariant?: "coordinator-decision") {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -88,7 +88,7 @@ function renderCard(interaction: IssueThreadInteraction) {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <ThemeProvider>
-            <IssueThreadInteractionCard interaction={interaction} />
+            <IssueThreadInteractionCard interaction={interaction} presentationVariant={presentationVariant} />
           </ThemeProvider>
         </TooltipProvider>
       </QueryClientProvider>,
@@ -189,5 +189,34 @@ describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1
     expect(shell?.style.borderColor).toBe("");
     // The left-edge accent still names the typology on a resolved card.
     expect(shell?.style.borderLeftColor).toBe("var(--status-task-todo)");
+  });
+
+  // MON-1410 reopened (Sakura, round 6): this is the exact bug Antoine found
+  // live on `/MON/decisions` and in the thread — the Decisions page and a
+  // pending card always render with presentationVariant="coordinator-decision"
+  // (client.tsx), and this path used to apply only a border-l-4 rail,
+  // never the bg+border tint, so the typology colour never actually reached
+  // either real surface despite passing non-regression tests above (which
+  // never exercised this variant).
+  it("MON-1410 round 6: tints the full shell for a pending coordinator-decision card too, not just a rail", () => {
+    companyMock.decisionTypeColorPrefs = {
+      enabled: true,
+      colors: { grill_question: "cyan", gate_confirmation: "amber", artifact_validation: "violet" },
+    };
+    const el = renderCard(pendingAskUserQuestionsInteraction, "coordinator-decision");
+    const shell = el.querySelector('[data-decision-accent-type="grill_question"]') as HTMLElement | null;
+    expect(shell).not.toBeNull();
+    expect(shell?.className).not.toContain("border-l-4");
+    expect(shell?.style.backgroundColor).toBe("var(--decision-card-tint-cyan-bg)");
+    expect(shell?.style.borderColor).toBe("var(--decision-card-tint-cyan-border)");
+  });
+
+  it("falls back to the thin left rail for a coordinator-decision card when the setting is disabled", () => {
+    companyMock.decisionTypeColorPrefs = {
+      enabled: false,
+      colors: { grill_question: "cyan", gate_confirmation: "amber", artifact_validation: "violet" },
+    };
+    const el = renderCard(pendingAskUserQuestionsInteraction, "coordinator-decision");
+    expect(el.querySelector("[data-decision-accent-type]")).toBeNull();
   });
 });

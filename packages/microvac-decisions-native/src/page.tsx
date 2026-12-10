@@ -398,9 +398,22 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMen
     <article
       data-decision-key={decision.key}
       data-open={open || undefined}
-      className={cn("relative overflow-hidden rounded-lg border bg-card", open && "ring-1 ring-primary/40")}
+      data-decision-accent-type={typeColorPrefs.enabled && cardType ? cardType : undefined}
+      // MON-1410 reopened (Sakura, round 6): same full bg+border tint as the
+      // issue thread's pending card — a 1px left rail alone read as "no
+      // colour at all" on this list (Antoine, 10/12). Falls back to the old
+      // thin tone rail (MON-1238) only when the setting is off or the row
+      // has no decision type.
+      style={typeColorPrefs.enabled && cardType ? decisions.typeColor.hueTintVars(typeColorPrefs.colors[cardType]) : undefined}
+      className={cn(
+        "relative overflow-hidden rounded-lg border bg-card",
+        typeColorPrefs.enabled && cardType && "border",
+        open && "ring-1 ring-primary/40",
+      )}
     >
-      <span aria-hidden data-decision-rail className={cn("absolute inset-y-0 left-0 w-1", !typeColorPrefs.enabled || !cardType ? tone.accent : undefined)} style={typeColorPrefs.enabled && cardType ? { backgroundColor: decisions.typeColor.hueColorVar(typeColorPrefs.colors[cardType]) } : undefined} />
+      {!typeColorPrefs.enabled || !cardType ? (
+        <span aria-hidden data-decision-rail className={cn("absolute inset-y-0 left-0 w-1", tone.accent)} />
+      ) : null}
       <div className="flex items-start gap-1 p-3 pl-4">
         <button type="button" className="min-w-0 flex-1 text-left" aria-expanded={open} onClick={onToggle}>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">

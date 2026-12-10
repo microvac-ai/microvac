@@ -11,7 +11,7 @@ import { decisionQueuesApi } from "@/api/decisionQueues";
 import { inboxDismissalsApi } from "@/api/inboxDismissals";
 import { foldAttentionObligations } from "@/lib/attention-obligations";
 import { attentionToneStyle, severityBadge, sourceMeta } from "@/lib/attention";
-import { decisionCardTypeForKind, decisionHueColorVar } from "@/lib/decision-type-colors";
+import { decisionCardTypeForKind, decisionHueColorVar, decisionHueTintVars } from "@/lib/decision-type-colors";
 import { useDecisionTypeColorPrefs } from "@/hooks/useDecisionTypeColorPrefs";
 import { t, useTranslation } from "@/i18n";
 
@@ -186,5 +186,9 @@ export const decisions = Object.freeze({
     useDecisionTypeColorPrefs,
     cardTypeForKind: decisionCardTypeForKind,
     hueColorVar: decisionHueColorVar,
+    // MON-1410 reopened (Sakura, round 6): the Decisions page needs the same
+    // full bg+border tint as the issue thread's pending card, not only the
+    // accent-dot colour var — see IssueThreadInteractionCard's decisionTint.
+    hueTintVars: decisionHueTintVars,
   }),
 });
