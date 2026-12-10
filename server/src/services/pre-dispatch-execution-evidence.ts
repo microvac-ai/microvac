@@ -97,12 +97,14 @@ export function executionStartedEventPredicate() {
 
 /** Both dispatch cancellation policies require this same retained-evidence
  * proof. Each caller still owns its terminal status and admission receipt. */
-export function noRetainedExecutionPredicate() {
+export function noRetainedExecutionPredicate(options?: { allowSuppressedRepairLifecycle?: boolean }) {
+  const suppressed = options?.allowSuppressedRepairLifecycle;
   return and(
-    isNull(heartbeatRuns.startedAt), isNull(heartbeatRuns.runtimeModeResolvedAt),
+    suppressed ? undefined : isNull(heartbeatRuns.startedAt), suppressed ? undefined : isNull(heartbeatRuns.runtimeModeResolvedAt),
     isNull(heartbeatRuns.processPid), isNull(heartbeatRuns.processGroupId), isNull(heartbeatRuns.processStartedAt),
     isNull(heartbeatRuns.nativeIssueId), isNull(heartbeatRuns.nativeSessionId), isNull(heartbeatRuns.sessionIdAfter),
-    isNull(heartbeatRuns.controllerBootId), isNull(heartbeatRuns.controllerLeaseExpiresAt), isNull(heartbeatRuns.executionStage),
+    suppressed ? undefined : isNull(heartbeatRuns.controllerBootId), isNull(heartbeatRuns.controllerLeaseExpiresAt),
+    suppressed ? or(isNull(heartbeatRuns.executionStage), eq(heartbeatRuns.executionStage, "settled")) : isNull(heartbeatRuns.executionStage),
     sql`coalesce(${heartbeatRuns.resultJson}->>'workspaceRestoreFailure', '') <> 'restore_unsafe_archive'`,
     sql`coalesce(${heartbeatRuns.resultJson}->'workspaceRestoreRecovery'->>'schema', '') <> ${LEGACY_WORKSPACE_RECOVERY_SCHEMA}`,
     sql`not (coalesce(${heartbeatRuns.runnerProfileJson}, '{}'::jsonb) ?| array[

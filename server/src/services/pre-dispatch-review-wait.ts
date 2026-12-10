@@ -29,6 +29,12 @@ const staleDispatchReconciliationExemptions = {
 const staleDispatchErrorCodes = Object.entries(staleDispatchReconciliationExemptions)
   .filter(([, exempt]) => exempt).map(([errorCode]) => errorCode);
 
+export function suppressedDispositionRepairPredicate() {
+  return and(eq(heartbeatRuns.runtimeMode, "legacy"), eq(heartbeatRuns.status, "cancelled"),
+    eq(heartbeatRuns.errorCode, "legacy_disposition_repair_suppressed"), isNotNull(heartbeatRuns.finishedAt),
+    noRetainedExecutionPredicate({ allowSuppressedRepairLifecycle: true }));
+}
+
 /** A dispatch cancellation is not an interrupted provider attempt. Historical
  * rows need no new receipt, but every retained execution reference must agree. */
 export function neverStartedDispatchCancellationPredicate() {
@@ -71,6 +77,12 @@ export function isPreDispatchReviewWait(
  * retained execution or cleanup evidence. Historical false holds must be
  * checked against the same evidence that gates explicit user admission. */
 export async function isPreDispatchReviewWaitVerified(db: Db, run: Run): Promise<boolean> {
+  if (run.errorCode === "legacy_disposition_repair_suppressed") {
+    const [suppressed] = await db.select({ id: heartbeatRuns.id }).from(heartbeatRuns).where(and(
+      eq(heartbeatRuns.companyId, run.companyId), eq(heartbeatRuns.id, run.id), suppressedDispositionRepairPredicate(),
+    )).limit(1);
+    if (suppressed) return true;
+  }
   if (run.runtimeMode === "legacy" && run.status === "cancelled" && run.finishedAt !== null &&
       (staleDispatchErrorCodes.some(errorCode => errorCode === run.errorCode) || isUnclaimedControlPlaneCancellationCandidate(run)) &&
       [run.startedAt, run.runtimeModeResolvedAt, run.processPid, run.processGroupId, run.processStartedAt,
