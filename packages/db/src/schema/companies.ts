@@ -43,12 +43,14 @@ export const companies = pgTable(
     // packages/shared/src/decision-type-colors.ts — keep both in sync. This
     // only sets the default for a NEW row; it never overwrites a company's
     // already-stored preference.
+    // MON-1410 round 5/6: grill_question's recommended hue moved to cyan —
+    // new companies inherit that directly instead of the retired blue.
     decisionTypeColorPrefs: jsonb("decision_type_color_prefs")
       .$type<DecisionTypeColorPrefs>()
       .notNull()
       .default({
         enabled: true,
-        colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
+        colors: { grill_question: "cyan", gate_confirmation: "amber", artifact_validation: "violet" },
       }),
     // MON-1346: company-wide toggle + rolling-window period for the
     // dashboard's periodic "activity since last period" narrative summary

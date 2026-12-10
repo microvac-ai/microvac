@@ -4604,13 +4604,27 @@ export function IssueThreadInteractionCard({
       <div
         data-presentation={presentationVariant}
         data-decision-accent-type={decisionAccentType ?? undefined}
-        style={!compactDecision && decisionTint
+        style={decisionTint
           ? decisionTint
           : decisionAccentColor
             ? { borderLeftColor: decisionAccentColor }
             : undefined}
         className={compactDecision
-          ? cn("coordinator-decision-content space-y-4", decisionAccentColor && "border-l-4 pl-3", ANALYTICS_MASK_CLASS)
+          ? cn(
+              "coordinator-decision-content space-y-4",
+              // MON-1410 reopened (Sakura, round 6): the Decisions page and the
+              // issue thread render the same `coordinator-decision` variant for
+              // a pending card (client.tsx), so it needs the same full tinted
+              // shell as the default presentation — not just a left edge —
+              // or the typology colour never reaches either surface
+              // (Antoine, 10/12: "rien n'est visible [...] pas de fond
+              // teinté, pas de pourtour"). Falls back to the old thin left
+              // edge only when the feature is off or the kind has no accent.
+              decisionTint
+                ? "rounded-2xl border bg-background/82 p-4 text-sm shadow-none"
+                : decisionAccentColor && "border-l-4 pl-3",
+              ANALYTICS_MASK_CLASS,
+            )
           : cn(
               "rounded-2xl border bg-background/82 p-4 text-sm shadow-none",
               decisionAccentColor && !decisionTint && "border-l-4",
