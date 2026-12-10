@@ -1,3 +1,10 @@
+# [0.2.0-rc.52](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.51...microvac-v0.2.0-rc.52) (2026-12-10)
+
+
+### Bug Fixes
+
+* **ui:** MON-1410 round 9, pas de double cadre violet sur la page Décisions ([#188](https://github.com/microvac-ai/microvac/issues/188)) ([392ddf5](https://github.com/microvac-ai/microvac/commit/392ddf56e91919b046726011b798b63a58ac8462)), closes [#179](https://github.com/microvac-ai/microvac/issues/179)
+
 # [0.2.0-rc.51](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.50...microvac-v0.2.0-rc.51) (2026-12-10)
 
 
