@@ -1,3 +1,10 @@
+# [0.2.0-rc.43](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.42...microvac-v0.2.0-rc.43) (2026-12-10)
+
+
+### Bug Fixes
+
+* stop fallback polling in live watch ([#174](https://github.com/microvac-ai/microvac/issues/174)) ([b1d7c72](https://github.com/microvac-ai/microvac/commit/b1d7c72b2a825443ebed47c2b6914f05e0fb2ead)), closes [#119](https://github.com/microvac-ai/microvac/issues/119)
+
 # [0.2.0-rc.42](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.41...microvac-v0.2.0-rc.42) (2026-12-10)
 
 
