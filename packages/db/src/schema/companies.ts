@@ -1,6 +1,7 @@
 import type { InteractionResolverGovernance } from "@paperclipai/shared";
 import type { DecisionTypeColorPrefs } from "@paperclipai/shared";
 import type { DashboardActivitySummaryPrefs } from "@paperclipai/shared";
+import type { ProjectPausePrefs } from "@paperclipai/shared";
 import { numeric, pgTable, uuid, text, integer, timestamp, boolean, jsonb, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const companies = pgTable(
@@ -58,6 +59,13 @@ export const companies = pgTable(
       .$type<DashboardActivitySummaryPrefs>()
       .notNull()
       .default({ enabled: false, periodHours: 24 }),
+    // Microvac ADR 0030: resume behaviour of a snooze reaching its date, and
+    // the default of « Reactivate the project » on task create/assign. Keep in
+    // sync with defaultProjectPausePrefs() in packages/shared/src/project-pause.ts.
+    projectPausePrefs: jsonb("project_pause_prefs")
+      .$type<ProjectPausePrefs>()
+      .notNull()
+      .default({ resumeBehaviour: "resume_notify", reactivateOnTaskDefault: false }),
     feedbackDataSharingEnabled: boolean("feedback_data_sharing_enabled")
       .notNull()
       .default(false),

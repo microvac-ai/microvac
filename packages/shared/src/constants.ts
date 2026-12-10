@@ -1262,6 +1262,9 @@ export const PERMISSION_KEYS = [
   "tasks:manage_active_checkouts",
   "tasks:retry",
   "joins:approve",
+  // Microvac ADR 0030: pause, snooze and resume a project. The CEO holds it
+  // by default; other agents need an explicit grant. Board users always may.
+  "projects:pause",
 ] as const;
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 

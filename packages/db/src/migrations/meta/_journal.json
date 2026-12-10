@@ -3641,6 +3641,13 @@
       "when": 1796904393159,
       "tag": "0521_next_madame_hydra",
       "breakpoints": true
+    },
+    {
+      "idx": 522,
+      "version": "7",
+      "when": 1796906059162,
+      "tag": "0522_rich_phalanx",
+      "breakpoints": true
     }
   ]
 }

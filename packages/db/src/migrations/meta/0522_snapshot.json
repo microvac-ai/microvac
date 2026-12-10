@@ -1,6 +1,6 @@
 {
-  "id": "3c40a643-2c66-43b3-ab63-1cff21a07de8",
-  "prevId": "aeb113b4-4766-4922-b775-2e099dc2ffea",
+  "id": "f2f937a6-ba94-4298-bf52-ba6720acc33a",
+  "prevId": "af464267-74a3-4b17-a434-98a3097ad244",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16740,7 +16740,21 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{\"enabled\":false,\"colors\":{\"grill_question\":\"blue\",\"gate_confirmation\":\"amber\",\"artifact_validation\":\"violet\"}}'::jsonb"
+          "default": "'{\"enabled\":true,\"colors\":{\"grill_question\":\"cyan\",\"gate_confirmation\":\"amber\",\"artifact_validation\":\"violet\"}}'::jsonb"
+        },
+        "dashboard_activity_summary_prefs": {
+          "name": "dashboard_activity_summary_prefs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"enabled\":false,\"periodHours\":24}'::jsonb"
+        },
+        "project_pause_prefs": {
+          "name": "project_pause_prefs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"resumeBehaviour\":\"resume_notify\",\"reactivateOnTaskDefault\":false}'::jsonb"
         },
         "feedback_data_sharing_enabled": {
           "name": "feedback_data_sharing_enabled",
@@ -44847,6 +44861,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "dispatch_while_hidden": {
+          "name": "dispatch_while_hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -53234,6 +53255,36 @@
         "paused_at": {
           "name": "paused_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resume_at": {
+          "name": "resume_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_by_actor_type": {
+          "name": "paused_by_actor_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_by_actor_id": {
+          "name": "paused_by_actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pause_note": {
+          "name": "pause_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resume_behaviour": {
+          "name": "resume_behaviour",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
