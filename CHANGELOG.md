@@ -1,3 +1,23 @@
+# [0.2.0-rc.49](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.48...microvac-v0.2.0-rc.49) (2026-12-10)
+
+
+### Bug Fixes
+
+* **db:** MON-1410 round 7, migre grill_question blue→cyan pour les companies existantes ([#182](https://github.com/microvac-ai/microvac/issues/182)) ([4cb834f](https://github.com/microvac-ai/microvac/commit/4cb834f70b506f29203418c8d412ccbdb8a15f65)), closes [#179](https://github.com/microvac-ai/microvac/issues/179)
+* **run-dispatch:** revalidate dependency wake scope when a queued run starts ([#181](https://github.com/microvac-ai/microvac/issues/181)) ([43fcce5](https://github.com/microvac-ai/microvac/commit/43fcce54086053f9e2f319346f5b66599231bdb1))
+
+
+### Features
+
+* **attention:** masquer les décisions d'un projet en pause manuelle ([82154c7](https://github.com/microvac-ai/microvac/commit/82154c7869d48e1a3ff0530eea7b7cc74522ca53))
+* **authz:** permission projects:pause accordée au CEO par défaut ([86ff658](https://github.com/microvac-ai/microvac/commit/86ff658014cf6da33d9d9c460c0a0e98dadc167e))
+* **block-reasons:** cause « blocked by project X, paused until <date> » ([0ed5fc8](https://github.com/microvac-ai/microvac/commit/0ed5fc8bea07073c4fa816b706c313b7b90fc09d))
+* **cli:** project pause, snooze, resume, reopen-request ([7f0ee4b](https://github.com/microvac-ai/microvac/commit/7f0ee4bb08f434a26ed3dec8a7a488116a31acd3))
+* **db:** colonnes de pause manuelle de projet et réglages company (ADR 0030) ([8e06805](https://github.com/microvac-ai/microvac/commit/8e06805ee3b868adcb66e4492299afeac89bd5ba))
+* **projects:** reopen request et « Reactivate the project » à la création/assignation (ADR 0030) ([3994fb5](https://github.com/microvac-ai/microvac/commit/3994fb5e2a8e33fad6b30139faf3f1c768b10d2e))
+* **projects:** routes pause, snooze, resume et reprise des snoozes échus (ADR 0030) ([116f2e5](https://github.com/microvac-ai/microvac/commit/116f2e512f29eb3025601d72ca103bdfeb1d725a))
+* **shared:** contrats pause et snooze manuels de projet (ADR 0030) ([632e385](https://github.com/microvac-ai/microvac/commit/632e385527e4bbf5b663564db7e31c4a6db91588))
+
 # [0.2.0-rc.48](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.47...microvac-v0.2.0-rc.48) (2026-12-10)
 
 
