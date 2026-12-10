@@ -37,7 +37,9 @@ describeEmbeddedPostgres("native task monitors", () => {
     await db.update(issues).set({ executionRunId: runId }).where(eq(issues.id, issueId));
     const binding = { companyId, agentId, issueId, runId };
     const authority = new PaperclipRunnerToolAuthority(db, binding);
-    const monitor = { nextCheckAt: new Date(Date.now() + 60_000).toISOString(), notes: "Compare this task's run and session identities." };
+    // Agent external monitors are clamped to 60 minutes and default to 4 attempts
+    // (issue-monitors.ts), so the fixture schedules within those limits.
+    const monitor = { nextCheckAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(), notes: "Compare this task's run and session identities.", maxAttempts: 4 };
     const call = (args: Record<string, unknown>) => authority.execute({ tool: "set_task_monitor", callId: randomUUID(), arguments: args });
     const read = async () => (await db.select().from(issues).where(eq(issues.id, issueId)))[0]!;
     return { ...binding, binding, authority, monitor, call, read };
@@ -78,7 +80,7 @@ describeEmbeddedPostgres("native task monitors", () => {
       expect(events).toEqual(["intent", "settled"]);
       events.length = 0;
       await value.call({ ...original, idempotencyKey: "notify-earlier",
-        monitor: { ...value.monitor, nextCheckAt: new Date(Date.now() + 30_000).toISOString() } });
+        monitor: { ...value.monitor, nextCheckAt: new Date(Date.now() + 90 * 60_000).toISOString() } });
       expect(events).toEqual(["intent", "settled"]);
       events.length = 0;
       await value.call(original);
@@ -199,7 +201,7 @@ describeEmbeddedPostgres("native task monitors", () => {
     const value = await fixture();
     const original = { idempotencyKey: "first", monitor: value.monitor };
     await value.call(original);
-    const replacement = { ...value.monitor, nextCheckAt: new Date(Date.now() + 120_000).toISOString() };
+    const replacement = { ...value.monitor, nextCheckAt: new Date(Date.now() + 3 * 60 * 60_000).toISOString() };
     await value.call({ idempotencyKey: "replace", monitor: replacement });
     expect(await value.call(original)).toMatchObject({ monitor: { nextCheckAt: replacement.nextCheckAt }, replayed: true });
     await value.call({ idempotencyKey: "clear", monitor: null });
