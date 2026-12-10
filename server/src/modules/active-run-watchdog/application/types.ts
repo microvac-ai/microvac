@@ -24,6 +24,7 @@ export type SourceIssueSnapshot = {
   status: string;
   originKind: string | null;
   isRecoveryOriginKind: boolean;
+  executionWorkspaceId: string | null;
 };
 
 export type EvaluationIssueSnapshot = {

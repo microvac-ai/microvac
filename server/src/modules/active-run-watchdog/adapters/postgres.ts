@@ -288,7 +288,13 @@ export function createPostgresWatchdogAdapter(db: Db): WatchdogRunReader & Watch
 
   async function findSourceIssue(companyId: string, issueId: string): Promise<SourceIssueSnapshot | null> {
     const [row] = await db
-      .select({ id: issues.id, identifier: issues.identifier, status: issues.status, originKind: issues.originKind })
+      .select({
+        id: issues.id,
+        identifier: issues.identifier,
+        status: issues.status,
+        originKind: issues.originKind,
+        executionWorkspaceId: issues.executionWorkspaceId,
+      })
       .from(issues)
       .where(and(eq(issues.companyId, companyId), eq(issues.id, issueId), visibleIssueCondition()))
       .limit(1);
@@ -426,6 +432,44 @@ export function createPostgresWatchdogAdapter(db: Db): WatchdogRunReader & Watch
           eq(issues.companyId, companyId),
           eq(issues.executionRunId, input.run.id),
         ));
+
+      // The run's own activity already settled the source issue durably, so
+      // there is nothing left to export. A workspace still owing a remote or
+      // native export never reaches this transaction: runtimeSettlementPending
+      // (see the UPDATE above) keeps runtimeMode = 'native', an active lease,
+      // or a running/failed finalize for this run out of the fold entirely.
+      // Without this, pendingFinalizeBlockerCondition (services/issues.ts)
+      // leaves the source issue's dependents blocked forever (MON-1446).
+      if (input.sourceIssue.executionWorkspaceId) {
+        const alreadyFinalized = await tx
+          .select({ id: workspaceOperations.id })
+          .from(workspaceOperations)
+          .where(and(
+            eq(workspaceOperations.companyId, companyId),
+            eq(workspaceOperations.executionWorkspaceId, input.sourceIssue.executionWorkspaceId),
+            eq(workspaceOperations.issueId, input.sourceIssue.id),
+            eq(workspaceOperations.phase, "workspace_finalize"),
+            eq(workspaceOperations.status, "succeeded"),
+          ))
+          .limit(1)
+          .then((rows) => rows[0] ?? null);
+        if (!alreadyFinalized) {
+          await tx.insert(workspaceOperations).values({
+            companyId,
+            executionWorkspaceId: input.sourceIssue.executionWorkspaceId,
+            issueId: input.sourceIssue.id,
+            heartbeatRunId: input.run.id,
+            phase: "workspace_finalize",
+            status: "succeeded",
+            metadata: {
+              owningService: "active_run_watchdog_fold",
+              reason: "source_resolved_same_run_evidence",
+            },
+            startedAt: input.now,
+            finishedAt: input.now,
+          });
+        }
+      }
 
       if (input.existingEvaluation && !isTerminalIssueStatus(input.existingEvaluation.status)) {
         const updatedEvaluation = await issuesSvc.update(
