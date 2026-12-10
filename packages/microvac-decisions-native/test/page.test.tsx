@@ -63,14 +63,26 @@ afterEach(() => {
 });
 
 describe("native Decisions page", () => {
-  it("uses the configured decision type on the visible rail", async () => {
+  it("tints the full card with the configured decision type (MON-1410 round 6: not just a rail)", async () => {
     fake.decisionTypeColorPrefs.enabled = true;
     fake.feeds.company = [card("1", "2026-12-02T09:00:00Z", {
       sourceKind: "issue_thread_interaction",
       subject: { id: "1", title: "Question", identifier: null, href: null, metadata: { kind: "ask_user_questions" } },
     })];
     await render();
-    expect(container.querySelector("article [data-decision-rail]")?.getAttribute("style")).toContain("--fake-blue");
+    const article = container.querySelector("article");
+    expect(article?.getAttribute("style")).toContain("--fake-blue-bg");
+    expect(article?.getAttribute("style")).toContain("--fake-blue-border");
+    expect(container.querySelector("article [data-decision-rail]")).toBeNull();
+  });
+  it("falls back to the plain rail when the type-colour setting is off", async () => {
+    fake.decisionTypeColorPrefs.enabled = false;
+    fake.feeds.company = [card("1", "2026-12-02T09:00:00Z", {
+      sourceKind: "issue_thread_interaction",
+      subject: { id: "1", title: "Question", identifier: null, href: null, metadata: { kind: "ask_user_questions" } },
+    })];
+    await render();
+    expect(container.querySelector("article [data-decision-rail]")).not.toBeNull();
   });
   it("lists every decision once, oldest first, marking the ones for the viewer, with a counter", async () => {
     fake.feeds.mine = [card("2", "2026-12-02T10:00:00Z")];
