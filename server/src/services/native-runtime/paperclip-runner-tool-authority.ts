@@ -2611,7 +2611,7 @@ export class PaperclipRunnerToolAuthority {
 
   async #setTaskMonitor(value: Record<string, unknown>, receiptOnly = false): Promise<unknown> {
     const input = setTaskMonitorSchema.parse(value);
-    if (input.monitor?.externalRef) input.monitor.externalRef = redactIssueMonitorExternalRef(input.monitor.externalRef);
+    if (input.monitor?.externalRef) input.monitor.externalRef = redactIssueMonitorExternalRef(input.monitor.externalRef, input.monitor.kind);
     const targetId = input.taskId ?? this.binding.issueId;
     let publication: Parameters<typeof publishActivity>[0] | null = null;
     let replayed = false;

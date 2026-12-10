@@ -24,7 +24,6 @@ import { createHeartbeatRunState } from "./run-state.js";
 import { createHeartbeatScheduling, type HeartbeatSchedulingDependencies } from "./scheduling.js";
 import { readIdleSleepSafety } from "../idle-sleep-safety.js";
 import { PaperclipRunnerToolAuthority } from "../native-runtime/paperclip-runner-tool-authority.js";
-import { AGENT_EXTERNAL_MONITOR_MIN_INTERVAL_MS } from "../issue-monitors.js";
 import { finalizeNativeRun } from "../native-runtime/native-run-finalizer.js";
 import { nativeCompletionFeedback } from "../native-runtime/native-completion-feedback.js";
 import type { PrpStructuredRunResult } from "../../vendor/paperclip-runner/index.js";
@@ -401,10 +400,9 @@ describe.skipIf(!postgres.supported)("heartbeat scheduling database boundary", (
   it.each(["scheduled", "manual", "worker"] as const)("applies expired monitor recovery after workspace settlement without another turn (%s)", async (dispatch) => {
     const f = await fixture();
     const start = new Date();
-    // Stay clear of the agent external-monitor floor (MON-1477): set_task_monitor
-    // runs as an agent actor here, so a shorter window would get silently clamped.
-    const nextCheckAt = new Date(start.getTime() + AGENT_EXTERNAL_MONITOR_MIN_INTERVAL_MS + 60_000).toISOString();
-    const timeoutAt = new Date(start.getTime() + AGENT_EXTERNAL_MONITOR_MIN_INTERVAL_MS + 120_000).toISOString();
+    // Agent external monitors are clamped to 60 minutes (issue-monitors.ts).
+    const nextCheckAt = new Date(start.getTime() + 2 * 60 * 60_000).toISOString();
+    const timeoutAt = new Date(start.getTime() + 3 * 60 * 60_000).toISOString();
     const [contract] = await db.insert(completionContracts).values({
       companyId: f.company.id, issueId: f.issue.id, revision: 1,
       schemaVersion: "paperclip.completion-contract.v1", policyVersion: "test",
@@ -442,7 +440,7 @@ describe.skipIf(!postgres.supported)("heartbeat scheduling database boundary", (
     await db.insert(nativeRunFinalizations).values({ companyId: f.company.id, issueId: f.issue.id,
       runId: run!.id, phase: "result_persisted", resultId: saved!.id });
     await finalizeNativeRun({ db, runId: run!.id, workspaceFinalizeStatus: "failed" });
-    const expiredAt = new Date(start.getTime() + AGENT_EXTERNAL_MONITOR_MIN_INTERVAL_MS + 180_000);
+    const expiredAt = new Date(start.getTime() + 4 * 60 * 60_000);
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(expiredAt);
     let monitorWorker: ReturnType<typeof createDeliveryWorkCoordinator> | undefined;

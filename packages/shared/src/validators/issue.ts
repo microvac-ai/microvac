@@ -4,6 +4,7 @@ import { z } from "zod";
 import { maxStringLength } from "./text.js";
 import { ISSUE_CHAT_BOOTSTRAP_MAX_IDS, ISSUE_DOCUMENT_BATCH_MAX_IDS, ISSUE_SUMMARIES_MAX_IDS } from "../constants.js";
 import { normalizeIssueIdentifier } from "../issue-references.js";
+import { PROBE_MATCH_PATTERN_MAX_LENGTH, probeMatchPatternProblem } from "../microvac/probe-monitors.js";
 
 import {
   ISSUE_EXECUTION_DECISION_OUTCOMES,
@@ -430,6 +431,21 @@ export const issueExecutionStageSchema = z.object({
   participants: z.array(issueExecutionStageParticipantSchema).default([]),
 });
 
+/**
+ * Microvac: the match spec of an `http_content_match` probe monitor
+ * (docs/microvac/probe-monitors.md). The server requires it for that kind and
+ * refuses it for every other kind.
+ */
+export const issueExecutionMonitorMatchSchema = z.object({
+  type: z.enum(["literal", "regex"]),
+  pattern: z.string().min(1).max(PROBE_MATCH_PATTERN_MAX_LENGTH),
+  header: z.string().trim().regex(/^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$/).optional().nullable(),
+  negate: z.boolean().optional().nullable(),
+}).strict().superRefine((match, ctx) => {
+  const problem = probeMatchPatternProblem(match);
+  if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem, path: ["pattern"] });
+});
+
 export const issueExecutionMonitorPolicySchema = z.object({
   nextCheckAt: z.string().datetime(),
   notes: z.string().max(500).optional().nullable().default(null),
@@ -472,6 +488,8 @@ export const issueExecutionMonitorPolicySchema = z.object({
     .optional()
     .nullable()
     .default(null),
+  // Microvac: no default, so monitors of other kinds keep their exact shape.
+  match: issueExecutionMonitorMatchSchema.optional().nullable(),
 });
 
 export const requiredQualityReviewSchema = z.object({

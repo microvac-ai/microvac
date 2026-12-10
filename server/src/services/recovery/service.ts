@@ -205,6 +205,7 @@ import { rehomeStrandedLegacyWorkspaceTasks } from "./legacy-workspace-rehome.js
 import { continueTasksAfterWorkspaceWriterReleased } from "./released-writer-escalation.js";
 import {
   collectDispositionRepairSourceState,
+  countDispositionRepairsSinceMeaningfulActivity,
   readDispositionRepairDurableWaitingState,
   dispositionRepairIssueFields,
   dispositionRepairDelayMs,
@@ -3905,6 +3906,9 @@ export function recoveryService(
         );
         const outcome = await reconcileDispositionRepair(issue, latestRun, {
           historicalAttemptCount: persistedAttempt,
+          // Attempts spent on an older source state do not carry over once
+          // meaningful activity changed the fingerprint.
+          historicalFingerprint: action.fingerprint,
         });
         if (outcome === "queued") {
           result.requeued += 1;
@@ -3949,7 +3953,9 @@ export function recoveryService(
       legacyEpisode: input.legacyEpisode,
     });
     const now = new Date();
-    await db
+    // Claim the escalation atomically: concurrent sweeps share one action row,
+    // and only the one that moves it to the board posts the notice.
+    const claimed = await db
       .update(issueRecoveryActions)
       .set({
         status: "active",
@@ -3982,8 +3988,12 @@ export function recoveryService(
         and(
           eq(issueRecoveryActions.id, action.id),
           eq(issueRecoveryActions.companyId, input.issue.companyId),
+          sql`not (${issueRecoveryActions.ownerType} = 'board'
+            and ${issueRecoveryActions.wakePolicy} ->> 'type' = 'board_escalation')`,
         ),
-      );
+      )
+      .returning({ id: issueRecoveryActions.id });
+    if (claimed.length === 0) return null;
 
     const updated = await issuesSvc.update(input.issue.id, {
       status: "blocked",
@@ -4162,7 +4172,13 @@ export function recoveryService(
   async function reconcileDispositionRepair(
     issue: Pick<RecoveryIssue, "id" | "companyId">,
     latestRun: LatestIssueRun,
-    options: { historicalAttemptCount?: number; legacyEpisode?: LegacyDispositionEpisode; onDeferredDeadline?: (at: number) => void } = {},
+    options: {
+      historicalAttemptCount?: number;
+      /** Source-state fingerprint the historical count was spent on, when known. */
+      historicalFingerprint?: string | null;
+      legacyEpisode?: LegacyDispositionEpisode;
+      onDeferredDeadline?: (at: number) => void;
+    } = {},
   ): Promise<"queued" | "escalated" | "covered" | "skipped"> {
     const current = await db
       .select()
@@ -4252,9 +4268,14 @@ export function recoveryService(
     // attempts against this unchanged source state. Seed the durable counter
     // from that consecutive legacy history instead of granting five fresh
     // attempts merely because the recovery-action row did not exist yet.
+    const historicalCountApplies =
+      !options.historicalFingerprint || options.historicalFingerprint === state.fingerprint;
     const historicalAttempt = Math.min(
       maxAttempts,
-      Math.max(episode?.attempt ?? 0, Math.floor(options.historicalAttemptCount ?? 0)),
+      Math.max(
+        episode?.attempt ?? 0,
+        historicalCountApplies ? Math.floor(options.historicalAttemptCount ?? 0) : 0,
+      ),
     );
     // A source run owns one successor slot. Concurrent checks must not advance
     // the counter again after another checker reserved that same successor.
@@ -4286,6 +4307,23 @@ export function recoveryService(
         attemptCount: sameFingerprintAttempt,
         terminalReason: "unchanged_source_state_exhausted",
         legacyEpisode: episode,
+      });
+      return escalated ? "escalated" : "skipped";
+    }
+
+    // Repair episodes restart with every ordinary run (monitor, blocker, retry
+    // wakes), so the per-fingerprint/per-episode counters alone let one issue
+    // chain repair after repair. Bound consecutive repairs per issue: once a
+    // repair was spent, another needs meaningful new activity first.
+    const consecutive = await countDispositionRepairsSinceMeaningfulActivity(db, { issue: current });
+    if (consecutive.repairs >= DISPOSITION_REPAIR_MAX_ATTEMPTS) {
+      const escalated = await escalateDispositionRepair({
+        issue: current,
+        latestRun,
+        fingerprint: state.fingerprint,
+        attemptCount: Math.max(sameFingerprintAttempt, consecutive.repairs),
+        terminalReason: "unchanged_source_state_exhausted",
+        legacyEpisode: episode ? { ...episode, maxAttempts: DISPOSITION_REPAIR_MAX_ATTEMPTS } : undefined,
       });
       return escalated ? "escalated" : "skipped";
     }

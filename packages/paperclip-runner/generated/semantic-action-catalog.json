@@ -4618,12 +4618,56 @@
               ]
             },
             "kind": {
+              "description": "Server-checked waits that do not wake you while pending: github_pr_checks (externalRef: PR URL), http_content_match (externalRef: http(s) URL, plus match), github_workflow_run (externalRef: Actions run URL).",
               "enum": [
                 "external_service",
+                "github_pr_checks",
+                "http_content_match",
+                "github_workflow_run",
                 null
               ],
               "type": [
                 "string",
+                "null"
+              ]
+            },
+            "match": {
+              "additionalProperties": false,
+              "description": "http_content_match only: what the response must contain.",
+              "properties": {
+                "header": {
+                  "description": "Match this response header instead of the body.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "negate": {
+                  "description": "Match when the pattern is absent.",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "pattern": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "literal",
+                    "regex"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "pattern"
+              ],
+              "type": [
+                "object",
                 "null"
               ]
             },

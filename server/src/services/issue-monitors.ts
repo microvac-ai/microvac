@@ -136,6 +136,7 @@ export function summarizeIssueMonitor(
       policy?.monitor?.serviceName ?? state?.monitor?.serviceName ?? null,
     externalRef: redactIssueMonitorExternalRef(
       policy?.monitor?.externalRef ?? state?.monitor?.externalRef ?? null,
+      policy?.monitor?.kind ?? state?.monitor?.kind ?? null,
     ),
     timeoutAt: policy?.monitor?.timeoutAt ?? state?.monitor?.timeoutAt ?? null,
     maxAttempts:

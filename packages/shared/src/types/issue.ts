@@ -1,3 +1,4 @@
+import type { ProbeMonitorMatch } from "../microvac/probe-monitors.js";
 import type { ChatProvider } from "./chat-channels.js";
 import type { SuggestRoutinePayload, SuggestRoutineResult } from "../routine-suggestions.js";
 import type { ProposeResponsibilityBarPayload, ProposeResponsibilityBarResult } from "../responsibility-bars.js";
@@ -789,6 +790,8 @@ export interface IssueExecutionMonitorPolicy {
   timeoutAt?: string | null;
   maxAttempts?: number | null;
   recoveryPolicy?: IssueExecutionMonitorRecoveryPolicy | null;
+  /** Microvac: match spec of an `http_content_match` probe monitor (docs/microvac/probe-monitors.md). */
+  match?: ProbeMonitorMatch | null;
 }
 
 export interface RequiredQualityReview {
