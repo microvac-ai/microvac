@@ -22,6 +22,11 @@ export interface LegacyDispositionEpisode {
   attempt: number;
   maxAttempts: number;
 }
+/**
+ * Per-episode ceiling. Consecutive repairs across episodes and within one are
+ * further bounded by `countDispositionRepairsSinceMeaningfulActivity`: a second
+ * repair needs meaningful new activity on the issue.
+ */
 export const LEGACY_DISPOSITION_REPAIR_MAX_ATTEMPTS = 2;
 export const LEGACY_DISPOSITION_REPAIR_INSTRUCTION =
   "The previous task run ended without a recorded disposition or an owned next execution path. " +
