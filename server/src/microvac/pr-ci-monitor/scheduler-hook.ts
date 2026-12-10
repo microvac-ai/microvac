@@ -48,7 +48,8 @@ export async function resolvePrCiCredential(
   return sources.legacy(companyId);
 }
 
-function defaultCredentialSources(db: Db): PrCiCredentialSources {
+/** The production credential sources; the probe monitors reuse them. */
+export function defaultPrCiCredentialSources(db: Db): PrCiCredentialSources {
   return {
     managed: (companyId, context) => resolveManagedGitHubCredential(db, secretService(db), companyId, context),
     legacy: (companyId) => resolveGitHubApiCredential(db, companyId),
@@ -99,7 +100,7 @@ function commentTitle(context: PrCiWakeContext) {
 
 export function createPrCiMonitorHook(db: Db, deps: PrCiMonitorHookDeps = {}) {
   const resolveCredential = deps.resolveCredential
-    ?? ((companyId: string, issueId: string) => resolvePrCiCredential(companyId, issueId, defaultCredentialSources(db)));
+    ?? ((companyId: string, issueId: string) => resolvePrCiCredential(companyId, issueId, defaultPrCiCredentialSources(db)));
 
   function isPrCiMonitor(monitor: PrCiMonitorView | null | undefined) {
     return monitor?.kind === GITHUB_PR_CHECKS_MONITOR_KIND;
