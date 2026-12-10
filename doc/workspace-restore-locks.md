@@ -101,7 +101,10 @@ The retained source uses `retain_on_failure`. A stopped source can still incur
 provider storage charges. It stays available until an operator recovers or
 explicitly discards it; elapsed time never proves that its files were copied.
 The task's `GET /api/issues/:id/recovery-actions` response lists these repair holds
-alongside any newer active incident, including the original lease IDs. Inspect
+alongside any newer active incident, including the original lease IDs. The `active`
+field reports active recovery bookkeeping, not every effective execution hold:
+inspect `executionBlocker` on `GET /api/issues/:id` for a resolved action whose
+blocked automatic replay still prevents execution. Inspect
 those exact leases through `GET /api/environment-leases/:leaseId`,
 confirm that cleanup stopped them, recover the missing files, and record
 `workspaceRepairEvidence` through the existing recovery-action resolution API.
