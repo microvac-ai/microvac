@@ -929,6 +929,14 @@ const onboardingFirstTaskMarkerSchema = {
   onboardingFirstTask: z.boolean().optional(),
 };
 
+/**
+ * Microvac ADR 0030: a person creating or assigning a task in a manually
+ * paused project may resume the project with it. Ignored for agents.
+ */
+const reactivateProjectSchema = {
+  reactivateProject: z.boolean().optional(),
+};
+
 export const createIssueInputSchema = createIssueBaseSchema.extend({
   title: z.string().optional(),
   status: createIssueBaseSchema.shape.status.optional(),
@@ -950,6 +958,7 @@ export const createIssueSchema = withCreateIssueStatusDefault(
     title: z.string().optional(),
     ...createIssueDuplicateGuardSchema,
     ...onboardingFirstTaskMarkerSchema,
+    ...reactivateProjectSchema,
   }),
 ).superRefine(requireBlockedStatusForUnblockDescriptor).superRefine(requireTitleOrDescription);
 
@@ -1040,6 +1049,7 @@ export const updateIssueSchema = objectWithoutDefaults(
     reviewRequest: issueReviewRequestSchema.optional().nullable(),
     reopen: z.boolean().optional(),
     resume: z.boolean().optional(),
+    ...reactivateProjectSchema,
     interrupt: z.boolean().optional(),
     /** Assignment-only handoff; the following structured goal action owns the wake. */
     deferWakeForGoal: z.boolean().optional(),

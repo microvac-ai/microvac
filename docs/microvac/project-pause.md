@@ -9,6 +9,9 @@ ADR: [0030](adr/0030-manual-project-pause-and-snooze.md). Module: `server/src/mi
 | `POST /api/projects/:id/pause` | `{ note?, stopActiveRuns?: false }` | Manual pause, no date. |
 | `POST /api/projects/:id/snooze` | `{ resumeAt, resumeBehaviour?, note?, stopActiveRuns?: false }` | Manual pause until `resumeAt` (must be in the future). |
 | `POST /api/projects/:id/resume` | `{}` | Lifts a manual pause. 409 when the project is not paused or is held by its budget. |
+| `POST /api/projects/:id/reopen-request` | `{ reason }` | Anyone who can see the project asks the board to resume it: a « Resume project X? » card; approving it resumes the project. One pending card per project (200 `alreadyPending`). |
+
+CLI: `paperclipai project pause|snooze|resume|reopen-request <projectId>`.
 
 All three answer `{ project, stoppedRunIds? }`.
 
@@ -19,6 +22,13 @@ Rights: a board user who can see the project; an agent needs `projects:pause`, w
 A pause writes `pause_reason = manual`, `paused_at`, `paused_by_actor_type` (`user` | `agent`), `paused_by_actor_id` and `pause_note`; a snooze adds `resume_at` and, when chosen, `resume_behaviour`. The project status is never written. A manual pause replaces a budget hold, and the budget never lifts it (budgets only lift `pause_reason = budget`).
 
 `stopActiveRuns` cancels the project's runs in progress (runs whose context or issue belongs to the project). Without it they finish and nothing new starts: dispatch, routines, issue wake and checkout already refuse a paused project.
+
+## Work during a pause
+
+- Tasks keep their status. Assigned agents are not woken: the wake is held (`budget.blocked` with `pause_reason = manual`) and the task waits, without an escalation comment. When the project resumes, held work is released and each task starts once.
+- People can create, comment and assign. `reactivateProject: true` on `POST /companies/:id/issues`, `POST /issues/:id/children` or `PATCH /issues/:id`, sent by a board user, resumes a manually paused project first (default off; `projectPausePrefs.reactivateOnTaskDefault` drives the UI default). Agents' flag is ignored.
+- Decisions (attention cards) of a manually paused project are hidden and come back at resume. Resume and reopen cards carry no project, so they always show.
+- A task blocked by a task of a manually paused project gets the block reason `blocked_by_paused_project`: « Blocked by project X, paused until <date> » (« …, paused » without a date).
 
 ## Snooze end
 

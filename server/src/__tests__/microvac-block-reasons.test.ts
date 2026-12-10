@@ -9,8 +9,10 @@ import {
   createDb,
   heartbeatRuns,
   issueRecoveryActions,
+  issueRelations,
   issues,
   issueThreadInteractions,
+  projects,
 } from "@paperclipai/db";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "./helpers/embedded-postgres.js";
 import { issueRoutes } from "../routes/issues.js";
@@ -47,7 +49,16 @@ describePostgres("block reasons through the issue routes", () => {
     leaf: randomUUID(),
     plain: randomUUID(),
     otherCompanyQuestion: randomUUID(),
+    pausedBlocker: randomUUID(),
+    waitsOnPaused: randomUUID(),
+    snoozedBlocker: randomUUID(),
+    waitsOnSnoozed: randomUUID(),
+    budgetBlocker: randomUUID(),
+    waitsOnBudget: randomUUID(),
   };
+  const pausedProjectId = randomUUID();
+  const snoozedProjectId = randomUUID();
+  const budgetProjectId = randomUUID();
 
   beforeAll(async () => {
     database = await startEmbeddedPostgresTestDatabase("microvac-block-reasons-");
@@ -72,6 +83,26 @@ describePostgres("block reasons through the issue routes", () => {
       issue("retried", 6),
       issue("root", 7, { status: "blocked" }),
       issue("plain", 10, { status: "todo" }),
+    ]);
+    // ADR 0030: a task blocked by a task of a manually paused project says so;
+    // a budget hold is not a manual pause.
+    await db.insert(projects).values([
+      { id: pausedProjectId, companyId, name: "Website", pauseReason: "manual", pausedAt: new Date() },
+      { id: snoozedProjectId, companyId, name: "Mobile", pauseReason: "manual", pausedAt: new Date(), resumeAt: new Date("2027-06-01T00:00:00Z") },
+      { id: budgetProjectId, companyId, name: "Ads", pauseReason: "budget", pausedAt: new Date() },
+    ]);
+    await db.insert(issues).values([
+      issue("pausedBlocker", 20, { projectId: pausedProjectId, status: "todo" }),
+      issue("waitsOnPaused", 21, { status: "blocked" }),
+      issue("snoozedBlocker", 22, { projectId: snoozedProjectId, status: "todo" }),
+      issue("waitsOnSnoozed", 23, { status: "blocked" }),
+      issue("budgetBlocker", 24, { projectId: budgetProjectId, status: "todo" }),
+      issue("waitsOnBudget", 25, { status: "todo" }),
+    ]);
+    await db.insert(issueRelations).values([
+      { companyId, issueId: id.pausedBlocker, relatedIssueId: id.waitsOnPaused, type: "blocks" },
+      { companyId, issueId: id.snoozedBlocker, relatedIssueId: id.waitsOnSnoozed, type: "blocks" },
+      { companyId, issueId: id.budgetBlocker, relatedIssueId: id.waitsOnBudget, type: "blocks" },
     ]);
     await db.insert(issues).values(issue("middle", 8, { parentId: id.root, status: "blocked" }));
     await db.insert(issues).values(issue("leaf", 9, { parentId: id.middle }));
@@ -178,7 +209,25 @@ describePostgres("block reasons through the issue routes", () => {
     expect(await ids("blockReason=blocked_by_child")).toEqual([id.root, id.middle].sort());
     expect(await ids("blockReason=awaiting_human_answer,blocked_by_child")).toEqual([id.question, id.root, id.middle].sort());
     expect(await ids("blockReason=not_registered")).toEqual([]);
-    expect(await ids("blockReason=*")).toEqual([id.question, id.failed, id.recovered, id.leaf, id.root, id.middle].sort());
+    expect(await ids("blockReason=blocked_by_paused_project")).toEqual([id.waitsOnPaused, id.waitsOnSnoozed].sort());
+    expect(await ids("blockReason=*")).toEqual([
+      id.question, id.failed, id.recovered, id.leaf, id.root, id.middle, id.waitsOnPaused, id.waitsOnSnoozed,
+    ].sort());
+  });
+
+  it("names the paused project a blocker sits in, and its resume date", async () => {
+    expect((await detail(id.waitsOnPaused)).body.blockReason).toEqual({
+      id: "blocked_by_paused_project", label: "Blocked by a paused project", priority: 40,
+      detail: {
+        issueId: id.pausedBlocker, identifier: "BLK-20", title: "pausedBlocker", projectId: pausedProjectId, projectName: "Website",
+        resumeAt: null, text: "Blocked by project Website, paused",
+      },
+    });
+    expect((await detail(id.waitsOnSnoozed)).body.blockReason).toMatchObject({
+      id: "blocked_by_paused_project",
+      detail: { resumeAt: "2027-06-01T00:00:00.000Z", text: "Blocked by project Mobile, paused until 2027-06-01" },
+    });
+    expect((await detail(id.waitsOnBudget)).body.blockReason).toBeNull();
   });
 
   it("rejects a malformed filter", async () => {

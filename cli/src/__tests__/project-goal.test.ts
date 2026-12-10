@@ -83,6 +83,31 @@ describe("project and goal commands", () => {
     expect(fetchMock.mock.calls[1]?.[1]?.method).toBe("PATCH");
   });
 
+  it("pauses, snoozes, resumes and asks to reopen a project (ADR 0030)", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ project: { id: PROJECT_ID } }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const run = (args: string[]) => createProgram().parseAsync([
+      "project", ...args,
+      "--api-base", "http://localhost:3100",
+      "--api-key", "board-token",
+    ], { from: "user" });
+
+    await run(["pause", PROJECT_ID, "--note", "Holiday"]);
+    await run(["snooze", PROJECT_ID, "--until", "2027-06-01", "--resume-behaviour", "ask", "--stop-active-runs"]);
+    await run(["resume", PROJECT_ID]);
+    await run(["reopen-request", PROJECT_ID, "--reason", "The client is back"]);
+
+    const calls = fetchMock.mock.calls.map(([url, init]) => [url, init?.method, JSON.parse(String(init?.body))]);
+    expect(calls).toEqual([
+      [`http://localhost:3100/api/projects/${PROJECT_ID}/pause`, "POST", { note: "Holiday", stopActiveRuns: false }],
+      [`http://localhost:3100/api/projects/${PROJECT_ID}/snooze`, "POST",
+        { resumeAt: "2027-06-01T00:00:00.000Z", resumeBehaviour: "ask", stopActiveRuns: true }],
+      [`http://localhost:3100/api/projects/${PROJECT_ID}/resume`, "POST", {}],
+      [`http://localhost:3100/api/projects/${PROJECT_ID}/reopen-request`, "POST", { reason: "The client is back" }],
+    ]);
+  });
+
   it("lists and deletes projects", async () => {
     const fetchMock = vi
       .fn()

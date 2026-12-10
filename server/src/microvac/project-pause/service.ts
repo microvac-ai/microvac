@@ -49,10 +49,19 @@ export class ProjectPausedByHumanError extends HttpError {
     super(
       403,
       `Project "${projectName}" was paused by a person; an agent cannot lift that pause. `
-        + "Post a reopen request instead: the project resumes when the board approves it.",
+        + "Post a reopen request instead (POST /api/projects/:id/reopen-request with a reason, "
+        + "or `paperclipai project reopen-request`): the project resumes when the board approves it.",
       { code: PROJECT_PAUSED_BY_HUMAN_CODE },
     );
   }
+}
+
+/** Ids of the company's manually paused or snoozed projects (ADR 0030). */
+export async function manuallyPausedProjectIds(db: Db, companyId: string): Promise<Set<string>> {
+  const rows = await db.select({ id: projects.id }).from(projects).where(and(
+    eq(projects.companyId, companyId), isNotNull(projects.pausedAt), eq(projects.pauseReason, "manual"),
+  ));
+  return new Set(rows.map((row) => row.id));
 }
 
 export function isManuallyPaused(project: Pick<ProjectRow, "pausedAt" | "pauseReason">) {
@@ -166,7 +175,7 @@ export function projectPauseService(db: Db, deps: ProjectPauseDeps = {}) {
    * Lifts a manual pause. Returns null when the project is not manually
    * paused any more (someone resumed it meanwhile), so callers stay idempotent.
    */
-  async function liftPause(projectId: string, actor: ProjectPauseActor, source: "manual" | "snooze" | "approval") {
+  async function liftPause(projectId: string, actor: ProjectPauseActor, source: "manual" | "snooze" | "approval" | "task") {
     const now = new Date();
     const lifted = await db.transaction(async (tx) => {
       const txDb = tx as unknown as Db;
@@ -309,13 +318,31 @@ export function projectPauseService(db: Db, deps: ProjectPauseDeps = {}) {
       return project;
     },
 
+    /**
+     * « Reactivate the project » when a person creates or assigns a task.
+     * No-op unless the project is manually paused; a budget hold stays.
+     */
+    reactivateForTask(projectId: string, userId: string) {
+      return liftPause(projectId, { type: "user", id: userId }, "task");
+    },
+
     /** Approval of a « Resume project X? » card (snooze end or reopen request). */
     resumeFromApproval(projectId: string, userId: string) {
       return liftPause(projectId, { type: "user", id: userId }, "approval");
     },
 
-    askToResume: async (projectId: string, reason: string, requestedByAgentId: string | null = null) =>
-      askToResume(await load(projectId), reason, requestedByAgentId),
+    async askToResume(projectId: string, reason: string, requestedByAgentId: string | null = null) {
+      const project = await load(projectId);
+      const approval = await askToResume(project, reason, requestedByAgentId);
+      if (approval && requestedByAgentId) {
+        await logActivity(db, {
+          companyId: project.companyId, actorType: "agent", actorId: requestedByAgentId, agentId: requestedByAgentId,
+          action: "project.reopen_requested", entityType: "project", entityId: project.id,
+          details: { name: project.name, reason, approvalId: approval.id },
+        });
+      }
+      return approval;
+    },
 
     /** Earliest snooze end per company, for the deadline worker. */
     async snoozeDeadlines(companyId?: string) {

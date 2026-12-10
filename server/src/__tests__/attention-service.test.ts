@@ -127,6 +127,23 @@ describeAttentionEmbeddedPostgres("attention service", () => {
     expect(history.items).toEqual([expect.objectContaining({ sourceId: questionId, issueId, outcome: "answered", label: "Answers recorded" })]);
   });
 
+  it("hides the decisions of a manually paused project until it resumes (ADR 0030)", async () => {
+    const { companyId, workerId } = await seedCompany("PPD");
+    const projectId = randomUUID(), issueId = randomUUID(), questionId = randomUUID();
+    await db.insert(projects).values({ id: projectId, companyId, name: "Website", pauseReason: "manual", pausedAt: new Date() });
+    await db.insert(issues).values({ id: issueId, companyId, projectId, identifier: "PPD-1", title: "Pick a color", status: "in_review", assigneeAgentId: workerId });
+    await db.insert(issueThreadInteractions).values({ id: questionId, companyId, issueId, kind: "request_confirmation", status: "pending",
+      title: "Approve the palette", createdByAgentId: workerId, addresseeUserId: "board-user", payload: { version: 1, prompt: "Approve?" } });
+    const service = attentionService(db);
+    const shown = async () => (await service.list(companyId, { userId: "board-user" })).items.some((item) => item.subject.id === questionId);
+
+    expect(await shown()).toBe(false);
+    await db.update(projects).set({ pauseReason: "budget" }).where(eq(projects.id, projectId));
+    expect(await shown()).toBe(true);
+    await db.update(projects).set({ pauseReason: null, pausedAt: null }).where(eq(projects.id, projectId));
+    expect(await shown()).toBe(true);
+  });
+
   it("keeps chat attention company, issue visibility, and addressee filters while ignoring idle chats without requests", async () => {
     const { companyId, workerId, reviewerId } = await seedCompany("CHA");
     const other = await seedCompany("CHB");
