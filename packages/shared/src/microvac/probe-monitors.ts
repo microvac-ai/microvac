@@ -171,13 +171,17 @@ export function probeMatchPatternProblem(match: Pick<ProbeMonitorMatch, "type" |
   }
   if (match.type !== "regex") return null;
   try {
-    new RegExp(match.pattern);
+    // The pattern is only compiled here; it is never run before the checks below pass.
+    new RegExp(match.pattern); // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
   } catch {
     return "match.pattern is not a valid regular expression";
   }
   if (/\\[1-9]|\\k</.test(match.pattern)) return "match.pattern must not use back-references";
   if (/\((?:[^()\\]|\\.)*[+*}](?:[^()\\]|\\.)*\)\s*(?:[+*]|\{\d+,\d*\})/.test(match.pattern)) {
     return "match.pattern must not nest quantifiers (for example (a+)+)";
+  }
+  if (/\((?:[^()\\]|\\.)*\|(?:[^()\\]|\\.)*\)\s*(?:[+*?]|\{\d+,\d*\})/.test(match.pattern)) {
+    return "match.pattern must not quantify an alternation (for example (a|aa)+)";
   }
   return null;
 }
@@ -189,7 +193,10 @@ export function probeTextMatches(match: ProbeMonitorMatch, text: string): boolea
     found = text.includes(match.pattern);
   } else {
     if (probeMatchPatternProblem(match)) return false;
-    found = new RegExp(match.pattern).test(text);
+    // Safe to build: probeMatchPatternProblem refused back-references, nested quantifiers
+    // and quantified alternations (the ReDoS shapes); the pattern is at most 300
+    // characters and the text at most 1 MiB.
+    found = new RegExp(match.pattern).test(text); // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
   }
   return match.negate ? !found : found;
 }

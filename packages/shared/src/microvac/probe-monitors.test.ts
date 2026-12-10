@@ -102,6 +102,8 @@ describe("probe match", () => {
     expect(probeMatchPatternProblem({ type: "regex", pattern: "(a+)+$" })).toMatch(/nest/);
     expect(probeMatchPatternProblem({ type: "regex", pattern: "(\\w*)*" })).toMatch(/nest/);
     expect(probeMatchPatternProblem({ type: "regex", pattern: "(a|b)\\1" })).toMatch(/back-reference/);
+    expect(probeMatchPatternProblem({ type: "regex", pattern: "(a|aa)+$" })).toMatch(/alternation/);
+    expect(probeMatchPatternProblem({ type: "regex", pattern: "rc\\.(58|59)" })).toBeNull();
     expect(probeMatchPatternProblem({ type: "regex", pattern: "x".repeat(301) })).toMatch(/at most/);
     expect(probeMatchPatternProblem({ type: "regex", pattern: "\"version\":\\s*\"0\\.2\\.0-rc\\.58\"" })).toBeNull();
     expect(probeMatchPatternProblem({ type: "literal", pattern: "(a+)+" })).toBeNull();
