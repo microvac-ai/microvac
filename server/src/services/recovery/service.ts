@@ -1,5 +1,6 @@
 import { wakeWaitersOfStalledIssues, type BlockerStallWakeup } from "./blocker-stall-wakeups.js";
 import { ANTIGRAVITY_SWARM_UNAVAILABLE } from "../antigravity-swarm-refusal.js";
+import { createHeartbeatTimerPolicy } from "../heartbeat/timer-policy.js";
 import { DEPENDENCY_WAKE_REPEATED_FAILURE_STREAK, readDependencyWakeCircuit } from "./dependency-wake-circuit-breaker.js";
 import { INTERACTION_DELIVERY_DENIED, isInteractionDeliveryDeniedRun } from "../agent-interaction-delivery.js";
 import { notifyScheduledRetryDispatch } from "../run-dispatch-notifications.js";
@@ -1062,6 +1063,7 @@ export function recoveryService(
   const recoveryActionsSvc = issueRecoveryActionService(db);
   const treeControlSvc = issueTreeControlService(db);
   const budgets = budgetService(db);
+  const heartbeatTimerPolicy = createHeartbeatTimerPolicy(db);
   let resolvedDependencyWakeBackstopCandidateCursor: string | null = null;
 
   async function getAgent(agentId: string, database: DbOrTransaction = db) {
@@ -4226,6 +4228,13 @@ export function recoveryService(
     const currentState = await collectDispositionRepairSourceState(db, { issue: current });
     if (currentState.hasActiveExecutionPath || currentState.hasDurableWaitingPath) return "skipped";
     if (!episode && currentState.fingerprint !== state.fingerprint) return "skipped";
+    // The heartbeat queue refuses every wake while the owner's daily run or
+    // cost cap holds. Scheduling now would only mint a repair action and a
+    // skipped receipt on each recovery pass; the first pass after the UTC day
+    // rolls over admits the repair with its attempt budget intact.
+    if (ownerAgent && ownerInvokable && await heartbeatTimerPolicy.getHeartbeatDailyCapBlock(
+      ownerAgent, heartbeatTimerPolicy.parseHeartbeatPolicy(ownerAgent),
+    )) return "skipped";
     const runAttempt =
       previousAttempt?.fingerprint === state.fingerprint
         ? previousAttempt.attempt

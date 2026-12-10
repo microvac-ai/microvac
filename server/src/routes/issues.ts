@@ -1482,6 +1482,8 @@ const ISSUE_WAKE_DIAGNOSTIC_KNOWN_REASONS = new Set([
   "run_liveness_continuation",
   "execution_reconciliation_required",
   "heartbeat.disabled",
+  "heartbeat.daily_run_limit",
+  "heartbeat.daily_cost_limit",
   "heartbeat.timer.no_actionable_work",
   "heartbeat.wakeOnDemand.disabled",
 ]);
