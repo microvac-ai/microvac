@@ -1,4 +1,4 @@
-// Archify trust mechanism (MON-1485).
+// Archify trust mechanism (MON-1485, hardened in MON-1487).
 //
 // Core provides the mechanism; the deployment supplies the policy, following
 // the same split as doc/harness-availability.md. This module resolves, for a
@@ -7,6 +7,24 @@
 // the mapping: it is sourced exclusively from deployment environment
 // configuration, loaded at process start, so no agent action (including a
 // projectWorkspaces.cwd edit) can select or change a company's trusted root.
+//
+// MON-1487: the original call-time check compared `realpath(configuredPath)`
+// as a *string* against the canonical path recorded at load time. That
+// catches a swapped symlink, but not "rename the original directory away,
+// then move a different directory to the exact same path" — the path string
+// is unchanged, so realpath returns the same string even though the
+// underlying directory (inode) is now someone else's. The fix: as soon as a
+// root is trusted (at config parse time, not lazily on first use — so a
+// substitution before first resolution is also caught), open it with
+// O_DIRECTORY and keep that file descriptor for the process's lifetime. A
+// kernel-held fd keeps its original inode alive and un-reusable for as long
+// as it stays open, even past unlink/rename of every path that used to name
+// it — that pinning, not merely recording dev/ino numbers, is what survives
+// inode-number reuse after deletion (a bare numeric comparison against a
+// stale snapshot would not). Every call re-stats the *held fd* and compares
+// its (dev, ino) against a fresh `stat` of the configured path: if they
+// differ, some other directory sits at that path now, regardless of what the
+// path string resolves to.
 //
 // See doc/archify-trusted-root.md for the full contract.
 
@@ -21,16 +39,28 @@ export type ArchifyTrustedRootRejectionReason =
   | "root_missing"
   | "root_not_directory"
   | "root_substituted"
-  | "path_escapes_root";
+  | "path_escapes_root"
+  | "invalid_relative_path"
+  | "platform_unsupported"
+  | "target_missing"
+  | "target_not_regular_file";
 
 export type ArchifyTrustedRootResult =
   | { ok: true; companyId: string; root: string }
+  | { ok: false; reason: ArchifyTrustedRootRejectionReason; detail: string };
+
+export type ArchifyTrustedFileOpenResult =
+  | { ok: true; fd: number; path: string }
   | { ok: false; reason: ArchifyTrustedRootRejectionReason; detail: string };
 
 interface ResolvedEntry {
   companyId: string;
   configuredPath: string;
   canonicalPath: string;
+  /** Kept open for the process's lifetime; see the file header. */
+  rootFd: number;
+  rootDev: number;
+  rootIno: number;
 }
 
 interface ParsedConfig {
@@ -42,8 +72,20 @@ let cachedConfig: ParsedConfig | null = null;
 let cachedRawEnv: string | undefined;
 let cachedBaseDirRawEnv: string | undefined;
 
+function closeAllEntries(config: ParsedConfig | null): void {
+  if (!config) return;
+  for (const entry of config.entries.values()) {
+    try {
+      fs.closeSync(entry.rootFd);
+    } catch {
+      // Already closed or invalid; nothing more we can/should do.
+    }
+  }
+}
+
 /** Test-only: force the next resolution to re-parse the environment. */
 export function resetArchifyTrustedRootsCacheForTests(): void {
+  closeAllEntries(cachedConfig);
   cachedConfig = null;
   cachedRawEnv = undefined;
   cachedBaseDirRawEnv = undefined;
@@ -79,6 +121,74 @@ function isWithin(base: string, candidate: string): boolean {
   if (candidate === base) return true;
   const relative = path.relative(base, candidate);
   return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+}
+
+/**
+ * A world-writable directory without the sticky bit (the `/tmp` convention,
+ * mode 1777) lets any other local user unlink or rename entries they do not
+ * own — exactly the capability MON-1487's attack needs to swap a directory
+ * out from under an already-resolved path. Provisioning must avoid this on
+ * the trusted root itself and on its immediate parent (the directory whose
+ * write permission actually governs whether the root's *name* can be
+ * replaced).
+ */
+function isUnsafeWorldWritable(stat: fs.Stats): boolean {
+  const worldWritable = (stat.mode & 0o002) !== 0;
+  const sticky = (stat.mode & 0o1000) !== 0;
+  return worldWritable && !sticky;
+}
+
+/**
+ * Open and pin the trusted root directory as early as the config is judged
+ * trustworthy (parse time), not lazily on first resolution — so a
+ * substitution attempted before any caller ever resolves this company's root
+ * is caught too. Returns null (after recording a warning) if the platform or
+ * filesystem does not let us hold a stable handle: this mechanism is
+ * fail-closed, never a silent fallback to path-only comparison.
+ */
+function pinRootDirectory(
+  companyId: string,
+  canonicalPath: string,
+  warnings: string[],
+): { fd: number; dev: number; ino: number } | null {
+  if (typeof fs.constants.O_DIRECTORY !== "number") {
+    warnings.push(
+      `Ignoring path for company ${companyId}: this platform has no O_DIRECTORY, so a stable directory handle ` +
+        `cannot be pinned; refusing rather than falling back to unguarded path comparisons.`,
+    );
+    return null;
+  }
+
+  let fd: number;
+  try {
+    fd = fs.openSync(canonicalPath, fs.constants.O_RDONLY | fs.constants.O_DIRECTORY);
+  } catch (err) {
+    warnings.push(
+      `Ignoring path for company ${companyId}: could not open ${canonicalPath} as a stable directory handle ` +
+        `(${(err as Error).message}).`,
+    );
+    return null;
+  }
+
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isDirectory()) {
+      warnings.push(`Ignoring path for company ${companyId}: handle for ${canonicalPath} is not a directory once opened.`);
+      fs.closeSync(fd);
+      return null;
+    }
+    return { fd, dev: stat.dev, ino: stat.ino };
+  } catch (err) {
+    try {
+      fs.closeSync(fd);
+    } catch {
+      // ignore
+    }
+    warnings.push(
+      `Ignoring path for company ${companyId}: could not stat the pinned handle for ${canonicalPath} (${(err as Error).message}).`,
+    );
+    return null;
+  }
 }
 
 function parseConfig(): ParsedConfig {
@@ -141,6 +251,29 @@ function parseConfig(): ParsedConfig {
       continue;
     }
 
+    let parentStat: fs.Stats;
+    try {
+      parentStat = fs.statSync(path.dirname(canonicalPath));
+    } catch {
+      warnings.push(`Ignoring path for company ${companyId}: could not stat the parent of ${configuredPath} to verify safe provisioning.`);
+      continue;
+    }
+    if (isUnsafeWorldWritable(parentStat)) {
+      warnings.push(
+        `Ignoring path for company ${companyId}: the parent directory of ${configuredPath} is world-writable ` +
+          `without a sticky bit, so another local user can rename/replace the directory at that path; provision ` +
+          `it like /tmp (mode 1777) or under an owner-restricted directory instead.`,
+      );
+      continue;
+    }
+    if (isUnsafeWorldWritable(stat)) {
+      warnings.push(
+        `Ignoring path for company ${companyId}: ${configuredPath} itself is world-writable without a sticky ` +
+          `bit, so another local user can replace files inside the trusted root.`,
+      );
+      continue;
+    }
+
     if (allowedBaseDir && !isWithin(allowedBaseDir, canonicalPath)) {
       warnings.push(
         `Ignoring path for company ${companyId} outside ${ARCHIFY_TRUSTED_ROOT_BASE_DIR_ENV}: ${configuredPath}.`,
@@ -170,8 +303,18 @@ function parseConfig(): ParsedConfig {
     }
     if (overlaps) continue;
 
+    const pinned = pinRootDirectory(companyId, canonicalPath, warnings);
+    if (!pinned) continue;
+
     seenCanonicalPaths.set(canonicalPath, companyId);
-    entries.set(companyId, { companyId, configuredPath, canonicalPath });
+    entries.set(companyId, {
+      companyId,
+      configuredPath,
+      canonicalPath,
+      rootFd: pinned.fd,
+      rootDev: pinned.dev,
+      rootIno: pinned.ino,
+    });
   }
 
   return { entries, warnings };
@@ -183,7 +326,9 @@ function getConfig(): ParsedConfig {
   if (cachedConfig && rawEnv === cachedRawEnv && rawBaseDirEnv === cachedBaseDirRawEnv) {
     return cachedConfig;
   }
-  cachedConfig = parseConfig();
+  const next = parseConfig();
+  closeAllEntries(cachedConfig);
+  cachedConfig = next;
   cachedRawEnv = rawEnv;
   cachedBaseDirRawEnv = rawBaseDirEnv;
   return cachedConfig;
@@ -241,13 +386,34 @@ export function resolveArchifyTrustedRoot(companyId: string): ArchifyTrustedRoot
     };
   }
 
-  if (freshCanonical !== entry.canonicalPath) {
+  // Authoritative identity check: compare the fresh path's (dev, ino) against
+  // the *still-open* handle pinned at parse time. This is what catches
+  // "rename the directory away, move a different one to the same path" — the
+  // path string (`freshCanonical`) can be byte-identical to
+  // `entry.canonicalPath` while `stat` now describes a different inode,
+  // because our fd keeps the original inode alive and un-reusable rather
+  // than merely remembering its old number.
+  let pinnedStat: fs.Stats;
+  try {
+    pinnedStat = fs.fstatSync(entry.rootFd);
+  } catch {
+    return {
+      ok: false,
+      reason: "root_substituted",
+      detail: `Lost the pinned directory handle for company ${companyId}'s trusted root; refusing rather than re-resolving by path alone.`,
+    };
+  }
+
+  const identityMatches = stat.dev === pinnedStat.dev && stat.ino === pinnedStat.ino;
+  const pathMatches = freshCanonical === entry.canonicalPath;
+  if (!identityMatches || !pathMatches) {
     return {
       ok: false,
       reason: "root_substituted",
       detail:
-        `Configured root for company ${companyId} resolved to a different canonical path than at load time ` +
-        `(expected ${entry.canonicalPath}, got ${freshCanonical}); refusing a possibly swapped root.`,
+        `Configured root for company ${companyId} no longer refers to the directory pinned at load time ` +
+        `(expected ${entry.canonicalPath} as device ${pinnedStat.dev}/inode ${pinnedStat.ino}, found ` +
+        `${freshCanonical} as device ${stat.dev}/inode ${stat.ino}); refusing a possibly swapped root.`,
     };
   }
 
@@ -258,6 +424,13 @@ export function resolveArchifyTrustedRoot(companyId: string): ArchifyTrustedRoot
  * Verify that `candidatePath` is the trusted root itself or a descendant of
  * it, resolving symlinks on the candidate too so a symlink inside the root
  * cannot be used to escape it. Returns the canonical, safe-to-open path.
+ *
+ * This still re-resolves `candidatePath` by its string form, so a window
+ * remains between this check and a caller's own later `fs.open` of that same
+ * string. Callers that can switch to root-relative paths should prefer
+ * `openArchifyTrustedRootPath`/`readArchifyTrustedRootFile`, which open
+ * through the pinned root handle and verify the *opened fd's* resolved
+ * target, closing that window.
  */
 export function assertPathWithinArchifyTrustedRoot(
   companyId: string,
@@ -285,7 +458,190 @@ export function assertPathWithinArchifyTrustedRoot(
     };
   }
 
+  // Defense in depth: the candidate must sit on the same filesystem device as
+  // the pinned root, not merely parse as "under" its canonical path string
+  // (catches a foreign mount nested at a path that would otherwise pass the
+  // string-containment check above).
+  const entry = getConfig().entries.get(companyId);
+  if (entry) {
+    let candidateStat: fs.Stats;
+    try {
+      candidateStat = fs.statSync(canonicalCandidate);
+    } catch {
+      return {
+        ok: false,
+        reason: "path_escapes_root",
+        detail: `Candidate path could not be re-verified against the trusted root for company ${companyId}: ${candidatePath}.`,
+      };
+    }
+    if (candidateStat.dev !== entry.rootDev) {
+      return {
+        ok: false,
+        reason: "path_escapes_root",
+        detail: `Candidate path resolves on a different filesystem device than the trusted root for company ${companyId}: ${candidatePath}.`,
+      };
+    }
+  }
+
   return { ok: true, path: canonicalCandidate };
+}
+
+function hasProcFdSupport(): boolean {
+  try {
+    return fs.existsSync("/proc/self/fd");
+  } catch {
+    return false;
+  }
+}
+
+/** `relativePath` must be `/`-separated, relative, and free of `..` segments. */
+function isInvalidRelativePath(relativePath: string): boolean {
+  if (!relativePath || typeof relativePath !== "string") return true;
+  if (path.posix.isAbsolute(relativePath) || path.win32.isAbsolute(relativePath)) return true;
+  if (relativePath.includes("\0")) return true;
+  const segments = relativePath.split("/");
+  return segments.some((segment) => segment === "." || segment === ".." || segment === "");
+}
+
+/**
+ * Open a path relative to a company's trusted root through its pinned
+ * directory handle, instead of re-resolving the root's filesystem path.
+ *
+ * Why this closes the TOCTOU window `assertPathWithinArchifyTrustedRoot`
+ * cannot (doc/archify-trusted-root.md previously documented this gap as
+ * accepted): that function's realpath-then-compare check and a caller's own
+ * later `fs.open` are two separate syscalls, so the filesystem can change in
+ * between. Opening `/proc/self/fd/<pinned-root-fd>/<relativePath>` instead
+ * starts kernel path resolution from the already-open, kernel-pinned
+ * directory: a rename/swap of the root's own path cannot retarget it, and
+ * the fd keeps the original inode alive and un-reusable for as long as it
+ * stays open.
+ *
+ * This still cannot defend against an intermediate symlink planted *inside*
+ * the root pointing back outside between provisioning and this call (a
+ * malicious or compromised in-root write) — that is why the resolved target
+ * is independently re-verified via the opened fd's own `/proc/self/fd`
+ * entry below, and the final path component is refused if it is a symlink.
+ * It also only resolves on Linux (`/proc` required); other platforms fail
+ * closed with `platform_unsupported` instead of silently falling back to an
+ * unguarded path-based open.
+ *
+ * The caller owns the returned fd and must close it (or use
+ * `readArchifyTrustedRootFile`, which does so for you).
+ */
+export function openArchifyTrustedRootPath(
+  companyId: string,
+  relativePath: string,
+  options: { allowDirectory?: boolean } = {},
+): ArchifyTrustedFileOpenResult {
+  if (isInvalidRelativePath(relativePath)) {
+    return {
+      ok: false,
+      reason: "invalid_relative_path",
+      detail: `Refusing a non-relative, empty, or traversal-bearing path for company ${companyId}: ${JSON.stringify(relativePath)}.`,
+    };
+  }
+
+  const rootResult = resolveArchifyTrustedRoot(companyId);
+  if (!rootResult.ok) return rootResult;
+
+  if (!hasProcFdSupport()) {
+    return {
+      ok: false,
+      reason: "platform_unsupported",
+      detail: "Secure fd-relative opens require /proc/self/fd (Linux); refusing on this platform instead of falling back to an unguarded path open.",
+    };
+  }
+
+  const entry = getConfig().entries.get(companyId);
+  if (!entry) {
+    return {
+      ok: false,
+      reason: "no_trusted_root_configured",
+      detail: `No trusted Archify root is configured for company ${companyId}.`,
+    };
+  }
+
+  const magicPath = path.join("/proc/self/fd", String(entry.rootFd), relativePath);
+  let fd: number;
+  try {
+    fd = fs.openSync(magicPath, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ELOOP") {
+      return {
+        ok: false,
+        reason: "path_escapes_root",
+        detail: `Refusing to follow a symlink at ${relativePath} inside company ${companyId}'s trusted root.`,
+      };
+    }
+    return {
+      ok: false,
+      reason: "target_missing",
+      detail: `Could not open ${relativePath} inside company ${companyId}'s trusted root: ${(err as Error).message}.`,
+    };
+  }
+
+  try {
+    const stat = fs.fstatSync(fd);
+    const acceptableType = options.allowDirectory ? stat.isFile() || stat.isDirectory() : stat.isFile();
+    if (!acceptableType) {
+      throw { ok: false as const, reason: "target_not_regular_file" as const,
+        detail: `${relativePath} inside company ${companyId}'s trusted root is not a regular ${options.allowDirectory ? "file or directory" : "file"}.` };
+    }
+    if (stat.dev !== entry.rootDev) {
+      throw { ok: false as const, reason: "path_escapes_root" as const,
+        detail: `${relativePath} resolves on a different filesystem device than company ${companyId}'s trusted root.` };
+    }
+
+    let realPath: string;
+    try {
+      realPath = fs.readlinkSync(`/proc/self/fd/${fd}`);
+    } catch (err) {
+      throw { ok: false as const, reason: "path_escapes_root" as const,
+        detail: `Could not re-verify the opened path for ${relativePath}: ${(err as Error).message}.` };
+    }
+    if (!isWithin(entry.canonicalPath, realPath)) {
+      throw { ok: false as const, reason: "path_escapes_root" as const,
+        detail: `${relativePath} resolved outside company ${companyId}'s trusted root (${realPath}).` };
+    }
+
+    return { ok: true, fd, path: realPath };
+  } catch (err) {
+    try {
+      fs.closeSync(fd);
+    } catch {
+      // already closed
+    }
+    if (err && typeof err === "object" && "ok" in err) return err as ArchifyTrustedFileOpenResult;
+    return {
+      ok: false,
+      reason: "target_missing",
+      detail: `Could not verify ${relativePath} inside company ${companyId}'s trusted root: ${(err as Error).message}.`,
+    };
+  }
+}
+
+/**
+ * Convenience wrapper around `openArchifyTrustedRootPath` that reads the
+ * whole file and always closes the handle, for callers that just want bytes.
+ */
+export function readArchifyTrustedRootFile(
+  companyId: string,
+  relativePath: string,
+): { ok: true; data: Buffer; path: string } | { ok: false; reason: ArchifyTrustedRootRejectionReason; detail: string } {
+  const opened = openArchifyTrustedRootPath(companyId, relativePath);
+  if (!opened.ok) return opened;
+  try {
+    const data = fs.readFileSync(opened.fd);
+    return { ok: true, data, path: opened.path };
+  } finally {
+    try {
+      fs.closeSync(opened.fd);
+    } catch {
+      // already closed
+    }
+  }
 }
 
 /** Test/ops visibility: parse warnings for the currently loaded configuration. */

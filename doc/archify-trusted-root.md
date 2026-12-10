@@ -1,4 +1,4 @@
-# Archify trusted repository root (MON-1485)
+# Archify trusted repository root (MON-1485, hardened in MON-1487)
 
 Core mechanism that lets Archify (see MON-1419) select and open, read-only,
 the single repository root a company is explicitly authorized to use — without
@@ -54,22 +54,115 @@ An entry is dropped (with a warning, not a crash) if:
 A dropped entry behaves exactly like an unconfigured company: callers get
 `no_trusted_root_configured`, never a partially-trusted fallback.
 
+### Parse-time pinning: a held directory handle, not just a recorded path
+
+**MON-1487 fixed a gap in this mechanism.** The original call-time check
+compared `realpath(configuredPath)` as a *string* against the canonical path
+recorded at load time. That catches a swapped symlink, but not the actual
+reported attack: rename the trusted directory away (so it no longer exists
+under that name), then move a different, attacker-controlled directory to the
+exact same configured path. No symlink is involved, so the path string is
+unchanged and `realpath` returns the identical string even though the
+directory behind it is now someone else's — the old string comparison
+accepted this.
+
+The fix: as soon as an entry is judged trustworthy (at config parse time, not
+lazily on first use — so a substitution attempted *before* any caller ever
+resolves this company's root is caught too), the module opens it with
+`O_DIRECTORY` and keeps that file descriptor open for the process's
+lifetime. A kernel-held fd keeps its original inode alive and un-reusable for
+as long as it stays open, even past unlink/rename of every path that used to
+name it. That is the actual safety property — not the (dev, ino) *numbers* by
+themselves, which the kernel could in principle reissue to a new allocation
+once the original inode is freed. Pinning the fd is what prevents that
+freeing from ever happening while the process runs.
+
 ### Call-time (every resolution) re-verification
 
 `resolveArchifyTrustedRoot(companyId)` never trusts the canonical path it
 computed when the config was parsed. On every call it:
 1. Re-resolves the configured path's `realpath` right now.
 2. Confirms it still exists and is still a directory.
-3. Confirms the freshly resolved canonical path is **identical** to the one
-   recorded at load time — if a symlink was swapped after the process started
-   (concurrent substitution / TOCTOU), this comparison fails and the call is
-   refused with `root_substituted` instead of silently opening whatever the
-   link now points at.
+3. Compares the freshly resolved path's (dev, ino), from a fresh `stat`,
+   against an `fstat` of the **pinned, still-open handle** from load time —
+   not merely the canonical path string. If a symlink was swapped (the
+   original TOCTOU case) or a different directory was moved to the exact same
+   path (the MON-1487 case — same string, different inode), this identity
+   check fails and the call is refused with `root_substituted` instead of
+   silently opening whatever now sits there.
 
 `assertPathWithinArchifyTrustedRoot(companyId, candidatePath)` additionally
-resolves `candidatePath` with `realpath` and checks it is the root itself or a
-descendant of it, so a symlink planted *inside* an otherwise-trusted root
-cannot be used to read a file outside that root.
+resolves `candidatePath` with `realpath`, checks it is the root itself or a
+descendant of it, and checks it sits on the same filesystem device as the
+pinned root, so a symlink planted *inside* an otherwise-trusted root, or a
+foreign mount nested at a path that would otherwise parse as "within", cannot
+be used to read a file outside that root.
+
+### Closing the acknowledged open-time TOCTOU window
+
+This document used to note, as an accepted limitation, that a window remained
+between `assertPathWithinArchifyTrustedRoot`'s check and a caller's own later
+`fs.open` of that same path string — two separate syscalls, so the
+filesystem could change in between. `assertPathWithinArchifyTrustedRoot`
+still has that property if a caller keeps re-opening by path string.
+
+For callers that can switch to root-relative paths, `openArchifyTrustedRootPath(companyId, relativePath)` and `readArchifyTrustedRootFile(companyId, relativePath)` close
+this window: they open `/proc/self/fd/<pinned-root-fd>/<relativePath>`, which
+starts kernel path resolution from the already-open, kernel-pinned directory
+rather than from a path string that could have been re-pointed. The final
+path component is refused if it is a symlink (`O_NOFOLLOW`), and the
+resolved target is independently re-verified — via the *opened fd's own*
+`/proc/self/fd` entry, not a second path-based stat — to still canonicalize
+inside the root and sit on the same filesystem device, before the handle is
+returned to the caller.
+
+This mechanism:
+- Only resolves on Linux (it requires `/proc`). On another platform it fails
+  closed with `platform_unsupported` rather than silently falling back to an
+  unguarded path-based open.
+- Rejects any `relativePath` that is absolute or contains a `..` segment
+  before doing anything else (`invalid_relative_path`), because `..` inside
+  the fd-relative path would otherwise still ascend past the intended root in
+  the kernel's normal path resolution — the fd only pins the *starting
+  point*, not a chroot-style boundary.
+- Does not protect against an intermediate symlink planted *inside* the root
+  by a malicious or compromised writer, pointing back outside, created
+  between provisioning and this call; the final-component `O_NOFOLLOW` plus
+  the post-open re-verification catch that for the common case, but a
+  mid-path symlink escape followed immediately by the kernel's own resolution
+  is a provisioning-trust problem this module does not fully eliminate.
+- Leaves the returned file descriptor owned by the caller, who must close it
+  (`readArchifyTrustedRootFile` does this for you).
+
+### Provisioning contract: no world-writable path to the root
+
+A world-writable directory without the sticky bit (the convention `/tmp`
+uses: mode `1777`) lets *any* other local user unlink or rename entries they
+do not own — exactly the capability the MON-1487 attack needs to retarget a
+trusted root's name. Parse-time validation now also rejects a configured root
+when either the root directory itself, or its immediate parent, is
+world-writable without a sticky bit. Provision the root under an
+owner-restricted directory, or — if it must live under a shared, widely
+writable parent — ensure that parent carries the sticky bit, exactly like
+`/tmp`.
+
+### Considered and deliberately out of scope
+
+- **UID**: the pinned handle's ownership is not itself compared across calls
+  (a legitimate `chown` on an otherwise-untouched, correctly-pinned directory
+  is not an attack); instead, the parse-time world-writable-without-sticky-bit
+  check above targets the actual capability (who can rename the path) rather
+  than guessing at ownership drift.
+- **Mounts**: a bind-remount of a different filesystem at the same path still
+  presents as a different inode to a fresh `stat`, so the pinned-fd identity
+  check still catches it; `assertPathWithinArchifyTrustedRoot` additionally
+  checks the candidate's device id against the root's for defense in depth.
+- **Hardlinks**: a hardlink inside the root to a file that also has a name
+  outside it is not an escape — reading it returns exactly the root-resident
+  name's content, which is identical either way. Creating such a link already
+  requires write access to the root before it is ever trusted, which is a
+  provisioning-time concern this module does not (and cannot, after the
+  fact) second-guess.
 
 ## Contract for callers (Takumi / Archify integration)
 
@@ -77,6 +170,8 @@ cannot be used to read a file outside that root.
 import {
   resolveArchifyTrustedRoot,
   assertPathWithinArchifyTrustedRoot,
+  openArchifyTrustedRootPath,
+  readArchifyTrustedRootFile,
 } from "../services/archify-trusted-root.js";
 
 const result = resolveArchifyTrustedRoot(companyId);
@@ -87,32 +182,57 @@ if (!result.ok) {
 }
 // result.root is the canonical, read-only-safe directory for `companyId`.
 
+// Preferred for reading files: root-relative path, opened through the
+// pinned handle, TOCTOU-safe end to end (Linux only; see above).
+const read = readArchifyTrustedRootFile(companyId, "src/index.ts");
+if (!read.ok) {
+  // read.reason adds "invalid_relative_path" | "platform_unsupported"
+  //             | "target_missing" | "target_not_regular_file"
+  //             to the resolveArchifyTrustedRoot reasons above.
+}
+// read.data is the file's bytes.
+
+// Only if you must work with an already-resolved absolute path (legacy
+// callers, or paths that did not originate as root-relative):
 const file = assertPathWithinArchifyTrustedRoot(companyId, candidateFilePath);
 if (!file.ok) {
   // reason "path_escapes_root" also covers the two reasons above.
 }
-// file.path is safe to open read-only.
+// file.path is safe to open read-only, but re-validate or use
+// `openArchifyTrustedRootPath` if there is any delay before the actual open.
 ```
 
 Guarantees:
 - The resolved root is the one configured by the deployment for exactly that
-  `companyId`, re-verified on disk at call time, with cross-company overlap
-  and sharing already excluded at parse time.
+  `companyId`, re-verified on disk at call time via an identity check against
+  a directory handle pinned (and held open) since parse time — not merely a
+  path string comparison — with cross-company overlap and sharing already
+  excluded at parse time.
 - No agent-writable data path (project row, issue body, request payload) can
   change which directory this returns.
 - Any path opened through `assertPathWithinArchifyTrustedRoot` is guaranteed,
-  at the moment of the check, to canonicalize inside the trusted root.
+  at the moment of the check, to canonicalize inside the trusted root and sit
+  on the same filesystem device as it.
+- Any path opened through `openArchifyTrustedRootPath` /
+  `readArchifyTrustedRootFile` is guaranteed, for the fd actually returned (not
+  a separate check before a later open), to canonicalize inside the trusted
+  root — closing the TOCTOU window the two functions above cannot.
 
 Not guaranteed (out of scope for this mechanism):
 - That `companyId` itself was sourced correctly. **Callers must pass the
   `companyId` from the authenticated/server-bound execution context (the
   issue's own `companyId`, not a client-supplied value)** — this module does
   not perform authorization, only root resolution for the id it is given.
-- Write access: this module never returns anything other than a path; opening
-  it read-only, and keeping it read-only, is the caller's responsibility.
-- Protection against a TOCTOU window between this check and the caller's own
-  `fs.open`/`fs.read` call — callers reading many files should re-validate
-  symlink-heavy paths or open with `O_NOFOLLOW` where the runtime supports it.
+- Write access: this module never returns anything other than a path or an
+  O_RDONLY-opened fd; keeping access read-only beyond that is the caller's
+  responsibility.
+- A TOCTOU window between `assertPathWithinArchifyTrustedRoot`'s check and a
+  caller's own later `fs.open`/`fs.read` of that same path string — use
+  `openArchifyTrustedRootPath`/`readArchifyTrustedRootFile` with a
+  root-relative path instead when the caller can.
+- An intermediate symlink planted *inside* an already-trusted root by a
+  malicious or compromised writer, discovered between provisioning and a
+  given call — see "Considered and deliberately out of scope" above.
 - Any content-level trust judgment about what is inside the root (that is
   Takumi's snapshot/qualification responsibility, per MON-1419 and MON-1485's
   scope note: "Takumi conserve snapshot et intégration").
@@ -125,7 +245,14 @@ cross-company isolation, an unregistered/foreign company id, a deleted root,
 a file in place of a directory, a symlink escaping the allowed base dir, a
 concurrent symlink substitution after load, nested/overlapping roots between
 two companies, two companies sharing one physical directory, a safe nested
-path, and a symlink planted inside a root to escape it.
+path, a symlink planted inside a root to escape it, a different directory
+moved to the exact same configured path with no symlink involved (the
+MON-1487 reproduction), the same swap interleaved across two companies'
+resolutions, a root provisioned under a world-writable parent with and
+without the sticky bit, and the `openArchifyTrustedRootPath` /
+`readArchifyTrustedRootFile` mechanism (valid read, absolute/traversal
+rejection, a symlink as the final path component, a missing target, the
+same-path swap, and a hardlink from outside the root).
 
 Run: `pnpm exec vitest run server/src/services/archify-trusted-root.test.ts`.
 
