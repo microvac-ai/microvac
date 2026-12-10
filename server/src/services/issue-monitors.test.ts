@@ -15,4 +15,17 @@ describe("agent external monitor limits", () => {
     expect(applyAgentExternalMonitorLimits({ ...monitor, nextCheckAt: "2026-01-01T02:00:00.000Z", maxAttempts: 9 }, now))
       .toMatchObject({ nextCheckAt: "2026-01-01T02:00:00.000Z", maxAttempts: 9 });
   });
+  it("shifts a configured timeoutAt forward by the same clamp so it stays later than nextCheckAt", () => {
+    // MON-1488: clamping only nextCheckAt left a shorter timeoutAt stranded behind it,
+    // making prepareIssueMonitorUpdate reject the receipt with a 422 even though the
+    // caller's original window (nextCheckAt < timeoutAt) was valid before clamping.
+    const result = applyAgentExternalMonitorLimits({ ...monitor, timeoutAt: "2026-01-01T00:30:00.000Z" }, now);
+    expect(result).toMatchObject({ nextCheckAt: "2026-01-01T01:00:00.000Z", timeoutAt: "2026-01-01T01:15:00.000Z" });
+    expect(Date.parse(result.timeoutAt!)).toBeGreaterThan(Date.parse(result.nextCheckAt));
+  });
+  it("leaves timeoutAt untouched when the schedule is not clamped", () => {
+    const result = applyAgentExternalMonitorLimits(
+      { ...monitor, nextCheckAt: "2026-01-01T02:00:00.000Z", timeoutAt: "2026-01-01T02:30:00.000Z" }, now);
+    expect(result).toMatchObject({ nextCheckAt: "2026-01-01T02:00:00.000Z", timeoutAt: "2026-01-01T02:30:00.000Z" });
+  });
 });

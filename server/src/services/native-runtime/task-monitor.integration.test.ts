@@ -7,6 +7,7 @@ import { activityLog, agents, agentWakeupRequests, authUsers, companyMemberships
 import { issueExecutionMonitorPolicySchema, PROVIDER_QUOTA_MONITOR_SERVICE_NAME } from "@paperclipai/shared";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "../../__tests__/helpers/embedded-postgres.js";
 import { PaperclipRunnerToolAuthority } from "./paperclip-runner-tool-authority.js";
+import { AGENT_EXTERNAL_MONITOR_MIN_INTERVAL_MS } from "../issue-monitors.js";
 import { buildIssueMonitorTriggeredPatch, normalizeIssueExecutionPolicy } from "../issue-execution-policy.js";
 import { nativeCompletionFeedback } from "./native-completion-feedback.js";
 import { finalizeNativeRun } from "./native-run-finalizer.js";
@@ -37,7 +38,9 @@ describeEmbeddedPostgres("native task monitors", () => {
     await db.update(issues).set({ executionRunId: runId }).where(eq(issues.id, issueId));
     const binding = { companyId, agentId, issueId, runId };
     const authority = new PaperclipRunnerToolAuthority(db, binding);
-    const monitor = { nextCheckAt: new Date(Date.now() + 60_000).toISOString(), notes: "Compare this task's run and session identities." };
+    // Stay clear of the agent external-monitor floor (MON-1477) so these cases keep
+    // asserting the caller-supplied nextCheckAt rather than its clamped effective value.
+    const monitor = { nextCheckAt: new Date(Date.now() + AGENT_EXTERNAL_MONITOR_MIN_INTERVAL_MS + 5 * 60_000).toISOString(), notes: "Compare this task's run and session identities." };
     const call = (args: Record<string, unknown>) => authority.execute({ tool: "set_task_monitor", callId: randomUUID(), arguments: args });
     const read = async () => (await db.select().from(issues).where(eq(issues.id, issueId)))[0]!;
     return { ...binding, binding, authority, monitor, call, read };
@@ -199,7 +202,7 @@ describeEmbeddedPostgres("native task monitors", () => {
     const value = await fixture();
     const original = { idempotencyKey: "first", monitor: value.monitor };
     await value.call(original);
-    const replacement = { ...value.monitor, nextCheckAt: new Date(Date.now() + 120_000).toISOString() };
+    const replacement = { ...value.monitor, nextCheckAt: new Date(Date.parse(value.monitor.nextCheckAt) + 120_000).toISOString() };
     await value.call({ idempotencyKey: "replace", monitor: replacement });
     expect(await value.call(original)).toMatchObject({ monitor: { nextCheckAt: replacement.nextCheckAt }, replayed: true });
     await value.call({ idempotencyKey: "clear", monitor: null });
