@@ -1,3 +1,10 @@
+# [0.2.0-rc.45](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.44...microvac-v0.2.0-rc.45) (2026-12-10)
+
+
+### Features
+
+* **all-companies:** group Decisions by project (MON-1361 tranche 5) ([#166](https://github.com/microvac-ai/microvac/issues/166)) ([2c87645](https://github.com/microvac-ai/microvac/commit/2c87645375104360939128512836358243259b04))
+
 # [0.2.0-rc.44](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.43...microvac-v0.2.0-rc.44) (2026-12-10)
 
 
