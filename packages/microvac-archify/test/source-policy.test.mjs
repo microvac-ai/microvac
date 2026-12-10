@@ -11,4 +11,5 @@ test("only relative TypeScript source paths outside sensitive directories are al
 
 test("rejects paths with embedded control characters", () => {
   assert.equal(sourcePathAllowed("src/hidden\0file.ts"), false);
+  assert.equal(sourcePathAllowed("src/hidden\u0085file.ts"), false);
 });
