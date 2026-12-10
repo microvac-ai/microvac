@@ -21,6 +21,7 @@ export declare const i18n: {
 export declare function requireVersion(range: string, plugin?: string): void;
 
 export declare const queryKeys: { attention(companyId: string): readonly unknown[] };
+export declare const api: { get<T>(path: string): Promise<T> };
 export declare function useQueries(options: {
   queries: readonly {
     queryKey: readonly unknown[];
@@ -36,8 +37,16 @@ export declare function useQueries(options: {
   dataUpdatedAt: number;
   refetch(): Promise<unknown>;
 }[];
+export declare function useQuery<T>(options: {
+  queryKey: readonly unknown[];
+  queryFn: () => Promise<T>;
+  enabled?: boolean;
+  refetchInterval?: number;
+  refetchOnWindowFocus?: boolean;
+}): { data?: T; error: unknown; isPending: boolean; dataUpdatedAt: number; refetch(): Promise<unknown> };
 export declare function useQueryClient(): { invalidateQueries(filters: { queryKey: readonly unknown[] }): Promise<void> };
 export declare function useSelectedCompany(): { companyId: string | null; company: { issuePrefix?: string | null } | null };
+export declare function useLocation(): { pathname: string };
 export declare function useViewerId(): string | null;
 export declare function useToast(): (input: { title: string; body?: string; tone?: "info" | "success" | "warn" | "error" }) => void;
 

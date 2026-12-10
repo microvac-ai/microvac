@@ -63,6 +63,18 @@ afterEach(() => {
 });
 
 describe("native Decisions page", () => {
+  it("renders all-company decisions in native cards and scopes card actions to each item's company", async () => {
+    fake.locationPath = "/ALL-COMPANIES/decisions";
+    fake.multiCompanyItems = [card("shared", "2026-12-02T09:00:00Z", { companyId: "c2" })];
+    await render();
+    expect(container.querySelector("[data-decision-key='c2:approval:shared']")).not.toBeNull();
+    const action = container.querySelector("[data-decision-key='c2:approval:shared'] button[aria-label='More actions']") as HTMLElement;
+    await act(async () => action.click());
+    const oneWeek = [...container.querySelectorAll("[data-decision-key='c2:approval:shared'] button")].find((button) => button.textContent === "One week");
+    await act(async () => (oneWeek as HTMLElement).click());
+    expect(fake.snoozedCompanies).toEqual(["c2"]);
+  });
+
   it("uses the configured decision type on the visible rail", async () => {
     fake.decisionTypeColorPrefs.enabled = true;
     fake.feeds.company = [card("1", "2026-12-02T09:00:00Z", {

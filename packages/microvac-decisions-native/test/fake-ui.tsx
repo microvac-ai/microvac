@@ -10,6 +10,9 @@ type Feeds = { mine: AttentionItem[]; unassigned: AttentionItem[]; company: Atte
 
 export const fake = {
   feeds: { mine: [], unassigned: [], company: [] } as Feeds,
+  locationPath: "/MON/decisions",
+  multiCompanyItems: [] as (AttentionItem & { companyId?: string })[],
+  snoozedCompanies: [] as string[],
   search: new URLSearchParams(),
   toasts: [] as { title: string }[],
   snoozed: [] as [string, string][],
@@ -18,6 +21,9 @@ export const fake = {
   decisionTypeColorPrefs: { enabled: false, colors: { grill_question: "blue", gate_confirmation: "violet", artifact_validation: "green" } as Record<string, string> },
   reset() {
     this.feeds = { mine: [], unassigned: [], company: [] };
+    this.locationPath = "/MON/decisions";
+    this.multiCompanyItems = [];
+    this.snoozedCompanies = [];
     this.search = new URLSearchParams();
     this.toasts = [];
     this.snoozed = [];
@@ -35,6 +41,7 @@ export const version = "1.1.0";
 export function requireVersion() {}
 
 export const queryKeys = { attention: (companyId: string) => ["attention", companyId] as const };
+export const api = { get: async <T,>(_path: string) => ({ items: fake.multiCompanyItems }) as T };
 
 export function useQueries(options: { queries: readonly { queryKey: readonly unknown[] }[] }) {
   const [, setTick] = useState(0);
@@ -49,12 +56,22 @@ export function useQueries(options: { queries: readonly { queryKey: readonly unk
     return { data, error: null, isPending: false, dataUpdatedAt: 1, refetch: async () => undefined };
   });
 }
+export function useQuery<T>(_options: { queryKey: readonly unknown[] }) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const listener = () => setTick((tick) => tick + 1);
+    fake.listeners.add(listener);
+    return () => void fake.listeners.delete(listener);
+  }, []);
+  return { data: { items: fake.multiCompanyItems } as T, error: null, isPending: false, dataUpdatedAt: 1, refetch: async () => undefined };
+}
 export function useQueryClient() {
   return { invalidateQueries: async () => undefined };
 }
 export function useSelectedCompany() {
-  return { companyId: "c1", company: { issuePrefix: "MON" } };
+  return fake.locationPath.startsWith("/ALL-COMPANIES/") ? { companyId: null, company: null } : { companyId: "c1", company: { issuePrefix: "MON" } };
 }
+export function useLocation() { return { pathname: fake.locationPath }; }
 export function useViewerId() {
   return "user-1";
 }
@@ -108,7 +125,7 @@ function AnswerForm({ item }: { item: AttentionItem }) {
 export const decisions = {
   listAttention: async () => ({ items: [] }),
   foldObligations: (items: readonly AttentionItem[]) => ({ cards: [...items] }),
-  snooze: async (_companyId: string, item: AttentionItem, until: string) => void fake.snoozed.push([item.id, until]),
+  snooze: async (companyId: string, item: AttentionItem, until: string) => (fake.snoozedCompanies.push(companyId), fake.snoozed.push([item.id, until])),
   wake: async (_companyId: string, item: AttentionItem) => void fake.woken.push(item.id),
   AnswerForm,
   History: () => null,

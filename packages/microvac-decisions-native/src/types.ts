@@ -32,6 +32,8 @@ export interface AttentionProjectRef {
 
 export interface AttentionItem {
   id: string;
+  /** Present on the server-merged all-companies feed. */
+  companyId?: string;
   sourceKind: AttentionSourceKind;
   subject: AttentionSubject;
   whyNow: string;
