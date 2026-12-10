@@ -560,6 +560,7 @@
       "pickFutureDate": "Pick a date after today.",
       "badgePaused": "Paused",
       "badgeSnoozed": "Snooze · resumes {{date}}",
+      "badgeUntil": "Until {{date}}",
       "bannerPaused": "Paused",
       "bannerSnoozed": "Snoozed until {{date}}",
       "bannerHint": "Agents do not pick up this project's tasks until it resumes.",

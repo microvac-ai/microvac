@@ -35,6 +35,7 @@ import { PinnedNavigationList, SortablePinnedList, SortablePinnedRow, type Pinne
 import { companyProjectsQuery } from "@/lib/company-projects-query";
 import { NavigationPinButton, type PinControls } from "./NavigationPinButton";
 import { SidebarProjectTasks } from "./SidebarProjectTasks";
+import { isManuallyPaused } from "@/microvac/project-pause/state";
 import { PageCount, PageNavEntry } from "@/microvac/pages/PageSlot";
 
 const NO_RECENT_TASKS: never[] = [];
@@ -246,7 +247,9 @@ export function CoordinatorSidebar({ children }: { children?: ReactNode }) {
     });
     const projectRows = (projects ?? []).flatMap(project => projectVisits.scope === scope && projectVisits.entries[project.id]
       ? [{ kind: "project" as const, id: project.id, time: projectVisits.entries[project.id]!, project }] : []);
-    return [...taskRows, ...chatRows, ...projectRows].sort((a, b) => b.time - a.time);
+    // Microvac ADR 0030: manually paused projects sit below the rest.
+    const sinks = (row: { kind: string; project?: Project }) => row.kind === "project" && isManuallyPaused(row.project);
+    return [...taskRows, ...chatRows, ...projectRows].sort((a, b) => Number(sinks(a)) - Number(sinks(b)) || b.time - a.time);
   }, [agents.data, chats.data, recentTasks, projects, projectVisits, scope]);
   const newTaskButton = <Button type="button" variant="ghost" className="design-sidebar-new-task rounded-lg" aria-label={T("components.CoordinatorSidebar.newTask")} onClick={() => openNewIssue()}>
     <SquarePen aria-hidden />

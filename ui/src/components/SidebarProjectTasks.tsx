@@ -10,9 +10,11 @@ import { RecentTaskNavItem } from "./RecentTaskNavItem";
 import { TruncatedText } from "./TruncatedText";
 import { StatusIcon } from "./StatusIcon";
 import { t as T } from "@/i18n";
+import { ProjectPauseSidebarMarker } from "@/microvac/project-pause/ProjectPauseSidebarMarker";
+import { isManuallyPaused } from "@/microvac/project-pause/state";
 
 export function SidebarProjectTasks({ project, userId, renderRow, className, renderTask }: {
-  project: Pick<Project, "id" | "companyId" | "name">;
+  project: Pick<Project, "id" | "companyId" | "name"> & Partial<Pick<Project, "pausedAt" | "pauseReason" | "resumeAt" | "pauseNote">>;
   userId?: string | null;
   renderRow: (toggle: ReactNode) => ReactNode;
   className?: string;
@@ -28,6 +30,11 @@ export function SidebarProjectTasks({ project, userId, renderRow, className, ren
     enabled: expanded,
   });
   const FolderIcon = expanded ? FolderOpen : Folder;
+  const pauseFields = {
+    pausedAt: project.pausedAt ?? null, pauseReason: project.pauseReason ?? null,
+    resumeAt: project.resumeAt ?? null, pauseNote: project.pauseNote ?? null,
+  };
+  const paused = isManuallyPaused(pauseFields);
   return <div className="design-sidebar-primary">
     {renderRow(
       <button
@@ -37,8 +44,9 @@ export function SidebarProjectTasks({ project, userId, renderRow, className, ren
         onClick={() => setExpanded(previous => !previous)}
         className={cn("design-sidebar-item design-sidebar-project-toggle flex items-center gap-2.5 rounded-lg py-1.5 text-left font-medium focus-visible:outline-ring", className)}
       >
-        <FolderIcon aria-hidden className="size-4 shrink-0" />
-        <TruncatedText className="min-w-0 flex-1 truncate">{project.name}</TruncatedText>
+        <FolderIcon aria-hidden className={cn("size-4 shrink-0", paused && "opacity-60")} />
+        <TruncatedText className={cn("min-w-0 flex-1 truncate", paused && "text-muted-foreground")}>{project.name}</TruncatedText>
+        <ProjectPauseSidebarMarker project={pauseFields} />
       </button>
     )}
     {expanded && <div id={contentId} className="design-sidebar-primary ms-2">
