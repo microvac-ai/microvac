@@ -46,7 +46,8 @@ jobs:
     # changed file (the whole suite when a config, manifest, lockfile, workflow or
     # the test pipeline changes). Files are balanced across the 16 shards by
     # recorded duration and run through the upstream lanes with parallel workers
-    # (scripts/run-vitest-stable.mjs). 16 shards + semgrep + quality = 18 jobs,
+    # (scripts/run-vitest-stable.mjs). Shards that run native Runner suites
+    # restore the Rust build from the Actions cache. 16 shards + semgrep + quality = 18 jobs,
     # under the 20 concurrent jobs of the GitHub free plan.
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -54,15 +55,28 @@ jobs:
       fail-fast: false
       matrix: {shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]}
     name: tests (${{ matrix.shard }}/16)
+    env:
+      RUNNER_TARGET: packages/paperclip-runner/runner/target
     steps:
+      # Blobless clone: the planner diffs file names against the base, which only
+      # needs commits and trees.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {fetch-depth: 0}
+        with: {fetch-depth: 0, filter: "blob:none"}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: {node-version: 24}
-      - name: Install
+      - name: Locate the pnpm store
+        id: pnpm
         run: |
           corepack enable
-          pnpm install --frozen-lockfile
+          echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      # Pull requests read the store saved by the last rc or main push.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm.outputs.store }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+      - name: Install
+        run: pnpm install --frozen-lockfile
       # Same preparation as upstream test:run:general: link workspace packages
       # and build the packages tests import through their dist exports.
       - name: Prepare workspace packages
@@ -71,8 +85,40 @@ jobs:
           node scripts/ensure-plugin-build-deps.mjs
       # Test files listed in scripts/microvac/ci-test-exclusions.txt (with their
       # reason) cannot run in this pipeline; the plan leaves them out.
+      - name: Plan
+        id: plan
+        run: node scripts/microvac/ci-tests.mjs --shard ${{ matrix.shard }}/16 --event "${{ github.event_name }}" --base "$BASE_SHA" --plan-out "$RUNNER_TEMP/ci-tests-plan.json"
+      # Native Runner suites need a release build of the Rust Runner (~4 min cold).
+      # The build reads files across packages/paperclip-runner (protocol fixtures,
+      # provider profiles): the key hashes every tracked file there. A partial
+      # match still reuses the compiled third-party crates.
+      - name: Runner source key
+        id: runner-key
+        if: steps.plan.outputs.builds-runner == 'true'
+        run: echo "hash=$(git ls-files -s packages/paperclip-runner | sha256sum | cut -c1-40)" >> "$GITHUB_OUTPUT"
+      - name: Restore the Runner build
+        id: runner-cache
+        if: steps.plan.outputs.builds-runner == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.RUNNER_TARGET }}
+          key: runner-target-${{ runner.os }}-${{ steps.runner-key.outputs.hash }}
+          restore-keys: runner-target-${{ runner.os }}-
+      # Checkout stamps every source with the current time, which cargo reads as a
+      # change. On an exact hit the sources are the ones that built the cache:
+      # backdate them so cargo reuses the Runner crates instead of recompiling them.
+      - name: Backdate the Runner sources
+        if: steps.runner-cache.outputs.cache-hit == 'true'
+        run: git ls-files -z packages/paperclip-runner | xargs -0 touch -h -d '2000-01-01T00:00:00Z'
       - name: Tests
-        run: node scripts/microvac/ci-tests.mjs --shard ${{ matrix.shard }}/16 --event "${{ github.event_name }}" --base "$BASE_SHA"
+        run: node scripts/microvac/ci-tests.mjs --plan "$RUNNER_TEMP/ci-tests-plan.json"
+      # Saved by rc and main pushes, whose full suite always builds the Runner.
+      - name: Save the Runner build
+        if: always() && github.event_name == 'push' && steps.plan.outputs.builds-runner == 'true' && steps.runner-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.RUNNER_TARGET }}
+          key: ${{ steps.runner-cache.outputs.cache-primary-key }}
   release:
     needs: [semgrep, quality, tests]
     if: github.event_name == 'push'
