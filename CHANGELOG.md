@@ -1,3 +1,10 @@
+# [0.2.0-rc.48](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.47...microvac-v0.2.0-rc.48) (2026-12-10)
+
+
+### Bug Fixes
+
+* **microvac-decisions-native,ui,db:** MON-1410 round 6, carte réellement teintée ([#179](https://github.com/microvac-ai/microvac/issues/179)) ([8c7fe97](https://github.com/microvac-ai/microvac/commit/8c7fe97a44426f0a0ad5abca12634caae121cf19)), closes [#169](https://github.com/microvac-ai/microvac/issues/169)
+
 # [0.2.0-rc.47](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.46...microvac-v0.2.0-rc.47) (2026-12-10)
 
 
