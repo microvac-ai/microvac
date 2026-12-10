@@ -9074,7 +9074,16 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
         .from(issueRecoveryActions)
         .where(eq(issueRecoveryActions.id, action.id))
         .then((rows) => rows[0] ?? null),
-      selectRecoveryActionForIssue(companyId, issueId),
+      db
+        .select()
+        .from(issueRecoveryActions)
+        .where(
+          and(
+            eq(issueRecoveryActions.sourceIssueId, issueId),
+            eq(issueRecoveryActions.status, "active"),
+          ),
+        )
+        .then((rows) => rows[0] ?? null),
       db
         .select()
         .from(agentWakeupRequests)
