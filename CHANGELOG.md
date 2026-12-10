@@ -1,3 +1,10 @@
+# [0.2.0-rc.46](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.45...microvac-v0.2.0-rc.46) (2026-12-10)
+
+
+### Bug Fixes
+
+* **db:** default new companies to decision-type colours enabled ([#177](https://github.com/microvac-ai/microvac/issues/177)) ([03a073d](https://github.com/microvac-ai/microvac/commit/03a073d3c301ee85e9026b47a07017257672e426))
+
 # [0.2.0-rc.45](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.44...microvac-v0.2.0-rc.45) (2026-12-10)
 
 
