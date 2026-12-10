@@ -25,6 +25,16 @@ describe("BlockReasonBadge", () => {
     expect(html).toContain('title="Awaiting your answer — Which database?"');
   });
 
+  it("names the paused project and its resume date (ADR 0030)", () => {
+    expect(blockReasonDescription({ id: "blocked_by_paused_project", label: "x", priority: 40, detail: {
+      issueId: "b", identifier: "WEB-3", projectId: "p", projectName: "Website", resumeAt: "2027-06-01T12:00:00.000Z",
+      text: "Blocked by project Website, paused until 2027-06-01",
+    } })).toBe("Blocked by a paused project — WEB-3 · Website: Snooze · resumes Jun 1, 2027");
+    expect(blockReasonDescription({ id: "blocked_by_paused_project", label: "x", priority: 40, detail: {
+      projectId: "p", projectName: "Website", resumeAt: null,
+    } })).toBe("Blocked by a paused project — Website: Paused");
+  });
+
   it("keeps a plugin's own label for a reason Microvac does not know", () => {
     expect(renderToStaticMarkup(<BlockReasonBadge reason={{ id: "acme:waiting-ci", label: "Waiting for CI", priority: 50 }} />))
       .toContain("Waiting for CI");

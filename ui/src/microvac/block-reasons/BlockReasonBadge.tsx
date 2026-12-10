@@ -3,6 +3,7 @@ import { Link } from "@/lib/router";
 import { Badge } from "@/components/ui/badge";
 import { PropertyRow } from "@/components/issue-properties/primitives";
 import { t, useTranslation } from "@/i18n";
+import { formatDate } from "@/lib/utils";
 
 /** Labels of the default block reasons; a plugin's reason shows the label it registered. */
 export function blockReasonLabel(reasonId: string, fallback?: string): string {
@@ -11,6 +12,7 @@ export function blockReasonLabel(reasonId: string, fallback?: string): string {
     case "agent_failed": return t("microvac.blockReasons.agentFailed");
     case "blocked_by_child": return t("microvac.blockReasons.blockedByChild");
     case "vault_sealed": return t("microvac.blockReasons.vaultSealed");
+    case "blocked_by_paused_project": return t("microvac.blockReasons.blockedByPausedProject");
     default: return fallback ?? reasonId;
   }
 }
@@ -23,7 +25,13 @@ export function blockReasonDescription(reason: IssueBlockReason): string {
     const where = detail.identifier ?? detail.title;
     parts.push(where ? `${where}: ${blockReasonLabel(detail.reasonId).toLowerCase()}` : blockReasonLabel(detail.reasonId).toLowerCase());
   }
-  if (detail?.text) parts.push(detail.text);
+  if (reason.id === "blocked_by_paused_project" && detail?.projectName) {
+    // ADR 0030: name the project and when it comes back, in the viewer's language.
+    const where = detail.identifier ? `${detail.identifier} · ${detail.projectName}` : detail.projectName;
+    parts.push(detail.resumeAt
+      ? `${where}: ${t("microvac.projectPause.badgeSnoozed", { date: formatDate(detail.resumeAt) })}`
+      : `${where}: ${t("microvac.projectPause.badgePaused")}`);
+  } else if (detail?.text) parts.push(detail.text);
   return parts.join(" — ");
 }
 
