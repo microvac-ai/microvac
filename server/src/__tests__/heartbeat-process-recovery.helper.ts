@@ -8753,6 +8753,27 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
     );
   });
 
+  it("defers disposition repair until the daily run cap resets", async () => {
+    const { companyId, agentId, issueId, runId } = await seedStrandedIssueFixture({
+      status: "in_progress", runStatus: "cancelled", retryReason: "issue_continuation_needed",
+      runErrorCode: "issue_continuation_waiting_on_review",
+    });
+    await db.update(agents).set({ runtimeConfig: { heartbeat: { maxDailyRuns: 1 } } }).where(eq(agents.id, agentId));
+    await db.update(heartbeatRuns).set({ startedAt: new Date() }).where(eq(heartbeatRuns.id, runId));
+    const deadlines: number[] = [];
+    const heartbeat = heartbeatService(db);
+    await heartbeat.reconcileStrandedAssignedIssues({ companyId, issueId, onDeferredDeadline: at => deadlines.push(at) });
+    const now = new Date();
+    const reset = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+    expect(deadlines).toContain(reset);
+    expect(await selectRecoveryActionForIssue(companyId, issueId)).toBeNull();
+    await heartbeat.reconcileStrandedAssignedIssues({ companyId, issueId, onDeferredDeadline: at => deadlines.push(at) });
+    expect((await db.select().from(agentWakeupRequests).where(eq(agentWakeupRequests.companyId, companyId))).filter(w => w.reason === "issue_disposition_repair")).toHaveLength(0);
+    await db.update(agents).set({ runtimeConfig: { heartbeat: { maxDailyRuns: 2 } } }).where(eq(agents.id, agentId));
+    const resumed = await heartbeat.reconcileStrandedAssignedIssues({ companyId, issueId });
+    expect(resumed.dispositionRepairRequeued).toBe(1);
+  });
+
   it("repairs the PAP-16986 deliberate wait through the original owner when no target exists", async () => {
     const { companyId, agentId, issueId } = await seedStrandedIssueFixture({
       status: "in_progress",
