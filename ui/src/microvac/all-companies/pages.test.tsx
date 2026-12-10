@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 
 import { flushSync } from "react-dom";
-import type { ReactElement } from "react";
+import { Context } from "@deepseek-ai/cordis";
+import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type { AttentionItem, Company, CompactIssue } from "@paperclipai/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BreadcrumbProvider } from "@/context/BreadcrumbContext";
+import { PageSlot } from "@/microvac/pages/PageSlot";
+import { PageRegistry } from "@/microvac/pages/registry";
 import { AllCompaniesDecisionsPage, AllCompaniesInboxPage, AllCompaniesIssuesPage } from "./pages";
 import type { AllCompaniesIssueFilters } from "./api";
 
@@ -97,6 +100,21 @@ describe("the all-companies decisions page grouping", () => {
   afterEach(() => {
     flushSync(() => root.unmount());
     container.remove();
+  });
+
+  it("renders the decisions page slot in All companies mode when a plugin provides it", async () => {
+    const ctx = new Context();
+    const registry = await ctx.plugin(PageRegistry);
+    function NativeDecisions() {
+      return <p data-native-decisions="">native decisions</p>;
+    }
+    await act(async () => void ctx.pages.provide("decisions", { id: "decisions-native", component: NativeDecisions }));
+    try {
+      await render();
+      expect(container.querySelector("[data-native-decisions]")?.textContent).toBe("native decisions");
+    } finally {
+      await act(async () => void (await registry.dispose()));
+    }
   });
 
   it("lists every company's decisions flat by default", async () => {

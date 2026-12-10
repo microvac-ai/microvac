@@ -16,6 +16,7 @@ import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { useCompany } from "@/context/CompanyContext";
 import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
 import { useTranslation } from "@/i18n";
+import { PageSlot } from "@/microvac/pages/PageSlot";
 import { Link, useNavigate } from "@/lib/router";
 import { allCompaniesApi, allCompaniesQueryKeys, type AllCompaniesIssueFilters } from "./api";
 import { AllCompaniesIcon, CompanyChip } from "./CompanyChip";
@@ -314,6 +315,11 @@ function DecisionRow({
 }
 
 export function AllCompaniesDecisionsPage() {
+  return <PageSlot slot="decisions" fallback={<AllCompaniesDecisionsFallback />} />;
+}
+
+/** Retained for installs without a Decisions page plugin. */
+function AllCompaniesDecisionsFallback() {
   const { t } = useTranslation();
   const companiesById = useCompaniesById();
   const query = useQuery({ queryKey: allCompaniesQueryKeys.decisions, queryFn: () => allCompaniesApi.decisions() });
