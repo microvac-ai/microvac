@@ -217,7 +217,7 @@ import type { createHeartbeatRunPreparation } from "./run-preparation.js";
 import type { HeartbeatRetryDependencies } from "./retries.js";
 import type { HeartbeatRecoveryDependencies, createHeartbeatRecovery } from "./recovery.js";
 import { HEARTBEAT_RUN_TERMINAL_STATUSES } from "./recovery.js";
-import { executeIssuePostCommitActions, type IssuePostCommitAction, type issueService } from "../issues.js";
+import { executeIssuePostCommitActions, type IssueDependencyReadiness, type IssuePostCommitAction, type issueService } from "../issues.js";
 import type { issueTreeControlService } from "../issue-tree-control.js";
 import type { budgetService } from "../budgets.js";
 import { isBoardOwnedBudgetBlock } from "../budget-block-ownership.js";
@@ -351,6 +351,42 @@ async function listUnresolvedBlockerSummaries(
       ),
     )
     .orderBy(asc(issues.title));
+}
+
+/**
+ * The dependency scope of a wake is captured at enqueue. A run can wait in the
+ * queue long enough for its blockers to resolve or change, so the run start
+ * rewrites that scope from the current readiness. `keepInteraction` keeps the
+ * bounded no-checkout turn already admitted for a verified answer.
+ */
+export async function refreshDependencyBlockedWakeContext(
+  dbOrTx: Pick<Db, "select">,
+  input: {
+    companyId: string;
+    issueId: string;
+    context: Record<string, unknown>;
+    readiness: Pick<IssueDependencyReadiness, "isDependencyReady" | "unresolvedBlockerIssueIds" | "unresolvedBlockerCount"> | null;
+    keepInteraction: boolean;
+  },
+) {
+  const { context, readiness } = input;
+  if (context.dependencyBlockedInteraction !== true) return;
+  if ((!readiness || readiness.isDependencyReady) && !input.keepInteraction) {
+    delete context.dependencyBlockedInteraction;
+    delete context.unresolvedBlockerIssueIds;
+    delete context.unresolvedBlockerCount;
+    delete context.unresolvedBlockerSummaries;
+    return;
+  }
+  const unresolvedBlockerIssueIds = readiness?.unresolvedBlockerIssueIds ?? [];
+  context.unresolvedBlockerIssueIds = unresolvedBlockerIssueIds;
+  context.unresolvedBlockerCount = readiness?.unresolvedBlockerCount ?? 0;
+  context.unresolvedBlockerSummaries = await listUnresolvedBlockerSummaries(
+    dbOrTx,
+    input.companyId,
+    input.issueId,
+    unresolvedBlockerIssueIds,
+  );
 }
 
 export function shouldDeferFollowupWakeForSameIssue(input: {

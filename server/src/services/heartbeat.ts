@@ -118,6 +118,7 @@ import {
   DEFERRED_WAKE_CONTEXT_KEY,
   createHeartbeatQueue,
   notifyOtherAgentsQueuedOnSettledIssue,
+  refreshDependencyBlockedWakeContext,
   unsavedWakeAdmissionCount,
 } from "./heartbeat/queue.js";
 export {
@@ -2421,6 +2422,15 @@ export function heartbeatService(
         && context.dependencyBlockedInteraction === true
         && await isVerifiedDependencyInteractionResponse(db, { companyId: agent.companyId,
           issueId, agentId: agent.id, context });
+      if (issueId) {
+        await refreshDependencyBlockedWakeContext(db, {
+          companyId: agent.companyId,
+          issueId,
+          context,
+          readiness: issueDependencyReadiness,
+          keepInteraction: Boolean(dependencyResponse),
+        });
+      }
       if (
         issueId &&
         issueContext &&
