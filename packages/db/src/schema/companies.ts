@@ -36,13 +36,17 @@ export const companies = pgTable(
       .notNull()
       .default({}),
     // MON-1244: elevated from the per-browser localStorage preference
-    // (MON-1225) to a company-wide setting. Disabled by default; the
-    // recommended colour mapping is the default once enabled.
+    // (MON-1225) to a company-wide setting.
+    // MON-1336: enabled by default (left border + tinted badge reads as a
+    // sane default now) in lock-step with defaultDecisionTypeColorPrefs() in
+    // packages/shared/src/decision-type-colors.ts — keep both in sync. This
+    // only sets the default for a NEW row; it never overwrites a company's
+    // already-stored preference.
     decisionTypeColorPrefs: jsonb("decision_type_color_prefs")
       .$type<DecisionTypeColorPrefs>()
       .notNull()
       .default({
-        enabled: false,
+        enabled: true,
         colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
       }),
     // MON-1346: company-wide toggle + rolling-window period for the
