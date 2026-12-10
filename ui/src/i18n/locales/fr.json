@@ -52,7 +52,8 @@
       "agentFailed": "Échec de l'agent",
       "blockedByChild": "Bloquée par une sous-tâche",
       "subtask": "sous-tâche",
-      "vaultSealed": "Coffre scellé"
+      "vaultSealed": "Coffre scellé",
+      "blockedByPausedProject": "Bloquée par un projet en pause"
     },
     "runSettings": {
       "title": "Réglages du run",
@@ -525,6 +526,51 @@
         "label": "Vue",
         "all": "Toutes",
         "blocked": "Bloquées"
+      }
+    },
+    "projectPause": {
+      "pause": "Mettre en pause",
+      "snooze": "Snooze",
+      "resume": "Reprendre",
+      "resuming": "Reprise…",
+      "pauseTitle": "Mettre {{name}} en pause",
+      "snoozeTitle": "Snooze de {{name}}",
+      "pauseDescription": "Les agents ne prennent plus les tâches de ce projet jusqu'à sa reprise. Les personnes peuvent toujours créer, commenter et assigner.",
+      "snoozeDescription": "Une pause avec une date : le projet revient tout seul.",
+      "resumeOn": "Reprendre le",
+      "shortcuts": {
+        "1w": "1 semaine",
+        "1m": "1 mois",
+        "3m": "3 mois",
+        "6m": "6 mois"
+      },
+      "note": "Note",
+      "notePlaceholder": "Pourquoi ce projet est-il en pause ? (facultatif)",
+      "stopActiveRuns": "Arrêter les runs en cours",
+      "stopActiveRunsHint": "Décochée, les runs en cours se terminent.",
+      "resumeBehaviour": "À la date",
+      "behaviours": {
+        "resume_notify": "Reprendre et me prévenir",
+        "ask": "Me demander avant de reprendre",
+        "resume_silent": "Reprendre sans prévenir"
+      },
+      "cancel": "Annuler",
+      "confirmPause": "Mettre en pause",
+      "confirmSnooze": "Mettre en snooze",
+      "pickFutureDate": "Choisissez une date après aujourd'hui.",
+      "badgePaused": "En pause",
+      "badgeSnoozed": "Snooze · reprend le {{date}}",
+      "bannerPaused": "En pause",
+      "bannerSnoozed": "En snooze jusqu'au {{date}}",
+      "bannerHint": "Les agents ne prennent pas les tâches de ce projet avant sa reprise.",
+      "reactivateProject": "Réactiver le projet",
+      "reactivateProjectHint": "{{name}} est en pause. Reprenez-le pour que l'agent démarre cette tâche.",
+      "settings": {
+        "title": "Projets en pause",
+        "resumeBehaviour": "Quand la date d'un snooze arrive",
+        "resumeBehaviourHint": "Chaque snooze peut choisir autrement.",
+        "reactivateOnTaskDefault": "Cocher « Réactiver le projet » par défaut",
+        "reactivateOnTaskDefaultHint": "Quand vous créez ou assignez une tâche dans un projet en pause."
       }
     }
   }
