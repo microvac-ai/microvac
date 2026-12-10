@@ -781,6 +781,134 @@ describeEmbeddedPostgres("heartbeat dependency-aware queued run selection", () =
     }
   }, 40_000);
 
+  async function startQueuedDependencyInteractionRun(input: {
+    blockerStatus: "todo" | "in_progress";
+  }) {
+    const companyId = randomUUID();
+    const agentId = randomUUID();
+    const busyIssueId = randomUUID();
+    const blockerId = randomUUID();
+    const blockedIssueId = randomUUID();
+    let finishBusyRun!: () => void;
+    const busyRunFinished = new Promise<void>((resolve) => {
+      finishBusyRun = resolve;
+    });
+    mockAdapterExecute.mockImplementationOnce(async () => {
+      await busyRunFinished;
+      return {
+        exitCode: 0, signal: null, timedOut: false, errorMessage: null,
+        summary: "Busy run completed.", provider: "test", model: "test-model",
+      };
+    });
+
+    await db.insert(companies).values({
+      id: companyId,
+      name: "Paperclip",
+      issuePrefix: `T${companyId.replace(/-/g, "").slice(0, 6).toUpperCase()}`,
+      requireBoardApprovalForNewAgents: false,
+      defaultResponsibleUserId: "responsible-user",
+    });
+    await db.insert(companyMemberships).values({ companyId, principalType: "user", principalId: "responsible-user", status: "active", membershipRole: "member" });
+    await db.insert(agents).values({
+      id: agentId, companyId, name: "CodexCoder", role: "engineer", status: "active",
+      adapterType: "codex_local", adapterConfig: {},
+      runtimeConfig: { heartbeat: { wakeOnDemand: true, maxConcurrentRuns: 1 } },
+      permissions: {},
+    });
+    await db.insert(issues).values([
+      { id: busyIssueId, companyId, title: "Busy work", status: "todo", priority: "high", assigneeAgentId: agentId, responsibleUserId: "responsible-user" },
+      { id: blockerId, companyId, title: "Blocker", status: input.blockerStatus, priority: "high", responsibleUserId: "responsible-user" },
+      { id: blockedIssueId, companyId, title: "Blocked work", status: "todo", priority: "medium", assigneeAgentId: agentId, responsibleUserId: "responsible-user" },
+    ]);
+    await db.insert(issueRelations).values({ companyId, issueId: blockerId, relatedIssueId: blockedIssueId, type: "blocks" });
+
+    const busyWake = await heartbeat.wakeup(agentId, {
+      source: "assignment", triggerDetail: "system", reason: "issue_assigned",
+      payload: { issueId: busyIssueId },
+      contextSnapshot: { issueId: busyIssueId, wakeReason: "issue_assigned" },
+    });
+    expect(busyWake).not.toBeNull();
+    await db.insert(issueComments).values({
+      companyId, issueId: busyIssueId, authorAgentId: agentId, authorType: "agent",
+      createdByRunId: busyWake!.id, body: "Busy run completed.",
+    });
+    expect(await waitForCondition(async () => mockAdapterExecute.mock.calls.length === 1, 30_000)).toBe(true);
+
+    const commentId = randomUUID();
+    await db.insert(issueComments).values({
+      id: commentId, companyId, issueId: blockedIssueId,
+      authorType: "user", authorUserId: "responsible-user",
+      body: "The blocker is about to be lifted.",
+    });
+    const queuedWake = await heartbeat.wakeup(agentId, {
+      source: "automation", triggerDetail: "system", reason: "issue_commented",
+      payload: { issueId: blockedIssueId, commentId },
+      contextSnapshot: { issueId: blockedIssueId, wakeReason: "issue_commented" },
+    });
+    expect(queuedWake).not.toBeNull();
+    const queuedRun = await db
+      .select({ status: heartbeatRuns.status, contextSnapshot: heartbeatRuns.contextSnapshot })
+      .from(heartbeatRuns)
+      .where(eq(heartbeatRuns.id, queuedWake!.id))
+      .then((rows) => rows[0] ?? null);
+    expect(queuedRun?.status).toBe("queued");
+    expect(queuedRun?.contextSnapshot).toMatchObject({
+      dependencyBlockedInteraction: true,
+      unresolvedBlockerIssueIds: [blockerId],
+    });
+
+    return { blockerId, queuedRunId: queuedWake!.id, finishBusyRun };
+  }
+
+  async function executedContextFor(runId: string) {
+    const ran = await waitForCondition(async () => {
+      const run = await db.select({ status: heartbeatRuns.status }).from(heartbeatRuns)
+        .where(eq(heartbeatRuns.id, runId)).then((rows) => rows[0] ?? null);
+      return run?.status === "succeeded";
+    }, 10_000);
+    expect(ran).toBe(true);
+    const call = mockAdapterExecute.mock.calls
+      .map((args) => (args as unknown[])[0] as { runId?: string; context?: Record<string, unknown> })
+      .find((ctx) => ctx?.runId === runId);
+    expect(call?.context).toBeDefined();
+    return call!.context!;
+  }
+
+  it("drops the dependency-blocked interaction scope when the blocker resolved while the run was queued", async () => {
+    const { blockerId, queuedRunId, finishBusyRun } = await startQueuedDependencyInteractionRun({ blockerStatus: "in_progress" });
+    try {
+      await db.update(issues).set({ status: "done", completedAt: new Date(), updatedAt: new Date() })
+        .where(eq(issues.id, blockerId));
+      finishBusyRun();
+
+      const context = await executedContextFor(queuedRunId);
+      expect(context.dependencyBlockedInteraction).toBeUndefined();
+      expect(context.unresolvedBlockerIssueIds).toBeUndefined();
+      expect(context.unresolvedBlockerSummaries).toBeUndefined();
+      const wake = context.paperclipWake as Record<string, unknown>;
+      expect(wake.dependencyBlockedInteraction).toBe(false);
+      expect(wake.unresolvedBlockerIssueIds).toEqual([]);
+      expect(wake.unresolvedBlockerSummaries).toEqual([]);
+    } finally {
+      finishBusyRun();
+    }
+  }, 40_000);
+
+  it("refreshes unresolved blocker statuses when a queued dependency-blocked run starts", async () => {
+    const { blockerId, queuedRunId, finishBusyRun } = await startQueuedDependencyInteractionRun({ blockerStatus: "todo" });
+    try {
+      await db.update(issues).set({ status: "in_review", updatedAt: new Date() }).where(eq(issues.id, blockerId));
+      finishBusyRun();
+
+      const context = await executedContextFor(queuedRunId);
+      expect(context.dependencyBlockedInteraction).toBe(true);
+      expect(context.unresolvedBlockerIssueIds).toEqual([blockerId]);
+      expect(context.unresolvedBlockerSummaries).toMatchObject([{ id: blockerId, status: "in_review" }]);
+    } finally {
+      finishBusyRun();
+    }
+  }, 40_000);
+
   it("cancels stale queued runs when issue blockers are still unresolved", async () => {
     const companyId = randomUUID();
     const agentId = randomUUID();
