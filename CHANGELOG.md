@@ -1,3 +1,10 @@
+# [0.2.0-rc.44](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.43...microvac-v0.2.0-rc.44) (2026-12-10)
+
+
+### Features
+
+* **hermes:** choix du modèle par agent et par mission, liste autorisée (MON-1417) ([#175](https://github.com/microvac-ai/microvac/issues/175)) ([3823ad5](https://github.com/microvac-ai/microvac/commit/3823ad592c4c1c8abd709422ff5994fa2f8bc1d4))
+
 # [0.2.0-rc.43](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.42...microvac-v0.2.0-rc.43) (2026-12-10)
 
 
