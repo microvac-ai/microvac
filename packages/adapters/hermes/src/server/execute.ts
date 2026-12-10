@@ -62,6 +62,7 @@ import {
   type HermesStreamResultEvent,
 } from "../shared/stream-json.js";
 import { hermesReasoningArgs } from "./microvac/reasoning.js";
+import { planRunModel, runHermesHome, verifyRunModel } from "./microvac/run-model.js";
 import { reconcileHermesPaperclipSkills } from "./skills.js";
 
 // ---------------------------------------------------------------------------
@@ -466,7 +467,6 @@ export async function execute(
 
   // ── Resolve configuration ──────────────────────────────────────────────
   const hermesCmd = resolveHermesCommand(config);
-  const model = cfgString(config.model) || DEFAULT_MODEL;
   const timeoutSec = cfgNumber(config.timeoutSec) || DEFAULT_TIMEOUT_SEC;
   const graceSec = cfgNumber(config.graceSec) || DEFAULT_GRACE_SEC;
   const maxTurns = cfgNumber(config.maxTurnsPerRun);
@@ -498,6 +498,28 @@ export async function execute(
     }
   }
 
+  // ── Choose the model (Microvac policy, MON-1417) ───────────────────────
+  // Mission model, then the agent's default, then the profile's, filtered by
+  // the agent's allowedModels. The choice rides on `-m`/`--provider` for this
+  // session only: the Hermes profile is never written.
+  const hermesHome = runHermesHome(config);
+  const modelPlan = await planRunModel({ config, agentConfig: ctx.agent?.adapterConfig as Record<string, unknown> | undefined, hermesHome });
+  for (const warning of modelPlan.warnings) {
+    await ctx.onLog("stdout", `[hermes] Warning: ${warning}\n`);
+  }
+  if (!modelPlan.ok) {
+    await ctx.onLog("stderr", `[hermes] ${modelPlan.message}\n`);
+    return {
+      exitCode: null,
+      signal: null,
+      timedOut: false,
+      errorCode: modelPlan.errorCode,
+      errorFamily: "configuration",
+      errorMessage: modelPlan.message,
+    };
+  }
+  const model = modelPlan.override?.model ?? (cfgString(config.model) || DEFAULT_MODEL);
+
   // ── Resolve provider (defense in depth) ────────────────────────────────
   // Priority chain:
   //   1. Explicit provider in adapterConfig (user override)
@@ -509,7 +531,9 @@ export async function execute(
   // was added, or if the model was changed without updating provider, the
   // correct provider is still used.
   let detectedConfig: Awaited<ReturnType<typeof detectModel>> | null = null;
-  const explicitProvider = cfgString(config.provider);
+  const explicitProvider = modelPlan.override
+    ? modelPlan.override.provider ?? undefined
+    : cfgString(config.provider);
 
   if (!explicitProvider) {
     try {
@@ -784,6 +808,28 @@ export async function execute(
   // Summary from agent response
   if (parsed.response) {
     executionResult.summary = parsed.response.slice(0, 2000);
+  }
+
+  // ── Check the model Hermes really ran on ───────────────────────────────
+  // Hermes falls back along the profile's chain on its own; the session
+  // record tells which model answered. A switch outside the list fails the
+  // run, which Microvac does not replay.
+  if (modelPlan.started && parsed.sessionId) {
+    const check = verifyRunModel({
+      hermesHome,
+      sessionId: parsed.sessionId,
+      started: { model: modelPlan.started.model, provider: resolvedProvider !== "auto" ? resolvedProvider : modelPlan.started.provider },
+      allowlist: modelPlan.allowlist,
+    });
+    for (const warning of check.warnings) {
+      await ctx.onLog("stdout", `[hermes] Warning: ${warning}\n`);
+    }
+    if (check.violation) {
+      await ctx.onLog("stderr", `[hermes] ${check.violation}\n`);
+      executionResult.errorCode = "hermes_model_not_allowed";
+      executionResult.errorFamily = "configuration";
+      executionResult.errorMessage = check.violation;
+    }
   }
 
   // Set resultJson so Paperclip can persist run metadata (used for UI display + auto-comments)

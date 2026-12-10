@@ -21,6 +21,26 @@ Hermes declares `reasoningEffort` with the `hermes chat --reasoning` levels and
 The adapter turns the effort into `--reasoning <level>`; a reasoning flag in
 `extraArgs` is dropped so the issue's choice wins.
 
+### Hermes model choice
+
+A Hermes agent's `allowedModels` setting (all models, or a list of
+`provider:model` / bare model entries) bounds every model its runs may use.
+`hermes_local` lists the models the Hermes install configures (root and
+profile `config.yaml`: defaults, `fallback_providers`, `model_aliases`) for the
+pickers. Each run starts on the first allowed model among the issue's model,
+the agent's model, the profile default and the profile's fallbacks, passed as
+`-m`/`--provider` for that session; the Hermes profile is never written.
+Skipped models are logged as warnings; with none allowed the run fails with
+`hermes_model_not_allowed` before Hermes starts. `allowedModels` is read from
+the agent's own config, so an issue's run settings cannot widen it.
+
+Hermes still falls back along the profile's chain during a run. Afterwards the
+adapter reads the session's real model from the profile's `state.db`
+(read-only): a switch is a warning, a switch outside `allowedModels` fails the
+run, which is not replayed. The forbidden model may already have answered:
+blocking it up front would mean writing the profile. Code:
+`packages/adapters/hermes/src/server/microvac/{model-policy,hermes-profile-models,run-model}.ts`.
+
 The UI reads catalogs from `ui/src/microvac/run-settings/catalogs.ts`: an
 adapter listed there gets the composer and issue properties pickers from its
 catalog. Adapters not listed keep their hand-written tables.

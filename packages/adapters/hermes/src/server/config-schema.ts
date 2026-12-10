@@ -32,6 +32,13 @@ export function getConfigSchema(): AdapterConfigSchema {
         hint: "Usually auto. Set this only when Hermes cannot infer the provider from the model or ~/.hermes/config.yaml.",
       },
       {
+        key: "allowedModels",
+        label: "Allowed models",
+        type: "textarea",
+        default: "",
+        hint: "One per line: provider:model, or a bare model for any provider. Blank allows every model. Missions, defaults and Hermes fallbacks outside this list are skipped with a warning; with none left the run stops.",
+      },
+      {
         key: "timeoutSec",
         label: "Timeout seconds",
         type: "number",
