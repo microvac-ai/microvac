@@ -165,6 +165,7 @@ describe("application", () => {
     status: "done",
     originKind: "manual",
     isRecoveryOriginKind: false,
+    executionWorkspaceId: null,
   };
   const foldEvidence = {
     kind: "activity" as const,
@@ -534,6 +535,7 @@ describe("application", () => {
           status: "done",
           originKind: "manual",
           isRecoveryOriginKind: false,
+          executionWorkspaceId: null,
         }),
         findLatestSameRunTerminalEvidence: async () => ({
           kind: "activity",
