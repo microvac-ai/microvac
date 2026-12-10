@@ -47,6 +47,21 @@ it("displays live output emitted by a legacy run", async () => {
   } finally { await act(async () => root.unmount()); client.clear(); }
 });
 
+it("does not poll logs when the live connection is degraded", async () => {
+  const transcripts = new LiveTranscriptInterests();
+  const subscription = { companyId: "company-1", transcripts, subscribe() { return () => {}; } };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const root = createRoot(document.createElement("div"));
+  const interval = vi.spyOn(window, "setInterval");
+  function Probe() { useAgentRunWatchCore("issue-1", "company-1"); return null; }
+  try {
+    await act(async () => { root.render(<QueryClientProvider client={client}><__liveUpdatesTestUtils.LiveEventSubscriptionContext.Provider value={subscription}><Probe /></__liveUpdatesTestUtils.LiveEventSubscriptionContext.Provider></QueryClientProvider>); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(heartbeatsApi.log).toHaveBeenCalled();
+    expect(interval.mock.calls.filter(([, ms]) => ms === 30_000)).toHaveLength(0);
+  } finally { interval.mockRestore(); await act(async () => root.unmount()); client.clear(); }
+});
+
 it("releases the live interest when issue access is lost", async () => {
   const listeners = new Set<CompanyLiveEventHandler>();
   const transcripts = new LiveTranscriptInterests();
