@@ -1,0 +1,10 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { sourcePathAllowed } from "../src/source-policy.js";
+
+test("only relative TypeScript source paths outside sensitive directories are allowed", () => {
+  assert.equal(sourcePathAllowed("src/service.ts"), true);
+  for (const path of ["../outside.ts", "/etc/passwd.ts", "src/.env.ts", ".git/config.ts", "node_modules/pkg/index.ts", "src/private.key.ts", "src/file.js", "src\\file.ts", "src//file.ts"]) {
+    assert.equal(sourcePathAllowed(path), false, path);
+  }
+});
