@@ -24,6 +24,8 @@ import { useProjectOrder } from "../hooks/useProjectOrder";
 import { resourceMembershipState, useResourceMembershipMutation } from "../hooks/useResourceMemberships";
 import { useProjectExternalObjectSummary } from "../hooks/useIssueExternalObjects";
 import { BudgetSidebarMarker } from "./BudgetSidebarMarker";
+import { ProjectPauseSidebarMarker } from "@/microvac/project-pause/ProjectPauseSidebarMarker";
+import { isManuallyPaused, pausedProjectsLast } from "@/microvac/project-pause/state";
 import { ExternalObjectStatusSummary } from "./ExternalObjectStatusSummary";
 import { ProjectTile } from "./ProjectTile";
 import { SidebarSection, type SidebarSectionRadioChoice } from "./SidebarSection";
@@ -143,6 +145,7 @@ function ProjectItem({
         activeProjectRef === routeRef || activeProjectRef === project.id
           ? "bg-sidebar-accent text-sidebar-accent-foreground"
           : "text-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+        isManuallyPaused(project) && "opacity-60",
       )}
     >
       <ProjectTile color={project.color ?? null} icon={project.icon ?? null} size="xs" />
@@ -150,6 +153,7 @@ function ProjectItem({
       {project.visibility === "private" ? <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label={T("components.SidebarProjects.privateProject")} /> : null}
       <ExternalObjectStatusSummary summary={externalObjectsSummary} compact />
       {project.pauseReason === "budget" ? <BudgetSidebarMarker title={T("components.SidebarProjects.projectPausedByBudget")} /> : null}
+      <ProjectPauseSidebarMarker project={project} />
     </NavLink>
   );
 
@@ -306,7 +310,8 @@ export function SidebarProjects() {
     userId: currentUserId,
   });
   const sortedProjects = useMemo(
-    () => sortProjects(orderedProjects, sortMode),
+    // ADR 0030: paused projects sit below the active ones (not while dragging).
+    () => pausedProjectsLast(sortProjects(orderedProjects, sortMode)),
     [orderedProjects, sortMode],
   );
   const projectsByCompany = useMemo(() => {
