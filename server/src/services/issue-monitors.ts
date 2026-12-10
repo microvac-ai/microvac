@@ -1,4 +1,23 @@
 import { issueExecutionMonitorPolicySchema, PROVIDER_QUOTA_MONITOR_SERVICE_NAME } from "@paperclipai/shared";
+
+export const AGENT_EXTERNAL_MONITOR_MIN_INTERVAL_MS = 60 * 60_000;
+export const AGENT_EXTERNAL_MONITOR_DEFAULT_MAX_ATTEMPTS = 4;
+
+export function applyAgentExternalMonitorLimits<T extends { kind?: string | null; serviceName?: string | null; nextCheckAt: string; maxAttempts?: number | null }>(
+  monitor: T,
+  now: Date,
+) {
+  if (monitor.serviceName === PROVIDER_QUOTA_MONITOR_SERVICE_NAME ||
+      (monitor.kind != null && monitor.kind !== "external_service")) return monitor;
+  const minimumNextCheckAt = now.getTime() + AGENT_EXTERNAL_MONITOR_MIN_INTERVAL_MS;
+  return {
+    ...monitor,
+    nextCheckAt: Date.parse(monitor.nextCheckAt) < minimumNextCheckAt
+      ? new Date(minimumNextCheckAt).toISOString()
+      : monitor.nextCheckAt,
+    maxAttempts: monitor.maxAttempts ?? AGENT_EXTERNAL_MONITOR_DEFAULT_MAX_ATTEMPTS,
+  };
+}
 import type { issues } from "@paperclipai/db";
 import { z } from "zod";
 import { forbidden, unprocessable } from "../errors.js";
@@ -142,6 +161,11 @@ export function prepareIssueMonitorUpdate(
 ) {
   if (monitor && Date.parse(monitor.nextCheckAt) <= now.getTime()) {
     throw unprocessable("Monitor nextCheckAt must be in the future");
+  }
+  if (monitor && actor.type === "agent" &&
+      monitor.serviceName !== PROVIDER_QUOTA_MONITOR_SERVICE_NAME &&
+      (monitor.kind == null || monitor.kind === "external_service")) {
+    monitor = applyAgentExternalMonitorLimits(monitor, now);
   }
   if (monitor?.timeoutAt && Date.parse(monitor.timeoutAt) <= Date.parse(monitor.nextCheckAt)) {
     throw unprocessable("Monitor timeoutAt must be later than nextCheckAt");

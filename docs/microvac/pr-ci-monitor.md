@@ -44,6 +44,8 @@ The newest run of a re-run check replaces the older run. `skipped` and `neutral`
 
 A wake keeps the reason `issue_monitor_due`. The wake payload and the run context get a `prCi` object: `status`, `prUrl`, `headSha`, `failingChecks`, `pendingChecks`, `attempt`, `maxAttempts`, `credentialSource`, `reason` and `summary`. The server also posts the summary as a system comment on the issue and puts its id in `wakeCommentIds`. A reschedule writes the activity `issue.monitor_rescheduled` and does not wake the agent. After a wake, the monitor is cleared as for any other monitor.
 
+For agent-scheduled `external_service` (including legacy kind `null`) monitors, the server clamps `nextCheckAt` to at least 60 minutes from scheduling time and defaults `maxAttempts` to 4. The persisted monitor in the `set_task_monitor` receipt reflects those effective values. This does not apply to the server-owned AI provider quota monitor or `github_pr_checks`. When a monitor's attempt budget or timeout is exhausted, `tickDueIssueMonitors` clears it and invokes the configured recovery policy: `wake_owner` is a one-time recovery wake (not another scheduled monitor), while `create_recovery_issue` and `escalate_to_board` follow their existing recovery paths. The agent must establish a new explicit waiting path only if appropriate.
+
 ## Credentials
 
 The hook uses `resolvePrCiCredential` (`server/src/microvac/pr-ci-monitor/scheduler-hook.ts`), in this order:
