@@ -1,3 +1,73 @@
+# [0.2.0-rc.46](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.45...microvac-v0.2.0-rc.46) (2026-12-10)
+
+
+### Bug Fixes
+
+* **db:** default new companies to decision-type colours enabled ([#177](https://github.com/microvac-ai/microvac/issues/177)) ([03a073d](https://github.com/microvac-ai/microvac/commit/03a073d3c301ee85e9026b47a07017257672e426))
+
+# [0.2.0-rc.45](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.44...microvac-v0.2.0-rc.45) (2026-12-10)
+
+
+### Features
+
+* **all-companies:** group Decisions by project (MON-1361 tranche 5) ([#166](https://github.com/microvac-ai/microvac/issues/166)) ([2c87645](https://github.com/microvac-ai/microvac/commit/2c87645375104360939128512836358243259b04))
+
+# [0.2.0-rc.44](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.43...microvac-v0.2.0-rc.44) (2026-12-10)
+
+
+### Features
+
+* **hermes:** choix du modèle par agent et par mission, liste autorisée (MON-1417) ([#175](https://github.com/microvac-ai/microvac/issues/175)) ([3823ad5](https://github.com/microvac-ai/microvac/commit/3823ad592c4c1c8abd709422ff5994fa2f8bc1d4))
+
+# [0.2.0-rc.43](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.42...microvac-v0.2.0-rc.43) (2026-12-10)
+
+
+### Bug Fixes
+
+* stop fallback polling in live watch ([#174](https://github.com/microvac-ai/microvac/issues/174)) ([b1d7c72](https://github.com/microvac-ai/microvac/commit/b1d7c72b2a825443ebed47c2b6914f05e0fb2ead)), closes [#119](https://github.com/microvac-ai/microvac/issues/119)
+
+# [0.2.0-rc.42](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.41...microvac-v0.2.0-rc.42) (2026-12-10)
+
+
+### Features
+
+* **ui:** cartes de décision tintées (bg + pourtour) en attente (MON-1410) ([#173](https://github.com/microvac-ai/microvac/issues/173)) ([c70c599](https://github.com/microvac-ai/microvac/commit/c70c59949ac2e770ceb328f50fc0d3977d236554))
+
+# [0.2.0-rc.41](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.40...microvac-v0.2.0-rc.41) (2026-12-09)
+
+
+### Bug Fixes
+
+* **companies:** allowlist CEO-agent schema for PATCH /:companyId (MON-1404) ([#172](https://github.com/microvac-ai/microvac/issues/172)) ([d498c62](https://github.com/microvac-ai/microvac/commit/d498c627e71bcdac06c0e56d32fafac64e2634e6))
+
+# [0.2.0-rc.40](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.39...microvac-v0.2.0-rc.40) (2026-12-09)
+
+
+### Bug Fixes
+
+* show legacy agent run output in live watch ([#171](https://github.com/microvac-ai/microvac/issues/171)) ([ef04e12](https://github.com/microvac-ai/microvac/commit/ef04e12744c09ff8228f03b17879875cb5b3873e)), closes [#119](https://github.com/microvac-ai/microvac/issues/119)
+
+# [0.2.0-rc.39](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.38...microvac-v0.2.0-rc.39) (2026-12-09)
+
+
+### Bug Fixes
+
+* **i18n:** uniformiser les libellés skill en français ([#170](https://github.com/microvac-ai/microvac/issues/170)) ([36239ea](https://github.com/microvac-ai/microvac/commit/36239eaeee68a28a0a2fee12ddffa888f7b993f0))
+
+# [0.2.0-rc.38](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.37...microvac-v0.2.0-rc.38) (2026-12-09)
+
+
+### Bug Fixes
+
+* **i18n:** renommer Compétences en Skills dans l'UI FR Microvac (MON-1242) ([#167](https://github.com/microvac-ai/microvac/issues/167)) ([14145e1](https://github.com/microvac-ai/microvac/commit/14145e15482e232c88ac915224db6891557b0246))
+
+# [0.2.0-rc.37](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.36...microvac-v0.2.0-rc.37) (2026-12-09)
+
+
+### Features
+
+* **plugins:** bundled Microvac live-watch plugin (MON-1233) ([#165](https://github.com/microvac-ai/microvac/issues/165)) ([d5bd637](https://github.com/microvac-ai/microvac/commit/d5bd6376fe424f6757de8b01d36e76b59fe7709e)), closes [#119](https://github.com/microvac-ai/microvac/issues/119)
+
 # [0.2.0-rc.36](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.35...microvac-v0.2.0-rc.36) (2026-12-09)
 
 

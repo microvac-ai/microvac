@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockIssuesApi = vi.hoisted(() => ({ getCore: vi.fn() }));
 vi.mock("@/api/issues", () => ({ issuesApi: mockIssuesApi }));
+const mockLiveRuns = vi.hoisted(() => vi.fn());
+vi.mock("@/api/heartbeats", () => ({ heartbeatsApi: { liveRunsForIssue: mockLiveRuns } }));
+vi.mock("@/components/transcript/useLiveRunTranscripts", () => ({ useLiveRunTranscripts: () => ({ transcriptByRun: new Map(), errorsByRun: new Map(), hydratedRunIds: new Set() }) }));
 
 const mockUseNativeRunTranscripts = vi.hoisted(() => vi.fn());
 vi.mock("@/components/transcript/useNativeRunTranscripts", () => ({
@@ -73,8 +76,7 @@ describe("useAgentRunWatch", () => {
   const last = () => snapshots[snapshots.length - 1]!;
   const settle = async () => {
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 50));
     });
   };
 
@@ -85,6 +87,7 @@ describe("useAgentRunWatch", () => {
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     snapshots = [];
     mockIssuesApi.getCore.mockReset();
+    mockLiveRuns.mockReset().mockResolvedValue([{ id: "run-1", runtimeMode: "native", adapterType: "hermes" }]);
     mockUseNativeRunTranscripts.mockReset();
     mockUseNativeRunTranscripts.mockReturnValue(emptyTranscriptResult());
   });
@@ -156,6 +159,41 @@ describe("useAgentRunWatch", () => {
     expect(last().issueFound).toBe(false);
     expect(last().connected).toBe(false);
     expect(mockUseNativeRunTranscripts).toHaveBeenLastCalledWith([], expect.objectContaining({ enabled: false }));
+  });
+
+  it("closes an existing stream when issue access is revoked", async () => {
+    mockIssuesApi.getCore.mockResolvedValue({ id: "issue-1", executionRunId: "run-1" });
+    render("issue-1");
+    await settle();
+    expect(last().connected).toBe(true);
+    mockIssuesApi.getCore.mockRejectedValue(new Error("access revoked"));
+    await act(async () => { await client.invalidateQueries({ queryKey: ["issues"] }); });
+    await settle();
+    expect(last().accessLost).toBe(true);
+    expect(last().connected).toBe(false);
+    expect(last().events).toEqual([]);
+    expect(mockUseNativeRunTranscripts).toHaveBeenLastCalledWith(expect.any(Array), expect.objectContaining({ enabled: false }));
+  });
+
+  it("loads fresh metadata when the execution run changes", async () => {
+    mockIssuesApi.getCore.mockResolvedValue({ id: "issue-1", executionRunId: "run-1" });
+    render("issue-1");
+    await settle();
+    expect(last().connected).toBe(true);
+    mockLiveRuns.mockResolvedValue([{ id: "run-2", runtimeMode: "native", adapterType: "hermes" }]);
+    await act(async () => { client.setQueryData(["issues", "detail", "issue-1"], { id: "issue-1", executionRunId: "run-2" }); });
+    await settle();
+    expect(last().runId).toBe("run-2");
+    expect(last().connected).toBe(true);
+  });
+
+  it("reports a run metadata failure rather than claiming the stream is connected", async () => {
+    mockIssuesApi.getCore.mockResolvedValue({ id: "issue-1", executionRunId: "run-1" });
+    mockLiveRuns.mockRejectedValue(new Error("run metadata unavailable"));
+    render("issue-1");
+    await settle();
+    expect(last().connected).toBe(false);
+    expect(last().error).toBe("run metadata unavailable");
   });
 
   it("never installs a polling interval to detect access loss or run completion (criterion 5)", async () => {

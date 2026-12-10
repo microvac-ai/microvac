@@ -14,6 +14,8 @@ import {
   executionWorkspaces,
   goals,
   heartbeatRuns,
+  heartbeatRunEvents,
+  heartbeatRunWatchdogDecisions,
   instanceSettings,
   issueComments,
   issueInboxArchives,
@@ -51,6 +53,7 @@ import {
 import { getRunLogStore } from "../services/run-log-store.js";
 import * as nativeRunLogRecovery from "../services/native-runtime/native-run-log-recovery.js";
 import { terminalizeLegacyExecution } from "../services/legacy-execution-recovery.js";
+import { createPostgresWatchdogAdapter } from "../modules/active-run-watchdog/adapters/postgres.js";
 import { settleUnrecoverableExecutions } from "../services/execution-recovery-resolution.js";
 import {
   WORKSPACE_WORKTREE_REQUIRES_PROJECT_CODE,
@@ -4251,6 +4254,8 @@ const dependencyTestDatabaseUrl = resolveExternalTestDatabaseUrl("PAPERCLIP_ISSU
     await db.delete(executionWorkspaces);
     await db.delete(projectWorkspaces);
     await db.delete(projects);
+    await db.delete(heartbeatRunEvents);
+    await db.delete(heartbeatRunWatchdogDecisions);
     await db.delete(heartbeatRuns);
     await db.delete(agents);
     await db.delete(instanceSettings);
@@ -4899,6 +4904,75 @@ const dependencyTestDatabaseUrl = resolveExternalTestDatabaseUrl("PAPERCLIP_ISSU
       expect(listed?.blockerAttention?.pendingFinalizeBlockerIssueIds ?? []).toEqual(ready ? [] : [f.blockerId]);
     },
   );
+
+  it("releases the pending-finalize barrier when the watchdog folds a source-resolved run (MON-1446)", async () => {
+    const f = await seedSharedWorkspaceDependency();
+    const [run] = await db.insert(heartbeatRuns).values({
+      companyId: f.companyId,
+      agentId: f.assigneeAgentId,
+      status: "running",
+      runtimeMode: "legacy",
+      contextSnapshot: { issueId: f.blockerId },
+    }).returning();
+    await db.insert(workspaceOperations).values({
+      companyId: f.companyId,
+      executionWorkspaceId: f.executionWorkspaceId,
+      issueId: f.blockerId,
+      heartbeatRunId: run.id,
+      phase: "worktree_prepare",
+      status: "succeeded",
+      startedAt: new Date("2026-05-23T22:00:00.000Z"),
+    });
+
+    // Red: the adopted run folded without ever recording workspace_finalize,
+    // so the dependent stays pending-finalize with no action to unstick it.
+    await expect(svc.getDependencyReadiness(f.dependentId)).resolves.toMatchObject({
+      isDependencyReady: false,
+      pendingFinalizeBlockerIssueIds: [f.blockerId],
+    });
+
+    const outcome = await createPostgresWatchdogAdapter(db).foldSourceResolvedRun(f.companyId, {
+      run: {
+        id: run.id,
+        companyId: f.companyId,
+        agentId: f.assigneeAgentId,
+        status: "running",
+        lastOutputAt: null,
+        lastOutputSeq: null,
+        lastOutputStream: null,
+        processStartedAt: null,
+        startedAt: run.startedAt,
+        createdAt: run.createdAt,
+        sourceIssueId: f.blockerId,
+        resultJson: null,
+        wakeupRequestId: null,
+        processPid: null,
+        processGroupId: null,
+      },
+      sourceIssue: {
+        id: f.blockerId,
+        identifier: "PAP-15043",
+        status: "done",
+        originKind: null,
+        isRecoveryOriginKind: false,
+        executionWorkspaceId: f.executionWorkspaceId,
+      },
+      evidence: { kind: "activity", id: randomUUID(), createdAt: new Date(), action: "issue.updated" },
+      existingEvaluation: null,
+      silenceStartedAt: null,
+      silenceAgeMs: null,
+      cleanup: { attempted: false, outcome: "skipped_non_local_adapter", adapterType: "claude_local" },
+      now: new Date(),
+    });
+
+    // Green: the fold now records the finalize itself, so the barrier clears
+    // without any manual action.
+    expect(outcome).toMatchObject({ kind: "folded" });
+    await expect(svc.getDependencyReadiness(f.dependentId)).resolves.toMatchObject({
+      isDependencyReady: true,
+      pendingFinalizeBlockerIssueIds: [],
+    });
+  });
 
   it("reports dependency readiness for blocked issue chains", async () => {
     const companyId = randomUUID();

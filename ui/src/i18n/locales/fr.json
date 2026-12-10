@@ -503,7 +503,9 @@
       "groupBy": {
         "label": "Grouper par",
         "none": "Aucun",
-        "company": "Entreprise"
+        "company": "Entreprise",
+        "project": "Projet",
+        "noProject": "Sans projet"
       },
       "dashboard": {
         "open": "Tâches ouvertes",

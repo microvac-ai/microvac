@@ -33,9 +33,9 @@ describe("decision-type-colors", () => {
     expect(decisionCardTypeForKind("connection_intent")).toBeNull();
   });
 
-  it("never introduces a hex colour — only CSS variable references", () => {
+  it("never introduces a hex colour — only CSS variable references (cyan is the one deliberate non-status exception, MON-1410 round 5)", () => {
     for (const hue of DECISION_HUE_TOKENS) {
-      expect(decisionHueColorVar(hue)).toMatch(/^var\(--status-task-[a-z_]+\)$/);
+      expect(decisionHueColorVar(hue)).toMatch(/^var\(--(status-task-[a-z_]+|decision-hue-cyan)\)$/);
     }
   });
 

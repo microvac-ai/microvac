@@ -60,7 +60,7 @@ import { DashboardChangesCard } from "@/components/responsibilities/DashboardCha
 import { QuestionForm } from "./task-chat/QuestionForm";
 import { useCoordinatorWorkspaceEnabled } from "@/hooks/useCoordinatorWorkspaceEnabled";
 import { useDecisionTypeColorPrefs } from "@/hooks/useDecisionTypeColorPrefs";
-import { decisionCardTypeForKind, decisionHueColorVar } from "../lib/decision-type-colors";
+import { decisionCardTypeForKind, decisionHueColorVar, decisionHueTintVars } from "../lib/decision-type-colors";
 import { CoordinatorTaskCommitment } from "./coordinator/CoordinatorTaskCommitment";
 
 import { DecisionCardFooter } from "./DecisionCardFooter";
@@ -1139,6 +1139,7 @@ function SuggestTasksCard({
 
 function QuestionOptionButton({
   id,
+  letter,
   compact = false,
   label,
   description,
@@ -1147,6 +1148,7 @@ function QuestionOptionButton({
   onClick,
 }: {
   id: string;
+  letter: string;
   compact?: boolean;
   label: string;
   description?: string | null;
@@ -1160,22 +1162,18 @@ function QuestionOptionButton({
       role={selectionMode === "single" ? "radio" : "checkbox"}
       aria-checked={selected}
       className={cn(
-        compact ? "flex w-full items-start gap-2.5 rounded-sm px-1 py-1 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring" : "w-full rounded-sm border px-4 py-3 text-left transition-colors outline-none focus-visible:border-ring focus-visible:ring-(length:--rad-3) focus-visible:ring-ring/50",
-        compact ? (selected ? "text-foreground" : "text-muted-foreground hover:text-foreground") : selected
-          ? "border-sky-500/80 bg-sky-500/10 text-sky-950 dark:border-sky-400/80 dark:bg-sky-400/15 dark:text-sky-50"
-          : "border-border/70 bg-transparent text-foreground hover:border-sky-500/70 hover:bg-sky-500/10 dark:hover:border-sky-400/70 dark:hover:bg-sky-400/10",
+        "flex w-full items-start gap-2.5 rounded-sm border px-3 py-2 text-left transition-colors outline-none focus-visible:border-ring focus-visible:ring-(length:--rad-3) focus-visible:ring-ring/50",
+        selected ? "border-primary bg-primary/10 text-foreground" : "border-border/70 bg-muted/50 text-foreground hover:bg-muted/70",
       )}
       id={id}
       onClick={onClick}
     >
-      {compact ? <span aria-hidden="true" className={cn("mt-0.5 flex size-4 shrink-0 items-center justify-center border", selectionMode === "single" ? "rounded-full" : "rounded-sm", selected ? "border-foreground" : "border-muted-foreground/50")}>
-        {selected ? <span className={cn("size-2 bg-foreground", selectionMode === "single" ? "rounded-full" : "rounded-xs")} /> : null}
-      </span> : null}
-      <div className={compact ? "min-w-0" : "contents"}>
+      <span aria-hidden="true" data-letter={letter} className={cn("tc-question-option-letter flex size-5 shrink-0 items-center justify-center rounded-sm border text-xs font-medium", selected ? "border-primary text-primary" : "border-border text-muted-foreground")} />
+      <div className="min-w-0">
       <div
         className={cn(
           compact ? "text-(length:--text-compact) leading-5" : "text-sm font-medium",
-          compact ? undefined : selected ? "text-sky-950 dark:text-sky-50" : "text-foreground",
+          compact ? undefined : "text-foreground",
         )}
       >
         {label}
@@ -1184,9 +1182,7 @@ function QuestionOptionButton({
         <div
           className={cn(
             compact ? "text-xs leading-4.5" : "mt-1 text-sm leading-6",
-            selected && !compact
-              ? "text-sky-900/80 dark:text-sky-100/80"
-              : "text-muted-foreground",
+            "text-muted-foreground",
           )}
         >
           {description}
@@ -1444,7 +1440,7 @@ function AskUserQuestionsCard({
                 aria-describedby={`${interaction.id}-${question.id}-requirements`}
                 aria-required={question.selectionMode === "single" && question.required ? true : undefined}
               >
-                {question.options.map((option) => {
+                {question.options.map((option, optionIndex) => {
                   const isFreeText = option.freeText === true;
                   const optionSelected = isFreeText
                     ? otherActiveQuestions[question.id] === true
@@ -1455,6 +1451,7 @@ function AskUserQuestionsCard({
                       compact
                       id={`${interaction.id}-${question.id}-${option.id}`}
                       label={option.label}
+                      letter={optionIndex < 26 ? String.fromCharCode(65 + optionIndex) : String(optionIndex + 1)}
                       description={option.description}
                       selected={optionSelected}
                       selectionMode={question.selectionMode}
@@ -1467,6 +1464,7 @@ function AskUserQuestionsCard({
                     compact
                     id={`${interaction.id}-${question.id}-other`}
                     label={T("components.IssueThreadInteractionCard.other")}
+                    letter={question.options.length < 26 ? String.fromCharCode(65 + question.options.length) : String(question.options.length + 1)}
                     selected={otherActiveQuestions[question.id] === true}
                     selectionMode={question.selectionMode}
                     onClick={() => toggleOption(question.id, OTHER_ANSWER_ID, question.selectionMode)}
@@ -1524,7 +1522,7 @@ function AskUserQuestionsCard({
                   aria-labelledby={`${interaction.id}-${question.id}-prompt`}
                   aria-required={question.selectionMode === "single" && question.required ? true : undefined}
                 >
-                  {question.options.map((option) => {
+                  {question.options.map((option, optionIndex) => {
                     const isFreeText = option.freeText === true;
                     const optionSelected = isFreeText
                       ? otherActiveQuestions[question.id] === true
@@ -1534,6 +1532,7 @@ function AskUserQuestionsCard({
                         <QuestionOptionButton
                           id={`${interaction.id}-${question.id}-${option.id}`}
                           label={option.label}
+                          letter={optionIndex < 26 ? String.fromCharCode(65 + optionIndex) : String(optionIndex + 1)}
                           description={option.description}
                           selected={optionSelected}
                           selectionMode={question.selectionMode}
@@ -1568,6 +1567,7 @@ function AskUserQuestionsCard({
                     <QuestionOptionButton
                       id={`${interaction.id}-${question.id}-other`}
                       label={T("components.IssueThreadInteractionCard.other")}
+                      letter={question.options.length < 26 ? String.fromCharCode(65 + question.options.length) : String(question.options.length + 1)}
                       selected={otherActiveQuestions[question.id] === true}
                       selectionMode={question.selectionMode}
                       onClick={() =>
@@ -4574,8 +4574,22 @@ export function IssueThreadInteractionCard({
   const decisionAccentType = decisionTypeColorPrefs.enabled && !isPlan
     ? decisionCardTypeForKind(interaction.kind)
     : null;
-  const decisionAccentColor = decisionAccentType
-    ? decisionHueColorVar(decisionTypeColorPrefs.colors[decisionAccentType])
+  const decisionAccentHue = decisionAccentType
+    ? decisionTypeColorPrefs.colors[decisionAccentType]
+    : null;
+  const decisionAccentColor = decisionAccentHue ? decisionHueColorVar(decisionAccentHue) : null;
+  // MON-1410 (Sakura, round 3): the whole shell (bg + full perimeter border,
+  // same colour on all four sides) tints by the typology hue while the
+  // decision is still open — an "open question", exactly what the colour is
+  // meant to flag. Once resolved, the card is an outcome record again and
+  // keeps the systematic status shell (green/red/amber) undiluted. Round 2's
+  // "neutral surface + a coloured left edge only" read, on review, as a
+  // coloured badge on a neutral card, not a coloured card — rejected
+  // ("pas juste des badges [...] les cartes complètes qui prennent cette
+  // couleur-là"). The uniform border is now the one typology marker; no
+  // separate stronger left-edge override.
+  const decisionTint = decisionAccentHue && interaction.status === "pending"
+    ? decisionHueTintVars(decisionAccentHue)
     : null;
 
   return (
@@ -4590,13 +4604,17 @@ export function IssueThreadInteractionCard({
       <div
         data-presentation={presentationVariant}
         data-decision-accent-type={decisionAccentType ?? undefined}
-        style={decisionAccentColor ? { borderLeftColor: decisionAccentColor } : undefined}
+        style={!compactDecision && decisionTint
+          ? decisionTint
+          : decisionAccentColor
+            ? { borderLeftColor: decisionAccentColor }
+            : undefined}
         className={compactDecision
           ? cn("coordinator-decision-content space-y-4", decisionAccentColor && "border-l-4 pl-3", ANALYTICS_MASK_CLASS)
           : cn(
               "rounded-2xl border bg-background/82 p-4 text-sm shadow-none",
-              decisionAccentColor && "border-l-4",
-              styles.shell,
+              decisionAccentColor && !decisionTint && "border-l-4",
+              decisionTint ? "border" : styles.shell,
               ANALYTICS_MASK_CLASS,
             )}
       >

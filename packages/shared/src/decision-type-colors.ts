@@ -47,6 +47,7 @@ export type DecisionCardType = (typeof DECISION_CARD_TYPES)[number];
 export const DECISION_HUE_TOKENS = [
   "neutral",
   "blue",
+  "cyan",
   "amber",
   "violet",
   "green",
@@ -54,9 +55,19 @@ export const DECISION_HUE_TOKENS = [
 ] as const;
 export type DecisionHueToken = (typeof DECISION_HUE_TOKENS)[number];
 
+/** MON-1410 round 5 — `cyan` is the one deliberate exception to "every hue is
+ * an existing systematic status token": Antoine asked for the grill-question
+ * colour to read as cyan/turquoise, and no `--status-task-*` value is cyan
+ * (blue=in_progress, amber=todo, violet=in_review, green=done, red=blocked).
+ * Rather than mint a brand-new hex, it points at `--decision-hue-cyan` in
+ * `ui/src/index.css`, itself pinned to the same cyan-600 Tailwind token
+ * already used in the product (`--color-cyan-600`, matches OrgChart's
+ * `--hex-22d3ee` family) — so this still only ever indirects through a
+ * named design-system colour, never a one-off literal in this file. */
 const HUE_CSS_VAR: Record<DecisionHueToken, string> = {
   neutral: "--status-task-backlog",
   blue: "--status-task-in_progress",
+  cyan: "--decision-hue-cyan",
   amber: "--status-task-todo",
   violet: "--status-task-in_review",
   green: "--status-task-done",
@@ -69,11 +80,50 @@ export function decisionHueColorVar(hue: DecisionHueToken): string {
   return `var(${HUE_CSS_VAR[hue]})`;
 }
 
+const HUE_TINT_VAR: Record<DecisionHueToken, { bg: string; border: string }> = {
+  neutral: { bg: "--decision-card-tint-neutral-bg", border: "--decision-card-tint-neutral-border" },
+  blue: { bg: "--decision-card-tint-blue-bg", border: "--decision-card-tint-blue-border" },
+  cyan: { bg: "--decision-card-tint-cyan-bg", border: "--decision-card-tint-cyan-border" },
+  amber: { bg: "--decision-card-tint-amber-bg", border: "--decision-card-tint-amber-border" },
+  violet: { bg: "--decision-card-tint-violet-bg", border: "--decision-card-tint-violet-border" },
+  green: { bg: "--decision-card-tint-green-bg", border: "--decision-card-tint-green-border" },
+  red: { bg: "--decision-card-tint-red-bg", border: "--decision-card-tint-red-border" },
+};
+
 /**
- * Recommended palette (Sakura, MON-1225): each native type borrows the
- * systematic hue whose existing meaning already matches it, so recognising
- * the dot costs the operator nothing new —
- *  - grill_question      → blue   (same hue as "in progress" / awaiting input)
+ * MON-1410 (Sakura, round 3→4) — the whole shell (background + the full
+ * perimeter border, all four sides the same colour) tinted by the decision's
+ * typology hue, for an *open* decision card. Round 2's "neutral surface + a
+ * coloured left edge only" read, on review, as "a badge, not a coloured
+ * card" — explicitly rejected ("je veux que ça soit les cartes complètes qui
+ * prennent cette couleur-là [...] pas juste des badges"). Round 3 restored
+ * the whole-card tint from round 1, tuned to the product's existing
+ * notice/callout treatment (`--tc-status-notice-warning-*` in
+ * `ui/src/index.css`). Round 4 picked this "full-colour card" direction (its
+ * "D" option in the round 4 A/B/C/D mockup vote) then asked for the
+ * background to read a little closer to the border's hue — background moved
+ * from 8% to 14% over the source hue, border unchanged at 40%. One colour,
+ * one job: the uniform border is still the sole typology marker — no
+ * separate stronger left-edge override. Derived tokens only
+ * (`ui/src/index.css`, `--decision-card-tint-*`), themselves `color-mix()`
+ * over the same `--status-task-*` source as {@link decisionHueColorVar} — no
+ * new hex.
+ */
+export function decisionHueTintVars(hue: DecisionHueToken): {
+  backgroundColor: string;
+  borderColor: string;
+} {
+  const vars = HUE_TINT_VAR[hue];
+  return { backgroundColor: `var(${vars.bg})`, borderColor: `var(${vars.border})` };
+}
+
+/**
+ * Recommended palette (Sakura, MON-1225, cyan swap MON-1410 round 5): each
+ * native type borrows the systematic hue whose existing meaning already
+ * matches it, so recognising the dot costs the operator nothing new —
+ *  - grill_question      → cyan   (Antoine's explicit MON-1410 round 5 pick,
+ *    replacing blue/"in progress" — the one deliberate non-status hue, see
+ *    {@link HUE_CSS_VAR})
  *  - gate_confirmation    → amber  (same hue as "todo" / caution before an
  *    irreversible action)
  *  - artifact_validation  → violet (same hue as "in review")
@@ -81,7 +131,7 @@ export function decisionHueColorVar(hue: DecisionHueToken): string {
  *    here — reusing it would be redundant, not a new assignment)
  */
 export const RECOMMENDED_DECISION_TYPE_COLORS: Record<DecisionCardType, DecisionHueToken> = {
-  grill_question: "blue",
+  grill_question: "cyan",
   gate_confirmation: "amber",
   artifact_validation: "violet",
 };

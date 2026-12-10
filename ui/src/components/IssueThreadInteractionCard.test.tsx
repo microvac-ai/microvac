@@ -250,6 +250,15 @@ describe("IssueThreadInteractionCard", () => {
 
   ;
 
+  it.each(["default", "coordinator-decision"] as const)("letters and highlights decision options (%s)", (presentationVariant) => {
+    const host = renderCard({ presentationVariant, interaction: pendingAskUserQuestionsInteraction });
+    const radios = [...host.querySelectorAll<HTMLButtonElement>('[role="radiogroup"] [role="radio"]')];
+    expect(radios.map((radio) => radio.querySelector('[data-letter]')?.getAttribute('data-letter'))).toEqual(['A', 'B', 'C']);
+    act(() => radios[0]!.click());
+    expect(radios[0]!.className).toContain('bg-primary/10');
+    expect(radios[0]!.getAttribute('aria-checked')).toBe('true');
+  });
+
   it("exposes pending question options as selectable radio and checkbox controls", () => {
     const host = renderCard({
       interaction: pendingAskUserQuestionsInteraction,
