@@ -1,3 +1,10 @@
+# [0.2.0-rc.47](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.46...microvac-v0.2.0-rc.47) (2026-12-10)
+
+
+### Bug Fixes
+
+* **active-run-watchdog:** record workspace_finalize on source-resolved fold ([#176](https://github.com/microvac-ai/microvac/issues/176)) ([9e45f00](https://github.com/microvac-ai/microvac/commit/9e45f00f892245c533d3a105f44ee39d3408b8f2))
+
 # [0.2.0-rc.46](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.45...microvac-v0.2.0-rc.46) (2026-12-10)
 
 
