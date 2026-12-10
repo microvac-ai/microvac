@@ -1,3 +1,10 @@
+# [0.2.0-rc.42](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.41...microvac-v0.2.0-rc.42) (2026-12-10)
+
+
+### Features
+
+* **ui:** cartes de décision tintées (bg + pourtour) en attente (MON-1410) ([#173](https://github.com/microvac-ai/microvac/issues/173)) ([c70c599](https://github.com/microvac-ai/microvac/commit/c70c59949ac2e770ceb328f50fc0d3977d236554))
+
 # [0.2.0-rc.41](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.40...microvac-v0.2.0-rc.41) (2026-12-09)
 
 
