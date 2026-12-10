@@ -1,3 +1,10 @@
+# [0.2.0-rc.50](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.49...microvac-v0.2.0-rc.50) (2026-12-10)
+
+
+### Bug Fixes
+
+* **recovery:** wait for the daily cap reset before scheduling a disposition repair (MON-1460) ([#183](https://github.com/microvac-ai/microvac/issues/183)) ([72094bb](https://github.com/microvac-ai/microvac/commit/72094bb87673d239946433ef01acf113ae527fd9))
+
 # [0.2.0-rc.49](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.48...microvac-v0.2.0-rc.49) (2026-12-10)
 
 
