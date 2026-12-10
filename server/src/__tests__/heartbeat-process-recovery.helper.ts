@@ -6363,7 +6363,15 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
         expect(mockAdapterExecute).toHaveBeenCalled();
         expect(lease.acquisitions.refused).toBe(1);
         const [done] = await db.select().from(issues).where(eq(issues.id, issueId));
-        expect(done!.status).not.toBe("blocked");
+        // The provider refusal itself never parks the task. The successful
+        // successor still ended without a disposition, so after its one owner
+        // repair the bounded repair (MON-1479) hands the task to the board.
+        if (done!.status === "blocked") {
+          const action = await selectRecoveryActionForIssue(companyId, issueId);
+          expect(action).toMatchObject({ kind: "deliberate_wait_without_target", ownerType: "board" });
+          expect((action?.evidence as { latestRunErrorCode?: string | null } | null)?.latestRunErrorCode)
+            .not.toBe("environment_provider_unavailable");
+        }
       } finally {
         lease.restore();
         mockAdapterExecute.mockClear();
@@ -8808,14 +8816,14 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
       previousOwnerAgentId: agentId,
       returnOwnerAgentId: agentId,
       attemptCount: 1,
-      maxAttempts: 5,
+      maxAttempts: 1,
     });
     expect(action?.fingerprint).toMatch(/^disposition_repair:v1:/);
     expect(action?.wakePolicy).toMatchObject({
       type: "bounded_owner_disposition_repair",
       retryAgentId: agentId,
       attempt: 1,
-      maxAttempts: 5,
+      maxAttempts: 1,
       baseBackoffMs: 0,
       jitterMs: 0,
     });
@@ -8835,7 +8843,7 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
       retryReason: "issue_disposition_repair",
       dispositionRepairFingerprint: action?.fingerprint,
       dispositionRepairAttempt: 1,
-      dispositionRepairMaxAttempts: 5,
+      dispositionRepairMaxAttempts: 1,
     });
     expect(repairRun?.contextSnapshot).not.toHaveProperty("modelProfile");
     expect(repairRun?.contextSnapshot).not.toHaveProperty(
@@ -8918,7 +8926,7 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
     });
   });
 
-  it("reschedules an expired persisted disposition repair without duplicating the retry", async () => {
+  it("escalates an expired persisted disposition repair instead of a second owner wake", async () => {
     const { companyId, agentId, issueId } = await seedStrandedIssueFixture({
       status: "in_progress",
       runStatus: "cancelled",
@@ -8968,7 +8976,7 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
     await restartedHeartbeat.reconcileStrandedAssignedIssues();
     await restartedHeartbeat.reconcileStrandedAssignedIssues();
 
-    const [rescheduledAction, retries] = await Promise.all([
+    const [escalatedAction, secondAttempts, sourceAfter] = await Promise.all([
       db
         .select()
         .from(issueRecoveryActions)
@@ -8985,23 +8993,112 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
             sql`${heartbeatRuns.contextSnapshot} ->> 'dispositionRepairAttempt' = '2'`,
           ),
         ),
+      selectRecoveryIssueById(issueId),
     ]);
-    expect(rescheduledAction).toMatchObject({
+    // MON-1479: one owner repair per unchanged source state. The expired
+    // first attempt is not retried; the board gets the task instead.
+    expect(escalatedAction).toMatchObject({
       status: "active",
-      attemptCount: 2,
-      maxAttempts: 5,
+      ownerType: "board",
+      resolutionNote: "unchanged_source_state_exhausted",
     });
-    expect(rescheduledAction?.wakePolicy).toMatchObject({
-      type: "bounded_owner_disposition_repair",
-      attempt: 2,
-      maxAttempts: 5,
+    expect(secondAttempts).toHaveLength(0);
+    expect(sourceAfter).toMatchObject({ status: "blocked", assigneeAgentId: agentId });
+  });
+
+  it("re-arms an expired persisted disposition repair after a new user comment", async () => {
+    const { companyId, agentId, issueId } = await seedStrandedIssueFixture({
+      status: "in_progress",
+      runStatus: "cancelled",
+      retryReason: "issue_continuation_needed",
+      runErrorCode: "issue_continuation_waiting_on_review",
     });
-    expect(retries).toHaveLength(1);
-    expect(retries[0]).toMatchObject({
-      status: "scheduled_retry",
-      scheduledRetryAttempt: 2,
-      scheduledRetryReason: "issue_disposition_repair",
+    await db.delete(activityLog);
+    await db.delete(heartbeatRunEvents);
+    await db.delete(heartbeatRuns);
+    await db.delete(agentWakeupRequests);
+    const sourceIssue = await db
+      .select()
+      .from(issues)
+      .where(eq(issues.id, issueId))
+      .then((rows) => rows[0]!);
+    const sourceState = await collectDispositionRepairSourceState(db, {
+      issue: sourceIssue,
     });
+    const action = await db
+      .insert(issueRecoveryActions)
+      .values({
+        companyId,
+        sourceIssueId: issueId,
+        kind: "deliberate_wait_without_target",
+        status: "active",
+        ownerType: "agent",
+        ownerAgentId: agentId,
+        previousOwnerAgentId: agentId,
+        returnOwnerAgentId: agentId,
+        cause: "deliberate_wait_without_target",
+        fingerprint: sourceState.fingerprint,
+        evidence: { sourceStateFingerprint: sourceState.fingerprint },
+        nextAction: "Record a durable disposition.",
+        wakePolicy: {
+          type: "bounded_owner_disposition_repair",
+          attempt: 1,
+          maxAttempts: 1,
+        },
+        attemptCount: 1,
+        maxAttempts: 1,
+        timeoutAt: new Date(Date.now() - 60_000),
+      })
+      .returning()
+      .then((rows) => rows[0]!);
+    // A person answers on the task: meaningful new activity.
+    await db.insert(issueComments).values({
+      companyId,
+      issueId,
+      authorUserId: "board-user",
+      authorType: "user",
+      body: "Go ahead with the migration and record the outcome.",
+    });
+    const afterComment = await collectDispositionRepairSourceState(db, {
+      issue: sourceIssue,
+    });
+    expect(afterComment.fingerprint).not.toBe(sourceState.fingerprint);
+
+    const restartedHeartbeat = heartbeatService(db);
+    await restartedHeartbeat.reconcileStrandedAssignedIssues();
+    await restartedHeartbeat.reconcileStrandedAssignedIssues();
+
+    const [previousAction, current, repairWakes, sourceAfter] = await Promise.all([
+      db
+        .select()
+        .from(issueRecoveryActions)
+        .where(eq(issueRecoveryActions.id, action.id))
+        .then((rows) => rows[0] ?? null),
+      selectRecoveryActionForIssue(companyId, issueId),
+      db
+        .select()
+        .from(agentWakeupRequests)
+        .where(
+          and(
+            eq(agentWakeupRequests.companyId, companyId),
+            sql`${agentWakeupRequests.idempotencyKey} LIKE 'issue_disposition_repair:%'`,
+            sql`${agentWakeupRequests.status} <> 'skipped'`,
+          ),
+        ),
+      selectRecoveryIssueById(issueId),
+    ]);
+    expect(previousAction?.status).not.toBe("active");
+    expect(current).toMatchObject({
+      status: "active",
+      ownerType: "agent",
+      ownerAgentId: agentId,
+      fingerprint: afterComment.fingerprint,
+      attemptCount: 1,
+      maxAttempts: 1,
+    });
+    expect(repairWakes).toHaveLength(1);
+    expect(repairWakes[0]?.idempotencyKey).toContain(afterComment.fingerprint);
+    expect(sourceAfter?.status).toBe("in_progress");
   });
 
   it("atomically deduplicates concurrent disposition-repair reconciliation", async () => {
@@ -9055,7 +9152,7 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
       heartbeatService(db).reconcileStrandedAssignedIssues(),
     ]);
 
-    const [requests, retries, scheduledActivities] = await Promise.all([
+    const [requests, retries, escalationNotices] = await Promise.all([
       db
         .select()
         .from(agentWakeupRequests)
@@ -9077,20 +9174,15 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
             sql`${heartbeatRuns.contextSnapshot} ->> 'dispositionRepairAttempt' = '2'`,
           ),
         ),
-      db
-        .select()
-        .from(activityLog)
-        .where(
-          and(
-            eq(activityLog.companyId, companyId),
-            eq(activityLog.action, "issue.disposition_repair_scheduled"),
-            eq(activityLog.entityId, action.id),
-          ),
-        ),
+      selectRecoveryCommentsForIssue(issueId).then((comments) =>
+        comments.filter((comment) => comment.metadata?.recovery?.kind === "disposition_repair_escalated"),
+      ),
     ]);
-    expect(requests).toHaveLength(1);
-    expect(retries).toHaveLength(1);
-    expect(scheduledActivities).toHaveLength(1);
+    // The spent first attempt exhausts the one-repair ceiling: concurrent
+    // sweeps escalate once and never wake the owner a second time.
+    expect(requests).toHaveLength(0);
+    expect(retries).toHaveLength(0);
+    expect(escalationNotices).toHaveLength(1);
   });
 
   it("does not reset disposition repair for prose but does reset for durable source state", async () => {
@@ -9157,7 +9249,7 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
     expect(action).toMatchObject({
       fingerprint: afterDurableChange.fingerprint,
       attemptCount: 1,
-      maxAttempts: 5,
+      maxAttempts: 1,
       status: "active",
     });
   });
@@ -9194,8 +9286,8 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
           wakeReason: "issue_disposition_repair",
           retryReason: "issue_disposition_repair",
           dispositionRepairFingerprint: state.fingerprint,
-          dispositionRepairAttempt: 5,
-          dispositionRepairMaxAttempts: 5,
+          dispositionRepairAttempt: 1,
+          dispositionRepairMaxAttempts: 1,
         },
       })
       .where(eq(heartbeatRuns.id, runId));
@@ -9226,7 +9318,7 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
             and(
               eq(heartbeatRuns.companyId, companyId),
               eq(heartbeatRuns.agentId, agentId),
-              sql`${heartbeatRuns.contextSnapshot} ->> 'dispositionRepairAttempt' = '6'`,
+              sql`${heartbeatRuns.contextSnapshot} ->> 'dispositionRepairAttempt' = '2'`,
             ),
           ),
       ]);
@@ -9250,14 +9342,14 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
       }),
       evidence: expect.objectContaining({
         routingPolicy: "board_escalation_no_takeover_v1",
-        sourceAttemptCount: 5,
-        sourceMaxAttempts: 5,
+        sourceAttemptCount: 1,
+        sourceMaxAttempts: 1,
       }),
     });
     const notices = await selectRecoveryCommentsForIssue(issueId);
     expect(notices.some(comment => comment.metadata?.recovery?.kind === "disposition_repair_escalated")).toBe(true);
     const snapshot = notices.find(comment => comment.metadata?.recovery?.kind === "disposition_repair_escalated")!.metadata!.recovery;
-    expect(snapshot).toEqual({ kind: "disposition_repair_escalated", actionId: action!.id, assigneeAgentId: agentId, attemptCount: 5, maxAttempts: 5, reason: "unchanged_source_state_exhausted" });
+    expect(snapshot).toEqual({ kind: "disposition_repair_escalated", actionId: action!.id, assigneeAgentId: agentId, attemptCount: 1, maxAttempts: 1, reason: "unchanged_source_state_exhausted" });
     expect(substituteWakes).toHaveLength(0);
     expect(sourceAttemptSix).toHaveLength(0);
   });
@@ -12204,7 +12296,7 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
     });
   });
 
-  it("counts five historical review-park cancellations against the upgraded disposition-repair ceiling", async () => {
+  it("counts five historical review-park cancellations against the lowered disposition-repair ceiling", async () => {
     const { companyId, agentId, issueId, interactionId, resolvedAt } =
       await seedResolvedInteractionRecoveryFixture({ title: "Accepted plan cancellation loop" });
     for (let attempt = 1; attempt <= 5; attempt += 1) {
@@ -12262,8 +12354,10 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
     ]);
     expect(issue?.status).toBe("blocked");
     expect(continuationRuns).toHaveLength(5);
+    // Five historical review parks already exceed the one-repair ceiling; the
+    // count is clamped to the ceiling it exhausted.
     expect(
-      comments.some((comment) => comment.body.includes("Attempts: 5/5")),
+      comments.some((comment) => comment.body.includes("Attempts: 1/1")),
     ).toBe(true);
     const action = await selectRecoveryActionForIssue(companyId, issueId);
     expect(action).toMatchObject({
@@ -12273,13 +12367,13 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
       ownerAgentId: null,
       previousOwnerAgentId: agentId,
       returnOwnerAgentId: agentId,
-      attemptCount: 5,
+      attemptCount: 1,
       maxAttempts: null,
       resolutionNote: "unchanged_source_state_exhausted",
     });
     expect(action?.evidence).toMatchObject({
-      sourceAttemptCount: 5,
-      sourceMaxAttempts: 5,
+      sourceAttemptCount: 1,
+      sourceMaxAttempts: 1,
     });
   });
 

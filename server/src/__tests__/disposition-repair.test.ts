@@ -24,17 +24,17 @@ describe("owner-sticky disposition repair", () => {
     expect(ISSUE_RECOVERY_ACTION_KINDS).toContain("deliberate_wait_without_target");
     expect(classifyContinuationFailure(deliberateWaitRun)).toEqual({
       kind: "deliberate_wait_without_target",
-      maxAttempts: 5,
+      maxAttempts: 1,
       baseBackoffMs: 60_000,
       errorCode: "issue_continuation_waiting_on_review",
     });
   });
 
-  it("uses the persisted five-attempt owner-sticky schedule with bounded deterministic jitter", () => {
+  it("allows one consecutive owner repair and keeps the bounded deterministic jitter schedule", () => {
     const fingerprint = "disposition_repair:v1:example";
     const timings = [1, 2, 3, 4, 5].map((attempt) => dispositionRepairDelayMs(attempt, fingerprint));
 
-    expect(DISPOSITION_REPAIR_MAX_ATTEMPTS).toBe(5);
+    expect(DISPOSITION_REPAIR_MAX_ATTEMPTS).toBe(1);
     expect(DISPOSITION_REPAIR_BASE_DELAYS_MS).toEqual([0, 60_000, 120_000, 240_000, 480_000]);
     expect(timings[0]).toEqual({ baseDelayMs: 0, jitterMs: 0, delayMs: 0 });
     expect(timings[1]?.baseDelayMs).toBe(60_000);
