@@ -371,9 +371,31 @@ describe("PATCH /api/companies/:companyId", () => {
     }));
   });
 
-  // MON-1244: the company-wide "colour by decision type" setting rides this
-  // same general PATCH route — no new endpoint — and is board-only like the
-  // other general settings, not a branding field a CEO agent can touch.
+  it("lets a CEO update decision color preferences", async () => {
+    const company = createCompany();
+    const prefs = { enabled: true, colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" } };
+    mockAgentService.getById.mockResolvedValue({ id: "agent-1", companyId: "company-1", role: "ceo" });
+    mockCompanyService.getById.mockResolvedValue(company);
+    mockCompanyService.update.mockResolvedValue({ ...company, decisionTypeColorPrefs: prefs });
+    const app = await createApp({ type: "agent", agentId: "agent-1", companyId: "company-1", source: "agent_key", runId: "run-1" });
+    const res = await request(app).patch("/api/companies/company-1").send({ decisionTypeColorPrefs: prefs });
+    expect(res.status).toBe(200);
+    expect(mockCompanyService.update).toHaveBeenCalledWith("company-1", { decisionTypeColorPrefs: prefs }, expect.objectContaining({ actorType: "agent", actorId: "agent-1" }));
+  });
+
+  it("lets a CEO agent update dashboard activity summary preferences", async () => {
+    const company = createCompany();
+    const prefs = { enabled: true, periodHours: 24 };
+    mockAgentService.getById.mockResolvedValue({ id: "agent-1", companyId: "company-1", role: "ceo" });
+    mockCompanyService.getById.mockResolvedValue(company);
+    mockCompanyService.update.mockResolvedValue({ ...company, dashboardActivitySummaryPrefs: prefs });
+    const app = await createApp({ type: "agent", agentId: "agent-1", companyId: "company-1", source: "agent_key", runId: "run-1" });
+    const res = await request(app).patch("/api/companies/company-1").send({ dashboardActivitySummaryPrefs: { enabled: true } });
+    expect(res.status).toBe(200);
+    expect(mockCompanyService.update).toHaveBeenCalledWith("company-1", { dashboardActivitySummaryPrefs: prefs }, expect.objectContaining({ actorType: "agent", actorId: "agent-1" }));
+  });
+
+  // The branding endpoint remains limited to branding fields.
   it("lets a board actor set the company-wide decision-type colour prefs, defaulting any omitted colour", async () => {
     const company = createCompany();
     mockCompanyService.getById.mockResolvedValue(company);
@@ -441,7 +463,7 @@ describe("PATCH /api/companies/:companyId", () => {
     });
 
     const res = await request(app)
-      .patch("/api/companies/company-1")
+      .patch("/api/companies/company-1/branding")
       .send({ decisionTypeColorPrefs: { enabled: true, colors: { grill_question: "red" } } });
 
     expect(res.status).toBe(400);

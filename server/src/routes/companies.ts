@@ -1261,7 +1261,13 @@ export function companyRoutes(db: Db, storage?: StorageService, options?: Compan
     let body: Record<string, unknown>;
 
     if (req.actor.type === "agent") {
-      body = updateCompanyBrandingSchema.parse(req.body);
+      body = updateCompanySchema.pick({
+        name: true,
+        description: true,
+        logoAssetId: true,
+        decisionTypeColorPrefs: true,
+        dashboardActivitySummaryPrefs: true,
+      }).strict().refine((value) => Object.keys(value).length > 0, "At least one field must be provided").parse(req.body);
     } else {
       body = updateCompanySchema.parse(req.body);
     }

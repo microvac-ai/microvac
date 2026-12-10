@@ -30,6 +30,8 @@ import { useLocation as useRouterLocation, useNavigate as useRouterNavigate, typ
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { issuesApi } from "@/api/issues";
+import { heartbeatsApi } from "@/api/heartbeats";
+import { useLiveRunTranscripts, type RunTranscriptSource } from "@/components/transcript/useLiveRunTranscripts";
 import { useNativeRunTranscripts, type NativeRunTranscriptSource } from "@/components/transcript/useNativeRunTranscripts";
 import type { HeartbeatRunEvent } from "@paperclipai/shared";
 import type {
@@ -767,18 +769,28 @@ export function useAgentRunWatchCore(
   const runId = issue?.executionRunId ?? null;
   const running = enabled && Boolean(runId) && !accessLost;
 
-  const nativeRuns = useMemo<NativeRunTranscriptSource[]>(() => {
-    if (!runId) return [];
-    return [{ id: runId, status: "running", runtimeMode: "native" }];
-  }, [runId]);
-
-  const transcript = useNativeRunTranscripts(nativeRuns, {
-    companyId: effectiveCompanyId,
-    enabled: enabled && running,
+  const runQuery = useQuery({
+    queryKey: [...queryKeys.issues.liveRuns(issueId ?? "unknown"), runId],
+    queryFn: () => heartbeatsApi.liveRunsForIssue(issueId as string),
+    enabled: running,
+    refetchOnWindowFocus: false,
+    retry: false,
   });
+  const run = runQuery.isError ? null : runQuery.data?.find((item) => item.id === runId) ?? null;
+  const nativeRuns = useMemo<NativeRunTranscriptSource[]>(() =>
+    run?.runtimeMode === "native" ? [{ id: run.id, status: "running", runtimeMode: "native" }] : [], [run]);
+  const legacyRuns = useMemo<RunTranscriptSource[]>(() =>
+    run && run.runtimeMode !== "native" ? [{ id: run.id, status: "running", adapterType: run.adapterType, runtimeMode: "legacy" }] : [], [run]);
 
-  const events = (runId ? transcript.transcriptByRun.get(runId) : undefined) ?? [];
-  const hydrated = runId ? transcript.hydratedRunIds.has(runId) : false;
+  const nativeTranscript = useNativeRunTranscripts(nativeRuns, {
+    companyId: effectiveCompanyId,
+    enabled: running && nativeRuns.length > 0,
+  });
+  const legacyTranscript = useLiveRunTranscripts({ runs: legacyRuns, companyId: effectiveCompanyId, enabled: running && legacyRuns.length > 0, disablePolling: true });
+  const transcript = run?.runtimeMode === "native" ? nativeTranscript : legacyTranscript;
+
+  const events = (running && runId ? transcript.transcriptByRun.get(runId) : undefined) ?? [];
+  const hydrated = running && runId ? transcript.hydratedRunIds.has(runId) : false;
   const transcriptError = runId ? transcript.errorsByRun.get(runId) ?? null : null;
 
   return {
@@ -788,10 +800,11 @@ export function useAgentRunWatchCore(
     issueStatus: issue?.status ?? null,
     events: events as Array<Record<string, unknown>>,
     hydrated,
-    connected: running,
+    connected: running && Boolean(run),
     accessLost,
     error:
       transcriptError?.message ??
+      (runQuery.error instanceof Error ? runQuery.error.message : null) ??
       (issueQuery.error instanceof Error ? issueQuery.error.message : null),
   };
 }

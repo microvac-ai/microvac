@@ -88,7 +88,8 @@ describe("DecisionTypeColorSettings (MON-1244)", () => {
     expect(checkbox.checked).toBe(true);
     // Enabled by default: the per-type colour pickers are rendered.
     const selects = Array.from(el.querySelectorAll("select")) as HTMLSelectElement[];
-    expect(selects.map((s) => s.value)).toEqual(["blue", "amber", "violet"]);
+    // MON-1410 round 5: grill_question's recommended default moved to cyan.
+    expect(selects.map((s) => s.value)).toEqual(["cyan", "amber", "violet"]);
   });
 
   it("prefills the colour pickers from the saved company value when enabled", async () => {
@@ -115,7 +116,7 @@ describe("DecisionTypeColorSettings (MON-1244)", () => {
       {
         decisionTypeColorPrefs: {
           enabled: false,
-          colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
+          colors: { grill_question: "cyan", gate_confirmation: "amber", artifact_validation: "violet" },
         },
       },
     );

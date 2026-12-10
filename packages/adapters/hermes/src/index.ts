@@ -27,6 +27,8 @@ import {
 } from "./server/index.js";
 import { resolveHermesCommand } from "./server/execute.js";
 import { hermesRunSettings } from "./shared/run-settings.js";
+import { listHermesModels } from "./server/microvac/hermes-profile-models.js";
+import { hermesInstallRoot } from "./server/microvac/run-model.js";
 
 export const type = ADAPTER_TYPE;
 export const label = ADAPTER_LABEL;
@@ -41,9 +43,9 @@ export {
 /**
  * Models available through Hermes Agent.
  *
- * Hermes supports any model via any provider. The Paperclip UI should
- * prefer detectModel() plus manual entry over curated placeholder models,
- * since Hermes availability depends on the user's local configuration.
+ * Hermes supports any model via any provider, so there is no fixed list:
+ * `listModels` reads the models the local Hermes install configures (root
+ * and profiles), and manual entry stays possible.
  */
 export const models: { id: string; label: string }[] = [];
 
@@ -87,6 +89,22 @@ tools, persistent memory, session persistence, skills, and MCP support.
 |-------|------|---------|-------------|
 | model | string | (Hermes configured default) | Optional explicit model in provider/model format. Leave blank to use Hermes's configured default model. |
 | provider | string | (auto) | API provider: auto, openrouter, nous, openai-codex, zai, kimi-coding, minimax, minimax-cn. Usually not needed — Hermes auto-detects from model name. |
+| allowedModels | string[] or text | (all) | Models this agent may run, each \`provider:model\` or a bare model (any provider); text takes one per line or comma. Blank, \`*\` or \`all\` allows every model; an empty list allows none. |
+
+## Model choice (Microvac)
+
+A run starts on the first allowed model among: the mission's model (issue run
+settings), the agent's \`model\`, the Hermes profile's default, then the
+profile's \`fallback_providers\`. Profile \`model_aliases\` resolve before the
+check. Each skipped model logs a warning; with no allowed model the run fails
+with \`hermes_model_not_allowed\` before Hermes starts. The choice is passed as
+\`-m\`/\`--provider\` for that session only: the profile is never written.
+
+Hermes still falls back along the profile's own chain mid-run. After the run
+the adapter reads the session's real model from the profile's \`state.db\`
+(read-only): any switch logs a warning, and a switch to a model outside
+\`allowedModels\` fails the run with \`hermes_model_not_allowed\`. The run is
+not replayed. The forbidden model may have answered before this check.
 | timeoutSec | number | 300 | Execution timeout in seconds |
 | graceSec | number | 10 | Grace period after SIGTERM before SIGKILL |
 
@@ -172,6 +190,7 @@ export function createServerAdapter(): ServerAdapterModule {
     listSkills,
     syncSkills,
     models,
+    listModels: () => listHermesModels(hermesInstallRoot()),
     runSettings: hermesRunSettings,
     supportsLocalAgentJwt: true,
     supportsInstructionsBundle: true,
