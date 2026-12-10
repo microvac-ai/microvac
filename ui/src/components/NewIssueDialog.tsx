@@ -1,4 +1,6 @@
 import { t as T } from "@/i18n";
+import { ReactivateProjectToggle } from "@/microvac/project-pause/ReactivateProjectToggle";
+import { isManuallyPaused } from "@/microvac/project-pause/state";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
 import { usePrimaryAgentPresentation } from "./primary-agent/PrimaryAgentPresentation";
 import { useWorkspaceIsolationControls } from "@/hooks/useWorkspaceIsolationControls";
@@ -575,6 +577,11 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
     userId: currentUserId,
   });
   const currentProject = orderedProjects.find((project) => project.id === projectId);
+  // Microvac ADR 0030: resume a manually paused project with this task.
+  const reactivateDefault = companies.find((company) => company.id === effectiveCompanyId)?.projectPausePrefs?.reactivateOnTaskDefault === true;
+  const [reactivateProjectChoice, setReactivateProject] = useState<{ projectId: string; checked: boolean } | null>(null);
+  const reactivateProject = isManuallyPaused(currentProject)
+    && (reactivateProjectChoice?.projectId === projectId ? reactivateProjectChoice.checked : reactivateDefault);
   const currentProjectExecutionWorkspacePolicy =
     experimentalSettings?.enableIsolatedWorkspaces === true ? (currentProject?.executionWorkspacePolicy ?? null) : null;
   const currentProjectSupportsExecutionWorkspace = Boolean(currentProjectExecutionWorkspacePolicy?.enabled);
@@ -1229,6 +1236,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
       ...(parentId ? { parentId } : {}),
       ...(goalId ? { goalId } : {}),
       ...(projectId ? { projectId } : {}),
+      ...(projectId && reactivateProject ? { reactivateProject: true } : {}),
       ...(requestedProjectWorkspaceId ? { projectWorkspaceId: requestedProjectWorkspaceId } : {}),
       ...(assigneeAdapterOverrides ? { assigneeAdapterOverrides } : {}),
       ...(executionWorkspacePolicy?.enabled ? { executionWorkspacePreference: executionWorkspaceMode } : {}),
@@ -1874,6 +1882,12 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
                           </>
                         );
                       }}
+                    />
+                    <ReactivateProjectToggle
+                      project={currentProject}
+                      checked={reactivateProject}
+                      disabled={submittingRecoveredCreate}
+                      onChange={(checked) => setReactivateProject({ projectId, checked })}
                     />
                     {canChooseWorktrees ? (
                       <ComposerWorktreePicker
