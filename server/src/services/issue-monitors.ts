@@ -3,18 +3,24 @@ import { issueExecutionMonitorPolicySchema, PROVIDER_QUOTA_MONITOR_SERVICE_NAME 
 export const AGENT_EXTERNAL_MONITOR_MIN_INTERVAL_MS = 60 * 60_000;
 export const AGENT_EXTERNAL_MONITOR_DEFAULT_MAX_ATTEMPTS = 4;
 
-export function applyAgentExternalMonitorLimits<T extends { kind?: string | null; serviceName?: string | null; nextCheckAt: string; maxAttempts?: number | null }>(
+export function applyAgentExternalMonitorLimits<T extends { kind?: string | null; serviceName?: string | null; nextCheckAt: string; timeoutAt?: string | null; maxAttempts?: number | null }>(
   monitor: T,
   now: Date,
 ) {
   if (monitor.serviceName === PROVIDER_QUOTA_MONITOR_SERVICE_NAME ||
       (monitor.kind != null && monitor.kind !== "external_service")) return monitor;
   const minimumNextCheckAt = now.getTime() + AGENT_EXTERNAL_MONITOR_MIN_INTERVAL_MS;
+  const originalNextCheckAt = Date.parse(monitor.nextCheckAt);
+  const clampShiftMs = Math.max(0, minimumNextCheckAt - originalNextCheckAt);
   return {
     ...monitor,
-    nextCheckAt: Date.parse(monitor.nextCheckAt) < minimumNextCheckAt
-      ? new Date(minimumNextCheckAt).toISOString()
-      : monitor.nextCheckAt,
+    nextCheckAt: clampShiftMs > 0 ? new Date(minimumNextCheckAt).toISOString() : monitor.nextCheckAt,
+    // Shifting only nextCheckAt forward could strand an already-configured timeoutAt
+    // behind it, making the result fail the nextCheckAt < timeoutAt invariant below.
+    // Shift timeoutAt by the same clamp so a valid caller-supplied window stays valid.
+    ...(clampShiftMs > 0 && monitor.timeoutAt
+      ? { timeoutAt: new Date(Date.parse(monitor.timeoutAt) + clampShiftMs).toISOString() }
+      : {}),
     maxAttempts: monitor.maxAttempts ?? AGENT_EXTERNAL_MONITOR_DEFAULT_MAX_ATTEMPTS,
   };
 }
