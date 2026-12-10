@@ -786,7 +786,7 @@ export function useAgentRunWatchCore(
     companyId: effectiveCompanyId,
     enabled: running && nativeRuns.length > 0,
   });
-  const legacyTranscript = useLiveRunTranscripts({ runs: legacyRuns, companyId: effectiveCompanyId, enabled: running && legacyRuns.length > 0 });
+  const legacyTranscript = useLiveRunTranscripts({ runs: legacyRuns, companyId: effectiveCompanyId, enabled: running && legacyRuns.length > 0, disablePolling: true });
   const transcript = run?.runtimeMode === "native" ? nativeTranscript : legacyTranscript;
 
   const events = (running && runId ? transcript.transcriptByRun.get(runId) : undefined) ?? [];
