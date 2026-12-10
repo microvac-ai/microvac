@@ -36,7 +36,7 @@ export function useNativeDecisions(companyId: string | null, allCompanies = fals
   });
   const allCompaniesFeed = useQuery({
     queryKey: ["microvac", "all-companies", "decisions", "native"],
-    queryFn: () => api.get<{ items: import("./types.js").AttentionItem[] }>("/microvac/all-companies/decisions"),
+    queryFn: () => api.get<{ items: import("./types.js").AttentionItem[] }>("/microvac/all-companies/decisions?includeDismissed=true"),
     enabled: allCompanies,
     refetchInterval: REFRESH_MS,
     refetchOnWindowFocus: true,

@@ -26,6 +26,8 @@ Decisions: grill of 2026-12-08, ADR 0026.
 | `/issues/:id`, `/goals/:id` | Upstream item page, which moves to the item's company URL |
 | anything else | Company picker |
 
+The decisions feed accepts `includeDismissed=true` to include snoozed and dismissed attention items from each accessible company. The native Decisions page uses this option for its snoozed section; other callers retain the default filtering.
+
 ## Issue filters forwarded
 
 `status`, `displayStatus`, `q`, `view`, `attention`, `assigneeUserId`, `assigneeAgentId`, `touchedByUserId`, `inboxArchive`, `inboxArchivedByUserId`, `unreadForUserId`, the `include*` flags, `originKind`, `updatedBefore`, plus `sortField` (`updated`|`created`), `sortDir`, `offset`, `limit` (≤ 200, `offset + limit` < 1000).

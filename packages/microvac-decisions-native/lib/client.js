@@ -590,7 +590,7 @@ function useNativeDecisions(companyId, allCompanies = false) {
   });
   const allCompaniesFeed = (0, import_ui2.useQuery)({
     queryKey: ["microvac", "all-companies", "decisions", "native"],
-    queryFn: () => import_ui2.api.get("/microvac/all-companies/decisions"),
+    queryFn: () => import_ui2.api.get("/microvac/all-companies/decisions?includeDismissed=true"),
     enabled: allCompanies,
     refetchInterval: REFRESH_MS,
     refetchOnWindowFocus: true

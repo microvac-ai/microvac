@@ -120,8 +120,9 @@ export function microvacAllCompaniesRoutes(options: AllCompaniesRouteOptions) {
     const limit = readInt(req.query.limit, "limit", MAX_LIMIT, MAX_LIMIT) || MAX_LIMIT;
     const offset = readInt(req.query.offset, "offset", 0, MAX_WINDOW);
     const lists: Row[][] = [];
+    const includeDismissed = req.query.includeDismissed === "true" ? "&includeDismissed=true" : "";
     for (const view of DECISION_FEED_VIEWS) {
-      lists.push(...await readEach(req, companies, (company) => `/companies/${company.id}/attention?view=${view}&all=true`, itemsOf));
+      lists.push(...await readEach(req, companies, (company) => `/companies/${company.id}/attention?view=${view}&all=true${includeDismissed}`, itemsOf));
     }
     // A card can sit in more than one audience view; the first view wins, as on the Decisions page.
     const byCompany = companies.map((company) => uniqueById(lists.flat().filter((row) => row.companyId === company.id)));

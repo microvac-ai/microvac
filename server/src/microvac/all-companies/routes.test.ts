@@ -134,6 +134,14 @@ describe("GET /api/microvac/all-companies/issues", () => {
 });
 
 describe("GET /api/microvac/all-companies/decisions", () => {
+  it("forwards dismissed-card inclusion only to accessible, active companies", async () => {
+    const calls: string[] = [];
+    const res = await request(createApp(board(["c1", "c4"]), calls)).get("/api/microvac/all-companies/decisions?includeDismissed=true");
+    expect(res.status).toBe(200);
+    expect(calls).toHaveLength(3);
+    expect(calls.every((call) => call.startsWith("/api/companies/c1/") && new URL(call, "http://x").searchParams.get("includeDismissed") === "true")).toBe(true);
+  });
+
   it("merges the three decision feeds of every company, once per card, by latest activity", async () => {
     const res = await request(createApp(board(["c1", "c2"]))).get("/api/microvac/all-companies/decisions");
     expect(res.status).toBe(200);
