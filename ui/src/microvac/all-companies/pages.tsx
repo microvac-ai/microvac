@@ -202,12 +202,13 @@ function decisionLink(item: AttentionItem, company: Company | undefined): string
 }
 
 const DECISIONS_GROUP_BY_STORAGE_KEY = "microvac.allCompanies.decisions.groupBy";
-type DecisionsGroupBy = "none" | "company";
+type DecisionsGroupBy = "none" | "company" | "project";
+const DECISIONS_GROUP_BY_VALUES: readonly DecisionsGroupBy[] = ["none", "company", "project"];
 
 function loadDecisionsGroupBy(): DecisionsGroupBy {
   try {
     const stored = globalThis.localStorage?.getItem(DECISIONS_GROUP_BY_STORAGE_KEY);
-    return stored === "company" ? "company" : "none";
+    return (DECISIONS_GROUP_BY_VALUES as readonly string[]).includes(stored ?? "") ? (stored as DecisionsGroupBy) : "none";
   } catch {
     return "none";
   }
@@ -327,16 +328,37 @@ export function AllCompaniesDecisionsPage() {
     saveDecisionsGroupBy(value);
   };
 
+  const noProjectLabel = t("microvac.allCompanies.groupBy.noProject");
+
   const groups = useMemo(() => {
-    if (groupBy !== "company") return null;
-    const byCompany = new Map<string, AttentionItem[]>();
-    for (const item of items) byCompany.set(item.companyId, [...(byCompany.get(item.companyId) ?? []), item]);
-    return [...byCompany.entries()];
-  }, [groupBy, items]);
+    if (groupBy === "company") {
+      const byCompany = new Map<string, AttentionItem[]>();
+      for (const item of items) byCompany.set(item.companyId, [...(byCompany.get(item.companyId) ?? []), item]);
+      return [...byCompany.entries()].map(([key, groupItems]) => ({
+        key,
+        label: companiesById.get(key)?.name ?? key,
+        company: companiesById.get(key),
+        items: groupItems,
+      }));
+    }
+    if (groupBy === "project") {
+      const byProject = new Map<string, { label: string; items: AttentionItem[] }>();
+      for (const item of items) {
+        const key = item.project?.id ?? "__no_project__";
+        const label = item.project?.name ?? noProjectLabel;
+        const existing = byProject.get(key);
+        if (existing) existing.items.push(item);
+        else byProject.set(key, { label, items: [item] });
+      }
+      return [...byProject.entries()].map(([key, { label, items: groupItems }]) => ({ key, label, company: undefined, items: groupItems }));
+    }
+    return null;
+  }, [groupBy, items, companiesById, noProjectLabel]);
 
   const groupByLabels: Record<DecisionsGroupBy, string> = {
     none: t("microvac.allCompanies.groupBy.none"),
     company: t("microvac.allCompanies.groupBy.company"),
+    project: t("microvac.allCompanies.groupBy.project"),
   };
 
   return (
@@ -350,7 +372,7 @@ export function AllCompaniesDecisionsPage() {
           <div className="flex items-center gap-2 text-xs text-muted-foreground" role="group" aria-label={t("microvac.allCompanies.groupBy.label")}>
             <span>{t("microvac.allCompanies.groupBy.label")}</span>
             <div className="flex gap-1">
-              {(["none", "company"] as const).map((value) => (
+              {(["none", "company", "project"] as const).map((value) => (
                 <Button
                   key={value}
                   type="button"
@@ -367,13 +389,17 @@ export function AllCompaniesDecisionsPage() {
           </div>
           {groups ? (
             <div className="flex flex-col gap-4">
-              {groups.map(([companyId, groupItems]) => {
-                const company = companiesById.get(companyId);
+              {groups.map(({ key, label, company, items: groupItems }) => {
                 return (
-                  <section key={companyId} className="flex flex-col gap-2" data-decision-group-company={company?.issuePrefix}>
+                  <section
+                    key={key}
+                    className="flex flex-col gap-2"
+                    data-decision-group={key}
+                    data-decision-group-company={company ? company.issuePrefix : undefined}
+                  >
                     <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                      <CompanyChip company={company} />
-                      {company?.name}
+                      {company ? <CompanyChip company={company} /> : null}
+                      {label}
                     </h2>
                     <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
                       {groupItems.map((item) => {
@@ -382,7 +408,7 @@ export function AllCompaniesDecisionsPage() {
                           <DecisionRow
                             key={rowKey}
                             item={item}
-                            company={company}
+                            company={companiesById.get(item.companyId)}
                             currentUserId={currentUserId}
                             expanded={expandedRowKey === rowKey}
                             onToggleExpanded={() => toggleRow(rowKey)}

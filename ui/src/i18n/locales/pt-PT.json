@@ -511,7 +511,9 @@
       "groupBy": {
         "label": "Group by",
         "none": "None",
-        "company": "Company"
+        "company": "Company",
+        "project": "Project",
+        "noProject": "No project"
       },
       "decisionRow": {
         "reply": "Reply",

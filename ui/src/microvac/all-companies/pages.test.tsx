@@ -44,12 +44,13 @@ vi.mock("./api", async () => {
   };
 });
 
-function item(id: string, companyId: string, title: string): AttentionItem {
+function item(id: string, companyId: string, title: string, project?: { id: string; name: string } | null): AttentionItem {
   return {
     id,
     companyId,
     whyNow: `why-${id}`,
     subject: { kind: "issue", title, identifier: id, href: null },
+    project: project ?? null,
   } as unknown as AttentionItem;
 }
 
@@ -83,8 +84,8 @@ describe("the all-companies decisions page grouping", () => {
   beforeEach(() => {
     companyState.companies = [monolith, engawa];
     decisionsState.items = [
-      item("MON-1", "c1", "Monolith decision"),
-      item("ENG-9", "c2", "Engawa decision"),
+      item("MON-1", "c1", "Monolith decision", { id: "p1", name: "Alpha" }),
+      item("ENG-9", "c2", "Engawa decision", { id: "p2", name: "Beta" }),
     ];
     issuesState.items = [];
     issuesState.calls = [];
@@ -112,6 +113,23 @@ describe("the all-companies decisions page grouping", () => {
     const groups = container.querySelectorAll("[data-decision-group-company]");
     expect(groups.length).toBe(2);
     expect([...groups].map((group) => group.getAttribute("data-decision-group-company")).sort()).toEqual(["ENG", "MON"]);
+  });
+
+  it("groups decisions by project once the toggle is selected", async () => {
+    decisionsState.items = [
+      item("MON-1", "c1", "Monolith decision", { id: "p1", name: "Alpha" }),
+      item("ENG-9", "c2", "Engawa decision in same project", { id: "p1", name: "Alpha" }),
+      item("MON-2", "c1", "Monolith decision without a project", null),
+    ];
+    await render();
+    const toggle = container.querySelector('[data-decisions-group-by="project"]');
+    expect(toggle).not.toBeNull();
+    flushSync(() => (toggle as HTMLButtonElement).click());
+    const groups = container.querySelectorAll("[data-decision-group]");
+    expect(groups.length).toBe(2);
+    const alphaGroup = [...groups].find((group) => group.textContent?.includes("Alpha"));
+    expect(alphaGroup?.querySelectorAll("[data-decision-row]").length).toBe(2);
+    expect(alphaGroup?.querySelector("[data-decision-group-company]")).toBeNull();
   });
 
   it("answers a decision in place without leaving the page", async () => {
