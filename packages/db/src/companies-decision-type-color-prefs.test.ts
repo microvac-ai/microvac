@@ -18,7 +18,8 @@ describe("companies.decision_type_color_prefs default", () => {
   it("defaults new companies to the recommended colours enabled", () => {
     expect(column(companies, "decision_type_color_prefs").default).toEqual({
       enabled: true,
-      colors: { grill_question: "blue", gate_confirmation: "amber", artifact_validation: "violet" },
+      // MON-1410 round 5/6: grill_question's recommended hue moved to cyan.
+      colors: { grill_question: "cyan", gate_confirmation: "amber", artifact_validation: "violet" },
     });
   });
 });

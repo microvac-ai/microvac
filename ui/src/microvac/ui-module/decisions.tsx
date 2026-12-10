@@ -11,7 +11,7 @@ import { decisionQueuesApi } from "@/api/decisionQueues";
 import { inboxDismissalsApi } from "@/api/inboxDismissals";
 import { foldAttentionObligations } from "@/lib/attention-obligations";
 import { attentionToneStyle, severityBadge, sourceMeta } from "@/lib/attention";
-import { decisionCardTypeForKind, decisionHueColorVar } from "@/lib/decision-type-colors";
+import { decisionCardTypeForKind, decisionHueColorVar, decisionHueTintVars } from "@/lib/decision-type-colors";
 import { useDecisionTypeColorPrefs } from "@/hooks/useDecisionTypeColorPrefs";
 import { t, useTranslation } from "@/i18n";
 
@@ -102,7 +102,11 @@ function answerForm({ item, companyId, currentUserId, agentMap, leading }: Decis
           interactionId={item.subject.id}
           agentMap={agentMap}
           currentUserId={currentUserId}
-          presentation="coordinator-decision"
+          // MON-1410 reopened round 9: the Decisions page's own `DecisionCard`
+          // row already draws the full tinted shell + title — "nested" tells
+          // the card to skip drawing a second one inside it (Antoine, 10/12:
+          // "deux superpositions de cartes violettes").
+          presentation="coordinator-decision-nested"
           audienceStated
           footerSlot={leading}
         />
@@ -186,5 +190,9 @@ export const decisions = Object.freeze({
     useDecisionTypeColorPrefs,
     cardTypeForKind: decisionCardTypeForKind,
     hueColorVar: decisionHueColorVar,
+    // MON-1410 reopened (Sakura, round 6): the Decisions page needs the same
+    // full bg+border tint as the issue thread's pending card, not only the
+    // accent-dot colour var — see IssueThreadInteractionCard's decisionTint.
+    hueTintVars: decisionHueTintVars,
   }),
 });

@@ -1,6 +1,6 @@
 {
-  "id": "3c40a643-2c66-43b3-ab63-1cff21a07de8",
-  "prevId": "aeb113b4-4766-4922-b775-2e099dc2ffea",
+  "id": "af464267-74a3-4b17-a434-98a3097ad244",
+  "prevId": "b04fc2ee-3aa4-4e23-abf5-4ec9963b5304",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16740,7 +16740,14 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{\"enabled\":false,\"colors\":{\"grill_question\":\"blue\",\"gate_confirmation\":\"amber\",\"artifact_validation\":\"violet\"}}'::jsonb"
+          "default": "'{\"enabled\":true,\"colors\":{\"grill_question\":\"cyan\",\"gate_confirmation\":\"amber\",\"artifact_validation\":\"violet\"}}'::jsonb"
+        },
+        "dashboard_activity_summary_prefs": {
+          "name": "dashboard_activity_summary_prefs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"enabled\":false,\"periodHours\":24}'::jsonb"
         },
         "feedback_data_sharing_enabled": {
           "name": "feedback_data_sharing_enabled",
@@ -44846,6 +44853,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "dispatch_while_hidden": {
+          "name": "dispatch_while_hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",

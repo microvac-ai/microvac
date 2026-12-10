@@ -33,6 +33,15 @@ export const projects = pgTable(
     gitAuthorizedByUserId: text("git_authorized_by_user_id"),
     pauseReason: text("pause_reason"),
     pausedAt: timestamp("paused_at", { withTimezone: true }),
+    // Microvac ADR 0030: a manual pause records who set it ("user" | "agent"
+    // and the id) and an optional note. A snooze also records its resume
+    // date and, when chosen on the snooze, the resume behaviour that
+    // overrides the company setting.
+    resumeAt: timestamp("resume_at", { withTimezone: true }),
+    pausedByActorType: text("paused_by_actor_type"),
+    pausedByActorId: text("paused_by_actor_id"),
+    pauseNote: text("pause_note"),
+    resumeBehaviour: text("resume_behaviour"),
     executionWorkspacePolicy: jsonb("execution_workspace_policy").$type<Record<string, unknown>>(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

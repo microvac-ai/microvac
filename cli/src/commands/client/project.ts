@@ -1,6 +1,12 @@
 import { Command } from "commander";
 import type { Project } from "@paperclipai/shared";
-import { createProjectSchema, updateProjectSchema } from "@paperclipai/shared";
+import {
+  createProjectSchema,
+  pauseProjectSchema,
+  projectReopenRequestSchema,
+  snoozeProjectSchema,
+  updateProjectSchema,
+} from "@paperclipai/shared";
 import {
   addCommonClientOptions,
   apiPath,
@@ -10,6 +16,20 @@ import {
   resolveCommandContext,
   type BaseClientOptions,
 } from "./common.js";
+
+interface ProjectPauseOptions extends BaseClientOptions {
+  note?: string;
+  stopActiveRuns?: boolean;
+}
+
+interface ProjectSnoozeOptions extends ProjectPauseOptions {
+  until: string;
+  resumeBehaviour?: string;
+}
+
+interface ProjectReopenRequestOptions extends BaseClientOptions {
+  reason: string;
+}
 
 interface ProjectListOptions extends BaseClientOptions {
   companyId?: string;
@@ -178,6 +198,82 @@ export function registerProjectCommands(program: Command): void {
           const query = ctx.companyId ? `?${new URLSearchParams({ companyId: ctx.companyId }).toString()}` : "";
           const updated = await ctx.api.patch<Project>(`${apiPath`/api/projects/${projectRef}`}${query}`, payload);
           printOutput(updated, { json: ctx.json });
+        } catch (err) {
+          handleCommandError(err);
+        }
+      }),
+    { includeCompany: false },
+  );
+
+  addCommonClientOptions(
+    project
+      .command("pause")
+      .description("Pause a project until someone resumes it (Microvac ADR 0030)")
+      .argument("<projectId>", "Project ID")
+      .option("--note <text>", "Why the project is paused")
+      .option("--stop-active-runs", "Also cancel the project's runs in progress (by default they finish)")
+      .action(async (projectId: string, opts: ProjectPauseOptions) => {
+        try {
+          const ctx = resolveCommandContext(opts);
+          const body = pauseProjectSchema.parse({ note: opts.note, stopActiveRuns: opts.stopActiveRuns === true });
+          printOutput(await ctx.api.post(apiPath`/api/projects/${projectId}/pause`, body), { json: ctx.json });
+        } catch (err) {
+          handleCommandError(err);
+        }
+      }),
+    { includeCompany: false },
+  );
+
+  addCommonClientOptions(
+    project
+      .command("snooze")
+      .description("Pause a project until a date, then apply the resume behaviour")
+      .argument("<projectId>", "Project ID")
+      .requiredOption("--until <date>", "Resume date (ISO 8601, e.g. 2027-06-01)")
+      .option("--resume-behaviour <value>", "resume_notify | ask | resume_silent (default: the company setting)")
+      .option("--note <text>", "Why the project is snoozed")
+      .option("--stop-active-runs", "Also cancel the project's runs in progress")
+      .action(async (projectId: string, opts: ProjectSnoozeOptions) => {
+        try {
+          const ctx = resolveCommandContext(opts);
+          const body = snoozeProjectSchema.parse({
+            resumeAt: opts.until, resumeBehaviour: opts.resumeBehaviour, note: opts.note, stopActiveRuns: opts.stopActiveRuns === true,
+          });
+          printOutput(await ctx.api.post(apiPath`/api/projects/${projectId}/snooze`, body), { json: ctx.json });
+        } catch (err) {
+          handleCommandError(err);
+        }
+      }),
+    { includeCompany: false },
+  );
+
+  addCommonClientOptions(
+    project
+      .command("resume")
+      .description("Resume a manually paused or snoozed project")
+      .argument("<projectId>", "Project ID")
+      .action(async (projectId: string, opts: BaseClientOptions) => {
+        try {
+          const ctx = resolveCommandContext(opts);
+          printOutput(await ctx.api.post(apiPath`/api/projects/${projectId}/resume`, {}), { json: ctx.json });
+        } catch (err) {
+          handleCommandError(err);
+        }
+      }),
+    { includeCompany: false },
+  );
+
+  addCommonClientOptions(
+    project
+      .command("reopen-request")
+      .description("Ask the board to resume a project a person paused; approving the card resumes it")
+      .argument("<projectId>", "Project ID")
+      .requiredOption("--reason <text>", "Why the project should resume")
+      .action(async (projectId: string, opts: ProjectReopenRequestOptions) => {
+        try {
+          const ctx = resolveCommandContext(opts);
+          const body = projectReopenRequestSchema.parse({ reason: opts.reason });
+          printOutput(await ctx.api.post(apiPath`/api/projects/${projectId}/reopen-request`, body), { json: ctx.json });
         } catch (err) {
           handleCommandError(err);
         }

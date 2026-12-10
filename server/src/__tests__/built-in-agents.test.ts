@@ -121,6 +121,34 @@ describe("built-in agent asset loading", () => {
   });
 });
 
+describe("built-in agent harness choices", () => {
+  it("offers every agent harness, Hermes included, to each built-in agent", () => {
+    for (const definition of listBuiltInAgentDefinitions()) {
+      expect(definition.allowedAdapterTypes).toEqual(expect.arrayContaining([
+        "claude_local",
+        "codex_local",
+        "hermes_local",
+        "hermes_gateway",
+        "gemini_local",
+        "opencode_local",
+        "pi_local",
+        "grok_local",
+        "kimi_local",
+        "cursor",
+      ]));
+    }
+  });
+
+  it("treats a Hermes gateway with an API base URL as configured", () => {
+    expect(deriveBuiltInAgentStatus({
+      adapterType: "hermes_gateway",
+      adapterConfig: { apiBaseUrl: "https://hermes.example.com" },
+      status: "idle",
+      pausedAt: null,
+    })).toBe("ready");
+  });
+});
+
 describeEmbeddedPostgres("built-in agents", () => {
   let db!: ReturnType<typeof createDb>;
   let lifecycleWorker: ReturnType<typeof configureAgentLifecycle>;
@@ -528,9 +556,20 @@ describeEmbeddedPostgres("built-in agents", () => {
       details: {
         code: "built_in_agent_adapter_not_allowed",
         key: "briefs",
-        allowedAdapterTypes: ["codex_local", "claude_local", "gemini_local", "opencode_local", "process"],
+        allowedAdapterTypes: expect.arrayContaining(["codex_local", "claude_local", "hermes_local"]),
       },
     });
+  });
+
+  it("provisions a built-in agent on the Hermes harness", async () => {
+    const companyId = await seedCompany();
+
+    const state = await builtInAgentService(db).ensure(companyId, "summarizer", {
+      adapterType: "hermes_local",
+      adapterConfig: {},
+    });
+
+    expect(state.agent?.adapterType).toBe("hermes_local");
   });
 
   it("rejects unknown built-in adapter models before saving setup", async () => {

@@ -881,9 +881,15 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle: onToggle2
     {
       "data-decision-key": decision.key,
       "data-open": open || void 0,
-      className: (0, import_ui3.cn)("relative overflow-hidden rounded-lg border bg-card", open && "ring-1 ring-primary/40"),
+      "data-decision-accent-type": typeColorPrefs.enabled && cardType ? cardType : void 0,
+      style: typeColorPrefs.enabled && cardType ? import_ui3.decisions.typeColor.hueTintVars(typeColorPrefs.colors[cardType]) : void 0,
+      className: (0, import_ui3.cn)(
+        "relative overflow-hidden rounded-lg border bg-card",
+        typeColorPrefs.enabled && cardType && "border",
+        open && "ring-1 ring-primary/40"
+      ),
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": true, "data-decision-rail": true, className: (0, import_ui3.cn)("absolute inset-y-0 left-0 w-1", !typeColorPrefs.enabled || !cardType ? tone.accent : void 0), style: typeColorPrefs.enabled && cardType ? { backgroundColor: import_ui3.decisions.typeColor.hueColorVar(typeColorPrefs.colors[cardType]) } : void 0 }),
+        !typeColorPrefs.enabled || !cardType ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": true, "data-decision-rail": true, className: (0, import_ui3.cn)("absolute inset-y-0 left-0 w-1", tone.accent) }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-start gap-1 p-3 pl-4", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { type: "button", className: "min-w-0 flex-1 text-left", "aria-expanded": open, onClick: onToggle2, children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground", children: [

@@ -68,6 +68,7 @@ import { withoutSqlStatementText } from "@paperclipai/shared";
 import { badRequest, conflict, forbidden, notFound, unprocessable } from "../errors.js";
 import { listAttentionExhaustedRuns } from "./attention-exhausted-runs.js";
 import { budgetService } from "./budgets.js";
+import { manuallyPausedProjectIds } from "../microvac/project-pause/service.js";
 import {
   BLOCKER_ATTENTION_MAX_DEPTH,
   BLOCKER_ATTENTION_MAX_NODES,
@@ -2691,8 +2692,13 @@ export function attentionService(db: Db, serviceOptions: AttentionServiceOptions
       }
 
       const providerTasks = new Set(collected.flatMap(item => item.providerLimit && item.relatedIssue ? [item.relatedIssue.id] : []));
+      // Microvac ADR 0030: the decisions of a manually paused project wait
+      // with it and come back when it resumes. Resume and reopen cards have no
+      // project, so they always show.
+      const pausedProjects = collected.some(item => item.project) ? await manuallyPausedProjectIds(db, companyId) : new Set<string>();
       const deduped = new Map<string, AttentionItem>();
       for (const item of collected) {
+        if (item.project && pausedProjects.has(item.project.id)) continue;
         // The active hold already explains this terminal task's stalled path. An
         // explicit unblock request has its own key and stays independently actionable.
         if (item.sourceKind === "blocker_attention" && item.dedupKey === `blocker:${item.subject.id}`

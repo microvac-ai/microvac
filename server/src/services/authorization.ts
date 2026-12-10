@@ -207,6 +207,7 @@ function plainAuthorizationActionPhrase(action: AuthorizationAction): string {
     case "secrets:propose": return "propose secrets";
     case "project:read": return "view this project";
     case "project:write_workspace": return "change this project's workspace";
+    case "projects:pause": return "pause or resume this project";
     default: return "do this";
   }
 }
@@ -2775,6 +2776,16 @@ function createAuthorizationService(db: Db | DbTransaction, readSnapshot?: ReadA
     // canCreateAgents: that flag is default-on for standard-trust agents, and
     // coupling would let any peer write over another agent's checked-out
     // issue. CEOs, explicit grants, and the manager chain remain the paths.
+    // Microvac ADR 0030: the CEO may pause, snooze and resume projects by
+    // default; any other agent needs an explicit `projects:pause` grant.
+    if (input.action === "projects:pause" && actorAgent.role === "ceo") {
+      return allow({
+        action: input.action,
+        reason: "allow_role_default",
+        explanation: "Allowed because the CEO may pause projects by default.",
+      });
+    }
+
     if (input.action === "tasks:manage_active_checkouts" && actorAgent.role === "ceo") {
       return allow({
         action: input.action,

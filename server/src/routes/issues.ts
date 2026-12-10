@@ -441,6 +441,7 @@ import {
 } from "../microvac/block-reasons/registry.js";
 import { assertAgentRunSettingsAllowed } from "../microvac/run-settings-policy.js";
 import { assertAgentAssignmentAllowed } from "../microvac/assignment-policy.js";
+import { projectPauseService } from "../microvac/project-pause/service.js";
 
 const MAX_ISSUE_COMMENT_LIMIT = 500;
 const updateIssueRouteSchema = updateIssueSchema.extend({
@@ -1482,6 +1483,8 @@ const ISSUE_WAKE_DIAGNOSTIC_KNOWN_REASONS = new Set([
   "run_liveness_continuation",
   "execution_reconciliation_required",
   "heartbeat.disabled",
+  "heartbeat.daily_run_limit",
+  "heartbeat.daily_cost_limit",
   "heartbeat.timer.no_actionable_work",
   "heartbeat.wakeOnDemand.disabled",
 ]);
@@ -13268,6 +13271,7 @@ export function issueRoutes(
       const {
         watchdogDiscovery: rawWatchdogDiscovery,
         onboardingFirstTask: rawOnboardingFirstTask,
+        reactivateProject: reactivateProjectRequested,
         ...rawCreateBody
       } = sanitizedBody;
       // The onboarding first-task marker grants privileged, server-owned behavior:
@@ -13534,6 +13538,11 @@ export function issueRoutes(
         createBody.assigneeAgentId ?? null,
         Boolean(executionPolicy?.monitor),
       );
+      // Microvac ADR 0030: « Reactivate the project » on a person's create
+      // resumes a manually paused project first, so the new task's wake runs.
+      if (reactivateProjectRequested === true && actor.actorType === "user" && createAssignmentScope.projectId) {
+        await projectPauseService(db).reactivateForTask(createAssignmentScope.projectId, actor.actorId);
+      }
       const issueId = randomUUID();
       const sourceTrust = await sourceTrustForActorWrite(
         {
@@ -15040,6 +15049,7 @@ export function issueRoutes(
         expectedStatusVersion,
         onBehalfOfUserId: _requestedOnBehalfOfUserId,
         pullRequestUrl,
+        reactivateProject: reactivateProjectRequested,
         ...updateFields
       } = req.body;
       if (commentBody && req.actor.type === "agent") {
@@ -15131,6 +15141,12 @@ export function issueRoutes(
         return;
       }
     }
+      // Microvac ADR 0030: « Reactivate the project » on a person's update
+      // (typically an assignment) resumes a manually paused project first.
+      const reactivatedProjectId = (updateFields.projectId as string | null | undefined) ?? existing.projectId;
+      if (reactivateProjectRequested === true && req.actor.type === "board" && reactivatedProjectId) {
+        await projectPauseService(db).reactivateForTask(reactivatedProjectId, getActorInfo(req).actorId);
+      }
       if (existing.conversationAgentId && req.actor.type === "board" && commentBody) {
         throw unprocessable("Send conversation messages through the comments endpoint with a clientRequestId");
       }

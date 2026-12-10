@@ -1,10 +1,12 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, not, notInArray, sql } from "drizzle-orm";
-import { heartbeatRuns, issueRecoveryActions, issues, issueThreadInteractions } from "@paperclipai/db";
+import { alias } from "drizzle-orm/pg-core";
+import { heartbeatRuns, issueRecoveryActions, issueRelations, issues, issueThreadInteractions, projects } from "@paperclipai/db";
 import {
   BLOCK_REASON_AGENT_FAILED,
   BLOCK_REASON_AWAITING_HUMAN_ANSWER,
   BLOCK_REASON_BLOCKED_BY_CHILD,
+  BLOCK_REASON_BLOCKED_BY_PAUSED_PROJECT,
   type IssueBlockReason,
   type IssueBlockReasonDetail,
 } from "@paperclipai/shared";
@@ -208,7 +210,70 @@ export const blockedByChild: BlockReasonDefinition = {
   },
 };
 
-export const DEFAULT_BLOCK_REASONS = [awaitingHumanAnswer, agentFailed, blockedByChild];
+/** The text of the paused-project cause, e.g. « Blocked by project Website, paused until 2027-06-01 ». */
+export function pausedProjectText(projectName: string, resumeAt: Date | null): string {
+  return resumeAt
+    ? `Blocked by project ${projectName}, paused until ${resumeAt.toISOString().slice(0, 10)}`
+    : `Blocked by project ${projectName}, paused`;
+}
+
+/** Open blockers (`blocks` relations) that sit in a manually paused project (ADR 0030). */
+function pausedProjectBlockers(scope: BlockReasonScope, blockedIssueIds?: string[]) {
+  const blocker = alias(issues, "paused_blocker");
+  return scope.db
+    .select({
+      blockedIssueId: issueRelations.relatedIssueId,
+      issueId: blocker.id,
+      identifier: blocker.identifier,
+      title: blocker.title,
+      projectId: projects.id,
+      projectName: projects.name,
+      resumeAt: projects.resumeAt,
+    })
+    .from(issueRelations)
+    .innerJoin(blocker, eq(blocker.id, issueRelations.issueId))
+    .innerJoin(projects, eq(projects.id, blocker.projectId))
+    .innerJoin(issues, eq(issues.id, issueRelations.relatedIssueId))
+    .where(and(
+      eq(issueRelations.companyId, scope.companyId),
+      eq(issueRelations.type, "blocks"),
+      eq(blocker.companyId, scope.companyId),
+      notInArray(blocker.status, [...CLOSED_ISSUE_STATUSES]),
+      isNotNull(projects.pausedAt),
+      eq(projects.pauseReason, "manual"),
+      openIssue(scope.companyId),
+      ...(blockedIssueIds ? [inArray(issueRelations.relatedIssueId, blockedIssueIds)] : []),
+    ))
+    .orderBy(asc(blocker.issueNumber));
+}
+
+/** A task waits on a task of a project someone paused or snoozed. */
+export const blockedByPausedProject: BlockReasonDefinition = {
+  id: BLOCK_REASON_BLOCKED_BY_PAUSED_PROJECT,
+  label: "Blocked by a paused project",
+  priority: 40,
+  async detect(issueList, scope) {
+    const found = new Map<string, IssueBlockReasonDetail | null>();
+    for (const row of await pausedProjectBlockers(scope, ids(issueList))) {
+      if (found.has(row.blockedIssueId)) continue;
+      found.set(row.blockedIssueId, {
+        issueId: row.issueId,
+        identifier: row.identifier,
+        title: row.title,
+        projectId: row.projectId,
+        projectName: row.projectName,
+        resumeAt: row.resumeAt?.toISOString() ?? null,
+        text: pausedProjectText(row.projectName, row.resumeAt),
+      });
+    }
+    return found;
+  },
+  async candidates(scope) {
+    return new Set((await pausedProjectBlockers(scope)).map((row) => row.blockedIssueId));
+  },
+};
+
+export const DEFAULT_BLOCK_REASONS = [awaitingHumanAnswer, agentFailed, blockedByChild, blockedByPausedProject];
 
 /** Built-in kernel plugin registering Microvac's default block reasons. */
 export const name = "microvac/default-block-reasons";

@@ -345,7 +345,13 @@ describe("IssueThreadInteractionCard", () => {
       interaction: pendingAskUserQuestionsInteraction,
       onSubmitInteractionAnswers,
     });
-    expect(host.querySelector('[data-presentation="coordinator-decision"]')?.classList.contains("border")).toBe(false);
+    // MON-1410 round 3-6: a pending coordinator-decision card now carries
+    // the full typology tint (bg+border on all sides), not the borderless
+    // shell from #169 this test used to assert — Antoine rejected that as
+    // "très mauvais" (interaction 5a1290b0) and confirmed direction D
+    // (interaction fb5d52d0). The fold/answer-first behaviour below is
+    // unaffected and still asserted.
+    expect(host.querySelector('[data-presentation="coordinator-decision"]')?.classList.contains("border")).toBe(true);
     expect(host.querySelector('[data-testid="interaction-status-badge"]')).toBeNull();
     expect(host.textContent).not.toContain("Ask user questions");
     expect(host.textContent).not.toContain("Question 1");
