@@ -1,3 +1,10 @@
+# [0.2.0-rc.51](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.50...microvac-v0.2.0-rc.51) (2026-12-10)
+
+
+### Bug Fixes
+
+* **server:** offer Hermes and every agent harness when setting up built-in agents (MON-1463) ([6b83e47](https://github.com/microvac-ai/microvac/commit/6b83e47f10ecd0a1fe309629a06054bf0b9f2003))
+
 # [0.2.0-rc.50](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.49...microvac-v0.2.0-rc.50) (2026-12-10)
 
 
