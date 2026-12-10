@@ -77,6 +77,17 @@ export const snoozeProjectSchema = z
   .strict();
 export type SnoozeProject = z.infer<typeof snoozeProjectSchema>;
 
+/**
+ * `POST /projects/:id/reopen-request` — an agent asks the board to resume a
+ * project a person paused; approving the card resumes it.
+ */
+export const projectReopenRequestSchema = z
+  .object({
+    reason: z.string().trim().min(1).max(2000),
+  })
+  .strict();
+export type ProjectReopenRequest = z.infer<typeof projectReopenRequestSchema>;
+
 /** `POST /projects/:id/resume`. */
 export const resumeProjectSchema = z.object({}).strict();
 export type ResumeProject = z.infer<typeof resumeProjectSchema>;

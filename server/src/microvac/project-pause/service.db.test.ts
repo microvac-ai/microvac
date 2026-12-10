@@ -122,6 +122,35 @@ describeEmbeddedPostgres("manual project pause and snooze (ADR 0030)", () => {
     expect((await reload(project.id)).pausedAt).toBeNull();
   });
 
+  it("turns an agent's reopen request into one « Resume project X? » card that resumes on approval", async () => {
+    const { project, agent } = await seed();
+    const engineer = await agent("engineer");
+    const svc = projectPauseService(db);
+    await svc.pause(project.id, user, {});
+
+    const card = await svc.askToResume(project.id, "The client answered", engineer.id);
+    expect(card).toMatchObject({ type: "request_board_approval", status: "pending", requestedByAgentId: engineer.id });
+    expect(card!.payload).toMatchObject({ kind: PROJECT_RESUME_APPROVAL_KIND, projectId: project.id });
+    expect(await svc.askToResume(project.id, "Again", engineer.id)).toBeNull();
+    const [logged] = await db.select().from(activityLog).where(eq(activityLog.action, "project.reopen_requested"));
+    expect(logged).toMatchObject({ actorType: "agent", actorId: engineer.id, entityId: project.id });
+
+    await approvalService(db).approve(card!.id, "board-user");
+    expect((await reload(project.id)).pausedAt).toBeNull();
+  });
+
+  it("resumes a manually paused project when a person reactivates it with a task, never a budget hold", async () => {
+    const { project } = await seed();
+    const svc = projectPauseService(db);
+    await svc.pause(project.id, user, {});
+    await svc.reactivateForTask(project.id, "board-user");
+    expect((await reload(project.id)).pausedAt).toBeNull();
+
+    await db.update(projects).set({ pauseReason: "budget", pausedAt: new Date() }).where(eq(projects.id, project.id));
+    await svc.reactivateForTask(project.id, "board-user");
+    expect((await reload(project.id)).pauseReason).toBe("budget");
+  });
+
   it("gives projects:pause to the CEO by default and to no other agent", async () => {
     const { company, project, agent } = await seed();
     const ceo = await agent("ceo");
