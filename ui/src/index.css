@@ -358,6 +358,38 @@
   --status-task-blocked: #dc2626;
   --status-task-cancelled: #a8aeb2;
 
+  /* MON-1410 round 5 — dedicated to the decision-card cyan hue only (Antoine
+     asked for cyan/turquoise instead of blue on the grill-question card).
+     Not a task/agent status — no --status-task-* value is cyan — so it is
+     named separately, but still pinned to an existing design-system colour
+     (Tailwind's cyan-600, same family as OrgChart's --hex-22d3ee "running"
+     dot) rather than a one-off literal. See decision-type-colors.ts. */
+  --decision-hue-cyan: var(--color-cyan-600);
+
+  /* MON-1410 (Sakura, round 4): the whole open decision card shell (bg + full
+     perimeter border, all four sides) tinted by its typology hue — direction
+     "D" (full-colour card, chosen via the round 4 A/B/C/D mockup vote).
+     Round 4 follow-up ("la D est bien le fond de la carte, pourrait avoir un
+     peu plus la teinte de la bordure"): round 3's 8% background read too
+     faint next to the 40% border, so the wash is bumped to 14% — still a
+     tint, not a solid fill, but noticeably closer to the border's hue.
+     Border stays at 40% (unchanged, over --tc-status-notice-warning-* parity).
+     One set per DecisionHueToken, no new hex. */
+  --decision-card-tint-neutral-bg: color-mix(in oklch, var(--status-task-backlog) 14%, transparent);
+  --decision-card-tint-neutral-border: color-mix(in oklch, var(--status-task-backlog) 40%, transparent);
+  --decision-card-tint-blue-bg: color-mix(in oklch, var(--status-task-in_progress) 14%, transparent);
+  --decision-card-tint-blue-border: color-mix(in oklch, var(--status-task-in_progress) 40%, transparent);
+  --decision-card-tint-cyan-bg: color-mix(in oklch, var(--decision-hue-cyan) 14%, transparent);
+  --decision-card-tint-cyan-border: color-mix(in oklch, var(--decision-hue-cyan) 40%, transparent);
+  --decision-card-tint-amber-bg: color-mix(in oklch, var(--status-task-todo) 14%, transparent);
+  --decision-card-tint-amber-border: color-mix(in oklch, var(--status-task-todo) 40%, transparent);
+  --decision-card-tint-violet-bg: color-mix(in oklch, var(--status-task-in_review) 14%, transparent);
+  --decision-card-tint-violet-border: color-mix(in oklch, var(--status-task-in_review) 40%, transparent);
+  --decision-card-tint-green-bg: color-mix(in oklch, var(--status-task-done) 14%, transparent);
+  --decision-card-tint-green-border: color-mix(in oklch, var(--status-task-done) 40%, transparent);
+  --decision-card-tint-red-bg: color-mix(in oklch, var(--status-task-blocked) 14%, transparent);
+  --decision-card-tint-red-border: color-mix(in oklch, var(--status-task-blocked) 40%, transparent);
+
   /* Task status ICON hues (PAP-238 3b) — AA-tuned (every glyph ≥ 3:1 against
      its surface, WCAG 2.1 AA, both modes). Distinct from the
      `--status-task-*` chip base hues: a status chip carries its own bg/text

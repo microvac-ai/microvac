@@ -1,3 +1,24 @@
+# [0.2.0-rc.42](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.41...microvac-v0.2.0-rc.42) (2026-12-10)
+
+
+### Features
+
+* **ui:** cartes de décision tintées (bg + pourtour) en attente (MON-1410) ([#173](https://github.com/microvac-ai/microvac/issues/173)) ([c70c599](https://github.com/microvac-ai/microvac/commit/c70c59949ac2e770ceb328f50fc0d3977d236554))
+
+# [0.2.0-rc.41](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.40...microvac-v0.2.0-rc.41) (2026-12-09)
+
+
+### Bug Fixes
+
+* **companies:** allowlist CEO-agent schema for PATCH /:companyId (MON-1404) ([#172](https://github.com/microvac-ai/microvac/issues/172)) ([d498c62](https://github.com/microvac-ai/microvac/commit/d498c627e71bcdac06c0e56d32fafac64e2634e6))
+
+# [0.2.0-rc.40](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.39...microvac-v0.2.0-rc.40) (2026-12-09)
+
+
+### Bug Fixes
+
+* show legacy agent run output in live watch ([#171](https://github.com/microvac-ai/microvac/issues/171)) ([ef04e12](https://github.com/microvac-ai/microvac/commit/ef04e12744c09ff8228f03b17879875cb5b3873e)), closes [#119](https://github.com/microvac-ai/microvac/issues/119)
+
 # [0.2.0-rc.39](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.38...microvac-v0.2.0-rc.39) (2026-12-09)
 
 
