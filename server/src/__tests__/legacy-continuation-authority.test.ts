@@ -344,6 +344,25 @@ describe("legacy continuation persisted authority", () => {
     expect(await f.createRecovery().reconcileLegacyContinuation(f.runId)).toBe("skipped");
     expect(await f.runs()).toHaveLength(1);
   });
+  it("waits for the daily run cap reset instead of minting a repair action per refused wake", async () => {
+    const f = await fixture();
+    await db.update(agents).set({ runtimeConfig: { heartbeat: { wakeOnDemand: true, maxDailyRuns: 1 } } })
+      .where(eq(agents.id, f.agentId));
+    await db.update(heartbeatRuns).set({ startedAt: new Date() }).where(eq(heartbeatRuns.id, f.runId));
+    for (let pass = 0; pass < 3; pass += 1) {
+      expect(await f.createRecovery().reconcileLegacyContinuation(f.runId)).toBe("skipped");
+      await f.createRecovery().reconcileStrandedAssignedIssues({ companyId: f.companyId });
+    }
+    expect(await f.runs()).toHaveLength(1);
+    expect(await f.actions()).toHaveLength(0);
+    expect(await db.select().from(agentWakeupRequests).where(eq(agentWakeupRequests.companyId, f.companyId))).toHaveLength(0);
+    // The UTC day rolls over: the source run no longer counts against today's cap.
+    await db.update(heartbeatRuns).set({ startedAt: new Date(Date.now() - 36 * 60 * 60 * 1000) })
+      .where(eq(heartbeatRuns.id, f.runId));
+    expect(await f.createRecovery().reconcileLegacyContinuation(f.runId)).toBe("queued");
+    expect(await f.runs()).toHaveLength(2);
+    expect(await f.actions()).toHaveLength(1);
+  });
   it("the delayed sweep ignores old diagnostic labels and uses the same repair path", async () => {
     const f = await fixture();
     await f.createRecovery().reconcileStrandedAssignedIssues({ companyId: f.companyId });
