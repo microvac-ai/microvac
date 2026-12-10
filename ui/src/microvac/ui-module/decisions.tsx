@@ -102,7 +102,11 @@ function answerForm({ item, companyId, currentUserId, agentMap, leading }: Decis
           interactionId={item.subject.id}
           agentMap={agentMap}
           currentUserId={currentUserId}
-          presentation="coordinator-decision"
+          // MON-1410 reopened round 9: the Decisions page's own `DecisionCard`
+          // row already draws the full tinted shell + title — "nested" tells
+          // the card to skip drawing a second one inside it (Antoine, 10/12:
+          // "deux superpositions de cartes violettes").
+          presentation="coordinator-decision-nested"
           audienceStated
           footerSlot={leading}
         />

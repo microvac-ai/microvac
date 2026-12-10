@@ -75,7 +75,7 @@ async function act(callback: () => void | Promise<void>) {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-function renderCard(interaction: IssueThreadInteraction, presentationVariant?: "coordinator-decision") {
+function renderCard(interaction: IssueThreadInteraction, presentationVariant?: "coordinator-decision" | "coordinator-decision-nested") {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -218,5 +218,30 @@ describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1
     };
     const el = renderCard(pendingAskUserQuestionsInteraction, "coordinator-decision");
     expect(el.querySelector("[data-decision-accent-type]")).toBeNull();
+  });
+
+  // MON-1410 reopened round 9 (Antoine, 10/12): on the Decisions page the row
+  // (`DecisionCard`, page.tsx) already draws the full tinted shell + title;
+  // this component used to draw the exact same shell + title again inside
+  // it ("deux superpositions de cartes violettes [...] avant d'avoir les
+  // [...] choix des options"). `coordinator-decision-nested` must skip its
+  // own box styling and its own title, while still rendering the actual
+  // answer content (so only the page row's single tinted frame is visible).
+  it("MON-1410 round 9: coordinator-decision-nested skips its own shell and title", () => {
+    companyMock.decisionTypeColorPrefs = {
+      enabled: true,
+      colors: { grill_question: "cyan", gate_confirmation: "amber", artifact_validation: "violet" },
+    };
+    const el = renderCard(pendingRequestItemVerdictsInteraction, "coordinator-decision-nested");
+    const shell = el.querySelector("[data-decision-accent-type]") as HTMLElement | null;
+    expect(shell).not.toBeNull();
+    expect(shell?.style.backgroundColor).toBe("");
+    expect(shell?.style.borderColor).toBe("");
+    expect(shell?.className).not.toContain("rounded-2xl");
+    expect(shell?.className).not.toContain("border-l-4");
+    // The outer `DecisionCard` row already shows the title — no second one here.
+    expect(shell?.querySelector('[data-decision-prompt]')).toBeNull();
+    // The actual verdict content (items + Approve/Reject) still renders.
+    expect(el.querySelectorAll("button").length).toBeGreaterThan(0);
   });
 });

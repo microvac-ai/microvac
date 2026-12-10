@@ -36,7 +36,7 @@ interface AttentionInteractionResolverProps {
   /** The same decision is shown in another view (card + Review side panel):
    * share one Revise… draft between them (PAP-773). */
   shareReviseDraft?: boolean;
-  presentation?: "default" | "coordinator-decision";
+  presentation?: "default" | "coordinator-decision" | "coordinator-decision-nested";
   /** The card's audience line already names who may answer (PAP-767). */
   audienceStated?: boolean;
   /** Successful updates include partial item reviews; inspect status before settling the whole card. */
@@ -174,7 +174,7 @@ export function AttentionInteractionResolver({
       audienceStated={audienceStated}
       footerSlot={footerSlot}
       artifactRow={artifactRow}
-      primaryActionOnRight={presentation === "coordinator-decision"}
+      primaryActionOnRight={presentation === "coordinator-decision" || presentation === "coordinator-decision-nested"}
       shareReviseDraft={shareReviseDraft}
       agentMap={agentMap}
       currentUserId={currentUserId}
