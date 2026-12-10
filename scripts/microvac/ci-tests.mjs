@@ -2,7 +2,8 @@
 // Microvac CI test plan: which Vitest files a run executes and how they split
 // across the `tests` matrix of .github/workflows/quality-release.yml.
 //
-//   node scripts/microvac/ci-tests.mjs --shard 3/16 [--event pull_request --base <sha>] [--dry-run]
+//   node scripts/microvac/ci-tests.mjs --shard 3/16 [--event pull_request --base <sha>] [--dry-run | --plan-out <file>]
+//   node scripts/microvac/ci-tests.mjs --plan <file>
 //
 // Selection depends on the event:
 // - push (rc/main): the whole suite.
@@ -16,7 +17,7 @@
 // serialized routes, chat, workspaces), parallel fork workers from
 // scripts/ci/vitest-workers.mjs, and one shared test PostgreSQL server per job.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,8 +53,11 @@ const workspacesBProjects = new Set([
   "@microvac/plugin-wayfinder", "@microvac/plugin-sales", "@microvac/plugin-bitwarden",
 ]);
 // Native Runner suites build the Rust Runner with cargo in beforeAll, under a
-// timeout. They run together on one shard, after one cargo build of the binaries
-// they use, so the cold compile happens once and outside the suites' timeout.
+// timeout. A shard that runs any of them first builds the binaries they use, so
+// the compile happens once per shard and outside the suites' timeout. The
+// workflow restores the Runner target directory from the Actions cache before
+// (see .github/workflows/quality-release.yml): the build is then incremental,
+// which lets the lane spread over several shards like any other.
 // The build runs in the Runner workspace so rustup installs the pinned toolchain
 // (packages/paperclip-runner/rust-toolchain.toml) once, before parallel suites
 // would race to install it.
@@ -70,10 +74,11 @@ const postgresProjects = new Set([serverProject, "@paperclipai/db"]);
 // costs a Vitest boot, transforms and possibly a PostgreSQL server.
 const nonServerWeight = 1500;
 const laneStartupWeight = 60000;
-// A cold release build of the Runner crates on a GitHub runner (~5 min).
-const runnerBuildWeight = 300000;
-const defaultLaneStartup = (lane) => (lane === "native-runner" ? runnerBuildWeight : laneStartupWeight);
-const defaultWholeLanes = new Set(["native-runner"]);
+// Restoring the cached Runner target, an incremental release build and the
+// Vitest boot. A cold build (~4 min) only happens on a cache miss.
+const runnerStartupWeight = 90000;
+const defaultLaneStartup = (lane) => (lane === "native-runner" ? runnerStartupWeight : laneStartupWeight);
+const defaultWholeLanes = new Set();
 const defaultChunkedLanes = new Set(["general-workspaces-a", "general-workspaces-b", "general-workspaces-c"]);
 
 const broadPatterns = [
@@ -328,10 +333,12 @@ function parseArgs(argv) {
     else if (arg === "--event") options.event = value();
     else if (arg === "--base") options.base = value();
     else if (arg === "--plan") options.plan = value();
+    else if (arg === "--plan-out") options.planOut = value();
     else if (arg === "--dry-run") options.dryRun = true;
     else throw new Error(`Unknown argument ${arg}`);
   }
   if (!options.shard && !options.plan) throw new Error("Missing --shard <index>/<count>");
+  if (options.plan && options.planOut) throw new Error("--plan and --plan-out are exclusive");
   return options;
 }
 
@@ -450,6 +457,8 @@ async function buildPlan(options) {
     ...loadShardDurations(path.join(repoRoot, "scripts/chat-shard-durations.json")),
     ...loadShardDurations(path.join(repoRoot, "scripts/serialized-shard-durations.json")),
     ...loadShardDurations(path.join(repoRoot, "scripts/general-server-shard-durations.json")),
+    // Microvac measurements that override stale upstream entries.
+    ...loadShardDurations(path.join(repoRoot, "scripts/microvac/ci-test-durations.json")),
   };
   const serverWeight = defaultSuiteWeight(durations);
   const items = inventory.tests
@@ -508,6 +517,15 @@ async function main() {
   }
   if (options.dryRun) {
     writeFileSync(1, `${JSON.stringify(plan, null, 2)}\n`);
+    return;
+  }
+  // Plan step of the workflow: the job restores the Runner cache only when the
+  // shard builds the Runner, then runs the saved plan (--plan).
+  if (options.planOut) {
+    writeFileSync(options.planOut, JSON.stringify(plan));
+    const output = `builds-runner=${plan.items.some((item) => item.lane === "native-runner")}\n`;
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
+    else process.stdout.write(output);
     return;
   }
   if (plan.items.length === 0) {

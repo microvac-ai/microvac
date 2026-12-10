@@ -217,10 +217,26 @@ test("keeps a whole lane on one shard and charges its own startup cost", () => {
   ]);
   const shards = partitionShards(all, 2, {
     weightOf: (item) => item.weight, laneStartup: (lane) => (lane === "native-runner" ? 100 : 0),
+    wholeLanes: new Set(["native-runner"]),
   });
   assert.deepEqual(shards.map((shard) => shard.map((item) => item.file)), [
     ["server/src/n1.test.ts", "server/src/n2.test.ts"],
     ["server/src/a.test.ts", "server/src/b.test.ts"],
+  ]);
+});
+
+test("spreads native Runner suites over shards once their build is cached", () => {
+  const all = items([
+    ["server/src/n1.test.ts", "native-runner", 200],
+    ["server/src/n2.test.ts", "native-runner", 150],
+    ["server/src/n3.test.ts", "native-runner", 40],
+    ["server/src/a.test.ts", "general-server-without-chat", 60],
+  ]);
+  const shards = partitionShards(all, 3, { weightOf: (item) => item.weight });
+  assert.deepEqual(shards.map((shard) => shard.map((item) => item.file)), [
+    ["server/src/n1.test.ts"],
+    ["server/src/n2.test.ts", "server/src/n3.test.ts"],
+    ["server/src/a.test.ts"],
   ]);
 });
 
