@@ -34,6 +34,7 @@ issues never carry a reason.
 | `awaiting_human_answer` | 10 | a pending thread interaction (question, confirmation…) not addressed to an agent; the detail gives the oldest one's title (`text`) and id (`interactionId`) |
 | `agent_failed` | 20 | the issue's last run failed or timed out, or a recovery action is open |
 | `blocked_by_child` | 30 | an open subtask has a reason; the detail names the deepest subtask and its reason, with the question's `interactionId` when it waits on a human (depth capped at 8) |
+| `blocked_by_paused_project` | 40 | an open task that `blocks` it sits in a manually paused or snoozed project (ADR 0030); the detail names the blocker, the project and `resumeAt`, text « Blocked by project X, paused until <date> » |
 
 ## API
 
