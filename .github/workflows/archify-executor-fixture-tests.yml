@@ -51,10 +51,17 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile
       - name: Locate the vitest CLI
+        # vitest no longer exports a './dist/cli.js' subpath (ERR_PACKAGE_PATH_NOT_EXPORTED
+        # as of vitest 5.x); resolve its real entry from package.json#bin instead.
         id: vitest
         working-directory: server
         run: |
-          CLI=$(node -e "console.log(require.resolve('vitest/dist/cli.js'))")
+          CLI=$(node -e "
+            const path = require('path');
+            const pkgPath = require.resolve('vitest/package.json');
+            const pkg = require(pkgPath);
+            console.log(path.join(path.dirname(pkgPath), pkg.bin.vitest));
+          ")
           echo "cli=$CLI" >> "$GITHUB_OUTPUT"
       - name: Run archify-executor.test.ts under a delegated cgroup scope
         # systemd-run --user --scope -p Delegate=yes is the same delegation
