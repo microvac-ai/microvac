@@ -417,14 +417,12 @@ describeEmbeddedPostgres("heartbeat responsible-user invariant", () => {
       // This test starts independent wakes, not a burst that may be deferred.
       await drainHeartbeatRunsToQuiescence(db, heartbeat);
     }
-    // The deliberately disposition-free adapter response schedules one bounded
-    // repair per source run; the fixture records done on repair. Each retains its identity.
+    // Direct fixture status resets are not meaningful external activity: only
+    // the first disposition-free run gets a repair, which retains its identity.
     const runs = await db.select().from(heartbeatRuns);
     const handoffs = runs.filter((run) => !sourceRunIds.includes(run.id));
-    expect(handoffs).toHaveLength(3);
-    expect(
-      handoffs.map((run) => run.contextSnapshot?.retryOfRunId).sort(),
-    ).toEqual(sourceRunIds.sort());
+    expect(handoffs).toHaveLength(1);
+    expect(handoffs[0].contextSnapshot?.retryOfRunId).toBe(sourceRunIds[0]);
     for (const handoff of handoffs) {
       expect(handoff.contextSnapshot?.wakeReason).toBe(
         "issue_disposition_repair",

@@ -711,6 +711,14 @@ describeEmbeddedPostgres("heartbeat dependency-aware native wakes", () => {
               .where(eq(issueThreadInteractions.id, interaction.id));
         },
       }) : heartbeat;
+      let statusAtDispatch: string | undefined;
+      if (response === "in_review_blocker_finishes") {
+        const execute = mockAdapterExecute.getMockImplementation()!;
+        mockAdapterExecute.mockImplementationOnce(async () => {
+          statusAtDispatch = (await db.select().from(issues).where(eq(issues.id, issueId)))[0].status;
+          return execute();
+        });
+      }
       const wake = await service.wakeup(agentId, { source: "automation", triggerDetail: "system", reason: "issue_commented",
         payload: context, contextSnapshot: context, requestedByActorType: "user", requestedByActorId: "responsible-user" });
       let dispatchedRunId = wake?.id;
@@ -787,8 +795,13 @@ describeEmbeddedPostgres("heartbeat dependency-aware native wakes", () => {
       expect(await db.select().from(issueRelations).where(eq(issueRelations.relatedIssueId, issueId))).toHaveLength(1);
       expect((await db.select().from(issues).where(eq(issues.id, blockerId)))[0].status)
         .toBe(blockerFinishes ? "done" : "backlog");
+      if (response === "in_review_blocker_finishes") {
+        expect(statusAtDispatch).toBe("in_progress");
+      }
+      // A no-op adapter leaves no durable disposition; after the bounded repair
+      // the recovery service escalates the formerly checked-out task to blocked.
       expect((await db.select().from(issues).where(eq(issues.id, issueId)))[0].status)
-        .toBe(response === "in_review_blocker_finishes" ? "in_progress" : parentStatus);
+        .toBe(response === "in_review_blocker_finishes" ? "blocked" : parentStatus);
       expect(await db.select().from(heartbeatRuns).where(sql`${heartbeatRuns.contextSnapshot}->>'issueId' = ${blockerId}`)).toHaveLength(0);
     },
   );
