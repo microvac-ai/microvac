@@ -12,6 +12,7 @@ export interface AllCompaniesCompany {
   name: string;
   issuePrefix: string;
   status: string;
+  logoUrl?: string | null;
 }
 
 export interface AllCompaniesRouteOptions {
@@ -126,7 +127,14 @@ export function microvacAllCompaniesRoutes(options: AllCompaniesRouteOptions) {
     }
     // A card can sit in more than one audience view; the first view wins, as on the Decisions page.
     const byCompany = companies.map((company) =>
-      uniqueById(lists.flat().filter((row) => row.companyId === company.id).map((row) => ({ ...row, companyName: company.name }))),
+      uniqueById(
+        lists.flat().filter((row) => row.companyId === company.id).map((row) => ({
+          ...row,
+          companyName: company.name,
+          companyIssuePrefix: company.issuePrefix,
+          companyLogoUrl: company.logoUrl ?? null,
+        })),
+      ),
     );
     res.json(mergePage(byCompany, compareByTime<Row>("activityAt", "desc"), offset, limit));
   });

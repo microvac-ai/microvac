@@ -3,6 +3,7 @@ import {
   Badge,
   Button,
   cn,
+  CompanyChip,
   decisions,
   DropdownMenu,
   DropdownMenuContent,
@@ -424,9 +425,7 @@ function DecisionCard({ decision, companyId, showCompanyIdentity, viewerId, open
             <SourceIcon aria-hidden className={cn("h-3.5 w-3.5", tone.icon)} />
             <span>{decisionTypeLabel(item)}</span>
             {showCompanyIdentity ? (
-              <Badge data-company-badge variant="outline" className="font-medium text-foreground">
-                {item.companyName ?? item.companyId}
-              </Badge>
+              <CompanyChip name={item.companyName} issuePrefix={item.companyIssuePrefix} logoUrl={item.companyLogoUrl} />
             ) : null}
             {typeColorPrefs.enabled && cardType ? (
               <span

@@ -36,6 +36,10 @@ export interface AttentionItem {
   companyId?: string;
   /** Present only on the server-merged all-companies feed. */
   companyName?: string;
+  /** Present only on the server-merged all-companies feed: the company's task prefix (e.g. "MON"). */
+  companyIssuePrefix?: string;
+  /** Present only on the server-merged all-companies feed. */
+  companyLogoUrl?: string | null;
   sourceKind: AttentionSourceKind;
   subject: AttentionSubject;
   whyNow: string;

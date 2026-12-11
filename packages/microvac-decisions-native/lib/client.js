@@ -907,7 +907,7 @@ function DecisionCard({ decision, companyId, showCompanyIdentity, viewerId, open
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Badge, { variant: decision.marker === "for-you" ? "default" : "outline", children: decision.marker === "for-you" ? t2("card.forYou") : t2("card.anyone") }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SourceIcon, { "aria-hidden": true, className: (0, import_ui3.cn)("h-3.5 w-3.5", tone.icon) }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: decisionTypeLabel(item) }),
-              showCompanyIdentity ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Badge, { "data-company-badge": true, variant: "outline", className: "font-medium text-foreground", children: item.companyName ?? item.companyId }) : null,
+              showCompanyIdentity ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.CompanyChip, { name: item.companyName, issuePrefix: item.companyIssuePrefix, logoUrl: item.companyLogoUrl }) : null,
               typeColorPrefs.enabled && cardType ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
                 "span",
                 {

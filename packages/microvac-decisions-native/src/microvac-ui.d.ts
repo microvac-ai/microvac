@@ -107,3 +107,11 @@ export declare const cards: {
 export declare const upstream: {
   readonly InteractionCard: AnyComponent;
 };
+
+/** A company's icon + task prefix on an All companies row or card (since 1.8.0). */
+export declare const CompanyChip: ComponentType<{
+  name: string | null | undefined;
+  issuePrefix: string | null | undefined;
+  logoUrl?: string | null;
+  className?: string;
+}>;

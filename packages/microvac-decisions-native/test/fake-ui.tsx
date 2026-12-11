@@ -37,7 +37,7 @@ export const fake = {
   },
 };
 
-export const version = "1.1.0";
+export const version = "1.8.0";
 export function requireVersion() {}
 
 export const queryKeys = { attention: (companyId: string) => ["attention", companyId] as const };
@@ -102,6 +102,15 @@ export const DropdownMenuLabel = passthrough("span");
 export const DropdownMenuSeparator = () => null;
 export const cn = (...classes: unknown[]) => classes.filter(Boolean).join(" ");
 export const relativeTime = () => "1h ago";
+export const CompanyChip = ({
+  name,
+  issuePrefix,
+  logoUrl: _logoUrl,
+}: {
+  name: string | null | undefined;
+  issuePrefix: string | null | undefined;
+  logoUrl?: string | null;
+}) => (issuePrefix ? createElement("span", { "data-company-chip": issuePrefix, title: name ?? issuePrefix }, issuePrefix) : null);
 
 /** An answer form like upstream's: two options and a primary Send button that answers the card. */
 function AnswerForm({ item }: { item: AttentionItem }) {

@@ -1,9 +1,10 @@
-import { lazy } from "react";
+import { createElement, lazy } from "react";
 import * as ReactQuery from "@tanstack/react-query";
 import * as Router from "@/lib/router";
 import { api, ApiError } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { MarkdownBody } from "@/components/MarkdownBody";
+import { CompanyPatternIcon } from "@/components/CompanyPatternIcon";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -95,6 +96,39 @@ function useToast() {
   };
 }
 
+/**
+ * A company's identity on an All companies row or card (1.8, ADR 0026): its
+ * icon (or pattern fallback) and task prefix, e.g. "MON". Plugins render
+ * this instead of a plain name badge so a native page matches the host's own
+ * All companies lists pixel for pixel.
+ */
+function CompanyChip({
+  name,
+  issuePrefix,
+  logoUrl,
+  className,
+}: {
+  name: string | null | undefined;
+  issuePrefix: string | null | undefined;
+  logoUrl?: string | null;
+  className?: string;
+}) {
+  if (!issuePrefix) return null;
+  return createElement(
+    "span",
+    {
+      "data-company-chip": issuePrefix,
+      title: name ?? issuePrefix,
+      className: cn(
+        "inline-flex h-5 shrink-0 items-center gap-1 rounded-md border border-border bg-muted/40 pl-0.5 pr-1.5 text-(length:--text-nano) font-medium tabular-nums text-muted-foreground",
+        className,
+      ),
+    },
+    createElement(CompanyPatternIcon, { companyName: name ?? issuePrefix, logoUrl, className: "size-4 rounded-sm text-[8px]" }),
+    issuePrefix,
+  );
+}
+
 export const microvacUi = Object.freeze({
   version: MICROVAC_UI_VERSION,
   requireVersion,
@@ -150,6 +184,8 @@ export const microvacUi = Object.freeze({
   relativeTime,
   /** The upstream assignee selector: the company's agents, "Me", "No assignee" (1.2). */
   AssigneePicker,
+  /** A company's icon + task prefix on an All companies row or card (1.8). */
+  CompanyChip,
   /** Icons of the host's icon set (1.2). */
   icons: Object.freeze({ LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen }),
 
