@@ -1,3 +1,10 @@
+# [0.2.0-rc.62](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.61...microvac-v0.2.0-rc.62) (2026-12-11)
+
+
+### Bug Fixes
+
+* clarify item verdict actions ([5320e3e](https://github.com/microvac-ai/microvac/commit/5320e3e61e9c4bb42d45dfece218254524d0a13c))
+
 # [0.2.0-rc.61](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.60...microvac-v0.2.0-rc.61) (2026-12-11)
 
 
