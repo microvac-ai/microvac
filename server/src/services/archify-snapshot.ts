@@ -6,6 +6,7 @@
 // limits) lives in archify-snapshot-store.ts.
 
 import { Worker } from "node:worker_threads";
+import { logger } from "../middleware/logger.js";
 import {
   acquireArchifySnapshotSlot,
   cleanupArchifySnapshotDirectory,
@@ -135,8 +136,7 @@ export async function withArchifySnapshot<T>(companyId: string, use: (directory:
         // F6: a cleanup failure is logged, never thrown — it must not mask
         // the result or error this function is already returning. The
         // startup purge is the backstop for whatever is left behind.
-        // eslint-disable-next-line no-console
-        console.error("[archify-snapshot] failed to remove directory after use", directory, err);
+        logger.error({ err, directory }, "[archify-snapshot] failed to remove directory after use");
       });
     };
     try {
