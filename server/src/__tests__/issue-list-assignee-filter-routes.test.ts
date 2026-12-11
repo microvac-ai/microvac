@@ -255,6 +255,7 @@ describeEmbeddedPostgres("issue list routes assigneeAgentId filter", () => {
       status: "todo",
       priority: "medium",
       billingCode: "product",
+      monitorNextCheckAt: new Date("2026-12-12T15:15:00Z"),
     });
     const recoveryAction = await issueRecoveryActionService(db).upsertSourceScoped({
       companyId,
@@ -317,7 +318,7 @@ describeEmbeddedPostgres("issue list routes assigneeAgentId filter", () => {
     const index = await request(app).get(`/api/companies/${companyId}/issues`).query({ view: "index", limit: "20" });
     expect(index.status).toBe(200);
     expect(index.body).toHaveLength(1);
-    expect(index.body[0]).toMatchObject({ id: issueId, listProjection: "index", description: null, activeRecoveryAction: null, successfulRunHandoff: null });
+    expect(index.body[0]).toMatchObject({ id: issueId, listProjection: "index", description: null, activeRecoveryAction: null, successfulRunHandoff: null, monitorNextCheckAt: "2026-12-12T15:15:00.000Z" });
     expect(index.headers.etag).not.toBe(res.headers.etag);
     const detailRows = await request(app).get(`/api/companies/${companyId}/issues`).query({ view: "rows", ids: issueId });
     expect(detailRows.status).toBe(200);

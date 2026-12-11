@@ -5382,6 +5382,7 @@ const issueListSelect = {
   executionPolicy: sql<null>`null`,
   executionState: sql<null>`null`,
   monitorNextCheckAt: issues.monitorNextCheckAt,
+  monitorStatus: sql<string | null>`${issues.executionState}#>>'{monitor,status}'`,
   monitorWakeRequestedAt: issues.monitorWakeRequestedAt,
   monitorLastTriggeredAt: issues.monitorLastTriggeredAt,
   monitorAttemptCount: issues.monitorAttemptCount,
