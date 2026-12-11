@@ -1,3 +1,50 @@
+# [0.2.0-rc.62](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.61...microvac-v0.2.0-rc.62) (2026-12-11)
+
+
+### Bug Fixes
+
+* clarify item verdict actions ([5320e3e](https://github.com/microvac-ai/microvac/commit/5320e3e61e9c4bb42d45dfece218254524d0a13c))
+
+# [0.2.0-rc.61](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.60...microvac-v0.2.0-rc.61) (2026-12-11)
+
+
+### Bug Fixes
+
+* **archify-executor:** surface descendant-confirmation result (MON-1538) ([da52748](https://github.com/microvac-ai/microvac/commit/da527486818ade100bcab1eb0766dad7551aff47))
+* **ci:** resolve vitest CLI via package.json#bin, not dist/cli.js ([0243fba](https://github.com/microvac-ai/microvac/commit/0243fbaabadab20e72430975615490411c8a7717)), closes [package.json#bin](https://github.com/package.json/issues/bin) [package.json#bin](https://github.com/package.json/issues/bin)
+
+
+### Features
+
+* **archify:** isolated executor mechanism with bounded lifecycle (MON-1538) ([2515f09](https://github.com/microvac-ai/microvac/commit/2515f09ece16ef19112732fc9905ad9174942ef6))
+
+# [0.2.0-rc.60](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.59...microvac-v0.2.0-rc.60) (2026-12-11)
+
+
+### Bug Fixes
+
+* **hermes:** an explicit provider differing from the default profile is info, not a warning ([51c0255](https://github.com/microvac-ai/microvac/commit/51c0255b8d2ec480b47e5ae1175eeb06c8cc3f88))
+
+
+### Features
+
+* **ci:** reproducible boot smoke for the Archify target image (MON-1536) ([#213](https://github.com/microvac-ai/microvac/issues/213)) ([e6bd043](https://github.com/microvac-ai/microvac/commit/e6bd043d6df2dea03b535d4d88c6d461e443830b))
+* **microvac-blocked:** badge « Project paused » sans alarme ni relance pour un projet en pause (ADR 0030) ([4645e4d](https://github.com/microvac-ai/microvac/commit/4645e4d15aca7d6e1bed8da0af2dfcad384cd44d))
+* **ui:** actions Pause / Snooze / Resume et bandeau sur la page projet ([7e1da25](https://github.com/microvac-ai/microvac/commit/7e1da2568962c0c7a4be9d6fa47875de70f87c89))
+* **ui:** badge de pause dans les Récents et projets en pause en bas ([77c3bbe](https://github.com/microvac-ai/microvac/commit/77c3bbecff6888e14a5ac60d537d95bbc02923fc))
+* **ui:** badge Paused / Snooze et projets en pause en bas du menu ([71d344d](https://github.com/microvac-ai/microvac/commit/71d344d58a487c2b66d176999cacee000e19bc74))
+* **ui:** case « Reactivate the project » à la création et à l'assignation ([26568c0](https://github.com/microvac-ai/microvac/commit/26568c0e6b1eca17d2d45b0850ee7e632cae84b6))
+* **ui:** cause « bloquée par un projet en pause » sur la page Bloqués ([762cbb0](https://github.com/microvac-ai/microvac/commit/762cbb0beedec70bb84f653572dd3eb137834d28))
+* **ui:** libellés i18n et état de pause manuelle de projet (ADR 0030) ([6574228](https://github.com/microvac-ai/microvac/commit/6574228d76f6f13fe3fd4888f786f2ecb33c5ea9))
+* **ui:** réglages société des projets en pause ([87e3e4d](https://github.com/microvac-ai/microvac/commit/87e3e4d15b45412658318d05d98417c84dc19f22))
+
+# [0.2.0-rc.59](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.58...microvac-v0.2.0-rc.59) (2026-12-11)
+
+
+### Bug Fixes
+
+* **decisions:** tint question panels and choices ([#214](https://github.com/microvac-ai/microvac/issues/214)) ([7281cae](https://github.com/microvac-ai/microvac/commit/7281caed8429c00de8521a9129ab9fc3478e9073))
+
 # [0.2.0-rc.58](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.57...microvac-v0.2.0-rc.58) (2026-12-11)
 
 

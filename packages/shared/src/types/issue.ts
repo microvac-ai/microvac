@@ -1084,6 +1084,7 @@ export type CompactIssue = Pick<
   | "assigneeUserId"
   | "checkoutRunId"
   | "executionRunId"
+  | "monitorNextCheckAt"
   | "executionAgentNameKey"
   | "executionLockedAt"
   | "createdByAgentId"
@@ -1102,6 +1103,7 @@ export type CompactIssue = Pick<
   | "createdAt"
   | "updatedAt"
 > & {
+  monitorStatus?: string | null;
   interruption?: TaskInterruptionPresentation | null;
   labelIds?: string[];
   labels?: IssueLabel[];

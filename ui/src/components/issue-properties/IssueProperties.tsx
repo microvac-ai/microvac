@@ -1,4 +1,6 @@
 import { companyProjectsQuery } from "@/lib/company-projects-query";
+import { ReactivateProjectToggle } from "@/microvac/project-pause/ReactivateProjectToggle";
+import { isManuallyPaused } from "@/microvac/project-pause/state";
 import { isLockedIssueStub } from "@/components/LockedIssueChip";
 import { IssuePullRequestLinks } from "../IssuePullRequestLinks";
 import { useIssueWorkProducts } from "../../hooks/useIssueWorkProducts";
@@ -265,7 +267,7 @@ export function IssueProperties({
   const policyResult = useExecutionPolicy(issue.executionPolicy);
   const policyAvailable = policyResult.success;
   const executionPolicy = policyResult.success ? policyResult.data : null;
-  const { selectedCompanyId } = useCompany();
+  const { selectedCompanyId, companies } = useCompany();
   const { isMobile } = useSidebar();
   const queryClient = useQueryClient();
   const companyId = issue.companyId ?? selectedCompanyId;
@@ -563,6 +565,9 @@ export function IssueProperties({
     ? orderedProjects.find((project) => project.id === issue.projectId) ?? null
     : null;
   const issueProject = issue.project ?? currentProject;
+  const reactivateDefault = companies.find((company) => company.id === companyId)?.projectPausePrefs?.reactivateOnTaskDefault === true;
+  const [reactivateChoice, setReactivateProject] = useState<boolean | null>(null);
+  const reactivateProject = reactivateChoice ?? reactivateDefault;
   const { visible: workspaceIsolationControlsVisible } = useWorkspaceIsolationControls();
   const workspacePickerEligible = workspaceIsolationControlsVisible && experimentalSettings?.enableIsolatedWorkspaces === true
     && Boolean(issueProject?.executionWorkspacePolicy?.enabled);
@@ -1020,7 +1025,8 @@ export function IssueProperties({
   };
   const applyAssignee = (next: { assigneeAgentId: string | null; assigneeUserId: string | null }, track?: () => void) => {
     track?.();
-    onUpdate(next);
+    // Microvac ADR 0030: « Reactivate the project » resumes a paused project with the assignment.
+    onUpdate(reactivateProject && isManuallyPaused(issueProject) ? { ...next, reactivateProject: true } : next);
     closeAssigneePicker();
   };
   /** Apply a selection immediately, or stage it for confirmation while a run is live. */
@@ -1881,6 +1887,7 @@ export function IssueProperties({
           <AssigneeRunningBanner copy={reassignInterruptCopy} />
         </div>
       ) : null}
+      <ReactivateProjectToggle project={issueProject} checked={reactivateProject} onChange={setReactivateProject} />
       <input
         className="w-full px-2 py-1.5 text-xs bg-transparent outline-none border-b border-border mb-1 placeholder:text-muted-foreground/50"
         placeholder={T("components.issueProperties.IssueProperties.searchAssignees")}

@@ -78,6 +78,16 @@ describe("buildCauseCards", () => {
     expect(buildCauseCards([[task("1", { blockReason: childOf("2", "vault_sealed") })]])[0]!.badge).toBe("awaiting_human");
   });
 
+  it("badges project_paused for a task waiting on a paused project, never counted as stuck (ADR 0030)", () => {
+    const paused: BlockReason = { id: "blocked_by_paused_project", label: "Blocked by a paused project", priority: 40,
+      detail: { issueId: "9", projectName: "Mobile", resumeAt: "2027-06-10T00:00:00.000Z" } };
+    const cards = buildCauseCards([[task("1", { blockReason: paused }), task("2", { blockReason: childOf("3", "blocked_by_paused_project") })]]);
+    expect(cards.map((card) => card.badge)).toEqual(["project_paused", "project_paused"]);
+    expect(countStuckCauses(cards)).toBe(0);
+    expect(groupCauseCardsByBadge([...buildCauseCards([[task("4", { blockReason: failed })]]), ...cards]).map((g) => g.badge))
+      .toEqual(["agent_failed", "project_paused"]);
+  });
+
   it("badges agent_running when the blocker chain is covered (active work, no action needed)", () => {
     const cards = buildCauseCards([[task("1", { blockReason: plugin, blockerAttention: { state: "covered" } })]]);
     expect(cards[0]!.badge).toBe("agent_running");

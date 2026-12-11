@@ -52,7 +52,8 @@
       "agentFailed": "Agent failed",
       "blockedByChild": "Blocked by a subtask",
       "subtask": "subtask",
-      "vaultSealed": "Vault sealed"
+      "vaultSealed": "Vault sealed",
+      "blockedByPausedProject": "Blocked by a paused project"
     },
     "runSettings": {
       "title": "Run settings",
@@ -516,6 +517,52 @@
         "collapse": "Collapse",
         "missingIssue": "This decision's task could not be found.",
         "answerFromPage": "Open the task to answer this."
+      }
+    },
+    "projectPause": {
+      "pause": "Pause",
+      "snooze": "Snooze",
+      "resume": "Resume",
+      "resuming": "Resuming…",
+      "pauseTitle": "Pause {{name}}",
+      "snoozeTitle": "Snooze {{name}}",
+      "pauseDescription": "Agents stop picking up this project's tasks until someone resumes it. People can still create, comment and assign.",
+      "snoozeDescription": "A pause with a date: the project comes back on its own.",
+      "resumeOn": "Resume on",
+      "shortcuts": {
+        "1w": "1 week",
+        "1m": "1 month",
+        "3m": "3 months",
+        "6m": "6 months"
+      },
+      "note": "Note",
+      "notePlaceholder": "Why is the project paused? (optional)",
+      "stopActiveRuns": "Stop the runs in progress",
+      "stopActiveRunsHint": "Unchecked, the runs in progress finish.",
+      "resumeBehaviour": "When the date comes",
+      "behaviours": {
+        "resume_notify": "Resume and notify me",
+        "ask": "Ask me before resuming",
+        "resume_silent": "Resume silently"
+      },
+      "cancel": "Cancel",
+      "confirmPause": "Pause project",
+      "confirmSnooze": "Snooze project",
+      "pickFutureDate": "Pick a date after today.",
+      "badgePaused": "Paused",
+      "badgeSnoozed": "Snooze · resumes {{date}}",
+      "badgeUntil": "Until {{date}}",
+      "bannerPaused": "Paused",
+      "bannerSnoozed": "Snoozed until {{date}}",
+      "bannerHint": "Agents do not pick up this project's tasks until it resumes.",
+      "reactivateProject": "Reactivate the project",
+      "reactivateProjectHint": "{{name}} is paused. Resume it so the agent starts this task.",
+      "settings": {
+        "title": "Paused projects",
+        "resumeBehaviour": "When a snoozed project's date comes",
+        "resumeBehaviourHint": "Each snooze can choose otherwise.",
+        "reactivateOnTaskDefault": "Check « Reactivate the project » by default",
+        "reactivateOnTaskDefaultHint": "When you create or assign a task in a paused project."
       }
     }
   }

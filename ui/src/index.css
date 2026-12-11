@@ -4,6 +4,25 @@
 /* Microvac bundled client plugins style with the host's Tailwind classes. */
 @source "../../packages/microvac-*/src";
 
+/* Verdict actions retain labels and pressed state in addition to their hue. */
+.item-verdict-action[data-verdict="approve"] { --verdict-accent: var(--status-task-done); }
+.item-verdict-action[data-verdict="reject"] { --verdict-accent: var(--status-task-blocked); }
+.item-verdict-action[data-verdict="defer"] { --verdict-accent: var(--status-task-todo); }
+.item-verdict-action[data-verdict] {
+  color: var(--foreground);
+  background-color: color-mix(in oklch, var(--verdict-accent) 20%, var(--card));
+  border: 1px solid color-mix(in oklch, var(--verdict-accent) 70%, transparent);
+}
+.item-verdict-action[data-verdict]:hover,
+.item-verdict-action[data-verdict][aria-pressed="true"] {
+  background-color: color-mix(in oklch, var(--verdict-accent) 38%, var(--card));
+  border-color: var(--verdict-accent);
+}
+.item-verdict-action[data-verdict][aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* offline-recovery:start */
 .paperclip-offline {
   --offline-background: #171716;
@@ -5354,6 +5373,20 @@ html:not(.dark) .coordinator-sidebar {
 .coordinator-decision-card :is(p, label) { font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
 .coordinator-decision-card [data-attention-context] :is(p, span, button, time) { font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
 .coordinator-decision-card [data-decision-prompt] { font-size: var(--text-base); line-height: var(--text-base--line-height); font-weight: var(--font-weight-medium); }
+
+[data-decision-accent-type][style*="--decision-choice-hue"] [data-needs-you-panel] {
+  background: color-mix(in oklch, var(--decision-choice-hue) 8%, var(--card));
+}
+[data-decision-accent-type][style*="--decision-choice-hue"] [data-decision-choice] {
+  border-width: 1px;
+  border-style: solid;
+  background: color-mix(in oklch, var(--decision-choice-hue) 14%, var(--card));
+  border-color: color-mix(in oklch, var(--decision-choice-hue) 40%, var(--border));
+}
+[data-decision-accent-type][style*="--decision-choice-hue"] [data-decision-choice][aria-checked="true"] {
+  background: color-mix(in oklch, var(--decision-choice-hue) 30%, var(--card));
+  border-color: var(--decision-choice-hue);
+}
 /* The Needs You toolbar fits one row: the search takes what the filters leave. */
 [data-canonical-toolbar="inbox"] { justify-content: space-between; }
 [data-canonical-toolbar="inbox"] .design-toolbar-actions { margin-inline-start: 0; }

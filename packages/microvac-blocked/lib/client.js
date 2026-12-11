@@ -52,7 +52,7 @@ var en = {
     empty: "Nothing is blocked."
   },
   sort: { label: "Sort", byType: "By type", chronological: "Chronological" },
-  badge: { agentFailed: "Agent failed", awaitingHuman: "Waiting on human", agentRunning: "Agent working" },
+  badge: { agentFailed: "Agent failed", awaitingHuman: "Waiting on human", agentRunning: "Agent working", projectPaused: "Project paused" },
   card: {
     chain: "Blocked chain",
     retryRun: "Retry run",
@@ -91,7 +91,7 @@ var fr = {
     empty: "Rien n'est bloqu\xE9."
   },
   sort: { label: "Tri", byType: "Par type", chronological: "Chronologique" },
-  badge: { agentFailed: "\xC9chec de l'agent", awaitingHuman: "Attend un humain", agentRunning: "Agent au travail" },
+  badge: { agentFailed: "\xC9chec de l'agent", awaitingHuman: "Attend un humain", agentRunning: "Agent au travail", projectPaused: "Projet en pause" },
   card: {
     chain: "Cha\xEEne de blocage",
     retryRun: "Relancer le run",
@@ -131,6 +131,7 @@ var import_ui3 = require("@microvac/ui");
 // src/model.ts
 var DECISION_REASON = "awaiting_human_answer";
 var VAULT_SEALED_REASON = "vault_sealed";
+var PAUSED_PROJECT_REASON = "blocked_by_paused_project";
 var EXCLUDED_STATUS = "backlog";
 var DEFAULT_SORT_MODE = "by_type";
 var SORT_MODE_STORAGE_PREFIX = "paperclip:microvac-blocked:sort-mode";
@@ -162,7 +163,7 @@ function collectBlockedTasks(lists) {
   }
   return out;
 }
-var CAUSE_BADGE_ORDER = ["agent_failed", "awaiting_human", "agent_running"];
+var CAUSE_BADGE_ORDER = ["agent_failed", "awaiting_human", "agent_running", "project_paused"];
 function causeBadgeLabel(badge) {
   switch (badge) {
     case "agent_failed":
@@ -171,6 +172,8 @@ function causeBadgeLabel(badge) {
       return t("badge.awaitingHuman");
     case "agent_running":
       return t("badge.agentRunning");
+    case "project_paused":
+      return t("badge.projectPaused");
     default:
       return badge;
   }
@@ -187,6 +190,7 @@ function causeBadgeFor(orderedTasks) {
   const leaf = last ? effectiveReasonId(last) : null;
   if (leaf === "agent_failed") return "agent_failed";
   if (leaf === DECISION_REASON || leaf === VAULT_SEALED_REASON) return "awaiting_human";
+  if (leaf === PAUSED_PROJECT_REASON) return "project_paused";
   const attention = orderedTasks.map((task) => task.blockerAttention).find((value) => value);
   if (attention?.state === "covered") return "agent_running";
   return "agent_failed";
@@ -476,7 +480,8 @@ function Group({
 var CARD_TINT_CLASS = {
   agent_failed: "border-l-destructive bg-destructive/5 dark:bg-destructive/10",
   awaiting_human: "border-l-amber-500 bg-amber-50/60 dark:border-l-amber-400 dark:bg-amber-500/10",
-  agent_running: "border-l-blue-500 bg-blue-50/60 dark:border-l-blue-400 dark:bg-blue-500/10"
+  agent_running: "border-l-blue-500 bg-blue-50/60 dark:border-l-blue-400 dark:bg-blue-500/10",
+  project_paused: "border-l-muted-foreground/40 bg-muted/40"
 };
 var BADGE_TEXT_CLASS = {
   awaiting_human: "text-amber-700 dark:text-amber-300",
@@ -528,8 +533,12 @@ function CauseCardItem({
             ] }, link.id))
           }
         ) : null,
+        card.badge === "project_paused" && actionTask.blockReason ? (
+          // ADR 0030: which project, and until when. No run to retry.
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "mt-1 text-xs text-muted-foreground", "data-testid": "blocked-cause-detail", children: import_ui3.blockReasons.description(actionTask.blockReason) })
+        ) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "mt-2 flex flex-wrap items-center gap-2", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui3.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.retry(actionTask), children: [
+          card.badge === "project_paused" ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui3.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.retry(actionTask), children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "size-3.5" }),
             busyAction === "retry" ? t2("card.retrying") : t2("card.retryRun")
           ] }),

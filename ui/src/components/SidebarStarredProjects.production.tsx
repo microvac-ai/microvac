@@ -13,6 +13,8 @@ import {
   useResourceMemberships,
 } from "../hooks/useResourceMemberships";
 import { BudgetSidebarMarker } from "./BudgetSidebarMarker";
+import { ProjectPauseSidebarMarker } from "@/microvac/project-pause/ProjectPauseSidebarMarker";
+import { isManuallyPaused, pausedProjectsLast } from "@/microvac/project-pause/state";
 import { ProjectTile } from "./ProjectTile";
 import { StarToggle } from "./StarToggle";
 import { Button } from "@/components/ui/button";
@@ -58,12 +60,12 @@ export function SidebarStarredProjects() {
     const starredIds = new Set(starredResourceIds(membershipsQuery.data, "project"));
     if (starredIds.size === 0) return [];
     const byId = new Map((projects ?? []).map((project: Project) => [project.id, project]));
-    return Array.from(starredIds)
+    return pausedProjectsLast(Array.from(starredIds)
       .map((id) => byId.get(id))
       .filter((project): project is Project => !!project)
       .sort((left, right) =>
         left.name.localeCompare(right.name, undefined, { sensitivity: "base" }),
-      );
+      ));
   }, [membershipsQuery.data, membershipsQuery.isSuccess, projects]);
 
   const unstar = useCallback(
@@ -123,6 +125,7 @@ export function SidebarStarredProjects() {
               isActive
                 ? "bg-accent text-foreground"
                 : "text-foreground/80 hover:bg-accent/50 hover:text-foreground",
+              isManuallyPaused(project) && "opacity-60",
             )}
           >
             <ProjectTile color={project.color ?? null} icon={project.icon ?? null} size="xs" />
@@ -131,6 +134,7 @@ export function SidebarStarredProjects() {
             {project.pauseReason === "budget" ? (
               <BudgetSidebarMarker title={T("components.SidebarStarredProjectsProduction.projectPausedByBudget")} />
             ) : null}
+            <ProjectPauseSidebarMarker project={project} />
           </NavLink>
         );
 

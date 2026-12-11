@@ -1320,6 +1320,22 @@ describe("IssueThreadInteractionCard", () => {
       .toBe(`/issues/document-owner#document-copy&revision=reviewed-v1&interaction=${pendingRequestItemVerdictsInteraction.id}`);
   });
 
+  it("distinguishes each compact verdict while retaining selection semantics", async () => {
+    const interaction = structuredClone(pendingRequestItemVerdictsInteraction);
+    interaction.payload.verdicts = ["approve", "reject", "defer"];
+    const host = renderCard({ interaction, presentationVariant: "coordinator-decision" });
+    const itemId = interaction.payload.items[0]!.id;
+    const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>(`li[data-item-id="${itemId}"] button[data-verdict]`));
+    expect(buttons.map((button) => button.dataset.verdict)).toEqual(["approve", "reject", "defer"]);
+    for (const button of buttons) {
+      expect(button.classList.contains("item-verdict-action")).toBe(true);
+      expect(button.getAttribute("aria-pressed")).toBe("false");
+    }
+    await act(async () => buttons[1]!.click());
+    expect(buttons[1]!.getAttribute("aria-pressed")).toBe("true");
+    expect(buttons[0]!.getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("submits an approve verdict once a draft is marked and applied", async () => {
     const onSubmitInteractionVerdicts = vi.fn(async () => undefined);
     const host = renderCard({

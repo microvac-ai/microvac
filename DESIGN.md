@@ -32,6 +32,8 @@ Existing tiers already in index.css (~80+ tokens) — extraction maps to these o
 4. **Hierarchy through structure, not decoration.** Prefer position, size, and weight over borders, backgrounds, and dividers. Every border, divider, and background fill must justify itself; when in doubt, remove it. A screen should survive the removal of one visual layer.
 5. **Status is systematic.** States like running / paused / blocked / awaiting-approval / over-budget map to a single semantic status token set used identically everywhere (badge, row, chart, log). An operator learns the vocabulary once.
 6. **Machine values look machine-made.** IDs, costs, token counts, timestamps, and log output use the monospace token and consistent formatting helpers. Never format these ad hoc per screen.
+
+Task lists distinguish an active execution from a scheduled monitor without changing the task's lifecycle status. An active execution uses the spinner; a scheduled monitor uses a clock and its next check date. An inactive task does not spin.
 7. **Words are part of the system.** One name per concept across the entire UI — the canonical term is *task* (never *issue* or *ticket* in copy, labels, or empty states). Buttons name the action ("Approve hire," not "Submit"). Errors say what happened and what to do. Empty states say what to do first. **Note:** enforcing the task rename is a visible change and is explicitly OUT of the zero-visual-change extraction run; it happens in its own follow-up run.
 8. **Agent-modifiable by design.** The system must be changeable via instructions: single token source, lint rules that enforce it, and this document kept current. A correct change should be expressible as "edit tokens + run checks," not "visit 40 files."
 
@@ -124,7 +126,16 @@ action, including on cards with nested forms. Decisions stay neutral; problem
 context uses the shared error icon and semantic destructive color. Opening an
 artifact highlights its
 card and uses the task-detail sidebar tabs. Render prompts with the canonical
-Markdown renderer, including reference images, lists, and links.
+Markdown renderer, including reference images, lists, and links. When decision
+type colours are enabled, pending question panels and their answer backgrounds
+and borders use the decision hue; selected choices remain distinguishable and
+A/B/C/D markers retain their frames. Disabled colours and resolved cards keep
+their neutral or status surfaces.
+
+Compact per-item verdict controls use green for approve, red for reject, and
+amber for defer. Each action keeps its text and icon; selected drafts also use
+an underline and a stronger tint. Focus indicators and disabled states remain
+available, and selection does not submit a verdict by itself.
 
 Ask-user-question cards in the inbox, task thread, and composer use the same
 choice control for **Other** as for the listed answers, within their selection

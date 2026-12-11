@@ -15,7 +15,7 @@ const en = {
     empty: "Nothing is blocked.",
   },
   sort: { label: "Sort", byType: "By type", chronological: "Chronological" },
-  badge: { agentFailed: "Agent failed", awaitingHuman: "Waiting on human", agentRunning: "Agent working" },
+  badge: { agentFailed: "Agent failed", awaitingHuman: "Waiting on human", agentRunning: "Agent working", projectPaused: "Project paused" },
   card: {
     chain: "Blocked chain",
     retryRun: "Retry run",
@@ -55,7 +55,7 @@ const fr: typeof en = {
     empty: "Rien n'est bloqué.",
   },
   sort: { label: "Tri", byType: "Par type", chronological: "Chronologique" },
-  badge: { agentFailed: "Échec de l'agent", awaitingHuman: "Attend un humain", agentRunning: "Agent au travail" },
+  badge: { agentFailed: "Échec de l'agent", awaitingHuman: "Attend un humain", agentRunning: "Agent au travail", projectPaused: "Projet en pause" },
   card: {
     chain: "Chaîne de blocage",
     retryRun: "Relancer le run",

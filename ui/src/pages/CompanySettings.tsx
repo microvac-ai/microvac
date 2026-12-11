@@ -17,6 +17,7 @@ import { navigateTopLevel } from "@/lib/browserNavigation";
 import { companiesApi } from "../api/companies";
 import { accessApi } from "../api/access";
 import { describeError } from "@/api/errors";
+import { ProjectPauseSettingsSection } from "@/microvac/project-pause/ProjectPauseSettingsSection";
 import { queryKeys } from "../lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/select";
@@ -351,6 +352,7 @@ export function CompanySettings() {
           errorMessage={governanceMutation.error ? describeError(governanceMutation.error).body : null}
         />
       </div>
+      <ProjectPauseSettingsSection company={selectedCompany} />
       <AgentObservabilitySettingsSection companyId={selectedCompanyId!} />
 
       <InstanceGeneralSettings embedded />
