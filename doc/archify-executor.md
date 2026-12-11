@@ -32,6 +32,7 @@ claimed guarantee could not be set up. Refusal reasons:
 | `bwrap_unavailable` | `bwrap` is not runnable. **Known gap at the time of MON-1538: the Microvac target image does not install bubblewrap.** |
 | `cgroup_v2_unavailable` | cgroup v2 is not mounted, or this process's own cgroup path could not be resolved (e.g. a hybrid v1+v2 host). |
 | `cgroup_delegation_unavailable` | cgroup v2 is present but the `cpu`/`memory`/`pids` controllers are not delegated to this process's cgroup — see "Operator requirement" below. |
+| `descendants_not_confirmed_stopped` | `cgroup.kill` did not leave the cgroup confirmed empty within the 5s confirmation window (MON-1540/MON-1546). A caller must treat this exactly like any other refusal: the run itself is reported failed, not succeeded with a flag to check. |
 
 ## Operator requirement: cgroup delegation
 
@@ -70,18 +71,49 @@ for the exact assertions), with real bwrap-sandboxed processes:
 - **No network reachability**: `--unshare-all` includes `--unshare-net` — a
   network namespace with no interfaces, not merely a denied allowlist.
   Demonstrated: a DNS/connect attempt from inside fails immediately.
-- **Descendant reaping**: every process in the cgroup is stopped via one
-  `cgroup.kill` write (kernel-atomic, recursive — not reliant on a process
-  ever observing a signal, or on PID-namespace reaping) before the run's
-  promise resolves, and `cgroup.procs` is polled empty (up to 5s) before the
-  cgroup directory is removed. Demonstrated: a grandchild the sandboxed
+- **Descendant reaping and fork-before-attach race**: the sandboxed process
+  is moved into its dedicated cgroup *before* bwrap is `exec`'d at all
+  (MON-1540): the child Node spawns is a tiny POSIX shell whose only action
+  before `exec bwrap ...` is writing its own pid to `cgroup.procs`. Because
+  nothing forks in that shell first, there is no window during which bwrap
+  (or anything it forks) can exist outside the cgroup — closing the
+  fork-before-attach race where the previous code called
+  `spawn(bwrapCommand, ...)` directly and only moved its pid into the
+  cgroup after `spawn()` returned, leaving any process bwrap forked before
+  that move outside the cgroup's reach. Every process in the cgroup is
+  stopped via one `cgroup.kill` write (kernel-atomic, recursive — not
+  reliant on a process ever observing a signal, or on PID-namespace
+  reaping) before the run's promise resolves, and `cgroup.procs` is polled
+  empty (up to 5s) before the cgroup directory is removed; a read failure
+  other than `ENOENT` (the cgroup directory itself gone) is never treated
+  as "confirmed empty" (MON-1540). Demonstrated: a grandchild the sandboxed
   process itself never waited for is still confirmed gone before the run
-  returns. The result's `descendantsConfirmedStopped` boolean carries this
-  confirmation explicitly (MON-1539 security review finding: this used to be
-  silently discarded, with `run()` reporting `ok: true` unconditionally even
-  past the 5s window): a caller that deletes data right after
-  `await runArchifyIsolatedExecutor(...)` must check this is `true`, not just
-  that the promise resolved, before assuming the process tree is gone.
+  returns, and a fake-bwrap fixture that records its own `/proc/self/cgroup`
+  as its first action observes it is already in the dedicated per-run
+  cgroup, not the shared self-parking one. If that confirmation does not
+  land within the window, `runArchifyIsolatedExecutor` resolves
+  `ok: false, reason: "descendants_not_confirmed_stopped"` instead of
+  `ok: true` (MON-1540, security review MON-1546 finding: this used to be
+  silently discarded, with `run()` reporting `ok: true` unconditionally
+  even past the 5s window and `descendantsConfirmedStopped: false` as a
+  flag a caller had to remember to check). A caller only needs to check
+  `ok`, the same as every other refusal, before assuming the process tree
+  is gone and deleting data tied to the run.
+- **Process-count** (`pids.max`): a cgroup v2 hard limit, written the same
+  way `memory.max` is. The kernel refuses `fork()`/`clone()` once the
+  cgroup's task count reaches it. Demonstrated: concurrent forks past the
+  configured budget fail with `EAGAIN`, and `archify-executor.test.ts`'s
+  maxProcesses test asserts the budget actually bites. Memory writes also
+  set `memory.swap.max=0` best-effort, since `memory.max` alone lets the
+  kernel reclaim onto swap instead of OOM-killing, defeating `memoryBytes`
+  as a hard bound on a host with swap enabled. A failure to write either
+  required limit removes the cgroup and refuses the run with
+  `cgroup_delegation_unavailable` instead of running unconfined.
+- **Asynchronous spawn errors**: an `"error"` event on the sandboxed
+  process's `ChildProcess` (as opposed to a synchronous throw from
+  `spawn()`) is caught and turned into an explicit `ok: false,
+  reason: "bwrap_unavailable"` refusal, instead of an unhandled exception
+  that would crash the server process (MON-1540).
 - **Aggregate CPU-seconds** (`cpuSeconds`): *monitored*, not instantaneously
   capped — cgroup v2 has no absolute CPU-time-budget primitive (`cpu.max`
   is a rate limiter over a period, not a total budget), so this module
@@ -107,21 +139,14 @@ les limites effectivement démontrées":
    as the sole bound on CPU, until this is root-caused on the real
    deployment target.** `wallClockMs` is the guarantee this module actually
    stands behind for runaway CPU.
-2. **`pids.max` (process-count) enforcement was not cleanly demonstrated.**
-   The write path is identical to `memory.max`'s, which is proven, but in
-   testing `pids.current` read back as `0` for a cgroup actively running a
-   bwrap-sandboxed process tree, even though the same cgroup's
-   `memory.current`/`cpu.stat` correctly reflected that process tree's
-   activity in other runs. This also looks like a bwrap
-   `--unshare-pid`/`--unshare-cgroup` interaction with pids accounting
-   specifically. **Treat `maxProcesses` as best-effort, not a proven hard
-   bound, until this is root-caused.** `wallClockMs` plus the final
-   `cgroup.kill` remain the demonstrated backstops for a runaway process
-   tree.
 
-Both gaps are visible in `archify-executor.test.ts`'s test names and
-comments, and neither test asserts a guarantee this module does not
-actually stand behind.
+This gap is visible in `archify-executor.test.ts`'s test names and
+comments, and the test does not assert a guarantee this module does not
+actually stand behind. The previously-listed `pids.max` reliability gap
+(MON-1538) is resolved as of MON-1540: it was the fork-before-attach race
+above letting bwrap's own setup forks escape the cgroup entirely before
+anything counted them, not a bwrap/pids-accounting quirk — closing the
+race made `pids.current` (and enforcement) correct from the first instant.
 
 ## CI
 
