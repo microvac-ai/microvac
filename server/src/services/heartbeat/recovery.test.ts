@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { connect, createServer, type AddressInfo, type Socket } from "node:net";
 import type { Db } from "@paperclipai/db";
-import { activityLog, agents, applyPendingMigrations, companies, createDb, EMBEDDED_POSTGRES_TEST_TIMEOUT_MS, environments, environmentLeases, heartbeatRunEvents, heartbeatRuns, issueComments, issueRecoveryActions, issues, nativeRunFinalizations, nativeRunnerCheckpoints } from "@paperclipai/db";
+import { activityLog, agents, applyPendingMigrations, companies, createDb, EMBEDDED_POSTGRES_TEST_TIMEOUT_MS, environments, environmentLeases, executionWorkspaces, heartbeatRunEvents, heartbeatRuns, issueComments, issueRecoveryActions, issues, nativeRunFinalizations, nativeRunnerCheckpoints, workspaceOperations } from "@paperclipai/db";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "../../__tests__/helpers/embedded-postgres.js";
@@ -497,6 +497,28 @@ describePostgres("heartbeat recovery module ownership", () => {
       },
     };
   }
+
+  it("finalizes the prepared workspace of a terminal issue after hot-restart adoption", async () => {
+    const f = await adoptedDeadRunFixture();
+    const [workspace] = await db.insert(executionWorkspaces).values({ companyId: f.run.companyId,
+      sourceIssueId: f.run.issueId, mode: "isolated_workspace", strategyType: "git_worktree",
+      providerType: "git_worktree", name: "adopted-worktree", cwd: process.cwd() }).returning();
+    try {
+      await db.update(issues).set({ status: "done", executionWorkspaceId: workspace.id }).where(eq(issues.id, f.run.issueId!));
+      await db.insert(workspaceOperations).values({ companyId: f.run.companyId, executionWorkspaceId: workspace.id,
+        heartbeatRunId: f.run.id, issueId: f.run.issueId, phase: "worktree_prepare", status: "succeeded", finishedAt: new Date() });
+      await f.sentinel({ runId: f.run.id, exitCode: 0, finishedAt: "2026-12-04T10:00:00+00:00" });
+      await f.spool("stdout", "The task is done.\n");
+      expect(await f.recover()).toEqual([f.run.id]);
+      const operations = await db.select().from(workspaceOperations).where(eq(workspaceOperations.heartbeatRunId, f.run.id));
+      expect(operations).toEqual(expect.arrayContaining([expect.objectContaining({ phase: "workspace_finalize", status: "succeeded" })]));
+    } finally {
+      await db.delete(workspaceOperations).where(eq(workspaceOperations.executionWorkspaceId, workspace.id));
+      await db.update(issues).set({ executionWorkspaceId: null }).where(eq(issues.id, f.run.issueId!));
+      await db.delete(executionWorkspaces).where(eq(executionWorkspaces.id, workspace.id));
+      await f.cleanup();
+    }
+  });
 
   it("settles an adopted run from its spooled output instead of declaring it lost", async () => {
     const f = await adoptedDeadRunFixture();
