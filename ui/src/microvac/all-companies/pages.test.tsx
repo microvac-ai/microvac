@@ -9,6 +9,7 @@ import { MemoryRouter } from "react-router-dom";
 import type { AttentionItem, Company, CompactIssue } from "@paperclipai/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BreadcrumbProvider } from "@/context/BreadcrumbContext";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { PageSlot } from "@/microvac/pages/PageSlot";
 import { PageRegistry } from "@/microvac/pages/registry";
 import { AllCompaniesDecisionsPage, AllCompaniesInboxPage, AllCompaniesTasksRoute } from "./pages";
@@ -39,15 +40,19 @@ vi.mock("@/hooks/useTaskCancellation", () => ({ TaskCancellationDismissedError: 
   return Promise.resolve();
 } }));
 
+const realComponents = vi.hoisted(() => ({ enabled: false }));
 const decisionsState = vi.hoisted(() => ({ items: [] as AttentionItem[] }));
 const issuesState = vi.hoisted(() => ({ items: [] as CompactIssue[], calls: [] as AllCompaniesIssueFilters[] }));
 
 vi.mock("@/components/IssueRow", () => ({ IssueRow: ({ issue }: { issue: CompactIssue }) => <div data-issue-id={issue.id}>{issue.title}</div> }));
-vi.mock("@/components/TaskListToolbar", () => ({ TaskListToolbar: ({ filters, onLayoutChange }: { filters: { agents: unknown[]; projects: unknown[]; labels: unknown[] }; onLayoutChange: (layout: "list" | "board") => void }) => <div data-native-task-toolbar="" data-native-filter-options={`${filters.agents.length}:${filters.projects.length}:${filters.labels.length}`}><button type="button" onClick={() => onLayoutChange("board")}>Board layout</button></div> }));
+vi.mock("@/components/TaskListToolbar", async () => {
+  const actual = await vi.importActual<typeof import("@/components/TaskListToolbar")>("@/components/TaskListToolbar");
+  return { TaskListToolbar: (props: Parameters<typeof actual.TaskListToolbar>[0]) => realComponents.enabled ? <actual.TaskListToolbar {...props} /> : <div data-native-task-toolbar="" data-native-filter-options={`${props.filters.agents?.length}:${props.filters.projects?.length}:${props.filters.labels?.length}`}><button type="button" onClick={() => props.onLayoutChange("board")}>Board layout</button></div> };
+});
 vi.mock("@/components/KanbanBoard", () => ({ KanbanBoard: ({ issues, onUpdateIssue }: { issues: CompactIssue[]; onUpdateIssue: (id: string, data: Record<string, unknown>) => void }) => <div data-native-task-board="">{issues.map(issue => <span key={issue.id}><button type="button" data-update-task={issue.id} onClick={() => onUpdateIssue(issue.id, { status: "in_progress" })}>{issue.title}</button><button type="button" data-cancel-task={issue.id} onClick={() => onUpdateIssue(issue.id, { status: "cancelled" })}>Cancel {issue.title}</button></span>)}</div> }));
 vi.mock("@/components/TaskList", async () => {
   const actual = await vi.importActual<typeof import("@/components/TaskList")>("@/components/TaskList");
-  return { ...actual, TaskList: ({ items, getIssueHref }: { items: Array<{ issue: CompactIssue }>; getIssueHref?: (issue: CompactIssue) => string | undefined }) => <div data-native-task-list="">{items.map(({ issue }) => <a key={issue.id} href={getIssueHref?.(issue)} data-native-task="" data-project-name={(issue as CompactIssue & { project?: { name: string } }).project?.name}>{issue.title}</a>)}</div> };
+  return { ...actual, TaskList: (props: Parameters<typeof actual.TaskList>[0]) => realComponents.enabled ? <actual.TaskList {...props} /> : <div data-native-task-list="">{props.items.map(({ issue }) => <a key={issue.id} href={props.getIssueHref?.(issue)} data-native-task="" data-project-name={issue.project?.name}>{issue.title}</a>)}</div> };
 });
 // The real Inbox is covered by `pages/Inbox.all-companies.test.tsx`; here it shows the companies it reads.
 vi.mock("@/pages/Inbox", async () => {
@@ -126,7 +131,9 @@ async function render(ui: ReactElement = <AllCompaniesDecisionsPage />, initialE
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={initialEntries}>
           <BreadcrumbProvider>
-            {ui}
+            <TooltipProvider>
+              {ui}
+            </TooltipProvider>
           </BreadcrumbProvider>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -264,6 +271,22 @@ describe("the all-companies tasks page view switch", () => {
   afterEach(() => {
     flushSync(() => root.unmount());
     container.remove();
+    realComponents.enabled = false;
+  });
+
+  it("groups real task rows by their owning company", async () => {
+    realComponents.enabled = true;
+    nativeTasks.rows.set("c1", [{ id: "task-a", companyId: "c1", title: "A task", status: "todo", updatedAt: "2026-01-01T00:00:00.000Z" } as unknown as CompactIssue]);
+    nativeTasks.rows.set("c2", [{ id: "task-b", companyId: "c2", title: "B task", status: "todo", updatedAt: "2026-01-01T00:00:00.000Z" } as unknown as CompactIssue]);
+    await render(<AllCompaniesTasksRoute />);
+    const group = container.querySelector('select') as HTMLSelectElement;
+    expect(group, container.innerHTML).not.toBeNull();
+    await act(async () => { group.value = "company"; group.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(container.textContent).toContain("Monolith");
+    expect(container.textContent).toContain("Engawa");
+    expect(container.querySelector('[data-issue-id="task-a"]')).not.toBeNull();
+    expect(container.querySelector('[data-issue-id="task-b"]')).not.toBeNull();
+    expect(issuesState.calls).toHaveLength(0);
   });
 
   it("routes All companies tasks through CoordinatorTasks with every accessible company", async () => {
