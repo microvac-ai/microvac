@@ -4490,7 +4490,7 @@ async function readIssueBlockerAttentionBatch(
   const hasScheduledMonitor = (node: IssueBlockerAttentionNode) => {
     const monitor = node.executionState?.monitor;
     const status = monitor && typeof monitor === "object" && "status" in monitor ? monitor.status : null;
-    return node.status === "in_progress" && !node.executionRunId && !!node.monitorNextCheckAt
+    return node.status !== "done" && node.status !== "cancelled" && !node.executionRunId && !!node.monitorNextCheckAt
       && !Number.isNaN(node.monitorNextCheckAt.getTime()) && (!status || status === "scheduled");
   };
 
@@ -4851,8 +4851,32 @@ async function readIssueBlockerAttentionBatch(
       classified.find(
         (entry) => entry.result.stalled && entry.result.terminalBlockerIssueId,
       ) ?? classified.find((entry) => entry.result.stalled);
+
+    let state: IssueBlockerAttention["state"];
+    let reason: IssueBlockerAttention["reason"];
+    if (attentionBlockerCount > 0) {
+      state = "needs_attention";
+      reason = hardAttentionEntry?.result.reason
+        ?? classified.find((entry) => entry.result.reason === "pending_decision")?.result.reason
+        ?? classified.find((entry) => entry.result.reason === "scheduled_monitor")?.result.reason
+        ?? "attention_required";
+    } else if (stalledBlockerCount > 0) {
+      state = "stalled";
+      reason = stalledEntry?.result.reason ?? "stalled_review";
+    } else {
+      state = "covered";
+      reason = classified.find((entry) => entry.result.reason === "pending_decision")?.result.reason
+        ?? classified.find((entry) => entry.result.reason === "scheduled_monitor")?.result.reason
+        ?? (topLevelEdges.every(
+          (edge) => nodesById.get(edge.blockerIssueId)?.parentId === root.id,
+        )
+          ? "active_child"
+          : "active_dependency");
+    }
+
     const sampleEntry =
-      hardAttentionEntry ?? stalledEntry
+      (reason ? classified.find((entry) => entry.result.reason === reason) : undefined)
+      ?? hardAttentionEntry ?? stalledEntry
       ?? classified.find((entry) => entry.result.reason === "pending_decision")
       ?? classified.find((entry) => entry.result.reason === "scheduled_monitor")
       ?? classified[0] ?? null;
@@ -4874,24 +4898,6 @@ async function readIssueBlockerAttentionBatch(
       ? (nodesById.get(terminalBlockerIssueId) ?? null)
       : null;
 
-    let state: IssueBlockerAttention["state"];
-    let reason: IssueBlockerAttention["reason"];
-    if (attentionBlockerCount > 0) {
-      state = "needs_attention";
-      reason = hardAttentionEntry?.result.reason ?? "attention_required";
-    } else if (stalledBlockerCount > 0) {
-      state = "stalled";
-      reason = stalledEntry?.result.reason ?? "stalled_review";
-    } else {
-      state = "covered";
-      reason = classified.find((entry) => entry.result.reason === "pending_decision")?.result.reason
-        ?? classified.find((entry) => entry.result.reason === "scheduled_monitor")?.result.reason
-        ?? (topLevelEdges.every(
-          (edge) => nodesById.get(edge.blockerIssueId)?.parentId === root.id,
-        )
-          ? "active_child"
-          : "active_dependency");
-    }
 
     attentionMap.set(
       root.id,

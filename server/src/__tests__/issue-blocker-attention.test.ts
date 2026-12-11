@@ -19,7 +19,7 @@ import {
   getEmbeddedPostgresTestSupport,
   startEmbeddedPostgresTestDatabase,
 } from "./helpers/embedded-postgres.js";
-import type { Issue } from "@paperclipai/shared";
+import type { Issue, IssueUnblockDescriptor } from "@paperclipai/shared";
 import { issueService } from "../services/issues.js";
 import { buildIssueGraphLivenessIncidentKey } from "../services/recovery/origins.js";
 
@@ -116,7 +116,7 @@ describeEmbeddedPostgres("issue blocker attention", () => {
     executionState?: Record<string, unknown> | null;
     description?: string | null;
     monitorNextCheckAt?: Date | null;
-    unblockDescriptor?: unknown;
+    unblockDescriptor?: IssueUnblockDescriptor | null;
   }) {
     const id = input.id ?? randomUUID();
     await db.insert(issues).values({
