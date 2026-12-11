@@ -20,6 +20,7 @@ import {
   ARCHIFY_SNAPSHOT_MAX_CONCURRENT_PER_COMPANY_ENV,
   cleanupArchifySnapshotDirectory,
   createArchifySnapshotDirectoryForTests,
+  drainArchifySnapshotsGracefully,
   getActiveArchifySnapshotDirectoriesForTests,
   purgeOrphanArchifySnapshotsAtStartup,
   resetArchifySnapshotConcurrencyForTests,
@@ -258,6 +259,58 @@ it("still removes its snapshot directory even if the process exits abruptly mid-
     expect(fs.existsSync(directory)).toBe(false);
   });
   expect(fs.existsSync(snapshot)).toBe(false);
+});
+
+// MON-1560: the "exit" event only runs strictly synchronous code, so it can
+// never confirm an archify-executor run's cgroup is actually empty before
+// purging the snapshot directory that run's workspace might still be —
+// drainArchifySnapshotsGracefully is the graceful-shutdown counterpart
+// (called before the process ever reaches "exit") that closes that gap by
+// awaiting confirmation first.
+it("waits for the drain callback to settle before removing any tracked snapshot directory (MON-1560)", async () => {
+  const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-snapshot-base-test-"));
+  try {
+    const directory = fs.mkdtempSync(path.join(baseDir, "archify-snapshot-"));
+    fs.writeFileSync(path.join(directory, "in-flight.ts"), "in flight");
+    trackArchifySnapshotDirectory(directory);
+    let directoryExistedDuringDrain = false;
+    const result = await drainArchifySnapshotsGracefully({
+      drainActiveRuns: async () => {
+        directoryExistedDuringDrain = fs.existsSync(directory);
+        return true;
+      },
+    });
+    expect(directoryExistedDuringDrain).toBe(true);
+    expect(result.allConfirmedStopped).toBe(true);
+    expect(fs.existsSync(directory)).toBe(false);
+  } finally {
+    fs.rmSync(baseDir, { recursive: true, force: true });
+  }
+});
+
+// A run that cannot be confirmed stopped within the budget is not left
+// leaked forever (the directory is still removed, same as the crash-only
+// "exit" path, since nothing holds the data open past this point either
+// way) — but the caller is told explicitly which directories were affected,
+// instead of this happening invisibly.
+it("still purges tracked snapshots but reports them when a drain could not confirm every descendant stopped (MON-1560)", async () => {
+  const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-snapshot-base-test-"));
+  try {
+    const directory = fs.mkdtempSync(path.join(baseDir, "archify-snapshot-"));
+    fs.writeFileSync(path.join(directory, "in-flight.ts"), "in flight");
+    trackArchifySnapshotDirectory(directory);
+    const unconfirmed: string[][] = [];
+    const result = await drainArchifySnapshotsGracefully({
+      drainActiveRuns: async () => false,
+      onUnconfirmed: (dirs) => unconfirmed.push([...dirs]),
+    });
+    expect(result.allConfirmedStopped).toBe(false);
+    expect(unconfirmed).toHaveLength(1);
+    expect(unconfirmed[0]).toContain(directory);
+    expect(fs.existsSync(directory)).toBe(false);
+  } finally {
+    fs.rmSync(baseDir, { recursive: true, force: true });
+  }
 });
 
 // --- F6: resilient cleanup must never mask the original result/error ------
