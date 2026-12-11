@@ -336,6 +336,29 @@ Not guaranteed (out of scope for this mechanism):
 - Content-level judgments (secret filtering, quotas, what goes into the
   snapshot): MON-1482.
 
+## Snapshot helper
+
+`server/src/services/archify-snapshot.ts` supplies a temporary copy to a
+server-side callback. The caller must take the company ID from an authenticated
+server-bound context, not from client input. The helper is not an authorization
+API and has no route or plugin caller. It uses the isolation attestation above;
+operators must also keep the temporary filesystem inside that boundary.
+
+The helper selects `.ts` and `.tsx` files, excludes hidden paths, node_modules
+and paths containing sensitive name fragments, and rejects PEM private key
+markers. Name and marker filtering cannot guarantee that source code contains
+no secrets: a token with an ordinary name or an unrecognized format may pass.
+Do not export a snapshot to an external service on this basis. A separate
+content-handling policy is required before such use.
+
+The copy has 10,000 files, 64 MiB total and 1 MiB per file as hard limits.
+Symlinks, special files and hardlinks are omitted; other walker rejections
+abort the operation. The callback may be asynchronous. Cleanup runs after it
+settles, but cannot run after process termination; the operator must protect
+and clean orphaned temporary files. The traversal is synchronous and is not
+suitable for the server event loop on a large tree. This copy is not a
+point-in-time snapshot.
+
 ## Verification
 
 Run: `pnpm exec vitest run server/src/services/archify-trusted-root.test.ts server/src/services/archify-trusted-walk.test.ts`.
