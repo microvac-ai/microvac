@@ -1,4 +1,4 @@
-// Archify trust mechanism (MON-1485, hardened in MON-1487).
+// Archify trust mechanism (MON-1485, hardened in MON-1487, MON-1492).
 //
 // Core provides the mechanism; the deployment supplies the policy, following
 // the same split as doc/harness-availability.md. This module resolves, for a
@@ -565,7 +565,18 @@ export function openArchifyTrustedRootPath(
   const magicPath = path.join("/proc/self/fd", String(entry.rootFd), relativePath);
   let fd: number;
   try {
-    fd = fs.openSync(magicPath, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    // MON-1492: O_NONBLOCK is required here. Without it, opening a FIFO
+    // O_RDONLY blocks the whole process until some other process opens the
+    // same path for writing — indefinitely, if nothing ever does (POSIX
+    // open(2); reproduced with a synthetic mkfifo fixture under a 3s test
+    // timeout). With O_NONBLOCK, an O_RDONLY open of a FIFO returns
+    // immediately regardless of whether a writer exists; a plain open of a
+    // regular file is unaffected (O_NONBLOCK has no effect on regular
+    // files' open/read semantics per POSIX), so legitimate reads behave
+    // exactly as before. The fstat check just below still rejects the FIFO
+    // (and any other non-regular target) before a single byte of content is
+    // ever read, closing the handle without having blocked on it.
+    fd = fs.openSync(magicPath, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "ELOOP") {

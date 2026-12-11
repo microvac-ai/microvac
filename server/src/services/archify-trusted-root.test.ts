@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -379,6 +380,45 @@ describe("openArchifyTrustedRootPath / readArchifyTrustedRootFile", () => {
     expect(result.ok).toBe(false);
     expect(!result.ok && result.reason).toBe("root_substituted");
   });
+
+  it("refuses a FIFO with no writer instead of blocking (MON-1492)", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+    const fifoPath = path.join(rootA, "blocking.fifo");
+    await new Promise<void>((resolve, reject) => {
+      execFile("mkfifo", [fifoPath], (err) => (err ? reject(err) : resolve()));
+    });
+    setConfig({ [COMPANY_A]: rootA });
+
+    // No writer ever opens this FIFO. A plain O_RDONLY open would block the
+    // whole process indefinitely (POSIX open(2)); this call must return
+    // promptly instead, without blocking and without reading any content.
+    const result = openArchifyTrustedRootPath(COMPANY_A, "blocking.fifo");
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "target_not_regular_file",
+      detail: expect.any(String),
+    });
+  }, 3000);
+
+  it("refuses the same FIFO via readArchifyTrustedRootFile without blocking (MON-1492)", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+    const fifoPath = path.join(rootA, "blocking.fifo");
+    await new Promise<void>((resolve, reject) => {
+      execFile("mkfifo", [fifoPath], (err) => (err ? reject(err) : resolve()));
+    });
+    setConfig({ [COMPANY_A]: rootA });
+
+    const result = readArchifyTrustedRootFile(COMPANY_A, "blocking.fifo");
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "target_not_regular_file",
+      detail: expect.any(String),
+    });
+  }, 3000);
 
   it("permits reading a file inside the root that is hardlinked from outside it (link identity, not an escape)", async () => {
     const rootA = path.join(tmpRoot, "company-a-repo");
