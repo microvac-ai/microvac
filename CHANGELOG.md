@@ -1,3 +1,10 @@
+# [0.2.0-rc.66](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.65...microvac-v0.2.0-rc.66) (2026-12-11)
+
+
+### Bug Fixes
+
+* **archify-executor:** confirm descendants before purge, fail-closed swap/CPU signals (MON-1560) ([#228](https://github.com/microvac-ai/microvac/issues/228)) ([d1eb622](https://github.com/microvac-ai/microvac/commit/d1eb622cabda4d89a28a4a7c17bf7451cf0d4131))
+
 # [0.2.0-rc.65](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.64...microvac-v0.2.0-rc.65) (2026-12-11)
 
 
