@@ -173,6 +173,14 @@ describe("native Decisions page", () => {
     expect(fake.woken).toEqual(["approval:2"]);
   });
 
+  it("opens a legacy push link for a company-scoped item", async () => {
+    fake.feeds.company = [card("1", "2026-12-02T09:00:00Z", { companyId: "c1" }), card("2", "2026-12-02T10:00:00Z", { companyId: "c1" })];
+    fake.search = new URLSearchParams("card=approval:2");
+    await render();
+    expect(openCard()).toBe("c1:approval:2");
+    expect(fake.toasts).toEqual([]);
+  });
+
   it("opens the card a notification points at, and says so when it was answered meanwhile", async () => {
     fake.feeds.company = [card("1", "2026-12-02T09:00:00Z"), card("2", "2026-12-02T10:00:00Z")];
     fake.search = new URLSearchParams("card=approval:2");

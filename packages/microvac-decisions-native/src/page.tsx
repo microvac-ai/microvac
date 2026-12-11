@@ -114,7 +114,9 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
   const cardParam = searchParams.get("card");
   useEffect(() => {
     if (!cardParam || state.isLoading) return;
-    const wanted = parseCardParam(cardParam);
+    const parsed = parseCardParam(cardParam);
+    const scoped = parsed && !allCompanies ? `${companyId}:${parsed}` : null;
+    const wanted = scoped && [...keys, ...state.snoozed.map((decision) => decision.key)].includes(scoped) ? scoped : parsed;
     if (wanted && keys.includes(wanted)) {
       setOpenKey(wanted);
     } else if (wanted && state.snoozed.some((decision) => decision.key === wanted)) {
@@ -127,7 +129,7 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
     const next = new URLSearchParams(searchParams);
     next.delete("card");
     setSearchParams(next, { replace: true });
-  }, [cardParam, state.isLoading, keys, state.snoozed, searchParams, setSearchParams, toast]);
+  }, [cardParam, state.isLoading, keys, state.snoozed, searchParams, setSearchParams, toast, allCompanies, companyId]);
 
   // Bring the open card into view (keyboard moves, push clicks, the next card of a session).
   useEffect(() => {
