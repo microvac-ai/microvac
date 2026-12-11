@@ -112,7 +112,9 @@ export function noRetainedExecutionPredicate(options?: { allowSuppressedRepairLi
     sql`not exists (select 1 from ${nativeRunFinalizations}
       where ${nativeRunFinalizations.companyId} = ${heartbeatRuns.companyId} and ${nativeRunFinalizations.runId} = ${heartbeatRuns.id})`,
     sql`not exists (select 1 from ${environmentLeases}
-      where ${environmentLeases.companyId} = ${heartbeatRuns.companyId} and ${environmentLeases.heartbeatRunId} = ${heartbeatRuns.id})`,
+      where ${environmentLeases.companyId} = ${heartbeatRuns.companyId} and ${environmentLeases.heartbeatRunId} = ${heartbeatRuns.id}
+        ${suppressed ? sql`and not (${environmentLeases.provider} = 'local' and ${environmentLeases.releasedAt} is not null
+          and ${environmentLeases.status} <> 'pending_cleanup' and coalesce(${environmentLeases.cleanupStatus}, '') <> 'failed')` : sql``})`,
     sql`not exists (select 1 from ${heartbeatRunEvents}
       where ${and(eq(heartbeatRunEvents.companyId, heartbeatRuns.companyId),
         eq(heartbeatRunEvents.runId, heartbeatRuns.id), executionStartedEventPredicate())})`,
