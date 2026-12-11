@@ -1,3 +1,10 @@
+# [0.2.0-rc.59](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.58...microvac-v0.2.0-rc.59) (2026-12-11)
+
+
+### Bug Fixes
+
+* **decisions:** tint question panels and choices ([#214](https://github.com/microvac-ai/microvac/issues/214)) ([7281cae](https://github.com/microvac-ai/microvac/commit/7281caed8429c00de8521a9129ab9fc3478e9073))
+
 # [0.2.0-rc.58](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.57...microvac-v0.2.0-rc.58) (2026-12-11)
 
 
