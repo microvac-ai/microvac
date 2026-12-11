@@ -78,19 +78,21 @@
 //   at all and is the guarantee this module actually stands behind for
 //   runaway CPU.
 // - Process-count (`pids.max`) is written as a cgroup v2 hard limit the same
-//   way memory.max is, and is expected to make the kernel refuse `fork()`
-//   once the cgroup's task count reaches it. This was NOT cleanly
-//   demonstrated: in testing, `pids.current` read back as 0 for a cgroup
-//   that was actively running a bwrap-sandboxed process tree, even though
-//   the same cgroup's memory.current and cpu.stat correctly reflected that
-//   process tree's activity in other runs. This looks like a bwrap
-//   `--unshare-pid`/`--unshare-cgroup` interaction with pids accounting
-//   specifically, not a logic bug in this module (the write path is
-//   identical to memory.max's, which is proven), but it was not root-caused.
-//   KNOWN RELIABILITY GAP: treat maxProcesses as best-effort, not a proven
-//   hard bound, until this is root-caused; do not rely on it alone to stop
-//   a fork bomb — wallClockMs plus the final `cgroup.kill` remain the
-//   demonstrated backstops for runaway process trees.
+//   way memory.max is, and the kernel refuses `fork()`/`clone()` once the
+//   cgroup's task count reaches it. Previously this was NOT cleanly
+//   demonstrated: `pids.current` read back as 0 for a cgroup actively
+//   running a bwrap-sandboxed process tree. That was the fork-before-attach
+//   race above (MON-1540), not a bwrap/pids-accounting quirk: bwrap's own
+//   setup forks ran during the window before this module moved anything
+//   into the cgroup, so they were never counted. With that race closed,
+//   pids.max is provably enforced from the first instant bwrap's own setup
+//   forks happen (demonstrated: concurrent forks past the budget fail with
+//   EAGAIN, and `archify-executor.test.ts`'s maxProcesses test asserts the
+//   budget actually bites). Still treat `wallClockMs` plus the final
+//   `cgroup.kill` as the backstop of last resort for a fork bomb — a
+//   process that forks faster than this module's cpuPollIntervalMs can
+//   observe could still do brief damage before pids.max or the OOM killer
+//   catches it — but maxProcesses is no longer merely best-effort.
 
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
