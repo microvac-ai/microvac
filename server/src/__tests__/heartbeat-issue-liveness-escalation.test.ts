@@ -1043,6 +1043,35 @@ describeEmbeddedPostgres("heartbeat resolved dependency wake reconciliation", ()
     expect(wakes.some((wake) => ["queued", "claimed", "completed"].includes(wake.status))).toBe(true);
   });
 
+  it("wakes a dependent once when a terminal blocker's later prepare remains unfinalized", async () => {
+    const workspace = await seedResolvedDependencyBackstopFixture({ workspaceState: "finalized" });
+    await db.update(workspaceOperations).set({ startedAt: new Date(Date.now() - 20 * 60_000) })
+      .where(eq(workspaceOperations.executionWorkspaceId, workspace.executionWorkspaceId));
+    await db.update(issues).set({ status: "in_progress" }).where(eq(issues.id, workspace.blockerIssueId));
+    await db.insert(workspaceOperations).values({
+      companyId: workspace.companyId,
+      executionWorkspaceId: workspace.executionWorkspaceId,
+      issueId: workspace.blockerIssueId,
+      phase: "worktree_prepare",
+      status: "succeeded",
+      startedAt: new Date(Date.now() - 10 * 60_000),
+    });
+    await db.update(issues).set({ status: "done", updatedAt: new Date(Date.now() - 9 * 60_000) })
+      .where(eq(issues.id, workspace.blockerIssueId));
+
+    const heartbeat = heartbeatService(db);
+    await heartbeat.reconcileResolvedDependencyWakes({ companyId: workspace.companyId });
+    await heartbeat.reconcileResolvedDependencyWakes({ companyId: workspace.companyId });
+
+    const wakes = await db.select().from(agentWakeupRequests)
+      .where(eq(agentWakeupRequests.agentId, workspace.agentId));
+    expect(wakes).toHaveLength(1);
+    expect(wakes[0].payload).toMatchObject({ issueId: workspace.blockedIssueId });
+    const activity = await db.select().from(activityLog)
+      .where(and(eq(activityLog.companyId, workspace.companyId), eq(activityLog.entityId, workspace.blockedIssueId)));
+    expect(activity.some((entry) => entry.action.includes("finaliz"))).toBe(true);
+  });
+
   it("waits for workspace finalize before healing a resolved blocked dependent", async () => {
     const { companyId, agentId, blockedIssueId, blockerIssueId, executionWorkspaceId } =
       await seedResolvedDependencyBackstopFixture({ workspaceState: "not_finalized" });
