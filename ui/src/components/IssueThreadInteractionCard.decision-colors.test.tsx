@@ -211,6 +211,41 @@ describe("IssueThreadInteractionCard decision-type colour accent (MON-1244/MON-1
     expect(shell?.style.borderColor).toBe("var(--decision-card-tint-cyan-border)");
   });
 
+  it("passes the decision hue to the nested question panel and its lettered choices", () => {
+    companyMock.decisionTypeColorPrefs = {
+      enabled: true,
+      colors: { grill_question: "cyan", gate_confirmation: "amber", artifact_validation: "violet" },
+    };
+    const el = renderCard(pendingAskUserQuestionsInteraction, "coordinator-decision-nested");
+    const shell = el.querySelector('[data-decision-accent-type="grill_question"]') as HTMLElement;
+    expect(shell.style.getPropertyValue("--decision-choice-hue")).toBe("var(--decision-hue-cyan)");
+    const options = [...shell.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    expect(options.length).toBeGreaterThan(1);
+    expect(options[0]?.hasAttribute("data-decision-choice")).toBe(true);
+    expect(options[0]?.querySelector('[data-letter="A"]')?.className).toContain("border");
+  });
+
+  it("colors canonical question-set choices without losing their framed letters", () => {
+    companyMock.decisionTypeColorPrefs = {
+      enabled: true,
+      colors: { grill_question: "cyan", gate_confirmation: "amber", artifact_validation: "violet" },
+    };
+    const interaction = {
+      ...pendingAskUserQuestionsInteraction,
+      payload: {
+        ...pendingAskUserQuestionsInteraction.payload,
+        questionSet: {
+          schema: "paperclip.question_set.v1" as const,
+          questions: [{ id: "choice", prompt: "Choose", required: true, answerMode: "single_select" as const, options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }] }],
+        },
+      },
+    };
+    const el = renderCard(interaction, "coordinator-decision-nested");
+    const choice = el.querySelector<HTMLButtonElement>('[role="radio"]');
+    expect(choice?.hasAttribute("data-decision-choice")).toBe(true);
+    expect(choice?.querySelector('[data-letter="A"]')?.className).toContain("border");
+  });
+
   it("falls back to the thin left rail for a coordinator-decision card when the setting is disabled", () => {
     companyMock.decisionTypeColorPrefs = {
       enabled: false,
