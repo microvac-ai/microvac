@@ -320,6 +320,58 @@ describeEmbeddedPostgres("issue blocker attention", () => {
     });
   });
 
+  it("projects the issue's own scheduled monitor when it has no blockers", async () => {
+    const { companyId } = await createCompany("PBR");
+    const nextCheckAt = new Date(Date.now() + 60_000);
+    const parentId = await insertIssue({
+      companyId,
+      identifier: "PBR-1",
+      title: "Self-monitored parent",
+      status: "blocked",
+      executionState: { monitor: { status: "scheduled" } },
+      monitorNextCheckAt: nextCheckAt,
+    });
+
+    const parent = (await svc.list(companyId, { status: "blocked" })).find((issue) => issue.id === parentId);
+
+    expect(parent?.blockerAttention).toMatchObject({
+      state: "covered",
+      reason: "scheduled_monitor",
+      terminalBlockerIssueId: parentId,
+      terminalBlocker: { id: parentId, status: "blocked", monitorNextCheckAt: nextCheckAt },
+    });
+  });
+
+  it("prefers a scheduled monitor over a plain active blocker when sampling the attention", async () => {
+    const { companyId, agentId } = await createCompany("PBS");
+    const parentId = await insertIssue({ companyId, identifier: "PBS-1", title: "Parent", status: "blocked" });
+    const nextCheckAt = new Date(Date.now() + 60_000);
+    const monitorId = await insertIssue({
+      companyId,
+      identifier: "PBS-2",
+      title: "Monitored blocker",
+      status: "in_progress",
+      assigneeAgentId: agentId,
+      executionState: { monitor: { status: "scheduled" } },
+      monitorNextCheckAt: nextCheckAt,
+    });
+    const activeChildId = await insertIssue({
+      companyId,
+      identifier: "PBS-3",
+      title: "Active child",
+      status: "todo",
+    });
+    await block({ companyId, blockerIssueId: monitorId, blockedIssueId: parentId });
+    await block({ companyId, blockerIssueId: activeChildId, blockedIssueId: parentId });
+
+    const parent = (await svc.list(companyId, { status: "blocked" })).find((issue) => issue.id === parentId);
+
+    expect(parent?.blockerAttention).toMatchObject({
+      reason: "scheduled_monitor",
+      terminalBlocker: { id: monitorId, monitorNextCheckAt: nextCheckAt },
+    });
+  });
+
   it("does not present a stopped monitor as scheduled", async () => {
     const { companyId, agentId } = await createCompany("PBZ");
     const parentId = await insertIssue({ companyId, identifier: "PBZ-1", title: "Parent", status: "blocked" });

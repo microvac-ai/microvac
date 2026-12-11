@@ -4770,7 +4770,13 @@ async function readIssueBlockerAttentionBatch(
           state: "covered",
           reason: "pending_decision",
           terminalBlockerIssueId: root.id,
-          terminalBlocker: { id: root.id, identifier: root.identifier, title: root.title, status: root.status as IssueStatus },
+          terminalBlocker: {
+            id: root.id,
+            identifier: root.identifier,
+            title: root.title,
+            status: root.status as IssueStatus,
+            monitorNextCheckAt: root.monitorNextCheckAt ?? null,
+          },
         }));
         continue;
       }
@@ -4779,7 +4785,13 @@ async function readIssueBlockerAttentionBatch(
           state: "covered",
           reason: "scheduled_monitor",
           terminalBlockerIssueId: root.id,
-          terminalBlocker: { id: root.id, identifier: root.identifier, title: root.title, status: root.status as IssueStatus },
+          terminalBlocker: {
+            id: root.id,
+            identifier: root.identifier,
+            title: root.title,
+            status: root.status as IssueStatus,
+            monitorNextCheckAt: root.monitorNextCheckAt ?? null,
+          },
         }));
         continue;
       }
