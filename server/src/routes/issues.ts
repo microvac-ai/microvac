@@ -3096,6 +3096,8 @@ function toCompactIssue(issue: any): CompactIssue {
     assigneeUserId: issue.assigneeUserId,
     checkoutRunId: issue.checkoutRunId,
     executionRunId: issue.executionRunId,
+    monitorNextCheckAt: issue.monitorNextCheckAt ?? null,
+    monitorStatus: issue.monitorStatus ?? issue.executionState?.monitor?.status ?? null,
     executionAgentNameKey: issue.executionAgentNameKey,
     executionLockedAt: issue.executionLockedAt,
     createdByAgentId: issue.createdByAgentId,

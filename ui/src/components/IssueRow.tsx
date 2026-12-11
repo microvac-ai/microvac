@@ -19,17 +19,17 @@ import {
   readRecoveryRetryLineage,
   type RecoveryLivenessContext,
 } from "../lib/recovery-lineage";
-import { StatusIcon, getStatusIconLabel } from "./StatusIcon";
+import { StatusIcon } from "./StatusIcon";
 import { hasAssignedBacklogBlocker } from "../lib/issue-blockers";
 import { ExternalObjectStatusSummary } from "./ExternalObjectStatusSummary";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TaskRowColumnCells, useTaskListColumns, type TaskRowColumnValues } from "./TaskListColumns";
 import { CellMarquee, HoveredCellContext, useCellMarqueeHover } from "./CellMarquee";
-import { taskStatusIconProps } from "@/lib/task-status-presentation";
+import { resolveTaskStatusPresentation, scheduledTaskCheckAt, taskStatusIconProps } from "@/lib/task-status-presentation";
 import { BlockReasonBadge } from "@/microvac/block-reasons/BlockReasonBadge";
 import { TaskModeBadge } from "@/microvac/task-modes/TaskModePicker";
-import { t as T } from "@/i18n";
+import { i18n, t as T } from "@/i18n";
 
 export type IssueRowUnreadState = "hidden" | "visible" | "fading";
 export type IssueRowPresentation = "legacy" | "task";
@@ -196,6 +196,12 @@ export function IssueRow({
   const { hoveredCell, onMouseMove: handleCellHover, clearHoveredCell } = useCellMarqueeHover();
   const [titleFocused, setTitleFocused] = useState(false);
 
+  const scheduledCheck = scheduledTaskCheckAt(issue);
+  const checkLabel = scheduledCheck ? (
+    <span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground">
+      {T("components.issueProperties.IssueProperties.nextCheck")} {new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "numeric" }).format(new Date(scheduledCheck))}
+    </span>
+  ) : null;
   const issuePathId = issue.identifier ?? issue.id;
   const identifier = issue.identifier ?? issue.id.slice(0, 8);
   const isUnread = unreadState === "visible" || unreadState === "fading";
@@ -270,7 +276,7 @@ export function IssueRow({
 
   if (presentation === "task") {
     const refreshed = appearance === "refreshed";
-    const statusLabel = getStatusIconLabel(issue.status, issue.externalConversationState, issue.blockerAttention, issue.displayStatus);
+    const statusLabel = resolveTaskStatusPresentation(taskStatusIconProps(issue)).ariaLabel;
     const statusIcon = <StatusIcon {...taskStatusIconProps(issue)} size="md" className={selectedStatusClass} />;
     const status = statusSlot ?? (refreshed ? (
       <Tooltip>
@@ -411,6 +417,7 @@ export function IssueRow({
               >
                 {issue.title}{titleSuffix}
               </span>}
+              {checkLabel}
               <BlockReasonBadge reason={issue.blockReason} />
               {isPluginTaskModeId(issue.workMode) ? <TaskModeBadge companyId={issue.companyId} mode={issue.workMode} /> : null}
               {stableLayout && recoveryIndicator ? (
@@ -539,6 +546,7 @@ export function IssueRow({
           >
             {issue.title}{titleSuffix}
           </span>
+          {checkLabel}
           {recoveryIndicator}
         </span>
         {checklistDependencyChips ? (

@@ -1,7 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { resolveTaskStatusPresentation } from "./task-status-presentation";
+import { resolveTaskStatusPresentation, scheduledTaskCheckAt, taskStatusIconProps } from "./task-status-presentation";
 
 describe("execution-backed task status", () => {
+  it("distinguishes scheduled monitoring, active runs and idle tasks in list projections", () => {
+    const scheduled = { status: "in_progress", executionRunId: null, monitorNextCheckAt: new Date("2026-12-12T15:15:00Z") };
+    expect(resolveTaskStatusPresentation(taskStatusIconProps(scheduled)).glyphStatus).toBe("monitoring");
+    expect(resolveTaskStatusPresentation(taskStatusIconProps({ ...scheduled, executionRunId: "run" })).glyphStatus).toBe("in_progress");
+    expect(resolveTaskStatusPresentation(taskStatusIconProps({ ...scheduled, monitorNextCheckAt: null })).glyphStatus).toBe("todo");
+  });
+  it("rejects stale, invalid and non-active monitor dates", () => {
+    const task = { status: "in_progress", executionRunId: null, monitorNextCheckAt: "2026-12-12T15:15:00Z" };
+    for (const candidate of [
+      { ...task, executionState: { monitor: { status: "cleared" } } },
+      { ...task, executionState: { monitor: { status: "triggered" } } },
+      { ...task, monitorNextCheckAt: "invalid" },
+      { ...task, status: "done" },
+    ]) expect(scheduledTaskCheckAt(candidate)).toBeNull();
+  });
+
   it.each([
     ["todo", "Todo"],
     ["in_review", "In Review"],

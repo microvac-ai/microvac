@@ -97,7 +97,18 @@ type TaskStatusSource = {
   displayStatus?: string | null;
   externalConversationState?: "active" | "waiting" | null;
   blockerAttention?: IssueBlockerAttention | null;
+  executionRunId?: string | null;
+  monitorNextCheckAt?: Date | string | null;
+  monitorStatus?: string | null;
+  executionState?: { monitor?: { status?: string | null } | null } | null;
 };
+
+export function scheduledTaskCheckAt(task: TaskStatusSource): Date | string | null {
+  if (task.status !== "in_progress" || task.executionRunId || !task.monitorNextCheckAt) return null;
+  const monitorStatus = task.executionState?.monitor?.status ?? task.monitorStatus;
+  if (monitorStatus && monitorStatus !== "scheduled") return null;
+  return Number.isNaN(new Date(task.monitorNextCheckAt).getTime()) ? null : task.monitorNextCheckAt;
+}
 
 /**
  * Pick every status-presentation field from a task record so a view cannot
@@ -105,9 +116,15 @@ type TaskStatusSource = {
  * than the task pane. Spread into `<StatusIcon {...taskStatusIconProps(task)} />`.
  */
 export function taskStatusIconProps(task: TaskStatusSource): TaskStatusPresentationInput {
+  let displayStatus = task.displayStatus ?? null;
+  if (task.status === "in_progress" && task.executionRunId !== undefined) {
+    if (task.executionRunId) displayStatus = "in_progress";
+    else if (scheduledTaskCheckAt(task)) displayStatus = "monitoring";
+    else if (!displayStatus || displayStatus === "in_progress" || displayStatus === "monitoring") displayStatus = "todo";
+  }
   return {
     status: task.status,
-    displayStatus: task.displayStatus ?? null,
+    displayStatus,
     externalConversationState: task.externalConversationState ?? null,
     blockerAttention: task.blockerAttention ?? null,
   };
