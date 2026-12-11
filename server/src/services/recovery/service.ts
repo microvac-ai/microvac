@@ -1,5 +1,6 @@
 import { wakeWaitersOfStalledIssues, type BlockerStallWakeup } from "./blocker-stall-wakeups.js";
 import { ANTIGRAVITY_SWARM_UNAVAILABLE } from "../antigravity-swarm-refusal.js";
+import { createHeartbeatTimerPolicy } from "../heartbeat/timer-policy.js";
 import { DEPENDENCY_WAKE_REPEATED_FAILURE_STREAK, readDependencyWakeCircuit } from "./dependency-wake-circuit-breaker.js";
 import { INTERACTION_DELIVERY_DENIED, isInteractionDeliveryDeniedRun } from "../agent-interaction-delivery.js";
 import { notifyScheduledRetryDispatch } from "../run-dispatch-notifications.js";
@@ -204,6 +205,7 @@ import { rehomeStrandedLegacyWorkspaceTasks } from "./legacy-workspace-rehome.js
 import { continueTasksAfterWorkspaceWriterReleased } from "./released-writer-escalation.js";
 import {
   collectDispositionRepairSourceState,
+  countDispositionRepairsSinceMeaningfulActivity,
   readDispositionRepairDurableWaitingState,
   dispositionRepairIssueFields,
   dispositionRepairDelayMs,
@@ -1062,6 +1064,7 @@ export function recoveryService(
   const recoveryActionsSvc = issueRecoveryActionService(db);
   const treeControlSvc = issueTreeControlService(db);
   const budgets = budgetService(db);
+  const heartbeatTimerPolicy = createHeartbeatTimerPolicy(db);
   let resolvedDependencyWakeBackstopCandidateCursor: string | null = null;
 
   async function getAgent(agentId: string, database: DbOrTransaction = db) {
@@ -3903,6 +3906,9 @@ export function recoveryService(
         );
         const outcome = await reconcileDispositionRepair(issue, latestRun, {
           historicalAttemptCount: persistedAttempt,
+          // Attempts spent on an older source state do not carry over once
+          // meaningful activity changed the fingerprint.
+          historicalFingerprint: action.fingerprint,
         });
         if (outcome === "queued") {
           result.requeued += 1;
@@ -3947,7 +3953,9 @@ export function recoveryService(
       legacyEpisode: input.legacyEpisode,
     });
     const now = new Date();
-    await db
+    // Claim the escalation atomically: concurrent sweeps share one action row,
+    // and only the one that moves it to the board posts the notice.
+    const claimed = await db
       .update(issueRecoveryActions)
       .set({
         status: "active",
@@ -3980,8 +3988,12 @@ export function recoveryService(
         and(
           eq(issueRecoveryActions.id, action.id),
           eq(issueRecoveryActions.companyId, input.issue.companyId),
+          sql`not (${issueRecoveryActions.ownerType} = 'board'
+            and ${issueRecoveryActions.wakePolicy} ->> 'type' = 'board_escalation')`,
         ),
-      );
+      )
+      .returning({ id: issueRecoveryActions.id });
+    if (claimed.length === 0) return null;
 
     const updated = await issuesSvc.update(input.issue.id, {
       status: "blocked",
@@ -4144,7 +4156,7 @@ export function recoveryService(
     return decision.kind === "enqueue" ? null : decision.kind === "skip" ? decision.reason : "repair_exhausted";
   }
 
-  async function reconcileLegacyContinuation(runId: string) {
+  async function reconcileLegacyContinuation(runId: string, onDeferredDeadline?: (at: number) => void) {
     const [run] = await db.select(recoveryRunFields).from(heartbeatRuns).where(and(
       eq(heartbeatRuns.id, runId), not(eq(heartbeatRuns.runtimeMode, "native")), eq(heartbeatRuns.status, "succeeded"),
     )).limit(1);
@@ -4154,13 +4166,19 @@ export function recoveryService(
     if (!issueId) return "skipped" as const;
     const [issue] = await db.select().from(issues).where(and(eq(issues.id, issueId), eq(issues.companyId, run.companyId))).limit(1);
     if (!issue) return "skipped" as const;
-    return reconcileDispositionRepair(issue, run, { legacyEpisode: legacyDispositionEpisode(run) });
+    return reconcileDispositionRepair(issue, run, { legacyEpisode: legacyDispositionEpisode(run), onDeferredDeadline });
   }
 
   async function reconcileDispositionRepair(
     issue: Pick<RecoveryIssue, "id" | "companyId">,
     latestRun: LatestIssueRun,
-    options: { historicalAttemptCount?: number; legacyEpisode?: LegacyDispositionEpisode } = {},
+    options: {
+      historicalAttemptCount?: number;
+      /** Source-state fingerprint the historical count was spent on, when known. */
+      historicalFingerprint?: string | null;
+      legacyEpisode?: LegacyDispositionEpisode;
+      onDeferredDeadline?: (at: number) => void;
+    } = {},
   ): Promise<"queued" | "escalated" | "covered" | "skipped"> {
     const current = await db
       .select()
@@ -4226,6 +4244,17 @@ export function recoveryService(
     const currentState = await collectDispositionRepairSourceState(db, { issue: current });
     if (currentState.hasActiveExecutionPath || currentState.hasDurableWaitingPath) return "skipped";
     if (!episode && currentState.fingerprint !== state.fingerprint) return "skipped";
+    // The heartbeat queue refuses every wake while the owner's daily run or
+    // cost cap holds. Scheduling now would only mint a repair action and a
+    // skipped receipt on each recovery pass; the first pass after the UTC day
+    // rolls over admits the repair with its attempt budget intact.
+    if (ownerAgent && ownerInvokable && await heartbeatTimerPolicy.getHeartbeatDailyCapBlock(
+      ownerAgent, heartbeatTimerPolicy.parseHeartbeatPolicy(ownerAgent),
+    )) {
+      const now = new Date();
+      options.onDeferredDeadline?.(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+      return "skipped";
+    }
     const runAttempt =
       previousAttempt?.fingerprint === state.fingerprint
         ? previousAttempt.attempt
@@ -4239,9 +4268,14 @@ export function recoveryService(
     // attempts against this unchanged source state. Seed the durable counter
     // from that consecutive legacy history instead of granting five fresh
     // attempts merely because the recovery-action row did not exist yet.
+    const historicalCountApplies =
+      !options.historicalFingerprint || options.historicalFingerprint === state.fingerprint;
     const historicalAttempt = Math.min(
       maxAttempts,
-      Math.max(episode?.attempt ?? 0, Math.floor(options.historicalAttemptCount ?? 0)),
+      Math.max(
+        episode?.attempt ?? 0,
+        historicalCountApplies ? Math.floor(options.historicalAttemptCount ?? 0) : 0,
+      ),
     );
     // A source run owns one successor slot. Concurrent checks must not advance
     // the counter again after another checker reserved that same successor.
@@ -4273,6 +4307,23 @@ export function recoveryService(
         attemptCount: sameFingerprintAttempt,
         terminalReason: "unchanged_source_state_exhausted",
         legacyEpisode: episode,
+      });
+      return escalated ? "escalated" : "skipped";
+    }
+
+    // Repair episodes restart with every ordinary run (monitor, blocker, retry
+    // wakes), so the per-fingerprint/per-episode counters alone let one issue
+    // chain repair after repair. Bound consecutive repairs per issue: once a
+    // repair was spent, another needs meaningful new activity first.
+    const consecutive = await countDispositionRepairsSinceMeaningfulActivity(db, { issue: current });
+    if (consecutive.repairs >= DISPOSITION_REPAIR_MAX_ATTEMPTS) {
+      const escalated = await escalateDispositionRepair({
+        issue: current,
+        latestRun,
+        fingerprint: state.fingerprint,
+        attemptCount: Math.max(sameFingerprintAttempt, consecutive.repairs),
+        terminalReason: "unchanged_source_state_exhausted",
+        legacyEpisode: episode ? { ...episode, maxAttempts: DISPOSITION_REPAIR_MAX_ATTEMPTS } : undefined,
       });
       return escalated ? "escalated" : "skipped";
     }
@@ -5087,7 +5138,7 @@ export function recoveryService(
       if (latestRun?.status === "succeeded" && issue.status !== "in_review") {
         const [source] = await db.select({ runtimeMode: heartbeatRuns.runtimeMode }).from(heartbeatRuns).where(eq(heartbeatRuns.id, latestRun.id)).limit(1);
         if (source?.runtimeMode !== "native") {
-          const outcome = await reconcileLegacyContinuation(latestRun.id);
+          const outcome = await reconcileLegacyContinuation(latestRun.id, opts?.onDeferredDeadline);
           if (outcome === "queued") {
             result.continuationRequeued += 1;
             result.dispositionRepairRequeued += 1;
@@ -5142,7 +5193,7 @@ export function recoveryService(
           classification.kind === "deliberate_wait_without_target" ||
           readDispositionRepairAttempt(latestRun)
         ) {
-          const outcome = await reconcileDispositionRepair(issue, latestRun);
+          const outcome = await reconcileDispositionRepair(issue, latestRun, { onDeferredDeadline: opts?.onDeferredDeadline });
           if (outcome === "escalated") {
             result.escalated += 1;
             result.issueIds.push(issue.id);
@@ -5312,7 +5363,7 @@ export function recoveryService(
           classification.kind === "deliberate_wait_without_target" ||
           readDispositionRepairAttempt(latestRun)
         ) {
-          const outcome = await reconcileDispositionRepair(issue, latestRun);
+          const outcome = await reconcileDispositionRepair(issue, latestRun, { onDeferredDeadline: opts?.onDeferredDeadline });
           if (outcome === "escalated") {
             result.escalated += 1;
             result.issueIds.push(issue.id);
@@ -5548,6 +5599,7 @@ export function recoveryService(
               latestPostResolutionRun,
               {
                 historicalAttemptCount: legacyReviewParkAttempts.consecutive,
+                onDeferredDeadline: opts?.onDeferredDeadline,
               },
             );
             if (outcome === "queued") {
@@ -5935,7 +5987,7 @@ export function recoveryService(
         continue;
       }
       if (readDispositionRepairAttempt(latestRun)) {
-        const outcome = await reconcileDispositionRepair(issue, latestRun);
+        const outcome = await reconcileDispositionRepair(issue, latestRun, { onDeferredDeadline: opts?.onDeferredDeadline });
         if (outcome === "queued") {
           result.continuationRequeued += 1;
           result.dispositionRepairRequeued += 1;
@@ -6091,7 +6143,7 @@ export function recoveryService(
             continue;
           }
 
-          const outcome = await reconcileDispositionRepair(issue, latestRun);
+          const outcome = await reconcileDispositionRepair(issue, latestRun, { onDeferredDeadline: opts?.onDeferredDeadline });
           if (outcome === "queued") {
             result.continuationRequeued += 1;
             result.dispositionRepairRequeued += 1;

@@ -309,6 +309,26 @@ const SUMMARIZER_SKILL = readBuiltInTextWithFallback(
   FALLBACK_SUMMARIZER_SKILL,
 );
 
+/**
+ * Every harness a company can run an ordinary agent on, after the two
+ * preferred defaults. Hermes and the other local harnesses stay selectable
+ * when a built-in agent is set up; the order only breaks usage ties.
+ */
+function builtInHarnessChoices(...preferred: [string, string]) {
+  return [
+    ...preferred,
+    "hermes_local",
+    "hermes_gateway",
+    "gemini_local",
+    "opencode_local",
+    "pi_local",
+    "grok_local",
+    "kimi_local",
+    "cursor",
+    "process",
+  ];
+}
+
 const DEFINITIONS = validateBuiltInAgentDefinitions([
   {
     key: "briefs",
@@ -318,7 +338,7 @@ const DEFINITIONS = validateBuiltInAgentDefinitions([
     defaultInstructions:
       "You are Paperclip's built-in Briefs agent. Produce concise, sourced operational briefs that help the board understand current company work, risks, and next actions.",
     defaultRole: "general",
-    allowedAdapterTypes: ["codex_local", "claude_local", "gemini_local", "opencode_local", "process"],
+    allowedAdapterTypes: builtInHarnessChoices("codex_local", "claude_local"),
     defaultBudgetMonthlyCents: 0,
   },
   {
@@ -329,7 +349,7 @@ const DEFINITIONS = validateBuiltInAgentDefinitions([
     defaultInstructions:
       "You are Paperclip's built-in Learning agent. Extract durable lessons from completed work, preserve useful patterns, and keep learning artifacts grounded in source context.",
     defaultRole: "general",
-    allowedAdapterTypes: ["codex_local", "claude_local", "gemini_local", "opencode_local", "process"],
+    allowedAdapterTypes: builtInHarnessChoices("codex_local", "claude_local"),
     defaultBudgetMonthlyCents: 0,
   },
   {
@@ -353,7 +373,7 @@ const DEFINITIONS = validateBuiltInAgentDefinitions([
     },
     defaultStatus: "paused",
     defaultManager: "single_root_agent",
-    allowedAdapterTypes: ["claude_local", "codex_local", "gemini_local", "opencode_local", "process"],
+    allowedAdapterTypes: builtInHarnessChoices("claude_local", "codex_local"),
     defaultBudgetMonthlyCents: 0,
     bundle: {
       stockVersion: "2026-07-08",
@@ -421,7 +441,7 @@ const DEFINITIONS = validateBuiltInAgentDefinitions([
     },
     defaultStatus: "paused",
     defaultManager: "single_root_agent",
-    allowedAdapterTypes: ["claude_local", "codex_local", "gemini_local", "opencode_local", "process"],
+    allowedAdapterTypes: builtInHarnessChoices("claude_local", "codex_local"),
     defaultAdapterType: "claude_local",
     defaultAdapterConfig: {
       model: "claude-haiku-4-5",
@@ -711,8 +731,11 @@ function hasCompleteAdapterConfig(adapterType: string, adapterConfig: unknown) {
   if (adapterType === "http") {
     return nonEmptyString(adapterConfig.url) || nonEmptyString(adapterConfig.endpoint) || nonEmptyString(adapterConfig.webhookUrl);
   }
-  if (adapterType === "openclaw_gateway" || adapterType === "hermes_gateway") {
+  if (adapterType === "openclaw_gateway") {
     return nonEmptyString(adapterConfig.baseUrl) || nonEmptyString(adapterConfig.url);
+  }
+  if (adapterType === "hermes_gateway") {
+    return nonEmptyString(adapterConfig.apiBaseUrl) || nonEmptyString(adapterConfig.baseUrl) || nonEmptyString(adapterConfig.url);
   }
   return nonEmptyString(adapterConfig.model);
 }

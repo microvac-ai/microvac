@@ -170,6 +170,14 @@ console.log("Fixture completed\\nsession_id: ${SESSION_ID}");
     expect(invocation.systemPrompt).toContain(INSTRUCTIONS);
   });
 
+  it.each([false, true])("carries the execution contract once, in the system overlay (resumed=%s)", async (resumed) => {
+    const ctx = context();
+    await execute(resumed ? { ...ctx, runtime: { ...ctx.runtime, sessionParams: { sessionId: SESSION_ID } } } : ctx);
+    const [invocation] = await invocations();
+    expect(invocation.systemPrompt?.split("Paperclip execution contract:")).toHaveLength(2);
+    expect(query(invocation)).not.toContain("Paperclip execution contract:");
+  });
+
   it("surfaces a missing session without automatically restarting work", async () => {
     const ctx = context();
     const result = await execute({ ...ctx, runtime: { ...ctx.runtime, sessionParams: { sessionId: "missing-session" } } });

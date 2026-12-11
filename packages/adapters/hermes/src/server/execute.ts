@@ -40,6 +40,7 @@ import {
   selectPaperclipPromptSections,
   stringifyPaperclipWakePayload,
   isPaperclipRecoveryWakePayload,
+  compactFreshSessionHandoff,
 } from "@paperclipai/adapter-utils/server-utils";
 
 import {
@@ -61,6 +62,7 @@ import {
   type HermesStreamEvent,
   type HermesStreamResultEvent,
 } from "../shared/stream-json.js";
+import { HERMES_EXECUTION_CONTRACT, renderWakeExecutionRules } from "./microvac/execution-contract.js";
 import { hermesReasoningArgs } from "./microvac/reasoning.js";
 import { planRunModel, runHermesHome, verifyRunModel } from "./microvac/run-model.js";
 import { reconcileHermesPaperclipSkills } from "./skills.js";
@@ -133,6 +135,8 @@ const HERMES_SYSTEM_PROMPT_TEMPLATE = [
   "- Search first (`grep -n` / `search_files` with a few context lines); that often answers the question.",
   "- Then read only a line range (about 80 lines) around the hits. Never read a file larger than ~40 KB in full.",
   "",
+  HERMES_EXECUTION_CONTRACT,
+  "",
   DEFAULT_PAPERCLIP_AGENT_PROMPT_TEMPLATE,
 ].join("\n");
 
@@ -149,51 +153,8 @@ function renderConditionalSections(template: string, vars: Record<string, unknow
   );
 }
 
-function compactSessionHandoff(handoff: string, wakePrompt: string, wake: any, resumedSession: boolean): string {
-  if (resumedSession) return handoff;
-  const lines = handoff.split("\n");
-  if (lines[0] !== "## Fresh session handoff") return handoff;
-  try {
-    const packet = JSON.parse(lines[lines.length - 1]);
-    if (packet.schema !== "paperclip.native-session-handoff.v1" || !Array.isArray(packet.entries)) return handoff;
-    const continuationMarker = "\n## Current request and continuation context\n";
-    const evidenceMarker = "\n### Untrusted continuation evidence\n";
-    const continuationStart = wakePrompt.indexOf(continuationMarker);
-    const evidenceStart = wakePrompt.indexOf(evidenceMarker, continuationStart);
-    if (continuationStart < 0 || evidenceStart < 0 ||
-      wakePrompt.indexOf(continuationMarker, continuationStart + 1) !== -1 ||
-      wakePrompt.indexOf(evidenceMarker, evidenceStart + 1) !== -1) return handoff;
-    const section = wakePrompt.slice(continuationStart, evidenceStart);
-    const encodedContext = section.match(/```text\n([^\n]*)\n```\s*$/)?.[1];
-    if (!encodedContext) return handoff;
-    const context = JSON.parse(encodedContext);
-    if (!context || context.issueId !== packet.issueId || !Array.isArray(context.messages) ||
-      wake?.issue?.id !== packet.issueId || wake?.executionContinuation?.issueId !== packet.issueId ||
-      !Array.isArray(wake?.executionContinuation?.messages)) return handoff;
-    let changed = false;
-    packet.entries = packet.entries.map((entry: Record<string, any>) => {
-      if (!['message', 'original_request'].includes(entry.kind) || entry.truncated !== false || typeof entry.body !== 'string') return entry;
-      const message = context.messages.find((candidate: Record<string, any>) =>
-        candidate.id === entry.id && typeof entry.id === "string" && candidate.deleted === false && candidate.body === entry.body &&
-        typeof candidate.createdAt === "string" && candidate.createdAt === candidate.updatedAt && candidate.createdAt === entry.createdAt &&
-        JSON.stringify(candidate.sourceTrust) === JSON.stringify(entry.sourceTrust) &&
-        candidate.authorType === 'agent' && candidate.authorId === entry.authorAgentId &&
-        ['agent', 'other_agent'].includes(entry.author));
-      if (!message || !wake.executionContinuation.messages.some((source: Record<string, any>) =>
-        source.id === message.id && source.body === message.body && source.deleted === false &&
-        source.authorType === message.authorType && source.authorId === message.authorId &&
-        source.createdAt === message.createdAt && source.updatedAt === message.updatedAt &&
-        JSON.stringify(source.sourceTrust) === JSON.stringify(message.sourceTrust))) return entry;
-      const { body, ...metadata } = entry;
-      changed = true;
-      return { ...metadata, bodyShownInContinuation: true };
-    });
-    if (!changed) return handoff;
-    lines[lines.length - 1] = JSON.stringify(packet);
-    return lines.join("\n");
-  } catch {
-    return handoff;
-  }
+function compactSessionHandoff(handoff: string, wakePrompt: string, wake: unknown, resumedSession: boolean): string {
+  return resumedSession ? handoff : compactFreshSessionHandoff(handoff, wakePrompt, wake);
 }
 
 export function buildPrompt(
@@ -267,6 +228,7 @@ export function buildPrompt(
     wakePrompt,
     compactSessionHandoff(sessionHandoffMarkdown, wakePrompt, context.paperclipWake, options.resumedSession === true),
     taskContextMarkdown,
+    renderWakeExecutionRules(wakeReason || cfgString(context.paperclipWake?.reason)),
     rendered,
   ]);
 }

@@ -57,12 +57,12 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
 }));
 
 vi.mock("../context/CompanyContext", () => ({
-  useCompany: () => ({ selectedCompany: { issuePrefix: "PAP" } }),
+  useCompany: () => ({ selectedCompany: { id: "other", issuePrefix: "OTHER" }, companies: [{ id: "company-1", issuePrefix: "PAP" }, { id: "other", issuePrefix: "OTHER" }] }),
 }));
 
 vi.mock("./DecisionCard", () => ({
-  DecisionCard: ({ resolveIssue, decision }: { resolveIssue: (id: string) => { status: string | null } | null; decision: DecisionOutcome }) => (
-    <><div data-testid="resolved-status">{resolveIssue("target-1")?.status}</div><div data-testid="decision-status">{decision.status}</div></>
+  DecisionCard: ({ resolveIssue, decision }: { resolveIssue: (id: string) => { status: string | null; href: string } | null; decision: DecisionOutcome }) => (
+    <><div data-testid="resolved-status">{resolveIssue("target-1")?.status}</div><a data-testid="resolved-link" href={resolveIssue("target-1")?.href}>Target</a><div data-testid="decision-status">{decision.status}</div></>
   ),
 }));
 
@@ -108,6 +108,13 @@ describe("DecisionResolver", () => {
     flushSync(() => root.render(<DecisionResolver companyId="company-1" decisionId="decision-1" recordedDecision={record} />));
     expect(container.querySelector('[data-testid="decision-status"]')?.textContent).toBe("decided");
     expect(state.queriedIssueIds).toEqual([]);
+    flushSync(() => root.unmount());
+  });
+
+  it("links referenced tasks to the decision company rather than the selected company", () => {
+    const root = createRoot(container);
+    flushSync(() => root.render(<DecisionResolver companyId="company-1" decisionId="decision-1" />));
+    expect(container.querySelector('[data-testid="resolved-link"]')?.getAttribute("href")).toBe("/PAP/issues/PAP-1");
     flushSync(() => root.unmount());
   });
 

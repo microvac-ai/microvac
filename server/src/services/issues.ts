@@ -13007,6 +13007,18 @@ export function issueService(db: Db) {
         });
       }
 
+      // A terminal (or missing) run can make no further progress, so it must
+      // never take or hold an issue lock, including re-taking the very lock
+      // it held before it finished. Reject explicitly instead of letting the
+      // stale-lock clear below (which targets the *previous* owner) silently
+      // re-grant the lock to this dead run.
+      if (checkoutRunId && (await isTerminalOrMissingHeartbeatRun(checkoutRunId))) {
+        throw conflict("Agent run has already finished; it cannot take an issue lock", {
+          issueId: id,
+          actorRunId: checkoutRunId,
+        });
+      }
+
       await clearExecutionRunIfTerminal(id);
       await clearCheckoutRunIfTerminal(id);
 

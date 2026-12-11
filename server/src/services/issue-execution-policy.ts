@@ -13,6 +13,7 @@ import type {
 import { issueExecutionPolicySchema, issueExecutionStateSchema } from "@paperclipai/shared";
 import { unprocessable } from "../errors.js";
 import { isDisplayablePrCiMonitorExternalRef, normalizePrCiMonitorExternalRef } from "../microvac/pr-ci-monitor/policy.js";
+import { displayableProbeMonitorExternalRef, normalizeProbeMonitorExternalRef, normalizeProbeMonitorMatch } from "../microvac/probe-monitors/policy.js";
 
 type AssigneeLike = {
   assigneeAgentId?: string | null;
@@ -89,9 +90,17 @@ function normalizeMonitorText(value: string | null | undefined) {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-export function redactIssueMonitorExternalRef(value: string | null | undefined) {
-  // Microvac: a canonical GitHub PR URL (PR CI monitor) carries no secret.
+function probeMatchField(kind: string | null | undefined, match: IssueExecutionMonitorPolicy["match"]) {
+  const normalized = normalizeProbeMonitorMatch(kind, match);
+  return normalized ? { match: normalized } : {};
+}
+
+export function redactIssueMonitorExternalRef(value: string | null | undefined, kind?: string | null) {
+  // Microvac: a canonical GitHub PR URL (PR CI monitor) carries no secret, nor does
+  // the canonical URL of a probe monitor of that kind (docs/microvac/probe-monitors.md).
   if (isDisplayablePrCiMonitorExternalRef(value)) return value;
+  const probeRef = displayableProbeMonitorExternalRef(kind, value);
+  if (probeRef) return probeRef;
   return normalizeMonitorText(value) ? REDACTED_ISSUE_MONITOR_EXTERNAL_REF : null;
 }
 
@@ -99,7 +108,7 @@ function monitorMetadataFromPolicy(monitor: IssueExecutionMonitorPolicy) {
   return {
     kind: monitor.kind ?? null,
     serviceName: normalizeMonitorText(monitor.serviceName),
-    externalRef: redactIssueMonitorExternalRef(monitor.externalRef),
+    externalRef: redactIssueMonitorExternalRef(monitor.externalRef, monitor.kind),
     timeoutAt: monitor.timeoutAt ?? null,
     maxAttempts: monitor.maxAttempts ?? null,
     recoveryPolicy: monitor.recoveryPolicy ?? null,
@@ -110,7 +119,7 @@ function monitorMetadataFromState(state: IssueExecutionMonitorState | null | und
   return {
     kind: state?.kind ?? null,
     serviceName: normalizeMonitorText(state?.serviceName),
-    externalRef: redactIssueMonitorExternalRef(state?.externalRef),
+    externalRef: redactIssueMonitorExternalRef(state?.externalRef, state?.kind),
     timeoutAt: state?.timeoutAt ?? null,
     maxAttempts: state?.maxAttempts ?? null,
     recoveryPolicy: state?.recoveryPolicy ?? null,
@@ -391,10 +400,13 @@ export function normalizeIssueExecutionPolicy(input: unknown): IssueExecutionPol
       kind: parsed.data.monitor.kind ?? null,
       serviceName: normalizeMonitorText(parsed.data.monitor.serviceName),
       externalRef: normalizePrCiMonitorExternalRef(parsed.data.monitor.kind, parsed.data.monitor.externalRef)
+        ?? normalizeProbeMonitorExternalRef(parsed.data.monitor.kind, parsed.data.monitor.externalRef)
         ?? redactIssueMonitorExternalRef(parsed.data.monitor.externalRef),
       timeoutAt: parsed.data.monitor.timeoutAt ?? null,
       maxAttempts: parsed.data.monitor.maxAttempts ?? null,
       recoveryPolicy: parsed.data.monitor.recoveryPolicy ?? null,
+      // Microvac: the match spec of an http_content_match monitor, only when set.
+      ...probeMatchField(parsed.data.monitor.kind, parsed.data.monitor.match),
     }
     : null;
 

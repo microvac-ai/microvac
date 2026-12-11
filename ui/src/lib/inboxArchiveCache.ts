@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useRef, useSyncExternalStore } from "react";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { Issue } from "@paperclipai/shared";
 import { queryKeys } from "./queryKeys";
@@ -119,20 +119,36 @@ export function getLocalInboxArchiveIssueIds(companyId: string | null | undefine
   return inboxArchiveGuards.get(companyId)?.issueIds ?? EMPTY_ARCHIVED_ISSUE_IDS;
 }
 
-export function useLocalInboxArchiveIssueIds(companyId: string | null | undefined): ReadonlySet<string> {
-  return useSyncExternalStore(
-    (listener) => {
-      if (!companyId) return () => undefined;
-      const state = getInboxArchiveGuard(companyId);
-      state.listeners.add(listener);
-      return () => {
+/** Issues being archived locally, for one company or several (the All companies Inbox). */
+export function useLocalInboxArchiveIssueIds(scope: string | readonly string[] | null | undefined): ReadonlySet<string> {
+  const scopeKey = typeof scope === "string" ? scope : scope?.join(",") ?? "";
+  const union = useRef<{ parts: ReadonlySet<string>[]; issueIds: ReadonlySet<string> }>({ parts: [], issueIds: EMPTY_ARCHIVED_ISSUE_IDS });
+  const subscribe = useCallback((listener: () => void) => {
+    const companyIds = scopeKey ? scopeKey.split(",") : [];
+    const states = companyIds.map((companyId) => [companyId, getInboxArchiveGuard(companyId)] as const);
+    for (const [, state] of states) state.listeners.add(listener);
+    return () => {
+      for (const [companyId, state] of states) {
         state.listeners.delete(listener);
         pruneInboxArchiveGuard(companyId, state);
-      };
-    },
-    () => getLocalInboxArchiveIssueIds(companyId),
-    () => EMPTY_ARCHIVED_ISSUE_IDS,
-  );
+      }
+    };
+  }, [scopeKey]);
+  const getSnapshot = useCallback(() => {
+    const companyIds = scopeKey ? scopeKey.split(",") : [];
+    if (companyIds.length <= 1) return getLocalInboxArchiveIssueIds(companyIds[0]);
+    const parts = companyIds.map((companyId) => getLocalInboxArchiveIssueIds(companyId));
+    const previous = union.current;
+    if (parts.length === previous.parts.length && parts.every((part, index) => part === previous.parts[index])) {
+      return previous.issueIds;
+    }
+    const nonEmpty = parts.filter((part) => part.size > 0);
+    const issueIds = nonEmpty.length === 0 ? EMPTY_ARCHIVED_ISSUE_IDS
+      : nonEmpty.length === 1 ? nonEmpty[0]! : new Set(nonEmpty.flatMap((part) => [...part]));
+    union.current = { parts, issueIds };
+    return issueIds;
+  }, [scopeKey]);
+  return useSyncExternalStore(subscribe, getSnapshot, () => EMPTY_ARCHIVED_ISSUE_IDS);
 }
 
 export function filterLocalInboxArchivedIssues(

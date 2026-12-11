@@ -72,6 +72,7 @@ import {
   resolveScheduledMonitorDeferralUpdate,
 } from "./issue-monitor-deferral.js";
 import { createPrCiMonitorHook, type PrCiMonitorHook } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
+import { createProbeMonitorHook, type ProbeMonitorHook } from "../../microvac/probe-monitors/scheduler-hook.js";
 
 type HeartbeatQueue = ReturnType<typeof createHeartbeatQueue>;
 type RunPreparation = ReturnType<typeof createHeartbeatRunPreparation>;
@@ -85,6 +86,7 @@ export interface HeartbeatSchedulingDependencies
   getSchedulingSuppression: (fresh?: boolean) => Promise<{ suppressed: boolean }>;
   /** Microvac PR CI monitor; tests inject a fake GitHub. */
   prCiMonitor?: PrCiMonitorHook;
+  probeMonitor?: ProbeMonitorHook;
 }
 
 function readNonEmptyString(value: unknown): string | null {
@@ -153,6 +155,7 @@ export function createHeartbeatScheduling(
     claimDueTimerHeartbeat,
   } = dependencies;
   const prCiMonitor = dependencies.prCiMonitor ?? createPrCiMonitorHook(db);
+  const probeMonitor = dependencies.probeMonitor ?? createProbeMonitorHook(db);
 
   const issueMonitorDispatchColumns = {
     id: issues.id,
@@ -765,7 +768,17 @@ export function createHeartbeatScheduling(
       return null;
     });
     if (prCi?.outcome === "rescheduled") return { outcome: "skipped" as const, reason: "pr_ci_pending" };
-    const prCiWakeContext = prCi?.outcome === "wake" ? prCi.wakeContext : null;
+    // Microvac: probe monitors (http_content_match, github_workflow_run) work the same
+    // way (docs/microvac/probe-monitors.md).
+    const probe = isProviderQuotaReviewMonitor || prCi ? null : await probeMonitor.evaluate(claimed, {
+      monitor, nextAttemptCount, scheduledAtIso, now: input.now,
+      activitySource: input.activitySource, claimCondition: issueMonitorClaimCondition(claimed),
+    }).catch((err) => {
+      logger.warn({ err, issueId: claimed.id }, "Probe monitor check failed; using the plain monitor wake");
+      return null;
+    });
+    if (probe?.outcome === "rescheduled") return { outcome: "skipped" as const, reason: "probe_pending" };
+    const prCiWakeContext = prCi?.outcome === "wake" ? prCi.wakeContext : probe?.outcome === "wake" ? probe.wakeContext : null;
 
     if (clearReason && !prCiWakeContext) {
       return clearIssueMonitorAndRecover({

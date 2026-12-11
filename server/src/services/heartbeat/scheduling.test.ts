@@ -400,8 +400,9 @@ describe.skipIf(!postgres.supported)("heartbeat scheduling database boundary", (
   it.each(["scheduled", "manual", "worker"] as const)("applies expired monitor recovery after workspace settlement without another turn (%s)", async (dispatch) => {
     const f = await fixture();
     const start = new Date();
-    const nextCheckAt = new Date(start.getTime() + 60_000).toISOString();
-    const timeoutAt = new Date(start.getTime() + 120_000).toISOString();
+    // Agent external monitors are clamped to 60 minutes (issue-monitors.ts).
+    const nextCheckAt = new Date(start.getTime() + 2 * 60 * 60_000).toISOString();
+    const timeoutAt = new Date(start.getTime() + 3 * 60 * 60_000).toISOString();
     const [contract] = await db.insert(completionContracts).values({
       companyId: f.company.id, issueId: f.issue.id, revision: 1,
       schemaVersion: "paperclip.completion-contract.v1", policyVersion: "test",
@@ -439,7 +440,7 @@ describe.skipIf(!postgres.supported)("heartbeat scheduling database boundary", (
     await db.insert(nativeRunFinalizations).values({ companyId: f.company.id, issueId: f.issue.id,
       runId: run!.id, phase: "result_persisted", resultId: saved!.id });
     await finalizeNativeRun({ db, runId: run!.id, workspaceFinalizeStatus: "failed" });
-    const expiredAt = new Date(start.getTime() + 180_000);
+    const expiredAt = new Date(start.getTime() + 4 * 60 * 60_000);
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(expiredAt);
     let monitorWorker: ReturnType<typeof createDeliveryWorkCoordinator> | undefined;

@@ -1,4 +1,4 @@
-import { Children, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Children, createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PluginCardBody } from "@/microvac/plugin-cards/PluginCardBody";
 import { SecretRequestCardBody } from "@/microvac/secret-requests/SecretRequestCard";
 import type { Agent } from "@paperclipai/shared";
@@ -118,7 +118,17 @@ interface IssueThreadInteractionCardProps {
   interaction: IssueThreadInteraction;
   /** Reuse the resolver without the task timeline's audit/header chrome. */
   footerSlot?: ReactNode;
-  presentationVariant?: "default" | "coordinator-decision";
+  /**
+   * `coordinator-decision`: the compact answer-first layout, drawing its own
+   * tinted shell + title (the issue thread has no other chrome around it).
+   * `coordinator-decision-nested`: the same compact layout, but the caller
+   * already drew a tinted shell + title around this card (the Decisions
+   * page's `DecisionCard` row, MON-1410 reopened round 9 — Antoine: "deux
+   * superpositions de cartes violettes [...] avant d'avoir les [...] choix
+   * des options"). Skips its own box styling and title so only one tinted
+   * frame and one title show, not two.
+   */
+  presentationVariant?: "default" | "coordinator-decision" | "coordinator-decision-nested";
   /**
    * The Needs You card's audience line already says who may answer, so the
    * compact decision keeps its own clause for screen readers only (PAP-767).
@@ -1161,6 +1171,7 @@ function QuestionOptionButton({
       type="button"
       role={selectionMode === "single" ? "radio" : "checkbox"}
       aria-checked={selected}
+      data-decision-choice
       className={cn(
         "flex w-full items-start gap-2.5 rounded-sm border px-3 py-2 text-left transition-colors outline-none focus-visible:border-ring focus-visible:ring-(length:--rad-3) focus-visible:ring-ring/50",
         selected ? "border-primary bg-primary/10 text-foreground" : "border-border/70 bg-muted/50 text-foreground hover:bg-muted/70",
@@ -4355,7 +4366,7 @@ export function IssueThreadInteractionCard({
   // accent dot beside the existing kind/status text, never a replacement for
   // it (see decision-type-colors.ts for why this stays additive).
   const { prefs: decisionTypeColorPrefs } = useDecisionTypeColorPrefs();
-  const compactDecision = presentationVariant === "coordinator-decision";
+  const compactDecision = presentationVariant === "coordinator-decision" || presentationVariant === "coordinator-decision-nested";
   // Single enforcement point (PAP-424, plan from PAP-420; extended by PAP-437):
   // a card that should never be drawn — a degenerate `ask_user_questions`
   // (placeholder junk like the onboarding `Test / A` card, no genuine question)
@@ -4591,6 +4602,13 @@ export function IssueThreadInteractionCard({
   const decisionTint = decisionAccentHue && interaction.status === "pending"
     ? decisionHueTintVars(decisionAccentHue)
     : null;
+  // MON-1410 reopened round 9 (Antoine, 10/12): on the Decisions page the
+  // caller (`DecisionCard`, page.tsx) already draws the full tinted shell +
+  // title for the row — this component must not draw a second one inside it
+  // ("deux superpositions de cartes violettes [...] avant d'avoir les [...]
+  // choix des options"). The issue thread has no such outer chrome, so it
+  // keeps drawing its own (unaffected, still `coordinator-decision`).
+  const ownShell = presentationVariant !== "coordinator-decision-nested";
 
   return (
     // Every nested subcard resolves the same interaction, so they all explain a
@@ -4604,11 +4622,10 @@ export function IssueThreadInteractionCard({
       <div
         data-presentation={presentationVariant}
         data-decision-accent-type={decisionAccentType ?? undefined}
-        style={decisionTint
-          ? decisionTint
-          : decisionAccentColor
-            ? { borderLeftColor: decisionAccentColor }
-            : undefined}
+        style={{
+          ...(ownShell ? (decisionTint ?? (decisionAccentColor ? { borderLeftColor: decisionAccentColor } : {})) : {}),
+          ...(decisionTint && decisionAccentColor ? { "--decision-choice-hue": decisionAccentColor } : {}),
+        } as CSSProperties}
         className={compactDecision
           ? cn(
               "coordinator-decision-content space-y-4",
@@ -4620,9 +4637,11 @@ export function IssueThreadInteractionCard({
               // (Antoine, 10/12: "rien n'est visible [...] pas de fond
               // teinté, pas de pourtour"). Falls back to the old thin left
               // edge only when the feature is off or the kind has no accent.
-              decisionTint
+              // Skipped entirely when `ownShell` is false: the caller already
+              // drew this same shell around the card (round 9).
+              ownShell && (decisionTint
                 ? "rounded-2xl border bg-background/82 p-4 text-sm shadow-none"
-                : decisionAccentColor && "border-l-4 pl-3",
+                : decisionAccentColor && "border-l-4 pl-3"),
               ANALYTICS_MASK_CLASS,
             )
           : cn(
@@ -4633,7 +4652,7 @@ export function IssueThreadInteractionCard({
             )}
       >
         {compactDecision ? <>
-          {!bodyNamesDecision ? <CompactDecisionAsk><PromptText>{compactTitle}</PromptText></CompactDecisionAsk> : null}
+          {!bodyNamesDecision && ownShell ? <CompactDecisionAsk><PromptText>{compactTitle}</PromptText></CompactDecisionAsk> : null}
           {/* Questions and confirmations put the note under their ask (UI1). */}
           {interaction.summary && !summaryIsRepeated && !bodyNamesDecision && !connectionAuthorization && interaction.kind !== "connection_intent" ? <p className="text-sm text-muted-foreground">{interaction.summary}</p> : null}
           {interaction.status === "pending" ? <div className={addressedElsewhere && !audienceStated ? undefined : "sr-only"}><InteractionAudienceLine audience={audience} variant="compact" /></div> : null}

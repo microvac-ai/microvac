@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { agents, agentWakeupRequests, companies, createDb, environmentLeases, heartbeatRunEvents, heartbeatRuns, issueComments, issueRecoveryActions, issueThreadInteractions, issues } from "@paperclipai/db";
+import { activityLog, agents, agentWakeupRequests, companies, createDb, environmentLeases, heartbeatRunEvents, heartbeatRuns, issueComments, issueRecoveryActions, issueThreadInteractions, issues } from "@paperclipai/db";
 import { heartbeatService } from "../services/heartbeat.js";
 import { recoveryService } from "../services/recovery/service.js";
 import { startEmbeddedPostgresTestDatabase } from "./helpers/embedded-postgres.js";
@@ -34,7 +34,19 @@ describe("legacy continuation persisted authority", () => {
       await db.update(heartbeatRuns).set({ status: "succeeded", finishedAt: new Date() }).where(eq(heartbeatRuns.id, run.id));
       if (run.wakeupRequestId) await db.update(agentWakeupRequests).set({ status: "completed" }).where(eq(agentWakeupRequests.id, run.wakeupRequestId));
     }
-    return { companyId, agentId, issueId, runId, createRecovery, runs, actions, finish };
+    // Meaningful new activity: a person replies on the task.
+    async function userComment(body = "Please record what happens next.") {
+      await db.insert(issueComments).values({ companyId, issueId, authorUserId: "fixture-owner", authorType: "user", body });
+    }
+    // An ordinary (non-repair) run that again ends without a disposition, which
+    // opens a fresh legacy repair episode.
+    async function ordinaryRun() {
+      const [run] = await db.insert(heartbeatRuns).values({ companyId, agentId, invocationSource: "automation", status: "succeeded", runtimeMode: "legacy",
+        contextSnapshot: { issueId, wakeReason: "issue_monitor_due" }, livenessState: "blocked", resultJson: { summary: "Checked again; will continue." },
+        finishedAt: new Date() }).returning();
+      return run;
+    }
+    return { companyId, agentId, issueId, runId, createRecovery, runs, actions, finish, userComment, ordinaryRun };
   }
   it("does not freeze a never-started dispatch cancellation or retain its historical hold", async () => {
     const f = await fixture();
@@ -148,6 +160,7 @@ describe("legacy continuation persisted authority", () => {
     const f = await fixture();
     await f.createRecovery(async first => {
       await f.finish(first);
+      await f.userComment();
       await f.createRecovery().reconcileLegacyContinuation(first.id);
       expect((await f.actions())[0].attemptCount).toBe(2);
     }).reconcileLegacyContinuation(f.runId);
@@ -155,27 +168,70 @@ describe("legacy continuation persisted authority", () => {
     expect((await f.actions())[0]).toMatchObject({ attemptCount: 2, wakePolicy: { scheduledRunId: second.id, attempt: 2 } });
     expect(await f.runs()).toHaveLength(3);
   });
-  it("keeps the same bounded episode across restart and commentary, then escalates only after agent attempts", async () => {
+  it("keeps the same bounded episode across restart and owner commentary, escalating the second consecutive repair", async () => {
     const f = await fixture();
     await f.createRecovery().reconcileLegacyContinuation(f.runId);
     const first = (await f.runs()).find(r => r.id !== f.runId)!;
     await f.finish(first);
+    // The owner's own prose is not meaningful new activity.
     await db.insert(issueComments).values({ companyId: f.companyId, issueId: f.issueId, authorAgentId: f.agentId, body: "I will continue; all done; no approval required." });
+    expect(await f.createRecovery().reconcileLegacyContinuation(first.id)).toBe("escalated");
+    expect(await f.runs()).toHaveLength(2);
+    expect((await f.actions()).find(a => a.status === "active")).toMatchObject({ ownerType: "board", attemptCount: 1 });
     await f.createRecovery().reconcileLegacyContinuation(first.id);
-    const second = (await f.runs()).find(r => r.status === "scheduled_retry")!;
-    expect(second.contextSnapshot).toMatchObject({ legacyDispositionEpisode: { id: f.runId, attempt: 2, maxAttempts: 2 } });
-    await f.finish(second);
-    expect(await f.createRecovery().reconcileLegacyContinuation(second.id)).toBe("escalated");
-    expect(await f.runs()).toHaveLength(3);
-    expect((await f.actions()).find(a => a.status === "active")).toMatchObject({ ownerType: "board", attemptCount: 2 });
-    await f.createRecovery().reconcileLegacyContinuation(second.id);
-    expect(await f.runs()).toHaveLength(3);
+    expect(await f.runs()).toHaveLength(2);
+  });
+  it("MON-1479 allows one repair, escalates the second consecutive one, and re-arms after a user comment", async () => {
+    const f = await fixture();
+    // First repair is allowed.
+    expect(await f.createRecovery().reconcileLegacyContinuation(f.runId)).toBe("queued");
+    const first = (await f.runs()).find(r => r.id !== f.runId)!;
+    expect(first.contextSnapshot).toMatchObject({ wakeReason: "issue_disposition_repair" });
+    await f.finish(first);
+    // A new ordinary run ends without a disposition again: a fresh legacy
+    // episode, but no meaningful activity since the first repair.
+    const again = await f.ordinaryRun();
+    expect(await f.createRecovery().reconcileLegacyContinuation(again.id)).toBe("escalated");
+    expect((await f.runs()).filter(r => r.contextSnapshot?.wakeReason === "issue_disposition_repair")).toHaveLength(1);
+    const boardAction = (await f.actions()).find(a => a.status === "active");
+    expect(boardAction).toMatchObject({ ownerType: "board" });
+    const [blocked] = await db.select().from(issues).where(eq(issues.id, f.issueId));
+    expect(blocked.status).toBe("blocked");
+    const systemComments = await db.select().from(issueComments).where(eq(issueComments.issueId, f.issueId));
+    expect(systemComments.some(c => c.authorType === "system" || c.authorUserId == null && c.authorAgentId == null)).toBe(true);
+
+    // A person replies and the owner picks the task back up: the counter resets.
+    await db.update(issues).set({ status: "in_progress" }).where(eq(issues.id, f.issueId));
+    await db.update(issueRecoveryActions).set({ status: "resolved", resolvedAt: new Date() }).where(eq(issueRecoveryActions.sourceIssueId, f.issueId));
+    await f.userComment("Unblocking: please finish and record the outcome.");
+    const resumed = await f.ordinaryRun();
+    expect(await f.createRecovery().reconcileLegacyContinuation(resumed.id)).toBe("queued");
+    expect((await f.runs()).filter(r => r.contextSnapshot?.wakeReason === "issue_disposition_repair")).toHaveLength(2);
+  });
+  it("MON-1479 resets the consecutive repair counter on a status change by a user, not by the owner", async () => {
+    const f = await fixture();
+    expect(await f.createRecovery().reconcileLegacyContinuation(f.runId)).toBe("queued");
+    await f.finish((await f.runs()).find(r => r.id !== f.runId)!);
+    // The owner moving its own task does not buy another repair.
+    await db.insert(activityLog).values({ companyId: f.companyId, actorType: "agent", actorId: f.agentId, agentId: f.agentId,
+      action: "issue.updated", entityType: "issue", entityId: f.issueId, details: { status: "in_progress", _previous: { status: "todo" } } });
+    const ownerEdit = await f.ordinaryRun();
+    expect(await f.createRecovery().reconcileLegacyContinuation(ownerEdit.id)).toBe("escalated");
+
+    await db.update(issues).set({ status: "in_progress" }).where(eq(issues.id, f.issueId));
+    await db.update(issueRecoveryActions).set({ status: "resolved", resolvedAt: new Date() }).where(eq(issueRecoveryActions.sourceIssueId, f.issueId));
+    await db.insert(activityLog).values({ companyId: f.companyId, actorType: "user", actorId: "fixture-owner",
+      action: "issue.updated", entityType: "issue", entityId: f.issueId, details: { status: "in_progress", _previous: { status: "blocked" } } });
+    const resumed = await f.ordinaryRun();
+    expect(await f.createRecovery().reconcileLegacyContinuation(resumed.id)).toBe("queued");
+    expect((await f.runs()).filter(r => r.contextSnapshot?.wakeReason === "issue_disposition_repair")).toHaveLength(2);
   });
   it.each(["silent", "comments", "tool-calls"])("ACCT-02 full recovery sweep cannot replenish an exhausted episode with %s", async noise => {
     const f = await fixture();
     await f.createRecovery().reconcileLegacyContinuation(f.runId);
     const first = (await f.runs()).find(r => r.id !== f.runId)!;
     await f.finish(first);
+    await f.userComment();
     await f.createRecovery().reconcileLegacyContinuation(first.id);
     const second = (await f.runs()).find(r => r.status === "scheduled_retry")!;
     await f.finish(second);
@@ -193,6 +249,7 @@ describe("legacy continuation persisted authority", () => {
     await f.createRecovery().reconcileLegacyContinuation(f.runId);
     const first = (await f.runs()).find(r => r.id !== f.runId)!;
     await f.finish(first);
+    await f.userComment();
     await f.createRecovery().reconcileLegacyContinuation(first.id);
     const second = (await f.runs()).find(r => r.status === "scheduled_retry")!;
     expect(await f.createRecovery().legacyRepairDispatchBlock(second.id)).toBeNull();
@@ -213,6 +270,7 @@ describe("legacy continuation persisted authority", () => {
     await f.createRecovery().reconcileLegacyContinuation(f.runId);
     const first = (await f.runs()).find(r => r.id !== f.runId)!;
     await f.finish(first);
+    await f.userComment();
     await f.createRecovery().reconcileLegacyContinuation(first.id);
     const second = (await f.runs()).find(r => r.status === "scheduled_retry")!;
     expect(await f.createRecovery().legacyRepairDispatchBlock(second.id)).toBeNull();
@@ -231,6 +289,7 @@ describe("legacy continuation persisted authority", () => {
     const first = (await f.runs()).find(r => r.id !== f.runId)!;
     expect(first.contextSnapshot?.executionRetryAccounting).toEqual(accounting);
     await f.finish(first);
+    await f.userComment();
     await f.createRecovery().reconcileLegacyContinuation(first.id);
     expect((await f.runs()).find(r => r.status === "scheduled_retry")?.contextSnapshot?.executionRetryAccounting).toEqual(accounting);
   });
@@ -240,6 +299,7 @@ describe("legacy continuation persisted authority", () => {
     await f.createRecovery().reconcileLegacyContinuation(f.runId);
     const first = (await f.runs()).find(r => r.id !== f.runId)!;
     await f.finish(first);
+    await f.userComment();
     await f.createRecovery().reconcileLegacyContinuation(first.id);
     const second = (await f.runs()).find(r => r.status === "scheduled_retry")!;
     const context = structuredClone(second.contextSnapshot!) as Record<string, any>;
@@ -261,6 +321,7 @@ describe("legacy continuation persisted authority", () => {
     const first = (await f.runs()).find(r => r.id !== f.runId)!;
     await db.update(heartbeatRuns).set({ responsibleUserId: "initiating-operator" }).where(eq(heartbeatRuns.id, first.id));
     await f.finish(first);
+    await f.userComment();
     await f.createRecovery().reconcileLegacyContinuation(first.id);
     expect((await f.runs()).find(r => r.status === "scheduled_retry")?.responsibleUserId).toBe("initiating-operator");
   });
@@ -343,6 +404,25 @@ describe("legacy continuation persisted authority", () => {
     await db.update(issues).set({ assigneeAgentId: null }).where(eq(issues.id, f.issueId));
     expect(await f.createRecovery().reconcileLegacyContinuation(f.runId)).toBe("skipped");
     expect(await f.runs()).toHaveLength(1);
+  });
+  it("waits for the daily run cap reset instead of minting a repair action per refused wake", async () => {
+    const f = await fixture();
+    await db.update(agents).set({ runtimeConfig: { heartbeat: { wakeOnDemand: true, maxDailyRuns: 1 } } })
+      .where(eq(agents.id, f.agentId));
+    await db.update(heartbeatRuns).set({ startedAt: new Date() }).where(eq(heartbeatRuns.id, f.runId));
+    for (let pass = 0; pass < 3; pass += 1) {
+      expect(await f.createRecovery().reconcileLegacyContinuation(f.runId)).toBe("skipped");
+      await f.createRecovery().reconcileStrandedAssignedIssues({ companyId: f.companyId });
+    }
+    expect(await f.runs()).toHaveLength(1);
+    expect(await f.actions()).toHaveLength(0);
+    expect(await db.select().from(agentWakeupRequests).where(eq(agentWakeupRequests.companyId, f.companyId))).toHaveLength(0);
+    // The UTC day rolls over: the source run no longer counts against today's cap.
+    await db.update(heartbeatRuns).set({ startedAt: new Date(Date.now() - 36 * 60 * 60 * 1000) })
+      .where(eq(heartbeatRuns.id, f.runId));
+    expect(await f.createRecovery().reconcileLegacyContinuation(f.runId)).toBe("queued");
+    expect(await f.runs()).toHaveLength(2);
+    expect(await f.actions()).toHaveLength(1);
   });
   it("the delayed sweep ignores old diagnostic labels and uses the same repair path", async () => {
     const f = await fixture();

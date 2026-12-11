@@ -14,7 +14,7 @@ import {
   AllCompaniesDecisionsPage,
   AllCompaniesGoalsPage,
   AllCompaniesInboxPage,
-  AllCompaniesIssuesPage,
+  AllCompaniesTasksRoute,
   AllCompaniesItemBanner,
   AllCompaniesPickCompanyPage,
 } from "./pages";
@@ -45,7 +45,7 @@ export function MicrovacCompanyOutlet({ companyPrefix, matchedCompany }: { compa
     switch (classifyAllCompaniesRoute(segments)) {
       case "dashboard": return <AllCompaniesDashboardPage />;
       case "inbox": return <AllCompaniesInboxPage />;
-      case "issues": return <AllCompaniesIssuesPage />;
+      case "issues": return <AllCompaniesTasksRoute />;
       case "decisions": return <AllCompaniesDecisionsPage />;
       case "goals": return <AllCompaniesGoalsPage />;
       // The upstream item page resolves the item and moves to its company URL.

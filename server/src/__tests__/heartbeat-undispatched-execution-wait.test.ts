@@ -61,6 +61,39 @@ const support = await getEmbeddedPostgresTestSupport();
     return { commentIds, queueId, busy };
   }
 
+  it("does not reconcile a suppressed disposition repair without provider work", async () => {
+    const f = await seed();
+    await db.update(issues).set({ status: "in_review" }).where(eq(issues.id, f.issueId));
+    const [run] = await db.update(heartbeatRuns).set({ errorCode: "legacy_disposition_repair_suppressed",
+      startedAt: new Date(), runtimeModeResolvedAt: new Date(), controllerBootId: randomUUID(),
+      executionStage: "settled", resultJson: {} }).where(eq(heartbeatRuns.id, f.runId)).returning();
+    expect(await legacyExecutionNeedsReconciliationWithEvidence(db, run)).toBe(false);
+    await terminalizeLegacyExecution({ db, run, status: "cancelled", reconcileIfNeeded: true });
+    expect(await db.select().from(issueRecoveryActions).where(eq(issueRecoveryActions.companyId, f.companyId))).toHaveLength(0);
+    expect((await db.select().from(issues).where(eq(issues.id, f.issueId)))[0].status).toBe("in_review");
+  });
+
+  it.each(["none", "provider", "process", "lease", "active_lease", "pending_cleanup", "failed_cleanup", "remote_lease", "workspace"])("releases a historical suppressed repair only without %s evidence", async kind => {
+    const f = await seed(true);
+    const [run] = await db.update(heartbeatRuns).set({ errorCode: "legacy_disposition_repair_suppressed",
+      startedAt: new Date(), runtimeModeResolvedAt: new Date(), controllerBootId: randomUUID(), executionStage: "settled",
+      processPid: kind === "process" ? 12345 : null,
+      resultJson: kind === "workspace" ? { workspaceRestoreFailure: "restore_unsafe_archive" } : {} })
+      .where(eq(heartbeatRuns.id, f.runId)).returning();
+    if (kind === "provider") await db.insert(heartbeatRunEvents).values({ companyId: f.companyId, agentId: f.agentId,
+      runId: f.runId, seq: 1, eventType: "provider.event", stream: "system" });
+    if (["lease", "active_lease", "pending_cleanup", "failed_cleanup", "remote_lease"].includes(kind)) {
+      await db.insert(environmentLeases).values({ companyId: f.companyId, heartbeatRunId: f.runId,
+        provider: kind === "remote_lease" ? "remote" : "local", status: kind === "active_lease" ? "active" : kind === "pending_cleanup" ? "pending_cleanup" : "expired",
+        releasedAt: kind === "active_lease" ? null : new Date(), cleanupStatus: kind === "failed_cleanup" ? "failed" : null });
+    }
+    const safe = kind === "none" || kind === "lease";
+    expect(await legacyExecutionNeedsReconciliationWithEvidence(db, run)).toBe(!safe);
+    const blocker = await getExecutionBlocker(db, f.companyId, f.issueId);
+    if (safe) expect(blocker).toBeNull();
+    else expect(blocker).toMatchObject({ recoveryActionId: f.actionId });
+  });
+
   it("does not create another provider recovery incident for an admission denial", async () => {
     const f = await seed();
     expect(await legacyExecutionNeedsReconciliationWithEvidence(db, f.run)).toBe(false);

@@ -11,10 +11,19 @@ import { IssueRowDetailsNotice } from "../components/IssueRowDetailsNotice";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "@/lib/router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { groupIdsByCompany, useCompanyListQueries, useCompanyQueries } from "../hooks/useCompanyQueries";
+import {
+  ALL_COMPANIES_INBOX_PREFERENCE_SCOPE,
+  InboxRowCompanyChip,
+  mergeInboxMineSnapshots,
+  useInboxCompanyPath,
+  useCompanyRefreshInterval,
+  useInboxCompanyScope,
+} from "../hooks/useInboxCompanyScope";
 import { deriveOriginatingActor, INBOX_MINE_ISSUE_STATUS_FILTER, isHeartbeatRunVisibleInMine } from "@paperclipai/shared";
 import { usePublishSharedQueryData, useSharedPollingQuery } from "@/hooks/useSharedPolling";
 import { approvalsApi } from "../api/approvals";
-import { accessApi } from "../api/access";
+import { accessApi, type CompanyUserDirectoryResponse } from "../api/access";
 import { authApi } from "../api/auth";
 import { ApiError } from "../api/client";
 import { dashboardApi } from "../api/dashboard";
@@ -39,7 +48,7 @@ import { useSidebar } from "../context/SidebarContext";
 import { queryKeys } from "../lib/queryKeys";
 import { buildMineRevealSources, mineRevealSourcesQueryKey, readMineRevealSources, type MineRevealSources } from "../lib/inbox-mine-reveal-sources";
 import { useDialogActions } from "../context/DialogContext";
-import { useIssueExternalObjectSummaries } from "../hooks/useIssueExternalObjects";
+import { useIssueExternalObjectSummariesByCompany } from "../hooks/useIssueExternalObjects";
 import { useIssueUpdatedFilterNow } from "../hooks/useIssueUpdatedFilterNow";
 import {
   applyIssueFilters,
@@ -138,7 +147,7 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { PageTabBar } from "../components/PageTabBar";
-import type { Approval, HeartbeatRun, InboxMineSnapshot, Issue, JoinRequest } from "@paperclipai/shared";
+import type { Approval, ExecutionWorkspaceSummary, HeartbeatRun, InboxMineSnapshot, Issue, JoinRequest } from "@paperclipai/shared";
 import {
   ACTIONABLE_APPROVAL_STATUSES,
   DEFAULT_INBOX_ISSUE_COLUMNS,
@@ -154,7 +163,6 @@ import {
   getInboxWorkItems,
   getInboxSearchSupplementIssues,
   getLatestFailedRunsByAgent,
-  collectReferencedExecutionWorkspaceIds,
   matchesInboxIssueSearch,
   getRecentTouchedIssues,
   isInboxEntityDismissed,
@@ -215,6 +223,33 @@ const INBOX_HOT_PATH_STALE_MS = 30_000;
 // Stable fallback so memos over unloaded or disabled issue reads do not rerun on every render.
 const NO_ISSUES: Issue[] = [];
 const NO_JOIN_REQUESTS: JoinRequest[] = [];
+
+/** Rows that give Inbox rows their context: parents and failed runs' tasks, read per company. */
+interface InboxIssueContext {
+  companyId: string | null;
+  userId: string | null;
+  issues: Issue[];
+  failureIssueIds: string[];
+}
+
+function mergeInboxIssueContexts(contexts: InboxIssueContext[]): InboxIssueContext {
+  if (contexts.length === 1) return contexts[0]!;
+  return {
+    companyId: null,
+    userId: contexts[0]!.userId,
+    issues: contexts.flatMap((context) => context.issues),
+    failureIssueIds: contexts.flatMap((context) => context.failureIssueIds),
+  };
+}
+
+function mergeUserDirectories(directories: CompanyUserDirectoryResponse[]): CompanyUserDirectoryResponse {
+  if (directories.length === 1) return directories[0]!;
+  return { ...directories[0]!, users: directories.flatMap((directory) => directory.users) };
+}
+
+function mergeExternalObjectSummaries<T>(summaries: Map<string, T>[]): Map<string, T> {
+  return summaries.length === 1 ? summaries[0]! : new Map(summaries.flatMap((summary) => [...summary]));
+}
 /** Bounds an optional read that can hold task rows hidden; a timeout reveals rows and retries in the background. */
 const INBOX_OPTIONAL_READ_TIMEOUT_MS = 10_000;
 const INBOX_COLLECTION_KEY = "inbox";
@@ -428,6 +463,7 @@ export function FailedRunInboxRow({
   const retryAvailable = !interruption || (interruption.canRetry && interruption.retryAction !== "move_forward");
   const showUnreadSlot = unreadState !== null;
   const showUnreadDot = unreadState === "visible" || unreadState === "fading";
+  const companyPath = useInboxCompanyPath();
 
   return (
     <div className={cn(
@@ -459,7 +495,7 @@ export function FailedRunInboxRow({
           </span>
         ) : null}
         <Link
-          to={issueId ? `/issues/${issueId}` : `/agents/${run.agentId}/runs/${run.id}`}
+          to={companyPath(run.companyId, issueId ? `/issues/${issueId}` : `/agents/${run.agentId}/runs/${run.id}`)}
           className={cn(
             "flex min-w-0 flex-1 items-start gap-2 no-underline text-inherit transition-colors",
             selected ? "hover:bg-transparent" : "hover:bg-accent/50",
@@ -484,6 +520,7 @@ export function FailedRunInboxRow({
               )}
             </span>
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <InboxRowCompanyChip companyId={run.companyId} />
               {!interruption && <StatusBadge status={run.status} />}
               {linkedAgentName && issue ? <span>{linkedAgentName}</span> : null}
               <span className="truncate max-w-(--sz-300px)">{displayError}</span>
@@ -577,6 +614,7 @@ function ApprovalInboxRow({
     ACTIONABLE_APPROVAL_STATUSES.has(approval.status);
   const showUnreadSlot = unreadState !== null;
   const showUnreadDot = unreadState === "visible" || unreadState === "fading";
+  const companyPath = useInboxCompanyPath();
 
   return (
     <div className={cn(
@@ -608,7 +646,7 @@ function ApprovalInboxRow({
           </span>
         ) : null}
         <Link
-          to={`/approvals/${approval.id}`}
+          to={companyPath(approval.companyId, `/approvals/${approval.id}`)}
           className={cn(
             "flex min-w-0 flex-1 items-start gap-2 no-underline text-inherit transition-colors",
             selected ? "hover:bg-transparent" : "hover:bg-accent/50",
@@ -624,6 +662,7 @@ function ApprovalInboxRow({
               {label}
             </span>
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <InboxRowCompanyChip companyId={approval.companyId} />
               <span className="capitalize">{approvalStatusLabel(approval.status)}</span>
               {requesterName ? <span>{T("pages.Inbox.requestedByRequestername", { requesterName })}</span> : null}
               <span>updated {timeAgo(approval.updatedAt)}</span>
@@ -751,6 +790,7 @@ function JoinRequestInboxRow({
               {label}
             </span>
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <InboxRowCompanyChip companyId={joinRequest.companyId} />
               <span>requested {timeAgo(joinRequest.createdAt)} {T("pages.Inbox.fromIp")} {joinRequest.requestIp}</span>
               {joinRequest.adapterType && <span>adapter: {joinRequest.adapterType}</span>}
             </span>
@@ -860,7 +900,9 @@ export interface InboxSurfaceProps {
 export function Inbox(props: InboxSurfaceProps = {}) {
   const { enabled: streamlinedUiEnabled } = useStreamlinedUiEnabled();
   const coordinator = useCoordinatorPresentation();
-  return streamlinedUiEnabled || coordinator ? <StreamlinedInbox {...props} /> : <LegacyInbox />;
+  // Only the streamlined Inbox reads several companies.
+  const { multiCompany } = useInboxCompanyScope(null);
+  return streamlinedUiEnabled || coordinator || multiCompany ? <StreamlinedInbox {...props} /> : <LegacyInbox />;
 }
 
 function StreamlinedInbox({
@@ -869,7 +911,13 @@ function StreamlinedInbox({
   surfaceLabel = "Inbox",
 }: InboxSurfaceProps) {
   const streamlinedUiEnabled = true;
-  const { selectedCompanyId } = useCompany();
+  const { selectedCompanyId, companies } = useCompany();
+  const companyScope = useInboxCompanyScope(selectedCompanyId);
+  const { companyIds: scopeCompanyIds, multiCompany } = companyScope;
+  const refreshIntervalFor = useCompanyRefreshInterval(companyScope);
+  // The company that owns every row of a company Inbox; none for All companies.
+  const singleCompanyId = multiCompany ? null : selectedCompanyId;
+  const preferenceScopeId = multiCompany ? ALL_COMPANIES_INBOX_PREFERENCE_SCOPE : selectedCompanyId;
   const { setBreadcrumbs } = useBreadcrumbs();
   const { openNewIssue } = useDialogActions();
   const { isMobile } = useSidebar();
@@ -886,13 +934,13 @@ function StreamlinedInbox({
   const [searchQuery, setSearchQuery] = useState("");
   const normalizedSearchQuery = searchQuery.trim();
   const [filterPreferences, setFilterPreferences] = useState<StreamlinedInboxViewState>(
-    () => loadInboxCollectionPreferences(selectedCompanyId).viewState,
+    () => loadInboxCollectionPreferences(preferenceScopeId).viewState,
   );
   const [groupBy, setGroupBy] = useState<InboxWorkItemGroupBy>(() => loadInboxWorkItemGroupBy());
   const [blockedGroupBy, setBlockedGroupBy] = useState<BlockedInboxGroupBy>("none");
   const [blockedSortBy, setBlockedSortBy] = useState<BlockedInboxSort>("most_recent");
   const [visibleIssueColumns, setVisibleIssueColumns] = useState<InboxIssueColumn[]>(
-    () => loadInboxCollectionPreferences(selectedCompanyId).columns,
+    () => loadInboxCollectionPreferences(preferenceScopeId).columns,
   );
   const { dismissed: dismissedAlerts, dismiss: dismissAlert } = useDismissedInboxAlerts();
   const { readItems, markRead: markItemRead, markUnread: markItemUnread } = useReadInboxItems();
@@ -926,41 +974,45 @@ function StreamlinedInbox({
   });
   const currentUserId = session?.user.id ?? session?.session.userId ?? null;
   const canArchiveTaskFromTab = canArchiveFromTab || (isTasksUnread && !!currentUserId);
-  const mineContextQueryKey = [...queryKeys.issues.list(selectedCompanyId!), "mine-context", currentUserId] as const;
-  const { data: mineSnapshot } = useQuery<InboxMineSnapshot>({ queryKey: mineContextQueryKey, enabled: false });
+  const mineContextQueryKeyFor = (companyId: string) => [...queryKeys.issues.list(companyId), "mine-context", currentUserId] as const;
+  const { data: mineSnapshot } = useCompanyQueries<InboxMineSnapshot, InboxMineSnapshot>(
+    scopeCompanyIds,
+    (companyId) => ({ queryKey: mineContextQueryKeyFor(companyId), enabled: false }),
+    mergeInboxMineSnapshots,
+  );
   // On a returning visit the saved query cache restores Mine's snapshot and the
   // approvals, join requests and dismissals it showed. Those stand in until the
-  // reads answer, so rows show without waiting on the network.
-  const revealSourcesQueryKey = mineRevealSourcesQueryKey(selectedCompanyId!, currentUserId);
+  // reads answer, so rows show without waiting on the network. The record is
+  // per company; the All companies Inbox waits for its reads.
+  const revealSourcesQueryKey = mineRevealSourcesQueryKey(singleCompanyId ?? "__disabled__", currentUserId);
   const { data: savedRevealSourcesData } = useQuery<MineRevealSources>({ queryKey: revealSourcesQueryKey, enabled: false });
-  const savedRevealSources = tab === "mine" && mineSnapshot
-    ? readMineRevealSources(savedRevealSourcesData, currentUserId, selectedCompanyId) : null;
+  const savedRevealSources = tab === "mine" && mineSnapshot && singleCompanyId
+    ? readMineRevealSources(savedRevealSourcesData, currentUserId, singleCompanyId) : null;
   const {
     dismissals: inboxDismissals,
     dismissedAtByKey,
-    dismiss: dismissInboxItem,
+    dismiss: dismissOwnedInboxItem,
     isLoading: isDismissalsLoading,
     hasServerData: hasServerDismissals,
     error: dismissalsError,
-  } = useInboxDismissals(selectedCompanyId, { fallback: savedRevealSources?.dismissals });
+  } = useInboxDismissals(scopeCompanyIds, { fallback: savedRevealSources?.dismissals });
 
 
-  const { data: agents, isLoading: isAgentsLoading } = useQuery({
-    queryKey: queryKeys.agents.list(selectedCompanyId!),
-    queryFn: () => agentsApi.list(selectedCompanyId!),
-    enabled: !!selectedCompanyId,
-  });
+  const { data: agents, isLoading: isAgentsLoading } = useCompanyListQueries(scopeCompanyIds, (companyId) => ({
+    queryKey: queryKeys.agents.list(companyId),
+    queryFn: () => agentsApi.list(companyId),
+    refetchInterval: refreshIntervalFor(companyId),
+  }));
 
-  const { data: projects, isLoading: isProjectsLoading } = useQuery({
-    queryKey: queryKeys.projects.list(selectedCompanyId!, { includeArchived: true }),
-    queryFn: () => projectsApi.list(selectedCompanyId!, { includeArchived: true }),
-    enabled: !!selectedCompanyId,
-  });
-  const { data: labels } = useQuery({
-    queryKey: queryKeys.issues.labels(selectedCompanyId!),
-    queryFn: () => issuesApi.listLabels(selectedCompanyId!),
-    enabled: !!selectedCompanyId,
-  });
+  const { data: projects, isLoading: isProjectsLoading } = useCompanyListQueries(scopeCompanyIds, (companyId) => ({
+    queryKey: queryKeys.projects.list(companyId, { includeArchived: true }),
+    queryFn: () => projectsApi.list(companyId, { includeArchived: true }),
+    refetchInterval: refreshIntervalFor(companyId),
+  }));
+  const { data: labels } = useCompanyListQueries(scopeCompanyIds, (companyId) => ({
+    queryKey: queryKeys.issues.labels(companyId),
+    queryFn: () => issuesApi.listLabels(companyId),
+  }));
   const isolatedWorkspacesEnabled = experimentalSettings?.enableIsolatedWorkspaces === true;
   const externalObjectsEnabled = experimentalSettings?.enableExternalObjects === true;
 
@@ -974,40 +1026,42 @@ function StreamlinedInbox({
     setSearchQuery("");
   }, [tab]);
 
-  const previousSelectedCompanyIdRef = useRef<string | null>(selectedCompanyId);
+  const previousSelectedCompanyIdRef = useRef<string | null>(preferenceScopeId);
   useEffect(() => {
-    if (previousSelectedCompanyIdRef.current !== selectedCompanyId) {
-      previousSelectedCompanyIdRef.current = selectedCompanyId;
-      const preferences = loadInboxCollectionPreferences(selectedCompanyId);
+    if (previousSelectedCompanyIdRef.current !== preferenceScopeId) {
+      previousSelectedCompanyIdRef.current = preferenceScopeId;
+      const preferences = loadInboxCollectionPreferences(preferenceScopeId);
       setFilterPreferences(preferences.viewState);
       setVisibleIssueColumns(preferences.columns);
-      setCollapsedGroupKeys(loadCollapsedInboxGroupKeys(selectedCompanyId));
-      setCollapsedInboxParents(loadCollapsedInboxParentIds(selectedCompanyId));
+      setCollapsedGroupKeys(loadCollapsedInboxGroupKeys(preferenceScopeId));
+      setCollapsedInboxParents(loadCollapsedInboxParentIds(preferenceScopeId));
     }
-  }, [selectedCompanyId]);
+  }, [preferenceScopeId]);
 
   const {
     data: serverApprovals,
     isLoading: isApprovalsLoading,
     failureCount: approvalsFailureCount,
     error: approvalsError,
-  } = useQuery({
-    queryKey: queryKeys.approvals.list(selectedCompanyId!),
+    failures: approvalsFailures,
+  } = useCompanyListQueries(scopeCompanyIds, (companyId) => ({
+    queryKey: queryKeys.approvals.list(companyId),
     queryFn: ({ signal }) =>
-      approvalsApi.list(selectedCompanyId!, undefined, { signal, timeoutMs: INBOX_OPTIONAL_READ_TIMEOUT_MS }),
-    enabled: !!selectedCompanyId,
-  });
+      approvalsApi.list(companyId, undefined, { signal, timeoutMs: INBOX_OPTIONAL_READ_TIMEOUT_MS }),
+    refetchInterval: refreshIntervalFor(companyId),
+  }));
 
   const {
     data: serverJoinRequests,
     isLoading: isJoinRequestsLoading,
     failureCount: joinRequestsFailureCount,
     error: joinRequestsError,
-  } = useQuery({
-    queryKey: queryKeys.access.joinRequests(selectedCompanyId!),
+    failures: joinRequestsFailures,
+  } = useCompanyListQueries(scopeCompanyIds, (companyId) => ({
+    queryKey: queryKeys.access.joinRequests(companyId),
     queryFn: async ({ signal }) => {
       try {
-        return await accessApi.listJoinRequests(selectedCompanyId!, "pending_approval", undefined, {
+        return await accessApi.listJoinRequests(companyId, "pending_approval", undefined, {
           signal,
           timeoutMs: INBOX_OPTIONAL_READ_TIMEOUT_MS,
         });
@@ -1018,8 +1072,8 @@ function StreamlinedInbox({
         throw err;
       }
     },
-    enabled: !!selectedCompanyId,
-    });
+    refetchInterval: refreshIntervalFor(companyId),
+  }));
 
   // Saved values stand in while a read is pending or after a transient failure;
   // a refusal (403/404) or a server answer replaces them.
@@ -1035,9 +1089,9 @@ function StreamlinedInbox({
   // once, and a refusal (401/403/404) empties it, so a reload never shows what
   // the server has since refused while another read is still pending.
   useEffect(() => {
-    if (tab !== "mine" || !selectedCompanyId || !currentUserId || !mineSnapshot) return;
-    const key = mineRevealSourcesQueryKey(selectedCompanyId, currentUserId);
-    const saved = readMineRevealSources(queryClient.getQueryData(key), currentUserId, selectedCompanyId);
+    if (tab !== "mine" || !singleCompanyId || !currentUserId || !mineSnapshot) return;
+    const key = mineRevealSourcesQueryKey(singleCompanyId, currentUserId);
+    const saved = readMineRevealSources(queryClient.getQueryData(key), currentUserId, singleCompanyId);
     const refused = (error: unknown) => !!error && !isTransientError(error);
     const part = <T,>(server: T[] | undefined, error: unknown, previous: T[] | undefined) =>
       server ?? (refused(error) ? [] : previous);
@@ -1046,67 +1100,75 @@ function StreamlinedInbox({
     const nextDismissals = part(hasServerDismissals ? inboxDismissals : undefined, dismissalsError, saved?.dismissals);
     if (!nextApprovals || !nextJoinRequests || !nextDismissals) return;
     const next = buildMineRevealSources({
-      userId: currentUserId, companyId: selectedCompanyId, approvals: nextApprovals, joinRequests: nextJoinRequests,
+      userId: currentUserId, companyId: singleCompanyId, approvals: nextApprovals, joinRequests: nextJoinRequests,
       dismissals: nextDismissals, failedRunIds: mineSnapshot.failureRuns.map((run) => run.id),
     });
     // Each write schedules a save of the query cache; skip unchanged values.
     if (JSON.stringify(queryClient.getQueryData(key)) === JSON.stringify(next)) return;
     queryClient.setQueryData(key, next);
-  }, [tab, selectedCompanyId, currentUserId, mineSnapshot, serverApprovals, approvalsError, serverJoinRequests, joinRequestsError,
+  }, [tab, singleCompanyId, currentUserId, mineSnapshot, serverApprovals, approvalsError, serverJoinRequests, joinRequestsError,
     hasServerDismissals, inboxDismissals, dismissalsError, queryClient]);
 
-  const dashboardQueryKey = queryKeys.dashboard(selectedCompanyId!);
+  // Company alerts (agent errors, budget) belong to one company's Inbox; the
+  // All companies dashboard carries them for every company.
+  const dashboardQueryKey = queryKeys.dashboard(singleCompanyId ?? "__disabled__");
   const sharedDashboard = useSharedPollingQuery({
-    companyId: selectedCompanyId,
+    companyId: singleCompanyId,
     resourceKey: "dashboard",
     queryKey: dashboardQueryKey,
-    enabled: !!selectedCompanyId && tab === "all",
+    enabled: !!singleCompanyId && tab === "all",
   });
   const { data: dashboard, isLoading: isDashboardLoading, dataUpdatedAt: dashboardUpdatedAt } = useQuery({
     queryKey: dashboardQueryKey,
-    queryFn: () => dashboardApi.summary(selectedCompanyId!),
-    enabled: !!selectedCompanyId && tab === "all",
+    queryFn: () => dashboardApi.summary(singleCompanyId!),
+    enabled: !!singleCompanyId && tab === "all",
   });
   usePublishSharedQueryData(sharedDashboard, dashboard, dashboardUpdatedAt);
 
-  const mineIssuesQuery = useQuery({
-    queryKey: [...queryKeys.issues.listMineByMe(selectedCompanyId!), "index", "with-routine-executions", "live-descendant-summary", INBOX_ISSUE_LIST_LIMIT, currentUserId] as const,
-    queryFn: async ({ signal }) => {
-      const snapshot = await issuesApi.inboxMine(selectedCompanyId!, { signal });
-      if (snapshot.userId !== currentUserId) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.auth.session });
-        throw new ApiError("Your account changed. Refresh the inbox.", 409, { error: "account_changed" });
-      }
-      queryClient.setQueryData(mineContextQueryKey, snapshot);
-      return snapshot.issues as Issue[];
-    },
-    enabled: !!selectedCompanyId && !!currentUserId && tab === "mine",
-    refetchOnMount: mineSnapshot ? undefined : "always",
-    refetchOnWindowFocus: false,
-    staleTime: mineSnapshot ? INBOX_HOT_PATH_STALE_MS : 0,
-    // A successful aggregate can still omit a failed source. React Query's
-    // error retries do not run for that 200 response, so retry those sources.
-    refetchInterval: () => {
-      const snapshot = queryClient.getQueryData<InboxMineSnapshot>(mineContextQueryKey);
-      return [snapshot?.failureError, snapshot?.contextError].some(error =>
-        error && isTransientError(new ApiError(error.message, error.status, null))) ? 5_000 : false;
-    },
+  const mineIssuesQueryKeyFor = (companyId: string) =>
+    [...queryKeys.issues.listMineByMe(companyId), "index", "with-routine-executions", "live-descendant-summary", INBOX_ISSUE_LIST_LIMIT, currentUserId] as const;
+  const mineIssuesQuery = useCompanyListQueries<Issue>(scopeCompanyIds, (companyId) => {
+    const contextKey = mineContextQueryKeyFor(companyId);
+    const hasSnapshot = queryClient.getQueryData(contextKey) !== undefined;
+    return {
+      queryKey: mineIssuesQueryKeyFor(companyId),
+      queryFn: async ({ signal }) => {
+        const snapshot = await issuesApi.inboxMine(companyId, { signal });
+        if (snapshot.userId !== currentUserId) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.auth.session });
+          throw new ApiError("Your account changed. Refresh the inbox.", 409, { error: "account_changed" });
+        }
+        queryClient.setQueryData(contextKey, snapshot);
+        return snapshot.issues as Issue[];
+      },
+      enabled: !!currentUserId && tab === "mine",
+      refetchOnMount: hasSnapshot ? undefined : "always",
+      refetchOnWindowFocus: false,
+      staleTime: hasSnapshot ? INBOX_HOT_PATH_STALE_MS : 0,
+      // A successful aggregate can still omit a failed source. React Query's
+      // error retries do not run for that 200 response, so retry those sources.
+      refetchInterval: () => {
+        const snapshot = queryClient.getQueryData<InboxMineSnapshot>(contextKey);
+        return [snapshot?.failureError, snapshot?.contextError].some(error =>
+          error && isTransientError(new ApiError(error.message, error.status, null))) ? 5_000 : refreshIntervalFor(companyId);
+      },
+    };
   });
   const { data: mineIssuesRaw = NO_ISSUES, isLoading: isMineIssuesLoading, error: mineIssuesError } = mineIssuesQuery;
   const mineIssuesView = useQueryView(mineIssuesQuery);
-  const mineIssuesQueryKey = [...queryKeys.issues.listMineByMe(selectedCompanyId!), "index", "with-routine-executions", "live-descendant-summary", INBOX_ISSUE_LIST_LIMIT, currentUserId] as const;
   // Mine owns one coherent response: broadcasting only its task array would
   // refresh that array while another tab retained stale parent/failure context.
   // Each tab uses the authenticated aggregate read; the server coalesces it.
 
-  const touchedIssuesQueryKey = [
-    ...(isTasksUnread ? queryKeys.issues.listUnreadTouchedByMe(selectedCompanyId!) : queryKeys.issues.listTouchedByMe(selectedCompanyId!)),
+  const touchedIssuesQueryKeyFor = (companyId: string) => [
+    ...(isTasksUnread ? queryKeys.issues.listUnreadTouchedByMe(companyId) : queryKeys.issues.listTouchedByMe(companyId)),
     "index", "with-routine-executions", "live-descendant-summary", INBOX_ISSUE_LIST_LIMIT, currentUserId,
   ] as const;
-  const touchedIssuesQuery = useQuery({
-    queryKey: touchedIssuesQueryKey,
+  const touchedIssuesEnabled = tab !== "mine" && tab !== "blocked" || normalizedSearchQuery.length > 0;
+  const touchedIssuesQuery = useCompanyListQueries<Issue>(scopeCompanyIds, (companyId) => ({
+    queryKey: touchedIssuesQueryKeyFor(companyId),
     queryFn: () =>
-      issuesApi.listCompact(selectedCompanyId!, {
+      issuesApi.listCompact(companyId, {
         touchedByUserId: "me",
         inboxArchivedByUserId: isTasksUnread ? "me" : undefined,
         status: INBOX_MINE_ISSUE_STATUS_FILTER,
@@ -1117,27 +1179,30 @@ function StreamlinedInbox({
         includeLiveDescendantSummary: true,
         limit: INBOX_ISSUE_LIST_LIMIT,
       }).then((rows) => rows as Issue[]),
-    enabled: !!selectedCompanyId && (tab !== "mine" && tab !== "blocked" || normalizedSearchQuery.length > 0),
+    enabled: touchedIssuesEnabled,
     refetchOnWindowFocus: false,
     staleTime: INBOX_HOT_PATH_STALE_MS,
-  });
+    refetchInterval: refreshIntervalFor(companyId),
+  }));
   const { data: touchedIssuesRaw = NO_ISSUES, isLoading: isTouchedIssuesLoading, error: touchedIssuesError, dataUpdatedAt: touchedIssuesUpdatedAt } = touchedIssuesQuery;
   const touchedIssuesView = useQueryView(touchedIssuesQuery);
+  // Cross-tab sharing publishes one company's cache; the All companies Inbox reads each company itself.
   const sharedTouchedIssues = useSharedPollingQuery<Issue[]>({
-    companyId: selectedCompanyId,
+    companyId: singleCompanyId,
     resourceKey: isTasksUnread ? "inbox:unread-touched-issues" : "inbox:touched-issues",
-    queryKey: touchedIssuesQueryKey,
-    enabled: !!selectedCompanyId && (tab !== "mine" && tab !== "blocked" || normalizedSearchQuery.length > 0),
+    queryKey: touchedIssuesQueryKeyFor(singleCompanyId ?? "__disabled__"),
+    enabled: !!singleCompanyId && touchedIssuesEnabled,
   });
   usePublishSharedQueryData(sharedTouchedIssues, touchedIssuesRaw, touchedIssuesUpdatedAt);
 
-  const { data: otherHeartbeatRuns, isLoading: isOtherRunsLoading, error: otherRunsError } = useQuery({
-    queryKey: [...queryKeys.heartbeats(selectedCompanyId!), "inbox-failures", INBOX_HEARTBEAT_RUN_LIMIT],
-    queryFn: () => heartbeatsApi.list(selectedCompanyId!, undefined, INBOX_HEARTBEAT_RUN_LIMIT, { summary: true, latestFailuresOnly: true }),
-    enabled: !!selectedCompanyId && tab !== "mine",
+  const { data: otherHeartbeatRuns, isLoading: isOtherRunsLoading, error: otherRunsError, failures: otherRunsFailures } = useCompanyListQueries(scopeCompanyIds, (companyId) => ({
+    queryKey: [...queryKeys.heartbeats(companyId), "inbox-failures", INBOX_HEARTBEAT_RUN_LIMIT],
+    queryFn: () => heartbeatsApi.list(companyId, undefined, INBOX_HEARTBEAT_RUN_LIMIT, { summary: true, latestFailuresOnly: true }),
+    enabled: tab !== "mine",
     refetchOnWindowFocus: false,
     staleTime: INBOX_HOT_PATH_STALE_MS,
-  });
+    refetchInterval: refreshIntervalFor(companyId),
+  }));
   const heartbeatRuns = tab === "mine" ? mineSnapshot?.failureRuns : otherHeartbeatRuns;
   const isRunsLoading = tab === "mine" ? !!currentUserId && !mineSnapshot && !mineIssuesError : isOtherRunsLoading;
   const runsError = tab === "mine" && mineSnapshot?.failureError
@@ -1146,61 +1211,63 @@ function StreamlinedInbox({
     ...mineSnapshot.issues.map((issue) => issue.parentId).filter((id): id is string => Boolean(id)),
     ...mineSnapshot.failureRuns.map(readIssueIdFromRun).filter((id): id is string => Boolean(id)),
   ] : []), [tab, mineSnapshot]);
-  const { parentContextIds, failureContextIds, contextIssueIds } = useMemo(() => {
+  // A parent belongs to its child's company and a failed run's task to the run's company.
+  const { parentContextIdsByCompany, failureContextIdsByCompany, contextIssueIds } = useMemo(() => {
     const sourceIssues = tab === "mine" ? mineIssuesRaw : touchedIssuesRaw;
     const loadedIds = new Set(sourceIssues.map((issue) => issue.id));
     // Failure cards need interruption state even when their task is already in
     // the index. Parent captions only need index metadata.
-    const failureIds = new Set((heartbeatRuns ?? []).map(readIssueIdFromRun)
-      .filter((id): id is string => Boolean(id))
-      .filter((id) => !bundledContextIds.has(id)));
-    const parentIds = new Set(sourceIssues.map((issue) => issue.parentId)
-      .filter((id): id is string => Boolean(id))
-      .filter((id) => !loadedIds.has(id) && !failureIds.has(id) && !bundledContextIds.has(id)));
+    const failureRefs = (heartbeatRuns ?? [])
+      .map((run) => ({ id: readIssueIdFromRun(run), companyId: run.companyId }))
+      .filter((ref) => !!ref.id && !bundledContextIds.has(ref.id));
+    const failureIds = new Set(failureRefs.map((ref) => ref.id!));
+    const parentRefs = sourceIssues
+      .map((issue) => ({ id: issue.parentId, companyId: issue.companyId }))
+      .filter((ref) => !!ref.id && !loadedIds.has(ref.id) && !failureIds.has(ref.id) && !bundledContextIds.has(ref.id));
     return {
-      parentContextIds: [...parentIds].sort(),
-      failureContextIds: [...failureIds].sort(),
-      contextIssueIds: new Set([...parentIds, ...failureIds]),
+      parentContextIdsByCompany: groupIdsByCompany(scopeCompanyIds, parentRefs, (ref) => ref),
+      failureContextIdsByCompany: groupIdsByCompany(scopeCompanyIds, failureRefs, (ref) => ref),
+      contextIssueIds: new Set([...parentRefs.map((ref) => ref.id!), ...failureIds]),
     };
-  }, [tab, mineIssuesRaw, touchedIssuesRaw, heartbeatRuns, bundledContextIds]);
-  const needsIssueContext = !!selectedCompanyId && contextIssueIds.size > 0 && tab !== "blocked"
+  }, [tab, mineIssuesRaw, touchedIssuesRaw, heartbeatRuns, bundledContextIds, scopeCompanyIds]);
+  const needsIssueContext = contextIssueIds.size > 0 && tab !== "blocked"
     && (tab !== "mine" || !!mineSnapshot || !!mineIssuesError);
   const {
     data: issueContext,
     isLoading: isContextIssuesLoading,
     isPlaceholderData: isContextIssuesPlaceholder,
     error: extraContextIssuesError,
-  } = useQuery<{
-    companyId: string | null;
-    userId: string | null;
-    issues: Issue[];
-    failureIssueIds: string[];
-  }>({
-    queryKey: [...queryKeys.issues.list(selectedCompanyId!), "row-context", "parent-index-with-failure-state", parentContextIds, failureContextIds, currentUserId],
-    placeholderData: (previous) => needsIssueContext && previous?.companyId === selectedCompanyId && previous.userId === currentUserId
-      ? { ...previous, issues: previous.issues.filter((issue) => contextIssueIds.has(issue.id)) }
-      : undefined,
-    queryFn: async ({ signal }) => {
-      const loadContext = async (ids: string[], projection: "index" | "rows") => {
-        const result: Issue[] = [];
-        for (let offset = 0; offset < ids.length; offset += 100) {
-          result.push(...await issuesApi.listCompact(selectedCompanyId!, {
-            ids: ids.slice(offset, offset + 100), projection, limit: 100,
-            includeRoutineExecutions: true,
-          }, { signal }) as Issue[]);
-        }
-        return result;
-      };
-      const [parents, failures] = await Promise.all([
-        loadContext(parentContextIds, "index"),
-        loadContext(failureContextIds, "rows"),
-      ]);
-      // A completed failure read also establishes absence for filtered/missing
-      // tasks. Parent-only placeholders cannot supply this coverage.
-      return { companyId: selectedCompanyId, userId: currentUserId, issues: [...parents, ...failures], failureIssueIds: failureContextIds };
-    },
-    enabled: needsIssueContext,
-  });
+  } = useCompanyQueries<InboxIssueContext, InboxIssueContext>(scopeCompanyIds, (companyId) => {
+    const parentContextIds = parentContextIdsByCompany.get(companyId) ?? [];
+    const failureContextIds = failureContextIdsByCompany.get(companyId) ?? [];
+    const enabled = needsIssueContext && parentContextIds.length + failureContextIds.length > 0;
+    return {
+      queryKey: [...queryKeys.issues.list(companyId), "row-context", "parent-index-with-failure-state", parentContextIds, failureContextIds, currentUserId],
+      placeholderData: (previous: InboxIssueContext | undefined) => enabled && previous?.companyId === companyId && previous.userId === currentUserId
+        ? { ...previous, issues: previous.issues.filter((issue) => contextIssueIds.has(issue.id)) }
+        : undefined,
+      queryFn: async ({ signal }) => {
+        const loadContext = async (ids: string[], projection: "index" | "rows") => {
+          const result: Issue[] = [];
+          for (let offset = 0; offset < ids.length; offset += 100) {
+            result.push(...await issuesApi.listCompact(companyId, {
+              ids: ids.slice(offset, offset + 100), projection, limit: 100,
+              includeRoutineExecutions: true,
+            }, { signal }) as Issue[]);
+          }
+          return result;
+        };
+        const [parents, failures] = await Promise.all([
+          loadContext(parentContextIds, "index"),
+          loadContext(failureContextIds, "rows"),
+        ]);
+        // A completed failure read also establishes absence for filtered/missing
+        // tasks. Parent-only placeholders cannot supply this coverage.
+        return { companyId, userId: currentUserId, issues: [...parents, ...failures], failureIssueIds: failureContextIds };
+      },
+      enabled,
+    };
+  }, mergeInboxIssueContexts);
   const contextIssuesError = extraContextIssuesError ?? (tab === "mine" && mineSnapshot?.contextError
     ? new ApiError(mineSnapshot.contextError.message, mineSnapshot.contextError.status, null) : null);
   const contextIssues = useMemo(() => {
@@ -1217,37 +1284,35 @@ function StreamlinedInbox({
     ...(tab === "mine" ? mineSnapshot?.failureIssueIds ?? [] : []), ...(issueContext?.failureIssueIds ?? []),
   ]), [tab, mineSnapshot, issueContext]);
   const issues = useMemo(() => [...mineIssuesRaw, ...touchedIssuesRaw, ...contextIssues], [mineIssuesRaw, touchedIssuesRaw, contextIssues]);
-  const liveRunsQueryKey = queryKeys.liveRuns(selectedCompanyId!);
   const sharedLiveRuns = useSharedPollingQuery({
-    companyId: selectedCompanyId,
+    companyId: singleCompanyId,
     resourceKey: "live-runs",
-    queryKey: liveRunsQueryKey,
-    enabled: !!selectedCompanyId,
+    queryKey: queryKeys.liveRuns(singleCompanyId ?? "__disabled__"),
+    enabled: !!singleCompanyId,
     // Event-sourced via LiveUpdatesProvider (GitHub issue 9627); no interval poll needed.
     refetchInterval: false,
     leaderOnly: true,
   });
-  const { data: liveRuns, isLoading: isLiveRunsLoading, dataUpdatedAt: liveRunsUpdatedAt } = useQuery({
-    queryKey: liveRunsQueryKey,
-    queryFn: () => heartbeatsApi.liveRunsForCompany(selectedCompanyId!),
-    enabled: sharedLiveRuns.enabled,
-    refetchInterval: sharedLiveRuns.refetchInterval,
-  });
+  const { data: liveRuns, isLoading: isLiveRunsLoading, dataUpdatedAt: liveRunsUpdatedAt } = useCompanyListQueries(scopeCompanyIds, (companyId) => ({
+    queryKey: queryKeys.liveRuns(companyId),
+    queryFn: () => heartbeatsApi.liveRunsForCompany(companyId),
+    enabled: multiCompany || sharedLiveRuns.enabled,
+    refetchInterval: multiCompany ? refreshIntervalFor(companyId) : sharedLiveRuns.refetchInterval,
+  }));
   usePublishSharedQueryData(sharedLiveRuns, liveRuns, liveRunsUpdatedAt);
   const {
     data: companyMembers,
     isLoading: isMembersLoading,
     failureCount: membersFailureCount,
-  } = useQuery({
-    queryKey: queryKeys.access.companyUserDirectory(selectedCompanyId!),
+  } = useCompanyQueries(scopeCompanyIds, (companyId) => ({
+    queryKey: queryKeys.access.companyUserDirectory(companyId),
     queryFn: ({ signal }) =>
-      accessApi.listUserDirectory(selectedCompanyId!, { signal, timeoutMs: INBOX_OPTIONAL_READ_TIMEOUT_MS }),
-    enabled: !!selectedCompanyId,
-  });
+      accessApi.listUserDirectory(companyId, { signal, timeoutMs: INBOX_OPTIONAL_READ_TIMEOUT_MS }),
+  }), mergeUserDirectories);
   const [archivingIssueIds, setArchivingIssueIds] = useState<Set<string>>(new Set());
   const [undoableArchiveIssueIds, setUndoableArchiveIssueIds] = useState<string[]>([]);
   const [unarchivingIssueIds, setUnarchivingIssueIds] = useState<Set<string>>(new Set());
-  const guardedArchiveIssueIds = useLocalInboxArchiveIssueIds(selectedCompanyId);
+  const guardedArchiveIssueIds = useLocalInboxArchiveIssueIds(scopeCompanyIds);
   const locallyArchivedIssueIds = useMemo(() => {
     const issueIds = new Set(guardedArchiveIssueIds);
     for (const issueId of undoableArchiveIssueIds) issueIds.add(issueId);
@@ -1273,37 +1338,41 @@ function StreamlinedInbox({
     () => getRecentTouchedIssues(touchedIssuesRaw).filter((issue) => !locallyArchivedIssueIds.has(issue.id)),
     [locallyArchivedIssueIds, touchedIssuesRaw],
   );
-  const sourceSearchIds = useMemo(() => [...new Set([...mineIssuesRaw, ...touchedIssuesRaw].map((issue) => issue.id))].sort(), [mineIssuesRaw, touchedIssuesRaw]);
-  const sourceSearchQuery = useQuery<Issue[]>({
-    queryKey: [...queryKeys.issues.list(selectedCompanyId!), "inbox-source-search", normalizedSearchQuery, sourceSearchIds],
-    queryFn: async ({ signal }) => {
-      const matches: Issue[] = [];
-      for (let offset = 0; offset < sourceSearchIds.length; offset += 100) {
-        matches.push(...await issuesApi.listCompact(selectedCompanyId!, {
-          ids: sourceSearchIds.slice(offset, offset + 100), q: normalizedSearchQuery,
-          projection: "index", includeRoutineExecutions: true, limit: 100,
-        }, { signal }) as Issue[]);
-      }
-      return matches;
-    },
-    enabled: !!selectedCompanyId && normalizedSearchQuery.length > 0 && sourceSearchIds.length > 0,
+  const sourceSearchIdsByCompany = useMemo(
+    () => groupIdsByCompany(scopeCompanyIds, [...mineIssuesRaw, ...touchedIssuesRaw], (issue) => issue),
+    [mineIssuesRaw, touchedIssuesRaw, scopeCompanyIds],
+  );
+  const sourceSearchQuery = useCompanyListQueries<Issue>(scopeCompanyIds, (companyId) => {
+    const sourceSearchIds = sourceSearchIdsByCompany.get(companyId) ?? [];
+    return {
+      queryKey: [...queryKeys.issues.list(companyId), "inbox-source-search", normalizedSearchQuery, sourceSearchIds],
+      queryFn: async ({ signal }) => {
+        const matches: Issue[] = [];
+        for (let offset = 0; offset < sourceSearchIds.length; offset += 100) {
+          matches.push(...await issuesApi.listCompact(companyId, {
+            ids: sourceSearchIds.slice(offset, offset + 100), q: normalizedSearchQuery,
+            projection: "index", includeRoutineExecutions: true, limit: 100,
+          }, { signal }) as Issue[]);
+        }
+        return matches;
+      },
+      enabled: normalizedSearchQuery.length > 0 && sourceSearchIds.length > 0,
+    };
   });
   const { data: sourceSearchMatches = [], isLoading: isSourceSearchLoading, error: sourceSearchError } = sourceSearchQuery;
   const sourceSearchView = useQueryView(sourceSearchQuery);
   const sourceSearchMatchIds = useMemo(() => new Set(sourceSearchMatches.map((issue) => issue.id)), [sourceSearchMatches]);
-  const shouldUseIssueSearchSupplement =
-    !!selectedCompanyId
-    && normalizedSearchQuery.length > 0;
-  const { data: remoteIssueSearchResults = NO_ISSUES } = useQuery({
+  const shouldUseIssueSearchSupplement = normalizedSearchQuery.length > 0;
+  const { data: remoteIssueSearchResults = NO_ISSUES } = useCompanyListQueries<Issue>(scopeCompanyIds, (companyId) => ({
     queryKey: [
-      ...queryKeys.issues.search(selectedCompanyId!, normalizedSearchQuery, undefined, 25),
+      ...queryKeys.issues.search(companyId, normalizedSearchQuery, undefined, 25),
       "compact",
       "inbox-supplement",
       issueFilters.showAgentCreatedTasks,
       "live-descendant-summary",
     ],
     queryFn: () =>
-      issuesApi.listCompact(selectedCompanyId!, {
+      issuesApi.listCompact(companyId, {
         q: normalizedSearchQuery,
         limit: 25,
         includeAgentCreatedTasks: issueFilters.showAgentCreatedTasks,
@@ -1312,7 +1381,7 @@ function StreamlinedInbox({
         includeLiveDescendantSummary: true,
       }).then((rows) => rows as Issue[]),
     enabled: shouldUseIssueSearchSupplement,
-  });
+  }));
   const liveIssueIds = useMemo(
     () => collectLiveIssueIds(liveRuns, [
       ...(issues ?? []),
@@ -1322,34 +1391,35 @@ function StreamlinedInbox({
     ]),
     [issues, liveRuns, mineIssuesRaw, remoteIssueSearchResults, touchedIssuesRaw],
   );
-  const inboxIssueIdsForExternalObjectSummaries = useMemo(() => {
-    const issueIds = new Set<string>();
-    for (const issue of mineIssues) issueIds.add(issue.id);
-    for (const issue of touchedIssues) issueIds.add(issue.id);
-    for (const issue of remoteIssueSearchResults) issueIds.add(issue.id);
-    return [...issueIds];
-  }, [mineIssues, remoteIssueSearchResults, touchedIssues]);
-  // Only the workspaces these rows reference; a company-wide list can be thousands of rows.
-  const referencedExecutionWorkspaceIds = useMemo(
-    () => collectReferencedExecutionWorkspaceIds(issues, remoteIssueSearchResults),
-    [issues, remoteIssueSearchResults],
+  const inboxIssueIdsForExternalObjectSummaries = useMemo(
+    () => groupIdsByCompany(scopeCompanyIds, [...mineIssues, ...touchedIssues, ...remoteIssueSearchResults], (issue) => issue),
+    [mineIssues, remoteIssueSearchResults, touchedIssues, scopeCompanyIds],
   );
-  const referencedExecutionWorkspaceIdsKey = referencedExecutionWorkspaceIds.join(",");
-  const workspaceLookupEnabled = !!selectedCompanyId && isolatedWorkspacesEnabled && referencedExecutionWorkspaceIds.length > 0;
+  // Only the workspaces these rows reference; a company-wide list can be thousands of rows.
+  // A workspace belongs to the company of the tasks that reference it.
+  const referencedExecutionWorkspaceIdsByCompany = useMemo(
+    () => groupIdsByCompany(scopeCompanyIds, [...issues, ...remoteIssueSearchResults],
+      (issue) => ({ id: issue.executionWorkspaceId, companyId: issue.companyId })),
+    [issues, remoteIssueSearchResults, scopeCompanyIds],
+  );
   const {
     data: executionWorkspaces = [],
     isLoading: isWorkspacesLoading,
     isPlaceholderData: isWorkspacesPlaceholder,
-  } = useQuery({
-    queryKey: queryKeys.executionWorkspaces.summaryList(selectedCompanyId ?? "__disabled__", {
-      ids: referencedExecutionWorkspaceIdsKey,
-    }),
-    queryFn: () => executionWorkspacesApi.listSummariesByIds(selectedCompanyId!, referencedExecutionWorkspaceIds),
-    enabled: workspaceLookupEnabled,
-    // Keep names visible while this company's id set changes; never carry them across companies
-    // or into a view that needs no lookup, where a placeholder would never be replaced.
-    placeholderData: (previous, previousQuery) =>
-      workspaceLookupEnabled && previousQuery?.queryKey[1] === selectedCompanyId ? previous : undefined,
+  } = useCompanyListQueries<ExecutionWorkspaceSummary>(scopeCompanyIds, (companyId) => {
+    const workspaceIds = referencedExecutionWorkspaceIdsByCompany.get(companyId) ?? [];
+    const workspaceLookupEnabled = isolatedWorkspacesEnabled && workspaceIds.length > 0;
+    return {
+      queryKey: queryKeys.executionWorkspaces.summaryList(companyId, {
+        ids: workspaceIds.join(","),
+      }),
+      queryFn: () => executionWorkspacesApi.listSummariesByIds(companyId, workspaceIds),
+      enabled: workspaceLookupEnabled,
+      // Keep names visible while this company's id set changes; never carry them across companies
+      // or into a view that needs no lookup, where a placeholder would never be replaced.
+      placeholderData: (previous, previousQuery) =>
+        workspaceLookupEnabled && previousQuery?.queryKey[1] === companyId ? previous : undefined,
+    };
   });
   const {
     summaries: externalObjectSummaryByIssueId,
@@ -1357,8 +1427,7 @@ function StreamlinedInbox({
     isReady: externalObjectSummariesReady,
     error: externalObjectSummariesError,
     refetch: retryExternalObjectSummaries,
-  } = useIssueExternalObjectSummaries(
-    selectedCompanyId,
+  } = useIssueExternalObjectSummariesByCompany(
     inboxIssueIdsForExternalObjectSummaries,
   );
   const issueFilterContext = useMemo(() => ({
@@ -1506,6 +1575,7 @@ function StreamlinedInbox({
     }
     return map;
   }, [executionWorkspaces, projectWorkspaceById]);
+  const companyById = useMemo(() => new Map(companies.map((company) => [company.id, company])), [companies]);
   const inboxWorkspaceGrouping = useMemo<InboxWorkspaceGroupingOptions>(
     () => ({
       agentById,
@@ -1515,9 +1585,11 @@ function StreamlinedInbox({
       projectById,
       userLabelById: companyUserLabelMap,
       currentUserId,
+      companyById,
     }),
     [
       agentById,
+      companyById,
       companyUserLabelMap,
       currentUserId,
       defaultProjectWorkspaceIdByProjectId,
@@ -1713,10 +1785,12 @@ function StreamlinedInbox({
   const [nestingPreferenceEnabled, setNestingPreferenceEnabled] = useState(() => loadInboxNesting());
   const nestingEnabled = resolveInboxNestingEnabled(nestingPreferenceEnabled, isMobile);
   useEffect(() => {
-    if (!shouldResetInboxWorkspaceGrouping(groupBy, isolatedWorkspacesEnabled, experimentalSettingsLoaded)) return;
+    // Grouping by company only exists where rows come from several companies.
+    if (!shouldResetInboxWorkspaceGrouping(groupBy, isolatedWorkspacesEnabled, experimentalSettingsLoaded)
+      && !(groupBy === "company" && !multiCompany)) return;
     setGroupBy("none");
     saveInboxWorkItemGroupBy("none");
-  }, [experimentalSettingsLoaded, groupBy, isolatedWorkspacesEnabled]);
+  }, [experimentalSettingsLoaded, groupBy, isolatedWorkspacesEnabled, multiCompany]);
   const toggleNesting = useCallback(() => {
     setNestingPreferenceEnabled((prev) => {
       const next = !prev;
@@ -1725,28 +1799,28 @@ function StreamlinedInbox({
     });
   }, []);
   const [collapsedInboxParents, setCollapsedInboxParents] = useState<Set<string>>(
-    () => loadCollapsedInboxParentIds(selectedCompanyId),
+    () => loadCollapsedInboxParentIds(preferenceScopeId),
   );
-  const [collapsedGroupKeys, setCollapsedGroupKeys] = useState<Set<string>>(() => loadCollapsedInboxGroupKeys(selectedCompanyId));
+  const [collapsedGroupKeys, setCollapsedGroupKeys] = useState<Set<string>>(() => loadCollapsedInboxGroupKeys(preferenceScopeId));
   const toggleGroupCollapse = useCallback((groupKey: string) => {
     setCollapsedGroupKeys((prev) => {
       const next = new Set(prev);
       if (next.has(groupKey)) next.delete(groupKey);
       else next.add(groupKey);
-      saveCollapsedInboxGroupKeys(selectedCompanyId, next);
+      saveCollapsedInboxGroupKeys(preferenceScopeId, next);
       return next;
     });
-  }, [selectedCompanyId]);
+  }, [preferenceScopeId]);
   const setGroupCollapsed = useCallback((groupKey: string, collapsed: boolean) => {
     setCollapsedGroupKeys((prev) => {
       if (collapsed ? prev.has(groupKey) : !prev.has(groupKey)) return prev;
       const next = new Set(prev);
       if (collapsed) next.add(groupKey);
       else next.delete(groupKey);
-      saveCollapsedInboxGroupKeys(selectedCompanyId, next);
+      saveCollapsedInboxGroupKeys(preferenceScopeId, next);
       return next;
     });
-  }, [selectedCompanyId]);
+  }, [preferenceScopeId]);
   const freshGroupedSections = useMemo<InboxGroupedSection[]>(() => [
     ...buildGroupedInboxSections(filteredWorkItems, groupBy, inboxWorkspaceGrouping, { nestingEnabled }),
     ...buildGroupedInboxSections(
@@ -1791,7 +1865,7 @@ function StreamlinedInbox({
   const inboxSortViewIdentity = useMemo(
     () =>
       JSON.stringify([
-        selectedCompanyId,
+        preferenceScopeId,
         tab,
         groupBy,
         nestingEnabled,
@@ -1807,7 +1881,7 @@ function StreamlinedInbox({
       issueFilters,
       nestingEnabled,
       normalizedSearchQuery,
-      selectedCompanyId,
+      preferenceScopeId,
       tab,
     ],
   );
@@ -1862,20 +1936,20 @@ function StreamlinedInbox({
       const next = new Set(prev);
       if (next.has(parentId)) next.delete(parentId);
       else next.add(parentId);
-      saveCollapsedInboxParentIds(selectedCompanyId, next);
+      saveCollapsedInboxParentIds(preferenceScopeId, next);
       return next;
     });
-  }, [selectedCompanyId]);
+  }, [preferenceScopeId]);
   const setInboxParentCollapsed = useCallback((parentId: string, collapsed: boolean) => {
     setCollapsedInboxParents((prev) => {
       if (prev.has(parentId) === collapsed) return prev;
       const next = new Set(prev);
       if (collapsed) next.add(parentId);
       else next.delete(parentId);
-      saveCollapsedInboxParentIds(selectedCompanyId, next);
+      saveCollapsedInboxParentIds(preferenceScopeId, next);
       return next;
     });
-  }, [selectedCompanyId]);
+  }, [preferenceScopeId]);
 
   // Build flat navigation list from visible rows so keyboard traversal respects collapsed groups.
   const flatNavItems = useMemo((): NavEntry[] => {
@@ -1938,11 +2012,11 @@ function StreamlinedInbox({
   const setIssueColumns = useCallback((next: InboxIssueColumn[]) => {
     const normalized = normalizeInboxIssueColumns(next);
     setVisibleIssueColumns(normalized);
-    saveTaskCollectionPreferences(inboxCollectionPreferenceLocation(selectedCompanyId), {
+    saveTaskCollectionPreferences(inboxCollectionPreferenceLocation(preferenceScopeId), {
       viewState: filterPreferences,
       columns: normalized,
     });
-  }, [filterPreferences, selectedCompanyId]);
+  }, [filterPreferences, preferenceScopeId]);
   const toggleIssueColumn = useCallback((column: InboxIssueColumn, enabled: boolean) => {
     if (enabled) {
       setIssueColumns([...visibleIssueColumns, column]);
@@ -1954,14 +2028,14 @@ function StreamlinedInbox({
     (updater: (previous: StreamlinedInboxViewState) => StreamlinedInboxViewState) => {
       setFilterPreferences((previous) => {
         const next = updater(previous);
-        saveTaskCollectionPreferences(inboxCollectionPreferenceLocation(selectedCompanyId), {
+        saveTaskCollectionPreferences(inboxCollectionPreferenceLocation(preferenceScopeId), {
           viewState: next,
           columns: visibleIssueColumns,
         });
         return next;
       });
     },
-    [selectedCompanyId, visibleIssueColumns],
+    [preferenceScopeId, visibleIssueColumns],
   );
   const updateIssueFilters = useCallback((patch: Partial<IssueFilterState>) => {
     updateFilterPreferences((previous) => ({
@@ -1989,12 +2063,39 @@ function StreamlinedInbox({
     saveInboxWorkItemGroupBy(nextGroupBy);
   }, []);
 
+  // Every action names the company that owns its item, so its request,
+  // invalidations and links stay that company's in the All companies Inbox.
+  const ownerCompanyOfIssue = useCallback(
+    (issueId: string) => issueById.get(issueId)?.companyId ?? singleCompanyId,
+    [issueById, singleCompanyId],
+  );
+  const ownerCompanyOfItemKey = useCallback((itemKey: string): string | null => {
+    const [kind, id] = [itemKey.slice(0, itemKey.indexOf(":")), itemKey.slice(itemKey.indexOf(":") + 1)];
+    if (kind === "approval") return approvals?.find((approval) => approval.id === id)?.companyId ?? singleCompanyId;
+    if (kind === "join") return joinRequests.find((joinRequest) => joinRequest.id === id)?.companyId ?? singleCompanyId;
+    if (kind === "run") return heartbeatRuns?.find((run) => run.id === id)?.companyId ?? singleCompanyId;
+    if (kind === "issue") return ownerCompanyOfIssue(id);
+    return singleCompanyId;
+  }, [approvals, joinRequests, heartbeatRuns, ownerCompanyOfIssue, singleCompanyId]);
+  const dismissInboxItem = useCallback(
+    (itemKey: string, fingerprint?: string) => {
+      const companyId = ownerCompanyOfItemKey(itemKey);
+      if (companyId) dismissOwnedInboxItem(itemKey, fingerprint, companyId);
+    },
+    [dismissOwnedInboxItem, ownerCompanyOfItemKey],
+  );
+  const companyPath = useInboxCompanyPath();
+  const companyNavigate = useCallback(
+    (companyId: string, path: string) => navigate(companyPath(companyId, path)),
+    [companyPath, navigate],
+  );
+
   const approveMutation = useMutation({
-    mutationFn: (id: string) => approvalsApi.approve(id),
-    onSuccess: (_approval, id) => {
+    mutationFn: (approval: Approval) => approvalsApi.approve(approval.id),
+    onSuccess: (_result, approval) => {
       setActionError(null);
-      queryClient.invalidateQueries({ queryKey: queryKeys.approvals.list(selectedCompanyId!) });
-      navigate(`/approvals/${id}?resolved=approved`);
+      queryClient.invalidateQueries({ queryKey: queryKeys.approvals.list(approval.companyId) });
+      companyNavigate(approval.companyId, `/approvals/${approval.id}?resolved=approved`);
     },
     onError: (err) => {
       setActionError(describeError(err, { action: T("pages.Inbox.approveThisRequest") }).body);
@@ -2002,10 +2103,10 @@ function StreamlinedInbox({
   });
 
   const rejectMutation = useMutation({
-    mutationFn: (id: string) => approvalsApi.reject(id),
-    onSuccess: () => {
+    mutationFn: (approval: Approval) => approvalsApi.reject(approval.id),
+    onSuccess: (_result, approval) => {
       setActionError(null);
-      queryClient.invalidateQueries({ queryKey: queryKeys.approvals.list(selectedCompanyId!) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.approvals.list(approval.companyId) });
     },
     onError: (err) => {
       setActionError(describeError(err, { action: T("pages.Inbox.rejectThisRequest") }).body);
@@ -2014,12 +2115,12 @@ function StreamlinedInbox({
 
   const approveJoinMutation = useMutation({
     mutationFn: (joinRequest: JoinRequest) =>
-      accessApi.approveJoinRequest(selectedCompanyId!, joinRequest.id),
-    onSuccess: () => {
+      accessApi.approveJoinRequest(joinRequest.companyId, joinRequest.id),
+    onSuccess: (_result, joinRequest) => {
       setActionError(null);
-      queryClient.invalidateQueries({ queryKey: queryKeys.access.joinRequests(selectedCompanyId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.sidebarBadges(selectedCompanyId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.agents.list(selectedCompanyId!) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.access.joinRequests(joinRequest.companyId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.sidebarBadges(joinRequest.companyId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.agents.list(joinRequest.companyId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.companies.all });
     },
     onError: (err) => {
@@ -2029,11 +2130,11 @@ function StreamlinedInbox({
 
   const rejectJoinMutation = useMutation({
     mutationFn: (joinRequest: JoinRequest) =>
-      accessApi.rejectJoinRequest(selectedCompanyId!, joinRequest.id),
-    onSuccess: () => {
+      accessApi.rejectJoinRequest(joinRequest.companyId, joinRequest.id),
+    onSuccess: (_result, joinRequest) => {
       setActionError(null);
-      queryClient.invalidateQueries({ queryKey: queryKeys.access.joinRequests(selectedCompanyId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.sidebarBadges(selectedCompanyId!) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.access.joinRequests(joinRequest.companyId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.sidebarBadges(joinRequest.companyId) });
     },
     onError: (err) => {
       setActionError(describeError(err).body);
@@ -2084,8 +2185,8 @@ function StreamlinedInbox({
       queryClient.invalidateQueries({ queryKey: queryKeys.heartbeats(originalRun.companyId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.heartbeats(originalRun.companyId, originalRun.agentId) });
       if (newRun.runId)
-        navigate(`/agents/${originalRun.agentId}/runs/${newRun.runId}`);
-      else if (newRun.issueId) navigate(`/issues/${newRun.issueId}`);
+        companyNavigate(originalRun.companyId, `/agents/${originalRun.agentId}/runs/${newRun.runId}`);
+      else if (newRun.issueId) companyNavigate(originalRun.companyId, `/issues/${newRun.issueId}`);
     },
     onError: (error) => {
       pushToast({
@@ -2140,9 +2241,9 @@ function StreamlinedInbox({
     setSelectedIndex((prev) => (prev < 0 ? prev : -1));
   }, [noteInboxSortInteraction]);
 
-  const invalidateInboxIssueQueryCaches = () => {
-    if (!selectedCompanyId) return;
-    invalidateInboxIssueQueries(queryClient, selectedCompanyId);
+  const invalidateInboxIssueQueryCaches = (issueIds: readonly string[]) => {
+    const owners = new Set(issueIds.map(ownerCompanyOfIssue).filter((companyId): companyId is string => !!companyId));
+    for (const companyId of owners) invalidateInboxIssueQueries(queryClient, companyId);
   };
 
   const archiveIssueMutation = useAccountBoundMutation({
@@ -2153,12 +2254,13 @@ function StreamlinedInbox({
       setActionError(null);
       setArchivingIssueIds((prev) => new Set(prev).add(id));
 
-      if (!selectedCompanyId) return { previousData: [] as InboxIssueCacheSnapshot };
+      const companyId = ownerCompanyOfIssue(id);
+      if (!companyId) return { previousData: [] as InboxIssueCacheSnapshot };
       const account = bindAccount(queryClient);
-      const release = beginLocalInboxArchive(selectedCompanyId, id);
+      const release = beginLocalInboxArchive(companyId, id);
 
       try {
-        await cancelInboxIssueQueries(queryClient, selectedCompanyId);
+        await cancelInboxIssueQueries(queryClient, companyId);
       } catch (error) {
         release();
         throw error;
@@ -2167,10 +2269,10 @@ function StreamlinedInbox({
         release();
         return { previousData: [] as InboxIssueCacheSnapshot };
       }
-      const previousData = snapshotInboxIssueCaches(queryClient, selectedCompanyId);
-      removeIssueFromInboxCaches(queryClient, selectedCompanyId, id);
+      const previousData = snapshotInboxIssueCaches(queryClient, companyId);
+      removeIssueFromInboxCaches(queryClient, companyId, id);
 
-      return { companyId: selectedCompanyId, previousData, account, release };
+      return { companyId, previousData, account, release };
     },
     onFinished: (id, context) => {
       if (context?.account && !context.account.isCurrentScope()) context.release();
@@ -2224,8 +2326,9 @@ function StreamlinedInbox({
     onMutate: (id) => {
       setActionError(null);
       setUnarchivingIssueIds((prev) => new Set(prev).add(id));
-      if (selectedCompanyId) clearLocalInboxArchive(selectedCompanyId, id);
-      return { companyId: selectedCompanyId };
+      const companyId = ownerCompanyOfIssue(id);
+      if (companyId) clearLocalInboxArchive(companyId, id);
+      return { companyId };
     },
     onError: (err, id, context) => {
       setActionError(describeError(err).body);
@@ -2257,8 +2360,8 @@ function StreamlinedInbox({
     onMutate: (id) => {
       setFadingOutIssues((prev) => new Set(prev).add(id));
     },
-    onSuccess: () => {
-      invalidateInboxIssueQueryCaches();
+    onSuccess: (_data, id) => {
+      invalidateInboxIssueQueryCaches([id]);
     },
     onSettled: (_data, _error, id) => {
       setTimeout(() => {
@@ -2282,8 +2385,8 @@ function StreamlinedInbox({
         return next;
       });
     },
-    onSuccess: () => {
-      invalidateInboxIssueQueryCaches();
+    onSuccess: (_data, issueIds) => {
+      invalidateInboxIssueQueryCaches(issueIds);
     },
     onSettled: (_data, _error, issueIds) => {
       setTimeout(() => {
@@ -2298,8 +2401,8 @@ function StreamlinedInbox({
 
   const markUnreadMutation = useMutation({
     mutationFn: (id: string) => issuesApi.markUnread(id),
-    onSuccess: () => {
-      invalidateInboxIssueQueryCaches();
+    onSuccess: (_data, id) => {
+      invalidateInboxIssueQueryCaches([id]);
     },
   });
 
@@ -2388,7 +2491,7 @@ function StreamlinedInbox({
   useEffect(() => {
     setUndoableArchiveIssueIds([]);
     setUnarchivingIssueIds(new Set());
-  }, [selectedCompanyId]);
+  }, [preferenceScopeId]);
 
   // Use refs for keyboard handler to avoid stale closures
   const kbStateRef = useRef({
@@ -2612,7 +2715,7 @@ function StreamlinedInbox({
             const detailState = armIssueDetailInboxQuickArchive(withIssueDetailHeaderSeed(issueLinkState, issue));
             rememberIssueDetailLocationState(pathId, detailState);
             void prefetchIssueDetailForNavigation(queryClient, pathId, { issue, history: true });
-            act.navigate(createIssueDetailPath(pathId), { state: detailState });
+            act.navigate(companyPath(issue.companyId, createIssueDetailPath(pathId)), { state: detailState });
           } else if (item) {
             if (item.kind === "issue") {
               const pathId = item.issue.identifier ?? item.issue.id;
@@ -2621,11 +2724,11 @@ function StreamlinedInbox({
               );
               rememberIssueDetailLocationState(pathId, detailState);
               void prefetchIssueDetailForNavigation(queryClient, pathId, { issue: item.issue, history: true });
-              act.navigate(createIssueDetailPath(pathId), { state: detailState });
+              act.navigate(companyPath(item.issue.companyId, createIssueDetailPath(pathId)), { state: detailState });
             } else if (item.kind === "approval") {
-              act.navigate(`/approvals/${item.approval.id}`);
+              act.navigate(companyPath(item.approval.companyId, `/approvals/${item.approval.id}`));
             } else if (item.kind === "failed_run") {
-              act.navigate(`/agents/${item.run.agentId}/runs/${item.run.id}`);
+              act.navigate(companyPath(item.run.companyId, `/agents/${item.run.agentId}/runs/${item.run.id}`));
             }
           }
           break;
@@ -2636,7 +2739,7 @@ function StreamlinedInbox({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [issueLinkState, noteInboxSortInteraction]);
+  }, [companyPath, issueLinkState, noteInboxSortInteraction]);
 
   // Scroll selected item into view
   useEffect(() => {
@@ -2647,6 +2750,17 @@ function StreamlinedInbox({
   }, [selectedIndex]);
 
   const hasRunFailures = failedRuns.length > 0;
+  // A company that failed or refused a read does not hide the others; the
+  // All companies Inbox names it instead.
+  const unreadCompanyIds = multiCompany
+    ? [...new Set([
+      ...(tab === "mine" ? mineIssuesQuery.failures : touchedIssuesQuery.failures),
+      ...(tab === "mine" ? [] : otherRunsFailures),
+      ...approvalsFailures,
+      ...joinRequestsFailures,
+    ].map((failure) => failure.companyId))]
+    : [];
+  const unreadCompanyNames = unreadCompanyIds.map((companyId) => companyById.get(companyId)?.name ?? companyId.slice(0, 8));
   const showCompanyAlerts = shouldShowCompanyAlerts(tab) && showAlertsCategory;
   const showAggregateAgentError =
     showCompanyAlerts &&
@@ -2696,7 +2810,7 @@ function StreamlinedInbox({
     !isSourceSearchLoading && !isSessionLoading && !isSettingsLoading && !isDismissalsLoading && !isAgentsLoading && !isProjectsLoading &&
     !(userLabelsAffectRows && isMembersFirstAttemptPending) &&
     // Previous summaries stand in while a new id set loads; they may lack the new view's workspaces.
-    !(workspaceDataAffectsRows && workspaceLookupEnabled && (isWorkspacesLoading || isWorkspacesPlaceholder)) &&
+    !(workspaceDataAffectsRows && isolatedWorkspacesEnabled && (isWorkspacesLoading || isWorkspacesPlaceholder)) &&
     !(joinRequestsAffectRows && isJoinRequestsFirstAttemptPending) &&
     !(approvalsAffectRows && isApprovalsFirstAttemptPending) &&
     !isDashboardLoading &&
@@ -2721,15 +2835,20 @@ function StreamlinedInbox({
     ?? (isTransientError(rawOptionalSourceError) ? null : rawOptionalSourceError);
   const retryFailedSources = () => {
     // Optional failures belong to the aggregate read, whose task rows stay usable.
-    if (tab === "mine" && (mineSnapshot?.failureError || mineSnapshot?.contextError)) {
-      void queryClient.refetchQueries({ queryKey: mineIssuesQueryKey, exact: true });
+    if (tab === "mine") {
+      for (const companyId of scopeCompanyIds) {
+        const snapshot = queryClient.getQueryData<InboxMineSnapshot>(mineContextQueryKeyFor(companyId));
+        if (snapshot?.failureError || snapshot?.contextError) {
+          void queryClient.refetchQueries({ queryKey: mineIssuesQueryKeyFor(companyId), exact: true });
+        }
+      }
     }
-    // Retry only failed reads for this company; settled rows stay visible.
+    // Retry only failed reads of this Inbox's companies; settled rows stay visible.
     void queryClient.refetchQueries({ predicate: (query) => query.state.status === "error"
-      && query.queryKey.includes(selectedCompanyId), type: "active" });
+      && scopeCompanyIds.some((companyId) => query.queryKey.includes(companyId)), type: "active" });
   };
 
-  const revealScope = JSON.stringify([currentUserId, selectedCompanyId, tab, normalizedSearchQuery, issueFilters]);
+  const revealScope = JSON.stringify([currentUserId, scopeCompanyIds, tab, normalizedSearchQuery, issueFilters]);
   const [revealedScope, setRevealedScope] = useState<string | null>(null);
   useEffect(() => {
     if (initialSourcesSettled && !listError) setRevealedScope(revealScope);
@@ -2740,18 +2859,19 @@ function StreamlinedInbox({
   // one renders its latest messages and composer from cache.
   // The walk stops at the preload limit, whatever the size of the Inbox.
   const preloadTaskRefs = useMemo(() => topTaskRefs(flatNavItems, inboxNavEntryTask), [flatNavItems]);
-  usePreloadTaskChats(selectedCompanyId, preloadTaskRefs, allLoaded && !listError && showWorkItemsSection);
+  // Chat preloads read by route ref within one company; the All companies Inbox opens chats on demand.
+  usePreloadTaskChats(singleCompanyId, preloadTaskRefs, allLoaded && !listError && showWorkItemsSection);
 
   const showSeparatorBefore = (key: SectionKey) => visibleSections.indexOf(key) > 0;
   const { enrichIssueRow, error: rowDetailsError, retry: retryRowDetails } = useIssueRowDetails(
-    selectedCompanyId, listRef,
+    scopeCompanyIds, listRef,
     groupedSections.map((group) => group.key + ":" + group.displayItems.map(getInboxWorkItemKey).join(",") + ":" + [...group.childrenByIssueId.values()].flat().map((issue) => issue.id).join(",")).join("|")
       + ":" + [...collapsedInboxParents].join(",") + ":" + [...collapsedGroupKeys].join(","),
     allLoaded && !listError && tab !== "blocked",
     issues,
   );
 
-  if (!selectedCompanyId) {
+  if (scopeCompanyIds.length === 0) {
     return <EmptyState placement={surfaceLabel === "Inbox" ? "upper" : "center"} icon={InboxIcon} message={T("pages.Inbox.selectAnOrganizationTo", { value: surfaceLabel.toLowerCase() })} />;
   }
 
@@ -2993,6 +3113,7 @@ function StreamlinedInbox({
                       ["assignee", "Responsible"],
                       ["project", "Project"],
                       ...(isolatedWorkspacesEnabled ? ([["workspace", "Workspace"]] as const) : []),
+                      ...(multiCompany ? ([["company", "Company"]] as const) : []),
                     ] as const).map(([value, label]) => (
                       <button
                         key={value}
@@ -3093,12 +3214,18 @@ function StreamlinedInbox({
           <Button variant="outline" size="sm" onClick={() => { retryFailedSources(); if (externalObjectSummariesError) retryExternalObjectSummaries(); }}>{T("pages.Inbox.retry")}</Button>
         </div>
       )}
+      {unreadCompanyNames.length > 0 && (
+        <div role="alert" data-testid="inbox-unread-companies" className="flex items-center gap-2 text-sm text-destructive">
+          <p>{T("microvac.allCompanies.unreadCompanies", { companies: unreadCompanyNames.join(", ") })}</p>
+          <Button variant="outline" size="sm" onClick={retryFailedSources}>{T("pages.Inbox.retry")}</Button>
+        </div>
+      )}
       {actionError && <p className="text-sm text-destructive">{actionError}</p>}
 
       {tab === "blocked" ? (
         <div className="-mx-2 sm:mx-0">
         <BlockedInboxView
-          companyId={selectedCompanyId!}
+          companyIds={scopeCompanyIds}
           searchQuery={searchQuery}
           agentNameById={agentById} agents={agents}
           userLabelById={companyUserLabelMap}
@@ -3201,6 +3328,7 @@ function StreamlinedInbox({
                     <IssueRow
                       key={`issue:${issue.id}`}
                       issue={issue}
+                      issueHref={companyPath(issue.companyId, createIssueDetailPath(issue.identifier ?? issue.id))}
                       presentation={streamlinedUiEnabled ? "task" : "legacy"}
                       stableLayout
                       issueLinkState={issueLinkState}
@@ -3231,6 +3359,8 @@ function StreamlinedInbox({
                       ) : undefined}
                       statusSlot={streamlinedUiEnabled ? rowStatusIcon : undefined}
                       metadata={streamlinedUiEnabled ? (
+                        <>
+                        <InboxRowCompanyChip companyId={issue.companyId} />
                         <InboxIssueMetaLeading
                           issue={issue}
                           isLive={isLive}
@@ -3240,6 +3370,7 @@ function StreamlinedInbox({
                           showStatus={false}
                           showIdentifier={false}
                         />
+                        </>
                       ) : undefined}
                       showIdentifier={streamlinedUiEnabled
                         ? visibleIssueColumnSet.has("id") && availableIssueColumnSet.has("id")
@@ -3482,8 +3613,8 @@ function StreamlinedInbox({
                           approval={item.approval}
                           selected={isSelected}
                           requesterName={agentName(item.approval.requestedByAgentId)}
-                          onApprove={() => approveMutation.mutate(item.approval.id)}
-                          onReject={() => rejectMutation.mutate(item.approval.id)}
+                          onApprove={() => approveMutation.mutate(item.approval)}
+                          onReject={() => rejectMutation.mutate(item.approval)}
                           isPending={approveMutation.isPending || rejectMutation.isPending}
                           unreadState={nonIssueUnreadState(approvalKey)}
                           onMarkRead={() => handleMarkNonIssueRead(approvalKey)}

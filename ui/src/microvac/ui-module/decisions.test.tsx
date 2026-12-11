@@ -76,10 +76,10 @@ describe("Microvac UI decisions", () => {
     expect(microvacUi.DropdownMenuItem).toBeTruthy();
   });
 
-  it("answers an agent card with the upstream interaction form in the compact, answer-first layout", async () => {
+  it("answers an agent card with the upstream interaction form in the compact, answer-first layout, nested in the row's own shell (MON-1410 round 9)", async () => {
     const shown = await renderForm(item("issue_thread_interaction"));
     expect(shown?.getAttribute("data-form")).toBe("interaction");
-    expect(shown?.getAttribute("data-presentation")).toBe("coordinator-decision");
+    expect(shown?.getAttribute("data-presentation")).toBe("coordinator-decision-nested");
   });
 
   it("picks the upstream form of each native approval", async () => {

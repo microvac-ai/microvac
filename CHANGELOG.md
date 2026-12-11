@@ -1,3 +1,122 @@
+# [0.2.0-rc.58](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.57...microvac-v0.2.0-rc.58) (2026-12-11)
+
+
+### Bug Fixes
+
+* **archify:** fail closed on snapshot purge without isolation (MON-1521) ([2b66343](https://github.com/microvac-ai/microvac/commit/2b663437f6cfcd487df5dece1640e9c14e2d8f7e)), closes [#207](https://github.com/microvac-ai/microvac/issues/207)
+* **archify:** remediate snapshot lifecycle and quota findings (F2/F3/F6) ([54349d9](https://github.com/microvac-ai/microvac/commit/54349d922ee091357e488ab734c7ff91fa4b834c))
+* **archify:** semgrep format-string finding + F7 filter false positives (MON-1482) ([31b16e8](https://github.com/microvac-ai/microvac/commit/31b16e8130623aae2d76a1677a2fa4fde4bfdf0f))
+* **archify:** use structured logger for cleanup failure ([68d2cec](https://github.com/microvac-ai/microvac/commit/68d2cec63e104d119503ffe4b9063d22c92e49ab))
+* **archify:** verify snapshot purge against a private ledger (MON-1509) ([840327b](https://github.com/microvac-ai/microvac/commit/840327b4a4fd667be752a2324b4d797fdc3c2f4f)), closes [#207](https://github.com/microvac-ai/microvac/issues/207)
+* **archify:** verify snapshot purge origin before removal (MON-1507) ([15c0133](https://github.com/microvac-ai/microvac/commit/15c0133bc91f8c7a6bd6d00feb6bef8e1266a81d))
+
+
+### Features
+
+* **archify:** add bounded trusted-root snapshot helper ([ad16588](https://github.com/microvac-ai/microvac/commit/ad1658870c1eb918192eb76c3f271fddba7ddeb9))
+
+# [0.2.0-rc.57](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.56...microvac-v0.2.0-rc.57) (2026-12-11)
+
+
+### Performance Improvements
+
+* **ci:** balance shards on durations measured in Microvac CI ([c3d3e24](https://github.com/microvac-ai/microvac/commit/c3d3e24eed8d3cfb7c8e3992000c0660718ce9ce))
+* **ci:** prefer the timing reporter's wall time per file ([5cdf5ad](https://github.com/microvac-ai/microvac/commit/5cdf5ad67adc6b82531b0685d1c8faa39601b19b))
+* **ci:** refresh measured durations from rc run 48709191975 ([a605ed8](https://github.com/microvac-ai/microvac/commit/a605ed8b9bd623e7b478696ce09f0004fa3eac12))
+
+# [0.2.0-rc.56](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.55...microvac-v0.2.0-rc.56) (2026-12-11)
+
+
+### Performance Improvements
+
+* **ci:** record measured native usage test duration ([5922f8a](https://github.com/microvac-ai/microvac/commit/5922f8a371ff9b1c3a90f64c5386ee5d271d53e0))
+* **test:** reuse pinned runner toolchain in usage delivery ([ac4b6fa](https://github.com/microvac-ai/microvac/commit/ac4b6fa7d026b44be92edb318afbfab12390418b))
+
+# [0.2.0-rc.55](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.54...microvac-v0.2.0-rc.55) (2026-12-11)
+
+
+### Features
+
+* **server:** descriptor-based Archify root walk for the snapshot (MON-1500) ([#206](https://github.com/microvac-ai/microvac/issues/206)) ([29f003c](https://github.com/microvac-ai/microvac/commit/29f003c26fb34290d766478666a837436ff25710))
+
+# [0.2.0-rc.54](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.53...microvac-v0.2.0-rc.54) (2026-12-11)
+
+
+### Bug Fixes
+
+* **server:** fail closed on Archify roots without a process boundary (MON-1497) ([#204](https://github.com/microvac-ai/microvac/issues/204)) ([e3b2d06](https://github.com/microvac-ai/microvac/commit/e3b2d062db2e6a2c253b104c62bd05c245cbe1ec))
+
+# [0.2.0-rc.53](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.52...microvac-v0.2.0-rc.53) (2026-12-11)
+
+
+### Bug Fixes
+
+* cap agent external issue monitors (MON-1477) ([2f8bf3c](https://github.com/microvac-ai/microvac/commit/2f8bf3c97b9702e6e89ede7a1b3e9c862a01c11d))
+* exclude verified suppressed repairs from execution holds ([7b7bdf9](https://github.com/microvac-ai/microvac/commit/7b7bdf960c582df429e2c38383c0143edb0b8dd4))
+* **issues:** refuse checkout for a terminal agent run (MON-1495) ([b383555](https://github.com/microvac-ai/microvac/commit/b38355512dea839b7126350a6f2bed3745ad777d))
+* **recovery:** bound disposition repair to one wake per unchanged state (MON-1479) ([360bff9](https://github.com/microvac-ai/microvac/commit/360bff94bf3635abedbc4854d20a082653edf2c0))
+* schedule disposition recovery after daily cap reset ([#190](https://github.com/microvac-ai/microvac/issues/190)) ([4a493b3](https://github.com/microvac-ai/microvac/commit/4a493b3605251a6101ff4a62bea9baa57a1dd6ea))
+* **server:** make Archify's trusted-root open non-blocking (MON-1492) ([#200](https://github.com/microvac-ai/microvac/issues/200)) ([07e7123](https://github.com/microvac-ai/microvac/commit/07e7123ce60d6a5db1f22af2171bcfb6babd197d))
+* **server:** pin Archify trusted root via held fd, not path string (MON-1487) ([#195](https://github.com/microvac-ai/microvac/issues/195)) ([eb31d76](https://github.com/microvac-ai/microvac/commit/eb31d76d8c2cad26f5c47a6808aad8ad574befe2))
+* **server:** shift timeoutAt with the agent monitor clamp (MON-1488) ([f812579](https://github.com/microvac-ai/microvac/commit/f812579b88ae3a5646850a3c2c8c8a6c589a5787))
+* **shared:** refuse quantified alternations in probe regexes and document the semgrep exception ([96ff6c1](https://github.com/microvac-ai/microvac/commit/96ff6c106433ec34b76a0a8739bfe9f8e4e94872))
+
+
+### Features
+
+* **runner:** accept the server-checked monitor kinds in set_task_monitor and guide agents to them (MON-1478) ([aa1b1e1](https://github.com/microvac-ai/microvac/commit/aa1b1e1e355cdb5e045595ec0e992693d879c1b3))
+* **server:** Archify trusted repository root mechanism (MON-1485) ([fef58bb](https://github.com/microvac-ai/microvac/commit/fef58bbe87af03f69ec2d7af91da47137570a158))
+* **server:** evaluate http_content_match and github_workflow_run monitors without waking (MON-1478) ([0767485](https://github.com/microvac-ai/microvac/commit/076748565835d664e694a8bef13a1d55e9872494))
+* **shared:** add http_content_match and github_workflow_run monitor kinds (MON-1478) ([10b241d](https://github.com/microvac-ai/microvac/commit/10b241db7056f47c1ec69d9436ee047369e378b3))
+
+
+### Performance Improvements
+
+* **adapter-utils:** stop repeating wake-shown bodies in the fresh session handoff (MON-1486) ([aef8406](https://github.com/microvac-ai/microvac/commit/aef8406d9544ecc4df24114f8f6d9f606895d077))
+* **ci:** spread native Runner suites over shards ([79857a2](https://github.com/microvac-ai/microvac/commit/79857a27cc27b8c6b01dc88f384d0611d30292bb))
+* **hermes:** carry the Paperclip execution contract once, in the system overlay (MON-1486) ([70c061d](https://github.com/microvac-ai/microvac/commit/70c061d5fb92350f83a005597ff39d11be553b56))
+
+# [0.2.0-rc.52](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.51...microvac-v0.2.0-rc.52) (2026-12-10)
+
+
+### Bug Fixes
+
+* **ui:** MON-1410 round 9, pas de double cadre violet sur la page Décisions ([#188](https://github.com/microvac-ai/microvac/issues/188)) ([392ddf5](https://github.com/microvac-ai/microvac/commit/392ddf56e91919b046726011b798b63a58ac8462)), closes [#179](https://github.com/microvac-ai/microvac/issues/179)
+
+# [0.2.0-rc.51](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.50...microvac-v0.2.0-rc.51) (2026-12-10)
+
+
+### Bug Fixes
+
+* **server:** offer Hermes and every agent harness when setting up built-in agents (MON-1463) ([6b83e47](https://github.com/microvac-ai/microvac/commit/6b83e47f10ecd0a1fe309629a06054bf0b9f2003))
+
+# [0.2.0-rc.50](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.49...microvac-v0.2.0-rc.50) (2026-12-10)
+
+
+### Bug Fixes
+
+* **recovery:** wait for the daily cap reset before scheduling a disposition repair (MON-1460) ([#183](https://github.com/microvac-ai/microvac/issues/183)) ([72094bb](https://github.com/microvac-ai/microvac/commit/72094bb87673d239946433ef01acf113ae527fd9))
+
+# [0.2.0-rc.49](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.48...microvac-v0.2.0-rc.49) (2026-12-10)
+
+
+### Bug Fixes
+
+* **db:** MON-1410 round 7, migre grill_question blue→cyan pour les companies existantes ([#182](https://github.com/microvac-ai/microvac/issues/182)) ([4cb834f](https://github.com/microvac-ai/microvac/commit/4cb834f70b506f29203418c8d412ccbdb8a15f65)), closes [#179](https://github.com/microvac-ai/microvac/issues/179)
+* **run-dispatch:** revalidate dependency wake scope when a queued run starts ([#181](https://github.com/microvac-ai/microvac/issues/181)) ([43fcce5](https://github.com/microvac-ai/microvac/commit/43fcce54086053f9e2f319346f5b66599231bdb1))
+
+
+### Features
+
+* **attention:** masquer les décisions d'un projet en pause manuelle ([82154c7](https://github.com/microvac-ai/microvac/commit/82154c7869d48e1a3ff0530eea7b7cc74522ca53))
+* **authz:** permission projects:pause accordée au CEO par défaut ([86ff658](https://github.com/microvac-ai/microvac/commit/86ff658014cf6da33d9d9c460c0a0e98dadc167e))
+* **block-reasons:** cause « blocked by project X, paused until <date> » ([0ed5fc8](https://github.com/microvac-ai/microvac/commit/0ed5fc8bea07073c4fa816b706c313b7b90fc09d))
+* **cli:** project pause, snooze, resume, reopen-request ([7f0ee4b](https://github.com/microvac-ai/microvac/commit/7f0ee4bb08f434a26ed3dec8a7a488116a31acd3))
+* **db:** colonnes de pause manuelle de projet et réglages company (ADR 0030) ([8e06805](https://github.com/microvac-ai/microvac/commit/8e06805ee3b868adcb66e4492299afeac89bd5ba))
+* **projects:** reopen request et « Reactivate the project » à la création/assignation (ADR 0030) ([3994fb5](https://github.com/microvac-ai/microvac/commit/3994fb5e2a8e33fad6b30139faf3f1c768b10d2e))
+* **projects:** routes pause, snooze, resume et reprise des snoozes échus (ADR 0030) ([116f2e5](https://github.com/microvac-ai/microvac/commit/116f2e512f29eb3025601d72ca103bdfeb1d725a))
+* **shared:** contrats pause et snooze manuels de projet (ADR 0030) ([632e385](https://github.com/microvac-ai/microvac/commit/632e385527e4bbf5b663564db7e31c4a6db91588))
+
 # [0.2.0-rc.48](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.47...microvac-v0.2.0-rc.48) (2026-12-10)
 
 
