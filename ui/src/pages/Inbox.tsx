@@ -2014,12 +2014,12 @@ function StreamlinedInbox({
 
   const approveJoinMutation = useMutation({
     mutationFn: (joinRequest: JoinRequest) =>
-      accessApi.approveJoinRequest(selectedCompanyId!, joinRequest.id),
-    onSuccess: () => {
+      accessApi.approveJoinRequest(joinRequest.companyId, joinRequest.id),
+    onSuccess: (_result, joinRequest) => {
       setActionError(null);
-      queryClient.invalidateQueries({ queryKey: queryKeys.access.joinRequests(selectedCompanyId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.sidebarBadges(selectedCompanyId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.agents.list(selectedCompanyId!) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.access.joinRequests(joinRequest.companyId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.sidebarBadges(joinRequest.companyId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.agents.list(joinRequest.companyId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.companies.all });
     },
     onError: (err) => {
@@ -2029,11 +2029,11 @@ function StreamlinedInbox({
 
   const rejectJoinMutation = useMutation({
     mutationFn: (joinRequest: JoinRequest) =>
-      accessApi.rejectJoinRequest(selectedCompanyId!, joinRequest.id),
-    onSuccess: () => {
+      accessApi.rejectJoinRequest(joinRequest.companyId, joinRequest.id),
+    onSuccess: (_result, joinRequest) => {
       setActionError(null);
-      queryClient.invalidateQueries({ queryKey: queryKeys.access.joinRequests(selectedCompanyId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.sidebarBadges(selectedCompanyId!) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.access.joinRequests(joinRequest.companyId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.sidebarBadges(joinRequest.companyId) });
     },
     onError: (err) => {
       setActionError(describeError(err).body);
