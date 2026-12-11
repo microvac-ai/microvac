@@ -5183,6 +5183,7 @@ describe("TaskChatThread blocker links", () => {
       id: "intermediate-2",
       identifier: "PAP-650",
       title: "Stalled intermediate review",
+      status: "in_review" as const,
     };
     const selectedDirect = {
       id: "direct-2",

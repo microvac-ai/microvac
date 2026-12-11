@@ -303,8 +303,9 @@ describeEmbeddedPostgres("issue blocker attention", () => {
       companyId,
       identifier: "PBM-2",
       title: "Monitored blocker",
-      status: "todo",
+      status: "in_progress",
       assigneeAgentId: agentId,
+      executionState: { monitor: { status: "scheduled" } },
       monitorNextCheckAt: new Date(Date.now() + 60_000),
     });
     await block({ companyId, blockerIssueId: monitorId, blockedIssueId: parentId });
@@ -314,8 +315,21 @@ describeEmbeddedPostgres("issue blocker attention", () => {
     expect(parent?.blockerAttention).toMatchObject({
       state: "covered",
       reason: "scheduled_monitor",
-      terminalBlocker: { id: monitorId, status: "todo" },
+      terminalBlocker: { id: monitorId, status: "in_progress" },
     });
+  });
+
+  it("does not present a stopped monitor as scheduled", async () => {
+    const { companyId, agentId } = await createCompany("PBZ");
+    const parentId = await insertIssue({ companyId, identifier: "PBZ-1", title: "Parent", status: "blocked" });
+    const childId = await insertIssue({
+      companyId, identifier: "PBZ-2", title: "Stopped monitor", status: "in_progress",
+      assigneeAgentId: agentId, executionState: { monitor: { status: "failed" } },
+      monitorNextCheckAt: new Date(Date.now() + 60_000),
+    });
+    await block({ companyId, blockerIssueId: childId, blockedIssueId: parentId });
+    const parent = (await svc.list(companyId, { status: "blocked" })).find((issue) => issue.id === parentId);
+    expect(parent?.blockerAttention?.reason).not.toBe("scheduled_monitor");
   });
 
   it("projects a human-owned unblock descriptor as a pending decision", async () => {

@@ -135,7 +135,7 @@ const NEEDS_ATTENTION_REASONS = new Set<BlockerAttentionReason>([
   "agent_failed",
 ]);
 
-/** Five final server reasons are ordinary waits rather than action-required blockers. */
+/** Three final server reasons are ordinary waits; the other five require action. */
 const NORMAL_WAIT_REASONS = new Set<BlockerAttentionReason>([
   "active_child",
   "active_dependency",

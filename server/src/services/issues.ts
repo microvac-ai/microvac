@@ -3548,6 +3548,7 @@ type IssueBlockerAttentionNode = {
   status: string;
   executionRunId?: string | null;
   monitorNextCheckAt?: Date | null;
+  executionState?: IssueRow["executionState"];
   unblockDescriptor?: { owner: { userId: string } | { agentId: string } | "board"; action: string } | null;
   assigneeAgentId: string | null;
   assigneeUserId: string | null;
@@ -3561,6 +3562,7 @@ type IssueBlockerAttentionInputNode = Pick<
   | "title"
   | "status"
   | "monitorNextCheckAt"
+  | "executionState"
   | "unblockDescriptor"
   | "assigneeAgentId"
   | "assigneeUserId"
@@ -3574,6 +3576,7 @@ const blockerAttentionRootSelect = {
   title: issues.title,
   status: issues.status,
   monitorNextCheckAt: issues.monitorNextCheckAt,
+  executionState: issues.executionState,
   priority: issues.priority,
   assigneeAgentId: issues.assigneeAgentId,
   assigneeUserId: issues.assigneeUserId,
@@ -4050,6 +4053,7 @@ async function readIssueBlockerAttentionBatch(
           title: issues.title,
           status: issues.status,
           monitorNextCheckAt: issues.monitorNextCheckAt,
+          executionState: issues.executionState,
           unblockDescriptor: issues.unblockDescriptor,
           executionRunId: issues.executionRunId,
           executionWorkspaceId: issues.executionWorkspaceId,
@@ -4084,6 +4088,7 @@ async function readIssueBlockerAttentionBatch(
           title: explicitBlocker.title,
           status: explicitBlocker.status,
           monitorNextCheckAt: explicitBlocker.monitorNextCheckAt,
+          executionState: explicitBlocker.executionState,
           unblockDescriptor: explicitBlocker.unblockDescriptor,
           executionRunId: explicitBlocker.executionRunId,
           executionWorkspaceId: explicitBlocker.executionWorkspaceId,
@@ -4114,6 +4119,7 @@ async function readIssueBlockerAttentionBatch(
           title: issues.title,
           status: issues.status,
           monitorNextCheckAt: issues.monitorNextCheckAt,
+          executionState: issues.executionState,
           unblockDescriptor: issues.unblockDescriptor,
           executionRunId: issues.executionRunId,
           assigneeAgentId: issues.assigneeAgentId,
@@ -4158,7 +4164,7 @@ async function readIssueBlockerAttentionBatch(
           nodesById.set(row.blockerIssueId, {
             id: row.blockerIssueId, companyId: row.companyId, parentId: row.parentId, identifier: row.identifier,
             title: row.title, status: row.status, executionRunId: row.executionRunId,
-            monitorNextCheckAt: row.monitorNextCheckAt, unblockDescriptor: row.unblockDescriptor,
+            monitorNextCheckAt: row.monitorNextCheckAt, executionState: row.executionState, unblockDescriptor: row.unblockDescriptor,
             assigneeAgentId: row.assigneeAgentId, assigneeUserId: row.assigneeUserId,
           });
         }
@@ -4481,6 +4487,13 @@ async function readIssueBlockerAttentionBatch(
   }
   const agentsById = new Map(agentRows.map((agent) => [agent.id, agent]));
 
+  const hasScheduledMonitor = (node: IssueBlockerAttentionNode) => {
+    const monitor = node.executionState?.monitor;
+    const status = monitor && typeof monitor === "object" && "status" in monitor ? monitor.status : null;
+    return node.status === "in_progress" && !node.executionRunId && !!node.monitorNextCheckAt
+      && !Number.isNaN(node.monitorNextCheckAt.getTime()) && (!status || status === "scheduled");
+  };
+
   type PathClassification = {
     covered: boolean;
     stalled: boolean;
@@ -4570,7 +4583,7 @@ async function readIssueBlockerAttentionBatch(
         sampleStalledBlockerIdentifier: null,
       };
     }
-    if (node.monitorNextCheckAt && node.status !== "cancelled") {
+    if (hasScheduledMonitor(node)) {
       return {
         covered: true,
         stalled: false,
@@ -4761,7 +4774,7 @@ async function readIssueBlockerAttentionBatch(
         }));
         continue;
       }
-      if (root.monitorNextCheckAt && root.status !== "cancelled") {
+      if (hasScheduledMonitor(root)) {
         attentionMap.set(root.id, createIssueBlockerAttention({
           state: "covered",
           reason: "scheduled_monitor",
