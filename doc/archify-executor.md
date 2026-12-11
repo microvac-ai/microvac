@@ -73,9 +73,15 @@ for the exact assertions), with real bwrap-sandboxed processes:
 - **Descendant reaping**: every process in the cgroup is stopped via one
   `cgroup.kill` write (kernel-atomic, recursive — not reliant on a process
   ever observing a signal, or on PID-namespace reaping) before the run's
-  promise resolves, and `cgroup.procs` is polled empty before the cgroup
-  directory is removed. Demonstrated: a grandchild the sandboxed process
-  itself never waited for is still confirmed gone before the run returns.
+  promise resolves, and `cgroup.procs` is polled empty (up to 5s) before the
+  cgroup directory is removed. Demonstrated: a grandchild the sandboxed
+  process itself never waited for is still confirmed gone before the run
+  returns. The result's `descendantsConfirmedStopped` boolean carries this
+  confirmation explicitly (MON-1539 security review finding: this used to be
+  silently discarded, with `run()` reporting `ok: true` unconditionally even
+  past the 5s window): a caller that deletes data right after
+  `await runArchifyIsolatedExecutor(...)` must check this is `true`, not just
+  that the promise resolved, before assuming the process tree is gone.
 - **Aggregate CPU-seconds** (`cpuSeconds`): *monitored*, not instantaneously
   capped — cgroup v2 has no absolute CPU-time-budget primitive (`cpu.max`
   is a rate limiter over a period, not a total budget), so this module

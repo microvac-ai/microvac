@@ -137,6 +137,16 @@ export type ArchifyExecutorRunResult =
       signal: NodeJS.Signals | null;
       limitHit: ArchifyExecutorLimitHit;
       wallClockMs: number;
+      /**
+       * Whether cgroup.procs was actually observed empty within the
+       * 5s confirmation window after the final cgroup.kill. A caller that
+       * deletes data tied to this run (the race this module exists to
+       * close, see file header / snapshot-store.ts:477) must check this is
+       * true before doing so: `false` means a descendant may still be
+       * alive (e.g. stuck in D-state) and it is not safe to assume the
+       * process tree is gone just because `run()` resolved.
+       */
+      descendantsConfirmedStopped: boolean;
     }
   | { ok: false; reason: ArchifyExecutorRefusalReason; detail: string };
 
@@ -323,8 +333,25 @@ async function waitForCgroupEmpty(cgroupDir: string, timeoutMs: number, pollMs =
   }
 }
 
-/** Kills every process in the cgroup, recursively, in one atomic kernel operation, then waits for it to actually empty. */
-async function killCgroupAndWait(cgroupDir: string): Promise<void> {
+/**
+ * Test-only: exercises waitForCgroupEmpty's real timeout/empty logic against
+ * a plain directory with a hand-written `cgroup.procs`, without requiring
+ * real cgroup v2 delegation. See archify-executor.test.ts's "descendant
+ * confirmation" suite, which covers the MON-1539 security review finding
+ * that this boolean used to be silently discarded.
+ */
+export function waitForCgroupEmptyForTests(cgroupDir: string, timeoutMs: number, pollMs = 25): Promise<boolean> {
+  return waitForCgroupEmpty(cgroupDir, timeoutMs, pollMs);
+}
+
+/**
+ * Kills every process in the cgroup, recursively, in one atomic kernel
+ * operation, then waits for it to actually empty. Returns whether that
+ * emptiness was actually confirmed within the timeout: a caller that needs
+ * to know "is every descendant really gone" (e.g. before deleting data)
+ * must check this, not just that this function resolved.
+ */
+async function killCgroupAndWait(cgroupDir: string): Promise<boolean> {
   try {
     fs.writeFileSync(path.join(cgroupDir, "cgroup.kill"), "1");
   } catch {
@@ -332,7 +359,7 @@ async function killCgroupAndWait(cgroupDir: string): Promise<void> {
     // unavailable on an older kernel; either way, waitForCgroupEmpty below
     // is the real confirmation, not this write's success.
   }
-  await waitForCgroupEmpty(cgroupDir, 5_000);
+  return waitForCgroupEmpty(cgroupDir, 5_000);
 }
 
 function readCgroupCpuUsageUsec(cgroupDir: string): number | null {
@@ -564,7 +591,7 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   // every descendant is actually gone before this function returns: a
   // caller that deletes workspace data right after `await run(...)` must
   // never race a surviving child (the fact this module exists to fix).
-  await killCgroupAndWait(cgroup.dir);
+  const descendantsConfirmedStopped = await killCgroupAndWait(cgroup.dir);
   removeCgroupDirectory(cgroup.dir);
 
   return {
@@ -573,5 +600,6 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
     signal: result.signal,
     limitHit,
     wallClockMs: Date.now() - startedAt,
+    descendantsConfirmedStopped,
   };
 }

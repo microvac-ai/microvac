@@ -19,6 +19,7 @@ import {
   ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV,
   checkArchifyExecutorAvailability,
   runArchifyIsolatedExecutor,
+  waitForCgroupEmptyForTests,
 } from "./archify-executor.js";
 import {
   ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV,
@@ -77,7 +78,40 @@ describe("fail-closed refusals", () => {
   });
 });
 
-// Module-scope probe, run once at import time (before any beforeEach), so
+// MON-1539 security review finding: killCgroupAndWait's confirmation of
+// "every descendant actually gone" (waitForCgroupEmpty's return value) used
+// to be silently discarded, so run() reported ok:true unconditionally even
+// when a descendant survived past the 5s confirmation window. These two
+// tests exercise the real timeout/empty logic directly against a plain
+// directory (no cgroup v2 delegation needed, so they always run, never
+// skipped) to prove the boolean is now real and propagates correctly.
+describe("descendant confirmation (waitForCgroupEmpty)", () => {
+  let fakeCgroupDir: string;
+
+  beforeEach(() => {
+    fakeCgroupDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-fake-cgroup-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(fakeCgroupDir, { recursive: true, force: true });
+  });
+
+  it("resolves false once the timeout elapses while cgroup.procs stays non-empty", async () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "12345\n");
+    const start = Date.now();
+    const confirmed = await waitForCgroupEmptyForTests(fakeCgroupDir, 150, 20);
+    expect(confirmed).toBe(false);
+    expect(Date.now() - start).toBeGreaterThanOrEqual(150);
+  });
+
+  it("resolves true once cgroup.procs is observed empty within the timeout", async () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "12345\n");
+    setTimeout(() => fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), ""), 40);
+    const confirmed = await waitForCgroupEmptyForTests(fakeCgroupDir, 2_000, 20);
+    expect(confirmed).toBe(true);
+  });
+});
+
 // the describe/skip split below is decided the same way whether or not the
 // suite's own hooks have run yet. Attest the boundary here too, since the
 // probe must reflect this host's actual cgroup delegation, not an
@@ -210,7 +244,7 @@ describeIfAvailable("isolated executor: guarantees actually demonstrated on this
       workspaceDir,
       limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 10, wallClockMs: 5_000 },
     });
-    expect(result).toMatchObject({ ok: true, exitCode: 0 });
+    expect(result).toMatchObject({ ok: true, exitCode: 0, descendantsConfirmedStopped: true });
     const grandchildPid = Number(fs.readFileSync(pidFile, "utf8").trim());
     expect(Number.isInteger(grandchildPid)).toBe(true);
     // The grandchild's pid is only meaningful *inside* bwrap's own pid
