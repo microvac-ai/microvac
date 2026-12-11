@@ -11,8 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BreadcrumbProvider } from "@/context/BreadcrumbContext";
 import { PageSlot } from "@/microvac/pages/PageSlot";
 import { PageRegistry } from "@/microvac/pages/registry";
-import { AllCompaniesDecisionsPage, AllCompaniesInboxPage } from "./pages";
-import { AllCompaniesTasksPage } from "./AllCompaniesTasksPage";
+import { AllCompaniesDecisionsPage, AllCompaniesInboxPage, AllCompaniesTasksRoute } from "./pages";
+
 import type { AllCompaniesIssueFilters } from "./api";
 
 const monolith = { id: "c1", name: "Monolith", issuePrefix: "MON", status: "active", logoUrl: null } as Company;
@@ -29,6 +29,11 @@ vi.mock("@/context/CompanyContext", () => ({
 }));
 vi.mock("@/context/DialogContext", () => ({ useDialogActions: () => ({ openNewIssue: () => {} }) }));
 vi.mock("@/hooks/useResolvedViewerId", () => ({ useResolvedViewerId: () => ({ userId: "user-1", loaded: true }) }));
+vi.mock("@/hooks/useCoordinatorWorkspaceEnabled", () => ({ useCoordinatorWorkspaceEnabled: () => ({ userId: "user-1", loaded: true }) }));
+vi.mock("@/hooks/useTaskArchiveAction", () => ({ useTaskArchiveAction: () => () => undefined }));
+vi.mock("@/hooks/useIssueRowDetails", () => ({ useIssueRowDetails: () => ({ enrichIssueRow: (issue: unknown) => issue, error: null, retry: () => Promise.resolve() }) }));
+vi.mock("@/hooks/useWarmTaskDetailCode", () => ({ useWarmTaskDetailCode: () => undefined }));
+vi.mock("@/hooks/useTaskCancellation", () => ({ TaskCancellationDismissedError: class TaskCancellationDismissedError extends Error {}, useTaskCancellation: () => () => Promise.resolve() }));
 
 const decisionsState = vi.hoisted(() => ({ items: [] as AttentionItem[] }));
 const issuesState = vi.hoisted(() => ({ items: [] as CompactIssue[], calls: [] as AllCompaniesIssueFilters[] }));
@@ -74,13 +79,17 @@ vi.mock("@/api/issues", () => ({ issuesApi: {
   listCompact: (companyId: string, filters: Record<string, unknown>) => {
     nativeTasks.calls.push({ companyId, filters });
     if (nativeTasks.failedCompanies.has(companyId)) return Promise.reject(new Error("denied"));
-    return Promise.resolve(nativeTasks.rows.get(companyId) ?? []);
+    const rows = nativeTasks.rows.get(companyId) ?? [];
+    const offset = Number(filters.offset ?? 0);
+    const limit = Number(filters.limit ?? rows.length);
+    return Promise.resolve(rows.slice(offset, offset + limit));
   },
   listLabels: () => Promise.resolve([{ id: "label-a", name: "label" }]), update: vi.fn(),
 } }));
 vi.mock("@/api/agents", () => ({ agentsApi: { list: (companyId: string) => Promise.resolve([{ id: `${companyId}-agent`, companyId, name: "Agent" }]) } }));
 vi.mock("@/api/projects", () => ({ projectsApi: { list: (companyId: string) => Promise.resolve([{ id: `${companyId}-project`, companyId, name: "Project" }]) } }));
 vi.mock("@/api/access", () => ({ accessApi: { listUserDirectory: () => Promise.resolve({ users: [] }) } }));
+vi.mock("@/api/heartbeats", () => ({ heartbeatsApi: { liveRunsForCompany: () => Promise.resolve([]) } }));
 
 function item(id: string, companyId: string, title: string, project?: { id: string; name: string } | null): AttentionItem {
   return {
@@ -241,29 +250,41 @@ describe("the all-companies tasks page view switch", () => {
     container.remove();
   });
 
-  it("reads accessible companies through their own APIs and supplies native filter options", async () => {
-    companyState.companies = [monolith, engawa, { ...engawa, id: "c3", name: "Archived", status: "archived" } as Company];
-    nativeTasks.rows.set("c1", [{ id: "task-a", companyId: "c1", title: "A task", status: "todo", updatedAt: "2026-01-01T00:00:00.000Z" } as unknown as CompactIssue]);
-    await render(<AllCompaniesTasksPage />);
-    expect(nativeTasks.calls.map(call => call.companyId).sort()).toEqual(["c1", "c2", "c3"]);
-    expect(nativeTasks.calls[0]?.filters).toMatchObject({ projection: "index", limit: 100, offset: 0, sortField: "updated", sortDir: "desc", includeRoutineExecutions: true, includeAgentCreatedTasks: true });
-    expect(container.querySelector("[data-all-companies-native-tasks]")).not.toBeNull();
+  it("routes All companies tasks through CoordinatorTasks with every accessible company", async () => {
+    nativeTasks.rows.set("c1", [{ id: "task-a", companyId: "c1", identifier: "MON-1", title: "Monolith task", status: "todo", updatedAt: "2026-01-01T00:00:00.000Z" } as unknown as CompactIssue]);
+    nativeTasks.rows.set("c2", [{ id: "task-b", companyId: "c2", identifier: "ENG-2", title: "Engawa task", status: "todo", updatedAt: "2026-01-01T00:00:00.000Z" } as unknown as CompactIssue]);
+    await render(<AllCompaniesTasksRoute />);
+    expect(nativeTasks.calls.map(call => call.companyId).sort()).toEqual(["c1", "c2"]);
+    expect(nativeTasks.calls[0]?.filters).toMatchObject({ projection: "index", limit: 200, offset: 0, includeRoutineExecutions: true, includeAgentCreatedTasks: true });
     expect(container.querySelector("[data-native-task-toolbar]")).not.toBeNull();
     expect(container.querySelector("[data-native-task-list]")).not.toBeNull();
-    expect(container.querySelector("[data-native-task-toolbar]")?.getAttribute("data-native-filter-options")).toBe("3:3:3");
-    expect(container.querySelector("[data-tasks-view]")).toBeNull();
-    expect(container.textContent).toContain("A task");
-    expect(container.querySelector('[data-native-task]')?.getAttribute("href")).toBe("/MON/issues/task-a");
+    expect(container.querySelector("[data-native-task-toolbar]")?.getAttribute("data-native-filter-options")).toBe("2:2:2");
+    expect(container.textContent).toContain("Monolith task");
+    expect(container.textContent).toContain("Engawa task");
+    expect(container.querySelector('[data-native-task][href="/MON/issues/MON-1"]')).not.toBeNull();
+    expect(container.querySelector('[data-native-task][href="/ENG/issues/ENG-2"]')).not.toBeNull();
     expect(issuesState.calls).toHaveLength(0);
   });
 
-  it("keeps answered company tasks visible and identifies a partial company failure", async () => {
+  it("keeps successful company tasks visible when another company request fails", async () => {
     nativeTasks.rows.set("c1", [{ id: "task-a", companyId: "c1", title: "A task", status: "todo" } as unknown as CompactIssue]);
     nativeTasks.failedCompanies.add("c2");
-    await render(<AllCompaniesTasksPage />);
+    await render(<AllCompaniesTasksRoute />);
     expect(nativeTasks.calls.map(call => call.companyId).sort()).toEqual(["c1", "c2"]);
     expect(container.textContent).toContain("A task");
     expect(container.textContent).toContain("Engawa: denied");
     expect(container.querySelectorAll('[role="alert"]').length).toBeGreaterThan(0);
+  });
+
+  it("loads another page only for the company with more native tasks", async () => {
+    nativeTasks.rows.set("c1", Array.from({ length: 200 }, (_, index) => ({
+      id: `task-${index}`, companyId: "c1", title: `Task ${index}`, status: "todo", updatedAt: "2026-01-01T00:00:00.000Z",
+    } as unknown as CompactIssue)));
+    await render(<AllCompaniesTasksRoute />);
+    const loadMore = [...container.querySelectorAll("button")].find(button => button.textContent?.includes("Load more"));
+    expect(loadMore).toBeDefined();
+    await act(async () => { (loadMore as HTMLButtonElement).click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(nativeTasks.calls.some(call => call.companyId === "c1" && call.filters.offset === 200)).toBe(true);
+    expect(nativeTasks.calls.some(call => call.companyId === "c2" && call.filters.offset === 200)).toBe(false);
   });
 });

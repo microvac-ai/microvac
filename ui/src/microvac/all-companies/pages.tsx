@@ -23,7 +23,7 @@ import { InboxCompanyScopeProvider } from "@/hooks/useInboxCompanyScope";
 import { Inbox } from "@/pages/Inbox";
 import { Link, useNavigate, useSearchParams } from "@/lib/router";
 import { allCompaniesApi, allCompaniesQueryKeys } from "./api";
-import { AllCompaniesTasksPage } from "./AllCompaniesTasksPage";
+import { CoordinatorTasks } from "@/pages/CoordinatorTasks";
 import { AllCompaniesIcon, CompanyChip } from "./CompanyChip";
 import { allCompaniesPath, writeAllCompaniesMode } from "./mode";
 
@@ -70,7 +70,8 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
 /** Use the native task collection over the companies available to this viewer. */
 export function AllCompaniesTasksRoute() {
   const { t } = useTranslation();
-  return <PageFrame title={t("microvac.allCompanies.pages.issues")}><AllCompaniesTasksPage /></PageFrame>;
+  const { companies } = useCompany();
+  return <PageFrame title={t("microvac.allCompanies.pages.issues")}><CoordinatorTasks companyIds={companies.map(company => company.id)} /></PageFrame>;
 }
 
 /**
