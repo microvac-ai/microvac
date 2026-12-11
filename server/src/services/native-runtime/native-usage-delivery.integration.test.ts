@@ -27,7 +27,7 @@ describe("producer-owned native usage", () => {
   beforeAll(async () => {
     execFileSync("cargo", ["build", ...(fixtureProfile === "release" ? ["--release"] : []), "--locked",
       "--manifest-path", resolve(runnerRoot, "Cargo.toml"), "-p", "paperclip-runner-core", "--example", "recovery-fixture"],
-    { timeout: 600_000, stdio: "pipe" });
+    { cwd: runnerRoot, timeout: 600_000, stdio: "pipe" });
     database = await startEmbeddedPostgresTestDatabase("native-usage-delivery-");
     db = createDb(database.connectionString);
   }, 660_000);

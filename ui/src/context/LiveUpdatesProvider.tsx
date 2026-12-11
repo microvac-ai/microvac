@@ -106,6 +106,11 @@ export const LiveEventSubscriptionContext =
 
 const CompanyLiveConnectionContext = createContext<string | null>(null);
 
+/** The company whose live events reach this page, or `null` while none is connected. */
+export function useLiveConnectedCompanyId(): string | null {
+  return useContext(CompanyLiveConnectionContext);
+}
+
 export function useHasCompanyLiveConnection(companyId: string | null | undefined): boolean {
   const connectedCompanyId = useContext(CompanyLiveConnectionContext);
   return Boolean(companyId && connectedCompanyId === companyId);

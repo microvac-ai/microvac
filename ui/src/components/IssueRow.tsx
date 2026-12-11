@@ -39,6 +39,7 @@ export type IssueRowDensity = "comfortable" | "compact";
 export interface IssueRowProps {
   issue: Issue;
   issueLinkState?: unknown;
+  issueHref?: string;
   selected?: boolean;
   /** Opt-in canonical collection layout. Legacy remains the default until each surface migrates. */
   presentation?: IssueRowPresentation;
@@ -153,6 +154,7 @@ export function InboxArchiveButton({
 export function IssueRow({
   issue,
   issueLinkState,
+  issueHref,
   selected = false,
   presentation = "legacy",
   appearance = "default",
@@ -274,7 +276,7 @@ export function IssueRow({
       <Tooltip>
         <TooltipTrigger asChild>
           <Link
-            to={createIssueDetailPath(issuePathId)}
+            to={issueHref ?? createIssueDetailPath(issuePathId)}
             state={detailState}
             disableIssueQuicklook
             issuePrefetch={issue}
@@ -291,7 +293,7 @@ export function IssueRow({
     ) : statusIcon);
     const taskLink = (
       <Link
-        to={createIssueDetailPath(issuePathId)}
+        to={issueHref ?? createIssueDetailPath(issuePathId)}
         state={detailState}
         disableIssueQuicklook
         issuePrefetch={issue}
@@ -509,7 +511,7 @@ export function IssueRow({
       )}
     >
       <Link
-        to={createIssueDetailPath(issuePathId)}
+        to={issueHref ?? createIssueDetailPath(issuePathId)}
         state={detailState}
         disableIssueQuicklook
         issuePrefetch={issue}

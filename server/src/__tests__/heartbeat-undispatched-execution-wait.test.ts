@@ -73,7 +73,7 @@ const support = await getEmbeddedPostgresTestSupport();
     expect((await db.select().from(issues).where(eq(issues.id, f.issueId)))[0].status).toBe("in_review");
   });
 
-  it.each(["none", "provider", "process", "lease", "workspace"])("releases a historical suppressed repair only without %s evidence", async kind => {
+  it.each(["none", "provider", "process", "lease", "active_lease", "pending_cleanup", "failed_cleanup", "remote_lease", "workspace"])("releases a historical suppressed repair only without %s evidence", async kind => {
     const f = await seed(true);
     const [run] = await db.update(heartbeatRuns).set({ errorCode: "legacy_disposition_repair_suppressed",
       startedAt: new Date(), runtimeModeResolvedAt: new Date(), controllerBootId: randomUUID(), executionStage: "settled",
@@ -82,11 +82,15 @@ const support = await getEmbeddedPostgresTestSupport();
       .where(eq(heartbeatRuns.id, f.runId)).returning();
     if (kind === "provider") await db.insert(heartbeatRunEvents).values({ companyId: f.companyId, agentId: f.agentId,
       runId: f.runId, seq: 1, eventType: "provider.event", stream: "system" });
-    if (kind === "lease") await db.insert(environmentLeases).values({ companyId: f.companyId, heartbeatRunId: f.runId,
-      provider: "local", status: "released", releasedAt: new Date(), cleanupStatus: "succeeded" });
-    expect(await legacyExecutionNeedsReconciliationWithEvidence(db, run)).toBe(kind !== "none");
+    if (["lease", "active_lease", "pending_cleanup", "failed_cleanup", "remote_lease"].includes(kind)) {
+      await db.insert(environmentLeases).values({ companyId: f.companyId, heartbeatRunId: f.runId,
+        provider: kind === "remote_lease" ? "remote" : "local", status: kind === "active_lease" ? "active" : kind === "pending_cleanup" ? "pending_cleanup" : "expired",
+        releasedAt: kind === "active_lease" ? null : new Date(), cleanupStatus: kind === "failed_cleanup" ? "failed" : null });
+    }
+    const safe = kind === "none" || kind === "lease";
+    expect(await legacyExecutionNeedsReconciliationWithEvidence(db, run)).toBe(!safe);
     const blocker = await getExecutionBlocker(db, f.companyId, f.issueId);
-    if (kind === "none") expect(blocker).toBeNull();
+    if (safe) expect(blocker).toBeNull();
     else expect(blocker).toMatchObject({ recoveryActionId: f.actionId });
   });
 

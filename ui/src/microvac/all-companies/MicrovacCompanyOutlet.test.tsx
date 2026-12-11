@@ -11,7 +11,7 @@ import { ALL_COMPANIES_STORAGE_KEY, readAllCompaniesMode, writeAllCompaniesMode 
 vi.mock("./pages", () => ({
   AllCompaniesDashboardPage: () => <p>all-dashboard</p>,
   AllCompaniesInboxPage: () => <p>all-inbox</p>,
-  AllCompaniesIssuesPage: () => <p>all-issues</p>,
+  AllCompaniesTasksRoute: () => <p>all-issues</p>,
   AllCompaniesDecisionsPage: () => <p>all-decisions</p>,
   AllCompaniesGoalsPage: () => <p>all-goals</p>,
   AllCompaniesPickCompanyPage: ({ segments }: { segments: string[] }) => <p>pick-company:{segments.join("/")}</p>,

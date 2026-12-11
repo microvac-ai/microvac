@@ -1,3 +1,20 @@
+# [0.2.0-rc.57](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.56...microvac-v0.2.0-rc.57) (2026-12-11)
+
+
+### Performance Improvements
+
+* **ci:** balance shards on durations measured in Microvac CI ([c3d3e24](https://github.com/microvac-ai/microvac/commit/c3d3e24eed8d3cfb7c8e3992000c0660718ce9ce))
+* **ci:** prefer the timing reporter's wall time per file ([5cdf5ad](https://github.com/microvac-ai/microvac/commit/5cdf5ad67adc6b82531b0685d1c8faa39601b19b))
+* **ci:** refresh measured durations from rc run 48709191975 ([a605ed8](https://github.com/microvac-ai/microvac/commit/a605ed8b9bd623e7b478696ce09f0004fa3eac12))
+
+# [0.2.0-rc.56](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.55...microvac-v0.2.0-rc.56) (2026-12-11)
+
+
+### Performance Improvements
+
+* **ci:** record measured native usage test duration ([5922f8a](https://github.com/microvac-ai/microvac/commit/5922f8a371ff9b1c3a90f64c5386ee5d271d53e0))
+* **test:** reuse pinned runner toolchain in usage delivery ([ac4b6fa](https://github.com/microvac-ai/microvac/commit/ac4b6fa7d026b44be92edb318afbfab12390418b))
+
 # [0.2.0-rc.55](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.54...microvac-v0.2.0-rc.55) (2026-12-11)
 
 

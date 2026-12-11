@@ -44,8 +44,8 @@ export interface DecisionList {
   snoozed: NativeDecision[];
 }
 
-export function decisionKey(item: Pick<AttentionItem, "sourceKind" | "subject">): string {
-  return `${item.sourceKind}:${item.subject.id}`;
+export function decisionKey(item: Pick<AttentionItem, "sourceKind" | "subject" | "companyId">): string {
+  return `${item.companyId ? `${item.companyId}:` : ""}${item.sourceKind}:${item.subject.id}`;
 }
 
 /** Parses `?card=<kind>:<id>`; `null` when absent or malformed. */
