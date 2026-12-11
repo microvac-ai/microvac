@@ -193,6 +193,19 @@ describe("Blocked page", () => {
     expect(container.querySelector('[data-blocked-section="needs_attention"]')).not.toBeNull();
   });
 
+  it("shows the distinct terminal blocker's scheduled check date", async () => {
+    fake.tasks = [task("root", {
+      status: "blocked",
+      blockerAttention: {
+        state: "covered",
+        reason: "scheduled_monitor",
+        terminalBlocker: { id: "scheduled", identifier: "MON-scheduled", title: "Monitored task", status: "in_progress", monitorNextCheckAt: "2027-01-15T16:30:00.000Z" },
+      },
+    })];
+    await render();
+    expect(cause("scheduled").querySelector('[data-testid="blocked-cause-detail"] time')?.getAttribute("datetime")).toBe("2027-01-15T16:30:00.000Z");
+  });
+
   it("shows the terminal child link as the detail for active_child", async () => {
     fake.tasks = [task("root", {
       status: "blocked",

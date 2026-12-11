@@ -347,7 +347,8 @@ function CauseCardItem({
   const { RotateCcw, LockOpen, MessageSquareWarning } = icons;
   const reasonLabel = causeReasonLabel(card.reason);
   const terminal = card.chain[card.chain.length - 1];
-  const nextCheckAt = card.tasks.find((task) => task.monitorNextCheckAt)?.monitorNextCheckAt;
+  const nextCheckAt = card.tasks.find((task) => task.blockerAttention?.terminalBlocker?.id === terminal?.id)?.blockerAttention?.terminalBlocker?.monitorNextCheckAt
+    ?? card.tasks.find((task) => task.monitorNextCheckAt)?.monitorNextCheckAt;
   const nextCheckDate = nextCheckAt ? new Date(nextCheckAt) : null;
   const hasNextCheckDate = nextCheckDate && !Number.isNaN(nextCheckDate.getTime());
   const showTerminalDetail = card.reason === "active_child" || card.reason === "active_dependency" || card.reason === "pending_decision";

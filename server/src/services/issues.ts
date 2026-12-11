@@ -4840,7 +4840,10 @@ async function readIssueBlockerAttentionBatch(
         (entry) => entry.result.stalled && entry.result.terminalBlockerIssueId,
       ) ?? classified.find((entry) => entry.result.stalled);
     const sampleEntry =
-      hardAttentionEntry ?? stalledEntry ?? classified[0] ?? null;
+      hardAttentionEntry ?? stalledEntry
+      ?? classified.find((entry) => entry.result.reason === "pending_decision")
+      ?? classified.find((entry) => entry.result.reason === "scheduled_monitor")
+      ?? classified[0] ?? null;
     const sampleNode = sampleEntry
       ? nodesById.get(sampleEntry.edge.blockerIssueId)
       : null;
@@ -4910,6 +4913,7 @@ async function readIssueBlockerAttentionBatch(
               identifier: terminalBlockerNode.identifier,
               title: terminalBlockerNode.title,
               status: terminalBlockerNode.status as IssueStatus,
+              monitorNextCheckAt: terminalBlockerNode.monitorNextCheckAt ?? null,
             }
           : null,
       }),

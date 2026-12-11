@@ -51,6 +51,7 @@ export interface BlockerAttentionIssueSummary {
   title?: string | null;
   /** Status of the terminal blocker so the chain can reuse the host status glyph. */
   status?: string | null;
+  monitorNextCheckAt?: string | Date | null;
 }
 
 export interface BlockerAttention {

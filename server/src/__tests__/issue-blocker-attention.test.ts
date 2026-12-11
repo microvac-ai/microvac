@@ -299,6 +299,7 @@ describeEmbeddedPostgres("issue blocker attention", () => {
   it("projects a scheduled monitor as a date wait, not an agent failure", async () => {
     const { companyId, agentId } = await createCompany("PBM");
     const parentId = await insertIssue({ companyId, identifier: "PBM-1", title: "Parent", status: "blocked" });
+    const nextCheckAt = new Date(Date.now() + 60_000);
     const monitorId = await insertIssue({
       companyId,
       identifier: "PBM-2",
@@ -306,7 +307,7 @@ describeEmbeddedPostgres("issue blocker attention", () => {
       status: "in_progress",
       assigneeAgentId: agentId,
       executionState: { monitor: { status: "scheduled" } },
-      monitorNextCheckAt: new Date(Date.now() + 60_000),
+      monitorNextCheckAt: nextCheckAt,
     });
     await block({ companyId, blockerIssueId: monitorId, blockedIssueId: parentId });
 
@@ -315,7 +316,7 @@ describeEmbeddedPostgres("issue blocker attention", () => {
     expect(parent?.blockerAttention).toMatchObject({
       state: "covered",
       reason: "scheduled_monitor",
-      terminalBlocker: { id: monitorId, status: "in_progress" },
+      terminalBlocker: { id: monitorId, status: "in_progress", monitorNextCheckAt: nextCheckAt },
     });
   });
 

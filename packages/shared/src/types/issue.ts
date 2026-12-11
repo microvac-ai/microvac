@@ -513,6 +513,7 @@ export interface IssueBlockerAttentionIssueSummary {
   title: string;
   /** Persisted issue status for rendering its status icon in blocker chains. */
   status: IssueStatus;
+  monitorNextCheckAt?: Date | string | null;
 }
 
 export interface IssueBlockerAttention {
