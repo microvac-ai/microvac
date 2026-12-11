@@ -6,7 +6,7 @@
 //   node scripts/microvac/refresh-ci-test-durations.mjs <run-id> [--repo owner/name]
 //
 // Reads the logs through `gh`. A file that ran in several jobs keeps its
-// longest duration.
+// longest duration; the timing reporter's wall time wins over Vitest's.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -17,16 +17,30 @@ const target = path.join(repoRoot, "scripts/microvac/ci-test-durations.json");
 
 export const passedFileLine = /✓\s+@paperclipai\/(\S+)\s+(\S+\.test\.(?:ts|tsx|mjs|js))\s+\(.*?\)\s+(\d+)ms\s*$/;
 
+// Written by scripts/ci/test-timing-reporter.mjs for server files: the file's
+// wall time including import and setup, which Vitest's per-file figure omits.
+export const timingLine = /PAPERCLIP_TEST_TIMING (\{.*\})\s*$/;
+
 export function parseDurations(logs, packageDirs) {
-  const durations = {};
+  const vitest = {};
+  const timing = {};
+  const keepLongest = (table, file, ms) => { table[file] = Math.max(table[file] ?? 0, ms); };
   for (const log of logs) {
     for (const line of log.replace(/\x1b\[[0-9;]*m/g, "").split("\n")) {
+      const timed = timingLine.exec(line);
+      if (timed) {
+        try {
+          const record = JSON.parse(timed[1]);
+          if (typeof record.file === "string" && Number.isFinite(record.durationMs)) keepLongest(timing, record.file, record.durationMs);
+        } catch { /* a truncated log line */ }
+        continue;
+      }
       const match = passedFileLine.exec(line);
       if (!match || !(match[1] in packageDirs)) continue;
-      const file = path.posix.normalize(path.posix.join(packageDirs[match[1]], match[2]));
-      durations[file] = Math.max(durations[file] ?? 0, Number(match[3]));
+      keepLongest(vitest, path.posix.normalize(path.posix.join(packageDirs[match[1]], match[2])), Number(match[3]));
     }
   }
+  const durations = { ...vitest, ...timing };
   return Object.fromEntries(Object.entries(durations).sort(([a], [b]) => a.localeCompare(b)));
 }
 
