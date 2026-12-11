@@ -77,7 +77,7 @@ function blockedIssue(companyId: string) {
   };
 }
 
-function stubApi(override: (companyId: string, resource: string) => Answer | null = () => null) {
+function stubApi(override: (companyId: string, resource: string, params: URLSearchParams) => Answer | null = () => null) {
   const calls: { method: string; path: string }[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
@@ -87,7 +87,7 @@ function stubApi(override: (companyId: string, resource: string) => Answer | nul
     const companyRead = url.pathname.match(/^\/api\/companies\/([^/]+)\/(.+)$/);
     if (companyRead) {
       const [, companyId, resource] = companyRead;
-      const forced = override(companyId!, resource!);
+      const forced = override(companyId!, resource!, url.searchParams);
       if (forced) return json(forced);
       if (resource === "issues") {
         if (url.searchParams.get("attention") === "blocked") {
@@ -154,6 +154,46 @@ it("lists the rows of every accessible company in one Inbox, each with its compa
     // Each company's rows live in that company's cache.
     const cachedA = view.client.getQueriesData<{ companyId: string }[]>({ queryKey: queryKeys.issues.listTouchedByMe("company-a") });
     expect(cachedA.flatMap(([, rows]) => rows ?? []).every((row) => row.companyId === "company-a")).toBe(true);
+  } finally { await view.unmount(); }
+});
+
+it("paginates blocked tasks independently of the first 200-row company page", async () => {
+  const offsets: number[] = [];
+  stubApi((companyId, resource, params) => {
+    if (companyId !== "company-b" || resource !== "issues" || params.get("attention") !== "blocked") return null;
+    const offset = Number(params.get("offset") ?? 0);
+    offsets.push(offset);
+    const rows = Array.from({ length: offset === 0 ? 200 : 1 }, (_, index) => {
+      const taskNumber = offset + index + 1;
+      return {
+        ...blockedIssue("company-b"),
+        id: `company-b-blocked-${taskNumber}`,
+        identifier: `BET-${taskNumber}`,
+        title: `company-b blocked task ${taskNumber}`,
+      };
+    });
+    return { status: 200, body: rows };
+  });
+  const view = await renderAllCompaniesInbox("/ALL-COMPANIES/inbox/blocked");
+  try {
+    await vi.waitFor(() => expect(view.container.textContent).toContain("company-b blocked task 200"));
+    const loadMore = [...view.container.querySelectorAll("button")].find((button) => /load more/i.test(button.textContent ?? ""));
+    expect(loadMore).toBeDefined();
+    await act(async () => { loadMore!.click(); });
+    await vi.waitFor(() => expect(view.container.textContent).toContain("company-b blocked task 201"));
+    expect(offsets).toContain(200);
+  } finally { await view.unmount(); }
+});
+
+it("shows a blocked-inbox partial failure while preserving answered companies", async () => {
+  stubApi((companyId, resource, params) => companyId === "company-b" && resource === "issues" && params.get("attention") === "blocked"
+    ? { status: 500, body: { error: "Boom" } }
+    : null);
+  const view = await renderAllCompaniesInbox("/ALL-COMPANIES/inbox/blocked");
+  try {
+    await vi.waitFor(() => expect(view.container.querySelector("[data-testid='blocked-inbox-partial-error']")).not.toBeNull());
+    expect(view.container.textContent).toContain("company-b");
+    expect(view.container.querySelector("[data-testid='blocked-inbox-empty']")).not.toBeNull();
   } finally { await view.unmount(); }
 });
 
