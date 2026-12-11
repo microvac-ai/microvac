@@ -1,4 +1,4 @@
-# Archify trusted repository root (MON-1485, hardened in MON-1487, MON-1492)
+# Archify trusted repository root (MON-1485, hardened in MON-1487, MON-1492, MON-1500)
 
 Core mechanism that lets Archify (see MON-1419) select and open, read-only,
 the single repository root a company is explicitly authorized to use — without
@@ -146,65 +146,92 @@ pinned root, so a symlink planted *inside* an otherwise-trusted root, or a
 foreign mount nested at a path that would otherwise parse as "within", cannot
 be used to read a file outside that root.
 
-### Non-blocking open: refusing special files without ever blocking on them
+### Descriptor-relative traversal (MON-1500)
 
-**MON-1492 fixed a second gap.** `openArchifyTrustedRootPath`'s fstat-based
-type check (`target_not_regular_file` below) only runs *after* the file is
-opened. The original `fs.openSync` call used plain `O_RDONLY`, and POSIX
-`open(2)` of a FIFO with no current writer blocks the calling process until
-some other process opens that same path for writing — indefinitely, if
-nothing ever does. A FIFO (or similarly blocking special file) placed inside
-an otherwise-trusted root, or swapped in concurrently in place of a regular
-file, could therefore hang the whole process before the type check ever had
-a chance to reject it. Reproduced with a synthetic `mkfifo` fixture and no
-writer, under a 3s test timeout, with no real repository root touched.
+Module: `server/src/services/archify-fd-walk.ts`, used by
+`openArchifyTrustedRootPath`, `readArchifyTrustedRootFile` and
+`walkArchifyTrustedRoot`.
 
-The fix: the open call also sets `O_NONBLOCK`. An `O_RDONLY | O_NONBLOCK`
-open of a FIFO returns immediately regardless of whether a writer exists, so
-control reaches the existing fstat check, which rejects it with
-`target_not_regular_file` before a single byte of its content is ever read.
-`O_NONBLOCK` has no effect on a regular file's open or read semantics per
-POSIX, so legitimate reads of ordinary files are unaffected. This closes the
-gap for every special-file type reachable through this path, not only FIFOs:
-the type check downstream already rejects anything that isn't a file (or a
-directory when `allowDirectory` is set), it just could not be reached safely
-before this fix.
+A path is never handed to the kernel as a whole. Each component is opened
+one name at a time, relative to its already-open parent descriptor (starting
+from a walk-local handle re-opened from the pinned root), with
+`O_PATH | O_NOFOLLOW`. On that `O_PATH` descriptor, before anything is opened
+for reading:
 
-### Closing the acknowledged open-time TOCTOU window
+1. `/proc/self/fdinfo/<fd>` must show the `O_PATH` flag (proof the kernel
+   applied it) and a `mnt_id`.
+2. `fstat` gives the inode type. A symlink is refused at any depth (`symlink`)
+   and never followed. Anything other than a directory or a regular file
+   (FIFO, socket, character or block device) is refused (`special_file`). An
+   `O_PATH` open runs no driver `open` handler and never blocks, so a device's
+   open-time side effects and a FIFO without a writer are both impossible,
+   not merely caught afterwards.
+3. The `mnt_id` and `st_dev` must equal the root's. A different `mnt_id`
+   refuses every mount crossing (`mount_crossing`), including a same-device
+   bind mount, which `st_dev` alone cannot see.
+4. The kernel's path for the descriptor (`readlink /proc/self/fd/<fd>`) must
+   equal the root's canonical path joined with the relative path. An entry
+   whose ancestor was renamed or moved out of the root since it was listed,
+   or that was deleted, is refused (`path_changed_during_walk`).
 
-This document used to note, as an accepted limitation, that a window remained
-between `assertPathWithinArchifyTrustedRoot`'s check and a caller's own later
-`fs.open` of that same path string — two separate syscalls, so the
-filesystem could change in between. `assertPathWithinArchifyTrustedRoot`
-still has that property if a caller keeps re-opening by path string.
+Only then is a regular file re-opened `O_RDONLY | O_NONBLOCK | O_NOCTTY`
+through its own descriptor's `/proc/self/fd` magic link, which designates
+that exact inode (its type cannot change), and its `(dev, ino)` re-checked.
+Directories are listed by re-opening them the same way.
 
-For callers that can switch to root-relative paths, `openArchifyTrustedRootPath(companyId, relativePath)` and `readArchifyTrustedRootFile(companyId, relativePath)` close
-this window: they open `/proc/self/fd/<pinned-root-fd>/<relativePath>`, which
-starts kernel path resolution from the already-open, kernel-pinned directory
-rather than from a path string that could have been re-pointed. The final
-path component is refused if it is a symlink (`O_NOFOLLOW`), and the
-resolved target is independently re-verified — via the *opened fd's own*
-`/proc/self/fd` entry, not a second path-based stat — to still canonicalize
-inside the root and sit on the same filesystem device, before the handle is
-returned to the caller.
+Required primitives: Linux, an architecture where `O_PATH` is `0o10000000`
+(x64, ia32, arm64, arm, ppc64, s390x, riscv64, loong64), `/proc/self/fd` and
+`/proc/self/fdinfo` with `mnt_id` (Linux 3.15+). Anything missing is refused
+with `platform_unsupported`; there is no path-based fallback.
 
-This mechanism:
-- Only resolves on Linux (it requires `/proc`). On another platform it fails
-  closed with `platform_unsupported` rather than silently falling back to an
-  unguarded path-based open.
-- Rejects any `relativePath` that is absolute or contains a `..` segment
-  before doing anything else (`invalid_relative_path`), because `..` inside
-  the fd-relative path would otherwise still ascend past the intended root in
-  the kernel's normal path resolution — the fd only pins the *starting
-  point*, not a chroot-style boundary.
-- Does not protect against an intermediate symlink planted *inside* the root
-  by a malicious or compromised writer, pointing back outside, created
-  between provisioning and this call; the final-component `O_NOFOLLOW` plus
-  the post-open re-verification catch that for the common case, but a
-  mid-path symlink escape followed immediately by the kernel's own resolution
-  is a provisioning-trust problem this module does not fully eliminate.
-- Leaves the returned file descriptor owned by the caller, who must close it
-  (`readArchifyTrustedRootFile` does this for you).
+`relativePath` arguments are still rejected up front when absolute or
+containing an empty, `.` or `..` segment (`invalid_relative_path`).
+
+### Walking a root for the snapshot
+
+`walkArchifyTrustedRoot(companyId, visit, options)` walks the root depth
+first, in byte-sorted order, and calls `visit` once per entry:
+
+- `{ kind: "directory", relativePath, mode }`: return `"skip"` to not
+  descend into it.
+- `{ kind: "file", relativePath, size, mode, nlink, read() }`: `read()`
+  returns the bytes, at most `maxFileBytes`. It is valid only during the
+  visit; afterwards it returns `entry_closed`. Files the visitor does not
+  read are never opened for reading.
+- `{ kind: "rejected", relativePath, reason, detail }`, with `reason` one of
+  `symlink`, `special_file`, `mount_crossing`, `hardlinked_file`,
+  `file_too_large`, `path_changed_during_walk`, `invalid_name` (not valid
+  UTF-8) or `entry_vanished`. Rejected entries are never followed, read or
+  descended into.
+
+Limits (`ARCHIFY_WALK_DEFAULT_LIMITS`): `maxDepth` 64 (a direct child of the
+root has depth 1), `maxEntries` 100 000 (rejected entries count),
+`maxFileBytes` 8 MiB. Exceeding `maxDepth` or `maxEntries` fails the whole
+walk with `limit_exceeded`; it is never truncated silently.
+
+Hardlinks: a regular file with more than one link is rejected
+(`hardlinked_file`) unless `allowHardlinks: true`. The walk cannot tell where
+the other names live, and a snapshot exports content in bulk, so it fails
+closed; `fs.protected_hardlinks` is a host setting this module does not
+verify. `readArchifyTrustedRootFile` keeps reading hardlinked files (see
+"Considered and deliberately out of scope").
+
+Root stability: the walk runs entirely on the pinned inode. At the end the
+configured path is re-verified against it; a root renamed or replaced during
+the walk makes the result `root_substituted`, and the caller must discard
+everything it collected.
+
+Cleanup: at most one `O_PATH` descriptor per depth level plus one read
+descriptor are open at a time, and every one of them is closed before the
+walk returns or throws, including when `visit` throws (the exception
+propagates). The walk is synchronous; run it in a worker thread for a large
+root.
+
+A walk returns `ok: false` and no partial result when: the root cannot be
+trusted at the start (every `resolveArchifyTrustedRoot` reason), a required
+primitive is missing (`platform_unsupported`), a limit is exceeded
+(`limit_exceeded`), a directory cannot be listed (`directory_unreadable`),
+or the root changed during the walk (`root_substituted`).
 
 ### Provisioning contract: no world-writable path to the root
 
@@ -225,126 +252,118 @@ writable parent — ensure that parent carries the sticky bit, exactly like
   is not an attack); instead, the parse-time world-writable-without-sticky-bit
   check above targets the actual capability (who can rename the path) rather
   than guessing at ownership drift.
-- **Mounts**: a bind-remount of a different filesystem at the same path still
-  presents as a different inode to a fresh `stat`, so the pinned-fd identity
-  check still catches it; `assertPathWithinArchifyTrustedRoot` additionally
-  checks the candidate's device id against the root's for defense in depth.
-- **Hardlinks**: a hardlink inside the root to a file that also has a name
-  outside it is not an escape — reading it returns exactly the root-resident
-  name's content, which is identical either way. Creating such a link already
-  requires write access to the root before it is ever trusted, which is a
-  provisioning-time concern this module does not (and cannot, after the
-  fact) second-guess.
+- **Mounts**: a root replaced by a mount at its configured path presents a
+  different inode, so the pinned-fd identity check catches it. A mount
+  anywhere *inside* the root is refused by `mount_crossing` (see
+  "Descriptor-relative traversal").
+- **Hardlinks in single-file reads**: `readArchifyTrustedRootFile` reads a
+  hardlinked file: reading it returns exactly the root-resident name's
+  content. Creating such a link needs write access inside the root, and with
+  `fs.protected_hardlinks=1` the linker must own the target or be able to
+  read and write it. The snapshot walk refuses them by default instead.
 
 ## Contract for callers (Takumi / Archify integration)
 
 ```ts
 import {
   resolveArchifyTrustedRoot,
-  assertPathWithinArchifyTrustedRoot,
-  openArchifyTrustedRootPath,
+  walkArchifyTrustedRoot,
   readArchifyTrustedRootFile,
+  openArchifyTrustedRootPath,
+  assertPathWithinArchifyTrustedRoot,
 } from "../services/archify-trusted-root.js";
 
-const result = resolveArchifyTrustedRoot(companyId);
-if (!result.ok) {
-  // result.reason: "no_trusted_root_configured" | "root_missing"
-  //              | "root_not_directory" | "root_substituted"
-  //              | "process_isolation_not_attested"
-  // Refuse the request; do not fall back to projectWorkspaces.cwd.
+// Snapshot (MON-1482): walk, filter, read.
+const files: { path: string; data: Buffer }[] = [];
+const walk = walkArchifyTrustedRoot(companyId, (entry) => {
+  if (entry.kind === "directory") return entry.relativePath === ".git" ? "skip" : undefined;
+  if (entry.kind === "rejected") return; // record entry.reason if the snapshot reports it
+  const read = entry.read();
+  if (read.ok) files.push({ path: entry.relativePath, data: read.data });
+}, { maxFileBytes: 1024 * 1024 });
+if (!walk.ok) {
+  // walk.reason: any resolveArchifyTrustedRoot reason, "platform_unsupported",
+  // "limit_exceeded", "directory_unreadable". Discard `files`.
 }
-// result.root is the canonical, read-only-safe directory for `companyId`.
 
-// Preferred for reading files: root-relative path, opened through the
-// pinned handle, TOCTOU-safe end to end (Linux only; see above).
+// One file by root-relative path.
 const read = readArchifyTrustedRootFile(companyId, "src/index.ts");
 if (!read.ok) {
   // read.reason adds "invalid_relative_path" | "platform_unsupported"
-  //             | "target_missing" | "target_not_regular_file"
-  //             to the resolveArchifyTrustedRoot reasons above.
+  //   | "target_missing" | "target_not_regular_file" | "path_escapes_root"
+  //   | "mount_crossing" to the resolveArchifyTrustedRoot reasons.
 }
-// read.data is the file's bytes.
 
-// Only if you must work with an already-resolved absolute path (legacy
-// callers, or paths that did not originate as root-relative):
-const file = assertPathWithinArchifyTrustedRoot(companyId, candidateFilePath);
-if (!file.ok) {
-  // reason "path_escapes_root" also covers the two reasons above.
-}
-// file.path is safe to open read-only, but re-validate or use
-// `openArchifyTrustedRootPath` if there is any delay before the actual open.
+// resolveArchifyTrustedRoot(companyId): the root itself; reasons
+// "no_trusted_root_configured" | "root_missing" | "root_not_directory"
+// | "root_substituted" | "process_isolation_not_attested". Never fall back
+// to projectWorkspaces.cwd.
+// assertPathWithinArchifyTrustedRoot: legacy absolute paths only; it checks a
+// path string, so prefer the two descriptor-based APIs above.
 ```
 
 Guarantees:
 - No company's root is ever pinned or resolved unless the deployment has
   attested, via `PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY`, a real
-  inter-process boundary (MON-1497) — closing the specific gap that path-level
-  protections cannot: a same-UID process reading an already-open directory
-  handle through `/proc/<server-pid>/fd/<fd>`.
+  inter-process boundary (MON-1497).
 - The resolved root is the one configured by the deployment for exactly that
-  `companyId`, re-verified on disk at call time via an identity check against
-  a directory handle pinned (and held open) since parse time — not merely a
-  path string comparison — with cross-company overlap and sharing already
-  excluded at parse time.
-- No agent-writable data path (project row, issue body, request payload) can
-  change which directory this returns.
-- Any path opened through `assertPathWithinArchifyTrustedRoot` is guaranteed,
-  at the moment of the check, to canonicalize inside the trusted root and sit
-  on the same filesystem device as it.
-- Any path opened through `openArchifyTrustedRootPath` /
-  `readArchifyTrustedRootFile` is guaranteed, for the fd actually returned (not
-  a separate check before a later open), to canonicalize inside the trusted
-  root — closing the TOCTOU window the two functions above cannot.
+  `companyId`, re-verified on disk at call time against a directory handle
+  pinned since parse time, with cross-company overlap and sharing excluded at
+  parse time. No agent-writable data path can change it.
+- `walkArchifyTrustedRoot`, `openArchifyTrustedRootPath` and
+  `readArchifyTrustedRootFile` only ever return content of a directory or
+  regular file that, when its descriptor was checked, sat at exactly
+  root + relative path on the root's own mount, reached without following
+  any symlink, and identified by the descriptor actually read. No special
+  file is ever opened for reading, and none of them can block on one.
+- A walk is complete or refused: never truncated, and refused if the root
+  changed while it ran.
 
 Not guaranteed (out of scope for this mechanism):
 - That the attested `PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY` value is
-  *true*. This module checks that something was declared, not that the
-  declared boundary is actually enforced on this host — see MON-1497 above.
+  *true* (see MON-1497 above).
 - That `companyId` itself was sourced correctly. **Callers must pass the
   `companyId` from the authenticated/server-bound execution context (the
-  issue's own `companyId`, not a client-supplied value)** — this module does
-  not perform authorization, only root resolution for the id it is given.
-- Write access: this module never returns anything other than a path or an
-  O_RDONLY-opened fd; keeping access read-only beyond that is the caller's
-  responsibility.
+  issue's own `companyId`, not a client-supplied value)**; this module does
+  not perform authorization.
+- Write access: these functions only return paths and `O_RDONLY`
+  descriptors.
+- A consistent point-in-time copy: files modified while the walk runs are
+  read as they are at read time. Each file is still the checked inode, and
+  bounded by `maxFileBytes`.
 - A TOCTOU window between `assertPathWithinArchifyTrustedRoot`'s check and a
-  caller's own later `fs.open`/`fs.read` of that same path string — use
-  `openArchifyTrustedRootPath`/`readArchifyTrustedRootFile` with a
-  root-relative path instead when the caller can.
-- An intermediate symlink planted *inside* an already-trusted root by a
-  malicious or compromised writer, discovered between provisioning and a
-  given call — see "Considered and deliberately out of scope" above.
-- Any content-level trust judgment about what is inside the root (that is
-  Takumi's snapshot/qualification responsibility, per MON-1419 and MON-1485's
-  scope note: "Takumi conserve snapshot et intégration").
+  caller's own later open of that path string.
+- Content-level judgments (secret filtering, quotas, what goes into the
+  snapshot): MON-1482.
 
 ## Verification
 
-`server/src/services/archify-trusted-root.test.ts` exercises two isolated
-company fixtures in a temp directory (no real repository is touched):
-cross-company isolation, an unregistered/foreign company id, a deleted root,
-a file in place of a directory, a symlink escaping the allowed base dir, a
-concurrent symlink substitution after load, nested/overlapping roots between
-two companies, two companies sharing one physical directory, a safe nested
-path, a symlink planted inside a root to escape it, a different directory
-moved to the exact same configured path with no symlink involved (the
-MON-1487 reproduction), the same swap interleaved across two companies' resolutions, a root
-provisioned under a world-writable parent with and without the sticky bit, a
-FIFO with no writer refused instead of blocking the process (MON-1492,
-covering both `openArchifyTrustedRootPath` and `readArchifyTrustedRootFile`),
-and the `openArchifyTrustedRootPath` /
-`readArchifyTrustedRootFile` mechanism (valid read, absolute/traversal
-rejection, a symlink as the final path component, a missing target, the
-same-path swap, and a hardlink from outside the root).
+Run: `pnpm exec vitest run server/src/services/archify-trusted-root.test.ts server/src/services/archify-trusted-walk.test.ts`.
 
-Run: `pnpm exec vitest run server/src/services/archify-trusted-root.test.ts`.
+Every fixture lives in a fresh temp directory; no real repository is read.
 
-MON-1497 adds its own describe block: the same-UID child-via-procfs fixture
-(documents the threat model premise), fail-closed with no attestation set,
-fail-closed on an unrecognized attestation value, normal resolution once a
-recognized boundary is attested, live re-parsing when only the attestation
-variable changes (on then off then on again), and two-company isolation
-still holding once attested.
+`archify-trusted-root.test.ts` covers root resolution: cross-company
+isolation, an unregistered company, a deleted root, a file in place of a
+directory, a symlink escaping the base dir, symlink and same-path (MON-1487)
+substitutions, overlapping and shared roots, world-writable parents, FIFOs
+without a writer, single-file reads, and the MON-1497 attestation gate with
+its same-UID procfs threat-model fixture.
+
+`archify-trusted-walk.test.ts` covers MON-1500: sorted walk and `skip`,
+symlinks to files and directories, an intermediate symlink in a single-file
+read, a FIFO without a writer, a unix socket classified without the
+`open(2)` that would fail with `ENXIO`, hardlinks (rejected by default,
+reported on opt-in), `maxFileBytes`, a directory swapped for a symlink to
+another company after listing, a directory moved out of the root mid-walk,
+the root replaced mid-walk, a live attacker process flipping a directory and
+a symlink to another company while walks and reads run, `maxEntries` and
+`maxDepth`, descriptor cleanup after success, visitor error and limit, the
+attestation gate, a non-Linux platform, and a same-device bind mount of
+another company's directory inside the root.
+
+The bind-mount case needs a mount namespace: it uses `bwrap` when the host
+allows it, else passwordless `sudo` with `unshare -m` (GitHub-hosted
+runners), and is reported as skipped, never passed, when neither exists.
 
 ## Not covered by this change
 
