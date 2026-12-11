@@ -77,8 +77,6 @@ docker run -d \
   -e PORT=3100 \
   -e SERVE_UI=false \
   -e NODE_ENV=production \
-  -e PAPERCLIP_DEPLOYMENT_MODE=local_trusted \
-  -e PAPERCLIP_DEPLOYMENT_EXPOSURE=private \
   -e BETTER_AUTH_SECRET="$auth_secret" \
   -e PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY=dedicated_container_per_company \
   -e PAPERCLIP_ARCHIFY_TRUSTED_ROOTS="{\"${fixture_company_id}\":\"/archify-fixture-root\"}" \
