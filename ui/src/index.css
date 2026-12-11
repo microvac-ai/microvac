@@ -4,6 +4,25 @@
 /* Microvac bundled client plugins style with the host's Tailwind classes. */
 @source "../../packages/microvac-*/src";
 
+/* Verdict actions retain labels and pressed state in addition to their hue. */
+.item-verdict-action[data-verdict="approve"] { --verdict-accent: var(--status-task-done); }
+.item-verdict-action[data-verdict="reject"] { --verdict-accent: var(--status-task-blocked); }
+.item-verdict-action[data-verdict="defer"] { --verdict-accent: var(--status-task-todo); }
+.item-verdict-action[data-verdict] {
+  color: var(--foreground);
+  background-color: color-mix(in oklch, var(--verdict-accent) 20%, var(--card));
+  border: 1px solid color-mix(in oklch, var(--verdict-accent) 70%, transparent);
+}
+.item-verdict-action[data-verdict]:hover,
+.item-verdict-action[data-verdict][aria-pressed="true"] {
+  background-color: color-mix(in oklch, var(--verdict-accent) 38%, var(--card));
+  border-color: var(--verdict-accent);
+}
+.item-verdict-action[data-verdict][aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* offline-recovery:start */
 .paperclip-offline {
   --offline-background: #171716;

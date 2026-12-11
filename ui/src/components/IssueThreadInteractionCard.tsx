@@ -3883,7 +3883,7 @@ function ItemVerdictSegmentedControl({
             disabled={disabled}
             aria-pressed={active}
             aria-label={T("components.IssueThreadInteractionCard.verdictThisItem", { verdict: VERDICT_LABEL[verdict] })}
-            className={compact ? undefined : "min-h-11 min-w-24"}
+            className={compact ? "item-verdict-action" : "min-h-11 min-w-24"}
             onClick={() => onSelect(verdict)}
             data-verdict={verdict}
             data-item-id={itemId}
