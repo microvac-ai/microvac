@@ -32,7 +32,7 @@ export type TaskListItem = {
   assigneeUserAvatarUrl?: string | null;
 };
 
-export type TaskListGrouping = "none" | "status" | "project";
+export type TaskListGrouping = "none" | "status" | "project" | "company";
 
 /** Keep matching subtasks in their hierarchy without pulling in unrelated siblings. */
 export function includeTaskListAncestors(items: readonly TaskListItem[], matches: readonly TaskListItem[]): TaskListItem[] {
@@ -70,7 +70,7 @@ function TaskChatPreload({ companyId, refs }: { companyId: string; refs: readonl
 }
 
 /** Opt-in collection built from the reviewed row, hierarchy and column primitives. */
-export function TaskList({ items, allItems = items, initialColumns = defaultTaskListColumns, density = "comfortable", collapsedIds, onCollapsedIdsChange, groupBy = "none", emptyState, issueLinkState, collectionKey, preferenceLocation, sort: controlledSort, onSortChange, preloadCompanyId, getArchiveAction, getIssueHref }: {
+export function TaskList({ items, allItems = items, initialColumns = defaultTaskListColumns, density = "comfortable", collapsedIds, onCollapsedIdsChange, groupBy = "none", companyNames, emptyState, issueLinkState, collectionKey, preferenceLocation, sort: controlledSort, onSortChange, preloadCompanyId, getArchiveAction, getIssueHref }: {
   items: readonly TaskListItem[];
   allItems?: readonly TaskListItem[];
   initialColumns?: readonly TaskListColumnId[];
@@ -78,6 +78,7 @@ export function TaskList({ items, allItems = items, initialColumns = defaultTask
   collapsedIds?: ReadonlySet<string>;
   onCollapsedIdsChange?: (ids: ReadonlySet<string>) => void;
   groupBy?: TaskListGrouping;
+  companyNames?: ReadonlyMap<string, string>;
   emptyState?: ReactNode;
   issueLinkState?: unknown;
   /** Company/person/view/filter identity; membership changes do not reset it. */
@@ -170,7 +171,7 @@ export function TaskList({ items, allItems = items, initialColumns = defaultTask
   };
   const groups = new Map<string, Issue[]>();
   for (const root of roots) {
-    const label = groupBy === "status" ? issueFilterLabel(root.status) : groupBy === "project" ? root.project?.name ?? T("components.TaskList.noProject") : "";
+    const label = groupBy === "company" ? root.companyId : groupBy === "status" ? issueFilterLabel(root.status) : groupBy === "project" ? root.project?.name ?? T("components.TaskList.noProject") : "";
     groups.set(label, [...(groups.get(label) ?? []), root]);
   }
   // The top rendered rows, in display order. The walk is lazy: it stops after
@@ -190,7 +191,7 @@ export function TaskList({ items, allItems = items, initialColumns = defaultTask
         <div aria-label={T("components.TaskList.densityTaskList", { density })}>
           {[...groups].map(([label, groupRoots]) => groupRoots.some(issue => renderedIds.has(issue.id)) ? (
             <Fragment key={label}>
-              {label ? <IssueGroupHeader label={label} className="task-list-group-heading" trailing={<span className="text-xs text-muted-foreground">{groupRoots.length}</span>} /> : null}
+              {label ? <IssueGroupHeader label={groupBy === "company" ? companyNames?.get(label) ?? label : label} className="task-list-group-heading" trailing={<span className="text-xs text-muted-foreground">{groupRoots.length}</span>} /> : null}
               {groupRoots.filter(issue => renderedIds.has(issue.id)).map(issue => <TaskRowGroup key={issue.id} role="rowgroup" aria-label={T("components.TaskList.titleTaskGroup", { title: issue.title })}
                 data-density={density} className={childMap.get(issue.id)?.length ? undefined : "task-row-deferred"}>{renderBranch(issue, 0)}</TaskRowGroup>)}
             </Fragment>

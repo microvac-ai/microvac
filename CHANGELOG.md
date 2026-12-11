@@ -1,3 +1,11 @@
+# [0.2.0-rc.56](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.55...microvac-v0.2.0-rc.56) (2026-12-11)
+
+
+### Performance Improvements
+
+* **ci:** record measured native usage test duration ([5922f8a](https://github.com/microvac-ai/microvac/commit/5922f8a371ff9b1c3a90f64c5386ee5d271d53e0))
+* **test:** reuse pinned runner toolchain in usage delivery ([ac4b6fa](https://github.com/microvac-ai/microvac/commit/ac4b6fa7d026b44be92edb318afbfab12390418b))
+
 # [0.2.0-rc.55](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.54...microvac-v0.2.0-rc.55) (2026-12-11)
 
 

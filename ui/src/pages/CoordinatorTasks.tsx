@@ -57,6 +57,7 @@ export function CoordinatorTasks({ viewControl, companyIds: scopedCompanyIds }: 
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [layout, setLayout] = useState<"list" | "board">("list");
+  const [groupByCompany, setGroupByCompany] = useState(false);
   const urlAssignee = JSON.stringify(params.getAll("assignee"));
   const urlStatuses = JSON.stringify(params.getAll("status"));
   const urlLabels = JSON.stringify(params.getAll("label").filter(Boolean));
@@ -402,6 +403,13 @@ export function CoordinatorTasks({ viewControl, companyIds: scopedCompanyIds }: 
       allExpanded={collection.allExpanded} onToggleExpanded={collection.toggleExpanded} onNewTask={() => openNewIssue()}
       filters={{ enableRoutineTasksFilter: true, state: collection.filters, onChange: updateFilters, activeFilterCount: collection.activeFilterCount,
         agents: scopedAgents, projects: scopedProjects, labels: scopedLabels, currentUserId: userId, creators: collection.creators }} />
+    {multiCompany && collection.layout === "list" ? <label className="flex items-center gap-2 text-xs text-muted-foreground">
+      {T("microvac.allCompanies.groupBy.label")}
+      <select aria-label={T("microvac.allCompanies.groupBy.label")} value={groupByCompany ? "company" : "none"} onChange={event => setGroupByCompany(event.target.value === "company")} className="rounded-md border bg-background p-2 text-foreground">
+        <option value="none">{T("microvac.allCompanies.groupBy.none")}</option>
+        <option value="company">{T("microvac.allCompanies.groupBy.company")}</option>
+      </select>
+    </label> : null}
     {error ? <div role="alert" className="flex items-center gap-2 text-sm text-destructive"><span>{error instanceof Error ? error.message : T("pages.CoordinatorTasks.couldNotLoadTasks")}</span><Button variant="outline" size="sm" onClick={retry}>{T("pages.CoordinatorTasks.retry")}</Button></div> : null}
     {multiCompanyErrors.map(({ companyId: failedCompanyId, error: companyError, retry: retryCompany }) => <div key={`${failedCompanyId}:${companyError.message}`} role="alert" className="flex items-center gap-2 text-sm text-destructive">
       <span>{companies.find(company => company.id === failedCompanyId)?.name ?? failedCompanyId}: {companyError instanceof Error ? companyError.message : T("pages.CoordinatorTasks.couldNotLoadTasks")}</span>
@@ -413,6 +421,7 @@ export function CoordinatorTasks({ viewControl, companyIds: scopedCompanyIds }: 
         items={(needsAttention ? collection.matchingItems : collection.visibleItems).map(enrichItem)} allItems={collection.companyItems.map(enrichItem)}
         preferenceLocation={userId && companyId ? { companyId, collectionKey: `coordinator-tasks:${userId}` } : undefined}
         collectionKey={JSON.stringify([companyIds, userId, needsAttention, deferredQuery, participantAgentId, workspaceIds, collection.view, archivedView, collection.filters])}
+        groupBy={multiCompany && groupByCompany ? "company" : "none"} companyNames={new Map(companies.map(company => [company.id, company.name]))}
         sort={sort} onSortChange={setSort} preloadCompanyId={collection.layout === "list" ? companyId : null}
         getArchiveAction={getArchiveAction} getIssueHref={multiCompany ? issue => {
           const prefix = companies.find(owner => owner.id === issue.companyId)?.issuePrefix;
