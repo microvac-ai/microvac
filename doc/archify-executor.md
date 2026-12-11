@@ -1,0 +1,148 @@
+# Archify isolated executor (MON-1538)
+
+## What this is
+
+`server/src/services/archify-executor.ts` is the mechanism MON-1483 asked
+for: run one untrusted process under the ordinary Microvac image profile,
+with no network and no forwarded secrets, under aggregate CPU/memory/duration
+limits, and with every descendant confirmed stopped before the caller's
+promise resolves — so a caller that deletes workspace data right after
+`await runArchifyIsolatedExecutor(...)` never races a child that is still
+alive (the fact behind `archify-snapshot-store.ts:477`'s `process.on("exit")`
+purge running while a child can still be active).
+
+Core (this module) provides the mechanism. Takumi's Archify integration
+(MON-1419, continuing MON-1483) is the caller: it wires this to `archify
+prepare`, chooses `command`/`args`/`workspaceDir`/limits for the real
+use case, and owns the product behavior. This module does not know what
+Archify is preparing; it only knows how to run one process safely.
+
+## Fail-closed, mirroring `archify-trusted-root.ts`
+
+`checkArchifyExecutorAvailability()` returns `{ ok: true }` only if every
+guarantee below can actually be set up on the current host. Otherwise it
+returns `{ ok: false, reason, detail }` and `runArchifyIsolatedExecutor`
+refuses to spawn anything — it never runs a process unconfined because one
+claimed guarantee could not be set up. Refusal reasons:
+
+| reason | meaning |
+| --- | --- |
+| `platform_unsupported` | Not Linux (bubblewrap + cgroup v2 are Linux-only). |
+| `process_isolation_not_attested` | `PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY` is unset/invalid — the same gate `archify-trusted-root.ts` uses (MON-1497). |
+| `bwrap_unavailable` | `bwrap` is not runnable. **Known gap at the time of MON-1538: the Microvac target image does not install bubblewrap.** |
+| `cgroup_v2_unavailable` | cgroup v2 is not mounted, or this process's own cgroup path could not be resolved (e.g. a hybrid v1+v2 host). |
+| `cgroup_delegation_unavailable` | cgroup v2 is present but the `cpu`/`memory`/`pids` controllers are not delegated to this process's cgroup — see "Operator requirement" below. |
+
+## Operator requirement: cgroup delegation
+
+cgroup v2's "no internal process" rule refuses to enable
+`cgroup.subtree_control` on a cgroup that directly holds any process. Most
+deployments run the server as the sole process of its own systemd unit/scope
+cgroup, which is exactly that case. This module works around it the way
+systemd itself does for a unit's main PID: it moves itself into one
+dedicated child cgroup (`archify-executor-self`) once per process, leaving
+its own former cgroup free to delegate further children. This happens
+automatically; no deployment action is required for the self-relocation
+step itself.
+
+What *is* required from the deployment: the server's own systemd unit (or
+equivalent) must delegate the `cpu`, `memory`, and `pids` controllers to it
+— e.g. a systemd unit with `Delegate=yes` (optionally `DelegateSubgroup=` to
+control where runtime children land), or being the leaf of its own scope
+with nothing else placed directly inside it. Without this, every run refuses
+with `cgroup_delegation_unavailable`. `PAPERCLIP_ARCHIFY_EXECUTOR_CGROUP_BASE`
+can override auto-detection (absolute path) for an environment where
+`/proc/self/cgroup` auto-detection is not reliable.
+
+## What is and is not kernel-enforced
+
+Demonstrated on this host, under `systemd-run --user --scope -p
+Delegate=yes` (the sandbox used to build this; see `archify-executor.test.ts`
+for the exact assertions), with real bwrap-sandboxed processes:
+
+- **Memory** (`memory.max`): a cgroup v2 hard limit. The kernel OOM-kills
+  inside the cgroup itself, with no polling. Demonstrated: a process that
+  exceeds the configured `memoryBytes` is killed (SIGKILL, exit 137),
+  repeatedly, under bwrap.
+- **Wall-clock duration**: enforced by this module's own timer, with no
+  cgroup dependency at all. Demonstrated: a process killed well before its
+  own (much longer) sleep/timeout would otherwise have finished.
+- **No network reachability**: `--unshare-all` includes `--unshare-net` — a
+  network namespace with no interfaces, not merely a denied allowlist.
+  Demonstrated: a DNS/connect attempt from inside fails immediately.
+- **Descendant reaping**: every process in the cgroup is stopped via one
+  `cgroup.kill` write (kernel-atomic, recursive — not reliant on a process
+  ever observing a signal, or on PID-namespace reaping) before the run's
+  promise resolves, and `cgroup.procs` is polled empty before the cgroup
+  directory is removed. Demonstrated: a grandchild the sandboxed process
+  itself never waited for is still confirmed gone before the run returns.
+- **Aggregate CPU-seconds** (`cpuSeconds`): *monitored*, not instantaneously
+  capped — cgroup v2 has no absolute CPU-time-budget primitive (`cpu.max`
+  is a rate limiter over a period, not a total budget), so this module
+  polls `cpu.stat`'s `usage_usec` and kills once the configured budget is
+  exceeded. Demonstrated once, cleanly, under a correctly delegated cgroup:
+  a 1-second CPU budget killed a 10-second busy loop within ~4s (the test's
+  `wallClockMs`), well before it would otherwise have finished.
+
+## Known reliability gaps (found while building this, not yet root-caused)
+
+Signaling these honestly rather than overclaiming, per MON-1538's "signaler
+les limites effectivement démontrées":
+
+1. **CPU-seconds monitoring was not reliable across repeated bwrap
+   invocations in one process's lifetime on this host.** A *second*
+   bwrap-sandboxed process reusing the same delegated cgroup base
+   sometimes reported near-zero `cpu.stat` usage for a command that
+   provably burned CPU for seconds — while a plain (non-bwrap) child in the
+   same cgroup tree accounted correctly every time. This looks like a
+   bwrap/cgroup-namespace interaction (bwrap's `--unshare-all` implies
+   `--unshare-cgroup`), not a logic bug in this module, but it was not
+   isolated further. **Treat `cpuSeconds` as best-effort throttling, never
+   as the sole bound on CPU, until this is root-caused on the real
+   deployment target.** `wallClockMs` is the guarantee this module actually
+   stands behind for runaway CPU.
+2. **`pids.max` (process-count) enforcement was not cleanly demonstrated.**
+   The write path is identical to `memory.max`'s, which is proven, but in
+   testing `pids.current` read back as `0` for a cgroup actively running a
+   bwrap-sandboxed process tree, even though the same cgroup's
+   `memory.current`/`cpu.stat` correctly reflected that process tree's
+   activity in other runs. This also looks like a bwrap
+   `--unshare-pid`/`--unshare-cgroup` interaction with pids accounting
+   specifically. **Treat `maxProcesses` as best-effort, not a proven hard
+   bound, until this is root-caused.** `wallClockMs` plus the final
+   `cgroup.kill` remain the demonstrated backstops for a runaway process
+   tree.
+
+Both gaps are visible in `archify-executor.test.ts`'s test names and
+comments, and neither test asserts a guarantee this module does not
+actually stand behind.
+
+## CI
+
+`.github/workflows/archify-executor-fixture-tests.yml` installs bubblewrap
+on a GitHub-hosted `ubuntu-latest` runner, wraps the vitest invocation in
+`systemd-run --user --scope -p Delegate=yes` (the same delegation idiom
+documented above — without it, the runner's own process tree is not the
+sole occupant of its cgroup, and every test in this file would report
+`cgroup_delegation_unavailable` instead of exercising the real mechanism),
+and runs `archify-executor.test.ts` directly with node (bypassing `pnpm
+exec`, which interposes an extra wrapper process that would itself break
+single-process delegation). This complements, and does not replace,
+`archify-target-image-smoke.yml` (MON-1536, boot-only) and
+`archify-trusted-root.test.ts` (MON-1497, host trust only, no sandboxing).
+
+## Relationship to other Archify work
+
+- `doc/archify-trusted-root.md` — the trust mechanism this module reuses
+  (`getArchifyProcessIsolationBoundary`) for its own fail-closed gate.
+- `doc/archify-target-image-smoke.md` — MON-1536's boot-only CI proof; does
+  not exercise this module.
+- `server/src/services/archify-snapshot.ts` / `archify-snapshot-store.ts` —
+  the separate, already-shipped snapshot/workspace-copy mechanism (MON-1482
+  / MON-1504 / MON-1506); this module does not change its cleanup/purge
+  logic, it gives a caller that also needs to coordinate with it a point at
+  which every descendant is confirmed gone.
+- MON-1419 / continuing MON-1483 (Takumi) — the caller that wires this
+  module into `archify prepare` and owns the product behavior and the
+  remaining open review findings (F1/F4/F5/F7 from MON-1504) that belong to
+  that integration, not to this mechanism.

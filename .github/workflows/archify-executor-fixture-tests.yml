@@ -1,0 +1,70 @@
+name: archify-executor-fixture-tests
+# Non-production CI path for MON-1538: runs archify-executor.test.ts under a
+# correctly delegated cgroup v2 scope, with bubblewrap installed, so the
+# enforcement tests actually exercise the mechanism instead of reporting
+# "skipped, never passed" (which is what they report, by design, when the
+# host cannot delegate cgroup v2 controllers — see
+# server/src/services/archify-executor.test.ts and
+# doc/archify-executor.md's "Operator requirement" section).
+#
+# This does not qualify Archify's end-to-end process-isolation integration
+# (that remains MON-1419/MON-1483, owned by Takumi); it proves the mechanism
+# itself (memory/pids hard limits, wall-clock backstop, network isolation,
+# descendant reaping) on a host that can actually delegate the controllers.
+on:
+  workflow_dispatch: {}
+  pull_request:
+    branches: [rc, main]
+    paths:
+      - "server/src/services/archify-executor.ts"
+      - "server/src/services/archify-executor.test.ts"
+      - "server/src/services/archify-trusted-root.ts"
+      - ".github/workflows/archify-executor-fixture-tests.yml"
+  push:
+    branches: [rc, main]
+    paths:
+      - "server/src/services/archify-executor.ts"
+      - "server/src/services/archify-executor.test.ts"
+      - "server/src/services/archify-trusted-root.ts"
+      - ".github/workflows/archify-executor-fixture-tests.yml"
+permissions: {contents: read}
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  fixture-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: {node-version: 24}
+      - name: Install bubblewrap and record the environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          bwrap --version
+          cat /sys/fs/cgroup/cgroup.controllers
+          systemd-run --version
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Locate the vitest CLI
+        id: vitest
+        working-directory: server
+        run: |
+          CLI=$(node -e "console.log(require.resolve('vitest/dist/cli.js'))")
+          echo "cli=$CLI" >> "$GITHUB_OUTPUT"
+      - name: Run archify-executor.test.ts under a delegated cgroup scope
+        # systemd-run --user --scope -p Delegate=yes is the same delegation
+        # idiom documented in doc/archify-executor.md. Node is invoked
+        # directly (not via `pnpm exec`, which interposes an extra wrapper
+        # process) so this job's own test process is the sole occupant of
+        # its cgroup, matching the "no internal process" requirement
+        # archify-executor.ts itself works around via self-relocation.
+        working-directory: server
+        run: |
+          systemd-run --user --scope -p Delegate=yes -- \
+            node "${{ steps.vitest.outputs.cli }}" run src/services/archify-executor.test.ts \
+            --reporter=verbose --pool=threads --no-file-parallelism
