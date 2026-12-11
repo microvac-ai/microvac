@@ -228,6 +228,7 @@ import { maybePersistWorktreeRuntimePorts } from "./worktree-config.js";
 import { initTelemetry, getTelemetryClient, shutdownTelemetry } from "./telemetry.js";
 import { conflict } from "./errors.js";
 import { ensureDecisionSigningSecret } from "./services/decision-signing.js";
+import { purgeOrphanArchifySnapshotsAtStartup } from "./services/archify-snapshot.js";
 import { createDecisionRetentionNotifyOriginAgent, createDecisionWakeOriginAgent } from "./services/decision-wakeup.js";
 import {
   afterStalledShutdownStep,
@@ -350,6 +351,9 @@ async function startServerWithDatabaseTeardown(
 ): Promise<StartedServer> {
   setStartupRecoveryPhase("starting");
   warnIfUnsupportedNodeVersion(process.versions.node, (message) => logger.warn(message));
+  // MON-1506 / F2: remove any archify-snapshot-* directory left behind by a
+  // previous process (crash, kill -9) before anything new can be pinned.
+  purgeOrphanArchifySnapshotsAtStartup(undefined, (message, detail) => logger.warn({ err: detail }, message));
 
   // Tracing must be active (or have failed and logged) before the first DB
   // connection or the HTTP server exists — see instrumentation.ts.

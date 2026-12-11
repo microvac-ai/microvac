@@ -349,19 +349,90 @@ and paths containing sensitive name fragments, and rejects PEM private key
 markers. Name and marker filtering cannot guarantee that source code contains
 no secrets: a token with an ordinary name or an unrecognized format may pass.
 Do not export a snapshot to an external service on this basis. A separate
-content-handling policy is required before such use.
+content-handling policy is required before such use (MON-1506 does not change
+this; see "Not covered by this change").
 
 The copy has 10,000 files, 64 MiB total and 1 MiB per file as hard limits.
 Symlinks, special files and hardlinks are omitted; other walker rejections
-abort the operation. The callback may be asynchronous. Cleanup runs after it
-settles, but cannot run after process termination; the operator must protect
-and clean orphaned temporary files. The traversal is synchronous and is not
-suitable for the server event loop on a large tree. This copy is not a
-point-in-time snapshot.
+abort the operation. This copy is not a point-in-time snapshot: a file
+modified mid-walk is read as it is at read time.
+
+### Lifecycle and quotas (MON-1506, fixes F2/F3/F6 of MON-1504)
+
+Module: `server/src/services/archify-snapshot-store.ts` (lifecycle, quotas),
+`server/src/services/archify-snapshot-worker.ts` (the walk, moved off the
+event loop).
+
+- **F2 — crash/shutdown cleanup.** The copy is created under
+  `PAPERCLIP_ARCHIFY_SNAPSHOT_BASE_DIR` (optional; defaults to `os.tmpdir()`;
+  an operator override must be absolute, resolve to a directory, and pass the
+  same world-writable-without-sticky-bit check as the trusted root itself, or
+  the default is used). Three independent mechanisms bound how long a copy can
+  survive:
+  1. A `process.on("exit")` hook force-removes every snapshot directory still
+     tracked as in-flight. `process.exit()` only runs *synchronous* "exit"
+     listeners before the process actually terminates — `fs.rmSync` is
+     synchronous, so this also covers an abrupt `process.exit()` call made
+     while a snapshot's own consumer is still running, not only an orderly
+     shutdown.
+  2. `purgeOrphanArchifySnapshotsAtStartup()` runs once, early in server
+     startup (`server/src/index.ts`, before anything else touches the
+     filesystem on this path), and removes every `archify-snapshot-*`
+     directory already present under the base directory: at that point in a
+     freshly started process, every match is necessarily an orphan left by a
+     previous process that crashed or was killed before its own cleanup (or
+     exit hook) ran.
+  3. Normal `finally`-driven cleanup after each use, unchanged in spirit from
+     before MON-1506, now resilient (see F6).
+  - Not covered: two server processes sharing one base directory concurrently
+    (the operator must give each process, or each host, its own base
+    directory, the same assumption the trusted-root module makes about its
+    own isolation attestation); a `SIGKILL` delivered to the process (no user
+    code, including "exit" listeners, runs at all — only the next process's
+    startup purge recovers that directory).
+- **F3 — bounded concurrency, and work off the event loop.** The walk and
+  copy (previously synchronous, inline, unbounded) now run inside a
+  `worker_thread` (`archify-snapshot-worker.ts`), so a large tree's walk no
+  longer blocks this process's event loop or any other request it is
+  serving; a 30s default timeout (`PAPERCLIP_ARCHIFY_SNAPSHOT_WALK_TIMEOUT_MS`)
+  terminates a hung or runaway worker. Before any directory is created,
+  `acquireArchifySnapshotSlot(companyId)` reserves one global slot
+  (`PAPERCLIP_ARCHIFY_SNAPSHOT_MAX_CONCURRENT_GLOBAL`, default 4) and one
+  per-company slot (`PAPERCLIP_ARCHIFY_SNAPSHOT_MAX_CONCURRENT_PER_COMPANY`,
+  default 2); a caller over either limit is refused synchronously
+  (`ArchifySnapshotConcurrencyLimitError`), never queued. The consumer
+  callback itself is bounded by a separate timeout
+  (`PAPERCLIP_ARCHIFY_SNAPSHOT_CALLBACK_TIMEOUT_MS`, default 2 minutes): on
+  expiry the helper rejects immediately and the directory is removed by the
+  caller's own cleanup once it returns — never from inside the still-running
+  callback — so a callback that keeps reading past its own timeout only ever
+  meets an ordinary `ENOENT`, not a concurrent mutation of the copy it is
+  reading.
+- **F6 — cleanup must never mask the real result.** Removal
+  (`cleanupArchifySnapshotDirectory`) retries via `fs.rmSync`'s own backoff,
+  then restores permissions (a consumer may have narrowed them on part of the
+  copy) and retries once more. It never throws: a failure after both attempts
+  is logged and otherwise swallowed, so it can never replace the result or
+  error the caller is already returning, and the startup purge above is the
+  backstop for anything still left on disk.
+
+Each of these is proven red-green in
+`server/src/services/archify-snapshot-lifecycle.test.ts`: an orphan purged at
+startup; a tracked directory force-removed when the `exit` event fires,
+including from inside a running callback simulating `process.exit()`; a
+consumer's own thrown error still surfacing over a simulated permission-based
+cleanup failure; event-loop timers still ticking during a 2,500-file walk;
+global and per-company concurrency refusals, independent of each other; and a
+timed-out callback's rejection arriving well before its own lingering sleep
+finishes, with no `unhandledRejection` from the lingering call once it
+finally touches the already-removed directory.
+
+The traversal was synchronous and unsuitable for the server event loop before
+this change; it no longer is (see F3 above).
 
 ## Verification
 
-Run: `pnpm exec vitest run server/src/services/archify-trusted-root.test.ts server/src/services/archify-trusted-walk.test.ts`.
+Run: `pnpm exec vitest run server/src/services/archify-trusted-root.test.ts server/src/services/archify-trusted-walk.test.ts server/src/services/archify-snapshot.test.ts server/src/services/archify-snapshot-lifecycle.test.ts`.
 
 Every fixture lives in a fresh temp directory; no real repository is read.
 
@@ -399,3 +470,10 @@ configures both. Wiring Archify's plugin (MON-1419) to call this module,
 actually provisioning a real per-company process boundary, and setting the
 real per-company root mapping for a deployment are separate, explicitly
 out-of-scope follow-ups gated by their own review.
+
+MON-1506 (lifecycle and quotas for the snapshot helper, F2/F3/F6 above) is
+scoped the same way: infrastructure only. It does not touch content-level
+judgments (what the snapshot includes, secret filtering, export policy —
+MON-1482's own scope) or the still-open F1/F4/F5/F7 findings from MON-1504,
+which remain for Takumi's integration pass and its own independent
+re-review.
