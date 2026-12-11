@@ -28,11 +28,48 @@
 //
 // See doc/archify-trusted-root.md for the full contract.
 
+// MON-1497: every protection above operates at the *path* level (symlinks,
+// renames, TOCTOU, special files). None of it defeats a same-UID same-host
+// process reading this server's already-open directory handle directly
+// through /proc/<server-pid>/fd/<rootFd>/<name> — that bypasses filename
+// resolution and the directory's own 0700 mode entirely, because 0700 only
+// restricts *other* UIDs from opening the path by name; it says nothing
+// about a process sharing this server's UID reaching an fd this process
+// already holds open via procfs. A synthetic fixture confirms this: a child
+// process of the same UID reads a 0700 directory's file through its
+// parent's open fd with exit 0. This module cannot manufacture real process
+// isolation (distinct UIDs, containers, VMs) from inside a single Node
+// process — that is a deployment/process-topology decision outside its
+// control, exactly like doc/harness-availability.md's mechanism/policy
+// split. So it fails closed instead: no root is pinned or resolved for any
+// company until the deployment explicitly attests, via
+// PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY, that a real boundary is in
+// place. Absent that attestation, every call refuses with
+// "process_isolation_not_attested" rather than silently trusting 0700 to do
+// work it cannot do.
+
 import fs from "node:fs";
 import path from "node:path";
 
 export const ARCHIFY_TRUSTED_ROOTS_ENV = "PAPERCLIP_ARCHIFY_TRUSTED_ROOTS";
 export const ARCHIFY_TRUSTED_ROOT_BASE_DIR_ENV = "PAPERCLIP_ARCHIFY_TRUSTED_ROOT_BASE_DIR";
+export const ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV = "PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY";
+
+/**
+ * Boundaries this module accepts as attestation that distinct companies'
+ * processes cannot reach each other's open file descriptors via procfs
+ * (which requires, at minimum, that they never share a UID with this
+ * server process or with each other). This module cannot verify any of
+ * these from inside itself — it only refuses to proceed without one being
+ * declared, exactly like PAPERCLIP_ARCHIFY_TRUSTED_ROOTS itself is a
+ * deployment-owned, Core-enforced policy value.
+ */
+export const ARCHIFY_PROCESS_ISOLATION_BOUNDARIES = [
+  "dedicated_os_user_per_company",
+  "dedicated_container_per_company",
+  "dedicated_vm_per_company",
+] as const;
+export type ArchifyProcessIsolationBoundary = (typeof ARCHIFY_PROCESS_ISOLATION_BOUNDARIES)[number];
 
 export type ArchifyTrustedRootRejectionReason =
   | "no_trusted_root_configured"
@@ -43,7 +80,8 @@ export type ArchifyTrustedRootRejectionReason =
   | "invalid_relative_path"
   | "platform_unsupported"
   | "target_missing"
-  | "target_not_regular_file";
+  | "target_not_regular_file"
+  | "process_isolation_not_attested";
 
 export type ArchifyTrustedRootResult =
   | { ok: true; companyId: string; root: string }
@@ -66,11 +104,14 @@ interface ResolvedEntry {
 interface ParsedConfig {
   entries: Map<string, ResolvedEntry>;
   warnings: string[];
+  /** null when the deployment has not attested a real inter-process boundary (fail-closed). */
+  processIsolationBoundary: ArchifyProcessIsolationBoundary | null;
 }
 
 let cachedConfig: ParsedConfig | null = null;
 let cachedRawEnv: string | undefined;
 let cachedBaseDirRawEnv: string | undefined;
+let cachedBoundaryRawEnv: string | undefined;
 
 function closeAllEntries(config: ParsedConfig | null): void {
   if (!config) return;
@@ -89,6 +130,41 @@ export function resetArchifyTrustedRootsCacheForTests(): void {
   cachedConfig = null;
   cachedRawEnv = undefined;
   cachedBaseDirRawEnv = undefined;
+  cachedBoundaryRawEnv = undefined;
+}
+
+/**
+ * MON-1497: refuse to proceed at all unless the deployment explicitly
+ * attests a real inter-process isolation boundary. This module has no way
+ * to verify any of these from inside a single Node process; it only
+ * refuses the unattested default rather than assuming 0700 is enough.
+ */
+function resolveProcessIsolationBoundary(warnings: string[]): ArchifyProcessIsolationBoundary | null {
+  const raw = process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV];
+  const expected = ARCHIFY_PROCESS_ISOLATION_BOUNDARIES.join(", ");
+  if (!raw || !raw.trim()) {
+    warnings.push(
+      `${ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV} is not set; refusing every company's trusted root. A ` +
+        `directory's 0700 mode does not separate processes sharing this server's UID — any such process can ` +
+        `read an already-open directory handle through /proc/<server-pid>/fd/<fd>, bypassing every path-level ` +
+        `protection in this module. Set it to one of: ${expected}, only once that boundary genuinely exists.`,
+    );
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (!(ARCHIFY_PROCESS_ISOLATION_BOUNDARIES as readonly string[]).includes(trimmed)) {
+    warnings.push(
+      `${ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV} has an unrecognized value ${JSON.stringify(trimmed)}; refusing ` +
+        `every company's trusted root. Expected one of: ${expected}.`,
+    );
+    return null;
+  }
+  return trimmed as ArchifyProcessIsolationBoundary;
+}
+
+/** Snapshot/caller visibility: the attested boundary, or null if fail-closed. */
+export function getArchifyProcessIsolationBoundary(): ArchifyProcessIsolationBoundary | null {
+  return getConfig().processIsolationBoundary;
 }
 
 function isUuidLike(value: string): boolean {
@@ -192,12 +268,21 @@ function pinRootDirectory(
 }
 
 function parseConfig(): ParsedConfig {
-  const raw = process.env[ARCHIFY_TRUSTED_ROOTS_ENV];
   const warnings: string[] = [];
   const entries = new Map<string, ResolvedEntry>();
 
+  // MON-1497: resolved and enforced before anything else is even read. No
+  // directory is opened/pinned for any company — closing, not just
+  // path-guarding, the procfs-fd attack — unless this is attested.
+  const processIsolationBoundary = resolveProcessIsolationBoundary(warnings);
+  if (!processIsolationBoundary) {
+    return { entries, warnings, processIsolationBoundary: null };
+  }
+
+  const raw = process.env[ARCHIFY_TRUSTED_ROOTS_ENV];
+
   if (!raw || !raw.trim()) {
-    return { entries, warnings };
+    return { entries, warnings, processIsolationBoundary };
   }
 
   let parsed: unknown;
@@ -205,12 +290,12 @@ function parseConfig(): ParsedConfig {
     parsed = JSON.parse(raw);
   } catch {
     warnings.push(`${ARCHIFY_TRUSTED_ROOTS_ENV} is not valid JSON; no trusted roots configured.`);
-    return { entries, warnings };
+    return { entries, warnings, processIsolationBoundary };
   }
 
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     warnings.push(`${ARCHIFY_TRUSTED_ROOTS_ENV} must be a JSON object mapping companyId to an absolute path.`);
-    return { entries, warnings };
+    return { entries, warnings, processIsolationBoundary };
   }
 
   const allowedBaseDir = resolveAllowedBaseDir(warnings);
@@ -317,13 +402,19 @@ function parseConfig(): ParsedConfig {
     });
   }
 
-  return { entries, warnings };
+  return { entries, warnings, processIsolationBoundary };
 }
 
 function getConfig(): ParsedConfig {
   const rawEnv = process.env[ARCHIFY_TRUSTED_ROOTS_ENV];
   const rawBaseDirEnv = process.env[ARCHIFY_TRUSTED_ROOT_BASE_DIR_ENV];
-  if (cachedConfig && rawEnv === cachedRawEnv && rawBaseDirEnv === cachedBaseDirRawEnv) {
+  const rawBoundaryEnv = process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV];
+  if (
+    cachedConfig &&
+    rawEnv === cachedRawEnv &&
+    rawBaseDirEnv === cachedBaseDirRawEnv &&
+    rawBoundaryEnv === cachedBoundaryRawEnv
+  ) {
     return cachedConfig;
   }
   const next = parseConfig();
@@ -331,6 +422,7 @@ function getConfig(): ParsedConfig {
   cachedConfig = next;
   cachedRawEnv = rawEnv;
   cachedBaseDirRawEnv = rawBaseDirEnv;
+  cachedBoundaryRawEnv = rawBoundaryEnv;
   return cachedConfig;
 }
 
@@ -345,7 +437,18 @@ function getConfig(): ParsedConfig {
  * re-verify on disk at call time.
  */
 export function resolveArchifyTrustedRoot(companyId: string): ArchifyTrustedRootResult {
-  const { entries } = getConfig();
+  const { entries, processIsolationBoundary } = getConfig();
+  if (!processIsolationBoundary) {
+    return {
+      ok: false,
+      reason: "process_isolation_not_attested",
+      detail:
+        `Refusing company ${companyId}'s trusted root: no real inter-process isolation boundary is attested via ` +
+        `${ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV}. A 0700 directory does not separate processes sharing this ` +
+        `server's UID (a same-UID process can read an already-open handle via /proc/<server-pid>/fd/<fd>), so this ` +
+        `module never pins or opens any root until that boundary is explicitly declared.`,
+    };
+  }
   const entry = entries.get(companyId);
   if (!entry) {
     return {
