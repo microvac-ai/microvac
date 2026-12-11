@@ -7,13 +7,9 @@ import { ApprovalResolver, JoinRequestResolver } from "@/components/AttentionQue
 import { BudgetAlertActions } from "@/components/AttentionInlineVerbs";
 import { DecisionResolver } from "@/components/DecisionResolver";
 import { GoalTree } from "@/components/GoalTree";
-import { TaskList, type TaskListItem } from "@/components/TaskList";
-import { TaskListToolbar } from "@/components/TaskListToolbar";
-import { KanbanBoard } from "@/components/KanbanBoard";
-import { useTaskListCollection } from "@/hooks/useTaskListCollection";
-import { useTaskArchiveAction } from "@/hooks/useTaskArchiveAction";
+
 import { useDialogActions } from "@/context/DialogContext";
-import { issuesApi } from "@/api/issues";
+
 import { MetricCard } from "@/components/MetricCard";
 import { EmptyState } from "@/components/EmptyState";
 import { PageSkeleton } from "@/components/PageSkeleton";
@@ -27,6 +23,7 @@ import { InboxCompanyScopeProvider } from "@/hooks/useInboxCompanyScope";
 import { Inbox } from "@/pages/Inbox";
 import { Link, useNavigate, useSearchParams } from "@/lib/router";
 import { allCompaniesApi, allCompaniesQueryKeys } from "./api";
+import { AllCompaniesTasksPage } from "./AllCompaniesTasksPage";
 import { AllCompaniesIcon, CompanyChip } from "./CompanyChip";
 import { allCompaniesPath, writeAllCompaniesMode } from "./mode";
 
@@ -70,98 +67,10 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-const TASKS_PAGE_SIZE = 50;
-const ALL_COMPANIES_TASKS_KEY = ["microvac", "all-companies", "native-tasks"] as const;
-
-/** All companies uses the same task collection controls and rows as Tasks.
- * The server aggregate supplies authorized pages; collection state remains the
- * existing native list/board controller rather than a second listing design. */
-export function AllCompaniesIssuesPage() {
+/** Use the native task collection over the companies available to this viewer. */
+export function AllCompaniesTasksRoute() {
   const { t } = useTranslation();
-  const { userId } = useResolvedViewerId();
-  const { openNewIssue } = useDialogActions();
-  const [searchParams] = useSearchParams();
-  const attention = searchParams.get("attention") ?? (["blocked", "needs_attention"].includes(searchParams.get("view") ?? "") ? "blocked" : undefined);
-  const getArchiveAction = useTaskArchiveAction(null, userId ?? null, true);
-  const queryClient = useQueryClient();
-  const query = useInfiniteQuery({
-    queryKey: [...ALL_COMPANIES_TASKS_KEY, attention ?? null],
-    initialPageParam: 0,
-    queryFn: ({ pageParam }) => allCompaniesApi.issues({
-      offset: pageParam,
-      limit: TASKS_PAGE_SIZE,
-      sortField: "updated",
-      sortDir: "desc",
-      ...(attention ? { attention } : {}),
-      includeRoutineExecutions: 1,
-      includeAgentCreatedTasks: 1,
-    }),
-    getNextPageParam: (page) => page.nextOffset ?? undefined,
-  });
-  const rows = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
-  const items: TaskListItem[] = rows.map((row) => ({ issue: row as unknown as Issue }));
-  const collection = useTaskListCollection({
-    items,
-    companyId: null,
-    userId: userId ?? null,
-    viewStorageKey: `paperclip:all-companies-tasks:${userId ?? "local-board"}`,
-    multiCompany: true,
-  });
-  const updateIssue = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) => issuesApi.update(id, data),
-    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ALL_COMPANIES_TASKS_KEY }); },
-  });
-  const retry = () => {
-    updateIssue.reset();
-    void query.refetch();
-  };
-  if (query.isPending) return <PageFrame title={t("microvac.allCompanies.pages.issues")}><PageSkeleton variant="list" /></PageFrame>;
-  if (query.isError) return <PageFrame title={t("microvac.allCompanies.pages.issues")}><LoadError onRetry={retry} /></PageFrame>;
-
-  return (
-    <PageFrame title={t("microvac.allCompanies.pages.issues")}>
-      <TaskListToolbar
-        view={collection.view}
-        onViewChange={collection.setView}
-        query={collection.query}
-        onQueryChange={collection.setQuery}
-        layout={collection.layout}
-        onLayoutChange={collection.setLayout}
-        allExpanded={collection.allExpanded}
-        onToggleExpanded={collection.toggleExpanded}
-        onNewTask={openNewIssue}
-        filters={{ state: collection.filters, onChange: collection.updateFilters, activeFilterCount: collection.activeFilterCount,
-          agents: [], projects: [], labels: [], currentUserId: userId ?? null, creators: collection.creators }}
-      />
-      {updateIssue.error ? <LoadError onRetry={retry} /> : null}
-      {collection.narrowed ? <p role="status" className="text-sm text-muted-foreground">{t("microvac.allCompanies.tasksLoaded", { count: items.length })}</p> : null}
-      <div hidden={collection.layout !== "list"}>
-        <TaskList
-          items={collection.visibleItems}
-          allItems={collection.companyItems}
-          collapsedIds={collection.collapsedIds}
-          onCollapsedIdsChange={collection.setCollapsedIds}
-          getArchiveAction={getArchiveAction}
-          emptyState={<EmptyState icon={ListTodo} message={t("microvac.allCompanies.empty.issues")} />}
-          collectionKey={JSON.stringify(["all-companies", collection.view, collection.filters])}
-        />
-      </div>
-      {collection.layout === "board" ? collection.matchingItems.length ? (
-        <KanbanBoard
-          showOverflowFades
-          issues={collection.matchingItems.map((item) => item.issue)}
-          onUpdateIssue={(id, data) => updateIssue.mutate({ id, data })}
-        />
-      ) : <EmptyState icon={ListTodo} message={t("microvac.allCompanies.empty.issues")} /> : null}
-      {query.hasNextPage ? (
-        <div className="flex items-center justify-center gap-3">
-          <Button variant="outline" size="sm" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-            {query.isFetchingNextPage ? t("microvac.allCompanies.loading") : t("microvac.allCompanies.loadMore")}
-          </Button>
-        </div>
-      ) : null}
-    </PageFrame>
-  );
+  return <PageFrame title={t("microvac.allCompanies.pages.issues")}><AllCompaniesTasksPage /></PageFrame>;
 }
 
 /**

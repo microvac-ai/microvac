@@ -11,7 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BreadcrumbProvider } from "@/context/BreadcrumbContext";
 import { PageSlot } from "@/microvac/pages/PageSlot";
 import { PageRegistry } from "@/microvac/pages/registry";
-import { AllCompaniesDecisionsPage, AllCompaniesInboxPage, AllCompaniesIssuesPage } from "./pages";
+import { AllCompaniesDecisionsPage, AllCompaniesInboxPage } from "./pages";
+import { AllCompaniesTasksPage } from "./AllCompaniesTasksPage";
 import type { AllCompaniesIssueFilters } from "./api";
 
 const monolith = { id: "c1", name: "Monolith", issuePrefix: "MON", status: "active", logoUrl: null } as Company;
@@ -27,15 +28,16 @@ vi.mock("@/context/CompanyContext", () => ({
   useCompany: () => companyState,
 }));
 vi.mock("@/context/DialogContext", () => ({ useDialogActions: () => ({ openNewIssue: () => {} }) }));
+vi.mock("@/hooks/useResolvedViewerId", () => ({ useResolvedViewerId: () => ({ userId: "user-1", loaded: true }) }));
 
 const decisionsState = vi.hoisted(() => ({ items: [] as AttentionItem[] }));
 const issuesState = vi.hoisted(() => ({ items: [] as CompactIssue[], calls: [] as AllCompaniesIssueFilters[] }));
 
 vi.mock("@/components/IssueRow", () => ({ IssueRow: ({ issue }: { issue: CompactIssue }) => <div data-issue-id={issue.id}>{issue.title}</div> }));
-vi.mock("@/components/TaskListToolbar", () => ({ TaskListToolbar: () => <div data-native-task-toolbar="" /> }));
+vi.mock("@/components/TaskListToolbar", () => ({ TaskListToolbar: ({ filters }: { filters: { agents: unknown[]; projects: unknown[]; labels: unknown[] } }) => <div data-native-task-toolbar="" data-native-filter-options={`${filters.agents.length}:${filters.projects.length}:${filters.labels.length}`} /> }));
 vi.mock("@/components/TaskList", async () => {
   const actual = await vi.importActual<typeof import("@/components/TaskList")>("@/components/TaskList");
-  return { ...actual, TaskList: ({ items }: { items: Array<{ issue: CompactIssue }> }) => <div data-native-task-list="">{items.map(({ issue }) => <div key={issue.id} data-native-task="">{issue.title}</div>)}</div> };
+  return { ...actual, TaskList: ({ items, getIssueHref }: { items: Array<{ issue: CompactIssue }>; getIssueHref?: (issue: CompactIssue) => string | undefined }) => <div data-native-task-list="">{items.map(({ issue }) => <a key={issue.id} href={getIssueHref?.(issue)} data-native-task="">{issue.title}</a>)}</div> };
 });
 // The real Inbox is covered by `pages/Inbox.all-companies.test.tsx`; here it shows the companies it reads.
 vi.mock("@/pages/Inbox", async () => {
@@ -63,6 +65,23 @@ vi.mock("./api", async () => {
   };
 });
 
+const nativeTasks = vi.hoisted(() => ({
+  calls: [] as Array<{ companyId: string; filters: Record<string, unknown> }>,
+  rows: new Map<string, CompactIssue[]>(),
+  failedCompanies: new Set<string>(),
+}));
+vi.mock("@/api/issues", () => ({ issuesApi: {
+  listCompact: (companyId: string, filters: Record<string, unknown>) => {
+    nativeTasks.calls.push({ companyId, filters });
+    if (nativeTasks.failedCompanies.has(companyId)) return Promise.reject(new Error("denied"));
+    return Promise.resolve(nativeTasks.rows.get(companyId) ?? []);
+  },
+  listLabels: () => Promise.resolve([{ id: "label-a", name: "label" }]), update: vi.fn(),
+} }));
+vi.mock("@/api/agents", () => ({ agentsApi: { list: (companyId: string) => Promise.resolve([{ id: `${companyId}-agent`, companyId, name: "Agent" }]) } }));
+vi.mock("@/api/projects", () => ({ projectsApi: { list: (companyId: string) => Promise.resolve([{ id: `${companyId}-project`, companyId, name: "Project" }]) } }));
+vi.mock("@/api/access", () => ({ accessApi: { listUserDirectory: () => Promise.resolve({ users: [] }) } }));
+
 function item(id: string, companyId: string, title: string, project?: { id: string; name: string } | null): AttentionItem {
   return {
     id,
@@ -80,7 +99,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 async function render(ui: ReactElement = <AllCompaniesDecisionsPage />, initialEntries: string[] = ["/"]) {
-  const client = new QueryClient();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   flushSync(() => {
     root.render(
       <QueryClientProvider client={client}>
@@ -92,7 +111,7 @@ async function render(ui: ReactElement = <AllCompaniesDecisionsPage />, initialE
       </QueryClientProvider>,
     );
   });
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < 15; i += 1) {
     // eslint-disable-next-line no-await-in-loop
     await new Promise((resolve) => setTimeout(resolve, 0));
     flushSync(() => undefined);
@@ -209,6 +228,9 @@ describe("the all-companies tasks page view switch", () => {
     companyState.companies = [monolith, engawa];
     issuesState.items = [];
     issuesState.calls = [];
+    nativeTasks.calls = [];
+    nativeTasks.rows = new Map();
+    nativeTasks.failedCompanies = new Set();
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -219,19 +241,29 @@ describe("the all-companies tasks page view switch", () => {
     container.remove();
   });
 
-  it("loads blocked all-company tasks through the native collection", async () => {
-    await render(<AllCompaniesIssuesPage />, ["/all-companies/issues?view=needs_attention"]);
-    expect(issuesState.calls.at(-1)).toMatchObject({ attention: "blocked", limit: 50, offset: 0 });
-    expect(container.querySelector("[data-native-task-list]")).not.toBeNull();
-  });
-
-  it("loads all-company task pages through the native collection defaults", async () => {
-    issuesState.items = [{ id: "task-a", companyId: "c1", title: "A task", status: "todo", updatedAt: "2026-01-01T00:00:00.000Z" } as unknown as CompactIssue];
-    await render(<AllCompaniesIssuesPage />);
-    expect(issuesState.calls.at(-1)).toMatchObject({ limit: 50, offset: 0, sortField: "updated", sortDir: "desc", includeRoutineExecutions: 1, includeAgentCreatedTasks: 1 });
+  it("reads accessible companies through their own APIs and supplies native filter options", async () => {
+    companyState.companies = [monolith, engawa, { ...engawa, id: "c3", name: "Archived", status: "archived" } as Company];
+    nativeTasks.rows.set("c1", [{ id: "task-a", companyId: "c1", title: "A task", status: "todo", updatedAt: "2026-01-01T00:00:00.000Z" } as unknown as CompactIssue]);
+    await render(<AllCompaniesTasksPage />);
+    expect(nativeTasks.calls.map(call => call.companyId).sort()).toEqual(["c1", "c2", "c3"]);
+    expect(nativeTasks.calls[0]?.filters).toMatchObject({ projection: "index", limit: 100, offset: 0, sortField: "updated", sortDir: "desc", includeRoutineExecutions: true, includeAgentCreatedTasks: true });
+    expect(container.querySelector("[data-all-companies-native-tasks]")).not.toBeNull();
     expect(container.querySelector("[data-native-task-toolbar]")).not.toBeNull();
     expect(container.querySelector("[data-native-task-list]")).not.toBeNull();
+    expect(container.querySelector("[data-native-task-toolbar]")?.getAttribute("data-native-filter-options")).toBe("3:3:3");
     expect(container.querySelector("[data-tasks-view]")).toBeNull();
     expect(container.textContent).toContain("A task");
+    expect(container.querySelector('[data-native-task]')?.getAttribute("href")).toBe("/MON/issues/task-a");
+    expect(issuesState.calls).toHaveLength(0);
+  });
+
+  it("keeps answered company tasks visible and identifies a partial company failure", async () => {
+    nativeTasks.rows.set("c1", [{ id: "task-a", companyId: "c1", title: "A task", status: "todo" } as unknown as CompactIssue]);
+    nativeTasks.failedCompanies.add("c2");
+    await render(<AllCompaniesTasksPage />);
+    expect(nativeTasks.calls.map(call => call.companyId).sort()).toEqual(["c1", "c2"]);
+    expect(container.textContent).toContain("A task");
+    expect(container.textContent).toContain("Engawa: denied");
+    expect(container.querySelectorAll('[role="alert"]').length).toBeGreaterThan(0);
   });
 });
