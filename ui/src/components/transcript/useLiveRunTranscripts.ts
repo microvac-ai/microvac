@@ -59,7 +59,6 @@ interface UseLiveRunTranscriptsOptions {
   maxChunksPerRun?: number;
   maxBytesPerRun?: number;
   logPollIntervalMs?: number;
-  disablePolling?: boolean;
   logReadLimitBytes?: number;
   enableRealtimeUpdates?: boolean;
   enabled?: boolean;
@@ -96,7 +95,6 @@ export function useLiveRunTranscripts({
   maxChunksPerRun,
   maxBytesPerRun = TASK_VIEW_MAX_BYTES_PER_RUN,
   logPollIntervalMs = LOG_POLL_INTERVAL_MS,
-  disablePolling = false,
   logReadLimitBytes = LOG_READ_LIMIT_BYTES,
   enableRealtimeUpdates = true,
   enabled = true,
@@ -515,7 +513,7 @@ export function useLiveRunTranscripts({
           if (pendingRefresh.has(run.id)) {
             missingTerminalLogRunIdsRef.current.delete(run.id);
             void readRunLog(run);
-          } else if (failed && stream.healthy && !disablePolling) {
+          } else if (failed && stream.healthy) {
             const timer = window.setTimeout(() => { retryTimers.delete(run.id); void readRunLog(run); }, LOG_POLL_INTERVAL_MS);
             retryTimers.set(run.id, timer);
           }
@@ -543,7 +541,7 @@ export function useLiveRunTranscripts({
     const effectivePollMs = enableRealtimeUpdates
       ? Math.max(logPollIntervalMs, REALTIME_FALLBACK_POLL_INTERVAL_MS)
       : logPollIntervalMs;
-    const interval = !disablePolling && !stream.healthy && activeRuns.length > 0 && effectivePollMs > 0
+    const interval = !stream.healthy && activeRuns.length > 0 && effectivePollMs > 0
       ? window.setInterval(() => {
           void Promise.all(activeRuns.map((run) => readRunLog(run)));
         }, effectivePollMs)
@@ -556,7 +554,7 @@ export function useLiveRunTranscripts({
       for (const timer of retryTimers.values()) window.clearTimeout(timer);
       if (interval !== null) window.clearInterval(interval);
     };
-  }, [visible, enableRealtimeUpdates, logPollIntervalMs, disablePolling, logReadLimitBytes, normalizedRuns, runIdsKey, retryGeneration, enabled, companyId, stream.healthy, stream.epoch]);
+  }, [visible, enableRealtimeUpdates, logPollIntervalMs, logReadLimitBytes, normalizedRuns, runIdsKey, retryGeneration, enabled, companyId, stream.healthy, stream.epoch]);
 
 
   const transcriptByRun = useMemo(() => {

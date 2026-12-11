@@ -34,7 +34,6 @@ import { tasks } from "./tasks";
 import { MICROVAC_UI_VERSION, requireVersion, satisfies } from "./version";
 import { useHostBridge } from "../kernel/host-bridge";
 import { pluginI18n } from "./i18n";
-import { useAgentRunWatchCore } from "@/plugins/bridge";
 
 /**
  * Microvac UI (ADR 0010): what a client plugin builds its pages from. Client
@@ -67,24 +66,6 @@ function useSelectedCompany() {
 function useViewerId(): string | null {
   const client = ReactQuery.useQueryClient();
   return useResolvedViewerId({ client }).userId ?? null;
-}
-
-/**
- * Watches the live run of an issue (since 1.7.0, ADR 0023 / MON-1233):
- * resolves whether the issue has an active execution run, and streams its
- * output through the same live channel the host's native transcripts use
- * (no new transport, no polling). `connected` flips to `false`, and
- * `accessLost`/`issueFound` report why, the moment the viewer loses access to
- * the issue or the run ends; disabling (or unmounting) releases the
- * subscription.
- */
-function useAgentRunWatch(
-  issueId: string | null | undefined,
-  options?: { companyId?: string; enabled?: boolean },
-) {
-  const { companyId: selectedCompanyId } = useSelectedCompany();
-  const companyId = options?.companyId ?? selectedCompanyId ?? undefined;
-  return useAgentRunWatchCore(issueId, companyId, options?.enabled !== false);
 }
 
 /** Shows a toast when the page has a toast provider; does nothing otherwise. */
@@ -145,8 +126,6 @@ export const microvacUi = Object.freeze({
   useSelectedCompany,
   useViewerId,
   useToast,
-  /** Watches an issue's live agent run output (since 1.7.0, ADR 0023 / MON-1233). */
-  useAgentRunWatch,
   /** Tasks: list (with block reasons), update, create, retry the last run (1.2). */
   tasks,
   /** Block reason labels and one-line descriptions, as the task rows show them (1.2). */

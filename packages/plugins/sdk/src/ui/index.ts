@@ -55,7 +55,6 @@ export {
   useHostLocation,
   usePluginStream,
   usePluginToast,
-  useAgentRunWatch,
 } from "./hooks.js";
 
 export { copyTextToClipboard } from "./clipboard.js";
@@ -140,7 +139,6 @@ export type {
   PluginDataResult,
   PluginActionFn,
   PluginStreamResult,
-  PluginAgentRunWatchResult,
   PluginToastTone,
   PluginToastAction,
   PluginToastInput,

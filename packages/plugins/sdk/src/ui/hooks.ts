@@ -6,7 +6,6 @@ import type {
   PluginHostContext,
   PluginStreamResult,
   PluginToastFn,
-  PluginAgentRunWatchResult,
 } from "./types.js";
 import { getSdkUiRuntimeValue } from "./runtime.js";
 
@@ -210,50 +209,6 @@ export function usePluginStream<T = unknown>(
     (nextChannel: string, nextOptions?: { companyId?: string }) => PluginStreamResult<T>
   >("usePluginStream");
   return impl(channel, options);
-}
-
-// ---------------------------------------------------------------------------
-// useAgentRunWatch
-// ---------------------------------------------------------------------------
-
-/**
- * Track the live output of the agent run currently executing an issue.
- *
- * Reuses the host's existing live-transcript channel (same WebSocket,
- * authorization and redaction as the host's own run transcript view) — no
- * new transport, no polling. Returns an empty/idle result while the issue
- * has no active `executionRunId`, and reports `accessLost: true` if the
- * caller loses visibility on the issue while the panel stays open.
- *
- * @param issueId The issue whose active run should be watched
- * @param options.companyId Company scope (defaults to the host context's)
- * @param options.enabled Set to `false` to pause watching (e.g. panel closed)
- *
- * @example
- * ```tsx
- * function LiveRunPanel({ issueId }: { issueId: string }) {
- *   const watch = useAgentRunWatch(issueId);
- *   if (!watch.running) return <p>No run in progress.</p>;
- *   return (
- *     <div>
- *       {watch.accessLost && <p>Access lost — closing.</p>}
- *       {watch.events.map((e, i) => <pre key={i}>{JSON.stringify(e)}</pre>)}
- *     </div>
- *   );
- * }
- * ```
- */
-export function useAgentRunWatch(
-  issueId: string | null | undefined,
-  options?: { companyId?: string; enabled?: boolean },
-): PluginAgentRunWatchResult {
-  const impl = getSdkUiRuntimeValue<
-    (
-      nextIssueId: string | null | undefined,
-      nextOptions?: { companyId?: string; enabled?: boolean },
-    ) => PluginAgentRunWatchResult
-  >("useAgentRunWatch");
-  return impl(issueId, options);
 }
 
 // ---------------------------------------------------------------------------

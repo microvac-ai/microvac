@@ -20,7 +20,6 @@ import {
   useHostNavigation,
   usePluginStream,
   usePluginToast,
-  useAgentRunWatch,
 } from "./bridge.js";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
 import { Component, createElement, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
@@ -691,7 +690,6 @@ export function initPluginBridge(
       useHostNavigation,
       usePluginStream,
       usePluginToast,
-      useAgentRunWatch,
       copyTextToClipboard,
       MarkdownBlock: ({
         content,
