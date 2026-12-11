@@ -18,6 +18,7 @@ import {
   ArchifySnapshotConcurrencyLimitError,
   ARCHIFY_SNAPSHOT_MAX_CONCURRENT_GLOBAL_ENV,
   ARCHIFY_SNAPSHOT_MAX_CONCURRENT_PER_COMPANY_ENV,
+  cleanupArchifySnapshotDirectory,
   createArchifySnapshotDirectoryForTests,
   getActiveArchifySnapshotDirectoriesForTests,
   purgeOrphanArchifySnapshotsAtStartup,
@@ -131,6 +132,44 @@ it("does not purge unrelated same-uid data with a copied marker", () => {
   expect(fs.existsSync(path.join(unrelated, "keep.txt"))).toBe(true);
 });
 
+it("does not purge unrelated same-uid data even with a full marker (magic, pid, createdAtMs, token) and no matching ledger entry (MON-1509)", () => {
+  // A more sophisticated forgery than the fixture above: the copied marker
+  // now also carries a `token` field, matching this module's exact current
+  // shape (readArchifySnapshotMarker's shape check alone would accept it).
+  // It must still be refused, because the private ledger alongside `temp`
+  // (written only by createArchifySnapshotDirectory/-ForTests) has no entry
+  // for this directory name at all.
+  const unrelated = path.join(temp, "archify-snapshot-sophisticated-forgery");
+  fs.mkdirSync(unrelated);
+  fs.writeFileSync(path.join(unrelated, "keep.txt"), "foreign data");
+  fs.writeFileSync(
+    path.join(unrelated, ".archify-snapshot-origin.json"),
+    JSON.stringify({ magic: "archify-snapshot-v1", pid: deadPidForTests(), createdAtMs: 1, token: "a".repeat(64) }),
+  );
+  const result = purgeOrphanArchifySnapshotsAtStartup(temp);
+  expect(result).toEqual({ scanned: 1, removed: 0 });
+  expect(fs.existsSync(path.join(unrelated, "keep.txt"))).toBe(true);
+});
+
+it("does not purge a directory whose marker token disagrees with the ledger entry recorded under its name (MON-1509)", () => {
+  // Simulates a directory name reused to host a forged marker after the
+  // legitimate one with that name was already removed/replaced: the ledger
+  // still has an entry for the name, but the token inside the directory's
+  // own marker does not match it.
+  const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-snapshot-base-test-"));
+  try {
+    const legitimate = createArchifySnapshotDirectoryForTests(baseDir, { pid: deadPidForTests() });
+    const markerPath = path.join(legitimate, ".archify-snapshot-origin.json");
+    const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+    fs.writeFileSync(markerPath, JSON.stringify({ ...marker, token: "forged-token-does-not-match-ledger" }));
+    const result = purgeOrphanArchifySnapshotsAtStartup(baseDir);
+    expect(result).toEqual({ scanned: 1, removed: 0 });
+    expect(fs.existsSync(legitimate)).toBe(true);
+  } finally {
+    fs.rmSync(baseDir, { recursive: true, force: true });
+  }
+});
+
 it("leaves a snapshot directory alone when its owning process is still alive (F2, protection des processus actifs)", () => {
   const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-snapshot-base-test-"));
   try {
@@ -194,6 +233,34 @@ it("surfaces the consumer's own error even when cleanup must retry past restrict
   // Resilient cleanup restores permissions and retries, so the directory is
   // still gone once nothing more is holding a result/error to protect.
   expect(fs.existsSync(snapshot)).toBe(false);
+});
+
+it("never chmods through a symlink, and never deletes what it points at, during the permission-restoring retry (MON-1509)", () => {
+  const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-snapshot-base-test-"));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "archify-snapshot-outside-target-"));
+  try {
+    const foreignFile = path.join(outside, "foreign.txt");
+    fs.writeFileSync(foreignFile, "foreign data", { mode: 0o600 });
+    const directory = createArchifySnapshotDirectoryForTests(baseDir);
+    const linkPath = path.join(directory, "escape-link");
+    fs.symlinkSync(outside, linkPath);
+    // Narrow a real subdirectory too, so cleanup actually needs its retry
+    // path (the one that calls restorePermissionsRecursively) rather than
+    // succeeding on the first fs.rmSync attempt.
+    const nested = path.join(directory, "nested");
+    fs.mkdirSync(nested);
+    fs.chmodSync(nested, 0o500);
+    const result = cleanupArchifySnapshotDirectory(directory);
+    expect(result.removed).toBe(true);
+    // The symlink itself is gone (part of the removed directory), but the
+    // foreign directory and file it pointed at are untouched: still present
+    // and still at their original permissions.
+    expect(fs.existsSync(foreignFile)).toBe(true);
+    expect(fs.statSync(foreignFile).mode & 0o777).toBe(0o600);
+  } finally {
+    fs.rmSync(baseDir, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
 });
 
 // --- F3: the walk itself must not block the event loop ---------------------

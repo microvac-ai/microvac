@@ -25,6 +25,7 @@
 // the caller is propagating is never masked, and the startup purge above is
 // the backstop if both attempts fail.
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -48,8 +49,54 @@ export const ARCHIFY_SNAPSHOT_DIR_PREFIX = "archify-snapshot-";
 export const ARCHIFY_SNAPSHOT_MARKER_FILENAME = ".archify-snapshot-origin.json";
 const ARCHIFY_SNAPSHOT_MARKER_MAGIC = "archify-snapshot-v1";
 
+/**
+ * The marker file's shape and the `archify-snapshot-` prefix are both
+ * public: anyone who can write into the base directory as this process's
+ * own user can read `archify-snapshot-store.ts` and copy either one
+ * verbatim onto a directory they control (MON-1509). A marker alone is
+ * therefore never proof of origin by itself. `createArchifySnapshotDirectory`
+ * additionally records a per-directory random token in this private ledger
+ * file, written only by this module, and the startup purge requires the
+ * marker found *inside* the candidate directory to match the ledger entry
+ * recorded *outside* it, under this exact name, before it will ever treat
+ * the directory as its own. Forging the marker alone (this module's public
+ * JSON shape) is not enough; the matching ledger entry is never derivable
+ * from anything visible inside the snapshot directory itself.
+ */
+const ARCHIFY_SNAPSHOT_LEDGER_FILENAME = ".archify-snapshot-ledger.json";
+
 const DEFAULT_MAX_CONCURRENT_GLOBAL = 4;
 const DEFAULT_MAX_CONCURRENT_PER_COMPANY = 2;
+
+/**
+ * Default base directory private to this module (MON-1509): a dedicated,
+ * owner-restricted (0700) subdirectory under `os.tmpdir()`, created on
+ * first use, instead of handing snapshot directories straight to the fully
+ * shared, world-writable `os.tmpdir()` itself. This does not defend against
+ * a process sharing this one's own uid (no filesystem permission can), but
+ * it keeps every *other* local user off this module's base directory
+ * entirely, which the shared tmpdir convention (mode 1777) does not. Falls
+ * back to the raw `os.tmpdir()` if the dedicated subdirectory cannot be
+ * created or verified safe (never a hard failure at this stage).
+ */
+function ensurePrivateSnapshotBaseDir(): string {
+  const sharedFallback = os.tmpdir();
+  const target = path.join(sharedFallback, "archify-snapshots");
+  try {
+    fs.mkdirSync(target, { recursive: true, mode: 0o700 });
+  } catch {
+    return sharedFallback;
+  }
+  try {
+    const stat = fs.lstatSync(target);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) return sharedFallback;
+    if (typeof process.getuid === "function" && stat.uid !== process.getuid()) return sharedFallback;
+    fs.chmodSync(target, 0o700);
+  } catch {
+    return sharedFallback;
+  }
+  return target;
+}
 
 /**
  * Mirrors archify-trusted-root.ts's own check: a world-writable directory
@@ -73,7 +120,7 @@ function isUnsafeWorldWritable(stat: fs.Stats): boolean {
  * or the default is used instead (never a silent unsafe fallback).
  */
 export function resolveArchifySnapshotBaseDir(warn: (message: string) => void = () => {}): string {
-  const fallback = os.tmpdir();
+  const fallback = ensurePrivateSnapshotBaseDir();
   const raw = process.env[ARCHIFY_SNAPSHOT_BASE_DIR_ENV];
   if (!raw || !raw.trim()) return fallback;
   const configured = raw.trim();
@@ -118,6 +165,10 @@ export function resolveArchifySnapshotBaseDir(warn: (message: string) => void = 
  * decides whether cleanup succeeded.
  */
 function restorePermissionsRecursively(target: string): void {
+  // `target` itself is only ever the snapshot directory or a descendant
+  // reached by this function's own recursion from entries readdir already
+  // typed as directories (never a symlink target), so chmod-ing it directly
+  // is safe.
   try {
     fs.chmodSync(target, 0o700);
   } catch {
@@ -130,6 +181,14 @@ function restorePermissionsRecursively(target: string): void {
     return;
   }
   for (const entry of entries) {
+    // A symlink is never chmod'd or descended into here (MON-1509): `chmod`
+    // follows symlinks (Node has no portable `lchmod`), so chmod-ing a
+    // symlink a consumer left inside the snapshot would widen permissions
+    // on whatever foreign path it points at instead of anything this
+    // module owns. Leaving the link itself untouched does not block the
+    // directory's own removal: `fs.rmSync` unlinks a symlink entry without
+    // following it.
+    if (entry.isSymbolicLink()) continue;
     const child = path.join(target, entry.name);
     if (entry.isDirectory()) {
       restorePermissionsRecursively(child);
@@ -151,6 +210,68 @@ interface ArchifySnapshotMarker {
   magic: string;
   pid: number;
   createdAtMs: number;
+  token: string;
+}
+
+interface ArchifySnapshotLedgerEntry {
+  pid: number;
+  token: string;
+}
+
+function archifySnapshotLedgerPath(baseDir: string): string {
+  return path.join(baseDir, ARCHIFY_SNAPSHOT_LEDGER_FILENAME);
+}
+
+function readArchifySnapshotLedger(baseDir: string): Record<string, ArchifySnapshotLedgerEntry> {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(archifySnapshotLedgerPath(baseDir), "utf8");
+  } catch {
+    return {};
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return {};
+    return parsed as Record<string, ArchifySnapshotLedgerEntry>;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Overwrites the ledger file atomically (write to a process-unique temp
+ * name, then `rename` over the real path) so a reader never observes a
+ * half-written file. This does not make concurrent writers from two
+ * processes sharing one base directory race-free (last writer wins, same
+ * documented limit as the rest of this module's shared-base-directory
+ * assumptions) — only readers are protected from a torn read.
+ */
+function writeArchifySnapshotLedger(baseDir: string, ledger: Record<string, ArchifySnapshotLedgerEntry>): void {
+  const target = archifySnapshotLedgerPath(baseDir);
+  const tmp = `${target}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(ledger), { mode: 0o600 });
+  fs.renameSync(tmp, target);
+}
+
+/** Call once, right after a snapshot directory's marker is written. */
+function recordArchifySnapshotLedgerEntry(baseDir: string, name: string, entry: ArchifySnapshotLedgerEntry): void {
+  const ledger = readArchifySnapshotLedger(baseDir);
+  ledger[name] = entry;
+  writeArchifySnapshotLedger(baseDir, ledger);
+}
+
+/** Call once a snapshot directory has actually been removed. Best-effort: never throws. */
+function removeArchifySnapshotLedgerEntry(baseDir: string, name: string): void {
+  try {
+    const ledger = readArchifySnapshotLedger(baseDir);
+    if (!(name in ledger)) return;
+    delete ledger[name];
+    writeArchifySnapshotLedger(baseDir, ledger);
+  } catch {
+    // Best effort: a stale ledger entry only ever makes a future purge more
+    // conservative (it still requires the directory to exist with a
+    // matching marker), never less.
+  }
 }
 
 function writeArchifySnapshotMarker(directory: string, marker: ArchifySnapshotMarker): void {
@@ -161,16 +282,20 @@ function writeArchifySnapshotMarker(directory: string, marker: ArchifySnapshotMa
 
 /**
  * Creates a new Archify snapshot directory under `baseDir` via `mkdtemp`
- * (unpredictable, collision-free name) and immediately stamps it with the
- * private origin marker the startup purge requires before it will ever
- * remove a same-prefixed directory (MON-1507). This is the only supported
- * way to create a directory this module's purge is allowed to delete later;
- * `withArchifySnapshot` must go through this function rather than calling
- * `fs.mkdtempSync` itself.
+ * (unpredictable, collision-free name), stamps it with the origin marker,
+ * and records a matching entry in the private ledger alongside `baseDir`
+ * (MON-1509). The startup purge treats a directory as this module's own
+ * only when both agree — see the comment on `ARCHIFY_SNAPSHOT_LEDGER_FILENAME`
+ * for why the marker alone is not enough. This is the only supported way to
+ * create a directory the purge is allowed to delete later; `withArchifySnapshot`
+ * must go through this function rather than calling `fs.mkdtempSync` itself.
  */
 export function createArchifySnapshotDirectory(baseDir: string): string {
   const directory = fs.mkdtempSync(path.join(baseDir, ARCHIFY_SNAPSHOT_DIR_PREFIX));
-  writeArchifySnapshotMarker(directory, { magic: ARCHIFY_SNAPSHOT_MARKER_MAGIC, pid: process.pid, createdAtMs: Date.now() });
+  const token = crypto.randomBytes(32).toString("hex");
+  const marker: ArchifySnapshotMarker = { magic: ARCHIFY_SNAPSHOT_MARKER_MAGIC, pid: process.pid, createdAtMs: Date.now(), token };
+  writeArchifySnapshotMarker(directory, marker);
+  recordArchifySnapshotLedgerEntry(baseDir, path.basename(directory), { pid: marker.pid, token });
   return directory;
 }
 
@@ -178,19 +303,27 @@ export function createArchifySnapshotDirectory(baseDir: string): string {
  * Test-only: create a snapshot directory stamped with an overridden marker
  * (e.g. a `pid` guaranteed to no longer be running), to simulate a snapshot
  * left behind by a different, already-dead or still-live process without
- * actually spawning one for every fixture.
+ * actually spawning one for every fixture. Still records a matching ledger
+ * entry, exactly like `createArchifySnapshotDirectory`, so fixtures built
+ * from this helper exercise a *legitimate* snapshot's lifecycle; a fixture
+ * that needs to simulate a forged/copied marker must write its own
+ * directory and marker file directly, bypassing this module entirely, the
+ * way an actual forgery attempt would.
  */
 export function createArchifySnapshotDirectoryForTests(
   baseDir: string,
   overrides: Partial<ArchifySnapshotMarker> = {},
 ): string {
   const directory = fs.mkdtempSync(path.join(baseDir, ARCHIFY_SNAPSHOT_DIR_PREFIX));
-  writeArchifySnapshotMarker(directory, {
+  const marker: ArchifySnapshotMarker = {
     magic: ARCHIFY_SNAPSHOT_MARKER_MAGIC,
     pid: process.pid,
     createdAtMs: Date.now(),
+    token: crypto.randomBytes(32).toString("hex"),
     ...overrides,
-  });
+  };
+  writeArchifySnapshotMarker(directory, marker);
+  recordArchifySnapshotLedgerEntry(baseDir, path.basename(directory), { pid: marker.pid, token: marker.token });
   return directory;
 }
 
@@ -212,7 +345,9 @@ function readArchifySnapshotMarker(directory: string): ArchifySnapshotMarker | u
     parsed === null ||
     (parsed as Record<string, unknown>).magic !== ARCHIFY_SNAPSHOT_MARKER_MAGIC ||
     typeof (parsed as Record<string, unknown>).pid !== "number" ||
-    typeof (parsed as Record<string, unknown>).createdAtMs !== "number"
+    typeof (parsed as Record<string, unknown>).createdAtMs !== "number" ||
+    typeof (parsed as Record<string, unknown>).token !== "string" ||
+    (parsed as Record<string, unknown>).token === ""
   ) {
     return undefined;
   }
@@ -265,13 +400,16 @@ export function cleanupArchifySnapshotDirectory(
   directory: string,
   onFailure: (error: unknown) => void = () => {},
 ): ArchifySnapshotCleanupResult {
+  const pruneLedger = (): void => removeArchifySnapshotLedgerEntry(path.dirname(directory), path.basename(directory));
   try {
     fs.rmSync(directory, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+    pruneLedger();
     return { removed: true };
   } catch (firstError) {
     restorePermissionsRecursively(directory);
     try {
       fs.rmSync(directory, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+      pruneLedger();
       return { removed: true };
     } catch (secondError) {
       onFailure(secondError ?? firstError);
@@ -364,6 +502,9 @@ export function purgeOrphanArchifySnapshotsAtStartup(
     log(`Archify snapshot startup purge: could not list ${baseDir}`, err);
     return { scanned: 0, removed: 0 };
   }
+  // Read once per pass, not once per candidate: every candidate in this
+  // pass is checked against the same on-disk snapshot of the ledger.
+  const ledger = readArchifySnapshotLedger(baseDir);
   let scanned = 0;
   let removed = 0;
   for (const entry of entries) {
@@ -384,6 +525,21 @@ export function purgeOrphanArchifySnapshotsAtStartup(
     const marker = readArchifySnapshotMarker(target);
     if (!marker) {
       log(`Archify snapshot startup purge: refusing to remove ${target}: missing or invalid origin marker`);
+      continue;
+    }
+    // MON-1509: the marker's shape and the prefix are both public — copying
+    // either onto a directory this module never created is exactly how the
+    // "unrelated same-uid data with a copied marker" fixture is built. The
+    // ledger entry recorded alongside the marker's own creation is the part
+    // that cannot be reconstructed from anything visible inside the
+    // snapshot directory, so it is required to match before anything here
+    // is trusted as this module's own.
+    const ledgerEntry = ledger[entry.name];
+    if (!ledgerEntry || ledgerEntry.token !== marker.token || ledgerEntry.pid !== marker.pid) {
+      log(
+        `Archify snapshot startup purge: refusing to remove ${target}: marker does not match the private ledger ` +
+          `(copied or forged marker, or a ledger this process cannot verify)`,
+      );
       continue;
     }
     if (isArchifySnapshotOwnerProcessAlive(marker.pid)) {

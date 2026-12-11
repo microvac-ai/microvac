@@ -364,10 +364,13 @@ Module: `server/src/services/archify-snapshot-store.ts` (lifecycle, quotas),
 event loop).
 
 - **F2 — crash/shutdown cleanup.** The copy is created under
-  `PAPERCLIP_ARCHIFY_SNAPSHOT_BASE_DIR` (optional; defaults to `os.tmpdir()`;
-  an operator override must be absolute, resolve to a directory, and pass the
-  same world-writable-without-sticky-bit check as the trusted root itself, or
-  the default is used). Three independent mechanisms bound how long a copy can
+  `PAPERCLIP_ARCHIFY_SNAPSHOT_BASE_DIR` (optional; defaults to a dedicated,
+  owner-restricted (0700) `archify-snapshots` subdirectory of `os.tmpdir()`
+  created on first use, falling back to the raw `os.tmpdir()` only if that
+  subdirectory cannot be created or verified safe; an operator override must
+  be absolute, resolve to a directory, and pass the same
+  world-writable-without-sticky-bit check as the trusted root itself, or the
+  default is used). Three independent mechanisms bound how long a copy can
   survive:
   1. A `process.on("exit")` hook force-removes every snapshot directory still
      tracked as in-flight. `process.exit()` only runs *synchronous* "exit"
@@ -381,32 +384,57 @@ event loop).
      prefix alone (MON-1507): the base directory is shared disk space, and
      that prefix is public, guessable shape that anything else — another
      tool, an operator's own scratch directory, a future bug — could use.
-     `createArchifySnapshotDirectory` is the only function that creates a
-     directory the purge may remove: it stamps a private origin marker
-     (`.archify-snapshot-origin.json`, magic value plus the creating
-     process's pid and creation time) inside it immediately after `mkdtemp`.
-     Before removing a same-prefixed directory the purge requires, in order:
-     the directory is owned by this process's own user; it carries a marker
-     that parses in this module's exact shape; and the marker's pid no
-     longer names a live process (`process.kill(pid, 0)` returning `ESRCH`) —
-     protection des processus actifs, so a directory whose creating process
-     is still running elsewhere on the host is left alone even though it
-     matches every other check. Any directory that fails one of these is
-     left in place and logged, never force-removed on a guess.
+     The marker file's exact JSON shape is equally public (it is this
+     module's own source): MON-1509 found that a same-uid writer could copy
+     that shape verbatim onto a directory it does not own and have the
+     original design purge treat it as proof of origin. `createArchifySnapshotDirectory`
+     now also records, alongside the marker (`.archify-snapshot-origin.json`,
+     magic value, creating pid, creation time, and a random per-directory
+     token), a matching entry in a private ledger file
+     (`.archify-snapshot-ledger.json`) next to the base directory, written
+     only by this module. Before removing a same-prefixed directory the
+     purge requires, in order: the directory is owned by this process's own
+     user; it carries a marker that parses in this module's exact shape
+     (including the token); the base directory's ledger has an entry for
+     that exact directory name whose token and pid agree with the marker's
+     own; and the marker's pid no longer names a live process
+     (`process.kill(pid, 0)` returning `ESRCH`) — protection des processus
+     actifs, so a directory whose creating process is still running
+     elsewhere on the host is left alone even though it matches every other
+     check. Any directory that fails one of these is left in place and
+     logged, never force-removed on a guess. The permission-restoring retry
+     inside `cleanupArchifySnapshotDirectory` (see F6 below) never follows a
+     symlink either: a symlink entry inside the snapshot is skipped outright
+     (not chmod'd, not descended into), so a consumer- or attacker-planted
+     symlink pointing outside the snapshot cannot have its target's
+     permissions widened or, since `fs.rmSync` never follows a symlink when
+     removing, deleted.
   3. Normal `finally`-driven cleanup after each use, unchanged in spirit from
      before MON-1506, now resilient (see F6).
-  - Not covered: two server processes sharing one base directory concurrently
-    (the operator must give each process, or each host, its own base
-    directory, the same assumption the trusted-root module makes about its
-    own isolation attestation); a `SIGKILL` delivered to the process (no user
-    code, including "exit" listeners, runs at all — only the next process's
-    startup purge recovers that directory); a pid reused by an unrelated
-    process between this process's crash and the next startup purge — the
-    purge then reads that unrelated process as "still alive" and leaves the
-    orphan in place (fails safe, at the cost of a slower reclaim) rather than
-    removing it; the ownership check is skipped entirely on platforms with no
-    uid concept (`process.getuid` undefined, e.g. Windows), where the marker
-    and liveness checks are the only guards left.
+  - Not covered: a same-uid process that can also read and write the
+    private ledger file (as any process sharing this one's uid and its
+    filesystem access can) could forge a matching ledger entry for a
+    directory name of its choosing — no filesystem-level defense stops a
+    truly same-uid adversary, mirrored from the equivalent limit in
+    `archify-trusted-root.ts`'s MON-1497 section; the ledger instead raises
+    the bar from "copy one public JSON file" to "also locate, parse and
+    rewrite a second private file with the exact right key", and remains
+    fail-closed (a missing or mismatched ledger entry only ever leaves a
+    directory in place, never removes one). Two server processes sharing
+    one base directory concurrently (the operator must give each process,
+    or each host, its own base directory, the same assumption the
+    trusted-root module makes about its own isolation attestation; a
+    concurrent ledger write from a second process can also lose the first
+    process's entry, which only makes a future purge more conservative, not
+    less); a `SIGKILL` delivered to the process (no user code, including
+    "exit" listeners, runs at all — only the next process's startup purge
+    recovers that directory); a pid reused by an unrelated process between
+    this process's crash and the next startup purge — the purge then reads
+    that unrelated process as "still alive" and leaves the orphan in place
+    (fails safe, at the cost of a slower reclaim) rather than removing it;
+    the ownership check is skipped entirely on platforms with no uid concept
+    (`process.getuid` undefined, e.g. Windows), where the marker, ledger and
+    liveness checks are the only guards left.
 - **F3 — bounded concurrency, and work off the event loop.** The walk and
   copy (previously synchronous, inline, unbounded) now run inside a
   `worker_thread` (`archify-snapshot-worker.ts`), so a large tree's walk no
@@ -433,16 +461,22 @@ event loop).
 
 Each of these is proven red-green in
 `server/src/services/archify-snapshot-lifecycle.test.ts`: an orphan purged at
-startup via its origin marker; a same-prefixed directory with no marker, or
-whose marker's owning process is still alive, left untouched (MON-1507); a
-tracked directory force-removed when the `exit` event fires, including from
-inside a running callback simulating `process.exit()`; a consumer's own
-thrown error still surfacing over a simulated permission-based cleanup
-failure; event-loop timers still ticking during a 2,500-file walk; global and
-per-company concurrency refusals, independent of each other; and a timed-out
-callback's rejection arriving well before its own lingering sleep finishes,
-with no `unhandledRejection` from the lingering call once it finally touches
-the already-removed directory.
+startup via its origin marker and matching ledger entry; a same-prefixed
+directory with no marker, a marker missing the ledger's matching token
+(including a forged marker that also carries a plausible-looking `token`
+field), a ledger entry whose token disagrees with the directory's own
+marker, or whose marker's owning process is still alive, all left untouched
+(MON-1507, MON-1509); a tracked directory force-removed when the `exit`
+event fires, including from inside a running callback simulating
+`process.exit()`; a consumer's own thrown error still surfacing over a
+simulated permission-based cleanup failure; a symlink inside the snapshot
+never chmod'd or followed during that same permission-restoring retry, so
+the foreign file or directory it points at is neither modified nor removed
+(MON-1509); event-loop timers still ticking during a 2,500-file walk; global
+and per-company concurrency refusals, independent of each other; and a
+timed-out callback's rejection arriving well before its own lingering sleep
+finishes, with no `unhandledRejection` from the lingering call once it
+finally touches the already-removed directory.
 
 The traversal was synchronous and unsuitable for the server event loop before
 this change; it no longer is (see F3 above).
