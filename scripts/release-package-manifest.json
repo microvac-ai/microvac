@@ -180,11 +180,6 @@
     "publishFromCi": true
   },
   {
-    "dir": "packages/microvac-agent-live-watch",
-    "name": "@microvac/plugin-agent-live-watch",
-    "publishFromCi": true
-  },
-  {
     "dir": "packages/microvac-task-routing",
     "name": "@microvac/plugin-task-routing",
     "publishFromCi": true

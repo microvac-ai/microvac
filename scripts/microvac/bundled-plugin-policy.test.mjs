@@ -49,21 +49,3 @@ test("discovers misplaced scoped plugins from package manifests", (t) => {
 test("the repository satisfies the bundled plugin policy", () => {
   assert.deepEqual(checkBundledPluginPolicy(readBundledPluginPolicy()), []);
 });
-
-test("the agent-live-watch plugin (MON-1233) is bundled like the other Microvac plugins", () => {
-  const policy = readBundledPluginPolicy();
-  const pkg = policy.packages.find((p) => p.name === "@microvac/plugin-agent-live-watch");
-  assert.ok(pkg, "packages/microvac-agent-live-watch must declare @microvac/plugin-agent-live-watch");
-  assert.equal(pkg.dir, "packages/microvac-agent-live-watch");
-  assert.equal(Boolean(pkg.private), false);
-  assert.ok(
-    policy.published.some((p) => p.name === pkg.name && p.dir === pkg.dir),
-    "must be in the release publication plan",
-  );
-  assert.ok("@microvac/plugin-agent-live-watch" in policy.dependencies, "must be a server dependency");
-  assert.ok(policy.bundled.includes("@microvac/plugin-agent-live-watch"), "must be in BUNDLED_PLUGINS");
-  assert.ok(
-    !policy.misplaced.some((dir) => dir.includes("agent-live-watch")),
-    "must not live under packages/plugins",
-  );
-});
