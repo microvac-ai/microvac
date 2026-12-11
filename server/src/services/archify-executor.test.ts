@@ -18,7 +18,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV,
   ARCHIFY_EXECUTOR_SHELL_COMMAND_ENV,
+  buildFinishedRunResultForTests,
   checkArchifyExecutorAvailability,
+  killCgroupAndWaitForTests,
   runArchifyIsolatedExecutor,
   waitForCgroupEmptyForTests,
   writeCgroupLimitsForTests,
@@ -124,6 +126,65 @@ describe("descendant confirmation (waitForCgroupEmpty)", () => {
     const confirmed = await waitForCgroupEmptyForTests(fakeCgroupDir, 150, 20);
     expect(confirmed).toBe(false);
     expect(Date.now() - start).toBeGreaterThanOrEqual(150);
+  });
+
+  // MON-1540 security review (MON-1546) blocking finding: a failed
+  // cgroup.kill write must not by itself change the outcome (it is only
+  // ever a best-effort trigger) — but when the cgroup also stays non-empty
+  // past the confirmation window, killCgroupAndWait must still resolve
+  // `false`, exactly like a successful write that simply didn't finish
+  // killing everything in time. A directory at cgroup.kill's path forces a
+  // real, deterministic EISDIR write failure without needing root or real
+  // cgroup v2 delegation.
+  it("tolerates an unwritable cgroup.kill but still resolves false when cgroup.procs stays non-empty", async () => {
+    fs.mkdirSync(path.join(fakeCgroupDir, "cgroup.kill"));
+    fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "12345\n");
+    const start = Date.now();
+    const confirmed = await killCgroupAndWaitForTests(fakeCgroupDir, 150);
+    expect(confirmed).toBe(false);
+    expect(Date.now() - start).toBeGreaterThanOrEqual(150);
+  });
+});
+
+// MON-1540 security review (MON-1546) blocking finding: runArchifyIsolatedExecutor
+// used to resolve `ok: true` with `descendantsConfirmedStopped: false` whenever
+// the final kill-and-wait did not confirm every descendant stopped — a caller
+// that only checks `ok` (as the whole point of a boolean refusal contract is
+// that callers do) would then delete workspace data while a descendant might
+// still be alive. This exercises the real decision function run() calls,
+// red (would have failed before the fix: old code always returned ok:true
+// here) to green (now ok:false with an explicit reason).
+describe("run() finalization: unconfirmed descendant stop must fail closed", () => {
+  it("returns ok:false with an explicit reason when descendants are not confirmed stopped", () => {
+    const result = buildFinishedRunResultForTests(false, "/fake/cgroup/dir", {
+      exitCode: 0,
+      signal: null,
+      limitHit: null,
+      wallClockMs: 42,
+    });
+    expect(result).toEqual({
+      ok: false,
+      reason: "descendants_not_confirmed_stopped",
+      detail: expect.any(String),
+    });
+    if (!result.ok) expect(result.detail).toMatch(/fake\/cgroup\/dir/);
+  });
+
+  it("still returns ok:true with descendantsConfirmedStopped:true when the stop is confirmed", () => {
+    const result = buildFinishedRunResultForTests(true, "/fake/cgroup/dir", {
+      exitCode: 0,
+      signal: null,
+      limitHit: null,
+      wallClockMs: 42,
+    });
+    expect(result).toEqual({
+      ok: true,
+      exitCode: 0,
+      signal: null,
+      limitHit: null,
+      wallClockMs: 42,
+      descendantsConfirmedStopped: true,
+    });
   });
 });
 

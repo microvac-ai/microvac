@@ -26,6 +26,10 @@
 //   recursive — not reliant on the process ever observing a signal or on
 //   PID-namespace reaping alone) before this module reports the run
 //   finished, and `cgroup.procs` is polled empty before cleanup proceeds.
+//   If that confirmation does not land within the window, `run()` now
+//   resolves `ok: false, reason: "descendants_not_confirmed_stopped"`
+//   instead of `ok: true` with a `descendantsConfirmedStopped: false` flag
+//   a caller could silently ignore (MON-1540, security review MON-1546).
 //   This is the fix for the fact cited in MON-1538: snapshot-store.ts's
 //   `process.on("exit")` purge (line ~477) can run while a child the
 //   snapshot's consumer spawned is still alive. This module does not
@@ -50,10 +54,12 @@
 //   always resolves `run()` with an explicit `ok: false` instead (MON-1540).
 // - `cgroup.procs` read failures other than "the directory is gone"
 //   (ENOENT) are never treated as "confirmed empty": a cgroup that still
-//   exists but could not be read (EACCES, EISDIR, ...) reports
-//   `descendantsConfirmedStopped: false`, not a false "it's empty"
+//   exists but could not be read (EACCES, EISDIR, ...) is not confirmed
+//   stopped, and `run()` now refuses the whole call
+//   (`descendants_not_confirmed_stopped`) rather than reporting success
 //   (MON-1540; the previous code's bare `catch { return true; }` could not
-//   tell the two cases apart).
+//   tell the two cases apart, and even once it could, `run()` still
+//   reported `ok: true` regardless).
 //
 // - Aggregate CPU-seconds is *monitored*, not instantaneously capped: cgroup
 //   v2 has no "total CPU time budget" primitive (`cpu.max` is a rate limiter
@@ -126,7 +132,8 @@ export type ArchifyExecutorRefusalReason =
   | "process_isolation_not_attested"
   | "bwrap_unavailable"
   | "cgroup_v2_unavailable"
-  | "cgroup_delegation_unavailable";
+  | "cgroup_delegation_unavailable"
+  | "descendants_not_confirmed_stopped";
 
 export type ArchifyExecutorLimitHit = "memory" | "pids" | "cpu_seconds" | "wall_clock_ms" | null;
 
@@ -169,15 +176,18 @@ export type ArchifyExecutorRunResult =
       limitHit: ArchifyExecutorLimitHit;
       wallClockMs: number;
       /**
-       * Whether cgroup.procs was actually observed empty within the
-       * 5s confirmation window after the final cgroup.kill. A caller that
-       * deletes data tied to this run (the race this module exists to
-       * close, see file header / snapshot-store.ts:477) must check this is
-       * true before doing so: `false` means a descendant may still be
-       * alive (e.g. stuck in D-state) and it is not safe to assume the
-       * process tree is gone just because `run()` resolved.
+       * Whether cgroup.procs was actually observed empty within the 5s
+       * confirmation window after the final cgroup.kill. Always `true` when
+       * `ok: true` (MON-1540: `run()` now refuses with `ok: false,
+       * reason: "descendants_not_confirmed_stopped"` instead of ever
+       * resolving `ok: true` with this `false` — a caller that only checked
+       * `ok`, not this field, used to be able to delete workspace data
+       * while a descendant could still be alive; see file header /
+       * snapshot-store.ts:477). Kept as an explicit field, not inferred
+       * from `ok`, so a caller's existing check of this boolean before
+       * deleting data stays correct either way.
        */
-      descendantsConfirmedStopped: boolean;
+      descendantsConfirmedStopped: true;
     }
   | { ok: false; reason: ArchifyExecutorRefusalReason; detail: string };
 
@@ -385,9 +395,17 @@ export function waitForCgroupEmptyForTests(cgroupDir: string, timeoutMs: number,
  * operation, then waits for it to actually empty. Returns whether that
  * emptiness was actually confirmed within the timeout: a caller that needs
  * to know "is every descendant really gone" (e.g. before deleting data)
- * must check this, not just that this function resolved.
+ * must check this, not just that this function resolved. A failed
+ * `cgroup.kill` write (older kernel without it, cgroup already gone, a
+ * permission problem, ...) is deliberately NOT fatal here by itself: the
+ * write is only ever a best-effort trigger, and `waitForCgroupEmpty` below
+ * is the one real confirmation this module relies on either way (MON-1540
+ * security review MON-1546: a write failure here used to be silently
+ * swallowed with no consequence beyond this function's own return value —
+ * that is still correct, but the caller ignoring a resulting `false` is
+ * what MON-1540 fixes at the call sites below).
  */
-async function killCgroupAndWait(cgroupDir: string): Promise<boolean> {
+async function killCgroupAndWait(cgroupDir: string, confirmTimeoutMs = 5_000): Promise<boolean> {
   try {
     fs.writeFileSync(path.join(cgroupDir, "cgroup.kill"), "1");
   } catch {
@@ -395,7 +413,20 @@ async function killCgroupAndWait(cgroupDir: string): Promise<boolean> {
     // unavailable on an older kernel; either way, waitForCgroupEmpty below
     // is the real confirmation, not this write's success.
   }
-  return waitForCgroupEmpty(cgroupDir, 5_000);
+  return waitForCgroupEmpty(cgroupDir, confirmTimeoutMs);
+}
+
+/**
+ * Test-only: exercises killCgroupAndWait's real cgroup.kill-write-then-wait
+ * logic against a plain directory, without requiring real cgroup v2
+ * delegation. Proves the MON-1540/MON-1546 finding directly: a cgroup.kill
+ * that cannot be written (e.g. the path is actually a directory, forcing
+ * EISDIR) is tolerated, but a cgroup that still reports non-empty when the
+ * confirmation window elapses still resolves `false` — see
+ * archify-executor.test.ts's "descendant confirmation" suite.
+ */
+export function killCgroupAndWaitForTests(cgroupDir: string, confirmTimeoutMs = 5_000): Promise<boolean> {
+  return killCgroupAndWait(cgroupDir, confirmTimeoutMs);
 }
 
 function readCgroupCpuUsageUsec(cgroupDir: string): number | null {
@@ -698,12 +729,57 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   const descendantsConfirmedStopped = await killCgroupAndWait(cgroup.dir);
   removeCgroupDirectory(cgroup.dir);
 
-  return {
-    ok: true,
+  return buildFinishedRunResult(descendantsConfirmedStopped, cgroup.dir, {
     exitCode: result.code,
     signal: result.signal,
     limitHit,
     wallClockMs: Date.now() - startedAt,
-    descendantsConfirmedStopped,
+  });
+}
+
+/**
+ * Shapes the final result once the sandboxed process has exited and its
+ * cgroup has been given a last chance to confirm every descendant is gone.
+ * MON-1540 (security review MON-1546): this used to always return
+ * `ok: true` here, with `descendantsConfirmedStopped` as a boolean a caller
+ * could silently ignore — exactly the race this module exists to close (a
+ * caller deleting workspace data while a descendant might still be alive;
+ * see the file header / snapshot-store.ts:477). Fail closed instead: an
+ * unconfirmed stop is reported as a refusal, not a success with a flag.
+ */
+function buildFinishedRunResult(
+  descendantsConfirmedStopped: boolean,
+  cgroupDir: string,
+  exitInfo: { exitCode: number | null; signal: NodeJS.Signals | null; limitHit: ArchifyExecutorLimitHit; wallClockMs: number },
+): ArchifyExecutorRunResult {
+  if (!descendantsConfirmedStopped) {
+    return {
+      ok: false,
+      reason: "descendants_not_confirmed_stopped",
+      detail: `cgroup.kill did not leave the cgroup (${cgroupDir}) confirmed empty within the confirmation window; a descendant may still be running. Refusing to report success so no caller deletes data assuming the process tree is gone.`,
+    };
+  }
+  return {
+    ok: true,
+    exitCode: exitInfo.exitCode,
+    signal: exitInfo.signal,
+    limitHit: exitInfo.limitHit,
+    wallClockMs: exitInfo.wallClockMs,
+    descendantsConfirmedStopped: true,
   };
+}
+
+/**
+ * Test-only: exercises buildFinishedRunResult's ok:true/ok:false decision
+ * directly, without spawning anything or needing real cgroup v2
+ * delegation. Proves the MON-1540/MON-1546 fix: an unconfirmed stop must
+ * resolve `ok: false` with an explicit reason, never `ok: true` with
+ * `descendantsConfirmedStopped: false`.
+ */
+export function buildFinishedRunResultForTests(
+  descendantsConfirmedStopped: boolean,
+  cgroupDir: string,
+  exitInfo: { exitCode: number | null; signal: NodeJS.Signals | null; limitHit: ArchifyExecutorLimitHit; wallClockMs: number },
+): ArchifyExecutorRunResult {
+  return buildFinishedRunResult(descendantsConfirmedStopped, cgroupDir, exitInfo);
 }

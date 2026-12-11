@@ -32,6 +32,7 @@ claimed guarantee could not be set up. Refusal reasons:
 | `bwrap_unavailable` | `bwrap` is not runnable. **Known gap at the time of MON-1538: the Microvac target image does not install bubblewrap.** |
 | `cgroup_v2_unavailable` | cgroup v2 is not mounted, or this process's own cgroup path could not be resolved (e.g. a hybrid v1+v2 host). |
 | `cgroup_delegation_unavailable` | cgroup v2 is present but the `cpu`/`memory`/`pids` controllers are not delegated to this process's cgroup — see "Operator requirement" below. |
+| `descendants_not_confirmed_stopped` | `cgroup.kill` did not leave the cgroup confirmed empty within the 5s confirmation window (MON-1540/MON-1546). A caller must treat this exactly like any other refusal: the run itself is reported failed, not succeeded with a flag to check. |
 
 ## Operator requirement: cgroup delegation
 
@@ -89,13 +90,15 @@ for the exact assertions), with real bwrap-sandboxed processes:
   process itself never waited for is still confirmed gone before the run
   returns, and a fake-bwrap fixture that records its own `/proc/self/cgroup`
   as its first action observes it is already in the dedicated per-run
-  cgroup, not the shared self-parking one. The result's
-  `descendantsConfirmedStopped` boolean carries this confirmation explicitly
-  (MON-1539 security review finding: this used to be silently discarded,
-  with `run()` reporting `ok: true` unconditionally even past the 5s
-  window): a caller that deletes data right after
-  `await runArchifyIsolatedExecutor(...)` must check this is `true`, not just
-  that the promise resolved, before assuming the process tree is gone.
+  cgroup, not the shared self-parking one. If that confirmation does not
+  land within the window, `runArchifyIsolatedExecutor` resolves
+  `ok: false, reason: "descendants_not_confirmed_stopped"` instead of
+  `ok: true` (MON-1540, security review MON-1546 finding: this used to be
+  silently discarded, with `run()` reporting `ok: true` unconditionally
+  even past the 5s window and `descendantsConfirmedStopped: false` as a
+  flag a caller had to remember to check). A caller only needs to check
+  `ok`, the same as every other refusal, before assuming the process tree
+  is gone and deleting data tied to the run.
 - **Process-count** (`pids.max`): a cgroup v2 hard limit, written the same
   way `memory.max` is. The kernel refuses `fork()`/`clone()` once the
   cgroup's task count reaches it. Demonstrated: concurrent forks past the
