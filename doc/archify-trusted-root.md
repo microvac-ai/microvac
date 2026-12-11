@@ -1,4 +1,4 @@
-# Archify trusted repository root (MON-1485, hardened in MON-1487)
+# Archify trusted repository root (MON-1485, hardened in MON-1487, MON-1492)
 
 Core mechanism that lets Archify (see MON-1419) select and open, read-only,
 the single repository root a company is explicitly authorized to use — without
@@ -97,6 +97,30 @@ descendant of it, and checks it sits on the same filesystem device as the
 pinned root, so a symlink planted *inside* an otherwise-trusted root, or a
 foreign mount nested at a path that would otherwise parse as "within", cannot
 be used to read a file outside that root.
+
+### Non-blocking open: refusing special files without ever blocking on them
+
+**MON-1492 fixed a second gap.** `openArchifyTrustedRootPath`'s fstat-based
+type check (`target_not_regular_file` below) only runs *after* the file is
+opened. The original `fs.openSync` call used plain `O_RDONLY`, and POSIX
+`open(2)` of a FIFO with no current writer blocks the calling process until
+some other process opens that same path for writing — indefinitely, if
+nothing ever does. A FIFO (or similarly blocking special file) placed inside
+an otherwise-trusted root, or swapped in concurrently in place of a regular
+file, could therefore hang the whole process before the type check ever had
+a chance to reject it. Reproduced with a synthetic `mkfifo` fixture and no
+writer, under a 3s test timeout, with no real repository root touched.
+
+The fix: the open call also sets `O_NONBLOCK`. An `O_RDONLY | O_NONBLOCK`
+open of a FIFO returns immediately regardless of whether a writer exists, so
+control reaches the existing fstat check, which rejects it with
+`target_not_regular_file` before a single byte of its content is ever read.
+`O_NONBLOCK` has no effect on a regular file's open or read semantics per
+POSIX, so legitimate reads of ordinary files are unaffected. This closes the
+gap for every special-file type reachable through this path, not only FIFOs:
+the type check downstream already rejects anything that isn't a file (or a
+directory when `allowDirectory` is set), it just could not be reached safely
+before this fix.
 
 ### Closing the acknowledged open-time TOCTOU window
 
@@ -247,9 +271,11 @@ concurrent symlink substitution after load, nested/overlapping roots between
 two companies, two companies sharing one physical directory, a safe nested
 path, a symlink planted inside a root to escape it, a different directory
 moved to the exact same configured path with no symlink involved (the
-MON-1487 reproduction), the same swap interleaved across two companies'
-resolutions, a root provisioned under a world-writable parent with and
-without the sticky bit, and the `openArchifyTrustedRootPath` /
+MON-1487 reproduction), the same swap interleaved across two companies' resolutions, a root
+provisioned under a world-writable parent with and without the sticky bit, a
+FIFO with no writer refused instead of blocking the process (MON-1492,
+covering both `openArchifyTrustedRootPath` and `readArchifyTrustedRootFile`),
+and the `openArchifyTrustedRootPath` /
 `readArchifyTrustedRootFile` mechanism (valid read, absolute/traversal
 rejection, a symlink as the final path component, a missing target, the
 same-path swap, and a hardlink from outside the root).
