@@ -122,6 +122,15 @@ it("does not purge unrelated directories that happen to share the snapshot prefi
   expect(fs.existsSync(path.join(unrelated, "keep.txt"))).toBe(true);
 });
 
+it("does not purge unrelated same-uid data with a copied marker", () => {
+  const unrelated = path.join(temp, "archify-snapshot-foreign");
+  fs.mkdirSync(unrelated);
+  fs.writeFileSync(path.join(unrelated, "keep.txt"), "foreign data");
+  fs.writeFileSync(path.join(unrelated, ".archify-snapshot-origin.json"), JSON.stringify({ magic: "archify-snapshot-v1", pid: deadPidForTests(), createdAtMs: 1 }));
+  purgeOrphanArchifySnapshotsAtStartup(temp);
+  expect(fs.existsSync(path.join(unrelated, "keep.txt"))).toBe(true);
+});
+
 it("leaves a snapshot directory alone when its owning process is still alive (F2, protection des processus actifs)", () => {
   const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-snapshot-base-test-"));
   try {
@@ -241,8 +250,9 @@ it("refuses a snapshot once a company's own concurrency limit is already held, i
 
 // --- F3: the consumer callback is itself bounded, safely -------------------
 
-it("times the consumer out without a concurrent, unsafe access to the already-removed copy (F3)", async () => {
+it("retains the snapshot and quota until a timed-out consumer settles", async () => {
   process.env[ARCHIFY_SNAPSHOT_CALLBACK_TIMEOUT_MS_ENV] = "30";
+  process.env[ARCHIFY_SNAPSHOT_MAX_CONCURRENT_PER_COMPANY_ENV] = "1";
   const unhandled: unknown[] = [];
   const onUnhandled = (reason: unknown) => unhandled.push(reason);
   process.on("unhandledRejection", onUnhandled);
@@ -262,11 +272,11 @@ it("times the consumer out without a concurrent, unsafe access to the already-re
     // consumer sleeps for (worker thread spin-up adds fixed overhead, so
     // this only needs a wide margin, not a tight bound on the 30ms timeout).
     expect(Date.now() - startedAt).toBeLessThan(consumerSleepMs - 1_000);
-    // Give the lingering consumer time to actually finish and touch the
-    // (by then removed) directory.
+    await expect(withArchifySnapshot(company, () => undefined)).rejects.toMatchObject({ scope: "company" });
+    // The consumer still sees the copy until it finishes.
     await new Promise((resolve) => setTimeout(resolve, consumerSleepMs));
     expect(laggingCallbackSettled).toBe(true);
-    expect(laggingCallbackSawMissingFile).toBe(true);
+    expect(laggingCallbackSawMissingFile).toBe(false);
   } finally {
     process.off("unhandledRejection", onUnhandled);
   }

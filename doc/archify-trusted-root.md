@@ -420,11 +420,9 @@ event loop).
   (`ArchifySnapshotConcurrencyLimitError`), never queued. The consumer
   callback itself is bounded by a separate timeout
   (`PAPERCLIP_ARCHIFY_SNAPSHOT_CALLBACK_TIMEOUT_MS`, default 2 minutes): on
-  expiry the helper rejects immediately and the directory is removed by the
-  caller's own cleanup once it returns — never from inside the still-running
-  callback — so a callback that keeps reading past its own timeout only ever
-  meets an ordinary `ENOENT`, not a concurrent mutation of the copy it is
-  reading.
+  expiry the helper rejects immediately, but the copy and its concurrency slot
+  remain held until the callback settles. An indefinitely running callback can
+  therefore retain both indefinitely; the timeout does not cancel it.
 - **F6 — cleanup must never mask the real result.** Removal
   (`cleanupArchifySnapshotDirectory`) retries via `fs.rmSync`'s own backoff,
   then restores permissions (a consumer may have narrowed them on part of the

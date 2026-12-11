@@ -96,24 +96,11 @@ function spawnArchifySnapshotWalk(input: { companyId: string; directory: string 
   });
 }
 
-/**
- * Races `use(directory)` against `CALLBACK_TIMEOUT_MS`. On timeout the
- * returned promise rejects immediately; a lingering `use` call that settles
- * later only resolves/rejects an already-settled promise, which is a no-op,
- * so it can never surface as an unhandled rejection. The directory itself is
- * only ever removed by the caller's own `finally` block (once, via
- * `cleanupArchifySnapshotDirectory`'s idempotent guard) after this function
- * returns — never from inside the still-running `use` call — so a timed-out
- * callback that keeps reading simply meets ordinary filesystem errors
- * (ENOENT) once that cleanup runs, instead of racing a concurrent deletion.
- */
-function runArchifySnapshotCallback<T>(use: (directory: string) => T | Promise<T>, directory: string): Promise<T> {
+function runArchifySnapshotCallback<T>(callback: Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("snapshot_callback_timed_out")), callbackTimeoutMs());
     timer.unref?.();
-    Promise.resolve()
-      .then(() => use(directory))
-      .then(
+    callback.then(
         (value) => {
           clearTimeout(timer);
           resolve(value);
@@ -131,6 +118,7 @@ export async function withArchifySnapshot<T>(companyId: string, use: (directory:
   // F3: refused before any directory is created or any walk runs, never
   // silently queued.
   const slot = acquireArchifySnapshotSlot(companyId);
+  let callbackOwnsSlot = false;
   try {
     const baseDir = resolveArchifySnapshotBaseDir();
     const directory = createArchifySnapshotDirectory(baseDir);
@@ -152,11 +140,17 @@ export async function withArchifySnapshot<T>(companyId: string, use: (directory:
     };
     try {
       await spawnArchifySnapshotWalk({ companyId, directory });
-      return await runArchifySnapshotCallback(use, directory);
+      const callback = Promise.resolve().then(() => use(directory));
+      callbackOwnsSlot = true;
+      void callback.then(
+        () => { cleanup(); slot.release(); },
+        () => { cleanup(); slot.release(); },
+      );
+      return await runArchifySnapshotCallback(callback);
     } finally {
-      cleanup();
+      if (!callbackOwnsSlot) cleanup();
     }
   } finally {
-    slot.release();
+    if (!callbackOwnsSlot) slot.release();
   }
 }
