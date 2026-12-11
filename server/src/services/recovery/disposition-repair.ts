@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
-import { and, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, notInArray, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import {
+  activityLog,
   agentWakeupRequests,
   approvals,
   heartbeatRuns,
   issueApprovals,
+  issueComments,
   issueRelations,
   issueThreadInteractions,
   issueWorkProducts,
@@ -15,7 +17,13 @@ import { parseIssueExecutionState } from "../issue-execution-policy.js";
 
 const ACTIVE_RUN_STATUSES = ["queued", "running", "scheduled_retry"] as const;
 
-export const DISPOSITION_REPAIR_MAX_ATTEMPTS = 5;
+/**
+ * Consecutive owner repair wakes allowed for one unchanged source state. A
+ * second repair without meaningful new activity (see
+ * `collectDispositionRepairSourceState`) escalates to the board instead of
+ * spending another LLM run on the same parked issue.
+ */
+export const DISPOSITION_REPAIR_MAX_ATTEMPTS = 1;
 export const DISPOSITION_REPAIR_BASE_DELAYS_MS = [0, 60_000, 120_000, 240_000, 480_000] as const;
 
 type DispositionRepairIssue = Pick<
@@ -138,6 +146,96 @@ export async function readDispositionRepairDurableWaitingState(
   return { hasDurableWaitingPath: durablePathReason !== null, durablePathReason };
 }
 
+/**
+ * A comment counts as meaningful new activity when a person or an agent other
+ * than the owner wrote it. The owner's own prose (including board-sentinel
+ * comments attributed back to it) and system notices do not.
+ */
+function externalCommentCondition(issue: DispositionRepairIssue): SQL {
+  const author = sql`coalesce(${issueComments.derivedAuthorAgentId}, ${issueComments.authorAgentId})`;
+  return and(
+    eq(issueComments.companyId, issue.companyId),
+    eq(issueComments.issueId, issue.id),
+    sql`${issueComments.deletedAt} is null`,
+    sql`coalesce(${issueComments.authorType}, '') <> 'system'`,
+    issue.assigneeAgentId
+      ? sql`((${author} is null and ${issueComments.authorUserId} is not null)
+          or ${author} <> ${issue.assigneeAgentId}::uuid)`
+      : sql`(${issueComments.authorUserId} is not null or ${issueComments.authorAgentId} is not null)`,
+  )!;
+}
+
+/**
+ * Status/assignee changes and reassignments made by a person or by another
+ * agent. System recovery transitions and the owner's own edits are excluded
+ * so a repair run cannot reset its own budget.
+ */
+function externalUpdateCondition(issue: DispositionRepairIssue): SQL {
+  return and(
+    eq(activityLog.companyId, issue.companyId),
+    eq(activityLog.entityType, "issue"),
+    eq(activityLog.entityId, issue.id),
+    sql`(${activityLog.action} = 'issue.reassigned'
+      or (${activityLog.action} = 'issue.updated'
+        and jsonb_typeof(${activityLog.details} -> '_previous') = 'object'
+        and exists (
+          select 1 from jsonb_object_keys(${activityLog.details} -> '_previous') as previous_key
+          where previous_key in ('status', 'assigneeAgentId', 'assigneeUserId')
+        )))`,
+    issue.assigneeAgentId
+      ? sql`(${activityLog.actorType} = 'user'
+        or (${activityLog.actorType} = 'agent' and ${activityLog.actorId} <> ${issue.assigneeAgentId}))`
+      : sql`${activityLog.actorType} in ('user', 'agent')`,
+  )!;
+}
+
+/** Wake statuses that mean a repair run was handed to (or consumed by) the owner. */
+const CONSUMED_REPAIR_WAKE_STATUSES = ["claimed", "completed", "failed", "timed_out"] as const;
+
+/**
+ * Owner repair wakes already spent on this issue since its latest meaningful
+ * activity: a comment by a person or another agent, an answered interaction,
+ * or a status/assignee change by a person or another agent. Derived from
+ * durable rows only, so it survives restarts and spans repair episodes.
+ */
+export async function countDispositionRepairsSinceMeaningfulActivity(
+  db: Db,
+  input: { issue: DispositionRepairIssue },
+): Promise<{ repairs: number; lastMeaningfulActivityAt: Date | null }> {
+  const issue = input.issue;
+  const [row] = await db.execute<{ repairs: number; lastMeaningfulActivityAtMs: number | string | null }>(sql`
+    with activity as (
+      select greatest(
+        (select max(${issueComments.createdAt}) from ${issueComments}
+          where ${externalCommentCondition(issue)}),
+        (select max(coalesce(${issueThreadInteractions.resolvedAt}, ${issueThreadInteractions.updatedAt}))
+          from ${issueThreadInteractions}
+          where ${issueThreadInteractions.companyId} = ${issue.companyId}
+            and ${issueThreadInteractions.issueId} = ${issue.id}
+            and ${issueThreadInteractions.status} in ('answered', 'accepted', 'rejected')),
+        (select max(${activityLog.createdAt}) from ${activityLog}
+          where ${externalUpdateCondition(issue)})
+      ) as at
+    )
+    select
+      (select count(*)::int from ${agentWakeupRequests}
+        where ${agentWakeupRequests.companyId} = ${issue.companyId}
+          and ${agentWakeupRequests.payload} ->> 'issueId' = ${issue.id}
+          and ${agentWakeupRequests.reason} = 'issue_disposition_repair'
+          and ${agentWakeupRequests.status} in (${sql.join(
+            CONSUMED_REPAIR_WAKE_STATUSES.map((status) => sql`${status}`),
+            sql`, `,
+          )})
+          and ((select at from activity) is null
+            or ${agentWakeupRequests.createdAt} > (select at from activity))) as "repairs",
+      (select (extract(epoch from at) * 1000)::float8 from activity) as "lastMeaningfulActivityAtMs"`);
+  return {
+    repairs: Number(row?.repairs ?? 0),
+    lastMeaningfulActivityAt:
+      row?.lastMeaningfulActivityAtMs != null ? new Date(Number(row.lastMeaningfulActivityAtMs)) : null,
+  };
+}
+
 export async function collectDispositionRepairSourceState(
   db: Db,
   input: {
@@ -147,7 +245,17 @@ export async function collectDispositionRepairSourceState(
   },
 ): Promise<DispositionRepairSourceState> {
   const issue = input.issue;
-  const [blockers, children, interactions, linkedApprovals, workProducts, activeRuns, queuedWakes] =
+  const [
+    blockers,
+    children,
+    interactions,
+    linkedApprovals,
+    workProducts,
+    activeRuns,
+    queuedWakes,
+    externalComments,
+    externalUpdates,
+  ] =
     await Promise.all([
       db
         .select({ id: issues.id, status: issues.status, assigneeAgentId: issues.assigneeAgentId })
@@ -249,7 +357,26 @@ export async function collectDispositionRepairSourceState(
               : sql`true`,
           ),
         ),
+      // Meaningful new activity changes the source state, so the consecutive
+      // repair counter restarts (see externalCommentCondition/externalUpdateCondition).
+      db
+        .select({
+          count: sql<number>`count(*)::int`,
+          latestAt: sql<string | null>`max(${issueComments.createdAt})::text`,
+        })
+        .from(issueComments)
+        .where(externalCommentCondition(issue)),
+      db
+        .select({
+          count: sql<number>`count(*)::int`,
+          latestAt: sql<string | null>`max(${activityLog.createdAt})::text`,
+        })
+        .from(activityLog)
+        .where(externalUpdateCondition(issue)),
     ]);
+
+  const externalCommentCount = Number(externalComments[0]?.count ?? 0);
+  const externalUpdateCount = Number(externalUpdates[0]?.count ?? 0);
 
   const durablePathReason = dispositionRepairDurablePathReason(issue, {
     hasBlocker: blockers.length > 0,
@@ -277,6 +404,16 @@ export async function collectDispositionRepairSourceState(
     workProducts: workProducts
       .map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() }))
       .sort((a, b) => a.id.localeCompare(b.id)),
+    // Only present once such activity exists, so issues without any keep
+    // their previous fingerprint (and spent attempts) across this upgrade.
+    ...(externalCommentCount > 0 || externalUpdateCount > 0
+      ? {
+          externalActivity: {
+            comments: { count: externalCommentCount, latestAt: externalComments[0]?.latestAt ?? null },
+            updates: { count: externalUpdateCount, latestAt: externalUpdates[0]?.latestAt ?? null },
+          },
+        }
+      : {}),
   };
   const digest = createHash("sha256").update(stableJson(durableState)).digest("hex");
 

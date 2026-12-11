@@ -138,6 +138,7 @@ export const decisions = {
     cardTypeForKind: (kind: string) =>
       kind === "ask_user_questions" ? "grill_question" : kind === "request_confirmation" ? "gate_confirmation" : kind === "artifact_validation" ? "artifact_validation" : null,
     hueColorVar: (hue: string) => `var(--fake-${hue})`,
+    hueTintVars: (hue: string) => ({ backgroundColor: `var(--fake-${hue}-bg)`, borderColor: `var(--fake-${hue}-border)` }),
   },
 };
 

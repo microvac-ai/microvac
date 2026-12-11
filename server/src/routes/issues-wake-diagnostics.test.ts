@@ -8,6 +8,13 @@ describe("issue wake diagnostics", () => {
     );
   });
 
+  it.each(["heartbeat.daily_run_limit", "heartbeat.daily_cost_limit"])(
+    "preserves the daily cap refusal reason %s",
+    (reason) => {
+      expect(projectWakeDiagnosticReason(reason)).toBe(reason);
+    },
+  );
+
   it("continues to redact unrecognized reasons", () => {
     expect(projectWakeDiagnosticReason("private-provider-detail")).toBe("other");
   });

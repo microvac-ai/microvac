@@ -1,6 +1,6 @@
 {
-  "id": "aeb113b4-4766-4922-b775-2e099dc2ffea",
-  "prevId": "e59d2748-d3e1-4b7b-9637-ce070c75bb3b",
+  "id": "f2f937a6-ba94-4298-bf52-ba6720acc33a",
+  "prevId": "af464267-74a3-4b17-a434-98a3097ad244",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16740,7 +16740,21 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{\"enabled\":false,\"colors\":{\"grill_question\":\"blue\",\"gate_confirmation\":\"amber\",\"artifact_validation\":\"violet\"}}'::jsonb"
+          "default": "'{\"enabled\":true,\"colors\":{\"grill_question\":\"cyan\",\"gate_confirmation\":\"amber\",\"artifact_validation\":\"violet\"}}'::jsonb"
+        },
+        "dashboard_activity_summary_prefs": {
+          "name": "dashboard_activity_summary_prefs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"enabled\":false,\"periodHours\":24}'::jsonb"
+        },
+        "project_pause_prefs": {
+          "name": "project_pause_prefs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"resumeBehaviour\":\"resume_notify\",\"reactivateOnTaskDefault\":false}'::jsonb"
         },
         "feedback_data_sharing_enabled": {
           "name": "feedback_data_sharing_enabled",
@@ -44847,6 +44861,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "dispatch_while_hidden": {
+          "name": "dispatch_while_hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -52488,6 +52509,173 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.project_hermes_summaries": {
+      "name": "project_hermes_summaries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'idle'"
+        },
+        "failure_reason": {
+          "name": "failure_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generating_issue_id": {
+          "name": "generating_issue_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_generated_at": {
+          "name": "last_generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_generated_by_agent_id": {
+          "name": "last_generated_by_agent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "project_hermes_summaries_project_uq": {
+          "name": "project_hermes_summaries_project_uq",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "project_hermes_summaries_company_idx": {
+          "name": "project_hermes_summaries_company_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "project_hermes_summaries_company_id_companies_id_fk": {
+          "name": "project_hermes_summaries_company_id_companies_id_fk",
+          "tableFrom": "project_hermes_summaries",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "project_hermes_summaries_project_id_projects_id_fk": {
+          "name": "project_hermes_summaries_project_id_projects_id_fk",
+          "tableFrom": "project_hermes_summaries",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "project_hermes_summaries_generating_issue_id_issues_id_fk": {
+          "name": "project_hermes_summaries_generating_issue_id_issues_id_fk",
+          "tableFrom": "project_hermes_summaries",
+          "tableTo": "issues",
+          "columnsFrom": [
+            "generating_issue_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "project_hermes_summaries_last_generated_by_agent_id_agents_id_fk": {
+          "name": "project_hermes_summaries_last_generated_by_agent_id_agents_id_fk",
+          "tableFrom": "project_hermes_summaries",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "last_generated_by_agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.project_memberships": {
       "name": "project_memberships",
       "schema": "",
@@ -53067,6 +53255,36 @@
         "paused_at": {
           "name": "paused_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resume_at": {
+          "name": "resume_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_by_actor_type": {
+          "name": "paused_by_actor_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_by_actor_id": {
+          "name": "paused_by_actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pause_note": {
+          "name": "pause_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resume_behaviour": {
+          "name": "resume_behaviour",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

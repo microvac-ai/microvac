@@ -736,10 +736,20 @@ describeEmbeddedPostgres("heartbeat dependency-aware native wakes", () => {
         const [run] = await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, dispatchedRunId!));
         expect({ status: run.status, error: run.error, errorCode: run.errorCode })
           .toEqual({ status: "succeeded", error: null, errorCode: null });
+        // The run start revalidates the dependency scope captured at enqueue:
+        // a finished blocker is no longer listed, and a reviewed task that
+        // checks out normally leaves the bounded interaction turn.
         expect(run).toMatchObject({ status: "succeeded", contextSnapshot: {
-          interactionId: interaction.id, interactionStatus: status, dependencyBlockedInteraction: true,
-          unresolvedBlockerIssueIds: [blockerId],
+          interactionId: interaction.id, interactionStatus: status,
+          ...(response === "in_review_blocker_finishes" ? {} : {
+            dependencyBlockedInteraction: true,
+            unresolvedBlockerIssueIds: blockerFinishes ? [] : [blockerId],
+          }),
         } });
+        if (response === "in_review_blocker_finishes") {
+          expect(run.contextSnapshot).not.toHaveProperty("dependencyBlockedInteraction");
+          expect(run.contextSnapshot).not.toHaveProperty("unresolvedBlockerIssueIds");
+        }
         const answerRuns = (await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.agentId, agentId)))
           .filter((row) => row.status === "succeeded"
             && (row.contextSnapshot as Record<string, unknown> | null)?.interactionId === interaction.id);

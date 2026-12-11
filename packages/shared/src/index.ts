@@ -6,6 +6,7 @@ export * from "./routine-suggestions.js";
 export * from "./responsibility-automation.js";
 export * from "./decision-type-colors.js";
 export * from "./dashboard-activity-summary.js";
+export * from "./project-pause.js";
 export * from "./standing-checks.js";
 export * from "./responsibility-bars.js";
 export * from "./responsibility-dashboard.js";
@@ -2207,6 +2208,7 @@ export {
   issueExecutionPolicySchema,
   requiredQualityReviewSchema,
   issueExecutionMonitorPolicySchema,
+  issueExecutionMonitorMatchSchema,
   issueExecutionStateSchema,
   resolveIssueRecoveryActionSchema,
   isValidExistingBranchName,
@@ -3236,3 +3238,4 @@ export * from "./microvac/secret-request.js";
 export * from "./microvac/updates.js";
 export * from "./microvac/task-modes.js";
 export * from "./microvac/pr-ci-monitor.js";
+export * from "./microvac/probe-monitors.js";

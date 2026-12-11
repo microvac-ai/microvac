@@ -1,4 +1,29 @@
 import { issueExecutionMonitorPolicySchema, PROVIDER_QUOTA_MONITOR_SERVICE_NAME } from "@paperclipai/shared";
+
+export const AGENT_EXTERNAL_MONITOR_MIN_INTERVAL_MS = 60 * 60_000;
+export const AGENT_EXTERNAL_MONITOR_DEFAULT_MAX_ATTEMPTS = 4;
+
+export function applyAgentExternalMonitorLimits<T extends { kind?: string | null; serviceName?: string | null; nextCheckAt: string; timeoutAt?: string | null; maxAttempts?: number | null }>(
+  monitor: T,
+  now: Date,
+) {
+  if (monitor.serviceName === PROVIDER_QUOTA_MONITOR_SERVICE_NAME ||
+      (monitor.kind != null && monitor.kind !== "external_service")) return monitor;
+  const minimumNextCheckAt = now.getTime() + AGENT_EXTERNAL_MONITOR_MIN_INTERVAL_MS;
+  const originalNextCheckAt = Date.parse(monitor.nextCheckAt);
+  const clampShiftMs = Math.max(0, minimumNextCheckAt - originalNextCheckAt);
+  return {
+    ...monitor,
+    nextCheckAt: clampShiftMs > 0 ? new Date(minimumNextCheckAt).toISOString() : monitor.nextCheckAt,
+    // Shifting only nextCheckAt forward could strand an already-configured timeoutAt
+    // behind it, making the result fail the nextCheckAt < timeoutAt invariant below.
+    // Shift timeoutAt by the same clamp so a valid caller-supplied window stays valid.
+    ...(clampShiftMs > 0 && monitor.timeoutAt
+      ? { timeoutAt: new Date(Date.parse(monitor.timeoutAt) + clampShiftMs).toISOString() }
+      : {}),
+    maxAttempts: monitor.maxAttempts ?? AGENT_EXTERNAL_MONITOR_DEFAULT_MAX_ATTEMPTS,
+  };
+}
 import type { issues } from "@paperclipai/db";
 import { z } from "zod";
 import { forbidden, unprocessable } from "../errors.js";
@@ -111,6 +136,7 @@ export function summarizeIssueMonitor(
       policy?.monitor?.serviceName ?? state?.monitor?.serviceName ?? null,
     externalRef: redactIssueMonitorExternalRef(
       policy?.monitor?.externalRef ?? state?.monitor?.externalRef ?? null,
+      policy?.monitor?.kind ?? state?.monitor?.kind ?? null,
     ),
     timeoutAt: policy?.monitor?.timeoutAt ?? state?.monitor?.timeoutAt ?? null,
     maxAttempts:
@@ -142,6 +168,11 @@ export function prepareIssueMonitorUpdate(
 ) {
   if (monitor && Date.parse(monitor.nextCheckAt) <= now.getTime()) {
     throw unprocessable("Monitor nextCheckAt must be in the future");
+  }
+  if (monitor && actor.type === "agent" &&
+      monitor.serviceName !== PROVIDER_QUOTA_MONITOR_SERVICE_NAME &&
+      (monitor.kind == null || monitor.kind === "external_service")) {
+    monitor = applyAgentExternalMonitorLimits(monitor, now);
   }
   if (monitor?.timeoutAt && Date.parse(monitor.timeoutAt) <= Date.parse(monitor.nextCheckAt)) {
     throw unprocessable("Monitor timeoutAt must be later than nextCheckAt");

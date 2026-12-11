@@ -100,6 +100,59 @@ export type PrCiFetchResult =
 
 const MAX_CHECK_RUN_PAGES = 5;
 
+export type GitHubFetchFailure = Extract<PrCiFetchResult, { ok: false }>;
+export type GitHubJsonGetter = <T>(url: string) => Promise<{ ok: true; body: T } | GitHubFetchFailure>;
+
+/**
+ * A GET helper for the GitHub REST API, shared by the PR CI monitor and the
+ * `github_workflow_run` probe monitor. Never throws for GitHub failures; the result
+ * says what went wrong. The token is sent only in the `Authorization` header.
+ */
+export function createGitHubJsonGetter(input: {
+  token: string | null;
+  fetch?: PrCiFetch;
+  timeoutMs?: number;
+  userAgent?: string;
+}): GitHubJsonGetter {
+  const doFetch: PrCiFetch = input.fetch ?? ((url, init) => fetch(url, init));
+  const headers: Record<string, string> = {
+    accept: "application/vnd.github+json",
+    "x-github-api-version": "2022-11-28",
+    "user-agent": input.userAgent ?? "microvac-pr-ci-monitor",
+  };
+  if (input.token) headers.authorization = `Bearer ${input.token}`;
+  const timeoutMs = input.timeoutMs ?? 15_000;
+
+  return async function getJson<T>(url: string) {
+    let response: Response;
+    try {
+      response = await doFetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+    } catch {
+      return { ok: false, reason: "github_unreachable" } as const;
+    }
+    if (response.ok) {
+      try {
+        return { ok: true, body: (await response.json()) as T } as const;
+      } catch {
+        return { ok: false, reason: "github_error", httpStatus: response.status } as const;
+      }
+    }
+    const httpStatus = response.status;
+    if (httpStatus === 404) return { ok: false, reason: "github_not_found", httpStatus } as const;
+    if (httpStatus === 401) return { ok: false, reason: "github_unauthorized", httpStatus } as const;
+    if (httpStatus === 429 || (httpStatus === 403 && response.headers.get("x-ratelimit-remaining") === "0")) {
+      return { ok: false, reason: "github_rate_limited", httpStatus } as const;
+    }
+    if (httpStatus === 403) return { ok: false, reason: "github_unauthorized", httpStatus } as const;
+    return { ok: false, reason: "github_error", httpStatus } as const;
+  };
+}
+
+/** `https://api.github.com/repos/<owner>/<repo>` with both parts URL-encoded. */
+export function gitHubRepoApiPath(ref: { owner: string; repo: string }) {
+  return `https://api.github.com/repos/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}`;
+}
+
 /**
  * Fetch the pull request, its head check runs and its combined commit status, then
  * classify them. Never throws for GitHub failures; the result says what went wrong.
@@ -111,39 +164,8 @@ export async function fetchPullRequestCi(input: {
   fetch?: PrCiFetch;
   timeoutMs?: number;
 }): Promise<PrCiFetchResult> {
-  const doFetch: PrCiFetch = input.fetch ?? ((url, init) => fetch(url, init));
-  const repoPath = `https://api.github.com/repos/${encodeURIComponent(input.ref.owner)}/${encodeURIComponent(input.ref.repo)}`;
-  const headers: Record<string, string> = {
-    accept: "application/vnd.github+json",
-    "x-github-api-version": "2022-11-28",
-    "user-agent": "microvac-pr-ci-monitor",
-  };
-  if (input.token) headers.authorization = `Bearer ${input.token}`;
-  const timeoutMs = input.timeoutMs ?? 15_000;
-
-  async function getJson<T>(url: string): Promise<{ ok: true; body: T } | Extract<PrCiFetchResult, { ok: false }>> {
-    let response: Response;
-    try {
-      response = await doFetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
-    } catch {
-      return { ok: false, reason: "github_unreachable" };
-    }
-    if (response.ok) {
-      try {
-        return { ok: true, body: (await response.json()) as T };
-      } catch {
-        return { ok: false, reason: "github_error", httpStatus: response.status };
-      }
-    }
-    const httpStatus = response.status;
-    if (httpStatus === 404) return { ok: false, reason: "github_not_found", httpStatus };
-    if (httpStatus === 401) return { ok: false, reason: "github_unauthorized", httpStatus };
-    if (httpStatus === 429 || (httpStatus === 403 && response.headers.get("x-ratelimit-remaining") === "0")) {
-      return { ok: false, reason: "github_rate_limited", httpStatus };
-    }
-    if (httpStatus === 403) return { ok: false, reason: "github_unauthorized", httpStatus };
-    return { ok: false, reason: "github_error", httpStatus };
-  }
+  const repoPath = gitHubRepoApiPath(input.ref);
+  const getJson = createGitHubJsonGetter({ token: input.token, fetch: input.fetch, timeoutMs: input.timeoutMs });
 
   const pull = await getJson<GitHubPullRequestFixture>(`${repoPath}/pulls/${input.ref.number}`);
   if (!pull.ok) return pull;

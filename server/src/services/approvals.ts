@@ -5,6 +5,7 @@ import { notifyHireApproved } from "./hire-hook.js";
 
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
+import { PROJECT_RESUME_APPROVAL_KIND } from "@paperclipai/shared";
 import { approvalComments, approvals } from "@paperclipai/db";
 import { unprocessable } from "../errors.js";
 import { redactCurrentUserText } from "../log-redaction.js";
@@ -196,7 +197,14 @@ export function approvalService(db: Db) {
       const result = await decideHire({ approvalId: id }, status, userId, note);
       return { approval: result!.approval!, applied: result!.applied };
     }
-    return resolveApproval(id, status, userId, note);
+    const result = await resolveApproval(id, status, userId, note);
+    // Microvac ADR 0030: approving « Resume project X? » resumes the project.
+    if (status === "approved" && result.applied && approval.payload?.kind === PROJECT_RESUME_APPROVAL_KIND
+      && typeof approval.payload.projectId === "string") {
+      const { projectPauseService } = await import("../microvac/project-pause/service.js");
+      await projectPauseService(db).resumeFromApproval(approval.payload.projectId, userId);
+    }
+    return result;
   }
   return { ...records,
     approveHire: (agentId: string, userId: string, note?: string | null) => decideHire(agentId, "approved", userId, note),

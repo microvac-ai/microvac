@@ -1,4 +1,5 @@
 import { GITHUB_PR_CHECKS_MONITOR_KIND } from "./microvac/pr-ci-monitor.js";
+import { GITHUB_WORKFLOW_RUN_MONITOR_KIND, HTTP_CONTENT_MATCH_MONITOR_KIND } from "./microvac/probe-monitors.js";
 
 /**
  * UI locales a user can explicitly pick in Settings > Profile (ADR 0020).
@@ -631,8 +632,14 @@ export type IssueExecutionStageType = (typeof ISSUE_EXECUTION_STAGE_TYPES)[numbe
 export const ISSUE_MONITOR_SCHEDULED_BY = ["assignee", "board"] as const;
 export type IssueMonitorScheduledBy = (typeof ISSUE_MONITOR_SCHEDULED_BY)[number];
 
-// Microvac: `github_pr_checks` adds the PR CI monitor (docs/microvac/pr-ci-monitor.md).
-export const ISSUE_EXECUTION_MONITOR_KINDS = ["external_service", GITHUB_PR_CHECKS_MONITOR_KIND] as const;
+// Microvac: `github_pr_checks` adds the PR CI monitor (docs/microvac/pr-ci-monitor.md);
+// `http_content_match` and `github_workflow_run` add the probe monitors (docs/microvac/probe-monitors.md).
+export const ISSUE_EXECUTION_MONITOR_KINDS = [
+  "external_service",
+  GITHUB_PR_CHECKS_MONITOR_KIND,
+  HTTP_CONTENT_MATCH_MONITOR_KIND,
+  GITHUB_WORKFLOW_RUN_MONITOR_KIND,
+] as const;
 export type IssueExecutionMonitorKind = (typeof ISSUE_EXECUTION_MONITOR_KINDS)[number];
 
 export const PROVIDER_QUOTA_MONITOR_SERVICE_NAME = "AI provider quota";
@@ -1262,6 +1269,9 @@ export const PERMISSION_KEYS = [
   "tasks:manage_active_checkouts",
   "tasks:retry",
   "joins:approve",
+  // Microvac ADR 0030: pause, snooze and resume a project. The CEO holds it
+  // by default; other agents need an explicit grant. Board users always may.
+  "projects:pause",
 ] as const;
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 

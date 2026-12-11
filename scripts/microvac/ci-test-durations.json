@@ -1,0 +1,6 @@
+{
+  "_comment": "Microvac per-file durations (ms) overriding the upstream shard duration manifests. Measured in quality-release run 48665034620.",
+  "durations": {
+    "server/src/services/native-runtime/native-usage-delivery.integration.test.ts": 231400
+  }
+}

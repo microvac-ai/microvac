@@ -219,6 +219,7 @@ import type { LegacyServerDeps } from "./microvac/kernel/legacy-paperclip.js";
 import { startMicrovacServer } from "./microvac/kernel/start.js";
 import { startMicrovacCoreUpdates } from "./microvac/updates/start.js";
 import { registerSecretRequestExpiryWork } from "./microvac/secret-requests/expiry.js";
+import { registerProjectSnoozeResumeWork } from "./microvac/project-pause/expiry.js";
 import { createStorageServiceFromConfig } from "./storage/index.js";
 import { abortInFlightMultipartUploads } from "./storage/s3-multipart.js";
 import { printStartupBanner } from "./startup-banner.js";
@@ -2060,6 +2061,9 @@ async function startServerWithDatabaseTeardown(
         () => !isIdleTaskDrainActive() && !heartbeatSchedulerStopped && !isWarmStandby()).ready);
       // Microvac (ADR 0019): pending secret requests expire after 14 days.
       await step("microvac_secret_request_expiry", () => registerSecretRequestExpiryWork(deliveryWork, db as any,
+        () => !isIdleTaskDrainActive() && !heartbeatSchedulerStopped && !isWarmStandby()).ready);
+      // Microvac (ADR 0030): snoozed projects resume at their date.
+      await step("microvac_project_snooze_resume", () => registerProjectSnoozeResumeWork(deliveryWork, db as any,
         () => !isIdleTaskDrainActive() && !heartbeatSchedulerStopped && !isWarmStandby()).ready);
       await step("custom_image_setup_cleanup", () => registerCustomImageCleanupWork(deliveryWork, environmentCustomImages,
         () => !isIdleTaskDrainActive() && !isWarmStandby() && !heartbeatSchedulerStopped,

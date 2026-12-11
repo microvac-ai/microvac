@@ -7,12 +7,15 @@
 export const BLOCK_REASON_AWAITING_HUMAN_ANSWER = "awaiting_human_answer" as const;
 export const BLOCK_REASON_AGENT_FAILED = "agent_failed" as const;
 export const BLOCK_REASON_BLOCKED_BY_CHILD = "blocked_by_child" as const;
+/** ADR 0030: a task blocked by a task of a manually paused or snoozed project. */
+export const BLOCK_REASON_BLOCKED_BY_PAUSED_PROJECT = "blocked_by_paused_project" as const;
 
 /** The block reasons Microvac registers by default, highest priority first. */
 export const DEFAULT_BLOCK_REASON_IDS = [
   BLOCK_REASON_AWAITING_HUMAN_ANSWER,
   BLOCK_REASON_AGENT_FAILED,
   BLOCK_REASON_BLOCKED_BY_CHILD,
+  BLOCK_REASON_BLOCKED_BY_PAUSED_PROJECT,
 ] as const;
 
 /** Query parameter of the issue list that keeps only issues with one of the given block reasons (csv). */
@@ -39,6 +42,10 @@ export interface IssueBlockReasonDetail {
   text?: string | null;
   /** For `awaiting_human_answer`: the oldest pending interaction a human must answer (kept when inherited). */
   interactionId?: string;
+  /** For `blocked_by_paused_project`: the paused project and, for a snooze, when it resumes (ISO date). */
+  projectId?: string;
+  projectName?: string;
+  resumeAt?: string | null;
 }
 
 /** One block reason of an issue, as returned by the API. */

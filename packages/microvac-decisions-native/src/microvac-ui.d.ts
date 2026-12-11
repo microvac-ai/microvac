@@ -94,6 +94,8 @@ export declare const decisions: {
     };
     cardTypeForKind(kind: string): "grill_question" | "gate_confirmation" | "artifact_validation" | null;
     hueColorVar(hue: string): string;
+    /** The full bg+border tint (MON-1410): same recipe the pending issue-thread card uses. */
+    hueTintVars(hue: string): { backgroundColor: string; borderColor: string };
   };
 };
 
