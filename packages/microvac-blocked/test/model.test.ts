@@ -6,6 +6,8 @@ import {
   countStuckCauses,
   DEFAULT_SORT_MODE,
   groupCauseCardsByBadge,
+  isActionRequired,
+  isNormalWaitingReason,
   readSortMode,
   reportSubtask,
   sortCauseCardsChronologically,
@@ -35,6 +37,39 @@ function childOf(nextId: string, reasonId?: string): BlockReason {
 }
 
 describe("buildCauseCards", () => {
+  it.each([
+    ["active_child", "agent_running", true],
+    ["active_dependency", "agent_running", true],
+    ["scheduled_monitor", "agent_running", true],
+    ["pending_decision", "awaiting_human", false],
+    ["ready_to_resume", "agent_running", false],
+    ["stalled_review", "agent_failed", false],
+    ["attention_required", "agent_failed", false],
+    ["agent_failed", "agent_failed", false],
+  ] as const)("uses the server final reason %s", (reason, badge, normalWait) => {
+    const card = buildCauseCards([[
+      task("root", {
+        status: "blocked",
+        blockerAttention: { state: normalWait ? "covered" : "needs_attention", reason, terminalBlocker: { id: "root", status: "blocked" } },
+      }),
+    ]])[0]!;
+    expect(card.reason).toBe(reason);
+    expect(card.badge).toBe(badge);
+    expect(isNormalWaitingReason(card.reason)).toBe(normalWait);
+    expect(isActionRequired(card)).toBe(!normalWait);
+  });
+
+  it("keeps review actionable when the server also reports a scheduled monitor", () => {
+    const card = buildCauseCards([[
+      task("root", {
+        status: "blocked",
+        blockerAttention: { state: "covered", reason: "scheduled_monitor", terminalBlocker: { id: "review", status: "in_review" } },
+      }),
+    ]])[0]!;
+    expect(card.reason).toBe("stalled_review");
+    expect(isActionRequired(card)).toBe(true);
+  });
+
   it("collapses a chain of N blocked tickets leading to the same cause into one card (MON-1195 real case)", () => {
     const terminal = { id: "1192", identifier: "MON-1192", title: "Relaunch Tsuzuri staging ArgoCD sync" };
     const chainAttention = { state: "needs_attention" as const, terminalBlocker: terminal };

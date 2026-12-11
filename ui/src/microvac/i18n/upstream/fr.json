@@ -918,7 +918,7 @@
     "AgentQueueWait": {
       "configure": "Configurer",
       "configureAgentnameSConcurrent": "Configurer la limite de runs simultanés de {{agentName}}",
-      "waiting": "En attente",
+      "waiting": "En file",
       "waitingToStart": "En attente de démarrage"
     },
     "AgentRateLimitGauge": {

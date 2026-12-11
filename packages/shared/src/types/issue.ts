@@ -501,12 +501,18 @@ export type IssueBlockerAttentionReason =
   | "active_dependency"
   | "stalled_review"
   | "attention_required"
+  | "scheduled_monitor"
+  | "pending_decision"
+  | "ready_to_resume"
+  | "agent_failed"
   | null;
 
 export interface IssueBlockerAttentionIssueSummary {
   id: string;
   identifier: string | null;
   title: string;
+  /** Persisted issue status for rendering its status icon in blocker chains. */
+  status: IssueStatus;
 }
 
 export interface IssueBlockerAttention {

@@ -59,6 +59,13 @@ export declare const AssigneePicker: ComponentType<{
   disabled?: boolean;
   className?: string;
 }>;
+export declare const StatusIcon: ComponentType<{
+  status: string;
+  displayStatus?: string | null;
+  blockerAttention?: { state: "none" | "covered" | "stalled" | "needs_attention"; reason?: string | null } | null;
+  className?: string;
+  size?: "sm" | "md" | "lg";
+}>;
 export declare const icons: {
   LockOpen: Icon;
   MessageSquareWarning: Icon;

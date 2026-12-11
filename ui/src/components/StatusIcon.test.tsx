@@ -4,6 +4,18 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { StatusIcon } from "./StatusIcon";
 
+it("exposes the shared task status icon as a labeled image outside a picker", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<StatusIcon status="blocked" />));
+    expect(host.querySelector('svg[role="img"][aria-label="Blocked"]')).toBeTruthy();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
 it.each(["in_review", "in_progress"])("animates only the current in-progress glyph when picking a status from %s", async (status) => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);

@@ -176,14 +176,21 @@ describePostgres("block reasons through the issue routes", () => {
     }
   });
 
-  it("reports a failed last run and an open recovery, not a failure followed by a success", async () => {
+  it("reports an actual latest-run failure, not recovery bookkeeping or a failure followed by success", async () => {
     expect((await detail(id.failed)).body.blockReason).toMatchObject({
       id: "agent_failed", detail: { text: "hermes exited with code 1" },
     });
-    expect((await detail(id.recovered)).body.blockReason).toMatchObject({
-      id: "agent_failed", detail: { text: "Restart the agent" },
-    });
+    expect((await detail(id.recovered)).body.blockReason).toBeNull();
     expect((await detail(id.retried)).body.blockReason).toBeNull();
+  });
+
+  it("reports a failed run in the reason filter but not an open recovery without a failed run", async () => {
+    const failed = await list("blockReason=agent_failed");
+    expect(failed.status).toBe(200);
+    const matchingIds = (failed.body as { id: string }[]).map((row) => row.id);
+    expect(matchingIds).toContain(id.failed);
+    expect(matchingIds).not.toContain(id.recovered);
+    expect(matchingIds).not.toContain(id.retried);
   });
 
   it("names the descendant where a sub-issue's block sits", async () => {
@@ -205,13 +212,13 @@ describePostgres("block reasons through the issue routes", () => {
       return (res.body as { id: string }[]).map((row) => row.id).sort();
     };
     expect(await ids("blockReason=awaiting_human_answer")).toEqual([id.question]);
-    expect(await ids("blockReason=agent_failed")).toEqual([id.failed, id.recovered, id.leaf].sort());
+    expect(await ids("blockReason=agent_failed")).toEqual([id.failed, id.leaf].sort());
     expect(await ids("blockReason=blocked_by_child")).toEqual([id.root, id.middle].sort());
     expect(await ids("blockReason=awaiting_human_answer,blocked_by_child")).toEqual([id.question, id.root, id.middle].sort());
     expect(await ids("blockReason=not_registered")).toEqual([]);
     expect(await ids("blockReason=blocked_by_paused_project")).toEqual([id.waitsOnPaused, id.waitsOnSnoozed].sort());
     expect(await ids("blockReason=*")).toEqual([
-      id.question, id.failed, id.recovered, id.leaf, id.root, id.middle, id.waitsOnPaused, id.waitsOnSnoozed,
+      id.question, id.failed, id.leaf, id.root, id.middle, id.waitsOnPaused, id.waitsOnSnoozed,
     ].sort());
   });
 
