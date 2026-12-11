@@ -382,6 +382,12 @@ export class TaskRouter {
     // The agent is chosen on the card: its fixed model is honoured on the answer.
     runSettingsFor(agentOf(""));
     const top = offered.slice(0, CARD_OPTIONS);
+    const reference = task.identifier ?? task.id;
+    const taskTitle = task.title.slice(0, 500).replace(/[\\`*_\[\]<>]/g, "\\$&");
+    const context = [
+      projectName ?? taskProject?.name ? `Project: ${projectName ?? taskProject?.name}` : null,
+      task.description?.trim().slice(0, 1500) || null,
+    ].filter(Boolean).join("\n\n");
     const interactionId = await this.port.postCard(companyId, issueId, {
       idempotencyKey: `${CARD_KEY_PREFIX}${issueId}:${result.invocationId || projectInvocationId}`,
       title: "Who should take this task?",
@@ -392,7 +398,8 @@ export class TaskRouter {
         questions: [
           {
             id: "assignee",
-            prompt: "Task routing is not confident enough to assign this task. Pick the agent.",
+            prompt: `[${reference}](/issues/${encodeURIComponent(reference)}) — ${taskTitle}`,
+            ...(context ? { helpText: context } : {}),
             selectionMode: "single",
             required: true,
             options: top.map((option) => {

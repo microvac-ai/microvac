@@ -91,7 +91,7 @@ describe("TaskRouter.route", () => {
   });
 
   it("posts a top 3 decision card on hesitation and logs it", async () => {
-    const { port } = makePort({
+    const { port, current } = makePort({
       decide: vi.fn(async () => ({
         status: "succeeded" as const,
         invocationId: "inv2",
@@ -102,10 +102,16 @@ describe("TaskRouter.route", () => {
         },
       })),
     });
+    current.task = task({ description: "Repair the broken sign-in form.", projectId: "p1" });
     expect(await new TaskRouter(port).route("c1", "t1")).toBe("hesitated");
     expect(port.apply).not.toHaveBeenCalled();
-    const card = port.postCard.mock.calls[0]![2] as { idempotencyKey: string; payload: { questions: { options: { id: string; label: string }[] }[] } };
+    const card = port.postCard.mock.calls[0]![2] as { idempotencyKey: string; payload: { questions: { prompt: string; helpText: string; options: { id: string; label: string; description?: string }[] }[] } };
     expect(card.idempotencyKey).toBe("task-routing:t1:inv2");
+    expect(card.payload.questions[0]!.prompt).toContain("[MON-1](/issues/MON-1)");
+    expect(card.payload.questions[0]!.prompt).toContain("Fix the login page");
+    expect(card.payload.questions[0]!.helpText).toContain("Repair the broken sign-in form.");
+    expect(card.payload.questions[0]!.helpText).toContain("Site");
+    expect(card.payload.questions[0]!.options[0]!.description).toBe("Engineer");
     expect(card.payload.questions[0]!.options.map((option) => option.label)).toEqual(["Kaito (50 %)", "Haruki (40 %)", "Mika (10 %)"]);
     expect(port.log).toHaveBeenCalledWith("c1", "t1", "task_routing.hesitated", expect.objectContaining({ interactionId: "card1", policy: "decision-card" }));
   });

@@ -161,6 +161,27 @@ afterEach(() => {
 });
 
 describe("IssueThreadInteractionCard", () => {
+  it("shows routing context and choices in the decisions presentation", () => {
+    const interaction = {
+      ...pendingAskUserQuestionsInteraction,
+      title: "Who should take this task?",
+      payload: {
+        version: 1 as const,
+        title: "Who should take this task?",
+        submitLabel: "Assign",
+        questions: [{ id: "assignee", prompt: "[MON-1](/issues/MON-1) — Fix the login page", helpText: "Project: Site\n\nRepair the broken sign-in form.", selectionMode: "single" as const, required: true, options: [{ id: "kaito", label: "Kaito (50 %)", description: "Engineer" }] }],
+      },
+    };
+    const host = renderCard({ presentationVariant: "coordinator-decision", interaction });
+    expect(host.textContent).toContain("Who should take this task?");
+    expect(host.textContent).toContain("Fix the login page");
+    expect(host.textContent).toContain("Repair the broken sign-in form.");
+    expect(host.textContent).toContain("Project: Site");
+    expect(host.textContent).toContain("Kaito (50 %)");
+    expect(host.textContent).toContain("Engineer");
+    expect(host.querySelector('a[href="/issues/MON-1"]')?.textContent).toBe("MON-1");
+  });
+
   const canonicalDraftInteraction = {
     ...pendingAskUserQuestionsInteraction,
     payload: {

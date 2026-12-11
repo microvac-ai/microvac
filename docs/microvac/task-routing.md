@@ -44,7 +44,7 @@ Interface `Decider.decide(task, candidates, projects, allowlist) → answers | h
 ## Hesitation policy (per company)
 
 - `fallback-agent`: assign to the configured agent.
-- `decision-card` (product default): leave the task unassigned and post a decision card on it offering the top three candidates; answering assigns.
+- `decision-card` (product default): leave the task unassigned and post a decision card on it offering the top three candidates; answering assigns. The card includes a task link, title, known project, and a bounded description excerpt so the choice can be made without opening the task. Existing pending cards retain their original content.
 
 ## Model allowlist (per company)
 
