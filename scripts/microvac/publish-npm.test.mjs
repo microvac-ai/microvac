@@ -25,12 +25,19 @@ test("renames a packed manifest, drops dev dependencies and pins the repository"
   assert.deepEqual(out.repository, { type: "git", url: "https://github.com/microvac-ai/microvac" });
 });
 
-test("publishes with provenance on the channel dist-tag, never running lifecycle scripts", () => {
-  assert.deepEqual(publishArgs("/tmp/stage", "beta"), [
-    "publish", "/tmp/stage", "--tag", "beta", "--access", "public", "--provenance", "--ignore-scripts",
+test("publishes stable releases with provenance on the channel dist-tag, never running lifecycle scripts", () => {
+  assert.deepEqual(publishArgs("/tmp/stage", "latest"), [
+    "publish", "/tmp/stage", "--tag", "latest", "--access", "public", "--provenance", "--ignore-scripts",
   ]);
-  assert.deepEqual(publishArgs("/tmp/stage", "beta", { dryRun: true }), [
-    "publish", "/tmp/stage", "--tag", "beta", "--access", "public", "--ignore-scripts", "--dry-run",
+  assert.deepEqual(publishArgs("/tmp/stage", "latest", { dryRun: true }), [
+    "publish", "/tmp/stage", "--tag", "latest", "--access", "public", "--ignore-scripts", "--dry-run",
+  ]);
+});
+
+// A Sigstore (Rekor) outage must not stop an rc: prereleases carry no provenance.
+test("publishes prereleases without provenance", () => {
+  assert.deepEqual(publishArgs("/tmp/stage", "beta"), [
+    "publish", "/tmp/stage", "--tag", "beta", "--access", "public", "--ignore-scripts",
   ]);
 });
 
