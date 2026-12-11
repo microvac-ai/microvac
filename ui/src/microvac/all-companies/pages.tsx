@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Bot, ChevronDown, ChevronRight, CircleDot, Clock, Layers, ListTodo, ShieldCheck, Target } from "lucide-react";
-import type { AttentionItem, Company, CompactIssue, Issue } from "@paperclipai/shared";
+import type { AttentionItem, Company, Issue } from "@paperclipai/shared";
 import { AttentionInteractionResolver } from "@/components/AttentionInteractionResolver";
 import { ApprovalResolver, JoinRequestResolver } from "@/components/AttentionQueueRow";
 import { BudgetAlertActions } from "@/components/AttentionInlineVerbs";
 import { DecisionResolver } from "@/components/DecisionResolver";
 import { GoalTree } from "@/components/GoalTree";
-import { IssueRow } from "@/components/IssueRow";
+import { TaskList, type TaskListItem } from "@/components/TaskList";
+import { TaskListToolbar } from "@/components/TaskListToolbar";
+import { KanbanBoard } from "@/components/KanbanBoard";
+import { useTaskListCollection } from "@/hooks/useTaskListCollection";
+import { useTaskArchiveAction } from "@/hooks/useTaskArchiveAction";
+import { useDialogActions } from "@/context/DialogContext";
+import { issuesApi } from "@/api/issues";
 import { MetricCard } from "@/components/MetricCard";
 import { EmptyState } from "@/components/EmptyState";
 import { PageSkeleton } from "@/components/PageSkeleton";
@@ -19,12 +25,11 @@ import { useTranslation } from "@/i18n";
 import { PageSlot } from "@/microvac/pages/PageSlot";
 import { InboxCompanyScopeProvider } from "@/hooks/useInboxCompanyScope";
 import { Inbox } from "@/pages/Inbox";
-import { Link, useNavigate } from "@/lib/router";
-import { allCompaniesApi, allCompaniesQueryKeys, type AllCompaniesIssueFilters } from "./api";
+import { Link, useNavigate, useSearchParams } from "@/lib/router";
+import { allCompaniesApi, allCompaniesQueryKeys } from "./api";
 import { AllCompaniesIcon, CompanyChip } from "./CompanyChip";
 import { allCompaniesPath, writeAllCompaniesMode } from "./mode";
 
-const PAGE_SIZE = 50;
 
 function useCompaniesById() {
   const { companies } = useCompany();
@@ -65,115 +70,96 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** A task list mixing every company, newest activity first, one company chip per row. */
-export function AllCompaniesIssueList({ filters, emptyMessage, groupByCompany = false }: { filters: AllCompaniesIssueFilters; emptyMessage: string; groupByCompany?: boolean }) {
-  const { t } = useTranslation();
-  const companiesById = useCompaniesById();
-  const query = useInfiniteQuery({
-    queryKey: allCompaniesQueryKeys.issues(filters),
-    initialPageParam: 0,
-    queryFn: ({ pageParam }) => allCompaniesApi.issues({ ...filters, offset: pageParam, limit: PAGE_SIZE }),
-    getNextPageParam: (page) => page.nextOffset ?? undefined,
-  });
-  const rows: CompactIssue[] = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
-  const groups = useMemo(() => {
-    if (!groupByCompany) return null;
-    const result = new Map<string, CompactIssue[]>();
-    for (const row of rows) {
-      const group = result.get(row.companyId) ?? [];
-      group.push(row);
-      result.set(row.companyId, group);
-    }
-    return [...result.entries()];
-  }, [groupByCompany, rows]);
-  const renderRow = (issue: CompactIssue) => {
-    const chip = <CompanyChip company={companiesById.get(issue.companyId)} />;
-    return <IssueRow key={issue.id} issue={issue as unknown as Issue} desktopMetaLeading={chip} mobileMeta={chip} />;
-  };
-  if (query.isPending) return <PageSkeleton variant="list" />;
-  if (query.isError) return <LoadError onRetry={() => void query.refetch()} />;
-  if (rows.length === 0) return <EmptyState icon={ListTodo} message={emptyMessage} />;
-  return (
-    <div className="flex flex-col">
-      {groups ? (
-        <div className="flex flex-col gap-4">
-          {groups.map(([companyId, group]) => (
-            <section key={companyId} className="flex flex-col gap-2" data-inbox-group-company={companyId}>
-              <h2 className="text-sm font-semibold text-foreground"><CompanyChip company={companiesById.get(companyId)} /></h2>
-              <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">{group.map(renderRow)}</div>
-            </section>
-          ))}
-        </div>
-      ) : <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">{rows.map(renderRow)}</div>}
-      {query.hasNextPage ? (
-        <Button className="mt-3 self-center" variant="outline" size="sm" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-          {t("microvac.allCompanies.loadMore")}
-        </Button>
-      ) : null}
-    </div>
-  );
-}
+const TASKS_PAGE_SIZE = 50;
+const ALL_COMPANIES_TASKS_KEY = ["microvac", "all-companies", "native-tasks"] as const;
 
-const TASKS_VIEW_STORAGE_KEY = "microvac.allCompanies.tasks.view";
-type TasksView = "all" | "blocked";
-
-function loadTasksView(): TasksView {
-  try {
-    return globalThis.localStorage?.getItem(TASKS_VIEW_STORAGE_KEY) === "blocked" ? "blocked" : "all";
-  } catch {
-    return "all";
-  }
-}
-
-function saveTasksView(value: TasksView): void {
-  try {
-    globalThis.localStorage?.setItem(TASKS_VIEW_STORAGE_KEY, value);
-  } catch {
-    // Private mode or a full quota: the preference just is not remembered.
-  }
-}
-
-/** « Tâches » / « Bloqués » in All companies mode: the same `attention=blocked`
- * filter the single-company Tasks page sends for its Bloqués tab (ADR 0026),
- * applied to every accessible company through the existing issues read. */
+/** All companies uses the same task collection controls and rows as Tasks.
+ * The server aggregate supplies authorized pages; collection state remains the
+ * existing native list/board controller rather than a second listing design. */
 export function AllCompaniesIssuesPage() {
   const { t } = useTranslation();
-  const [view, setView] = useState<TasksView>(() => loadTasksView());
-  const setViewAndSave = (value: TasksView) => {
-    setView(value);
-    saveTasksView(value);
+  const { userId } = useResolvedViewerId();
+  const { openNewIssue } = useDialogActions();
+  const [searchParams] = useSearchParams();
+  const attention = searchParams.get("attention") ?? (["blocked", "needs_attention"].includes(searchParams.get("view") ?? "") ? "blocked" : undefined);
+  const getArchiveAction = useTaskArchiveAction(null, userId ?? null, true);
+  const queryClient = useQueryClient();
+  const query = useInfiniteQuery({
+    queryKey: [...ALL_COMPANIES_TASKS_KEY, attention ?? null],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => allCompaniesApi.issues({
+      offset: pageParam,
+      limit: TASKS_PAGE_SIZE,
+      sortField: "updated",
+      sortDir: "desc",
+      ...(attention ? { attention } : {}),
+      includeRoutineExecutions: 1,
+      includeAgentCreatedTasks: 1,
+    }),
+    getNextPageParam: (page) => page.nextOffset ?? undefined,
+  });
+  const rows = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
+  const items: TaskListItem[] = rows.map((row) => ({ issue: row as unknown as Issue }));
+  const collection = useTaskListCollection({
+    items,
+    companyId: null,
+    userId: userId ?? null,
+    viewStorageKey: `paperclip:all-companies-tasks:${userId ?? "local-board"}`,
+    multiCompany: true,
+  });
+  const updateIssue = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) => issuesApi.update(id, data),
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ALL_COMPANIES_TASKS_KEY }); },
+  });
+  const retry = () => {
+    updateIssue.reset();
+    void query.refetch();
   };
-  const viewLabels: Record<TasksView, string> = {
-    all: t("microvac.allCompanies.tasksView.all"),
-    blocked: t("microvac.allCompanies.tasksView.blocked"),
-  };
-  const filters: AllCompaniesIssueFilters = view === "blocked"
-    ? { attention: "blocked", sortField: "updated", sortDir: "desc" }
-    : { sortField: "updated", sortDir: "desc" };
+  if (query.isPending) return <PageFrame title={t("microvac.allCompanies.pages.issues")}><PageSkeleton variant="list" /></PageFrame>;
+  if (query.isError) return <PageFrame title={t("microvac.allCompanies.pages.issues")}><LoadError onRetry={retry} /></PageFrame>;
+
   return (
     <PageFrame title={t("microvac.allCompanies.pages.issues")}>
-      <div className="flex items-center gap-2 text-xs text-muted-foreground" role="group" aria-label={t("microvac.allCompanies.tasksView.label")}>
-        <span>{t("microvac.allCompanies.tasksView.label")}</span>
-        <div className="flex gap-1">
-          {(["all", "blocked"] as const).map((value) => (
-            <Button
-              key={value}
-              type="button"
-              size="sm"
-              variant={view === value ? "secondary" : "ghost"}
-              aria-pressed={view === value}
-              onClick={() => setViewAndSave(value)}
-              data-tasks-view={value}
-            >
-              {viewLabels[value]}
-            </Button>
-          ))}
-        </div>
-      </div>
-      <AllCompaniesIssueList
-        filters={filters}
-        emptyMessage={view === "blocked" ? t("microvac.allCompanies.empty.blocked") : t("microvac.allCompanies.empty.issues")}
+      <TaskListToolbar
+        view={collection.view}
+        onViewChange={collection.setView}
+        query={collection.query}
+        onQueryChange={collection.setQuery}
+        layout={collection.layout}
+        onLayoutChange={collection.setLayout}
+        allExpanded={collection.allExpanded}
+        onToggleExpanded={collection.toggleExpanded}
+        onNewTask={openNewIssue}
+        filters={{ state: collection.filters, onChange: collection.updateFilters, activeFilterCount: collection.activeFilterCount,
+          agents: [], projects: [], labels: [], currentUserId: userId ?? null, creators: collection.creators }}
       />
+      {updateIssue.error ? <LoadError onRetry={retry} /> : null}
+      {collection.narrowed ? <p role="status" className="text-sm text-muted-foreground">{t("microvac.allCompanies.tasksLoaded", { count: items.length })}</p> : null}
+      <div hidden={collection.layout !== "list"}>
+        <TaskList
+          items={collection.visibleItems}
+          allItems={collection.companyItems}
+          collapsedIds={collection.collapsedIds}
+          onCollapsedIdsChange={collection.setCollapsedIds}
+          getArchiveAction={getArchiveAction}
+          emptyState={<EmptyState icon={ListTodo} message={t("microvac.allCompanies.empty.issues")} />}
+          collectionKey={JSON.stringify(["all-companies", collection.view, collection.filters])}
+        />
+      </div>
+      {collection.layout === "board" ? collection.matchingItems.length ? (
+        <KanbanBoard
+          showOverflowFades
+          issues={collection.matchingItems.map((item) => item.issue)}
+          onUpdateIssue={(id, data) => updateIssue.mutate({ id, data })}
+        />
+      ) : <EmptyState icon={ListTodo} message={t("microvac.allCompanies.empty.issues")} /> : null}
+      {query.hasNextPage ? (
+        <div className="flex items-center justify-center gap-3">
+          <Button variant="outline" size="sm" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+            {query.isFetchingNextPage ? t("microvac.allCompanies.loading") : t("microvac.allCompanies.loadMore")}
+          </Button>
+        </div>
+      ) : null}
     </PageFrame>
   );
 }

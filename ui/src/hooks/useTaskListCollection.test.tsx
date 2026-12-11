@@ -33,6 +33,14 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); localStorage.clear(); });
 
 describe("shared task-list collection behavior", () => {
+  it("includes every accessible company's tasks only when the caller opts into multi-company scope", () => {
+    render({ companyId: null, multiCompany: true });
+    expect(collection.companyItems.map(item => item.issue.id)).toEqual(["parent", "child", "grandchild", "foreign"]);
+    expect(collection.matchingItems).toHaveLength(4);
+    render({ companyId: "company", multiCompany: false });
+    expect(collection.companyItems.map(item => item.issue.id)).toEqual(["parent", "child", "grandchild"]);
+  });
+
   it("uses current live IDs for matching while retaining ancestor context", () => {
     render({ liveIssueIds: new Set(["child", "foreign"]) });
     act(() => collection.updateFilters({ liveOnly: true }));

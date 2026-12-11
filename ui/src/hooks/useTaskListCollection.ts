@@ -9,7 +9,7 @@ const expanded: ReadonlySet<string> = new Set();
 
 /** Shared collection behavior for the proposed task UI. Supply accessible data;
  * this hook scopes presentation, and does not replace server authorization. */
-export function useTaskListCollection({ items, companyId, userId, viewStorageKey, initialQuery = "", query: controlledQuery, onQueryChange, view: controlledView, layout: controlledLayout, onLayoutChange, initialFilters, searchMode = "local", liveIssueIds }: {
+export function useTaskListCollection({ items, companyId, userId, viewStorageKey, initialQuery = "", query: controlledQuery, onQueryChange, view: controlledView, layout: controlledLayout, onLayoutChange,  initialFilters, searchMode = "local", liveIssueIds, multiCompany = false }: {
   items: readonly TaskListItem[];
   companyId: string | null;
   userId: string | null;
@@ -24,6 +24,8 @@ export function useTaskListCollection({ items, companyId, userId, viewStorageKey
   /** Server results may match comments, documents, or normalized identifiers. */
   searchMode?: "local" | "server";
   liveIssueIds?: ReadonlySet<string>;
+  /** Keep accessible tasks from every company in a single native collection. */
+  multiCompany?: boolean;
 }) {
   const [queryState, setQueryState] = useState(initialQuery);
   const query = controlledQuery ?? queryState;
@@ -37,7 +39,7 @@ export function useTaskListCollection({ items, companyId, userId, viewStorageKey
   const setCollapsedIds = (ids: ReadonlySet<string>) => setCollapse({ companyId, ids });
   const resetExpansion = () => setCollapsedIds(expanded);
 
-  const companyItems = useMemo(() => items.filter(item => item.issue.companyId === companyId), [items, companyId]);
+  const companyItems = useMemo(() => multiCompany ? [...items] : items.filter(item => item.issue.companyId === companyId), [items, companyId, multiCompany]);
   const companyIssues = useMemo(() => companyItems.map(item => item.issue), [companyItems]);
   const updatedFilterNow = useIssueUpdatedFilterNow(companyIssues, filters.updatedWithin);
   const creatorsById = new Map<string, CreatorOption>();

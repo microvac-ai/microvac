@@ -21,7 +21,7 @@ function changeKey({ companyId, issueId, owner }: ArchiveChange) {
   return JSON.stringify([companyId, issueId, owner]);
 }
 
-export function useTaskArchiveAction(companyId: string | null, userId: string | null) {
+export function useTaskArchiveAction(companyId: string | null, userId: string | null, multiCompany = false) {
   const client = useQueryClient();
   const toast = useOptionalToastActions();
   const inFlight = useRef(new Set<string>());
@@ -85,8 +85,9 @@ export function useTaskArchiveAction(companyId: string | null, userId: string | 
   }
 
   return (issue: Issue): IssueRowArchiveAction | undefined => {
-    if (!companyId || !userId || issue.companyId !== companyId || issue.isArchivedForMe === undefined) return;
-    const input = { companyId, issueId: issue.id, reference: issue.identifier ?? issue.id, archive: !issue.isArchivedForMe, owner: userId };
+    const ownerCompanyId = multiCompany ? issue.companyId : companyId;
+    if (!ownerCompanyId || !userId || (!multiCompany && issue.companyId !== companyId) || issue.isArchivedForMe === undefined) return;
+    const input = { companyId: ownerCompanyId, issueId: issue.id, reference: issue.identifier ?? issue.id, archive: !issue.isArchivedForMe, owner: userId };
     return {
       archived: issue.isArchivedForMe,
       disabled: pending.has(changeKey(input)),

@@ -26,11 +26,17 @@ const companyState = vi.hoisted(() => ({
 vi.mock("@/context/CompanyContext", () => ({
   useCompany: () => companyState,
 }));
+vi.mock("@/context/DialogContext", () => ({ useDialogActions: () => ({ openNewIssue: () => {} }) }));
 
 const decisionsState = vi.hoisted(() => ({ items: [] as AttentionItem[] }));
 const issuesState = vi.hoisted(() => ({ items: [] as CompactIssue[], calls: [] as AllCompaniesIssueFilters[] }));
 
 vi.mock("@/components/IssueRow", () => ({ IssueRow: ({ issue }: { issue: CompactIssue }) => <div data-issue-id={issue.id}>{issue.title}</div> }));
+vi.mock("@/components/TaskListToolbar", () => ({ TaskListToolbar: () => <div data-native-task-toolbar="" /> }));
+vi.mock("@/components/TaskList", async () => {
+  const actual = await vi.importActual<typeof import("@/components/TaskList")>("@/components/TaskList");
+  return { ...actual, TaskList: ({ items }: { items: Array<{ issue: CompactIssue }> }) => <div data-native-task-list="">{items.map(({ issue }) => <div key={issue.id} data-native-task="">{issue.title}</div>)}</div> };
+});
 // The real Inbox is covered by `pages/Inbox.all-companies.test.tsx`; here it shows the companies it reads.
 vi.mock("@/pages/Inbox", async () => {
   const { useInboxCompanyScope } = await import("@/hooks/useInboxCompanyScope");
@@ -73,12 +79,12 @@ function item(id: string, companyId: string, title: string, project?: { id: stri
 let container: HTMLDivElement;
 let root: Root;
 
-async function render(ui: ReactElement = <AllCompaniesDecisionsPage />) {
+async function render(ui: ReactElement = <AllCompaniesDecisionsPage />, initialEntries: string[] = ["/"]) {
   const client = new QueryClient();
   flushSync(() => {
     root.render(
       <QueryClientProvider client={client}>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={initialEntries}>
           <BreadcrumbProvider>
             {ui}
           </BreadcrumbProvider>
@@ -213,20 +219,19 @@ describe("the all-companies tasks page view switch", () => {
     container.remove();
   });
 
-  it("reads the plain issue list by default, no attention filter", async () => {
-    await render(<AllCompaniesIssuesPage />);
-    expect(issuesState.calls.at(-1)?.attention).toBeUndefined();
-    expect(container.querySelector('[data-tasks-view="all"][aria-pressed="true"]')).not.toBeNull();
+  it("loads blocked all-company tasks through the native collection", async () => {
+    await render(<AllCompaniesIssuesPage />, ["/all-companies/issues?view=needs_attention"]);
+    expect(issuesState.calls.at(-1)).toMatchObject({ attention: "blocked", limit: 50, offset: 0 });
+    expect(container.querySelector("[data-native-task-list]")).not.toBeNull();
   });
 
-  it("forwards attention=blocked to every company once Bloqués is selected", async () => {
+  it("loads all-company task pages through the native collection defaults", async () => {
+    issuesState.items = [{ id: "task-a", companyId: "c1", title: "A task", status: "todo", updatedAt: "2026-01-01T00:00:00.000Z" } as unknown as CompactIssue];
     await render(<AllCompaniesIssuesPage />);
-    const toggle = container.querySelector('[data-tasks-view="blocked"]');
-    expect(toggle).not.toBeNull();
-    flushSync(() => (toggle as HTMLButtonElement).click());
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    flushSync(() => undefined);
-    expect(issuesState.calls.at(-1)?.attention).toBe("blocked");
-    expect(container.querySelector('[data-tasks-view="blocked"][aria-pressed="true"]')).not.toBeNull();
+    expect(issuesState.calls.at(-1)).toMatchObject({ limit: 50, offset: 0, sortField: "updated", sortDir: "desc", includeRoutineExecutions: 1, includeAgentCreatedTasks: 1 });
+    expect(container.querySelector("[data-native-task-toolbar]")).not.toBeNull();
+    expect(container.querySelector("[data-native-task-list]")).not.toBeNull();
+    expect(container.querySelector("[data-tasks-view]")).toBeNull();
+    expect(container.textContent).toContain("A task");
   });
 });

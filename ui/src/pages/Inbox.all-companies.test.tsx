@@ -60,6 +60,23 @@ function joinRequest(companyId: string) {
 type Answer = { status: number; body: unknown };
 
 /** A fake API: each company answers its own reads; `override` changes one company's answer. */
+function blockedIssue(companyId: string) {
+  return {
+    ...issue(companyId, `${companyId}-blocked`, `${companyId} blocked task`),
+    identifier: companyId === "company-b" ? "BET-1" : "ALP-1",
+    status: "blocked",
+    blockedInboxAttention: {
+      kind: "blocked", state: "blocked_chain_stalled", reason: "blocked_chain_stalled", severity: "high",
+      stoppedSinceAt: now,
+      owner: { type: "user", userId: `${companyId}-owner`, label: `${companyId} owner` },
+      action: { kind: "review", label: "Review blocked work", detail: null },
+      sourceIssue: null, leafIssue: null, recoveryIssue: null,
+      approvalId: null, interactionId: null, sampleIssueIdentifier: null,
+      redaction: { externalDetailsRedacted: false, secretFieldsOmitted: true },
+    },
+  };
+}
+
 function stubApi(override: (companyId: string, resource: string) => Answer | null = () => null) {
   const calls: { method: string; path: string }[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -72,7 +89,12 @@ function stubApi(override: (companyId: string, resource: string) => Answer | nul
       const [, companyId, resource] = companyRead;
       const forced = override(companyId!, resource!);
       if (forced) return json(forced);
-      if (resource === "issues") return json({ status: 200, body: [issue(companyId!, `${companyId}-task`, `${companyId} task`)] });
+      if (resource === "issues") {
+        if (url.searchParams.get("attention") === "blocked") {
+          return json({ status: 200, body: companyId === "company-b" ? [blockedIssue(companyId!)] : [] });
+        }
+        return json({ status: 200, body: [issue(companyId!, `${companyId}-task`, `${companyId} task`)] });
+      }
       if (resource === "approvals") return json({ status: 200, body: [approval(companyId!, `${companyId}-approval`)] });
       if (resource === "join-requests") return json({ status: 200, body: [joinRequest(companyId!)] });
       if (resource === "user-directory") return json({ status: 200, body: { users: [] } });
@@ -85,7 +107,7 @@ function stubApi(override: (companyId: string, resource: string) => Answer | nul
   return calls;
 }
 
-async function renderAllCompaniesInbox() {
+async function renderAllCompaniesInbox(path = "/ALL-COMPANIES/inbox/recent") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
   client.setQueryData(queryKeys.instance.experimentalSettings, {});
   client.setQueryData(queryKeys.auth.session, { user: { id: "user-1" }, session: { userId: "user-1" } });
@@ -96,7 +118,7 @@ async function renderAllCompaniesInbox() {
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/ALL-COMPANIES/inbox/recent"]}>
+        <MemoryRouter initialEntries={[path]}>
           <AllCompaniesInboxPage />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -132,6 +154,23 @@ it("lists the rows of every accessible company in one Inbox, each with its compa
     // Each company's rows live in that company's cache.
     const cachedA = view.client.getQueriesData<{ companyId: string }[]>({ queryKey: queryKeys.issues.listTouchedByMe("company-a") });
     expect(cachedA.flatMap(([, rows]) => rows ?? []).every((row) => row.companyId === "company-a")).toBe(true);
+  } finally { await view.unmount(); }
+});
+
+it("shows the blocked row's company badge and links to company B from company A's selection", async () => {
+  stubApi();
+  const view = await renderAllCompaniesInbox("/ALL-COMPANIES/inbox/blocked");
+  try {
+    await vi.waitFor(() => expect(view.container.textContent).toContain("company-b blocked task"));
+    const taskLink = await vi.waitFor(() => {
+      const found = [...view.container.querySelectorAll<HTMLAnchorElement>("a[data-inbox-issue-link]")]
+        .find((link) => link.getAttribute("href") === "/BET/issues/BET-1");
+      expect(found).toBeDefined();
+      return found!;
+    });
+    expect(taskLink.closest("[data-issue-id='company-b-blocked']")).not.toBeNull();
+    expect(view.container.querySelector("[data-company-chip='BET']")).not.toBeNull();
+    expect(view.container.querySelector("[data-company-chip='ALP']")).toBeNull();
   } finally { await view.unmount(); }
 });
 

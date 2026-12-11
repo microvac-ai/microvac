@@ -9,6 +9,8 @@ import { cn } from "../lib/utils";
 import { applyIssueFilters, type IssueFilterState, type IssueFilterWorkspaceContext } from "../lib/issue-filters";
 import { useIssueUpdatedFilterNow } from "../hooks/useIssueUpdatedFilterNow";
 import { useCompanyListQueries } from "../hooks/useCompanyQueries";
+import { InboxRowCompanyChip, useInboxCompanyPath } from "../hooks/useInboxCompanyScope";
+import { createIssueDetailPath } from "../lib/issueDetailBreadcrumb";
 import { resolveInboxIssueBlockerAttention } from "../lib/inbox-live-descendants";
 import {
   blockedRowMatchesSearch,
@@ -76,6 +78,7 @@ export function BlockedInboxView({
   presentation = "legacy",
 }: BlockedInboxViewProps) {
   const [collapsedVariants, setCollapsedVariants] = useState<Set<string>>(() => new Set());
+  const companyPath = useInboxCompanyPath();
 
   const blockedQuery = useCompanyListQueries(companyIds, (companyId) => ({
     queryKey: [...queryKeys.issues.listBlockedAttention(companyId), "live-descendant-summary", issueFilters.showAgentCreatedTasks],
@@ -233,6 +236,7 @@ export function BlockedInboxView({
               key={row.issue.id}
               row={row}
               issueLinkState={issueLinkState}
+              companyPath={companyPath}
               agentNameById={agentNameById} agents={agents}
               userLabelById={userLabelById}
               liveIssueIds={liveIssueIds}
@@ -263,6 +267,7 @@ export function BlockedInboxView({
                         key={row.issue.id}
                         row={row}
                         issueLinkState={issueLinkState}
+                        companyPath={companyPath}
                         agentNameById={agentNameById} agents={agents}
                         userLabelById={userLabelById}
                         liveIssueIds={liveIssueIds}
@@ -287,6 +292,7 @@ export function BlockedInboxView({
 interface BlockedInboxRowProps {
   row: BlockedInboxIssueRow;
   issueLinkState: unknown;
+  companyPath: (companyId: string, path: string) => string;
   agentNameById: ReadonlyMap<string, string>;
   agents?: import("./AgentAvatar").AvatarAgent[];
   userLabelById?: ReadonlyMap<string, string>;
@@ -317,6 +323,7 @@ function resolveOwnerName(
 function BlockedInboxRow({
   row,
   issueLinkState,
+  companyPath,
   agentNameById,
   agents,
   userLabelById,
@@ -382,6 +389,7 @@ function BlockedInboxRow({
     <IssueRow
       issue={row.issue}
       issueLinkState={issueLinkState}
+      issueHref={companyPath(row.issue.companyId, createIssueDetailPath(row.issue.identifier ?? row.issue.id))}
       presentation={presentation}
       showDivider={presentation === "legacy"}
       statusSlot={presentation === "task"
@@ -404,11 +412,14 @@ function BlockedInboxRow({
         </span>
       }
       titleSuffix={
-        <BlockedReasonChip
-          reason={row.attention.reason}
-          severity={row.attention.severity}
-          className="ml-2 max-w-(--sz-12rem) align-middle sm:hidden"
-        />
+        <>
+          <InboxRowCompanyChip companyId={row.issue.companyId} />
+          <BlockedReasonChip
+            reason={row.attention.reason}
+            severity={row.attention.severity}
+            className="ml-2 max-w-(--sz-12rem) align-middle sm:hidden"
+          />
+        </>
       }
       mobileMeta={mobileMeta}
       mobileTitleMeta={presentation === "task" ? <span data-testid="blocked-row-age-mobile">{stoppedAge}</span> : undefined}
