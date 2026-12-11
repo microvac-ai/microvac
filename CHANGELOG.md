@@ -1,3 +1,33 @@
+# [0.2.0-rc.53](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.52...microvac-v0.2.0-rc.53) (2026-12-11)
+
+
+### Bug Fixes
+
+* cap agent external issue monitors (MON-1477) ([2f8bf3c](https://github.com/microvac-ai/microvac/commit/2f8bf3c97b9702e6e89ede7a1b3e9c862a01c11d))
+* exclude verified suppressed repairs from execution holds ([7b7bdf9](https://github.com/microvac-ai/microvac/commit/7b7bdf960c582df429e2c38383c0143edb0b8dd4))
+* **issues:** refuse checkout for a terminal agent run (MON-1495) ([b383555](https://github.com/microvac-ai/microvac/commit/b38355512dea839b7126350a6f2bed3745ad777d))
+* **recovery:** bound disposition repair to one wake per unchanged state (MON-1479) ([360bff9](https://github.com/microvac-ai/microvac/commit/360bff94bf3635abedbc4854d20a082653edf2c0))
+* schedule disposition recovery after daily cap reset ([#190](https://github.com/microvac-ai/microvac/issues/190)) ([4a493b3](https://github.com/microvac-ai/microvac/commit/4a493b3605251a6101ff4a62bea9baa57a1dd6ea))
+* **server:** make Archify's trusted-root open non-blocking (MON-1492) ([#200](https://github.com/microvac-ai/microvac/issues/200)) ([07e7123](https://github.com/microvac-ai/microvac/commit/07e7123ce60d6a5db1f22af2171bcfb6babd197d))
+* **server:** pin Archify trusted root via held fd, not path string (MON-1487) ([#195](https://github.com/microvac-ai/microvac/issues/195)) ([eb31d76](https://github.com/microvac-ai/microvac/commit/eb31d76d8c2cad26f5c47a6808aad8ad574befe2))
+* **server:** shift timeoutAt with the agent monitor clamp (MON-1488) ([f812579](https://github.com/microvac-ai/microvac/commit/f812579b88ae3a5646850a3c2c8c8a6c589a5787))
+* **shared:** refuse quantified alternations in probe regexes and document the semgrep exception ([96ff6c1](https://github.com/microvac-ai/microvac/commit/96ff6c106433ec34b76a0a8739bfe9f8e4e94872))
+
+
+### Features
+
+* **runner:** accept the server-checked monitor kinds in set_task_monitor and guide agents to them (MON-1478) ([aa1b1e1](https://github.com/microvac-ai/microvac/commit/aa1b1e1e355cdb5e045595ec0e992693d879c1b3))
+* **server:** Archify trusted repository root mechanism (MON-1485) ([fef58bb](https://github.com/microvac-ai/microvac/commit/fef58bbe87af03f69ec2d7af91da47137570a158))
+* **server:** evaluate http_content_match and github_workflow_run monitors without waking (MON-1478) ([0767485](https://github.com/microvac-ai/microvac/commit/076748565835d664e694a8bef13a1d55e9872494))
+* **shared:** add http_content_match and github_workflow_run monitor kinds (MON-1478) ([10b241d](https://github.com/microvac-ai/microvac/commit/10b241db7056f47c1ec69d9436ee047369e378b3))
+
+
+### Performance Improvements
+
+* **adapter-utils:** stop repeating wake-shown bodies in the fresh session handoff (MON-1486) ([aef8406](https://github.com/microvac-ai/microvac/commit/aef8406d9544ecc4df24114f8f6d9f606895d077))
+* **ci:** spread native Runner suites over shards ([79857a2](https://github.com/microvac-ai/microvac/commit/79857a27cc27b8c6b01dc88f384d0611d30292bb))
+* **hermes:** carry the Paperclip execution contract once, in the system overlay (MON-1486) ([70c061d](https://github.com/microvac-ai/microvac/commit/70c061d5fb92350f83a005597ff39d11be553b56))
+
 # [0.2.0-rc.52](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.51...microvac-v0.2.0-rc.52) (2026-12-10)
 
 

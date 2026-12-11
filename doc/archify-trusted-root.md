@@ -16,6 +16,54 @@ set `cwd` to any path, including another company's checkout, a symlink, or a
 path that is swapped on disk after the row was read. Archify needs a root that
 is trusted independently of that mutable, agent-writable row.
 
+## MON-1497: 0700 does not separate same-UID processes
+
+Every mechanism below (pinned fd, identity re-check, fd-relative opens)
+operates at the *path* level: it defends against a wrong, swapped, or
+symlinked *path* being trusted. None of it is a process-isolation boundary.
+
+A 0700 directory only restricts *other UIDs* from opening it by path. It says
+nothing about a process that shares this server's UID and reaches the
+*already-open* directory handle this module pins (see "Parse-time pinning"
+below) through `/proc/<server-pid>/fd/<rootFd>/<name>` — that access goes
+through the kernel's file-descriptor table, not through filename resolution,
+so the directory's own mode bits never come into play. A synthetic fixture
+(`server/src/services/archify-trusted-root.test.ts`, "demonstrates the threat
+model") confirms this concretely: a plain child process of the same UID reads
+a file inside a 0700 directory through its parent's open fd, exit 0, content
+read back verbatim. Whether a *specific* deployment's actual process topology
+(does the server ever run company-adversarial code under the same UID as
+itself, as a child or otherwise?) permits this is a deployment fact this
+module cannot observe or control from inside one Node process — do not treat
+the fixture as proof either way about any particular deployment.
+
+This module cannot manufacture real process isolation (distinct UIDs,
+containers, VMs) itself. Mirroring the mechanism/policy split above, it
+instead fails closed: it refuses to pin or resolve *any* company's root until
+the deployment explicitly attests, via
+`PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY`, that a real boundary exists.
+
+- `PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY`: required, checked before
+  anything else in this module runs. Must be exactly one of
+  `dedicated_os_user_per_company`, `dedicated_container_per_company`, or
+  `dedicated_vm_per_company`. Unset, empty, or any other value makes every
+  call refuse with `process_isolation_not_attested` — no directory is ever
+  opened or pinned in that state, so there is nothing for the procfs attack
+  above to find.
+- Setting this variable is **only safe if the stated boundary genuinely
+  exists** for every process that could run company-adversarial code on this
+  host (including Archify's own future callers per MON-1419, and anything
+  else sharing this server's UID). This module has no way to verify the
+  attestation is true; it only refuses the unattested default. Declaring a
+  boundary that isn't actually enforced is equivalent to disabling this
+  protection while believing it is still active — worse than leaving the
+  variable unset.
+- Checked on every (re)parse alongside the other two env vars (cache
+  invalidation triggers on any of the three changing); see
+  `getArchifyProcessIsolationBoundary()` for callers (e.g. Takumi's
+  snapshot/Archify integration) that want to check this ahead of a whole
+  batch of calls rather than on each one.
+
 ## The mechanism
 
 Mirrors `doc/harness-availability.md`: Core owns the mechanism, the deployment
@@ -202,6 +250,7 @@ const result = resolveArchifyTrustedRoot(companyId);
 if (!result.ok) {
   // result.reason: "no_trusted_root_configured" | "root_missing"
   //              | "root_not_directory" | "root_substituted"
+  //              | "process_isolation_not_attested"
   // Refuse the request; do not fall back to projectWorkspaces.cwd.
 }
 // result.root is the canonical, read-only-safe directory for `companyId`.
@@ -227,6 +276,11 @@ if (!file.ok) {
 ```
 
 Guarantees:
+- No company's root is ever pinned or resolved unless the deployment has
+  attested, via `PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY`, a real
+  inter-process boundary (MON-1497) — closing the specific gap that path-level
+  protections cannot: a same-UID process reading an already-open directory
+  handle through `/proc/<server-pid>/fd/<fd>`.
 - The resolved root is the one configured by the deployment for exactly that
   `companyId`, re-verified on disk at call time via an identity check against
   a directory handle pinned (and held open) since parse time — not merely a
@@ -243,6 +297,9 @@ Guarantees:
   root — closing the TOCTOU window the two functions above cannot.
 
 Not guaranteed (out of scope for this mechanism):
+- That the attested `PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY` value is
+  *true*. This module checks that something was declared, not that the
+  declared boundary is actually enforced on this host — see MON-1497 above.
 - That `companyId` itself was sourced correctly. **Callers must pass the
   `companyId` from the authenticated/server-bound execution context (the
   issue's own `companyId`, not a client-supplied value)** — this module does
@@ -282,11 +339,21 @@ same-path swap, and a hardlink from outside the root).
 
 Run: `pnpm exec vitest run server/src/services/archify-trusted-root.test.ts`.
 
+MON-1497 adds its own describe block: the same-UID child-via-procfs fixture
+(documents the threat model premise), fail-closed with no attestation set,
+fail-closed on an unrecognized attestation value, normal resolution once a
+recognized boundary is attested, live re-parsing when only the attestation
+variable changes (on then off then on again), and two-company isolation
+still holding once attested.
+
 ## Not covered by this change
 
 No production environment variable is set and no deployment configuration is
-changed by this PR — `PAPERCLIP_ARCHIFY_TRUSTED_ROOTS` is unset by default, so
-`resolveArchifyTrustedRoot` refuses every company until an operator
-configures it. Wiring Archify's plugin (MON-1419) to call this module, and
-setting the real per-company mapping for a deployment, are separate,
-explicitly out-of-scope follow-ups gated by their own review.
+changed by this PR — `PAPERCLIP_ARCHIFY_TRUSTED_ROOTS` and
+`PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY` are both unset by default, so
+`resolveArchifyTrustedRoot` refuses every company (now with
+`process_isolation_not_attested` taking priority) until an operator
+configures both. Wiring Archify's plugin (MON-1419) to call this module,
+actually provisioning a real per-company process boundary, and setting the
+real per-company root mapping for a deployment are separate, explicitly
+out-of-scope follow-ups gated by their own review.

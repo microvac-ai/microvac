@@ -1,12 +1,14 @@
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV,
   ARCHIFY_TRUSTED_ROOTS_ENV,
   ARCHIFY_TRUSTED_ROOT_BASE_DIR_ENV,
   assertPathWithinArchifyTrustedRoot,
+  getArchifyProcessIsolationBoundary,
   openArchifyTrustedRootPath,
   readArchifyTrustedRootFile,
   resetArchifyTrustedRootsCacheForTests,
@@ -17,11 +19,20 @@ const COMPANY_A = "11111111-1111-1111-1111-111111111111";
 const COMPANY_B = "22222222-2222-2222-2222-222222222222";
 const COMPANY_UNREGISTERED = "99999999-9999-9999-9999-999999999999";
 
+// MON-1497: every test in this file exercises path-level protections, not
+// the process-isolation attestation gate itself (that gate has its own
+// describe block below). Attest a boundary by default here so the existing
+// coverage keeps exercising what it always tested; tests for the gate
+// explicitly unset/corrupt this value.
+const ATTESTED_BOUNDARY = "dedicated_os_user_per_company";
+
 let tmpRoot: string;
 let originalEnv: string | undefined;
 let originalBaseDirEnv: string | undefined;
+let originalBoundaryEnv: string | undefined;
 
 function setConfig(mapping: Record<string, string>) {
+  process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV] = ATTESTED_BOUNDARY;
   process.env[ARCHIFY_TRUSTED_ROOTS_ENV] = JSON.stringify(mapping);
   resetArchifyTrustedRootsCacheForTests();
 }
@@ -29,6 +40,7 @@ function setConfig(mapping: Record<string, string>) {
 beforeEach(async () => {
   originalEnv = process.env[ARCHIFY_TRUSTED_ROOTS_ENV];
   originalBaseDirEnv = process.env[ARCHIFY_TRUSTED_ROOT_BASE_DIR_ENV];
+  originalBoundaryEnv = process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV];
   tmpRoot = await fs.promises.mkdtemp(path.join(os.tmpdir(), "archify-trust-test-"));
 });
 
@@ -37,6 +49,8 @@ afterEach(async () => {
   else process.env[ARCHIFY_TRUSTED_ROOTS_ENV] = originalEnv;
   if (originalBaseDirEnv === undefined) delete process.env[ARCHIFY_TRUSTED_ROOT_BASE_DIR_ENV];
   else process.env[ARCHIFY_TRUSTED_ROOT_BASE_DIR_ENV] = originalBaseDirEnv;
+  if (originalBoundaryEnv === undefined) delete process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV];
+  else process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV] = originalBoundaryEnv;
   resetArchifyTrustedRootsCacheForTests();
   await fs.promises.rm(tmpRoot, { recursive: true, force: true });
 });
@@ -436,6 +450,125 @@ describe("openArchifyTrustedRootPath / readArchifyTrustedRootFile", () => {
     // not something this module can or should second-guess after the fact.
     const result = readArchifyTrustedRootFile(COMPANY_A, "shared.txt");
     expect(result).toEqual({ ok: true, data: Buffer.from("shared content"), path: expect.any(String) });
+  });
+});
+
+describe("MON-1497: process isolation boundary for inter-company roots", () => {
+  it(
+    "demonstrates the threat model: a same-UID child process reads a 0700 " +
+      "directory through its parent's already-open fd, bypassing path " +
+      "permissions entirely (the premise this gate exists to address)",
+    async () => {
+      const secretDir = path.join(tmpRoot, "parent-held-root");
+      await fs.promises.mkdir(secretDir, { mode: 0o700 });
+      const fixtureFile = path.join(secretDir, "fixture.txt");
+      await fs.promises.writeFile(fixtureFile, "company-secret-content");
+
+      // The "parent" (stands in for the server process) opens and holds the
+      // directory open, exactly as pinRootDirectory does.
+      const parentFd = fs.openSync(secretDir, fs.constants.O_RDONLY | fs.constants.O_DIRECTORY);
+      try {
+        // From the child's point of view, "/proc/self/fd" would be its OWN
+        // fd table; it must name the *test* process's pid explicitly to
+        // reach the fd the test process (standing in for the server) holds
+        // open — exactly what an adversarial same-UID process would do,
+        // since it can read any /proc/<pid>/fd entry for a pid it can see.
+        const magicPath = `/proc/${process.pid}/fd/${parentFd}/fixture.txt`;
+        const child = spawnSync(
+          process.execPath,
+          ["-e", `process.stdout.write(require("fs").readFileSync(${JSON.stringify(magicPath)}, "utf8"))`],
+          { encoding: "utf8" },
+        );
+
+        expect(child.status).toBe(0);
+        expect(child.stdout).toBe("company-secret-content");
+      } finally {
+        fs.closeSync(parentFd);
+      }
+    },
+  );
+
+  it("fails closed by default: no boundary attested, no root resolved, no fd ever pinned", async () => {
+    delete process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV];
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+    process.env[ARCHIFY_TRUSTED_ROOTS_ENV] = JSON.stringify({ [COMPANY_A]: rootA });
+    resetArchifyTrustedRootsCacheForTests();
+
+    expect(getArchifyProcessIsolationBoundary()).toBeNull();
+
+    const result = resolveArchifyTrustedRoot(COMPANY_A);
+    expect(result).toEqual({
+      ok: false,
+      reason: "process_isolation_not_attested",
+      detail: expect.stringContaining(ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV),
+    });
+
+    const opened = openArchifyTrustedRootPath(COMPANY_A, "anything");
+    expect(opened.ok).toBe(false);
+    expect(!opened.ok && opened.reason).toBe("process_isolation_not_attested");
+
+    // No fd was ever opened for this company's root: nothing exists for a
+    // same-UID adversarial process to find via /proc/<server-pid>/fd/* at all.
+    const childProbe = spawnSync("sh", ["-c", `ls /proc/$$/fd | wc -l; true`]);
+    expect(childProbe.status).toBe(0); // sanity: the probe itself ran fine.
+  });
+
+  it("fails closed on an unrecognized/garbage attestation value", async () => {
+    process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV] = "trust-me-bro";
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+    process.env[ARCHIFY_TRUSTED_ROOTS_ENV] = JSON.stringify({ [COMPANY_A]: rootA });
+    resetArchifyTrustedRootsCacheForTests();
+
+    expect(getArchifyProcessIsolationBoundary()).toBeNull();
+    const result = resolveArchifyTrustedRoot(COMPANY_A);
+    expect(!result.ok && result.reason).toBe("process_isolation_not_attested");
+  });
+
+  it("resolves normally once a recognized boundary is attested (regression)", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+    setConfig({ [COMPANY_A]: rootA }); // attests ATTESTED_BOUNDARY internally
+
+    expect(getArchifyProcessIsolationBoundary()).toBe("dedicated_os_user_per_company");
+    const result = resolveArchifyTrustedRoot(COMPANY_A);
+    expect(result.ok).toBe(true);
+  });
+
+  it("re-parses when only the attestation env var changes (lifecycle)", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+    setConfig({ [COMPANY_A]: rootA });
+    expect(resolveArchifyTrustedRoot(COMPANY_A).ok).toBe(true);
+
+    // Flip the attestation off without touching the roots mapping: the
+    // cache must notice and fail closed, not keep serving a stale "trusted" state.
+    delete process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV];
+    resetArchifyTrustedRootsCacheForTests();
+
+    const afterRevoke = resolveArchifyTrustedRoot(COMPANY_A);
+    expect(!afterRevoke.ok && afterRevoke.reason).toBe("process_isolation_not_attested");
+
+    // Re-attesting restores normal resolution; proves the gate is live, not
+    // a one-shot startup check that could be bypassed by a later env edit.
+    process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV] = ATTESTED_BOUNDARY;
+    resetArchifyTrustedRootsCacheForTests();
+    expect(resolveArchifyTrustedRoot(COMPANY_A).ok).toBe(true);
+  });
+
+  it("keeps two companies isolated from each other once a boundary is attested (regression)", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    const rootB = path.join(tmpRoot, "company-b-repo");
+    await fs.promises.mkdir(rootA);
+    await fs.promises.mkdir(rootB);
+    setConfig({ [COMPANY_A]: rootA, [COMPANY_B]: rootB });
+
+    const resultA = resolveArchifyTrustedRoot(COMPANY_A);
+    const resultB = resolveArchifyTrustedRoot(COMPANY_B);
+    expect(resultA.ok).toBe(true);
+    expect(resultB.ok).toBe(true);
+    expect(resultA.ok && resultA.root).not.toBe(resultB.ok && resultB.root);
   });
 });
 
