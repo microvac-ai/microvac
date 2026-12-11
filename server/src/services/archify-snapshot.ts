@@ -136,7 +136,7 @@ export async function withArchifySnapshot<T>(companyId: string, use: (directory:
         // the result or error this function is already returning. The
         // startup purge is the backstop for whatever is left behind.
         // eslint-disable-next-line no-console
-        console.error(`[archify-snapshot] failed to remove ${directory} after use`, err);
+        console.error("[archify-snapshot] failed to remove directory after use", directory, err);
       });
     };
     try {

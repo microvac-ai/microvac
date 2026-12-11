@@ -96,3 +96,16 @@ it("never follows links or copies hidden, key and credential files", async () =>
     }
   });
 });
+
+it("copies legitimate source files whose name merely contains a sensitive substring (MON-1504 F7)", async () => {
+  // allowedSegment previously matched "key"/"token" as bare substrings,
+  // silently excluding real source files such as a keyboard handler or a
+  // tokenizer that never contain any secret.
+  const root = path.join(temp, "root");
+  fs.writeFileSync(path.join(root, "src", "keyboard.tsx"), "export const Keyboard = () => null;");
+  fs.writeFileSync(path.join(root, "src", "tokenizer.ts"), "export function tokenize() { return []; }");
+  await withArchifySnapshot(company, (directory) => {
+    expect(fs.existsSync(path.join(directory, "src/keyboard.tsx"))).toBe(true);
+    expect(fs.existsSync(path.join(directory, "src/tokenizer.ts"))).toBe(true);
+  });
+});

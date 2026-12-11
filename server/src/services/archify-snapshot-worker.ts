@@ -30,15 +30,48 @@ interface ArchifySnapshotWorkerInput {
 
 export type ArchifySnapshotWorkerResult = { ok: true } | { ok: false; error: string };
 
+// MON-1504 F7: matching these words as bare substrings rejected legitimate
+// names such as "keyboard.tsx" (contains "key") and "tokenizer.ts" (contains
+// "token"). Split the segment into tokens on non-alphanumeric characters and
+// camelCase boundaries, then compare each token exactly against the
+// sensitive word list (plus its common plural), so "apiKey.ts" ([api, Key])
+// is still rejected while "keyboard.tsx" ([keyboard]) and "tokenizer.ts"
+// ([tokenizer]) are not.
+const SENSITIVE_SEGMENT_WORDS = new Set([
+  "private",
+  "secret",
+  "secrets",
+  "credential",
+  "credentials",
+  "password",
+  "passwords",
+  "token",
+  "tokens",
+  "key",
+  "keys",
+  "id_rsa",
+  "id_ed25519",
+]);
+
+function segmentTokens(segment: string): string[] {
+  const withoutExtension = segment.replace(/\.[^.]+$/, "");
+  return withoutExtension
+    .split(/[^A-Za-z0-9]+/)
+    .flatMap((part) => part.split(/(?<=[a-z0-9])(?=[A-Z])/))
+    .map((token) => token.toLowerCase())
+    .filter((token) => token.length > 0);
+}
+
 function allowedSegment(segment: string): boolean {
-  return (
-    segment !== "" &&
-    segment !== "." &&
-    segment !== ".." &&
-    !segment.startsWith(".") &&
-    segment.toLowerCase() !== "node_modules" &&
-    !/(?:private|secret|credential|password|token|key|id_rsa|id_ed25519)/i.test(segment)
-  );
+  if (segment === "" || segment === "." || segment === "..") return false;
+  if (segment.startsWith(".")) return false;
+  if (segment.toLowerCase() === "node_modules") return false;
+  // "id_rsa"/"id_ed25519" are literal SSH private-key filenames: the
+  // underscore splits them into plain tokens ("id", "rsa") that must not
+  // match on their own, so they are checked as whole basenames instead.
+  const basename = segment.replace(/\.[^.]+$/, "").toLowerCase();
+  if (basename === "id_rsa" || basename === "id_ed25519") return false;
+  return !segmentTokens(segment).some((token) => SENSITIVE_SEGMENT_WORDS.has(token));
 }
 
 function allowedPath(relativePath: string): boolean {
