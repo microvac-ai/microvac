@@ -50,6 +50,27 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import {
+  closeWalkRoot,
+  FdPrimitiveUnavailableError,
+  FdWalkAbortError,
+  openBeneath,
+  openWalkRoot,
+  walkBeneath,
+  type ArchifyTrustedWalkOptions,
+  type ArchifyTrustedWalkVisitor,
+  type OpenBeneathResult,
+  type WalkRoot,
+} from "./archify-fd-walk.js";
+
+export {
+  ARCHIFY_WALK_DEFAULT_LIMITS,
+  type ArchifyTrustedWalkEntry,
+  type ArchifyTrustedWalkOptions,
+  type ArchifyTrustedWalkRead,
+  type ArchifyTrustedWalkRejection,
+  type ArchifyTrustedWalkVisitor,
+} from "./archify-fd-walk.js";
 
 export const ARCHIFY_TRUSTED_ROOTS_ENV = "PAPERCLIP_ARCHIFY_TRUSTED_ROOTS";
 export const ARCHIFY_TRUSTED_ROOT_BASE_DIR_ENV = "PAPERCLIP_ARCHIFY_TRUSTED_ROOT_BASE_DIR";
@@ -81,7 +102,10 @@ export type ArchifyTrustedRootRejectionReason =
   | "platform_unsupported"
   | "target_missing"
   | "target_not_regular_file"
-  | "process_isolation_not_attested";
+  | "process_isolation_not_attested"
+  | "mount_crossing"
+  | "limit_exceeded"
+  | "directory_unreadable";
 
 export type ArchifyTrustedRootResult =
   | { ok: true; companyId: string; root: string }
@@ -589,14 +613,6 @@ export function assertPathWithinArchifyTrustedRoot(
   return { ok: true, path: canonicalCandidate };
 }
 
-function hasProcFdSupport(): boolean {
-  try {
-    return fs.existsSync("/proc/self/fd");
-  } catch {
-    return false;
-  }
-}
-
 /** `relativePath` must be `/`-separated, relative, and free of `..` segments. */
 function isInvalidRelativePath(relativePath: string): boolean {
   if (!relativePath || typeof relativePath !== "string") return true;
@@ -606,28 +622,61 @@ function isInvalidRelativePath(relativePath: string): boolean {
   return segments.some((segment) => segment === "." || segment === ".." || segment === "");
 }
 
+type WalkRootResult =
+  | { ok: true; root: WalkRoot; entry: ResolvedEntry }
+  | { ok: false; reason: ArchifyTrustedRootRejectionReason; detail: string };
+
 /**
- * Open a path relative to a company's trusted root through its pinned
- * directory handle, instead of re-resolving the root's filesystem path.
- *
- * Why this closes the TOCTOU window `assertPathWithinArchifyTrustedRoot`
- * cannot (doc/archify-trusted-root.md previously documented this gap as
- * accepted): that function's realpath-then-compare check and a caller's own
- * later `fs.open` are two separate syscalls, so the filesystem can change in
- * between. Opening `/proc/self/fd/<pinned-root-fd>/<relativePath>` instead
- * starts kernel path resolution from the already-open, kernel-pinned
- * directory: a rename/swap of the root's own path cannot retarget it, and
- * the fd keeps the original inode alive and un-reusable for as long as it
- * stays open.
- *
- * This still cannot defend against an intermediate symlink planted *inside*
- * the root pointing back outside between provisioning and this call (a
- * malicious or compromised in-root write) — that is why the resolved target
- * is independently re-verified via the opened fd's own `/proc/self/fd`
- * entry below, and the final path component is refused if it is a symlink.
- * It also only resolves on Linux (`/proc` required); other platforms fail
- * closed with `platform_unsupported` instead of silently falling back to an
- * unguarded path-based open.
+ * Resolve and re-verify the company's root, then open a walk-local O_PATH
+ * handle from its pinned descriptor (see archify-fd-walk.ts). The caller
+ * closes the returned root with `closeWalkRoot`.
+ */
+function openCompanyWalkRoot(companyId: string): WalkRootResult {
+  const rootResult = resolveArchifyTrustedRoot(companyId);
+  if (!rootResult.ok) return rootResult;
+  const entry = getConfig().entries.get(companyId);
+  if (!entry) {
+    return { ok: false, reason: "no_trusted_root_configured", detail: `No trusted Archify root is configured for company ${companyId}.` };
+  }
+  try {
+    const root = openWalkRoot(entry.rootFd, entry.canonicalPath);
+    if (root.dev !== entry.rootDev || root.ino !== entry.rootIno) {
+      closeWalkRoot(root);
+      return { ok: false, reason: "root_substituted", detail: `The pinned root handle for company ${companyId} changed identity.` };
+    }
+    return { ok: true, root, entry };
+  } catch (err) {
+    return {
+      ok: false,
+      reason: "platform_unsupported",
+      detail: `Refusing company ${companyId}'s trusted root: ${(err as Error).message}`,
+    };
+  }
+}
+
+const OPEN_BENEATH_REASONS: Record<Exclude<OpenBeneathResult, { ok: true }>["reason"], ArchifyTrustedRootRejectionReason> = {
+  symlink: "path_escapes_root",
+  path_changed_during_walk: "path_escapes_root",
+  mount_crossing: "mount_crossing",
+  special_file: "target_not_regular_file",
+  not_regular_file: "target_not_regular_file",
+  not_a_directory: "target_missing",
+  entry_vanished: "target_missing",
+  invalid_name: "invalid_relative_path",
+  hardlinked_file: "target_not_regular_file",
+  file_too_large: "target_not_regular_file",
+};
+
+/**
+ * Open a path relative to a company's trusted root, one component at a time
+ * from its pinned directory handle (MON-1500, archify-fd-walk.ts): each
+ * component is opened O_PATH | O_NOFOLLOW, so no symlink is ever followed at
+ * any depth, a device/FIFO/socket is classified from its inode and refused
+ * without its open(2) ever running, and a component on another mount (a
+ * same-device bind mount included) is refused with `mount_crossing`. Only the
+ * final regular file (or directory, with `allowDirectory`) is then re-opened
+ * read-only, through its own descriptor. Linux only: anything else is refused
+ * with `platform_unsupported`, never an unguarded path-based open.
  *
  * The caller owns the returned fd and must close it (or use
  * `readArchifyTrustedRootFile`, which does so for you).
@@ -645,95 +694,84 @@ export function openArchifyTrustedRootPath(
     };
   }
 
-  const rootResult = resolveArchifyTrustedRoot(companyId);
-  if (!rootResult.ok) return rootResult;
-
-  if (!hasProcFdSupport()) {
-    return {
-      ok: false,
-      reason: "platform_unsupported",
-      detail: "Secure fd-relative opens require /proc/self/fd (Linux); refusing on this platform instead of falling back to an unguarded path open.",
-    };
-  }
-
-  const entry = getConfig().entries.get(companyId);
-  if (!entry) {
-    return {
-      ok: false,
-      reason: "no_trusted_root_configured",
-      detail: `No trusted Archify root is configured for company ${companyId}.`,
-    };
-  }
-
-  const magicPath = path.join("/proc/self/fd", String(entry.rootFd), relativePath);
-  let fd: number;
+  const opened = openCompanyWalkRoot(companyId);
+  if (!opened.ok) return opened;
   try {
-    // MON-1492: O_NONBLOCK is required here. Without it, opening a FIFO
-    // O_RDONLY blocks the whole process until some other process opens the
-    // same path for writing — indefinitely, if nothing ever does (POSIX
-    // open(2); reproduced with a synthetic mkfifo fixture under a 3s test
-    // timeout). With O_NONBLOCK, an O_RDONLY open of a FIFO returns
-    // immediately regardless of whether a writer exists; a plain open of a
-    // regular file is unaffected (O_NONBLOCK has no effect on regular
-    // files' open/read semantics per POSIX), so legitimate reads behave
-    // exactly as before. The fstat check just below still rejects the FIFO
-    // (and any other non-regular target) before a single byte of content is
-    // ever read, closing the handle without having blocked on it.
-    fd = fs.openSync(magicPath, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === "ELOOP") {
-      return {
-        ok: false,
-        reason: "path_escapes_root",
-        detail: `Refusing to follow a symlink at ${relativePath} inside company ${companyId}'s trusted root.`,
-      };
-    }
+    const result = openBeneath(opened.root, relativePath.split("/"), options);
+    if (result.ok) return result;
     return {
       ok: false,
-      reason: "target_missing",
-      detail: `Could not open ${relativePath} inside company ${companyId}'s trusted root: ${(err as Error).message}.`,
+      reason: OPEN_BENEATH_REASONS[result.reason],
+      detail: `Refusing ${relativePath} inside company ${companyId}'s trusted root: ${result.detail}`,
     };
+  } catch (err) {
+    return {
+      ok: false,
+      reason: err instanceof FdPrimitiveUnavailableError ? "platform_unsupported" : "target_missing",
+      detail: `Could not open ${relativePath} inside company ${companyId}'s trusted root: ${(err as Error).message}`,
+    };
+  } finally {
+    closeWalkRoot(opened.root);
   }
+}
 
+export type ArchifyTrustedWalkResult =
+  | { ok: true; root: string; visited: number }
+  | { ok: false; reason: ArchifyTrustedRootRejectionReason; detail: string };
+
+/**
+ * Walk a company's trusted root for the Archify snapshot (MON-1500), calling
+ * `visit` for every entry in depth-first, byte-sorted order. Directories and
+ * regular files of the root's own mount are reported; symlinks, special
+ * files, mount crossings, hardlinked files (unless `allowHardlinks`), files
+ * above `maxFileBytes` and entries moved during the walk are reported as
+ * `rejected` and never followed, opened for reading, or descended into. A
+ * file's bytes are read only if the visitor calls `entry.read()` during its
+ * visit. Synchronous; run it in a worker thread for a large root.
+ *
+ * Returns `ok: false` — never a partial result — when the root cannot be
+ * trusted at the start, is no longer the pinned root at the end
+ * (`root_substituted`), a limit is exceeded (`limit_exceeded`), a directory
+ * cannot be listed, or a required kernel primitive is missing
+ * (`platform_unsupported`). An exception thrown by `visit` propagates. Every
+ * descriptor opened by the walk is closed before it returns or throws.
+ */
+export function walkArchifyTrustedRoot(
+  companyId: string,
+  visit: ArchifyTrustedWalkVisitor,
+  options: ArchifyTrustedWalkOptions = {},
+): ArchifyTrustedWalkResult {
+  const opened = openCompanyWalkRoot(companyId);
+  if (!opened.ok) return opened;
+  const { root } = opened;
+  let visited: number;
   try {
-    const stat = fs.fstatSync(fd);
-    const acceptableType = options.allowDirectory ? stat.isFile() || stat.isDirectory() : stat.isFile();
-    if (!acceptableType) {
-      throw { ok: false as const, reason: "target_not_regular_file" as const,
-        detail: `${relativePath} inside company ${companyId}'s trusted root is not a regular ${options.allowDirectory ? "file or directory" : "file"}.` };
-    }
-    if (stat.dev !== entry.rootDev) {
-      throw { ok: false as const, reason: "path_escapes_root" as const,
-        detail: `${relativePath} resolves on a different filesystem device than company ${companyId}'s trusted root.` };
-    }
-
-    let realPath: string;
-    try {
-      realPath = fs.readlinkSync(`/proc/self/fd/${fd}`);
-    } catch (err) {
-      throw { ok: false as const, reason: "path_escapes_root" as const,
-        detail: `Could not re-verify the opened path for ${relativePath}: ${(err as Error).message}.` };
-    }
-    if (!isWithin(entry.canonicalPath, realPath)) {
-      throw { ok: false as const, reason: "path_escapes_root" as const,
-        detail: `${relativePath} resolved outside company ${companyId}'s trusted root (${realPath}).` };
-    }
-
-    return { ok: true, fd, path: realPath };
+    visited = walkBeneath(root, visit, options);
   } catch (err) {
-    try {
-      fs.closeSync(fd);
-    } catch {
-      // already closed
+    if (err instanceof FdWalkAbortError) {
+      return { ok: false, reason: err.reason, detail: err.message };
     }
-    if (err && typeof err === "object" && "ok" in err) return err as ArchifyTrustedFileOpenResult;
+    if (err instanceof FdPrimitiveUnavailableError) {
+      return { ok: false, reason: "platform_unsupported", detail: err.message };
+    }
+    throw err;
+  } finally {
+    closeWalkRoot(root);
+  }
+
+  // The walk ran on the pinned inode; confirm the configured path still names
+  // that same inode, so a root renamed or replaced mid-walk fails the snapshot.
+  const after = resolveArchifyTrustedRoot(companyId);
+  if (!after.ok) return after;
+  const entryAfter = getConfig().entries.get(companyId);
+  if (!entryAfter || entryAfter.rootDev !== root.dev || entryAfter.rootIno !== root.ino) {
     return {
       ok: false,
-      reason: "target_missing",
-      detail: `Could not verify ${relativePath} inside company ${companyId}'s trusted root: ${(err as Error).message}.`,
+      reason: "root_substituted",
+      detail: `Company ${companyId}'s trusted root changed during the walk; discard its result.`,
     };
   }
+  return { ok: true, root: after.root, visited };
 }
 
 /**
