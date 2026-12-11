@@ -11,7 +11,8 @@
 // package (dependencies first) stage its publish payload the way the upstream
 // release does (`scripts/release.sh`: `prepare-bundled-package.mjs` for
 // packages with bundled dependencies, `pnpm pack` otherwise), rename the staged
-// manifest (`rename-packages.mjs`) and `npm publish --provenance` it. A version
+// manifest (`rename-packages.mjs`) and `npm publish` it (`--provenance` on
+// `main` only: an rc must not depend on Sigstore being up). A version
 // already on the registry is skipped, so a failed release can be re-run.
 //
 // Authentication comes from the environment (`NODE_AUTH_TOKEN` read by the
@@ -46,10 +47,13 @@ export function finalizePublishManifest(pkg) {
   return out;
 }
 
+/** Only stable releases sign provenance: a Sigstore (Rekor) outage must not block an rc. */
+const PROVENANCE_DIST_TAGS = new Set(["latest"]);
+
 /** `npm` arguments publishing a staged directory. */
 export function publishArgs(stageDir, distTag, { dryRun = false } = {}) {
   const args = ["publish", stageDir, "--tag", distTag, "--access", "public"];
-  if (!dryRun) args.push("--provenance");
+  if (!dryRun && PROVENANCE_DIST_TAGS.has(distTag)) args.push("--provenance");
   args.push("--ignore-scripts");
   if (dryRun) args.push("--dry-run");
   return args;

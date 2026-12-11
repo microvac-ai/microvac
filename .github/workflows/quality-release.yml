@@ -124,7 +124,7 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    # id-token: npm provenance (ADR 0012).
+    # id-token: npm provenance, stable releases only (ADR 0012).
     permissions: {contents: write, packages: write, pull-requests: write, issues: write, id-token: write}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
