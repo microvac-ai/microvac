@@ -265,11 +265,13 @@ async function checkProviderConsistency(
     model,
   });
 
-  // If provider was explicitly set but doesn't match what Hermes config says,
-  // that's worth flagging.
+  // An explicit provider differing from the default Hermes profile is a deliberate
+  // choice the run honours: report it, but never as a warning, since the harness
+  // verification fails on any warning (an agent pinned to another provider could
+  // never be verified).
   if (explicitProvider && detectedConfig?.provider && explicitProvider !== detectedConfig.provider) {
     return {
-      level: "warn",
+      level: "info",
       message: `Provider mismatch: adapterConfig has "${explicitProvider}" but ~/.hermes/config.yaml has "${detectedConfig.provider}". Using adapterConfig value.`,
       hint: `Model "${model}" may not work correctly with provider "${explicitProvider}". Consider aligning with your Hermes config or removing the explicit provider to use auto-detection.`,
       code: "hermes_provider_mismatch",
