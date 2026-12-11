@@ -134,6 +134,13 @@ export const heartbeatRuns = pgTable(
     continuationAttempt: integer("continuation_attempt").notNull().default(0),
     lastUsefulActionAt: timestamp("last_useful_action_at", { withTimezone: true }),
     nextAction: text("next_action"),
+    // "primary" or "secondary" (MON-1562). Only a secondary run is ever asked
+    // to yield its instance slot; every row saved before it existed is primary.
+    slotClass: text("slot_class").notNull().default("primary"),
+    // Set once, when a primary run waits for the instance slot this secondary
+    // holds: the run must stop by yield_deadline_at, then continues later.
+    yieldRequestedAt: timestamp("yield_requested_at", { withTimezone: true }),
+    yieldDeadlineAt: timestamp("yield_deadline_at", { withTimezone: true }),
     contextSnapshot: jsonb("context_snapshot").$type<Record<string, unknown>>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
