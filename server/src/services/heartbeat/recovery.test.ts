@@ -1,6 +1,6 @@
 import { retireInheritedRemoteRunnerIdentity } from "../native-runtime/native-inherited-runner-retry.js";
 import { randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -500,9 +500,14 @@ describePostgres("heartbeat recovery module ownership", () => {
 
   it("finalizes the prepared workspace of a terminal issue after hot-restart adoption", async () => {
     const f = await adoptedDeadRunFixture();
+    const repo = await mkdtemp(path.join(os.tmpdir(), "adopted-workspace-"));
+    const worktree = path.join(repo, "task");
+    execFileSync("git", ["init", "--quiet", repo]);
+    execFileSync("git", ["-C", repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--quiet", "--allow-empty", "-m", "initial"]);
+    execFileSync("git", ["-C", repo, "worktree", "add", "--quiet", "-b", "task-branch", worktree]);
     const [workspace] = await db.insert(executionWorkspaces).values({ companyId: f.run.companyId,
       sourceIssueId: f.run.issueId, mode: "isolated_workspace", strategyType: "git_worktree",
-      providerType: "git_worktree", name: "adopted-worktree", cwd: process.cwd() }).returning();
+      providerType: "git_worktree", name: "adopted-worktree", cwd: worktree, branchName: "task-branch" }).returning();
     try {
       await db.update(issues).set({ status: "done", executionWorkspaceId: workspace.id }).where(eq(issues.id, f.run.issueId!));
       await db.insert(workspaceOperations).values({ companyId: f.run.companyId, executionWorkspaceId: workspace.id,
@@ -516,6 +521,7 @@ describePostgres("heartbeat recovery module ownership", () => {
       await db.delete(workspaceOperations).where(eq(workspaceOperations.executionWorkspaceId, workspace.id));
       await db.update(issues).set({ executionWorkspaceId: null }).where(eq(issues.id, f.run.issueId!));
       await db.delete(executionWorkspaces).where(eq(executionWorkspaces.id, workspace.id));
+      await rm(repo, { recursive: true, force: true });
       await f.cleanup();
     }
   });
