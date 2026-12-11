@@ -89,6 +89,8 @@ import {
   environmentLeases,
   heartbeatRunEvents,
   heartbeatRuns,
+  executionWorkspaces,
+  workspaceOperations,
   issues,
   nativeRunFinalizations,
 } from "@paperclipai/db";
@@ -118,7 +120,8 @@ import { buildProcessLossDiagnostic } from "../process-loss-diagnostics.js";
 import { logActivity, persistActivity } from "../activity-log.js";
 import { proveRunProcessGone } from "../run-process-owner.js";
 import { LEGACY_HOST_FALLBACK_EVENT } from "../native-runtime/native-restart-recovery.js";
-import { releaseRuntimeServicesForRun } from "../workspace-runtime.js";
+import { formatManagedGitWorktreeBranchInspection, inspectManagedGitWorktreeBranch, releaseRuntimeServicesForRun } from "../workspace-runtime.js";
+import { workspaceOperationService } from "../workspace-operations.js";
 import { isProcessGroupAlive } from "../local-service-supervisor.js";
 import {
   findMissingHotRestartSnapshotRunIds,
@@ -2545,6 +2548,51 @@ export function createHeartbeatRecovery(db: Db, dependencies: HeartbeatRecoveryD
   }
 
   /**
+   * A recovered successful reply can outlive the server that would normally
+   * record its workspace finalization. Reconcile only the narrow, local git
+   * worktree case here: plugin and remote workspace finalizers retain their
+   * own protocols and authority checks in runtime-execution.
+   */
+  async function finalizeAdoptedTerminalIssueWorkspace(run: HeartbeatRun, issueId: string) {
+    const [issue] = await db.select({ status: issues.status, executionWorkspaceId: issues.executionWorkspaceId })
+      .from(issues).where(and(eq(issues.id, issueId), eq(issues.companyId, run.companyId))).limit(1);
+    if (issue?.status !== "done" || !issue.executionWorkspaceId) return;
+
+    const [workspace] = await db.select().from(executionWorkspaces).where(and(
+      eq(executionWorkspaces.id, issue.executionWorkspaceId),
+      eq(executionWorkspaces.companyId, run.companyId),
+      eq(executionWorkspaces.sourceIssueId, issueId),
+    )).limit(1);
+    if (!workspace || workspace.mode !== "isolated_workspace"
+      || workspace.strategyType !== "git_worktree" || workspace.providerType !== "git_worktree") return;
+
+    const existing = await db.select({ status: workspaceOperations.status }).from(workspaceOperations).where(and(
+      eq(workspaceOperations.companyId, run.companyId),
+      eq(workspaceOperations.heartbeatRunId, run.id),
+      eq(workspaceOperations.executionWorkspaceId, workspace.id),
+      eq(workspaceOperations.phase, "workspace_finalize"),
+    ));
+    if (existing.some(operation => operation.status === "succeeded" || operation.status === "running" || operation.status === "pending")) return;
+
+    const worktreePath = readNonEmptyString(workspace.providerRef) ?? readNonEmptyString(workspace.cwd);
+    if (!worktreePath || !readNonEmptyString(workspace.branchName)) return;
+    const inspection = await inspectManagedGitWorktreeBranch({ worktreePath, expectedBranchName: workspace.branchName });
+    const branch = formatManagedGitWorktreeBranchInspection(inspection);
+    const recorder = workspaceOperationService(db).createRecorder({
+      companyId: run.companyId, heartbeatRunId: run.id, executionWorkspaceId: workspace.id, issueId,
+    });
+    await recorder.recordOperation({
+      phase: "workspace_finalize",
+      cwd: worktreePath,
+      metadata: { owningService: "adopted_run_recovery", managedGitWorktreeBranch: branch },
+      run: async () => inspection.valid
+        ? { status: "succeeded", metadata: { managedGitWorktreeBranch: branch } }
+        : { status: "failed", stderr: `Managed git worktree branch check failed: ${inspection.reason ?? "unknown branch mismatch"}\\n`,
+            metadata: { managedGitWorktreeBranch: branch } },
+    });
+  }
+
+  /**
    * Settles a hot-restart-adopted legacy run whose process is proven gone from
    * the output the run-slot wrapper spooled once the old server's pipes broke
    * (MON-1175), instead of declaring it lost.
@@ -2603,6 +2651,16 @@ export function createHeartbeatRecovery(db: Db, dependencies: HeartbeatRecoveryD
     });
     if (!write.updated || !write.run) return "superseded";
     let finalizedRun = write.run;
+    const context = parseObject(settledRun.contextSnapshot);
+    const issueId = readNonEmptyString(context.issueId);
+    if (status === "succeeded" && issueId) {
+      try {
+        await finalizeAdoptedTerminalIssueWorkspace(finalizedRun, issueId);
+      } catch (error) {
+        logger.warn({ runId: run.id, issueId, errorKind: error instanceof Error ? error.name : "unknown" },
+          "adopted run workspace finalization could not be reconciled");
+      }
+    }
     // The full spooled output joins the run log; only the reply is filtered.
     for (const [stream, text] of [["stdout", outcome.stdout], ["stderr", outcome.stderr]] as const) {
       if (!text) continue;
@@ -2625,8 +2683,6 @@ export function createHeartbeatRecovery(db: Db, dependencies: HeartbeatRecoveryD
       status: finalizedRun.status,
       failureReason: finalizedRun.error ?? undefined,
     });
-    const context = parseObject(settledRun.contextSnapshot);
-    const issueId = readNonEmptyString(context.issueId);
     // The agent may already have answered on the issue itself (or a replay of
     // this pass may have): one comment per run.
     if (issueId && context.skipIssueComment !== true

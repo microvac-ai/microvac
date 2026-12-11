@@ -526,6 +526,58 @@ describePostgres("heartbeat recovery module ownership", () => {
     }
   });
 
+  it("keeps an adopted terminal workspace finalization failed when its recorded branch no longer matches", async () => {
+    const f = await adoptedDeadRunFixture();
+    const repo = await mkdtemp(path.join(os.tmpdir(), "adopted-workspace-branch-mismatch-"));
+    const worktree = path.join(repo, "task");
+    execFileSync("git", ["init", "--quiet", repo]);
+    execFileSync("git", ["-C", repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--quiet", "--allow-empty", "-m", "initial"]);
+    execFileSync("git", ["-C", repo, "worktree", "add", "--quiet", "-b", "task-branch", worktree]);
+    const [workspace] = await db.insert(executionWorkspaces).values({ companyId: f.run.companyId,
+      sourceIssueId: f.run.issueId, mode: "isolated_workspace", strategyType: "git_worktree",
+      providerType: "git_worktree", name: "adopted-worktree", cwd: worktree, branchName: "task-branch" }).returning();
+    try {
+      await db.update(issues).set({ status: "done", executionWorkspaceId: workspace.id }).where(eq(issues.id, f.run.issueId!));
+      await db.insert(workspaceOperations).values({ companyId: f.run.companyId, executionWorkspaceId: workspace.id,
+        heartbeatRunId: f.run.id, issueId: f.run.issueId, phase: "worktree_prepare", status: "succeeded", finishedAt: new Date() });
+      execFileSync("git", ["-C", worktree, "checkout", "--quiet", "-b", "unexpected-branch"]);
+      await f.sentinel({ runId: f.run.id, exitCode: 0, finishedAt: "2026-12-04T10:00:00+00:00" });
+      await f.spool("stdout", "The task is done.\\n");
+      expect(await f.recover()).toEqual([f.run.id]);
+      const operations = await db.select().from(workspaceOperations).where(eq(workspaceOperations.heartbeatRunId, f.run.id));
+      expect(operations).toEqual(expect.arrayContaining([expect.objectContaining({ phase: "workspace_finalize", status: "failed",
+        metadata: expect.objectContaining({ managedGitWorktreeBranch: expect.objectContaining({ valid: false, reasonCode: "branch_mismatch" }) }) })]));
+      expect(await f.current()).toMatchObject({ status: "succeeded" });
+    } finally {
+      await db.delete(workspaceOperations).where(eq(workspaceOperations.executionWorkspaceId, workspace.id));
+      await db.update(issues).set({ executionWorkspaceId: null }).where(eq(issues.id, f.run.issueId!));
+      await db.delete(executionWorkspaces).where(eq(executionWorkspaces.id, workspace.id));
+      await rm(repo, { recursive: true, force: true });
+      await f.cleanup();
+    }
+  });
+
+  it("does not claim plugin workspace finalization during adopted-run recovery", async () => {
+    const f = await adoptedDeadRunFixture();
+    const [workspace] = await db.insert(executionWorkspaces).values({ companyId: f.run.companyId,
+      sourceIssueId: f.run.issueId, mode: "isolated_workspace", strategyType: "plugin_workspace",
+      providerType: "plugin", name: "plugin-workspace", cwd: "/plugin/workspace" }).returning();
+    try {
+      await db.update(issues).set({ status: "done", executionWorkspaceId: workspace.id }).where(eq(issues.id, f.run.issueId!));
+      await f.sentinel({ runId: f.run.id, exitCode: 0, finishedAt: "2026-12-04T10:00:00+00:00" });
+      await f.spool("stdout", "The task is done.\\n");
+      expect(await f.recover()).toEqual([f.run.id]);
+      expect(await db.select().from(workspaceOperations).where(eq(workspaceOperations.heartbeatRunId, f.run.id)))
+        .toEqual([]);
+      expect(await f.current()).toMatchObject({ status: "succeeded" });
+    } finally {
+      await db.delete(workspaceOperations).where(eq(workspaceOperations.executionWorkspaceId, workspace.id));
+      await db.update(issues).set({ executionWorkspaceId: null }).where(eq(issues.id, f.run.issueId!));
+      await db.delete(executionWorkspaces).where(eq(executionWorkspaces.id, workspace.id));
+      await f.cleanup();
+    }
+  });
+
   it("settles an adopted run from its spooled output instead of declaring it lost", async () => {
     const f = await adoptedDeadRunFixture();
     try {

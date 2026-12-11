@@ -107,6 +107,7 @@ import {
   workAssessments,
   workspaceOperations,
 } from "@paperclipai/db";
+import { workspaceOperationService } from "../workspace-operations.js";
 import { parseObject, asBoolean, asNumber } from "../../adapters/utils.js";
 import { canContinueRecoveryRunAutomatically } from "../continuation-cause.js";
 import { STRANDED_CONTINUATION_MAX_AGE_MS, STRANDED_KIND, strandedRunCauseIsTemporary, type StrandedHoldRun } from "./stranded-hold-continuation.js";
@@ -264,6 +265,7 @@ const EXTERNAL_CHAT_WAIT_RECOVERY_SOURCE = "issue.external_chat_wait_recovery";
 const DISPOSITION_REPAIR_IDEMPOTENCY_INDEX =
   "agent_wakeup_requests_disposition_repair_idempotency_uq";
 const RESOLVED_DEPENDENCY_WAKE_BACKSTOP_CANDIDATE_LIMIT = 500;
+const DEPENDENCY_FINALIZATION_WAKE_GRACE_MS = 5 * 60_000;
 
 // GGU-809: when a stranded `in_progress` issue would otherwise hit the
 // `isRepeatedProductiveContinuationRecovery` escalation path, exempt the
@@ -1330,6 +1332,46 @@ export function recoveryService(
     ]);
 
     return Boolean(run || deferredWake || nativeRecovery);
+  }
+
+  /**
+   * Backstop for the dependency-wake grace period (DEPENDENCY_FINALIZATION_WAKE_GRACE_MS):
+   * a blocker issue reached a terminal status but its last recorded workspace operation
+   * was never followed by a `workspace_finalize`, and no run is actively working that
+   * issue's workspace, so nothing will ever record one on its own. Declares the
+   * workspace finalized (a synthetic `workspace_finalize` success row, ordered after the
+   * stale operation) so the existing dependency-readiness query sees it resolved and the
+   * normal, readiness-gated wake path can proceed — this never force-wakes a dependent
+   * whose blocker truly is not ready.
+   *
+   * Returns false without writing anything when a run still owns the blocker's
+   * workspace, or when the blocker has no workspace to finalize.
+   */
+  async function finalizeStalePendingBlockerWorkspace(
+    companyId: string,
+    blockerIssueId: string,
+  ): Promise<boolean> {
+    if (await hasActiveExecutionPath(companyId, blockerIssueId)) return false;
+    const [blocker] = await db
+      .select({ executionWorkspaceId: issues.executionWorkspaceId, status: issues.status })
+      .from(issues)
+      .where(and(eq(issues.companyId, companyId), eq(issues.id, blockerIssueId)))
+      .limit(1);
+    if (!blocker?.executionWorkspaceId || (blocker.status !== "done" && blocker.status !== "cancelled")) {
+      return false;
+    }
+    const recorder = workspaceOperationService(db).createRecorder({
+      companyId,
+      heartbeatRunId: null,
+      executionWorkspaceId: blocker.executionWorkspaceId,
+      issueId: blockerIssueId,
+    });
+    await recorder.recordOperation({
+      phase: "workspace_finalize",
+      metadata: { owningService: "dependency_wake_backstop" },
+      run: async () => ({ status: "succeeded" }),
+    });
+    return true;
   }
 
   async function wasBlockedByAssigneeAgent(
@@ -6449,15 +6491,76 @@ export function recoveryService(
 
         const readiness = readinessMap.get(candidate.id);
         const resolvedBlockerIssueId = readiness?.blockerIssueIds[0] ?? null;
-        if (
-          !readiness ||
-          !readiness.isDependencyReady ||
-          readiness.blockerIssueIds.length === 0 ||
-          !resolvedBlockerIssueId
-        ) {
+        let finalizationGraceElapsed = false;
+        if (!readiness || readiness.blockerIssueIds.length === 0 || !resolvedBlockerIssueId) {
           result.notReadySkipped += 1;
           continue;
         }
+        if (!readiness.isDependencyReady) {
+          const pendingFinalizeIds = new Set(readiness.pendingFinalizeBlockerIssueIds);
+          const finalizationOnlyWait =
+            readiness.pendingFinalizeBlockerIssueIds.length > 0 &&
+            readiness.unresolvedBlockerIssueIds.length === pendingFinalizeIds.size &&
+            readiness.unresolvedBlockerIssueIds.every((id) => pendingFinalizeIds.has(id));
+          if (!finalizationOnlyWait) {
+            result.notReadySkipped += 1;
+            continue;
+          }
+          const completionRows = await db.select({
+            completedAt: issues.completedAt,
+            updatedAt: issues.updatedAt,
+          }).from(issues).where(and(
+            eq(issues.companyId, companyId),
+            inArray(issues.id, readiness.pendingFinalizeBlockerIssueIds),
+          ));
+          const lastCompletionAt = Math.max(
+            ...completionRows.map((row) => row.completedAt?.getTime() ?? row.updatedAt?.getTime() ?? 0),
+          );
+          if (!lastCompletionAt) {
+            result.notReadySkipped += 1;
+            continue;
+          }
+          const finalizationDeadline = lastCompletionAt + DEPENDENCY_FINALIZATION_WAKE_GRACE_MS;
+          if (Date.now() < finalizationDeadline) {
+            opts?.onDeferredDeadline?.(finalizationDeadline);
+            result.notReadySkipped += 1;
+            continue;
+          }
+          // Workspace finalization is valuable, but it is not allowed to become
+          // a silent, unbounded barrier. Past its durable completion-based grace
+          // period, declare it ourselves (no run is going to) and only then
+          // fall through the normal, readiness-gated wake path below — this
+          // never force-wakes a dependent whose blocker truly is not ready.
+          let anyFinalized = false;
+          for (const blockerIssueId of readiness.pendingFinalizeBlockerIssueIds) {
+            if (await finalizeStalePendingBlockerWorkspace(companyId, blockerIssueId)) {
+              anyFinalized = true;
+            }
+          }
+          if (!anyFinalized) {
+            result.notReadySkipped += 1;
+            continue;
+          }
+          const refreshedReadiness = await issuesSvc.getDependencyReadiness(candidate.id);
+          if (!refreshedReadiness.isDependencyReady) {
+            result.notReadySkipped += 1;
+            continue;
+          }
+          finalizationGraceElapsed = true;
+          await persistActivity(db, {
+            companyId,
+            actorType: "system",
+            actorId: "dependency-wake-backstop",
+            action: "issue.blocker_workspace_finalize_recovered",
+            entityType: "issue",
+            entityId: candidate.id,
+            details: {
+              blockerIssueIds: readiness.pendingFinalizeBlockerIssueIds,
+              reasonCode: "pending_finalize_grace_elapsed",
+            },
+          });
+        }
+
 
         // Level-triggered dedup: key on the full blocker set (the current ready
         // state), not on any single resolved edge. An older completed per-edge
@@ -6484,7 +6587,9 @@ export function recoveryService(
         // blockers were resolved: it is waiting on something outside the blocker
         // graph. Re-waking it here made it re-block on every sweep (each re-block
         // stamps a new cycle, so the ready-state key never repeats).
-        if (await wasBlockedByAssigneeAgent(companyId, candidate.id, agentId, candidate.blockedTransitionAt, readiness.blockerIssueIds)) {
+        if (!finalizationGraceElapsed && await wasBlockedByAssigneeAgent(
+          companyId, candidate.id, agentId, candidate.blockedTransitionAt, readiness.blockerIssueIds,
+        )) {
           result.selfBlockedSkipped += 1;
           continue;
         }
