@@ -398,6 +398,21 @@ describeEmbeddedPostgres("heartbeat responsible-user invariant", () => {
     const sourceRunIds: string[] = [];
     for (let attempt = 0; attempt < 3; attempt += 1) {
       await db.update(issues).set({ status: "todo" }).where(eq(issues.id, issueId));
+      if (attempt > 0) {
+        // The previous repair recorded done. Reopen the task the way the board
+        // does: a person's status change is meaningful new activity, so the
+        // next source run earns its own repair (MON-1479 bounds consecutive
+        // repairs only while nobody but the owner touched the issue).
+        await db.insert(activityLog).values({
+          companyId,
+          actorType: "user",
+          actorId: issueResponsibleUserId,
+          action: "issue.updated",
+          entityType: "issue",
+          entityId: issueId,
+          details: { status: "todo", _previous: { status: "done" } },
+        });
+      }
       const wakeReason = "issue_blockers_resolved";
       const run = await heartbeat.wakeup(agentId, {
         source: "automation",
