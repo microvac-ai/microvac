@@ -336,9 +336,173 @@ Not guaranteed (out of scope for this mechanism):
 - Content-level judgments (secret filtering, quotas, what goes into the
   snapshot): MON-1482.
 
+## Snapshot helper
+
+`server/src/services/archify-snapshot.ts` supplies a temporary copy to a
+server-side callback. The caller must take the company ID from an authenticated
+server-bound context, not from client input. The helper is not an authorization
+API and has no route or plugin caller. It uses the isolation attestation above;
+operators must also keep the temporary filesystem inside that boundary.
+
+The helper selects `.ts` and `.tsx` files, excludes hidden paths, node_modules
+and paths containing sensitive name fragments, and rejects PEM private key
+markers. Name and marker filtering cannot guarantee that source code contains
+no secrets: a token with an ordinary name or an unrecognized format may pass.
+Do not export a snapshot to an external service on this basis. A separate
+content-handling policy is required before such use (MON-1506 does not change
+this; see "Not covered by this change").
+
+The copy has 10,000 files, 64 MiB total and 1 MiB per file as hard limits.
+Symlinks, special files and hardlinks are omitted; other walker rejections
+abort the operation. This copy is not a point-in-time snapshot: a file
+modified mid-walk is read as it is at read time.
+
+### Lifecycle and quotas (MON-1506, fixes F2/F3/F6 of MON-1504)
+
+Module: `server/src/services/archify-snapshot-store.ts` (lifecycle, quotas),
+`server/src/services/archify-snapshot-worker.ts` (the walk, moved off the
+event loop).
+
+- **F2 — crash/shutdown cleanup.** The copy is created under
+  `PAPERCLIP_ARCHIFY_SNAPSHOT_BASE_DIR` (optional; defaults to a dedicated,
+  owner-restricted (0700) `archify-snapshots` subdirectory of `os.tmpdir()`
+  created on first use, falling back to the raw `os.tmpdir()` only if that
+  subdirectory cannot be created or verified safe; an operator override must
+  be absolute, resolve to a directory, and pass the same
+  world-writable-without-sticky-bit check as the trusted root itself, or the
+  default is used). Three independent mechanisms bound how long a copy can
+  survive:
+  1. A `process.on("exit")` hook force-removes every snapshot directory still
+     tracked as in-flight. `process.exit()` only runs *synchronous* "exit"
+     listeners before the process actually terminates — `fs.rmSync` is
+     synchronous, so this also covers an abrupt `process.exit()` call made
+     while a snapshot's own consumer is still running, not only an orderly
+     shutdown.
+  2. `purgeOrphanArchifySnapshotsAtStartup()` runs once, early in server
+     startup (`server/src/index.ts`, before anything else touches the
+     filesystem on this path). It never trusts the `archify-snapshot-*` name
+     prefix alone (MON-1507): the base directory is shared disk space, and
+     that prefix is public, guessable shape that anything else — another
+     tool, an operator's own scratch directory, a future bug — could use.
+     The marker file's exact JSON shape is equally public (it is this
+     module's own source): MON-1509 found that a same-uid writer could copy
+     that shape verbatim onto a directory it does not own and have the
+     original design purge treat it as proof of origin. `createArchifySnapshotDirectory`
+     now also records, alongside the marker (`.archify-snapshot-origin.json`,
+     magic value, creating pid, creation time, and a random per-directory
+     token), a matching entry in a private ledger file
+     (`.archify-snapshot-ledger.json`) next to the base directory, written
+     only by this module. Before removing a same-prefixed directory the
+     purge requires, in order: the directory is owned by this process's own
+     user; it carries a marker that parses in this module's exact shape
+     (including the token); the base directory's ledger has an entry for
+     that exact directory name whose token and pid agree with the marker's
+     own; and the marker's pid no longer names a live process
+     (`process.kill(pid, 0)` returning `ESRCH`) — protection des processus
+     actifs, so a directory whose creating process is still running
+     elsewhere on the host is left alone even though it matches every other
+     check. Any directory that fails one of these is left in place and
+     logged, never force-removed on a guess. The permission-restoring retry
+     inside `cleanupArchifySnapshotDirectory` (see F6 below) never follows a
+     symlink either: a symlink entry inside the snapshot is skipped outright
+     (not chmod'd, not descended into), so a consumer- or attacker-planted
+     symlink pointing outside the snapshot cannot have its target's
+     permissions widened or, since `fs.rmSync` never follows a symlink when
+     removing, deleted.
+  3. Normal `finally`-driven cleanup after each use, unchanged in spirit from
+     before MON-1506, now resilient (see F6).
+  - **MON-1521 — same-uid forgery of both the marker and the ledger.** The
+    MON-1509 ledger still rests on filesystem state (the marker inside the
+    candidate directory, the ledger entry beside the base directory) that a
+    process sharing this module's own uid can write just as freely as this
+    module itself can. A synthetic fixture confirmed a same-uid attacker that
+    forges *both* files together — not just the marker — defeated the
+    MON-1509 ledger check and had the purge remove foreign data
+    (`server/src/services/archify-snapshot-lifecycle.test.ts`, "purges
+    unrelated same-uid data when both marker and private ledger are
+    forged"). No scheme built only from files this process can read and
+    write can prove anything about who else can also read and write them.
+    Both snapshot creation (`acquireArchifySnapshotSlot`) and the startup
+    purge (`purgeOrphanArchifySnapshotsAtStartup`) now fail closed on this:
+    neither runs at all — nothing is ever created, nothing already on disk
+    is ever scanned or removed — unless the deployment explicitly attests a
+    real inter-process isolation boundary via
+    `PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY` (the same env var and
+    values `archify-trusted-root.ts` already requires for MON-1497, read
+    through `getArchifyProcessIsolationBoundary()`). Unset (the default):
+    every snapshot request throws `ArchifySnapshotProcessIsolationError`
+    ("archify_snapshot_process_isolation_not_attested") before any
+    directory, marker or ledger entry is written, and the startup purge logs
+    its refusal and scans nothing. Attested: the same-uid adversary this
+    module cannot otherwise rule out is assumed not to exist by the
+    deployment's own declaration — the same assumption the trusted-root
+    module already makes for company-root pinning — and the MON-1507/1509
+    marker-plus-ledger checks above remain in force as defense in depth.
+  - Residual, still not covered once a boundary is genuinely attested (so a
+    same-uid attacker is assumed absent by definition): two server processes
+    sharing one base directory concurrently (the operator must give each
+    process, or each host, its own base directory, the same assumption the
+    trusted-root module makes about its own isolation attestation; a
+    concurrent ledger write from a second process can also lose the first
+    process's entry, which only makes a future purge more conservative, not
+    less); a `SIGKILL` delivered to the process (no user code, including
+    "exit" listeners, runs at all — only the next process's startup purge
+    recovers that directory); a pid reused by an unrelated process between
+    this process's crash and the next startup purge — the purge then reads
+    that unrelated process as "still alive" and leaves the orphan in place
+    (fails safe, at the cost of a slower reclaim) rather than removing it;
+    the ownership check is skipped entirely on platforms with no uid concept
+    (`process.getuid` undefined, e.g. Windows), where the marker, ledger and
+    liveness checks are the only guards left.
+- **F3 — bounded concurrency, and work off the event loop.** The walk and
+  copy (previously synchronous, inline, unbounded) now run inside a
+  `worker_thread` (`archify-snapshot-worker.ts`), so a large tree's walk no
+  longer blocks this process's event loop or any other request it is
+  serving; a 30s default timeout (`PAPERCLIP_ARCHIFY_SNAPSHOT_WALK_TIMEOUT_MS`)
+  terminates a hung or runaway worker. Before any directory is created,
+  `acquireArchifySnapshotSlot(companyId)` reserves one global slot
+  (`PAPERCLIP_ARCHIFY_SNAPSHOT_MAX_CONCURRENT_GLOBAL`, default 4) and one
+  per-company slot (`PAPERCLIP_ARCHIFY_SNAPSHOT_MAX_CONCURRENT_PER_COMPANY`,
+  default 2); a caller over either limit is refused synchronously
+  (`ArchifySnapshotConcurrencyLimitError`), never queued. The consumer
+  callback itself is bounded by a separate timeout
+  (`PAPERCLIP_ARCHIFY_SNAPSHOT_CALLBACK_TIMEOUT_MS`, default 2 minutes): on
+  expiry the helper rejects immediately, but the copy and its concurrency slot
+  remain held until the callback settles. An indefinitely running callback can
+  therefore retain both indefinitely; the timeout does not cancel it.
+- **F6 — cleanup must never mask the real result.** Removal
+  (`cleanupArchifySnapshotDirectory`) retries via `fs.rmSync`'s own backoff,
+  then restores permissions (a consumer may have narrowed them on part of the
+  copy) and retries once more. It never throws: a failure after both attempts
+  is logged and otherwise swallowed, so it can never replace the result or
+  error the caller is already returning, and the startup purge above is the
+  backstop for anything still left on disk.
+
+Each of these is proven red-green in
+`server/src/services/archify-snapshot-lifecycle.test.ts`: an orphan purged at
+startup via its origin marker and matching ledger entry; a same-prefixed
+directory with no marker, a marker missing the ledger's matching token
+(including a forged marker that also carries a plausible-looking `token`
+field), a ledger entry whose token disagrees with the directory's own
+marker, or whose marker's owning process is still alive, all left untouched
+(MON-1507, MON-1509); a tracked directory force-removed when the `exit`
+event fires, including from inside a running callback simulating
+`process.exit()`; a consumer's own thrown error still surfacing over a
+simulated permission-based cleanup failure; a symlink inside the snapshot
+never chmod'd or followed during that same permission-restoring retry, so
+the foreign file or directory it points at is neither modified nor removed
+(MON-1509); event-loop timers still ticking during a 2,500-file walk; global
+and per-company concurrency refusals, independent of each other; and a
+timed-out callback's rejection arriving well before its own lingering sleep
+finishes, with no `unhandledRejection` from the lingering call once it
+finally touches the already-removed directory.
+
+The traversal was synchronous and unsuitable for the server event loop before
+this change; it no longer is (see F3 above).
+
 ## Verification
 
-Run: `pnpm exec vitest run server/src/services/archify-trusted-root.test.ts server/src/services/archify-trusted-walk.test.ts`.
+Run: `pnpm exec vitest run server/src/services/archify-trusted-root.test.ts server/src/services/archify-trusted-walk.test.ts server/src/services/archify-snapshot.test.ts server/src/services/archify-snapshot-lifecycle.test.ts`.
 
 Every fixture lives in a fresh temp directory; no real repository is read.
 
@@ -376,3 +540,10 @@ configures both. Wiring Archify's plugin (MON-1419) to call this module,
 actually provisioning a real per-company process boundary, and setting the
 real per-company root mapping for a deployment are separate, explicitly
 out-of-scope follow-ups gated by their own review.
+
+MON-1506 (lifecycle and quotas for the snapshot helper, F2/F3/F6 above) is
+scoped the same way: infrastructure only. It does not touch content-level
+judgments (what the snapshot includes, secret filtering, export policy —
+MON-1482's own scope) or the still-open F1/F4/F5/F7 findings from MON-1504,
+which remain for Takumi's integration pass and its own independent
+re-review.
