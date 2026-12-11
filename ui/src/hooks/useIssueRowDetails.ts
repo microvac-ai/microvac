@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type RefObject } from "react";
-import { useQuery } from "@tanstack/react-query";
 import type { Issue } from "@paperclipai/shared";
 import { issuesApi } from "../api/issues";
 import { queryKeys } from "../lib/queryKeys";
+import { groupIdsByCompany, useCompanyListQueries } from "./useCompanyQueries";
 
 /** Enrich visible rows without replacing the index that owns membership and order. */
 export function mergeIssueRowDetails(issue: Issue, details: Issue | undefined): Issue {
@@ -19,15 +19,21 @@ export function mergeIssueRowDetails(issue: Issue, details: Issue | undefined): 
   };
 }
 
+/**
+ * `scope` is one company or several (the All companies Inbox): the details of
+ * a visible row are read from the company that owns it.
+ */
 export function useIssueRowDetails(
-  companyId: string | null | undefined,
+  scope: string | readonly string[] | null | undefined,
   root: RefObject<HTMLElement | null>,
   rowIdentity: string,
   enabled: boolean,
   issues: readonly Issue[],
 ) {
+  const scopeKey = typeof scope === "string" ? scope : scope?.join(",") ?? "";
+  const companyIds = useMemo(() => scopeKey ? scopeKey.split(",") : [], [scopeKey]);
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
-  const [saved, setSaved] = useState<{ companyId: string; rows: Map<string, Issue> } | null>(null);
+  const [saved, setSaved] = useState<{ scopeKey: string; rows: Map<string, Issue> } | null>(null);
   useEffect(() => {
     const element = root.current;
     if (!enabled || !element) {
@@ -77,36 +83,41 @@ export function useIssueRowDetails(
     });
     mutations.observe(element, { childList: true, subtree: true });
     return () => { observer?.disconnect(); mutations.disconnect(); };
-  }, [companyId, root, rowIdentity, enabled]);
+  }, [scopeKey, root, rowIdentity, enabled]);
 
   const versions = new Map<string, number>();
+  const ownerById = new Map<string, string>();
   for (const issue of issues) {
     versions.set(issue.id, Math.max(versions.get(issue.id) ?? 0, new Date(issue.updatedAt).getTime()));
+    ownerById.set(issue.id, issue.companyId);
   }
-  const visibleVersions = visibleIds.map((id) => [id, versions.get(id)]);
-  const { data, error, refetch } = useQuery({
-    queryKey: [...queryKeys.issues.list(companyId ?? "__disabled__"), "visible-row-details", visibleVersions],
-    queryFn: ({ signal }) => issuesApi.listCompact(companyId!, {
-      ids: visibleIds, projection: "rows", includeRoutineExecutions: true, limit: 50,
-    }, { signal }),
-    enabled: enabled && !!companyId && visibleIds.length > 0,
-    staleTime: 30_000,
+  const visibleIdsByCompany = groupIdsByCompany(companyIds, visibleIds, (id) => ({ id, companyId: ownerById.get(id) }));
+  const { data, error, refetch } = useCompanyListQueries(companyIds, (companyId) => {
+    const ids = visibleIdsByCompany.get(companyId) ?? [];
+    return {
+      queryKey: [...queryKeys.issues.list(companyId), "visible-row-details", ids.map((id) => [id, versions.get(id)])],
+      queryFn: ({ signal }) => issuesApi.listCompact(companyId, {
+        ids, projection: "rows", includeRoutineExecutions: true, limit: 50,
+      }, { signal }) as Promise<Issue[]>,
+      enabled: enabled && ids.length > 0,
+      staleTime: 30_000,
+    };
   });
   useEffect(() => {
-    if (!companyId || !data) return;
+    if (!scopeKey || !data) return;
     setSaved((previous) => {
-      const rows = new Map(previous?.companyId === companyId ? previous.rows : []);
+      const rows = new Map(previous?.scopeKey === scopeKey ? previous.rows : []);
       for (const issue of data) {
         const previousRow = rows.get(issue.id);
         if (!previousRow || new Date(issue.updatedAt).getTime() >= new Date(previousRow.updatedAt).getTime()) {
           rows.set(issue.id, issue as Issue);
         }
       }
-      return { companyId, rows };
+      return { scopeKey, rows };
     });
-  }, [companyId, data]);
+  }, [scopeKey, data]);
   const enrichIssueRow = useMemo(() => (issue: Issue) => mergeIssueRowDetails(
-    issue, saved && saved.companyId === companyId ? saved.rows.get(issue.id) : undefined,
-  ), [companyId, saved]);
+    issue, saved && saved.scopeKey === scopeKey ? saved.rows.get(issue.id) : undefined,
+  ), [scopeKey, saved]);
   return { enrichIssueRow, error, retry: refetch };
 }

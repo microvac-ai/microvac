@@ -31,6 +31,16 @@ const decisionsState = vi.hoisted(() => ({ items: [] as AttentionItem[] }));
 const issuesState = vi.hoisted(() => ({ items: [] as CompactIssue[], calls: [] as AllCompaniesIssueFilters[] }));
 
 vi.mock("@/components/IssueRow", () => ({ IssueRow: ({ issue }: { issue: CompactIssue }) => <div data-issue-id={issue.id}>{issue.title}</div> }));
+// The real Inbox is covered by `pages/Inbox.all-companies.test.tsx`; here it shows the companies it reads.
+vi.mock("@/pages/Inbox", async () => {
+  const { useInboxCompanyScope } = await import("@/hooks/useInboxCompanyScope");
+  return {
+    Inbox: () => {
+      const scope = useInboxCompanyScope("selected-company");
+      return <div data-inbox-companies={scope.companyIds.join(",")} data-inbox-multi-company={String(scope.multiCompany)} />;
+    },
+  };
+});
 
 vi.mock("./api", async () => {
   const actual = await vi.importActual<typeof import("./api")>("./api");
@@ -177,19 +187,14 @@ describe("the all-companies inbox", () => {
     container.remove();
   });
 
-  it("offers grouping by company while preserving the inbox query", async () => {
-    issuesState.items = [
-      { id: "a", companyId: "c1", title: "First" } as CompactIssue,
-      { id: "b", companyId: "c2", title: "Second" } as CompactIssue,
-      { id: "c", companyId: "c1", title: "Third" } as CompactIssue,
-    ];
+  it("renders the real Inbox over every accessible company, without a second listing", async () => {
+    companyState.companies = [monolith, engawa, { ...engawa, id: "c3", name: "Archived", status: "archived" } as Company];
     await render(<AllCompaniesInboxPage />);
-    expect(issuesState.calls.at(-1)?.touchedByUserId).toBe("me");
-    expect(container.querySelectorAll("[data-inbox-group-company]")).toHaveLength(0);
-    const toggle = container.querySelector('[data-inbox-group-by="company"]') as HTMLButtonElement;
-    flushSync(() => toggle.click());
-    expect([...container.querySelectorAll('[data-inbox-group-company="c1"] [data-issue-id]')].map((row) => row.getAttribute("data-issue-id"))).toEqual(["a", "c"]);
-    expect(container.querySelector('[data-inbox-group-company="c2"] [data-issue-id="b"]')).not.toBeNull();
+    const inbox = container.querySelector("[data-inbox-companies]");
+    expect(inbox?.getAttribute("data-inbox-companies")).toBe("c1,c2");
+    expect(inbox?.getAttribute("data-inbox-multi-company")).toBe("true");
+    expect(issuesState.calls).toHaveLength(0);
+    expect(container.querySelectorAll("[data-issue-id]")).toHaveLength(0);
   });
 });
 
