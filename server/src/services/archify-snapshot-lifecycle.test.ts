@@ -99,6 +99,14 @@ it("purges an orphaned archify-snapshot-* directory left by a crashed process (F
   }
 });
 
+it("does not purge unrelated directories that happen to share the snapshot prefix", () => {
+  const unrelated = path.join(temp, "archify-snapshot-unrelated");
+  fs.mkdirSync(unrelated);
+  fs.writeFileSync(path.join(unrelated, "keep.txt"), "not an Archify snapshot");
+  purgeOrphanArchifySnapshotsAtStartup(temp);
+  expect(fs.existsSync(path.join(unrelated, "keep.txt"))).toBe(true);
+});
+
 it("force-removes a still-tracked snapshot directory when the process exit event fires (F2, crash fixture)", () => {
   const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-snapshot-base-test-"));
   try {

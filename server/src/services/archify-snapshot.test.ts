@@ -66,6 +66,17 @@ it("rejects a source file containing a private key even under an ordinary name",
   expect(called).toBe(false);
 });
 
+it.each([
+  "-----BEGIN PGP PRIVATE " + "KEY BLOCK-----",
+  "ghp_" + "a".repeat(36),
+  "AKIA" + "A".repeat(16),
+  "xoxb-" + "123456789012-123456789012-abcdefghijklmnopqrstuvwx",
+  "sk-proj-" + "a".repeat(48),
+])("rejects a known sensitive content format", async (content) => {
+  fs.writeFileSync(path.join(temp, "root/src/config.ts"), content);
+  await expect(withArchifySnapshot(company, () => "unsafe")).rejects.toThrow("snapshot_sensitive_content");
+});
+
 it("rejects an oversized source rather than returning an incomplete snapshot", async () => {
   fs.writeFileSync(path.join(temp, "root/src/large.ts"), Buffer.alloc(1024 * 1024 + 1));
   let called = false;

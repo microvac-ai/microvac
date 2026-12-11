@@ -69,7 +69,12 @@ export function runArchifySnapshotWalk(input: ArchifySnapshotWorkerInput): Archi
         if (++files > input.maxFiles) throw new Error("snapshot_file_limit_exceeded");
         const read = entry.read();
         if (!read.ok) throw new Error(`snapshot_read_failed: ${read.reason}`);
-        if (/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/.test(read.data.toString("utf8"))) {
+        const content = read.data.toString("utf8");
+        if (/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/.test(content) ||
+            /\bgh[pousr]_[A-Za-z0-9]{36,}\b/.test(content) ||
+            /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/.test(content) ||
+            /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/.test(content) ||
+            /\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}\b/.test(content)) {
           throw new Error("snapshot_sensitive_content");
         }
         bytes += read.data.length;
