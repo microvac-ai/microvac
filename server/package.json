@@ -73,7 +73,6 @@
     "@deepseek-ai/schemastery": "3.20.0-alpha.2",
     "@discordjs/ws": "1.2.3",
     "@grpc/grpc-js": "1.14.5",
-    "@microvac/plugin-agent-live-watch": "workspace:*",
     "@microvac/plugin-blocked": "workspace:*",
     "@microvac/plugin-bottom-bar": "workspace:*",
     "@microvac/plugin-decisions-classic": "workspace:*",
