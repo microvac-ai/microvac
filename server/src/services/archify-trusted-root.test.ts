@@ -6,6 +6,8 @@ import {
   ARCHIFY_TRUSTED_ROOTS_ENV,
   ARCHIFY_TRUSTED_ROOT_BASE_DIR_ENV,
   assertPathWithinArchifyTrustedRoot,
+  openArchifyTrustedRootPath,
+  readArchifyTrustedRootFile,
   resetArchifyTrustedRootsCacheForTests,
   resolveArchifyTrustedRoot,
 } from "./archify-trusted-root.js";
@@ -221,3 +223,179 @@ describe("assertPathWithinArchifyTrustedRoot", () => {
     expect(!result.ok && result.reason).toBe("no_trusted_root_configured");
   });
 });
+
+describe("resolveArchifyTrustedRoot: same-path substitution (MON-1487)", () => {
+  it("refuses a different directory moved to the exact same configured path (no symlink involved)", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+    await fs.promises.writeFile(path.join(rootA, "legit-marker.txt"), "legit");
+    setConfig({ [COMPANY_A]: rootA });
+
+    const initial = resolveArchifyTrustedRoot(COMPANY_A);
+    expect(initial.ok).toBe(true);
+
+    // Attack: rename the trusted directory away (its name no longer exists),
+    // then move a different, attacker-controlled directory to the exact same
+    // path. No symlink is involved anywhere, so a realpath-string comparison
+    // alone sees an unchanged path and would wrongly keep trusting it.
+    const renamedAway = path.join(tmpRoot, "company-a-repo-renamed-away");
+    await fs.promises.rename(rootA, renamedAway);
+    const impostor = path.join(tmpRoot, "impostor-repo");
+    await fs.promises.mkdir(impostor);
+    await fs.promises.writeFile(path.join(impostor, "impostor-marker.txt"), "impostor");
+    await fs.promises.rename(impostor, rootA);
+
+    const afterSwap = resolveArchifyTrustedRoot(COMPANY_A);
+    expect(afterSwap).toEqual({
+      ok: false,
+      reason: "root_substituted",
+      detail: expect.any(String),
+    });
+  });
+
+  it("refuses the same same-path swap interleaved between two concurrent-looking resolutions", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    const rootB = path.join(tmpRoot, "company-b-repo");
+    await fs.promises.mkdir(rootA);
+    await fs.promises.mkdir(rootB);
+    setConfig({ [COMPANY_A]: rootA, [COMPANY_B]: rootB });
+
+    // Interleave: resolve both companies once, swap only A's root in place,
+    // then resolve both again — B must stay fine while A is refused, proving
+    // the fix is scoped per pinned handle and not a global invalidation.
+    expect(resolveArchifyTrustedRoot(COMPANY_A).ok).toBe(true);
+    expect(resolveArchifyTrustedRoot(COMPANY_B).ok).toBe(true);
+
+    const renamedAway = path.join(tmpRoot, "company-a-repo-renamed-away");
+    await fs.promises.rename(rootA, renamedAway);
+    const impostor = path.join(tmpRoot, "impostor-repo");
+    await fs.promises.mkdir(impostor);
+    await fs.promises.rename(impostor, rootA);
+
+    const afterSwapA = resolveArchifyTrustedRoot(COMPANY_A);
+    const afterSwapB = resolveArchifyTrustedRoot(COMPANY_B);
+    expect(afterSwapA.ok).toBe(false);
+    expect(!afterSwapA.ok && afterSwapA.reason).toBe("root_substituted");
+    expect(afterSwapB.ok).toBe(true);
+  });
+
+  it("refuses a root provisioned under a world-writable directory without a sticky bit", async () => {
+    const insecureParent = path.join(tmpRoot, "insecure-parent");
+    await fs.promises.mkdir(insecureParent);
+    await fs.promises.chmod(insecureParent, 0o777); // world-writable, no sticky bit
+    const rootA = path.join(insecureParent, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+
+    setConfig({ [COMPANY_A]: rootA });
+
+    const result = resolveArchifyTrustedRoot(COMPANY_A);
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.reason).toBe("no_trusted_root_configured");
+  });
+
+  it("accepts a root under a world-writable directory that does carry the sticky bit (the /tmp convention)", async () => {
+    const stickyParent = path.join(tmpRoot, "sticky-parent");
+    await fs.promises.mkdir(stickyParent);
+    await fs.promises.chmod(stickyParent, 0o1777); // world-writable, sticky bit set
+    const rootA = path.join(stickyParent, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+
+    setConfig({ [COMPANY_A]: rootA });
+
+    const result = resolveArchifyTrustedRoot(COMPANY_A);
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe("openArchifyTrustedRootPath / readArchifyTrustedRootFile", () => {
+  it("reads a file inside the trusted root through the pinned handle", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(path.join(rootA, "src"), { recursive: true });
+    await fs.promises.writeFile(path.join(rootA, "src", "index.ts"), "export {};");
+    setConfig({ [COMPANY_A]: rootA });
+
+    const opened = openArchifyTrustedRootPath(COMPANY_A, "src/index.ts");
+    expect(opened.ok).toBe(true);
+    if (opened.ok) fs.closeSync(opened.fd);
+
+    const read = readArchifyTrustedRootFile(COMPANY_A, "src/index.ts");
+    expect(read).toEqual({ ok: true, data: Buffer.from("export {};"), path: expect.any(String) });
+  });
+
+  it("refuses an absolute path and a traversal path", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+    await fs.promises.writeFile(path.join(rootA, "ok.txt"), "ok");
+    setConfig({ [COMPANY_A]: rootA });
+
+    const absolute = openArchifyTrustedRootPath(COMPANY_A, path.join(rootA, "ok.txt"));
+    expect(absolute.ok).toBe(false);
+    expect(!absolute.ok && absolute.reason).toBe("invalid_relative_path");
+
+    const traversal = openArchifyTrustedRootPath(COMPANY_A, "../outside.txt");
+    expect(traversal.ok).toBe(false);
+    expect(!traversal.ok && traversal.reason).toBe("invalid_relative_path");
+  });
+
+  it("refuses to follow a symlink planted inside the root as the final path component", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    const secretOutside = path.join(tmpRoot, "company-b-secret");
+    await fs.promises.mkdir(rootA);
+    await fs.promises.mkdir(secretOutside);
+    await fs.promises.writeFile(path.join(secretOutside, "secret.txt"), "classified");
+    await fs.promises.symlink(path.join(secretOutside, "secret.txt"), path.join(rootA, "escape.txt"));
+    setConfig({ [COMPANY_A]: rootA });
+
+    const result = openArchifyTrustedRootPath(COMPANY_A, "escape.txt");
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.reason).toBe("path_escapes_root");
+  });
+
+  it("refuses a target that no longer exists", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+    setConfig({ [COMPANY_A]: rootA });
+
+    const result = openArchifyTrustedRootPath(COMPANY_A, "missing.txt");
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.reason).toBe("target_missing");
+  });
+
+  it("still refuses an open once the root itself has been swapped (same-path attack)", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+    await fs.promises.writeFile(path.join(rootA, "ok.txt"), "ok");
+    setConfig({ [COMPANY_A]: rootA });
+    expect(resolveArchifyTrustedRoot(COMPANY_A).ok).toBe(true);
+
+    const renamedAway = path.join(tmpRoot, "company-a-repo-renamed-away");
+    await fs.promises.rename(rootA, renamedAway);
+    const impostor = path.join(tmpRoot, "impostor-repo");
+    await fs.promises.mkdir(impostor);
+    await fs.promises.writeFile(path.join(impostor, "ok.txt"), "impostor content");
+    await fs.promises.rename(impostor, rootA);
+
+    const result = openArchifyTrustedRootPath(COMPANY_A, "ok.txt");
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.reason).toBe("root_substituted");
+  });
+
+  it("permits reading a file inside the root that is hardlinked from outside it (link identity, not an escape)", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+    const outsideOriginal = path.join(tmpRoot, "outside-original.txt");
+    await fs.promises.writeFile(outsideOriginal, "shared content");
+    const insideHardlink = path.join(rootA, "shared.txt");
+    await fs.promises.link(outsideOriginal, insideHardlink);
+    setConfig({ [COMPANY_A]: rootA });
+
+    // A hardlink inside the root is just another name for an inode that also
+    // has a name outside; reading it through the root returns exactly that
+    // root-resident name's content. This is a provisioning-time concern (it
+    // requires write access to create the link before the root is trusted),
+    // not something this module can or should second-guess after the fact.
+    const result = readArchifyTrustedRootFile(COMPANY_A, "shared.txt");
+    expect(result).toEqual({ ok: true, data: Buffer.from("shared content"), path: expect.any(String) });
+  });
+});
+
