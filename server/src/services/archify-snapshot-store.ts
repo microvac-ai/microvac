@@ -34,6 +34,20 @@ export const ARCHIFY_SNAPSHOT_MAX_CONCURRENT_GLOBAL_ENV = "PAPERCLIP_ARCHIFY_SNA
 export const ARCHIFY_SNAPSHOT_MAX_CONCURRENT_PER_COMPANY_ENV = "PAPERCLIP_ARCHIFY_SNAPSHOT_MAX_CONCURRENT_PER_COMPANY";
 export const ARCHIFY_SNAPSHOT_DIR_PREFIX = "archify-snapshot-";
 
+/**
+ * Written inside every directory this module creates, immediately after
+ * `mkdtemp`, and checked by the startup purge before it removes anything
+ * (MON-1507). The `archify-snapshot-` prefix alone is not proof of origin:
+ * an operator-provisioned base directory is shared disk space, and anything
+ * else that happens to create a same-prefixed directory there (another
+ * tool, an operator's own scratch directory, a future bug) must never be
+ * recursively deleted just because its name matches. The marker's `magic`
+ * value and shape are this module's own private format; a directory missing
+ * it, or carrying one that fails to parse, is never treated as ours.
+ */
+export const ARCHIFY_SNAPSHOT_MARKER_FILENAME = ".archify-snapshot-origin.json";
+const ARCHIFY_SNAPSHOT_MARKER_MAGIC = "archify-snapshot-v1";
+
 const DEFAULT_MAX_CONCURRENT_GLOBAL = 4;
 const DEFAULT_MAX_CONCURRENT_PER_COMPANY = 2;
 
@@ -133,6 +147,112 @@ export interface ArchifySnapshotCleanupResult {
   removed: boolean;
 }
 
+interface ArchifySnapshotMarker {
+  magic: string;
+  pid: number;
+  createdAtMs: number;
+}
+
+function writeArchifySnapshotMarker(directory: string, marker: ArchifySnapshotMarker): void {
+  fs.writeFileSync(path.join(directory, ARCHIFY_SNAPSHOT_MARKER_FILENAME), JSON.stringify(marker), {
+    mode: 0o600,
+  });
+}
+
+/**
+ * Creates a new Archify snapshot directory under `baseDir` via `mkdtemp`
+ * (unpredictable, collision-free name) and immediately stamps it with the
+ * private origin marker the startup purge requires before it will ever
+ * remove a same-prefixed directory (MON-1507). This is the only supported
+ * way to create a directory this module's purge is allowed to delete later;
+ * `withArchifySnapshot` must go through this function rather than calling
+ * `fs.mkdtempSync` itself.
+ */
+export function createArchifySnapshotDirectory(baseDir: string): string {
+  const directory = fs.mkdtempSync(path.join(baseDir, ARCHIFY_SNAPSHOT_DIR_PREFIX));
+  writeArchifySnapshotMarker(directory, { magic: ARCHIFY_SNAPSHOT_MARKER_MAGIC, pid: process.pid, createdAtMs: Date.now() });
+  return directory;
+}
+
+/**
+ * Test-only: create a snapshot directory stamped with an overridden marker
+ * (e.g. a `pid` guaranteed to no longer be running), to simulate a snapshot
+ * left behind by a different, already-dead or still-live process without
+ * actually spawning one for every fixture.
+ */
+export function createArchifySnapshotDirectoryForTests(
+  baseDir: string,
+  overrides: Partial<ArchifySnapshotMarker> = {},
+): string {
+  const directory = fs.mkdtempSync(path.join(baseDir, ARCHIFY_SNAPSHOT_DIR_PREFIX));
+  writeArchifySnapshotMarker(directory, {
+    magic: ARCHIFY_SNAPSHOT_MARKER_MAGIC,
+    pid: process.pid,
+    createdAtMs: Date.now(),
+    ...overrides,
+  });
+  return directory;
+}
+
+function readArchifySnapshotMarker(directory: string): ArchifySnapshotMarker | undefined {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(path.join(directory, ARCHIFY_SNAPSHOT_MARKER_FILENAME), "utf8");
+  } catch {
+    return undefined;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    (parsed as Record<string, unknown>).magic !== ARCHIFY_SNAPSHOT_MARKER_MAGIC ||
+    typeof (parsed as Record<string, unknown>).pid !== "number" ||
+    typeof (parsed as Record<string, unknown>).createdAtMs !== "number"
+  ) {
+    return undefined;
+  }
+  return parsed as ArchifySnapshotMarker;
+}
+
+/**
+ * True when `pid` still names a live process (protection des processus
+ * actifs): `process.kill(pid, 0)` sends no signal, it only probes. `ESRCH`
+ * means no process has that pid anymore, so the marker's owner is
+ * conclusively gone and the directory is an orphan. Any other outcome
+ * (success, or `EPERM` for a pid that now belongs to a different user,
+ * which can happen after pid reuse) is treated as "still alive" — refusing
+ * to remove is the safe direction when this check cannot tell for certain.
+ */
+function isArchifySnapshotOwnerProcessAlive(pid: number): boolean {
+  if (pid === process.pid) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+}
+
+/**
+ * True when `stat` is not owned by this process's own user. Skipped on
+ * platforms without a uid concept (`process.getuid` is undefined on
+ * Windows): there this check cannot run, and the marker/liveness checks are
+ * the only guards left — see "Not covered" in doc/archify-trusted-root.md.
+ */
+function isUnverifiableOwnership(stat: fs.Stats): boolean {
+  if (typeof process.getuid !== "function") return false;
+  try {
+    return stat.uid !== process.getuid();
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Removes a snapshot directory resiliently (F6): retries via `fs.rmSync`'s
  * own backoff, then restores permissions and retries once more. Never
@@ -207,12 +327,31 @@ export function resetArchifySnapshotTrackingForTests(): void {
 
 /**
  * Removes every `archify-snapshot-*` directory already present under
- * `baseDir`. Intended to run once, early at process startup, before any
- * snapshot is created: at that point nothing in this process can still be
- * legitimately using one, so every match is an orphan left behind by a
- * previous process that crashed or was killed before its own cleanup (or
- * exit hook) ran. Never throws; each removal failure is reported via `log`
- * and otherwise ignored, mirroring `cleanupArchifySnapshotDirectory`.
+ * `baseDir` that this module can prove it created. Intended to run once,
+ * early at process startup, before any snapshot is created: at that point
+ * nothing in this process can still be legitimately using one, so every
+ * directory that passes all three checks below is an orphan left behind by
+ * a previous process that crashed or was killed before its own cleanup (or
+ * exit hook) ran.
+ *
+ * The prefix match alone is never sufficient proof (MON-1507): the base
+ * directory is shared disk space, and the directory name is public,
+ * guessable shape. Before removing anything this requires, in order:
+ * 1. Ownership — the directory belongs to this process's own user
+ *    (`isUnverifiableOwnership`, skipped where no uid concept exists).
+ * 2. A valid origin marker — written only by `createArchifySnapshotDirectory`
+ *    (`readArchifySnapshotMarker`); missing or unparsable means "not ours",
+ *    never "assume ours and remove".
+ * 3. The marker's owning process is actually gone
+ *    (`isArchifySnapshotOwnerProcessAlive`) — protection des processus
+ *    actifs: a directory whose creating process is still running (on this
+ *    host, or reusing a still-live pid) is left alone even though it
+ *    matches the prefix and carries a valid marker.
+ *
+ * Any directory that fails one of these checks is left in place and logged,
+ * never force-removed: refusing to act is the safe default here, not an
+ * error. Never throws; each removal failure is reported via `log` and
+ * otherwise ignored, mirroring `cleanupArchifySnapshotDirectory`.
  */
 export function purgeOrphanArchifySnapshotsAtStartup(
   baseDir: string = resolveArchifySnapshotBaseDir(),
@@ -231,6 +370,26 @@ export function purgeOrphanArchifySnapshotsAtStartup(
     if (!entry.isDirectory() || !entry.name.startsWith(ARCHIFY_SNAPSHOT_DIR_PREFIX)) continue;
     scanned += 1;
     const target = path.join(baseDir, entry.name);
+    let stat: fs.Stats;
+    try {
+      stat = fs.lstatSync(target);
+    } catch (err) {
+      log(`Archify snapshot startup purge: could not stat ${target}`, err);
+      continue;
+    }
+    if (isUnverifiableOwnership(stat)) {
+      log(`Archify snapshot startup purge: refusing to remove ${target}: not owned by this process's user`);
+      continue;
+    }
+    const marker = readArchifySnapshotMarker(target);
+    if (!marker) {
+      log(`Archify snapshot startup purge: refusing to remove ${target}: missing or invalid origin marker`);
+      continue;
+    }
+    if (isArchifySnapshotOwnerProcessAlive(marker.pid)) {
+      log(`Archify snapshot startup purge: leaving ${target} alone: owning process ${marker.pid} is still alive`);
+      continue;
+    }
     const result = cleanupArchifySnapshotDirectory(target, (err) =>
       log(`Archify snapshot startup purge: failed to remove orphan ${target}`, err),
     );

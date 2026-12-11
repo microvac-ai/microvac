@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import {
   ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV,
@@ -17,6 +18,7 @@ import {
   ArchifySnapshotConcurrencyLimitError,
   ARCHIFY_SNAPSHOT_MAX_CONCURRENT_GLOBAL_ENV,
   ARCHIFY_SNAPSHOT_MAX_CONCURRENT_PER_COMPANY_ENV,
+  createArchifySnapshotDirectoryForTests,
   getActiveArchifySnapshotDirectoriesForTests,
   purgeOrphanArchifySnapshotsAtStartup,
   resetArchifySnapshotConcurrencyForTests,
@@ -27,6 +29,18 @@ import {
   ARCHIFY_SNAPSHOT_CALLBACK_TIMEOUT_MS_ENV,
   withArchifySnapshot,
 } from "./archify-snapshot.js";
+
+/**
+ * A pid guaranteed to no longer be running: `spawnSync` only returns once
+ * the child has already exited, so by the time its pid is read here nothing
+ * holds it anymore (barring an extremely unlikely immediate pid reuse by
+ * the OS, which the F2 orphan fixture below does not need to rule out).
+ */
+function deadPidForTests(): number {
+  const result = spawnSync(process.execPath, ["-e", "process.exit(0)"]);
+  if (!result.pid) throw new Error("failed to spawn a throwaway process for a dead pid fixture");
+  return result.pid;
+}
 
 const company = "33333333-3333-3333-3333-333333333333";
 const otherCompany = "44444444-4444-4444-4444-444444444444";
@@ -87,7 +101,7 @@ afterEach(() => {
 it("purges an orphaned archify-snapshot-* directory left by a crashed process (F2)", () => {
   const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-snapshot-base-test-"));
   try {
-    const orphan = fs.mkdtempSync(path.join(baseDir, "archify-snapshot-"));
+    const orphan = createArchifySnapshotDirectoryForTests(baseDir, { pid: deadPidForTests() });
     fs.writeFileSync(path.join(orphan, "leftover.ts"), "leftover");
     const sibling = fs.mkdtempSync(path.join(baseDir, "unrelated-"));
     const result = purgeOrphanArchifySnapshotsAtStartup(baseDir);
@@ -103,8 +117,24 @@ it("does not purge unrelated directories that happen to share the snapshot prefi
   const unrelated = path.join(temp, "archify-snapshot-unrelated");
   fs.mkdirSync(unrelated);
   fs.writeFileSync(path.join(unrelated, "keep.txt"), "not an Archify snapshot");
-  purgeOrphanArchifySnapshotsAtStartup(temp);
+  const result = purgeOrphanArchifySnapshotsAtStartup(temp);
+  expect(result).toEqual({ scanned: 1, removed: 0 });
   expect(fs.existsSync(path.join(unrelated, "keep.txt"))).toBe(true);
+});
+
+it("leaves a snapshot directory alone when its owning process is still alive (F2, protection des processus actifs)", () => {
+  const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-snapshot-base-test-"));
+  try {
+    // pid omitted so it defaults to this test process's own pid, which
+    // isArchifySnapshotOwnerProcessAlive treats as conclusively alive —
+    // simulates another still-running process's snapshot on the same host.
+    const stillInUse = createArchifySnapshotDirectoryForTests(baseDir);
+    const result = purgeOrphanArchifySnapshotsAtStartup(baseDir);
+    expect(result).toEqual({ scanned: 1, removed: 0 });
+    expect(fs.existsSync(stillInUse)).toBe(true);
+  } finally {
+    fs.rmSync(baseDir, { recursive: true, force: true });
+  }
 });
 
 it("force-removes a still-tracked snapshot directory when the process exit event fires (F2, crash fixture)", () => {

@@ -5,12 +5,11 @@
 // lifecycle (startup/shutdown/crash purge, resilient cleanup, concurrency
 // limits) lives in archify-snapshot-store.ts.
 
-import fs from "node:fs";
-import path from "node:path";
 import { Worker } from "node:worker_threads";
 import {
   acquireArchifySnapshotSlot,
   cleanupArchifySnapshotDirectory,
+  createArchifySnapshotDirectory,
   resolveArchifySnapshotBaseDir,
   trackArchifySnapshotDirectory,
   untrackArchifySnapshotDirectory,
@@ -134,7 +133,7 @@ export async function withArchifySnapshot<T>(companyId: string, use: (directory:
   const slot = acquireArchifySnapshotSlot(companyId);
   try {
     const baseDir = resolveArchifySnapshotBaseDir();
-    const directory = fs.mkdtempSync(path.join(baseDir, "archify-snapshot-"));
+    const directory = createArchifySnapshotDirectory(baseDir);
     // F2: tracked from the moment it exists, so the exit hook can remove it
     // even if the process terminates abruptly while `use` is still running.
     trackArchifySnapshotDirectory(directory);

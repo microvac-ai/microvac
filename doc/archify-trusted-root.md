@@ -377,11 +377,22 @@ event loop).
      shutdown.
   2. `purgeOrphanArchifySnapshotsAtStartup()` runs once, early in server
      startup (`server/src/index.ts`, before anything else touches the
-     filesystem on this path), and removes every `archify-snapshot-*`
-     directory already present under the base directory: at that point in a
-     freshly started process, every match is necessarily an orphan left by a
-     previous process that crashed or was killed before its own cleanup (or
-     exit hook) ran.
+     filesystem on this path). It never trusts the `archify-snapshot-*` name
+     prefix alone (MON-1507): the base directory is shared disk space, and
+     that prefix is public, guessable shape that anything else — another
+     tool, an operator's own scratch directory, a future bug — could use.
+     `createArchifySnapshotDirectory` is the only function that creates a
+     directory the purge may remove: it stamps a private origin marker
+     (`.archify-snapshot-origin.json`, magic value plus the creating
+     process's pid and creation time) inside it immediately after `mkdtemp`.
+     Before removing a same-prefixed directory the purge requires, in order:
+     the directory is owned by this process's own user; it carries a marker
+     that parses in this module's exact shape; and the marker's pid no
+     longer names a live process (`process.kill(pid, 0)` returning `ESRCH`) —
+     protection des processus actifs, so a directory whose creating process
+     is still running elsewhere on the host is left alone even though it
+     matches every other check. Any directory that fails one of these is
+     left in place and logged, never force-removed on a guess.
   3. Normal `finally`-driven cleanup after each use, unchanged in spirit from
      before MON-1506, now resilient (see F6).
   - Not covered: two server processes sharing one base directory concurrently
@@ -389,7 +400,13 @@ event loop).
     directory, the same assumption the trusted-root module makes about its
     own isolation attestation); a `SIGKILL` delivered to the process (no user
     code, including "exit" listeners, runs at all — only the next process's
-    startup purge recovers that directory).
+    startup purge recovers that directory); a pid reused by an unrelated
+    process between this process's crash and the next startup purge — the
+    purge then reads that unrelated process as "still alive" and leaves the
+    orphan in place (fails safe, at the cost of a slower reclaim) rather than
+    removing it; the ownership check is skipped entirely on platforms with no
+    uid concept (`process.getuid` undefined, e.g. Windows), where the marker
+    and liveness checks are the only guards left.
 - **F3 — bounded concurrency, and work off the event loop.** The walk and
   copy (previously synchronous, inline, unbounded) now run inside a
   `worker_thread` (`archify-snapshot-worker.ts`), so a large tree's walk no
@@ -418,14 +435,16 @@ event loop).
 
 Each of these is proven red-green in
 `server/src/services/archify-snapshot-lifecycle.test.ts`: an orphan purged at
-startup; a tracked directory force-removed when the `exit` event fires,
-including from inside a running callback simulating `process.exit()`; a
-consumer's own thrown error still surfacing over a simulated permission-based
-cleanup failure; event-loop timers still ticking during a 2,500-file walk;
-global and per-company concurrency refusals, independent of each other; and a
-timed-out callback's rejection arriving well before its own lingering sleep
-finishes, with no `unhandledRejection` from the lingering call once it
-finally touches the already-removed directory.
+startup via its origin marker; a same-prefixed directory with no marker, or
+whose marker's owning process is still alive, left untouched (MON-1507); a
+tracked directory force-removed when the `exit` event fires, including from
+inside a running callback simulating `process.exit()`; a consumer's own
+thrown error still surfacing over a simulated permission-based cleanup
+failure; event-loop timers still ticking during a 2,500-file walk; global and
+per-company concurrency refusals, independent of each other; and a timed-out
+callback's rejection arriving well before its own lingering sleep finishes,
+with no `unhandledRejection` from the lingering call once it finally touches
+the already-removed directory.
 
 The traversal was synchronous and unsuitable for the server event loop before
 this change; it no longer is (see F3 above).
