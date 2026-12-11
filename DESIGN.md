@@ -124,7 +124,11 @@ action, including on cards with nested forms. Decisions stay neutral; problem
 context uses the shared error icon and semantic destructive color. Opening an
 artifact highlights its
 card and uses the task-detail sidebar tabs. Render prompts with the canonical
-Markdown renderer, including reference images, lists, and links.
+Markdown renderer, including reference images, lists, and links. When decision
+type colours are enabled, pending question panels and their answer backgrounds
+and borders use the decision hue; selected choices remain distinguishable and
+A/B/C/D markers retain their frames. Disabled colours and resolved cards keep
+their neutral or status surfaces.
 
 Ask-user-question cards in the inbox, task thread, and composer use the same
 choice control for **Other** as for the listed answers, within their selection

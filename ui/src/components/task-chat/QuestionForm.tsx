@@ -157,6 +157,7 @@ function SelectOption({
       id={id}
       role={multiple ? "checkbox" : "radio"}
       aria-checked={selected}
+      data-decision-choice
       disabled={disabled}
       className={cn(
         "tc-question-option flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",

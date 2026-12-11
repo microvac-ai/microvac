@@ -1,4 +1,4 @@
-import { Children, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Children, createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PluginCardBody } from "@/microvac/plugin-cards/PluginCardBody";
 import { SecretRequestCardBody } from "@/microvac/secret-requests/SecretRequestCard";
 import type { Agent } from "@paperclipai/shared";
@@ -1171,6 +1171,7 @@ function QuestionOptionButton({
       type="button"
       role={selectionMode === "single" ? "radio" : "checkbox"}
       aria-checked={selected}
+      data-decision-choice
       className={cn(
         "flex w-full items-start gap-2.5 rounded-sm border px-3 py-2 text-left transition-colors outline-none focus-visible:border-ring focus-visible:ring-(length:--rad-3) focus-visible:ring-ring/50",
         selected ? "border-primary bg-primary/10 text-foreground" : "border-border/70 bg-muted/50 text-foreground hover:bg-muted/70",
@@ -4621,13 +4622,10 @@ export function IssueThreadInteractionCard({
       <div
         data-presentation={presentationVariant}
         data-decision-accent-type={decisionAccentType ?? undefined}
-        style={!ownShell
-          ? undefined
-          : decisionTint
-            ? decisionTint
-            : decisionAccentColor
-              ? { borderLeftColor: decisionAccentColor }
-              : undefined}
+        style={{
+          ...(ownShell ? (decisionTint ?? (decisionAccentColor ? { borderLeftColor: decisionAccentColor } : {})) : {}),
+          ...(decisionTint && decisionAccentColor ? { "--decision-choice-hue": decisionAccentColor } : {}),
+        } as CSSProperties}
         className={compactDecision
           ? cn(
               "coordinator-decision-content space-y-4",
