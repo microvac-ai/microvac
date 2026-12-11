@@ -112,6 +112,7 @@ export const companiesApi = {
         | "interactionResolverGovernance"
         | "decisionTypeColorPrefs"
         | "dashboardActivitySummaryPrefs"
+        | "projectPausePrefs"
         | "feedbackDataSharingEnabled"
         | "logoAssetId"
       >

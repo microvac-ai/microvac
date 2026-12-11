@@ -285,6 +285,7 @@ const CARD_TINT_CLASS: Record<CauseBadge, string> = {
   agent_failed: "border-l-destructive bg-destructive/5 dark:bg-destructive/10",
   awaiting_human: "border-l-amber-500 bg-amber-50/60 dark:border-l-amber-400 dark:bg-amber-500/10",
   agent_running: "border-l-blue-500 bg-blue-50/60 dark:border-l-blue-400 dark:bg-blue-500/10",
+  project_paused: "border-l-muted-foreground/40 bg-muted/40",
 };
 
 const BADGE_TEXT_CLASS: Partial<Record<CauseBadge, string>> = {
@@ -346,11 +347,19 @@ function CauseCardItem({
           ))}
         </nav>
       ) : null}
+      {card.badge === "project_paused" && actionTask.blockReason ? (
+        // ADR 0030: which project, and until when. No run to retry.
+        <p className="mt-1 text-xs text-muted-foreground" data-testid="blocked-cause-detail">
+          {blockReasons.description(actionTask.blockReason)}
+        </p>
+      ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" disabled={disabled} onClick={() => void actions.retry(actionTask)}>
-          <RotateCcw className="size-3.5" />
-          {busyAction === "retry" ? t("card.retrying") : t("card.retryRun")}
-        </Button>
+        {card.badge === "project_paused" ? null : (
+          <Button variant="outline" size="sm" disabled={disabled} onClick={() => void actions.retry(actionTask)}>
+            <RotateCcw className="size-3.5" />
+            {busyAction === "retry" ? t("card.retrying") : t("card.retryRun")}
+          </Button>
+        )}
         <Button variant="outline" size="sm" disabled={disabled} onClick={() => void actions.unblock(actionTask)}>
           <LockOpen className="size-3.5" />
           {busyAction === "unblock" ? t("card.unblocking") : t("card.unblock")}

@@ -10,6 +10,9 @@ export interface BlockReasonDetail {
   title?: string | null;
   reasonId?: string;
   text?: string | null;
+  /** `blocked_by_paused_project` (ADR 0030). */
+  projectName?: string;
+  resumeAt?: string | null;
 }
 
 export interface BlockReason {

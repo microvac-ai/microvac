@@ -19,6 +19,7 @@ import { useBreadcrumbs } from "../context/BreadcrumbContext";
 import { queryKeys } from "../lib/queryKeys";
 import { ProjectProperties, type ProjectConfigFieldKey, type ProjectFieldSaveState } from "../components/ProjectProperties";
 import { InlineEditor } from "../components/InlineEditor";
+import { ProjectPauseControls } from "@/microvac/project-pause/ProjectPauseControls";
 import { StatusBadge } from "../components/StatusBadge";
 import { ProjectTile } from "../components/ProjectTile";
 import { BudgetPolicyCard } from "../components/BudgetPolicyCard";
@@ -810,6 +811,7 @@ export function ProjectDetail() {
               {T("pages.ProjectDetail.pausedByBudgetHard")}
             </div>
           ) : null}
+          <ProjectPauseControls project={project} defaultResumeBehaviour={companies.find((company) => company.id === project.companyId)?.projectPausePrefs?.resumeBehaviour} />
           {project.managedByPlugin ? (
             <div className="inline-flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 text-(length:--text-micro) font-medium text-muted-foreground">
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: project.color ?? "var(--project-seed)" }} />

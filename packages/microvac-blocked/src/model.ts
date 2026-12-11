@@ -5,6 +5,8 @@ import type { BlockedTask } from "./types.js";
 export const DECISION_REASON = "awaiting_human_answer";
 /** A sealed vault (ADR 0023): a human unlocks it from the card on the task. */
 const VAULT_SEALED_REASON = "vault_sealed";
+/** A task waiting on a project a person paused or snoozed (ADR 0030): no one has to act. */
+const PAUSED_PROJECT_REASON = "blocked_by_paused_project";
 
 /** A task set to `backlog` was deliberately shelved: never on the Blocked page. */
 const EXCLUDED_STATUS = "backlog";
@@ -65,10 +67,10 @@ function collectBlockedTasks(lists: readonly (readonly BlockedTask[] | undefined
  * cause. `agent_failed` is the alarm (red, Agent Ops should act); the other
  * two are informational, no alarm.
  */
-export type CauseBadge = "awaiting_human" | "agent_running" | "agent_failed";
+export type CauseBadge = "awaiting_human" | "agent_running" | "agent_failed" | "project_paused";
 
 /** Most actionable first: a human or Agent Ops reading top-to-bottom sees the alarms first. */
-export const CAUSE_BADGE_ORDER: readonly CauseBadge[] = ["agent_failed", "awaiting_human", "agent_running"];
+export const CAUSE_BADGE_ORDER: readonly CauseBadge[] = ["agent_failed", "awaiting_human", "agent_running", "project_paused"];
 
 /** The badge's label in the UI language. */
 export function causeBadgeLabel(badge: CauseBadge): string {
@@ -76,6 +78,7 @@ export function causeBadgeLabel(badge: CauseBadge): string {
     case "agent_failed": return t("badge.agentFailed");
     case "awaiting_human": return t("badge.awaitingHuman");
     case "agent_running": return t("badge.agentRunning");
+    case "project_paused": return t("badge.projectPaused");
     default: return badge;
   }
 }
@@ -127,6 +130,8 @@ function causeBadgeFor(orderedTasks: readonly BlockedTask[]): CauseBadge {
   const leaf = last ? effectiveReasonId(last) : null;
   if (leaf === "agent_failed") return "agent_failed";
   if (leaf === DECISION_REASON || leaf === VAULT_SEALED_REASON) return "awaiting_human";
+  // Deliberate: the project waits for its resume, not an alarm (ADR 0030).
+  if (leaf === PAUSED_PROJECT_REASON) return "project_paused";
   const attention = orderedTasks.map((task) => task.blockerAttention).find((value) => value);
   if (attention?.state === "covered") return "agent_running";
   return "agent_failed";
