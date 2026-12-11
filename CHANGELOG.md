@@ -1,3 +1,11 @@
+# [0.2.0-rc.65](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.64...microvac-v0.2.0-rc.65) (2026-12-11)
+
+
+### Bug Fixes
+
+* **archify-executor:** close fork-before-attach race, fail-closed cgroup reads (MON-1540) ([#222](https://github.com/microvac-ai/microvac/issues/222)) ([70f9c0b](https://github.com/microvac-ai/microvac/commit/70f9c0b8f09f8354f3580ab09bb1286578dadb68))
+* **ui:** use Microvac mark for loading states ([#225](https://github.com/microvac-ai/microvac/issues/225)) ([9a09923](https://github.com/microvac-ai/microvac/commit/9a0992364f21b46b540fc4f6f50c38bbb737a699))
+
 # [0.2.0-rc.64](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.63...microvac-v0.2.0-rc.64) (2026-12-11)
 
 
