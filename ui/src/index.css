@@ -1965,40 +1965,12 @@ html:has(.paperclip-app-shell[data-keyboard-open="true"] [data-classic-task-shel
   animation: shimmer-text-slide 2.5s linear infinite;
 }
 
-.paperclip-thinking-icon {
-  transform-origin: 50% 50%;
+@keyframes microvac-thinking-pulse {
+  50% { opacity: 0.45; }
 }
 
-@keyframes paperclip-thinking-draw {
-  0% {
-    stroke-dasharray: 0 85.717;
-    stroke-dashoffset: -85.717;
-    opacity: 1;
-    animation-timing-function: cubic-bezier(0.455, 0.03, 0.515, 0.955);
-  }
-  39.0625% {
-    stroke-dasharray: 85.717 85.717;
-    stroke-dashoffset: 0;
-    opacity: 1;
-    animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19);
-  }
-  78.125% {
-    stroke-dasharray: 0 85.717;
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  78.225% {
-    opacity: 0;
-  }
-  100% {
-    stroke-dasharray: 0 85.717;
-    stroke-dashoffset: 0;
-    opacity: 0;
-  }
-}
-
-.paperclip-thinking-icon-path {
-  animation: paperclip-thinking-draw 1s linear infinite;
+.microvac-thinking-icon {
+  animation: microvac-thinking-pulse 1.5s ease-in-out infinite;
 }
 
 /* Muted variant (task-chat v7 activity rows): the sweep runs over the
@@ -2054,11 +2026,8 @@ html:has(.paperclip-app-shell[data-keyboard-open="true"] [data-classic-task-shel
     background: none;
   }
 
-  .paperclip-thinking-icon-path {
+  .microvac-thinking-icon {
     animation: none;
-    opacity: 1;
-    stroke-dasharray: 85.717 85.717;
-    stroke-dashoffset: 0;
   }
 }
 
@@ -5375,16 +5344,16 @@ html:not(.dark) .coordinator-sidebar {
 .coordinator-decision-card [data-decision-prompt] { font-size: var(--text-base); line-height: var(--text-base--line-height); font-weight: var(--font-weight-medium); }
 
 [data-decision-accent-type][style*="--decision-choice-hue"] [data-needs-you-panel] {
-  background: color-mix(in oklch, var(--decision-choice-hue) 8%, var(--card));
+  background: color-mix(in srgb, var(--decision-choice-hue) 8%, var(--card));
 }
 [data-decision-accent-type][style*="--decision-choice-hue"] [data-decision-choice] {
   border-width: 1px;
   border-style: solid;
-  background: color-mix(in oklch, var(--decision-choice-hue) 14%, var(--card));
-  border-color: color-mix(in oklch, var(--decision-choice-hue) 40%, var(--border));
+  background: color-mix(in srgb, var(--decision-choice-hue) 14%, var(--card));
+  border-color: color-mix(in srgb, var(--decision-choice-hue) 40%, var(--border));
 }
 [data-decision-accent-type][style*="--decision-choice-hue"] [data-decision-choice][aria-checked="true"] {
-  background: color-mix(in oklch, var(--decision-choice-hue) 30%, var(--card));
+  background: color-mix(in srgb, var(--decision-choice-hue) 30%, var(--card));
   border-color: var(--decision-choice-hue);
 }
 /* The Needs You toolbar fits one row: the search takes what the filters leave. */

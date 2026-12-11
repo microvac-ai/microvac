@@ -6,25 +6,27 @@ import { useBlockingPageGate } from "../hooks/usePageContentReady";
 export function AnimatedPaperclipIcon({ className, ...props }: SVGProps<SVGSVGElement>) {
   return (
     <svg
-      viewBox="-1 -1 26 26"
-      className={cn("paperclip-thinking-icon", className)}
+      viewBox="0 0 512 512"
+      className={cn("microvac-thinking-icon", className)}
       aria-hidden="true"
       {...props}
     >
-      <path
-        className="paperclip-thinking-icon-path"
-        d="M16 6 l-8.414 8.586 a2.000 2.000 0 0 0 2.828 2.828 l8.414 -8.586 a4.000 4.000 0 1 0 -5.657 -5.657 l-8.379 8.551 a6.000 6.000 0 1 0 8.485 8.485 l8.379 -8.551"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <g fill="none" stroke="var(--color-white)" strokeWidth="26">
+        <circle cx="256" cy="256" r="110" />
+        <circle cx="256" cy="256" r="196" />
+      </g>
+      <polyline points="157,86 334,165 256,256 395,393" fill="none" stroke="var(--color-white)" strokeWidth="24" strokeLinecap="round" strokeLinejoin="round" />
+      <g fill="var(--color-white)">
+        <circle cx="256" cy="256" r="49" />
+        <circle cx="334" cy="165" r="29" />
+        <circle cx="395" cy="393" r="37" />
+        <circle cx="157" cy="86" r="23" />
+      </g>
     </svg>
   );
 }
 
-/** Full-page loading state: a large, centered, gray animated paperclip. */
+/** Full-page loading state with the animated Microvac mark. */
 export function PaperclipLoading({ className }: { className?: string }) {
   // While a full-page loading state is on screen the page has not loaded.
   useBlockingPageGate();

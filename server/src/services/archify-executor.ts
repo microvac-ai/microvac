@@ -26,12 +26,40 @@
 //   recursive — not reliant on the process ever observing a signal or on
 //   PID-namespace reaping alone) before this module reports the run
 //   finished, and `cgroup.procs` is polled empty before cleanup proceeds.
+//   If that confirmation does not land within the window, `run()` now
+//   resolves `ok: false, reason: "descendants_not_confirmed_stopped"`
+//   instead of `ok: true` with a `descendantsConfirmedStopped: false` flag
+//   a caller could silently ignore (MON-1540, security review MON-1546).
 //   This is the fix for the fact cited in MON-1538: snapshot-store.ts's
 //   `process.on("exit")` purge (line ~477) can run while a child the
 //   snapshot's consumer spawned is still alive. This module does not
 //   change that purge; it gives any caller that also needs to delete data
 //   tied to this executor's run a point (`run()`'s resolved promise) that
 //   is only reached after every descendant is confirmed gone.
+// - The sandboxed process is moved into its cgroup *before* bwrap is
+//   exec'd at all (MON-1540): the child Node spawns is actually a tiny
+//   POSIX shell that writes its own pid to `cgroup.procs` and only then
+//   `exec`s bwrap, replacing its own image while keeping the same pid and
+//   cgroup membership. Because nothing forks inside that shell before the
+//   write, there is no window during which bwrap (or anything it later
+//   forks) can exist outside the cgroup — closing the fork-before-attach
+//   race MON-1540 was filed for (the previous code called
+//   `spawn(bwrapCommand, ...)` directly and only moved its pid into the
+//   cgroup *after* spawn() returned).
+// - A spawn that fails asynchronously (e.g. the shell/bwrap binary
+//   disappearing between the availability check and this call) is caught
+//   via the child's own `"error"` event, not just a synchronous try/catch
+//   around `spawn()`: an unhandled `"error"` event on a ChildProcess
+//   throws and would crash the whole server process. This module now
+//   always resolves `run()` with an explicit `ok: false` instead (MON-1540).
+// - `cgroup.procs` read failures other than "the directory is gone"
+//   (ENOENT) are never treated as "confirmed empty": a cgroup that still
+//   exists but could not be read (EACCES, EISDIR, ...) is not confirmed
+//   stopped, and `run()` now refuses the whole call
+//   (`descendants_not_confirmed_stopped`) rather than reporting success
+//   (MON-1540; the previous code's bare `catch { return true; }` could not
+//   tell the two cases apart, and even once it could, `run()` still
+//   reported `ok: true` regardless).
 //
 // - Aggregate CPU-seconds is *monitored*, not instantaneously capped: cgroup
 //   v2 has no "total CPU time budget" primitive (`cpu.max` is a rate limiter
@@ -56,19 +84,21 @@
 //   at all and is the guarantee this module actually stands behind for
 //   runaway CPU.
 // - Process-count (`pids.max`) is written as a cgroup v2 hard limit the same
-//   way memory.max is, and is expected to make the kernel refuse `fork()`
-//   once the cgroup's task count reaches it. This was NOT cleanly
-//   demonstrated: in testing, `pids.current` read back as 0 for a cgroup
-//   that was actively running a bwrap-sandboxed process tree, even though
-//   the same cgroup's memory.current and cpu.stat correctly reflected that
-//   process tree's activity in other runs. This looks like a bwrap
-//   `--unshare-pid`/`--unshare-cgroup` interaction with pids accounting
-//   specifically, not a logic bug in this module (the write path is
-//   identical to memory.max's, which is proven), but it was not root-caused.
-//   KNOWN RELIABILITY GAP: treat maxProcesses as best-effort, not a proven
-//   hard bound, until this is root-caused; do not rely on it alone to stop
-//   a fork bomb — wallClockMs plus the final `cgroup.kill` remain the
-//   demonstrated backstops for runaway process trees.
+//   way memory.max is, and the kernel refuses `fork()`/`clone()` once the
+//   cgroup's task count reaches it. Previously this was NOT cleanly
+//   demonstrated: `pids.current` read back as 0 for a cgroup actively
+//   running a bwrap-sandboxed process tree. That was the fork-before-attach
+//   race above (MON-1540), not a bwrap/pids-accounting quirk: bwrap's own
+//   setup forks ran during the window before this module moved anything
+//   into the cgroup, so they were never counted. With that race closed,
+//   pids.max is provably enforced from the first instant bwrap's own setup
+//   forks happen (demonstrated: concurrent forks past the budget fail with
+//   EAGAIN, and `archify-executor.test.ts`'s maxProcesses test asserts the
+//   budget actually bites). Still treat `wallClockMs` plus the final
+//   `cgroup.kill` as the backstop of last resort for a fork bomb — a
+//   process that forks faster than this module's cpuPollIntervalMs can
+//   observe could still do brief damage before pids.max or the OOM killer
+//   catches it — but maxProcesses is no longer merely best-effort.
 
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
@@ -84,6 +114,13 @@ export function resetArchifyExecutorSelfRelocationForTests(): void {
   cachedCgroupBaseDir = undefined;
 }
 export const ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV = "PAPERCLIP_ARCHIFY_EXECUTOR_BWRAP_COMMAND";
+/**
+ * Overrides the shell used to atomically move this process into its cgroup
+ * before exec'ing bwrap (see runArchifyIsolatedExecutor). Test-only knob to
+ * force a Node-level async spawn error deterministically (MON-1540); not
+ * expected to be set in a real deployment, since /bin/sh is POSIX-standard.
+ */
+export const ARCHIFY_EXECUTOR_SHELL_COMMAND_ENV = "PAPERCLIP_ARCHIFY_EXECUTOR_SHELL_COMMAND";
 
 const CGROUP_ROOT = "/sys/fs/cgroup";
 const REQUIRED_CONTROLLERS = ["memory", "pids"] as const;
@@ -95,7 +132,8 @@ export type ArchifyExecutorRefusalReason =
   | "process_isolation_not_attested"
   | "bwrap_unavailable"
   | "cgroup_v2_unavailable"
-  | "cgroup_delegation_unavailable";
+  | "cgroup_delegation_unavailable"
+  | "descendants_not_confirmed_stopped";
 
 export type ArchifyExecutorLimitHit = "memory" | "pids" | "cpu_seconds" | "wall_clock_ms" | null;
 
@@ -138,15 +176,18 @@ export type ArchifyExecutorRunResult =
       limitHit: ArchifyExecutorLimitHit;
       wallClockMs: number;
       /**
-       * Whether cgroup.procs was actually observed empty within the
-       * 5s confirmation window after the final cgroup.kill. A caller that
-       * deletes data tied to this run (the race this module exists to
-       * close, see file header / snapshot-store.ts:477) must check this is
-       * true before doing so: `false` means a descendant may still be
-       * alive (e.g. stuck in D-state) and it is not safe to assume the
-       * process tree is gone just because `run()` resolved.
+       * Whether cgroup.procs was actually observed empty within the 5s
+       * confirmation window after the final cgroup.kill. Always `true` when
+       * `ok: true` (MON-1540: `run()` now refuses with `ok: false,
+       * reason: "descendants_not_confirmed_stopped"` instead of ever
+       * resolving `ok: true` with this `false` — a caller that only checked
+       * `ok`, not this field, used to be able to delete workspace data
+       * while a descendant could still be alive; see file header /
+       * snapshot-store.ts:477). Kept as an explicit field, not inferred
+       * from `ok`, so a caller's existing check of this boolean before
+       * deleting data stays correct either way.
        */
-      descendantsConfirmedStopped: boolean;
+      descendantsConfirmedStopped: true;
     }
   | { ok: false; reason: ArchifyExecutorRefusalReason; detail: string };
 
@@ -321,13 +362,18 @@ function acquireChildCgroup(baseDir: string, controllers: readonly string[]): Ac
 async function waitForCgroupEmpty(cgroupDir: string, timeoutMs: number, pollMs = 25): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    let raw: string;
+    let raw: string | null = null;
     try {
       raw = fs.readFileSync(path.join(cgroupDir, "cgroup.procs"), "utf8");
-    } catch {
-      return true; // The cgroup itself is gone; nothing left to wait for.
+    } catch (err) {
+      // Only "the cgroup directory itself is gone" (ENOENT) means there is
+      // genuinely nothing left to wait for. Any other read failure (EACCES,
+      // EISDIR, EIO, ...) means the cgroup may still hold live descendants
+      // that this call simply could not observe — treating that as
+      // "confirmed empty" would be the opposite of fail-closed (MON-1540).
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return true;
     }
-    if (raw.trim() === "") return true;
+    if (raw !== null && raw.trim() === "") return true;
     if (Date.now() >= deadline) return false;
     await new Promise((resolve) => setTimeout(resolve, pollMs));
   }
@@ -349,9 +395,17 @@ export function waitForCgroupEmptyForTests(cgroupDir: string, timeoutMs: number,
  * operation, then waits for it to actually empty. Returns whether that
  * emptiness was actually confirmed within the timeout: a caller that needs
  * to know "is every descendant really gone" (e.g. before deleting data)
- * must check this, not just that this function resolved.
+ * must check this, not just that this function resolved. A failed
+ * `cgroup.kill` write (older kernel without it, cgroup already gone, a
+ * permission problem, ...) is deliberately NOT fatal here by itself: the
+ * write is only ever a best-effort trigger, and `waitForCgroupEmpty` below
+ * is the one real confirmation this module relies on either way (MON-1540
+ * security review MON-1546: a write failure here used to be silently
+ * swallowed with no consequence beyond this function's own return value —
+ * that is still correct, but the caller ignoring a resulting `false` is
+ * what MON-1540 fixes at the call sites below).
  */
-async function killCgroupAndWait(cgroupDir: string): Promise<boolean> {
+async function killCgroupAndWait(cgroupDir: string, confirmTimeoutMs = 5_000): Promise<boolean> {
   try {
     fs.writeFileSync(path.join(cgroupDir, "cgroup.kill"), "1");
   } catch {
@@ -359,7 +413,20 @@ async function killCgroupAndWait(cgroupDir: string): Promise<boolean> {
     // unavailable on an older kernel; either way, waitForCgroupEmpty below
     // is the real confirmation, not this write's success.
   }
-  return waitForCgroupEmpty(cgroupDir, 5_000);
+  return waitForCgroupEmpty(cgroupDir, confirmTimeoutMs);
+}
+
+/**
+ * Test-only: exercises killCgroupAndWait's real cgroup.kill-write-then-wait
+ * logic against a plain directory, without requiring real cgroup v2
+ * delegation. Proves the MON-1540/MON-1546 finding directly: a cgroup.kill
+ * that cannot be written (e.g. the path is actually a directory, forcing
+ * EISDIR) is tolerated, but a cgroup that still reports non-empty when the
+ * confirmation window elapses still resolves `false` — see
+ * archify-executor.test.ts's "descendant confirmation" suite.
+ */
+export function killCgroupAndWaitForTests(cgroupDir: string, confirmTimeoutMs = 5_000): Promise<boolean> {
+  return killCgroupAndWait(cgroupDir, confirmTimeoutMs);
 }
 
 function readCgroupCpuUsageUsec(cgroupDir: string): number | null {
@@ -379,6 +446,31 @@ function removeCgroupDirectory(cgroupDir: string): void {
     // Left for an operator/future purge pass; never thrown from here, same
     // posture as cleanupArchifySnapshotDirectory in archify-snapshot-store.ts.
   }
+}
+
+/**
+ * Writes the hard cgroup v2 limits for one run: memory.max and pids.max are
+ * required (a write failure here is fail-closed; the caller refuses the run
+ * and removes the cgroup), plus a best-effort memory.swap.max=0. Without
+ * disabling swap, a process that hits memory.max on a host with swap enabled
+ * can be reclaimed onto disk instead of OOM-killed, defeating memoryBytes as
+ * a hard bound (MON-1540 "risque swap"). The swap write is swallowed if
+ * memory.swap.max does not exist (e.g. no swap configured at all, in which
+ * case there is nothing to disable and no risk to begin with).
+ */
+function writeCgroupLimits(cgroupDir: string, limits: Pick<ArchifyExecutorLimits, "memoryBytes" | "maxProcesses">): void {
+  fs.writeFileSync(path.join(cgroupDir, "memory.max"), String(Math.max(1, Math.floor(limits.memoryBytes))));
+  fs.writeFileSync(path.join(cgroupDir, "pids.max"), String(Math.max(1, Math.floor(limits.maxProcesses))));
+  try {
+    fs.writeFileSync(path.join(cgroupDir, "memory.swap.max"), "0");
+  } catch {
+    // Best effort only; see doc comment above.
+  }
+}
+
+/** Test-only: exercises writeCgroupLimits' required-vs-best-effort split against a plain directory, without requiring real cgroup v2 delegation. */
+export function writeCgroupLimitsForTests(cgroupDir: string, limits: Pick<ArchifyExecutorLimits, "memoryBytes" | "maxProcesses">): void {
+  writeCgroupLimits(cgroupDir, limits);
 }
 
 /**
@@ -422,7 +514,20 @@ export function checkArchifyExecutorAvailability(): { ok: true } | { ok: false; 
       detail: `Could not create a child cgroup with cpu/memory/pids delegated under ${baseDir}. The deployment must delegate these controllers to this process's cgroup (e.g. a systemd unit with Delegate=yes and DelegateSubgroup, or run it as the leaf of its own scope with nothing else directly inside it).`,
     };
   }
+  // cgroup.kill (kernel 5.14+) is what killCgroupAndWait relies on to stop
+  // every descendant in one atomic write; on an older kernel the file does
+  // not exist at all, and this module would otherwise silently fall back to
+  // "hope every descendant exits on its own" — the opposite of fail-closed.
+  // Verified here, not just attempted-and-ignored at kill time (MON-1540).
+  const hasCgroupKill = fs.existsSync(path.join(probe.dir, "cgroup.kill"));
   removeCgroupDirectory(probe.dir);
+  if (!hasCgroupKill) {
+    return {
+      ok: false,
+      reason: "cgroup_v2_unavailable",
+      detail: "This kernel's cgroup v2 does not expose cgroup.kill (requires Linux 5.14+); without it this module cannot guarantee every descendant is stopped before reporting a run finished.",
+    };
+  }
   return { ok: true };
 }
 
@@ -453,8 +558,7 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   }
 
   try {
-    fs.writeFileSync(path.join(cgroup.dir, "memory.max"), String(Math.max(1, Math.floor(options.limits.memoryBytes))));
-    fs.writeFileSync(path.join(cgroup.dir, "pids.max"), String(Math.max(1, Math.floor(options.limits.maxProcesses))));
+    writeCgroupLimits(cgroup.dir, options.limits);
   } catch (err) {
     removeCgroupDirectory(cgroup.dir);
     return { ok: false, reason: "cgroup_delegation_unavailable", detail: `Could not set memory.max/pids.max: ${(err as Error).message}` };
@@ -499,33 +603,58 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   const startedAt = Date.now();
   let limitHit: ArchifyExecutorLimitHit = null;
   let child: ChildProcess;
+  const shellCommand = process.env[ARCHIFY_EXECUTOR_SHELL_COMMAND_ENV]?.trim() || "/bin/sh";
+  const cgroupProcsPath = path.join(cgroup.dir, "cgroup.procs");
+  // Move the process into its cgroup *before* bwrap ever runs (MON-1540):
+  // spawn a tiny shell whose first and only action before `exec` is writing
+  // its own pid to cgroup.procs. Nothing forks inside that shell before the
+  // write lands, and `exec` replaces the process image in place (same pid,
+  // same cgroup membership), so there is no window during which bwrap or
+  // anything it later forks can exist outside the cgroup. `$1` is the
+  // cgroup.procs path; the remaining positional params (after the shift)
+  // are bwrapCommand and its own args.
+  const selfRelocateAndExec = 'echo $$ > "$1" && shift && exec "$@"';
   try {
-    child = spawn(bwrapCommand, bwrapArgs, { env: minimalChildEnv(), stdio: "ignore" });
+    child = spawn(shellCommand, ["-c", selfRelocateAndExec, "sh", cgroupProcsPath, bwrapCommand, ...bwrapArgs], {
+      env: minimalChildEnv(),
+      stdio: "ignore",
+    });
   } catch (err) {
     removeCgroupDirectory(cgroup.dir);
     return { ok: false, reason: "bwrap_unavailable", detail: `Failed to spawn bwrap: ${(err as Error).message}` };
   }
 
-  // Move bwrap's own pid into the cgroup right away. There is an
-  // unavoidable window between fork and this write during which the child
-  // can run outside the cgroup's limits; --die-with-parent plus the
-  // cgroup.kill call below still bound it to this process's own lifetime,
-  // and memory.max/pids.max still apply to the whole process tree from the
-  // moment this write lands, which is always before the sandboxed command
-  // itself (bwrap's --chdir/exec happens after this point).
-  try {
-    if (child.pid) fs.writeFileSync(path.join(cgroup.dir, "cgroup.procs"), String(child.pid));
-  } catch {
-    // If this fails, the process is not actually confined: kill it and
-    // refuse rather than let it run unconfined.
-    child.kill("SIGKILL");
-    removeCgroupDirectory(cgroup.dir);
-    return { ok: false, reason: "cgroup_delegation_unavailable", detail: "Could not move the sandboxed process into its cgroup." };
-  }
-
+  // A plain `let` here would make TypeScript narrow this to the literal
+  // `null` at the check below (it does not treat an assignment inside a
+  // nested callback as reachable control flow), collapsing `!== null` to
+  // `never`. A boxed ref sidesteps that: TypeScript does not control-flow
+  // narrow an object property the same way, so its declared type
+  // (`Error | null`) is preserved at the read below.
+  const asyncSpawnError: { current: Error | null } = { current: null };
   const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
     child.once("exit", (code, signal) => resolve({ code, signal }));
+    // Covers a spawn that fails asynchronously (MON-1540): an unhandled
+    // "error" event on a ChildProcess throws and would crash the whole
+    // server process. Captured here and turned into an explicit ok:false
+    // refusal below instead.
+    child.once("error", (err) => {
+      asyncSpawnError.current = err;
+      resolve({ code: null, signal: null });
+    });
   });
+
+  // Fallback re-affirmation that the sandboxed process really is in its
+  // cgroup: the shell spawned above should already have moved itself there
+  // before this point (see selfRelocateAndExec), so this write is normally
+  // a harmless no-op. Kept as the fail-closed backstop if that somehow did
+  // not happen.
+  try {
+    if (child.pid) fs.writeFileSync(cgroupProcsPath, String(child.pid));
+  } catch {
+    child.kill("SIGKILL");
+    removeCgroupDirectory(cgroup.dir);
+    return { ok: false, reason: "cgroup_delegation_unavailable", detail: "Could not confirm the sandboxed process is in its cgroup." };
+  }
 
   const cpuPollIntervalMs = options.limits.cpuPollIntervalMs ?? 250;
   const cpuBudgetUsec = Math.max(1, Math.floor(options.limits.cpuSeconds * 1_000_000));
@@ -571,6 +700,12 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   clearTimeout(wallClockTimer);
   stopMonitors();
 
+  if (asyncSpawnError.current !== null) {
+    await killCgroupAndWait(cgroup.dir);
+    removeCgroupDirectory(cgroup.dir);
+    return { ok: false, reason: "bwrap_unavailable", detail: `Spawn failed asynchronously: ${asyncSpawnError.current.message}` };
+  }
+
   // A fast OOM-kill (observed in testing: a kill within tens of
   // milliseconds, well under one cpuPollIntervalMs) can resolve `exited`
   // before the memoryMonitor loop's first poll ever runs, leaving
@@ -594,12 +729,57 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   const descendantsConfirmedStopped = await killCgroupAndWait(cgroup.dir);
   removeCgroupDirectory(cgroup.dir);
 
-  return {
-    ok: true,
+  return buildFinishedRunResult(descendantsConfirmedStopped, cgroup.dir, {
     exitCode: result.code,
     signal: result.signal,
     limitHit,
     wallClockMs: Date.now() - startedAt,
-    descendantsConfirmedStopped,
+  });
+}
+
+/**
+ * Shapes the final result once the sandboxed process has exited and its
+ * cgroup has been given a last chance to confirm every descendant is gone.
+ * MON-1540 (security review MON-1546): this used to always return
+ * `ok: true` here, with `descendantsConfirmedStopped` as a boolean a caller
+ * could silently ignore — exactly the race this module exists to close (a
+ * caller deleting workspace data while a descendant might still be alive;
+ * see the file header / snapshot-store.ts:477). Fail closed instead: an
+ * unconfirmed stop is reported as a refusal, not a success with a flag.
+ */
+function buildFinishedRunResult(
+  descendantsConfirmedStopped: boolean,
+  cgroupDir: string,
+  exitInfo: { exitCode: number | null; signal: NodeJS.Signals | null; limitHit: ArchifyExecutorLimitHit; wallClockMs: number },
+): ArchifyExecutorRunResult {
+  if (!descendantsConfirmedStopped) {
+    return {
+      ok: false,
+      reason: "descendants_not_confirmed_stopped",
+      detail: `cgroup.kill did not leave the cgroup (${cgroupDir}) confirmed empty within the confirmation window; a descendant may still be running. Refusing to report success so no caller deletes data assuming the process tree is gone.`,
+    };
+  }
+  return {
+    ok: true,
+    exitCode: exitInfo.exitCode,
+    signal: exitInfo.signal,
+    limitHit: exitInfo.limitHit,
+    wallClockMs: exitInfo.wallClockMs,
+    descendantsConfirmedStopped: true,
   };
+}
+
+/**
+ * Test-only: exercises buildFinishedRunResult's ok:true/ok:false decision
+ * directly, without spawning anything or needing real cgroup v2
+ * delegation. Proves the MON-1540/MON-1546 fix: an unconfirmed stop must
+ * resolve `ok: false` with an explicit reason, never `ok: true` with
+ * `descendantsConfirmedStopped: false`.
+ */
+export function buildFinishedRunResultForTests(
+  descendantsConfirmedStopped: boolean,
+  cgroupDir: string,
+  exitInfo: { exitCode: number | null; signal: NodeJS.Signals | null; limitHit: ArchifyExecutorLimitHit; wallClockMs: number },
+): ArchifyExecutorRunResult {
+  return buildFinishedRunResult(descendantsConfirmedStopped, cgroupDir, exitInfo);
 }
