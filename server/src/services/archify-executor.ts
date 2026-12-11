@@ -32,6 +32,28 @@
 //   change that purge; it gives any caller that also needs to delete data
 //   tied to this executor's run a point (`run()`'s resolved promise) that
 //   is only reached after every descendant is confirmed gone.
+// - The sandboxed process is moved into its cgroup *before* bwrap is
+//   exec'd at all (MON-1540): the child Node spawns is actually a tiny
+//   POSIX shell that writes its own pid to `cgroup.procs` and only then
+//   `exec`s bwrap, replacing its own image while keeping the same pid and
+//   cgroup membership. Because nothing forks inside that shell before the
+//   write, there is no window during which bwrap (or anything it later
+//   forks) can exist outside the cgroup — closing the fork-before-attach
+//   race MON-1540 was filed for (the previous code called
+//   `spawn(bwrapCommand, ...)` directly and only moved its pid into the
+//   cgroup *after* spawn() returned).
+// - A spawn that fails asynchronously (e.g. the shell/bwrap binary
+//   disappearing between the availability check and this call) is caught
+//   via the child's own `"error"` event, not just a synchronous try/catch
+//   around `spawn()`: an unhandled `"error"` event on a ChildProcess
+//   throws and would crash the whole server process. This module now
+//   always resolves `run()` with an explicit `ok: false` instead (MON-1540).
+// - `cgroup.procs` read failures other than "the directory is gone"
+//   (ENOENT) are never treated as "confirmed empty": a cgroup that still
+//   exists but could not be read (EACCES, EISDIR, ...) reports
+//   `descendantsConfirmedStopped: false`, not a false "it's empty"
+//   (MON-1540; the previous code's bare `catch { return true; }` could not
+//   tell the two cases apart).
 //
 // - Aggregate CPU-seconds is *monitored*, not instantaneously capped: cgroup
 //   v2 has no "total CPU time budget" primitive (`cpu.max` is a rate limiter
@@ -84,6 +106,13 @@ export function resetArchifyExecutorSelfRelocationForTests(): void {
   cachedCgroupBaseDir = undefined;
 }
 export const ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV = "PAPERCLIP_ARCHIFY_EXECUTOR_BWRAP_COMMAND";
+/**
+ * Overrides the shell used to atomically move this process into its cgroup
+ * before exec'ing bwrap (see runArchifyIsolatedExecutor). Test-only knob to
+ * force a Node-level async spawn error deterministically (MON-1540); not
+ * expected to be set in a real deployment, since /bin/sh is POSIX-standard.
+ */
+export const ARCHIFY_EXECUTOR_SHELL_COMMAND_ENV = "PAPERCLIP_ARCHIFY_EXECUTOR_SHELL_COMMAND";
 
 const CGROUP_ROOT = "/sys/fs/cgroup";
 const REQUIRED_CONTROLLERS = ["memory", "pids"] as const;
@@ -321,13 +350,18 @@ function acquireChildCgroup(baseDir: string, controllers: readonly string[]): Ac
 async function waitForCgroupEmpty(cgroupDir: string, timeoutMs: number, pollMs = 25): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    let raw: string;
+    let raw: string | null = null;
     try {
       raw = fs.readFileSync(path.join(cgroupDir, "cgroup.procs"), "utf8");
-    } catch {
-      return true; // The cgroup itself is gone; nothing left to wait for.
+    } catch (err) {
+      // Only "the cgroup directory itself is gone" (ENOENT) means there is
+      // genuinely nothing left to wait for. Any other read failure (EACCES,
+      // EISDIR, EIO, ...) means the cgroup may still hold live descendants
+      // that this call simply could not observe — treating that as
+      // "confirmed empty" would be the opposite of fail-closed (MON-1540).
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return true;
     }
-    if (raw.trim() === "") return true;
+    if (raw !== null && raw.trim() === "") return true;
     if (Date.now() >= deadline) return false;
     await new Promise((resolve) => setTimeout(resolve, pollMs));
   }
@@ -382,6 +416,31 @@ function removeCgroupDirectory(cgroupDir: string): void {
 }
 
 /**
+ * Writes the hard cgroup v2 limits for one run: memory.max and pids.max are
+ * required (a write failure here is fail-closed; the caller refuses the run
+ * and removes the cgroup), plus a best-effort memory.swap.max=0. Without
+ * disabling swap, a process that hits memory.max on a host with swap enabled
+ * can be reclaimed onto disk instead of OOM-killed, defeating memoryBytes as
+ * a hard bound (MON-1540 "risque swap"). The swap write is swallowed if
+ * memory.swap.max does not exist (e.g. no swap configured at all, in which
+ * case there is nothing to disable and no risk to begin with).
+ */
+function writeCgroupLimits(cgroupDir: string, limits: Pick<ArchifyExecutorLimits, "memoryBytes" | "maxProcesses">): void {
+  fs.writeFileSync(path.join(cgroupDir, "memory.max"), String(Math.max(1, Math.floor(limits.memoryBytes))));
+  fs.writeFileSync(path.join(cgroupDir, "pids.max"), String(Math.max(1, Math.floor(limits.maxProcesses))));
+  try {
+    fs.writeFileSync(path.join(cgroupDir, "memory.swap.max"), "0");
+  } catch {
+    // Best effort only; see doc comment above.
+  }
+}
+
+/** Test-only: exercises writeCgroupLimits' required-vs-best-effort split against a plain directory, without requiring real cgroup v2 delegation. */
+export function writeCgroupLimitsForTests(cgroupDir: string, limits: Pick<ArchifyExecutorLimits, "memoryBytes" | "maxProcesses">): void {
+  writeCgroupLimits(cgroupDir, limits);
+}
+
+/**
  * Checks every guarantee this module claims without running anything. Call
  * this ahead of a batch of `runArchifyIsolatedExecutor` calls to fail fast
  * with one explicit reason instead of discovering the same refusal on the
@@ -422,7 +481,20 @@ export function checkArchifyExecutorAvailability(): { ok: true } | { ok: false; 
       detail: `Could not create a child cgroup with cpu/memory/pids delegated under ${baseDir}. The deployment must delegate these controllers to this process's cgroup (e.g. a systemd unit with Delegate=yes and DelegateSubgroup, or run it as the leaf of its own scope with nothing else directly inside it).`,
     };
   }
+  // cgroup.kill (kernel 5.14+) is what killCgroupAndWait relies on to stop
+  // every descendant in one atomic write; on an older kernel the file does
+  // not exist at all, and this module would otherwise silently fall back to
+  // "hope every descendant exits on its own" — the opposite of fail-closed.
+  // Verified here, not just attempted-and-ignored at kill time (MON-1540).
+  const hasCgroupKill = fs.existsSync(path.join(probe.dir, "cgroup.kill"));
   removeCgroupDirectory(probe.dir);
+  if (!hasCgroupKill) {
+    return {
+      ok: false,
+      reason: "cgroup_v2_unavailable",
+      detail: "This kernel's cgroup v2 does not expose cgroup.kill (requires Linux 5.14+); without it this module cannot guarantee every descendant is stopped before reporting a run finished.",
+    };
+  }
   return { ok: true };
 }
 
@@ -453,8 +525,7 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   }
 
   try {
-    fs.writeFileSync(path.join(cgroup.dir, "memory.max"), String(Math.max(1, Math.floor(options.limits.memoryBytes))));
-    fs.writeFileSync(path.join(cgroup.dir, "pids.max"), String(Math.max(1, Math.floor(options.limits.maxProcesses))));
+    writeCgroupLimits(cgroup.dir, options.limits);
   } catch (err) {
     removeCgroupDirectory(cgroup.dir);
     return { ok: false, reason: "cgroup_delegation_unavailable", detail: `Could not set memory.max/pids.max: ${(err as Error).message}` };
@@ -499,33 +570,58 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   const startedAt = Date.now();
   let limitHit: ArchifyExecutorLimitHit = null;
   let child: ChildProcess;
+  const shellCommand = process.env[ARCHIFY_EXECUTOR_SHELL_COMMAND_ENV]?.trim() || "/bin/sh";
+  const cgroupProcsPath = path.join(cgroup.dir, "cgroup.procs");
+  // Move the process into its cgroup *before* bwrap ever runs (MON-1540):
+  // spawn a tiny shell whose first and only action before `exec` is writing
+  // its own pid to cgroup.procs. Nothing forks inside that shell before the
+  // write lands, and `exec` replaces the process image in place (same pid,
+  // same cgroup membership), so there is no window during which bwrap or
+  // anything it later forks can exist outside the cgroup. `$1` is the
+  // cgroup.procs path; the remaining positional params (after the shift)
+  // are bwrapCommand and its own args.
+  const selfRelocateAndExec = 'echo $$ > "$1" && shift && exec "$@"';
   try {
-    child = spawn(bwrapCommand, bwrapArgs, { env: minimalChildEnv(), stdio: "ignore" });
+    child = spawn(shellCommand, ["-c", selfRelocateAndExec, "sh", cgroupProcsPath, bwrapCommand, ...bwrapArgs], {
+      env: minimalChildEnv(),
+      stdio: "ignore",
+    });
   } catch (err) {
     removeCgroupDirectory(cgroup.dir);
     return { ok: false, reason: "bwrap_unavailable", detail: `Failed to spawn bwrap: ${(err as Error).message}` };
   }
 
-  // Move bwrap's own pid into the cgroup right away. There is an
-  // unavoidable window between fork and this write during which the child
-  // can run outside the cgroup's limits; --die-with-parent plus the
-  // cgroup.kill call below still bound it to this process's own lifetime,
-  // and memory.max/pids.max still apply to the whole process tree from the
-  // moment this write lands, which is always before the sandboxed command
-  // itself (bwrap's --chdir/exec happens after this point).
-  try {
-    if (child.pid) fs.writeFileSync(path.join(cgroup.dir, "cgroup.procs"), String(child.pid));
-  } catch {
-    // If this fails, the process is not actually confined: kill it and
-    // refuse rather than let it run unconfined.
-    child.kill("SIGKILL");
-    removeCgroupDirectory(cgroup.dir);
-    return { ok: false, reason: "cgroup_delegation_unavailable", detail: "Could not move the sandboxed process into its cgroup." };
-  }
-
+  // A plain `let` here would make TypeScript narrow this to the literal
+  // `null` at the check below (it does not treat an assignment inside a
+  // nested callback as reachable control flow), collapsing `!== null` to
+  // `never`. A boxed ref sidesteps that: TypeScript does not control-flow
+  // narrow an object property the same way, so its declared type
+  // (`Error | null`) is preserved at the read below.
+  const asyncSpawnError: { current: Error | null } = { current: null };
   const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
     child.once("exit", (code, signal) => resolve({ code, signal }));
+    // Covers a spawn that fails asynchronously (MON-1540): an unhandled
+    // "error" event on a ChildProcess throws and would crash the whole
+    // server process. Captured here and turned into an explicit ok:false
+    // refusal below instead.
+    child.once("error", (err) => {
+      asyncSpawnError.current = err;
+      resolve({ code: null, signal: null });
+    });
   });
+
+  // Fallback re-affirmation that the sandboxed process really is in its
+  // cgroup: the shell spawned above should already have moved itself there
+  // before this point (see selfRelocateAndExec), so this write is normally
+  // a harmless no-op. Kept as the fail-closed backstop if that somehow did
+  // not happen.
+  try {
+    if (child.pid) fs.writeFileSync(cgroupProcsPath, String(child.pid));
+  } catch {
+    child.kill("SIGKILL");
+    removeCgroupDirectory(cgroup.dir);
+    return { ok: false, reason: "cgroup_delegation_unavailable", detail: "Could not confirm the sandboxed process is in its cgroup." };
+  }
 
   const cpuPollIntervalMs = options.limits.cpuPollIntervalMs ?? 250;
   const cpuBudgetUsec = Math.max(1, Math.floor(options.limits.cpuSeconds * 1_000_000));
@@ -570,6 +666,12 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   const result = await exited;
   clearTimeout(wallClockTimer);
   stopMonitors();
+
+  if (asyncSpawnError.current !== null) {
+    await killCgroupAndWait(cgroup.dir);
+    removeCgroupDirectory(cgroup.dir);
+    return { ok: false, reason: "bwrap_unavailable", detail: `Spawn failed asynchronously: ${asyncSpawnError.current.message}` };
+  }
 
   // A fast OOM-kill (observed in testing: a kill within tens of
   // milliseconds, well under one cpuPollIntervalMs) can resolve `exited`
