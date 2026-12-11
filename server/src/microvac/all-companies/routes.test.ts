@@ -142,10 +142,13 @@ describe("GET /api/microvac/all-companies/decisions", () => {
     expect(calls.every((call) => call.startsWith("/api/companies/c1/") && new URL(call, "http://x").searchParams.get("includeDismissed") === "true")).toBe(true);
   });
 
-  it("merges the three decision feeds of every company, once per card, by latest activity", async () => {
+  it("merges the three decision feeds of every company, once per card, by latest activity, with company identity", async () => {
     const res = await request(createApp(board(["c1", "c2"]))).get("/api/microvac/all-companies/decisions");
     expect(res.status).toBe(200);
     expect(res.body.items.map((row: { id: string }) => row.id)).toEqual(["c2-a", "c1-a", "c1-b", "c2-b"]);
+    expect(res.body.items.map((row: { id: string; companyName: string }) => [row.id, row.companyName])).toEqual([
+      ["c2-a", "Engawa"], ["c1-a", "Monolith"], ["c1-b", "Monolith"], ["c2-b", "Engawa"],
+    ]);
   });
 });
 

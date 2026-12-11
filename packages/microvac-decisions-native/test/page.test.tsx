@@ -65,9 +65,16 @@ afterEach(() => {
 describe("native Decisions page", () => {
   it("renders all-company decisions in native cards and scopes card actions to each item's company", async () => {
     fake.locationPath = "/ALL-COMPANIES/decisions";
-    fake.multiCompanyItems = [card("shared", "2026-12-02T09:00:00Z", { companyId: "c2" })];
+    fake.multiCompanyItems = [
+      card("shared", "2026-12-02T09:00:00Z", { companyId: "c2", companyName: "Engawa" }),
+      card("other", "2026-12-03T09:00:00Z", { companyId: "c3", companyName: "Sakura" }),
+    ];
     await render();
-    expect(container.querySelector("[data-decision-key='c2:approval:shared']")).not.toBeNull();
+    const engawa = container.querySelector("[data-decision-key='c2:approval:shared']")!;
+    const sakura = container.querySelector("[data-decision-key='c3:approval:other']")!;
+    expect(engawa).not.toBeNull();
+    expect(engawa.querySelector("[data-company-badge]")?.textContent).toBe("Engawa");
+    expect(sakura.querySelector("[data-company-badge]")?.textContent).toBe("Sakura");
     const action = container.querySelector("[data-decision-key='c2:approval:shared'] button[aria-label='More actions']") as HTMLElement;
     await act(async () => action.click());
     const oneWeek = [...container.querySelectorAll("[data-decision-key='c2:approval:shared'] button")].find((button) => button.textContent === "One week");
@@ -105,6 +112,7 @@ describe("native Decisions page", () => {
     expect(container.querySelector("[data-testid='decisions-left']")?.textContent).toBe("2 left");
     expect(container.querySelector("[data-decision-key='approval:2']")?.textContent).toContain("For you");
     expect(container.querySelector("[data-decision-key='approval:1']")?.textContent).toContain("Anyone");
+    expect(container.querySelector("[data-company-badge]")).toBeNull();
     expect(openCard()).toBe("approval:1");
   });
 

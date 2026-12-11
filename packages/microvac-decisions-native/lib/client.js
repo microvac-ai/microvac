@@ -787,6 +787,7 @@ function DecisionsList({ companyId, allCompanies }) {
   const cardProps = (decision) => ({
     decision,
     companyId: decision.item.companyId ?? companyId,
+    showCompanyIdentity: allCompanies,
     viewerId,
     open: openKey === decision.key,
     onToggle: () => toggle(decision.key),
@@ -871,7 +872,7 @@ function ShortcutHelp({ onClose }) {
     ] }, entry.labelKey)) })
   ] });
 }
-function DecisionCard({ decision, companyId, viewerId, open, onToggle: onToggle2, snoozeMenuOpen, onSnoozeMenuChange, onSnooze, onWake }) {
+function DecisionCard({ decision, companyId, showCompanyIdentity, viewerId, open, onToggle: onToggle2, snoozeMenuOpen, onSnoozeMenuChange, onSnooze, onWake }) {
   const t2 = useT();
   const { item } = decision;
   const [showContext, setShowContext] = (0, import_react4.useState)(false);
@@ -906,6 +907,7 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle: onToggle2
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Badge, { variant: decision.marker === "for-you" ? "default" : "outline", children: decision.marker === "for-you" ? t2("card.forYou") : t2("card.anyone") }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SourceIcon, { "aria-hidden": true, className: (0, import_ui3.cn)("h-3.5 w-3.5", tone.icon) }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: decisionTypeLabel(item) }),
+              showCompanyIdentity ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Badge, { "data-company-badge": true, variant: "outline", className: "font-medium text-foreground", children: item.companyName ?? item.companyId }) : null,
               typeColorPrefs.enabled && cardType ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
                 "span",
                 {

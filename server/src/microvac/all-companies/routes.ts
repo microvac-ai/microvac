@@ -125,7 +125,9 @@ export function microvacAllCompaniesRoutes(options: AllCompaniesRouteOptions) {
       lists.push(...await readEach(req, companies, (company) => `/companies/${company.id}/attention?view=${view}&all=true${includeDismissed}`, itemsOf));
     }
     // A card can sit in more than one audience view; the first view wins, as on the Decisions page.
-    const byCompany = companies.map((company) => uniqueById(lists.flat().filter((row) => row.companyId === company.id)));
+    const byCompany = companies.map((company) =>
+      uniqueById(lists.flat().filter((row) => row.companyId === company.id).map((row) => ({ ...row, companyName: company.name }))),
+    );
     res.json(mergePage(byCompany, compareByTime<Row>("activityAt", "desc"), offset, limit));
   });
 

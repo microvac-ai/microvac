@@ -34,6 +34,8 @@ export interface AttentionItem {
   id: string;
   /** Present on the server-merged all-companies feed. */
   companyId?: string;
+  /** Present only on the server-merged all-companies feed. */
+  companyName?: string;
   sourceKind: AttentionSourceKind;
   subject: AttentionSubject;
   whyNow: string;

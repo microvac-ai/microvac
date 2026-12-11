@@ -230,6 +230,7 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
   const cardProps = (decision: NativeDecision) => ({
     decision,
     companyId: decision.item.companyId ?? companyId,
+    showCompanyIdentity: allCompanies,
     viewerId,
     open: openKey === decision.key,
     onToggle: () => toggle(decision.key),
@@ -365,6 +366,7 @@ function ShortcutHelp({ onClose }: { onClose: () => void }) {
 interface DecisionCardProps {
   decision: NativeDecision;
   companyId: string;
+  showCompanyIdentity: boolean;
   viewerId: string | null;
   open: boolean;
   onToggle: () => void;
@@ -374,7 +376,7 @@ interface DecisionCardProps {
   onWake: () => void;
 }
 
-function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMenuOpen, onSnoozeMenuChange, onSnooze, onWake }: DecisionCardProps) {
+function DecisionCard({ decision, companyId, showCompanyIdentity, viewerId, open, onToggle, snoozeMenuOpen, onSnoozeMenuChange, onSnooze, onWake }: DecisionCardProps) {
   const t = useT();
   const { item } = decision;
   const [showContext, setShowContext] = useState(false);
@@ -421,6 +423,11 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMen
             <Badge variant={decision.marker === "for-you" ? "default" : "outline"}>{decision.marker === "for-you" ? t("card.forYou") : t("card.anyone")}</Badge>
             <SourceIcon aria-hidden className={cn("h-3.5 w-3.5", tone.icon)} />
             <span>{decisionTypeLabel(item)}</span>
+            {showCompanyIdentity ? (
+              <Badge data-company-badge variant="outline" className="font-medium text-foreground">
+                {item.companyName ?? item.companyId}
+              </Badge>
+            ) : null}
             {typeColorPrefs.enabled && cardType ? (
               <span
                 aria-hidden
