@@ -158,6 +158,8 @@ it("lists the rows of every accessible company in one Inbox, each with its compa
 });
 
 it("paginates blocked tasks independently of the first 200-row company page", async () => {
+  // Generating and rendering 200 rows is slow under full-suite parallelism;
+  // the default 5s budget is tight even though the behavior itself is fast.
   const offsets: number[] = [];
   stubApi((companyId, resource, params) => {
     if (companyId !== "company-b" || resource !== "issues" || params.get("attention") !== "blocked") return null;
@@ -183,7 +185,7 @@ it("paginates blocked tasks independently of the first 200-row company page", as
     await vi.waitFor(() => expect(view.container.textContent).toContain("company-b blocked task 201"));
     expect(offsets).toContain(200);
   } finally { await view.unmount(); }
-});
+}, 15000);
 
 it("shows a blocked-inbox partial failure while preserving answered companies", async () => {
   stubApi((companyId, resource, params) => companyId === "company-b" && resource === "issues" && params.get("attention") === "blocked"

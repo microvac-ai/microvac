@@ -478,7 +478,6 @@
     },
     "allCompanies": {
       "label": "All companies",
-      "loadMore": "Load more",
       "loadError": "Some companies could not be read. Try again.",
       "unreadCompanies": "Companies not read: {{companies}}.",
       "retry": "Try again",
@@ -490,10 +489,8 @@
         "goals": "Goals"
       },
       "empty": {
-        "issues": "No tasks in your companies.",
         "decisions": "No decision is waiting in your companies.",
-        "goals": "No goals in your companies.",
-        "blocked": "No blocked task in your companies."
+        "goals": "No goals in your companies."
       },
       "pickCompany": {
         "title": "Choose a company",
@@ -519,11 +516,6 @@
         "collapse": "Collapse",
         "missingIssue": "This decision's task could not be found.",
         "answerFromPage": "Open the task to answer this."
-      },
-      "tasksView": {
-        "label": "View",
-        "all": "All",
-        "blocked": "Blocked"
       }
     }
   }

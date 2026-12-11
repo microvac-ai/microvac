@@ -440,7 +440,7 @@ export function CoordinatorTasks({ viewControl, companyIds: scopedCompanyIds }: 
           return [ownerCompanyId, lastResult?.data?.hasNextPage ? (current[ownerCompanyId] ?? 1) + 1 : (current[ownerCompanyId] ?? 1)];
         })));
         else void tasks.fetchNextPage();
-      }}>{T("pages.CoordinatorTasks.loadMoreTasks")}</Button></div> : null}
+      }}>{(multiCompany ? multiTaskQueries.some(result => result.isFetching) : tasks.isFetchingNextPage) ? T("pages.CoordinatorTasks.loading") : T("pages.CoordinatorTasks.loadMoreTasks")}</Button></div> : null}
     </>}
   </section></TruncatedTextMarqueeProvider></FlyoutAppearanceProvider>;
 }
