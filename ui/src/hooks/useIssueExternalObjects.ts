@@ -2,6 +2,7 @@ import { t as T } from "@/i18n";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useQueryView } from "../components/QueryView";
+import { useCompanyQueries } from "./useCompanyQueries";
 import type {
   ExternalObjectMention,
   ExternalObjectMentionGroup,
@@ -208,35 +209,63 @@ export function useIssueExternalObjectSummary(issueId: string | null | undefined
 export function useIssueExternalObjectSummaries(
   companyId: string | null | undefined,
   issueIds: readonly string[],
-): {
+): IssueExternalObjectSummariesRead {
+  const issueIdsByCompany = useMemo(
+    () => new Map(companyId ? [[companyId, issueIds]] : []),
+    [companyId, issueIds],
+  );
+  return useIssueExternalObjectSummariesByCompany(issueIdsByCompany);
+}
+
+interface IssueExternalObjectSummariesRead {
   summaries: Map<string, ExternalObjectSummary>;
   isLoading: boolean;
   isReady: boolean;
   error: Error | null;
   refetch: () => void;
-} {
+}
+
+function mergeIssueSummaries(
+  answers: Awaited<ReturnType<typeof fetchIssueExternalObjectSummariesInBatches>>[],
+): Record<string, ExternalObjectSummary> {
+  return answers.length === 1 ? answers[0]!.summaries : Object.assign({}, ...answers.map((answer) => answer.summaries));
+}
+
+/** The summaries of issues of several companies, each read under its own company. */
+export function useIssueExternalObjectSummariesByCompany(
+  issueIdsByCompany: ReadonlyMap<string, readonly string[]>,
+): IssueExternalObjectSummariesRead {
   const externalObjectsFeature = useExternalObjectsFeature();
-  const normalizedIssueIds = useMemo(
-    () => [...new Set(issueIds.filter((issueId) => issueId.length > 0))].sort(),
-    [issueIds],
+  const normalized = useMemo(
+    () => [...issueIdsByCompany].map(([companyId, issueIds]) => ({
+      companyId,
+      issueIds: [...new Set(issueIds.filter((issueId) => issueId.length > 0))].sort(),
+    })),
+    [issueIdsByCompany],
   );
-  const enabled = externalObjectsFeature.isEnabled && Boolean(companyId) && normalizedIssueIds.length > 0;
-  const query = useQuery({
-    queryKey: queryKeys.externalObjects.issueSummaries(companyId ?? "__none__", normalizedIssueIds),
-    queryFn: () => fetchIssueExternalObjectSummariesInBatches(companyId!, normalizedIssueIds),
-    enabled,
-    staleTime: 60_000,
-  });
+  const companyIds = useMemo(() => normalized.map((entry) => entry.companyId), [normalized]);
+  const enabled = externalObjectsFeature.isEnabled && normalized.some((entry) => entry.issueIds.length > 0);
+  const query = useCompanyQueries(companyIds, (companyId) => {
+    const issueIds = normalized.find((entry) => entry.companyId === companyId)!.issueIds;
+    return {
+      queryKey: queryKeys.externalObjects.issueSummaries(companyId, issueIds),
+      queryFn: () => fetchIssueExternalObjectSummariesInBatches(companyId, issueIds),
+      enabled: externalObjectsFeature.isEnabled && issueIds.length > 0,
+      staleTime: 60_000,
+    };
+  }, mergeIssueSummaries);
   const view = useQueryView(query);
   const summaries = useMemo(
-    () => new Map(Object.entries(query.data?.summaries ?? {})),
-    [query.data?.summaries],
+    () => new Map(Object.entries(query.data ?? {})),
+    [query.data],
   );
+  const everyCompanyAnswered = normalized.every((entry, index) =>
+    entry.issueIds.length === 0 || query.answeredCompanyIds.includes(companyIds[index]!));
   return {
     summaries,
     isLoading: (!externalObjectsFeature.isLoaded && externalObjectsFeature.view.kind !== "error")
       || (enabled && (query.isLoading || view.kind === "reconnecting")),
-    isReady: externalObjectsFeature.isLoaded && (!enabled || query.data !== undefined),
+    isReady: externalObjectsFeature.isLoaded && (!enabled || everyCompanyAnswered),
     error: externalObjectsFeature.view.kind === "error" ? externalObjectsFeature.error : view.kind === "error" ? query.error : null,
     refetch: externalObjectsFeature.view.kind === "error" ? externalObjectsFeature.view.retry : view.retry,
   };

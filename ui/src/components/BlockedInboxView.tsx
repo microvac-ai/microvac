@@ -1,6 +1,5 @@
 import { AgentIdentity } from "@/components/AgentIdentity";
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import type { Issue } from "@paperclipai/shared";
 import { describeError } from "../api/errors";
@@ -9,6 +8,7 @@ import { queryKeys } from "../lib/queryKeys";
 import { cn } from "../lib/utils";
 import { applyIssueFilters, type IssueFilterState, type IssueFilterWorkspaceContext } from "../lib/issue-filters";
 import { useIssueUpdatedFilterNow } from "../hooks/useIssueUpdatedFilterNow";
+import { useCompanyListQueries } from "../hooks/useCompanyQueries";
 import { resolveInboxIssueBlockerAttention } from "../lib/inbox-live-descendants";
 import {
   blockedRowMatchesSearch,
@@ -34,7 +34,8 @@ import { t as T } from "@/i18n";
 const EMPTY_BLOCKED_ISSUES: Issue[] = [];
 
 interface BlockedInboxViewProps {
-  companyId: string;
+  /** One company, or every company of the All companies Inbox; each is read under its own key. */
+  companyIds: readonly string[];
   searchQuery: string;
   agentNameById: ReadonlyMap<string, string>;
   agents?: import("./AgentAvatar").AvatarAgent[];
@@ -56,7 +57,7 @@ interface BlockedInboxViewProps {
 const BLOCKED_LIST_LIMIT = 200;
 
 export function BlockedInboxView({
-  companyId,
+  companyIds,
   searchQuery,
   agentNameById,
   agents,
@@ -76,7 +77,7 @@ export function BlockedInboxView({
 }: BlockedInboxViewProps) {
   const [collapsedVariants, setCollapsedVariants] = useState<Set<string>>(() => new Set());
 
-  const blockedQuery = useQuery({
+  const blockedQuery = useCompanyListQueries(companyIds, (companyId) => ({
     queryKey: [...queryKeys.issues.listBlockedAttention(companyId), "live-descendant-summary", issueFilters.showAgentCreatedTasks],
     queryFn: () =>
       issuesApi.list(companyId, {
@@ -89,7 +90,7 @@ export function BlockedInboxView({
         includeLiveDescendantSummary: true,
         limit: BLOCKED_LIST_LIMIT,
       }),
-  });
+  }));
   const {
     data: issues,
     isLoading,

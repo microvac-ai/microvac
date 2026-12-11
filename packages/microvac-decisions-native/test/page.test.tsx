@@ -63,6 +63,25 @@ afterEach(() => {
 });
 
 describe("native Decisions page", () => {
+  it("renders all-company decisions in native cards and scopes card actions to each item's company", async () => {
+    fake.locationPath = "/ALL-COMPANIES/decisions";
+    fake.multiCompanyItems = [
+      card("shared", "2026-12-02T09:00:00Z", { companyId: "c2", companyName: "Engawa", companyIssuePrefix: "ENG" }),
+      card("other", "2026-12-03T09:00:00Z", { companyId: "c3", companyName: "Sakura", companyIssuePrefix: "SAK" }),
+    ];
+    await render();
+    const engawa = container.querySelector("[data-decision-key='c2:approval:shared']")!;
+    const sakura = container.querySelector("[data-decision-key='c3:approval:other']")!;
+    expect(engawa).not.toBeNull();
+    expect(engawa.querySelector("[data-company-chip]")?.textContent).toBe("ENG");
+    expect(sakura.querySelector("[data-company-chip]")?.textContent).toBe("SAK");
+    const action = container.querySelector("[data-decision-key='c2:approval:shared'] button[aria-label='More actions']") as HTMLElement;
+    await act(async () => action.click());
+    const oneWeek = [...container.querySelectorAll("[data-decision-key='c2:approval:shared'] button")].find((button) => button.textContent === "One week");
+    await act(async () => (oneWeek as HTMLElement).click());
+    expect(fake.snoozedCompanies).toEqual(["c2"]);
+  });
+
   it("tints the full card with the configured decision type (MON-1410 round 6: not just a rail)", async () => {
     fake.decisionTypeColorPrefs.enabled = true;
     fake.feeds.company = [card("1", "2026-12-02T09:00:00Z", {
@@ -93,6 +112,7 @@ describe("native Decisions page", () => {
     expect(container.querySelector("[data-testid='decisions-left']")?.textContent).toBe("2 left");
     expect(container.querySelector("[data-decision-key='approval:2']")?.textContent).toContain("For you");
     expect(container.querySelector("[data-decision-key='approval:1']")?.textContent).toContain("Anyone");
+    expect(container.querySelector("[data-company-chip]")).toBeNull();
     expect(openCard()).toBe("approval:1");
   });
 

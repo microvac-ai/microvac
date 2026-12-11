@@ -5,10 +5,10 @@ import { errorHandler } from "../../middleware/index.js";
 import { microvacAllCompaniesRoutes, type AllCompaniesCompany } from "./routes.js";
 
 const companies: AllCompaniesCompany[] = [
-  { id: "c1", name: "Monolith", issuePrefix: "MON", status: "active" },
-  { id: "c2", name: "Engawa", issuePrefix: "ENG", status: "active" },
-  { id: "c3", name: "Hidden", issuePrefix: "HID", status: "active" },
-  { id: "c4", name: "Old", issuePrefix: "OLD", status: "archived" },
+  { id: "c1", name: "Monolith", issuePrefix: "MON", status: "active", logoUrl: null },
+  { id: "c2", name: "Engawa", issuePrefix: "ENG", status: "active", logoUrl: "https://example.test/engawa.png" },
+  { id: "c3", name: "Hidden", issuePrefix: "HID", status: "active", logoUrl: null },
+  { id: "c4", name: "Old", issuePrefix: "OLD", status: "archived", logoUrl: null },
 ];
 
 const board = (companyIds: string[]) => ({
@@ -134,10 +134,31 @@ describe("GET /api/microvac/all-companies/issues", () => {
 });
 
 describe("GET /api/microvac/all-companies/decisions", () => {
-  it("merges the three decision feeds of every company, once per card, by latest activity", async () => {
+  it("forwards dismissed-card inclusion only to accessible, active companies", async () => {
+    const calls: string[] = [];
+    const res = await request(createApp(board(["c1", "c4"]), calls)).get("/api/microvac/all-companies/decisions?includeDismissed=true");
+    expect(res.status).toBe(200);
+    expect(calls).toHaveLength(3);
+    expect(calls.every((call) => call.startsWith("/api/companies/c1/") && new URL(call, "http://x").searchParams.get("includeDismissed") === "true")).toBe(true);
+  });
+
+  it("merges the three decision feeds of every company, once per card, by latest activity, with company identity", async () => {
     const res = await request(createApp(board(["c1", "c2"]))).get("/api/microvac/all-companies/decisions");
     expect(res.status).toBe(200);
     expect(res.body.items.map((row: { id: string }) => row.id)).toEqual(["c2-a", "c1-a", "c1-b", "c2-b"]);
+    expect(
+      res.body.items.map((row: { id: string; companyName: string; companyIssuePrefix: string; companyLogoUrl: string | null }) => [
+        row.id,
+        row.companyName,
+        row.companyIssuePrefix,
+        row.companyLogoUrl,
+      ]),
+    ).toEqual([
+      ["c2-a", "Engawa", "ENG", "https://example.test/engawa.png"],
+      ["c1-a", "Monolith", "MON", null],
+      ["c1-b", "Monolith", "MON", null],
+      ["c2-b", "Engawa", "ENG", "https://example.test/engawa.png"],
+    ]);
   });
 });
 

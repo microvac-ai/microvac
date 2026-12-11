@@ -16,6 +16,9 @@ import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { useCompany } from "@/context/CompanyContext";
 import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
 import { useTranslation } from "@/i18n";
+import { PageSlot } from "@/microvac/pages/PageSlot";
+import { InboxCompanyScopeProvider } from "@/hooks/useInboxCompanyScope";
+import { Inbox } from "@/pages/Inbox";
 import { Link, useNavigate } from "@/lib/router";
 import { allCompaniesApi, allCompaniesQueryKeys, type AllCompaniesIssueFilters } from "./api";
 import { AllCompaniesIcon, CompanyChip } from "./CompanyChip";
@@ -175,23 +178,21 @@ export function AllCompaniesIssuesPage() {
   );
 }
 
-/** The person's own work across companies: the tasks they touched, as the Inbox « Mine » tab. */
+/**
+ * The real Inbox, reading every company the person can open (ADR 0026): same
+ * tabs, sorting and actions as a company Inbox, each row read, acted on and
+ * refreshed in the company that owns it.
+ */
 export function AllCompaniesInboxPage() {
-  const { t } = useTranslation();
-  const [groupByCompany, setGroupByCompany] = useState(false);
+  const { companies } = useCompany();
+  const companyIds = useMemo(
+    () => companies.filter((company) => company.status !== "archived").map((company) => company.id),
+    [companies],
+  );
   return (
-    <PageFrame title={t("microvac.allCompanies.pages.inbox")}>
-      <div className="flex items-center gap-2 text-xs text-muted-foreground" role="group" aria-label={t("microvac.allCompanies.groupBy.label")}>
-        <span>{t("microvac.allCompanies.groupBy.label")}</span>
-        <Button type="button" size="sm" variant={!groupByCompany ? "secondary" : "ghost"} aria-pressed={!groupByCompany} onClick={() => setGroupByCompany(false)}>{t("microvac.allCompanies.groupBy.none")}</Button>
-        <Button type="button" size="sm" variant={groupByCompany ? "secondary" : "ghost"} aria-pressed={groupByCompany} onClick={() => setGroupByCompany(true)} data-inbox-group-by="company">{t("microvac.allCompanies.groupBy.company")}</Button>
-      </div>
-      <AllCompaniesIssueList
-        groupByCompany={groupByCompany}
-        filters={{ touchedByUserId: "me", inboxArchivedByUserId: "me", view: "index", sortField: "updated", sortDir: "desc" }}
-        emptyMessage={t("microvac.allCompanies.empty.inbox")}
-      />
-    </PageFrame>
+    <InboxCompanyScopeProvider companyIds={companyIds}>
+      <Inbox />
+    </InboxCompanyScopeProvider>
   );
 }
 
@@ -314,6 +315,11 @@ function DecisionRow({
 }
 
 export function AllCompaniesDecisionsPage() {
+  return <PageSlot slot="decisions" fallback={<AllCompaniesDecisionsFallback />} />;
+}
+
+/** Retained for installs without a Decisions page plugin. */
+function AllCompaniesDecisionsFallback() {
   const { t } = useTranslation();
   const companiesById = useCompaniesById();
   const query = useQuery({ queryKey: allCompaniesQueryKeys.decisions, queryFn: () => allCompaniesApi.decisions() });

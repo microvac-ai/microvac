@@ -2630,7 +2630,7 @@ export function Inbox() {
       {tab === "blocked" ? (
         <BlockedInboxView
           presentation="legacy"
-          companyId={selectedCompanyId!}
+          companyIds={[selectedCompanyId!]}
           searchQuery={searchQuery}
           agentNameById={agentById}
           userLabelById={companyUserLabelMap}

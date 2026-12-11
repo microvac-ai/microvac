@@ -183,7 +183,7 @@ function BlockedTabSurface({ search = "" }: { search?: string }) {
         <div className="rounded-lg border border-border bg-background p-4">
           <BlockedInboxView
             {...blockedViewDefaults}
-            companyId={companyId}
+            companyIds={[companyId]}
             searchQuery={search}
             agentNameById={new Map()}
             issueLinkState={null}
@@ -256,7 +256,7 @@ function BlockedTabEmptyState() {
     <div className="rounded-lg border border-border bg-background p-4">
       <BlockedInboxView
         {...blockedViewDefaults}
-        companyId="company-empty"
+        companyIds={["company-empty"]}
         searchQuery=""
         agentNameById={new Map()}
         issueLinkState={null}
