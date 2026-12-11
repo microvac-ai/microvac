@@ -1043,6 +1043,35 @@ describeEmbeddedPostgres("heartbeat resolved dependency wake reconciliation", ()
     expect(wakes.some((wake) => ["queued", "claimed", "completed"].includes(wake.status))).toBe(true);
   });
 
+  it("wakes a dependent once when a terminal blocker's later prepare remains unfinalized", async () => {
+    const workspace = await seedResolvedDependencyBackstopFixture({ workspaceState: "finalized" });
+    await db.update(workspaceOperations).set({ startedAt: new Date(Date.now() - 20 * 60_000) })
+      .where(eq(workspaceOperations.executionWorkspaceId, workspace.executionWorkspaceId));
+    await db.update(issues).set({ status: "in_progress" }).where(eq(issues.id, workspace.blockerIssueId));
+    await db.insert(workspaceOperations).values({
+      companyId: workspace.companyId,
+      executionWorkspaceId: workspace.executionWorkspaceId,
+      issueId: workspace.blockerIssueId,
+      phase: "worktree_prepare",
+      status: "succeeded",
+      startedAt: new Date(Date.now() - 10 * 60_000),
+    });
+    await db.update(issues).set({ status: "done", updatedAt: new Date(Date.now() - 9 * 60_000) })
+      .where(eq(issues.id, workspace.blockerIssueId));
+
+    const heartbeat = heartbeatService(db);
+    await heartbeat.reconcileResolvedDependencyWakes({ companyId: workspace.companyId });
+    await heartbeat.reconcileResolvedDependencyWakes({ companyId: workspace.companyId });
+
+    const wakes = await db.select().from(agentWakeupRequests)
+      .where(eq(agentWakeupRequests.agentId, workspace.agentId));
+    expect(wakes).toHaveLength(1);
+    expect(wakes[0].payload).toMatchObject({ issueId: workspace.blockedIssueId });
+    const activity = await db.select().from(activityLog)
+      .where(and(eq(activityLog.companyId, workspace.companyId), eq(activityLog.entityId, workspace.blockedIssueId)));
+    expect(activity.some((entry) => entry.action.includes("finaliz"))).toBe(true);
+  });
+
   it("waits for workspace finalize before healing a resolved blocked dependent", async () => {
     const { companyId, agentId, blockedIssueId, blockerIssueId, executionWorkspaceId } =
       await seedResolvedDependencyBackstopFixture({ workspaceState: "not_finalized" });
@@ -1621,6 +1650,35 @@ describeEmbeddedPostgres("heartbeat resolved dependency wake reconciliation", ()
     const result = await heartbeatService(db).reconcileResolvedDependencyWakes({ companyId, issueId: blockedIssueId });
     expect(result.healed).toBe(0);
     expect(result.selfBlockedSkipped).toBe(1);
+  });
+
+  it("emits a timed dependency wake when blocker finalization remains impossible", async () => {
+    const { companyId, agentId, blockedIssueId, blockerIssueId } =
+      await seedResolvedDependencyBackstopFixture({ workspaceState: "not_finalized" });
+    const blockedTransitionAt = new Date(Date.now() - 15 * 60_000);
+    await db.update(issues).set({ blockedTransitionAt }).where(eq(issues.id, blockedIssueId));
+    await db.insert(activityLog).values({ companyId, actorType: "agent", actorId: agentId, agentId,
+      action: "issue.updated", entityType: "issue", entityId: blockedIssueId,
+      details: { status: "blocked" }, createdAt: blockedTransitionAt });
+    await db.update(issues).set({ completedAt: new Date(Date.now() - 15 * 60_000) })
+      .where(eq(issues.id, blockerIssueId));
+    await expect(issueService(db).getDependencyReadiness(blockedIssueId)).resolves.toMatchObject({
+      isDependencyReady: false, pendingFinalizeBlockerIssueIds: [blockerIssueId],
+    });
+
+    const result = await heartbeatService(db).reconcileResolvedDependencyWakes({ companyId, issueId: blockedIssueId });
+
+    expect(result).toMatchObject({ healed: 1 });
+    expect(result.selfBlockedSkipped).toBe(0);
+    const wake = await db.select().from(agentWakeupRequests).where(and(
+      eq(agentWakeupRequests.companyId, companyId), eq(agentWakeupRequests.reason, "issue_blockers_resolved"),
+    ));
+    expect(wake).toHaveLength(1);
+    const activity = await db.select().from(activityLog).where(and(
+      eq(activityLog.companyId, companyId), eq(activityLog.action, "issue.blockers_resolved_wake_emitted"),
+      eq(activityLog.entityId, blockedIssueId),
+    ));
+    expect(activity).toHaveLength(1);
   });
 
   it("heals a self-block once a later recovery finalize without a workspace saves the blocker", async () => {
