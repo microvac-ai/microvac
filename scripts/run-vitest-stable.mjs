@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadShardDurations, selectGeneralServerShard } from "./general-server-shard.mjs";
 import { invocationEnv } from "./ci-profile/record.mjs";
+import { createTestTempRoots } from "./ci/test-temp-root.mjs";
 import { vitestRetryArgs } from "./ci/vitest-retry.mjs";
 import {
   PR_WORKFLOW_NAME,
@@ -101,6 +102,21 @@ const hasSharedTestDatabase = Object.entries(process.env).some(([key, value]) =>
   key.startsWith("PAPERCLIP_") && key.endsWith("_TEST_DATABASE_URL") && value?.trim(),
 );
 let invocationIndex = 0;
+// Each Vitest invocation gets its own temp root; delete it once the invocation
+// ends so repeated local/agent runs do not fill /tmp (tmpfs = RAM + swap).
+// Set PAPERCLIP_KEEP_TEST_TMP=1 to keep the roots for post-mortem debugging.
+const testTempRoots = createTestTempRoots({
+  parent: process.platform === "win32" ? os.tmpdir() : "/tmp",
+  prefix: "pv-",
+  keep: process.env.PAPERCLIP_KEEP_TEST_TMP === "1",
+});
+process.once("exit", () => testTempRoots.removeAll());
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.once(signal, () => {
+    testTempRoots.removeAll();
+    process.kill(process.pid, signal);
+  });
+}
 const serializedModeName = "serialized";
 const generalModeName = "general";
 const allModeName = "all";
@@ -467,10 +483,7 @@ function selectSerializedSuites(routeTests, shardIndex, shardCount) {
 
 function isolatedTestEnv() {
   invocationIndex += 1;
-  const tempRootParent = process.platform === "win32" ? os.tmpdir() : "/tmp";
-  // Production workspace/security checks reject symlink aliases. In particular
-  // /tmp is /private/tmp on macOS, so fixture roots must use the canonical path.
-  const testRoot = realpathSync(mkdtempSync(path.join(tempRootParent, "pv-")));
+  const testRoot = testTempRoots.create();
   // Keep per-run paths compact so Unix socket fixtures stay under macOS path limits.
   const env = {
     ...process.env,
@@ -497,7 +510,15 @@ async function runVitest(args, label, exactFiles = false) {
   console.log(`\n[test:run] ${label}`);
   const isolated = isolatedTestEnv();
   const { env } = isolated;
-  await new Promise((resolve, reject) => {
+  try {
+    await spawnVitest(args, label, exactFiles, env);
+  } finally {
+    testTempRoots.remove(isolated.testRoot);
+  }
+}
+
+function spawnVitest(args, label, exactFiles, env) {
+  return new Promise((resolve, reject) => {
     const command = exactFiles ? process.execPath : "pnpm";
     const prefix = exactFiles ? [path.join(scriptsDir, "ci/run-selected-vitest.mjs")] : ["exec", "vitest", "run"];
     const child = spawn(command, [...prefix, ...sourceOnlyVitestArgs, ...vitestRetryArgs(), ...args], {
