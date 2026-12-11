@@ -1,0 +1,52 @@
+name: archify-target-image-smoke
+# Non-production CI path for MON-1536: builds and boots the Microvac target
+# image (the real Dockerfile, production target) under its ordinary security
+# profile — default non-root UID/GID, no --privileged, no capability
+# additions, no docker.sock mount — and waits for /api/health.
+#
+# This proves the target image builds and starts reproducibly. It does NOT
+# qualify Archify's process-isolation claim (MON-1419/MON-1483/MON-1536's
+# parent chain): that is a separate test to be added by whoever runs
+# Archify's CLI inside this container, and must not be inferred from a green
+# run of this workflow alone.
+#
+# Exists because the MON-1483 worktree (and this repo's normal dev sandbox)
+# has no usable Docker daemon: permission denied on /var/run/docker.sock,
+# podman/buildah unavailable. A GitHub-hosted ubuntu-latest runner has a
+# working, unrestricted Docker daemon, so this workflow is the reusable,
+# reproducible executor requested instead of loosening that local
+# restriction.
+on:
+  workflow_dispatch: {}
+  pull_request:
+    branches: [rc, main]
+    paths:
+      - "Dockerfile"
+      - "scripts/docker-entrypoint.sh"
+      - "scripts/archify/target-image-boot-smoke.sh"
+      - ".github/workflows/archify-target-image-smoke.yml"
+      - "server/src/services/archify-trusted-root.ts"
+  push:
+    branches: [rc, main]
+    paths:
+      - "Dockerfile"
+      - "scripts/docker-entrypoint.sh"
+      - "scripts/archify/target-image-boot-smoke.sh"
+      - ".github/workflows/archify-target-image-smoke.yml"
+      - "server/src/services/archify-trusted-root.ts"
+permissions: {contents: read}
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  boot-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Record environment
+        run: |
+          echo "git commit: $(git rev-parse HEAD)"
+          docker version
+      - name: Build and boot the target image on a fixture company, no secrets
+        run: scripts/archify/target-image-boot-smoke.sh
