@@ -480,18 +480,17 @@
       "label": "All companies",
       "loadMore": "Load more",
       "loadError": "Some companies could not be read. Try again.",
+      "unreadCompanies": "Companies not read: {{companies}}.",
       "retry": "Try again",
       "newTaskCompany": "Company",
       "pages": {
         "dashboard": "Dashboard",
-        "inbox": "Inbox",
         "issues": "Tasks",
         "decisions": "Decisions",
         "goals": "Goals"
       },
       "empty": {
         "issues": "No tasks in your companies.",
-        "inbox": "Nothing in your inbox across your companies.",
         "decisions": "No decision is waiting in your companies.",
         "goals": "No goals in your companies.",
         "blocked": "No blocked task in your companies."

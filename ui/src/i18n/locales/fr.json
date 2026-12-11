@@ -480,18 +480,17 @@
       "label": "Toutes les companies",
       "loadMore": "Charger plus",
       "loadError": "Certaines companies n'ont pas pu être lues. Réessayez.",
+      "unreadCompanies": "Companies non lues : {{companies}}.",
       "retry": "Réessayer",
       "newTaskCompany": "Company",
       "pages": {
         "dashboard": "Tableau de bord",
-        "inbox": "Boîte de réception",
         "issues": "Tâches",
         "decisions": "Décisions",
         "goals": "Objectifs"
       },
       "empty": {
         "issues": "Aucune tâche dans vos companies.",
-        "inbox": "Rien dans votre boîte de réception, toutes companies confondues.",
         "decisions": "Aucune décision en attente dans vos companies.",
         "goals": "Aucun objectif dans vos companies.",
         "blocked": "Aucune tâche bloquée dans vos companies."

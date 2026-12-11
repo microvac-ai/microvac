@@ -1,6 +1,6 @@
 import { AgentIdentity } from "@/components/AgentIdentity";
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import type { Issue } from "@paperclipai/shared";
 import { describeError } from "../api/errors";
@@ -9,6 +9,8 @@ import { queryKeys } from "../lib/queryKeys";
 import { cn } from "../lib/utils";
 import { applyIssueFilters, type IssueFilterState, type IssueFilterWorkspaceContext } from "../lib/issue-filters";
 import { useIssueUpdatedFilterNow } from "../hooks/useIssueUpdatedFilterNow";
+import { InboxRowCompanyChip, useInboxCompanyPath } from "../hooks/useInboxCompanyScope";
+import { createIssueDetailPath } from "../lib/issueDetailBreadcrumb";
 import { resolveInboxIssueBlockerAttention } from "../lib/inbox-live-descendants";
 import {
   blockedRowMatchesSearch,
@@ -31,10 +33,11 @@ import { Card } from "@/components/ui/card";
 import { taskStatusIconProps } from "@/lib/task-status-presentation";
 import { t as T } from "@/i18n";
 
-const EMPTY_BLOCKED_ISSUES: Issue[] = [];
+const BLOCKED_LIST_LIMIT = 200;
 
 interface BlockedInboxViewProps {
-  companyId: string;
+  /** One company, or every company of the All companies Inbox; each is read under its own key. */
+  companyIds: readonly string[];
   searchQuery: string;
   agentNameById: ReadonlyMap<string, string>;
   agents?: import("./AgentAvatar").AvatarAgent[];
@@ -53,10 +56,8 @@ interface BlockedInboxViewProps {
   presentation?: IssueRowPresentation;
 }
 
-const BLOCKED_LIST_LIMIT = 200;
-
 export function BlockedInboxView({
-  companyId,
+  companyIds,
   searchQuery,
   agentNameById,
   agents,
@@ -75,27 +76,69 @@ export function BlockedInboxView({
   presentation = "legacy",
 }: BlockedInboxViewProps) {
   const [collapsedVariants, setCollapsedVariants] = useState<Set<string>>(() => new Set());
+  const [loadedPages, setLoadedPages] = useState(1);
+  const companyPath = useInboxCompanyPath();
 
-  const blockedQuery = useQuery({
-    queryKey: [...queryKeys.issues.listBlockedAttention(companyId), "live-descendant-summary", issueFilters.showAgentCreatedTasks],
-    queryFn: () =>
-      issuesApi.list(companyId, {
-        attention: "blocked",
-        includeRoutineExecutions: true,
-        includeAgentCreatedTasks: issueFilters.showAgentCreatedTasks,
-        includeParticipatedTasks: true,
-        includeBlockedInboxAttention: true,
-        includeBlockedBy: true,
-        includeLiveDescendantSummary: true,
-        limit: BLOCKED_LIST_LIMIT,
-      }),
+  const blockedPages = companyIds.flatMap((companyId) =>
+    Array.from({ length: loadedPages }, (_, page) => ({ companyId, offset: page * BLOCKED_LIST_LIMIT })),
+  );
+  const blockedQueries = useQueries({
+    queries: blockedPages.map(({ companyId, offset }) => ({
+      queryKey: [...queryKeys.issues.listBlockedAttention(companyId), "live-descendant-summary", issueFilters.showAgentCreatedTasks, offset],
+      queryFn: () =>
+        issuesApi.list(companyId, {
+          attention: "blocked",
+          includeRoutineExecutions: true,
+          includeAgentCreatedTasks: issueFilters.showAgentCreatedTasks,
+          includeParticipatedTasks: true,
+          includeBlockedInboxAttention: true,
+          includeBlockedBy: true,
+          includeLiveDescendantSummary: true,
+          limit: BLOCKED_LIST_LIMIT,
+          offset,
+        }),
+    })),
   });
-  const {
-    data: issues,
-    isLoading,
-  } = blockedQuery;
-  const blockedIssues = issues ?? EMPTY_BLOCKED_ISSUES;
+  const answeredQueries = blockedQueries.filter((query) => query.data !== undefined);
+  const blockedIssues = answeredQueries.flatMap((query) => query.data ?? []);
+  const blockedFailures = blockedQueries.flatMap((query, index) => query.error
+    ? [{ companyId: blockedPages[index]!.companyId, error: query.error }]
+    : []);
+  const hasData = answeredQueries.length > 0;
+  const blockedQuery = {
+    data: hasData ? blockedIssues : undefined,
+    isLoading: !hasData && blockedQueries.some((query) => query.isLoading),
+    error: !hasData ? blockedFailures[0]?.error ?? null : null,
+    failures: blockedFailures,
+    hasMore: blockedPages.some((page, index) => page.offset === (loadedPages - 1) * BLOCKED_LIST_LIMIT
+      && blockedQueries[index]?.data?.length === BLOCKED_LIST_LIMIT),
+    status: hasData ? "success" as const : blockedFailures.length > 0 ? "error" as const : "pending" as const,
+    fetchStatus: blockedQueries.some((query) => query.fetchStatus === "fetching") ? "fetching" as const
+      : blockedQueries.some((query) => query.fetchStatus === "paused") ? "paused" as const : "idle" as const,
+    failureReason: blockedQueries.find((query) => query.failureReason)?.failureReason ?? null,
+    refetch: () => Promise.all(blockedQueries.map((query) => query.refetch())),
+  };
+  const isLoading = blockedQuery.isLoading;
   const blockedView = useQueryView(blockedQuery);
+  const partialFailure = blockedQuery.failures.length > 0 && hasData ? (
+    <div data-testid="blocked-inbox-partial-error" role="alert" className="flex items-center gap-2 rounded-md border border-amber-300/70 bg-amber-50/90 p-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+      <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        {T("components.BlockedInboxView.couldnTLoadThe")} {[...new Set(blockedQuery.failures.map((failure) => failure.companyId))].join(", ")}.
+        {" "}{describeError(blockedQuery.failures[0]!.error, { action: T("components.BlockedInboxView.loadTheBlockedTab") }).body}
+      </span>
+      <Button type="button" variant="outline" size="sm" className="h-7 shrink-0" onClick={blockedView.retry} disabled={blockedView.isFetching}>
+        {blockedView.isFetching ? T("components.BlockedInboxView.trying") : T("components.BlockedInboxView.tryAgain")}
+      </Button>
+    </div>
+  ) : null;
+  const loadMore = blockedQuery.hasMore ? (
+    <div className="flex justify-center">
+      <Button type="button" variant="outline" size="sm" disabled={blockedView.isFetching} onClick={() => setLoadedPages((count) => count + 1)}>
+        {blockedView.isFetching ? T("components.coordinator.CoordinatorConversationTasksPanel.loading") : T("components.coordinator.CoordinatorConversationTasksPanel.loadMoreTasks")}
+      </Button>
+    </div>
+  ) : null;
 
   const allRows = useMemo(() => buildBlockedInboxRows(blockedIssues), [blockedIssues]);
   const filteredRows = useMemo(
@@ -193,38 +236,45 @@ export function BlockedInboxView({
 
   if (allRows.length === 0) {
     return (
-      <Card
-        data-testid="blocked-inbox-empty"
-        className="items-center gap-3 border-border/70 bg-card/40 px-6 py-10 text-center"
-      >
-        <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-          <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-foreground">{T("components.BlockedInboxView.noWorkIsStopped")}</p>
-          <p className="text-xs text-muted-foreground">
-            {T("components.BlockedInboxView.tasksThatNeedA")}
-          </p>
-        </div>
-      </Card>
+      <div className="space-y-3">
+        {partialFailure}
+        <Card
+          data-testid="blocked-inbox-empty"
+          className="items-center gap-3 border-border/70 bg-card/40 px-6 py-10 text-center"
+        >
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+            <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-foreground">{T("components.BlockedInboxView.noWorkIsStopped")}</p>
+            <p className="text-xs text-muted-foreground">
+              {T("components.BlockedInboxView.tasksThatNeedA")}
+            </p>
+          </div>
+        </Card>
+        {loadMore}
+      </div>
     );
   }
 
   if (groups.length === 0) {
     return (
       <div className="space-y-3">
+        {partialFailure}
         <Card
           data-testid="blocked-inbox-no-search-results"
           className="block border-border/70 bg-card/40 px-4 py-6 text-center text-sm text-muted-foreground"
         >
           {T("components.BlockedInboxView.noStoppedItemsMatch")}
         </Card>
+        {loadMore}
       </div>
     );
   }
 
   return (
     <div data-testid="blocked-inbox" className="space-y-3">
+      {partialFailure}
       <div className="overflow-hidden rounded-xl">
         {groupBy === "none" ? (
           sortedRows.map((row) => (
@@ -232,6 +282,7 @@ export function BlockedInboxView({
               key={row.issue.id}
               row={row}
               issueLinkState={issueLinkState}
+              companyPath={companyPath}
               agentNameById={agentNameById} agents={agents}
               userLabelById={userLabelById}
               liveIssueIds={liveIssueIds}
@@ -262,6 +313,7 @@ export function BlockedInboxView({
                         key={row.issue.id}
                         row={row}
                         issueLinkState={issueLinkState}
+                        companyPath={companyPath}
                         agentNameById={agentNameById} agents={agents}
                         userLabelById={userLabelById}
                         liveIssueIds={liveIssueIds}
@@ -279,6 +331,7 @@ export function BlockedInboxView({
           })
         )}
       </div>
+      {loadMore}
     </div>
   );
 }
@@ -286,6 +339,7 @@ export function BlockedInboxView({
 interface BlockedInboxRowProps {
   row: BlockedInboxIssueRow;
   issueLinkState: unknown;
+  companyPath: (companyId: string, path: string) => string;
   agentNameById: ReadonlyMap<string, string>;
   agents?: import("./AgentAvatar").AvatarAgent[];
   userLabelById?: ReadonlyMap<string, string>;
@@ -316,6 +370,7 @@ function resolveOwnerName(
 function BlockedInboxRow({
   row,
   issueLinkState,
+  companyPath,
   agentNameById,
   agents,
   userLabelById,
@@ -381,6 +436,7 @@ function BlockedInboxRow({
     <IssueRow
       issue={row.issue}
       issueLinkState={issueLinkState}
+      issueHref={companyPath(row.issue.companyId, createIssueDetailPath(row.issue.identifier ?? row.issue.id))}
       presentation={presentation}
       showDivider={presentation === "legacy"}
       statusSlot={presentation === "task"
@@ -403,11 +459,14 @@ function BlockedInboxRow({
         </span>
       }
       titleSuffix={
-        <BlockedReasonChip
-          reason={row.attention.reason}
-          severity={row.attention.severity}
-          className="ml-2 max-w-(--sz-12rem) align-middle sm:hidden"
-        />
+        <>
+          <InboxRowCompanyChip companyId={row.issue.companyId} />
+          <BlockedReasonChip
+            reason={row.attention.reason}
+            severity={row.attention.severity}
+            className="ml-2 max-w-(--sz-12rem) align-middle sm:hidden"
+          />
+        </>
       }
       mobileMeta={mobileMeta}
       mobileTitleMeta={presentation === "task" ? <span data-testid="blocked-row-age-mobile">{stoppedAge}</span> : undefined}

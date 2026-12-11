@@ -146,8 +146,8 @@ function CompactDecision({ decision, resolveIssue, targetChanged, busy, errorMes
 
 export function DecisionResolver({ companyId, decisionId, originIssue, agentMap, initialDecision, recordedDecision, onResolved, leading }: DecisionResolverProps) {
   const queryClient = useQueryClient();
-  const { selectedCompany } = useCompany();
-  const prefix = selectedCompany?.issuePrefix ?? "";
+  const { companies } = useCompany();
+  const prefix = companies.find((company) => company.id === companyId)?.issuePrefix ?? "";
   const issueHref = useCallback(
     (idOrIdentifier: string) => (prefix ? `/${prefix}/issues/${idOrIdentifier}` : `/issues/${idOrIdentifier}`),
     [prefix],
