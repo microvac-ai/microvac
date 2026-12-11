@@ -14,6 +14,7 @@ import { PageRegistry } from "@/microvac/pages/registry";
 import { AllCompaniesDecisionsPage, AllCompaniesInboxPage, AllCompaniesTasksRoute } from "./pages";
 
 import type { AllCompaniesIssueFilters } from "./api";
+import { queryKeys } from "@/lib/queryKeys";
 
 const monolith = { id: "c1", name: "Monolith", issuePrefix: "MON", status: "active", logoUrl: null } as Company;
 const engawa = { id: "c2", name: "Engawa", issuePrefix: "ENG", status: "active", logoUrl: null } as Company;
@@ -33,16 +34,20 @@ vi.mock("@/hooks/useCoordinatorWorkspaceEnabled", () => ({ useCoordinatorWorkspa
 vi.mock("@/hooks/useTaskArchiveAction", () => ({ useTaskArchiveAction: () => () => undefined }));
 vi.mock("@/hooks/useIssueRowDetails", () => ({ useIssueRowDetails: () => ({ enrichIssueRow: (issue: unknown) => issue, error: null, retry: () => Promise.resolve() }) }));
 vi.mock("@/hooks/useWarmTaskDetailCode", () => ({ useWarmTaskDetailCode: () => undefined }));
-vi.mock("@/hooks/useTaskCancellation", () => ({ TaskCancellationDismissedError: class TaskCancellationDismissedError extends Error {}, useTaskCancellation: () => () => Promise.resolve() }));
+vi.mock("@/hooks/useTaskCancellation", () => ({ TaskCancellationDismissedError: class TaskCancellationDismissedError extends Error {}, useTaskCancellation: () => (id: string) => {
+  nativeTasks.cancellations.push(id);
+  return Promise.resolve();
+} }));
 
 const decisionsState = vi.hoisted(() => ({ items: [] as AttentionItem[] }));
 const issuesState = vi.hoisted(() => ({ items: [] as CompactIssue[], calls: [] as AllCompaniesIssueFilters[] }));
 
 vi.mock("@/components/IssueRow", () => ({ IssueRow: ({ issue }: { issue: CompactIssue }) => <div data-issue-id={issue.id}>{issue.title}</div> }));
-vi.mock("@/components/TaskListToolbar", () => ({ TaskListToolbar: ({ filters }: { filters: { agents: unknown[]; projects: unknown[]; labels: unknown[] } }) => <div data-native-task-toolbar="" data-native-filter-options={`${filters.agents.length}:${filters.projects.length}:${filters.labels.length}`} /> }));
+vi.mock("@/components/TaskListToolbar", () => ({ TaskListToolbar: ({ filters, onLayoutChange }: { filters: { agents: unknown[]; projects: unknown[]; labels: unknown[] }; onLayoutChange: (layout: "list" | "board") => void }) => <div data-native-task-toolbar="" data-native-filter-options={`${filters.agents.length}:${filters.projects.length}:${filters.labels.length}`}><button type="button" onClick={() => onLayoutChange("board")}>Board layout</button></div> }));
+vi.mock("@/components/KanbanBoard", () => ({ KanbanBoard: ({ issues, onUpdateIssue }: { issues: CompactIssue[]; onUpdateIssue: (id: string, data: Record<string, unknown>) => void }) => <div data-native-task-board="">{issues.map(issue => <span key={issue.id}><button type="button" data-update-task={issue.id} onClick={() => onUpdateIssue(issue.id, { status: "in_progress" })}>{issue.title}</button><button type="button" data-cancel-task={issue.id} onClick={() => onUpdateIssue(issue.id, { status: "cancelled" })}>Cancel {issue.title}</button></span>)}</div> }));
 vi.mock("@/components/TaskList", async () => {
   const actual = await vi.importActual<typeof import("@/components/TaskList")>("@/components/TaskList");
-  return { ...actual, TaskList: ({ items, getIssueHref }: { items: Array<{ issue: CompactIssue }>; getIssueHref?: (issue: CompactIssue) => string | undefined }) => <div data-native-task-list="">{items.map(({ issue }) => <a key={issue.id} href={getIssueHref?.(issue)} data-native-task="">{issue.title}</a>)}</div> };
+  return { ...actual, TaskList: ({ items, getIssueHref }: { items: Array<{ issue: CompactIssue }>; getIssueHref?: (issue: CompactIssue) => string | undefined }) => <div data-native-task-list="">{items.map(({ issue }) => <a key={issue.id} href={getIssueHref?.(issue)} data-native-task="" data-project-name={(issue as CompactIssue & { project?: { name: string } }).project?.name}>{issue.title}</a>)}</div> };
 });
 // The real Inbox is covered by `pages/Inbox.all-companies.test.tsx`; here it shows the companies it reads.
 vi.mock("@/pages/Inbox", async () => {
@@ -72,6 +77,8 @@ vi.mock("./api", async () => {
 
 const nativeTasks = vi.hoisted(() => ({
   calls: [] as Array<{ companyId: string; filters: Record<string, unknown> }>,
+  updates: [] as Array<{ id: string; data: Record<string, unknown> }>,
+  cancellations: [] as string[],
   rows: new Map<string, CompactIssue[]>(),
   failedCompanies: new Set<string>(),
 }));
@@ -84,10 +91,14 @@ vi.mock("@/api/issues", () => ({ issuesApi: {
     const limit = Number(filters.limit ?? rows.length);
     return Promise.resolve(rows.slice(offset, offset + limit));
   },
-  listLabels: () => Promise.resolve([{ id: "label-a", name: "label" }]), update: vi.fn(),
+  listLabels: () => Promise.resolve([{ id: "label-a", name: "label" }]),
+  update: (id: string, data: Record<string, unknown>) => {
+    nativeTasks.updates.push({ id, data });
+    return Promise.resolve({ id, ...data });
+  },
 } }));
 vi.mock("@/api/agents", () => ({ agentsApi: { list: (companyId: string) => Promise.resolve([{ id: `${companyId}-agent`, companyId, name: "Agent" }]) } }));
-vi.mock("@/api/projects", () => ({ projectsApi: { list: (companyId: string) => Promise.resolve([{ id: `${companyId}-project`, companyId, name: "Project" }]) } }));
+vi.mock("@/api/projects", () => ({ projectsApi: { list: (companyId: string) => Promise.resolve([{ id: "shared-project", companyId, name: `${companyId} project` }]) } }));
 vi.mock("@/api/access", () => ({ accessApi: { listUserDirectory: () => Promise.resolve({ users: [] }) } }));
 vi.mock("@/api/heartbeats", () => ({ heartbeatsApi: { liveRunsForCompany: () => Promise.resolve([]) } }));
 
@@ -109,6 +120,7 @@ let root: Root;
 
 async function render(ui: ReactElement = <AllCompaniesDecisionsPage />, initialEntries: string[] = ["/"]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
   flushSync(() => {
     root.render(
       <QueryClientProvider client={client}>
@@ -125,6 +137,7 @@ async function render(ui: ReactElement = <AllCompaniesDecisionsPage />, initialE
     await new Promise((resolve) => setTimeout(resolve, 0));
     flushSync(() => undefined);
   }
+  return { client, invalidate };
 }
 
 describe("the all-companies decisions page grouping", () => {
@@ -235,9 +248,12 @@ describe("the all-companies inbox", () => {
 describe("the all-companies tasks page view switch", () => {
   beforeEach(() => {
     companyState.companies = [monolith, engawa];
+    companyState.selectedCompanyId = "c1";
     issuesState.items = [];
     issuesState.calls = [];
     nativeTasks.calls = [];
+    nativeTasks.updates = [];
+    nativeTasks.cancellations = [];
     nativeTasks.rows = new Map();
     nativeTasks.failedCompanies = new Set();
     container = document.createElement("div");
@@ -264,6 +280,46 @@ describe("the all-companies tasks page view switch", () => {
     expect(container.querySelector('[data-native-task][href="/MON/issues/MON-1"]')).not.toBeNull();
     expect(container.querySelector('[data-native-task][href="/ENG/issues/ENG-2"]')).not.toBeNull();
     expect(issuesState.calls).toHaveLength(0);
+  });
+
+  it("keeps repeated project IDs attached to the task's owning company", async () => {
+    nativeTasks.rows.set("c1", [{ id: "task-a", companyId: "c1", title: "A task", status: "todo", projectId: "shared-project" } as unknown as CompactIssue]);
+    nativeTasks.rows.set("c2", [{ id: "task-b", companyId: "c2", title: "B task", status: "todo", projectId: "shared-project" } as unknown as CompactIssue]);
+    await render(<AllCompaniesTasksRoute />);
+    expect(container.querySelector('[data-native-task][href="/MON/issues/task-a"]')?.getAttribute("data-project-name")).toBe("c1 project");
+    expect(container.querySelector('[data-native-task][href="/ENG/issues/task-b"]')?.getAttribute("data-project-name")).toBe("c2 project");
+  });
+
+  it("updates a company B task and invalidates only B while company A is selected", async () => {
+    nativeTasks.rows.set("c1", [{ id: "task-a", companyId: "c1", title: "A task", status: "todo" } as unknown as CompactIssue]);
+    nativeTasks.rows.set("c2", [{ id: "task-b", companyId: "c2", title: "B task", status: "todo" } as unknown as CompactIssue]);
+    const view = await render(<AllCompaniesTasksRoute />);
+    expect(companyState.selectedCompanyId).toBe("c1");
+    expect(container.textContent).toContain("B task");
+    await act(async () => {
+      (container.querySelector('[data-native-task-toolbar] button') as HTMLButtonElement).click();
+    });
+    const updateButton = container.querySelector('[data-update-task="task-b"]') as HTMLButtonElement;
+    expect(updateButton).not.toBeNull();
+    await act(async () => { updateButton.click(); });
+    await vi.waitFor(() => expect(nativeTasks.updates).toContainEqual({ id: "task-b", data: { status: "in_progress" } }));
+    await vi.waitFor(() => expect(view.invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.issues.list("c2") }));
+    expect(view.invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.attention("c2") });
+    expect(view.invalidate).not.toHaveBeenCalledWith({ queryKey: queryKeys.issues.list("c1") });
+    expect(view.invalidate).not.toHaveBeenCalledWith({ queryKey: queryKeys.attention("c1") });
+  });
+
+  it("routes cancellation of a company B task through its cancellation flow while company A is selected", async () => {
+    nativeTasks.rows.set("c1", [{ id: "task-a", companyId: "c1", title: "A task", status: "todo" } as unknown as CompactIssue]);
+    nativeTasks.rows.set("c2", [{ id: "task-b", companyId: "c2", title: "B task", status: "todo" } as unknown as CompactIssue]);
+    const view = await render(<AllCompaniesTasksRoute />);
+    await act(async () => { (container.querySelector('[data-native-task-toolbar] button') as HTMLButtonElement).click(); });
+    const cancelButton = container.querySelector('[data-cancel-task="task-b"]') as HTMLButtonElement;
+    await act(async () => { cancelButton.click(); });
+    expect(nativeTasks.cancellations).toEqual(["task-b"]);
+    expect(nativeTasks.updates).toHaveLength(0);
+    await vi.waitFor(() => expect(view.invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.issues.list("c2") }));
+    expect(view.invalidate).not.toHaveBeenCalledWith({ queryKey: queryKeys.issues.list("c1") });
   });
 
   it("keeps successful company tasks visible when another company request fails", async () => {
