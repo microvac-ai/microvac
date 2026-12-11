@@ -787,8 +787,20 @@ describeEmbeddedPostgres("heartbeat dependency-aware native wakes", () => {
       expect(await db.select().from(issueRelations).where(eq(issueRelations.relatedIssueId, issueId))).toHaveLength(1);
       expect((await db.select().from(issues).where(eq(issues.id, blockerId)))[0].status)
         .toBe(blockerFinishes ? "done" : "backlog");
-      expect((await db.select().from(issues).where(eq(issues.id, issueId)))[0].status)
-        .toBe(response === "in_review_blocker_finishes" ? "in_progress" : parentStatus);
+      if (response === "in_review_blocker_finishes") {
+        // The reviewed task checked out normally (in_progress) and its run
+        // ended without a disposition. It gets one owner repair; the fixture's
+        // repair records none either, so the bounded repair (MON-1479) hands
+        // the unchanged task to the board instead of a second owner wake.
+        expect(mockAdapterExecute).toHaveBeenCalledTimes(2);
+        expect((await db.select().from(issues).where(eq(issues.id, issueId)))[0].status).toBe("blocked");
+        const [escalation] = await db.select().from(issueRecoveryActions)
+          .where(and(eq(issueRecoveryActions.sourceIssueId, issueId), eq(issueRecoveryActions.status, "active")));
+        expect(escalation).toMatchObject({ kind: "deliberate_wait_without_target", ownerType: "board",
+          resolutionNote: "unchanged_source_state_exhausted" });
+      } else {
+        expect((await db.select().from(issues).where(eq(issues.id, issueId)))[0].status).toBe(parentStatus);
+      }
       expect(await db.select().from(heartbeatRuns).where(sql`${heartbeatRuns.contextSnapshot}->>'issueId' = ${blockerId}`)).toHaveLength(0);
     },
   );
