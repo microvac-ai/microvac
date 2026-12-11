@@ -21,6 +21,7 @@ export {
   ARCHIFY_SNAPSHOT_MAX_CONCURRENT_GLOBAL_ENV,
   ARCHIFY_SNAPSHOT_MAX_CONCURRENT_PER_COMPANY_ENV,
   ArchifySnapshotConcurrencyLimitError,
+  ArchifySnapshotProcessIsolationError,
   purgeOrphanArchifySnapshotsAtStartup,
 } from "./archify-snapshot-store.js";
 

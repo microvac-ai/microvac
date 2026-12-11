@@ -170,6 +170,50 @@ it("does not purge a directory whose marker token disagrees with the ledger entr
   }
 });
 
+it("MON-1521 red: purges unrelated same-uid data when both marker and private ledger are forged, absent a real isolation boundary", () => {
+  // The MON-1509 ledger only raises the bar from "copy one public JSON
+  // marker" to "also write a second private file with the right shape" --
+  // a process sharing this one's own uid can read and rewrite *both* (it
+  // has the same filesystem permissions this module itself has). This
+  // fixture builds exactly that forgery by writing the ledger file
+  // directly, the way an attacking process would, instead of going through
+  // createArchifySnapshotDirectoryForTests. No PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY
+  // is attested here (the production default): nothing then distinguishes
+  // this process from a same-uid attacker, so the purge must refuse
+  // everything rather than trust a forgeable marker+ledger pair.
+  delete process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV];
+  const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-snapshot-base-test-"));
+  try {
+    const foreign = fs.mkdtempSync(path.join(baseDir, "archify-snapshot-"));
+    fs.writeFileSync(path.join(foreign, "keep.txt"), "foreign data");
+    const forgedToken = "forged-token-written-by-a-same-uid-attacker";
+    const forgedPid = deadPidForTests();
+    fs.writeFileSync(
+      path.join(foreign, ".archify-snapshot-origin.json"),
+      JSON.stringify({ magic: "archify-snapshot-v1", pid: forgedPid, createdAtMs: 1, token: forgedToken }),
+    );
+    // The attacker also forges the private ledger entry: same uid means
+    // the ledger file (mode 0600, owned by this process's own user) is
+    // just as readable and writable to them as it is to this module.
+    fs.writeFileSync(
+      path.join(baseDir, ".archify-snapshot-ledger.json"),
+      JSON.stringify({ [path.basename(foreign)]: { pid: forgedPid, token: forgedToken } }),
+    );
+    const result = purgeOrphanArchifySnapshotsAtStartup(baseDir);
+    expect(result).toEqual({ scanned: 0, removed: 0 });
+    expect(fs.existsSync(path.join(foreign, "keep.txt"))).toBe(true);
+  } finally {
+    fs.rmSync(baseDir, { recursive: true, force: true });
+  }
+});
+
+it("MON-1521: refuses to create a snapshot absent a real isolation boundary attestation (fail-closed default)", async () => {
+  delete process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV];
+  await expect(withArchifySnapshot(company, () => undefined)).rejects.toThrow(
+    "archify_snapshot_process_isolation_not_attested",
+  );
+});
+
 it("leaves a snapshot directory alone when its owning process is still alive (F2, protection des processus actifs)", () => {
   const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-snapshot-base-test-"));
   try {

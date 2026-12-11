@@ -29,6 +29,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { getArchifyProcessIsolationBoundary } from "./archify-trusted-root.js";
 
 export const ARCHIFY_SNAPSHOT_BASE_DIR_ENV = "PAPERCLIP_ARCHIFY_SNAPSHOT_BASE_DIR";
 export const ARCHIFY_SNAPSHOT_MAX_CONCURRENT_GLOBAL_ENV = "PAPERCLIP_ARCHIFY_SNAPSHOT_MAX_CONCURRENT_GLOBAL";
@@ -64,6 +65,48 @@ const ARCHIFY_SNAPSHOT_MARKER_MAGIC = "archify-snapshot-v1";
  * from anything visible inside the snapshot directory itself.
  */
 const ARCHIFY_SNAPSHOT_LEDGER_FILENAME = ".archify-snapshot-ledger.json";
+
+/**
+ * MON-1521: the marker/ledger pair from MON-1509 still rests on filesystem
+ * state (the marker inside the candidate directory, the ledger entry beside
+ * `baseDir`) that a process sharing this module's own uid can write just as
+ * freely as this module itself can -- a synthetic fixture confirms a
+ * same-uid attacker that forges *both* files together defeats the ledger
+ * check exactly like it previously defeated the marker-only check (red
+ * before this guard: "purges unrelated same-uid data when both marker and
+ * private ledger are forged"). No scheme built from files this process can
+ * read and write proves anything about who else can also read and write
+ * them; only a deployment-asserted boundary genuinely outside a same-uid
+ * attacker's reach can (mirrors archify-trusted-root.ts's MON-1497 fix for
+ * the identical problem one layer up). So both snapshot creation and the
+ * startup purge now fail closed -- refuse entirely, nothing created, nothing
+ * removed -- unless the deployment explicitly attests
+ * PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY via
+ * `getArchifyProcessIsolationBoundary`. Default (unset, the common case):
+ * fail closed on both. Attested: the same-uid adversary this module cannot
+ * otherwise rule out is assumed not to exist by the deployment's own
+ * declaration, exactly as archify-trusted-root.ts already assumes for its
+ * own marker-free root pinning.
+ */
+export class ArchifySnapshotProcessIsolationError extends Error {
+  constructor() {
+    super("archify_snapshot_process_isolation_not_attested");
+  }
+}
+
+/**
+ * Throws `ArchifySnapshotProcessIsolationError` unless the deployment has
+ * attested a real inter-process isolation boundary. Call this before any
+ * filesystem write a same-uid attacker could otherwise forge: snapshot
+ * creation (so no directory, marker or ledger entry is ever written without
+ * attestation) and the startup purge (so nothing already on disk is ever
+ * trusted as this module's own without it either).
+ */
+function requireArchifyProcessIsolationBoundary(): void {
+  if (getArchifyProcessIsolationBoundary() === null) {
+    throw new ArchifySnapshotProcessIsolationError();
+  }
+}
 
 const DEFAULT_MAX_CONCURRENT_GLOBAL = 4;
 const DEFAULT_MAX_CONCURRENT_PER_COMPANY = 2;
@@ -474,7 +517,13 @@ export function resetArchifySnapshotTrackingForTests(): void {
  *
  * The prefix match alone is never sufficient proof (MON-1507): the base
  * directory is shared disk space, and the directory name is public,
- * guessable shape. Before removing anything this requires, in order:
+ * guessable shape. Before removing anything, this first requires a
+ * deployment-attested process isolation boundary (MON-1521; see
+ * `requireArchifyProcessIsolationBoundary` above) -- without it, the whole
+ * pass refuses before even listing `baseDir`, since nothing below can then
+ * distinguish this module's own marker/ledger writes from a same-uid
+ * attacker's forged copies of both. Attested, it additionally requires, in
+ * order:
  * 1. Ownership — the directory belongs to this process's own user
  *    (`isUnverifiableOwnership`, skipped where no uid concept exists).
  * 2. A valid origin marker — written only by `createArchifySnapshotDirectory`
@@ -495,6 +544,14 @@ export function purgeOrphanArchifySnapshotsAtStartup(
   baseDir: string = resolveArchifySnapshotBaseDir(),
   log: (message: string, detail?: unknown) => void = () => {},
 ): { scanned: number; removed: number } {
+  if (getArchifyProcessIsolationBoundary() === null) {
+    log(
+      "Archify snapshot startup purge: refusing to scan or remove anything: no real inter-process isolation " +
+        "boundary is attested via PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY. Without it, nothing distinguishes " +
+        "this module's own marker and private ledger from a same-uid process's forged copies of both (MON-1521).",
+    );
+    return { scanned: 0, removed: 0 };
+  }
   let entries: fs.Dirent[];
   try {
     entries = fs.readdirSync(baseDir, { withFileTypes: true });
@@ -596,6 +653,7 @@ export interface ArchifySnapshotSlot {
  * must run exactly once the snapshot is fully done (success or failure).
  */
 export function acquireArchifySnapshotSlot(companyId: string): ArchifySnapshotSlot {
+  requireArchifyProcessIsolationBoundary();
   const globalLimit = maxConcurrentGlobal();
   if (globalActiveCount >= globalLimit) {
     throw new ArchifySnapshotConcurrencyLimitError("global", globalLimit);

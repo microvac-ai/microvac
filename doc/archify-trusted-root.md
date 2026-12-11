@@ -411,18 +411,37 @@ event loop).
      removing, deleted.
   3. Normal `finally`-driven cleanup after each use, unchanged in spirit from
      before MON-1506, now resilient (see F6).
-  - Not covered: a same-uid process that can also read and write the
-    private ledger file (as any process sharing this one's uid and its
-    filesystem access can) could forge a matching ledger entry for a
-    directory name of its choosing — no filesystem-level defense stops a
-    truly same-uid adversary, mirrored from the equivalent limit in
-    `archify-trusted-root.ts`'s MON-1497 section; the ledger instead raises
-    the bar from "copy one public JSON file" to "also locate, parse and
-    rewrite a second private file with the exact right key", and remains
-    fail-closed (a missing or mismatched ledger entry only ever leaves a
-    directory in place, never removes one). Two server processes sharing
-    one base directory concurrently (the operator must give each process,
-    or each host, its own base directory, the same assumption the
+  - **MON-1521 — same-uid forgery of both the marker and the ledger.** The
+    MON-1509 ledger still rests on filesystem state (the marker inside the
+    candidate directory, the ledger entry beside the base directory) that a
+    process sharing this module's own uid can write just as freely as this
+    module itself can. A synthetic fixture confirmed a same-uid attacker that
+    forges *both* files together — not just the marker — defeated the
+    MON-1509 ledger check and had the purge remove foreign data
+    (`server/src/services/archify-snapshot-lifecycle.test.ts`, "purges
+    unrelated same-uid data when both marker and private ledger are
+    forged"). No scheme built only from files this process can read and
+    write can prove anything about who else can also read and write them.
+    Both snapshot creation (`acquireArchifySnapshotSlot`) and the startup
+    purge (`purgeOrphanArchifySnapshotsAtStartup`) now fail closed on this:
+    neither runs at all — nothing is ever created, nothing already on disk
+    is ever scanned or removed — unless the deployment explicitly attests a
+    real inter-process isolation boundary via
+    `PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY` (the same env var and
+    values `archify-trusted-root.ts` already requires for MON-1497, read
+    through `getArchifyProcessIsolationBoundary()`). Unset (the default):
+    every snapshot request throws `ArchifySnapshotProcessIsolationError`
+    ("archify_snapshot_process_isolation_not_attested") before any
+    directory, marker or ledger entry is written, and the startup purge logs
+    its refusal and scans nothing. Attested: the same-uid adversary this
+    module cannot otherwise rule out is assumed not to exist by the
+    deployment's own declaration — the same assumption the trusted-root
+    module already makes for company-root pinning — and the MON-1507/1509
+    marker-plus-ledger checks above remain in force as defense in depth.
+  - Residual, still not covered once a boundary is genuinely attested (so a
+    same-uid attacker is assumed absent by definition): two server processes
+    sharing one base directory concurrently (the operator must give each
+    process, or each host, its own base directory, the same assumption the
     trusted-root module makes about its own isolation attestation; a
     concurrent ledger write from a second process can also lose the first
     process's entry, which only makes a future purge more conservative, not
