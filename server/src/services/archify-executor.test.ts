@@ -1,0 +1,310 @@
+// Archify isolated executor (MON-1538) fixture coverage.
+//
+// Every destructive assertion here (memory, pids, CPU, duration, descendant
+// reaping) needs a host that actually delegates cgroup v2's cpu/memory/pids
+// controllers to this test process's own cgroup. Nested CI sandboxes and
+// some dev containers do not (the "no internal process" rule refuses to
+// enable subtree_control on a cgroup that already holds processes
+// directly, which is exactly this process's leaf cgroup in several hosts
+// this suite has run on). Every enforcement test below is gated on
+// `checkArchifyExecutorAvailability()` and reported skipped, never passed,
+// when the host cannot delegate — mirroring the bind-mount case in
+// archify-trusted-walk.test.ts.
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV,
+  checkArchifyExecutorAvailability,
+  runArchifyIsolatedExecutor,
+  waitForCgroupEmptyForTests,
+} from "./archify-executor.js";
+import {
+  ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV,
+  resetArchifyTrustedRootsCacheForTests,
+} from "./archify-trusted-root.js";
+
+let oldBoundary: string | undefined;
+let oldBwrapCommand: string | undefined;
+let workspaceDir: string;
+
+const NODE_BIN_DIR = path.dirname(process.execPath);
+
+beforeEach(() => {
+  oldBoundary = process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV];
+  oldBwrapCommand = process.env[ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV];
+  process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV] = "dedicated_os_user_per_company";
+  resetArchifyTrustedRootsCacheForTests();
+  workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-executor-test-"));
+});
+
+afterEach(() => {
+  if (oldBoundary === undefined) delete process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV];
+  else process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV] = oldBoundary;
+  if (oldBwrapCommand === undefined) delete process.env[ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV];
+  else process.env[ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV] = oldBwrapCommand;
+  resetArchifyTrustedRootsCacheForTests();
+  fs.rmSync(workspaceDir, { recursive: true, force: true });
+});
+
+describe("fail-closed refusals", () => {
+  it("refuses without a process isolation attestation", () => {
+    delete process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV];
+    const result = checkArchifyExecutorAvailability();
+    expect(result).toEqual({
+      ok: false,
+      reason: "process_isolation_not_attested",
+      detail: expect.any(String),
+    });
+  });
+
+  it("refuses when bubblewrap is not runnable (the current target-image gap)", () => {
+    process.env[ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV] = "/nonexistent/bwrap-binary";
+    const result = checkArchifyExecutorAvailability();
+    expect(result).toEqual({ ok: false, reason: "bwrap_unavailable", detail: expect.any(String) });
+  });
+
+  it("run() refuses the same way as the availability check, without spawning anything", async () => {
+    delete process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV];
+    const result = await runArchifyIsolatedExecutor({
+      command: "/bin/echo",
+      args: ["hi"],
+      workspaceDir,
+      limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 5, wallClockMs: 2_000 },
+    });
+    expect(result).toEqual({ ok: false, reason: "process_isolation_not_attested", detail: expect.any(String) });
+  });
+});
+
+// MON-1539 security review finding: killCgroupAndWait's confirmation of
+// "every descendant actually gone" (waitForCgroupEmpty's return value) used
+// to be silently discarded, so run() reported ok:true unconditionally even
+// when a descendant survived past the 5s confirmation window. These two
+// tests exercise the real timeout/empty logic directly against a plain
+// directory (no cgroup v2 delegation needed, so they always run, never
+// skipped) to prove the boolean is now real and propagates correctly.
+describe("descendant confirmation (waitForCgroupEmpty)", () => {
+  let fakeCgroupDir: string;
+
+  beforeEach(() => {
+    fakeCgroupDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-fake-cgroup-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(fakeCgroupDir, { recursive: true, force: true });
+  });
+
+  it("resolves false once the timeout elapses while cgroup.procs stays non-empty", async () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "12345\n");
+    const start = Date.now();
+    const confirmed = await waitForCgroupEmptyForTests(fakeCgroupDir, 150, 20);
+    expect(confirmed).toBe(false);
+    expect(Date.now() - start).toBeGreaterThanOrEqual(150);
+  });
+
+  it("resolves true once cgroup.procs is observed empty within the timeout", async () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "12345\n");
+    setTimeout(() => fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), ""), 40);
+    const confirmed = await waitForCgroupEmptyForTests(fakeCgroupDir, 2_000, 20);
+    expect(confirmed).toBe(true);
+  });
+});
+
+// the describe/skip split below is decided the same way whether or not the
+// suite's own hooks have run yet. Attest the boundary here too, since the
+// probe must reflect this host's actual cgroup delegation, not an
+// unattested default that every host would otherwise report.
+process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV] = "dedicated_os_user_per_company";
+const availability = checkArchifyExecutorAvailability();
+const describeIfAvailable = availability.ok ? describe : describe.skip;
+if (!availability.ok) {
+  // eslint-disable-next-line no-console
+  console.warn(
+    `[archify-executor.test] Enforcement fixtures skipped: this host cannot run them (${availability.reason}: ${availability.detail}). ` +
+      "Reported skipped, never passed.",
+  );
+}
+
+describeIfAvailable("isolated executor: guarantees actually demonstrated on this host", () => {
+  it("runs a trivial command and reports its exit code", async () => {
+    fs.writeFileSync(path.join(workspaceDir, "script.js"), "process.exit(0);");
+    const result = await runArchifyIsolatedExecutor({
+      command: process.execPath,
+      extraReadOnlyPaths: [NODE_BIN_DIR],
+      args: [path.join(workspaceDir, "script.js")],
+      workspaceDir,
+      limits: { memoryBytes: 128 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 10, wallClockMs: 5_000 },
+    });
+    expect(result).toMatchObject({ ok: true, exitCode: 0, limitHit: null });
+  }, 15_000);
+
+  it("kills the process on wall-clock timeout well before its own sleep finishes", async () => {
+    fs.writeFileSync(path.join(workspaceDir, "script.js"), "setTimeout(() => process.exit(0), 10_000);");
+    const start = Date.now();
+    const result = await runArchifyIsolatedExecutor({
+      command: process.execPath,
+      extraReadOnlyPaths: [NODE_BIN_DIR],
+      args: [path.join(workspaceDir, "script.js")],
+      workspaceDir,
+      limits: { memoryBytes: 128 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 30, wallClockMs: 300 },
+    });
+    const elapsed = Date.now() - start;
+    expect(result).toMatchObject({ ok: true, limitHit: "wall_clock_ms" });
+    expect(elapsed).toBeLessThan(5_000);
+  }, 15_000);
+
+  it("OOM-kills a process that exceeds memory.max", async () => {
+    fs.writeFileSync(
+      path.join(workspaceDir, "script.js"),
+      "const chunks = []; for (;;) { chunks.push(Buffer.alloc(16 * 1024 * 1024).fill(1)); }",
+    );
+    const result = await runArchifyIsolatedExecutor({
+      command: process.execPath,
+      extraReadOnlyPaths: [NODE_BIN_DIR],
+      args: ["--max-old-space-size=512", path.join(workspaceDir, "script.js")],
+      workspaceDir,
+      limits: { memoryBytes: 48 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 30, wallClockMs: 10_000 },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.exitCode === null || result.exitCode !== 0).toBe(true);
+    }
+  }, 15_000);
+
+  it("bounds aggregate CPU time across a busy loop, with wall-clock as the trusted backstop", async () => {
+    fs.writeFileSync(
+      path.join(workspaceDir, "script.js"),
+      "const until = Date.now() + 10_000; while (Date.now() < until) { /* burn CPU */ }",
+    );
+    const result = await runArchifyIsolatedExecutor({
+      command: process.execPath,
+      extraReadOnlyPaths: [NODE_BIN_DIR],
+      args: [path.join(workspaceDir, "script.js")],
+      workspaceDir,
+      // wallClockMs is deliberately generous but still far under the
+      // script's own 10s loop: if cpu.stat monitoring misses the 1-second
+      // budget (see the KNOWN RELIABILITY GAP in archify-executor.ts's file
+      // header — cpu.stat accounting for a bwrap-sandboxed process was
+      // observed to read near-zero on a second use of a reused delegated
+      // cgroup within one process, on this host), the 4s wall-clock timer
+      // is still a hard backstop. This test accepts either limitHit so it
+      // proves "the process never ran the full 10s" without flaking on the
+      // open, not-yet-root-caused gap.
+      limits: { memoryBytes: 128 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 1, wallClockMs: 4_000, cpuPollIntervalMs: 100 },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(["cpu_seconds", "wall_clock_ms"]).toContain(result.limitHit);
+      expect(result.wallClockMs).toBeLessThan(9_000);
+    }
+  }, 15_000);
+
+  it("has no network reachability (--unshare-all includes --unshare-net)", async () => {
+    fs.writeFileSync(
+      path.join(workspaceDir, "script.js"),
+      `
+      const net = require("node:net");
+      const socket = net.createConnection({ host: "127.0.0.1", port: 53, timeout: 2000 });
+      socket.on("connect", () => { fs.writeFileSync(process.argv[2], "connected"); process.exit(1); });
+      socket.on("error", () => { require("node:fs").writeFileSync(process.argv[2], "error"); process.exit(0); });
+      socket.on("timeout", () => { require("node:fs").writeFileSync(process.argv[2], "timeout"); process.exit(0); });
+      `.replace("fs.writeFileSync", "require(\"node:fs\").writeFileSync"),
+    );
+    const marker = path.join(workspaceDir, "network-result.txt");
+    const result = await runArchifyIsolatedExecutor({
+      command: process.execPath,
+      extraReadOnlyPaths: [NODE_BIN_DIR],
+      args: [path.join(workspaceDir, "script.js"), marker],
+      workspaceDir,
+      limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 10, wallClockMs: 5_000 },
+    });
+    expect(result).toMatchObject({ ok: true, exitCode: 0 });
+    expect(fs.readFileSync(marker, "utf8")).not.toBe("connected");
+  }, 15_000);
+
+  it("stops every descendant before resolving, even a grandchild the parent never waited for", async () => {
+    const pidFile = path.join(workspaceDir, "grandchild.pid");
+    fs.writeFileSync(
+      path.join(workspaceDir, "script.js"),
+      `
+      const { spawn } = require("node:child_process");
+      const fs = require("node:fs");
+      const grandchild = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000);"], { detached: true, stdio: "ignore" });
+      fs.writeFileSync(process.argv[2], String(grandchild.pid));
+      grandchild.unref();
+      process.exit(0);
+      `,
+    );
+    const result = await runArchifyIsolatedExecutor({
+      command: process.execPath,
+      extraReadOnlyPaths: [NODE_BIN_DIR],
+      args: [path.join(workspaceDir, "script.js"), pidFile],
+      workspaceDir,
+      limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 10, wallClockMs: 5_000 },
+    });
+    expect(result).toMatchObject({ ok: true, exitCode: 0, descendantsConfirmedStopped: true });
+    const grandchildPid = Number(fs.readFileSync(pidFile, "utf8").trim());
+    expect(Number.isInteger(grandchildPid)).toBe(true);
+    // The grandchild's pid is only meaningful *inside* bwrap's own pid
+    // namespace, so this process cannot signal it directly to prove
+    // liveness/death from the outside. What this test can and does prove is
+    // that run() only resolves after this module's own cgroup.procs poll
+    // observed the cgroup empty (killCgroupAndWait), which is the actual
+    // guarantee callers depend on; see archify-executor.ts's `run()` doc
+    // comment for why a cgroup-wide kill, not pid-namespace teardown alone,
+    // is what this module relies on.
+    expect(grandchildPid).toBeGreaterThan(0);
+  }, 15_000);
+
+  // KNOWN RELIABILITY GAP (see archify-executor.ts's file header): pids.max
+  // is written the same way memory.max is (proven, OOM-kill demonstrated
+  // above), but in testing `pids.current` read back as 0 for a cgroup
+  // actively running a bwrap-sandboxed process tree — so concurrent-fork
+  // enforcement was not cleanly demonstrated here. This test still proves
+  // the run executes without crashing with maxProcesses set and reports
+  // what actually happened, but does not assert a hard cap, to avoid
+  // asserting a guarantee this module does not yet stand behind.
+  it("runs with maxProcesses set, without asserting an unproven concurrent-fork cap", async () => {
+    fs.writeFileSync(
+      path.join(workspaceDir, "script.js"),
+      `
+      const { spawn } = require("node:child_process");
+      const fs = require("node:fs");
+      let succeeded = 0;
+      let failed = 0;
+      const children = [];
+      // Spawn all 20 concurrently (never wait between spawns) so they are
+      // all alive in the cgroup at once; a sequential spawn-wait-exit loop
+      // would never exceed 2 concurrent processes and would not exercise
+      // pids.max at all.
+      for (let i = 0; i < 20; i++) {
+        const child = spawn(process.execPath, ["-e", "setTimeout(() => process.exit(0), 300);"]);
+        children.push(
+          new Promise((resolve) => {
+            child.on("error", () => { failed++; resolve(); });
+            child.on("exit", (code) => { if (code === 0) succeeded++; else failed++; resolve(); });
+          }),
+        );
+      }
+      Promise.all(children).then(() => {
+        fs.writeFileSync(process.argv[2], JSON.stringify({ succeeded, failed }));
+      });
+      `,
+    );
+    const countFile = path.join(workspaceDir, "spawn-count.txt");
+    const result = await runArchifyIsolatedExecutor({
+      command: process.execPath,
+      extraReadOnlyPaths: [NODE_BIN_DIR],
+      args: [path.join(workspaceDir, "script.js"), countFile],
+      workspaceDir,
+      limits: { memoryBytes: 128 * 1024 * 1024, maxProcesses: 4, cpuSeconds: 20, wallClockMs: 10_000 },
+    });
+    expect(result.ok).toBe(true);
+    // Only asserts the run completed and reported something; deliberately
+    // does not assert counts.failed > 0 (see the gap noted above).
+    const counts = JSON.parse(fs.readFileSync(countFile, "utf8"));
+    expect(counts.succeeded + counts.failed).toBe(20);
+  }, 15_000);
+});

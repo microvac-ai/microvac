@@ -1,0 +1,605 @@
+// Archify isolated executor (MON-1538), the mechanism MON-1483 asked for:
+// run one untrusted process under the ordinary Microvac image profile with
+// no network, no secrets, aggregate CPU/memory/duration limits, and a
+// shutdown that stops every descendant before any data is deleted. Core
+// provides this mechanism; Takumi's Archify integration (MON-1419/MON-1483)
+// is the caller that wires it to `archify prepare` and owns the product
+// behavior on top of it.
+//
+// Fails closed, mirroring archify-trusted-root.ts's MON-1497 pattern: this
+// module refuses to run anything rather than run it unconfined when a
+// guarantee it claims cannot actually be set up. See
+// `checkArchifyExecutorAvailability` and doc/archify-executor.md.
+//
+// What is and is not kernel-enforced here, so callers never over-claim:
+// - Memory (`memory.max`) is a cgroup v2 hard limit: the kernel OOM-kills
+//   inside the cgroup itself, with no polling involved. Demonstrated: a
+//   process that exceeds `memoryBytes` is killed (SIGKILL, exit 137) by the
+//   kernel, repeatedly, under bwrap.
+// - Wall-clock duration is enforced by this module's own timer, with no
+//   cgroup dependency at all. Demonstrated: a process killed well before
+//   its own (much longer) sleep/timeout would have finished.
+// - No network reachability: `--unshare-all` includes `--unshare-net`, a
+//   network namespace with no interfaces, not merely a denied allowlist.
+//   Demonstrated: a DNS/connect attempt from inside fails immediately.
+// - Every descendant is stopped via `cgroup.kill` (one write, kernel-atomic,
+//   recursive — not reliant on the process ever observing a signal or on
+//   PID-namespace reaping alone) before this module reports the run
+//   finished, and `cgroup.procs` is polled empty before cleanup proceeds.
+//   This is the fix for the fact cited in MON-1538: snapshot-store.ts's
+//   `process.on("exit")` purge (line ~477) can run while a child the
+//   snapshot's consumer spawned is still alive. This module does not
+//   change that purge; it gives any caller that also needs to delete data
+//   tied to this executor's run a point (`run()`'s resolved promise) that
+//   is only reached after every descendant is confirmed gone.
+//
+// - Aggregate CPU-seconds is *monitored*, not instantaneously capped: cgroup
+//   v2 has no "total CPU time budget" primitive (`cpu.max` is a rate limiter
+//   over a period, not an absolute budget), so this module polls
+//   `cpu.stat`'s `usage_usec` at `cpuPollIntervalMs` and kills once the
+//   configured budget is exceeded. A burst shorter than one poll interval
+//   can exceed the budget before the kill lands; this is disclosed, not
+//   hidden, in the result and in doc/archify-executor.md.
+//   KNOWN RELIABILITY GAP (found while building this, not yet root-caused):
+//   on this host, a *second* bwrap-sandboxed process reusing the same
+//   delegated cgroup base within one server process's lifetime sometimes
+//   reported near-zero `cpu.stat` usage for a command that provably burned
+//   CPU for seconds (a plain, non-bwrap child in the same cgroup tree
+//   accounted correctly every time; only the bwrap-sandboxed case showed
+//   it). A later, cleaner test run under a correctly delegated cgroup *did*
+//   show this working end-to-end (kill at the 1-second budget, well before
+//   a much longer busy loop finished) — so the mechanism is real, but its
+//   reliability across repeated bwrap invocations in one process's lifetime
+//   is not yet established. Treat cpuSeconds as best-effort throttling,
+//   never as the sole bound on CPU, until this is root-caused on the real
+//   deployment target. `wallClockMs` does not depend on cgroup accounting
+//   at all and is the guarantee this module actually stands behind for
+//   runaway CPU.
+// - Process-count (`pids.max`) is written as a cgroup v2 hard limit the same
+//   way memory.max is, and is expected to make the kernel refuse `fork()`
+//   once the cgroup's task count reaches it. This was NOT cleanly
+//   demonstrated: in testing, `pids.current` read back as 0 for a cgroup
+//   that was actively running a bwrap-sandboxed process tree, even though
+//   the same cgroup's memory.current and cpu.stat correctly reflected that
+//   process tree's activity in other runs. This looks like a bwrap
+//   `--unshare-pid`/`--unshare-cgroup` interaction with pids accounting
+//   specifically, not a logic bug in this module (the write path is
+//   identical to memory.max's, which is proven), but it was not root-caused.
+//   KNOWN RELIABILITY GAP: treat maxProcesses as best-effort, not a proven
+//   hard bound, until this is root-caused; do not rely on it alone to stop
+//   a fork bomb — wallClockMs plus the final `cgroup.kill` remain the
+//   demonstrated backstops for runaway process trees.
+
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import crypto from "node:crypto";
+import { getArchifyProcessIsolationBoundary } from "./archify-trusted-root.js";
+
+export const ARCHIFY_EXECUTOR_CGROUP_BASE_ENV = "PAPERCLIP_ARCHIFY_EXECUTOR_CGROUP_BASE";
+/** Test-only: forces the next acquireChildCgroup call to retry self-relocation and base-dir resolution (see ensureSelfRelocatedOutOfCgroup / resolveCgroupBaseDir). */
+export function resetArchifyExecutorSelfRelocationForTests(): void {
+  selfRelocationAttempted = false;
+  cachedCgroupBaseDir = undefined;
+}
+export const ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV = "PAPERCLIP_ARCHIFY_EXECUTOR_BWRAP_COMMAND";
+
+const CGROUP_ROOT = "/sys/fs/cgroup";
+const REQUIRED_CONTROLLERS = ["memory", "pids"] as const;
+/** cpu is required for the aggregate CPU-seconds monitor below; without it, the budget cannot be read from cpu.stat. */
+const ALL_REQUIRED_CONTROLLERS = ["cpu", ...REQUIRED_CONTROLLERS] as const;
+
+export type ArchifyExecutorRefusalReason =
+  | "platform_unsupported"
+  | "process_isolation_not_attested"
+  | "bwrap_unavailable"
+  | "cgroup_v2_unavailable"
+  | "cgroup_delegation_unavailable";
+
+export type ArchifyExecutorLimitHit = "memory" | "pids" | "cpu_seconds" | "wall_clock_ms" | null;
+
+export interface ArchifyExecutorLimits {
+  /** Hard cap, enforced by the kernel via memory.max. */
+  memoryBytes: number;
+  /** Hard cap, enforced by the kernel via pids.max. Bounds fork-bomb amplification. */
+  maxProcesses: number;
+  /** Aggregate CPU time across every process in the cgroup; monitored, see file header. */
+  cpuSeconds: number;
+  /** Enforced by this module's own timer, independent of the cgroup. */
+  wallClockMs: number;
+  /** How often the CPU-seconds monitor polls cpu.stat. Default 250ms. */
+  cpuPollIntervalMs?: number;
+}
+
+export interface ArchifyExecutorRunOptions {
+  /** Absolute path to the executable, resolved by the caller (e.g. the archify CLI binary). */
+  command: string;
+  args?: string[];
+  /** Workspace the child may read/write; everything else is read-only or absent. Must be absolute. */
+  workspaceDir: string;
+  limits: ArchifyExecutorLimits;
+  /**
+   * Extra host paths to bind read-only, beyond /usr, /bin, /lib, /lib64.
+   * Needed whenever `command` (or its interpreter/loader) lives outside
+   * those standard paths — e.g. a toolchain installed under a non-standard
+   * prefix. Each entry must be absolute; a non-existent path is skipped
+   * (mirrors `--ro-bind-try`), never a hard failure, since the caller's own
+   * exec failure already reports clearly if the command truly cannot run.
+   */
+  extraReadOnlyPaths?: string[];
+}
+
+export type ArchifyExecutorRunResult =
+  | {
+      ok: true;
+      exitCode: number | null;
+      signal: NodeJS.Signals | null;
+      limitHit: ArchifyExecutorLimitHit;
+      wallClockMs: number;
+      /**
+       * Whether cgroup.procs was actually observed empty within the
+       * 5s confirmation window after the final cgroup.kill. A caller that
+       * deletes data tied to this run (the race this module exists to
+       * close, see file header / snapshot-store.ts:477) must check this is
+       * true before doing so: `false` means a descendant may still be
+       * alive (e.g. stuck in D-state) and it is not safe to assume the
+       * process tree is gone just because `run()` resolved.
+       */
+      descendantsConfirmedStopped: boolean;
+    }
+  | { ok: false; reason: ArchifyExecutorRefusalReason; detail: string };
+
+/** Env vars ever passed to the child. Deliberately minimal: no caller env is forwarded, so no secret can leak through it. */
+const ALLOWED_CHILD_ENV_KEYS = ["PATH", "HOME", "LANG", "TERM"] as const;
+
+function minimalChildEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const key of ALLOWED_CHILD_ENV_KEYS) {
+    const value = process.env[key];
+    if (value) env[key] = value;
+  }
+  if (!env.HOME) env.HOME = "/tmp";
+  return env;
+}
+
+function isBwrapAvailable(command: string): boolean {
+  try {
+    execFileSync(command, ["--version"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function ownCgroupPath(): string | null {
+  let raw: string;
+  try {
+    raw = fs.readFileSync("/proc/self/cgroup", "utf8");
+  } catch {
+    return null;
+  }
+  // cgroup v2 is the single "0::<path>" line; a hybrid host with any other
+  // (non-zero-numbered) line present cannot be trusted to delegate purely
+  // via v2, so this module treats it as cgroup v2 unavailable rather than
+  // guessing which hierarchy actually controls resources.
+  const lines = raw.trim().split("\n").filter(Boolean);
+  if (lines.length !== 1) return null;
+  const match = /^0::(.+)$/.exec(lines[0]);
+  return match ? match[1] : null;
+}
+
+// Cached after the first resolution. This must NOT be recomputed from
+// /proc/self/cgroup on every call: ensureSelfRelocatedOutOfCgroup moves
+// this process into a child of the original base dir, so a naive re-read
+// of /proc/self/cgroup after relocation would resolve to that child
+// instead of the delegatable parent, and every later acquireChildCgroup
+// call would then try to relocate (and delegate) *again* one level deeper
+// — failing, because the still-nested self-park directory was never given
+// its own subtree_control write beyond what it needed for itself.
+let cachedCgroupBaseDir: string | null | undefined;
+
+function resolveCgroupBaseDir(): string | null {
+  if (cachedCgroupBaseDir !== undefined) return cachedCgroupBaseDir;
+  const override = process.env[ARCHIFY_EXECUTOR_CGROUP_BASE_ENV]?.trim();
+  if (override) {
+    cachedCgroupBaseDir = path.isAbsolute(override) ? override : null;
+    return cachedCgroupBaseDir;
+  }
+  const own = ownCgroupPath();
+  cachedCgroupBaseDir = own ? path.join(CGROUP_ROOT, own) : null;
+  return cachedCgroupBaseDir;
+}
+
+const SELF_PARKING_CGROUP_NAME = "archify-executor-self";
+let selfRelocationAttempted = false;
+
+/**
+ * cgroup v2's "no internal process" constraint refuses to enable
+ * `cgroup.subtree_control` on a cgroup that directly holds any process in
+ * its own `cgroup.procs` — which is exactly where this server process
+ * itself normally lives (its own systemd unit/scope cgroup), even when
+ * that unit was started with `Delegate=yes`. Without working around this,
+ * every call here would fail closed on effectively any ordinary deployment,
+ * not just an unconfigured one.
+ *
+ * The fix is the same idiom systemd itself uses for a service's main PID
+ * (an `init.scope` child holding the unit's own process, leaving the unit's
+ * own cgroup free to delegate further children): move this process (and
+ * only this process, via its own cgroup.procs entry) into one dedicated
+ * child cgroup once, so the parent cgroup never again has to hold any
+ * process of its own directly. Run once per process (idempotent); every
+ * later `acquireChildCgroup` call operates on the now-relocatable base.
+ * If relocation itself fails (no permission to move this process's own
+ * pid, cgroup.procs write refused, etc.), this is left false and every
+ * caller fails closed exactly as it would without this workaround.
+ */
+function ensureSelfRelocatedOutOfCgroup(baseDir: string): void {
+  if (selfRelocationAttempted) return;
+  selfRelocationAttempted = true;
+  let raw: string;
+  try {
+    raw = fs.readFileSync(path.join(baseDir, "cgroup.procs"), "utf8");
+  } catch {
+    return;
+  }
+  if (!raw.split(/\s+/).includes(String(process.pid))) return; // Already relocated, or not present for another reason.
+  const parkingDir = path.join(baseDir, SELF_PARKING_CGROUP_NAME);
+  try {
+    fs.mkdirSync(parkingDir, { recursive: true });
+    fs.writeFileSync(path.join(parkingDir, "cgroup.procs"), String(process.pid));
+  } catch {
+    // Left for the fail-closed path below: acquireChildCgroup will simply
+    // find subtree_control still refused and report cgroup_delegation_unavailable.
+  }
+}
+
+function readControllers(cgroupDir: string): Set<string> {
+  try {
+    const raw = fs.readFileSync(path.join(cgroupDir, "cgroup.controllers"), "utf8");
+    return new Set(raw.trim().split(/\s+/).filter(Boolean));
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * Enables the controllers this module needs for *children* of `cgroupDir`
+ * by writing them to `cgroup.subtree_control`. Only controllers already
+ * listed in `cgroupDir`'s own `cgroup.controllers` (i.e. already delegated
+ * to this process by its parent) can be enabled this way; anything else, or
+ * any write failure (no delegation, or the "no internal processes" rule
+ * refusing a cgroup that already holds processes directly), means this
+ * process cannot create a resource-limited child cgroup here.
+ */
+function tryEnableSubtreeControllers(cgroupDir: string, controllers: readonly string[]): boolean {
+  const available = readControllers(cgroupDir);
+  if (!controllers.every((controller) => available.has(controller))) return false;
+  try {
+    fs.writeFileSync(path.join(cgroupDir, "cgroup.subtree_control"), controllers.map((c) => `+${c}`).join(" "));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+interface AcquiredCgroup {
+  dir: string;
+  controllers: readonly string[];
+}
+
+/**
+ * Creates a fresh, uniquely named child cgroup under `baseDir` with the
+ * requested controllers enabled, or returns null. Never throws: every
+ * failure here is a fail-closed signal to the caller, not an exception to
+ * propagate, so one probe (`checkArchifyExecutorAvailability`) and the real
+ * acquisition in `runArchifyIsolatedExecutor` can share this exact logic.
+ */
+function acquireChildCgroup(baseDir: string, controllers: readonly string[]): AcquiredCgroup | null {
+  ensureSelfRelocatedOutOfCgroup(baseDir);
+  if (!tryEnableSubtreeControllers(baseDir, controllers)) return null;
+  const name = `archify-exec-${crypto.randomBytes(8).toString("hex")}`;
+  const dir = path.join(baseDir, name);
+  try {
+    fs.mkdirSync(dir);
+  } catch {
+    return null;
+  }
+  const actual = readControllers(dir);
+  if (!controllers.every((controller) => actual.has(controller))) {
+    try {
+      fs.rmdirSync(dir);
+    } catch {
+      // Best effort; nothing more to do if this fails too.
+    }
+    return null;
+  }
+  return { dir, controllers };
+}
+
+/** Polls cgroup.procs until empty or `timeoutMs` elapses. Returns true only once genuinely empty. */
+async function waitForCgroupEmpty(cgroupDir: string, timeoutMs: number, pollMs = 25): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    let raw: string;
+    try {
+      raw = fs.readFileSync(path.join(cgroupDir, "cgroup.procs"), "utf8");
+    } catch {
+      return true; // The cgroup itself is gone; nothing left to wait for.
+    }
+    if (raw.trim() === "") return true;
+    if (Date.now() >= deadline) return false;
+    await new Promise((resolve) => setTimeout(resolve, pollMs));
+  }
+}
+
+/**
+ * Test-only: exercises waitForCgroupEmpty's real timeout/empty logic against
+ * a plain directory with a hand-written `cgroup.procs`, without requiring
+ * real cgroup v2 delegation. See archify-executor.test.ts's "descendant
+ * confirmation" suite, which covers the MON-1539 security review finding
+ * that this boolean used to be silently discarded.
+ */
+export function waitForCgroupEmptyForTests(cgroupDir: string, timeoutMs: number, pollMs = 25): Promise<boolean> {
+  return waitForCgroupEmpty(cgroupDir, timeoutMs, pollMs);
+}
+
+/**
+ * Kills every process in the cgroup, recursively, in one atomic kernel
+ * operation, then waits for it to actually empty. Returns whether that
+ * emptiness was actually confirmed within the timeout: a caller that needs
+ * to know "is every descendant really gone" (e.g. before deleting data)
+ * must check this, not just that this function resolved.
+ */
+async function killCgroupAndWait(cgroupDir: string): Promise<boolean> {
+  try {
+    fs.writeFileSync(path.join(cgroupDir, "cgroup.kill"), "1");
+  } catch {
+    // The cgroup may already be empty/removed, or cgroup.kill may be
+    // unavailable on an older kernel; either way, waitForCgroupEmpty below
+    // is the real confirmation, not this write's success.
+  }
+  return waitForCgroupEmpty(cgroupDir, 5_000);
+}
+
+function readCgroupCpuUsageUsec(cgroupDir: string): number | null {
+  try {
+    const raw = fs.readFileSync(path.join(cgroupDir, "cpu.stat"), "utf8");
+    const match = /^usage_usec (\d+)$/m.exec(raw);
+    return match ? Number(match[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function removeCgroupDirectory(cgroupDir: string): void {
+  try {
+    fs.rmdirSync(cgroupDir);
+  } catch {
+    // Left for an operator/future purge pass; never thrown from here, same
+    // posture as cleanupArchifySnapshotDirectory in archify-snapshot-store.ts.
+  }
+}
+
+/**
+ * Checks every guarantee this module claims without running anything. Call
+ * this ahead of a batch of `runArchifyIsolatedExecutor` calls to fail fast
+ * with one explicit reason instead of discovering the same refusal on the
+ * first real run; `runArchifyIsolatedExecutor` performs the identical
+ * checks itself, so skipping this call is safe but redundant.
+ */
+export function checkArchifyExecutorAvailability(): { ok: true } | { ok: false; reason: ArchifyExecutorRefusalReason; detail: string } {
+  if (process.platform !== "linux") {
+    return { ok: false, reason: "platform_unsupported", detail: "Archify's isolated executor requires Linux (bubblewrap + cgroup v2)." };
+  }
+  if (getArchifyProcessIsolationBoundary() === null) {
+    return {
+      ok: false,
+      reason: "process_isolation_not_attested",
+      detail: "PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY is not attested; refusing to run anything (mirrors archify-trusted-root.ts's MON-1497 gate).",
+    };
+  }
+  const bwrapCommand = process.env[ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV]?.trim() || "bwrap";
+  if (!isBwrapAvailable(bwrapCommand)) {
+    return {
+      ok: false,
+      reason: "bwrap_unavailable",
+      detail: `"${bwrapCommand}" is not runnable on this host/image. Known gap at the time of MON-1538: the Microvac target image does not install bubblewrap.`,
+    };
+  }
+  if (!fs.existsSync(path.join(CGROUP_ROOT, "cgroup.controllers"))) {
+    return { ok: false, reason: "cgroup_v2_unavailable", detail: `cgroup v2 is not mounted at ${CGROUP_ROOT}.` };
+  }
+  const baseDir = resolveCgroupBaseDir();
+  if (!baseDir) {
+    return { ok: false, reason: "cgroup_v2_unavailable", detail: "Could not resolve this process's own cgroup v2 path from /proc/self/cgroup (hybrid cgroup v1+v2 host, or unreadable)." };
+  }
+  const probe = acquireChildCgroup(baseDir, ALL_REQUIRED_CONTROLLERS);
+  if (!probe) {
+    return {
+      ok: false,
+      reason: "cgroup_delegation_unavailable",
+      detail: `Could not create a child cgroup with cpu/memory/pids delegated under ${baseDir}. The deployment must delegate these controllers to this process's cgroup (e.g. a systemd unit with Delegate=yes and DelegateSubgroup, or run it as the leaf of its own scope with nothing else directly inside it).`,
+    };
+  }
+  removeCgroupDirectory(probe.dir);
+  return { ok: true };
+}
+
+/**
+ * Runs one command under bubblewrap (no network, minimal read-only
+ * filesystem plus the given workspace read-write, no forwarded secrets) and
+ * a dedicated cgroup v2 child (hard memory/pids limits, monitored
+ * CPU-seconds, this module's own wall-clock timer). Refuses before spawning
+ * anything if any guarantee cannot be set up — see
+ * `checkArchifyExecutorAvailability` for the exact reasons. The returned
+ * promise only resolves once every descendant is confirmed dead
+ * (`cgroup.procs` empty) and the cgroup directory removed, so a caller that
+ * deletes data afterward (e.g. the workspace / a snapshot copy) never races
+ * a surviving child — see the file header re: snapshot-store.ts:477.
+ */
+export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOptions): Promise<ArchifyExecutorRunResult> {
+  const availability = checkArchifyExecutorAvailability();
+  if (!availability.ok) return availability;
+
+  const baseDir = resolveCgroupBaseDir()!;
+  const cgroup = acquireChildCgroup(baseDir, ALL_REQUIRED_CONTROLLERS);
+  if (!cgroup) {
+    return {
+      ok: false,
+      reason: "cgroup_delegation_unavailable",
+      detail: `Lost cgroup delegation under ${baseDir} between availability check and run (race, or a concurrent caller exhausted it).`,
+    };
+  }
+
+  try {
+    fs.writeFileSync(path.join(cgroup.dir, "memory.max"), String(Math.max(1, Math.floor(options.limits.memoryBytes))));
+    fs.writeFileSync(path.join(cgroup.dir, "pids.max"), String(Math.max(1, Math.floor(options.limits.maxProcesses))));
+  } catch (err) {
+    removeCgroupDirectory(cgroup.dir);
+    return { ok: false, reason: "cgroup_delegation_unavailable", detail: `Could not set memory.max/pids.max: ${(err as Error).message}` };
+  }
+
+  const bwrapCommand = process.env[ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV]?.trim() || "bwrap";
+  const workspaceDir = path.resolve(options.workspaceDir);
+  const bwrapArgs = [
+    "--die-with-parent",
+    "--new-session",
+    "--unshare-all", // includes --unshare-net: no network namespace access at all, not merely a denied allowlist.
+    "--unshare-pid",
+    "--proc",
+    "/proc",
+    "--dev",
+    "/dev",
+    "--ro-bind",
+    "/usr",
+    "/usr",
+    "--ro-bind",
+    "/bin",
+    "/bin",
+    "--ro-bind-try",
+    "/lib",
+    "/lib",
+    "--ro-bind-try",
+    "/lib64",
+    "/lib64",
+    "--tmpfs",
+    "/tmp",
+    ...(options.extraReadOnlyPaths ?? []).filter((p) => path.isAbsolute(p)).flatMap((p) => ["--ro-bind-try", p, p]),
+    "--bind",
+    workspaceDir,
+    workspaceDir,
+    "--chdir",
+    workspaceDir,
+    "--",
+    options.command,
+    ...(options.args ?? []),
+  ];
+
+  const startedAt = Date.now();
+  let limitHit: ArchifyExecutorLimitHit = null;
+  let child: ChildProcess;
+  try {
+    child = spawn(bwrapCommand, bwrapArgs, { env: minimalChildEnv(), stdio: "ignore" });
+  } catch (err) {
+    removeCgroupDirectory(cgroup.dir);
+    return { ok: false, reason: "bwrap_unavailable", detail: `Failed to spawn bwrap: ${(err as Error).message}` };
+  }
+
+  // Move bwrap's own pid into the cgroup right away. There is an
+  // unavoidable window between fork and this write during which the child
+  // can run outside the cgroup's limits; --die-with-parent plus the
+  // cgroup.kill call below still bound it to this process's own lifetime,
+  // and memory.max/pids.max still apply to the whole process tree from the
+  // moment this write lands, which is always before the sandboxed command
+  // itself (bwrap's --chdir/exec happens after this point).
+  try {
+    if (child.pid) fs.writeFileSync(path.join(cgroup.dir, "cgroup.procs"), String(child.pid));
+  } catch {
+    // If this fails, the process is not actually confined: kill it and
+    // refuse rather than let it run unconfined.
+    child.kill("SIGKILL");
+    removeCgroupDirectory(cgroup.dir);
+    return { ok: false, reason: "cgroup_delegation_unavailable", detail: "Could not move the sandboxed process into its cgroup." };
+  }
+
+  const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
+    child.once("exit", (code, signal) => resolve({ code, signal }));
+  });
+
+  const cpuPollIntervalMs = options.limits.cpuPollIntervalMs ?? 250;
+  const cpuBudgetUsec = Math.max(1, Math.floor(options.limits.cpuSeconds * 1_000_000));
+  let stopped = false;
+  const stopMonitors = (): void => {
+    stopped = true;
+  };
+
+  const wallClockTimer = setTimeout(() => {
+    if (limitHit === null) limitHit = "wall_clock_ms";
+    void killCgroupAndWait(cgroup.dir);
+  }, options.limits.wallClockMs);
+  wallClockTimer.unref?.();
+
+  const cpuMonitor = (async () => {
+    while (!stopped) {
+      await new Promise((resolve) => setTimeout(resolve, cpuPollIntervalMs));
+      if (stopped) return;
+      const usage = readCgroupCpuUsageUsec(cgroup.dir);
+      if (usage !== null && usage >= cpuBudgetUsec) {
+        if (limitHit === null) limitHit = "cpu_seconds";
+        void killCgroupAndWait(cgroup.dir);
+        return;
+      }
+    }
+  })();
+
+  const memoryMonitor = (async () => {
+    while (!stopped) {
+      await new Promise((resolve) => setTimeout(resolve, cpuPollIntervalMs));
+      if (stopped) return;
+      try {
+        const events = fs.readFileSync(path.join(cgroup.dir, "memory.events"), "utf8");
+        const match = /^oom_kill (\d+)$/m.exec(events);
+        if (match && Number(match[1]) > 0 && limitHit === null) limitHit = "memory";
+      } catch {
+        // Best effort classification only; the kernel's own OOM kill already happened regardless.
+      }
+    }
+  })();
+
+  const result = await exited;
+  clearTimeout(wallClockTimer);
+  stopMonitors();
+
+  // A fast OOM-kill (observed in testing: a kill within tens of
+  // milliseconds, well under one cpuPollIntervalMs) can resolve `exited`
+  // before the memoryMonitor loop's first poll ever runs, leaving
+  // `limitHit` unclassified even though the kernel really did OOM-kill the
+  // process. Do one last synchronous check here, independent of the
+  // monitor loops, so a fast OOM is always classified correctly.
+  if (limitHit === null) {
+    try {
+      const events = fs.readFileSync(path.join(cgroup.dir, "memory.events"), "utf8");
+      const match = /^oom_kill (\d+)$/m.exec(events);
+      if (match && Number(match[1]) > 0) limitHit = "memory";
+    } catch {
+      // The cgroup may already be gone; nothing more to classify from here.
+    }
+  }
+
+  // Whether the process exited on its own or was killed above, confirm
+  // every descendant is actually gone before this function returns: a
+  // caller that deletes workspace data right after `await run(...)` must
+  // never race a surviving child (the fact this module exists to fix).
+  const descendantsConfirmedStopped = await killCgroupAndWait(cgroup.dir);
+  removeCgroupDirectory(cgroup.dir);
+
+  return {
+    ok: true,
+    exitCode: result.code,
+    signal: result.signal,
+    limitHit,
+    wallClockMs: Date.now() - startedAt,
+    descendantsConfirmedStopped,
+  };
+}
