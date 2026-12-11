@@ -1,3 +1,16 @@
+# [0.2.0-rc.61](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.60...microvac-v0.2.0-rc.61) (2026-12-11)
+
+
+### Bug Fixes
+
+* **archify-executor:** surface descendant-confirmation result (MON-1538) ([da52748](https://github.com/microvac-ai/microvac/commit/da527486818ade100bcab1eb0766dad7551aff47))
+* **ci:** resolve vitest CLI via package.json#bin, not dist/cli.js ([0243fba](https://github.com/microvac-ai/microvac/commit/0243fbaabadab20e72430975615490411c8a7717)), closes [package.json#bin](https://github.com/package.json/issues/bin) [package.json#bin](https://github.com/package.json/issues/bin)
+
+
+### Features
+
+* **archify:** isolated executor mechanism with bounded lifecycle (MON-1538) ([2515f09](https://github.com/microvac-ai/microvac/commit/2515f09ece16ef19112732fc9905ad9174942ef6))
+
 # [0.2.0-rc.60](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.59...microvac-v0.2.0-rc.60) (2026-12-11)
 
 
