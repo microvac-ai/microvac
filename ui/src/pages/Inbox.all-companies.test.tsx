@@ -120,6 +120,8 @@ it("lists the rows of every accessible company in one Inbox, each with its compa
     expect(view.container.querySelectorAll("[data-inbox-group-by='company']")).toHaveLength(0);
     expect(view.container.textContent).toContain("ALP");
     expect(view.container.textContent).toContain("BET");
+    const betaLink = [...view.container.querySelectorAll("a")].find((link) => link.textContent?.includes("company-b task"));
+    expect(betaLink?.getAttribute("href")).toBe("/BET/issues/COMPANY-B-TASK-1");
     // Each read went to its own company; the archived company is not read.
     const issueReads = calls.filter((call) => call.method === "GET" && call.path.endsWith("/issues"));
     expect(issueReads.map((call) => call.path).sort()).toEqual(expect.arrayContaining([

@@ -2715,7 +2715,7 @@ function StreamlinedInbox({
             const detailState = armIssueDetailInboxQuickArchive(withIssueDetailHeaderSeed(issueLinkState, issue));
             rememberIssueDetailLocationState(pathId, detailState);
             void prefetchIssueDetailForNavigation(queryClient, pathId, { issue, history: true });
-            act.navigate(createIssueDetailPath(pathId), { state: detailState });
+            act.navigate(companyPath(issue.companyId, createIssueDetailPath(pathId)), { state: detailState });
           } else if (item) {
             if (item.kind === "issue") {
               const pathId = item.issue.identifier ?? item.issue.id;
@@ -2724,7 +2724,7 @@ function StreamlinedInbox({
               );
               rememberIssueDetailLocationState(pathId, detailState);
               void prefetchIssueDetailForNavigation(queryClient, pathId, { issue: item.issue, history: true });
-              act.navigate(createIssueDetailPath(pathId), { state: detailState });
+              act.navigate(companyPath(item.issue.companyId, createIssueDetailPath(pathId)), { state: detailState });
             } else if (item.kind === "approval") {
               act.navigate(companyPath(item.approval.companyId, `/approvals/${item.approval.id}`));
             } else if (item.kind === "failed_run") {
@@ -3328,6 +3328,7 @@ function StreamlinedInbox({
                     <IssueRow
                       key={`issue:${issue.id}`}
                       issue={issue}
+                      issueHref={companyPath(issue.companyId, createIssueDetailPath(issue.identifier ?? issue.id))}
                       presentation={streamlinedUiEnabled ? "task" : "legacy"}
                       stableLayout
                       issueLinkState={issueLinkState}
