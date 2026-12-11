@@ -188,8 +188,26 @@ export type ArchifyExecutorRunResult =
        * deleting data stays correct either way.
        */
       descendantsConfirmedStopped: true;
+      /**
+       * Whether any cpu.stat read failed during this run (ENOENT, a missing
+       * usage_usec line, …), making the cpuSeconds budget's enforcement
+       * unreliable for the window those reads covered. CPU-seconds
+       * monitoring is already documented as not kernel-enforced
+       * (doc/archify-executor.md); this is what makes a degraded run
+       * visible instead of indistinguishable from "legitimately under
+       * budget" (MON-1560).
+       */
+      cpuAccountingUnavailable: boolean;
     }
   | { ok: false; reason: ArchifyExecutorRefusalReason; detail: string };
+
+/**
+ * Cgroup directories of every currently in-flight run (MON-1560). Lets a
+ * graceful shutdown (or any other caller with data tied to a run, e.g. a
+ * snapshot workspace) wait for every one of them to confirm its descendants
+ * stopped via drainActiveArchifyExecutorRuns before deleting anything.
+ */
+const activeCgroupDirectories = new Set<string>();
 
 /** Env vars ever passed to the child. Deliberately minimal: no caller env is forwarded, so no secret can leak through it. */
 const ALLOWED_CHILD_ENV_KEYS = ["PATH", "HOME", "LANG", "TERM"] as const;
@@ -439,6 +457,19 @@ function readCgroupCpuUsageUsec(cgroupDir: string): number | null {
   }
 }
 
+/**
+ * Test-only: exercises readCgroupCpuUsageUsec's read/parse behavior against
+ * a plain directory, without requiring real cgroup v2 delegation. The
+ * monitor loop in runArchifyIsolatedExecutor now surfaces every one of
+ * these `null` results as `cpuAccountingUnavailable: true` on the final
+ * result instead of silently treating it as "under budget" (MON-1560;
+ * doc/archify-executor.md already discloses CPU-seconds accounting as
+ * unreliable, but that was previously invisible per-run).
+ */
+export function readCgroupCpuUsageUsecForTests(cgroupDir: string): number | null {
+  return readCgroupCpuUsageUsec(cgroupDir);
+}
+
 function removeCgroupDirectory(cgroupDir: string): void {
   try {
     fs.rmdirSync(cgroupDir);
@@ -451,20 +482,26 @@ function removeCgroupDirectory(cgroupDir: string): void {
 /**
  * Writes the hard cgroup v2 limits for one run: memory.max and pids.max are
  * required (a write failure here is fail-closed; the caller refuses the run
- * and removes the cgroup), plus a best-effort memory.swap.max=0. Without
- * disabling swap, a process that hits memory.max on a host with swap enabled
- * can be reclaimed onto disk instead of OOM-killed, defeating memoryBytes as
- * a hard bound (MON-1540 "risque swap"). The swap write is swallowed if
- * memory.swap.max does not exist (e.g. no swap configured at all, in which
- * case there is nothing to disable and no risk to begin with).
+ * and removes the cgroup), plus memory.swap.max=0. Without disabling swap, a
+ * process that hits memory.max on a host with swap enabled can be reclaimed
+ * onto disk instead of OOM-killed, defeating memoryBytes as a hard bound
+ * (MON-1540 "risque swap"). Only ENOENT on the swap write is tolerated: that
+ * means memory.swap.max does not exist at all (no swap controller delegated,
+ * nothing to disable, no risk to begin with). Any other error (EACCES,
+ * EISDIR, …) is fail-closed exactly like memory.max/pids.max: it propagates
+ * and the caller refuses the run, instead of silently leaving swap enabled
+ * on a host where it matters (MON-1560 — the previous bare `catch {}` could
+ * not tell the two cases apart).
  */
 function writeCgroupLimits(cgroupDir: string, limits: Pick<ArchifyExecutorLimits, "memoryBytes" | "maxProcesses">): void {
   fs.writeFileSync(path.join(cgroupDir, "memory.max"), String(Math.max(1, Math.floor(limits.memoryBytes))));
   fs.writeFileSync(path.join(cgroupDir, "pids.max"), String(Math.max(1, Math.floor(limits.maxProcesses))));
   try {
     fs.writeFileSync(path.join(cgroupDir, "memory.swap.max"), "0");
-  } catch {
-    // Best effort only; see doc comment above.
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error;
+    }
   }
 }
 
@@ -556,7 +593,25 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
       detail: `Lost cgroup delegation under ${baseDir} between availability check and run (race, or a concurrent caller exhausted it).`,
     };
   }
+  // Tracked for the lifetime of this run so a graceful shutdown (or any
+  // other caller with data tied to this run, e.g. a snapshot workspace) can
+  // wait for every currently in-flight cgroup to confirm empty via
+  // drainActiveArchifyExecutorRuns before deleting anything — the gap the
+  // file header's snapshot-store.ts:477 reference describes for an orderly
+  // shutdown, where an async wait is actually available (MON-1560).
+  activeCgroupDirectories.add(cgroup.dir);
+  try {
+    return await runArchifyIsolatedExecutorInCgroup(options, cgroup, Date.now());
+  } finally {
+    activeCgroupDirectories.delete(cgroup.dir);
+  }
+}
 
+async function runArchifyIsolatedExecutorInCgroup(
+  options: ArchifyExecutorRunOptions,
+  cgroup: { dir: string },
+  startedAt: number,
+): Promise<ArchifyExecutorRunResult> {
   try {
     writeCgroupLimits(cgroup.dir, options.limits);
   } catch (err) {
@@ -600,7 +655,6 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
     ...(options.args ?? []),
   ];
 
-  const startedAt = Date.now();
   let limitHit: ArchifyExecutorLimitHit = null;
   let child: ChildProcess;
   const shellCommand = process.env[ARCHIFY_EXECUTOR_SHELL_COMMAND_ENV]?.trim() || "/bin/sh";
@@ -647,18 +701,29 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   // cgroup: the shell spawned above should already have moved itself there
   // before this point (see selfRelocateAndExec), so this write is normally
   // a harmless no-op. Kept as the fail-closed backstop if that somehow did
-  // not happen.
+  // not happen. MON-1560: this used to SIGKILL only the single parent
+  // `child` handle and remove the cgroup directory immediately, without
+  // ever confirming via cgroup.kill + waitForCgroupEmpty that every
+  // descendant (anything bwrap itself may already have forked before this
+  // write failed) was actually gone — exactly the unconfirmed-stop race
+  // buildFinishedRunResult already fails closed on below. Route through the
+  // same confirm-then-decide helper instead.
   try {
     if (child.pid) fs.writeFileSync(cgroupProcsPath, String(child.pid));
   } catch {
     child.kill("SIGKILL");
-    removeCgroupDirectory(cgroup.dir);
-    return { ok: false, reason: "cgroup_delegation_unavailable", detail: "Could not confirm the sandboxed process is in its cgroup." };
+    return refuseCgroupAttachFailure(cgroup.dir);
   }
 
   const cpuPollIntervalMs = options.limits.cpuPollIntervalMs ?? 250;
   const cpuBudgetUsec = Math.max(1, Math.floor(options.limits.cpuSeconds * 1_000_000));
   let stopped = false;
+  // MON-1560: a cpu.stat read/parse failure used to be indistinguishable
+  // from "legitimately under budget" — silently continuing the loop with no
+  // signal anywhere, on top of CPU-seconds accounting already being
+  // documented as unreliable (doc/archify-executor.md). Tracked here and
+  // surfaced on the final result instead of discarded.
+  let cpuAccountingUnavailable = false;
   const stopMonitors = (): void => {
     stopped = true;
   };
@@ -674,7 +739,11 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
       await new Promise((resolve) => setTimeout(resolve, cpuPollIntervalMs));
       if (stopped) return;
       const usage = readCgroupCpuUsageUsec(cgroup.dir);
-      if (usage !== null && usage >= cpuBudgetUsec) {
+      if (usage === null) {
+        cpuAccountingUnavailable = true;
+        continue;
+      }
+      if (usage >= cpuBudgetUsec) {
         if (limitHit === null) limitHit = "cpu_seconds";
         void killCgroupAndWait(cgroup.dir);
         return;
@@ -729,12 +798,78 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   const descendantsConfirmedStopped = await killCgroupAndWait(cgroup.dir);
   removeCgroupDirectory(cgroup.dir);
 
-  return buildFinishedRunResult(descendantsConfirmedStopped, cgroup.dir, {
-    exitCode: result.code,
-    signal: result.signal,
-    limitHit,
-    wallClockMs: Date.now() - startedAt,
-  });
+  return buildFinishedRunResult(
+    descendantsConfirmedStopped,
+    cgroup.dir,
+    {
+      exitCode: result.code,
+      signal: result.signal,
+      limitHit,
+      wallClockMs: Date.now() - startedAt,
+    },
+    cpuAccountingUnavailable,
+  );
+}
+
+/**
+ * Stops and confirms every currently in-flight run's cgroup within
+ * timeoutMs. A caller that must never let data tied to a run be deleted
+ * (e.g. its snapshot workspace, see archify-snapshot-store.ts's
+ * drainArchifySnapshotsGracefully) calls this before doing so. Returns
+ * false if any cgroup could not be confirmed empty before the budget ran
+ * out: the caller must then treat that descendant as possibly still alive
+ * (MON-1560, closing the gap behind snapshot-store.ts's
+ * `process.on("exit")` purge for an *orderly* shutdown, where — unlike the
+ * "exit" event — an async wait is actually available).
+ */
+export async function drainActiveArchifyExecutorRuns(timeoutMs = 5_000): Promise<boolean> {
+  const dirs = [...activeCgroupDirectories];
+  if (dirs.length === 0) return true;
+  const results = await Promise.all(dirs.map((dir) => killCgroupAndWait(dir, timeoutMs)));
+  return results.every(Boolean);
+}
+
+/** Test-only: direct visibility into which cgroups a drain would currently act on. */
+export function getActiveArchifyExecutorCgroupDirectoriesForTests(): string[] {
+  return [...activeCgroupDirectories];
+}
+
+/** Test-only: registers a plain directory as "active" without a real run, to exercise drainActiveArchifyExecutorRuns. */
+export function registerActiveArchifyExecutorCgroupDirectoryForTests(cgroupDir: string): void {
+  activeCgroupDirectories.add(cgroupDir);
+}
+
+/** Test-only: clears the active-run registry between tests. */
+export function resetArchifyExecutorActiveCgroupsForTests(): void {
+  activeCgroupDirectories.clear();
+}
+
+/**
+ * Fail-closed decision for the "could not confirm the sandboxed process
+ * entered its cgroup" path: kills and confirms via cgroup.kill +
+ * waitForCgroupEmpty before the cgroup directory is ever removed, instead
+ * of removing it immediately on the assumption that a SIGKILL of the single
+ * parent handle was enough (MON-1560). An unconfirmed stop is reported as
+ * the stronger `descendants_not_confirmed_stopped` refusal rather than the
+ * generic `cgroup_delegation_unavailable` one, matching
+ * buildFinishedRunResult's posture below.
+ */
+async function refuseCgroupAttachFailure(cgroupDir: string, confirmTimeoutMs = 5_000): Promise<ArchifyExecutorRunResult> {
+  const descendantsConfirmedStopped = await killCgroupAndWait(cgroupDir, confirmTimeoutMs);
+  removeCgroupDirectory(cgroupDir);
+  if (!descendantsConfirmedStopped) {
+    return {
+      ok: false,
+      reason: "descendants_not_confirmed_stopped",
+      detail: `Could not confirm the sandboxed process entered its cgroup, and the resulting SIGKILL did not leave the cgroup (${cgroupDir}) confirmed empty within the confirmation window; a descendant may still be running.`,
+    };
+  }
+  return { ok: false, reason: "cgroup_delegation_unavailable", detail: "Could not confirm the sandboxed process is in its cgroup." };
+}
+
+/** Test-only: exercises refuseCgroupAttachFailure's confirm-then-decide logic directly, without spawning anything or needing real cgroup v2 delegation. */
+export function refuseCgroupAttachFailureForTests(cgroupDir: string, confirmTimeoutMs = 5_000): Promise<ArchifyExecutorRunResult> {
+  return refuseCgroupAttachFailure(cgroupDir, confirmTimeoutMs);
 }
 
 /**
@@ -751,6 +886,7 @@ function buildFinishedRunResult(
   descendantsConfirmedStopped: boolean,
   cgroupDir: string,
   exitInfo: { exitCode: number | null; signal: NodeJS.Signals | null; limitHit: ArchifyExecutorLimitHit; wallClockMs: number },
+  cpuAccountingUnavailable = false,
 ): ArchifyExecutorRunResult {
   if (!descendantsConfirmedStopped) {
     return {
@@ -766,6 +902,7 @@ function buildFinishedRunResult(
     limitHit: exitInfo.limitHit,
     wallClockMs: exitInfo.wallClockMs,
     descendantsConfirmedStopped: true,
+    cpuAccountingUnavailable,
   };
 }
 
@@ -774,12 +911,14 @@ function buildFinishedRunResult(
  * directly, without spawning anything or needing real cgroup v2
  * delegation. Proves the MON-1540/MON-1546 fix: an unconfirmed stop must
  * resolve `ok: false` with an explicit reason, never `ok: true` with
- * `descendantsConfirmedStopped: false`.
+ * `descendantsConfirmedStopped: false`. Also proves the MON-1560
+ * `cpuAccountingUnavailable` pass-through.
  */
 export function buildFinishedRunResultForTests(
   descendantsConfirmedStopped: boolean,
   cgroupDir: string,
   exitInfo: { exitCode: number | null; signal: NodeJS.Signals | null; limitHit: ArchifyExecutorLimitHit; wallClockMs: number },
+  cpuAccountingUnavailable = false,
 ): ArchifyExecutorRunResult {
-  return buildFinishedRunResult(descendantsConfirmedStopped, cgroupDir, exitInfo);
+  return buildFinishedRunResult(descendantsConfirmedStopped, cgroupDir, exitInfo, cpuAccountingUnavailable);
 }
