@@ -73,6 +73,7 @@ import {
   useLocalInboxArchiveIssueIds,
 } from "../lib/inboxArchiveCache";
 import { EmptyState } from "../components/EmptyState";
+import { InboxReadAction } from "../components/InboxReadAction";
 import { IssueGroupHeader } from "../components/IssueGroupHeader";
 import { PageSkeleton } from "../components/PageSkeleton";
 import {
@@ -2530,30 +2531,21 @@ export function Inbox() {
                 iconOnly
               />
               {canMarkDoneRead && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 shrink-0"
+                <InboxReadAction
+                  label={markAllReadMutation.isPending ? T("pages.LegacyInbox.marking") : T("pages.LegacyInbox.markDoneAsRead")}
                   onClick={() => markAllReadMutation.mutate(doneUnreadIssueIds)}
                   disabled={markAllReadMutation.isPending}
-                  data-testid="inbox-mark-done-read"
-                >
-                  {markAllReadMutation.isPending ? T("pages.LegacyInbox.marking") : T("pages.LegacyInbox.markDoneAsRead")}
-                </Button>
+                  testId="inbox-mark-done-read"
+                />
               )}
               {canMarkAllRead && (
                 <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 shrink-0"
+                  <InboxReadAction
+                    scope="all"
+                    label={markAllReadMutation.isPending ? T("pages.LegacyInbox.marking") : T("pages.LegacyInbox.markAllAsRead")}
                     onClick={() => setShowMarkAllReadConfirm(true)}
                     disabled={markAllReadMutation.isPending}
-                  >
-                    {markAllReadMutation.isPending ? T("pages.LegacyInbox.marking") : T("pages.LegacyInbox.markAllAsRead")}
-                  </Button>
+                  />
                   <Dialog open={showMarkAllReadConfirm} onOpenChange={setShowMarkAllReadConfirm}>
                     <DialogContent className="sm:max-w-md">
                       <DialogHeader>
