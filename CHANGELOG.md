@@ -1,3 +1,10 @@
+# [0.2.0-rc.54](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.53...microvac-v0.2.0-rc.54) (2026-12-11)
+
+
+### Bug Fixes
+
+* **server:** fail closed on Archify roots without a process boundary (MON-1497) ([#204](https://github.com/microvac-ai/microvac/issues/204)) ([e3b2d06](https://github.com/microvac-ai/microvac/commit/e3b2d062db2e6a2c253b104c62bd05c245cbe1ec))
+
 # [0.2.0-rc.53](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.52...microvac-v0.2.0-rc.53) (2026-12-11)
 
 
