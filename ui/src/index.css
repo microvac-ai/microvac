@@ -5375,16 +5375,16 @@ html:not(.dark) .coordinator-sidebar {
 .coordinator-decision-card [data-decision-prompt] { font-size: var(--text-base); line-height: var(--text-base--line-height); font-weight: var(--font-weight-medium); }
 
 [data-decision-accent-type][style*="--decision-choice-hue"] [data-needs-you-panel] {
-  background: color-mix(in oklch, var(--decision-choice-hue) 8%, var(--card));
+  background: color-mix(in srgb, var(--decision-choice-hue) 8%, var(--card));
 }
 [data-decision-accent-type][style*="--decision-choice-hue"] [data-decision-choice] {
   border-width: 1px;
   border-style: solid;
-  background: color-mix(in oklch, var(--decision-choice-hue) 14%, var(--card));
-  border-color: color-mix(in oklch, var(--decision-choice-hue) 40%, var(--border));
+  background: color-mix(in srgb, var(--decision-choice-hue) 14%, var(--card));
+  border-color: color-mix(in srgb, var(--decision-choice-hue) 40%, var(--border));
 }
 [data-decision-accent-type][style*="--decision-choice-hue"] [data-decision-choice][aria-checked="true"] {
-  background: color-mix(in oklch, var(--decision-choice-hue) 30%, var(--card));
+  background: color-mix(in srgb, var(--decision-choice-hue) 30%, var(--card));
   border-color: var(--decision-choice-hue);
 }
 /* The Needs You toolbar fits one row: the search takes what the filters leave. */
