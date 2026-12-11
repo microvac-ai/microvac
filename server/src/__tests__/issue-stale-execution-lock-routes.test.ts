@@ -139,6 +139,106 @@ describeEmbeddedPostgres("stale issue execution lock routes", () => {
     };
   }
 
+  it("rejects a checkout call from a run that has already finished, even to re-take its own lock (MON-1495)", async () => {
+    const { companyId, agentId, failedRunId } = await seedCompanyAgentAndRuns();
+    const issueId = randomUUID();
+    // Mirrors the incident: the issue's lock still points at the run that
+    // just finished (it held the lock while it ran, then finished without
+    // releasing). A stray call that still carries that dead run's id must
+    // not be able to clear-and-reacquire the lock for itself.
+    await db.insert(issues).values({
+      id: issueId,
+      companyId,
+      title: "Terminal run resurrection",
+      status: "in_progress",
+      priority: "high",
+      assigneeAgentId: agentId,
+      checkoutRunId: failedRunId,
+      executionRunId: failedRunId,
+      executionAgentNameKey: "codexcoder",
+      executionLockedAt: new Date(),
+    });
+
+    const res = await request(createApp(agentActor(companyId, agentId, failedRunId)))
+      .post(`/api/issues/${issueId}/checkout`)
+      .send({
+        agentId,
+        expectedStatuses: ["todo", "backlog", "blocked", "in_review", "in_progress"],
+      });
+
+    expect(res.status, JSON.stringify(res.body)).toBe(409);
+    expect(res.body?.error).toMatch(/already finished/i);
+
+    const row = await db
+      .select({
+        status: issues.status,
+        checkoutRunId: issues.checkoutRunId,
+        executionRunId: issues.executionRunId,
+      })
+      .from(issues)
+      .where(eq(issues.id, issueId))
+      .then((rows) => rows[0]);
+    // The lock must not be handed back to the dead run, even transiently via
+    // a clear-then-relock: it stays exactly as the legitimate owner left it.
+    expect(row).toEqual({
+      status: "in_progress",
+      checkoutRunId: failedRunId,
+      executionRunId: failedRunId,
+    });
+  });
+
+  it("rejects a checkout call carrying an unknown (never-existed) run id", async () => {
+    const { companyId, agentId } = await seedCompanyAgentAndRuns();
+    const issueId = randomUUID();
+    await db.insert(issues).values({
+      id: issueId,
+      companyId,
+      title: "Unknown run checkout",
+      status: "todo",
+      priority: "high",
+      assigneeAgentId: null,
+    });
+
+    const res = await request(createApp(agentActor(companyId, agentId, randomUUID())))
+      .post(`/api/issues/${issueId}/checkout`)
+      .send({ agentId, expectedStatuses: ["todo"] });
+
+    expect(res.status, JSON.stringify(res.body)).toBe(409);
+    expect(res.body?.error).toMatch(/already finished/i);
+  });
+
+  it("rejects a mutation (PATCH) carried by a run that has already finished (MON-1495)", async () => {
+    const { companyId, agentId, failedRunId } = await seedCompanyAgentAndRuns();
+    const issueId = randomUUID();
+    // Unowned lock: the adoption path already refuses a terminal actor run
+    // here (covered for completeness alongside the checkout resurrection
+    // gap above, which this same ticket is about).
+    await db.insert(issues).values({
+      id: issueId,
+      companyId,
+      title: "Terminal actor mutation",
+      status: "in_progress",
+      priority: "high",
+      assigneeAgentId: agentId,
+      checkoutRunId: null,
+      executionRunId: null,
+    });
+
+    const res = await request(createApp(agentActor(companyId, agentId, failedRunId)))
+      .patch(`/api/issues/${issueId}`)
+      .send({ title: "Should not land" });
+
+    expect(res.status, JSON.stringify(res.body)).toBe(409);
+    expect(res.body?.error).toBe("Issue run ownership conflict");
+
+    const row = await db
+      .select({ title: issues.title, checkoutRunId: issues.checkoutRunId })
+      .from(issues)
+      .where(eq(issues.id, issueId))
+      .then((rows) => rows[0]);
+    expect(row).toEqual({ title: "Terminal actor mutation", checkoutRunId: null });
+  });
+
   it("allows an assigned agent PATCH to recover a terminal stale executionRunId", async () => {
     const { companyId, agentId, failedRunId, currentRunId } = await seedCompanyAgentAndRuns();
     const issueId = randomUUID();
