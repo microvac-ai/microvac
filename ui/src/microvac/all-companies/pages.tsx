@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Bot, ChevronDown, ChevronRight, CircleDot, Clock, Layers, ListTodo, ShieldCheck, Target } from "lucide-react";
-import type { AttentionItem, Company, CompactIssue, Issue } from "@paperclipai/shared";
+import type { AttentionItem, Company, Issue } from "@paperclipai/shared";
 import { AttentionInteractionResolver } from "@/components/AttentionInteractionResolver";
 import { ApprovalResolver, JoinRequestResolver } from "@/components/AttentionQueueRow";
 import { BudgetAlertActions } from "@/components/AttentionInlineVerbs";
 import { DecisionResolver } from "@/components/DecisionResolver";
 import { GoalTree } from "@/components/GoalTree";
-import { IssueRow } from "@/components/IssueRow";
+
+import { useDialogActions } from "@/context/DialogContext";
+
 import { MetricCard } from "@/components/MetricCard";
 import { EmptyState } from "@/components/EmptyState";
 import { PageSkeleton } from "@/components/PageSkeleton";
@@ -16,12 +18,15 @@ import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { useCompany } from "@/context/CompanyContext";
 import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
 import { useTranslation } from "@/i18n";
-import { Link, useNavigate } from "@/lib/router";
-import { allCompaniesApi, allCompaniesQueryKeys, type AllCompaniesIssueFilters } from "./api";
+import { PageSlot } from "@/microvac/pages/PageSlot";
+import { InboxCompanyScopeProvider } from "@/hooks/useInboxCompanyScope";
+import { Inbox } from "@/pages/Inbox";
+import { Link, useNavigate, useSearchParams } from "@/lib/router";
+import { allCompaniesApi, allCompaniesQueryKeys } from "./api";
+import { CoordinatorTasks } from "@/pages/CoordinatorTasks";
 import { AllCompaniesIcon, CompanyChip } from "./CompanyChip";
 import { allCompaniesPath, writeAllCompaniesMode } from "./mode";
 
-const PAGE_SIZE = 50;
 
 function useCompaniesById() {
   const { companies } = useCompany();
@@ -62,136 +67,28 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** A task list mixing every company, newest activity first, one company chip per row. */
-export function AllCompaniesIssueList({ filters, emptyMessage, groupByCompany = false }: { filters: AllCompaniesIssueFilters; emptyMessage: string; groupByCompany?: boolean }) {
+/** Use the native task collection over the companies available to this viewer. */
+export function AllCompaniesTasksRoute() {
   const { t } = useTranslation();
-  const companiesById = useCompaniesById();
-  const query = useInfiniteQuery({
-    queryKey: allCompaniesQueryKeys.issues(filters),
-    initialPageParam: 0,
-    queryFn: ({ pageParam }) => allCompaniesApi.issues({ ...filters, offset: pageParam, limit: PAGE_SIZE }),
-    getNextPageParam: (page) => page.nextOffset ?? undefined,
-  });
-  const rows: CompactIssue[] = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
-  const groups = useMemo(() => {
-    if (!groupByCompany) return null;
-    const result = new Map<string, CompactIssue[]>();
-    for (const row of rows) {
-      const group = result.get(row.companyId) ?? [];
-      group.push(row);
-      result.set(row.companyId, group);
-    }
-    return [...result.entries()];
-  }, [groupByCompany, rows]);
-  const renderRow = (issue: CompactIssue) => {
-    const chip = <CompanyChip company={companiesById.get(issue.companyId)} />;
-    return <IssueRow key={issue.id} issue={issue as unknown as Issue} desktopMetaLeading={chip} mobileMeta={chip} />;
-  };
-  if (query.isPending) return <PageSkeleton variant="list" />;
-  if (query.isError) return <LoadError onRetry={() => void query.refetch()} />;
-  if (rows.length === 0) return <EmptyState icon={ListTodo} message={emptyMessage} />;
-  return (
-    <div className="flex flex-col">
-      {groups ? (
-        <div className="flex flex-col gap-4">
-          {groups.map(([companyId, group]) => (
-            <section key={companyId} className="flex flex-col gap-2" data-inbox-group-company={companyId}>
-              <h2 className="text-sm font-semibold text-foreground"><CompanyChip company={companiesById.get(companyId)} /></h2>
-              <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">{group.map(renderRow)}</div>
-            </section>
-          ))}
-        </div>
-      ) : <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">{rows.map(renderRow)}</div>}
-      {query.hasNextPage ? (
-        <Button className="mt-3 self-center" variant="outline" size="sm" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-          {t("microvac.allCompanies.loadMore")}
-        </Button>
-      ) : null}
-    </div>
-  );
+  const { companies } = useCompany();
+  return <PageFrame title={t("microvac.allCompanies.pages.issues")}><CoordinatorTasks companyIds={companies.map(company => company.id)} /></PageFrame>;
 }
 
-const TASKS_VIEW_STORAGE_KEY = "microvac.allCompanies.tasks.view";
-type TasksView = "all" | "blocked";
-
-function loadTasksView(): TasksView {
-  try {
-    return globalThis.localStorage?.getItem(TASKS_VIEW_STORAGE_KEY) === "blocked" ? "blocked" : "all";
-  } catch {
-    return "all";
-  }
-}
-
-function saveTasksView(value: TasksView): void {
-  try {
-    globalThis.localStorage?.setItem(TASKS_VIEW_STORAGE_KEY, value);
-  } catch {
-    // Private mode or a full quota: the preference just is not remembered.
-  }
-}
-
-/** « Tâches » / « Bloqués » in All companies mode: the same `attention=blocked`
- * filter the single-company Tasks page sends for its Bloqués tab (ADR 0026),
- * applied to every accessible company through the existing issues read. */
-export function AllCompaniesIssuesPage() {
-  const { t } = useTranslation();
-  const [view, setView] = useState<TasksView>(() => loadTasksView());
-  const setViewAndSave = (value: TasksView) => {
-    setView(value);
-    saveTasksView(value);
-  };
-  const viewLabels: Record<TasksView, string> = {
-    all: t("microvac.allCompanies.tasksView.all"),
-    blocked: t("microvac.allCompanies.tasksView.blocked"),
-  };
-  const filters: AllCompaniesIssueFilters = view === "blocked"
-    ? { attention: "blocked", sortField: "updated", sortDir: "desc" }
-    : { sortField: "updated", sortDir: "desc" };
-  return (
-    <PageFrame title={t("microvac.allCompanies.pages.issues")}>
-      <div className="flex items-center gap-2 text-xs text-muted-foreground" role="group" aria-label={t("microvac.allCompanies.tasksView.label")}>
-        <span>{t("microvac.allCompanies.tasksView.label")}</span>
-        <div className="flex gap-1">
-          {(["all", "blocked"] as const).map((value) => (
-            <Button
-              key={value}
-              type="button"
-              size="sm"
-              variant={view === value ? "secondary" : "ghost"}
-              aria-pressed={view === value}
-              onClick={() => setViewAndSave(value)}
-              data-tasks-view={value}
-            >
-              {viewLabels[value]}
-            </Button>
-          ))}
-        </div>
-      </div>
-      <AllCompaniesIssueList
-        filters={filters}
-        emptyMessage={view === "blocked" ? t("microvac.allCompanies.empty.blocked") : t("microvac.allCompanies.empty.issues")}
-      />
-    </PageFrame>
-  );
-}
-
-/** The person's own work across companies: the tasks they touched, as the Inbox « Mine » tab. */
+/**
+ * The real Inbox, reading every company the person can open (ADR 0026): same
+ * tabs, sorting and actions as a company Inbox, each row read, acted on and
+ * refreshed in the company that owns it.
+ */
 export function AllCompaniesInboxPage() {
-  const { t } = useTranslation();
-  const [groupByCompany, setGroupByCompany] = useState(false);
+  const { companies } = useCompany();
+  const companyIds = useMemo(
+    () => companies.filter((company) => company.status !== "archived").map((company) => company.id),
+    [companies],
+  );
   return (
-    <PageFrame title={t("microvac.allCompanies.pages.inbox")}>
-      <div className="flex items-center gap-2 text-xs text-muted-foreground" role="group" aria-label={t("microvac.allCompanies.groupBy.label")}>
-        <span>{t("microvac.allCompanies.groupBy.label")}</span>
-        <Button type="button" size="sm" variant={!groupByCompany ? "secondary" : "ghost"} aria-pressed={!groupByCompany} onClick={() => setGroupByCompany(false)}>{t("microvac.allCompanies.groupBy.none")}</Button>
-        <Button type="button" size="sm" variant={groupByCompany ? "secondary" : "ghost"} aria-pressed={groupByCompany} onClick={() => setGroupByCompany(true)} data-inbox-group-by="company">{t("microvac.allCompanies.groupBy.company")}</Button>
-      </div>
-      <AllCompaniesIssueList
-        groupByCompany={groupByCompany}
-        filters={{ touchedByUserId: "me", inboxArchivedByUserId: "me", view: "index", sortField: "updated", sortDir: "desc" }}
-        emptyMessage={t("microvac.allCompanies.empty.inbox")}
-      />
-    </PageFrame>
+    <InboxCompanyScopeProvider companyIds={companyIds}>
+      <Inbox />
+    </InboxCompanyScopeProvider>
   );
 }
 
@@ -314,6 +211,11 @@ function DecisionRow({
 }
 
 export function AllCompaniesDecisionsPage() {
+  return <PageSlot slot="decisions" fallback={<AllCompaniesDecisionsFallback />} />;
+}
+
+/** Retained for installs without a Decisions page plugin. */
+function AllCompaniesDecisionsFallback() {
   const { t } = useTranslation();
   const companiesById = useCompaniesById();
   const query = useQuery({ queryKey: allCompaniesQueryKeys.decisions, queryFn: () => allCompaniesApi.decisions() });

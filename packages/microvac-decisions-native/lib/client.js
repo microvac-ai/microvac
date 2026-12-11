@@ -367,7 +367,7 @@ var DECISION_SOURCE_KINDS = Object.freeze([
 ]);
 var DECISION_FEED_VIEWS = ["mine", "unassigned", "company"];
 function decisionKey(item) {
-  return `${item.sourceKind}:${item.subject.id}`;
+  return `${item.companyId ? `${item.companyId}:` : ""}${item.sourceKind}:${item.subject.id}`;
 }
 function parseCardParam(value) {
   if (!value) return null;
@@ -578,7 +578,7 @@ var REFRESH_MS = 6e4;
 function nativeDecisionsQueryKey(companyId, view) {
   return [...import_ui2.queryKeys.attention(companyId), "microvac-native", view];
 }
-function useNativeDecisions(companyId) {
+function useNativeDecisions(companyId, allCompanies = false) {
   const results = (0, import_ui2.useQueries)({
     queries: DECISION_FEED_VIEWS.map((view) => ({
       queryKey: nativeDecisionsQueryKey(companyId ?? "", view),
@@ -588,22 +588,30 @@ function useNativeDecisions(companyId) {
       refetchOnWindowFocus: true
     }))
   });
-  const mine = results[0]?.data?.items;
-  const unassigned = results[1]?.data?.items;
-  const company = results[2]?.data?.items;
+  const allCompaniesFeed = (0, import_ui2.useQuery)({
+    queryKey: ["microvac", "all-companies", "decisions", "native"],
+    queryFn: () => import_ui2.api.get("/microvac/all-companies/decisions?includeDismissed=true"),
+    enabled: allCompanies,
+    refetchInterval: REFRESH_MS,
+    refetchOnWindowFocus: true
+  });
+  const mine = allCompanies ? void 0 : results[0]?.data?.items;
+  const unassigned = allCompanies ? void 0 : results[1]?.data?.items;
+  const company = allCompanies ? allCompaniesFeed.data?.items : results[2]?.data?.items;
   const fetchedAt = Math.max(0, ...results.map((result) => result.dataUpdatedAt));
   const list = (0, import_react3.useMemo)(() => {
     const feeds = { mine, unassigned, company };
     return collectDecisions(feeds, Math.max(fetchedAt, Date.now()), import_ui2.decisions.foldObligations);
   }, [mine, unassigned, company, fetchedAt]);
-  const failed = results.find((result) => result.error)?.error;
+  const failed = allCompanies ? allCompaniesFeed.error : results.find((result) => result.error)?.error;
   const error = failed ? failed instanceof Error ? failed : new Error(String(failed)) : null;
   return {
     ...list,
-    isLoading: Boolean(companyId) && results.some((result) => result.isPending),
+    isLoading: allCompanies ? allCompaniesFeed.isPending : Boolean(companyId) && results.some((result) => result.isPending),
     error,
     refetch: () => {
-      for (const result of results) void result.refetch();
+      if (allCompanies) void allCompaniesFeed.refetch();
+      else for (const result of results) void result.refetch();
     }
   };
 }
@@ -633,15 +641,17 @@ function cardSelector(key) {
 function DecisionsPage() {
   const t2 = useT();
   const { companyId } = (0, import_ui3.useSelectedCompany)();
-  if (!companyId) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "p-4 text-sm text-muted-foreground", children: t2("page.selectCompany") });
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DecisionsList, { companyId });
+  const { pathname } = (0, import_ui3.useLocation)();
+  const allCompanies = pathname.startsWith("/ALL-COMPANIES/");
+  if (!companyId && !allCompanies) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "p-4 text-sm text-muted-foreground", children: t2("page.selectCompany") });
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DecisionsList, { companyId: companyId ?? "", allCompanies });
 }
-function DecisionsList({ companyId }) {
+function DecisionsList({ companyId, allCompanies }) {
   const t2 = useT();
   const viewerId = (0, import_ui3.useViewerId)();
   const toast = (0, import_ui3.useToast)();
   const queryClient = (0, import_ui3.useQueryClient)();
-  const state = useNativeDecisions(companyId);
+  const state = useNativeDecisions(companyId || null, allCompanies);
   const [grouping, setGrouping] = useStoredChoice(GROUPING_STORAGE_KEY, DECISION_GROUPINGS, DEFAULT_GROUPING);
   const [sort, setSort] = useStoredChoice(SORT_STORAGE_KEY, DECISION_SORTS, DEFAULT_SORT);
   const groups = (0, import_react4.useMemo)(() => groupDecisions(state.open, grouping, sort), [state.open, grouping, sort]);
@@ -670,7 +680,9 @@ function DecisionsList({ companyId }) {
   const cardParam = searchParams.get("card");
   (0, import_react4.useEffect)(() => {
     if (!cardParam || state.isLoading) return;
-    const wanted = parseCardParam(cardParam);
+    const parsed = parseCardParam(cardParam);
+    const scoped = parsed && !allCompanies ? `${companyId}:${parsed}` : null;
+    const wanted = scoped && [...keys, ...state.snoozed.map((decision) => decision.key)].includes(scoped) ? scoped : parsed;
     if (wanted && keys.includes(wanted)) {
       setOpenKey(wanted);
     } else if (wanted && state.snoozed.some((decision) => decision.key === wanted)) {
@@ -683,7 +695,7 @@ function DecisionsList({ companyId }) {
     const next = new URLSearchParams(searchParams);
     next.delete("card");
     setSearchParams(next, { replace: true });
-  }, [cardParam, state.isLoading, keys, state.snoozed, searchParams, setSearchParams, toast]);
+  }, [cardParam, state.isLoading, keys, state.snoozed, searchParams, setSearchParams, toast, allCompanies, companyId]);
   (0, import_react4.useEffect)(() => {
     if (!openKey) return;
     const card = rootRef.current?.querySelector(cardSelector(openKey));
@@ -702,11 +714,11 @@ function DecisionsList({ companyId }) {
     observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "aria-disabled", "data-variant"] });
     return () => observer.disconnect();
   }, [openKey, touch]);
-  const refresh = (0, import_react4.useCallback)(() => queryClient.invalidateQueries({ queryKey: import_ui3.queryKeys.attention(companyId) }), [queryClient, companyId]);
+  const refresh = (0, import_react4.useCallback)(() => queryClient.invalidateQueries({ queryKey: allCompanies ? ["microvac", "all-companies", "decisions", "native"] : import_ui3.queryKeys.attention(companyId) }), [queryClient, companyId, allCompanies]);
   const snooze = (0, import_react4.useCallback)(
     async (decision, until) => {
       try {
-        await import_ui3.decisions.snooze(companyId, decision.item, until.toISOString());
+        await import_ui3.decisions.snooze(decision.item.companyId ?? companyId, decision.item, until.toISOString());
         await refresh();
       } catch (error) {
         toast({ title: t2("toast.snoozeFailed"), body: error instanceof Error ? error.message : void 0, tone: "error" });
@@ -717,7 +729,7 @@ function DecisionsList({ companyId }) {
   const wake = (0, import_react4.useCallback)(
     async (decision) => {
       try {
-        await import_ui3.decisions.wake(companyId, decision.item);
+        await import_ui3.decisions.wake(decision.item.companyId ?? companyId, decision.item);
         await refresh();
       } catch (error) {
         toast({ title: t2("toast.wakeFailed"), body: error instanceof Error ? error.message : void 0, tone: "error" });
@@ -776,7 +788,8 @@ function DecisionsList({ companyId }) {
   const toggle = (key) => setOpenKey((current) => current === key ? null : key);
   const cardProps = (decision) => ({
     decision,
-    companyId,
+    companyId: decision.item.companyId ?? companyId,
+    showCompanyIdentity: allCompanies,
     viewerId,
     open: openKey === decision.key,
     onToggle: () => toggle(decision.key),
@@ -806,7 +819,7 @@ function DecisionsList({ companyId }) {
           )
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Button, { variant: "ghost", size: "sm", onClick: () => setSort(sort === "oldest" ? "newest" : "oldest"), children: sort === "oldest" ? t2("page.oldestFirst") : t2("page.newestFirst") }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Button, { variant: "ghost", size: "sm", onClick: () => setHistoryOpen(true), children: t2("page.history") }),
+        !allCompanies ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Button, { variant: "ghost", size: "sm", onClick: () => setHistoryOpen(true), children: t2("page.history") }) : null,
         !touch ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Button, { variant: "ghost", size: "sm", "aria-label": t2("page.shortcuts"), onClick: () => setShowHelp((shown) => !shown), children: "?" }) : null
       ] })
     ] }),
@@ -845,7 +858,7 @@ function DecisionsList({ companyId }) {
       ),
       showSnoozed ? state.snoozed.map((decision) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DecisionCard, { ...cardProps(decision) }, decision.key)) : null
     ] }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.decisions.History, { companyId, open: historyOpen, onOpenChange: setHistoryOpen })
+    !allCompanies ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.decisions.History, { companyId, open: historyOpen, onOpenChange: setHistoryOpen }) : null
   ] });
 }
 function ShortcutHelp({ onClose }) {
@@ -861,7 +874,7 @@ function ShortcutHelp({ onClose }) {
     ] }, entry.labelKey)) })
   ] });
 }
-function DecisionCard({ decision, companyId, viewerId, open, onToggle: onToggle2, snoozeMenuOpen, onSnoozeMenuChange, onSnooze, onWake }) {
+function DecisionCard({ decision, companyId, showCompanyIdentity, viewerId, open, onToggle: onToggle2, snoozeMenuOpen, onSnoozeMenuChange, onSnooze, onWake }) {
   const t2 = useT();
   const { item } = decision;
   const [showContext, setShowContext] = (0, import_react4.useState)(false);
@@ -896,6 +909,7 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle: onToggle2
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Badge, { variant: decision.marker === "for-you" ? "default" : "outline", children: decision.marker === "for-you" ? t2("card.forYou") : t2("card.anyone") }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SourceIcon, { "aria-hidden": true, className: (0, import_ui3.cn)("h-3.5 w-3.5", tone.icon) }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: decisionTypeLabel(item) }),
+              showCompanyIdentity ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.CompanyChip, { name: item.companyName, issuePrefix: item.companyIssuePrefix, logoUrl: item.companyLogoUrl }) : null,
               typeColorPrefs.enabled && cardType ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
                 "span",
                 {

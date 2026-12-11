@@ -35,7 +35,8 @@ export type InboxCategoryFilter =
   | "failed_runs"
   | "alerts";
 export type InboxApprovalFilter = "all" | "actionable" | "resolved";
-export type InboxWorkItemGroupBy = "none" | "type" | "assignee" | "project" | "workspace";
+/** `company` exists only in the All companies Inbox, where rows come from several companies. */
+export type InboxWorkItemGroupBy = "none" | "type" | "assignee" | "project" | "workspace" | "company";
 export const inboxIssueColumns = [
   "status",
   "id",
@@ -142,6 +143,7 @@ export interface InboxWorkspaceGroupingOptions {
   agentById?: ReadonlyMap<string, string | null | undefined>;
   userLabelById?: ReadonlyMap<string, string>;
   currentUserId?: string | null;
+  companyById?: ReadonlyMap<string, { name: string | null | undefined }>;
 }
 
 export interface InboxIssueGroupCreateDefaults {
@@ -397,7 +399,7 @@ export function saveInboxIssueColumns(columns: InboxIssueColumn[]) {
 export function loadInboxWorkItemGroupBy(): InboxWorkItemGroupBy {
   try {
     const raw = localStorage.getItem(INBOX_GROUP_BY_KEY);
-    return raw === "type" || raw === "assignee" || raw === "project" || raw === "workspace" ? raw : "none";
+    return raw === "type" || raw === "assignee" || raw === "project" || raw === "workspace" || raw === "company" ? raw : "none";
   } catch {
     return "none";
   }
@@ -765,16 +767,6 @@ export function getDoneUnreadIssueIds(issues: Issue[]): string[] {
 }
 
 /** Sorted distinct execution workspaces the given issue lists reference. */
-export function collectReferencedExecutionWorkspaceIds(
-  ...issueLists: ReadonlyArray<ReadonlyArray<Pick<Issue, "executionWorkspaceId">>>
-): string[] {
-  const ids = new Set<string>();
-  for (const list of issueLists) {
-    for (const issue of list) if (issue.executionWorkspaceId) ids.add(issue.executionWorkspaceId);
-  }
-  return [...ids].sort();
-}
-
 export function getApprovalsForTab(
   approvals: Approval[],
   tab: InboxTab,
@@ -915,6 +907,33 @@ function resolveIssueProjectGroup(
   };
 }
 
+/** The company that owns an Inbox row. */
+export function inboxWorkItemCompanyId(item: InboxWorkItem): string {
+  switch (item.kind) {
+    case "issue": return item.issue.companyId;
+    case "approval": return item.approval.companyId;
+    case "failed_run": return item.run.companyId;
+    case "join_request": return item.joinRequest.companyId;
+  }
+}
+
+function groupInboxWorkItemsByCompany(
+  items: InboxWorkItem[],
+  { companyById }: Pick<InboxWorkspaceGroupingOptions, "companyById">,
+): InboxWorkItemGroup[] {
+  const groups = new Map<string, InboxWorkItem[]>();
+  for (const item of items) {
+    const companyId = inboxWorkItemCompanyId(item);
+    groups.set(companyId, [...(groups.get(companyId) ?? []), item]);
+  }
+  // Items arrive in the Inbox order, so the first item of a group is its newest.
+  return [...groups.entries()].map(([companyId, groupItems]) => ({
+    key: `company:${companyId}`,
+    label: companyById?.get(companyId)?.name?.trim() || companyId.slice(0, 8),
+    items: groupItems,
+  }));
+}
+
 function groupInboxWorkItemsByIssueGroup(
   items: InboxWorkItem[],
   resolveIssueGroup: (issue: Issue) => { key: string; label: string },
@@ -975,6 +994,10 @@ export function groupInboxWorkItems(
 
   if (groupBy === "project") {
     return groupInboxWorkItemsByIssueGroup(items, (issue) => resolveIssueProjectGroup(issue, options));
+  }
+
+  if (groupBy === "company") {
+    return groupInboxWorkItemsByCompany(items, options);
   }
 
   const groups = new Map<InboxWorkItem["kind"], InboxWorkItem[]>();

@@ -3,6 +3,7 @@ import {
   Badge,
   Button,
   cn,
+  CompanyChip,
   decisions,
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +16,7 @@ import {
   queryKeys,
   relativeTime,
   useQueryClient,
+  useLocation,
   useSearchParams,
   useSelectedCompany,
   useToast,
@@ -66,16 +68,18 @@ function cardSelector(key: string) {
 export function DecisionsPage() {
   const t = useT();
   const { companyId } = useSelectedCompany();
-  if (!companyId) return <p className="p-4 text-sm text-muted-foreground">{t("page.selectCompany")}</p>;
-  return <DecisionsList companyId={companyId} />;
+  const { pathname } = useLocation();
+  const allCompanies = pathname.startsWith("/ALL-COMPANIES/");
+  if (!companyId && !allCompanies) return <p className="p-4 text-sm text-muted-foreground">{t("page.selectCompany")}</p>;
+  return <DecisionsList companyId={companyId ?? ""} allCompanies={allCompanies} />;
 }
 
-function DecisionsList({ companyId }: { companyId: string }) {
+function DecisionsList({ companyId, allCompanies }: { companyId: string; allCompanies: boolean }) {
   const t = useT();
   const viewerId = useViewerId();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const state = useNativeDecisions(companyId);
+  const state = useNativeDecisions(companyId || null, allCompanies);
   const [grouping, setGrouping] = useStoredChoice<DecisionGrouping>(GROUPING_STORAGE_KEY, DECISION_GROUPINGS, DEFAULT_GROUPING);
   const [sort, setSort] = useStoredChoice<DecisionSort>(SORT_STORAGE_KEY, DECISION_SORTS, DEFAULT_SORT);
   const groups = useMemo(() => groupDecisions(state.open, grouping, sort), [state.open, grouping, sort]);
@@ -110,7 +114,9 @@ function DecisionsList({ companyId }: { companyId: string }) {
   const cardParam = searchParams.get("card");
   useEffect(() => {
     if (!cardParam || state.isLoading) return;
-    const wanted = parseCardParam(cardParam);
+    const parsed = parseCardParam(cardParam);
+    const scoped = parsed && !allCompanies ? `${companyId}:${parsed}` : null;
+    const wanted = scoped && [...keys, ...state.snoozed.map((decision) => decision.key)].includes(scoped) ? scoped : parsed;
     if (wanted && keys.includes(wanted)) {
       setOpenKey(wanted);
     } else if (wanted && state.snoozed.some((decision) => decision.key === wanted)) {
@@ -123,7 +129,7 @@ function DecisionsList({ companyId }: { companyId: string }) {
     const next = new URLSearchParams(searchParams);
     next.delete("card");
     setSearchParams(next, { replace: true });
-  }, [cardParam, state.isLoading, keys, state.snoozed, searchParams, setSearchParams, toast]);
+  }, [cardParam, state.isLoading, keys, state.snoozed, searchParams, setSearchParams, toast, allCompanies, companyId]);
 
   // Bring the open card into view (keyboard moves, push clicks, the next card of a session).
   useEffect(() => {
@@ -147,12 +153,12 @@ function DecisionsList({ companyId }: { companyId: string }) {
     return () => observer.disconnect();
   }, [openKey, touch]);
 
-  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey: queryKeys.attention(companyId) }), [queryClient, companyId]);
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey: allCompanies ? ["microvac", "all-companies", "decisions", "native"] : queryKeys.attention(companyId) }), [queryClient, companyId, allCompanies]);
 
   const snooze = useCallback(
     async (decision: NativeDecision, until: Date) => {
       try {
-        await decisions.snooze(companyId, decision.item, until.toISOString());
+        await decisions.snooze(decision.item.companyId ?? companyId, decision.item, until.toISOString());
         await refresh();
       } catch (error) {
         toast({ title: t("toast.snoozeFailed"), body: error instanceof Error ? error.message : undefined, tone: "error" });
@@ -164,7 +170,7 @@ function DecisionsList({ companyId }: { companyId: string }) {
   const wake = useCallback(
     async (decision: NativeDecision) => {
       try {
-        await decisions.wake(companyId, decision.item);
+        await decisions.wake(decision.item.companyId ?? companyId, decision.item);
         await refresh();
       } catch (error) {
         toast({ title: t("toast.wakeFailed"), body: error instanceof Error ? error.message : undefined, tone: "error" });
@@ -226,7 +232,8 @@ function DecisionsList({ companyId }: { companyId: string }) {
   const toggle = (key: string) => setOpenKey((current) => (current === key ? null : key));
   const cardProps = (decision: NativeDecision) => ({
     decision,
-    companyId,
+    companyId: decision.item.companyId ?? companyId,
+    showCompanyIdentity: allCompanies,
     viewerId,
     open: openKey === decision.key,
     onToggle: () => toggle(decision.key),
@@ -266,9 +273,7 @@ function DecisionsList({ companyId }: { companyId: string }) {
           <Button variant="ghost" size="sm" onClick={() => setSort(sort === "oldest" ? "newest" : "oldest")}>
             {sort === "oldest" ? t("page.oldestFirst") : t("page.newestFirst")}
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setHistoryOpen(true)}>
-            {t("page.history")}
-          </Button>
+          {!allCompanies ? <Button variant="ghost" size="sm" onClick={() => setHistoryOpen(true)}>{t("page.history")}</Button> : null}
           {!touch ? (
             <Button variant="ghost" size="sm" aria-label={t("page.shortcuts")} onClick={() => setShowHelp((shown) => !shown)}>
               ?
@@ -328,7 +333,7 @@ function DecisionsList({ companyId }: { companyId: string }) {
         </section>
       ) : null}
 
-      <decisions.History companyId={companyId} open={historyOpen} onOpenChange={setHistoryOpen} />
+      {!allCompanies ? <decisions.History companyId={companyId} open={historyOpen} onOpenChange={setHistoryOpen} /> : null}
     </div>
   );
 }
@@ -364,6 +369,7 @@ function ShortcutHelp({ onClose }: { onClose: () => void }) {
 interface DecisionCardProps {
   decision: NativeDecision;
   companyId: string;
+  showCompanyIdentity: boolean;
   viewerId: string | null;
   open: boolean;
   onToggle: () => void;
@@ -373,7 +379,7 @@ interface DecisionCardProps {
   onWake: () => void;
 }
 
-function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMenuOpen, onSnoozeMenuChange, onSnooze, onWake }: DecisionCardProps) {
+function DecisionCard({ decision, companyId, showCompanyIdentity, viewerId, open, onToggle, snoozeMenuOpen, onSnoozeMenuChange, onSnooze, onWake }: DecisionCardProps) {
   const t = useT();
   const { item } = decision;
   const [showContext, setShowContext] = useState(false);
@@ -420,6 +426,9 @@ function DecisionCard({ decision, companyId, viewerId, open, onToggle, snoozeMen
             <Badge variant={decision.marker === "for-you" ? "default" : "outline"}>{decision.marker === "for-you" ? t("card.forYou") : t("card.anyone")}</Badge>
             <SourceIcon aria-hidden className={cn("h-3.5 w-3.5", tone.icon)} />
             <span>{decisionTypeLabel(item)}</span>
+            {showCompanyIdentity ? (
+              <CompanyChip name={item.companyName} issuePrefix={item.companyIssuePrefix} logoUrl={item.companyLogoUrl} />
+            ) : null}
             {typeColorPrefs.enabled && cardType ? (
               <span
                 aria-hidden
