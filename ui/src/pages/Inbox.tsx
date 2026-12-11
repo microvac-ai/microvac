@@ -95,6 +95,7 @@ import {
   useLocalInboxArchiveIssueIds,
 } from "../lib/inboxArchiveCache";
 import { EmptyState } from "../components/EmptyState";
+import { InboxReadAction } from "../components/InboxReadAction";
 import { CollectionToolbar, type CollectionToolbarProps } from "../components/CollectionToolbar";
 import { IssueGroupHeader } from "../components/IssueGroupHeader";
 import { PageSkeleton } from "../components/PageSkeleton";
@@ -3148,30 +3149,21 @@ function StreamlinedInbox({
                 rowPresentation={streamlinedUiEnabled ? "task" : "legacy"}
               />
               {canMarkDoneRead && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 shrink-0"
+                <InboxReadAction
+                  label={markAllReadMutation.isPending ? T("pages.Inbox.marking") : T("pages.Inbox.markDoneAsRead")}
                   onClick={() => markAllReadMutation.mutate(doneUnreadIssueIds)}
                   disabled={markAllReadMutation.isPending}
-                  data-testid="inbox-mark-done-read"
-                >
-                  {markAllReadMutation.isPending ? T("pages.Inbox.marking") : T("pages.Inbox.markDoneAsRead")}
-                </Button>
+                  testId="inbox-mark-done-read"
+                />
               )}
               {canMarkAllRead && (
                 <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 shrink-0"
+                  <InboxReadAction
+                    scope="all"
+                    label={markAllReadMutation.isPending ? T("pages.Inbox.marking") : T("pages.Inbox.markAllAsRead")}
                     onClick={() => setShowMarkAllReadConfirm(true)}
                     disabled={markAllReadMutation.isPending}
-                  >
-                    {markAllReadMutation.isPending ? T("pages.Inbox.marking") : T("pages.Inbox.markAllAsRead")}
-                  </Button>
+                  />
                   <Dialog open={showMarkAllReadConfirm} onOpenChange={setShowMarkAllReadConfirm}>
                     <DialogContent className="sm:max-w-md">
                       <DialogHeader>
