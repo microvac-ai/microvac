@@ -1,3 +1,20 @@
+# [0.2.0-rc.58](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.57...microvac-v0.2.0-rc.58) (2026-12-11)
+
+
+### Bug Fixes
+
+* **archify:** fail closed on snapshot purge without isolation (MON-1521) ([2b66343](https://github.com/microvac-ai/microvac/commit/2b663437f6cfcd487df5dece1640e9c14e2d8f7e)), closes [#207](https://github.com/microvac-ai/microvac/issues/207)
+* **archify:** remediate snapshot lifecycle and quota findings (F2/F3/F6) ([54349d9](https://github.com/microvac-ai/microvac/commit/54349d922ee091357e488ab734c7ff91fa4b834c))
+* **archify:** semgrep format-string finding + F7 filter false positives (MON-1482) ([31b16e8](https://github.com/microvac-ai/microvac/commit/31b16e8130623aae2d76a1677a2fa4fde4bfdf0f))
+* **archify:** use structured logger for cleanup failure ([68d2cec](https://github.com/microvac-ai/microvac/commit/68d2cec63e104d119503ffe4b9063d22c92e49ab))
+* **archify:** verify snapshot purge against a private ledger (MON-1509) ([840327b](https://github.com/microvac-ai/microvac/commit/840327b4a4fd667be752a2324b4d797fdc3c2f4f)), closes [#207](https://github.com/microvac-ai/microvac/issues/207)
+* **archify:** verify snapshot purge origin before removal (MON-1507) ([15c0133](https://github.com/microvac-ai/microvac/commit/15c0133bc91f8c7a6bd6d00feb6bef8e1266a81d))
+
+
+### Features
+
+* **archify:** add bounded trusted-root snapshot helper ([ad16588](https://github.com/microvac-ai/microvac/commit/ad1658870c1eb918192eb76c3f271fddba7ddeb9))
+
 # [0.2.0-rc.57](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.56...microvac-v0.2.0-rc.57) (2026-12-11)
 
 
