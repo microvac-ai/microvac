@@ -1,3 +1,10 @@
+# [0.2.0-rc.55](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.54...microvac-v0.2.0-rc.55) (2026-12-11)
+
+
+### Features
+
+* **server:** descriptor-based Archify root walk for the snapshot (MON-1500) ([#206](https://github.com/microvac-ai/microvac/issues/206)) ([29f003c](https://github.com/microvac-ai/microvac/commit/29f003c26fb34290d766478666a837436ff25710))
+
 # [0.2.0-rc.54](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.53...microvac-v0.2.0-rc.54) (2026-12-11)
 
 
