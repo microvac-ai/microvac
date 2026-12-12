@@ -138,6 +138,27 @@ describe("startProviderQuotaPolling", () => {
     }
   });
 
+  it("refuses an account omitted by a successful subsequent exporter response", async () => {
+    const fetchSpy = vi.fn()
+      .mockResolvedValueOnce(new Response('microvac_provider_quota_used_percent{provider="codex",account="default"} 11'))
+      .mockImplementation(async () => new Response("# no quota series"));
+    vi.stubGlobal("fetch", fetchSpy);
+    const store = createProviderQuotaSnapshotStore();
+    const handle = startProviderQuotaPolling(store, {
+      MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL: "http://exporter.invalid/metrics",
+      MICROVAC_PROVIDER_QUOTA_POLL_MS: "100",
+    });
+    try {
+      const key = { provider: "codex", account: "default" };
+      await vi.waitFor(() => expect(store.get(key)).not.toBeNull(), { interval: 10 });
+      await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2), { interval: 10 });
+      await vi.waitFor(() => expect(store.get(key)).toBeNull(), { interval: 10 });
+    } finally {
+      handle?.stop();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps distinct provider/account pairs distinct through polling", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response([
       'microvac_provider_quota_used_percent{provider="a",account="b::c"} 10',

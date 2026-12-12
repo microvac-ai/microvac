@@ -73,6 +73,7 @@ function quotaKeyString(key: ProviderQuotaKey): string {
 export interface ProviderQuotaSnapshotStore {
   get(key: ProviderQuotaKey): ProviderQuotaSnapshot | null;
   set(key: ProviderQuotaKey, snapshot: ProviderQuotaSnapshot): void;
+  clear(): void;
 }
 
 export function createProviderQuotaSnapshotStore(): ProviderQuotaSnapshotStore {
@@ -80,6 +81,7 @@ export function createProviderQuotaSnapshotStore(): ProviderQuotaSnapshotStore {
   return {
     get: key => snapshots.get(quotaKeyString(key)) ?? null,
     set: (key, snapshot) => { snapshots.set(quotaKeyString(key), snapshot); },
+    clear: () => { snapshots.clear(); },
   };
 }
 
@@ -173,6 +175,7 @@ export function startProviderQuotaPolling(
       const text = await readQuotaResponse(response);
       const byKey = parsePrometheusProviderQuota(text, metric);
       const fetchedAt = new Date();
+      store.clear();
       for (const [key, windows] of byKey) {
         const [provider, account] = JSON.parse(key) as [string, string];
         store.set({ provider, account }, { fetchedAt, windows });
