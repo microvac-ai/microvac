@@ -396,10 +396,25 @@ WORKDIR /app
 # the app copy changes on every commit — ordered the other way around, this
 # (the single most expensive layer: four CLI toolchains + apt, per arch) can
 # never hit the layer cache and rebuilds on every build.
+# bubblewrap (MON-1591): the process-isolation boundary
+# server/src/services/archify-executor.ts and
+# packages/adapter-utils/src/local-process-sandbox.ts both fail-closed on
+# (checkArchifyExecutorAvailability's "bwrap_unavailable" /
+# server-utils.ts's "Local process confinement requires Bubblewrap").
+# Only the binary is installed here, with no setuid bit and no added
+# capability: it runs unprivileged, relying on the kernel's unprivileged
+# user namespaces (CLONE_NEWUSER) exactly like any other unprivileged bwrap
+# install. If the deployment's kernel/LSM policy restricts unprivileged
+# user namespaces for containers (e.g. Ubuntu's AppArmor userns
+# restriction), bwrap_unavailable-style checks still pass (the binary runs
+# and answers --version) but the sandboxed run itself can fail;
+# doc/archify-executor.md documents this and the operator-level
+# mitigations. This change grants the image no new Linux capability or
+# privilege.
 RUN echo "cli-tools-epoch: ${CLI_TOOLS_CACHE_EPOCH}" \
   && npm install --global --omit=dev @anthropic-ai/claude-code@latest @openai/codex@latest opencode-ai @google/gemini-cli@latest @moonshot-ai/kimi-code@latest \
   && apt-get update \
-  && apt-get install -y --no-install-recommends openssh-client jq \
+  && apt-get install -y --no-install-recommends openssh-client jq bubblewrap \
   && rm -rf /var/lib/apt/lists/* \
   && mkdir -p /paperclip \
   && chown node:node /paperclip

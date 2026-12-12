@@ -40,7 +40,7 @@ claimed guarantee could not be set up. Refusal reasons:
 | --- | --- |
 | `platform_unsupported` | Not Linux (bubblewrap + cgroup v2 are Linux-only). |
 | `process_isolation_not_attested` | `PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY` is unset/invalid — the same gate `archify-trusted-root.ts` uses (MON-1497). |
-| `bwrap_unavailable` | `bwrap` is not runnable. **Known gap at the time of MON-1538: the Microvac target image does not install bubblewrap.** |
+| `bwrap_unavailable` | `bwrap` is not runnable. Resolved for the Microvac target image at MON-1591 by installing bubblewrap in the production Dockerfile stage (no setuid bit, no added capability) — see "Target-image prerequisites" below for what can still make this fire on a given deployment host. |
 | `cgroup_v2_unavailable` | cgroup v2 is not mounted, or this process's own cgroup path could not be resolved (e.g. a hybrid v1+v2 host). |
 | `cgroup_delegation_unavailable` | cgroup v2 is present but the `cpu`/`memory`/`pids` controllers are not delegated to this process's cgroup — see "Operator requirement" below. |
 | `descendants_not_confirmed_stopped` | `cgroup.kill` did not leave the cgroup confirmed empty within the 5s confirmation window (MON-1540/MON-1546). A caller must treat this exactly like any other refusal: the run itself is reported failed, not succeeded with a flag to check. This is now also the refusal reported when the fallback `cgroup.procs` re-affirmation write fails and the resulting SIGKILL still cannot be confirmed to have emptied the cgroup — not the generic `cgroup_delegation_unavailable` an unconfirmed parent-only kill used to report (MON-1560). |
@@ -65,6 +65,61 @@ with nothing else placed directly inside it. Without this, every run refuses
 with `cgroup_delegation_unavailable`. `PAPERCLIP_ARCHIFY_EXECUTOR_CGROUP_BASE`
 can override auto-detection (absolute path) for an environment where
 `/proc/self/cgroup` auto-detection is not reliable.
+
+## Target-image prerequisites and risks (MON-1591)
+
+The production Dockerfile stage installs the `bubblewrap` apt package with
+no setuid bit and no added Linux capability: `bwrap` runs unprivileged,
+relying on the kernel's unprivileged user namespaces (`CLONE_NEWUSER`),
+exactly like any other unprivileged bwrap install. This is deliberately the
+minimal change: it does not grant the image or its entrypoint any new
+privilege, so it cannot by itself turn a confined run into an unconfined
+one.
+
+Two things follow from "unprivileged" that `checkArchifyExecutorAvailability`
+cannot see in advance, and that an operator rolling this image out to a new
+host should check:
+
+- `isBwrapAvailable()` only runs `bwrap --version`, which needs no
+  namespaces. A host whose kernel or LSM policy restricts unprivileged user
+  namespaces for containers (for example Ubuntu's AppArmor userns
+  restriction, or `kernel.unprivileged_userns_clone=0`) still answers
+  `--version` successfully, so the availability check still passes — but the
+  real sandboxed run can then fail inside `bwrap` itself before it ever
+  execs the wrapped command. `runArchifyIsolatedExecutor` already treats any
+  such bwrap failure as a failed run, never as a silently-unconfined one (it
+  cannot invent a success), but that failure would surface as an ordinary
+  run error, not as one of the refusal reasons above — an operator debugging
+  "it always fails on this host" should check this first.
+- cgroup v2 delegation (the "Operator requirement" section above) is a
+  property of how the *process* is launched, not of the image: a plain
+  `docker run` container is normally fine (Docker gives each container its
+  own delegated cgroup with the `cpu`/`memory`/`pids` controllers present),
+  but a deployment that further nests the server inside another cgroup
+  scope (e.g. a sidecar supervisor) needs to re-check the same "no internal
+  process" constraint at that layer.
+
+`scripts/archify/target-image-boot-smoke.sh`'s executor probe
+(`server/scripts/archify-executor-image-probe.mjs`) is the CI proof for
+this: it runs a throwaway fixture command through
+`runArchifyIsolatedExecutor` inside the real built image and asserts the
+fixture actually executed under isolation (a marker file written inside the
+sandbox is observed afterward) and that the fixture's own network attempt
+failed from inside the sandbox — not just that the call returned `ok:
+true`. It accepts a clean fail-closed refusal as a pass too: on a host that
+cannot support the guarantees above, the correct behavior is still to
+refuse, not to run unconfined.
+
+If a target deployment's host policy cannot support unprivileged user
+namespaces for containers and that cannot change, the documented
+alternative is an operator decision, not a change this module makes
+silently: either grant the specific exception that policy requires (e.g. an
+AppArmor profile allowing unprivileged user namespaces for this container),
+or accept that `runArchifyIsolatedExecutor` will refuse on that host and the
+caller (MON-1419/MON-1484's Archify integration) runs nothing there. No
+change in this repository should add `--privileged`, extra capabilities, or
+a setuid `bwrap` to work around this without that operator decision being
+made explicitly and recorded.
 
 ## What is and is not kernel-enforced
 
