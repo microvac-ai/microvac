@@ -214,7 +214,8 @@ export const heartbeatRuns = pgTable(
     // recorded yield deadline, in deadline order, instead of the full table.
     secondaryRunYieldDeadlineIdx: index("heartbeat_runs_secondary_run_yield_deadline_idx")
       .on(table.yieldDeadlineAt)
-      .where(sql`${table.slotClass} = 'secondary' and ${table.yieldDeadlineAt} is not null`),
+      .where(sql`${table.slotClass} = 'secondary' and ${table.yieldDeadlineAt} is not null`)
+      .concurrently(),
     companyNativeIssueRunUq: unique("heartbeat_runs_company_native_issue_id_uq").on(
       table.companyId,
       table.nativeIssueId,
