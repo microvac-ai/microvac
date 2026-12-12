@@ -5242,7 +5242,7 @@ describe("native external-chat response wait", () => {
     const oldRequest = score === 3 && !resumed ? await seedPriorCompletionReview(fixture) : null;
     if (continuationKind === "monitor") {
       await new PaperclipRunnerToolAuthority(db, fixture).execute({ tool: "set_task_monitor", callId: randomUUID(),
-        arguments: { idempotencyKey: "review-monitor", monitor: { nextCheckAt: new Date(Date.now() + 60_000).toISOString(), notes: "Check PR status." } } });
+        arguments: { idempotencyKey: "review-monitor", monitor: { nextCheckAt: new Date(Date.now() + 60_000).toISOString(), notes: "Check the review thread." } } });
     }
     const [review] = await db.insert(chatGitHubReviews).values({
       companyId: fixture.companyId, endpointId: fixture.endpointId, issueId: fixture.issueId,
