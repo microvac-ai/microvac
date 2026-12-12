@@ -291,6 +291,7 @@ import { issueThreadInteractionAttentionAgentAllowed } from "./issue-thread-inte
 import { overridesAfterReassignment } from "../microvac/task-run-overrides.js";
 import { assertTaskModeAvailable } from "../microvac/task-modes/registry.js";
 import { taskModeChildAssignee } from "../microvac/task-modes/hooks.js";
+import { withTaskModeRunSettings } from "../microvac/task-modes/run-settings.js";
 
 const ALL_ISSUE_STATUSES = [
   "backlog",
@@ -10878,6 +10879,9 @@ export function issueService(db: Db) {
         issueData.assigneeAgentId = modeAssignee;
         data = { ...data, assigneeAgentId: modeAssignee };
       }
+      // The mode's run settings (ADR 0031), unless the request sets some.
+      const modeOverrides = withTaskModeRunSettings(companyId, issueData.workMode, issueData.assigneeAdapterOverrides);
+      if (modeOverrides) issueData.assigneeAdapterOverrides = modeOverrides;
       if (issueData.conversationAgentId != null && issueData.scope !== undefined && issueData.scope !== null && issueData.scope !== "chat") {
         throw unprocessable("Conversation issues must have scope 'chat'");
       }
@@ -12082,6 +12086,15 @@ export function issueService(db: Db) {
           adapterTypes.get(issueData.assigneeAgentId) ?? null,
         );
         if (remaining !== undefined) issueData.assigneeAdapterOverrides = remaining;
+      }
+      // A task switched to a mode takes the mode's run settings (ADR 0031), unless it has some.
+      if (issueData.workMode != null && issueData.workMode !== existing.workMode) {
+        const modeOverrides = withTaskModeRunSettings(
+          existing.companyId,
+          issueData.workMode,
+          issueData.assigneeAdapterOverrides !== undefined ? issueData.assigneeAdapterOverrides : existing.assigneeAdapterOverrides,
+        );
+        if (modeOverrides) issueData.assigneeAdapterOverrides = modeOverrides;
       }
       const isolatedWorkspacesEnabled = (
         await instanceSettings.getExperimental()
