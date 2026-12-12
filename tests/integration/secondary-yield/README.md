@@ -20,8 +20,9 @@ node scripts/agent-preflight.mjs
 COMPANY_OS_REPO=/path/to/company-os node --import ./server/node_modules/tsx/dist/loader.mjs tests/integration/secondary-yield/run.ts
 ```
 
-A successful run ends with `PASS real server → HTTP → company-os ... wrapper →
-hook; one notification`. The server and database are shut down on exit.
+A successful diagnostic run ends with `PASS diagnostic`: this confirms the
+observed refusal, not successful continuation. The server and database are
+shut down on exit.
 The script removes inherited `PAPERCLIP_*` and `MICROVAC_*` settings, uses a
 fresh home, temporary signing key, loopback listener and isolated storage. It
 never uses an existing instance or database.
@@ -34,6 +35,16 @@ by the existing test-server helper. The HTTP server, database, yield service,
 wrapper, watcher, companion file and hook are real. Authentication uses a JWT
 minted for the fixture agent and run, not a production credential.
 
-This test does not prove process termination, forced cancellation, persistence
-of work, issue continuation, real Hermes gateway integration, or production
-configuration. Those are outside this slice.
+The fixture registers its spawned wrapper as the live legacy process, advances
+only the coordinator's clock to the persisted deadline, and exercises the real
+stop path and coordinator. Before the deadline no stop occurs; at the deadline
+the wrapper is terminated and one primary continuation is queued. A repeat
+coordinator tick creates no additional continuation. The waiting primary is a
+fixture deleted after making the request; this test does not prove its dispatch.
+
+For an issue-scoped predecessor, real dispatch currently cancels that continuation
+with `execution_reconciliation_required`; the process adapter's marker is absent.
+The diagnostic asserts this observed failure. Do not treat it as proof of the
+requested successful continuation. The script manually registers the process;
+it does not prove the real adapter started the predecessor, real-clock scheduling,
+workspace preservation, real Hermes gateway integration, or production setup.
