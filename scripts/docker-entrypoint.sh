@@ -148,5 +148,36 @@ if [ -d "$home_dir" ]; then
     fi
 fi
 
+# Archify isolated-executor cgroup delegation (MON-1597). Docker already
+# gives this container its own cgroup v2 subtree with the cpu/memory/pids
+# controllers delegated to it (doc/archify-executor.md's "Target-image
+# prerequisites"), but while this entrypoint is root, that subtree's files
+# stay root:root. The app is about to drop to the non-root $PUID:$PGID user
+# below, and server/src/services/archify-executor.ts then needs write access
+# to its own cgroup.subtree_control/cgroup.procs to create child cgroups for
+# each isolated run -- without this, every run refuses with
+# cgroup_delegation_unavailable even though Docker did delegate the
+# controllers, because the non-root process can never write those files.
+# This only re-owns THIS container's own cgroup (nothing on the host, no
+# other container's), exactly the delegation a systemd unit with
+# Delegate=yes performs for its own non-root main process; it adds no
+# capability and does not touch --privileged/--cap-add.
+own_cgroup_line="$(awk -F: '$1 == "0" {print; exit}' /proc/self/cgroup 2>/dev/null || true)"
+case "$own_cgroup_line" in
+    0::*)
+        own_cgroup_dir="/sys/fs/cgroup${own_cgroup_line#0::}"
+        if [ -d "$own_cgroup_dir" ]; then
+            if chown -R "$PUID:$PGID" "$own_cgroup_dir" 2>/dev/null; then
+                log "delegated own cgroup ($own_cgroup_dir) to ${PUID}:${PGID}"
+            else
+                log "could not chown own cgroup ($own_cgroup_dir); isolated Archify runs may refuse with cgroup_delegation_unavailable"
+            fi
+        fi
+        ;;
+    *)
+        log "cgroup v2 not detected for this container (no single 0:: line in /proc/self/cgroup); isolated Archify runs will refuse with cgroup_v2_unavailable or cgroup_delegation_unavailable"
+        ;;
+esac
+
 log "starting app as node"
 exec gosu node "$@"

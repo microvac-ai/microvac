@@ -93,11 +93,26 @@ host should check:
   "it always fails on this host" should check this first.
 - cgroup v2 delegation (the "Operator requirement" section above) is a
   property of how the *process* is launched, not of the image: a plain
-  `docker run` container is normally fine (Docker gives each container its
-  own delegated cgroup with the `cpu`/`memory`/`pids` controllers present),
-  but a deployment that further nests the server inside another cgroup
-  scope (e.g. a sidecar supervisor) needs to re-check the same "no internal
-  process" constraint at that layer.
+  `docker run` container does get its own cgroup v2 subtree with the
+  `cpu`/`memory`/`pids` controllers already delegated to it by Docker. But
+  the server does not run as the container's initial root process: the
+  production image's entrypoint (`scripts/docker-entrypoint.sh`) drops to a
+  non-root `node` user before `exec`ing the app, and that delegated
+  subtree's cgroupfs files stay root-owned unless something re-owns them
+  first — a non-root process can then never write
+  `cgroup.subtree_control`/`cgroup.procs`, so every run refuses with
+  `cgroup_delegation_unavailable` even though Docker did delegate the
+  controllers (MON-1597). `scripts/docker-entrypoint.sh` closes this while
+  still root, right before dropping privileges: it resolves its own cgroup
+  path from `/proc/self/cgroup` and `chown -R`s that directory (and only
+  that directory — nothing on the host, no other container's) to the
+  `$PUID:$PGID` the app is about to run as, the same delegation a systemd
+  unit with `Delegate=yes` performs for its own non-root main process. This
+  adds no capability and does not touch `--privileged`/`--cap-add`. A
+  deployment that further nests the server inside another cgroup scope
+  (e.g. a sidecar supervisor, or a non-Docker-entrypoint launch path) needs
+  the same chown (or an equivalent delegation) at that layer; without it,
+  the same `cgroup_delegation_unavailable` refusal applies there too.
 
 `scripts/archify/target-image-boot-smoke.sh`'s executor probe
 (`server/scripts/archify-executor-image-probe.mjs`) is the CI proof for
