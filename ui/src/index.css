@@ -10,15 +10,16 @@
 .item-verdict-action[data-verdict="defer"] { --verdict-accent: var(--status-task-todo); }
 .item-verdict-action[data-verdict] {
   color: var(--foreground);
-  background-color: color-mix(in oklch, var(--verdict-accent) 20%, var(--card));
-  border: 1px solid color-mix(in oklch, var(--verdict-accent) 70%, transparent);
+  background-color: color-mix(in oklch, var(--verdict-accent) 10%, var(--card));
+  border: 1px solid color-mix(in oklch, var(--verdict-accent) 50%, transparent);
 }
-.item-verdict-action[data-verdict]:hover,
-.item-verdict-action[data-verdict][aria-pressed="true"] {
-  background-color: color-mix(in oklch, var(--verdict-accent) 38%, var(--card));
+.item-verdict-action[data-verdict]:hover {
+  background-color: color-mix(in oklch, var(--verdict-accent) 25%, var(--card));
   border-color: var(--verdict-accent);
 }
 .item-verdict-action[data-verdict][aria-pressed="true"] {
+  background-color: color-mix(in oklch, var(--verdict-accent) 45%, var(--card));
+  border-color: var(--verdict-accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
