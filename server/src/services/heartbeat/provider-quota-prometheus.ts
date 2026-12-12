@@ -25,9 +25,8 @@ import { quotaSnapshotVerdict, quotaUnknownGate } from "./secondary-run-admissio
  *   microvac_provider_quota_used_percent{provider="codex",account="default",window="5h"} 42.5
  *   microvac_provider_quota_used_percent{provider="codex",account="default",window="7d"} 12
  *
- * A line this parser cannot read, a non-finite value, or a response the
- * exporter answers with an error: dropped for that line/account, never
- * surfaced as a false quota reading. A failed poll entirely keeps the
+ * Non-finite values invalidate their account snapshot through the quota gate.
+ * A line this parser cannot read is dropped; a failed poll entirely keeps the
  * previous snapshot, which goes stale and therefore fail-closed through
  * `quotaSnapshotVerdict`'s own freshness check.
  */
@@ -63,8 +62,8 @@ export function createProviderQuotaSnapshotStore(): ProviderQuotaSnapshotStore {
 
 /**
  * Parses one exposed metric's series into readings keyed by provider/account.
- * Every series must carry a `provider`, an `account` and a numeric value;
- * anything else is silently skipped (fail-closed by omission, never a wrong read).
+ * Every series must carry a provider and a numeric value. Missing accounts
+ * default to `default`; invalid values invalidate the account snapshot.
  */
 export function parsePrometheusProviderQuota(
   text: string,
@@ -78,8 +77,7 @@ export function parsePrometheusProviderQuota(
     const match = linePattern.exec(line.slice(metricName.length));
     if (!match) continue;
     const [, labelsRaw, valueRaw] = match;
-    const value = Number.parseFloat(valueRaw);
-    if (!Number.isFinite(value)) continue;
+    const value = Number(valueRaw);
     const labels = new Map<string, string>();
     const labelPattern = /(\w+)\s*=\s*"((?:[^"\\]|\\.)*)"/g;
     let labelMatch: RegExpExecArray | null;

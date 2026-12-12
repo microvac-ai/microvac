@@ -35,13 +35,13 @@ describe("parsePrometheusProviderQuota", () => {
     expect(byKey.get("codex::default")).toEqual([{ usedPercent: 1 }]);
   });
 
-  it("silently skips a line without a provider label, a non-finite value, or another metric", () => {
+  it("ignores unknown metrics and preserves an invalid reading as an unknown quota", () => {
     const text = [
       'microvac_provider_quota_used_percent{account="default"} 1',
       'microvac_provider_quota_used_percent{provider="codex"} not-a-number',
       'some_other_metric{provider="codex"} 50',
     ].join("\n");
-    expect(parsePrometheusProviderQuota(text).size).toBe(0);
+    expect(parsePrometheusProviderQuota(text).get("codex::default")).toEqual([{ usedPercent: NaN }]);
   });
 
   it("matches the configured metric name literally, not as a regular expression", () => {
