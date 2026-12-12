@@ -32,6 +32,16 @@ const SLOT_KEY = "header";
 /** How often to check for a due company. Generation itself only happens once
  * a company's own `periodHours` has elapsed since its last run. */
 const POLL_RETRY_MS = 60_000;
+/** Delay before retrying a company whose last attempt produced no summary
+ * (generation threw, or the Summarizer run ended without writing). Capped by
+ * the company's own period so a short cadence never waits longer than one
+ * period. Without it a failing company stays due forever and the worker
+ * retries in a tight loop. */
+export const FAILED_ATTEMPT_RETRY_MS = 60 * 60 * 1000;
+
+export function failedAttemptRetryMs(periodHours: number): number {
+  return Math.min(FAILED_ATTEMPT_RETRY_MS, periodHours * 60 * 60 * 1000);
+}
 
 interface DueCompanyRow {
   companyId: string;
@@ -46,6 +56,7 @@ export async function loadEnabledCompanies(db: Db): Promise<DueCompanyRow[]> {
       status: companies.status,
       prefs: companies.dashboardActivitySummaryPrefs,
       lastGeneratedAt: summarySlots.lastGeneratedAt,
+      slotUpdatedAt: summarySlots.updatedAt,
       slotStatus: summarySlots.status,
     })
     .from(companies)
@@ -69,13 +80,24 @@ export async function loadEnabledCompanies(db: Db): Promise<DueCompanyRow[]> {
     if (row.slotStatus === "generating") continue;
     const periodHours = row.prefs.periodHours;
     const periodMs = periodHours * 60 * 60 * 1000;
-    const dueAt = row.lastGeneratedAt ? row.lastGeneratedAt.getTime() + periodMs : now;
+    let dueAt = row.lastGeneratedAt ? row.lastGeneratedAt.getTime() + periodMs : now;
+    // A slot touched after its last successful write records an attempt that
+    // produced no summary: wait before trying again instead of looping.
+    const lastAttemptAt = row.slotUpdatedAt?.getTime() ?? null;
+    if (lastAttemptAt !== null && lastAttemptAt > (row.lastGeneratedAt?.getTime() ?? -Infinity)) {
+      dueAt = Math.max(dueAt, lastAttemptAt + failedAttemptRetryMs(periodHours));
+    }
     due.push({ companyId: row.companyId, periodHours, dueAt });
   }
   return due;
 }
 
-export function registerDashboardActivitySummaryWork(db: Db, coordinator: Coordinator) {
+export function registerDashboardActivitySummaryWork(
+  db: Db,
+  coordinator: Coordinator,
+  deps: { loadEnabledCompanies?: (db: Db) => Promise<DueCompanyRow[]> } = {},
+) {
+  const loadCompanies = deps.loadEnabledCompanies ?? loadEnabledCompanies;
   // Lazy: constructed on first actual use, not at server-boot registration
   // time. summarySlotService() pulls in builtInAgentService -> routineService
   // -> heartbeatService, a heavy chain most tests never exercise; building it
@@ -83,6 +105,17 @@ export function registerDashboardActivitySummaryWork(db: Db, coordinator: Coordi
   // depend on that full chain being mockable.
   const settings = instanceSettingsService(db);
   let nextDeadline: number | null = null;
+  // Companies whose generation threw before touching the slot (invalid
+  // selector, Summarizer not configured, ...): companyId -> retry deadline.
+  // In memory only; a restart retries once, then backs off again.
+  const retryAfter = new Map<string, number>();
+
+  async function loadDueCompanies(): Promise<DueCompanyRow[]> {
+    const rows = await loadCompanies(db);
+    const known = new Set(rows.map((row) => row.companyId));
+    for (const companyId of retryAfter.keys()) if (!known.has(companyId)) retryAfter.delete(companyId);
+    return rows.map((row) => ({ ...row, dueAt: Math.max(row.dueAt, retryAfter.get(row.companyId) ?? 0) }));
+  }
 
   async function generateFor(company: DueCompanyRow): Promise<void> {
     const svc = summarySlotService(db);
@@ -121,12 +154,14 @@ export function registerDashboardActivitySummaryWork(db: Db, coordinator: Coordi
     async run(signal) {
       const experimental = await settings.getExperimental();
       if (experimental.enableSummaries !== true) return;
-      const due = (await loadEnabledCompanies(db)).filter((company) => company.dueAt <= Date.now());
+      const due = (await loadDueCompanies()).filter((company) => company.dueAt <= Date.now());
       for (const company of due) {
         if (signal.aborted) return;
         try {
           await generateFor(company);
+          retryAfter.delete(company.companyId);
         } catch (error) {
+          retryAfter.set(company.companyId, Date.now() + failedAttemptRetryMs(company.periodHours));
           logger.warn(
             { err: error, companyId: company.companyId },
             "Dashboard activity summary generation failed",
@@ -140,7 +175,7 @@ export function registerDashboardActivitySummaryWork(db: Db, coordinator: Coordi
         nextDeadline = null;
         return false;
       }
-      const due = await loadEnabledCompanies(db);
+      const due = await loadDueCompanies();
       if (due.length === 0) {
         nextDeadline = null;
         return false;
