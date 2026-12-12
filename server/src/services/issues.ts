@@ -3,7 +3,7 @@ import { assertAgentInteraction } from "./agent-interaction-policy.js";
 import { instancePublicOrigin, mayContainInventedHostLink, relativizeInventedHostLinks } from "./agent-invented-host-links.js";
 import { currentPluginInteractionOrigin } from "./plugin-interaction-context.js";
 import { defaultIssueCreateStatus } from "../microvac/issue-default-status.js";
-import type { IssueDisplayStatus, IssueInboxArchiveFilter, IssueStatus } from "@paperclipai/shared";
+import { scheduledMonitorCheckAt, type IssueDisplayStatus, type IssueInboxArchiveFilter, type IssueStatus } from "@paperclipai/shared";
 import { issueDisplayStatusSql } from "./issue-display-status.js";
 import { notifyStrandedAgentStatus, notifyActiveRunSilence } from "./live-run-recovery-notifications.js";
 import { finishedIdleWake } from "./idle-work-proof.js";
@@ -4490,8 +4490,11 @@ async function readIssueBlockerAttentionBatch(
   const hasScheduledMonitor = (node: IssueBlockerAttentionNode) => {
     const monitor = node.executionState?.monitor;
     const status = monitor && typeof monitor === "object" && "status" in monitor ? monitor.status : null;
-    return node.status !== "done" && node.status !== "cancelled" && !node.executionRunId && !!node.monitorNextCheckAt
-      && !Number.isNaN(node.monitorNextCheckAt.getTime()) && (!status || status === "scheduled");
+    return node.status !== "done" && node.status !== "cancelled" && Boolean(scheduledMonitorCheckAt({
+      nextCheckAt: node.monitorNextCheckAt,
+      monitorStatus: status,
+      executionRunId: node.executionRunId,
+    }));
   };
 
   type PathClassification = {

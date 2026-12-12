@@ -1,5 +1,5 @@
 import { t as T } from "@/i18n";
-import type { IssueBlockerAttention } from "@paperclipai/shared";
+import { scheduledMonitorCheckAt, type IssueBlockerAttention } from "@paperclipai/shared";
 
 /**
  * Everything a task status surface needs to pick its glyph and label. Every
@@ -104,10 +104,12 @@ type TaskStatusSource = {
 };
 
 export function scheduledTaskCheckAt(task: TaskStatusSource): Date | string | null {
-  if (task.status !== "in_progress" || task.executionRunId || !task.monitorNextCheckAt) return null;
-  const monitorStatus = task.executionState?.monitor?.status ?? task.monitorStatus;
-  if (monitorStatus && monitorStatus !== "scheduled") return null;
-  return Number.isNaN(new Date(task.monitorNextCheckAt).getTime()) ? null : task.monitorNextCheckAt;
+  if (task.status !== "in_progress") return null;
+  return scheduledMonitorCheckAt({
+    nextCheckAt: task.monitorNextCheckAt,
+    monitorStatus: task.executionState?.monitor?.status ?? task.monitorStatus,
+    executionRunId: task.executionRunId,
+  });
 }
 
 /**
