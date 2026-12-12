@@ -155,6 +155,18 @@ describe("returning to retouche revalidates only the affected phases (acceptance
     expect(() => requestRework(pub, ["editorial_review"])).toThrow(InvalidPublicationTransitionError);
   });
 
+  it.each(["published", "to_verify", "failed"] as const)("rejects rework after outcome %s", (outcome) => {
+    const scheduled = authorizeSend(approvePhase(startValidation(createPublication("linkedin_text")), "editorial_review"));
+    const pub = recordOutcome(scheduled, outcome);
+    expect(() => requestRework(pub, ["editorial_review"])).toThrow(InvalidPublicationTransitionError);
+    expect(() => markContentChanged(pub)).toThrow(InvalidPublicationTransitionError);
+  });
+
+  it("invalidates already approved phases when content changes during review", () => {
+    const pub = approvePhase(startValidation(createPublication("linkedin_text_media")), "media_review");
+    expect(markContentChanged(pub)).toEqual({ type: "linkedin_text_media", status: "media_review", phaseApprovals: {} });
+  });
+
   it("rejects an empty list of affected phases", () => {
     const pub = startValidation(createPublication("linkedin_text"));
     expect(() => requestRework(pub, [])).toThrow(InvalidPublicationTransitionError);
