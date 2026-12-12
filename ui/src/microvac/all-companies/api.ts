@@ -21,7 +21,7 @@ function query(filters: AllCompaniesIssueFilters): string {
 export const allCompaniesApi = {
   issues: (filters: AllCompaniesIssueFilters) =>
     api.get<AllCompaniesPage<CompactIssue>>(`/microvac/all-companies/issues${query(filters)}`),
-  decisions: () => api.get<AllCompaniesPage<AttentionItem>>("/microvac/all-companies/decisions"),
+  decisions: () => api.get<AllCompaniesPage<AttentionItem> & { failedCompanies?: { id: string; name: string; issuePrefix: string }[] }>("/microvac/all-companies/decisions"),
   goals: () => api.get<{ items: Goal[] }>("/microvac/all-companies/goals"),
   dashboard: () => api.get<{ items: DashboardSummary[] }>("/microvac/all-companies/dashboard"),
 };

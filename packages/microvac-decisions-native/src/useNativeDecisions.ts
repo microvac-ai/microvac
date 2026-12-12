@@ -16,6 +16,7 @@ export function nativeDecisionsQueryKey(companyId: string, view: string) {
 export interface NativeDecisionsState extends DecisionList {
   isLoading: boolean;
   error: Error | null;
+  failedCompanies: { id: string; name: string; issuePrefix: string }[];
   refetch: () => void;
 }
 
@@ -36,7 +37,7 @@ export function useNativeDecisions(companyId: string | null, allCompanies = fals
   });
   const allCompaniesFeed = useQuery({
     queryKey: ["microvac", "all-companies", "decisions", "native"],
-    queryFn: () => api.get<{ items: import("./types.js").AttentionItem[] }>("/microvac/all-companies/decisions?includeDismissed=true"),
+    queryFn: () => api.get<{ items: import("./types.js").AttentionItem[]; failedCompanies?: NativeDecisionsState["failedCompanies"] }>("/microvac/all-companies/decisions?includeDismissed=true"),
     enabled: allCompanies,
     refetchInterval: REFRESH_MS,
     refetchOnWindowFocus: true,
@@ -55,6 +56,7 @@ export function useNativeDecisions(companyId: string | null, allCompanies = fals
     ...list,
     isLoading: allCompanies ? allCompaniesFeed.isPending : Boolean(companyId) && results.some((result) => result.isPending),
     error,
+    failedCompanies: allCompanies ? allCompaniesFeed.data?.failedCompanies ?? [] : [],
     refetch: () => {
       if (allCompanies) void allCompaniesFeed.refetch();
       else for (const result of results) void result.refetch();

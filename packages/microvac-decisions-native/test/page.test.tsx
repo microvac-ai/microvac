@@ -63,6 +63,15 @@ afterEach(() => {
 });
 
 describe("native Decisions page", () => {
+  it("keeps healthy company cards visible and warns when another company fails", async () => {
+    fake.locationPath = "/ALL-COMPANIES/decisions";
+    fake.multiCompanyItems = [card("ok", "2026-12-02T09:00:00Z", { companyId: "c2", companyName: "Engawa", companyIssuePrefix: "ENG" })];
+    fake.failedCompanies = [{ id: "c1", name: "Monolith", issuePrefix: "MON" }];
+    await render();
+    expect(container.querySelector("[data-decision-key='c2:approval:ok']")).not.toBeNull();
+    expect(container.querySelector("[role='alert']")?.textContent).toContain("Monolith (MON)");
+    expect(container.querySelector("[role='alert']")?.textContent).toContain("Retry");
+  });
   it("renders all-company decisions in native cards and scopes card actions to each item's company", async () => {
     fake.locationPath = "/ALL-COMPANIES/decisions";
     fake.multiCompanyItems = [

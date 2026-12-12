@@ -41,7 +41,7 @@ vi.mock("@/hooks/useTaskCancellation", () => ({ TaskCancellationDismissedError: 
 } }));
 
 const realComponents = vi.hoisted(() => ({ enabled: false }));
-const decisionsState = vi.hoisted(() => ({ items: [] as AttentionItem[] }));
+const decisionsState = vi.hoisted(() => ({ items: [] as AttentionItem[], failedCompanies: [] as { id: string; name: string; issuePrefix: string }[] }));
 const issuesState = vi.hoisted(() => ({ items: [] as CompactIssue[], calls: [] as AllCompaniesIssueFilters[] }));
 
 vi.mock("@/components/IssueRow", () => ({ IssueRow: ({ issue }: { issue: CompactIssue }) => <div data-issue-id={issue.id}>{issue.title}</div> }));
@@ -71,7 +71,7 @@ vi.mock("./api", async () => {
     ...actual,
     allCompaniesApi: {
       ...actual.allCompaniesApi,
-      decisions: () => Promise.resolve({ items: decisionsState.items, nextOffset: null }),
+      decisions: () => Promise.resolve({ items: decisionsState.items, failedCompanies: decisionsState.failedCompanies, nextOffset: null }),
       issues: (filters: AllCompaniesIssueFilters) => {
         issuesState.calls.push(filters);
         return Promise.resolve({ items: issuesState.items, nextOffset: null });
@@ -150,6 +150,7 @@ async function render(ui: ReactElement = <AllCompaniesDecisionsPage />, initialE
 describe("the all-companies decisions page grouping", () => {
   beforeEach(() => {
     companyState.companies = [monolith, engawa];
+    decisionsState.failedCompanies = [];
     decisionsState.items = [
       item("MON-1", "c1", "Monolith decision", { id: "p1", name: "Alpha" }),
       item("ENG-9", "c2", "Engawa decision", { id: "p2", name: "Beta" }),
@@ -179,6 +180,14 @@ describe("the all-companies decisions page grouping", () => {
     } finally {
       await act(async () => void (await registry.dispose()));
     }
+  });
+
+  it("shows healthy decisions and identifies failed companies in the fallback", async () => {
+    decisionsState.items = [item("ENG-9", "c2", "Engawa decision")];
+    decisionsState.failedCompanies = [{ id: "c1", name: "Monolith", issuePrefix: "MON" }];
+    await render();
+    expect(container.textContent).toContain("Engawa decision");
+    expect(container.querySelector("[role='alert']")?.textContent).toContain("Monolith (MON)");
   });
 
   it("lists every company's decisions flat by default", async () => {
