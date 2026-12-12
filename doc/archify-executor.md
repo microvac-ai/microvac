@@ -77,6 +77,24 @@ depends on what the parent slice/scope has enabled in its own
 block device should check (`cat /sys/fs/cgroup/<this process's
 cgroup>/cgroup.controllers`) before relying on the bound.
 
+**Explicit decision (MON-1640 security review, Miki):** a host that delegates
+`cpu`/`memory`/`pids` but not `io`, with `workspaceDir` on a real block
+device, now refuses every run (`disk_write_bound_unavailable`) instead of
+running without a disk-write guarantee as it did before this ticket. This is
+not a side effect to work around: it is the fail-closed behavior MON-1640's
+own acceptance criteria required ("refuse avant exécution si cette garantie
+manque"), and it follows the same policy this module already applies to
+`cpu`/`memory`/`pids` delegation above — never trade a claimed guarantee for
+availability. No production host runs this path today: the only caller
+(MON-1419, Takumi's Archify integration) is blocked and not wired into any
+deployment, so this does not change behavior on a live host as of this
+writing. Whoever unblocks MON-1419 must confirm the target deployment host
+delegates `io` (same check as above) before relying on
+`runArchifyIsolatedExecutor` there; if it cannot, that is the same documented
+operator decision as any other unmet guarantee in this module (see
+"Target-image prerequisites" below) — not a change this module makes
+silently.
+
 ## Target-image prerequisites and risks (MON-1591)
 
 The production Dockerfile stage installs the `bubblewrap` apt package with
