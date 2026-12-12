@@ -759,6 +759,7 @@
       "low": "Low",
       "max": "Max",
       "maxConcurrentRuns": "Max concurrent runs",
+      "maxSecondaryRuns": "Max secondary runs",
       "medium": "Medium",
       "minimal": "Minimal",
       "model": "Model",
@@ -6111,6 +6112,7 @@
       "enableClaudeSChrome": "Enable Claude's Chrome integration by passing --chrome.",
       "enableCodexFastMode": "Enable Codex Fast mode. This burns credits/tokens much faster and is supported on GPT-6, GPT-5.6, GPT-5.5, GPT-5.4, and manual Codex model IDs.",
       "enableCodexWebSearch": "Enable Codex web search capability during runs.",
+      "additionalRunsThisAgent": "Additional runs this agent may borrow beyond its concurrency limit, when an instance slot has stayed free for 5 min and the provider's quota is under threshold. 0 means this agent never runs as a secondary.",
       "environmentVariablesInjectedInto": "Environment variables injected into the adapter process. Use plain values or secret references.",
       "extraCliArgumentsFor": "Extra CLI arguments for local adapters, comma-separated.",
       "findTheFolderIn": "Find the folder in Finder.",
@@ -12383,7 +12385,16 @@
       "unknownUser": "Unknown user"
     },
     "agentQueueWait": {
+      "instanceCapUnset": "No instance-wide run cap configured",
+      "instanceFull": "No free instance slot",
+      "notEligibleAsSecondaryReason": "Not eligible as a secondary run: {{reason}}",
       "positionOfQueuedcountIn": "{{position}} of {{queuedCount}} in line",
+      "primaryWaiting": "A primary run is waiting for this slot",
+      "quotaAtOrOverThreshold": "Provider quota at or over the secondary threshold",
+      "quotaStale": "Provider quota reading is stale",
+      "quotaUnknown": "Provider quota unknown",
+      "secondaryCapReached": "Secondary runs already at their limit",
+      "slotNotFreeLongEnough": "Waiting for a slot to stay free long enough",
       "waitingForAgentname": "Waiting for {{agentName}}"
     },
     "agentRosterFilters": {

@@ -1,5 +1,6 @@
 import { agents, heartbeatRuns, type Db } from "@paperclipai/db";
 import { sql } from "drizzle-orm";
+import type { SecondaryRunRefusal } from "@paperclipai/shared";
 import { maxConcurrentRunsSql, maxSecondaryRunsSql } from "./timer-policy.js";
 import { instanceMaxConcurrentRuns } from "./instance-run-slots.js";
 
@@ -21,15 +22,7 @@ export const SECONDARY_RUN_FREE_SLOT_MS = 5 * 60_000;
 export const SECONDARY_RUN_QUOTA_MAX_USED_PERCENT = 70;
 export const SECONDARY_RUN_QUOTA_MAX_AGE_MS = 5 * 60_000;
 
-export type SecondaryRunRefusal =
-  | "secondary_cap_reached"
-  | "instance_cap_unset"
-  | "instance_full"
-  | "slot_not_free_long_enough"
-  | "primary_waiting"
-  | "quota_unknown"
-  | "quota_stale"
-  | "quota_at_or_over_threshold";
+export type { SecondaryRunRefusal };
 
 export type SecondaryRunQuotaVerdict =
   | { admissible: true }

@@ -1,5 +1,5 @@
 import { t as T } from "@/i18n";
-import type { ExecutionAgentQueue, ExecutionProjection } from "@paperclipai/shared";
+import type { ExecutionAgentQueue, ExecutionProjection, SecondaryRunRefusal } from "@paperclipai/shared";
 import { agentDetailHref } from "../pages/agent-detail-navigation";
 import { agentRouteRef } from "./utils";
 
@@ -22,6 +22,29 @@ export function agentQueueWaitParts(queue: ExecutionAgentQueue): [string, string
     `${queue.maxConcurrentRuns} ${queue.maxConcurrentRuns === 1 ? "slot" : "slots"} max`,
     T("lib.agentQueueWait.positionOfQueuedcountIn", { position: queue.position, queuedCount: queue.queuedCount }),
   ];
+}
+
+const SECONDARY_REFUSAL_LABEL_KEYS: Record<SecondaryRunRefusal, string> = {
+  secondary_cap_reached: "lib.agentQueueWait.secondaryCapReached",
+  instance_cap_unset: "lib.agentQueueWait.instanceCapUnset",
+  instance_full: "lib.agentQueueWait.instanceFull",
+  slot_not_free_long_enough: "lib.agentQueueWait.slotNotFreeLongEnough",
+  primary_waiting: "lib.agentQueueWait.primaryWaiting",
+  quota_unknown: "lib.agentQueueWait.quotaUnknown",
+  quota_stale: "lib.agentQueueWait.quotaStale",
+  quota_at_or_over_threshold: "lib.agentQueueWait.quotaAtOrOverThreshold",
+};
+
+/**
+ * "Not eligible as a secondary run: Provider quota unknown", shown next to the
+ * primary queue line when the agent opted into secondary runs but the head of
+ * its line still cannot borrow a slot (MON-1600). Null when the agent has no
+ * secondary cap or the wait has no refusal to explain.
+ */
+export function secondaryRunRefusalText(queue: ExecutionAgentQueue): string | null {
+  if (!queue.secondaryRefusal) return null;
+  const reasonLabel = T(SECONDARY_REFUSAL_LABEL_KEYS[queue.secondaryRefusal.reason]);
+  return T("lib.agentQueueWait.notEligibleAsSecondaryReason", { reason: reasonLabel });
 }
 
 /** Where the agent's concurrency limit is edited (its run policy, in the Advanced view). */

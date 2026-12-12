@@ -2585,6 +2585,18 @@ export function AgentConfigForm(props: AgentConfigFormProps) {
                   className={inputClass}
                 />
               </Field>
+              <Field label={T("components.AgentConfigForm.maxSecondaryRuns")} hint={help.maxSecondaryRuns}>
+                <DraftNumberInput
+                  value={eff(
+                    "heartbeat",
+                    "maxSecondaryRuns",
+                    Number(heartbeat.maxSecondaryRuns ?? 0),
+                  )}
+                  onCommit={(v) => mark("heartbeat", "maxSecondaryRuns", v)}
+                  immediate
+                  className={inputClass}
+                />
+              </Field>
               <div className="rounded-md border border-border/70 px-3 py-2">
                 <ToggleField
                   label={T("components.AgentConfigForm.continueAfterMaxTurn")}

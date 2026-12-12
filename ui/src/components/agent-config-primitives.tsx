@@ -58,6 +58,7 @@ export const help: Record<string, string> = {
   get wakeOnDemand() { return T("components.agentConfigPrimitives.allowThisAgentTo"); },
   get cooldownSec() { return T("components.agentConfigPrimitives.minimumSecondsBetweenConsecutive"); },
   get maxConcurrentRuns() { return T("components.agentConfigPrimitives.maximumNumberOfHeartbeat"); },
+  get maxSecondaryRuns() { return T("components.agentConfigPrimitives.additionalRunsThisAgent"); },
   get maxTurnContinuationEnabled() { return T("components.agentConfigPrimitives.automaticallyQueueBoundedContinuation"); },
   get maxTurnContinuationMaxAttempts() { return T("components.agentConfigPrimitives.maximumAutomaticContinuationsAfter"); },
   get maxTurnContinuationDelaySec() { return T("components.agentConfigPrimitives.secondsToWaitBefore"); },

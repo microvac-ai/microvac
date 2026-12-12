@@ -27,6 +27,20 @@ export interface ExecutionBlocker {
 }
 
 /**
+ * Why a queued run beyond its agent's primary concurrency limit does not start
+ * as a secondary run (MON-1562, MON-1574), in server-decision order.
+ */
+export type SecondaryRunRefusal =
+  | "secondary_cap_reached"
+  | "instance_cap_unset"
+  | "instance_full"
+  | "slot_not_free_long_enough"
+  | "primary_waiting"
+  | "quota_unknown"
+  | "quota_stale"
+  | "quota_at_or_over_threshold";
+
+/**
  * Where a queued, never-started run waits while its agent's concurrency limit
  * is full. Position follows the order the server starts the agent's queued runs.
  */
@@ -41,6 +55,14 @@ export interface ExecutionAgentQueue {
   position: number;
   /** All of the agent's queued runs. */
   queuedCount: number;
+  /** The agent's secondary-run cap (runtimeConfig.heartbeat.maxSecondaryRuns), as enforced. 0 or unset means opted out. */
+  maxSecondaryRuns?: number;
+  /**
+   * Set when `maxSecondaryRuns > 0` but the head of this agent's line still
+   * could not start as a secondary run now, and why. Null when the agent has
+   * no secondary cap, or the refusal could not be evaluated.
+   */
+  secondaryRefusal?: { reason: SecondaryRunRefusal; eligibleAt: string | null } | null;
 }
 
 /** Presentation of existing execution records, not a second task status machine. */
