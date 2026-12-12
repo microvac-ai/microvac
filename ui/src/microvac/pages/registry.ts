@@ -23,6 +23,12 @@ export type PageSlotName = "decisions" | "blocked" | "sales" | "interaction-card
 export interface PageCountContext {
   /** The selected company, `null` while none is selected. */
   companyId: string | null;
+  /**
+   * Whether the host is in the « All companies » mode (ADR 0026): the count
+   * should cover every accessible company instead of `companyId` alone.
+   * Absent or `false` outside that mode.
+   */
+  allCompanies?: boolean;
 }
 
 /**

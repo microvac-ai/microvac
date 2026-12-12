@@ -615,9 +615,9 @@ function useNativeDecisions(companyId, allCompanies = false) {
     }
   };
 }
-function useNativeDecisionCount({ companyId }) {
-  const { open, isLoading, error } = useNativeDecisions(companyId);
-  if (!companyId || isLoading || error) return void 0;
+function useNativeDecisionCount({ companyId, allCompanies }) {
+  const { open, isLoading, error } = useNativeDecisions(companyId, allCompanies);
+  if (!allCompanies && !companyId || isLoading || error) return void 0;
   return open.length;
 }
 

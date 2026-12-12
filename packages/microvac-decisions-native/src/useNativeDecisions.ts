@@ -62,9 +62,15 @@ export function useNativeDecisions(companyId: string | null, allCompanies = fals
   };
 }
 
-/** The navigation badge of the native page: the open decisions it lists. */
-export function useNativeDecisionCount({ companyId }: { companyId: string | null }): number | undefined {
-  const { open, isLoading, error } = useNativeDecisions(companyId);
-  if (!companyId || isLoading || error) return undefined;
+/**
+ * The navigation badge of the native page: the open decisions it lists.
+ * In « All companies » mode (ADR 0026) it covers every accessible company
+ * instead of the single selected one.
+ */
+export function useNativeDecisionCount(
+  { companyId, allCompanies }: { companyId: string | null; allCompanies?: boolean },
+): number | undefined {
+  const { open, isLoading, error } = useNativeDecisions(companyId, allCompanies);
+  if ((!allCompanies && !companyId) || isLoading || error) return undefined;
   return open.length;
 }

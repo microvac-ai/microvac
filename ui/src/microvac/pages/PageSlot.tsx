@@ -86,8 +86,8 @@ export interface PageCountProps extends PageCountContext {
   children: (count: number) => ReactNode;
 }
 
-function CountProbe({ useCount, fallback, companyId, children }: Omit<PageCountProps, "slot"> & { useCount: NonNullable<PageOccupant["useCount"]> }) {
-  return <>{children(useCount({ companyId }) ?? fallback)}</>;
+function CountProbe({ useCount, fallback, companyId, allCompanies, children }: Omit<PageCountProps, "slot"> & { useCount: NonNullable<PageOccupant["useCount"]> }) {
+  return <>{children(useCount({ companyId, allCompanies }) ?? fallback)}</>;
 }
 
 /**
@@ -96,12 +96,12 @@ function CountProbe({ useCount, fallback, companyId, children }: Omit<PageCountP
  * keyed by occupant, so swapping plugins remounts it (a hook list never changes
  * within one component instance).
  */
-export function PageCount({ slot, fallback, companyId, children }: PageCountProps) {
+export function PageCount({ slot, fallback, companyId, allCompanies, children }: PageCountProps) {
   const occupant = usePageOccupant(slot);
   if (!occupant?.useCount) return <>{children(fallback)}</>;
   return (
     <OccupantBoundary key={occupant.id} occupant={occupant.id} fallback={children(fallback)}>
-      <CountProbe useCount={occupant.useCount} fallback={fallback} companyId={companyId}>
+      <CountProbe useCount={occupant.useCount} fallback={fallback} companyId={companyId} allCompanies={allCompanies}>
         {children}
       </CountProbe>
     </OccupantBoundary>
@@ -118,14 +118,14 @@ export interface PageNavEntryProps extends PageCountContext {
  * The sidebar entry a page plugin gives for its slot (`navigation`), with the
  * page's count; nothing while no plugin, or one without an entry, occupies it.
  */
-export function PageNavEntry({ slot, companyId, children }: PageNavEntryProps) {
+export function PageNavEntry({ slot, companyId, allCompanies, children }: PageNavEntryProps) {
   // Re-renders on a language change, so a label function gives the new text.
   useTranslation();
   const navigation = usePageOccupant(slot)?.navigation;
   if (!navigation) return null;
   const entry = { ...navigation, label: resolveNavigationLabel(navigation.label) };
   return (
-    <PageCount slot={slot} fallback={0} companyId={companyId}>
+    <PageCount slot={slot} fallback={0} companyId={companyId} allCompanies={allCompanies}>
       {(count) => children(entry, count)}
     </PageCount>
   );
