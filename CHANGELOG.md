@@ -1,3 +1,10 @@
+# [0.2.0-rc.70](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.69...microvac-v0.2.0-rc.70) (2026-12-12)
+
+
+### Bug Fixes
+
+* refresh all-company decisions after an answer ([#242](https://github.com/microvac-ai/microvac/issues/242)) ([542a26f](https://github.com/microvac-ai/microvac/commit/542a26f2039a5b4ece825f3873517c4710c922fe))
+
 # [0.2.0-rc.69](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.68...microvac-v0.2.0-rc.69) (2026-12-12)
 
 
