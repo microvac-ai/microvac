@@ -44,6 +44,12 @@ describe("parsePrometheusProviderQuota", () => {
     expect(parsePrometheusProviderQuota(text).size).toBe(0);
   });
 
+  it("matches the configured metric name literally, not as a regular expression", () => {
+    const text = 'my_metric{provider="codex"} 7';
+    expect(parsePrometheusProviderQuota(text, "my.metric").size).toBe(0);
+    expect(parsePrometheusProviderQuota(text, "[").size).toBe(0);
+  });
+
   it("honors a configured metric name", () => {
     const byKey = parsePrometheusProviderQuota('my_metric{provider="codex"} 7', "my_metric");
     expect(byKey.get("codex::default")).toEqual([{ usedPercent: 7 }]);

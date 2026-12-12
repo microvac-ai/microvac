@@ -71,11 +71,11 @@ export function parsePrometheusProviderQuota(
   metricName: string = DEFAULT_PROVIDER_QUOTA_METRIC,
 ): Map<string, QuotaWindowReading[]> {
   const byKey = new Map<string, QuotaWindowReading[]>();
-  const linePattern = new RegExp(`^${metricName}\\{([^}]*)\\}\\s+([^\\s]+)\\s*$`);
+  const linePattern = /^\{([^}]*)\}\s+([^\s]+)\s*$/;
   for (const rawLine of text.split("\n")) {
     const line = rawLine.trim();
-    if (!line || line.startsWith("#")) continue;
-    const match = linePattern.exec(line);
+    if (!line || line.startsWith("#") || !line.startsWith(metricName)) continue;
+    const match = linePattern.exec(line.slice(metricName.length));
     if (!match) continue;
     const [, labelsRaw, valueRaw] = match;
     const value = Number.parseFloat(valueRaw);
