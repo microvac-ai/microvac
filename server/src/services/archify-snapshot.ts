@@ -7,6 +7,7 @@
 
 import { Worker } from "node:worker_threads";
 import { logger } from "../middleware/logger.js";
+import { hasActiveArchifyExecutorRuns } from "./archify-executor.js";
 import {
   acquireArchifySnapshotSlot,
   cleanupArchifySnapshotDirectory,
@@ -130,6 +131,18 @@ export async function withArchifySnapshot<T>(companyId: string, use: (directory:
     let cleanedUp = false;
     const cleanup = (): void => {
       if (cleanedUp) return;
+      if (hasActiveArchifyExecutorRuns()) {
+        // MON-1582: at least one archify-executor run, anywhere, is still
+        // in flight with its cgroup not yet confirmed empty. This module
+        // has no record of which snapshot directory (if any) that run's
+        // workspace is, so it cannot prove this one is unrelated — and
+        // deleting it on an unproven assumption is exactly the race this
+        // ticket exists to close. Defer: leave the directory tracked (the
+        // exit hook's best-effort kill, a later drainArchifySnapshotsGracefully,
+        // or the next startup's orphan purge settle it instead) rather
+        // than remove it now.
+        return;
+      }
       cleanedUp = true;
       untrackArchifySnapshotDirectory(directory);
       cleanupArchifySnapshotDirectory(directory, (err) => {
