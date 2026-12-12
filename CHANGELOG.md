@@ -1,3 +1,16 @@
+# [0.2.0-rc.67](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.66...microvac-v0.2.0-rc.67) (2026-12-12)
+
+
+### Bug Fixes
+
+* **heartbeat:** count running predecessors when admitting runs (MON-1579) ([21ab25f](https://github.com/microvac-ai/microvac/commit/21ab25f5c2a7761074ba3b074b0f94f668086cec))
+
+
+### Features
+
+* **heartbeat:** durable secondary-run yield request outside the claim rollback (MON-1573) ([#234](https://github.com/microvac-ai/microvac/issues/234)) ([4623580](https://github.com/microvac-ai/microvac/commit/4623580299aabc65df1a84e25d8b02349ea03fb5))
+* **monitors:** refuse agent CI watches outside script monitors (MON-1568) ([#232](https://github.com/microvac-ai/microvac/issues/232)) ([a859fc8](https://github.com/microvac-ai/microvac/commit/a859fc805bbef015572782c6b872c3e718f5bb2a))
+
 # [0.2.0-rc.66](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.65...microvac-v0.2.0-rc.66) (2026-12-11)
 
 
