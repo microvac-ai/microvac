@@ -2135,10 +2135,16 @@ async function startServerWithDatabaseTeardown(
           () => !signal.aborted && !isIdleTaskDrainActive() && !isWarmStandby() && !heartbeatSchedulerStopped).then(result => {
           if (result.triggered > 0) logger.info({ ...result }, "routine scheduler tick enqueued runs");
         }),
+        nextExpiredSecondaryRunCessionAt: () => heartbeat.nextExpiredSecondaryRunCessionAt(),
+        tickExpiredSecondaryRunCessions: signal => heartbeat.tickExpiredSecondaryRunCessions(new Date(),
+          () => !signal.aborted && !isIdleTaskDrainActive() && !isWarmStandby() && !heartbeatSchedulerStopped).then(result => {
+          if (result.stopped > 0 || result.continued > 0) logger.info({ ...result }, "expired secondary run cession tick acted");
+        }),
       });
       idleDeadlineOwners.quota = bindIdleDeadlineOwner(scheduled.monitors.reconciliationSnapshot, readIdleQuotaSchedule,
         snapshot => ({ issueWaits: snapshot.issueWaits }));
-      trackHeartbeatSchedulerWork(Promise.all([scheduled.timers.ready, scheduled.monitors.ready, scheduled.routines.ready]));
+      trackHeartbeatSchedulerWork(Promise.all([scheduled.timers.ready, scheduled.monitors.ready, scheduled.routines.ready,
+        scheduled.expiredSecondaryRunCessions.ready]));
     };
     // Same order as before: recovery passes, then housekeeping, then the
     // scheduler. A pass that fails is logged and the passes after it, the

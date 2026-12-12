@@ -1,5 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { notifyStatusCardIssueChange } from "../status-card-notifications.js";
 import { DELIVERY_QUEUES, notifyDeliveryWork } from "../delivery-work-notifications.js";
+import { isUniqueViolation } from "../../db-errors.js";
+import {
+  reconcileExpiredSecondaryRunCession,
+  SECONDARY_RUN_YIELD_CESSION_RETRY_REASON,
+  type ExpiredSecondaryRunCessionSeed,
+} from "./expired-secondary-run-cession.js";
 import { notifyIssueReviewState } from "../issue-review-state-notifications.js";
 import { insertIssueComment } from "../issue-comment-writes.js";
 import {
@@ -84,6 +91,8 @@ export interface HeartbeatSchedulingDependencies
   issuesSvc: Pick<ReturnType<typeof issueService>, "listReviewAttention" | "create">;
   scheduleBoundedRetryForRun: ReturnType<typeof createHeartbeatRetries>["scheduleBoundedRetryForRun"];
   getSchedulingSuppression: (fresh?: boolean) => Promise<{ suppressed: boolean }>;
+  /** Idempotent stop request for an expired secondary-run cession (MON-1579/1583); pass the existing `cancelRunInternal`. */
+  cancelRunInternal: (runId: string, reason?: string) => Promise<unknown>;
   /** Microvac PR CI monitor; tests inject a fake GitHub. */
   prCiMonitor?: PrCiMonitorHook;
   probeMonitor?: ProbeMonitorHook;
@@ -153,6 +162,7 @@ export function createHeartbeatScheduling(
     parseHeartbeatPolicy,
     nextTimerHeartbeatAt,
     claimDueTimerHeartbeat,
+    cancelRunInternal,
   } = dependencies;
   const prCiMonitor = dependencies.prCiMonitor ?? createPrCiMonitorHook(db);
   const probeMonitor = dependencies.probeMonitor ?? createProbeMonitorHook(db);
@@ -1455,6 +1465,90 @@ export function createHeartbeatScheduling(
   }
 
 
+  /** Turns a `continuation_ready` seed into the queued continuation row (MON-1579). */
+  async function produceExpiredSecondaryRunCessionContinuation(
+    seed: ExpiredSecondaryRunCessionSeed,
+  ): Promise<boolean> {
+    try {
+      await db.transaction(async tx => {
+        await notifyDeliveryWork(tx, DELIVERY_QUEUES.queuedRunDispatch);
+        await tx.insert(heartbeatRuns).values({ id: randomUUID(), status: "queued", ...seed });
+      });
+      return true;
+    } catch (err) {
+      // A racing or retried coordinator pass already produced it; the unique
+      // index (heartbeat_runs_secondary_run_cession_continuation_uq) is the guarantee.
+      if (isUniqueViolation(err)) return false;
+      throw err;
+    }
+  }
+
+  async function tickDueExpiredSecondaryRunCessions(now: Date, canContinue: () => boolean) {
+    const due = await db
+      .select()
+      .from(heartbeatRuns)
+      .where(and(
+        eq(heartbeatRuns.slotClass, "secondary"),
+        sql`${heartbeatRuns.yieldDeadlineAt} is not null`,
+        lte(heartbeatRuns.yieldDeadlineAt, now),
+        sql`not exists (
+          select 1 from ${heartbeatRuns} as continuation
+          where continuation.company_id = ${heartbeatRuns.companyId}
+            and continuation.retry_of_run_id = ${heartbeatRuns.id}
+            and continuation.scheduled_retry_reason = ${SECONDARY_RUN_YIELD_CESSION_RETRY_REASON}
+        )`,
+      ))
+      .orderBy(asc(heartbeatRuns.yieldDeadlineAt), asc(heartbeatRuns.id))
+      .limit(50);
+
+    let stopped = 0, continued = 0, skipped = 0;
+    for (const run of due) {
+      if (!canContinue()) break;
+      try {
+        const outcome = await reconcileExpiredSecondaryRunCession(
+          db,
+          { requestStop: async (candidate, reason) => { await cancelRunInternal(candidate.id, reason); } },
+          run,
+          now,
+        );
+        if (outcome.kind === "stop_requested") {
+          stopped += 1;
+        } else if (outcome.kind === "continuation_ready") {
+          if (await produceExpiredSecondaryRunCessionContinuation(outcome.seed)) continued += 1;
+          else skipped += 1;
+        } else {
+          skipped += 1;
+        }
+      } catch (err) {
+        logger.error({ err, runId: run.id }, "expired secondary run cession tick failed");
+        skipped += 1;
+      }
+    }
+
+    return { checked: due.length, stopped, continued, skipped };
+  }
+
+  async function tickExpiredSecondaryRunCessions(
+    now = new Date(),
+    canContinue: () => boolean = () => true,
+  ) {
+    if (!canContinue() || (await getSchedulingSuppression(true)).suppressed) {
+      return { checked: 0, stopped: 0, continued: 0, skipped: 0 };
+    }
+    return tickDueExpiredSecondaryRunCessions(now, canContinue);
+  }
+
+  async function nextExpiredSecondaryRunCessionAt(): Promise<number | null> {
+    if ((await getSchedulingSuppression(true)).suppressed) return null;
+    const [row] = await db
+      .select({ at: heartbeatRuns.yieldDeadlineAt })
+      .from(heartbeatRuns)
+      .where(and(eq(heartbeatRuns.slotClass, "secondary"), sql`${heartbeatRuns.yieldDeadlineAt} is not null`))
+      .orderBy(asc(heartbeatRuns.yieldDeadlineAt))
+      .limit(1);
+    return row?.at ? row.at.getTime() : null;
+  }
+
   async function tickTimers(now = new Date()) {
     const timers = await tickAgentTimers(now);
     const monitors = await tickIssueMonitors(now);
@@ -1469,6 +1563,8 @@ export function createHeartbeatScheduling(
     nextAgentTimerAt,
     tickIssueMonitors,
     nextIssueMonitorAt,
+    tickExpiredSecondaryRunCessions,
+    nextExpiredSecondaryRunCessionAt,
     recoverActiveSessionGoals,
     recoverPendingSessionGoalActions,
   };

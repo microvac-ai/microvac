@@ -58,6 +58,7 @@ function callbacks(db: Db) {
     parseHeartbeatPolicy: vi.fn<HeartbeatSchedulingDependencies["parseHeartbeatPolicy"]>(() => timerPolicy),
     nextTimerHeartbeatAt: vi.fn<HeartbeatSchedulingDependencies["nextTimerHeartbeatAt"]>(async agent => new Date(agent.lastHeartbeatAt ?? agent.createdAt).getTime() + 60_000),
     claimDueTimerHeartbeat: vi.fn<HeartbeatSchedulingDependencies["claimDueTimerHeartbeat"]>(async () => ({ wasFirstHeartbeat: true })),
+    cancelRunInternal: vi.fn<HeartbeatSchedulingDependencies["cancelRunInternal"]>(async () => undefined),
   } satisfies HeartbeatSchedulingDependencies;
 }
 
@@ -454,6 +455,7 @@ describe.skipIf(!postgres.supported)("heartbeat scheduling database boundary", (
           tickAgentTimers: async () => {}, nextAgentTimerAt: async () => null, tickRoutines: async () => {}, nextRoutineRunAt: async () => null,
           tickIssueMonitors: signal => f.scheduler.tickIssueMonitors(new Date(), () => !signal.aborted),
           nextIssueMonitorAt: () => f.scheduler.nextIssueMonitorAt(),
+          tickExpiredSecondaryRunCessions: async () => {}, nextExpiredSecondaryRunCessionAt: async () => null,
         });
         await Promise.all([workers.monitors.ready, workers.routines.ready, workers.timers.ready]);
         expect(monitorWorker.nextWakeAt()).toBeNull();
@@ -617,6 +619,7 @@ describe.skipIf(!postgres.supported)("heartbeat scheduling database boundary", (
         tickAgentTimers: async () => {}, nextAgentTimerAt: async () => null, tickRoutines: async () => {}, nextRoutineRunAt: async () => null,
         tickIssueMonitors: signal => f.scheduler.tickIssueMonitors(new Date(), () => !draining && !signal.aborted),
         nextIssueMonitorAt: () => f.scheduler.nextIssueMonitorAt(),
+        tickExpiredSecondaryRunCessions: async () => {}, nextExpiredSecondaryRunCessionAt: async () => null,
       });
       await Promise.all([workers.monitors.ready, workers.routines.ready, workers.timers.ready]);
       return workers;

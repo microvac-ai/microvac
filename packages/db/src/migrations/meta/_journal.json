@@ -3669,6 +3669,13 @@
       "when": 1797037747361,
       "tag": "0525_square_black_panther",
       "breakpoints": true
+    },
+    {
+      "idx": 526,
+      "version": "7",
+      "when": 1797040416630,
+      "tag": "0526_secondary_run_yield_deadline_idx",
+      "breakpoints": true
     }
   ]
 }

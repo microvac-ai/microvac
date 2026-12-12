@@ -167,6 +167,8 @@ export const DELIVERY_QUEUES = {
   routineSchedules: "routine-schedules",
   issueMonitors: "issue-monitors",
   agentTimers: "agent-timers",
+  // MON-1579: the periodic sweep for expired secondary-run cessions (MON-1562/1573/1583).
+  expiredSecondaryRunCessions: "expired-secondary-run-cessions",
   caseHandoffs: "case-handoffs",
   nativeHarnessBackupExpiration: "native-harness-backup-expiration",
   nativeCheckpointExpiration: "native-checkpoint-expiration",

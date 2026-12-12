@@ -1702,6 +1702,8 @@ export function heartbeatService(
     nextAgentTimerAt,
     tickIssueMonitors,
     nextIssueMonitorAt,
+    tickExpiredSecondaryRunCessions,
+    nextExpiredSecondaryRunCessionAt,
     recoverActiveSessionGoals,
     recoverPendingSessionGoalActions,
   } = createHeartbeatScheduling(db, {
@@ -1717,6 +1719,7 @@ export function heartbeatService(
     parseHeartbeatPolicy,
     nextTimerHeartbeatAt,
     claimDueTimerHeartbeat,
+    cancelRunInternal: (runId: string, reason?: string) => runControl.cancelRunInternal(runId, reason),
   });
 
   const {
@@ -4889,6 +4892,8 @@ export function heartbeatService(
     nextAgentTimerAt,
     tickIssueMonitors,
     nextIssueMonitorAt,
+    tickExpiredSecondaryRunCessions,
+    nextExpiredSecondaryRunCessionAt,
 
     cancelRun: (runId: string, reason?: string, options?: CancelRunOptions) =>
       cancelRunInternal(runId, reason, options),

@@ -210,6 +210,11 @@ export const heartbeatRuns = pgTable(
     secondaryRunCessionContinuationUq: uniqueIndex("heartbeat_runs_secondary_run_cession_continuation_uq")
       .on(table.companyId, table.retryOfRunId)
       .where(sql`${table.scheduledRetryReason} = 'secondary_run_yield_cession'`),
+    // The periodic coordinator (MON-1579) scans only secondary runs with a
+    // recorded yield deadline, in deadline order, instead of the full table.
+    secondaryRunYieldDeadlineIdx: index("heartbeat_runs_secondary_run_yield_deadline_idx")
+      .on(table.yieldDeadlineAt)
+      .where(sql`${table.slotClass} = 'secondary' and ${table.yieldDeadlineAt} is not null`),
     companyNativeIssueRunUq: unique("heartbeat_runs_company_native_issue_id_uq").on(
       table.companyId,
       table.nativeIssueId,
