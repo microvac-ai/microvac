@@ -6499,6 +6499,7 @@ export function recoveryService(
             if (await hasActiveExecutionPath(companyId, blockerIssueId)) { blockerStillActive = true; break; }
             const finalization = await finalizeTerminalIssueWorkspace(db, {
               companyId, issueId: blockerIssueId, heartbeatRunId: null, owningService: "dependency_wake_backstop",
+              unsupportedWorkspace: "fail",
             });
             if (finalization.outcome === "failed") {
               failures.push({ blockerIssueId, operationId: finalization.operationId, reason: finalization.reason });

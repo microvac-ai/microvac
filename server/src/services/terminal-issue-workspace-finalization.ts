@@ -5,10 +5,13 @@
  *
  * Only a local, isolated git worktree has a finalizer the server can run on its
  * own: the managed branch check the run finalizer applies. Plugin, remote and
- * shared workspaces keep their own protocols; for them, and for any check that
- * does not pass, a `failed` operation is recorded. A `succeeded` operation is
- * written only when that check passed, so the dependency barrier never opens on
- * a finalization that did not happen.
+ * shared workspaces keep their own protocols. The caller chooses what such a
+ * workspace means: `unsupportedWorkspace: "skip"` records nothing (adopted-run
+ * recovery does not claim a finalizer it does not own), `"fail"` records a
+ * `failed` operation (the dependency backstop surfaces the anomaly). A check
+ * that does not pass always records `failed`. A `succeeded` operation is written
+ * only when that check passed, so the dependency barrier never opens on a
+ * finalization that did not happen.
  *
  * A failed finalize is not retried here: the latest failed operation is the
  * anomaly, and callers key their follow-up (wake, activity) on its id.
@@ -24,7 +27,15 @@ import { workspaceOperationService } from "./workspace-operations.js";
 export type TerminalIssueWorkspaceFinalization =
   | { outcome: "succeeded"; operationId: string }
   | { outcome: "failed"; operationId: string; reason: string }
-  | { outcome: "skipped"; reason: "not_terminal" | "no_workspace" | "already_finalized" | "in_flight" };
+  | { outcome: "skipped"; reason: "not_terminal" | "no_workspace" | "already_finalized" | "in_flight" | "unsupported_workspace" };
+
+type FinalizationInput = {
+  companyId: string;
+  issueId: string;
+  heartbeatRunId: string | null;
+  owningService: string;
+  unsupportedWorkspace: "skip" | "fail";
+};
 
 const TERMINAL_STATUSES = new Set(["done", "cancelled"]);
 const inFlight = new Map<string, Promise<TerminalIssueWorkspaceFinalization>>();
@@ -33,12 +44,7 @@ function nonEmpty(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 
-export function finalizeTerminalIssueWorkspace(db: Db, input: {
-  companyId: string;
-  issueId: string;
-  heartbeatRunId: string | null;
-  owningService: string;
-}): Promise<TerminalIssueWorkspaceFinalization> {
+export function finalizeTerminalIssueWorkspace(db: Db, input: FinalizationInput): Promise<TerminalIssueWorkspaceFinalization> {
   // Concurrent callers for one issue share one attempt (and one operation row).
   const key = `${input.companyId}:${input.issueId}`;
   const pending = inFlight.get(key);
@@ -48,12 +54,7 @@ export function finalizeTerminalIssueWorkspace(db: Db, input: {
   return attempt;
 }
 
-async function finalizeOnce(db: Db, input: {
-  companyId: string;
-  issueId: string;
-  heartbeatRunId: string | null;
-  owningService: string;
-}): Promise<TerminalIssueWorkspaceFinalization> {
+async function finalizeOnce(db: Db, input: FinalizationInput): Promise<TerminalIssueWorkspaceFinalization> {
   const [issue] = await db.select({ status: issues.status, executionWorkspaceId: issues.executionWorkspaceId })
     .from(issues).where(and(eq(issues.id, input.issueId), eq(issues.companyId, input.companyId))).limit(1);
   if (!issue || !TERMINAL_STATUSES.has(issue.status)) return { outcome: "skipped", reason: "not_terminal" };
@@ -86,6 +87,7 @@ async function finalizeOnce(db: Db, input: {
   const unsupportedReason = !workspace ? "execution workspace not found"
     : !localGitWorktree ? `no server-side finalizer for ${workspace.providerType}/${workspace.strategyType} workspace`
       : !worktreePath || !branchName ? "worktree path or branch name is not recorded" : null;
+  if (unsupportedReason && input.unsupportedWorkspace === "skip") return { outcome: "skipped", reason: "unsupported_workspace" };
 
   const recorder = workspaceOperationService(db).createRecorder({
     companyId: input.companyId, heartbeatRunId: input.heartbeatRunId,

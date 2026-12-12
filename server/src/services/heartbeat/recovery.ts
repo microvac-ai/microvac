@@ -2611,7 +2611,7 @@ export function createHeartbeatRecovery(db: Db, dependencies: HeartbeatRecoveryD
         // A recovered successful reply can outlive the server that would
         // normally record its workspace finalization.
         await finalizeTerminalIssueWorkspace(db, { companyId: finalizedRun.companyId, issueId,
-          heartbeatRunId: finalizedRun.id, owningService: "adopted_run_recovery" });
+          heartbeatRunId: finalizedRun.id, owningService: "adopted_run_recovery", unsupportedWorkspace: "skip" });
       } catch (error) {
         logger.warn({ runId: run.id, issueId, errorKind: error instanceof Error ? error.name : "unknown" },
           "adopted run workspace finalization could not be reconciled");
