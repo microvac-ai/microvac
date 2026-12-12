@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   classifyPullRequestCi,
   fetchPullRequestCi,
+  mergePullRequest,
   type GitHubCheckRunFixture,
   type GitHubCommitStatusFixture,
   type GitHubPullRequestFixture,
@@ -109,5 +110,61 @@ describe("fetchPullRequestCi", () => {
       .toEqual({ ok: false, reason: "github_rate_limited", httpStatus: 403 });
     expect(await fetchPullRequestCi({ ref, token: "t", fetch: async () => { throw new Error("ECONNRESET"); } }))
       .toEqual({ ok: false, reason: "github_unreachable" });
+  });
+});
+
+describe("mergePullRequest (MON-1665)", () => {
+  const ref = { owner: "microvac-ai", repo: "microvac", number: 120 };
+  function answer(status: number, body: unknown, headers: Record<string, string> = {}) {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const fetch: PrCiFetch = async (url, init) => {
+      calls.push({ url, init });
+      return Response.json(body, { status, headers });
+    };
+    return { fetch, calls };
+  }
+
+  it("asks GitHub for a merge commit pinned to the head SHA and returns the merge commit", async () => {
+    const gh = answer(200, { sha: "fedcba9876543210fedcba9876543210fedcba98", merged: true, message: "Pull Request successfully merged" });
+    const result = await mergePullRequest({ ref, token: "tok", sha: SHA, fetch: gh.fetch });
+    expect(result).toEqual({ ok: true, sha: "fedcba9876543210fedcba9876543210fedcba98" });
+    expect(gh.calls).toHaveLength(1);
+    expect(gh.calls[0]!.url).toBe("https://api.github.com/repos/microvac-ai/microvac/pulls/120/merge");
+    expect(gh.calls[0]!.init.method).toBe("PUT");
+    expect(JSON.parse(String(gh.calls[0]!.init.body))).toEqual({ merge_method: "merge", sha: SHA });
+    expect(new Headers(gh.calls[0]!.init.headers).get("authorization")).toBe("Bearer tok");
+  });
+
+  it("maps GitHub refusals to a reason and keeps GitHub's message, never the token", async () => {
+    const cases: Array<[number, string, Record<string, string>?]> = [
+      [405, "not_mergeable"], [422, "not_mergeable"], [409, "head_changed"], [404, "github_not_found"],
+      [403, "merge_forbidden"], [401, "merge_forbidden"], [403, "github_rate_limited", { "x-ratelimit-remaining": "0" }],
+      [429, "github_rate_limited"], [500, "github_error"],
+    ];
+    for (const [status, reason, headers] of cases) {
+      const result = await mergePullRequest({ ref, token: "secret-token", sha: SHA, fetch: answer(status, { message: "Nope." }, headers).fetch });
+      expect(result).toEqual({ ok: false, reason, httpStatus: status, message: "Nope." });
+      expect(JSON.stringify(result)).not.toContain("secret-token");
+    }
+  });
+
+  it("reports an unreachable GitHub and a merge response without a commit", async () => {
+    const offline: PrCiFetch = async () => { throw new Error("connect ECONNREFUSED"); };
+    expect(await mergePullRequest({ ref, token: "t", sha: SHA, fetch: offline })).toEqual({ ok: false, reason: "github_unreachable", message: null });
+    expect(await mergePullRequest({ ref, token: "t", sha: SHA, fetch: answer(200, { merged: false, message: "odd" }).fetch }))
+      .toEqual({ ok: false, reason: "github_error", httpStatus: 200, message: "odd" });
+  });
+});
+
+describe("classifyPullRequestCi mergeability (MON-1665)", () => {
+  it("reports GitHub's mergeable fields and the draft flag", () => {
+    const result = classifyPullRequestCi({
+      pullRequest: { ...openPr, mergeable: false, mergeable_state: "dirty", draft: true },
+      checkRuns: [run(1, "test", "completed", "success")],
+      statuses: [],
+    });
+    expect(result).toMatchObject({ status: "passed", mergeable: false, mergeableState: "dirty", draft: true });
+    const unknown = classifyPullRequestCi({ pullRequest: openPr, checkRuns: [], statuses: [] });
+    expect(unknown).toMatchObject({ mergeable: null, mergeableState: null, draft: false });
   });
 });
