@@ -26,13 +26,13 @@ describe("parsePrometheusProviderQuota", () => {
       "",
     ].join("\n");
     const byKey = parsePrometheusProviderQuota(text);
-    expect(byKey.get("codex::default")).toEqual([{ usedPercent: 42.5 }, { usedPercent: 12 }]);
-    expect(byKey.get("claude::team-a")).toEqual([{ usedPercent: 5 }]);
+    expect(byKey.get(JSON.stringify(["codex", "default"]))).toEqual([{ usedPercent: 42.5 }, { usedPercent: 12 }]);
+    expect(byKey.get(JSON.stringify(["claude", "team-a"]))).toEqual([{ usedPercent: 5 }]);
   });
 
   it("defaults the account label to \"default\" when absent", () => {
     const byKey = parsePrometheusProviderQuota('microvac_provider_quota_used_percent{provider="codex"} 1');
-    expect(byKey.get("codex::default")).toEqual([{ usedPercent: 1 }]);
+    expect(byKey.get(JSON.stringify(["codex", "default"]))).toEqual([{ usedPercent: 1 }]);
   });
 
   it("ignores unknown metrics and preserves an invalid reading as an unknown quota", () => {
@@ -41,7 +41,7 @@ describe("parsePrometheusProviderQuota", () => {
       'microvac_provider_quota_used_percent{provider="codex"} not-a-number',
       'some_other_metric{provider="codex"} 50',
     ].join("\n");
-    expect(parsePrometheusProviderQuota(text).get("codex::default")).toEqual([{ usedPercent: NaN }]);
+    expect(parsePrometheusProviderQuota(text).get(JSON.stringify(["codex", "default"]))).toEqual([{ usedPercent: NaN }]);
   });
 
   it("matches the configured metric name literally, not as a regular expression", () => {
@@ -52,7 +52,7 @@ describe("parsePrometheusProviderQuota", () => {
 
   it("honors a configured metric name", () => {
     const byKey = parsePrometheusProviderQuota('my_metric{provider="codex"} 7', "my_metric");
-    expect(byKey.get("codex::default")).toEqual([{ usedPercent: 7 }]);
+    expect(byKey.get(JSON.stringify(["codex", "default"]))).toEqual([{ usedPercent: 7 }]);
     expect(parsePrometheusProviderQuota('my_metric{provider="codex"} 7', DEFAULT_PROVIDER_QUOTA_METRIC).size).toBe(0);
   });
 });
@@ -81,6 +81,13 @@ describe("createProviderQuotaGate", () => {
   it("fails closed when the store has no snapshot for the agent's provider/account", () => {
     const store = createProviderQuotaSnapshotStore();
     expect(createProviderQuotaGate(store)(agent, now)).toEqual({ admissible: false, reason: "quota_unknown" });
+  });
+
+  it("does not admit an agent using a different provider/account with a colliding separator", () => {
+    const store = createProviderQuotaSnapshotStore();
+    store.set({ provider: "a", account: "b::c" }, { fetchedAt: now, windows: [{ usedPercent: 10 }] });
+    const other = { ...agent, adapterConfig: { provider: "a::b", account: "c" } };
+    expect(createProviderQuotaGate(store)(other, now)).toEqual({ admissible: false, reason: "quota_unknown" });
   });
 
   it("admits once a fresh, under-threshold snapshot is cached for the key", () => {
@@ -129,6 +136,26 @@ describe("startProviderQuotaPolling", () => {
       expect(store.get({ provider: "codex", account: "default" })?.windows).toEqual([{ usedPercent: 11 }]);
       handle!.stop();
     } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps distinct provider/account pairs distinct through polling", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      text: async () => [
+        'microvac_provider_quota_used_percent{provider="a",account="b::c"} 10',
+        'microvac_provider_quota_used_percent{provider="a::b",account="c"} 80',
+      ].join("\n"),
+    })));
+    const store = createProviderQuotaSnapshotStore();
+    const handle = startProviderQuotaPolling(store, { MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL: "http://exporter.invalid/metrics" });
+    try {
+      await vi.waitFor(() => expect(store.get({ provider: "a::b", account: "c" })).not.toBeNull());
+      expect(store.get({ provider: "a", account: "b::c" })?.windows).toEqual([{ usedPercent: 10 }]);
+      expect(store.get({ provider: "a::b", account: "c" })?.windows).toEqual([{ usedPercent: 80 }]);
+    } finally {
+      handle?.stop();
       vi.unstubAllGlobals();
     }
   });

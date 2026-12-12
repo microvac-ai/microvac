@@ -3,7 +3,7 @@ import { createProviderQuotaGate, createProviderQuotaSnapshotStore, parsePrometh
 
 it("refuses a snapshot with an unreadable quota window", () => {
   const text = 'microvac_provider_quota_used_percent{provider="codex",account="default",window="5h"} 10\nmicrovac_provider_quota_used_percent{provider="codex",account="default",window="7d"} NaN';
-  const windows = parsePrometheusProviderQuota(text).get("codex::default") ?? [];
+  const windows = parsePrometheusProviderQuota(text).get(JSON.stringify(["codex", "default"])) ?? [];
   const now = new Date();
   const store = createProviderQuotaSnapshotStore();
   store.set({ provider: "codex", account: "default" }, { fetchedAt: now, windows });

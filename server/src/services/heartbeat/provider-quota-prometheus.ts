@@ -43,7 +43,7 @@ export interface ProviderQuotaSnapshot {
 export type ProviderQuotaKey = { provider: string; account: string };
 
 function quotaKeyString(key: ProviderQuotaKey): string {
-  return `${key.provider}::${key.account}`;
+  return JSON.stringify([key.provider, key.account]);
 }
 
 /** In-memory cache of the latest provider/account snapshot, refreshed outside any transaction. */
@@ -148,7 +148,7 @@ export function startProviderQuotaPolling(
       const byKey = parsePrometheusProviderQuota(text, metric);
       const fetchedAt = new Date();
       for (const [key, windows] of byKey) {
-        const [provider, account] = key.split("::");
+        const [provider, account] = JSON.parse(key) as [string, string];
         store.set({ provider, account }, { fetchedAt, windows });
       }
     } catch (err) {
