@@ -177,8 +177,8 @@ export function startProviderQuotaPolling(
         const [provider, account] = JSON.parse(key) as [string, string];
         store.set({ provider, account }, { fetchedAt, windows });
       }
-    } catch (err) {
-      logger.error({ err, url }, "provider quota exporter poll failed");
+    } catch {
+      logger.error("provider quota exporter poll failed");
     } finally {
       polling = false;
     }

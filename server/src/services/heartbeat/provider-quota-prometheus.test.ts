@@ -173,6 +173,23 @@ describe("startProviderQuotaPolling", () => {
     }
   });
 
+  it("does not log exporter credentials or network error details", async () => {
+    const secret = "test-secret-not-a-real-credential";
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error(`request failed: ${secret}`); }));
+    const handle = startProviderQuotaPolling(createProviderQuotaSnapshotStore(), {
+      MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL: `http://exporter.invalid/metrics?token=${secret}`,
+    });
+    try {
+      await vi.waitFor(() => expect(error).toHaveBeenCalled());
+      expect(error).toHaveBeenCalledWith("provider quota exporter poll failed");
+    } finally {
+      handle?.stop();
+      vi.unstubAllGlobals();
+      error.mockRestore();
+    }
+  });
+
   it("rejects an oversized exporter response without caching its valid prefix", async () => {
     const text = 'microvac_provider_quota_used_percent{provider="codex",account="default"} 11\n' + "#".repeat(1_048_576);
     const response = new Response(text);
