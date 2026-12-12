@@ -12,6 +12,7 @@ import {
 import {
   AllCompaniesDashboardPage,
   AllCompaniesDecisionsPage,
+  AllCompaniesBlockedPage,
   AllCompaniesGoalsPage,
   AllCompaniesInboxPage,
   AllCompaniesTasksRoute,
@@ -47,6 +48,7 @@ export function MicrovacCompanyOutlet({ companyPrefix, matchedCompany }: { compa
       case "inbox": return <AllCompaniesInboxPage />;
       case "issues": return <AllCompaniesTasksRoute />;
       case "decisions": return <AllCompaniesDecisionsPage />;
+      case "blocked": return <AllCompaniesBlockedPage />;
       case "goals": return <AllCompaniesGoalsPage />;
       // The upstream item page resolves the item and moves to its company URL.
       case "item": return <Outlet />;

@@ -68,6 +68,20 @@ afterEach(() => {
 });
 
 describe("Blocked page", () => {
+  it("renders native blocked lists for the supplied companies with company-specific links", async () => {
+    fake.tasks = [task("1", { blockReason: FAILED })];
+    const Page = createBlockedPage();
+    root = createRoot(container);
+    await act(async () => root!.render(createElement(Page, { companies: [
+      { id: "c1", name: "Monolith", issuePrefix: "MON" },
+      { id: "c2", name: "Engawa", issuePrefix: "ENG" },
+    ] })));
+    await flush();
+    expect(container.textContent).toContain("Monolith");
+    expect(container.textContent).toContain("Engawa");
+    expect(fake.calls.filter(([kind]) => kind === "list").map(([, company]) => company)).toEqual(["c1", "c1", "c2", "c2"]);
+    expect([...container.querySelectorAll<HTMLAnchorElement>("[data-blocked-cause] a")].map((a) => a.getAttribute("href"))).toEqual(["/MON/issues/MON-1", "/ENG/issues/MON-1"]);
+  });
   it("collapses a chain into one card, titled by the end of the chain, with a clickable breadcrumb", async () => {
     const attention = { state: "needs_attention" as const, terminalBlocker: { id: "1192", identifier: "MON-1192", title: "Relaunch ArgoCD sync" } };
     fake.tasks = [
