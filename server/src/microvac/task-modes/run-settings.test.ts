@@ -44,7 +44,7 @@ describe("task mode run settings", () => {
 
   it("writes the run settings keys task routing writes", async () => {
     // The plugin's JS source has no declarations for the server's typecheck: a variable specifier skips them.
-    const routing = "../../../../packages/microvac-task-routing/src/routing.js";
+    const routing = new URL("../../../../packages/microvac-task-routing/src/routing.js", import.meta.url).href;
     const { adapterConfigFor } = (await import(routing)) as { adapterConfigFor: (entry: unknown) => Record<string, unknown> };
     expect(modeAdapterConfig(opus)).toEqual(adapterConfigFor(opus));
     expect(modeAdapterConfig({ model: "gpt-5.5" })).toEqual(adapterConfigFor({ model: "gpt-5.5", effort: null, provider: null } as never));
