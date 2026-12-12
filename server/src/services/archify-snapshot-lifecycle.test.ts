@@ -26,11 +26,16 @@ import {
   resetArchifySnapshotConcurrencyForTests,
   resetArchifySnapshotTrackingForTests,
   trackArchifySnapshotDirectory,
+  untrackArchifySnapshotDirectory,
 } from "./archify-snapshot-store.js";
 import {
   ARCHIFY_SNAPSHOT_CALLBACK_TIMEOUT_MS_ENV,
   withArchifySnapshot,
 } from "./archify-snapshot.js";
+import {
+  registerActiveArchifyExecutorCgroupDirectoryForTests,
+  resetArchifyExecutorActiveCgroupsForTests,
+} from "./archify-executor.js";
 
 /**
  * A pid guaranteed to no longer be running: `spawnSync` only returns once
@@ -288,12 +293,14 @@ it("waits for the drain callback to settle before removing any tracked snapshot 
   }
 });
 
-// A run that cannot be confirmed stopped within the budget is not left
-// leaked forever (the directory is still removed, same as the crash-only
-// "exit" path, since nothing holds the data open past this point either
-// way) — but the caller is told explicitly which directories were affected,
-// instead of this happening invisibly.
-it("still purges tracked snapshots but reports them when a drain could not confirm every descendant stopped (MON-1560)", async () => {
+// MON-1582: the previous behavior purged every tracked snapshot directory
+// even when the drain could not confirm every descendant stopped — exactly
+// the race this ticket exists to close (a live descendant could still be
+// reading or writing the directory the moment it is removed). A directory
+// is now only purged once a drain actually confirms it safe; an unconfirmed
+// drain leaves every tracked directory in place, still tracked, for a later
+// retry or the next startup purge.
+it("conserves every tracked snapshot directory when a drain could not confirm every descendant stopped (MON-1582)", async () => {
   const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-snapshot-base-test-"));
   try {
     const directory = fs.mkdtempSync(path.join(baseDir, "archify-snapshot-"));
@@ -307,13 +314,51 @@ it("still purges tracked snapshots but reports them when a drain could not confi
     expect(result.allConfirmedStopped).toBe(false);
     expect(unconfirmed).toHaveLength(1);
     expect(unconfirmed[0]).toContain(directory);
-    expect(fs.existsSync(directory)).toBe(false);
+    expect(fs.existsSync(directory)).toBe(true);
+    expect(getActiveArchifySnapshotDirectoriesForTests()).toContain(directory);
   } finally {
     fs.rmSync(baseDir, { recursive: true, force: true });
   }
 });
 
 // --- F6: resilient cleanup must never mask the original result/error ------
+
+// MON-1582: withArchifySnapshot used to call cleanup() unconditionally the
+// instant its callback settled, regardless of whether some archify-executor
+// run elsewhere was still in flight with its cgroup unconfirmed empty — the
+// module has no record of which snapshot directory a run's workspace is, so
+// deleting on that unproven assumption was exactly the race this ticket
+// exists to close. It must now defer removal while any run, anywhere, is
+// still unconfirmed.
+it("defers removing its snapshot directory while an archify-executor run is still unconfirmed (MON-1582)", async () => {
+  const fakeCgroupDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-fake-cgroup-lifecycle-"));
+  fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "12345\n");
+  registerActiveArchifyExecutorCgroupDirectoryForTests(fakeCgroupDir);
+  let snapshot = "";
+  try {
+    await withArchifySnapshot(company, (directory) => {
+      snapshot = directory;
+    });
+    // The callback settled, but nothing here proves the still-in-flight
+    // run has nothing to do with this directory: it must be left alone.
+    expect(fs.existsSync(snapshot)).toBe(true);
+    expect(getActiveArchifySnapshotDirectoriesForTests()).toContain(snapshot);
+  } finally {
+    resetArchifyExecutorActiveCgroupsForTests();
+    fs.rmSync(fakeCgroupDir, { recursive: true, force: true });
+    if (snapshot) fs.rmSync(snapshot, { recursive: true, force: true });
+    untrackArchifySnapshotDirectory(snapshot);
+  }
+});
+
+it("removes its snapshot directory normally once no archify-executor run is active (MON-1582 control)", async () => {
+  expect(getActiveArchifySnapshotDirectoriesForTests()).toHaveLength(0);
+  let snapshot = "";
+  await withArchifySnapshot(company, (directory) => {
+    snapshot = directory;
+  });
+  expect(fs.existsSync(snapshot)).toBe(false);
+});
 
 it("surfaces the consumer's own error even when cleanup must retry past restrictive permissions (F6)", async () => {
   let snapshot = "";

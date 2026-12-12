@@ -13,7 +13,7 @@ export const ALL_COMPANIES_PREFIX = "ALL-COMPANIES";
 /** Remembers the selection across visits, « All companies » included. */
 export const ALL_COMPANIES_STORAGE_KEY = "microvac.allCompaniesMode";
 
-export type AllCompaniesRouteKind = "dashboard" | "inbox" | "issues" | "decisions" | "goals" | "item" | "pick-company";
+export type AllCompaniesRouteKind = "dashboard" | "inbox" | "issues" | "decisions" | "blocked" | "goals" | "item" | "pick-company";
 
 export function isAllCompaniesPrefix(prefix: string | null | undefined): boolean {
   return typeof prefix === "string" && prefix.trim().toUpperCase() === ALL_COMPANIES_PREFIX;
@@ -40,6 +40,7 @@ export function classifyAllCompaniesRoute(segments: string[]): AllCompaniesRoute
   if (rest.length > 0 && (TASK_ROOTS.has(root) || root === "goals")) return "item";
   if (TASK_ROOTS.has(root)) return "issues";
   if (root === "decisions" && rest.length === 0) return "decisions";
+  if (root === "blocked" && rest.length === 0) return "blocked";
   if (root === "goals") return "goals";
   return "pick-company";
 }
@@ -60,7 +61,7 @@ export function resolveCompanyRouteInAllMode(segments: string[], search: string,
   return { redirectTo: `${allCompaniesPath(segments.join("/"))}${search}` };
 }
 
-const MIXED_PAGES = new Set<AllCompaniesRouteKind>(["dashboard", "inbox", "issues", "decisions", "goals"]);
+const MIXED_PAGES = new Set<AllCompaniesRouteKind>(["dashboard", "inbox", "issues", "decisions", "blocked", "goals"]);
 
 /**
  * Where « All companies » in the menu leads from the current page: the same

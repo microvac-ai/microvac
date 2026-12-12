@@ -120,23 +120,29 @@ export function microvacAllCompaniesRoutes(options: AllCompaniesRouteOptions) {
     const companies = await accessibleCompanies(req);
     const limit = readInt(req.query.limit, "limit", MAX_LIMIT, MAX_LIMIT) || MAX_LIMIT;
     const offset = readInt(req.query.offset, "offset", 0, Number.MAX_SAFE_INTEGER);
-    const lists: Row[][] = [];
+    const byCompany: Row[][] = [];
+    const failedCompanies: { id: string; name: string; issuePrefix: string }[] = [];
     const includeDismissed = req.query.includeDismissed === "true" ? "&includeDismissed=true" : "";
-    for (const view of DECISION_FEED_VIEWS) {
-      lists.push(...await readEach(req, companies, (company) => `/companies/${company.id}/attention?view=${view}&all=true${includeDismissed}`, itemsOf));
-    }
-    // A card can sit in more than one audience view; the first view wins, as on the Decisions page.
-    const byCompany = companies.map((company) =>
-      uniqueById(
-        lists.flat().filter((row) => row.companyId === company.id).map((row) => ({
+    for (const company of companies) {
+      try {
+        const lists: Row[] = [];
+        for (const view of DECISION_FEED_VIEWS) {
+          const response = await get(req, `/companies/${company.id}/attention?view=${view}&all=true${includeDismissed}`);
+          if (response.status >= 400) throw new Error("Company attention read failed");
+          lists.push(...itemsOf(response.body));
+        }
+        // A card can sit in more than one audience view; the first view wins.
+        byCompany.push(uniqueById(lists.filter((row) => row.companyId === company.id).map((row) => ({
           ...row,
           companyName: company.name,
           companyIssuePrefix: company.issuePrefix,
           companyLogoUrl: company.logoUrl ?? null,
-        })),
-      ),
-    );
-    res.json(mergePage(byCompany, compareByTime<Row>("activityAt", "desc"), offset, limit));
+        }))));
+      } catch {
+        failedCompanies.push({ id: company.id, name: company.name, issuePrefix: company.issuePrefix });
+      }
+    }
+    res.json({ ...mergePage(byCompany, compareByTime<Row>("activityAt", "desc"), offset, limit), failedCompanies });
   });
 
   router.get("/microvac/all-companies/blocked", async (req, res) => {

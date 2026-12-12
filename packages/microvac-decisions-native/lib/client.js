@@ -55,6 +55,7 @@ var en = {
     shortcuts: "Keyboard shortcuts",
     close: "Close",
     loadError: "Decisions could not load: {{error}}",
+    partialError: "Decisions could not load for: {{companies}}. The list is incomplete.",
     retry: "Retry",
     loading: "Loading decisions\u2026",
     emptyTitle: "No decisions left",
@@ -116,6 +117,7 @@ var fr = {
     shortcuts: "Raccourcis clavier",
     close: "Fermer",
     loadError: "Les d\xE9cisions n'ont pas pu \xEAtre charg\xE9es : {{error}}",
+    partialError: "Les d\xE9cisions n'ont pas pu \xEAtre charg\xE9es pour : {{companies}}. La liste est incompl\xE8te.",
     retry: "R\xE9essayer",
     loading: "Chargement des d\xE9cisions\u2026",
     emptyTitle: "Plus aucune d\xE9cision",
@@ -609,6 +611,7 @@ function useNativeDecisions(companyId, allCompanies = false) {
     ...list,
     isLoading: allCompanies ? allCompaniesFeed.isPending : Boolean(companyId) && results.some((result) => result.isPending),
     error,
+    failedCompanies: allCompanies ? allCompaniesFeed.data?.failedCompanies ?? [] : [],
     refetch: () => {
       if (allCompanies) void allCompaniesFeed.refetch();
       else for (const result of results) void result.refetch();
@@ -824,19 +827,30 @@ function DecisionsList({ companyId, allCompanies }) {
       ] })
     ] }),
     showHelp && !touch ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShortcutHelp, { onClose: () => setShowHelp(false) }) : null,
+    state.failedCompanies.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { role: "alert", className: "flex items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t2("page.partialError", { companies: state.failedCompanies.map((company) => `${company.name} (${company.issuePrefix})`).join(", ") }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Button, { variant: "outline", size: "sm", onClick: state.refetch, children: t2("page.retry") })
+    ] }) : null,
     state.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t2("page.loadError", { error: state.error.message }) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Button, { variant: "outline", size: "sm", onClick: state.refetch, children: t2("page.retry") })
     ] }) : null,
     state.isLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("page.loading") }) : null,
-    !state.isLoading && !state.error && state.open.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "rounded-lg border border-dashed p-8 text-center", "data-testid": "decisions-empty", children: [
+    !state.isLoading && !state.error && state.failedCompanies.length === 0 && state.open.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "rounded-lg border border-dashed p-8 text-center", "data-testid": "decisions-empty", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm font-medium", children: t2("page.emptyTitle") }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "mt-1 text-xs text-muted-foreground", children: t2("page.emptyBody") })
     ] }) : null,
     groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "space-y-2", children: [
       group.label ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", { className: "flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground", children: [
         group.project ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "inline-block h-2.5 w-2.5 rounded-sm", style: { backgroundColor: group.project.color ?? "currentColor" } }) : null,
-        group.label,
+        group.project && (!allCompanies || group.decisions[0]?.item.companyIssuePrefix) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+          import_ui3.Link,
+          {
+            to: `${allCompanies ? `/${encodeURIComponent(group.decisions[0].item.companyIssuePrefix)}` : ""}/projects/${encodeURIComponent(group.project.id)}`,
+            className: "underline-offset-2 hover:underline focus-visible:underline",
+            children: group.label
+          }
+        ) : group.label,
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "font-normal", children: group.decisions.length })
       ] }) : null,
       group.decisions.map((decision) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DecisionCard, { ...cardProps(decision) }, decision.key))

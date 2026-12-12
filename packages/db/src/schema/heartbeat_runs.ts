@@ -203,6 +203,13 @@ export const heartbeatRuns = pgTable(
     nativeReplacementPredecessorUq: uniqueIndex("heartbeat_runs_native_replacement_predecessor_uq")
       .on(table.companyId, table.retryOfRunId)
       .where(sql`${table.scheduledRetryReason} = 'native_safe_replacement'`),
+    // At most one durable continuation per cession-expired secondary run
+    // (MON-1583): the DB is the idempotency guarantee a racing or retried
+    // producer relies on, since two inserts for the same predecessor collide
+    // on this index instead of creating two continuations.
+    secondaryRunCessionContinuationUq: uniqueIndex("heartbeat_runs_secondary_run_cession_continuation_uq")
+      .on(table.companyId, table.retryOfRunId)
+      .where(sql`${table.scheduledRetryReason} = 'secondary_run_yield_cession'`),
     companyNativeIssueRunUq: unique("heartbeat_runs_company_native_issue_id_uq").on(
       table.companyId,
       table.nativeIssueId,

@@ -23,7 +23,7 @@ const board = (companyIds: string[]) => ({
 const issue = (companyId: string, id: string, updatedAt: string, createdAt = updatedAt) => ({ id, companyId, updatedAt, createdAt });
 
 /** Stand-ins for the upstream per-company routes the aggregate reads through. */
-function fakeUpstream(calls: string[], decisionCount = 0) {
+function fakeUpstream(calls: string[], failedCompany?: string, decisionCount = 0) {
   const api = Router();
   const issues: Record<string, ReturnType<typeof issue>[]> = {
     c1: [issue("c1", "m3", "2026-12-08T10:00:00Z"), issue("c1", "m2", "2026-12-06T10:00:00Z"), issue("c1", "m1", "2026-12-01T10:00:00Z")],
@@ -48,6 +48,10 @@ function fakeUpstream(calls: string[], decisionCount = 0) {
     const companyId = String(req.params.companyId);
     calls.push(req.originalUrl);
     const view = String(req.query.view);
+    if (companyId === failedCompany && view === "unassigned") {
+      res.status(500).json({ error: "boom" });
+      return;
+    }
     const byView: Record<string, { id: string; companyId: string; activityAt: string }[]> = {
       mine: [{ id: `${companyId}-a`, companyId, activityAt: companyId === "c1" ? "2026-12-08T09:00:00Z" : "2026-12-08T11:00:00Z" }],
       unassigned: [{ id: `${companyId}-a`, companyId, activityAt: "2026-12-01T00:00:00Z" }],
@@ -79,14 +83,14 @@ function fakeUpstream(calls: string[], decisionCount = 0) {
   return api;
 }
 
-function createApp(actor: unknown, calls: string[] = [], decisionCount = 0) {
+function createApp(actor: unknown, calls: string[] = [], failedCompany?: string, decisionCount = 0) {
   const app = express();
   app.use((req, _res, next) => {
     req.actor = actor as never;
     next();
   });
   const api = Router();
-  api.use(microvacAllCompaniesRoutes({ api: fakeUpstream(calls, decisionCount), listCompanies: async () => companies }));
+  api.use(microvacAllCompaniesRoutes({ api: fakeUpstream(calls, failedCompany, decisionCount), listCompanies: async () => companies }));
   app.use("/api", api);
   app.use(errorHandler);
   return app;
@@ -145,8 +149,14 @@ describe("GET /api/microvac/all-companies/issues", () => {
 });
 
 describe("GET /api/microvac/all-companies/decisions", () => {
+  it("returns healthy companies and identifies a company whose feed fails", async () => {
+    const res = await request(createApp(board(["c1", "c2"]), [], "c1")).get("/api/microvac/all-companies/decisions");
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((row: { id: string }) => row.id)).toEqual(["c2-a", "c2-b"]);
+    expect(res.body.failedCompanies).toEqual([{ id: "c1", name: "Monolith", issuePrefix: "MON" }]);
+  });
   it("pages beyond 1000 decisions without losing the remaining rows", async () => {
-    const app = createApp(board(["c1"]), [], 1201);
+    const app = createApp(board(["c1"]), [], undefined, 1201);
     const res = await request(app).get("/api/microvac/all-companies/decisions?limit=200&offset=1200");
     expect(res.status).toBe(200);
     expect(res.body.items).toHaveLength(3);

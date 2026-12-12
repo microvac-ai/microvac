@@ -2951,7 +2951,7 @@ function StreamlinedInbox({
                   e.currentTarget.blur();
                 }
               }}
-              className="h-8 w-full pl-8 text-xs"
+              className="h-8 w-full pl-8 pr-7 text-xs"
               data-page-search-target="true"
             />
           </div>
