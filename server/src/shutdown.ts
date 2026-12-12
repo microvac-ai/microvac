@@ -199,6 +199,17 @@ export async function finalizeServerShutdown(input: {
    */
   closeHttpListener?: (() => Promise<unknown>) | null;
   /**
+   * Waits for every in-flight Archify isolated-executor run to confirm its
+   * cgroup empty, then purges every tracked snapshot directory (MON-1483,
+   * closing the gap `archify-snapshot-store.ts`'s `process.on("exit")`
+   * purge leaves open for an *orderly* shutdown: that hook can only run
+   * strictly synchronous code, so it cannot await a real confirmation the
+   * way this step can). Runs after the application services settle — so no
+   * new Archify run is admitted after this point — and before the database
+   * pool ends; it needs neither.
+   */
+  drainArchifySnapshots?: (() => Promise<void>) | null;
+  /**
    * Waits for every run-failure Sentry report still in flight. Runs after the
    * application services and before the database pool ends, so a report that
    * started just before shutdown still gets its database read and reaches
@@ -236,6 +247,17 @@ export async function finalizeServerShutdown(input: {
     await input.shutdownAppServices?.();
   } catch (err) {
     input.log.error({ err, signal }, "Application service shutdown failed");
+  }
+
+  // Wait for every in-flight Archify run's cgroup to confirm empty and purge
+  // its tracked snapshot directory. Runs after application services settle
+  // (no new run can be admitted) and does not depend on the database.
+  if (input.drainArchifySnapshots) {
+    try {
+      await input.drainArchifySnapshots();
+    } catch (err) {
+      input.log.error({ err, signal }, "Archify snapshot drain failed");
+    }
   }
 
   // Wait for every in-flight run-failure Sentry report before the database

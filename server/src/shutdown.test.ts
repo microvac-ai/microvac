@@ -172,6 +172,72 @@ describe("finalizeServerShutdown", () => {
     );
   });
 
+  it("drains Archify snapshots after application services settle and before the database stop", async () => {
+    const order: string[] = [];
+    const release = deferred();
+    const shutdownAppServices = vi.fn(async () => {
+      order.push("appServices:settled");
+    });
+    const drainArchifySnapshots = vi.fn(async () => {
+      order.push("archifySnapshots:start");
+      await release.promise;
+      order.push("archifySnapshots:settled");
+    });
+    const closeDatabase = vi.fn(async () => {
+      order.push("database:close");
+    });
+
+    const finalize = finalizeServerShutdown({
+      signal: "SIGTERM",
+      shutdownAppServices,
+      drainArchifySnapshots,
+      closeDatabase,
+      stopEmbeddedPostgres: null,
+      shutdownInstrumentation: vi.fn(async () => undefined),
+      shutdownSentry: vi.fn(async () => undefined),
+      log: stubLogger(),
+    });
+
+    await vi.waitFor(() => expect(drainArchifySnapshots).toHaveBeenCalledOnce());
+    expect(closeDatabase).not.toHaveBeenCalled();
+
+    release.resolve();
+    await finalize;
+
+    expect(order).toEqual([
+      "appServices:settled",
+      "archifySnapshots:start",
+      "archifySnapshots:settled",
+      "database:close",
+    ]);
+  });
+
+  it("logs a failed Archify snapshot drain and still stops the database and exits", async () => {
+    const drainError = new Error("drain failed");
+    const drainArchifySnapshots = vi.fn(async () => {
+      throw drainError;
+    });
+    const closeDatabase = vi.fn(async () => undefined);
+    const log = stubLogger();
+
+    await finalizeServerShutdown({
+      signal: "SIGTERM",
+      shutdownAppServices: vi.fn(async () => undefined),
+      drainArchifySnapshots,
+      closeDatabase,
+      stopEmbeddedPostgres: null,
+      shutdownInstrumentation: vi.fn(async () => undefined),
+      shutdownSentry: vi.fn(async () => undefined),
+      log,
+    });
+
+    expect(closeDatabase).toHaveBeenCalledOnce();
+    expect(log.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: drainError, signal: "SIGTERM" }),
+      "Archify snapshot drain failed",
+    );
+  });
+
   it("waits for pending run-failure reports before the database stop and the Sentry flush", async () => {
     const order: string[] = [];
     const release = deferred();
