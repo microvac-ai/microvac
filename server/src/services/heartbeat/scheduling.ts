@@ -7,6 +7,10 @@ import {
   SECONDARY_RUN_YIELD_CESSION_RETRY_REASON,
   type ExpiredSecondaryRunCessionSeed,
 } from "./expired-secondary-run-cession.js";
+import {
+  ACTIVATION_LOCK_LIVENESS_TICK_MS,
+  recordCessionCoordinatorTick,
+} from "./secondary-run-activation-lock.js";
 import { notifyIssueReviewState } from "../issue-review-state-notifications.js";
 import { insertIssueComment } from "../issue-comment-writes.js";
 import {
@@ -1535,6 +1539,9 @@ export function createHeartbeatScheduling(
     if (!canContinue() || (await getSchedulingSuppression(true)).suppressed) {
       return { checked: 0, stopped: 0, continued: 0, skipped: 0 };
     }
+    // MON-1601: proves the coordinator alive to the activation lock,
+    // independent of whether any secondary run is actually due.
+    recordCessionCoordinatorTick(now);
     return tickDueExpiredSecondaryRunCessions(now, canContinue);
   }
 
@@ -1546,7 +1553,12 @@ export function createHeartbeatScheduling(
       .where(and(eq(heartbeatRuns.slotClass, "secondary"), sql`${heartbeatRuns.yieldDeadlineAt} is not null`))
       .orderBy(asc(heartbeatRuns.yieldDeadlineAt))
       .limit(1);
-    return row?.at ? row.at.getTime() : null;
+    const dueAt = row?.at ? row.at.getTime() : null;
+    // MON-1601: a ceiling keeps this queue waking even with nothing due, so
+    // recordCessionCoordinatorTick above keeps proving liveness instead of
+    // going stale once the current due runs are drained.
+    const livenessCeiling = Date.now() + ACTIVATION_LOCK_LIVENESS_TICK_MS;
+    return dueAt === null ? livenessCeiling : Math.min(dueAt, livenessCeiling);
   }
 
   async function tickTimers(now = new Date()) {

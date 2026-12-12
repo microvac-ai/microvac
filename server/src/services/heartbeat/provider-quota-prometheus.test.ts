@@ -1,0 +1,153 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  agentProviderQuotaKey,
+  createProviderQuotaGate,
+  createProviderQuotaSnapshotStore,
+  DEFAULT_PROVIDER_QUOTA_METRIC,
+  parsePrometheusProviderQuota,
+  startProviderQuotaPolling,
+} from "./provider-quota-prometheus.js";
+import type { SecondaryRunQuotaAgent } from "./secondary-run-admission.js";
+
+// MON-1601: the quota gate production wires in reads only an already
+// out-of-transaction, Prometheus-refreshed snapshot; absent configuration
+// is fail-closed (no polling, no gate installed).
+
+const now = new Date("2026-12-12T10:00:00Z");
+
+describe("parsePrometheusProviderQuota", () => {
+  it("reads provider/account/window series from standard exposition text", () => {
+    const text = [
+      "# HELP microvac_provider_quota_used_percent provider quota usage",
+      "# TYPE microvac_provider_quota_used_percent gauge",
+      'microvac_provider_quota_used_percent{provider="codex",account="default",window="5h"} 42.5',
+      'microvac_provider_quota_used_percent{provider="codex",account="default",window="7d"} 12',
+      'microvac_provider_quota_used_percent{provider="claude",account="team-a"} 5',
+      "",
+    ].join("\n");
+    const byKey = parsePrometheusProviderQuota(text);
+    expect(byKey.get("codex::default")).toEqual([{ usedPercent: 42.5 }, { usedPercent: 12 }]);
+    expect(byKey.get("claude::team-a")).toEqual([{ usedPercent: 5 }]);
+  });
+
+  it("defaults the account label to \"default\" when absent", () => {
+    const byKey = parsePrometheusProviderQuota('microvac_provider_quota_used_percent{provider="codex"} 1');
+    expect(byKey.get("codex::default")).toEqual([{ usedPercent: 1 }]);
+  });
+
+  it("silently skips a line without a provider label, a non-finite value, or another metric", () => {
+    const text = [
+      'microvac_provider_quota_used_percent{account="default"} 1',
+      'microvac_provider_quota_used_percent{provider="codex"} not-a-number',
+      'some_other_metric{provider="codex"} 50',
+    ].join("\n");
+    expect(parsePrometheusProviderQuota(text).size).toBe(0);
+  });
+
+  it("honors a configured metric name", () => {
+    const byKey = parsePrometheusProviderQuota('my_metric{provider="codex"} 7', "my_metric");
+    expect(byKey.get("codex::default")).toEqual([{ usedPercent: 7 }]);
+    expect(parsePrometheusProviderQuota('my_metric{provider="codex"} 7', DEFAULT_PROVIDER_QUOTA_METRIC).size).toBe(0);
+  });
+});
+
+describe("agentProviderQuotaKey", () => {
+  const base: SecondaryRunQuotaAgent = { id: "a", companyId: "c", adapterType: "codex_local", adapterConfig: {} };
+
+  it("derives the provider from adapterType, stripping a _local suffix", () => {
+    expect(agentProviderQuotaKey(base)).toEqual({ provider: "codex", account: "default" });
+  });
+
+  it("prefers an explicit adapterConfig.provider over the adapterType", () => {
+    expect(agentProviderQuotaKey({ ...base, adapterConfig: { provider: "openai" } }))
+      .toEqual({ provider: "openai", account: "default" });
+  });
+
+  it("prefers adapterConfig.account, then accountId, over the default", () => {
+    expect(agentProviderQuotaKey({ ...base, adapterConfig: { account: "team-a" } })?.account).toBe("team-a");
+    expect(agentProviderQuotaKey({ ...base, adapterConfig: { accountId: "team-b" } })?.account).toBe("team-b");
+  });
+});
+
+describe("createProviderQuotaGate", () => {
+  const agent: SecondaryRunQuotaAgent = { id: "a", companyId: "c", adapterType: "codex_local", adapterConfig: {} };
+
+  it("fails closed when the store has no snapshot for the agent's provider/account", () => {
+    const store = createProviderQuotaSnapshotStore();
+    expect(createProviderQuotaGate(store)(agent, now)).toEqual({ admissible: false, reason: "quota_unknown" });
+  });
+
+  it("admits once a fresh, under-threshold snapshot is cached for the key", () => {
+    const store = createProviderQuotaSnapshotStore();
+    store.set({ provider: "codex", account: "default" }, { fetchedAt: now, windows: [{ usedPercent: 10 }] });
+    expect(createProviderQuotaGate(store)(agent, now)).toEqual({ admissible: true });
+  });
+
+  it("refuses once the cached snapshot is at or over the threshold", () => {
+    const store = createProviderQuotaSnapshotStore();
+    store.set({ provider: "codex", account: "default" }, { fetchedAt: now, windows: [{ usedPercent: 70 }] });
+    expect(createProviderQuotaGate(store)(agent, now)).toEqual({ admissible: false, reason: "quota_at_or_over_threshold" });
+  });
+
+  it("refuses once the cached snapshot has gone stale", () => {
+    const store = createProviderQuotaSnapshotStore();
+    store.set({ provider: "codex", account: "default" }, { fetchedAt: new Date(now.getTime() - 10 * 60_000), windows: [{ usedPercent: 10 }] });
+    expect(createProviderQuotaGate(store)(agent, now)).toEqual({ admissible: false, reason: "quota_stale" });
+  });
+});
+
+describe("startProviderQuotaPolling", () => {
+  it("stays off (returns null, never fetches) when the exporter URL is unset", () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    try {
+      const store = createProviderQuotaSnapshotStore();
+      expect(startProviderQuotaPolling(store, {})).toBeNull();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("polls immediately and fills the store when the exporter URL is configured", async () => {
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      text: async () => 'microvac_provider_quota_used_percent{provider="codex",account="default"} 11',
+    }));
+    vi.stubGlobal("fetch", fetchSpy);
+    try {
+      const store = createProviderQuotaSnapshotStore();
+      const handle = startProviderQuotaPolling(store, { MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL: "http://exporter.invalid/metrics" });
+      expect(handle).not.toBeNull();
+      await vi.waitFor(() => expect(store.get({ provider: "codex", account: "default" })).not.toBeNull());
+      expect(store.get({ provider: "codex", account: "default" })?.windows).toEqual([{ usedPercent: 11 }]);
+      handle!.stop();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps the previous snapshot (fails closed via staleness) when a poll errors", async () => {
+    let call = 0;
+    const fetchSpy = vi.fn(async () => {
+      call += 1;
+      if (call === 1) return { ok: true, text: async () => 'microvac_provider_quota_used_percent{provider="codex",account="default"} 11' };
+      throw new Error("network down");
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+    try {
+      const store = createProviderQuotaSnapshotStore();
+      const handle = startProviderQuotaPolling(store, {
+        MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL: "http://exporter.invalid/metrics",
+        MICROVAC_PROVIDER_QUOTA_POLL_MS: "5",
+      });
+      await vi.waitFor(() => expect(store.get({ provider: "codex", account: "default" })).not.toBeNull());
+      const before = store.get({ provider: "codex", account: "default" });
+      await vi.waitFor(() => expect(call).toBeGreaterThanOrEqual(2));
+      expect(store.get({ provider: "codex", account: "default" })).toEqual(before);
+      handle!.stop();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

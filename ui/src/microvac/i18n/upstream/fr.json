@@ -12390,6 +12390,7 @@
       "notEligibleAsSecondaryReason": "Non éligible comme run secondaire : {{reason}}",
       "positionOfQueuedcountIn": "{{position}} sur {{queuedCount}} dans la file",
       "primaryWaiting": "Un run primaire attend cette place",
+      "quotaActivationLocked": "Runs secondaires pas encore activés sur cette instance",
       "quotaAtOrOverThreshold": "Quota du fournisseur au seuil ou au-dessus",
       "quotaStale": "Lecture du quota du fournisseur périmée",
       "quotaUnknown": "Quota du fournisseur inconnu",
