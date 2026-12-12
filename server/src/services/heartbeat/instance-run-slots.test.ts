@@ -73,6 +73,20 @@ describe("instanceMaxConcurrentRuns", () => {
   }
   const claim = (run: typeof heartbeatRuns.$inferSelect) => db.transaction(tx => assertAgentRunSlotFree(tx, run));
 
+  it.each(["retryOfRunId", "previousRunId"] as const)("counts a running predecessor referenced by %s", async (reference) => {
+    delete process.env.MICROVAC_MAX_CONCURRENT_RUNS;
+    const owner = await agent("Owner");
+    const predecessor = await running(owner, null, 2);
+    const waiting = await queued(owner, 1);
+    const continuation = reference === "retryOfRunId"
+      ? { ...waiting, retryOfRunId: predecessor }
+      : { ...waiting, contextSnapshot: { previousRunId: predecessor } };
+
+    await expect(claim(continuation)).rejects.toMatchObject({ name: "AgentRunSlotsFull" });
+    await db.update(heartbeatRuns).set({ status: "cancelled", finishedAt: now }).where(eq(heartbeatRuns.id, predecessor));
+    await expect(claim(continuation)).resolves.toBeUndefined();
+  });
+
   it("keeps a run queued while the instance cap is full, and admits it once a slot frees", async () => {
     process.env.MICROVAC_MAX_CONCURRENT_RUNS = "2";
     const takumi = await agent("Takumi", "/profiles/a"), kosuke = await agent("Kōsuke", "/profiles/b");
