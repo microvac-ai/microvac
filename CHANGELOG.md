@@ -1,3 +1,10 @@
+# [0.2.0-rc.74](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.73...microvac-v0.2.0-rc.74) (2026-12-12)
+
+
+### Bug Fixes
+
+* **task-routing:** accept agentIds on allowlist entries in settings (MON-1613) ([b77787b](https://github.com/microvac-ai/microvac/commit/b77787b674b1bb7d0e8f88d87143459e131c0a5e)), closes [#264](https://github.com/microvac-ai/microvac/issues/264)
+
 # [0.2.0-rc.73](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.72...microvac-v0.2.0-rc.73) (2026-12-12)
 
 
