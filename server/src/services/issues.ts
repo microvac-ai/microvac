@@ -4875,7 +4875,7 @@ async function readIssueBlockerAttentionBatch(
     }
 
     const sampleEntry =
-      (reason ? classified.find((entry) => entry.result.reason === reason) : undefined)
+      (reason && reason !== "attention_required" ? classified.find((entry) => entry.result.reason === reason) : undefined)
       ?? hardAttentionEntry ?? stalledEntry
       ?? classified.find((entry) => entry.result.reason === "pending_decision")
       ?? classified.find((entry) => entry.result.reason === "scheduled_monitor")
