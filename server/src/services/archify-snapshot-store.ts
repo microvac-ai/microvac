@@ -29,6 +29,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { drainActiveArchifyExecutorRuns, killAllActiveArchifyExecutorCgroupsBestEffortSync } from "./archify-executor.js";
 import { getArchifyProcessIsolationBoundary } from "./archify-trusted-root.js";
 
 export const ARCHIFY_SNAPSHOT_BASE_DIR_ENV = "PAPERCLIP_ARCHIFY_SNAPSHOT_BASE_DIR";
@@ -475,6 +476,15 @@ function registerArchifySnapshotExitHook(): void {
   // fixture): `fs.rmSync` is synchronous, so it completes before the process
   // actually terminates.
   process.on("exit", () => {
+    // MON-1582: a bare process.exit() (or a real crash) reaching this
+    // listener must not just assume every descendant an archify-executor
+    // run may have spawned into one of these directories' workspace is
+    // already dead. "exit" only runs strictly synchronous code, so a real
+    // confirm-then-wait (killCgroupAndWait) is not available here — but a
+    // synchronous, best-effort cgroup.kill write is, and is strictly
+    // better than silently deleting data out from under a descendant
+    // without ever trying to stop it first.
+    killAllActiveArchifyExecutorCgroupsBestEffortSync();
     for (const directory of activeSnapshotDirectories) {
       try {
         fs.rmSync(directory, { recursive: true, force: true });
@@ -504,6 +514,60 @@ export function getActiveArchifySnapshotDirectoriesForTests(): string[] {
 /** Test-only: drop the registry and the ability to re-register the exit hook's effects. */
 export function resetArchifySnapshotTrackingForTests(): void {
   activeSnapshotDirectories.clear();
+}
+
+/**
+ * Graceful-shutdown counterpart to the exit hook above (MON-1560): "exit"
+ * only runs strictly synchronous code, so it can never confirm that an
+ * archify-executor run's cgroup is actually empty before purging the
+ * snapshot directory that run's workspace might still be — the exact race
+ * this module exists to close for F2 is still open for an *orderly*
+ * shutdown, where an async wait is available. Call this early in the
+ * server's ordered shutdown sequence, before the process ever reaches
+ * "exit": it waits (bounded by timeoutMs) for every currently in-flight
+ * archify-executor run to confirm its cgroup empty before removing any
+ * tracked snapshot directory, so no directory a live sandboxed descendant
+ * might still be reading or writing is deleted out from under it.
+ *
+ * A run that cannot be confirmed stopped within the budget is NOT purged
+ * here (MON-1582): purging on an unproven assumption of death is exactly
+ * the race this closes, so every tracked directory is left in place and
+ * still tracked for a later graceful-shutdown retry or the next startup's
+ * `purgeOrphanArchifySnapshotsAtStartup` pass to settle once it can
+ * actually confirm the owning process is gone. `onUnconfirmed` is told
+ * exactly which directories were affected, so that deferral is visible to
+ * the caller instead of happening silently.
+ *
+ * `drainActiveRuns` defaults to archify-executor.ts's own
+ * `drainActiveArchifyExecutorRuns`; a caller may inject a different one
+ * (tests do, to exercise the unconfirmed branch without a real cgroup).
+ */
+export async function drainArchifySnapshotsGracefully(
+  options: {
+    timeoutMs?: number;
+    onUnconfirmed?: (directories: readonly string[]) => void;
+    drainActiveRuns?: (timeoutMs: number) => Promise<boolean>;
+  } = {},
+): Promise<{ allConfirmedStopped: boolean }> {
+  const drain = options.drainActiveRuns ?? drainActiveArchifyExecutorRuns;
+  const allConfirmedStopped = await drain(options.timeoutMs ?? 5_000);
+  if (!allConfirmedStopped) {
+    options.onUnconfirmed?.([...activeSnapshotDirectories]);
+    // MON-1582: a drain that cannot confirm every in-flight cgroup empty
+    // means some directory still tracked here might be read or written by
+    // a live descendant. Purging anyway — the previous behavior — was
+    // exactly the race this ticket exists to close: conserve every
+    // tracked snapshot directory instead, leaving it tracked (not
+    // untracked, not removed) for a later graceful-shutdown retry or the
+    // next startup's purgeOrphanArchifySnapshotsAtStartup pass to settle
+    // once it can actually confirm the owning process is gone.
+    return { allConfirmedStopped };
+  }
+  for (const directory of [...activeSnapshotDirectories]) {
+    cleanupArchifySnapshotDirectory(directory);
+    untrackArchifySnapshotDirectory(directory);
+  }
+  return { allConfirmedStopped };
 }
 
 /**

@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { decisionEffectTargetIssueIds, type Agent, type AttentionSubject, type DecisionEffect } from "@paperclipai/shared";
 import { decisionsApi, type DecisionOutcome } from "../api/decisions";
 import { issuesApi } from "../api/issues";
+import { allCompaniesQueryKeys } from "../microvac/all-companies/api";
 import { queryKeys } from "../lib/queryKeys";
 import { cn } from "../lib/utils";
 import { useCompany } from "../context/CompanyContext";
@@ -242,6 +243,10 @@ export function DecisionResolver({ companyId, decisionId, originIssue, agentMap,
     queryClient.invalidateQueries({ queryKey: queryKeys.decisions.list(companyId, "open") });
     queryClient.invalidateQueries({ queryKey: queryKeys.decisions.list(companyId, "decided") });
     queryClient.invalidateQueries({ queryKey: queryKeys.attention(companyId) });
+    // The all-companies list keeps its own cached copy of this card (MON-1578):
+    // without this, a decision resolved here disappears from the other view
+    // only after a manual refresh.
+    queryClient.invalidateQueries({ queryKey: allCompaniesQueryKeys.decisions });
     for (const id of Object.keys(decision?.targetSnapshots ?? {})) {
       queryClient.invalidateQueries({ queryKey: queryKeys.decisions.forTargetIssue(companyId, id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.issues.detail(id) });

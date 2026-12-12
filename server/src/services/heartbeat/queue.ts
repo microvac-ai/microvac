@@ -11,7 +11,7 @@ import { deliveredQueuedCommentIds } from "../queued-comment-delivery.js";
 import { hasAutomaticInteractionDeliveryHold, INTERACTION_DELIVERY_DENIED, recheckQueuedRunInteractions, withInteractionDeliveryOrigin } from "../agent-interaction-delivery.js";
 import { deferredWorkIntentWait } from "../work-intent-outbox.js";
 import { notifyIssueGraphRecovery } from "../issue-recovery-notifications.js";
-import { createHeartbeatTimerPolicy } from "./timer-policy.js";
+import { createHeartbeatTimerPolicy, maxConcurrentRunsSql } from "./timer-policy.js";
 import { QUEUED_RUN_AGING_MS, RECOVERY_WAKE_REASONS, createQueuedRunDispatcher, hasQueuedRunAged, isPersonRequestedRun, queuedRunDispatchClass } from "./queued-run-dispatch-order.js";
 import { reserveAutomaticRunStart } from "../recovery/automatic-run-brake.js";
 import { queuedRunDispatchFacts } from "./queued-run-line.js";
@@ -200,7 +200,8 @@ import { readContinuationAttempt } from "../recovery/index.js";
 import { AI_CONNECTION_POOL_WAIT_RETRY_REASON, allowsDependencyBlockedWake, extractWakeCommentIds, wakeChatConversationsConflict } from "../../modules/run-dispatch/index.js";
 import { releaseProviderLimitWaits } from "./provider-limit-wait.js";
 import { dispatchForAgent, outsideAgentDispatch } from "../agent-start-lock.js";
-import { AgentRunSlotsFull, assertAgentRunSlotFree } from "./run-slot-admission.js";
+import { AgentRunSlotsFull, assertAgentRunSlotFree, InstanceRunSlotsFull } from "./run-slot-admission.js";
+import { requestSecondaryRunYield } from "./secondary-run-yield.js";
 import { agentsSharingHermesProfile, countInstanceRunningRuns, instanceMaxConcurrentRuns } from "./instance-run-slots.js";
 import {
   evaluateAgentInvokability,
@@ -687,6 +688,7 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
         and(
           eq(heartbeatRuns.agentId, agentId),
           eq(heartbeatRuns.status, "running"),
+          sql`coalesce(${heartbeatRuns.slotClass}, 'primary') = 'primary'`,
         ),
       );
     return Number(count ?? 0);
@@ -1056,6 +1058,21 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
       }
       return { kind: "cancel" as const, rowVersion: locked.rowVersion };
     });
+  }
+
+  /**
+   * The instance cap refused `run`, and its claim transaction rolled back. A
+   * cession request made here is outside that transaction, so it survives the
+   * rollback. Failing to ask only leaves the run queued, as before.
+   */
+  async function askSecondaryRunToYield(run: typeof heartbeatRuns.$inferSelect) {
+    try {
+      const request = await requestSecondaryRunYield(db, run);
+      if (request) logger.info({ runId: request.runId, deadlineAt: request.deadlineAt, waitingRunId: run.id },
+        "asked a secondary run to yield its instance slot to a waiting primary run");
+    } catch (err) {
+      logger.warn({ err, waitingRunId: run.id }, "could not ask a secondary run to yield its instance slot");
+    }
   }
 
   async function claimQueuedRun(
@@ -1707,15 +1724,16 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
                 // envelope. Preserve their established claim path; only an
                 // explicitly bound queued-message envelope is subject to the
                 // live-comment discard gate below.
-                await withExternalAdmissionGuard(tx, run.companyId, run.agentId, async () => {
+                const slotClass = await withExternalAdmissionGuard(tx, run.companyId, run.agentId, async () => {
                   await assertNoExternalOverlap(tx, run.companyId, run.agentId);
-                  await assertAgentRunSlotFree(tx, run);
+                  return assertAgentRunSlotFree(tx, run);
                 });
                 await notifyChatRunMilestones(tx, { companyId: run.companyId, issueId });
                 const [claimedRun] = await tx
                   .update(heartbeatRuns)
                   .set({
                     status: "running",
+                    slotClass,
                     runnerProfileJson: sql`(case when jsonb_typeof(${heartbeatRuns.runnerProfileJson}) = 'object' then ${heartbeatRuns.runnerProfileJson} else '{}'::jsonb end) || ${JSON.stringify({ adapterDispatch: { adapterType: agent.adapterType } })}::jsonb`,
                     ...legacyControllerClaim(run.runtimeMode),
                     responsibleUserId,
@@ -1806,9 +1824,9 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
                 };
               }
 
-              await withExternalAdmissionGuard(tx, run.companyId, run.agentId, async () => {
+              const slotClass = await withExternalAdmissionGuard(tx, run.companyId, run.agentId, async () => {
                 await assertNoExternalOverlap(tx, run.companyId, run.agentId);
-                await assertAgentRunSlotFree(tx, run);
+                return assertAgentRunSlotFree(tx, run);
               });
               await notifyChatRunMilestones(tx, { companyId: run.companyId, issueId });
               await tx
@@ -1827,6 +1845,7 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
                 .update(heartbeatRuns)
                 .set({
                   status: "running",
+                  slotClass,
                   runnerProfileJson: sql`(case when jsonb_typeof(${heartbeatRuns.runnerProfileJson}) = 'object' then ${heartbeatRuns.runnerProfileJson} else '{}'::jsonb end) || ${JSON.stringify({ adapterDispatch: { adapterType: agent.adapterType } })}::jsonb`,
                     ...legacyControllerClaim(run.runtimeMode),
                   responsibleUserId,
@@ -1850,10 +1869,11 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
                 ? { kind: "claimed" as const, run: claimedRun }
                 : { kind: "stale" as const, run: null };
             })
-            .catch((error) => {
+            .catch(async (error) => {
               if (isExternalChatWaitAuthorizationContention(error) || error instanceof RunAdmissionClosedDuringClaim)
                 return { kind: "stale" as const, run: null };
               if (error instanceof AgentRunSlotsFull) {
+                if (error instanceof InstanceRunSlotsFull) await askSecondaryRunToYield(run);
                 if (slots) slots.full = true;
                 return { kind: "stale" as const, run: null };
               }
@@ -1929,21 +1949,22 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
               eq(heartbeatRuns.id, run.id), eq(heartbeatRuns.companyId, run.companyId), eq(heartbeatRuns.agentId, run.agentId),
             )).for("update");
             if (!lockedRun || lockedRun.status !== "queued") return null;
-            await withExternalAdmissionGuard(claimTx, run.companyId, run.agentId, async () => {
+            const slotClass = await withExternalAdmissionGuard(claimTx, run.companyId, run.agentId, async () => {
               await assertNoExternalOverlap(claimTx, run.companyId, run.agentId);
-              await assertAgentRunSlotFree(claimTx, run);
+              return assertAgentRunSlotFree(claimTx, run);
             });
             await notifyChatRunMilestones(claimTx, { companyId: run.companyId, runId: run.id, issueId: issueId ?? undefined });
-            const claimedRun = await claimTx.update(heartbeatRuns).set(claimValues).where(and(
+            const claimedRun = await claimTx.update(heartbeatRuns).set({ ...claimValues, slotClass }).where(and(
               eq(heartbeatRuns.id, run.id), eq(heartbeatRuns.status, "queued"),
             )).returning().then((rows) => rows[0] ?? null);
             await bindClaimedIssueExecution(claimTx as unknown as Db, issueClaim.ownsIssue, claimedRun);
             confirmRunAdmissionStillOpen(claimedRun);
             return claimedRun;
           });
-        }).catch((error: unknown) => {
+        }).catch(async (error: unknown) => {
           if (error instanceof RunAdmissionClosedDuringClaim) return null;
           if (error instanceof AgentRunSlotsFull) {
+            if (error instanceof InstanceRunSlotsFull) await askSecondaryRunToYield(run);
             if (slots) slots.full = true;
             return null;
           }
@@ -2417,20 +2438,31 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
     if (isRunAdmissionClosed() || (await getSchedulingSuppression()).suppressed) return;
     const cutoff = await getWorktreeExecutionCutoff();
     const agentIds = await listAgentsWithQueuedRunsInArrivalOrder(scope, cutoff);
+    let primaryStarted = false;
     for (const agentId of agentIds) {
       if (await instanceRunSlotsFull()) break;
-      await startNextQueuedRunForAgent(agentId, true, true);
+      const started = await startNextQueuedRunForAgent(agentId, true, true);
+      primaryStarted ||= started.some(run => run.slotClass === "primary");
+    }
+    if (primaryStarted) {
+      for (const agentId of agentIds) {
+        if (await instanceRunSlotsFull()) break;
+        await startNextQueuedRunForAgent(agentId, true);
+      }
     }
   }
 
-  // Agents with queued runs, the agent whose oldest queued run is oldest first:
-  // under the instance-wide cap a freed slot goes to the run that has waited
-  // longest, not to whichever agent happens to be dispatched first (MON-1176).
+  // Offer primary capacity before secondary capacity. Within each group, the
+  // agent whose oldest queued run arrived first gets the first offer.
   async function listAgentsWithQueuedRunsInArrivalOrder(scope: { companyId: string } | undefined, cutoff: Date | null) {
     const rows = await db
-      .select({ agentId: heartbeatRuns.agentId, oldest: sql<Date>`min(${heartbeatRuns.createdAt})` })
+      .select({ agentId: heartbeatRuns.agentId, oldest: sql<Date>`min(${heartbeatRuns.createdAt})`,
+        primaryCapacity: sql<number>`case when (select count(*) from heartbeat_runs active
+          where active.agent_id = ${agents.id} and active.status = 'running' and active.slot_class = 'primary')
+          < ${maxConcurrentRunsSql()} then 0 else 1 end` })
       .from(heartbeatRuns)
       .innerJoin(companies, eq(companies.id, heartbeatRuns.companyId))
+      .innerJoin(agents, eq(agents.id, heartbeatRuns.agentId))
       .where(
         and(
           eq(heartbeatRuns.status, "queued"),
@@ -2439,8 +2471,8 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
           cutoff ? gte(heartbeatRuns.createdAt, cutoff) : undefined,
         ),
       )
-      .groupBy(heartbeatRuns.agentId)
-      .orderBy(sql`min(${heartbeatRuns.createdAt})`);
+      .groupBy(heartbeatRuns.agentId, agents.id)
+      .orderBy(sql`3`, sql`min(${heartbeatRuns.createdAt})`);
     return rows.map((r) => r.agentId);
   }
 
@@ -2474,6 +2506,12 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
       started.push(...(await (id === agentId
         ? startNextQueuedRunForAgent(id, attachSetupRequest, retryRefused)
         : startNextQueuedRunForAgent(id)) ?? []));
+    }
+    if (started.some(run => run.slotClass === "primary")) {
+      for (const id of agentIds) {
+        if (await instanceRunSlotsFull()) break;
+        started.push(...await startNextQueuedRunForAgent(id));
+      }
     }
     return started;
   }
@@ -2708,7 +2746,7 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
       }
       const policy = parseHeartbeatPolicy(agent);
       const runningCount = await countRunningRunsForAgent(agentId);
-      const availableSlots = Math.max(0, policy.maxConcurrentRuns - runningCount);
+      const availableSlots = Math.max(0, policy.maxConcurrentRuns - runningCount) + policy.maxSecondaryRuns;
       if (availableSlots <= 0) return [];
 
       const queuedRuns = await listQueuedRunCandidates(agentId, cutoff);

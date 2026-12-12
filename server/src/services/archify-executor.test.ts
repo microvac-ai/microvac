@@ -20,7 +20,15 @@ import {
   ARCHIFY_EXECUTOR_SHELL_COMMAND_ENV,
   buildFinishedRunResultForTests,
   checkArchifyExecutorAvailability,
+  drainActiveArchifyExecutorRuns,
+  hasActiveArchifyExecutorRuns,
+  isDescendantsUnconfirmedResultForTests,
+  killAllActiveArchifyExecutorCgroupsBestEffortSync,
   killCgroupAndWaitForTests,
+  readCgroupCpuUsageUsecForTests,
+  registerActiveArchifyExecutorCgroupDirectoryForTests,
+  resetArchifyExecutorActiveCgroupsForTests,
+  refuseCgroupAttachFailureForTests,
   runArchifyIsolatedExecutor,
   waitForCgroupEmptyForTests,
   writeCgroupLimitsForTests,
@@ -184,7 +192,218 @@ describe("run() finalization: unconfirmed descendant stop must fail closed", () 
       limitHit: null,
       wallClockMs: 42,
       descendantsConfirmedStopped: true,
+      cpuAccountingUnavailable: false,
     });
+  });
+
+  // MON-1560: readCgroupCpuUsageUsec's own read/parse failures were never
+  // surfaced anywhere — a caller only ever saw a budget never exceeded,
+  // indistinguishable from "legitimately under budget". This field is how
+  // the fix makes that distinction visible on the final result instead.
+  it("passes a caller-observed CPU-accounting read failure through to the final result (MON-1560)", () => {
+    const result = buildFinishedRunResultForTests(
+      true,
+      "/fake/cgroup/dir",
+      { exitCode: 0, signal: null, limitHit: null, wallClockMs: 42 },
+      true,
+    );
+    expect(result).toEqual({
+      ok: true,
+      exitCode: 0,
+      signal: null,
+      limitHit: null,
+      wallClockMs: 42,
+      descendantsConfirmedStopped: true,
+      cpuAccountingUnavailable: true,
+    });
+  });
+});
+
+// MON-1560: readCgroupCpuUsageUsec silently returned null on every failure
+// (ENOENT, a cpu.stat with no usage_usec line, …) with nothing downstream
+// ever told a read had failed at all — doc/archify-executor.md already
+// discloses CPU-seconds monitoring as unreliable, but that was invisible
+// per-run. Characterizes the read itself (unchanged) so the degraded-signal
+// tests above can be trusted to describe real inputs.
+describe("readCgroupCpuUsageUsec characterization (MON-1560)", () => {
+  let fakeCgroupDir: string;
+
+  beforeEach(() => {
+    fakeCgroupDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-fake-cpu-stat-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(fakeCgroupDir, { recursive: true, force: true });
+  });
+
+  it("reads usage_usec when cpu.stat is present and well-formed", () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "cpu.stat"), "usage_usec 123456\nuser_usec 100000\n");
+    expect(readCgroupCpuUsageUsecForTests(fakeCgroupDir)).toBe(123456);
+  });
+
+  it("returns null, not a throw, when cpu.stat is missing entirely", () => {
+    expect(readCgroupCpuUsageUsecForTests(fakeCgroupDir)).toBeNull();
+  });
+
+  it("returns null when cpu.stat exists but has no usage_usec line", () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "cpu.stat"), "some_other_field 1\n");
+    expect(readCgroupCpuUsageUsecForTests(fakeCgroupDir)).toBeNull();
+  });
+});
+
+// MON-1560: snapshot-store.ts's process.on("exit") purge (file header
+// archify-executor.ts:33) can run while a snapshot's consumer still has an
+// archify-executor run in flight. drainActiveArchifyExecutorRuns is the
+// piece a graceful shutdown path uses to wait for every currently-running
+// cgroup to confirm empty first; these exercise it directly against plain
+// directories registered as "active", no real cgroup v2 delegation needed.
+describe("draining active runs for a graceful shutdown (MON-1560)", () => {
+  let fakeCgroupDir: string;
+
+  beforeEach(() => {
+    fakeCgroupDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-fake-drain-"));
+  });
+
+  afterEach(() => {
+    resetArchifyExecutorActiveCgroupsForTests();
+    fs.rmSync(fakeCgroupDir, { recursive: true, force: true });
+  });
+
+  it("resolves true immediately when no run is currently active", async () => {
+    await expect(drainActiveArchifyExecutorRuns(50)).resolves.toBe(true);
+  });
+
+  it("resolves false when a tracked cgroup stays non-empty past the budget", async () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "12345\n");
+    registerActiveArchifyExecutorCgroupDirectoryForTests(fakeCgroupDir);
+    await expect(drainActiveArchifyExecutorRuns(150)).resolves.toBe(false);
+  });
+
+  it("resolves true once every tracked cgroup is actually empty", async () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "");
+    registerActiveArchifyExecutorCgroupDirectoryForTests(fakeCgroupDir);
+    await expect(drainActiveArchifyExecutorRuns(150)).resolves.toBe(true);
+  });
+});
+
+// MON-1560: the previous code reacted to a failed cgroup.procs write (the
+// fallback re-affirmation that the sandboxed process really entered its
+// cgroup) by SIGKILLing only the single parent child and immediately
+// removing the cgroup directory — never confirming via cgroup.kill +
+// waitForCgroupEmpty that every descendant (anything bwrap itself may
+// already have forked) was actually gone first. These exercise the real
+// confirm-then-decide logic directly against a plain directory (no cgroup
+// v2 delegation needed), proving the fix: the directory is removed only
+// after a genuine confirmation attempt, and an unconfirmed stop now
+// resolves the stronger `descendants_not_confirmed_stopped` refusal instead
+// of the generic `cgroup_delegation_unavailable` one.
+describe("cgroup-attach failure must confirm descendants stopped before giving up (MON-1560)", () => {
+  let fakeCgroupDir: string;
+
+  beforeEach(() => {
+    fakeCgroupDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-fake-attach-failure-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(fakeCgroupDir, { recursive: true, force: true });
+  });
+
+  it("reports descendants_not_confirmed_stopped, not a bare cgroup_delegation_unavailable, when the cgroup stays non-empty", async () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "12345\n");
+    const result = await refuseCgroupAttachFailureForTests(fakeCgroupDir, 150);
+    expect(result).toEqual({
+      ok: false,
+      reason: "descendants_not_confirmed_stopped",
+      detail: expect.any(String),
+    });
+    // MON-1582: the "descendants_not_confirmed_stopped" reason is itself
+    // the signal the outer wrapper (runArchifyIsolatedExecutor) relies on
+    // to keep this cgroup tracked and leave its directory alone — see
+    // "deciding whether to keep a cgroup tracked as active" below. This
+    // fixture's fake cgroup.procs file makes rmdirSync fail regardless
+    // (it is a real, non-empty directory), so existsSync here would prove
+    // nothing about the conditional removeCgroupDirectory call itself.
+  });
+
+  it("still reports cgroup_delegation_unavailable once the cgroup is actually confirmed empty", async () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "");
+    const result = await refuseCgroupAttachFailureForTests(fakeCgroupDir, 150);
+    expect(result).toEqual({
+      ok: false,
+      reason: "cgroup_delegation_unavailable",
+      detail: expect.any(String),
+    });
+  });
+});
+
+// MON-1582: the outer wrapper (runArchifyIsolatedExecutor) used to forget a
+// cgroup from activeCgroupDirectories the instant run() resolved, even when
+// the result was the unconfirmed-stop refusal — the one case meaning a
+// descendant may still be alive. These exercise the classification it now
+// relies on directly, against real result shapes, no cgroup needed.
+describe("deciding whether to keep a cgroup tracked as active (MON-1582)", () => {
+  it("keeps tracking a descendants_not_confirmed_stopped refusal", () => {
+    expect(
+      isDescendantsUnconfirmedResultForTests({
+        ok: false,
+        reason: "descendants_not_confirmed_stopped",
+        detail: "a descendant may still be running",
+      }),
+    ).toBe(true);
+  });
+
+  it("stops tracking a confirmed ok:true result", () => {
+    expect(
+      isDescendantsUnconfirmedResultForTests({
+        ok: true,
+        exitCode: 0,
+        signal: null,
+        limitHit: null,
+        wallClockMs: 1,
+        descendantsConfirmedStopped: true,
+        cpuAccountingUnavailable: false,
+      }),
+    ).toBe(false);
+  });
+
+  it("stops tracking every other refusal reason (nothing was ever running)", () => {
+    for (const reason of ["process_isolation_not_attested", "bwrap_unavailable", "cgroup_v2_unavailable", "cgroup_delegation_unavailable"] as const) {
+      expect(isDescendantsUnconfirmedResultForTests({ ok: false, reason, detail: "x" })).toBe(false);
+    }
+  });
+});
+
+describe("non-destructive peek and best-effort exit-time kill (MON-1582)", () => {
+  let fakeCgroupDir: string;
+
+  beforeEach(() => {
+    fakeCgroupDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-fake-peek-"));
+  });
+
+  afterEach(() => {
+    resetArchifyExecutorActiveCgroupsForTests();
+    fs.rmSync(fakeCgroupDir, { recursive: true, force: true });
+  });
+
+  it("hasActiveArchifyExecutorRuns reflects the active-run registry without killing anything", () => {
+    expect(hasActiveArchifyExecutorRuns()).toBe(false);
+    fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "12345\n");
+    registerActiveArchifyExecutorCgroupDirectoryForTests(fakeCgroupDir);
+    expect(hasActiveArchifyExecutorRuns()).toBe(true);
+    // A pure peek: cgroup.kill was never written.
+    expect(fs.existsSync(path.join(fakeCgroupDir, "cgroup.kill"))).toBe(false);
+  });
+
+  it("killAllActiveArchifyExecutorCgroupsBestEffortSync writes cgroup.kill to every tracked cgroup synchronously", () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "12345\n");
+    registerActiveArchifyExecutorCgroupDirectoryForTests(fakeCgroupDir);
+    killAllActiveArchifyExecutorCgroupsBestEffortSync();
+    expect(fs.readFileSync(path.join(fakeCgroupDir, "cgroup.kill"), "utf8")).toBe("1");
+  });
+
+  it("killAllActiveArchifyExecutorCgroupsBestEffortSync tolerates a cgroup that cannot be written (best effort)", () => {
+    registerActiveArchifyExecutorCgroupDirectoryForTests(path.join(fakeCgroupDir, "does-not-exist"));
+    expect(() => killAllActiveArchifyExecutorCgroupsBestEffortSync()).not.toThrow();
   });
 });
 
@@ -227,6 +446,22 @@ describe("writeCgroupLimits (memory.swap.max)", () => {
     // stands in for a write failure on the one truly required limit.
     const missingDir = path.join(fakeCgroupDir, "does-not-exist");
     expect(() => writeCgroupLimitsForTests(missingDir, { memoryBytes: 1, maxProcesses: 1 })).toThrow();
+  });
+
+  // MON-1560: the previous code wrapped the memory.swap.max write in a bare
+  // `catch {}`, swallowing every error identically — not just "no such file"
+  // (no swap controller delegated, nothing to disable, genuinely harmless)
+  // but also e.g. a permission failure, which silently leaves memoryBytes
+  // defeatable by swap reclaim exactly as doc/archify-executor.md's "risque
+  // swap" describes, with no signal anywhere that the disable never landed.
+  // A directory at memory.swap.max's own path forces a real, deterministic
+  // EISDIR write failure (distinct from ENOENT) without needing root or
+  // real cgroup v2 delegation.
+  it("does not silently ignore a memory.swap.max write failure other than ENOENT (MON-1560)", () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "memory.max"), "max");
+    fs.writeFileSync(path.join(fakeCgroupDir, "pids.max"), "max");
+    fs.mkdirSync(path.join(fakeCgroupDir, "memory.swap.max"));
+    expect(() => writeCgroupLimitsForTests(fakeCgroupDir, { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16 })).toThrow();
   });
 });
 

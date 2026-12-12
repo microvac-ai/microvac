@@ -119,24 +119,57 @@ export function microvacAllCompaniesRoutes(options: AllCompaniesRouteOptions) {
   router.get("/microvac/all-companies/decisions", async (req, res) => {
     const companies = await accessibleCompanies(req);
     const limit = readInt(req.query.limit, "limit", MAX_LIMIT, MAX_LIMIT) || MAX_LIMIT;
-    const offset = readInt(req.query.offset, "offset", 0, MAX_WINDOW);
-    const lists: Row[][] = [];
+    const offset = readInt(req.query.offset, "offset", 0, Number.MAX_SAFE_INTEGER);
+    const byCompany: Row[][] = [];
+    const failedCompanies: { id: string; name: string; issuePrefix: string }[] = [];
     const includeDismissed = req.query.includeDismissed === "true" ? "&includeDismissed=true" : "";
-    for (const view of DECISION_FEED_VIEWS) {
-      lists.push(...await readEach(req, companies, (company) => `/companies/${company.id}/attention?view=${view}&all=true${includeDismissed}`, itemsOf));
-    }
-    // A card can sit in more than one audience view; the first view wins, as on the Decisions page.
-    const byCompany = companies.map((company) =>
-      uniqueById(
-        lists.flat().filter((row) => row.companyId === company.id).map((row) => ({
+    for (const company of companies) {
+      try {
+        const lists: Row[] = [];
+        for (const view of DECISION_FEED_VIEWS) {
+          const response = await get(req, `/companies/${company.id}/attention?view=${view}&all=true${includeDismissed}`);
+          if (response.status >= 400) throw new Error("Company attention read failed");
+          lists.push(...itemsOf(response.body));
+        }
+        // A card can sit in more than one audience view; the first view wins.
+        byCompany.push(uniqueById(lists.filter((row) => row.companyId === company.id).map((row) => ({
           ...row,
           companyName: company.name,
           companyIssuePrefix: company.issuePrefix,
           companyLogoUrl: company.logoUrl ?? null,
-        })),
-      ),
+        }))));
+      } catch {
+        failedCompanies.push({ id: company.id, name: company.name, issuePrefix: company.issuePrefix });
+      }
+    }
+    res.json({ ...mergePage(byCompany, compareByTime<Row>("activityAt", "desc"), offset, limit), failedCompanies });
+  });
+
+  router.get("/microvac/all-companies/blocked", async (req, res) => {
+    const companies = await accessibleCompanies(req);
+    const lists: Row[][] = [];
+    lists.push(...await readEach(req, companies, (company) => `/companies/${company.id}/issues?blockReason=*&includeBlockedBy=true`, rows));
+    lists.push(...await readEach(req, companies, (company) => `/companies/${company.id}/issues?status=blocked&includeBlockedBy=true`, rows));
+    res.json({ items: lists.flat() });
+  });
+
+  router.get("/microvac/all-companies/sidebar-badges", async (req, res) => {
+    const companies = await accessibleCompanies(req);
+    const perCompany = await readEach(
+      req,
+      companies,
+      (company) => `/companies/${company.id}/sidebar-badges`,
+      (body) => body as { inbox?: number; approvals?: number; failedRuns?: number; joinRequests?: number; unreadIssueIds?: string[] },
     );
-    res.json(mergePage(byCompany, compareByTime<Row>("activityAt", "desc"), offset, limit));
+    const sum = (pick: (badges: (typeof perCompany)[number]) => number | undefined) =>
+      perCompany.reduce((total, badges) => total + (pick(badges) ?? 0), 0);
+    res.json({
+      inbox: sum((badges) => badges.inbox),
+      approvals: sum((badges) => badges.approvals),
+      failedRuns: sum((badges) => badges.failedRuns),
+      joinRequests: sum((badges) => badges.joinRequests),
+      unreadIssueIds: perCompany.flatMap((badges) => badges.unreadIssueIds ?? []),
+    });
   });
 
   router.get("/microvac/all-companies/goals", async (req, res) => {

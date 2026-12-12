@@ -6,7 +6,7 @@
  * with its detail and the actions Retry run, Reassign, Unblock and Report to
  * agent (applied to the deepest blocked ticket in the chain).
  */
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import {
   api,
   AssigneePicker,
@@ -99,12 +99,22 @@ export function useDaneelAgentId(companyId: string | null, enabled: boolean): st
   return enabled ? (query.data?.agent?.id ?? null) : null;
 }
 
+const CompanyPrefixContext = createContext<string | null>(null);
+
+type BlockedCompany = { id: string; name: string; issuePrefix: string };
+
+function CompanyBlockedList({ company }: { company: BlockedCompany }) {
+  const daneelAgentId = useDaneelAgentId(company.id, true);
+  return <section><h2 className="text-lg font-semibold">{company.name}</h2><CompanyPrefixContext.Provider value={company.issuePrefix}><BlockedList companyId={company.id} reportAgentId={daneelAgentId} /></CompanyPrefixContext.Provider></section>;
+}
+
 export function createBlockedPage(target: ReportTarget = NO_TARGET) {
-  return function BlockedPage() {
+  return function BlockedPage({ companies }: { companies?: BlockedCompany[] }) {
     const t = useT();
     const { companyId } = useSelectedCompany();
     const configuredAgentId = useReportAgentId(target);
-    const daneelAgentId = useDaneelAgentId(companyId, configuredAgentId === null);
+    const daneelAgentId = useDaneelAgentId(companyId, companies === undefined && configuredAgentId === null);
+    if (companies) return <div className="space-y-6">{companies.map((company) => <CompanyBlockedList key={company.id} company={company} />)}</div>;
     const reportAgentId = configuredAgentId ?? daneelAgentId;
     if (!companyId) return <p className="p-4 text-sm text-muted-foreground">{t("page.selectCompany")}</p>;
     return <BlockedList companyId={companyId} reportAgentId={reportAgentId} />;
@@ -341,6 +351,7 @@ function CauseCardItem({
   // The deepest blocked ticket in the chain is the one the actions apply to:
   // it is the one still open in the system, closest to the root cause.
   const t = useT();
+  const prefix = useContext(CompanyPrefixContext);
   const actionTask = card.tasks[card.tasks.length - 1]!;
   const disabled = Boolean(busy[actionTask.id]);
   const busyAction = busy[actionTask.id];
@@ -360,7 +371,7 @@ function CauseCardItem({
       data-cause-badge={card.badge}
     >
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <Link to={`/issues/${card.identifier ?? card.id}`} className="min-w-0 break-words font-medium hover:underline">
+        <Link to={`${prefix ? `/${prefix}` : ""}/issues/${card.identifier ?? card.id}`} className="min-w-0 break-words font-medium hover:underline">
           {card.identifier ? <span className="mr-1.5 font-mono text-xs text-muted-foreground">{card.identifier}</span> : null}
           {card.title}
         </Link>
@@ -383,7 +394,7 @@ function CauseCardItem({
             <span key={link.id} className="flex items-center gap-1">
               {index > 0 ? <span aria-hidden="true">→</span> : null}
               {link.status ? <StatusIcon status={link.status} blockerAttention={link.blockerAttention} size="sm" /> : null}
-              <Link to={`/issues/${link.identifier ?? link.id}`} className="hover:underline">
+              <Link to={`${prefix ? `/${prefix}` : ""}/issues/${link.identifier ?? link.id}`} className="hover:underline">
                 {link.identifier ?? link.title ?? link.id}
               </Link>
             </span>

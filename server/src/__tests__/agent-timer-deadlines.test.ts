@@ -75,7 +75,7 @@ describe.skipIf(!support.supported)("agent timer owned deadlines", () => {
       getRun: deps.getRun, getAgent: deps.getAgent, getWorktreeExecutionCutoff: deps.getWorktreeExecutionCutoff,
       getSchedulingSuppression: deps.getSchedulingSuppression, toAgentOrgRow: preparation.toAgentOrgRow,
       groupAgentOrgRowsByCompany: preparation.groupAgentOrgRowsByCompany, issuesSvc: issueService(db),
-      scheduleBoundedRetryForRun: vi.fn(), enqueueWakeup,
+      scheduleBoundedRetryForRun: vi.fn(), enqueueWakeup, cancelRunInternal: deps.cancelRunInternal,
       parseHeartbeatPolicy: queue.parseHeartbeatPolicy, nextTimerHeartbeatAt: queue.nextTimerHeartbeatAt,
       claimDueTimerHeartbeat: queue.claimDueTimerHeartbeat,
     });
@@ -88,6 +88,7 @@ describe.skipIf(!support.supported)("agent timer owned deadlines", () => {
       nextAgentTimerAt: () => f.scheduling.nextAgentTimerAt(),
       tickIssueMonitors: async () => {}, nextIssueMonitorAt: async () => null,
       tickRoutines: async () => {}, nextRoutineRunAt: async () => null,
+      tickExpiredSecondaryRunCessions: async () => {}, nextExpiredSecondaryRunCessionAt: async () => null,
     });
     await Promise.all([workers.timers.ready, workers.monitors.ready, workers.routines.ready]);
   }

@@ -3655,6 +3655,27 @@
       "when": 1796907213427,
       "tag": "0523_migrate_grill_question_blue_to_cyan",
       "breakpoints": true
+    },
+    {
+      "idx": 524,
+      "version": "7",
+      "when": 1797033331132,
+      "tag": "0524_bright_karen_page",
+      "breakpoints": true
+    },
+    {
+      "idx": 525,
+      "version": "7",
+      "when": 1797037747361,
+      "tag": "0525_square_black_panther",
+      "breakpoints": true
+    },
+    {
+      "idx": 526,
+      "version": "7",
+      "when": 1797040416630,
+      "tag": "0526_secondary_run_yield_deadline_idx",
+      "breakpoints": true
     }
   ]
 }

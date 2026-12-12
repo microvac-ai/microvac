@@ -54,6 +54,7 @@ import { PluginLauncherOutlet } from "@/plugins/launchers";
 import { SidebarCompanyMenu } from "./SidebarCompanyMenu";
 import { primarySidebarStyles } from "./primary-sidebar-styles";
 import { PageCount, PageNavEntry } from "@/microvac/pages/PageSlot";
+import { useAllCompaniesMode } from "@/microvac/all-companies/mode";
 import { useCoreUpdateBadge } from "@/microvac/updates/useCoreUpdates";
 
 export function Sidebar({ children }: { children?: ReactNode }) {
@@ -71,9 +72,10 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
   const [workOpen, setWorkOpen] = useState(true);
   const [organizationOpen, setOrganizationOpen] = useState(true);
   const { selectedCompanyId, selectedCompany } = useCompany();
+  const allCompaniesMode = useAllCompaniesMode();
   const coreUpdateBadge = useCoreUpdateBadge();
   const { enabled: streamlinedUiEnabled } = useStreamlinedUiEnabled();
-  const inboxBadge = useInboxBadge(selectedCompanyId);
+  const inboxBadge = useInboxBadge(selectedCompanyId, allCompaniesMode);
   const { data: experimentalSettings } = useQuery({
     queryKey: queryKeys.instance.experimentalSettings,
     queryFn: () => instanceSettingsApi.getExperimental(),
@@ -209,7 +211,7 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
             </>
           )}
           {showDecisions ? (
-            <PageCount slot="decisions" fallback={attentionCount} companyId={selectedCompanyId}>
+            <PageCount slot="decisions" fallback={attentionCount} companyId={selectedCompanyId} allCompanies={allCompaniesMode}>
               {(count) => (
                 <SidebarNavItem
                   to="/decisions"
@@ -221,7 +223,7 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
               )}
             </PageCount>
           ) : null}
-          <PageNavEntry slot="blocked" companyId={selectedCompanyId}>
+          <PageNavEntry slot="blocked" companyId={selectedCompanyId} allCompanies={allCompaniesMode}>
             {(entry, count) => (
               <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} badgeTone="danger" />
             )}

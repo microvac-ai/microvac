@@ -27,6 +27,35 @@ it("publishes an answer to both task references without changing another questio
   client.clear();
 });
 
+it("refreshes the all-companies list and the owning company after an inline answer", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const item = { id: "question", companyId: "owner" };
+  let pending = true;
+  const all = new QueryObserver(client, {
+    queryKey: ["microvac", "all-companies", "decisions", "native"],
+    queryFn: async () => ({ items: pending ? [item, { id: "other", companyId: "other" }] : [{ id: "other", companyId: "other" }] }),
+  });
+  const owner = new QueryObserver(client, {
+    queryKey: [...queryKeys.attention("owner"), "microvac-native", "company"],
+    queryFn: async () => ({ items: pending ? [item] : [] }),
+  });
+  const otherKey = queryKeys.attention("other");
+  client.setQueryData(otherKey, { items: ["untouched"] });
+  const unsubAll = all.subscribe(() => {});
+  const unsubOwner = owner.subscribe(() => {});
+  try {
+    await vi.waitFor(() => expect(all.getCurrentResult().data?.items).toHaveLength(2));
+    await vi.waitFor(() => expect(owner.getCurrentResult().data?.items).toHaveLength(1));
+    pending = false;
+    invalidateInteractionRecordViews(client, "owner");
+    await vi.waitFor(() => expect(owner.getCurrentResult().data?.items).toEqual([]));
+    await vi.waitFor(() => expect(all.getCurrentResult().data?.items).toEqual([{ id: "other", companyId: "other" }]));
+    expect(client.getQueryState(otherKey)?.isInvalidated).toBe(false);
+  } finally {
+    unsubAll(); unsubOwner(); client.clear();
+  }
+});
+
 it.each(["initial", "background"])("does not restore an answered question from a pre-answer %s inbox read", async mode => {
   let reads = 0;
   const oldRead = mode === "initial" ? 1 : 2;

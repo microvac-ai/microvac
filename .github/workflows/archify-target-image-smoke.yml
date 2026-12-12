@@ -26,6 +26,11 @@ on:
       - "scripts/archify/target-image-boot-smoke.sh"
       - ".github/workflows/archify-target-image-smoke.yml"
       - "server/src/services/archify-trusted-root.ts"
+      - "server/src/services/archify-prepare.ts"
+      - "server/src/services/archify-executor.ts"
+      - "server/scripts/archify-prepare-image-probe.mjs"
+      - "server/scripts/archify-executor-image-probe.mjs"
+      - "server/scripts/bundle-runtime.mjs"
   push:
     branches: [rc, main]
     paths:
@@ -34,6 +39,11 @@ on:
       - "scripts/archify/target-image-boot-smoke.sh"
       - ".github/workflows/archify-target-image-smoke.yml"
       - "server/src/services/archify-trusted-root.ts"
+      - "server/src/services/archify-prepare.ts"
+      - "server/src/services/archify-executor.ts"
+      - "server/scripts/archify-prepare-image-probe.mjs"
+      - "server/scripts/archify-executor-image-probe.mjs"
+      - "server/scripts/bundle-runtime.mjs"
 permissions: {contents: read}
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}"

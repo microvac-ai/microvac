@@ -13,6 +13,8 @@ export function registerScheduledWork(
     nextIssueMonitorAt: () => Promise<number | null>;
     tickRoutines: (signal: AbortSignal) => Promise<unknown>;
     nextRoutineRunAt: () => Promise<number | null>;
+    tickExpiredSecondaryRunCessions: (signal: AbortSignal) => Promise<unknown>;
+    nextExpiredSecondaryRunCessionAt: () => Promise<number | null>;
     canRun: () => boolean;
   },
 ) {
@@ -37,5 +39,16 @@ export function registerScheduledWork(
     notificationCoalesceMs: options.retryMs,
     minimumSpacingMs: options.retryMs,
   });
-  return { routines, monitors, timers };
+  // MON-1579: periodic sweep that stops a secondary run past its yield
+  // deadline and queues its durable continuation (MON-1562/1573/1583). It
+  // shares this same deadline-work registry instead of running its own
+  // permanent polling loop.
+  const expiredSecondaryRunCessions = registerDeadlineWork(coordinator, DELIVERY_QUEUES.expiredSecondaryRunCessions, {
+    run: options.tickExpiredSecondaryRunCessions,
+    next: options.nextExpiredSecondaryRunCessionAt,
+    canRun: () => options.canRun() && readTaskDrain(new Date()) === null,
+    retryMs: options.retryMs,
+    notificationCoalesceMs: options.retryMs,
+  });
+  return { routines, monitors, timers, expiredSecondaryRunCessions };
 }

@@ -284,6 +284,13 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
 
       {showHelp && !touch ? <ShortcutHelp onClose={() => setShowHelp(false)} /> : null}
 
+      {state.failedCompanies.length > 0 ? (
+        <div role="alert" className="flex items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm">
+          <span>{t("page.partialError", { companies: state.failedCompanies.map((company) => `${company.name} (${company.issuePrefix})`).join(", ") })}</span>
+          <Button variant="outline" size="sm" onClick={state.refetch}>{t("page.retry")}</Button>
+        </div>
+      ) : null}
+
       {state.error ? (
         <div className="flex items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm">
           <span>{t("page.loadError", { error: state.error.message })}</span>
@@ -295,7 +302,7 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
 
       {state.isLoading ? <p className="text-sm text-muted-foreground">{t("page.loading")}</p> : null}
 
-      {!state.isLoading && !state.error && state.open.length === 0 ? (
+      {!state.isLoading && !state.error && state.failedCompanies.length === 0 && state.open.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center" data-testid="decisions-empty">
           <p className="text-sm font-medium">{t("page.emptyTitle")}</p>
           <p className="mt-1 text-xs text-muted-foreground">{t("page.emptyBody")}</p>
@@ -309,7 +316,14 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
               {group.project ? (
                 <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: group.project.color ?? "currentColor" }} />
               ) : null}
-              {group.label}
+              {group.project && (!allCompanies || group.decisions[0]?.item.companyIssuePrefix) ? (
+                <Link
+                  to={`${allCompanies ? `/${encodeURIComponent(group.decisions[0]!.item.companyIssuePrefix!)}` : ""}/projects/${encodeURIComponent(group.project.id)}`}
+                  className="underline-offset-2 hover:underline focus-visible:underline"
+                >
+                  {group.label}
+                </Link>
+              ) : group.label}
               <span className="font-normal">{group.decisions.length}</span>
             </h2>
           ) : null}

@@ -28,6 +28,7 @@ export function undispatchedQueuedRunPageQuery(db: Db, companyId: string | undef
   const liveRuns = db.select({ companyId: heartbeatRuns.companyId, agentId: heartbeatRuns.agentId,
     count: sql<number>`count(*)`.as("live_count") }).from(heartbeatRuns)
     .where(and(inArray(heartbeatRuns.status, ["running", "scheduled_retry"]),
+      sql`coalesce(${heartbeatRuns.slotClass}, 'primary') = 'primary'`,
       companyId ? eq(heartbeatRuns.companyId, companyId) : undefined))
     .groupBy(heartbeatRuns.companyId, heartbeatRuns.agentId).as("agent_live_runs");
   return db.select({

@@ -4,10 +4,23 @@
 # no --privileged, no capability additions, no docker.sock mount, no host
 # network. Then waits for /api/health to report "ok".
 #
-# This proves the target image builds and boots reproducibly. It does NOT
-# qualify Archify's process-isolation claim (MON-1419/MON-1483): that is a
-# separate test, owned by whoever runs Archify's CLI inside this container,
-# and it must not be inferred from a green run of this script alone.
+# This proves the target image builds and boots reproducibly, AND (MON-1483)
+# that calling into the real `runArchifyPrepare()` wiring from inside this
+# exact image never falls back to an unconfined `archify prepare`: it either
+# runs isolated or refuses with an explicit fail-closed reason.
+#
+# Since MON-1591, the Dockerfile installs bubblewrap (doc/archify-executor.md
+# / doc/archify-target-image-smoke.md), so the expected outcome below is the
+# isolated-run branch, not the refusal branch — but both are still accepted:
+# a deployment whose kernel/LSM policy restricts unprivileged user
+# namespaces for containers still correctly refuses instead of running
+# unconfined, and this script must not fail that case. The only hard
+# failure is a crash, a hang, or a result shaped like neither branch. A
+# second, lower-level probe below (MON-1591,
+# server/scripts/archify-executor-image-probe.mjs) goes further than this
+# one: it runs a fixture command directly through the isolated executor and
+# asserts the isolation guarantees themselves (the fixture actually ran, its
+# own network attempt failed), not just `ok: true`.
 #
 # Context: MON-1536. The MON-1483 worktree gets permission denied on
 # /var/run/docker.sock and has no podman/buildah, so it cannot build or start
@@ -98,12 +111,83 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     echo "source commit: $(git rev-parse HEAD 2>/dev/null || echo unknown)"
     echo "container: $container_name"
     echo "health response: $body"
-    exit 0
+    break
   fi
   sleep 0.5
 done
 
-echo "FAIL: /api/health did not report ok within ${timeout_seconds}s" >&2
-echo "last response: ${body:-<none>}" >&2
-docker logs "$container_name" >&2 || true
-exit 1
+if ! printf '%s' "$body" | grep -q '"status":"ok"'; then
+  echo "FAIL: /api/health did not report ok within ${timeout_seconds}s" >&2
+  echo "last response: ${body:-<none>}" >&2
+  docker logs "$container_name" >&2 || true
+  exit 1
+fi
+
+echo "== running the Archify prepare image probe (MON-1483) =="
+# Real `runArchifyPrepare()`, no mocks, inside the exact image under test.
+# `checkArchifyExecutorAvailability()` runs before anything else, so the
+# fixture company id need not resolve to any real trusted root for this
+# probe to reach a verdict either way.
+probe_output="$(docker exec "$container_name" node server/dist-runtime/archify-prepare-image-probe.mjs "$fixture_company_id")"
+echo "probe output: $probe_output"
+
+probe_ok="$(printf '%s' "$probe_output" | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{try{const r=JSON.parse(d);process.stdout.write(typeof r.ok==="boolean"?String(r.ok):"invalid");}catch{process.stdout.write("invalid");}});')"
+
+case "$probe_ok" in
+  true)
+    echo "== probe ran isolated: isolation is available on this image =="
+    ;;
+  false)
+    probe_reason="$(printf '%s' "$probe_output" | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{try{const r=JSON.parse(d);process.stdout.write(String(r.reason||""));}catch{process.stdout.write("");}});')"
+    echo "== probe refused fail-closed: reason=$probe_reason =="
+    if [ -z "$probe_reason" ]; then
+      echo "FAIL: probe reported ok:false with no refusal reason — this is not a recognized fail-closed shape" >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "FAIL: probe output is neither {ok:true,...} nor {ok:false,reason,...} — got: $probe_output" >&2
+    exit 1
+    ;;
+esac
+
+echo "== archify prepare image probe ok =="
+
+echo "== running the Archify isolated-executor image probe (MON-1591) =="
+# Lower-level than the probe above: runs a throwaway fixture command
+# directly through runArchifyIsolatedExecutor (no archify CLI, no
+# trusted-root snapshot), so it can assert the isolation guarantees
+# themselves rather than just "ok: true" — see
+# server/scripts/archify-executor-image-probe.mjs's header for why
+# markerObserved/networkAttemptFailed are required, not just ok.
+executor_probe_output="$(docker exec "$container_name" node server/dist-runtime/archify-executor-image-probe.mjs)"
+echo "executor probe output: $executor_probe_output"
+
+executor_probe_ok="$(printf '%s' "$executor_probe_output" | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{try{const r=JSON.parse(d);process.stdout.write(typeof r.ok==="boolean"?String(r.ok):"invalid");}catch{process.stdout.write("invalid");}});')"
+
+case "$executor_probe_ok" in
+  true)
+    marker_observed="$(printf '%s' "$executor_probe_output" | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{try{const r=JSON.parse(d);process.stdout.write(String(r.markerObserved===true));}catch{process.stdout.write("false");}});')"
+    network_attempt_failed="$(printf '%s' "$executor_probe_output" | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{try{const r=JSON.parse(d);process.stdout.write(String(r.networkAttemptFailed===true));}catch{process.stdout.write("false");}});')"
+    if [ "$marker_observed" != "true" ] || [ "$network_attempt_failed" != "true" ]; then
+      echo "FAIL: executor probe reported ok:true but did not prove real isolation (markerObserved=$marker_observed, networkAttemptFailed=$network_attempt_failed) — bwrap likely exited without ever running the fixture" >&2
+      exit 1
+    fi
+    echo "== executor probe ran isolated: fixture executed, network attempt failed from inside the sandbox =="
+    ;;
+  false)
+    executor_probe_reason="$(printf '%s' "$executor_probe_output" | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{try{const r=JSON.parse(d);process.stdout.write(String(r.reason||""));}catch{process.stdout.write("");}});')"
+    echo "== executor probe refused fail-closed: reason=$executor_probe_reason =="
+    if [ -z "$executor_probe_reason" ]; then
+      echo "FAIL: executor probe reported ok:false with no refusal reason — this is not a recognized fail-closed shape" >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "FAIL: executor probe output is neither {ok:true,...} nor {ok:false,reason,...} — got: $executor_probe_output" >&2
+    exit 1
+    ;;
+esac
+
+echo "== archify executor image probe ok =="
+exit 0

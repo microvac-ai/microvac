@@ -33,6 +33,28 @@ export function maxConcurrentRunsSql(): SQL<number> {
     else ${HEARTBEAT_MAX_CONCURRENT_RUNS_DEFAULT} end)`;
 }
 
+/**
+ * Secondary runs an agent may start beyond its primary runs (MON-1562), read
+ * from `runtimeConfig.heartbeat.maxSecondaryRuns`. Unset means none: the cap is
+ * opt-in, so an agent never borrows an instance slot unless configured to.
+ */
+function normalizeMaxSecondaryRuns(value: unknown) {
+  const parsed = Math.floor(asNumber(value, 0));
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.max(0, Math.min(HEARTBEAT_MAX_CONCURRENT_RUNS_MAX, parsed));
+}
+
+/** The same cap as `parseHeartbeatPolicy(agent).maxSecondaryRuns`, read in SQL. */
+export function maxSecondaryRunsSql(): SQL<number> {
+  const configured = sql`${agents.runtimeConfig}->'heartbeat'->'maxSecondaryRuns'`;
+  return sql<number>`(case
+    when ${agents.adapterType} = 'paperclip_runner'
+      and ${agents.adapterConfig}->>'provider' in (${sql.join(SINGLE_RUN_RUNNER_PROVIDERS.map(provider => sql`${provider}`), sql`, `)}) then 0
+    when jsonb_typeof(${configured}) = 'number' then greatest(0,
+      least(${HEARTBEAT_MAX_CONCURRENT_RUNS_MAX}, floor((${configured})::text::numeric)))
+    else 0 end)`;
+}
+
 export function heartbeatTimerPolicyIsWellFormed(agent: typeof agents.$inferSelect): boolean {
   const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
   if (!record(agent.runtimeConfig)) return false;
@@ -43,7 +65,7 @@ export function heartbeatTimerPolicyIsWellFormed(agent: typeof agents.$inferSele
     "skipTimerWhenNoActionableWork", "requireActionableTimerWork", "issueOnlyTimer"]) {
     if (heartbeat[key] !== undefined && typeof heartbeat[key] !== "boolean") return false;
   }
-  for (const key of ["intervalSec", "maxConcurrentRuns", "maxDailyRuns", "dailyRunLimit", "dailyRunCap", "maxRunsPerDay",
+  for (const key of ["intervalSec", "maxConcurrentRuns", "maxSecondaryRuns", "maxDailyRuns", "dailyRunLimit", "dailyRunCap", "maxRunsPerDay",
     "maxDailyCostCents", "dailyCostCentsLimit", "dailySpendCentsLimit", "dailyBudgetCents"]) {
     const v = heartbeat[key];
     if (v !== undefined && v !== null && v !== "" && (typeof v !== "number" || !Number.isFinite(v) || v < 0)) return false;
@@ -62,6 +84,9 @@ export function parseHeartbeatPolicy(agent: typeof agents.$inferSelect) {
     maxConcurrentRuns: agent.adapterType === "paperclip_runner" &&
       SINGLE_RUN_RUNNER_PROVIDERS.includes(String(parseObject(agent.adapterConfig).provider))
       ? 1 : normalizeMaxConcurrentRuns(heartbeat.maxConcurrentRuns),
+    maxSecondaryRuns: agent.adapterType === "paperclip_runner" &&
+      SINGLE_RUN_RUNNER_PROVIDERS.includes(String(parseObject(agent.adapterConfig).provider))
+      ? 0 : normalizeMaxSecondaryRuns(heartbeat.maxSecondaryRuns),
     skipTimerWhenNoActionableWork: asBoolean(
       heartbeat.skipTimerWhenNoActionableWork ??
         heartbeat.requireActionableTimerWork ??

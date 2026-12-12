@@ -229,6 +229,7 @@ import { initTelemetry, getTelemetryClient, shutdownTelemetry } from "./telemetr
 import { conflict } from "./errors.js";
 import { ensureDecisionSigningSecret } from "./services/decision-signing.js";
 import { purgeOrphanArchifySnapshotsAtStartup } from "./services/archify-snapshot.js";
+import { drainArchifySnapshotsGracefully } from "./services/archify-snapshot-store.js";
 import { createDecisionRetentionNotifyOriginAgent, createDecisionWakeOriginAgent } from "./services/decision-wakeup.js";
 import {
   afterStalledShutdownStep,
@@ -2135,10 +2136,16 @@ async function startServerWithDatabaseTeardown(
           () => !signal.aborted && !isIdleTaskDrainActive() && !isWarmStandby() && !heartbeatSchedulerStopped).then(result => {
           if (result.triggered > 0) logger.info({ ...result }, "routine scheduler tick enqueued runs");
         }),
+        nextExpiredSecondaryRunCessionAt: () => heartbeat.nextExpiredSecondaryRunCessionAt(),
+        tickExpiredSecondaryRunCessions: signal => heartbeat.tickExpiredSecondaryRunCessions(new Date(),
+          () => !signal.aborted && !isIdleTaskDrainActive() && !isWarmStandby() && !heartbeatSchedulerStopped).then(result => {
+          if (result.stopped > 0 || result.continued > 0) logger.info({ ...result }, "expired secondary run cession tick acted");
+        }),
       });
       idleDeadlineOwners.quota = bindIdleDeadlineOwner(scheduled.monitors.reconciliationSnapshot, readIdleQuotaSchedule,
         snapshot => ({ issueWaits: snapshot.issueWaits }));
-      trackHeartbeatSchedulerWork(Promise.all([scheduled.timers.ready, scheduled.monitors.ready, scheduled.routines.ready]));
+      trackHeartbeatSchedulerWork(Promise.all([scheduled.timers.ready, scheduled.monitors.ready, scheduled.routines.ready,
+        scheduled.expiredSecondaryRunCessions.ready]));
     };
     // Same order as before: recovery passes, then housekeeping, then the
     // scheduler. A pass that fails is logged and the passes after it, the
@@ -2473,6 +2480,20 @@ async function startServerWithDatabaseTeardown(
       },
       closeHttpListener: () =>
         closeHttpListenerForShutdown({ server, signal, log: logger }),
+      drainArchifySnapshots: async () => {
+        const { allConfirmedStopped } = await drainArchifySnapshotsGracefully({
+          onUnconfirmed: (directories) => {
+            logger.error(
+              { signal, directories },
+              "Archify snapshot drain could not confirm every run's cgroup empty within the budget — " +
+                "left in place for the next graceful drain or startup purge, fail-closed (MON-1483/MON-1582)",
+            );
+          },
+        });
+        if (!allConfirmedStopped) {
+          logger.warn({ signal }, "Archify snapshot drain left unconfirmed directories at shutdown");
+        }
+      },
       drainPendingRunFailureReports: waitForPendingRunFailureReports,
       // Mark the pool as ending before `sql.end()` rejects the first query,
       // so the error handler recognizes a request that outlived the drain.

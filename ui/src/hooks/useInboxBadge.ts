@@ -5,6 +5,7 @@ import type { InboxDismissal } from "@paperclipai/shared";
 import { isTransientError } from "../api/errors";
 import { inboxDismissalsApi } from "../api/inboxDismissals";
 import { queryKeys } from "../lib/queryKeys";
+import { useCompany } from "../context/CompanyContext";
 import {
   useLocalInboxArchiveIssueIds,
 } from "../lib/inboxArchiveCache";
@@ -206,19 +207,28 @@ export function useReadInboxItems() {
   return { readItems, markRead, markUnread };
 }
 
-export function useInboxBadge(companyId: string | null | undefined) {
-  const locallyArchivedIssueIds = useLocalInboxArchiveIssueIds(companyId);
-  const badgeQueryKey = queryKeys.sidebarBadges(companyId ?? "__disabled__");
+export function useInboxBadge(companyId: string | null | undefined, allCompanies = false) {
+  const { companies } = useCompany();
+  // All companies mode (ADR 0026): the archive scope spans every accessible
+  // company instead of just the one selected, so an optimistic archive in
+  // one company still hides its issue from the merged count.
+  const allCompanyIds = useMemo(() => companies.map((company) => company.id), [companies]);
+  const archiveScope = allCompanies ? allCompanyIds : companyId;
+  const locallyArchivedIssueIds = useLocalInboxArchiveIssueIds(archiveScope);
+  const badgeQueryKey = allCompanies
+    ? queryKeys.sidebarBadgesAllCompanies()
+    : queryKeys.sidebarBadges(companyId ?? "__disabled__");
+  const enabled = allCompanies || !!companyId;
   const sharedBadges = useSharedPollingQuery({
-    companyId,
+    companyId: allCompanies ? null : companyId,
     resourceKey: "inbox-badge",
     queryKey: badgeQueryKey,
-    enabled: !!companyId,
+    enabled,
   });
   const { data: badges, dataUpdatedAt } = useQuery({
     queryKey: badgeQueryKey,
-    queryFn: () => sidebarBadgesApi.get(companyId!),
-    enabled: !!companyId,
+    queryFn: () => (allCompanies ? sidebarBadgesApi.getAllCompanies() : sidebarBadgesApi.get(companyId!)),
+    enabled,
     refetchOnWindowFocus: false,
     staleTime: 30_000,
   });

@@ -36,9 +36,9 @@ export async function claimQueuedNativeReviewRun(db: Db, input: {
     )).for("update");
     if (!run || run.status !== "queued" || run.wakeupRequestId !== input.run.wakeupRequestId) return null;
     if ((run.contextSnapshot as Record<string, unknown> | null)?.issueId !== issueId) return null;
-    await withExternalAdmissionGuard(tx, run.companyId, run.agentId, async () => {
+    const slotClass = await withExternalAdmissionGuard(tx, run.companyId, run.agentId, async () => {
       await assertNoExternalOverlap(tx, run.companyId, run.agentId);
-      await assertAgentRunSlotFree(tx, run);
+      return assertAgentRunSlotFree(tx, run);
     });
     const locked = await claimNativeReviewExecutionLock(tx as unknown as Db, {
       companyId: run.companyId, issueId, agentId: run.agentId, runId: run.id,
@@ -47,7 +47,7 @@ export async function claimQueuedNativeReviewRun(db: Db, input: {
     if (!locked) return null;
     await notifyChatRunMilestones(tx, { companyId: run.companyId, issueId });
     const [claimed] = await tx.update(heartbeatRuns).set({
-      ...input.claimValues, status: "running", startedAt: run.startedAt ?? input.claimedAt,
+      ...input.claimValues, status: "running", slotClass, startedAt: run.startedAt ?? input.claimedAt,
       updatedAt: input.claimedAt,
     }).where(eq(heartbeatRuns.id, run.id)).returning();
     if (run.wakeupRequestId) await tx.update(agentWakeupRequests).set({
