@@ -38,7 +38,10 @@ export type SecondaryRunRefusal =
   | "primary_waiting"
   | "quota_unknown"
   | "quota_stale"
-  | "quota_at_or_over_threshold";
+  | "quota_at_or_over_threshold"
+  // MON-1601: the cession coordinator (MON-1579) or the wrapper relay
+  // (MON-1580) is not proven active on this instance yet.
+  | "quota_activation_locked";
 
 /**
  * Where a queued, never-started run waits while its agent's concurrency limit

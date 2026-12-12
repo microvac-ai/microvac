@@ -3,6 +3,7 @@ import { agentSetupProgressService } from "./services/agent-setup-progress.js";
 import type { IdleDeadlineOwners } from "./services/idle-deadline-types.js";
 import { closeProcessRunAdmission, isProcessRunAdmissionClosed } from "./services/heartbeat/run-admission.js";
 import { registerReattachPhaseWork } from "./services/heartbeat/reattach-phase.js";
+import { bootstrapSecondaryRunQuotaGate } from "./services/heartbeat/secondary-run-quota-gate-bootstrap.js";
 import { createRunStartHandover, registerRunStartHandover } from "./services/run-start-handover.js";
 import { registerOwnershipReconciliationWork } from "./services/native-runtime/native-finalization-reconciler.js";
 import { registerPersonCommentWaitWork } from "./services/native-runtime/native-provider-turn-wait.js";
@@ -2114,6 +2115,10 @@ async function startServerWithDatabaseTeardown(
     };
 
     const startHeartbeatScheduler = () => {
+      // MON-1601: installs the secondary-run quota gate (Prometheus-backed
+      // when configured, fail-closed otherwise) wrapped by the activation
+      // lock, once per process start.
+      bootstrapSecondaryRunQuotaGate();
       if (isCloudManagedInstance()) {
         const status = registerRoutineExecutionStatusWork(deliveryWork, routineExecutionStatusService(db as any),
           () => !isIdleTaskDrainActive() && !isWarmStandby() && !heartbeatSchedulerStopped);

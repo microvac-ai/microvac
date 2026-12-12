@@ -12391,6 +12391,7 @@
       "notEligibleAsSecondaryReason": "Not eligible as a secondary run: {{reason}}",
       "positionOfQueuedcountIn": "{{position}} of {{queuedCount}} in line",
       "primaryWaiting": "A primary run is waiting for this slot",
+      "quotaActivationLocked": "Secondary runs not yet activated on this instance",
       "quotaAtOrOverThreshold": "Provider quota at or over the secondary threshold",
       "quotaStale": "Provider quota reading is stale",
       "quotaUnknown": "Provider quota unknown",
