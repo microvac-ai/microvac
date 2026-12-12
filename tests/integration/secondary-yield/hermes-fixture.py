@@ -26,3 +26,6 @@ assert first and first.count("Consigne de cession du run secondaire") == 1, firs
 assert request["yieldDeadlineAt"] in first, first
 assert second is None, second
 print(json.dumps({"request": request, "first": first, "second": second}), flush=True)
+if os.environ.get("YIELD_WAIT_FOR_STOP") == "1":
+    while True:
+        time.sleep(1)
