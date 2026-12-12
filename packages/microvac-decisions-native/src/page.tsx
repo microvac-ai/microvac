@@ -309,7 +309,14 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
               {group.project ? (
                 <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: group.project.color ?? "currentColor" }} />
               ) : null}
-              {group.label}
+              {group.project && (!allCompanies || group.decisions[0]?.item.companyIssuePrefix) ? (
+                <Link
+                  to={`${allCompanies ? `/${encodeURIComponent(group.decisions[0]!.item.companyIssuePrefix!)}` : ""}/projects/${encodeURIComponent(group.project.id)}`}
+                  className="underline-offset-2 hover:underline focus-visible:underline"
+                >
+                  {group.label}
+                </Link>
+              ) : group.label}
               <span className="font-normal">{group.decisions.length}</span>
             </h2>
           ) : null}
