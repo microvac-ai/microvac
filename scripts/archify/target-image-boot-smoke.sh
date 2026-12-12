@@ -170,6 +170,19 @@ if ! printf '%s' "$body" | grep -q '"status":"ok"'; then
   exit 1
 fi
 
+echo "== cgroup diagnostics (read-only, no behavior change) =="
+# Ground truth for the cgroup_delegation_unavailable refusal seen on this
+# runner even with --memory/--cpus/--pids-limit set (MON-1597): dumps what
+# the container's own cgroup v2 view actually looks like, so the next step
+# is based on what the kernel/runner report instead of another guess.
+docker exec "$container_name" sh -c '
+  echo "own cgroup path: $(cat /proc/self/cgroup 2>&1)";
+  echo "cgroup.controllers (this cgroup, available to delegate further): $(cat /sys/fs/cgroup/cgroup.controllers 2>&1)";
+  echo "cgroup.subtree_control (already enabled for children): $(cat /sys/fs/cgroup/cgroup.subtree_control 2>&1)";
+  echo "cgroup.procs (processes directly in this cgroup): $(cat /sys/fs/cgroup/cgroup.procs 2>&1 | tr "\n" " ")";
+  echo "uid/gid: $(id)";
+' || true
+
 echo "== running the Archify prepare image probe (MON-1483) =="
 # Real `runArchifyPrepare()`, no mocks, inside the exact image under test.
 # `checkArchifyExecutorAvailability()` runs before anything else, so the
