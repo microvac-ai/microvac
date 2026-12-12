@@ -1,6 +1,6 @@
 {
-  "id": "f2f937a6-ba94-4298-bf52-ba6720acc33a",
-  "prevId": "af464267-74a3-4b17-a434-98a3097ad244",
+  "id": "5d640a8b-f3a3-4c8c-a051-06dd0ccce484",
+  "prevId": "7cdda84e-cfea-48f6-a68f-0ae2c55b5b90",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6255,6 +6255,95 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.archify_reports": {
+      "name": "archify_reports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "repository": {
+          "name": "repository",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commit_sha": {
+          "name": "commit_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archify_version": {
+          "name": "archify_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "analyzed_at": {
+          "name": "analyzed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ok": {
+          "name": "ok",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refusal_reason": {
+          "name": "refusal_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "findings": {
+          "name": "findings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "archify_reports_company_id_companies_id_fk": {
+          "name": "archify_reports_company_id_companies_id_fk",
+          "tableFrom": "archify_reports",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -36311,6 +36400,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "slot_class": {
+          "name": "slot_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'primary'"
+        },
+        "yield_requested_at": {
+          "name": "yield_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "yield_deadline_at": {
+          "name": "yield_deadline_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "context_snapshot": {
           "name": "context_snapshot",
           "type": "jsonb",
@@ -36619,6 +36727,44 @@
           "isUnique": true,
           "where": "\"heartbeat_runs\".\"scheduled_retry_reason\" = 'native_safe_replacement'",
           "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "heartbeat_runs_secondary_run_cession_continuation_uq": {
+          "name": "heartbeat_runs_secondary_run_cession_continuation_uq",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "retry_of_run_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"heartbeat_runs\".\"scheduled_retry_reason\" = 'secondary_run_yield_cession'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "heartbeat_runs_secondary_run_yield_deadline_idx": {
+          "name": "heartbeat_runs_secondary_run_yield_deadline_idx",
+          "columns": [
+            {
+              "expression": "yield_deadline_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"heartbeat_runs\".\"slot_class\" = 'secondary' and \"heartbeat_runs\".\"yield_deadline_at\" is not null",
+          "concurrently": true,
           "method": "btree",
           "with": {}
         },

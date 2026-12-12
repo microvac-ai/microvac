@@ -3676,6 +3676,13 @@
       "when": 1797040416630,
       "tag": "0526_secondary_run_yield_deadline_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 527,
+      "version": "7",
+      "when": 1797084454880,
+      "tag": "0527_tranquil_big_bertha",
+      "breakpoints": true
     }
   ]
 }
