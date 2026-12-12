@@ -24,15 +24,15 @@ export function agentQueueWaitParts(queue: ExecutionAgentQueue): [string, string
   ];
 }
 
-const SECONDARY_REFUSAL_LABEL_KEYS: Record<SecondaryRunRefusal, string> = {
-  secondary_cap_reached: "lib.agentQueueWait.secondaryCapReached",
-  instance_cap_unset: "lib.agentQueueWait.instanceCapUnset",
-  instance_full: "lib.agentQueueWait.instanceFull",
-  slot_not_free_long_enough: "lib.agentQueueWait.slotNotFreeLongEnough",
-  primary_waiting: "lib.agentQueueWait.primaryWaiting",
-  quota_unknown: "lib.agentQueueWait.quotaUnknown",
-  quota_stale: "lib.agentQueueWait.quotaStale",
-  quota_at_or_over_threshold: "lib.agentQueueWait.quotaAtOrOverThreshold",
+const SECONDARY_REFUSAL_LABELS: Record<SecondaryRunRefusal, () => string> = {
+  secondary_cap_reached: () => T("lib.agentQueueWait.secondaryCapReached"),
+  instance_cap_unset: () => T("lib.agentQueueWait.instanceCapUnset"),
+  instance_full: () => T("lib.agentQueueWait.instanceFull"),
+  slot_not_free_long_enough: () => T("lib.agentQueueWait.slotNotFreeLongEnough"),
+  primary_waiting: () => T("lib.agentQueueWait.primaryWaiting"),
+  quota_unknown: () => T("lib.agentQueueWait.quotaUnknown"),
+  quota_stale: () => T("lib.agentQueueWait.quotaStale"),
+  quota_at_or_over_threshold: () => T("lib.agentQueueWait.quotaAtOrOverThreshold"),
 };
 
 /**
@@ -43,7 +43,7 @@ const SECONDARY_REFUSAL_LABEL_KEYS: Record<SecondaryRunRefusal, string> = {
  */
 export function secondaryRunRefusalText(queue: ExecutionAgentQueue): string | null {
   if (!queue.secondaryRefusal) return null;
-  const reasonLabel = T(SECONDARY_REFUSAL_LABEL_KEYS[queue.secondaryRefusal.reason]);
+  const reasonLabel = SECONDARY_REFUSAL_LABELS[queue.secondaryRefusal.reason]();
   return T("lib.agentQueueWait.notEligibleAsSecondaryReason", { reason: reasonLabel });
 }
 
