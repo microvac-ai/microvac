@@ -106,9 +106,18 @@ this: it runs a throwaway fixture command through
 fixture actually executed under isolation (a marker file written inside the
 sandbox is observed afterward) and that the fixture's own network attempt
 failed from inside the sandbox — not just that the call returned `ok:
-true`. It accepts a clean fail-closed refusal as a pass too: on a host that
-cannot support the guarantees above, the correct behavior is still to
-refuse, not to run unconfined.
+true`. Since MON-1597, the CI job that runs this in `ARCHIFY_SMOKE_MODE=success`
+(the default, `boot-smoke`) REQUIRES that isolated-run branch: a fail-closed
+refusal there is now a hard CI failure, because this exact
+image+GitHub-hosted-runner combination is expected to support isolation,
+and a silent regression to "always refuse" must not pass CI as if it were
+a legitimate deployment-host variation. A separate job
+(`ARCHIFY_SMOKE_MODE=refusal`, `refusal-smoke`) deliberately forces
+`bwrap_unavailable` and REQUIRES exactly that refusal, proving the
+fail-closed branch still works without diluting the success job's
+assertion — "on a host that cannot support the guarantees above, the
+correct behavior is still to refuse, not to run unconfined" is proven by
+that separate job, not by accepting either branch in the same one.
 
 If a target deployment's host policy cannot support unprivileged user
 namespaces for containers and that cannot change, the documented

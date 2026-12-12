@@ -7,20 +7,33 @@
 # This proves the target image builds and boots reproducibly, AND (MON-1483)
 # that calling into the real `runArchifyPrepare()` wiring from inside this
 # exact image never falls back to an unconfined `archify prepare`: it either
-# runs isolated or refuses with an explicit fail-closed reason.
+# runs isolated or refuses with an explicit fail-closed reason. That probe
+# keeps accepting either branch: it is a wiring/trusted-root check
+# (MON-1483, Takumi's integration), not a proof of the isolation mechanism
+# itself.
 #
-# Since MON-1591, the Dockerfile installs bubblewrap (doc/archify-executor.md
-# / doc/archify-target-image-smoke.md), so the expected outcome below is the
-# isolated-run branch, not the refusal branch — but both are still accepted:
-# a deployment whose kernel/LSM policy restricts unprivileged user
-# namespaces for containers still correctly refuses instead of running
-# unconfined, and this script must not fail that case. The only hard
-# failure is a crash, a hang, or a result shaped like neither branch. A
-# second, lower-level probe below (MON-1591,
-# server/scripts/archify-executor-image-probe.mjs) goes further than this
-# one: it runs a fixture command directly through the isolated executor and
-# asserts the isolation guarantees themselves (the fixture actually ran, its
-# own network attempt failed), not just `ok: true`.
+# The lower-level executor probe below (MON-1591,
+# server/scripts/archify-executor-image-probe.mjs) is the one this script's
+# ARCHIFY_SMOKE_MODE actually governs (MON-1597):
+#   - ARCHIFY_SMOKE_MODE=success (default): bubblewrap is installed and
+#     untouched, and this script now REQUIRES the isolated-run branch
+#     (ok:true, markerObserved, networkAttemptFailed) on the real,
+#     GitHub-hosted runner — a fail-closed refusal here is now a hard CI
+#     failure, not an accepted outcome, since on this exact runner the
+#     isolated path is expected to work. This is the actual proof of a real
+#     isolated execution doc/archify-target-image-smoke.md:50-69 used to say
+#     this script could not give (both outcomes used to be accepted).
+#   - ARCHIFY_SMOKE_MODE=refusal: the container is started with
+#     PAPERCLIP_ARCHIFY_EXECUTOR_BWRAP_COMMAND pointed at a path that does
+#     not exist, deterministically forcing `bwrap_unavailable`. This script
+#     then REQUIRES the refusal branch with exactly that reason: an
+#     unexpected `ok: true` here would mean the executor silently ran
+#     unconfined instead of refusing, which is a hard CI failure. This is
+#     the refusal test kept separate per MON-1597 ("garder séparément les
+#     tests de refus"), run as its own CI job
+#     (.github/workflows/archify-target-image-smoke.yml's refusal-smoke).
+# A crash, a hang, or a probe result shaped like neither `{ok:true,...}` nor
+# `{ok:false,reason,...}` is always a hard failure in both modes.
 #
 # Context: MON-1536. The MON-1483 worktree gets permission denied on
 # /var/run/docker.sock and has no podman/buildah, so it cannot build or start
@@ -40,6 +53,7 @@
 #   SMOKE_TIMEOUT_SECONDS   health-check deadline (default 300; the target
 #                           image build itself is unbounded by this script)
 #   SMOKE_PORT              host port to publish (default: a free ephemeral port)
+#   ARCHIFY_SMOKE_MODE      "success" (default) or "refusal" — see above
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -47,6 +61,15 @@ cd "$repo_root"
 
 image_tag="${1:-microvac-archify-target-image-smoke:local}"
 timeout_seconds="${SMOKE_TIMEOUT_SECONDS:-300}"
+archify_smoke_mode="${ARCHIFY_SMOKE_MODE:-success}"
+case "$archify_smoke_mode" in
+  success|refusal) ;;
+  *)
+    echo "FAIL: ARCHIFY_SMOKE_MODE must be 'success' or 'refusal', got '$archify_smoke_mode'" >&2
+    exit 1
+    ;;
+esac
+echo "== mode: $archify_smoke_mode =="
 container_name="archify-target-image-smoke-$$"
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/archify-target-image-smoke.XXXXXX")"
 fixture_root="$scratch/fixture-root"
@@ -82,6 +105,14 @@ echo "== starting container under its ordinary security profile =="
 # No --privileged, no --cap-add, no --user override, no docker.sock mount,
 # no --network host: the container runs exactly as its own entrypoint and
 # default USER_UID/USER_GID (1000) would in a normal deployment.
+bwrap_override_args=()
+if [ "$archify_smoke_mode" = "refusal" ]; then
+  # No such path exists anywhere, in the container or on the host: this
+  # makes isBwrapAvailable()'s execFileSync throw ENOENT deterministically,
+  # forcing bwrap_unavailable without touching the image's real bubblewrap
+  # install or weakening any guarantee it ships.
+  bwrap_override_args=(-e "PAPERCLIP_ARCHIFY_EXECUTOR_BWRAP_COMMAND=/nonexistent/archify-smoke-no-bwrap")
+fi
 docker run -d \
   --name "$container_name" \
   -p "127.0.0.1:${port}:3100" \
@@ -93,6 +124,7 @@ docker run -d \
   -e BETTER_AUTH_SECRET="$auth_secret" \
   -e PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY=dedicated_container_per_company \
   -e PAPERCLIP_ARCHIFY_TRUSTED_ROOTS="{\"${fixture_company_id}\":\"/archify-fixture-root\"}" \
+  "${bwrap_override_args[@]}" \
   "$image_tag" >/dev/null
 
 deadline=$(( $(date +%s) + timeout_seconds ))
@@ -169,6 +201,10 @@ case "$executor_probe_ok" in
   true)
     marker_observed="$(printf '%s' "$executor_probe_output" | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{try{const r=JSON.parse(d);process.stdout.write(String(r.markerObserved===true));}catch{process.stdout.write("false");}});')"
     network_attempt_failed="$(printf '%s' "$executor_probe_output" | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{try{const r=JSON.parse(d);process.stdout.write(String(r.networkAttemptFailed===true));}catch{process.stdout.write("false");}});')"
+    if [ "$archify_smoke_mode" = "refusal" ]; then
+      echo "FAIL: ARCHIFY_SMOKE_MODE=refusal forced bwrap_unavailable, but the executor probe reported ok:true — the executor ran the fixture unconfined instead of refusing (isolation guarantee silently bypassed)" >&2
+      exit 1
+    fi
     if [ "$marker_observed" != "true" ] || [ "$network_attempt_failed" != "true" ]; then
       echo "FAIL: executor probe reported ok:true but did not prove real isolation (markerObserved=$marker_observed, networkAttemptFailed=$network_attempt_failed) — bwrap likely exited without ever running the fixture" >&2
       exit 1
@@ -180,6 +216,14 @@ case "$executor_probe_ok" in
     echo "== executor probe refused fail-closed: reason=$executor_probe_reason =="
     if [ -z "$executor_probe_reason" ]; then
       echo "FAIL: executor probe reported ok:false with no refusal reason — this is not a recognized fail-closed shape" >&2
+      exit 1
+    fi
+    if [ "$archify_smoke_mode" = "success" ]; then
+      echo "FAIL: ARCHIFY_SMOKE_MODE=success expects the isolated-run branch on this image/runner, but the executor probe refused fail-closed (reason=$executor_probe_reason) instead — this is the gap MON-1597 closes: a refusal here must fail CI, not pass it, since this exact image+runner combination is expected to run isolated" >&2
+      exit 1
+    fi
+    if [ "$executor_probe_reason" != "bwrap_unavailable" ]; then
+      echo "FAIL: ARCHIFY_SMOKE_MODE=refusal expected reason=bwrap_unavailable (the forced condition), got reason=$executor_probe_reason — the refusal is not the one this run deliberately forced, so it does not prove what this job claims" >&2
       exit 1
     fi
     ;;

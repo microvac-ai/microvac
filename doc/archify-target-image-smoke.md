@@ -41,18 +41,38 @@ separately from MON-1483 and MON-1449's confinement work.
     actually ran inside the sandbox, and its own network connection attempt
     failed from inside it — not just `ok: true`. See that script's header
     for why `ok: true` alone is not sufficient proof on this image.
-- `.github/workflows/archify-target-image-smoke.yml`: runs that script on a
-  GitHub-hosted `ubuntu-latest` runner, which has a working, unrestricted
-  Docker daemon. Triggers: `workflow_dispatch` (on demand) and
-  `pull_request`/`push` to `rc`/`main` scoped to the Dockerfile, the
-  entrypoint, this script, this workflow, and `archify-trusted-root.ts`.
+- `.github/workflows/archify-target-image-smoke.yml`: runs the script above
+  on a GitHub-hosted `ubuntu-latest` runner, which has a working,
+  unrestricted Docker daemon, as two jobs (MON-1597):
+  - `boot-smoke` (the script's default `ARCHIFY_SMOKE_MODE=success`):
+    REQUIRES the executor probe's isolated-run branch — `ok:true`, the
+    fixture's marker observed, its network attempt failed from inside the
+    sandbox. A fail-closed refusal now fails this job.
+  - `refusal-smoke` (`ARCHIFY_SMOKE_MODE=refusal`): deliberately forces
+    `bwrap_unavailable` (an unresolvable
+    `PAPERCLIP_ARCHIFY_EXECUTOR_BWRAP_COMMAND`) and REQUIRES exactly that
+    refusal, kept separate from `boot-smoke` so its success assertion is
+    never diluted.
+  Triggers: `workflow_dispatch` (on demand) and `pull_request`/`push` to
+  `rc`/`main` scoped to the Dockerfile, the entrypoint, this script, this
+  workflow, and `archify-trusted-root.ts`.
 
 ## What this does NOT prove
 
-A green run proves the target image builds and boots under its ordinary
-security profile, and that the two probes above returned a recognized
-shape (isolated run, or an explicit fail-closed refusal — never an
-unconfined run). It does not qualify Archify's product integration itself
+A green run of `boot-smoke` proves the target image builds and boots under
+its ordinary security profile, and that the isolated-executor probe
+(MON-1591) actually ran its fixture command isolated on this exact
+image/runner — not merely that the call returned `ok: true` (MON-1597: a
+fail-closed refusal from that probe is now a hard failure of `boot-smoke`,
+not an accepted outcome, closing the gap this file used to document here:
+both branches used to be silently accepted, so a regression that made
+isolation always refuse would not have failed CI). The sibling
+`refusal-smoke` job proves the complementary fail-closed guarantee still
+holds under a deliberately forced unavailable condition. The `archify
+prepare` probe (MON-1483) still accepts either branch, since it checks
+wiring/trusted-root behavior, not the isolation mechanism itself.
+
+Neither job qualifies Archify's product integration itself
 (the real `archify` CLI, MON-1419/MON-1484, owned by Takumi) or every
 limits/cleanup guarantee `doc/archify-executor.md` documents (those have
 their own fixture-based tests in
@@ -65,8 +85,12 @@ isolated-run branch to keep holding, but a host whose kernel or LSM
 (AppArmor, etc.) restricts unprivileged user namespaces for containers can
 legitimately make the same image refuse instead — see
 `doc/archify-executor.md`'s "Operator requirement" and MON-1591 sections for
-what to check on that host. Do not cite a green run of this script or
-workflow as a guarantee that every deployment target can run isolated.
+what to check on that host. A real such host would make `boot-smoke` fail
+(its own host — GitHub's `ubuntu-latest` runner — is expected to support
+isolation, so a refusal there is correctly treated as a regression, not a
+legitimate deployment-host variation). Do not cite a green run of this
+script or workflow as a guarantee that every deployment target can run
+isolated; it only proves this one GitHub-hosted runner and this image can.
 
 ## Running it where a real Docker daemon is available
 
@@ -76,7 +100,8 @@ scripts/archify/target-image-boot-smoke.sh
 
 Optional env vars: `SMOKE_PORT` (fixed host port instead of an ephemeral
 one), `SMOKE_TIMEOUT_SECONDS` (health-check deadline, default 300s; the image
-build itself is not bounded by this script).
+build itself is not bounded by this script), `ARCHIFY_SMOKE_MODE`
+(`success`, the default, or `refusal` — see above).
 
 The same command runs identically in CI
 (`.github/workflows/archify-target-image-smoke.yml`, job `boot-smoke`) and on
