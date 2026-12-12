@@ -5,7 +5,7 @@ import { HERMES_EXECUTION_CONTRACT, renderWakeExecutionRules } from "./execution
 
 test("states each valid final disposition and the external-wait paths", () => {
   for (const rule of ["`done`", "`blocked`", "`in_review`", "`in_progress`", "blockedByIssueIds",
-    "deliberate_wait_without_target", "executionRunId", "pullRequestUrl", "github_workflow_run",
+    "deliberate_wait_without_target", "executionRunId", "monitor-pr", "github_pr_checks", "github_workflow_run",
     "http_content_match", "external_service", "ask_user_questions", "request_item_verdicts"]) {
     expect(HERMES_EXECUTION_CONTRACT).toContain(rule);
   }
@@ -24,6 +24,12 @@ test.each(["issue_assigned", "issue_commented", "", null, undefined])("adds no w
 test("reminds a monitor wake that the monitor fired and was cleared", () => {
   expect(renderWakeExecutionRules("issue_monitor_due")).toContain("re-arm a monitor explicitly");
   expect(renderWakeExecutionRules("issue_monitor_due")).not.toContain("recovery:resolve");
+});
+
+test("forbids watching CI yourself and names the script monitors (MON-1568)", () => {
+  expect(HERMES_EXECUTION_CONTRACT).toContain("never by you");
+  expect(HERMES_EXECUTION_CONTRACT).not.toContain("set `pullRequestUrl`");
+  expect(renderWakeExecutionRules("issue_monitor_due")).toContain("without reading CI yourself");
 });
 
 test("puts the wake-specific rule in the wake prompt, not the base contract", () => {

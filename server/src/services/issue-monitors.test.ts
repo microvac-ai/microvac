@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAgentExternalMonitorLimits } from "./issue-monitors.js";
+import { applyAgentExternalMonitorLimits, prepareIssueMonitorUpdate } from "./issue-monitors.js";
 
 const now = new Date("2026-01-01T00:00:00.000Z");
 const monitor = { kind: "external_service", nextCheckAt: "2026-01-01T00:15:00.000Z" };
@@ -27,5 +27,22 @@ describe("agent external monitor limits", () => {
     const result = applyAgentExternalMonitorLimits(
       { ...monitor, nextCheckAt: "2026-01-01T02:00:00.000Z", timeoutAt: "2026-01-01T02:30:00.000Z" }, now);
     expect(result).toMatchObject({ nextCheckAt: "2026-01-01T02:00:00.000Z", timeoutAt: "2026-01-01T02:30:00.000Z" });
+  });
+});
+
+describe("prepareIssueMonitorUpdate CI guard (MON-1568)", () => {
+  it("refuses an agent set_task_monitor that watches CI through external_service", () => {
+    const issue = {} as Parameters<typeof prepareIssueMonitorUpdate>[0];
+    expect(() => prepareIssueMonitorUpdate(issue, {
+      nextCheckAt: "2026-01-01T02:00:00.000Z",
+      kind: "external_service",
+      serviceName: "github-ci",
+      notes: "Relire gh pr view https://github.com/o/r/pull/1 --json statusCheckRollup",
+      externalRef: null,
+      timeoutAt: null,
+      maxAttempts: null,
+      recoveryPolicy: null,
+    }, { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2], new Date("2026-01-01T00:00:00.000Z")))
+      .toThrow(/github_pr_checks/);
   });
 });

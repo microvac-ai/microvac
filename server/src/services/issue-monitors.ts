@@ -27,6 +27,7 @@ export function applyAgentExternalMonitorLimits<T extends { kind?: string | null
 import type { issues } from "@paperclipai/db";
 import { z } from "zod";
 import { forbidden, unprocessable } from "../errors.js";
+import { assertAgentCiWaitUsesScriptMonitor } from "../microvac/pr-ci-monitor/agent-ci-guard.js";
 import type { accessService } from "./access.js";
 import { authorizationDeniedDetails, type AuthorizationActor } from "./authorization.js";
 import { applyIssueMonitorPolicyTransition, normalizeIssueExecutionPolicy, parseIssueExecutionState, redactIssueMonitorExternalRef, setIssueExecutionPolicyMonitorScheduledBy } from "./issue-execution-policy.js";
@@ -169,6 +170,7 @@ export function prepareIssueMonitorUpdate(
   if (monitor && Date.parse(monitor.nextCheckAt) <= now.getTime()) {
     throw unprocessable("Monitor nextCheckAt must be in the future");
   }
+  assertAgentCiWaitUsesScriptMonitor(actor, monitor);
   if (monitor && actor.type === "agent" &&
       monitor.serviceName !== PROVIDER_QUOTA_MONITOR_SERVICE_NAME &&
       (monitor.kind == null || monitor.kind === "external_service")) {
