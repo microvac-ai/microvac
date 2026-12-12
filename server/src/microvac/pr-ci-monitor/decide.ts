@@ -6,7 +6,13 @@ import {
   parseGitHubPullRequestUrl,
   PR_CI_MONITOR_DEFAULT_MAX_ATTEMPTS,
 } from "@paperclipai/shared";
-import { fetchPullRequestCi, type PrCiFetch, type PrCiStatus } from "./github.js";
+import {
+  fetchPullRequestCi,
+  mergePullRequest,
+  type PrCiFetch,
+  type PrCiStatus,
+  type PrMergeFailureReason,
+} from "./github.js";
 
 export type PrCiCredentialSource = "company_secret" | "managed_connection" | "server_env";
 export type PrCiCredential = { token: string; source: PrCiCredentialSource };
@@ -22,6 +28,24 @@ export type PrCiUncheckedReason =
   | "github_error"
   | "github_unreachable";
 
+/** Why a `mergeOnGreen` monitor could not merge a pull request whose CI passed. */
+export type PrCiMergeFailureReason =
+  | PrMergeFailureReason
+  | "merge_credential_unavailable"
+  | "merge_conflict"
+  | "draft";
+
+/** The merge a `mergeOnGreen` monitor attempted (MON-1665). */
+export interface PrCiMergeAttempt {
+  method: "merge";
+  outcome: "merged" | "failed";
+  /** The merge commit, when the server merged. */
+  mergeSha: string | null;
+  reason: PrCiMergeFailureReason | null;
+  /** GitHub's error message, when it gave one. */
+  message: string | null;
+}
+
 /** Wake context added to the wake payload and run context as `prCi`. */
 export interface PrCiWakeContext {
   status: PrCiStatus | "unchecked";
@@ -36,11 +60,15 @@ export interface PrCiWakeContext {
   /** Why the wake happened without a final CI result. */
   reason: PrCiUncheckedReason | "attempts_exhausted" | "timeout" | "manual_check" | null;
   summary: string;
+  /** Only on a `mergeOnGreen` monitor whose CI passed: the merge the server attempted. */
+  merge?: PrCiMergeAttempt;
 }
 
 export type PrCiMonitorDecision =
   | { action: "reschedule"; nextCheckAt: Date; context: PrCiWakeContext }
-  | { action: "wake"; context: PrCiWakeContext };
+  | { action: "wake"; context: PrCiWakeContext }
+  /** `mergeOnGreen`: CI passed and the server merged the pull request. No wake by itself. */
+  | { action: "merged"; context: PrCiWakeContext };
 
 const TRANSIENT_REASONS = new Set<PrCiUncheckedReason>(["github_rate_limited", "github_error", "github_unreachable"]);
 const LIST_LIMIT = 20;
@@ -75,6 +103,31 @@ function uncheckedSummary(reason: PrCiUncheckedReason, prUrl: string | null) {
   }
 }
 
+function mergeFailureText(reason: PrCiMergeFailureReason, message: string | null) {
+  const detail = message ? ` GitHub said: "${message}"` : "";
+  switch (reason) {
+    case "merge_credential_unavailable":
+      return "the only GitHub token is the server token, which never merges. Connect GitHub for this company (Settings > Connections) or add a GITHUB_TOKEN company secret";
+    case "merge_conflict":
+      return "it has a merge conflict with its base branch";
+    case "draft":
+      return "it is still a draft";
+    case "not_mergeable":
+      return `GitHub refused the merge (branch protection, required review, or a branch that is not up to date).${detail}`;
+    case "head_changed":
+      return `its head changed after the CI check.${detail}`;
+    case "merge_forbidden":
+      return `the GitHub token may not merge in this repository.${detail}`;
+    case "github_not_found":
+      return `GitHub did not find it, or the token cannot see it.${detail}`;
+    case "github_rate_limited":
+      return "GitHub rate-limited the merge";
+    case "github_unreachable":
+    case "github_error":
+      return `GitHub did not complete the merge.${detail}`;
+  }
+}
+
 /**
  * Decide the outcome of one due PR CI monitor check.
  *
@@ -91,6 +144,8 @@ export async function decidePrCiMonitor(input: {
   timeoutAt: string | null | undefined;
   now: Date;
   manual: boolean;
+  /** Merge the pull request with a merge commit once CI passed (MON-1665). */
+  mergeOnGreen?: boolean | null;
   resolveCredential: PrCiCredentialResolver;
   fetch?: PrCiFetch;
 }): Promise<PrCiMonitorDecision> {
@@ -155,8 +210,41 @@ export async function decidePrCiMonitor(input: {
       return { action: "wake", context: { ...context, summary: `The pull request ${ref.url} is merged${head}.` } };
     case "closed":
       return { action: "wake", context: { ...context, summary: `The pull request ${ref.url} is closed without a merge${head}.` } };
-    case "passed":
-      return { action: "wake", context: { ...context, summary: `CI passed for ${ref.url}${head}. ${result.passedCount} of ${result.totalChecks} checks passed.` } };
+    case "passed": {
+      const passedText = `${result.passedCount} of ${result.totalChecks} checks passed.`;
+      if (!input.mergeOnGreen) {
+        return { action: "wake", context: { ...context, summary: `CI passed for ${ref.url}${head}. ${passedText}` } };
+      }
+      // MON-1665: the server merges with a merge commit instead of waking the agent
+      // to do it. Every failure wakes the agent with the reason.
+      const failed = (reason: PrCiMergeFailureReason, message: string | null = null): PrCiMonitorDecision => ({
+        action: "wake",
+        context: {
+          ...context,
+          merge: { method: "merge", outcome: "failed", mergeSha: null, reason, message },
+          summary: `CI passed for ${ref.url}${head}, but the server did not merge it: ${mergeFailureText(reason, message)}. ` +
+            `${passedText} Merge it yourself (merge commit) or fix the cause.`,
+        },
+      });
+      // The instance-wide token is only trusted to read public repositories.
+      if (instanceToken) return failed("merge_credential_unavailable");
+      if (result.draft) return failed("draft");
+      if (result.mergeable === false) {
+        return failed(result.mergeableState === "dirty" ? "merge_conflict" : "not_mergeable");
+      }
+      if (!result.headSha) return failed("github_error");
+      const merged = await mergePullRequest({ ref, token: credential.token, sha: result.headSha, fetch: input.fetch });
+      if (!merged.ok) return failed(merged.reason, merged.message);
+      return {
+        action: "merged",
+        context: {
+          ...context,
+          status: "merged",
+          merge: { method: "merge", outcome: "merged", mergeSha: merged.sha, reason: null, message: null },
+          summary: `CI passed for ${ref.url}${head} and the server merged it with a merge commit: ${merged.sha}. ${passedText}`,
+        },
+      };
+    }
     case "failed":
       return { action: "wake", context: { ...context, summary: `CI failed for ${ref.url}${head}. Failed checks: ${list(result.failingChecks)}.` } };
     case "pending": {

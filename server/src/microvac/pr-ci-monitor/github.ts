@@ -1,7 +1,7 @@
 // Microvac PR CI monitor (docs/microvac/pr-ci-monitor.md): read the CI result
 // of one GitHub pull request. `fetch` is injectable so tests use fixtures.
 
-import type { GitHubPullRequestRef } from "@paperclipai/shared";
+import { PR_CI_MONITOR_MERGE_METHOD, type GitHubPullRequestRef } from "@paperclipai/shared";
 
 export type PrCiFetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -11,6 +11,10 @@ export interface GitHubPullRequestFixture {
   merged?: boolean | null;
   merged_at?: string | null;
   draft?: boolean | null;
+  /** `null` while GitHub is still computing it. */
+  mergeable?: boolean | null;
+  /** For example `clean`, `dirty` (conflict), `blocked`, `behind`, `unstable`, `unknown`. */
+  mergeable_state?: string | null;
   head?: { sha?: string | null } | null;
   base?: { repo?: { private?: boolean | null } | null } | null;
 }
@@ -38,6 +42,10 @@ export interface PrCiClassification {
   pendingChecks: string[];
   passedCount: number;
   totalChecks: number;
+  /** GitHub's view of the pull request, used by a `mergeOnGreen` monitor. */
+  mergeable: boolean | null;
+  mergeableState: string | null;
+  draft: boolean;
 }
 
 const FAILING_CONCLUSIONS = new Set(["failure", "timed_out", "cancelled", "action_required", "startup_failure"]);
@@ -85,7 +93,12 @@ export function classifyPullRequestCi(input: {
   failingChecks.sort();
   pendingChecks.sort();
   const totalChecks = latestRuns.size + latestStatuses.size;
-  const base = { headSha, failingChecks, pendingChecks, passedCount, totalChecks };
+  const base = {
+    headSha, failingChecks, pendingChecks, passedCount, totalChecks,
+    mergeable: typeof input.pullRequest.mergeable === "boolean" ? input.pullRequest.mergeable : null,
+    mergeableState: typeof input.pullRequest.mergeable_state === "string" ? input.pullRequest.mergeable_state : null,
+    draft: input.pullRequest.draft === true,
+  };
 
   if (input.pullRequest.merged || input.pullRequest.merged_at) return { status: "merged", ...base };
   if (input.pullRequest.state === "closed") return { status: "closed", ...base };
@@ -189,4 +202,77 @@ export async function fetchPullRequestCi(input: {
 
   const isPrivate = typeof pullRequest.base?.repo?.private === "boolean" ? pullRequest.base.repo.private : null;
   return { ok: true, isPrivate, ...classifyPullRequestCi({ pullRequest, checkRuns, statuses }) };
+}
+
+export type PrMergeFailureReason =
+  | "not_mergeable"
+  | "head_changed"
+  | "merge_forbidden"
+  | "github_not_found"
+  | "github_rate_limited"
+  | "github_error"
+  | "github_unreachable";
+
+export type PrMergeResult =
+  | { ok: true; sha: string }
+  | { ok: false; reason: PrMergeFailureReason; httpStatus?: number; message: string | null };
+
+const MERGE_MESSAGE_LIMIT = 300;
+
+function gitHubMessage(body: unknown): string | null {
+  const message = body && typeof body === "object" ? (body as { message?: unknown }).message : null;
+  if (typeof message !== "string") return null;
+  const trimmed = message.replace(/\s+/g, " ").trim();
+  return trimmed ? trimmed.slice(0, MERGE_MESSAGE_LIMIT) : null;
+}
+
+/**
+ * Merge a pull request with a merge commit (`PUT /repos/{o}/{r}/pulls/{n}/merge`,
+ * `merge_method: merge`; never squash or rebase). `sha` pins the head that CI
+ * checked: GitHub answers 409 when the branch moved since. Never throws for GitHub
+ * failures. The token is sent only in the `Authorization` header and never appears
+ * in a result; `message` is GitHub's own error text.
+ */
+export async function mergePullRequest(input: {
+  ref: Pick<GitHubPullRequestRef, "owner" | "repo" | "number">;
+  token: string;
+  sha: string;
+  fetch?: PrCiFetch;
+  timeoutMs?: number;
+}): Promise<PrMergeResult> {
+  const doFetch: PrCiFetch = input.fetch ?? ((url, init) => fetch(url, init));
+  let response: Response;
+  try {
+    response = await doFetch(`${gitHubRepoApiPath(input.ref)}/pulls/${input.ref.number}/merge`, {
+      method: "PUT",
+      headers: {
+        accept: "application/vnd.github+json",
+        "content-type": "application/json",
+        "x-github-api-version": "2022-11-28",
+        "user-agent": "microvac-pr-ci-monitor",
+        authorization: `Bearer ${input.token}`,
+      },
+      body: JSON.stringify({ merge_method: PR_CI_MONITOR_MERGE_METHOD, sha: input.sha }),
+      signal: AbortSignal.timeout(input.timeoutMs ?? 30_000),
+    });
+  } catch {
+    return { ok: false, reason: "github_unreachable", message: null };
+  }
+  const body: unknown = await response.json().catch(() => null);
+  const httpStatus = response.status;
+  if (response.ok) {
+    const sha = body && typeof body === "object" ? (body as { sha?: unknown; merged?: unknown }).sha : null;
+    const merged = body && typeof body === "object" ? (body as { merged?: unknown }).merged : null;
+    if (merged !== false && typeof sha === "string" && /^[0-9a-f]{7,64}$/i.test(sha)) return { ok: true, sha };
+    return { ok: false, reason: "github_error", httpStatus, message: gitHubMessage(body) };
+  }
+  const message = gitHubMessage(body);
+  if (httpStatus === 405 || httpStatus === 422) return { ok: false, reason: "not_mergeable", httpStatus, message };
+  if (httpStatus === 409) return { ok: false, reason: "head_changed", httpStatus, message };
+  if (httpStatus === 404) return { ok: false, reason: "github_not_found", httpStatus, message };
+  if (httpStatus === 429 || (httpStatus === 403 && response.headers.get("x-ratelimit-remaining") === "0")) {
+    return { ok: false, reason: "github_rate_limited", httpStatus, message };
+  }
+  if (httpStatus === 401 || httpStatus === 403) return { ok: false, reason: "merge_forbidden", httpStatus, message };
+  return { ok: false, reason: "github_error", httpStatus, message };
 }
