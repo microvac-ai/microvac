@@ -138,7 +138,7 @@ describe("instance settings service", () => {
       enableOpenAiDot: false,
       enableMuse: false,
       enableGrokBot: false,
-      enableCombinedInboxTasks: false,
+      enableCombinedInboxTasks: true,
       enableArtifactsV1: true,
       enableChatConnectors: false,
       enableGitHubReviewBots: true,
@@ -179,6 +179,12 @@ describe("instance settings service", () => {
       worktreeRunExecutionActivatedAt: null,
       worktreeRunExecutionActivationInstanceId: null,
     });
+  });
+
+  it("defaults Microvac navigation on while preserving explicit opt-outs", () => {
+    expect(normalizeExperimentalSettings({})).toMatchObject({ enableStreamlinedUi: true, enableCombinedInboxTasks: true });
+    expect(normalizeExperimentalSettings({ enableStreamlinedUi: false, enableCombinedInboxTasks: false })).toMatchObject({ enableStreamlinedUi: false, enableCombinedInboxTasks: false });
+    expect(normalizeExperimentalSettings({ enableStreamlinedUi: false, enableCombinedInboxTasks: false, enableCases: "invalid" })).toMatchObject({ enableStreamlinedUi: false, enableCombinedInboxTasks: false });
   });
 
   it("defaults streamlined UI on without inheriting the retired navigation preference", () => {

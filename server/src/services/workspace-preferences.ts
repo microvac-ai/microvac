@@ -11,7 +11,7 @@ export function workspacePreferenceService(db: Db) {
     });
     return {
       userId,
-      coordinatorWorkspaceEnabled: !(row?.classicWorkspaceEnabled ?? false),
+      coordinatorWorkspaceEnabled: row ? !row.classicWorkspaceEnabled : false,
       timeZone: row?.timeZone ?? null,
       updatedAt: row?.updatedAt.toISOString() ?? null,
     };
@@ -29,7 +29,7 @@ export function workspacePreferenceService(db: Db) {
       };
       const result = await db.transaction(async tx => {
         const txDb = tx as unknown as Db;
-        await tx.insert(userWorkspacePreferences).values({ userId, ...changes })
+        await tx.insert(userWorkspacePreferences).values({ userId, classicWorkspaceEnabled: true, ...changes })
           .onConflictDoUpdate({
             target: userWorkspacePreferences.userId,
             set: { ...changes, updatedAt: new Date() },
