@@ -7,8 +7,48 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { startEmbeddedPostgresTestDatabase } from "../__tests__/helpers/embedded-postgres.js";
 import { ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV, ARCHIFY_TRUSTED_ROOTS_ENV, resetArchifyTrustedRootsCacheForTests } from "./archify-trusted-root.js";
 import type { ArchifyExecutorRunOptions, ArchifyExecutorRunResult } from "./archify-executor.js";
-import { runArchifyAnalysis } from "./archify-analysis.js";
+import { resolveArchifyVersion, runArchifyAnalysis } from "./archify-analysis.js";
 import { archifyReportService } from "./archify-report.js";
+
+describe("resolveArchifyVersion (MON-1638 follow-up)", () => {
+  let temp: string;
+  afterEach(() => {
+    fs.rmSync(temp, { recursive: true, force: true });
+  });
+
+  it("reads the version from the resolved binary's own package.json, never a --version flag the real CLI does not support", () => {
+    // Mirrors the real dispatcher's layout (archify/bin/archify.mjs next to
+    // archify/package.json) and its actual behavior: the pinned upstream
+    // dispatch table has no `--version` case, so an unknown command exits
+    // non-zero instead of printing a version — confirmed against
+    // https://github.com/tt-a1i/archify/blob/9045d28304f325409b5170198633bb653fc203b9/archify/bin/archify.mjs
+    temp = fs.mkdtempSync(path.join(os.tmpdir(), "archify-version-test-"));
+    const root = path.join(temp, "archify");
+    fs.mkdirSync(path.join(root, "bin"), { recursive: true });
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "archify", version: "3.3.5" }));
+    const binPath = path.join(root, "bin", "archify.mjs");
+    fs.writeFileSync(
+      binPath,
+      "const [command] = process.argv.slice(2);\n" +
+        "if (command === undefined) { process.exit(0); }\n" +
+        "console.error(`Unknown command \"${command}\".`);\n" +
+        "process.exitCode = 1;\n",
+      { mode: 0o755 },
+    );
+
+    const result = resolveArchifyVersion(binPath);
+    expect(result).toEqual({ ok: true, version: "3.3.5" });
+  });
+
+  it("refuses fail-closed when the resolved binary has no adjacent archify package.json", () => {
+    temp = fs.mkdtempSync(path.join(os.tmpdir(), "archify-version-test-"));
+    const binPath = path.join(temp, "not-archify.mjs");
+    fs.writeFileSync(binPath, "process.exit(0);\n", { mode: 0o755 });
+
+    const result = resolveArchifyVersion(binPath);
+    expect(result.ok).toBe(false);
+  });
+});
 
 describe("archify analysis orchestration (MON-1638)", () => {
   let postgres: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>>;
