@@ -66,6 +66,16 @@ const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_00
     expect(await agentQueuedRunLine(db, issueService(db), agent!, now)).toEqual([personRetry, critical, medium, lowOld]);
   });
 
+  it("does not count secondary runs against the primary agent limit", async () => {
+    const f = await fixture({ maxConcurrentRuns: 2, running: 1 });
+    await db.insert(heartbeatRuns).values({ companyId: f.companyId, agentId: f.agentId, status: "running",
+      slotClass: "secondary", startedAt: minutesAgo(30), createdAt: minutesAgo(30) });
+    const runId = await f.queue({ priority: "high", createdMinutesAgo: 5 });
+    const projection = (await executionProjectionsForRuns(db, f.companyId, [runId], now)).get(runId);
+    expect(projection).toMatchObject({ phase: "queued", label: "Queued", cause: null });
+    expect(projection?.agentQueue).toBeUndefined();
+  });
+
   it("does not claim a run waits on the limit while the agent has a free slot", async () => {
     const f = await fixture({ maxConcurrentRuns: 3, running: 2 });
     const runId = await f.queue({ priority: "high", createdMinutesAgo: 5 });
