@@ -1,3 +1,15 @@
+# [0.2.0-rc.78](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.77...microvac-v0.2.0-rc.78) (2026-12-12)
+
+
+### Bug Fixes
+
+* **archify:** CI fixes for MON-1640 — semgrep + unrelated-guarantee tests ([7b66afe](https://github.com/microvac-ai/microvac/commit/7b66afe429829baa4709ccb38521a2ebb93dcd3a)), closes [#276](https://github.com/microvac-ai/microvac/issues/276)
+
+
+### Features
+
+* **archify:** bound sandbox disk writes via cgroup io.max (MON-1640) ([0450be2](https://github.com/microvac-ai/microvac/commit/0450be2363a2a39e0193d30dd0e9348237633595))
+
 # [0.2.0-rc.77](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.76...microvac-v0.2.0-rc.77) (2026-12-12)
 
 
