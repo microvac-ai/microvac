@@ -123,7 +123,7 @@ echo "== running the Archify prepare image probe (MON-1483) =="
 # `checkArchifyExecutorAvailability()` runs before anything else, so the
 # fixture company id need not resolve to any real trusted root for this
 # probe to reach a verdict either way.
-probe_output="$(docker exec "$container_name" node server/scripts/archify-prepare-image-probe.mjs "$fixture_company_id")"
+probe_output="$(docker exec "$container_name" node server/dist-runtime/archify-prepare-image-probe.mjs "$fixture_company_id")"
 echo "probe output: $probe_output"
 
 probe_ok="$(printf '%s' "$probe_output" | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{try{const r=JSON.parse(d);process.stdout.write(typeof r.ok==="boolean"?String(r.ok):"invalid");}catch{process.stdout.write("invalid");}});')"
