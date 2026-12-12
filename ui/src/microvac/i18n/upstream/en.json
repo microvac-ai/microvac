@@ -5713,12 +5713,6 @@
       "taskViews": "Task views",
       "views": "Views"
     },
-    "TaskPrioritizeButton": {
-      "jumpThisTaskAhead": "Jump this task ahead of other queued agent runs.",
-      "prioritize": "Prioritize",
-      "prioritized": "Prioritized",
-      "thisTaskJumpsAhead": "This task jumps ahead of other queued agent runs. Click to return it to normal priority."
-    },
     "TaskTreeControls": {
       "applying": "Applying…",
       "cancelSubtree": "Cancel subtree...",
@@ -16265,7 +16259,6 @@
       "postTheComment": "post the comment",
       "previewAgent": "Preview agent",
       "previewIsStaleBecause": "Preview is stale because subtree hold state changed. Retry to refresh.",
-      "priorityCleared": "Priority cleared",
       "privateTask": "Private task",
       "properties": "Properties",
       "questionCancelled": "Question cancelled",
@@ -16320,7 +16313,6 @@
       "taskDetailsAreStill": "Task details are still loading. Please try again.",
       "taskIsNotLoaded": "Task is not loaded yet.",
       "taskPeople": "Task people",
-      "taskPrioritized": "Task prioritized",
       "taskRestoredToInbox": "Task restored to inbox",
       "taskSidePanel": "Task side panel",
       "tasks": "Tasks",
@@ -16341,8 +16333,6 @@
       "thisTaskIsA": "This task is a generated watchdog task. It verifies whether stopped work in the watched task tree is legitimate.",
       "thisTaskIsHidden": "This task is hidden",
       "thisTaskIsIn": "This task is in {{value}}.",
-      "thisTaskNowJumps": "This task now jumps ahead of other queued agent runs.",
-      "thisTaskReturnedTo": "This task returned to normal priority in the agent run queue.",
       "tokens": "Tokens",
       "unableToApplyThe": "Unable to apply the verdicts",
       "unableToArchiveThis": "Unable to archive this task from the inbox",
