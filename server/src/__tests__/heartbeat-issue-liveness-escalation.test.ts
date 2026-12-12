@@ -1,5 +1,9 @@
 import { EMBEDDED_POSTGRES_TEST_TIMEOUT_MS } from "@paperclipai/db";
 import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -1041,6 +1045,179 @@ describeEmbeddedPostgres("heartbeat resolved dependency wake reconciliation", ()
     expect(wakes.map((wake) => wake.status)).toContain("skipped");
     expect(wakes.every((wake) => wake.idempotencyKey === idempotencyKey)).toBe(true);
     expect(wakes.some((wake) => ["queued", "claimed", "completed"].includes(wake.status))).toBe(true);
+  });
+
+  /** A real git worktree for the fixture blocker's workspace, so the server-side finalizer runs its real branch check. */
+  async function attachRealWorktree(fixture: { executionWorkspaceId: string; blockerIssueId: string }) {
+    const repo = await mkdtemp(path.join(os.tmpdir(), "dependency-finalize-"));
+    const worktree = path.join(repo, "task");
+    execFileSync("git", ["init", "--quiet", repo]);
+    execFileSync("git", ["-C", repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+      "commit", "--quiet", "--allow-empty", "-m", "initial"]);
+    execFileSync("git", ["-C", repo, "worktree", "add", "--quiet", "-b", "task-branch", worktree]);
+    await db.update(executionWorkspaces).set({ cwd: worktree, branchName: "task-branch", sourceIssueId: fixture.blockerIssueId })
+      .where(eq(executionWorkspaces.id, fixture.executionWorkspaceId));
+    return { repo, worktree };
+  }
+
+  /** The MON-1552 sequence: finalize, a later prepare on the same workspace, then done, and the grace period elapsed. */
+  async function seedPrepareAfterFinalizeThenDone() {
+    const fixture = await seedResolvedDependencyBackstopFixture({ workspaceState: "finalized" });
+    await db.update(workspaceOperations).set({ startedAt: new Date(Date.now() - 30 * 60_000) })
+      .where(eq(workspaceOperations.executionWorkspaceId, fixture.executionWorkspaceId));
+    await db.insert(workspaceOperations).values({
+      companyId: fixture.companyId, executionWorkspaceId: fixture.executionWorkspaceId, issueId: fixture.blockerIssueId,
+      phase: "worktree_prepare", status: "succeeded", startedAt: new Date(Date.now() - 20 * 60_000),
+    });
+    await db.update(issues).set({ completedAt: new Date(Date.now() - 15 * 60_000) })
+      .where(eq(issues.id, fixture.blockerIssueId));
+    await expect(issueService(db).getDependencyReadiness(fixture.blockedIssueId)).resolves.toMatchObject({
+      isDependencyReady: false, pendingFinalizeBlockerIssueIds: [fixture.blockerIssueId],
+    });
+    return fixture;
+  }
+
+  async function finalizeRows(executionWorkspaceId: string) {
+    return db.select().from(workspaceOperations).where(and(
+      eq(workspaceOperations.executionWorkspaceId, executionWorkspaceId),
+      eq(workspaceOperations.phase, "workspace_finalize"),
+      sql`${workspaceOperations.metadata}->>'owningService' = 'dependency_wake_backstop'`,
+    ));
+  }
+
+  it("finalizes a terminal blocker's prepared-after-finalize workspace and wakes its dependent once", async () => {
+    const fixture = await seedPrepareAfterFinalizeThenDone();
+    const { repo } = await attachRealWorktree(fixture);
+    try {
+      const heartbeat = heartbeatService(db);
+      await heartbeat.reconcileResolvedDependencyWakes({ companyId: fixture.companyId });
+      await heartbeat.reconcileResolvedDependencyWakes({ companyId: fixture.companyId });
+
+      const finalized = await finalizeRows(fixture.executionWorkspaceId);
+      expect(finalized).toHaveLength(1);
+      expect(finalized[0]).toMatchObject({ status: "succeeded",
+        metadata: expect.objectContaining({ managedGitWorktreeBranch: expect.objectContaining({ valid: true }) }) });
+      await expect(issueService(db).getDependencyReadiness(fixture.blockedIssueId))
+        .resolves.toMatchObject({ isDependencyReady: true });
+      const wakes = await db.select().from(agentWakeupRequests).where(eq(agentWakeupRequests.agentId, fixture.agentId));
+      expect(wakes).toHaveLength(1);
+      expect(wakes[0]).toMatchObject({ reason: "issue_blockers_resolved", payload: expect.objectContaining({ issueId: fixture.blockedIssueId }) });
+      const activity = await db.select().from(activityLog).where(eq(activityLog.entityId, fixture.blockedIssueId));
+      expect(activity.filter((entry) => entry.action === "issue.blocker_workspace_finalize_recovered")).toHaveLength(1);
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the dependency open and wakes the dependent once with the anomaly when the blocker's finalizer fails", async () => {
+    const fixture = await seedPrepareAfterFinalizeThenDone();
+    const { repo, worktree } = await attachRealWorktree(fixture);
+    // The real finalizer's branch check fails: the worktree is on another branch.
+    execFileSync("git", ["-C", worktree, "checkout", "--quiet", "-b", "unexpected-branch"]);
+    try {
+      const heartbeat = heartbeatService(db);
+      const first = await heartbeat.reconcileResolvedDependencyWakes({ companyId: fixture.companyId });
+      const second = await heartbeat.reconcileResolvedDependencyWakes({ companyId: fixture.companyId });
+
+      expect(first).toMatchObject({ finalizeFailureWoken: 1, healed: 0 });
+      expect(second).toMatchObject({ finalizeFailureWoken: 0, healed: 0 });
+      const finalized = await finalizeRows(fixture.executionWorkspaceId);
+      expect(finalized).toHaveLength(1);
+      expect(finalized[0].status).toBe("failed");
+      expect(finalized[0].stderrExcerpt).toContain("Managed git worktree branch check failed");
+      // No fake success: the barrier stays closed and stays visible as pending finalize.
+      await expect(issueService(db).getDependencyReadiness(fixture.blockedIssueId)).resolves.toMatchObject({
+        isDependencyReady: false, pendingFinalizeBlockerIssueIds: [fixture.blockerIssueId],
+      });
+      const wakes = await db.select().from(agentWakeupRequests).where(eq(agentWakeupRequests.agentId, fixture.agentId));
+      expect(wakes.filter((wake) => wake.reason === "issue_blockers_resolved")).toHaveLength(0);
+      const stallWakes = wakes.filter((wake) => wake.reason === "issue_blocker_stalled");
+      expect(stallWakes).toHaveLength(1);
+      expect(stallWakes[0].status).not.toBe("skipped");
+      expect(stallWakes[0].payload).toMatchObject({ issueId: fixture.blockedIssueId, stalledIssueId: fixture.blockerIssueId,
+        recoveryAction: expect.objectContaining({ id: finalized[0].id, kind: "workspace_finalize_failed" }) });
+      expect(wakes.filter((wake) => wake.reason === "issue_dependencies_blocked")).toHaveLength(0);
+      const activity = await db.select().from(activityLog).where(and(eq(activityLog.entityId, fixture.blockedIssueId),
+        eq(activityLog.action, "issue.blocker_workspace_finalize_failed")));
+      expect(activity).toHaveLength(1);
+      expect(activity[0].details).toMatchObject({ blockerIssueId: fixture.blockerIssueId, workspaceOperationId: finalized[0].id });
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
+  });
+
+  it("attempts one finalization and one wake when backstop sweeps race", async () => {
+    const fixture = await seedPrepareAfterFinalizeThenDone();
+    await db.update(executionWorkspaces).set({ cwd: null, branchName: null })
+      .where(eq(executionWorkspaces.id, fixture.executionWorkspaceId));
+    const heartbeat = heartbeatService(db);
+    const results = await Promise.all([
+      heartbeat.reconcileResolvedDependencyWakes({ companyId: fixture.companyId }),
+      heartbeat.reconcileResolvedDependencyWakes({ companyId: fixture.companyId }),
+    ]);
+
+    expect(results.reduce((sum, result) => sum + result.finalizeFailureWoken, 0)).toBe(1);
+    const finalized = await finalizeRows(fixture.executionWorkspaceId);
+    expect(finalized).toHaveLength(1);
+    expect(finalized[0]).toMatchObject({ status: "failed" });
+    expect(finalized[0].stderrExcerpt).toContain("Workspace finalization unavailable");
+    const wakes = await db.select().from(agentWakeupRequests).where(and(eq(agentWakeupRequests.agentId, fixture.agentId),
+      eq(agentWakeupRequests.reason, "issue_blocker_stalled")));
+    expect(wakes).toHaveLength(1);
+  });
+
+  it("surfaces a plugin-workspace blocker no server finalizer can close instead of leaving its dependent silently blocked", async () => {
+    // Past grace with no run left, nothing will ever finalize this workspace:
+    // the dependent is really stuck, so the backstop records the gap and wakes
+    // it once. Adopted-run recovery, by contrast, records nothing for it.
+    const fixture = await seedPrepareAfterFinalizeThenDone();
+    await db.update(executionWorkspaces).set({ providerType: "plugin", strategyType: "plugin_workspace", cwd: "/plugin/workspace" })
+      .where(eq(executionWorkspaces.id, fixture.executionWorkspaceId));
+
+    const result = await heartbeatService(db).reconcileResolvedDependencyWakes({ companyId: fixture.companyId });
+
+    expect(result).toMatchObject({ healed: 0, finalizeFailureWoken: 1 });
+    const finalized = await finalizeRows(fixture.executionWorkspaceId);
+    expect(finalized).toHaveLength(1);
+    expect(finalized[0]).toMatchObject({ status: "failed" });
+    expect(finalized[0].stderrExcerpt).toContain("no server-side finalizer for plugin/plugin_workspace workspace");
+    await expect(issueService(db).getDependencyReadiness(fixture.blockedIssueId)).resolves.toMatchObject({
+      isDependencyReady: false, pendingFinalizeBlockerIssueIds: [fixture.blockerIssueId],
+    });
+    const wakes = await db.select().from(agentWakeupRequests).where(eq(agentWakeupRequests.agentId, fixture.agentId));
+    expect(wakes.map((wake) => wake.reason)).toEqual(["issue_blocker_stalled"]);
+  });
+
+  it("neither finalizes nor wakes while another blocker of the dependent is still open", async () => {
+    const fixture = await seedPrepareAfterFinalizeThenDone();
+    const openBlockerId = randomUUID();
+    const [blocked] = await db.select().from(issues).where(eq(issues.id, fixture.blockedIssueId));
+    await db.insert(issues).values({ id: openBlockerId, companyId: fixture.companyId, projectId: blocked.projectId,
+      title: "Open blocker", status: "in_progress", priority: "medium", issueNumber: 3,
+      identifier: `${blocked.identifier!.split("-")[0]}-3` });
+    await db.insert(issueRelations).values({ companyId: fixture.companyId, issueId: openBlockerId,
+      relatedIssueId: fixture.blockedIssueId, type: "blocks" });
+
+    const result = await heartbeatService(db).reconcileResolvedDependencyWakes({ companyId: fixture.companyId });
+
+    expect(result).toMatchObject({ healed: 0, finalizeFailureWoken: 0 });
+    expect(await finalizeRows(fixture.executionWorkspaceId)).toHaveLength(0);
+    expect(await db.select().from(agentWakeupRequests).where(eq(agentWakeupRequests.agentId, fixture.agentId))).toHaveLength(0);
+  });
+
+  it("leaves a terminal blocker's finalization to a run still active on it", async () => {
+    const fixture = await seedPrepareAfterFinalizeThenDone();
+    const blockerAgentId = randomUUID();
+    await db.insert(agents).values({ id: blockerAgentId, companyId: fixture.companyId, name: "Blocker agent", role: "engineer",
+      status: "running", adapterType: "test_adapter", adapterConfig: {}, runtimeConfig: {}, permissions: {} });
+    await db.update(issues).set({ assigneeAgentId: blockerAgentId }).where(eq(issues.id, fixture.blockerIssueId));
+    await db.insert(heartbeatRuns).values({ companyId: fixture.companyId, agentId: blockerAgentId, status: "running",
+      invocationSource: "assignment", contextSnapshot: { issueId: fixture.blockerIssueId }, startedAt: new Date() });
+
+    const result = await heartbeatService(db).reconcileResolvedDependencyWakes({ companyId: fixture.companyId });
+
+    expect(result).toMatchObject({ healed: 0, finalizeFailureWoken: 0 });
+    expect(await finalizeRows(fixture.executionWorkspaceId)).toHaveLength(0);
   });
 
   it("waits for workspace finalize before healing a resolved blocked dependent", async () => {

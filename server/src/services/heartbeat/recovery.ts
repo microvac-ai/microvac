@@ -119,6 +119,7 @@ import { logActivity, persistActivity } from "../activity-log.js";
 import { proveRunProcessGone } from "../run-process-owner.js";
 import { LEGACY_HOST_FALLBACK_EVENT } from "../native-runtime/native-restart-recovery.js";
 import { releaseRuntimeServicesForRun } from "../workspace-runtime.js";
+import { finalizeTerminalIssueWorkspace } from "../terminal-issue-workspace-finalization.js";
 import { isProcessGroupAlive } from "../local-service-supervisor.js";
 import {
   findMissingHotRestartSnapshotRunIds,
@@ -2603,6 +2604,19 @@ export function createHeartbeatRecovery(db: Db, dependencies: HeartbeatRecoveryD
     });
     if (!write.updated || !write.run) return "superseded";
     let finalizedRun = write.run;
+    const context = parseObject(settledRun.contextSnapshot);
+    const issueId = readNonEmptyString(context.issueId);
+    if (status === "succeeded" && issueId) {
+      try {
+        // A recovered successful reply can outlive the server that would
+        // normally record its workspace finalization.
+        await finalizeTerminalIssueWorkspace(db, { companyId: finalizedRun.companyId, issueId,
+          heartbeatRunId: finalizedRun.id, owningService: "adopted_run_recovery", unsupportedWorkspace: "skip" });
+      } catch (error) {
+        logger.warn({ runId: run.id, issueId, errorKind: error instanceof Error ? error.name : "unknown" },
+          "adopted run workspace finalization could not be reconciled");
+      }
+    }
     // The full spooled output joins the run log; only the reply is filtered.
     for (const [stream, text] of [["stdout", outcome.stdout], ["stderr", outcome.stderr]] as const) {
       if (!text) continue;
@@ -2625,8 +2639,6 @@ export function createHeartbeatRecovery(db: Db, dependencies: HeartbeatRecoveryD
       status: finalizedRun.status,
       failureReason: finalizedRun.error ?? undefined,
     });
-    const context = parseObject(settledRun.contextSnapshot);
-    const issueId = readNonEmptyString(context.issueId);
     // The agent may already have answered on the issue itself (or a replay of
     // this pass may have): one comment per run.
     if (issueId && context.skipIssueComment !== true
