@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import { Eye, EyeOff, LayoutList, RotateCcw } from "lucide-react";
 import { usePrimaryNavOrder } from "@/hooks/usePrimaryNavOrder";
 import { useHiddenNavigation } from "@/hooks/useHiddenNavigation";
@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { t as T } from "@/i18n";
 import { mergeVisibleOrder } from "@/components/CoordinatorSidebar";
+import { PageNavEntry, usePageOccupant } from "@/microvac/pages/PageSlot";
 
 export const CLASSIC_NAV_ORDER = ["search", "dashboard", "chat", "tasks", "inbox", "decisions", "blocked", "sales", "status", "conference", "projects", "routines", "artifacts", "cases", "goals", "workspaces", "agents", "skills", "apps", "activity"] as const;
 export type ClassicNavId = typeof CLASSIC_NAV_ORDER[number];
@@ -27,7 +28,35 @@ const labels: Record<ClassicNavId, () => string> = {
 export function ClassicNavGroup({ userId, entries }: { userId: string | null | undefined; entries: Partial<Record<ClassicNavId, ReactNode>> }) {
   const order = usePrimaryNavOrder(userId, CLASSIC_NAV_ORDER, "classic");
   const hidden = useHiddenNavigation(userId);
-  return <>{order.order.filter(id => id in entries && !hidden.hidden.has(id)).map(id => <span key={id} className="contents">{entries[id as ClassicNavId]}</span>)}</>;
+  const blocked = usePageOccupant("blocked");
+  const sales = usePageOccupant("sales");
+  const visible = order.order.filter(id => {
+    const entry = entries[id as ClassicNavId];
+    if (entry == null || hidden.hidden.has(id)) return false;
+    if (isValidElement(entry) && entry.type === PageNavEntry) {
+      if (id === "blocked") return !!blocked?.navigation;
+      if (id === "sales") return !!sales?.navigation;
+    }
+    return true;
+  });
+  return <>
+    <SortablePinnedList keys={visible} onReorder={next => order.reorder(mergeVisibleOrder(order.order, visible, next))}>
+      {visible.map(id => {
+        const label = labels[id as ClassicNavId]();
+        return <SortablePinnedRow key={id} id={id} label={label} disabled={!order.canCustomize} className="group/classic-nav relative [&>a]:pr-20"
+          handleClassName="right-2 size-7 group-hover/classic-nav:opacity-100 group-focus-within/classic-nav:opacity-100" handleIconClassName="size-3.5">
+          {handle => <>
+            {entries[id as ClassicNavId]}
+            {hidden.canHide && <button type="button" aria-label={T("components.SidebarOrderSettings.hideLabel", { label })}
+              onClick={() => hidden.toggle(id)} className="absolute right-9 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-foreground group-hover/classic-nav:opacity-100 group-focus-within/classic-nav:opacity-100 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:opacity-100"><EyeOff className="size-3.5" /></button>}
+            {handle}
+          </>}
+        </SortablePinnedRow>;
+      })}
+    </SortablePinnedList>
+    {order.error && <p role="alert" className="px-4 py-2 text-xs text-destructive">{order.error}</p>}
+    {hidden.error && <p role="alert" className="px-4 py-2 text-xs text-destructive">{hidden.error}</p>}
+  </>;
 }
 
 export function ClassicNavigationSettings({ userId }: { userId: string | null | undefined }) {

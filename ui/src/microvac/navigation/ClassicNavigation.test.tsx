@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it } from "vitest";
 import { ClassicNavGroup, ClassicNavigationSettings } from "./ClassicNavigation";
+import { PageNavEntry } from "@/microvac/pages/PageSlot";
 
 const entries = {
   tasks: <a href="/issues">Tasks link</a>,
@@ -13,6 +14,32 @@ const entries = {
 };
 
 afterEach(() => localStorage.clear());
+
+it("does not render controls for an unavailable page plugin", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(<ClassicNavGroup userId="alice" entries={{ sales: <PageNavEntry slot="sales" companyId={null}>{entry => <a href={entry.to}>{entry.label}</a>}</PageNavEntry> }} />));
+  expect(host.querySelectorAll("button")).toHaveLength(0);
+  await act(async () => root.unmount());
+  host.remove();
+});
+
+it("hides a plugin directly from the classic sidebar and restores it in settings", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(<MemoryRouter><nav><ClassicNavGroup userId="alice" entries={entries} /></nav><ClassicNavigationSettings userId="alice" /></MemoryRouter>));
+  const hide = host.querySelector<HTMLButtonElement>("nav button[aria-label='Hide Sales']");
+  expect(hide).not.toBeNull();
+  await act(async () => hide!.click());
+  expect(host.querySelector("nav a[href='/sales']")).toBeNull();
+  await act(async () => host.querySelector<HTMLButtonElement>("button[aria-label='Show Sales']")!.click());
+  expect(host.querySelector("nav a[href='/sales']")).not.toBeNull();
+  expect(host.querySelector("nav button[aria-label='Reorder pinned Sales']")).not.toBeNull();
+  await act(async () => root.unmount());
+  host.remove();
+});
 
 it("applies saved user order and restores hidden plugin links from settings", async () => {
   localStorage.setItem("paperclip.classic.primary-nav-order.v1:alice", JSON.stringify(["sales", "tasks", "blocked", "decisions"]));
