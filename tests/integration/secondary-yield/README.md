@@ -20,9 +20,8 @@ node scripts/agent-preflight.mjs
 COMPANY_OS_REPO=/path/to/company-os node --import ./server/node_modules/tsx/dist/loader.mjs tests/integration/secondary-yield/run.ts
 ```
 
-A successful diagnostic run ends with `PASS diagnostic`: this confirms the
-observed refusal, not successful continuation. The server and database are
-shut down on exit.
+A successful run ends with `PASS hermes_local: ...`. The server and database
+are shut down on exit.
 The script removes inherited `PAPERCLIP_*` and `MICROVAC_*` settings, uses a
 fresh home, temporary signing key, loopback listener and isolated storage. It
 never uses an existing instance or database.
@@ -42,9 +41,20 @@ the wrapper is terminated and one primary continuation is queued. A repeat
 coordinator tick creates no additional continuation. The waiting primary is a
 fixture deleted after making the request; this test does not prove its dispatch.
 
-For an issue-scoped predecessor, real dispatch currently cancels that continuation
-with `execution_reconciliation_required`; the process adapter's marker is absent.
-The diagnostic asserts this observed failure. Do not treat it as proof of the
-requested successful continuation. The script manually registers the process;
-it does not prove the real adapter started the predecessor, real-clock scheduling,
-workspace preservation, real Hermes gateway integration, or production setup.
+The script runs the cession twice, once per adapter recorded on the
+predecessor's claim (`runnerProfileJson.adapterDispatch`, which every real claim
+writes). The stopped run's last actions are unknown, so the stop leaves a
+`legacy_execution_requires_reconciliation` hold on the issue. Recovery reads the
+claimed adapter, never the agent's current settings:
+
+- `hermes_local` (a conversation adapter): the hold does not block a fresh
+  turn. The continuation is dispatched and executes exactly once.
+- `process` (an adapter that can replay the action itself): the hold refuses the
+  continuation with `execution_reconciliation_required`; it never executes.
+
+The isolated server does not load the Hermes Cordis plugin, so the
+`hermes_local` continuation executes through the built-in process fallback with
+a fixture command; the dispatch decision is the real one. The script manually
+registers the predecessor process and its claim evidence; it does not prove the
+real adapter started the predecessor, real-clock scheduling, workspace
+preservation, real Hermes gateway integration, or production setup.
