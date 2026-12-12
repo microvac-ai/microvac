@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "../../__tests__/helpers/embedded-postgres.js";
 import { AgentRunSlotsFull, assertAgentRunSlotFree, InstanceRunSlotsFull, SecondaryRunNotAdmitted } from "./run-slot-admission.js";
 import {
+  nextSecondaryRunWakeAt,
   quotaSnapshotVerdict,
   SECONDARY_RUN_FREE_SLOT_MS,
   SECONDARY_RUN_QUOTA_MAX_AGE_MS,
@@ -218,5 +219,81 @@ describe("maxSecondaryRuns policy (MON-1574)", () => {
     const rejected = outcomes.find(o => o.status === "rejected") as PromiseRejectedResult;
     expect(rejected.reason).toBeInstanceOf(SecondaryRunNotAdmitted);
     expect((rejected.reason as SecondaryRunNotAdmitted).reason).toBe("instance_full");
+  });
+});
+
+(support.supported ? describe : describe.skip)("nextSecondaryRunWakeAt (MON-1599)", () => {
+  let database: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>>;
+  let db: ReturnType<typeof createDb>;
+  let companyId: string;
+  const previousCap = process.env.MICROVAC_MAX_CONCURRENT_RUNS;
+
+  beforeAll(async () => {
+    database = await startEmbeddedPostgresTestDatabase("secondary-run-wake-");
+    db = createDb(database.connectionString);
+  }, 60_000);
+  afterAll(async () => { await database?.cleanup(); });
+  beforeEach(async () => {
+    await db.delete(heartbeatRuns);
+    companyId = randomUUID();
+    await db.insert(companies).values({ id: companyId, name: "Wake", issuePrefix: `W${companyId.slice(0, 6)}` });
+    process.env.MICROVAC_MAX_CONCURRENT_RUNS = "2";
+  });
+  afterEach(() => {
+    if (previousCap === undefined) delete process.env.MICROVAC_MAX_CONCURRENT_RUNS;
+    else process.env.MICROVAC_MAX_CONCURRENT_RUNS = previousCap;
+  });
+
+  async function agent(name: string, heartbeat: Record<string, unknown>) {
+    const id = randomUUID();
+    await db.insert(agents).values({ id, companyId, name, adapterType: "hermes_local", adapterConfig: {}, status: "idle",
+      runtimeConfig: { heartbeat } });
+    return id;
+  }
+  async function running(agentId: string, startedMinutesAgo: number) {
+    await db.insert(heartbeatRuns).values({ id: randomUUID(), companyId, agentId, status: "running", contextSnapshot: {},
+      slotClass: "primary", startedAt: minutesAgo(startedMinutesAgo), createdAt: minutesAgo(startedMinutesAgo) });
+  }
+  async function finished(agentId: string, startedMinutesAgo: number, finishedMinutesAgo: number) {
+    await db.insert(heartbeatRuns).values({ id: randomUUID(), companyId, agentId, status: "succeeded", contextSnapshot: {},
+      startedAt: minutesAgo(startedMinutesAgo), finishedAt: minutesAgo(finishedMinutesAgo),
+      createdAt: minutesAgo(startedMinutesAgo), updatedAt: minutesAgo(finishedMinutesAgo) });
+  }
+  async function queued(agentId: string) {
+    await db.insert(heartbeatRuns).values({ id: randomUUID(), companyId, agentId, status: "queued", createdAt: now, contextSnapshot: {} });
+  }
+
+  it("is null without a configured instance cap", async () => {
+    delete process.env.MICROVAC_MAX_CONCURRENT_RUNS;
+    const a = await agent("A", { maxConcurrentRuns: 1, maxSecondaryRuns: 1 });
+    await running(a, 30);
+    await finished(await agent("B", { maxConcurrentRuns: 1 }), 40, 2);
+    await queued(a);
+    expect(await nextSecondaryRunWakeAt(db, now)).toBeNull();
+  });
+
+  it("is null when no queued run's agent has a secondary slot to use", async () => {
+    const a = await agent("A", { maxConcurrentRuns: 1 });
+    await running(a, 30);
+    await finished(await agent("B", { maxConcurrentRuns: 1 }), 40, 2);
+    await queued(a);
+    expect(await nextSecondaryRunWakeAt(db, now)).toBeNull();
+  });
+
+  it("is null once the free-slot window has fully elapsed", async () => {
+    const a = await agent("A", { maxConcurrentRuns: 1, maxSecondaryRuns: 1 });
+    await running(a, 30);
+    await finished(await agent("B", { maxConcurrentRuns: 1 }), 40, 6);
+    await queued(a);
+    expect(await nextSecondaryRunWakeAt(db, now)).toBeNull();
+  });
+
+  it("names the eligibleAt of the last slot to free, for a waiting secondary candidate", async () => {
+    const a = await agent("A", { maxConcurrentRuns: 1, maxSecondaryRuns: 1 });
+    await running(a, 30);
+    await finished(await agent("B", { maxConcurrentRuns: 1 }), 40, 2);
+    await queued(a);
+    expect((await nextSecondaryRunWakeAt(db, now))?.toISOString())
+      .toBe(new Date(minutesAgo(2).getTime() + SECONDARY_RUN_FREE_SLOT_MS).toISOString());
   });
 });

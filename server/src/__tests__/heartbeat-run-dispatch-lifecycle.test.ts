@@ -11,7 +11,7 @@ afterEach(async () => {
   for (const stop of cleanup.splice(0)) await stop();
   vi.useRealTimers();
 });
-function fixture(input: { due?: number; suppressed?: boolean; draining?: boolean } = {}) {
+function fixture(input: { due?: number; secondaryDue?: number; suppressed?: boolean; draining?: boolean } = {}) {
   vi.useFakeTimers();
   vi.setSystemTime(1_000_000);
   const dialect = new PgDialect();
@@ -22,19 +22,22 @@ function fixture(input: { due?: number; suppressed?: boolean; draining?: boolean
   const db: { execute: typeof execute; transaction: (callback: (tx: any) => Promise<any>) => Promise<any> } = installDatabaseWorkSignals({ execute, async transaction(callback: (tx: any) => Promise<any>): Promise<any> {
     return callback({ execute, transaction: db.transaction });
   } });
-  const state = { due: input.due ?? null as number | null, suppressed: input.suppressed ?? false,
-    draining: input.draining ?? false, standby: false, fail: false };
+  const state = { due: input.due ?? null as number | null, secondaryDue: input.secondaryDue ?? null as number | null,
+    suppressed: input.suppressed ?? false, draining: input.draining ?? false, standby: false, fail: false };
   const promote = vi.fn(async () => {
     if (state.fail) throw new Error("database unavailable");
     if (state.due !== null && state.due <= Date.now()) state.due = null;
   });
   const next = vi.fn(async () => state.due);
-  const dispatch = vi.fn(async (_scope?: { companyId: string }) => {});
+  const dispatch = vi.fn(async (_scope?: { companyId: string }) => {
+    if (state.secondaryDue !== null && state.secondaryDue <= Date.now()) state.secondaryDue = null;
+  });
   const coordinator = createDeliveryWorkCoordinator({ owner: db,
     canRun: () => !state.draining && !state.standby, canReconcile: () => !state.standby, onError: vi.fn() });
   const worker = registerRunDispatchWork(coordinator, {
     promoteDueScheduledRetries: promote, nextScheduledRetryAt: next,
     resumeQueuedRunsAfterDrain: dispatch, schedulingSuppressed: async () => state.suppressed,
+    nextSecondaryRunAt: async () => state.secondaryDue,
   }, () => !state.draining && !state.standby);
   cleanup.push(() => coordinator.stop());
   return { db, state, promote, next, dispatch, coordinator, worker,
@@ -51,6 +54,15 @@ describe("run dispatch obligations", () => {
     await vi.advanceTimersByTimeAsync(20 * 60_000);
     expect([f.promote.mock.calls.length, f.next.mock.calls.length, f.dispatch.mock.calls.length]).toEqual(calls);
     expect(f.db.execute).not.toHaveBeenCalled();
+  });
+  it("reconstructs a secondary deadline and retries only at that deadline", async () => {
+    const f = fixture({ secondaryDue: 1_010_000 }); await f.worker.ready;
+    expect(f.coordinator.nextWakeAt()).toBe(1_010_000);
+    await vi.advanceTimersByTimeAsync(9_999); expect(f.dispatch).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1); expect(f.dispatch).toHaveBeenCalledTimes(2);
+    expect(f.dispatch).toHaveBeenLastCalledWith(undefined);
+    expect(f.coordinator.nextWakeAt()).toBeNull();
+    await vi.advanceTimersByTimeAsync(20 * 60_000); expect(f.dispatch).toHaveBeenCalledTimes(2);
   });
   it("restores an exact deadline and does no earlier recovery work", async () => {
     const f = fixture({ due: 1_010_000 }); await f.worker.ready;
