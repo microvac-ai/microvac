@@ -61,8 +61,8 @@ describe("wrapperRelayProvenActive", () => {
     expect(wrapperRelayProvenActive({ PAPERCLIP_RUN_SLOTS: "0", MICROVAC_MAX_CONCURRENT_RUNS: "0" })).toBe(false);
   });
 
-  it("is proven only when both are set, parseable and equal", () => {
-    expect(wrapperRelayProvenActive({ PAPERCLIP_RUN_SLOTS: "4", MICROVAC_MAX_CONCURRENT_RUNS: "4" })).toBe(true);
+  it("does not infer relay liveness from equal slot values", () => {
+    expect(wrapperRelayProvenActive({ PAPERCLIP_RUN_SLOTS: "4", MICROVAC_MAX_CONCURRENT_RUNS: "4" })).toBe(false);
   });
 });
 
@@ -78,9 +78,9 @@ describe("activationLockVerdict", () => {
     expect(activationLockVerdict(now, {})).toEqual({ locked: true, reason: "wrapper_relay_unproven" });
   });
 
-  it("unlocks only once both prerequisites are proven", () => {
+  it("keeps the lock closed despite equal slots when relay liveness is unproven", () => {
     recordCessionCoordinatorTick(now);
-    expect(activationLockVerdict(now, activeEnv)).toEqual({ locked: false });
+    expect(activationLockVerdict(now, activeEnv)).toEqual({ locked: true, reason: "wrapper_relay_unproven" });
   });
 });
 
@@ -93,13 +93,13 @@ describe("withActivationLock", () => {
     expect(gate(agent, now)).toEqual({ admissible: false, reason: "quota_activation_locked" });
   });
 
-  it("delegates to the inner gate once the activation lock is proven open", () => {
+  it("refuses even with matching slots when relay liveness is unproven", () => {
     recordCessionCoordinatorTick(now);
     process.env.PAPERCLIP_RUN_SLOTS = activeEnv.PAPERCLIP_RUN_SLOTS;
     process.env.MICROVAC_MAX_CONCURRENT_RUNS = activeEnv.MICROVAC_MAX_CONCURRENT_RUNS;
     try {
       const gate = withActivationLock(admitAll);
-      expect(gate(agent, now)).toEqual({ admissible: true });
+      expect(gate(agent, now)).toEqual({ admissible: false, reason: "quota_activation_locked" });
     } finally {
       delete process.env.PAPERCLIP_RUN_SLOTS;
       delete process.env.MICROVAC_MAX_CONCURRENT_RUNS;

@@ -1,4 +1,3 @@
-import { instanceMaxConcurrentRuns } from "./instance-run-slots.js";
 import type { SecondaryRunQuotaAgent, SecondaryRunQuotaGate, SecondaryRunQuotaVerdict } from "./secondary-run-admission.js";
 
 /**
@@ -16,11 +15,9 @@ import type { SecondaryRunQuotaAgent, SecondaryRunQuotaGate, SecondaryRunQuotaVe
  *   existing yet (see `ACTIVATION_LOCK_LIVENESS_TICK_MS` in scheduling.ts).
  * - the wrapper relay (MON-1580, company-os deposit): the process wrapper
  *   that reads the durable yield deadline and relays a single cession
- *   instruction into the session. This server cannot observe that external
- *   process directly, so its deployment contract is an equality check: the
- *   operator sets `PAPERCLIP_RUN_SLOTS` to the same value as
- *   `MICROVAC_MAX_CONCURRENT_RUNS` once the wrapper is deployed with a
- *   matching slot count. Absent, mismatched or unparsable: not proven.
+ *   instruction into the session. Slot configuration alone cannot prove
+ *   the external process is running. Until actual liveness is observable,
+ *   the relay remains unproven and the lock stays closed.
  *
  * Fail-closed throughout: anything inconclusive counts as not proven, and
  * `withActivationLock` refuses admission rather than falling through to the
@@ -52,18 +49,8 @@ export function cessionCoordinatorProvenActive(
   return Number.isFinite(age) && age >= 0 && age <= maxAgeMs;
 }
 
-function parsePositiveInt(raw: string | undefined): number | null {
-  const trimmed = raw?.trim();
-  if (!trimmed) return null;
-  const value = Number.parseInt(trimmed, 10);
-  return Number.isFinite(value) && value > 0 ? value : null;
-}
-
-/** `PAPERCLIP_RUN_SLOTS` must equal `MICROVAC_MAX_CONCURRENT_RUNS`: both set, parseable, and equal. */
-export function wrapperRelayProvenActive(env: NodeJS.ProcessEnv = process.env): boolean {
-  const slots = parsePositiveInt(env.PAPERCLIP_RUN_SLOTS);
-  const cap = instanceMaxConcurrentRuns(env);
-  return slots !== null && cap !== null && slots === cap;
+export function wrapperRelayProvenActive(_env: NodeJS.ProcessEnv = process.env): boolean {
+  return false;
 }
 
 export type ActivationLockVerdict =
