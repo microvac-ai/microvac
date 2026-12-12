@@ -63,6 +63,15 @@ queued run chosen by `server/src/services/heartbeat/queued-run-dispatch-order.ts
 The "place in line" a waiting task shows uses the same facts and order
 (`queued-run-line.ts`).
 
+With an instance cap, queued agents with free primary capacity are offered
+slots before agents that can only start secondary runs. Arrival order breaks
+ties between agents in the same group. A bounded second pass reoffers queued
+work after primary claims. Every claim still uses atomic admission; secondary
+claims check the instance cap, the five-minute free-slot window, waiting
+primaries and the provider quota under the admission lock. A secondary remains
+queued when quota data is unavailable.
+The dispatch pass itself does not schedule the free-slot deadline.
+
 Runs fall into four tiers, started in this order:
 
 1. **Person.** A run a person asked for (an assignment, comment, chat message

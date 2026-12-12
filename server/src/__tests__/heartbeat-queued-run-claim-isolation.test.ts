@@ -21,6 +21,7 @@ import {
 } from "./helpers/embedded-postgres.js";
 import { heartbeatService } from "../services/heartbeat.ts";
 import { runningProcesses } from "../adapters/index.ts";
+import { setSecondaryRunQuotaGate } from "../services/heartbeat/secondary-run-admission.js";
 
 const mockAdapterExecute = vi.hoisted(() =>
   vi.fn(async () => ({
@@ -206,6 +207,119 @@ describeEmbeddedPostgres("heartbeat queued-run claim isolation", () => {
     // stay settled instead of failing the claim loop again.
     await expect(heartbeat.resumeQueuedRuns()).resolves.toBeUndefined();
     expect(await runStatus(runId)).toMatchObject({ status: "cancelled" });
+  });
+
+  it("dispatches a secondary when the agent's primary capacity is full", async () => {
+    const cap = process.env.MICROVAC_MAX_CONCURRENT_RUNS;
+    try {
+      process.env.MICROVAC_MAX_CONCURRENT_RUNS = "4";
+      setSecondaryRunQuotaGate(null);
+      const { companyId, agentId } = await insertAgent();
+      await db.update(agents).set({ runtimeConfig: { heartbeat: {
+        enabled: true, wakeOnDemand: true, maxConcurrentRuns: 1, maxSecondaryRuns: 1,
+      } } }).where(sql`${agents.id} = ${agentId}`);
+      await db.insert(heartbeatRuns).values({ id: randomUUID(), companyId, agentId,
+        invocationSource: "on_demand", status: "running", slotClass: "primary",
+        startedAt: new Date(Date.now() - 600_000) });
+      const { runId } = await insertClaimableRun(companyId, agentId);
+
+      await heartbeat.resumeQueuedRuns();
+      expect(await runStatus(runId)).toMatchObject({ status: "queued" });
+      setSecondaryRunQuotaGate(() => ({ admissible: true }));
+      await heartbeat.resumeQueuedRuns();
+      await heartbeat.drainActiveRunExecutions();
+
+      const [run] = await db.select({ status: heartbeatRuns.status, slotClass: heartbeatRuns.slotClass })
+        .from(heartbeatRuns).where(sql`${heartbeatRuns.id} = ${runId}`);
+      expect(run).toEqual({ status: "succeeded", slotClass: "secondary" });
+    } finally {
+      setSecondaryRunQuotaGate(null);
+      if (cap === undefined) delete process.env.MICROVAC_MAX_CONCURRENT_RUNS;
+      else process.env.MICROVAC_MAX_CONCURRENT_RUNS = cap;
+    }
+  });
+
+  it("offers primary candidates of other agents before a secondary", async () => {
+    const cap = process.env.MICROVAC_MAX_CONCURRENT_RUNS;
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    try {
+      process.env.MICROVAC_MAX_CONCURRENT_RUNS = "4";
+      setSecondaryRunQuotaGate(() => ({ admissible: true }));
+      mockAdapterExecute.mockImplementation(async () => {
+        await gate;
+        return { exitCode: 0, signal: null, timedOut: false, errorMessage: null,
+          summary: "test", provider: "test", model: "test-model" };
+      });
+      const { companyId, agentId } = await insertAgent();
+      await db.update(agents).set({ runtimeConfig: { heartbeat: {
+        enabled: true, wakeOnDemand: true, maxConcurrentRuns: 1, maxSecondaryRuns: 1,
+      } } }).where(sql`${agents.id} = ${agentId}`);
+      const other = randomUUID();
+      await db.insert(agents).values({ id: other, companyId, name: "Other", role: "engineer", status: "idle",
+        adapterType: "codex_local", adapterConfig: {}, runtimeConfig: { heartbeat: {
+          enabled: true, wakeOnDemand: true, maxConcurrentRuns: 1,
+        } }, permissions: {} });
+      await db.insert(heartbeatRuns).values({ id: randomUUID(), companyId, agentId, status: "running",
+        slotClass: "primary", startedAt: new Date(Date.now() - 600_000) });
+      const secondary = await insertClaimableRun(companyId, agentId, new Date(Date.now() - 60_000));
+      const primary = await insertClaimableRun(companyId, other);
+
+      await heartbeat.resumeQueuedRuns();
+      expect(await runStatus(primary.runId)).toMatchObject({ status: "running" });
+      expect(await runStatus(secondary.runId)).toMatchObject({ status: "running" });
+    } finally {
+      release();
+      await heartbeat.drainActiveRunExecutions();
+      mockAdapterExecute.mockReset();
+      mockAdapterExecute.mockImplementation(async () => ({ exitCode: 0, signal: null, timedOut: false,
+        errorMessage: null, summary: "Queued-run claim isolation test run.", provider: "test", model: "test-model" }));
+      setSecondaryRunQuotaGate(null);
+      if (cap === undefined) delete process.env.MICROVAC_MAX_CONCURRENT_RUNS;
+      else process.env.MICROVAC_MAX_CONCURRENT_RUNS = cap;
+    }
+  });
+
+  it("retries a secondary after all agents have taken their primary slots", async () => {
+    const cap = process.env.MICROVAC_MAX_CONCURRENT_RUNS;
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    try {
+      process.env.MICROVAC_MAX_CONCURRENT_RUNS = "4";
+      setSecondaryRunQuotaGate(() => ({ admissible: true }));
+      mockAdapterExecute.mockImplementation(async () => {
+        await gate;
+        return { exitCode: 0, signal: null, timedOut: false, errorMessage: null,
+          summary: "test", provider: "test", model: "test-model" };
+      });
+      const { companyId, agentId } = await insertAgent();
+      await db.update(agents).set({ runtimeConfig: { heartbeat: {
+        enabled: true, wakeOnDemand: true, maxConcurrentRuns: 1, maxSecondaryRuns: 1,
+      } } }).where(sql`${agents.id} = ${agentId}`);
+      const other = randomUUID();
+      await db.insert(agents).values({ id: other, companyId, name: "Other", role: "engineer", status: "idle",
+        adapterType: "codex_local", adapterConfig: {}, runtimeConfig: { heartbeat: {
+          enabled: true, wakeOnDemand: true, maxConcurrentRuns: 1,
+        } }, permissions: {} });
+      const first = await insertClaimableRun(companyId, agentId, new Date(Date.now() - 120_000));
+      const second = await insertClaimableRun(companyId, agentId, new Date(Date.now() - 60_000));
+      const otherPrimary = await insertClaimableRun(companyId, other);
+      await heartbeat.resumeQueuedRuns();
+      const rows = await db.select({ id: heartbeatRuns.id, status: heartbeatRuns.status, slotClass: heartbeatRuns.slotClass })
+        .from(heartbeatRuns).where(sql`${heartbeatRuns.id} in (${first.runId}, ${second.runId}, ${otherPrimary.runId})`);
+      expect(rows.find(row => row.id === first.runId)).toMatchObject({ status: "running", slotClass: "primary" });
+      expect(rows.find(row => row.id === otherPrimary.runId)).toMatchObject({ status: "running", slotClass: "primary" });
+      expect(rows.find(row => row.id === second.runId)).toMatchObject({ status: "running", slotClass: "secondary" });
+    } finally {
+      release();
+      await heartbeat.drainActiveRunExecutions();
+      mockAdapterExecute.mockReset();
+      mockAdapterExecute.mockImplementation(async () => ({ exitCode: 0, signal: null, timedOut: false,
+        errorMessage: null, summary: "Queued-run claim isolation test run.", provider: "test", model: "test-model" }));
+      setSecondaryRunQuotaGate(null);
+      if (cap === undefined) delete process.env.MICROVAC_MAX_CONCURRENT_RUNS;
+      else process.env.MICROVAC_MAX_CONCURRENT_RUNS = cap;
+    }
   });
 
   it("dispatches a primary when a secondary is already running for the agent", async () => {
