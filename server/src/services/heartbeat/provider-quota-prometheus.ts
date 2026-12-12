@@ -34,6 +34,29 @@ import { quotaSnapshotVerdict, quotaUnknownGate } from "./secondary-run-admissio
 export const DEFAULT_PROVIDER_QUOTA_METRIC = "microvac_provider_quota_used_percent";
 export const DEFAULT_PROVIDER_QUOTA_POLL_MS = 60_000;
 const FETCH_TIMEOUT_MS = 10_000;
+const MAX_RESPONSE_BYTES = 1_048_576;
+
+async function readQuotaResponse(response: Response): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return text + decoder.decode();
+      bytes += value.byteLength;
+      if (bytes > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new Error("provider quota exporter response exceeds size limit");
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 export interface ProviderQuotaSnapshot {
   fetchedAt: Date;
@@ -144,7 +167,7 @@ export function startProviderQuotaPolling(
     try {
       const response = await fetch(url!, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (!response.ok) throw new Error(`provider quota exporter responded ${response.status}`);
-      const text = await response.text();
+      const text = await readQuotaResponse(response);
       const byKey = parsePrometheusProviderQuota(text, metric);
       const fetchedAt = new Date();
       for (const [key, windows] of byKey) {

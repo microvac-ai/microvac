@@ -1,3 +1,4 @@
+import { logger } from "../../middleware/logger.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   agentProviderQuotaKey,
@@ -123,10 +124,7 @@ describe("startProviderQuotaPolling", () => {
   });
 
   it("polls immediately and fills the store when the exporter URL is configured", async () => {
-    const fetchSpy = vi.fn(async () => ({
-      ok: true,
-      text: async () => 'microvac_provider_quota_used_percent{provider="codex",account="default"} 11',
-    }));
+    const fetchSpy = vi.fn(async () => new Response('microvac_provider_quota_used_percent{provider="codex",account="default"} 11'));
     vi.stubGlobal("fetch", fetchSpy);
     try {
       const store = createProviderQuotaSnapshotStore();
@@ -141,13 +139,10 @@ describe("startProviderQuotaPolling", () => {
   });
 
   it("keeps distinct provider/account pairs distinct through polling", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({
-      ok: true,
-      text: async () => [
-        'microvac_provider_quota_used_percent{provider="a",account="b::c"} 10',
-        'microvac_provider_quota_used_percent{provider="a::b",account="c"} 80',
-      ].join("\n"),
-    })));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response([
+      'microvac_provider_quota_used_percent{provider="a",account="b::c"} 10',
+      'microvac_provider_quota_used_percent{provider="a::b",account="c"} 80',
+    ].join("\n"))));
     const store = createProviderQuotaSnapshotStore();
     const handle = startProviderQuotaPolling(store, { MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL: "http://exporter.invalid/metrics" });
     try {
@@ -160,11 +155,28 @@ describe("startProviderQuotaPolling", () => {
     }
   });
 
+  it("rejects an oversized exporter response without caching its valid prefix", async () => {
+    const text = 'microvac_provider_quota_used_percent{provider="codex",account="default"} 11\n' + "#".repeat(1_048_576);
+    const response = new Response(text);
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn(async () => response));
+    const store = createProviderQuotaSnapshotStore();
+    const handle = startProviderQuotaPolling(store, { MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL: "http://exporter.invalid/metrics" });
+    try {
+      await vi.waitFor(() => expect(error).toHaveBeenCalled());
+      expect(store.get({ provider: "codex", account: "default" })).toBeNull();
+    } finally {
+      error.mockRestore();
+      handle?.stop();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps the previous snapshot (fails closed via staleness) when a poll errors", async () => {
     let call = 0;
     const fetchSpy = vi.fn(async () => {
       call += 1;
-      if (call === 1) return { ok: true, text: async () => 'microvac_provider_quota_used_percent{provider="codex",account="default"} 11' };
+      if (call === 1) return new Response('microvac_provider_quota_used_percent{provider="codex",account="default"} 11');
       throw new Error("network down");
     });
     vi.stubGlobal("fetch", fetchSpy);
