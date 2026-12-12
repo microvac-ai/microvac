@@ -26,6 +26,8 @@ const allowlistEntrySchema = z
     /** The provider the model runs on (e.g. `anthropic`, `openai-codex`): sent to the adapter, and whose quota is checked. */
     provider: z.string().trim().min(1).max(64).optional(),
     whenToUse: z.string().trim().max(1000).optional(),
+    /** The only agents the entry may be chosen for; absent or empty: every agent (MON-1613). */
+    agentIds: z.array(z.string().uuid()).max(100).optional(),
   })
   .strict();
 
