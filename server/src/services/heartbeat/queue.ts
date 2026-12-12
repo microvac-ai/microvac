@@ -11,7 +11,7 @@ import { deliveredQueuedCommentIds } from "../queued-comment-delivery.js";
 import { hasAutomaticInteractionDeliveryHold, INTERACTION_DELIVERY_DENIED, recheckQueuedRunInteractions, withInteractionDeliveryOrigin } from "../agent-interaction-delivery.js";
 import { deferredWorkIntentWait } from "../work-intent-outbox.js";
 import { notifyIssueGraphRecovery } from "../issue-recovery-notifications.js";
-import { createHeartbeatTimerPolicy } from "./timer-policy.js";
+import { createHeartbeatTimerPolicy, maxConcurrentRunsSql } from "./timer-policy.js";
 import { QUEUED_RUN_AGING_MS, RECOVERY_WAKE_REASONS, createQueuedRunDispatcher, hasQueuedRunAged, isPersonRequestedRun, queuedRunDispatchClass } from "./queued-run-dispatch-order.js";
 import { reserveAutomaticRunStart } from "../recovery/automatic-run-brake.js";
 import { queuedRunDispatchFacts } from "./queued-run-line.js";
@@ -2438,20 +2438,31 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
     if (isRunAdmissionClosed() || (await getSchedulingSuppression()).suppressed) return;
     const cutoff = await getWorktreeExecutionCutoff();
     const agentIds = await listAgentsWithQueuedRunsInArrivalOrder(scope, cutoff);
+    let primaryStarted = false;
     for (const agentId of agentIds) {
       if (await instanceRunSlotsFull()) break;
-      await startNextQueuedRunForAgent(agentId, true, true);
+      const started = await startNextQueuedRunForAgent(agentId, true, true);
+      primaryStarted ||= started.some(run => run.slotClass === "primary");
+    }
+    if (primaryStarted) {
+      for (const agentId of agentIds) {
+        if (await instanceRunSlotsFull()) break;
+        await startNextQueuedRunForAgent(agentId, true);
+      }
     }
   }
 
-  // Agents with queued runs, the agent whose oldest queued run is oldest first:
-  // under the instance-wide cap a freed slot goes to the run that has waited
-  // longest, not to whichever agent happens to be dispatched first (MON-1176).
+  // Offer primary capacity before secondary capacity. Within each group, the
+  // agent whose oldest queued run arrived first gets the first offer.
   async function listAgentsWithQueuedRunsInArrivalOrder(scope: { companyId: string } | undefined, cutoff: Date | null) {
     const rows = await db
-      .select({ agentId: heartbeatRuns.agentId, oldest: sql<Date>`min(${heartbeatRuns.createdAt})` })
+      .select({ agentId: heartbeatRuns.agentId, oldest: sql<Date>`min(${heartbeatRuns.createdAt})`,
+        primaryCapacity: sql<number>`case when (select count(*) from heartbeat_runs active
+          where active.agent_id = ${agents.id} and active.status = 'running' and active.slot_class = 'primary')
+          < ${maxConcurrentRunsSql()} then 0 else 1 end` })
       .from(heartbeatRuns)
       .innerJoin(companies, eq(companies.id, heartbeatRuns.companyId))
+      .innerJoin(agents, eq(agents.id, heartbeatRuns.agentId))
       .where(
         and(
           eq(heartbeatRuns.status, "queued"),
@@ -2460,8 +2471,8 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
           cutoff ? gte(heartbeatRuns.createdAt, cutoff) : undefined,
         ),
       )
-      .groupBy(heartbeatRuns.agentId)
-      .orderBy(sql`min(${heartbeatRuns.createdAt})`);
+      .groupBy(heartbeatRuns.agentId, agents.id)
+      .orderBy(sql`3`, sql`min(${heartbeatRuns.createdAt})`);
     return rows.map((r) => r.agentId);
   }
 
@@ -2495,6 +2506,12 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
       started.push(...(await (id === agentId
         ? startNextQueuedRunForAgent(id, attachSetupRequest, retryRefused)
         : startNextQueuedRunForAgent(id)) ?? []));
+    }
+    if (started.some(run => run.slotClass === "primary")) {
+      for (const id of agentIds) {
+        if (await instanceRunSlotsFull()) break;
+        started.push(...await startNextQueuedRunForAgent(id));
+      }
     }
     return started;
   }
@@ -2729,7 +2746,7 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
       }
       const policy = parseHeartbeatPolicy(agent);
       const runningCount = await countRunningRunsForAgent(agentId);
-      const availableSlots = Math.max(0, policy.maxConcurrentRuns - runningCount);
+      const availableSlots = Math.max(0, policy.maxConcurrentRuns - runningCount) + policy.maxSecondaryRuns;
       if (availableSlots <= 0) return [];
 
       const queuedRuns = await listQueuedRunCandidates(agentId, cutoff);
