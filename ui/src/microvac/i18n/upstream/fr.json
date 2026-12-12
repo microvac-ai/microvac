@@ -5266,6 +5266,7 @@
       "tryAgain": "Réessayer"
     },
     "SidebarOrderSettings": {
+      "sales": "Ventes",
       "availablePages": "Pages disponibles",
       "dragToReorderOr": "Glissez pour réordonner, ou masquez une entrée — elle reste accessible par son URL et peut être réaffichée ici. Enregistré dans ce navigateur, pour votre compte.",
       "hideId": "Masquer {{id}}",

@@ -22,8 +22,8 @@ function parse(value: string): string[] {
  * Stores route keys, never work data. Unlike `usePinnedNavigation`, every
  * known id is always present: this controls order only, never visibility.
  */
-export function usePrimaryNavOrder(userId: string | null | undefined, defaultOrder: readonly string[]) {
-  const key = userId ? `paperclip.coordinator.primary-nav-order.v1:${encodeURIComponent(userId)}` : null;
+export function usePrimaryNavOrder(userId: string | null | undefined, defaultOrder: readonly string[], namespace = "coordinator") {
+  const key = userId ? `paperclip.${namespace}.primary-nav-order.v1:${encodeURIComponent(userId)}` : null;
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   const subscribe = useCallback((notify: () => void) => {
     const storage = (event: StorageEvent) => { if (event.key === key || event.key === null) notify(); };

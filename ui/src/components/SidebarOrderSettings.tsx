@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { ClassicNavigationSettings } from "@/microvac/navigation/ClassicNavigation";
 import { Eye, EyeOff, LayoutList, RotateCcw } from "lucide-react";
 import {
   PRIMARY_NAV_LABELS,
@@ -80,7 +81,7 @@ export function SidebarOrderSettings() {
   }
 
   if (!workspace.enabled) {
-    return null;
+    return <ClassicNavigationSettings userId={workspace.userId} />;
   }
 
   return (

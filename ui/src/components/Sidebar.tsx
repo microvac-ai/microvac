@@ -56,6 +56,7 @@ import { primarySidebarStyles } from "./primary-sidebar-styles";
 import { PageCount, PageNavEntry } from "@/microvac/pages/PageSlot";
 import { useAllCompaniesMode } from "@/microvac/all-companies/mode";
 import { useCoreUpdateBadge } from "@/microvac/updates/useCoreUpdates";
+import { ClassicNavGroup } from "@/microvac/navigation/ClassicNavigation";
 
 export function Sidebar({ children }: { children?: ReactNode }) {
   const { enabled } = useCoordinatorWorkspaceEnabled();
@@ -63,6 +64,7 @@ export function Sidebar({ children }: { children?: ReactNode }) {
 }
 
 function ClassicSidebar({ children }: { children?: ReactNode }) {
+  const { userId } = useCoordinatorWorkspaceEnabled();
   const { openNewIssue } = useDialogActions();
   const { enabled: agentChatEnabled } = useAgentChatEnabled();
   const chatNavigation = useAgentChatNavigation();
@@ -195,7 +197,29 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
             <SquarePen className="h-4 w-4 shrink-0" />
             <span className="truncate">{T("components.Sidebar.newTask")}</span>
           </button>
-          <SidebarNavItem to="/search" label={T("components.Sidebar.search")} icon={Search} />
+          {!streamlinedUiEnabled ? <SidebarNavItem to="/search" label={T("components.Sidebar.search")} icon={Search} /> : null}
+          {streamlinedUiEnabled ? <ClassicNavGroup userId={userId} entries={{
+            search: <SidebarNavItem to="/search" label={T("components.Sidebar.search")} icon={Search} />,
+            dashboard: responsibilitiesHome ? <SidebarNavItem to="/responsibilities" label={T("components.Sidebar.dashboard")} icon={Compass} /> : dashboardItem,
+            chat: agentChatEnabled ? chatItem : null,
+            tasks: tasksItem,
+            inbox: inboxItem,
+            decisions: showDecisions ? <PageCount slot="decisions" fallback={attentionCount} companyId={selectedCompanyId} allCompanies={allCompaniesMode}>{count => <SidebarNavItem to="/decisions" label={T("components.Sidebar.decisions")} icon={ListChecks} badge={count} badgeLabel="decisions" />}</PageCount> : null,
+            blocked: <PageNavEntry slot="blocked" companyId={selectedCompanyId} allCompanies={allCompaniesMode}>{(entry, count) => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} badgeTone="danger" />}</PageNavEntry>,
+            sales: <PageNavEntry slot="sales" companyId={selectedCompanyId}>{entry => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}</PageNavEntry>,
+            status: showStatusCards ? <SidebarNavItem to="/status" label={T("components.Sidebar.status")} icon={LayoutGrid} textBadge="beta" /> : null,
+            conference: conferenceRoomChatEnabled ? <SidebarNavItem to="/board-chat" label={T("components.Sidebar.conferenceRoom")} icon={MessagesSquare} /> : null,
+            projects: <SidebarNavItem to="/projects" label={T("components.Sidebar.projects")} icon={FolderOpen} />,
+            routines: <SidebarNavItem to="/routines" label={T("components.Sidebar.routines")} icon={Repeat} />,
+            artifacts: <SidebarNavItem to="/artifacts" label={T("components.Sidebar.artifacts")} icon={Package} />,
+            cases: showCases ? <SidebarNavItem to="/cases" label={T("components.Sidebar.cases")} icon={Layers} textBadge="beta" /> : null,
+            goals: showGoalsLink ? <SidebarNavItem to="/goals" label={T("components.Sidebar.goals")} icon={Target} /> : null,
+            workspaces: showWorkspacesLink ? <SidebarNavItem to="/workspaces" label={T("components.Sidebar.workspaces")} icon={GitBranch} /> : null,
+            agents: <SidebarNavItem to="/agents" label={T("components.Sidebar.agents")} icon={Users} />,
+            skills: <SidebarNavItem to="/skills" label={T("components.Sidebar.skills")} icon={Boxes} />,
+            apps: <SidebarNavItem to="/apps" label="Plugins" icon={Unplug} />,
+            activity: <SidebarNavItem to="/activity" label={T("components.Sidebar.audit")} icon={History} />,
+          }} /> : <>
           {responsibilitiesHome ? (
             <>
               <SidebarNavItem to="/responsibilities" label={T("components.Sidebar.dashboard")} icon={Compass} />
@@ -237,12 +261,14 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
           {conferenceRoomChatEnabled ? (
             <SidebarNavItem to="/board-chat" label={T("components.Sidebar.conferenceRoom")} icon={MessagesSquare} />
           ) : null}
+          </>}
         </div>
 
         <SidebarSection label={T("components.Sidebar.work")} collapsible={{ open: workOpen, onOpenChange: setWorkOpen }}>
           {/* Agent Chat: Chat leads the Work group as a single row — the
               agents you talk to live in the Chat surface's own secondary rail
               (ChatContextualSidebar), not in the primary nav. */}
+          {!streamlinedUiEnabled && <>
           {responsibilitiesHome ? null : (
             <>
               {chatRail ? chatItem : null}
@@ -272,6 +298,8 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
           {showWorkspacesLink ? (
             <SidebarNavItem to="/workspaces" label={T("components.Sidebar.workspaces")} icon={GitBranch} />
           ) : null}
+          </>}
+          {streamlinedUiEnabled ? <SidebarStarredProjects /> : null}
           <PluginSlotOutlet
             slotTypes={["sidebar"]}
             context={pluginContext}
@@ -286,18 +314,6 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
             itemClassName="text-(length:--text-compact) font-medium"
           />
         </SidebarSection>
-
-        {streamlinedUiEnabled ? (
-          <SidebarSection
-            label={T("components.Sidebar.org")}
-            collapsible={{ open: organizationOpen, onOpenChange: setOrganizationOpen }}
-          >
-            <SidebarNavItem to="/agents" label={T("components.Sidebar.agents")} icon={Users} />
-            <SidebarNavItem to="/skills" label={T("components.Sidebar.skills")} icon={Boxes} />
-            <SidebarNavItem to="/apps" label="Plugins" icon={Unplug} />
-            <SidebarNavItem to="/activity" label={T("components.Sidebar.audit")} icon={History} />
-          </SidebarSection>
-        ) : null}
 
         {children ?? (streamlinedUiEnabled ? <SidebarAgents streamlined /> : null)}
 
