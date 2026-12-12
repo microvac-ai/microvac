@@ -72,6 +72,18 @@ describe("task routing settings routes", () => {
     expect(response.body).toEqual({ settings: DEFAULT_TASK_ROUTING_SETTINGS, canManage: true });
   });
 
+  it("saves allowlist entries reserved to some agents", async () => {
+    const { app, store } = createApp(board("u1"));
+    const reserved = { ...settings, allowlist: [{ model: "gpt-6-luna", effort: "medium", provider: "openai-codex", agentIds: [KAEL] }] };
+    const saved = await request(app).put("/api/companies/c1/microvac/task-routing").send(reserved);
+    expect(saved.status).toBe(200);
+    expect(await store.get("c1")).toEqual(reserved);
+    const invalid = await request(app)
+      .put("/api/companies/c1/microvac/task-routing")
+      .send({ ...settings, allowlist: [{ model: "m", effort: null, agentIds: ["takumi"] }] });
+    expect(invalid.status).toBe(400);
+  });
+
   it("saves a company's settings and logs the change", async () => {
     const { app, store } = createApp(board("u1"));
     const saved = await request(app).put("/api/companies/c1/microvac/task-routing").send(settings);
