@@ -490,6 +490,9 @@ export const issueExecutionMonitorPolicySchema = z.object({
     .default(null),
   // Microvac: no default, so monitors of other kinds keep their exact shape.
   match: issueExecutionMonitorMatchSchema.optional().nullable(),
+  // Microvac (MON-1665): a `github_pr_checks` monitor may ask the server to merge
+  // the pull request once CI passed (docs/microvac/pr-ci-monitor.md). No default.
+  mergeOnGreen: z.boolean().optional().nullable(),
 });
 
 export const requiredQualityReviewSchema = z.object({
