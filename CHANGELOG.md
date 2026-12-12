@@ -1,3 +1,16 @@
+# [0.2.0-rc.76](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.75...microvac-v0.2.0-rc.76) (2026-12-12)
+
+
+### Bug Fixes
+
+* **archify:** require the success path in the executor image smoke (MON-1597) ([#254](https://github.com/microvac-ai/microvac/issues/254)) ([f588ab9](https://github.com/microvac-ai/microvac/commit/f588ab9b761f433911e32138c1984a949dafe755))
+
+
+### Features
+
+* **decisions:** group and filter by attention category ([3d6fbbf](https://github.com/microvac-ai/microvac/commit/3d6fbbf5c472d02fa0c572a333c365fb41db88f3))
+* default to classic streamlined workspace ([861184a](https://github.com/microvac-ai/microvac/commit/861184acb2e3472bfda6debb2b7f5dea41e8bd78))
+
 # [0.2.0-rc.75](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.74...microvac-v0.2.0-rc.75) (2026-12-12)
 
 
