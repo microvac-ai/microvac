@@ -309,7 +309,7 @@ case "$executor_probe_ok" in
       echo "FAIL: ARCHIFY_SMOKE_MODE=success expects either the isolated-run branch or the one documented cgroup_delegation_unavailable limitation on this image/runner, but the executor probe refused fail-closed with an unrecognized reason=$executor_probe_reason instead — this is the gap MON-1597 closes: an unexplained or different refusal here must fail CI, not pass it silently" >&2
       exit 1
     fi
-    if [ "$executor_probe_reason" != "bwrap_unavailable" ]; then
+    if [ "$archify_smoke_mode" = "refusal" ] && [ "$executor_probe_reason" != "bwrap_unavailable" ]; then
       echo "FAIL: ARCHIFY_SMOKE_MODE=refusal expected reason=bwrap_unavailable (the forced condition), got reason=$executor_probe_reason — the refusal is not the one this run deliberately forced, so it does not prove what this job claims" >&2
       exit 1
     fi
