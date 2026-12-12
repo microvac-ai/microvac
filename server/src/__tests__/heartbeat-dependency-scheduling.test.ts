@@ -45,6 +45,7 @@ import { createPostgresRunDispatchAdapter } from "../modules/run-dispatch/adapte
 import { taskInterruptionPresentation } from "../services/task-interruption-presentation.js";
 import * as workspacePreparation from "../services/heartbeat/workspace-preparation.js";
 import { WorkspaceBusyDeferral } from "../services/heartbeat/retries.js";
+import { wakeWaiterOfFailedBlockerFinalization, type BlockerStallWakeup } from "../services/recovery/blocker-stall-wakeups.js";
 
 const mockAdapterExecute = vi.hoisted(() =>
   vi.fn(async () => ({
@@ -512,6 +513,68 @@ describeEmbeddedPostgres("heartbeat dependency-aware queued run selection", () =
     // Once the stall's action is no longer current, the retry waits for the blocker like any other.
     await db.update(issueRecoveryActions).set({ outcome: "restored" }).where(eq(issueRecoveryActions.id, action.id));
     expect(await retryGate(replacement)).toMatchObject({ allowed: false, errorCode: "issue_dependencies_blocked" });
+  });
+
+  it("dispatches a failed-blocker-finalization wake past the open dependency only while that failure is current", async () => {
+    // The backstop's anomaly wake must turn into a real run: the dependency
+    // stays open (pending finalize), so the run is admitted only by the
+    // verified workspace_finalize_failed stall.
+    const companyId = randomUUID();
+    const agentId = randomUUID();
+    const blockerId = randomUUID();
+    const dependentId = randomUUID();
+    const executionWorkspaceId = randomUUID();
+    await db.insert(companies).values({
+      id: companyId, name: "Paperclip", issuePrefix: `F${companyId.replace(/-/g, "").slice(0, 6).toUpperCase()}`,
+      requireBoardApprovalForNewAgents: false, defaultResponsibleUserId: "responsible-user",
+    });
+    await db.insert(companyMemberships).values({ companyId, principalType: "user", principalId: "responsible-user", status: "active", membershipRole: "member" });
+    await db.insert(agents).values({
+      id: agentId, companyId, name: "CodexCoder", role: "engineer", status: "active", adapterType: "codex_local",
+      adapterConfig: {}, runtimeConfig: { heartbeat: { wakeOnDemand: true, maxConcurrentRuns: 1 } }, permissions: {},
+    });
+    await db.insert(executionWorkspaces).values({ id: executionWorkspaceId, companyId, mode: "isolated_workspace",
+      strategyType: "git_worktree", providerType: "git_worktree", name: "blocker-worktree" });
+    await db.insert(issues).values([
+      { id: blockerId, companyId, title: "Finished blocker", status: "done", priority: "high", identifier: "FIN-1",
+        executionWorkspaceId, completedAt: new Date(Date.now() - 30 * 60_000), responsibleUserId: "responsible-user" },
+      { id: dependentId, companyId, title: "Waiting dependent", status: "blocked", priority: "medium", assigneeAgentId: agentId,
+        responsibleUserId: "responsible-user" },
+    ]);
+    await db.insert(issueRelations).values({ companyId, issueId: blockerId, relatedIssueId: dependentId, type: "blocks" });
+    const [failedFinalize] = await db.insert(workspaceOperations).values({ companyId, executionWorkspaceId, issueId: blockerId,
+      phase: "workspace_finalize", status: "failed", startedAt: new Date(Date.now() - 10 * 60_000),
+      stderrExcerpt: "Managed git worktree branch check failed" }).returning();
+    const wakeAbout = (operationId: string) => wakeWaiterOfFailedBlockerFinalization(db, heartbeat.wakeup as BlockerStallWakeup, {
+      companyId, waiterIssueId: dependentId, agentId, blockerIssueId: blockerId, operationId, reason: "branch_mismatch" });
+
+    expect(await wakeAbout(failedFinalize.id)).toBe("woken");
+    await heartbeat.drainActiveRunExecutions();
+    const [run] = await db.select({ status: heartbeatRuns.status, contextSnapshot: heartbeatRuns.contextSnapshot })
+      .from(heartbeatRuns).where(eq(heartbeatRuns.companyId, companyId));
+    expect(run?.status).toBe("succeeded");
+    expect(run?.contextSnapshot).toMatchObject({ wakeReason: "issue_blocker_stalled", dependencyBlockedInteraction: true,
+      unresolvedBlockerIssueIds: [blockerId],
+      blockerStall: { stalledIssueId: blockerId, recoveryAction: { id: failedFinalize.id, kind: "workspace_finalize_failed" } } });
+    expect(mockAdapterExecute).toHaveBeenCalledTimes(1);
+
+    // A newer operation on the blocker's workspace supersedes the failure: a
+    // wake naming it no longer passes the dependency gate and starts nothing.
+    await db.insert(workspaceOperations).values({ companyId, executionWorkspaceId, issueId: blockerId,
+      phase: "worktree_prepare", status: "succeeded", startedAt: new Date() });
+    await db.update(issues).set({ status: "blocked" }).where(eq(issues.id, dependentId));
+    await heartbeat.wakeup(agentId, {
+      source: "automation", triggerDetail: "system", reason: "issue_blocker_stalled",
+      payload: { issueId: dependentId, stalledIssueId: blockerId }, idempotencyKey: `stale-finalize-failure:${failedFinalize.id}`,
+      requestedByActorType: "system", requestedByActorId: "issue-blocker-stall",
+      contextSnapshot: { issueId: dependentId, wakeReason: "issue_blocker_stalled",
+        blockerStall: { stalledIssueId: blockerId, relation: "blocker",
+          recoveryAction: { id: failedFinalize.id, kind: "workspace_finalize_failed" } } },
+    });
+    await heartbeat.drainActiveRunExecutions();
+    expect(mockAdapterExecute).toHaveBeenCalledTimes(1);
+    const runs = await db.select({ status: heartbeatRuns.status }).from(heartbeatRuns).where(eq(heartbeatRuns.companyId, companyId));
+    expect(runs.filter((entry) => entry.status === "succeeded")).toHaveLength(1);
   });
 
   it("defers issue_blockers_resolved as a follow-up when the same issue is already running", async () => {

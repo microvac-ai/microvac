@@ -1166,6 +1166,28 @@ describeEmbeddedPostgres("heartbeat resolved dependency wake reconciliation", ()
     expect(wakes).toHaveLength(1);
   });
 
+  it("surfaces a plugin-workspace blocker no server finalizer can close instead of leaving its dependent silently blocked", async () => {
+    // Past grace with no run left, nothing will ever finalize this workspace:
+    // the dependent is really stuck, so the backstop records the gap and wakes
+    // it once. Adopted-run recovery, by contrast, records nothing for it.
+    const fixture = await seedPrepareAfterFinalizeThenDone();
+    await db.update(executionWorkspaces).set({ providerType: "plugin", strategyType: "plugin_workspace", cwd: "/plugin/workspace" })
+      .where(eq(executionWorkspaces.id, fixture.executionWorkspaceId));
+
+    const result = await heartbeatService(db).reconcileResolvedDependencyWakes({ companyId: fixture.companyId });
+
+    expect(result).toMatchObject({ healed: 0, finalizeFailureWoken: 1 });
+    const finalized = await finalizeRows(fixture.executionWorkspaceId);
+    expect(finalized).toHaveLength(1);
+    expect(finalized[0]).toMatchObject({ status: "failed" });
+    expect(finalized[0].stderrExcerpt).toContain("no server-side finalizer for plugin/plugin_workspace workspace");
+    await expect(issueService(db).getDependencyReadiness(fixture.blockedIssueId)).resolves.toMatchObject({
+      isDependencyReady: false, pendingFinalizeBlockerIssueIds: [fixture.blockerIssueId],
+    });
+    const wakes = await db.select().from(agentWakeupRequests).where(eq(agentWakeupRequests.agentId, fixture.agentId));
+    expect(wakes.map((wake) => wake.reason)).toEqual(["issue_blocker_stalled"]);
+  });
+
   it("neither finalizes nor wakes while another blocker of the dependent is still open", async () => {
     const fixture = await seedPrepareAfterFinalizeThenDone();
     const openBlockerId = randomUUID();
