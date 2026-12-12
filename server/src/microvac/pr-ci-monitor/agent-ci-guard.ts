@@ -51,8 +51,9 @@ export function isGenericCiWaitMonitor(monitor: MonitorLike | null | undefined):
 export function assertAgentCiWaitUsesScriptMonitor(
   actor: { type?: string | null } | null | undefined,
   monitor: unknown,
+  policyEnabled = true,
 ): void {
-  if (actor?.type !== "agent") return;
+  if (!policyEnabled || actor?.type !== "agent") return;
   if (isGenericCiWaitMonitor(monitor as MonitorLike | null | undefined)) {
     throw unprocessable(AGENT_CI_MONITOR_REFUSAL);
   }

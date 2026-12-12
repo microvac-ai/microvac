@@ -52,6 +52,10 @@ describe("assertAgentCiWaitUsesScriptMonitor", () => {
     }
   });
 
+  it("allows an agent CI wait when the policy is disabled", () => {
+    expect(() => assertAgentCiWaitUsesScriptMonitor(agent, ciMonitor, false)).not.toThrow();
+  });
+
   it("lets a board user and a script monitor through", () => {
     expect(() => assertAgentCiWaitUsesScriptMonitor(board, ciMonitor)).not.toThrow();
     expect(() => assertAgentCiWaitUsesScriptMonitor(agent, {
