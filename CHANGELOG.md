@@ -1,3 +1,10 @@
+# [0.2.0-rc.69](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.68...microvac-v0.2.0-rc.69) (2026-12-12)
+
+
+### Bug Fixes
+
+* preserve decisions when a company feed fails ([#240](https://github.com/microvac-ai/microvac/issues/240)) ([b5b13e5](https://github.com/microvac-ai/microvac/commit/b5b13e55a880fc1f4db5922fd9aef278eb31acfe))
+
 # [0.2.0-rc.68](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.67...microvac-v0.2.0-rc.68) (2026-12-12)
 
 
