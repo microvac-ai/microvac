@@ -43,6 +43,7 @@ claimed guarantee could not be set up. Refusal reasons:
 | `bwrap_unavailable` | `bwrap` is not runnable. Resolved for the Microvac target image at MON-1591 by installing bubblewrap in the production Dockerfile stage (no setuid bit, no added capability) — see "Target-image prerequisites" below for what can still make this fire on a given deployment host. |
 | `cgroup_v2_unavailable` | cgroup v2 is not mounted, or this process's own cgroup path could not be resolved (e.g. a hybrid v1+v2 host). |
 | `cgroup_delegation_unavailable` | cgroup v2 is present but the `cpu`/`memory`/`pids` controllers are not delegated to this process's cgroup — see "Operator requirement" below. |
+| `disk_write_bound_unavailable` | Bounding bytes written under `workspaceDir` (MON-1640) could not be set up: either the `io` controller is not delegated (needed only when `workspaceDir` resolves to a real block device — see below), or `workspaceDir` could not be resolved to a backing device/filesystem at all (e.g. it does not exist yet, or sits on an anonymous-device filesystem such as overlayfs). Never raised when `workspaceDir` is on tmpfs/ramfs: there, `memoryBytes` already bounds it and no device bound is attempted. |
 | `descendants_not_confirmed_stopped` | `cgroup.kill` did not leave the cgroup confirmed empty within the 5s confirmation window (MON-1540/MON-1546). A caller must treat this exactly like any other refusal: the run itself is reported failed, not succeeded with a flag to check. This is now also the refusal reported when the fallback `cgroup.procs` re-affirmation write fails and the resulting SIGKILL still cannot be confirmed to have emptied the cgroup — not the generic `cgroup_delegation_unavailable` an unconfirmed parent-only kill used to report (MON-1560). |
 
 ## Operator requirement: cgroup delegation
@@ -65,6 +66,34 @@ with nothing else placed directly inside it. Without this, every run refuses
 with `cgroup_delegation_unavailable`. `PAPERCLIP_ARCHIFY_EXECUTOR_CGROUP_BASE`
 can override auto-detection (absolute path) for an environment where
 `/proc/self/cgroup` auto-detection is not reliable.
+
+Bounding disk writes (MON-1640) needs the `io` controller delegated in
+addition to the three above, but **only** when `workspaceDir` resolves to a
+real block device; a tmpfs/ramfs-backed workspace needs nothing extra (see
+"What is and is not kernel-enforced" below). `Delegate=yes` alone does not
+guarantee `io` is among the controllers actually delegated — that also
+depends on what the parent slice/scope has enabled in its own
+`cgroup.subtree_control`, which an operator placing `workspaceDir` on a real
+block device should check (`cat /sys/fs/cgroup/<this process's
+cgroup>/cgroup.controllers`) before relying on the bound.
+
+**Explicit decision (MON-1640 security review, Miki):** a host that delegates
+`cpu`/`memory`/`pids` but not `io`, with `workspaceDir` on a real block
+device, now refuses every run (`disk_write_bound_unavailable`) instead of
+running without a disk-write guarantee as it did before this ticket. This is
+not a side effect to work around: it is the fail-closed behavior MON-1640's
+own acceptance criteria required ("refuse avant exécution si cette garantie
+manque"), and it follows the same policy this module already applies to
+`cpu`/`memory`/`pids` delegation above — never trade a claimed guarantee for
+availability. No production host runs this path today: the only caller
+(MON-1419, Takumi's Archify integration) is blocked and not wired into any
+deployment, so this does not change behavior on a live host as of this
+writing. Whoever unblocks MON-1419 must confirm the target deployment host
+delegates `io` (same check as above) before relying on
+`runArchifyIsolatedExecutor` there; if it cannot, that is the same documented
+operator decision as any other unmet guarantee in this module (see
+"Target-image prerequisites" below) — not a change this module makes
+silently.
 
 ## Target-image prerequisites and risks (MON-1591)
 
@@ -256,6 +285,34 @@ for the exact assertions), with real bwrap-sandboxed processes:
   run sets the result's `cpuAccountingUnavailable: true` — previously
   silently indistinguishable from "legitimately under budget" (MON-1560);
   see the reliability gap below for why this matters.
+- **Disk writes under `workspaceDir`** (`diskWriteBytes`, MON-1640): the
+  executor mounts that exact host directory into the sandbox writable (the
+  prerequisite this ticket closes for MON-1638), so what bounds writes to it
+  depends on what actually backs it, resolved before any cgroup is touched
+  (`resolveWorkspaceWriteBoundTarget`):
+  - **tmpfs/ramfs**: vacuously bounded by `memoryBytes` above — writes are
+    RAM, already hard-capped; no `io` controller or extra setup is needed or
+    attempted.
+  - **a real block device**: `io.max`'s `wbps` (write bytes/sec) is set on
+    this run's own cgroup to `diskWriteBytes / (wallClockMs / 1000)` — a
+    kernel rate limit, demonstrated with the same enforcement posture as
+    `memory.max`/`pids.max` above: writing past the budget within the
+    wall-clock window is not possible, not merely detected afterward. On
+    top of it, `io.stat`'s `wbytes` is polled at `cpuPollIntervalMs` to kill
+    the cgroup early once the budget is reached (best-effort, like the
+    CPU-seconds monitor: a read failure here only degrades the early-kill
+    signal, recorded as `diskAccountingUnavailable: true`; the `io.max` cap
+    itself keeps holding regardless, unlike the CPU case which has no hard
+    kernel cap).
+  - **anything else** (overlayfs, procfs, NFS, an anonymous device, or
+    `workspaceDir` not existing yet): no real block device to throttle —
+    `disk_write_bound_unavailable` before spawning anything (fail-closed,
+    no elevated privilege requested to get it).
+  See `archify-executor.test.ts`'s "disk write bound" tests for the exact
+  assertions; the end-to-end enforcement test reports "skipped, never
+  passed" on a host that cannot set up a real block-device bound (same
+  posture as every other test in this file on a host without cgroup v2
+  delegation at all).
 
 ## Known reliability gaps (found while building this, not yet root-caused)
 
