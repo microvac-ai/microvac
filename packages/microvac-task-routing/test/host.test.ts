@@ -22,6 +22,30 @@ describe("isAllowed", () => {
   });
 });
 
+describe("isAllowed with entries reserved to some agents", () => {
+  const reserved = [
+    { model: "claude-sonnet-5", effort: "medium" },
+    { model: "gpt-6-luna", effort: "medium", agentIds: ["takumi"] },
+  ];
+
+  it("counts a reserved entry only for a task assigned to one of its agents", () => {
+    expect(isAllowed({ model: "gpt-6-luna", effort: "medium" }, reserved, "takumi")).toBe(true);
+    expect(isAllowed({ model: "gpt-6-luna", effort: "medium" }, reserved, "sakura")).toBe(false);
+    expect(isAllowed({ model: "gpt-6-luna", effort: "medium" }, reserved, null)).toBe(false);
+    expect(isAllowed({ model: "claude-sonnet-5", effort: "medium" }, reserved, null)).toBe(true);
+  });
+
+  it("rejects with the entries the assignee may use and says why", async () => {
+    const verdict = await checkRunSettings(
+      { status: "allowed" },
+      { companyId: "c1", assigneeAgentId: "sakura", runSettings: { model: "gpt-6-luna", effort: "medium" } },
+      async () => ({ enabled: true, allowlist: reserved }),
+    );
+    expect(verdict).toMatchObject({ status: "rejected", allowed: [{ model: "claude-sonnet-5", effort: "medium" }] });
+    expect(verdict.status === "rejected" && verdict.message).toContain("reserved to other agents");
+  });
+});
+
 describe("checkRunSettings", () => {
   const context = { companyId: "c1", runSettings: { model: "gpt-6", effort: null } };
 

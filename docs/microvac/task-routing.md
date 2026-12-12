@@ -48,7 +48,7 @@ Interface `Decider.decide(task, candidates, projects, allowlist) → answers | h
 
 ## Model allowlist (per company)
 
-Entries `{ model, effort, provider, whenToUse }`, **cheapest first**. "Keep the agent's model" is always offered. The agent's base model is its adapter config. `provider` (`anthropic`, `openai-codex`…) goes to the adapter with the model, and names the quota checked.
+Entries `{ model, effort, provider, whenToUse, agentIds? }`, **cheapest first**. "Keep the agent's model" is always offered. The agent's base model is its adapter config. `provider` (`anthropic`, `openai-codex`…) goes to the adapter with the model, and names the quota checked.
 
 ### Model choice, fixed models and quotas (MON-1368)
 
@@ -60,6 +60,15 @@ The decider picks the cheapest entry that does the task well (a triage or a chec
 4. Otherwise, never over a quota: the decider's next ranked option with quota, else the nearest cheaper entry with quota, else the cheapest one with quota; every provider over: the cheapest entry of the least used provider. Kept models move off a provider over its quota the same way.
 
 Quota: `quotaCommand` in the plugin config (`microvac.yml`), e.g. `[hermes, usage, --provider, "{provider}", --json]`, run without a shell per provider in play, cached 5 min; the fullest window's `used_percent` counts. Unreadable or no command: unknown, so usable.
+
+### Entries reserved to some agents
+
+An entry may carry `agentIds`: the only agents it may be chosen for (absent or empty: every agent). Use it to keep a provider for the agents that need it, e.g. Codex for the developers.
+
+- The decider sees a reserved entry only when one of its agents is a candidate, labelled `(only for <names>)`.
+- A reserved entry the decider picks for another agent is never applied: the decider's next ranked option the agent may use, else the nearest cheaper entry it may use, else its own model.
+- Quota rescue: when every entry the agent may use (and its own model) is over `quotaLimit`, the cheapest entry with quota is applied even if it is reserved to other agents, rather than a run bound to fail.
+- Agents setting run settings on a task: a reserved entry is allowed only when the task's assignee (an agent id in the request, else the current assignee) is one of its agents; otherwise **422** with the entries that assignee may use. A reassignment does not re-check run settings already on the task.
 
 - Agents creating or updating a task may set run settings only from the allowlist: anything else answers **422** listing the allowed entries. Needs a hook point in the issue create/update path.
 - Humans are never limited by the allowlist.

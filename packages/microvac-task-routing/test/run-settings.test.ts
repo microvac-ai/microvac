@@ -98,6 +98,65 @@ describe("chooseRunSettings", () => {
   });
 });
 
+describe("chooseRunSettings with entries reserved to some agents", () => {
+  const reserved = normalizeSettings({
+    enabled: true,
+    quotaLimit: 90,
+    allowlist: [
+      { model: "gpt-6-luna", effort: "medium", provider: "openai-codex", agentIds: ["takumi"] },
+      { model: "claude-sonnet-5", effort: "low", provider: "anthropic" },
+      { model: "claude-sonnet-5", effort: "medium", provider: "anthropic" },
+      { model: "gpt-6.1-terra", effort: "high", provider: "openai-codex", agentIds: ["takumi"] },
+      { model: "claude-opus-5-5", effort: "high", provider: "anthropic" },
+    ],
+  });
+  const keys = [...reserved.allowlist.map((entry) => `${entry.model}@${entry.effort}`), "keep"];
+  const pick = (choice: string, probabilities: Record<string, number> = { [choice]: 0.9 }) =>
+    readChoice({ type: "choice", choice, probabilities }, keys)!;
+
+  it("normalizes agentIds, dropping blanks and duplicates", () => {
+    expect(normalizeSettings({ allowlist: [{ model: "m", agentIds: ["a", " a ", "", 3] }, { model: "n", agentIds: [] }] }).allowlist).toEqual([
+      { model: "m", effort: null, agentIds: ["a"] },
+      { model: "n", effort: null },
+    ]);
+  });
+
+  it("applies a reserved entry for an agent it serves", () => {
+    expect(chooseRunSettings({ reading: pick("gpt-6.1-terra@high"), agent: agent("takumi"), settings: reserved, usage: {} })).toMatchObject({
+      model: "gpt-6.1-terra",
+      source: "decider",
+    });
+  });
+
+  it("never applies a reserved entry to another agent: next ranked option it may use", () => {
+    const choice = pick("gpt-6.1-terra@high", { "gpt-6.1-terra@high": 0.8, "claude-opus-5-5@high": 0.15, keep: 0.05 });
+    expect(chooseRunSettings({ reading: choice, agent: agent("sakura"), settings: reserved, usage: {} })).toEqual({
+      entry: { model: "claude-opus-5-5", effort: "high", provider: "anthropic" },
+      model: "claude-opus-5-5",
+      effort: "high",
+      source: "decider",
+    });
+  });
+
+  it("without another ranked option, takes the nearest cheaper entry the agent may use", () => {
+    expect(chooseRunSettings({ reading: pick("gpt-6.1-terra@high"), agent: agent("sakura"), settings: reserved, usage: {} })).toMatchObject({
+      model: "claude-sonnet-5",
+      effort: "medium",
+      source: "decider",
+    });
+  });
+
+  it("steps down on quota to an entry the agent may use", () => {
+    const choice = pick("claude-opus-5-5@high", { "claude-opus-5-5@high": 0.8, "gpt-6-luna@medium": 0.2 });
+    expect(chooseRunSettings({ reading: choice, agent: agent("takumi"), settings: reserved, usage: { anthropic: 95 } }).model).toBe("gpt-6-luna");
+  });
+
+  it("rescues a run on a reserved entry when every entry the agent may use is over quota", () => {
+    const result = chooseRunSettings({ reading: pick("claude-opus-5-5@high"), agent: agent("sakura"), settings: reserved, usage: { anthropic: 95, "openai-codex": 20 } });
+    expect(result).toMatchObject({ model: "gpt-6-luna", source: "quota", quota: { provider: "anthropic", usedPercent: 95 } });
+  });
+});
+
 describe("runSettingsLabel", () => {
   it("names the model, effort and why", () => {
     expect(runSettingsLabel({ entry: null, model: "claude-sonnet-5", effort: "low", source: "decider" })).toBe("claude-sonnet-5 · low");

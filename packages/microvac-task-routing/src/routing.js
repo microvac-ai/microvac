@@ -6,7 +6,8 @@
  */
 
 /**
- * @typedef {{ model: string, effort: string | null, provider?: string, whenToUse?: string }} AllowlistEntry
+ * @typedef {{ model: string, effort: string | null, provider?: string, whenToUse?: string, agentIds?: string[] }} AllowlistEntry
+ *   `agentIds`: the only agents the entry may be chosen for; absent = every agent.
  * @typedef {{
  *   enabled: boolean,
  *   minProbability: number,
@@ -92,7 +93,14 @@ export function normalizeSettings(raw) {
       if (!model) continue;
       const whenToUse = text(entry.whenToUse);
       const provider = text(entry.provider);
-      allowlist.push({ model, effort: text(entry.effort), ...(provider ? { provider } : {}), ...(whenToUse ? { whenToUse } : {}) });
+      const agentIds = Array.isArray(entry.agentIds) ? [...new Set(entry.agentIds.map(text).filter((id) => id !== null))] : [];
+      allowlist.push({
+        model,
+        effort: text(entry.effort),
+        ...(provider ? { provider } : {}),
+        ...(whenToUse ? { whenToUse } : {}),
+        ...(agentIds.length > 0 ? { agentIds } : {}),
+      });
     }
   }
   /** @type {Record<string, string[]>} */
@@ -209,6 +217,16 @@ export function allowlistKey(entry) {
   return truncate(entry.effort ? `${entry.model}@${entry.effort}` : entry.model, MAX_OPTION_KEY_CHARS);
 }
 
+/**
+ * Whether an entry may be chosen for an agent: entries without `agentIds`
+ * serve every agent; an unknown agent (null) only gets those.
+ * @param {AllowlistEntry} entry
+ * @param {string | null} agentId
+ */
+export function entryServes(entry, agentId) {
+  return !entry.agentIds || entry.agentIds.length === 0 || (agentId !== null && entry.agentIds.includes(agentId));
+}
+
 /** @param {AllowlistEntry} entry */
 export function allowlistLabel(entry) {
   return entry.effort ? `${entry.model} · ${entry.effort}` : entry.model;
@@ -266,15 +284,22 @@ export function buildRequest({ task, questions, candidates, projects, allowlist,
       };
     }
     if (questions.runSettings) {
-      const listed = allowlist.slice(0, MAX_OPTIONS - 1);
+      const names = new Map(candidates.map((agent) => [agent.id, agent.name]));
+      /** @param {AllowlistEntry} entry */
+      const reserved = (entry) => (entry.agentIds ?? []).filter((id) => names.has(id)).map((id) => names.get(id));
+      const listed = allowlist
+        .filter((entry) => !entry.agentIds || candidates.length === 0 || reserved(entry).length > 0)
+        .slice(0, MAX_OPTIONS - 1);
+      /** @param {AllowlistEntry} entry */
+      const only = (entry) => (entry.agentIds && reserved(entry).length > 0 ? ` (only for ${reserved(entry).join(", ")})` : "");
       decisionQuestions.runSettings = {
         type: "choice",
-        instructions: `Pick the cheapest model and reasoning effort that can do this task well: a simple task (triage, check, comment) does not need a strong model; design or hard development does. Options run cheapest first. Answer "${KEEP_MODEL}" when the agent's own model fits.`,
+        instructions: `Pick the cheapest model and reasoning effort that can do this task well: a simple task (triage, check, comment) does not need a strong model; design or hard development does. Options run cheapest first. An option marked "only for" fits only the agents it names. Answer "${KEEP_MODEL}" when the agent's own model fits.`,
         criteria: {
           ...Object.fromEntries(
             listed.map((entry) => [
               allowlistKey(entry),
-              truncate(`${allowlistLabel(entry)}${entry.whenToUse ? `: ${entry.whenToUse}` : ""}`, MAX_CRITERION_CHARS),
+              truncate(`${allowlistLabel(entry)}${only(entry)}${entry.whenToUse ? `: ${entry.whenToUse}` : ""}`, MAX_CRITERION_CHARS),
             ]),
           ),
           [KEEP_MODEL]: "Keep the agent's model and effort.",

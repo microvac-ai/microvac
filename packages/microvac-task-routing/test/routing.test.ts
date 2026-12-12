@@ -208,3 +208,25 @@ describe("reserved projects (ADR 0021)", () => {
     expect(plain.state).not.toHaveProperty("project");
   });
 });
+
+describe("buildRequest with entries reserved to some agents", () => {
+  const allowlist = [
+    { model: "claude-sonnet-5", effort: "medium" },
+    { model: "gpt-6-luna", effort: "medium", agentIds: ["a"] },
+    { model: "gpt-6.1-terra", effort: "high", agentIds: ["z"] },
+  ];
+
+  it("names the agents a reserved entry serves and drops entries serving no candidate", () => {
+    const request = buildRequest({
+      task: task(),
+      questions: { assignee: true, project: false, runSettings: true },
+      candidates: [agent("a"), agent("b")],
+      projects: [],
+      allowlist,
+    });
+    const criteria = request.questions.runSettings?.criteria ?? {};
+    expect(Object.keys(criteria)).toEqual(["claude-sonnet-5@medium", "gpt-6-luna@medium", "keep"]);
+    expect(criteria["gpt-6-luna@medium"]).toContain("(only for A)");
+    expect(criteria["claude-sonnet-5@medium"]).not.toContain("only for");
+  });
+});

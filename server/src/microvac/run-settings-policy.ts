@@ -35,8 +35,12 @@ export type RunSettingsVerdict =
 export interface RunSettingsCheckContext {
   companyId: string;
   agentId: string | null;
+  /** The task's assignee once the write applies; null when unknown or not an agent id. */
+  assigneeAgentId: string | null;
   runSettings: RunSettingsChoice;
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Same keys `runSettingsTrace` reads, in the same order. */
 const EFFORT_KEYS = ["modelReasoningEffort", "reasoningEffort", "effort", "thinking", "variant"];
@@ -77,14 +81,16 @@ export async function assertAgentRunSettingsAllowed(
   req: RunSettingsActor,
   companyId: string,
   overrides: unknown,
+  assigneeAgentId?: unknown,
 ): Promise<void> {
   if (req.actor.type !== "agent") return;
   const runSettings = runSettingsChoice(overrides);
   if (!runSettings) return;
+  const assignee = typeof assigneeAgentId === "string" && UUID.test(assigneeAgentId) ? assigneeAgentId : null;
   const verdict = await applyHook(
     "issue.runSettings.check",
     { status: "allowed" },
-    { companyId, agentId: req.actor.agentId ?? null, runSettings },
+    { companyId, agentId: req.actor.agentId ?? null, assigneeAgentId: assignee, runSettings },
   );
   if (verdict.status === "rejected") {
     throw unprocessable(verdict.message, { code: "run_settings_not_allowed", allowed: verdict.allowed });
