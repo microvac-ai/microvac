@@ -276,22 +276,36 @@ let selfRelocationAttempted = false;
 /**
  * cgroup v2's "no internal process" constraint refuses to enable
  * `cgroup.subtree_control` on a cgroup that directly holds any process in
- * its own `cgroup.procs` — which is exactly where this server process
- * itself normally lives (its own systemd unit/scope cgroup), even when
- * that unit was started with `Delegate=yes`. Without working around this,
- * every call here would fail closed on effectively any ordinary deployment,
- * not just an unconfigured one.
+ * its own `cgroup.procs`. Under systemd `Delegate=yes`, that cgroup
+ * normally holds only this server's own process, so moving just
+ * `process.pid` out used to be enough.
  *
- * The fix is the same idiom systemd itself uses for a service's main PID
- * (an `init.scope` child holding the unit's own process, leaving the unit's
- * own cgroup free to delegate further children): move this process (and
- * only this process, via its own cgroup.procs entry) into one dedicated
- * child cgroup once, so the parent cgroup never again has to hold any
- * process of its own directly. Run once per process (idempotent); every
- * later `acquireChildCgroup` call operates on the now-relocatable base.
- * If relocation itself fails (no permission to move this process's own
- * pid, cgroup.procs write refused, etc.), this is left false and every
- * caller fails closed exactly as it would without this workaround.
+ * A plain Docker container does not give each service its own cgroup the
+ * way a systemd unit does: every process started in the container (PID 1,
+ * every process it forks, every helper the image runs) lands directly in
+ * the same single delegated cgroup (`0::/`). Observed in CI (MON-1597): a
+ * boot-smoke run with nothing unusual running still had ~25 PIDs sitting
+ * in that one cgroup's `cgroup.procs`. Relocating only this process left
+ * every sibling behind, so the parent cgroup was never actually emptied
+ * and `subtree_control` kept refusing with `cgroup_delegation_unavailable`
+ * — not a permission problem (ownership was already correct), a
+ * process-placement one.
+ *
+ * The fix generalizes the systemd idiom: move *every* PID currently listed
+ * in `baseDir`'s `cgroup.procs` into one dedicated child cgroup, not only
+ * this process's own. All of those processes belong to this same
+ * container (this module never touches a cgroup outside its own delegated
+ * subtree, see docker-entrypoint.sh), so relocating them is safe — cgroup
+ * migration only changes accounting/placement, it does not signal, pause,
+ * or otherwise disturb the moved process. Run once per process (idempotent
+ * from this process's point of view); every later `acquireChildCgroup`
+ * call operates on the now-relocatable base. A process that exits between
+ * the read and the write is simply absent from `cgroup.procs` by the next
+ * read and is not an error; any other write failure (no permission, a PID
+ * that never existed) is swallowed per-PID so the rest can still be moved.
+ * If the base directory ends up non-empty regardless, relocation is left
+ * incomplete and every caller fails closed exactly as it would without
+ * this workaround.
  */
 function ensureSelfRelocatedOutOfCgroup(baseDir: string): void {
   if (selfRelocationAttempted) return;
@@ -302,14 +316,25 @@ function ensureSelfRelocatedOutOfCgroup(baseDir: string): void {
   } catch {
     return;
   }
-  if (!raw.split(/\s+/).includes(String(process.pid))) return; // Already relocated, or not present for another reason.
+  const pids = raw.split(/\s+/).filter(Boolean);
+  if (pids.length === 0) return; // Already empty; nothing to relocate.
   const parkingDir = path.join(baseDir, SELF_PARKING_CGROUP_NAME);
   try {
     fs.mkdirSync(parkingDir, { recursive: true });
-    fs.writeFileSync(path.join(parkingDir, "cgroup.procs"), String(process.pid));
   } catch {
     // Left for the fail-closed path below: acquireChildCgroup will simply
     // find subtree_control still refused and report cgroup_delegation_unavailable.
+    return;
+  }
+  const parkingProcs = path.join(parkingDir, "cgroup.procs");
+  for (const pid of pids) {
+    try {
+      fs.writeFileSync(parkingProcs, pid);
+    } catch {
+      // A single PID's move can fail (it already exited, it is the parking
+      // cgroup's kernel-assigned writer restriction, etc.) without blocking
+      // the rest; tryEnableSubtreeControllers below is the real gate.
+    }
   }
 }
 
