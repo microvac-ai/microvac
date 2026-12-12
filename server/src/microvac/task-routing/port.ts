@@ -415,7 +415,12 @@ export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, dep
       const data: Record<string, unknown> = {};
       if (patch.assigneeAgentId) data.assigneeAgentId = patch.assigneeAgentId;
       if (patch.projectId && !current.projectId) data.projectId = patch.projectId;
-      if (patch.adapterConfig) {
+      if (runSettingsChoice(current.overrides) !== null) {
+        // Run settings already on the task (a human's, or its mode's: ADR
+        // 0031) are never replaced by the router's choice, nor dropped by
+        // the assignment it makes.
+        if (data.assigneeAgentId) data.assigneeAdapterOverrides = current.overrides;
+      } else if (patch.adapterConfig) {
         const overrides = isRecord(current.overrides) ? current.overrides : {};
         const adapterConfig = isRecord(overrides.adapterConfig) ? overrides.adapterConfig : {};
         data.assigneeAdapterOverrides = { ...overrides, adapterConfig: { ...adapterConfig, ...patch.adapterConfig } };

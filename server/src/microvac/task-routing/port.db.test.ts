@@ -195,6 +195,22 @@ describeEmbeddedPostgres("databaseTaskRouting", () => {
     expect(await routing.routedBefore(company.id, task.id)).toBe(true);
   });
 
+  it("assigns without replacing run settings already on the task (a human's or its mode's)", async () => {
+    const { company, kaito, issue } = await seed();
+    const opus = { adapterConfig: { model: "claude-opus-5-5", reasoningEffort: "high", provider: "anthropic" } };
+    const task = await issue({ assigneeAdapterOverrides: opus });
+    const { port: routing } = port();
+    const applied = await routing.apply(
+      company.id,
+      task.id,
+      { assigneeAgentId: kaito.id, adapterConfig: { model: "claude-sonnet-5", reasoningEffort: "low" } },
+      { action: "task_routing.applied", comment: null, details: {} },
+    );
+    expect(applied).toBe(true);
+    const [stored] = await db.select().from(issues).where(eq(issues.id, task.id));
+    expect(stored).toMatchObject({ assigneeAgentId: kaito.id, assigneeAdapterOverrides: opus });
+  });
+
   it("does not overwrite an assignment made meanwhile", async () => {
     const { company, kaito, paused, issue } = await seed();
     const task = await issue({ assigneeAgentId: paused.id });
