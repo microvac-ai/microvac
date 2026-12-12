@@ -1149,6 +1149,32 @@ describeEmbeddedPostgres("heartbeat resolved dependency wake reconciliation", ()
     );
   });
 
+  it("wakes a dependent only after both blockers have finished", async () => {
+    const { companyId, blockedIssueId, blockerIssueId } =
+      await seedResolvedDependencyBackstopFixture({ workspaceState: "none" });
+    const secondBlockerIssueId = randomUUID();
+    await db.insert(issues).values({
+      id: secondBlockerIssueId, companyId, title: "Second blocker", status: "todo", priority: "medium",
+    });
+    await db.insert(issueRelations).values({
+      companyId, issueId: secondBlockerIssueId, relatedIssueId: blockedIssueId, type: "blocks",
+    });
+    const heartbeat = heartbeatService(db);
+    expect((await heartbeat.reconcileResolvedDependencyWakes()).healed).toBe(0);
+    const wakes = () => db.select().from(agentWakeupRequests).where(and(
+      eq(agentWakeupRequests.companyId, companyId),
+      eq(agentWakeupRequests.reason, "issue_blockers_resolved"),
+    ));
+    expect(await wakes()).toHaveLength(0);
+    await db.update(issues).set({ status: "done" }).where(eq(issues.id, secondBlockerIssueId));
+    expect((await heartbeat.reconcileResolvedDependencyWakes()).healed).toBe(1);
+    expect(await wakes()).toHaveLength(1);
+    expect((await heartbeat.reconcileResolvedDependencyWakes()).healed).toBe(0);
+    expect(await wakes()).toHaveLength(1);
+    expect((await issueService(db).getDependencyReadiness(blockedIssueId)).blockerIssueIds)
+      .toEqual(expect.arrayContaining([blockerIssueId, secondBlockerIssueId]));
+  });
+
   it("heals a multi-blocker dependent when only a completed wake for an earlier blocker exists", async () => {
     const { companyId, agentId, blockedIssueId, blockerIssueId } =
       await seedResolvedDependencyBackstopFixture({ workspaceState: "none" });
