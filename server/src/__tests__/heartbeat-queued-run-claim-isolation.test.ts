@@ -208,6 +208,21 @@ describeEmbeddedPostgres("heartbeat queued-run claim isolation", () => {
     expect(await runStatus(runId)).toMatchObject({ status: "cancelled" });
   });
 
+  it("dispatches a primary when a secondary is already running for the agent", async () => {
+    const { companyId, agentId } = await insertAgent();
+    await db.insert(heartbeatRuns).values({
+      id: randomUUID(), companyId, agentId, invocationSource: "on_demand",
+      status: "running", slotClass: "secondary", startedAt: new Date(),
+    });
+    const { runId } = await insertClaimableRun(companyId, agentId);
+
+    await heartbeat.resumeQueuedRuns();
+    await heartbeat.drainActiveRunExecutions();
+
+    expect(await runStatus(runId)).toMatchObject({ status: "succeeded" });
+    expect(mockAdapterExecute).toHaveBeenCalledOnce();
+  });
+
   it("claims the agent's next queued run after a rejected one", async () => {
     const { companyId, agentId } = await insertAgent();
     const { runId: rejectedRunId } = await insertUnverifiableInterruptRun(companyId, agentId);

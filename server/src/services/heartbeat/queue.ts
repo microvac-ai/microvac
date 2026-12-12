@@ -688,6 +688,7 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
         and(
           eq(heartbeatRuns.agentId, agentId),
           eq(heartbeatRuns.status, "running"),
+          sql`coalesce(${heartbeatRuns.slotClass}, 'primary') = 'primary'`,
         ),
       );
     return Number(count ?? 0);
