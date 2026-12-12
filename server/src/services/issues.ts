@@ -12069,6 +12069,7 @@ export function issueService(db: Db) {
           );
         }
       }
+      let runSettingsDropped = false;
       if (
         issueData.assigneeAgentId &&
         issueData.assigneeAgentId !== existing.assigneeAgentId &&
@@ -12085,13 +12086,19 @@ export function issueService(db: Db) {
           existing.assigneeAgentId ? adapterTypes.get(existing.assigneeAgentId) ?? null : null,
           adapterTypes.get(issueData.assigneeAgentId) ?? null,
         );
-        if (remaining !== undefined) issueData.assigneeAdapterOverrides = remaining;
+        if (remaining !== undefined) {
+          issueData.assigneeAdapterOverrides = remaining;
+          runSettingsDropped = true;
+        }
       }
-      // A task switched to a mode takes the mode's run settings (ADR 0031), unless it has some.
-      if (issueData.workMode != null && issueData.workMode !== existing.workMode) {
+      // A task switched to a mode takes the mode's run settings (ADR 0031),
+      // unless it has some; so does a task of the mode whose run settings the
+      // reassignment above dropped (task routing assigning a Wayfinder task).
+      const modeChanged = issueData.workMode != null && issueData.workMode !== existing.workMode;
+      if (modeChanged || runSettingsDropped) {
         const modeOverrides = withTaskModeRunSettings(
           existing.companyId,
-          issueData.workMode,
+          issueData.workMode !== undefined ? issueData.workMode : existing.workMode,
           issueData.assigneeAdapterOverrides !== undefined ? issueData.assigneeAdapterOverrides : existing.assigneeAdapterOverrides,
         );
         if (modeOverrides) issueData.assigneeAdapterOverrides = modeOverrides;

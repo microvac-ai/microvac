@@ -139,6 +139,15 @@ describe("Wayfinder plugin in the kernel", () => {
       expect(await overridesOf(human.id)).toEqual({ adapterConfig: { model: "gpt-5.5", reasoningEffort: "low" } });
     });
 
+    it("keeps the mode's model when the task is assigned afterwards, as task routing does", async () => {
+      await start();
+      const { companyId, mapperId } = await seed();
+      const svc = issueService(db);
+      const task = await svc.create(companyId, { title: "Launch", workMode: "wayfinder.map", status: "todo" });
+      await svc.update(task.id, { assigneeAgentId: mapperId });
+      expect(await overridesOf(task.id)).toEqual({ adapterConfig: OPUS });
+    });
+
     it("follows the company's modelByMode override", async () => {
       const { companyId } = await seed();
       await start({ companies: { [companyId]: { modelByMode: { "wayfinder.grilling": null } } } });
