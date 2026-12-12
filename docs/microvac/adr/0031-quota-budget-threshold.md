@@ -1,8 +1,8 @@
 # 31. Quota budget: a per-window threshold on the provider account
 
-- Status: proposed (grill MON-1618 in progress; scope, account pools and UI still open)
+- Status: accepted (grill MON-1618 closed; implementation per the MON-1618 plan)
 - Date: 2026-12-12
-- Source: grill MON-1618, batch 1 (answered by Antoine on 2026-12-12)
+- Source: grill MON-1618, batches 1 and 2 (answered by Antoine on 2026-12-12)
 
 ## Context
 
@@ -14,12 +14,19 @@ A budget policy only counts billed cents (`budget_policies.metric = billed_cents
 - Each provider window has its own threshold (for example 5 h at 80 %, weekly at 60 %). A window without a threshold is not checked.
 - At the threshold, the run in progress finishes; new runs of the agent are queued and start on their own after the window resets, through the same path as the provider limit wait. No decision card.
 - When the reading is unknown or stale (failed probe, account that reports no quota, such as an API key), the run is held, fail-closed, like a secondary run. The reason is shown on the agent and its queued runs.
+- The threshold is set per agent, with a company default; an agent's own threshold for a window replaces the default for that window.
+- An agent in router mode (a pool of accounts) skips the members at or above the threshold; it waits only when every member is at or above it, until the earliest reset.
+- The quota budget and the dollar budget are independent: both apply, and the first one reached stops the agent. Neither changes the other's evaluation.
+- The company default is set on the Budgets page; the agent's threshold on its budget tab, which shows the current percent of each window and its next reset.
 
 ## Alternatives rejected
 
 - A share of the quota reserved per agent: Microvac would have to attribute the account's percent to agents from their tokens, which is imprecise when several agents share one account at the same time.
 - One threshold for all windows: a weekly window near its limit and a 5 h window near its limit call for different margins.
 - Allowing the run when the reading is missing: Antoine chose to block, so a quota budget never lets a run through unchecked.
+- A threshold per project or only per company: the agent is the unit that starts runs; a company default covers the common case.
+- Holding a router agent as soon as one member is over its threshold: it would waste the allowance left on the other accounts.
+- Folding quota into the dollar budget (a price per percent): subscription quota has no reliable price.
 
 ## Consequences
 
