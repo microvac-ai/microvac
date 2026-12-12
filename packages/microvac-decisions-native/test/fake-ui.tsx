@@ -12,6 +12,7 @@ export const fake = {
   feeds: { mine: [], unassigned: [], company: [] } as Feeds,
   locationPath: "/MON/decisions",
   multiCompanyItems: [] as (AttentionItem & { companyId?: string })[],
+  failedCompanies: [] as { id: string; name: string; issuePrefix: string }[],
   snoozedCompanies: [] as string[],
   search: new URLSearchParams(),
   toasts: [] as { title: string }[],
@@ -23,6 +24,7 @@ export const fake = {
     this.feeds = { mine: [], unassigned: [], company: [] };
     this.locationPath = "/MON/decisions";
     this.multiCompanyItems = [];
+    this.failedCompanies = [];
     this.snoozedCompanies = [];
     this.search = new URLSearchParams();
     this.toasts = [];
@@ -63,7 +65,7 @@ export function useQuery<T>(_options: { queryKey: readonly unknown[] }) {
     fake.listeners.add(listener);
     return () => void fake.listeners.delete(listener);
   }, []);
-  return { data: { items: fake.multiCompanyItems } as T, error: null, isPending: false, dataUpdatedAt: 1, refetch: async () => undefined };
+  return { data: { items: fake.multiCompanyItems, failedCompanies: fake.failedCompanies } as T, error: null, isPending: false, dataUpdatedAt: 1, refetch: async () => undefined };
 }
 export function useQueryClient() {
   return { invalidateQueries: async () => undefined };
