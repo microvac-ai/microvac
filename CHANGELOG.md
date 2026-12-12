@@ -1,3 +1,20 @@
+# [0.2.0-rc.73](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.72...microvac-v0.2.0-rc.73) (2026-12-12)
+
+
+### Bug Fixes
+
+* **i18n:** expose secondary refusal translations to usage check ([a29db07](https://github.com/microvac-ai/microvac/commit/a29db07a2287d1f8c95e3b02626d74c92804088f))
+* include task context in routing decisions ([#216](https://github.com/microvac-ai/microvac/issues/216)) ([18a0cf8](https://github.com/microvac-ai/microvac/commit/18a0cf85383448f3a379976e3a4ea80c55787ccf))
+* **microvac:** compute a real wait reason for blocked issues (MON-1553) ([#227](https://github.com/microvac-ai/microvac/issues/227)) ([04bdf42](https://github.com/microvac-ai/microvac/commit/04bdf42260328450cd83ec0b64f37c7b4f9f15da))
+* **recovery:** real blocker workspace finalization and stall wake on failure (MON-1572) ([#231](https://github.com/microvac-ai/microvac/issues/231)) ([34d7035](https://github.com/microvac-ai/microvac/commit/34d70355eaaab3c34fb989ec35f56d464d9dde87))
+
+
+### Features
+
+* **heartbeat:** durable eligibleAt wake for secondary run admission ([#261](https://github.com/microvac-ai/microvac/issues/261)) ([2b8d6de](https://github.com/microvac-ai/microvac/commit/2b8d6dee4f4104a997e968da7d3db02b366bc599)), closes [#258](https://github.com/microvac-ai/microvac/issues/258) [#256](https://github.com/microvac-ai/microvac/issues/256) [#257](https://github.com/microvac-ai/microvac/issues/257)
+* **heartbeat:** expose maxSecondaryRuns in API/UI and show secondary-run refusal (MON-1600) ([2a2be29](https://github.com/microvac-ai/microvac/commit/2a2be299c4966bf8bfc03cf0b7a7914af818a893))
+* **task-routing:** reserve allowlist models to some agents (MON-1613) ([59e9b85](https://github.com/microvac-ai/microvac/commit/59e9b85a87057d2d9f07390044bc3c68f9940c48))
+
 # [0.2.0-rc.72](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.71...microvac-v0.2.0-rc.72) (2026-12-12)
 
 
