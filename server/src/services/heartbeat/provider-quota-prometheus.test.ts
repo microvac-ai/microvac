@@ -1,5 +1,5 @@
 import { logger } from "../../middleware/logger.js";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   agentProviderQuotaKey,
   createProviderQuotaGate,
@@ -9,6 +9,11 @@ import {
   startProviderQuotaPolling,
 } from "./provider-quota-prometheus.js";
 import type { SecondaryRunQuotaAgent } from "./secondary-run-admission.js";
+import {
+  recordCessionCoordinatorTick,
+  resetCessionCoordinatorTickForTests,
+  withActivationLock,
+} from "./secondary-run-activation-lock.js";
 
 // MON-1601: the quota gate production wires in reads only an already
 // out-of-transaction, Prometheus-refreshed snapshot; absent configuration
@@ -281,5 +286,42 @@ describe("startProviderQuotaPolling", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("real admission end to end (gate + activation lock composed)", () => {
+  const agent: SecondaryRunQuotaAgent = { id: "a", companyId: "c", adapterType: "codex_local", adapterConfig: {} };
+
+  afterEach(() => {
+    resetCessionCoordinatorTickForTests();
+    delete process.env.PAPERCLIP_RUN_SLOTS;
+    delete process.env.MICROVAC_MAX_CONCURRENT_RUNS;
+  });
+
+  it("admits a secondary run once the quota snapshot, cession coordinator, and wrapper relay are all proven", () => {
+    const store = createProviderQuotaSnapshotStore();
+    store.set({ provider: "codex", account: "default" }, { fetchedAt: now, windows: [{ usedPercent: 10 }] });
+    recordCessionCoordinatorTick(now);
+    process.env.PAPERCLIP_RUN_SLOTS = "4";
+    process.env.MICROVAC_MAX_CONCURRENT_RUNS = "4";
+    const gate = withActivationLock(createProviderQuotaGate(store));
+    expect(gate(agent, now)).toEqual({ admissible: true });
+  });
+
+  it("still refuses once the lock is open if the quota is over threshold (admission is not merely the lock)", () => {
+    const store = createProviderQuotaSnapshotStore();
+    store.set({ provider: "codex", account: "default" }, { fetchedAt: now, windows: [{ usedPercent: 90 }] });
+    recordCessionCoordinatorTick(now);
+    process.env.PAPERCLIP_RUN_SLOTS = "4";
+    process.env.MICROVAC_MAX_CONCURRENT_RUNS = "4";
+    const gate = withActivationLock(createProviderQuotaGate(store));
+    expect(gate(agent, now)).toEqual({ admissible: false, reason: "quota_at_or_over_threshold" });
+  });
+
+  it("refuses when the lock prerequisites are unproven even with a perfect quota snapshot", () => {
+    const store = createProviderQuotaSnapshotStore();
+    store.set({ provider: "codex", account: "default" }, { fetchedAt: now, windows: [{ usedPercent: 10 }] });
+    const gate = withActivationLock(createProviderQuotaGate(store));
+    expect(gate(agent, now)).toEqual({ admissible: false, reason: "quota_activation_locked" });
   });
 });

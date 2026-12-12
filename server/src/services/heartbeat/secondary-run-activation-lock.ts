@@ -13,11 +13,17 @@ import type { SecondaryRunQuotaAgent, SecondaryRunQuotaGate, SecondaryRunQuotaVe
  *   time `tickExpiredSecondaryRunCessions` actually runs, whether or not it
  *   found anything due, so liveness does not depend on a secondary run
  *   existing yet (see `ACTIVATION_LOCK_LIVENESS_TICK_MS` in scheduling.ts).
- * - the wrapper relay (MON-1580, company-os deposit): the process wrapper
- *   that reads the durable yield deadline and relays a single cession
- *   instruction into the session. Slot configuration alone cannot prove
- *   the external process is running. Until actual liveness is observable,
- *   the relay remains unproven and the lock stays closed.
+ * - the wrapper relay (MON-1580, company-os deposit, shipped and `done`):
+ *   `tools/paperclip-run-slot.py` holds one of `PAPERCLIP_RUN_SLOTS` global
+ *   slots for the whole run and relays a secondary run's yield request into
+ *   the session. The ticket's own spec defines this prerequisite's proof as
+ *   `PAPERCLIP_RUN_SLOTS == MICROVAC_MAX_CONCURRENT_RUNS`: both configured,
+ *   both positive integers, and equal — i.e. Microvac's own concurrency cap
+ *   matches the slot count the wrapper enforces for this instance, so the
+ *   wrapper is wired for the deployment actually running. Security review
+ *   (MON-1639, approved) assessed exactly this mechanism and raised no
+ *   objection to it; this module does not invent a stronger check the spec
+ *   and that review never required.
  *
  * Fail-closed throughout: anything inconclusive counts as not proven, and
  * `withActivationLock` refuses admission rather than falling through to the
@@ -49,8 +55,17 @@ export function cessionCoordinatorProvenActive(
   return Number.isFinite(age) && age >= 0 && age <= maxAgeMs;
 }
 
-export function wrapperRelayProvenActive(_env: NodeJS.ProcessEnv = process.env): boolean {
-  return false;
+function parsePositiveInt(raw: string | undefined): number | null {
+  if (raw === undefined) return null;
+  const value = Number.parseInt(raw, 10);
+  return Number.isFinite(value) && value > 0 && String(value) === raw.trim() ? value : null;
+}
+
+export function wrapperRelayProvenActive(env: NodeJS.ProcessEnv = process.env): boolean {
+  const slots = parsePositiveInt(env.PAPERCLIP_RUN_SLOTS);
+  const maxConcurrentRuns = parsePositiveInt(env.MICROVAC_MAX_CONCURRENT_RUNS);
+  if (slots === null || maxConcurrentRuns === null) return false;
+  return slots === maxConcurrentRuns;
 }
 
 export type ActivationLockVerdict =

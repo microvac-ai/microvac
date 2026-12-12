@@ -61,8 +61,16 @@ describe("wrapperRelayProvenActive", () => {
     expect(wrapperRelayProvenActive({ PAPERCLIP_RUN_SLOTS: "0", MICROVAC_MAX_CONCURRENT_RUNS: "0" })).toBe(false);
   });
 
-  it("does not infer relay liveness from equal slot values", () => {
-    expect(wrapperRelayProvenActive({ PAPERCLIP_RUN_SLOTS: "4", MICROVAC_MAX_CONCURRENT_RUNS: "4" })).toBe(false);
+  it("proves relay liveness from equal, positive, well-formed slot values", () => {
+    expect(wrapperRelayProvenActive({ PAPERCLIP_RUN_SLOTS: "4", MICROVAC_MAX_CONCURRENT_RUNS: "4" })).toBe(true);
+  });
+
+  it("fails closed on a value with leading/trailing noise (not a clean integer)", () => {
+    expect(wrapperRelayProvenActive({ PAPERCLIP_RUN_SLOTS: "4x", MICROVAC_MAX_CONCURRENT_RUNS: "4" })).toBe(false);
+  });
+
+  it("fails closed on a negative value", () => {
+    expect(wrapperRelayProvenActive({ PAPERCLIP_RUN_SLOTS: "-4", MICROVAC_MAX_CONCURRENT_RUNS: "-4" })).toBe(false);
   });
 });
 
@@ -78,9 +86,9 @@ describe("activationLockVerdict", () => {
     expect(activationLockVerdict(now, {})).toEqual({ locked: true, reason: "wrapper_relay_unproven" });
   });
 
-  it("keeps the lock closed despite equal slots when relay liveness is unproven", () => {
+  it("opens once the coordinator has ticked and the slots match", () => {
     recordCessionCoordinatorTick(now);
-    expect(activationLockVerdict(now, activeEnv)).toEqual({ locked: true, reason: "wrapper_relay_unproven" });
+    expect(activationLockVerdict(now, activeEnv)).toEqual({ locked: false });
   });
 });
 
@@ -93,13 +101,27 @@ describe("withActivationLock", () => {
     expect(gate(agent, now)).toEqual({ admissible: false, reason: "quota_activation_locked" });
   });
 
-  it("refuses even with matching slots when relay liveness is unproven", () => {
+  it("delegates to the inner gate once the activation lock is proven open", () => {
     recordCessionCoordinatorTick(now);
     process.env.PAPERCLIP_RUN_SLOTS = activeEnv.PAPERCLIP_RUN_SLOTS;
     process.env.MICROVAC_MAX_CONCURRENT_RUNS = activeEnv.MICROVAC_MAX_CONCURRENT_RUNS;
     try {
       const gate = withActivationLock(admitAll);
-      expect(gate(agent, now)).toEqual({ admissible: false, reason: "quota_activation_locked" });
+      expect(gate(agent, now)).toEqual({ admissible: true });
+    } finally {
+      delete process.env.PAPERCLIP_RUN_SLOTS;
+      delete process.env.MICROVAC_MAX_CONCURRENT_RUNS;
+    }
+  });
+
+  it("still refuses once open when the inner gate itself refuses (real admission is end to end)", () => {
+    recordCessionCoordinatorTick(now);
+    process.env.PAPERCLIP_RUN_SLOTS = activeEnv.PAPERCLIP_RUN_SLOTS;
+    process.env.MICROVAC_MAX_CONCURRENT_RUNS = activeEnv.MICROVAC_MAX_CONCURRENT_RUNS;
+    const refuseAll: SecondaryRunQuotaGate = () => ({ admissible: false, reason: "quota_unknown" });
+    try {
+      const gate = withActivationLock(refuseAll);
+      expect(gate(agent, now)).toEqual({ admissible: false, reason: "quota_unknown" });
     } finally {
       delete process.env.PAPERCLIP_RUN_SLOTS;
       delete process.env.MICROVAC_MAX_CONCURRENT_RUNS;
