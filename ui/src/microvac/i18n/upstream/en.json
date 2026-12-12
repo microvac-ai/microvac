@@ -5266,6 +5266,7 @@
       "tryAgain": "Try again"
     },
     "SidebarOrderSettings": {
+      "sales": "Sales",
       "availablePages": "Available pages",
       "dragToReorderOr": "Drag to reorder, or hide an entry — it stays reachable by its URL and can be brought back here. This is saved to this browser, for your account.",
       "hideId": "Hide {{id}}",
