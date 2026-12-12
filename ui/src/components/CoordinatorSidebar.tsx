@@ -37,6 +37,7 @@ import { NavigationPinButton, type PinControls } from "./NavigationPinButton";
 import { SidebarProjectTasks } from "./SidebarProjectTasks";
 import { isManuallyPaused } from "@/microvac/project-pause/state";
 import { PageCount, PageNavEntry } from "@/microvac/pages/PageSlot";
+import { useAllCompaniesMode } from "@/microvac/all-companies/mode";
 
 const NO_RECENT_TASKS: never[] = [];
 const TASK_PIN_ID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -185,6 +186,7 @@ function RecentNavigationList({ children }: { children: ReactNode }) {
  * or task just because someone visits or switches agents. */
 export function CoordinatorSidebar({ children }: { children?: ReactNode }) {
   const { companyId, userId, agents, chats, session } = useAgentChatNavigation();
+  const allCompaniesMode = useAllCompaniesMode();
   const unreadChatCount = chats.data?.filter(chat => chat.isUnreadForMe).length ?? 0;
   const pinnedNavigation = usePinnedNavigation(userId);
   const primaryNavOrder = usePrimaryNavOrder(userId, PRIMARY_NAV_ORDER);
@@ -283,12 +285,12 @@ export function CoordinatorSidebar({ children }: { children?: ReactNode }) {
                 </div>
               </PrimaryNavRow>;
               if (id === "inbox") return <PrimaryNavRow key="inbox" id={id} label={label} canCustomize={canCustomize} onHide={onHide}>
-                <PageCount slot="decisions" fallback={attentionCount} companyId={companyId ?? null}>
+                <PageCount slot="decisions" fallback={attentionCount} companyId={companyId ?? null} allCompanies={allCompaniesMode}>
                   {(count) => <SidebarNavItem className="design-sidebar-item design-sidebar-pinned-item" to="/decisions" label={T("components.CoordinatorSidebar.inbox")} icon={Inbox} badge={count} badgeLabel="decisions" />}
                 </PageCount>
               </PrimaryNavRow>;
               if (id === "blocked") return <PrimaryNavRow key="blocked" id={id} label={label} canCustomize={canCustomize} onHide={onHide}>
-                <PageNavEntry slot="blocked" companyId={companyId ?? null}>
+                <PageNavEntry slot="blocked" companyId={companyId ?? null} allCompanies={allCompaniesMode}>
                   {(entry, count) => <SidebarNavItem className="design-sidebar-item design-sidebar-pinned-item" to={entry.to} label={entry.label} iconNode={<entry.icon className="size-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} badgeTone="danger" />}
                 </PageNavEntry>
               </PrimaryNavRow>;
