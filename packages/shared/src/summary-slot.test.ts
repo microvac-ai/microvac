@@ -53,6 +53,18 @@ describe("summary slot shared contract", () => {
     })).toThrow("workspaces_overview summary slots must not include scopeId");
   });
 
+  it("treats dashboard_activity as a company-scoped singleton", () => {
+    expect(summarySlotScopeSelectorSchema.parse({
+      scopeKind: "dashboard_activity",
+      slotKey: "header",
+    })).toEqual({ scopeKind: "dashboard_activity", slotKey: "header" });
+    expect(() => summarySlotScopeSelectorSchema.parse({
+      scopeKind: "dashboard_activity",
+      scopeId: "11111111-1111-4111-8111-111111111111",
+      slotKey: "header",
+    })).toThrow("dashboard_activity summary slots must not include scopeId");
+  });
+
   it("requires scope ids for entity-backed scopes", () => {
     expect(() => summarySlotScopeSelectorSchema.parse({
       scopeKind: "project",
