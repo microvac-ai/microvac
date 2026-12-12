@@ -4,10 +4,18 @@
 # no --privileged, no capability additions, no docker.sock mount, no host
 # network. Then waits for /api/health to report "ok".
 #
-# This proves the target image builds and boots reproducibly. It does NOT
-# qualify Archify's process-isolation claim (MON-1419/MON-1483): that is a
-# separate test, owned by whoever runs Archify's CLI inside this container,
-# and it must not be inferred from a green run of this script alone.
+# This proves the target image builds and boots reproducibly, AND (MON-1483)
+# that calling into the real `runArchifyPrepare()` wiring from inside this
+# exact image never falls back to an unconfined `archify prepare`: it either
+# runs isolated or refuses with an explicit fail-closed reason. It does NOT
+# by itself prove isolation is *available* on this image today — the
+# Dockerfile does not install bwrap yet (doc/archify-executor.md), so the
+# expected, asserted-on-purpose outcome right now is the refusal branch
+# (`reason: "bwrap_unavailable"`), not the isolated-run branch. A future
+# change that adds bwrap to the image moves this smoke test's observed
+# outcome to the isolated-run branch with no change to this script: both
+# branches are accepted below, and the only hard failure is a crash, a hang,
+# or a result shaped like neither branch.
 #
 # Context: MON-1536. The MON-1483 worktree gets permission denied on
 # /var/run/docker.sock and has no podman/buildah, so it cannot build or start
@@ -98,12 +106,45 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     echo "source commit: $(git rev-parse HEAD 2>/dev/null || echo unknown)"
     echo "container: $container_name"
     echo "health response: $body"
-    exit 0
+    break
   fi
   sleep 0.5
 done
 
-echo "FAIL: /api/health did not report ok within ${timeout_seconds}s" >&2
-echo "last response: ${body:-<none>}" >&2
-docker logs "$container_name" >&2 || true
-exit 1
+if ! printf '%s' "$body" | grep -q '"status":"ok"'; then
+  echo "FAIL: /api/health did not report ok within ${timeout_seconds}s" >&2
+  echo "last response: ${body:-<none>}" >&2
+  docker logs "$container_name" >&2 || true
+  exit 1
+fi
+
+echo "== running the Archify prepare image probe (MON-1483) =="
+# Real `runArchifyPrepare()`, no mocks, inside the exact image under test.
+# `checkArchifyExecutorAvailability()` runs before anything else, so the
+# fixture company id need not resolve to any real trusted root for this
+# probe to reach a verdict either way.
+probe_output="$(docker exec "$container_name" node server/scripts/archify-prepare-image-probe.mjs "$fixture_company_id")"
+echo "probe output: $probe_output"
+
+probe_ok="$(printf '%s' "$probe_output" | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{try{const r=JSON.parse(d);process.stdout.write(typeof r.ok==="boolean"?String(r.ok):"invalid");}catch{process.stdout.write("invalid");}});')"
+
+case "$probe_ok" in
+  true)
+    echo "== probe ran isolated: isolation is available on this image =="
+    ;;
+  false)
+    probe_reason="$(printf '%s' "$probe_output" | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{try{const r=JSON.parse(d);process.stdout.write(String(r.reason||""));}catch{process.stdout.write("");}});')"
+    echo "== probe refused fail-closed: reason=$probe_reason =="
+    if [ -z "$probe_reason" ]; then
+      echo "FAIL: probe reported ok:false with no refusal reason — this is not a recognized fail-closed shape" >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "FAIL: probe output is neither {ok:true,...} nor {ok:false,reason,...} — got: $probe_output" >&2
+    exit 1
+    ;;
+esac
+
+echo "== archify prepare image probe ok =="
+exit 0
