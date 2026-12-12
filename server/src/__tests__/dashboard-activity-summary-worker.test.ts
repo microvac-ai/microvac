@@ -5,7 +5,7 @@ import {
   getEmbeddedPostgresTestSupport,
   startEmbeddedPostgresTestDatabase,
 } from "./helpers/embedded-postgres.js";
-import { loadEnabledCompanies } from "../services/dashboard-activity-summary-worker.ts";
+import { failedAttemptRetryMs, loadEnabledCompanies } from "../services/dashboard-activity-summary-worker.ts";
 
 const embeddedPostgresSupport = await getEmbeddedPostgresTestSupport();
 const describeEmbeddedPostgres = embeddedPostgresSupport.supported ? describe : describe.skip;
@@ -62,6 +62,7 @@ describeEmbeddedPostgres("dashboard activity summary worker", () => {
     companyId: string,
     lastGeneratedAt: Date | null,
     status: "idle" | "generating" | "failed" = "idle",
+    updatedAt?: Date,
   ) {
     await db.insert(summarySlots).values({
       companyId,
@@ -70,6 +71,7 @@ describeEmbeddedPostgres("dashboard activity summary worker", () => {
       slotKey: "header",
       status,
       lastGeneratedAt,
+      ...(updatedAt ? { updatedAt } : lastGeneratedAt ? { updatedAt: lastGeneratedAt } : {}),
     });
   }
 
@@ -110,5 +112,32 @@ describeEmbeddedPostgres("dashboard activity summary worker", () => {
     await seedSlot(companyId, new Date(Date.now() - 25 * 60 * 60 * 1000), "generating");
     const due = await loadEnabledCompanies(db);
     expect(due.find((row) => row.companyId === companyId)).toBeUndefined();
+  });
+  it("waits before retrying a company whose last attempt produced no summary", async () => {
+    const companyId = await seedCompany({ enabled: true, periodHours: 24 });
+    const failedAt = new Date(Date.now() - 5 * 60 * 1000); // failed 5 min ago, never generated
+    await seedSlot(companyId, null, "failed", failedAt);
+    const due = await loadEnabledCompanies(db);
+    const match = due.find((row) => row.companyId === companyId);
+    expect(match).toBeDefined();
+    expect(match!.dueAt).toBe(failedAt.getTime() + failedAttemptRetryMs(24));
+    expect(match!.dueAt).toBeGreaterThan(Date.now());
+  });
+
+  it("retries a failed attempt once its retry delay has elapsed", async () => {
+    const companyId = await seedCompany({ enabled: true, periodHours: 24 });
+    await seedSlot(companyId, null, "failed", new Date(Date.now() - 2 * 60 * 60 * 1000));
+    const due = await loadEnabledCompanies(db);
+    expect(due.find((row) => row.companyId === companyId)!.dueAt).toBeLessThanOrEqual(Date.now());
+  });
+
+  it("never brings the next generation forward because of a failed attempt", async () => {
+    const companyId = await seedCompany({ enabled: true, periodHours: 168 });
+    const lastGeneratedAt = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await seedSlot(companyId, lastGeneratedAt, "failed", new Date(Date.now() - 2 * 60 * 60 * 1000));
+    const due = await loadEnabledCompanies(db);
+    expect(due.find((row) => row.companyId === companyId)!.dueAt).toBe(
+      lastGeneratedAt.getTime() + 168 * 60 * 60 * 1000,
+    );
   });
 });
