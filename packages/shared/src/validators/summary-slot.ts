@@ -20,11 +20,12 @@ export const summarySlotScopeSelectorSchema = z
   .strict()
   .superRefine((value, ctx) => {
     const hasScopeId = typeof value.scopeId === "string";
-    if (value.scopeKind === "workspaces_overview") {
+    // Company-scoped singletons: one slot per company, never tied to an entity.
+    if (value.scopeKind === "workspaces_overview" || value.scopeKind === "dashboard_activity") {
       if (hasScopeId) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "workspaces_overview summary slots must not include scopeId",
+          message: `${value.scopeKind} summary slots must not include scopeId`,
           path: ["scopeId"],
         });
       }
