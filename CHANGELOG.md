@@ -1,3 +1,17 @@
+# [0.2.0-rc.77](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.76...microvac-v0.2.0-rc.77) (2026-12-12)
+
+
+### Bug Fixes
+
+* unify scheduled monitor detection ([724919b](https://github.com/microvac-ai/microvac/commit/724919b4664d33076429116677bceb539353c1e1))
+
+
+### Features
+
+* **archify:** store per-company analysis reports with provenance (MON-1484) ([0afb5a3](https://github.com/microvac-ai/microvac/commit/0afb5a35f7424c3b8026cbb793d716894f02cd42))
+* **sidebar:** customize classic menu in place ([882bc32](https://github.com/microvac-ai/microvac/commit/882bc328bef7f685fca7eb6afad4f2b8e8e7f89a))
+* **sidebar:** customize classic navigation ([39b2da9](https://github.com/microvac-ai/microvac/commit/39b2da9c2a9706e780dd38fb7d684d90e11b5c0b))
+
 # [0.2.0-rc.76](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.75...microvac-v0.2.0-rc.76) (2026-12-12)
 
 
