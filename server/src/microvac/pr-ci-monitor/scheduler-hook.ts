@@ -21,6 +21,7 @@ import {
 } from "../../services/issue-execution-policy.js";
 import { requiredQualityReview } from "../../services/required-quality-review.js";
 import { logger } from "../../middleware/logger.js";
+import type { IssuePostCommitAction } from "../../services/issues.js";
 import { decidePrCiMonitor, type PrCiCredential, type PrCiWakeContext } from "./decide.js";
 import type { PrCiFetch } from "./github.js";
 
@@ -213,7 +214,7 @@ export function createPrCiMonitorHook(db: Db, deps: PrCiMonitorHookDeps = {}) {
     // Lazy import: issues.ts reaches the heartbeat, which loads this hook.
     const { issueService, executeIssuePostCommitActions } = await import("../../services/issues.js");
     const publications: ActivityPublication[] = [];
-    const postCommitActions: Parameters<typeof executeIssuePostCommitActions>[1] = [];
+    const postCommitActions: IssuePostCommitAction[] = [];
     const closed = await db.transaction(async (tx) => {
       await notifyStatusCardIssueChange(tx, claimed.companyId);
       await notifyDeliveryWork(tx, DELIVERY_QUEUES.issueMonitors);
