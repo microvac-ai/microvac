@@ -12,7 +12,7 @@ describe("created task wake hold (MON-1664)", () => {
   const issue = { id: "t1", companyId: "c1", assigneeAgentId: "kael", status: "todo" };
   function wake(target = issue) {
     const order: string[] = [];
-    const heartbeat = { wakeup: vi.fn(async () => order.push("wake")) };
+    const heartbeat = { wakeup: vi.fn(async (_agentId: string, _options?: unknown) => order.push("wake")) };
     return { heartbeat, order, input: { heartbeat, issue: target, reason: "issue_assigned", mutation: "create", contextSource: "issue.create" } };
   }
 
