@@ -1,3 +1,19 @@
+# [0.2.0-rc.68](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.67...microvac-v0.2.0-rc.68) (2026-12-12)
+
+
+### Bug Fixes
+
+* **all-companies:** restore native Blocked listing ([#243](https://github.com/microvac-ai/microvac/issues/243)) ([db1a715](https://github.com/microvac-ai/microvac/commit/db1a715c017ccd1b6fc506f0db8fe852b48133ce))
+* allow later all-company decision pages ([#239](https://github.com/microvac-ai/microvac/issues/239)) ([d4aea5c](https://github.com/microvac-ai/microvac/commit/d4aea5c223e3691607d102c0e7cf23ff2c006be6))
+* **archify:** conserve snapshots and cgroups until descendants confirmed stopped (MON-1582) ([#238](https://github.com/microvac-ai/microvac/issues/238)) ([179ac89](https://github.com/microvac-ai/microvac/commit/179ac89e9d952245c16c11488cc756a63cd2b146))
+* **decisions:** link project group headings ([#233](https://github.com/microvac-ai/microvac/issues/233)) ([0606fc3](https://github.com/microvac-ai/microvac/commit/0606fc3a72cbe243f0ccf8ebfc6bba3b87656f18))
+* **ui:** reserve padding for native search clear button in Inbox ([#229](https://github.com/microvac-ai/microvac/issues/229)) ([9a4465f](https://github.com/microvac-ai/microvac/commit/9a4465fe0a030f69171e05f1f7880b86addc2bc8))
+
+
+### Features
+
+* **heartbeat:** durable reconciliation of an expired secondary-run cession (MON-1583) ([#241](https://github.com/microvac-ai/microvac/issues/241)) ([17dff07](https://github.com/microvac-ai/microvac/commit/17dff07d3d1c9f7f1760f3d56ec4c26a60a79e51))
+
 # [0.2.0-rc.67](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.66...microvac-v0.2.0-rc.67) (2026-12-12)
 
 
