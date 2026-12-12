@@ -288,18 +288,27 @@ var REFRESH_MS = 6e4;
 function blockedTasksQueryKey(companyId) {
   return ["issues", companyId, "microvac-blocked"];
 }
-function useBlockedTasks(companyId) {
+var ALL_COMPANIES_BLOCKED_QUERY_KEY = ["microvac", "all-companies", "blocked"];
+function useBlockedTasks(companyId, allCompanies = false) {
   const query = (0, import_ui2.useQuery)({
     queryKey: blockedTasksQueryKey(companyId ?? ""),
     queryFn: () => Promise.all([
       import_ui2.tasks.list(companyId, { blockReason: "*", includeBlockedBy: true }),
       import_ui2.tasks.list(companyId, { status: "blocked", includeBlockedBy: true })
     ]),
-    enabled: Boolean(companyId),
+    enabled: Boolean(companyId) && !allCompanies,
     refetchInterval: REFRESH_MS,
     refetchOnWindowFocus: true
   });
-  const cards = (0, import_react.useMemo)(() => buildCauseCards(query.data ?? []), [query.data]);
+  const allCompaniesQuery = (0, import_ui2.useQuery)({
+    queryKey: ALL_COMPANIES_BLOCKED_QUERY_KEY,
+    queryFn: () => import_ui2.api.get("/microvac/all-companies/blocked").then((body) => [body.items]),
+    enabled: allCompanies,
+    refetchInterval: REFRESH_MS,
+    refetchOnWindowFocus: true
+  });
+  const active = allCompanies ? allCompaniesQuery : query;
+  const cards = (0, import_react.useMemo)(() => buildCauseCards(active.data ?? []), [active.data]);
   const groups = (0, import_react.useMemo)(() => groupCauseCardsByBadge(cards), [cards]);
   const chronological = (0, import_react.useMemo)(() => sortCauseCardsChronologically(cards), [cards]);
   return {
@@ -307,14 +316,15 @@ function useBlockedTasks(companyId) {
     chronological,
     total: cards.length,
     stuckTotal: countStuckCauses(cards),
-    isLoading: Boolean(companyId) && query.isPending,
-    error: query.error instanceof Error ? query.error : query.error ? new Error(String(query.error)) : null,
-    refetch: () => void query.refetch()
+    isLoading: allCompanies ? active.isPending : Boolean(companyId) && active.isPending,
+    error: active.error instanceof Error ? active.error : active.error ? new Error(String(active.error)) : null,
+    refetch: () => void active.refetch()
   };
 }
-function useBlockedCount({ companyId }) {
-  const state = useBlockedTasks(companyId);
-  return state.isLoading || state.error ? void 0 : state.stuckTotal;
+function useBlockedCount({ companyId, allCompanies }) {
+  const state = useBlockedTasks(companyId, allCompanies);
+  if (!allCompanies && !companyId || state.isLoading || state.error) return void 0;
+  return state.stuckTotal;
 }
 
 // src/page.tsx
