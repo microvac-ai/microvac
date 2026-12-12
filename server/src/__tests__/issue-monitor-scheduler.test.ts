@@ -370,7 +370,7 @@ describeEmbeddedPostgres("issue monitor scheduler", () => {
       monitorNextCheckAt: null, monitorNotes: null, monitorScheduledBy: null }).where(eq(issues.id, issueId));
     const authority = new PaperclipRunnerToolAuthority(db, { companyId, issueId, agentId, runId });
     // Agent external monitors are clamped to 60 minutes and default to 4 attempts (issue-monitors.ts).
-    const monitor = { nextCheckAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(), notes: "Inspect pending CI.", maxAttempts: 4 };
+    const monitor = { nextCheckAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(), notes: "Inspect the pending export.", maxAttempts: 4 };
     const call = (arguments_: Record<string, unknown>) => authority.execute({
       tool: "set_task_monitor", callId: randomUUID(), arguments: arguments_,
     });
