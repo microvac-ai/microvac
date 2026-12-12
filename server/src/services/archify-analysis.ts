@@ -15,8 +15,8 @@
 // real CLI. `<repo-root>` is the sandbox-bound workspaceDir itself (bound
 // 1:1 at the same path, see runArchifyIsolatedExecutorInCgroup's
 // `--bind workspaceDir workspaceDir` + `--chdir workspaceDir`); `--out`
-// writes under `<workspaceDir>/analysis`, matching the documented
-// `findings.json` / `overview.json` outputs.
+// writes under `<workspaceDir>/analysis/analysis`, as the CLI creates an
+// `analysis` directory under the supplied `--out` directory.
 //
 // Never promises a report the CLI did not actually produce: a non-zero
 // exit code, an unconfirmed-stopped sandbox, or a missing/malformed output
@@ -200,11 +200,12 @@ export async function runArchifyAnalysis(db: Db, options: RunArchifyAnalysisOpti
           detail: `archify code-analysis prepare exited with code ${execResult.exitCode} (signal ${execResult.signal ?? "none"})`,
         };
       }
-      const findings = readBoundedJsonFile(outputDir, "findings.json");
+      const resultsDir = path.join(outputDir, "analysis");
+      const findings = readBoundedJsonFile(resultsDir, "findings.json");
       if (!findings.ok) {
         return { ok: false, reason: "analysis_output_invalid", detail: findings.detail };
       }
-      const overview = readBoundedJsonFile(outputDir, "overview.json");
+      const overview = readBoundedJsonFile(resultsDir, "overview.json");
       if (!overview.ok) {
         return { ok: false, reason: "analysis_output_invalid", detail: overview.detail };
       }

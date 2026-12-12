@@ -84,7 +84,7 @@ describe("archify analysis orchestration (MON-1638)", () => {
     const runExecutor = vi.fn(async (opts: ArchifyExecutorRunOptions) => {
       capturedArgs = opts.args ?? [];
       capturedWorkspaceDir = opts.workspaceDir;
-      const outDir = path.join(opts.workspaceDir, "analysis");
+      const outDir = path.join(opts.workspaceDir, "analysis", "analysis");
       fs.mkdirSync(outDir, { recursive: true });
       fs.writeFileSync(path.join(outDir, "findings.json"), JSON.stringify({ issues: [] }));
       fs.writeFileSync(path.join(outDir, "overview.json"), JSON.stringify({ files: 1 }));
@@ -179,9 +179,9 @@ describe("archify analysis orchestration (MON-1638)", () => {
 
   it("refuses, and never promises a report, when findings.json is missing despite exit 0", async () => {
     const runExecutor = vi.fn(async (opts: ArchifyExecutorRunOptions) => {
-      fs.mkdirSync(path.join(opts.workspaceDir, "analysis"), { recursive: true });
+      fs.mkdirSync(path.join(opts.workspaceDir, "analysis", "analysis"), { recursive: true });
       // overview.json written, findings.json deliberately absent.
-      fs.writeFileSync(path.join(opts.workspaceDir, "analysis", "overview.json"), "{}");
+      fs.writeFileSync(path.join(opts.workspaceDir, "analysis", "analysis", "overview.json"), "{}");
       return {
         ok: true as const,
         exitCode: 0,
@@ -209,7 +209,7 @@ describe("archify analysis orchestration (MON-1638)", () => {
 
   it("refuses when findings.json is a symlink instead of a regular file", async () => {
     const runExecutor = vi.fn(async (opts: ArchifyExecutorRunOptions) => {
-      const outDir = path.join(opts.workspaceDir, "analysis");
+      const outDir = path.join(opts.workspaceDir, "analysis", "analysis");
       fs.mkdirSync(outDir, { recursive: true });
       const secretFile = path.join(temp, "outside-secret.json");
       fs.writeFileSync(secretFile, JSON.stringify({ secret: "nope" }));
@@ -256,7 +256,7 @@ describe("archify analysis orchestration (MON-1638)", () => {
     const companyB = randomUUID();
     await db.insert(companies).values({ id: companyB, name: "Other co", issuePrefix: `B${companyB.slice(0, 6)}` });
     const runExecutor = vi.fn(async (opts: ArchifyExecutorRunOptions) => {
-      const outDir = path.join(opts.workspaceDir, "analysis");
+      const outDir = path.join(opts.workspaceDir, "analysis", "analysis");
       fs.mkdirSync(outDir, { recursive: true });
       fs.writeFileSync(path.join(outDir, "findings.json"), "{}");
       fs.writeFileSync(path.join(outDir, "overview.json"), "{}");
