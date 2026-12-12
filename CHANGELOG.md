@@ -1,3 +1,29 @@
+# [0.2.0-rc.81](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.80...microvac-v0.2.0-rc.81) (2026-12-12)
+
+
+### Bug Fixes
+
+* **server:** keep a mode's run settings when its task gets an agent ([8a62614](https://github.com/microvac-ai/microvac/commit/8a6261461ba385fdb2414e357de0814e3ed604fe))
+* **server:** type the merge-on-green post-commit actions as mutable (MON-1665) ([152afd5](https://github.com/microvac-ai/microvac/commit/152afd5e5b2fa4224a9a1f375317e0a0c4731e4a))
+* **task-routing:** never replace or drop run settings already on a task ([513b8b5](https://github.com/microvac-ai/microvac/commit/513b8b5b558f3187828a700ea115017785c41f43))
+
+
+### Features
+
+* **cli:** add --merge-on-green to issue monitor-pr (MON-1665) ([271b650](https://github.com/microvac-ai/microvac/commit/271b6508fcae6242d902b80aeebaac5f5b8319fa))
+* **runner:** accept mergeOnGreen in set_task_monitor and guide agents to it (MON-1665) ([a35e20f](https://github.com/microvac-ai/microvac/commit/a35e20f905fe9fa3fd267f40faf2555b4dd96960))
+* **server:** accept mergeOnGreen only on github_pr_checks monitors (MON-1665) ([b73306a](https://github.com/microvac-ai/microvac/commit/b73306a400117e3a669afdf1ecaf646234f31eee))
+* **server:** accept the routeModelForAssigned task routing setting (MON-1664) ([628ce6a](https://github.com/microvac-ai/microvac/commit/628ce6a529bc5f11dc6486b9f229d5d6805c8060))
+* **server:** close the task after a merge on green without a wake (MON-1665) ([b2e4135](https://github.com/microvac-ai/microvac/commit/b2e4135916d7a9febf7fe26f1fd3bc78bb463738))
+* **server:** let a task mode put run settings on its tasks ([622646d](https://github.com/microvac-ai/microvac/commit/622646d82605c04b3af5fcf9ef116e9548cdf736))
+* **server:** let plugins act on a created task before its assignee wakes (MON-1664) ([b3c470d](https://github.com/microvac-ai/microvac/commit/b3c470d7a9e3d81eef2abad5660541aafa64ae20))
+* **server:** merge a green pull request from the PR CI monitor (MON-1665) ([63c144f](https://github.com/microvac-ai/microvac/commit/63c144fcbfde33777aa6e6613c0f1dd2035f10df))
+* **server:** task routing port finds and sets run settings of assigned tasks (MON-1664) ([ad65f94](https://github.com/microvac-ai/microvac/commit/ad65f946567ca2fed9376ad165ff51d58a9f6198))
+* **shared:** add mergeOnGreen to the PR CI monitor policy (MON-1665) ([1aea4e3](https://github.com/microvac-ai/microvac/commit/1aea4e33021b9b35d97f9764901ff40c6555fd16))
+* **task-routing:** choose the model of tasks created already assigned (MON-1664) ([c1a6bd8](https://github.com/microvac-ai/microvac/commit/c1a6bd876e9461ef7dcf0bdcc7ea6df217b7fd31))
+* **task-routing:** panel switch for the model of tasks created assigned (MON-1664) ([020acb4](https://github.com/microvac-ai/microvac/commit/020acb48d2b3d1fe2b9bafde21a0543a5241fbe6))
+* **wayfinder:** add the modelByMode setting ([513238a](https://github.com/microvac-ai/microvac/commit/513238aac27fef80f23074b4c1b332e9905aeb09))
+
 # [0.2.0-rc.80](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.79...microvac-v0.2.0-rc.80) (2026-12-12)
 
 
