@@ -21,6 +21,9 @@ import {
   buildFinishedRunResultForTests,
   checkArchifyExecutorAvailability,
   drainActiveArchifyExecutorRuns,
+  hasActiveArchifyExecutorRuns,
+  isDescendantsUnconfirmedResultForTests,
+  killAllActiveArchifyExecutorCgroupsBestEffortSync,
   killCgroupAndWaitForTests,
   readCgroupCpuUsageUsecForTests,
   registerActiveArchifyExecutorCgroupDirectoryForTests,
@@ -313,6 +316,13 @@ describe("cgroup-attach failure must confirm descendants stopped before giving u
       reason: "descendants_not_confirmed_stopped",
       detail: expect.any(String),
     });
+    // MON-1582: the "descendants_not_confirmed_stopped" reason is itself
+    // the signal the outer wrapper (runArchifyIsolatedExecutor) relies on
+    // to keep this cgroup tracked and leave its directory alone — see
+    // "deciding whether to keep a cgroup tracked as active" below. This
+    // fixture's fake cgroup.procs file makes rmdirSync fail regardless
+    // (it is a real, non-empty directory), so existsSync here would prove
+    // nothing about the conditional removeCgroupDirectory call itself.
   });
 
   it("still reports cgroup_delegation_unavailable once the cgroup is actually confirmed empty", async () => {
@@ -323,6 +333,77 @@ describe("cgroup-attach failure must confirm descendants stopped before giving u
       reason: "cgroup_delegation_unavailable",
       detail: expect.any(String),
     });
+  });
+});
+
+// MON-1582: the outer wrapper (runArchifyIsolatedExecutor) used to forget a
+// cgroup from activeCgroupDirectories the instant run() resolved, even when
+// the result was the unconfirmed-stop refusal — the one case meaning a
+// descendant may still be alive. These exercise the classification it now
+// relies on directly, against real result shapes, no cgroup needed.
+describe("deciding whether to keep a cgroup tracked as active (MON-1582)", () => {
+  it("keeps tracking a descendants_not_confirmed_stopped refusal", () => {
+    expect(
+      isDescendantsUnconfirmedResultForTests({
+        ok: false,
+        reason: "descendants_not_confirmed_stopped",
+        detail: "a descendant may still be running",
+      }),
+    ).toBe(true);
+  });
+
+  it("stops tracking a confirmed ok:true result", () => {
+    expect(
+      isDescendantsUnconfirmedResultForTests({
+        ok: true,
+        exitCode: 0,
+        signal: null,
+        limitHit: null,
+        wallClockMs: 1,
+        descendantsConfirmedStopped: true,
+        cpuAccountingUnavailable: false,
+      }),
+    ).toBe(false);
+  });
+
+  it("stops tracking every other refusal reason (nothing was ever running)", () => {
+    for (const reason of ["process_isolation_not_attested", "bwrap_unavailable", "cgroup_v2_unavailable", "cgroup_delegation_unavailable"] as const) {
+      expect(isDescendantsUnconfirmedResultForTests({ ok: false, reason, detail: "x" })).toBe(false);
+    }
+  });
+});
+
+describe("non-destructive peek and best-effort exit-time kill (MON-1582)", () => {
+  let fakeCgroupDir: string;
+
+  beforeEach(() => {
+    fakeCgroupDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-fake-peek-"));
+  });
+
+  afterEach(() => {
+    resetArchifyExecutorActiveCgroupsForTests();
+    fs.rmSync(fakeCgroupDir, { recursive: true, force: true });
+  });
+
+  it("hasActiveArchifyExecutorRuns reflects the active-run registry without killing anything", () => {
+    expect(hasActiveArchifyExecutorRuns()).toBe(false);
+    fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "12345\n");
+    registerActiveArchifyExecutorCgroupDirectoryForTests(fakeCgroupDir);
+    expect(hasActiveArchifyExecutorRuns()).toBe(true);
+    // A pure peek: cgroup.kill was never written.
+    expect(fs.existsSync(path.join(fakeCgroupDir, "cgroup.kill"))).toBe(false);
+  });
+
+  it("killAllActiveArchifyExecutorCgroupsBestEffortSync writes cgroup.kill to every tracked cgroup synchronously", () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "cgroup.procs"), "12345\n");
+    registerActiveArchifyExecutorCgroupDirectoryForTests(fakeCgroupDir);
+    killAllActiveArchifyExecutorCgroupsBestEffortSync();
+    expect(fs.readFileSync(path.join(fakeCgroupDir, "cgroup.kill"), "utf8")).toBe("1");
+  });
+
+  it("killAllActiveArchifyExecutorCgroupsBestEffortSync tolerates a cgroup that cannot be written (best effort)", () => {
+    registerActiveArchifyExecutorCgroupDirectoryForTests(path.join(fakeCgroupDir, "does-not-exist"));
+    expect(() => killAllActiveArchifyExecutorCgroupsBestEffortSync()).not.toThrow();
   });
 });
 

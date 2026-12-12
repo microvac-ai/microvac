@@ -600,11 +600,33 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   // file header's snapshot-store.ts:477 reference describes for an orderly
   // shutdown, where an async wait is actually available (MON-1560).
   activeCgroupDirectories.add(cgroup.dir);
-  try {
-    return await runArchifyIsolatedExecutorInCgroup(options, cgroup, Date.now());
-  } finally {
+  const result = await runArchifyIsolatedExecutorInCgroup(options, cgroup, Date.now());
+  // MON-1582: only forget this cgroup once its descendants are actually
+  // confirmed gone. The previous unconditional `finally { ...delete... }`
+  // dropped it from the active set the instant run() resolved, even when
+  // the result was the unconfirmed-stop refusal below — the one case that
+  // means a descendant may still be alive. That silently defeated every
+  // later drainActiveArchifyExecutorRuns call (a graceful shutdown, or any
+  // caller with data tied to this run) by making it skip exactly the
+  // cgroup it most needed to keep retrying.
+  if (!isDescendantsUnconfirmedResult(result)) {
     activeCgroupDirectories.delete(cgroup.dir);
   }
+  return result;
+}
+
+/**
+ * True iff `result` is the unconfirmed-stop refusal: a descendant may still
+ * be alive inside `cgroup.dir`, so it is neither safe to remove the cgroup
+ * directory nor to forget it from `activeCgroupDirectories` (MON-1582).
+ */
+function isDescendantsUnconfirmedResult(result: ArchifyExecutorRunResult): boolean {
+  return !result.ok && result.reason === "descendants_not_confirmed_stopped";
+}
+
+/** Test-only: exposes isDescendantsUnconfirmedResult's classification directly (MON-1582). */
+export function isDescendantsUnconfirmedResultForTests(result: ArchifyExecutorRunResult): boolean {
+  return isDescendantsUnconfirmedResult(result);
 }
 
 async function runArchifyIsolatedExecutorInCgroup(
@@ -770,7 +792,20 @@ async function runArchifyIsolatedExecutorInCgroup(
   stopMonitors();
 
   if (asyncSpawnError.current !== null) {
-    await killCgroupAndWait(cgroup.dir);
+    const descendantsConfirmedStoppedAfterAsyncError = await killCgroupAndWait(cgroup.dir);
+    if (!descendantsConfirmedStoppedAfterAsyncError) {
+      // MON-1582: an async spawn error used to be reported as the generic
+      // "bwrap_unavailable" refusal and the cgroup directory removed
+      // regardless of whether the resulting kill actually confirmed the
+      // cgroup empty. Report the stronger unconfirmed-stop refusal instead,
+      // matching every other path below, and leave the directory in place
+      // (the outer wrapper keeps it tracked based on this same reason).
+      return {
+        ok: false,
+        reason: "descendants_not_confirmed_stopped",
+        detail: `Spawn failed asynchronously (${asyncSpawnError.current.message}) and the resulting kill did not leave the cgroup (${cgroup.dir}) confirmed empty within the confirmation window; a descendant may still be running.`,
+      };
+    }
     removeCgroupDirectory(cgroup.dir);
     return { ok: false, reason: "bwrap_unavailable", detail: `Spawn failed asynchronously: ${asyncSpawnError.current.message}` };
   }
@@ -796,7 +831,11 @@ async function runArchifyIsolatedExecutorInCgroup(
   // caller that deletes workspace data right after `await run(...)` must
   // never race a surviving child (the fact this module exists to fix).
   const descendantsConfirmedStopped = await killCgroupAndWait(cgroup.dir);
-  removeCgroupDirectory(cgroup.dir);
+  // MON-1582: only physically remove the cgroup directory once its
+  // descendants are actually confirmed gone — removing it regardless, as
+  // before, raced an unconfirmed (possibly still-alive) descendant purely
+  // on disk cleanup, on top of the outer wrapper's own active-set bug.
+  if (descendantsConfirmedStopped) removeCgroupDirectory(cgroup.dir);
 
   return buildFinishedRunResult(
     descendantsConfirmedStopped,
@@ -829,6 +868,38 @@ export async function drainActiveArchifyExecutorRuns(timeoutMs = 5_000): Promise
   return results.every(Boolean);
 }
 
+/**
+ * Non-destructive peek (MON-1582): true iff any archify-executor run is
+ * currently in flight with its cgroup not yet confirmed empty. Unlike
+ * drainActiveArchifyExecutorRuns, this never writes cgroup.kill. A caller
+ * that must only defer a decision rather than force an unrelated kill just
+ * to make it — e.g. archify-snapshot.ts refusing to delete a snapshot
+ * directory while some run, anywhere, is still unconfirmed — uses this
+ * instead.
+ */
+export function hasActiveArchifyExecutorRuns(): boolean {
+  return activeCgroupDirectories.size > 0;
+}
+
+/**
+ * Synchronous, best-effort (MON-1582): writes cgroup.kill to every
+ * currently tracked cgroup without waiting for confirmation. Exists for
+ * contexts where only strictly synchronous code can run (Node's "exit"
+ * event — see archify-snapshot-store.ts's exit hook). It cannot prove a
+ * descendant is dead the way killCgroupAndWait can, but writing
+ * cgroup.kill is strictly better than assuming one is dead and deleting
+ * data out from under it without ever trying to stop it first.
+ */
+export function killAllActiveArchifyExecutorCgroupsBestEffortSync(): void {
+  for (const dir of activeCgroupDirectories) {
+    try {
+      fs.writeFileSync(path.join(dir, "cgroup.kill"), "1");
+    } catch {
+      // Best effort only; same posture as killCgroupAndWait's own write.
+    }
+  }
+}
+
 /** Test-only: direct visibility into which cgroups a drain would currently act on. */
 export function getActiveArchifyExecutorCgroupDirectoriesForTests(): string[] {
   return [...activeCgroupDirectories];
@@ -856,14 +927,19 @@ export function resetArchifyExecutorActiveCgroupsForTests(): void {
  */
 async function refuseCgroupAttachFailure(cgroupDir: string, confirmTimeoutMs = 5_000): Promise<ArchifyExecutorRunResult> {
   const descendantsConfirmedStopped = await killCgroupAndWait(cgroupDir, confirmTimeoutMs);
-  removeCgroupDirectory(cgroupDir);
   if (!descendantsConfirmedStopped) {
+    // MON-1582: do not remove the cgroup directory here — a descendant may
+    // still be alive inside it. The caller (runArchifyIsolatedExecutor)
+    // keeps this directory tracked in activeCgroupDirectories based on
+    // this exact reason, so a later drain can retry instead of a cleanup
+    // pass silently forgetting a possibly-live descendant.
     return {
       ok: false,
       reason: "descendants_not_confirmed_stopped",
       detail: `Could not confirm the sandboxed process entered its cgroup, and the resulting SIGKILL did not leave the cgroup (${cgroupDir}) confirmed empty within the confirmation window; a descendant may still be running.`,
     };
   }
+  removeCgroupDirectory(cgroupDir);
   return { ok: false, reason: "cgroup_delegation_unavailable", detail: "Could not confirm the sandboxed process is in its cgroup." };
 }
 
