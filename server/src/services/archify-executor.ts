@@ -630,9 +630,23 @@ function readCgroupIoWriteBytes(cgroupDir: string, major: number, minor: number)
     return null;
   }
   // No line for this device yet means zero bytes written to it so far, not
-  // a read failure — only an io.stat read failure itself returns null.
-  const match = new RegExp(`^${major}:${minor}\\s+.*\\bwbytes=(\\d+)`, "m").exec(raw);
-  return match ? Number(match[1]) : 0;
+  // a read failure — only an io.stat read failure itself returns null. Parse
+  // each io.stat line ("<major>:<minor> rbytes=... wbytes=... ...") by
+  // splitting on whitespace instead of building a RegExp from major/minor,
+  // which a static analyzer otherwise flags as a non-literal regexp (even
+  // though both operands are already-validated numbers from mountinfo, not
+  // attacker input).
+  const deviceKey = `${major}:${minor}`;
+  for (const line of raw.split("\n")) {
+    const fields = line.trim().split(/\s+/);
+    if (fields[0] !== deviceKey) continue;
+    for (const field of fields.slice(1)) {
+      const [key, value] = field.split("=");
+      if (key === "wbytes") return Number(value);
+    }
+    return 0;
+  }
+  return 0;
 }
 
 /** Test-only: exercises readCgroupIoWriteBytes's read/parse behavior against a plain directory, without requiring real cgroup v2 delegation. */
