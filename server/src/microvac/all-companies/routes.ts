@@ -147,6 +147,25 @@ export function microvacAllCompaniesRoutes(options: AllCompaniesRouteOptions) {
     res.json({ items: lists.flat() });
   });
 
+  router.get("/microvac/all-companies/sidebar-badges", async (req, res) => {
+    const companies = await accessibleCompanies(req);
+    const perCompany = await readEach(
+      req,
+      companies,
+      (company) => `/companies/${company.id}/sidebar-badges`,
+      (body) => body as { inbox?: number; approvals?: number; failedRuns?: number; joinRequests?: number; unreadIssueIds?: string[] },
+    );
+    const sum = (pick: (badges: (typeof perCompany)[number]) => number | undefined) =>
+      perCompany.reduce((total, badges) => total + (pick(badges) ?? 0), 0);
+    res.json({
+      inbox: sum((badges) => badges.inbox),
+      approvals: sum((badges) => badges.approvals),
+      failedRuns: sum((badges) => badges.failedRuns),
+      joinRequests: sum((badges) => badges.joinRequests),
+      unreadIssueIds: perCompany.flatMap((badges) => badges.unreadIssueIds ?? []),
+    });
+  });
+
   router.get("/microvac/all-companies/goals", async (req, res) => {
     const companies = await accessibleCompanies(req);
     const lists = await readEach(req, companies, (company) => `/companies/${company.id}/goals`, rows);

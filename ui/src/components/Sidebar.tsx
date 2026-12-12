@@ -75,7 +75,7 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
   const allCompaniesMode = useAllCompaniesMode();
   const coreUpdateBadge = useCoreUpdateBadge();
   const { enabled: streamlinedUiEnabled } = useStreamlinedUiEnabled();
-  const inboxBadge = useInboxBadge(selectedCompanyId);
+  const inboxBadge = useInboxBadge(selectedCompanyId, allCompaniesMode);
   const { data: experimentalSettings } = useQuery({
     queryKey: queryKeys.instance.experimentalSettings,
     queryFn: () => instanceSettingsApi.getExperimental(),

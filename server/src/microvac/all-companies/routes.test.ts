@@ -66,6 +66,16 @@ function fakeUpstream(calls: string[], decisionCount = 0) {
     }
     res.json({ companyId: req.params.companyId, tasks: { open: 1 } });
   });
+  const sidebarBadgesByCompany: Record<string, { inbox: number; approvals: number; failedRuns: number; joinRequests: number; unreadIssueIds: string[] }> = {
+    c1: { inbox: 3, approvals: 1, failedRuns: 1, joinRequests: 0, unreadIssueIds: ["m1", "m2"] },
+    c2: { inbox: 2, approvals: 0, failedRuns: 0, joinRequests: 2, unreadIssueIds: ["e1"] },
+    c3: { inbox: 5, approvals: 0, failedRuns: 0, joinRequests: 0, unreadIssueIds: ["h1"] },
+  };
+  api.get("/companies/:companyId/sidebar-badges", (req, res) => {
+    const companyId = String(req.params.companyId);
+    calls.push(req.originalUrl);
+    res.json(sidebarBadgesByCompany[companyId] ?? { inbox: 0, approvals: 0, failedRuns: 0, joinRequests: 0, unreadIssueIds: [] });
+  });
   return api;
 }
 
@@ -194,6 +204,33 @@ describe("GET /api/microvac/all-companies/blocked", () => {
 
   it("refuses agent keys, which never span companies", async () => {
     const res = await request(createApp({ type: "agent", agentId: "a1", companyId: "c1" })).get("/api/microvac/all-companies/blocked");
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("GET /api/microvac/all-companies/sidebar-badges", () => {
+  it("sums each company's badge counters and merges their unread issue ids", async () => {
+    const res = await request(createApp(board(["c1", "c2"]))).get("/api/microvac/all-companies/sidebar-badges");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      inbox: 5,
+      approvals: 1,
+      failedRuns: 1,
+      joinRequests: 2,
+      unreadIssueIds: ["m1", "m2", "e1"],
+    });
+  });
+
+  it("reads only the companies the person belongs to, never archived ones", async () => {
+    const calls: string[] = [];
+    const res = await request(createApp(board(["c1", "c4"]), calls)).get("/api/microvac/all-companies/sidebar-badges");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ inbox: 3, approvals: 1, failedRuns: 1, joinRequests: 0, unreadIssueIds: ["m1", "m2"] });
+    expect(calls.every((call) => call.startsWith("/api/companies/c1/"))).toBe(true);
+  });
+
+  it("refuses agent keys, which never span companies", async () => {
+    const res = await request(createApp({ type: "agent", agentId: "a1", companyId: "c1" })).get("/api/microvac/all-companies/sidebar-badges");
     expect(res.status).toBe(403);
   });
 });
