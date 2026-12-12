@@ -82,6 +82,14 @@ describe("issue monitor-pr", () => {
     expect(policy).toMatchObject({ mode: "normal", commentRequired: true, stages: [] });
   });
 
+  it("asks the server to merge on green only with --merge-on-green (MON-1665)", () => {
+    const now = new Date("2026-12-05T12:00:00.000Z");
+    const merging = buildPrCiMonitorPolicy({ status: "in_review", executionPolicy: null }, { pr: PR_URL, now, mergeOnGreen: true });
+    expect(merging.monitor).toMatchObject({ kind: "github_pr_checks", externalRef: PR_URL, mergeOnGreen: true });
+    const plain = buildPrCiMonitorPolicy({ status: "in_review", executionPolicy: null }, { pr: PR_URL, now });
+    expect(plain.monitor).not.toHaveProperty("mergeOnGreen");
+  });
+
   it("refuses an issue that is not in_progress or in_review, and a bad PR URL", () => {
     expect(() => buildPrCiMonitorPolicy({ status: "done", executionPolicy: null }, { pr: PR_URL }))
       .toThrow(/in_progress or in_review/);

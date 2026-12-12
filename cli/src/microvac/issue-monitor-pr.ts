@@ -27,13 +27,14 @@ interface MonitorPrOptions extends BaseClientOptions {
   maxAttempts?: string;
   timeout?: string;
   notes?: string;
+  mergeOnGreen?: boolean;
 }
 
 /** The monitor keeps working only while the issue is in one of these statuses. */
 export const PR_CI_MONITOR_ISSUE_STATUSES = ["in_progress", "in_review"] as const;
 
 export function buildPrCiMonitorPolicy(issue: Pick<Issue, "status" | "executionPolicy">, opts: {
-  pr: string; every?: string; maxAttempts?: string; timeout?: string; notes?: string; now?: Date;
+  pr: string; every?: string; maxAttempts?: string; timeout?: string; notes?: string; mergeOnGreen?: boolean; now?: Date;
 }) {
   if (!(PR_CI_MONITOR_ISSUE_STATUSES as readonly string[]).includes(issue.status)) {
     throw new Error(
@@ -72,6 +73,8 @@ export function buildPrCiMonitorPolicy(issue: Pick<Issue, "status" | "executionP
       timeoutAt,
       maxAttempts,
       recoveryPolicy: "wake_owner",
+      // MON-1665: the server merges the PR (merge commit) once CI passed and closes the issue.
+      ...(opts.mergeOnGreen ? { mergeOnGreen: true } : {}),
     },
   };
 }
@@ -87,6 +90,7 @@ export function registerIssueMonitorPrCommand(issue: Command): void {
       .option("--max-attempts <n>", "CI checks before a wake with 'still pending'", String(PR_CI_MONITOR_DEFAULT_MAX_ATTEMPTS))
       .option("--timeout <duration>", "Wake at this time from now even if CI is still pending (1m to 6h)")
       .option("--notes <text>", "Monitor notes shown on the issue")
+      .option("--merge-on-green", "When CI passes, the server merges the PR (merge commit) and closes the issue without a wake")
       .action(async (issueId: string, opts: MonitorPrOptions) => {
         try {
           const ctx = resolveCommandContext(opts);
@@ -102,7 +106,9 @@ export function registerIssueMonitorPrCommand(issue: Command): void {
           console.log(
             `PR CI monitor set on ${current.identifier ?? current.id}: ${monitor.externalRef}\n` +
             `First check ${monitor.nextCheckAt}; up to ${monitor.maxAttempts} checks. ` +
-            "End the run now; the server wakes the assignee with the CI result.",
+            (monitor.mergeOnGreen
+              ? "End the run now; when CI passes the server merges the PR and closes the issue. It wakes the assignee only if CI fails or the merge is refused."
+              : "End the run now; the server wakes the assignee with the CI result."),
           );
         } catch (err) {
           handleCommandError(err);
