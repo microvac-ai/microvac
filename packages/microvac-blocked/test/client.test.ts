@@ -36,7 +36,7 @@ const ui = {
   icons: { OctagonAlert: () => null },
   i18n: { register: (_namespace: string, messages: { en: { nav: { blocked: string } } }) => (key: string) => (key === "nav.blocked" ? messages.en.nav.blocked : key) },
 };
-const modules = { "@microvac/ui": ui, react: {}, "react/jsx-runtime": { jsx: () => null, jsxs: () => null, Fragment: {} } };
+const modules = { "@microvac/ui": ui, react: { createContext: () => ({}) }, "react/jsx-runtime": { jsx: () => null, jsxs: () => null, Fragment: {} } };
 
 describe("blocked client face", () => {
   it("is the build of src/client.tsx (run `pnpm --filter @microvac/plugin-blocked build:client`)", async () => {

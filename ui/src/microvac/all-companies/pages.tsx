@@ -21,7 +21,7 @@ import { useTranslation } from "@/i18n";
 import { PageSlot } from "@/microvac/pages/PageSlot";
 import { InboxCompanyScopeProvider } from "@/hooks/useInboxCompanyScope";
 import { Inbox } from "@/pages/Inbox";
-import { Link, useNavigate, useSearchParams } from "@/lib/router";
+import { Link, Navigate, useNavigate, useSearchParams } from "@/lib/router";
 import { allCompaniesApi, allCompaniesQueryKeys } from "./api";
 import { CoordinatorTasks } from "@/pages/CoordinatorTasks";
 import { AllCompaniesIcon, CompanyChip } from "./CompanyChip";
@@ -208,6 +208,11 @@ function DecisionRow({
       ) : null}
     </li>
   );
+}
+
+export function AllCompaniesBlockedPage() {
+  const { companies } = useCompany();
+  return <PageSlot slot="blocked" props={{ companies: companies.filter((company) => company.status !== "archived") }} fallback={<Navigate to="/ALL-COMPANIES/inbox/blocked" replace />} />;
 }
 
 export function AllCompaniesDecisionsPage() {
