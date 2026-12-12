@@ -200,7 +200,8 @@ import { readContinuationAttempt } from "../recovery/index.js";
 import { AI_CONNECTION_POOL_WAIT_RETRY_REASON, allowsDependencyBlockedWake, extractWakeCommentIds, wakeChatConversationsConflict } from "../../modules/run-dispatch/index.js";
 import { releaseProviderLimitWaits } from "./provider-limit-wait.js";
 import { dispatchForAgent, outsideAgentDispatch } from "../agent-start-lock.js";
-import { AgentRunSlotsFull, assertAgentRunSlotFree } from "./run-slot-admission.js";
+import { AgentRunSlotsFull, assertAgentRunSlotFree, InstanceRunSlotsFull } from "./run-slot-admission.js";
+import { requestSecondaryRunYield } from "./secondary-run-yield.js";
 import { agentsSharingHermesProfile, countInstanceRunningRuns, instanceMaxConcurrentRuns } from "./instance-run-slots.js";
 import {
   evaluateAgentInvokability,
@@ -1058,6 +1059,21 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
     });
   }
 
+  /**
+   * The instance cap refused `run`, and its claim transaction rolled back. A
+   * cession request made here is outside that transaction, so it survives the
+   * rollback. Failing to ask only leaves the run queued, as before.
+   */
+  async function askSecondaryRunToYield(run: typeof heartbeatRuns.$inferSelect) {
+    try {
+      const request = await requestSecondaryRunYield(db, run);
+      if (request) logger.info({ runId: request.runId, deadlineAt: request.deadlineAt, waitingRunId: run.id },
+        "asked a secondary run to yield its instance slot to a waiting primary run");
+    } catch (err) {
+      logger.warn({ err, waitingRunId: run.id }, "could not ask a secondary run to yield its instance slot");
+    }
+  }
+
   async function claimQueuedRun(
     run: typeof heartbeatRuns.$inferSelect,
     companyAgents?: AgentOrgRow[],
@@ -1850,10 +1866,11 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
                 ? { kind: "claimed" as const, run: claimedRun }
                 : { kind: "stale" as const, run: null };
             })
-            .catch((error) => {
+            .catch(async (error) => {
               if (isExternalChatWaitAuthorizationContention(error) || error instanceof RunAdmissionClosedDuringClaim)
                 return { kind: "stale" as const, run: null };
               if (error instanceof AgentRunSlotsFull) {
+                if (error instanceof InstanceRunSlotsFull) await askSecondaryRunToYield(run);
                 if (slots) slots.full = true;
                 return { kind: "stale" as const, run: null };
               }
@@ -1941,9 +1958,10 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
             confirmRunAdmissionStillOpen(claimedRun);
             return claimedRun;
           });
-        }).catch((error: unknown) => {
+        }).catch(async (error: unknown) => {
           if (error instanceof RunAdmissionClosedDuringClaim) return null;
           if (error instanceof AgentRunSlotsFull) {
+            if (error instanceof InstanceRunSlotsFull) await askSecondaryRunToYield(run);
             if (slots) slots.full = true;
             return null;
           }
