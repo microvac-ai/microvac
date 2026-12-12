@@ -107,6 +107,15 @@ describe("bundleRuntime", () => {
     expect(JSON.parse(stdout)).toEqual({ migrated: 42, enrollmentReady: false });
   });
 
+  it("packages the Archify prepare image probe as a standalone plain-Node entry", async () => {
+    const archifyPrepareProbeEntry = path.join(root, "server", "scripts", "archify-prepare-image-probe.mjs");
+    write(archifyPrepareProbeEntry, 'import { values } from "@paperclipai/fixture"; console.log(JSON.stringify({ probed: values.doubled, companyId: process.argv[2] }));');
+    const outdir = path.join(root, "server", "dist-runtime");
+    await bundleRuntime({ entry: path.join(root, "server", "dist", "index.js"), outdir, archifyPrepareProbeEntry });
+    const { stdout } = await execFileAsync(process.execPath, [path.join(outdir, "archify-prepare-image-probe.mjs"), "fixture-co"], { timeout: 30_000 });
+    expect(JSON.parse(stdout)).toEqual({ probed: 42, companyId: "fixture-co" });
+  });
+
   it("bundles workspace TypeScript and runs with plain node", async () => {
     const outdir = path.join(root, "server", "dist-runtime");
     const summary = await bundleRuntime({ entry: path.join(root, "server", "dist", "index.js"), outdir });
