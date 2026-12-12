@@ -1,3 +1,4 @@
+import { decisions } from "@microvac/ui";
 import { t } from "./i18n.js";
 import type { AttentionItem, AttentionProjectRef, AttentionSourceKind } from "./types.js";
 
@@ -181,7 +182,12 @@ export function categoryLabel(category: DecisionCategory): string {
   return t(`category.${category}`);
 }
 
-export const DECISION_GROUPINGS = ["project", "type", "agent", "category", "none"] as const;
+export const DECISION_EFFORTS = ["quick", "medium", "deep", "unknown"] as const;
+export type DecisionEffort = (typeof DECISION_EFFORTS)[number];
+export const decisionEffort = (item: AttentionItem): DecisionEffort => decisions.responseEffort(item);
+export const effortLabel = (effort: DecisionEffort): string => t(`effort.${effort}`);
+
+export const DECISION_GROUPINGS = ["project", "type", "agent", "category", "effort", "none"] as const;
 export type DecisionGrouping = (typeof DECISION_GROUPINGS)[number];
 export const DEFAULT_GROUPING: DecisionGrouping = "project";
 
@@ -231,6 +237,10 @@ function groupOf(decision: NativeDecision, grouping: DecisionGrouping): Omit<Dec
       const category = decisionCategory(item);
       return { key: category, label: categoryLabel(category), project: null };
     }
+    case "effort": {
+      const effort = decisionEffort(item);
+      return { key: effort, label: effortLabel(effort), project: null };
+    }
     case "agent": {
       const name = decisionAgentName(item);
       return name ? { key: name, label: name, project: null } : { key: NO_GROUP_KEY, label: t("grouping.noAgent"), project: null };
@@ -261,6 +271,7 @@ export function groupDecisions(
   }
   const list = [...groups.values()];
   if (grouping === "none") return list;
+  if (grouping === "effort") return list.sort((a, b) => DECISION_EFFORTS.indexOf(a.key as DecisionEffort) - DECISION_EFFORTS.indexOf(b.key as DecisionEffort));
   if (grouping === "category") return list.sort((a, b) => DECISION_CATEGORIES.indexOf(a.key as DecisionCategory) - DECISION_CATEGORIES.indexOf(b.key as DecisionCategory));
   const rest = list.filter((group) => group.key !== NO_GROUP_KEY);
   const missing = list.find((group) => group.key === NO_GROUP_KEY);

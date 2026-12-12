@@ -37,8 +37,9 @@ const en = {
     openIssue: "Open issue",
   },
   fold: { more: "Show more", less: "Show less" },
-  grouping: { project: "Project", type: "Type", agent: "Agent", category: "Category", none: "None", noProject: "No project", noAgent: "No agent" },
-  category: { question: "Questions", review: "Reviews and approvals", other: "Other", filter: "Filter by category", all: "All categories", empty: "No decisions match this category." },
+  grouping: { project: "Project", type: "Type", agent: "Agent", category: "Category", effort: "Response effort", none: "None", noProject: "No project", noAgent: "No agent" },
+  effort: { quick: "Quick", medium: "Medium", deep: "Deep", unknown: "Not estimated", filter: "Filter by response effort", badge: "Response effort: {{level}}", estimated: "Estimated from the request type" },
+  category: { question: "Questions", review: "Reviews and approvals", other: "Other", filter: "Filter by category", all: "All categories", empty: "No decisions match these filters." },
   type: {
     question: "Question",
     confirmation: "Confirmation",
@@ -101,8 +102,9 @@ const fr: typeof en = {
     openIssue: "Ouvrir la tâche",
   },
   fold: { more: "Afficher plus", less: "Afficher moins" },
-  grouping: { project: "Projet", type: "Type", agent: "Agent", category: "Catégorie", none: "Aucun", noProject: "Sans projet", noAgent: "Sans agent" },
-  category: { question: "Questions", review: "Revues et approbations", other: "Autre", filter: "Filtrer par catégorie", all: "Toutes les catégories", empty: "Aucune décision dans cette catégorie." },
+  grouping: { project: "Projet", type: "Type", agent: "Agent", category: "Catégorie", effort: "Effort de réponse", none: "Aucun", noProject: "Sans projet", noAgent: "Sans agent" },
+  effort: { quick: "Rapide", medium: "Moyen", deep: "Approfondi", unknown: "Non évalué", filter: "Filtrer par effort de réponse", badge: "Effort de réponse : {{level}}", estimated: "Estimé d'après le type de demande" },
+  category: { question: "Questions", review: "Revues et approbations", other: "Autre", filter: "Filtrer par catégorie", all: "Toutes les catégories", empty: "Aucune décision ne correspond à ces filtres." },
   type: {
     question: "Question",
     confirmation: "Confirmation",

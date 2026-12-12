@@ -4,6 +4,7 @@
  */
 import { createElement, useEffect, useState, type ReactNode } from "react";
 import type { AttentionFeed, AttentionItem } from "../src/types.js";
+import { attentionResponseEffort } from "../../../ui/src/microvac/attention-response-effort.js";
 
 type Listener = () => void;
 type Feeds = { mine: AttentionItem[]; unassigned: AttentionItem[]; company: AttentionItem[] };
@@ -136,6 +137,7 @@ function AnswerForm({ item }: { item: AttentionItem }) {
 export const decisions = {
   listAttention: async () => ({ items: [] }),
   foldObligations: (items: readonly AttentionItem[]) => ({ cards: [...items] }),
+  responseEffort: (item: AttentionItem) => attentionResponseEffort(item as unknown as Parameters<typeof attentionResponseEffort>[0]),
   snooze: async (companyId: string, item: AttentionItem, until: string) => (fake.snoozedCompanies.push(companyId), fake.snoozed.push([item.id, until])),
   wake: async (_companyId: string, item: AttentionItem) => void fake.woken.push(item.id),
   AnswerForm,

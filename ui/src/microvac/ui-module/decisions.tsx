@@ -10,6 +10,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { decisionQueuesApi } from "@/api/decisionQueues";
 import { inboxDismissalsApi } from "@/api/inboxDismissals";
 import { foldAttentionObligations } from "@/lib/attention-obligations";
+import { attentionResponseEffort } from "@/microvac/attention-response-effort";
 import { attentionToneStyle, severityBadge, sourceMeta } from "@/lib/attention";
 import { decisionCardTypeForKind, decisionHueColorVar, decisionHueTintVars } from "@/lib/decision-type-colors";
 import { useDecisionTypeColorPrefs } from "@/hooks/useDecisionTypeColorPrefs";
@@ -167,6 +168,7 @@ export const decisions = Object.freeze({
   listAttention,
   /** Folds a card's obligation evidence into its lead card, as the upstream page does. */
   foldObligations: foldAttentionObligations,
+  responseEffort: attentionResponseEffort,
   snooze,
   wake,
   AnswerForm: DecisionAnswerForm,
