@@ -105,6 +105,18 @@ echo "== starting container under its ordinary security profile =="
 # No --privileged, no --cap-add, no --user override, no docker.sock mount,
 # no --network host: the container runs exactly as its own entrypoint and
 # default USER_UID/USER_GID (1000) would in a normal deployment.
+#
+# --memory/--cpus/--pids-limit are not a security hardening add-on here:
+# cgroup v2 with the default (private) cgroup namespace only exposes a
+# controller inside the container's own cgroup.controllers when Docker
+# enabled that controller for this container on the host side, which Docker
+# does only when a matching resource flag was given. Without them,
+# cgroup.controllers inside the container has no cpu/memory/pids to
+# delegate at all -- not a permission problem chown can fix -- and the
+# Archify executor probe correctly refuses with
+# cgroup_delegation_unavailable regardless of ownership. These limits are
+# generous relative to this fixture server's actual footprint, so they are
+# not expected to affect the boot or the probe itself.
 bwrap_override_args=()
 if [ "$archify_smoke_mode" = "refusal" ]; then
   # No such path exists anywhere, in the container or on the host: this
@@ -115,6 +127,9 @@ if [ "$archify_smoke_mode" = "refusal" ]; then
 fi
 docker run -d \
   --name "$container_name" \
+  --memory=1g \
+  --cpus=2 \
+  --pids-limit=512 \
   -p "127.0.0.1:${port}:3100" \
   -v "$fixture_root:/archify-fixture-root:ro" \
   -e HOST=0.0.0.0 \
