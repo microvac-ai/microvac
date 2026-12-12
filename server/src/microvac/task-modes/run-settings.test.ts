@@ -1,8 +1,10 @@
 import { Context } from "@deepseek-ai/cordis";
 import { forgetTaskModeBasesForTests } from "@paperclipai/shared";
 import { afterEach, describe, expect, it } from "vitest";
+// The keys task routing writes for an allowlist entry: the mode writes the same.
+import { adapterConfigFor } from "../../../../packages/microvac-task-routing/src/routing.js";
 import { TaskModeRegistry } from "./registry.js";
-import { taskModeRunSettings, withTaskModeRunSettings } from "./run-settings.js";
+import { modeAdapterConfig, taskModeRunSettings, withTaskModeRunSettings } from "./run-settings.js";
 
 const opus = { model: "claude-opus-5-5", effort: "high", provider: "anthropic" };
 const opusConfig = { model: "claude-opus-5-5", reasoningEffort: "high", provider: "anthropic" };
@@ -40,6 +42,11 @@ describe("task mode run settings", () => {
     expect(withTaskModeRunSettings("c1", "wayfinder.grilling", null)).toEqual({ adapterConfig: opusConfig });
     expect(withTaskModeRunSettings("c1", "wayfinder.grilling", { useProjectWorkspace: true, adapterConfig: { timeoutSec: 60 } }))
       .toEqual({ useProjectWorkspace: true, adapterConfig: { timeoutSec: 60, ...opusConfig } });
+  });
+
+  it("writes the run settings keys task routing writes", () => {
+    expect(modeAdapterConfig(opus)).toEqual(adapterConfigFor(opus));
+    expect(modeAdapterConfig({ model: "gpt-5.5" })).toEqual(adapterConfigFor({ model: "gpt-5.5", effort: null, provider: null } as never));
   });
 
   it("never replaces run settings already on the task", async () => {
