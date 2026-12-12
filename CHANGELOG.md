@@ -1,3 +1,16 @@
+# [0.2.0-rc.71](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.70...microvac-v0.2.0-rc.71) (2026-12-12)
+
+
+### Bug Fixes
+
+* **db:** mark secondaryRunYieldDeadlineIdx concurrently in schema (MON-1591) ([3a60166](https://github.com/microvac-ai/microvac/commit/3a60166cbf3f93f0e695aae5b06fb52aae5e73f2))
+
+
+### Features
+
+* **archify:** install bubblewrap on target image, prove isolation in CI (MON-1591) ([9346d43](https://github.com/microvac-ai/microvac/commit/9346d4345e8babe6a4e1af1d4089ef21b14863f6))
+* **heartbeat:** stop a secondary run past its yield deadline, queue continuation (MON-1579) ([#246](https://github.com/microvac-ai/microvac/issues/246)) ([e66d83b](https://github.com/microvac-ai/microvac/commit/e66d83b48e704fb4302fdf9d279abd4a94bb4455))
+
 # [0.2.0-rc.70](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.69...microvac-v0.2.0-rc.70) (2026-12-12)
 
 
