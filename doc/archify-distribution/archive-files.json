@@ -1,0 +1,2561 @@
+{
+  "source": "https://github.com/tt-a1i/archify/releases/download/v3.3.5/archify.zip",
+  "sha256": "9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277",
+  "files": [
+    {
+      "path": "archify/LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "size": 11358
+    },
+    {
+      "path": "archify/LICENSE-MIT",
+      "sha256": "b799ab081703e7821ae5096d2c1abdf14bbdc75e8ea1c4045998c36ed6db9706",
+      "size": 1102
+    },
+    {
+      "path": "archify/NOTICE",
+      "sha256": "4c88357b600f24214bd6d12ee70e37d66a160c6069bba2aec2d35486f6ff1a3a",
+      "size": 1340
+    },
+    {
+      "path": "archify/SKILL.md",
+      "sha256": "f3f2d1f3c8f08a8ec506d340279d1eeff58265fd248c5c7edf8a647b5431ef3f",
+      "size": 26071
+    },
+    {
+      "path": "archify/THIRD_PARTY_NOTICES.md",
+      "sha256": "6595f9485861d8e1f46bdae09bde7288be4f82f3f286e2a41d3f8356d6fdc3b9",
+      "size": 7376
+    },
+    {
+      "path": "archify/assets/JetBrainsMono-OFL.txt",
+      "sha256": "c1ab7c666206842a02b35b30770dac0d7a10156ed401c9defc3f02a754d89e90",
+      "size": 4398
+    },
+    {
+      "path": "archify/assets/template.html",
+      "sha256": "a87a5d3ae6ff83a6d9c38a52dc34d1836ad434396af519760041f0e27213518b",
+      "size": 888103
+    },
+    {
+      "path": "archify/bin/archify.mjs",
+      "sha256": "01ce5174ad07d5715376a5bc0facc81170417d623ef24ed97b22913de62bb4de",
+      "size": 13405
+    },
+    {
+      "path": "archify/bin/cli/artifact-commands.mjs",
+      "sha256": "b099ceee02d9fe4ace1f66985020be2e1a28aa29968f9d085773a86888b46651",
+      "size": 26722
+    },
+    {
+      "path": "archify/bin/cli/browser-evidence.mjs",
+      "sha256": "700d05198a446cc933e815bd3d90f989eed512e7597767f905108d34a48be912",
+      "size": 6850
+    },
+    {
+      "path": "archify/bin/cli/compare-command.mjs",
+      "sha256": "c300ad4f1877505ffaf27476c10a64e20b5d3166e641e2605333b120dc8964d5",
+      "size": 43862
+    },
+    {
+      "path": "archify/bin/cli/delivery-command.mjs",
+      "sha256": "66dc2bea4ce9f59c8cc5b15df5e4ae90723bfe086273539d2c09fbb92878a597",
+      "size": 40750
+    },
+    {
+      "path": "archify/bin/cli/delivery-journal.mjs",
+      "sha256": "bf2d077068215d658b21b16376d44c72f4fa62ff881111c0917cbf233de0f3e5",
+      "size": 13714
+    },
+    {
+      "path": "archify/bin/cli/delivery-ownership.mjs",
+      "sha256": "2fef21e62b49f6f4dc0111c69ec3acf45e77d84958b7c5cf3ea940aef3fb5eff",
+      "size": 21734
+    },
+    {
+      "path": "archify/bin/cli/delivery-paths.mjs",
+      "sha256": "cc5d627b58d1222b06337c60652c9fb052002c82cecbbcf2f833c3c384b49392",
+      "size": 8395
+    },
+    {
+      "path": "archify/bin/cli/delivery-provenance.mjs",
+      "sha256": "401015308e4c0bb5c781a5fdf45b5c9943b55d827168291e1c81448683bf0e6e",
+      "size": 31438
+    },
+    {
+      "path": "archify/bin/cli/delivery-target-state.mjs",
+      "sha256": "a039b425d4ab99c684a35a104c055de0aa20cb1bcbd35382a2eef7b163634c1b",
+      "size": 2111
+    },
+    {
+      "path": "archify/bin/cli/delivery-transaction.mjs",
+      "sha256": "d2944210dc5f91b3a764117411a6811cd737dc28ee9b036703e818e9a78f941d",
+      "size": 36831
+    },
+    {
+      "path": "archify/bin/cli/finalize-command.mjs",
+      "sha256": "2739be0ce5a493039b2169da26bc1b76d34fb125fdf883fcbc0dcce0e8c31057",
+      "size": 9053
+    },
+    {
+      "path": "archify/bin/cli/maintenance-commands.mjs",
+      "sha256": "4b2c8aade9e74dc5f5da0b2a1640eb74549ef70a2610724aac56f4acd3ec083d",
+      "size": 29635
+    },
+    {
+      "path": "archify/bin/cli/runtime.mjs",
+      "sha256": "ceebf62a906c3ffd85462b788ca1114985323ffd713a8fce4ff6c71d345b5669",
+      "size": 28362
+    },
+    {
+      "path": "archify/bin/cli/staging.mjs",
+      "sha256": "37e644c866c0ad68eedf48702f07c5da704a16c47ca9dcadaca806dba96c4ddd",
+      "size": 7932
+    },
+    {
+      "path": "archify/bin/delivery-update.mjs",
+      "sha256": "64068e8c8bc2d242a0e44ae8249552adc961d6858dd0067c39b0b9b1445842d8",
+      "size": 6364
+    },
+    {
+      "path": "archify/bin/export-svg.mjs",
+      "sha256": "002c8f6cf361646cc2e1d781ee00e6d5e50e2f27f668a0d0227ade717975da71",
+      "size": 4669
+    },
+    {
+      "path": "archify/bin/finalize.mjs",
+      "sha256": "167c58680029939546cb258ecf8df40ffa586f2f538911f5dd48c5398726aad6",
+      "size": 71618
+    },
+    {
+      "path": "archify/bin/open-artifact.mjs",
+      "sha256": "b0ab5f37c4f4556f76040dc862744afe9d4b65f319f35e1f9b505e0344b9c409",
+      "size": 4144
+    },
+    {
+      "path": "archify/bin/preview.mjs",
+      "sha256": "1a4dbffc2a3611ed360b8fe0d33f510e20c3c62933aaf345379abe5bd5645f51",
+      "size": 36664
+    },
+    {
+      "path": "archify/bin/recover-output.mjs",
+      "sha256": "b3f7db21b3fc5341326207c1259aa787730120f42179eff50e481b0c6ad1e2d4",
+      "size": 1367
+    },
+    {
+      "path": "archify/bin/update-notice.mjs",
+      "sha256": "23bcdd6f68d69c76814edd69026df5ec142ed9fab12967ad35c70bc886179e66",
+      "size": 15978
+    },
+    {
+      "path": "archify/bin/visual-check-browser.mjs",
+      "sha256": "d886d64d7834c29e3f0eda62cd4796604b0188bce186853974123c7dab6d1527",
+      "size": 38334
+    },
+    {
+      "path": "archify/bin/visual-check-constants.mjs",
+      "sha256": "f420ae2b18ad3ad158b7589b96ad97a0218d232a6658e9a7fb045bd02825f2c0",
+      "size": 953
+    },
+    {
+      "path": "archify/bin/visual-check-diagnostics.mjs",
+      "sha256": "3f87e1b6780c085dac88d4fafb7c699a6cacc817efcb3a4896f6ee2064d3fa57",
+      "size": 349
+    },
+    {
+      "path": "archify/bin/visual-check-failure.mjs",
+      "sha256": "8d0ca7c507325caaa9f933869b40d45758ce8c1b04c32f3b1c9353c1d77591e8",
+      "size": 8971
+    },
+    {
+      "path": "archify/bin/visual-check-metrics.mjs",
+      "sha256": "38eab875bf0d3384ca37fc6f59b29e39294872f9b7f4fc016fcbd7cb23586850",
+      "size": 13909
+    },
+    {
+      "path": "archify/bin/visual-check-observation.mjs",
+      "sha256": "bf8011e68499c017332dc63869fa7847250258847db57b3035a42c767e8b3177",
+      "size": 21150
+    },
+    {
+      "path": "archify/bin/visual-check-paths.mjs",
+      "sha256": "f7a8342bf98714cf4c3e567d3972394caadd73b4553a7253b5e5c64f5044a5b8",
+      "size": 4077
+    },
+    {
+      "path": "archify/bin/visual-check-run.mjs",
+      "sha256": "3fd30959dc725256aff98df9d5cc538a0f81a3da0d9f46ded9c0b9ed23a00733",
+      "size": 17835
+    },
+    {
+      "path": "archify/bin/visual-check-state.mjs",
+      "sha256": "2843949ba7bc794885433dead4e1bc54f2d7dfeb524e293657ace229fc9592f6",
+      "size": 6544
+    },
+    {
+      "path": "archify/bin/visual-check-transaction.mjs",
+      "sha256": "5eff9e2f51dc16901924c71b996b111e7eafad3188c1620a72c244ea3c61ef8e",
+      "size": 37726
+    },
+    {
+      "path": "archify/bin/visual-check.mjs",
+      "sha256": "aab2cac0790687c4301c1e541930c4ad4ab4017f62acdcb9740b8a2a7dce5958",
+      "size": 1273
+    },
+    {
+      "path": "archify/brand-marks/README.md",
+      "sha256": "8b771a16322ce9ea47fdc00b9935e33adf0f3af608f2d735235443e15ef622e2",
+      "size": 1449
+    },
+    {
+      "path": "archify/brand-marks/catalog.json",
+      "sha256": "e1a6c555cbf8ea36fb8100a4a25824e7ab87bebe9871e450ba05b6dea3b036d6",
+      "size": 14162
+    },
+    {
+      "path": "archify/delta/architecture-delta.mjs",
+      "sha256": "5f8ee2995011acf703fd96bc342ce5d3ee63cbfcc518086e18a2e8633f9f53e8",
+      "size": 80561
+    },
+    {
+      "path": "archify/examples/agent-run.lifecycle.json",
+      "sha256": "5ba36f5ce91ed428cb48b599e275424916d82b619b9a3231cbd1bbc3966fc54b",
+      "size": 3260
+    },
+    {
+      "path": "archify/examples/agent-tool-call.workflow.json",
+      "sha256": "d67965d50872c97e4ff3476271e645bf19fab6b3ab44e111bdb44b063e3aa36f",
+      "size": 4939
+    },
+    {
+      "path": "archify/examples/archify-dev-activity.timeline.json",
+      "sha256": "e9c8d76528e8c38a68d9a8df2499c462f6b9633292ea43bf33350546ef2fd3a3",
+      "size": 4460
+    },
+    {
+      "path": "archify/examples/archify-repository.tree.json",
+      "sha256": "970617ee844ecfb1bb792c677aa8b85688abfd2cf8ab2365dc03ea9e26e6b9c7",
+      "size": 4368
+    },
+    {
+      "path": "archify/examples/async-job-roundtrip.sequence.json",
+      "sha256": "b8c6c52f1763ede2933c77deb8da59b3e06917bc41d27e66df896136456b859a",
+      "size": 3766
+    },
+    {
+      "path": "archify/examples/brand-aware-delivery.architecture.json",
+      "sha256": "211c126ebdc5f0124617b1067cecfb858143a1a18fd10621d01f5765c7de3b5d",
+      "size": 2789
+    },
+    {
+      "path": "archify/examples/cache-miss-request.sequence.json",
+      "sha256": "f8486daa803fff6c295cecca4604c561fbbf9acb2e83326022b5a87639e8afe6",
+      "size": 3805
+    },
+    {
+      "path": "archify/examples/checkout-ledger.architecture.json",
+      "sha256": "0ecd853d606774f938e61d29facd37dac3de72c67f37551acd4bd03be6c06a15",
+      "size": 2216
+    },
+    {
+      "path": "archify/examples/checkout-ledger.erd.json",
+      "sha256": "d67564c63064aa8f6db873c1d52fc26334fedc3f2b449d8abde47057f2115732",
+      "size": 3078
+    },
+    {
+      "path": "archify/examples/checkout-ledger.pr-pack.json",
+      "sha256": "6a1b1e6eb056bcba23c6f9bc9ccfc3a959d6577e874e8d1a185ff38a4f23f8ca",
+      "size": 2045
+    },
+    {
+      "path": "archify/examples/checkout-ledger.sequence.json",
+      "sha256": "7c0476b170341a64defb3d00c7b8a0b4469cc23fa01fa0c1536b4beb3ccab025",
+      "size": 1992
+    },
+    {
+      "path": "archify/examples/checkout-platform.base.architecture.json",
+      "sha256": "81d55a2e86fc39f6473b32dfba986a12d3b7a705a95821844865b1dc831c9fe7",
+      "size": 2279
+    },
+    {
+      "path": "archify/examples/checkout-platform.head.architecture.json",
+      "sha256": "eb4ae056035dd3316414a5d7f6599525107b5d1af7bedbd905460ade77daf5c6",
+      "size": 2413
+    },
+    {
+      "path": "archify/examples/checkout-request.waterfall.json",
+      "sha256": "55a5f74699a0f0e44018a4a000556d43c90430b95f39accac6141af8318b5133",
+      "size": 1209
+    },
+    {
+      "path": "archify/examples/delivery.explainer.json",
+      "sha256": "188cf8777816ac034dd5a92b04bf427b0f1a8dbfa0956ae072b2d4091427806c",
+      "size": 4570
+    },
+    {
+      "path": "archify/examples/deployment-release.lifecycle.json",
+      "sha256": "e3dc105d03c1c9881160006cdace23cb5d8533803e337caf0ec287c64e775275",
+      "size": 4155
+    },
+    {
+      "path": "archify/examples/drilldown-api.dataflow.json",
+      "sha256": "689d0db8ad9d88d5b60547932e78d55a12f40bbae1e3b92e67018a3eaf03ffe4",
+      "size": 1601
+    },
+    {
+      "path": "archify/examples/drilldown-api.sequence.json",
+      "sha256": "c0c42fc5b52bfa3394b0a27a7873010cf31fb01319c92a6c85cfb813552fec14",
+      "size": 1482
+    },
+    {
+      "path": "archify/examples/drilldown-integrations.architecture.json",
+      "sha256": "8eabbdfd8d32d2da7ddd1e6ba68c77914b8b8a2dae3d067883c8813b31e2ceda",
+      "size": 1734
+    },
+    {
+      "path": "archify/examples/drilldown-overview.architecture.json",
+      "sha256": "28085024c4dff0c72ee7e71b4995ccf6ba6cf30b75a775d8f9bcb58e547ed413",
+      "size": 1668
+    },
+    {
+      "path": "archify/examples/drilldown-platform.architecture.json",
+      "sha256": "fb7a22436cb5193d651d2f1de0e963ea523d68d5921c33f2d7621baec6f585da",
+      "size": 1720
+    },
+    {
+      "path": "archify/examples/event-stream.dataflow.json",
+      "sha256": "801a28b8a4f592295e05d963ffb5dde842784e3eeb2e4ec1652b9f3be52c527f",
+      "size": 4907
+    },
+    {
+      "path": "archify/examples/example-rebuild.waterfall.json",
+      "sha256": "77d610013a5aab031df739c207b66ebc26e1740371b51da06956ecf06b5e9929",
+      "size": 4617
+    },
+    {
+      "path": "archify/examples/holiday-planning.workflow.json",
+      "sha256": "b98354f921ca45842fed235db09fd4f19d94adc16865876f438c0d699d05e1ea",
+      "size": 3019
+    },
+    {
+      "path": "archify/examples/incident-response.workflow.json",
+      "sha256": "630be98449925d2716ecb8439f404b2bff5fe65ba905b0ad0baea6d96890c526",
+      "size": 4723
+    },
+    {
+      "path": "archify/examples/locales/de.json",
+      "sha256": "328a9cefe36814ae3e9cd6fec41453ba05d2de454f4a8dc60d0de74070bda086",
+      "size": 30354
+    },
+    {
+      "path": "archify/examples/locales/fr.json",
+      "sha256": "8d0e34ed74c5f67e0c3e5c3479eb6456213c3e7b8c2f5af872af69c8007ffd2d",
+      "size": 32377
+    },
+    {
+      "path": "archify/examples/locales/fr.partial.json",
+      "sha256": "8958a8354ffccce2ce63ac21b3f8a0f131086f532832445a3fe7feff02200397",
+      "size": 959
+    },
+    {
+      "path": "archify/examples/locales/it.json",
+      "sha256": "e88591e5f62a8e71a969c934bbec0e05520eb686fc2b31c71a6408a53e64f9a7",
+      "size": 30656
+    },
+    {
+      "path": "archify/examples/locales/ja.json",
+      "sha256": "3c655454c9993479b3bc6532ec3428f3d0d2c232ee30fd3bf270ac40141a015c",
+      "size": 34522
+    },
+    {
+      "path": "archify/examples/locales/pt.json",
+      "sha256": "7697fa11c95cbe0bedb833caab4fb5efac617c15cf65f7d290e20eadd709ee91",
+      "size": 30344
+    },
+    {
+      "path": "archify/examples/orders.erd.json",
+      "sha256": "1777a374647084466f4d7ce3a968004be6ab70ac9cf82459b96bed7c556cdfdd",
+      "size": 7321
+    },
+    {
+      "path": "archify/examples/payment-incident.timeline.json",
+      "sha256": "c1f535b3cc915ddd47ecd7df4e3ef02c441c8c3191daced5cf4422cff8dec95f",
+      "size": 1445
+    },
+    {
+      "path": "archify/examples/payment-platform.tree.json",
+      "sha256": "1e99f37b3845d67fa97c9a2ff33109981c23bfdb0d03ba05b7d92944dcdfc61f",
+      "size": 1214
+    },
+    {
+      "path": "archify/examples/payment-processors.class.json",
+      "sha256": "98742b997db4782981460e8110e5fba899d8500c92c086aa867c5c62c3b89222",
+      "size": 7321
+    },
+    {
+      "path": "archify/examples/payments.class.json",
+      "sha256": "afba837f97a041e14687cbe8893523232c4afad7afd922d9b128606d1b3f12c8",
+      "size": 2828
+    },
+    {
+      "path": "archify/examples/product-analytics.dataflow.json",
+      "sha256": "87fc96f3e821e1700e886a3b2cf14ca2e2afd190419f93f4d3bffce8d71647ea",
+      "size": 5001
+    },
+    {
+      "path": "archify/examples/production-deployment.architecture.json",
+      "sha256": "610a5614667e8f108bdcf1769c9d7af5c3ce0fb62be3ea50550b10eb752e4bda",
+      "size": 4734
+    },
+    {
+      "path": "archify/examples/release-delivery.workflow.json",
+      "sha256": "dbd5c174af66296caec372e7214cf4df7158b50a563508e16826b95ab8d1cd6c",
+      "size": 4510
+    },
+    {
+      "path": "archify/examples/subscription-billing.erd.json",
+      "sha256": "89945699d92b9cc0ab91263cf38a07c350867d260eacd5d8ba1dc835fe2d22ed",
+      "size": 11817
+    },
+    {
+      "path": "archify/examples/web-app.architecture.json",
+      "sha256": "490b72be25ad2377ae1285b74eb411b0e7e83bc9d037210443d10e5c615d6b52",
+      "size": 3135
+    },
+    {
+      "path": "archify/explainer/browser-check.mjs",
+      "sha256": "a9cb7606fad18657100a752ff9f6e1620ce716062cc1bf6b723350e7abaa5c29",
+      "size": 35796
+    },
+    {
+      "path": "archify/explainer/charts.mjs",
+      "sha256": "fa23188739afdb65568d90f71666129cd853f84a1b72406302d50baa70b8bf63",
+      "size": 14935
+    },
+    {
+      "path": "archify/explainer/check.mjs",
+      "sha256": "61f06f27306dc490cb8cdac60f67ac56431087af240b87fc5ec89dffa1852f6d",
+      "size": 99540
+    },
+    {
+      "path": "archify/explainer/diagrams.mjs",
+      "sha256": "3597c7468fcd403212820d3807476e23116522506b9a6eef53709789a20b556f",
+      "size": 75625
+    },
+    {
+      "path": "archify/explainer/diff.mjs",
+      "sha256": "0851a6b9715a3f277308cb88c84a5ef5fc943f09a9e0a391a573438fe8a30fbb",
+      "size": 8454
+    },
+    {
+      "path": "archify/explainer/inline.mjs",
+      "sha256": "e024b719a365077b547cb3d50ac9909db7e080ca5bde62387e5d62ead3f819f3",
+      "size": 8721
+    },
+    {
+      "path": "archify/explainer/layout.mjs",
+      "sha256": "bad105de4f66f1e986dc52fbab3a0759f61df88da58242bfecf3a119f2cb963e",
+      "size": 2963
+    },
+    {
+      "path": "archify/explainer/page-bundle.mjs",
+      "sha256": "08fd351fc9e851722973d37c71a740f28d68846a56ab149bc0557b2a42aa99f3",
+      "size": 9205
+    },
+    {
+      "path": "archify/explainer/parse.mjs",
+      "sha256": "fba5263351b085cd26628a9acdd9163c9bd178518ed20de9b303b8000ea1041e",
+      "size": 30738
+    },
+    {
+      "path": "archify/explainer/patch.mjs",
+      "sha256": "e917029b111750432a194fe76e0d4f81894272eedf0cd9693aac0a1850a10be9",
+      "size": 21000
+    },
+    {
+      "path": "archify/explainer/prepare.mjs",
+      "sha256": "b8445df2c053bfe5120967bbf4b4060f89569504bb06e62536488ce185bfe7b4",
+      "size": 16595
+    },
+    {
+      "path": "archify/explainer/reader.css",
+      "sha256": "938509ac8694c411065c5a902c7b80b57f09a44e7c75f4ca979de99f4b07b518",
+      "size": 58636
+    },
+    {
+      "path": "archify/explainer/reader.js",
+      "sha256": "03264e578e374dea81c890ecfb636510fdadbc2a0d86e917c024ed07f974ec93",
+      "size": 82622
+    },
+    {
+      "path": "archify/explainer/render.mjs",
+      "sha256": "c5ae00d5c3089783145d707623041fc025134cf6ae2c314200d719fc29061cde",
+      "size": 35514
+    },
+    {
+      "path": "archify/explainer/revision.mjs",
+      "sha256": "29032cab30c03b2e4c48730f40175e0e59aa4794893c02e5ae38668776c18288",
+      "size": 1965
+    },
+    {
+      "path": "archify/explainer/sources.mjs",
+      "sha256": "61ae726b8d81d290ccf5141f8b40a86704e2cdfcabf98d295bbaed8af91f3d60",
+      "size": 23569
+    },
+    {
+      "path": "archify/explainer/validate.mjs",
+      "sha256": "15a311c4afc002886810e400f7a893af1f2831762f4f5cb327d8da17c71b3080",
+      "size": 17428
+    },
+    {
+      "path": "archify/explainer/vendor/pele/LICENSE",
+      "sha256": "311bccc30de6f7b9cbfb64232bb0c911ccb2191abe316550813ae25b2c7925b9",
+      "size": 1934
+    },
+    {
+      "path": "archify/explainer/vendor/pele/README.md",
+      "sha256": "47cb1894b1d248c49b7d79590a97fba294b090a7f2bac178a85baa79f2dae0d6",
+      "size": 475
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/3DKXF73K.js",
+      "sha256": "5901afffb8349d0cb095e93494e8d3f36f09497b28a9255e066c52b6ce0a6c31",
+      "size": 3429
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/42UTT654.js",
+      "sha256": "365a5dcd61413ed715d375c053466ef89652aaa5065214720045d22d3198d7ed",
+      "size": 11384
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/DKTLEL5E.js",
+      "sha256": "91864eed78a6a3cc9791d20fb9b61fd8f458c12101662883cd23e755fd2a4cb6",
+      "size": 838
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/EEIX5ZYH.js",
+      "sha256": "1e097466abf989151f92368e6ff7cb463e2ae191724e307ca2d004a58126b651",
+      "size": 14177
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/EJ5KOXYD.js",
+      "sha256": "cb84c22da57a11eb988d4e671b12ff17018923619883ddf49cd0b0ab270c4bbe",
+      "size": 7664
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/GUJTEFZK.js",
+      "sha256": "e8584ce5872c50c6370efc1fbce911848506d84ff6fa88e4f079f412b5e2f068",
+      "size": 511
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/IZOKQ2GT.js",
+      "sha256": "80d3ebe446ae5447bf88c7f01b762478f51ce8cdd6e270b90f4b58534fc363f8",
+      "size": 8651
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/L4LY553T.js",
+      "sha256": "d574102b3e5499e752513c2ba75f152cd447b9f81d877ddffd37faed0e7dae16",
+      "size": 14810
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/MSKIJHB2.js",
+      "sha256": "94317f9dabbe5793c8ed57a298b5a68474fcca6c62ecd07fabd9a3c6f15d3e23",
+      "size": 5132
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/RVARI57O.js",
+      "sha256": "3dc7661b060578920eab83aafd1fa261886e7e331d44f8f5d2f34bd0804027a3",
+      "size": 159
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/UKSIWDDN.js",
+      "sha256": "c0f5a984eaefaefa550d525670624e9d426bb7280ba33fcb5f9fa8adca804fc3",
+      "size": 7382
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/UPTXNAXN.js",
+      "sha256": "f2fc18109dfb5ca72ea43c7951c4ce36d20a890b2fefb2d531fa751aa9911b87",
+      "size": 9468
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/XTDUIGUI.js",
+      "sha256": "1ed02bff674691de6cb6ce6b3863fb021b1508f33b992515faeac876d0716c39",
+      "size": 5037
+    },
+    {
+      "path": "archify/explainer/vendor/pele/chunks/YAYTP6L5.js",
+      "sha256": "9246835c2b1544ab95dd1b89b7ce4cfaa2a89aa26873f3d52f7e4a17ef957da6",
+      "size": 15746
+    },
+    {
+      "path": "archify/explainer/vendor/pele/core.js",
+      "sha256": "ac428c1ca244f030f363e0d0f12e623df92c1439d2a211310d1ff73f0ed224a4",
+      "size": 347
+    },
+    {
+      "path": "archify/explainer/vendor/pele/diagrams/pie.js",
+      "sha256": "a2bc92d2f8842b476cdb8a039455493db2c71d6a4e3a1b3dc97cfc1f409056d1",
+      "size": 184
+    },
+    {
+      "path": "archify/explainer/vendor/pele/diagrams/quadrantChart.js",
+      "sha256": "9ac8fc714b3973854efdd960fb6831c973e72624bb9b0bc091ada8958794ebfb",
+      "size": 209
+    },
+    {
+      "path": "archify/explainer/vendor/pele/diagrams/radar.js",
+      "sha256": "379748e709992f9e242028ad4a1b103f75ad693a84331c8fc33df0f258a7a9fe",
+      "size": 179
+    },
+    {
+      "path": "archify/explainer/vendor/pele/diagrams/sankey.js",
+      "sha256": "a789e591ba81fd434418a64561005caf50760f11cbaa9d4dd589e777bbfe8e36",
+      "size": 179
+    },
+    {
+      "path": "archify/explainer/vendor/pele/diagrams/venn.js",
+      "sha256": "e4bc9943916a8ce8b07d0848eda99d38f7e8334708998a5d951acf27a5f4a059",
+      "size": 154
+    },
+    {
+      "path": "archify/explainer/vendor/pele/diagrams/xychart.js",
+      "sha256": "817de14381d9ba413dc70947824ff2538ba532c232592035a5b836094434e4bb",
+      "size": 209
+    },
+    {
+      "path": "archify/explainer/writing.mjs",
+      "sha256": "f4e676a28db4207d8bf93af7c58aa36a51da4dac9619b145a39e33709cf667ff",
+      "size": 10822
+    },
+    {
+      "path": "archify/locales/README.md",
+      "sha256": "b188b3d9182b2e91ca7e413f02381b636db766bf63d3a799014769dc3806adb3",
+      "size": 2890
+    },
+    {
+      "path": "archify/locales/ar.json",
+      "sha256": "8b7eceb11f8e1dcd2ef4704713a8daf6cc4b32e9e74a4928fa4e776d3c27e450",
+      "size": 38414
+    },
+    {
+      "path": "archify/locales/en.json",
+      "sha256": "0f52c4d85f805640ddcae20532cd5f7044405d34da90190674419973f75fa8ae",
+      "size": 30982
+    },
+    {
+      "path": "archify/locales/es.json",
+      "sha256": "08b7e312471d84c24a3238da1cfff4e96a1216c424637d194c0e3164e1229566",
+      "size": 33337
+    },
+    {
+      "path": "archify/locales/ko.json",
+      "sha256": "5b4083adb62f776ed826ae1630ce8dda6003db18c23d5cb6717d279369db0480",
+      "size": 34903
+    },
+    {
+      "path": "archify/locales/manifest.json",
+      "sha256": "15a7a2e378548d5c1af43dfc42d1abed355a171f44047f890908513deb8a681b",
+      "size": 379
+    },
+    {
+      "path": "archify/locales/ru.json",
+      "sha256": "4a7cedf44878fe8df1937f79346f4e0fde400a9a3a900c88a17f1ced8f3755d2",
+      "size": 42539
+    },
+    {
+      "path": "archify/locales/th.json",
+      "sha256": "fc89be172a95b117cbef1fce41274aaf678e3fa58c18883d3da62ed1d6f06c97",
+      "size": 51166
+    },
+    {
+      "path": "archify/locales/zh-CN.json",
+      "sha256": "c71b6accccca9d907e5ea36c169c0b930ddba07693d31fe7105b30a1e5fdd510",
+      "size": 30584
+    },
+    {
+      "path": "archify/locales/zh-TW.json",
+      "sha256": "0ad2a21ae28cb3d19f04c8702c8ffd35d5e4dbb5d96984b136e119de7e4bc044",
+      "size": 30648
+    },
+    {
+      "path": "archify/migrations/workflow-v2.mjs",
+      "sha256": "0eec02057b8490afca9b093de5ea6e636c7fad2361cd28a04cf2f3e4b6197434",
+      "size": 9204
+    },
+    {
+      "path": "archify/modules/code-analysis/.gitattributes",
+      "sha256": "eccbebbd50c7e8efa0b1e3288abfe469b477984d63e7ef238a6a59d7ee61b0fe",
+      "size": 45
+    },
+    {
+      "path": "archify/modules/code-analysis/.gitignore",
+      "sha256": "1eee606ea33ae17e1aa09b14923fbf1bcac6d1b1c17ae6664c036381d5e50e7c",
+      "size": 167
+    },
+    {
+      "path": "archify/modules/code-analysis/ARCHITECTURE.md",
+      "sha256": "0627672349e1b2d3fd32553ff4ad0cf97394df0fdeed959a0ac70b8f1b48092b",
+      "size": 21742
+    },
+    {
+      "path": "archify/modules/code-analysis/LICENSE",
+      "sha256": "d082b45b4224cdeb6f4fc7200cfed8506c80044dd8ac7da8a301e2b9c27e82b4",
+      "size": 1260
+    },
+    {
+      "path": "archify/modules/code-analysis/NOTICE",
+      "sha256": "42af7f9c29359a60d3e9e94a21ab66391c0012f2d2f548ff927d9368ea6a48af",
+      "size": 794
+    },
+    {
+      "path": "archify/modules/code-analysis/README.md",
+      "sha256": "764af24bd731dde7a3a386fcacefd9582b26d3e92f9313e7d4b4d4fdbe88c2da",
+      "size": 11074
+    },
+    {
+      "path": "archify/modules/code-analysis/bin/analyze-run.mjs",
+      "sha256": "ddf7918ad8a4f055a8002aef822731d90fc5d13b8431516719d1eba2284e07c8",
+      "size": 1137
+    },
+    {
+      "path": "archify/modules/code-analysis/bin/check.mjs",
+      "sha256": "b52a4730f5b66dfb15912fdb13975fa7b4cbedf49e2ad1cee7c7f4280b80aac3",
+      "size": 28316
+    },
+    {
+      "path": "archify/modules/code-analysis/bin/drift.mjs",
+      "sha256": "43375efbaa02274610c1d95da8c62d63f56d30a50e9a1f2f4a9cc51eaca27b6b",
+      "size": 9267
+    },
+    {
+      "path": "archify/modules/code-analysis/bin/import-review.mjs",
+      "sha256": "ff934a4b49fd9ef7e2d6221c42bf95ecaac3a93532667450845af40cf20b275e",
+      "size": 10928
+    },
+    {
+      "path": "archify/modules/code-analysis/bin/prepare.mjs",
+      "sha256": "f746c4dd3d11b40acbedb8c175068f4737cb49f7c310c9e27044c7602da0a1cf",
+      "size": 1947
+    },
+    {
+      "path": "archify/modules/code-analysis/bin/serve.mjs",
+      "sha256": "a3d5dec93620a057aafae20844bb3038d6f60b655dd40577079df441b4a10553",
+      "size": 37023
+    },
+    {
+      "path": "archify/modules/code-analysis/bin/task.mjs",
+      "sha256": "152461b04a7ce766c85b7610957d05ef226d5cbe60543c28ace5d243b9bce446",
+      "size": 15747
+    },
+    {
+      "path": "archify/modules/code-analysis/bin/verify-change.mjs",
+      "sha256": "4be49e441fb4864f5fe56bddaacc03f0ca6b3e3116c8f3b46293298ce0dbabad",
+      "size": 7588
+    },
+    {
+      "path": "archify/modules/code-analysis/bin/verify-drift.mjs",
+      "sha256": "d3cc3a13166f6a13c4571cbc87704b404fbd8fac931f48ee0742c0149186cce1",
+      "size": 2046
+    },
+    {
+      "path": "archify/modules/code-analysis/config/defaults.json",
+      "sha256": "a91ee5769ee144b1772b47c7ad8355ba0df7eb0af3fe16f0ffcfe0a55426073f",
+      "size": 1141
+    },
+    {
+      "path": "archify/modules/code-analysis/core/diagnostics.mjs",
+      "sha256": "4aa11347a45650546ec7157298e22b75becc53ae9249033003c8ea3871373712",
+      "size": 703
+    },
+    {
+      "path": "archify/modules/code-analysis/core/glob.mjs",
+      "sha256": "98b5caaf437f067bab6da322195c513b6732695bf6e96eade9f628b5d48c7ab3",
+      "size": 1288
+    },
+    {
+      "path": "archify/modules/code-analysis/core/index.mjs",
+      "sha256": "3fde888072409499e61c511ffe988c6f3d36777529dcc14ea74fde7456f9b87f",
+      "size": 588
+    },
+    {
+      "path": "archify/modules/code-analysis/core/line-ranges.mjs",
+      "sha256": "742b3f57c26334310a49697b29252ff79f70949d9ddb7b4f855234380295ed47",
+      "size": 2782
+    },
+    {
+      "path": "archify/modules/code-analysis/core/source-decoding.mjs",
+      "sha256": "fd0a43fee4ffe1feb984f3aaac75bff5513079f233434a4be2f19f3631baa6f2",
+      "size": 3532
+    },
+    {
+      "path": "archify/modules/code-analysis/core/source-range.mjs",
+      "sha256": "69157dc963e2d9a06af0a3ac69029635d981ce8e10cf608939567b1ace9b3fba",
+      "size": 1996
+    },
+    {
+      "path": "archify/modules/code-analysis/core/typescript-text.mjs",
+      "sha256": "e2aa8c62953c06ea9dbcd1546d5e0e7949dd3f4639f903ad5e425bcaeee01e26",
+      "size": 679
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/C_CPP.md",
+      "sha256": "b1b79b9a373ee193566f3758dcf608319cf74b6765be4ebe09b941f85e272677",
+      "size": 7254
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/EXTERNAL-DIAGNOSTICS.md",
+      "sha256": "3f76d373806f33ebfeccfc112083fa4abcf20f12613a16cf63eeb99af4e398bc",
+      "size": 24439
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/FUNCTION-ANALYSIS.md",
+      "sha256": "e0d6ec8b3e9292f402317e79e54a32d741f11ca5e6dcee855ca1be11e38f70af",
+      "size": 20814
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/GO.md",
+      "sha256": "730d3696aabb82aff2e75681fb43f1ad1a9afcd5309c8a07f2d8a33d5d35a512",
+      "size": 9066
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/JAVA.md",
+      "sha256": "c48056f38f5c2f18c73d63110f96b6cfc922bfae884fecd1c1b5988526df36ac",
+      "size": 20994
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/LANGUAGE-REFERENCE.md",
+      "sha256": "e5a8d6a47a5c70020f9224eff7c6996bae714126ac7813b332c94e642365f0b1",
+      "size": 4832
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/PYTHON.md",
+      "sha256": "2202b95fe1813cfaf29308fe1de0f645fcfa3bed64590098c72bd8374e9eee13",
+      "size": 10888
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/RUST-RA-PARITY.md",
+      "sha256": "d17072a8d970bbf96cd88f9cc8cefe1f9ebed4b7cc92fafd043fa9c6eb1a4cad",
+      "size": 17770
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/RUST.md",
+      "sha256": "270be15c5061dacf7e9d9c639c4c636d1602055f0cd8d95a069a4c2ebe30d071",
+      "size": 18279
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/TECH-GUIDE.md",
+      "sha256": "097573e2999fded49ed2c24157735d754ba9b85d8d51605c1555c10867eb0b9e",
+      "size": 69656
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/TS-REAL-PROJECT-ACCEPTANCE.json",
+      "sha256": "d1774f947cd1da5e6b3424b03dbae4a82da2da8ac2e49ca85631aa13ad9310a8",
+      "size": 13003
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/TS-REAL-PROJECT-ACCEPTANCE.md",
+      "sha256": "bcc5cc8165c9671f867f76c8496a74241f3beb802544c5e57f88faea663aa2bf",
+      "size": 10963
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/TS-SDK-PROBE.md",
+      "sha256": "e9b7198df45de0671db9d17fc7cc5c05e86f74c7957677157554f12e3386646c",
+      "size": 5076
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/TS-UPSTREAM-LEDGER.md",
+      "sha256": "10565f056098566522379ca677b9584e633b1086639509f55bebdd985b881b41",
+      "size": 8558
+    },
+    {
+      "path": "archify/modules/code-analysis/docs/USAGE.md",
+      "sha256": "23b9038ff0babf36b79aefd0dc0696848cc661aaf0f372cf61b374b4c315eb6d",
+      "size": 64414
+    },
+    {
+      "path": "archify/modules/code-analysis/evaluate/index.mjs",
+      "sha256": "369187e1e2e0d4a771379427af80c987ad095d4ac7c1d8aa2ed088a879ae0430",
+      "size": 11579
+    },
+    {
+      "path": "archify/modules/code-analysis/evaluate/rules/architecture/boundary.mjs",
+      "sha256": "c0ffa97fb1413f4ae27c950f29e8f271baad0dfd9c62531a33de5d17b86cd498",
+      "size": 7729
+    },
+    {
+      "path": "archify/modules/code-analysis/evaluate/rules/complexity/function.mjs",
+      "sha256": "16fca718990582412936500d8c157cf5c88793f77b78e81127034f0082b61102",
+      "size": 5259
+    },
+    {
+      "path": "archify/modules/code-analysis/evaluate/rules/coupling/concentration.mjs",
+      "sha256": "d7327ac663ae02048618928cbe95e6db9ac64fa1225c5ea430026cebf61bdd4f",
+      "size": 7868
+    },
+    {
+      "path": "archify/modules/code-analysis/evaluate/rules/coupling/cycle-graph.mjs",
+      "sha256": "7375299d545736f9105580851ae6ff0f44631901d43429308dc02141e8d4fdca",
+      "size": 1607
+    },
+    {
+      "path": "archify/modules/code-analysis/evaluate/rules/coupling/cycle.mjs",
+      "sha256": "4580667402b6ca87509bcbae23fd2e7897b198c95c0b33d18bc539b3f561d907",
+      "size": 7473
+    },
+    {
+      "path": "archify/modules/code-analysis/evaluate/rules/coupling/hub.mjs",
+      "sha256": "e83e19b6c8f592d3731a9d161ebb42966e086f0b2705b738911e741569ff3e6b",
+      "size": 2150
+    },
+    {
+      "path": "archify/modules/code-analysis/evaluate/rules/coupling/import-cycle.mjs",
+      "sha256": "bb21807ab838e1f812d72daa2bcc6f80d017ba94e4156da15605edae8cb9bd8c",
+      "size": 13676
+    },
+    {
+      "path": "archify/modules/code-analysis/evaluate/rules/coupling/internal-leak.mjs",
+      "sha256": "f83f7a70c8b1c2cba8f34849ebdce8d6d0052bd84424007f3bef57485531d086",
+      "size": 7475
+    },
+    {
+      "path": "archify/modules/code-analysis/evaluate/rules/coupling/scc.mjs",
+      "sha256": "9b0078bffb3586bce3d204717a01f78e8de7490df51caa096138dc012c12fe71",
+      "size": 2807
+    },
+    {
+      "path": "archify/modules/code-analysis/evaluate/rules/index.mjs",
+      "sha256": "a88afaa3b60be659bb9e6c0e2d1cd1203edb8790f3b05b2539899090ccdd4574",
+      "size": 1420
+    },
+    {
+      "path": "archify/modules/code-analysis/evaluate/rules/redundancy/duplicate-block.mjs",
+      "sha256": "0dd021c0439e5288ba952e32fffdf6e8e1687ca003a3513123c2b5f0fbdc1079",
+      "size": 1452
+    },
+    {
+      "path": "archify/modules/code-analysis/evaluate/rules/redundancy/jscpd.mjs",
+      "sha256": "a0e1fc76eed59aaadbe9efd5d672cd14efd549769804f64072d4b862f14b4780",
+      "size": 14104
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/c/index.mjs",
+      "sha256": "9a8c6927817d08d7c8f43b24bb73d6b14fc6029026af21436c55090f6fdc116d",
+      "size": 328
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/cpp/extract.py",
+      "sha256": "52f57f83efe835995a3d86d926c0764564f0784050aa46c456a90dbd0f70220d",
+      "size": 25796
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/cpp/index.mjs",
+      "sha256": "1e9ce14d5c7b05202ecc7ca9c9118929d98da33291376fce998bb0b6f3de6380",
+      "size": 11279
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/go/extract.go",
+      "sha256": "bcb0ab2a0339316162afc29f355ea7d7e28232d85a4be50d18cd46118ba60a99",
+      "size": 36363
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/go/index.mjs",
+      "sha256": "5aa054288fe2cbf1c485cd622a4902821fa2158ba21a510f1c25ad2d44b6fc38",
+      "size": 10083
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/index.mjs",
+      "sha256": "5ad6010d051aa0d62311f6d36407d43bd75515adf84dd938c893bb6ecd7bdd69",
+      "size": 4373
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/java/SourceBindings.java",
+      "sha256": "4636c2380cb468cc00535cec133e45ec32de8251a4dce8714e39617f26bebe5a",
+      "size": 8286
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/java/calls.mjs",
+      "sha256": "7bd139ea5e078302049610421072ebe449343655708b6b1fe62ee981e5437795",
+      "size": 10615
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/java/functions.mjs",
+      "sha256": "0add976b5dce8c1ed20004b8365f8a4829dd95a8281decd3d6e8bd6451d7db25",
+      "size": 8062
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/java/imports.mjs",
+      "sha256": "a54363bd9df359a141094f8cd4200f32f36ba8d28fd7b05f820dff53458374f6",
+      "size": 25071
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/java/index.mjs",
+      "sha256": "51ce047e980bd69e464bcd77536c0482bc75929573c0c3812bb62aeeeb88fb9a",
+      "size": 3411
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/java/parse.mjs",
+      "sha256": "d5f8bb2f7ac4ff47348bcf8f2faf1434f19ad2518391ca9c2a15d9c054e04b4c",
+      "size": 7719
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/java/projects.mjs",
+      "sha256": "889cf4323356e7d464ac5531e80435d9f056d1aa132f4c37e3bea9bb8d6860f2",
+      "size": 14315
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/java/semantic.mjs",
+      "sha256": "249756a176d912137feaae87fec2e0e0851109802b3181bc19bc7ed4af8478bb",
+      "size": 7956
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/analyze.mjs",
+      "sha256": "e731c598341636990501f5689fef18a9da56f52980e0e9f2f43d8bcf6de4e67d",
+      "size": 458643
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/analyze.ts",
+      "sha256": "1b4774031c76a57b41d5e77a21db9b4826082380f0441dea47f118ce874278e6",
+      "size": 218
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/bindings.ts",
+      "sha256": "c02cc906e3a14ec8eb7e189d92109be8c9477d8f161ebaafe77c2b41a3803f0a",
+      "size": 14348
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/collect.ts",
+      "sha256": "50135a2d209a51444de86aa156e1e8f25a102fac2376c7c79b60ec13cc500502",
+      "size": 9583
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/declarations.mjs",
+      "sha256": "09a8f7ec69636b93323e2fcdf38ca169da514b382cfcf4583366c23a163789a7",
+      "size": 5047
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/facts.ts",
+      "sha256": "9d4b17e0e7a80011581bbbf536e49c4839dcaa6a52e434334635307652e719a8",
+      "size": 9040
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/flow.ts",
+      "sha256": "25657bd514b1456dd08974297dc2704df1ff43a160ee35aa0d1d8ee419eb854b",
+      "size": 8385
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/index.mjs",
+      "sha256": "3e23d27679f5cf911f8ba577090313c161c02912b94371bf0fb82d1cd694e544",
+      "size": 13095
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/source.ts",
+      "sha256": "8700556af9b39acc9075ff08a6eef54674c810ff358bc477ea2ab2dd362eaf6b",
+      "size": 62735
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/syntax.ts",
+      "sha256": "d5f891b8847bb17d78490bc9a3ddd81cfda1c726e10e0c5e2c059343b4ce5133",
+      "size": 2205
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/tsconfig.json",
+      "sha256": "b186906467131c6ce1b0a8a4af7aef1db55fa1ef3d43ed4429e019f8a89ae2ec",
+      "size": 302
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/LICENSE.txt",
+      "sha256": "f7c936bc43f132b08497ac952e9376cbc102e5eedb4bf6ec902ea8442bd9c68d",
+      "size": 1150
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/UPSTREAM.json",
+      "sha256": "17aa04fb856b008ad34563582243421dccbee5b9f22a78ae742dba3bac1a3146",
+      "size": 8577
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/common/charCodes.ts",
+      "sha256": "0d0fa5ae0ea7eb1c2a9b312d3a41486e209ec0d75f2edc53f1e3bd8f237cd32d",
+      "size": 3088
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/common/collectionUtils.ts",
+      "sha256": "19c886e3f6f7c011f00feeefa5fa7a5e4408447a9dbc731efb560f7eb7840f74",
+      "size": 617
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/common/core.ts",
+      "sha256": "b74066687270ec969c76d2c5ab2dcbb92d6e06cd23826fed8a4c7303688dd2dd",
+      "size": 1482
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/common/debug.ts",
+      "sha256": "a99ba4aaa2236bbcadfcf45e4522d11548d55ecd4b28425fdf63d21de8e6d85c",
+      "size": 1018
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/common/diagnostic.ts",
+      "sha256": "c974c96716b673e41c15176eee156b1670027c458cc8e8704a51d3021dfee3e4",
+      "size": 389
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/common/diagnosticSink.ts",
+      "sha256": "7fc6d211e1181e5122b2fc180cf2ba5fd99b1e25377d7ab48e0b7df7991845fc",
+      "size": 1026
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/common/positionUtils.ts",
+      "sha256": "eb900cab9680e9d8d343c85bb360f027638988d0c2ffd12fc24c527da46dfafa",
+      "size": 2370
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/common/pythonVersion.ts",
+      "sha256": "02672f6f50862ba5fcf520450f648069e79a298a47f20da53a3632953b92ecc9",
+      "size": 6956
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/common/textRange.ts",
+      "sha256": "5b657871a6da5dabeb2e96f758c145e604be3fbed0cb79db9f6f0046b0dfd5bc",
+      "size": 1681
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/common/textRangeCollection.ts",
+      "sha256": "8a217f02e7d912f3d6238550546bc585b245d0fe6ae714675282cf787d0bfce2",
+      "size": 6039
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/localization/localize.ts",
+      "sha256": "e7ab3c56d74286c3dbcddb932494cf7090152e7302744592232bb1405465772c",
+      "size": 16350
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/localization/strings.ts",
+      "sha256": "6df8082405f7dc6e918d5c272b024e2dddf49179ff1167f65c3ac7b40bd609fc",
+      "size": 20496
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/parser/characterStream.ts",
+      "sha256": "d49c7f7e958d81587e690ded1f17f99af5d465524191ad6a61c273eb8139fd3a",
+      "size": 4619
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/parser/characters.ts",
+      "sha256": "9ae4ff3fee19f442aff3956a6e38be9045ad47dc1bd59b6a8f41db8998513b74",
+      "size": 8654
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/parser/parseNodes.ts",
+      "sha256": "d45a34d163aa6bd67ecaf5dab1c06ac5c1dc5bd9cb5dea481d45bd7229da4961",
+      "size": 68267
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/parser/parser.ts",
+      "sha256": "816369cb38995c1757cbed20be31dbf42a0feb331808b10dbc40113093e4ba03",
+      "size": 202668
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/parser/stringTokenUtils.ts",
+      "sha256": "b644709cc0ea9a98c6a2f3210739982af91dd57af6089ce45e867821ef5b516f",
+      "size": 13569
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/parser/stringVersionChecks.ts",
+      "sha256": "0bc9ed91108aa8213ca5da71d281589845b84e0a445cc718e3a961235154e76f",
+      "size": 2101
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/parser/tokenizer.ts",
+      "sha256": "9a8b7a546cec31f4a212f035f75a6d4dff4fda467c55f16a18efcdfb62912f3e",
+      "size": 64963
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/parser/tokenizerTypes.ts",
+      "sha256": "933e77bb52390a1c580011fb257708b3255203c147ae765a0b8a4f5dcfdec1b4",
+      "size": 10109
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/py/upstream/parser/unicode.ts",
+      "sha256": "85b7cf0b512a6ff2c2d926a48ded6a8198e5a18cb236dfd5651a7be1bc526f76",
+      "size": 76173
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/rust/.gitignore",
+      "sha256": "306fd52e74fca6746e12acc750f232de15e71da917756a1270d74c91f5eb7368",
+      "size": 9
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/rust/Cargo.lock",
+      "sha256": "2d9b9ae62717fa53779b331d87f069aa6a1cfb15a44a9597354cccdd62589013",
+      "size": 2949
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/rust/Cargo.toml",
+      "sha256": "23507accc0711bf4f29cb4ab916139a0d5981f7f8181f5b3fc1494b8f68f8453",
+      "size": 285
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/rust/index.mjs",
+      "sha256": "e04c77c76cd1784eb42f5deb047d008646d060dfe5e5e66df5dfab26dd5db3bf",
+      "size": 17524
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/rust/src/main.rs",
+      "sha256": "62d869f3521c376d61ec67907882567be8dc545e90499024420039b5b976318c",
+      "size": 184525
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/shared/diagnostics.mjs",
+      "sha256": "db3ffd8da61d28e58e3a98de1c4dd5894c9c2671bc4a42a3daa53610126cdaf2",
+      "size": 145
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/shared/files.mjs",
+      "sha256": "feee685229f319b24662dec04cf6af034323577911650db8e901870293559198",
+      "size": 7852
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/shared/git.mjs",
+      "sha256": "a844ea85fa6a7b4b1e9551b32e050baafc7316c2fd4237fa5bdf04f7294f69d4",
+      "size": 1418
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/shared/glob.mjs",
+      "sha256": "a79ee0b159dbd1d5742b39aeece5a0ecb7ce61d98f854b7826f3210c45eabea4",
+      "size": 136
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/shared/schema.mjs",
+      "sha256": "c63a2d18416bb01f01c48473ed6c8c322621433af21f9debd39a54a20f9f2988",
+      "size": 144
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/shared/semantics.mjs",
+      "sha256": "fc36cd7702eef520b6da6e2f82db2120e9826cb6835c936db7e35d39555dfb6b",
+      "size": 135
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/shared/source-range.mjs",
+      "sha256": "8deb65415ae39c637f95a0951f5dd81b8d3006fe30754d15b60af0c03940b651",
+      "size": 142
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/ts/calls.mjs",
+      "sha256": "d7b4ee4f6b5e840f6bd59f4d0937f30b332a1847103c4dfe9d31f36a228fd676",
+      "size": 3310
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/ts/functions.mjs",
+      "sha256": "a0db125c065fae5ab8118d08da8d6a100bcf3caed0935753ed1564d63f09113c",
+      "size": 10553
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/ts/imported-calls.mjs",
+      "sha256": "e2effabb6d6834c014e100e607ca199883443981f33fb2e607e060407d373cb9",
+      "size": 17506
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/ts/index.mjs",
+      "sha256": "6a2ee53a83e51b9856e18e7baf8765c691e14ebc1dca04d5217906eb8a2a6068",
+      "size": 32617
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/ts/runtime-package-target.mjs",
+      "sha256": "525c91501e238f81d073ee3906ae0b3d6f6905cfe64c0841b254b846809ffdd8",
+      "size": 5736
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/ts/sdk.mjs",
+      "sha256": "9a9449725d8644045596e3a875a4440f85568e408a7e3cdebd6c4f0b2e364017",
+      "size": 7005
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/ts/snapshot-host.mjs",
+      "sha256": "25cc093ebbb6b99f4263c58de521cb5da5494d6d92201ef21ef28c8554f9d79b",
+      "size": 5489
+    },
+    {
+      "path": "archify/modules/code-analysis/extract/ts/syntax-walk.mjs",
+      "sha256": "3081f8ff206a5be77628c8e09c47810bee8869db732beb2a19cd2ae56bfd3e8b",
+      "size": 508
+    },
+    {
+      "path": "archify/modules/code-analysis/graphs/module.mjs",
+      "sha256": "de8df5c9ce326b8d8341ee98fc3ea26e7d242089315cb243710df4d7ee58da07",
+      "size": 13762
+    },
+    {
+      "path": "archify/modules/code-analysis/import/common.mjs",
+      "sha256": "d60d79a3df2b488ed3d6749fbc1138ccc943747f71342482404e67dc1df712a0",
+      "size": 1314
+    },
+    {
+      "path": "archify/modules/code-analysis/import/eslint.mjs",
+      "sha256": "39cb4d8bb2e5143275b6ddb8c5bdae3ca02c9f43a7d19aaf5d32f50123c0db3c",
+      "size": 3025
+    },
+    {
+      "path": "archify/modules/code-analysis/import/fingerprints.mjs",
+      "sha256": "b5fe734753bdd4ceef962bee72bf2dd40035b5ba79e0a5b29465c8186c1a8e7f",
+      "size": 1634
+    },
+    {
+      "path": "archify/modules/code-analysis/import/github-review.mjs",
+      "sha256": "3c556945b81f1423d8acea5dfdda2efe44194a53f93702f616126bfa2ddf46f0",
+      "size": 3487
+    },
+    {
+      "path": "archify/modules/code-analysis/import/ruff.mjs",
+      "sha256": "4c4d86d41a7bdb128524033dcfdbfbbfd5f8de017072ef50c97395f30d6351f3",
+      "size": 2638
+    },
+    {
+      "path": "archify/modules/code-analysis/import/sarif.mjs",
+      "sha256": "bd7e7cbba4831540d7a2374fc78466c9679a1b2a2cb5f478439f5c00687ca823",
+      "size": 11876
+    },
+    {
+      "path": "archify/modules/code-analysis/import/vendor/CODEQL-LICENSE.txt",
+      "sha256": "3243761cbac07e6d169a5a2f4e7c25cc544da85248e735df74c3672e055cc87b",
+      "size": 1063
+    },
+    {
+      "path": "archify/modules/code-analysis/import/vendor/OASIS-LICENSE.md",
+      "sha256": "1ee371a08c4bc2a64cf4382990271676835c3d75bc984560a181de54c88471c5",
+      "size": 1385
+    },
+    {
+      "path": "archify/modules/code-analysis/import/vendor/README.md",
+      "sha256": "867ff249aa88bc0b3ccee916b3458381790aa261874204481440af214436e1fd",
+      "size": 1183
+    },
+    {
+      "path": "archify/modules/code-analysis/import/vendor/sarif-schema-2.1.0.json",
+      "sha256": "c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e",
+      "size": 112768
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/analysis.mjs",
+      "sha256": "ead7d42a84a615762a1873e5bdfbcfe0c2f81170dd2c73c57c8b2907f5dd7743",
+      "size": 13820
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/architecture-brief.mjs",
+      "sha256": "173352a03312c835b0f781a626689233bb0709f94faa5a42abf7b2ef6c9ac68f",
+      "size": 2930
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/architecture-drift.mjs",
+      "sha256": "7e9d2332948c7af16c87c39445022a14c62b1042fd1b1a5d966d7471eafd5862",
+      "size": 9671
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/change-question.mjs",
+      "sha256": "9d10c0da26bfbdf665ce74cc0e33d3cb18f2d0e9218ddd561ef2ec5252e2f733",
+      "size": 42865
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/diagram-mapping.mjs",
+      "sha256": "3622be52b6fa263a93389d0f1c98b029f8447fbf1d96e9361a99add9f6a781d7",
+      "size": 3855
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/drift-capture.mjs",
+      "sha256": "4f03261d1f266119b033a5b4a60d268b229cee9dd5ecc1390b3caeec2c749bb3",
+      "size": 5698
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/drift-input.mjs",
+      "sha256": "5becc7ec7d3dc8702623028fd6946ae292373848f3b8f9e0a61662d465e52253",
+      "size": 1009
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/drift-verification.mjs",
+      "sha256": "8bf79527817ff990f92793691ba71d35312c79e8da0f76abcb19d5e9977dd379",
+      "size": 7048
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/duplicates.mjs",
+      "sha256": "9cc0c34647e4cc50f7fe0a5bf90193be6ee98888811034926f92b1b38d63ef64",
+      "size": 325
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/evidence.mjs",
+      "sha256": "5d6a4a5f4bbb0b5e38b0e94eb2dbfbd3a2bd956323cf861ecf96397acfb61391",
+      "size": 14348
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/explain.mjs",
+      "sha256": "6b953db50b338bb9530957f44a3028f8275b501f73e2234f43ac3c783b486f2d",
+      "size": 12292
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/external.mjs",
+      "sha256": "646f6ebfd10ab05d982adb800c12910dc74d8e55df844dcc9c17eca1692f1103",
+      "size": 26169
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/git-sources.mjs",
+      "sha256": "66189cae0242fdc1153a8e9c25a07213cebde16291b967d85dc91d4335158c89",
+      "size": 6912
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/module-summary.mjs",
+      "sha256": "822e05b6e5716ce74bf5e61d1d6ae359a0c01da737df8f2c48c3c5d2b02b1f27",
+      "size": 3295
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/output.mjs",
+      "sha256": "f9298a8c299184189f26c96192d650247a5d3cd78db0984944ead20ac0f2f125",
+      "size": 10748
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/pull-request-impact.mjs",
+      "sha256": "2f272ded269a9120d6e712b3359a30eb3bc20d565c3d9f817d781d3e404c9669",
+      "size": 17289
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/pull-request.mjs",
+      "sha256": "77e31b3d45a6e1d82a6bee3001f8dc38c1898bafc2bab6f65d462b936a1360ab",
+      "size": 15869
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/question-calls.mjs",
+      "sha256": "bbe2ee558c480f7a70b65aa4623cad718396712e35e1ee48d132d26fbc94b025",
+      "size": 26328
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/question-incoming.mjs",
+      "sha256": "69fadcc5de7b2614a4ddbf0b1a558683253026089534f60ca7f35663a3a66959",
+      "size": 5167
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/review.mjs",
+      "sha256": "7dfffbf562ff775f591c9757cc238689a287c2464064139bf4b1642133999cd9",
+      "size": 27975
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/snapshot.mjs",
+      "sha256": "37eb268f6ce7cb64d84f6fdea2b9b7419e95520c8bb5fb030c04389d21d0638a",
+      "size": 1483
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/task-command.mjs",
+      "sha256": "582f7f62ea32ad50a3e2d52ba824da4f740540855a8bb3c907d444f3faf9a3f4",
+      "size": 2948
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/task-id.mjs",
+      "sha256": "c96b561575fe4d15c18da91802789122aeb1b87a3f9420aa82deb7a12f8c8218",
+      "size": 757
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/task.mjs",
+      "sha256": "a22e852d8f639ed35c2ee4248ba98ebf2ff1092b8d9b8dc5e1f2429a86b80a9e",
+      "size": 43281
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/verification-context.mjs",
+      "sha256": "c2bb3017e36c7dc9dff83704f7059fde7083f0326b8f6ed1f948b063fc044d44",
+      "size": 2574
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/verification-history.mjs",
+      "sha256": "f2ee1e4297abce24a8244d2dc8b972e96d7cd8d99e48b35f0622278ac98ba222",
+      "size": 5951
+    },
+    {
+      "path": "archify/modules/code-analysis/lib/verification.mjs",
+      "sha256": "333c76a2424fe7e678e30c2810ed25b620478c86fc666f869b9a206347364cbf",
+      "size": 4171
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/architecture-handoff.mjs",
+      "sha256": "5b999fc3d4e3c9a565acf358700db5795f9a828b01743ac30e7e665bcef8e6a0",
+      "size": 2699
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/atlas.mjs",
+      "sha256": "de9c0a4c4de07e03cbd56a17d769d06f9851c032dd01702ee74e94377dd0af8a",
+      "size": 16134
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/client/atlas.css",
+      "sha256": "9412c761ef91c48e5772517ae487245d7ac91eb6b76338aa84f37f3a09576cd0",
+      "size": 34068
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/client/atlas.js",
+      "sha256": "96d510307eb9301e09b00a25b11fadcc56ce579106ea2196843975a2b3baa93f",
+      "size": 103440
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/client/atlas3d.css",
+      "sha256": "83d5ceef6a3452f268738f01ceaa132aed64c501bf5bd4dcf9f2daf35d496c81",
+      "size": 17024
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/client/atlas3d.js",
+      "sha256": "3abca42bde93e917c4751ad8d98418d52ad577b79ede0c353ac125855f44bc23",
+      "size": 57300
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/client/drift.css",
+      "sha256": "3c47e94a06860e076ab171ed33185c1e4f437f89845e2fffad91bd40e68a755c",
+      "size": 2647
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/client/drift.js",
+      "sha256": "83f8530ff6ce281f5a44a5cbb47f3ec3121c35fa8daaff8d43a5199095f7cf8c",
+      "size": 15524
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/client/entry.css",
+      "sha256": "1bb4e6d76a14fb7382d9fff4517d9ea8c8f9f33383add3f7014a728c766440ba",
+      "size": 3106
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/client/overlay.css",
+      "sha256": "ec16d45ab462700c51273493f001143c7e264e9bcce7372a4f4fd4b5dba0ccc2",
+      "size": 81548
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/client/overlay.js",
+      "sha256": "9dd61027120517ef820661b9c1e7ff24aadfd4cca7981403f746c8d074ff2692",
+      "size": 185791
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/client/verification.js",
+      "sha256": "7a4821e8cbdc7ed231642705bb42a90b8048fb2b4a03e0f80e4c5cd6c0aea25c",
+      "size": 6004
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/client-assets.mjs",
+      "sha256": "6d9204efd2cf378154f0b96984bc3f576c39e278bf6c8befa9acb6167de352af",
+      "size": 764
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/drift.mjs",
+      "sha256": "8a68bf1e1b808535429e292e53e25c581b3386c9645acdffaaa74f866258781d",
+      "size": 926
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/i18n.mjs",
+      "sha256": "f30b9eea74484bb1a00b1a9880aba9e20a5df3786185f94db6847a4f43f6075f",
+      "size": 76994
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/inject.mjs",
+      "sha256": "03d7ddc29a721c8a02ff88fce46012fd0c4a68fef2fc615091a03f0fbfe2584c",
+      "size": 28810
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/overview.mjs",
+      "sha256": "ef52f600718621ee68f886e16a68611b5e67a86b93970ce68c23dc9a9d6cae52",
+      "size": 11891
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/page.mjs",
+      "sha256": "9b0b82856d23148dff5cc21ccf0e5533d0475c155f29136b947b32cfe66fb49f",
+      "size": 10576
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/pull-request-markdown.mjs",
+      "sha256": "404c4799ac9a8c1a11f8065e616e1a1d64bb50384b41e83bcd9be0ec5ea64eeb",
+      "size": 3865
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/pull-request.mjs",
+      "sha256": "d521a79b21c1138776ef997ad75617226df1af1b031855626fc0e6be65fd1d04",
+      "size": 9078
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/source-changes.mjs",
+      "sha256": "3c92629e02e5edb9371e43788a08d8625cc86833b947e4d2733e961173c124f4",
+      "size": 7282
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/standalone.mjs",
+      "sha256": "514d6f75722af2d3ae037f2c65199d6556c93b2b331f1cb99bcaa2f71a876050",
+      "size": 6375
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/vendor/THREE-LICENSE.txt",
+      "sha256": "7dddf7c5b8fd10ee654db8857d75d104b5557889aa5a91fc4ca545ea7c07062f",
+      "size": 1081
+    },
+    {
+      "path": "archify/modules/code-analysis/overlay/vendor/three.min.js",
+      "sha256": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2",
+      "size": 603445
+    },
+    {
+      "path": "archify/modules/code-analysis/package.json",
+      "sha256": "2617102c736eba9246a90680ccdc6974232fa5d74a892ec619c6b0bec9dd2eb4",
+      "size": 1184
+    },
+    {
+      "path": "archify/modules/code-analysis/schemas/ai-task.schema.json",
+      "sha256": "ae45746eaf173b366db65f7dac3735344b1befe8f4de2ead869db430bb509210",
+      "size": 18393
+    },
+    {
+      "path": "archify/modules/code-analysis/schemas/baseline.schema.json",
+      "sha256": "4371f782d522bf5baee718b47124e51cad1b70f0f491abc626c918a6e04da80c",
+      "size": 1343
+    },
+    {
+      "path": "archify/modules/code-analysis/schemas/findings.schema.json",
+      "sha256": "855b9f934504b7b981954846618712ed967b14b5de37c1c3d0c5f6e3b4e02fe2",
+      "size": 15083
+    },
+    {
+      "path": "archify/modules/code-analysis/schemas/index.mjs",
+      "sha256": "c8f30ec6f12505d18b1ca82d782f6d8a27405f8922c5c1bcd695bfa3fc031fee",
+      "size": 250
+    },
+    {
+      "path": "archify/modules/code-analysis/schemas/module-graph.schema.json",
+      "sha256": "c01fdb92c33d891eefd5cec7d8d630f6f86dc375ccd942174406a4e9c869844a",
+      "size": 4222
+    },
+    {
+      "path": "archify/modules/code-analysis/schemas/raw-facts.schema.json",
+      "sha256": "e164318fb2a663e985b11bbbc352bd93ef88594eb9233e91f223b48a15dc9e50",
+      "size": 74944
+    },
+    {
+      "path": "archify/modules/code-analysis/schemas/semantics.mjs",
+      "sha256": "85b4338dba11a20365333859f2ffde9f9ca7bbadc581c8656bf237fbf03f25a4",
+      "size": 30520
+    },
+    {
+      "path": "archify/modules/code-analysis/schemas/validate.mjs",
+      "sha256": "3478157a8527af6367ece02ed2376951571d2adc1205cac1144886875ff8c047",
+      "size": 996
+    },
+    {
+      "path": "archify/modules/code-analysis/vendor/LICENSES.txt",
+      "sha256": "002f5dde457db23e555446b36bdbd8aae2fa85253cd9905a851bb884b9d257e3",
+      "size": 131627
+    },
+    {
+      "path": "archify/modules/code-analysis/vendor/deps.cjs",
+      "sha256": "00cc62b4d3b907520908cf42307b5c405f8f2e2d049fd5a57849a6a90ecd2039",
+      "size": 1019619
+    },
+    {
+      "path": "archify/modules/code-analysis/vendor/typescript.cjs",
+      "sha256": "e499c262d649295f279336ff8e98f304e63c433cdf58bee7592d9ec5726fb280",
+      "size": 9938268
+    },
+    {
+      "path": "archify/package.json",
+      "sha256": "26dd7c22d44318122b36a956874b62e0f7f5e5a6b8c18dc6225eb682a415c265",
+      "size": 400
+    },
+    {
+      "path": "archify/pr/attach-common.mjs",
+      "sha256": "702238350a6a3e267bb5f20188bfdbb53607691ae60c8a9d302426b8bd5dcee0",
+      "size": 3724
+    },
+    {
+      "path": "archify/pr/attach-gitlab.mjs",
+      "sha256": "8ffee94951e0408dcac829b8d9fdb0d3f78b190ab19ae25c50a8aa713a41bb17",
+      "size": 8485
+    },
+    {
+      "path": "archify/pr/attach.mjs",
+      "sha256": "80fc1b8ec1e0c5fd15fd9b9b8f4d8bcbdf46ab8f554fdd5fbd00395daff67333",
+      "size": 22012
+    },
+    {
+      "path": "archify/pr/build.mjs",
+      "sha256": "affeb0c6c48ba588cbce17296af69e9d9039e815c0b84e04b07120b9ac02d3fb",
+      "size": 13747
+    },
+    {
+      "path": "archify/pr/cli.mjs",
+      "sha256": "daa37f11975d9ab84673a5ef48f2b70b36823503805c36a8ac55f1f4dca437c9",
+      "size": 8198
+    },
+    {
+      "path": "archify/pr/errors.mjs",
+      "sha256": "3b67660b39948d9a7a416770873d8809fc1d9adcb03262010636a7e0dd266b1f",
+      "size": 688
+    },
+    {
+      "path": "archify/pr/manifest.mjs",
+      "sha256": "7cedc08875b9764216fa842ff17a670817d2e89645e6c9601507a58f256752bb",
+      "size": 13701
+    },
+    {
+      "path": "archify/pr/markdown.mjs",
+      "sha256": "35c441ac845eeae8411b00865bf824bbfcb5af8a06c78317e9ff21fbf75c3da1",
+      "size": 10878
+    },
+    {
+      "path": "archify/pr/metadata.mjs",
+      "sha256": "24142c0aa2216b928f37e12f50a48e4ef0b0469e4552c9c61321d900ac01dba0",
+      "size": 1373
+    },
+    {
+      "path": "archify/pr/preflight.mjs",
+      "sha256": "bbe34f782c78826531115708d8aceb239cfab64a8c4dcfaeb9e26877cc45a7e0",
+      "size": 12672
+    },
+    {
+      "path": "archify/pr/story-svg.mjs",
+      "sha256": "044835d4fa03d50142ecd59bfabb3e4b88cbf88766d639bd0bef7df959c80470",
+      "size": 78016
+    },
+    {
+      "path": "archify/recipes/scenarios.mjs",
+      "sha256": "c7387b65a573107d272bde48e28093fc6cf785a65a9547db84b917d6d7e94c22",
+      "size": 53140
+    },
+    {
+      "path": "archify/references/architecture-layout-repair.md",
+      "sha256": "dc1811a145d5749ce17628b19a805ac922f4f2e047b7e562718f58f9c7bcf0de",
+      "size": 5197
+    },
+    {
+      "path": "archify/references/authoring-contract.md",
+      "sha256": "a005af4e5f87d9fc3556e76a7ffed1232b2e0222e4bc9f03500ba9760e8c6201",
+      "size": 45219
+    },
+    {
+      "path": "archify/references/authoring-defaults.md",
+      "sha256": "78be8e845884fb153db5202041b565417fae7b5c0e078892586d0671ec99f91e",
+      "size": 15000
+    },
+    {
+      "path": "archify/references/brand-marks.md",
+      "sha256": "c8028168428fbf77e8cd02d0cf3b2b7357c2f2b95dbe7d3169e93e8518697955",
+      "size": 7730
+    },
+    {
+      "path": "archify/references/delivery-contract.md",
+      "sha256": "3f860e2b33eb6e0b0233a3aa7b87ea70e9b6a3c1d56746c52f0a00a1ee394d25",
+      "size": 56926
+    },
+    {
+      "path": "archify/references/explainer-authoring.md",
+      "sha256": "f038af202956257f5723b445c5beb945163d1c227c2c856668d3669c78cd2919",
+      "size": 25043
+    },
+    {
+      "path": "archify/references/pr-review.md",
+      "sha256": "a5475b707472af6bb08b99631220ee4c76207be7841a295d9caffd3a8deecd80",
+      "size": 14427
+    },
+    {
+      "path": "archify/references/repository-authoring.md",
+      "sha256": "5b8d1fb14f941928f555828efda86d0a2ff78b4247d08b08216afa805070c8e9",
+      "size": 11564
+    },
+    {
+      "path": "archify/references/story-authoring.md",
+      "sha256": "5c64104efb79c146d5668b9cc3c8333fc1b7fc965549b521eb983d6397483eed",
+      "size": 8562
+    },
+    {
+      "path": "archify/references/update-awareness.md",
+      "sha256": "d390932afd6b80c38185bac182981b74b5bb4a571aad6fb1323f924b660141de",
+      "size": 3004
+    },
+    {
+      "path": "archify/references/viewer-runtime.md",
+      "sha256": "229e729444321e1ee2ecee54833b3ede90c1ad66315123fbbfdb08ab47742bba",
+      "size": 6239
+    },
+    {
+      "path": "archify/renderers/architecture/architecture-boundaries.mjs",
+      "sha256": "fb0d7eb1fd7c913065ae9f2d3f70e9da1efa204933db009ad34f411fb0e1501f",
+      "size": 13483
+    },
+    {
+      "path": "archify/renderers/architecture/architecture-compiler.mjs",
+      "sha256": "1f6da977469e06b893c0669422a84b746db782d07915149ead86e1cec1ec5ced",
+      "size": 25690
+    },
+    {
+      "path": "archify/renderers/architecture/architecture-composition.mjs",
+      "sha256": "c2e6ea8cd8d30cc60831832c26fd4595486c626648c213e04fa95287422860fe",
+      "size": 34386
+    },
+    {
+      "path": "archify/renderers/architecture/architecture-output.mjs",
+      "sha256": "f81339ace61e9530427ac010a369f671e87d442c7ada2361b6d112bff63ba14d",
+      "size": 15192
+    },
+    {
+      "path": "archify/renderers/architecture/architecture-placement.mjs",
+      "sha256": "513d09e318c4592b7ae74703fb1d4be9bc87537816a2afbe6a28da63119ed6dc",
+      "size": 63431
+    },
+    {
+      "path": "archify/renderers/architecture/architecture-repairs.mjs",
+      "sha256": "bfa3a01d3999b6be1ee5d729251cbbf550c3f0208f8e0107580382227fa916e4",
+      "size": 35239
+    },
+    {
+      "path": "archify/renderers/architecture/architecture-route-refinement.mjs",
+      "sha256": "03ddb4feadf4da12c7b07f3903abb4522746d9c1e16ff2a83287f4d91e499cbc",
+      "size": 20754
+    },
+    {
+      "path": "archify/renderers/architecture/architecture-validation.mjs",
+      "sha256": "848fc2a807c067663641318daff9684eed57147084dcf90fcf814250e2b913d7",
+      "size": 53480
+    },
+    {
+      "path": "archify/renderers/architecture/automatic-placement-candidates.mjs",
+      "sha256": "7d0ee77993821151adca936b2afd244f2bf90f0fd9fb3082856f178270f5b993",
+      "size": 69005
+    },
+    {
+      "path": "archify/renderers/architecture/automatic-placement.mjs",
+      "sha256": "47b795365246ea870b9d6c2bec4410fc96772e227d468c1bf91b5844f626203f",
+      "size": 39715
+    },
+    {
+      "path": "archify/renderers/architecture/crossed-leaf-placement.mjs",
+      "sha256": "89386cf14dfe6537e93f11a06699abb29c8b7a4dd387fd4696262807f03d10a2",
+      "size": 10931
+    },
+    {
+      "path": "archify/renderers/architecture/frame-attachment-placement.mjs",
+      "sha256": "057a73342f8b49521eaa4018ff770cd378661d3e806d5f0a3d0d030fe312f104",
+      "size": 15693
+    },
+    {
+      "path": "archify/renderers/architecture/frame-lane-placement.mjs",
+      "sha256": "2c7bc614a759acb8268b17fec53a27ec8ea42c3149b3d5d67d67af8b490be34e",
+      "size": 5146
+    },
+    {
+      "path": "archify/renderers/architecture/grid.mjs",
+      "sha256": "7e1d2d2f3d72a904447178096b0624e8c08eb6d717ae9772f5372a22ab9413eb",
+      "size": 2112
+    },
+    {
+      "path": "archify/renderers/architecture/junction-placement.mjs",
+      "sha256": "d65adc1f70100afeba66a9164e1c2f6132ea02beefd02fd4e6ba2693f0b9f425",
+      "size": 20022
+    },
+    {
+      "path": "archify/renderers/architecture/label-spacing-placement.mjs",
+      "sha256": "e55a3cba56b28394590bd745fc1399671c20cfdc7103481a1c4b7c31115ab3fe",
+      "size": 6980
+    },
+    {
+      "path": "archify/renderers/architecture/labels.mjs",
+      "sha256": "3a0066a987d8ad20121d0f7261d8bcfd3659443a335ea5e47938e7779ae12d31",
+      "size": 155
+    },
+    {
+      "path": "archify/renderers/architecture/parallel-path-placement.mjs",
+      "sha256": "eece4fbb623fb147aa267505ea5b2a5442ac928fde77693f8302ae4484508085",
+      "size": 8708
+    },
+    {
+      "path": "archify/renderers/architecture/render-architecture.mjs",
+      "sha256": "d3fe3d9359514c74337c9857ac0847a98c62001cf40c68d76f6db7d53100a8d6",
+      "size": 2020
+    },
+    {
+      "path": "archify/renderers/architecture/routing-finished.mjs",
+      "sha256": "d3b74c30eae59b3239f1727658cf8e68dbd7216619fc202a81e729a2899613d6",
+      "size": 31705
+    },
+    {
+      "path": "archify/renderers/architecture/routing-geometry.mjs",
+      "sha256": "e49a3bf409bad9459bc16260f7c104007fc12802567810e92655530e3201daac",
+      "size": 6545
+    },
+    {
+      "path": "archify/renderers/architecture/routing-readability.mjs",
+      "sha256": "92986f4d9b73aa98b890a6ab8c28e8264d0febce4cfe4ff93daf41ed524b93db",
+      "size": 61521
+    },
+    {
+      "path": "archify/renderers/architecture/routing.mjs",
+      "sha256": "135e43de9bfc01827c123f462ab2dd89ea28e3ca900da411e58ee78aec4e778d",
+      "size": 70361
+    },
+    {
+      "path": "archify/renderers/architecture/straight-chain-placement.mjs",
+      "sha256": "ed4e4b8308bd9d5e4077e6ce57f695d4f6a16e9817566603ff32818e2677e38f",
+      "size": 1319
+    },
+    {
+      "path": "archify/renderers/architecture/structured-subtree-candidates.mjs",
+      "sha256": "45613534f0676dbd646af42fbc91ca51fecb6e0512ddbc8c0a1237b91933a244",
+      "size": 12939
+    },
+    {
+      "path": "archify/renderers/class/README.md",
+      "sha256": "bd81f63c3968fe5dc526e420ba4b5bd1fef5df7d180c7ac92bf39d3ceac6509a",
+      "size": 6964
+    },
+    {
+      "path": "archify/renderers/class/render-class.mjs",
+      "sha256": "4a602c6b1cf4efc34670461bb4891d4db9bd011baf7ad8bf65cc8f2ff81b9614",
+      "size": 102889
+    },
+    {
+      "path": "archify/renderers/dataflow/README.md",
+      "sha256": "5e046645532015762c1166d18586939bf1fe5eb3c92a7eba5da183aa7bfab1bd",
+      "size": 9265
+    },
+    {
+      "path": "archify/renderers/dataflow/dataflow-compiler.mjs",
+      "sha256": "64c47283c7af046ad29dbe116cf4b420cc91fabab097187d3398057f17ba4329",
+      "size": 16512
+    },
+    {
+      "path": "archify/renderers/dataflow/dataflow-labels.mjs",
+      "sha256": "0f0d03963db590ed69f1534e4659dc6c7c3cee44e7edcbf5e407ca9040f72b0e",
+      "size": 30646
+    },
+    {
+      "path": "archify/renderers/dataflow/dataflow-layout.mjs",
+      "sha256": "1d87cab239c0f17407d12546fee732a1c40bb1ca880c3bdb5f136bb360b8fb36",
+      "size": 4100
+    },
+    {
+      "path": "archify/renderers/dataflow/dataflow-proposals.mjs",
+      "sha256": "6399a9bb232456e26c828a7d7732cd2fdd2f28b9280924528624072aa9bd4711",
+      "size": 20886
+    },
+    {
+      "path": "archify/renderers/dataflow/dataflow-repairs.mjs",
+      "sha256": "6a41e3a906539b913d6bae6a85b7082ec644dd5d22db6c9aecaa39d7e2eb664a",
+      "size": 16290
+    },
+    {
+      "path": "archify/renderers/dataflow/dataflow-routing.mjs",
+      "sha256": "d44c8dd2b103afa638bae9ce4f0433b5668a883a38e10951b1416709dabd72f4",
+      "size": 30793
+    },
+    {
+      "path": "archify/renderers/dataflow/dataflow-svg.mjs",
+      "sha256": "27ec1cd5fd5420be9292e5dd0e29ff836f3fde2756b88b788d2a93d582c01a7c",
+      "size": 15002
+    },
+    {
+      "path": "archify/renderers/dataflow/dataflow-validation.mjs",
+      "sha256": "05d3f7a797ca4426433eced9acecb73b76043679f580a0361a79aab76bce9a34",
+      "size": 25694
+    },
+    {
+      "path": "archify/renderers/dataflow/joint-label-routing.mjs",
+      "sha256": "ef3e179983f2b830f8f362fcb07a75b314207ab1dba7d75c15105ac3e33e947e",
+      "size": 11626
+    },
+    {
+      "path": "archify/renderers/dataflow/label-capacity.mjs",
+      "sha256": "ff7b82382bb421e90216491a5a551af9d85337f7ee4c56366b2beb34a68976cf",
+      "size": 4562
+    },
+    {
+      "path": "archify/renderers/dataflow/render-dataflow.mjs",
+      "sha256": "238c1d3b850a9482506bd577bdf4b2a6be0a707477523853e1ced5e267a39f5f",
+      "size": 2227
+    },
+    {
+      "path": "archify/renderers/dataflow/stage-rows.mjs",
+      "sha256": "568e69bebef870a9c795cbe22bf1d7368baf74e78647c57cf12a863fd94c07c1",
+      "size": 9208
+    },
+    {
+      "path": "archify/renderers/erd/README.md",
+      "sha256": "c6eee6dcf5cdb91b5e1a077ce3cf88bb5fcb9bd9c7cf99cc3adbb9c63d7b5fc2",
+      "size": 16049
+    },
+    {
+      "path": "archify/renderers/erd/erd-layout.mjs",
+      "sha256": "0db951ae000c951478780298cf9e806e16d8d744b26f26002abcfe65f98c5958",
+      "size": 33410
+    },
+    {
+      "path": "archify/renderers/erd/erd-routing.mjs",
+      "sha256": "b6de3534038385b84bdeab0c9bffc4710e206e727e496e16d38dc078c5cd014e",
+      "size": 52675
+    },
+    {
+      "path": "archify/renderers/erd/erd-svg.mjs",
+      "sha256": "1d46aeeff9856ff5187249e49cf1b306d0537bb0e3c5de0c6245b616aedf01d3",
+      "size": 21651
+    },
+    {
+      "path": "archify/renderers/erd/erd-validation.mjs",
+      "sha256": "f4dc95fed99a61516db5e875caa06772188e22575bd44815c81c09943054354b",
+      "size": 51901
+    },
+    {
+      "path": "archify/renderers/erd/grid.mjs",
+      "sha256": "68f35708e08543c40388bfed22b10ba525a18dfa5385e544eb6be459f05d226a",
+      "size": 8944
+    },
+    {
+      "path": "archify/renderers/erd/render-erd.mjs",
+      "sha256": "23f89d467edbbfa3bc73e0a0d577987701aa27f5ebfe74b54d6069cbe4855c92",
+      "size": 3401
+    },
+    {
+      "path": "archify/renderers/explainer/render-explainer.mjs",
+      "sha256": "d1dcd5055ac385d5b3e2a38a47029bf2aff181edc4c2b06cd353898fe78382c2",
+      "size": 3548
+    },
+    {
+      "path": "archify/renderers/lifecycle/README.md",
+      "sha256": "4d036ea601807ae992885e88a4eae893faf88603a6d860e1ac8dbda3c628635f",
+      "size": 6286
+    },
+    {
+      "path": "archify/renderers/lifecycle/render-lifecycle.mjs",
+      "sha256": "ae0406502cc458bfd6e374883bcf5c3d263dfe436218e4236db4e6e39caab091",
+      "size": 98043
+    },
+    {
+      "path": "archify/renderers/sequence/README.md",
+      "sha256": "d93cdf05140ae60f8a5df495da5cd5c9dc492f2338760c53626f3943454d00b3",
+      "size": 8667
+    },
+    {
+      "path": "archify/renderers/sequence/render-sequence.mjs",
+      "sha256": "000985763cde11de2a05c65ed9ecead557720aee73f620bb0be855e90d6a54a8",
+      "size": 100806
+    },
+    {
+      "path": "archify/renderers/shared/arrowhead.mjs",
+      "sha256": "c5c66f3e2d052962705eea634eba43afcc53b54e3fe52fb560449cddabcaadb5",
+      "size": 23953
+    },
+    {
+      "path": "archify/renderers/shared/atomic-output.md",
+      "sha256": "6c02a7e5d1a91062306e9b143d2c4a215b3e93e6a20e2834ab5b25b01e117932",
+      "size": 10959
+    },
+    {
+      "path": "archify/renderers/shared/atomic-output.mjs",
+      "sha256": "8a5a0f84ad706e927dad7b3d3adbc7a3e39c6679962e8a9ba4ffbc5dd42c46cf",
+      "size": 70614
+    },
+    {
+      "path": "archify/renderers/shared/automatic-labels.mjs",
+      "sha256": "ccf5b8db05db5c448ecdf27e5cdea1488e552bda37e800d7a97ce46ca82e824f",
+      "size": 29966
+    },
+    {
+      "path": "archify/renderers/shared/brand-marks.mjs",
+      "sha256": "8161ebcdf9f89a624449dd622a010ec500ea7250f87a3656c550d03455213966",
+      "size": 31348
+    },
+    {
+      "path": "archify/renderers/shared/change-marks.mjs",
+      "sha256": "bc1b86e6aba9579e99599b2ac050fdf11d1fba2c5930c95cb0dfe0e647ef0ac6",
+      "size": 12304
+    },
+    {
+      "path": "archify/renderers/shared/cli.mjs",
+      "sha256": "c73df12bc4212ca3f4bcc5b1ced3af299b68bdefcb949616bf2d397cd3061826",
+      "size": 14324
+    },
+    {
+      "path": "archify/renderers/shared/desktop-readability.mjs",
+      "sha256": "6ce0ba1483026872aa83884bfd58eaff50631fec740cb3afe55c02adb7a3148c",
+      "size": 7723
+    },
+    {
+      "path": "archify/renderers/shared/diagnostics.mjs",
+      "sha256": "e8f2293eebf109b718210eecb31323f212ee6c9f5350a7d4a772693c2a2b79b6",
+      "size": 14183
+    },
+    {
+      "path": "archify/renderers/shared/diagram-semantics.mjs",
+      "sha256": "330e70a2962f6491e5d64fe388f7be9ff71a85101d435a1db0857e28e6e24262",
+      "size": 5153
+    },
+    {
+      "path": "archify/renderers/shared/engineering-profiles.mjs",
+      "sha256": "2889b90209d58b078e78b0eba8c16a9d3095849f88ed4bb04510aaecae2426a5",
+      "size": 9064
+    },
+    {
+      "path": "archify/renderers/shared/generated-brand-marks.mjs",
+      "sha256": "0f157d229c12df6f53763a3b88684baa5803a52484c49c4d34ec40b8743beea2",
+      "size": 163612
+    },
+    {
+      "path": "archify/renderers/shared/generated-validators.mjs",
+      "sha256": "0467ca4791327c9aa82ef56ae640d86cea74aab51c41fe79317f49b687ac370c",
+      "size": 1513054
+    },
+    {
+      "path": "archify/renderers/shared/geometry.mjs",
+      "sha256": "c257e6c6dfdbc371832281108e844bd3b2ec56e0449eb22e0762ad7cda81adfa",
+      "size": 92944
+    },
+    {
+      "path": "archify/renderers/shared/i18n.mjs",
+      "sha256": "964abbb917e1279e62b41a04ab50ddaaa7d901ac55a1e1930743290ce8d6236d",
+      "size": 14266
+    },
+    {
+      "path": "archify/renderers/shared/layout-report.mjs",
+      "sha256": "972d96e7da662547cf3d3c637c12d92f24f166146a143a2cd327c66912f2f8ab",
+      "size": 5454
+    },
+    {
+      "path": "archify/renderers/shared/legend.mjs",
+      "sha256": "22bcf0ab8ce13de6c90b632a75f4a5c064ba51161845fc9723c83df144dd6f81",
+      "size": 13792
+    },
+    {
+      "path": "archify/renderers/shared/node-card-style.mjs",
+      "sha256": "80a0d473b936ee198e73cb89addd43a6344fb81da94f9fc88c53ae759cbf748d",
+      "size": 2470
+    },
+    {
+      "path": "archify/renderers/shared/node-collections.mjs",
+      "sha256": "e5c7f84287add45083889ba8b783ef71a26da97214bf8059860028e54cf9c389",
+      "size": 332
+    },
+    {
+      "path": "archify/renderers/shared/output-path.mjs",
+      "sha256": "7422139101abd93493918898a97bed06f2212bfd411d3514cd229b6d57a3797e",
+      "size": 19029
+    },
+    {
+      "path": "archify/renderers/shared/owned-temp-directory.mjs",
+      "sha256": "646e32e2fce9e62bdd66c0e2bce6aa314148d5369854313f4fc7d2f0624c0e2a",
+      "size": 4059
+    },
+    {
+      "path": "archify/renderers/shared/path-semantics.mjs",
+      "sha256": "79463777a03cf7c4e026773716b952205791128aa4fe0562b519ce6f58042eb2",
+      "size": 33608
+    },
+    {
+      "path": "archify/renderers/shared/portable-path.mjs",
+      "sha256": "26130cbcdae9b9f082486aeb5feec9c5fe57905d2ed8e30c8081b9710e2e8ac3",
+      "size": 12543
+    },
+    {
+      "path": "archify/renderers/shared/reference-repair.mjs",
+      "sha256": "4c64e1c29282151fd826310b3aa416d06edba1bbe77dd76c9dab416b7230ef4b",
+      "size": 26942
+    },
+    {
+      "path": "archify/renderers/shared/repair-text.mjs",
+      "sha256": "a1dcdaed59608c41320b9b328e86097db112d758561bddf91d98baa03d2e81ee",
+      "size": 304
+    },
+    {
+      "path": "archify/renderers/shared/repository-evidence.mjs",
+      "sha256": "60457e512f942cd52b2130599d56c6907d9c86a75195a68ee7956fd21a2690bf",
+      "size": 25334
+    },
+    {
+      "path": "archify/renderers/shared/repository-location.mjs",
+      "sha256": "7f7281105de6dce9415f0b46381e9af6105367362ec619117aedc759503f3915",
+      "size": 4546
+    },
+    {
+      "path": "archify/renderers/shared/route-crossings.mjs",
+      "sha256": "295894a36b2fee94b14cad216bd0da079e0e682a4caf4b24a69f95256189b58f",
+      "size": 14614
+    },
+    {
+      "path": "archify/renderers/shared/route-proposal-clearance.mjs",
+      "sha256": "b741d940216254f0b0bf4c3ba266d5ef8f0a3f78c6ab36b6d7dfede0d2e0b443",
+      "size": 4690
+    },
+    {
+      "path": "archify/renderers/shared/route-quality.mjs",
+      "sha256": "bdf61779206afddc00786eabe4ca3739e54694b8f2e42ce531a45d49471d81af",
+      "size": 27737
+    },
+    {
+      "path": "archify/renderers/shared/sidecar-path.mjs",
+      "sha256": "c23cac8bcc265a74e2920c58d0968d1ffa06c1328bdd9cfd07755d4df2f22974",
+      "size": 1269
+    },
+    {
+      "path": "archify/renderers/shared/software-notices.mjs",
+      "sha256": "8bfc9ee3dc35eb0aa9860f71e7038f15647ed24d6ce7386e0e24870766e10bfe",
+      "size": 506
+    },
+    {
+      "path": "archify/renderers/shared/spatial-grid.mjs",
+      "sha256": "7f15bcac212bc85de29fe7d089ede52ffb0af2afb66635c7e337a8cd688fe52d",
+      "size": 2564
+    },
+    {
+      "path": "archify/renderers/shared/svg-bake.mjs",
+      "sha256": "26b6068ed062fc4e4fedf3b90669f0645371617320593a5640db9de832cafea5",
+      "size": 32234
+    },
+    {
+      "path": "archify/renderers/shared/svg-export.mjs",
+      "sha256": "b6dd320df7a4106df28ba8e31e5d724c1353d00d14b1b3fedc0dbecb885b4375",
+      "size": 8485
+    },
+    {
+      "path": "archify/renderers/shared/svg-path-analysis.mjs",
+      "sha256": "2f3b38a85596782839b6cb86a81e8c7397993f2a6346c3987b391a7dfdefc330",
+      "size": 6111
+    },
+    {
+      "path": "archify/renderers/shared/svg-semantics.mjs",
+      "sha256": "6785d6d23174272a153782b3fe52af01bbe9715c7bbd6f0a94cf8abbf4dde6bd",
+      "size": 8363
+    },
+    {
+      "path": "archify/renderers/shared/svg-tags.mjs",
+      "sha256": "c426f1d0f9fbdd4c13346fd6aefa68eaecbb0119339501c60254cb4b8a3c7d36",
+      "size": 43100
+    },
+    {
+      "path": "archify/renderers/shared/text-fit.mjs",
+      "sha256": "6f6b60e0fd410fb4aca435b4975044999b5dc6eeb64f6bb43a633a78feb97787",
+      "size": 6405
+    },
+    {
+      "path": "archify/renderers/shared/utils.mjs",
+      "sha256": "f70726764a6f2d56d200f9470f72d06f4aab4a3169f78d9f8127ddec2554f092",
+      "size": 15095
+    },
+    {
+      "path": "archify/renderers/shared/validator.mjs",
+      "sha256": "b62ed44d604d293d75fadbfffb27a7089b39d8aed51ead1b41d1bdf464a5ed12",
+      "size": 3777
+    },
+    {
+      "path": "archify/renderers/timeline/README.md",
+      "sha256": "377cb185f8ddfca2a0349d122e736a6fc832d5c8e0555039f0e0bcc4f5038c86",
+      "size": 4087
+    },
+    {
+      "path": "archify/renderers/timeline/render-timeline.mjs",
+      "sha256": "e1e1628922e9e61ff3a7aafa39c312f38f1486c95f7278cda08f643ba3c9754f",
+      "size": 60558
+    },
+    {
+      "path": "archify/renderers/tree/README.md",
+      "sha256": "cd1d2cdea6f6c8f8bd73e74ecad593eba4491a3707d3705e907fee09898df63e",
+      "size": 4572
+    },
+    {
+      "path": "archify/renderers/tree/render-tree.mjs",
+      "sha256": "ceae2ff4ecd6bb2f75a317aa2b00f2ae1f468943e5766a02a91651e2a8692d23",
+      "size": 49956
+    },
+    {
+      "path": "archify/renderers/waterfall/README.md",
+      "sha256": "13afed9d91d02bdabea0b920c23cd6ee851a42e53d30e80042e2aee4f845ecd0",
+      "size": 3501
+    },
+    {
+      "path": "archify/renderers/waterfall/render-waterfall.mjs",
+      "sha256": "5c35a9ab8241deaa26209ecfbc7d210c85031b8374a1c28f6c09f18152b5a50e",
+      "size": 45553
+    },
+    {
+      "path": "archify/renderers/workflow/README.md",
+      "sha256": "20ef964a07e04140b4824730b89773f55b022c397b507491f576f10c0ca288a3",
+      "size": 19296
+    },
+    {
+      "path": "archify/renderers/workflow/render-workflow.mjs",
+      "sha256": "51f8da0845a17634d4a1c843c2c80ad604a8cdcc7673f4fd38b2230965fd8a35",
+      "size": 3002
+    },
+    {
+      "path": "archify/renderers/workflow/workflow-compiler.mjs",
+      "sha256": "7419be24aa6b82749f4e6c040a6d3ec9dd91539433cf4d9db740b89131c3818a",
+      "size": 66473
+    },
+    {
+      "path": "archify/renderers/workflow/workflow-layout.mjs",
+      "sha256": "031affa38281c5e12cb6f7b16e9b7fbaab4823254e36974965efa8ce0580008d",
+      "size": 46493
+    },
+    {
+      "path": "archify/renderers/workflow/workflow-migration-geometry.mjs",
+      "sha256": "47729f32eae163c05c249cc0a663949fae745a9c74fe9548c83eb361b31e285a",
+      "size": 6331
+    },
+    {
+      "path": "archify/renderers/workflow/workflow-pins.mjs",
+      "sha256": "0efd6fd89df3af59186e91093a046ef53bc22f21bb5a6e0e5f29f0cf04de4eee",
+      "size": 43938
+    },
+    {
+      "path": "archify/renderers/workflow/workflow-placement-repair.mjs",
+      "sha256": "1bd092b26995953e32bf4cd6d5c70e3ea33af4ebdf1bc207ad35652376365585",
+      "size": 10901
+    },
+    {
+      "path": "archify/renderers/workflow/workflow-route-candidates.mjs",
+      "sha256": "dabc421d28293007b80eb303b316a22efd9267a37f15705948cca99fce18bb14",
+      "size": 37885
+    },
+    {
+      "path": "archify/renderers/workflow/workflow-routing.mjs",
+      "sha256": "5e817f8598429ab7163c287ce12fcefe0b1a6440babde96f38daf107c7f808fa",
+      "size": 61597
+    },
+    {
+      "path": "archify/renderers/workflow/workflow-svg.mjs",
+      "sha256": "cd02f35f54459d868b2866abcbb6f54110be0d341af54086fde844cb482ac55c",
+      "size": 15864
+    },
+    {
+      "path": "archify/renderers/workflow/workflow-validation.mjs",
+      "sha256": "f51a98e96b7207f55a11bf99df6dd9a95b8b91449337182af42e17cdd44837b7",
+      "size": 46668
+    },
+    {
+      "path": "archify/schemas/README.md",
+      "sha256": "f64f05260565bac33160f5137c18f3e5fd0b6173bf1e5e8db8e0c85b1f2f4d5b",
+      "size": 16281
+    },
+    {
+      "path": "archify/schemas/architecture.schema.json",
+      "sha256": "196e2349a56d7f6a5712ca72c52202fb1280c11cd88015b4e563bfcb2c7c05b6",
+      "size": 7425
+    },
+    {
+      "path": "archify/schemas/class.schema.json",
+      "sha256": "7e6f3323fab74ae1c4f09dd0a6172390216d5385568dda61df93ed532befa6aa",
+      "size": 9204
+    },
+    {
+      "path": "archify/schemas/common.schema.json",
+      "sha256": "12904dd129f0657785b231e59004aa9613fc1ea5dad3182a81a3d95d7d986573",
+      "size": 8820
+    },
+    {
+      "path": "archify/schemas/dataflow.schema.json",
+      "sha256": "7a913438d8c3b93538248db031442f1355c161e8991817037f067e4c0cadb21c",
+      "size": 7130
+    },
+    {
+      "path": "archify/schemas/erd.schema.json",
+      "sha256": "c276c664eab63432daea482ed41043f0423940aeb5fbc88169efa9b3d8aaa838",
+      "size": 10009
+    },
+    {
+      "path": "archify/schemas/explainer.schema.json",
+      "sha256": "06cfdb066e5ae9ff5eae81d51e5431203042d3c758d00c231e7bcbe2865959b5",
+      "size": 19765
+    },
+    {
+      "path": "archify/schemas/lifecycle.schema.json",
+      "sha256": "1056b717299f35b20c71f7d4913aebcdb112a8ab0d97443d9588c37c844b7d6c",
+      "size": 6177
+    },
+    {
+      "path": "archify/schemas/pr-pack.schema.json",
+      "sha256": "057563d864f7b208ffab0168faf169f8993ec6229a06b980e71bb9c98bf22da1",
+      "size": 14823
+    },
+    {
+      "path": "archify/schemas/sequence.schema.json",
+      "sha256": "caba62503f2bca4d804178c300e2b61cc06268050c09e531063d6da315219302",
+      "size": 7151
+    },
+    {
+      "path": "archify/schemas/story-choreography.schema.json",
+      "sha256": "5b77a6e950fb6ab19f47831d36435df1021688b2c2e22e908ffd71fac87e3bbb",
+      "size": 19621
+    },
+    {
+      "path": "archify/schemas/timeline.schema.json",
+      "sha256": "1ce13f76332ec1ad380fa3a15b40e2dff8a5934c63db432d7290e759139d2006",
+      "size": 4726
+    },
+    {
+      "path": "archify/schemas/tree.schema.json",
+      "sha256": "d487f1b8271173768905bd4fd939af0bdbd80eddfc6fe6c92f94336370f65755",
+      "size": 3757
+    },
+    {
+      "path": "archify/schemas/waterfall.schema.json",
+      "sha256": "05930ded2ec89df4bc54d72a01d7cdd5acd8cddd385ccb1e0dd9c5cd43c3cd1a",
+      "size": 4111
+    },
+    {
+      "path": "archify/schemas/workflow.schema.json",
+      "sha256": "d77542cef3c1226eb1c4fb2548582f0ff0a956039b65280353d2057e3aa34fd6",
+      "size": 11214
+    },
+    {
+      "path": "archify/scripts/check-render-output.mjs",
+      "sha256": "0072241c21bdcdfbf39452d17d3bd79595296cad84b2391e41256a3830cddd0d",
+      "size": 90524
+    },
+    {
+      "path": "archify/scripts/check-update.mjs",
+      "sha256": "15e356135d440bd0afc35526365aadef562c33ece4d1cf02f2f74d5d48f8dbc0",
+      "size": 61231
+    },
+    {
+      "path": "archify/scripts/delivery-update-child.mjs",
+      "sha256": "3b20449f9eb44e8f86ac0f2cc5c0d60d9f962bac7d29a17f96ce3e53fb942165",
+      "size": 3212
+    },
+    {
+      "path": "archify/scripts/render-examples.mjs",
+      "sha256": "9b5db7264c44bfd848bd9fd73dc5efd4830e91a92caceae71723cd36b5a0351d",
+      "size": 2522
+    },
+    {
+      "path": "archify/scripts/update-contract.mjs",
+      "sha256": "7ef4ec47653768207c5703dc242df57553467c1a5fe4254046661b1d1af8ba9c",
+      "size": 6812
+    },
+    {
+      "path": "archify/skill-release.json",
+      "sha256": "55d829692fef8af37ed273d8dc9ef06f0405738a088ae090fd9b7f4bf5667aa8",
+      "size": 246
+    },
+    {
+      "path": "archify/story/brand.svg",
+      "sha256": "a196e57929da9ae33247e644f09bbed12c0c8e53512d62a93911739533389dff",
+      "size": 644
+    },
+    {
+      "path": "archify/story/choreography-plan.mjs",
+      "sha256": "e0d232f95312cc11a61783cd98634319a4525e80f68bbf72e0a8768188eb9c5c",
+      "size": 30244
+    },
+    {
+      "path": "archify/story/cli.mjs",
+      "sha256": "1b21cea1483d850ec2876161f9b2761559549b84d2e5d06a784ff73b083b842b",
+      "size": 39988
+    },
+    {
+      "path": "archify/story/code-highlight.mjs",
+      "sha256": "9d061383edb28352eceb0055dcfc5deb2b838d02b0b63355d9bb1b1246005192",
+      "size": 6984
+    },
+    {
+      "path": "archify/story/component-stage.mjs",
+      "sha256": "bb985c57d1271955447592f61f1c0a721369978b8bab587ab9ea646df32159dd",
+      "size": 27606
+    },
+    {
+      "path": "archify/story/messages.json",
+      "sha256": "9e302a0d6cb778a17ec729afd016b3a5854125ef7971493de526b86d23842142",
+      "size": 920
+    },
+    {
+      "path": "archify/story/native-motion.js",
+      "sha256": "de2a3d953fb8c237d88eed3d0ffa50bcf736e6a7b149142ae0efb6474794fcc6",
+      "size": 36978
+    },
+    {
+      "path": "archify/story/output.mjs",
+      "sha256": "9e929276db1d38f5420be565621ab565da2001188e31f4d8db11c1624593ee07",
+      "size": 14346
+    },
+    {
+      "path": "archify/story/scope-field.js",
+      "sha256": "af690957ea3135c9991aab7f63c04afddd321f5182331f2c91a2b0f85b8127dd",
+      "size": 3417
+    },
+    {
+      "path": "archify/story/story-attachment.css",
+      "sha256": "ccfb7d0858ce8f89045a818dcf63efec3856600f66d96ab1c4731fbce10d19ab",
+      "size": 2386
+    },
+    {
+      "path": "archify/story/story-attachment.js",
+      "sha256": "2de3852a42b00ead84c74435e62220bcd12846eab992db34166b99cb5ae19d5f",
+      "size": 14117
+    },
+    {
+      "path": "archify/story/story-attachment.mjs",
+      "sha256": "e36c3cdd128980a44f38d9d4b9839da12aaf1f0777af3e1259fbd09cb26d0883",
+      "size": 1430
+    },
+    {
+      "path": "archify/story/story-audio.js",
+      "sha256": "75994f6231cfb250a9ca6e8edabbae26c26f0e24e477fa977648f904f299e65a",
+      "size": 6213
+    },
+    {
+      "path": "archify/story/story-container.js",
+      "sha256": "7acba6d41343e52165af896a31142addc07acc412f1f212a684122277547686d",
+      "size": 15396
+    },
+    {
+      "path": "archify/story/story-export.js",
+      "sha256": "5de005d58eeb9c9c04b37dbcea148b8849d45deb558651b07c71dfa9a585343a",
+      "size": 10168
+    },
+    {
+      "path": "archify/story/story-plan.mjs",
+      "sha256": "bc15109ea740afe0930c61cdaa7c543cfc4ddba76613b1971a8e8779854c8488",
+      "size": 6685
+    },
+    {
+      "path": "archify/story/story-stage-html.mjs",
+      "sha256": "81d94d4e9b72fbe3b2c3aec2557101ed7e8b64814a0acc83c423ae965d9bd907",
+      "size": 26725
+    },
+    {
+      "path": "archify/story/story-stage-runtime.js",
+      "sha256": "275f43063fa78d07fda567fe90e1d562313eb93da88a1468d1fe8d77c606b03f",
+      "size": 25297
+    },
+    {
+      "path": "archify/story/story-svg.mjs",
+      "sha256": "7728156b0f52308a1f862f492644399e40b3b8e2367e9c72786f6093694e3e46",
+      "size": 65828
+    },
+    {
+      "path": "archify/story/story.css",
+      "sha256": "cbedc286e06236141619991504cfe6893ad715d7a2bf1f82613556ab5f9fcd42",
+      "size": 23193
+    },
+    {
+      "path": "archify/story/story.js",
+      "sha256": "e474e07afbb196675ce4ea2cc4f5e2b792e50c4c65a4d95b69f0b6f8143132bb",
+      "size": 47560
+    },
+    {
+      "path": "archify/story/svg-bake.mjs",
+      "sha256": "3436c4ed4a113c65acb2802fc06e099e872502ea0fb8f023abc78d08721cb685",
+      "size": 50
+    },
+    {
+      "path": "archify/story/tool.mjs",
+      "sha256": "6d65d47f8bb5948b7cc4031aaa15cfe30ed68a43fb88b74a1e277791ed7550de",
+      "size": 24427
+    },
+    {
+      "path": "archify/story/vendor/README.md",
+      "sha256": "6b48234e2b26c3b0d9680204aa6c56cb8f29ae0bbb299acdf1773fbd73a9aefe",
+      "size": 818
+    },
+    {
+      "path": "archify/story/vendor/entities-LICENSE.txt",
+      "sha256": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164",
+      "size": 1260
+    },
+    {
+      "path": "archify/story/vendor/html-parser.mjs",
+      "sha256": "5f0c7878f0813d5100776844e662ebc5d9ab704210848f8d7ee2f7c8d638145f",
+      "size": 179953
+    },
+    {
+      "path": "archify/story/vendor/parse5-LICENSE.txt",
+      "sha256": "8c535800331e1e4439835555b3f9edc7fe9dee2fab0d8bbbd5a982e8b8343d4d",
+      "size": 1109
+    }
+  ]
+}
