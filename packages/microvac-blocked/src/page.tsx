@@ -17,6 +17,7 @@ import {
   icons,
   Link,
   relativeTime,
+  StatusIcon,
   tasks,
   useQuery,
   useQueryClient,
@@ -26,6 +27,8 @@ import {
 import { useT } from "./i18n.js";
 import {
   causeBadgeLabel,
+  causeReasonLabel,
+  isActionRequired,
   readSortMode,
   reportSubtask,
   writeSortMode,
@@ -54,6 +57,10 @@ export function useReportAgentId(target: ReportTarget): string | null {
 
 function errorMessage(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
+}
+
+function formattedDate(value: string | Date): string {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
 /**
@@ -121,6 +128,8 @@ function BlockedList({ companyId, reportAgentId }: { companyId: string; reportAg
   const toast = useToast();
   const [busy, setBusy] = useState<Record<string, string | undefined>>({});
   const [sortMode, setSortMode] = useSortMode(companyId);
+  const needsAttention = state.chronological.filter(isActionRequired);
+  const normalWaiting = state.chronological.filter((card) => !isActionRequired(card));
 
   const refresh = useCallback(
     () => queryClient.invalidateQueries({ queryKey: ["issues", companyId] }),
@@ -210,16 +219,41 @@ function BlockedList({ companyId, reportAgentId }: { companyId: string; reportAg
         <p className="text-sm text-muted-foreground">{t("page.loading")}</p>
       ) : state.total === 0 ? (
         <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">{t("page.empty")}</p>
-      ) : sortMode === "chronological" ? (
-        <ul className="space-y-2" data-testid="blocked-chronological-list">
-          {state.chronological.map((card) => (
-            <CauseCardItem key={card.id} card={card} companyId={companyId} busy={busy} actions={actions} />
-          ))}
-        </ul>
       ) : (
-        state.groups.map((group) => (
-          <Group key={group.badge} group={group} companyId={companyId} busy={busy} actions={actions} />
-        ))
+        <>
+          {needsAttention.length > 0 ? (
+            <section className="space-y-2" data-blocked-section="needs_attention">
+              <h2 className="text-sm font-semibold text-muted-foreground">{t("page.toHandle")}</h2>
+              {sortMode === "chronological" ? (
+                <ul className="space-y-2" data-testid="blocked-chronological-list">
+                  {needsAttention.map((card) => <CauseCardItem key={card.id} card={card} companyId={companyId} busy={busy} actions={actions} />)}
+                </ul>
+              ) : (
+                state.groups.map((group) => ({ ...group, cards: group.cards.filter(isActionRequired) }))
+                  .filter((group) => group.cards.length > 0)
+                  .map((group) => <Group key={group.badge} group={group} companyId={companyId} busy={busy} actions={actions} />)
+              )}
+            </section>
+          ) : null}
+          {normalWaiting.length > 0 ? (
+            <details className="space-y-2" data-blocked-section="normal_waiting">
+              <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-muted-foreground">
+                {t("page.waiting")} <Badge variant="secondary">{normalWaiting.length}</Badge>
+              </summary>
+              {sortMode === "chronological" ? (
+                <ul className="mt-2 space-y-2" data-testid="blocked-chronological-list">
+                  {normalWaiting.map((card) => <CauseCardItem key={card.id} card={card} companyId={companyId} busy={busy} actions={actions} />)}
+                </ul>
+              ) : (
+                <div className="mt-2 space-y-2">
+                  {state.groups.map((group) => ({ ...group, cards: group.cards.filter((card) => !isActionRequired(card)) }))
+                    .filter((group) => group.cards.length > 0)
+                    .map((group) => <Group key={group.badge} group={group} companyId={companyId} busy={busy} actions={actions} />)}
+                </div>
+              )}
+            </details>
+          ) : null}
+        </>
       )}
     </div>
   );
@@ -322,6 +356,14 @@ function CauseCardItem({
   const disabled = Boolean(busy[actionTask.id]);
   const busyAction = busy[actionTask.id];
   const { RotateCcw, LockOpen, MessageSquareWarning } = icons;
+  const reasonLabel = causeReasonLabel(card.reason);
+  const terminal = card.chain[card.chain.length - 1];
+  const nextCheckAt = card.tasks.find((task) => task.blockerAttention?.terminalBlocker?.id === terminal?.id)?.blockerAttention?.terminalBlocker?.monitorNextCheckAt
+    ?? card.tasks.find((task) => task.monitorNextCheckAt)?.monitorNextCheckAt;
+  const nextCheckDate = nextCheckAt ? new Date(nextCheckAt) : null;
+  const hasNextCheckDate = nextCheckDate && !Number.isNaN(nextCheckDate.getTime());
+  const showTerminalDetail = card.reason === "active_child" || card.reason === "active_dependency" || card.reason === "pending_decision";
+  const hasSpecificDetail = (card.reason === "scheduled_monitor" && hasNextCheckDate) || (showTerminalDetail && terminal);
   return (
     <li
       className={cn("rounded-lg border-l-4 border bg-card p-3", CARD_TINT_CLASS[card.badge])}
@@ -338,7 +380,7 @@ function CauseCardItem({
           className={BADGE_TEXT_CLASS[card.badge]}
           data-testid="blocked-cause-badge"
         >
-          {causeBadgeLabel(card.badge)}
+          {reasonLabel ?? causeBadgeLabel(card.badge)}
         </Badge>
         <span className="text-xs text-muted-foreground">{relativeTime(new Date(card.updatedAtMs))}</span>
       </div>
@@ -351,6 +393,7 @@ function CauseCardItem({
           {card.chain.map((link, index) => (
             <span key={link.id} className="flex items-center gap-1">
               {index > 0 ? <span aria-hidden="true">→</span> : null}
+              {link.status ? <StatusIcon status={link.status} blockerAttention={link.blockerAttention} size="sm" /> : null}
               <Link to={`${prefix ? `/${prefix}` : ""}/issues/${link.identifier ?? link.id}`} className="hover:underline">
                 {link.identifier ?? link.title ?? link.id}
               </Link>
@@ -358,10 +401,18 @@ function CauseCardItem({
           ))}
         </nav>
       ) : null}
-      {card.badge === "project_paused" && actionTask.blockReason ? (
-        // ADR 0030: which project, and until when. No run to retry.
+      {reasonLabel || actionTask.blockReason ? (
         <p className="mt-1 text-xs text-muted-foreground" data-testid="blocked-cause-detail">
-          {blockReasons.description(actionTask.blockReason)}
+          {reasonLabel}
+          {hasNextCheckDate ? (
+            <> · <time dateTime={nextCheckDate.toISOString()}>{t("reason.nextCheck", { date: formattedDate(nextCheckDate) })}</time></>
+          ) : null}
+          {showTerminalDetail && terminal ? (
+            <> · <Link to={`/issues/${terminal.identifier ?? terminal.id}`} className="hover:underline">{terminal.identifier ?? terminal.title ?? terminal.id}</Link></>
+          ) : null}
+          {!reasonLabel || !hasSpecificDetail ? (
+            actionTask.blockReason ? <> · {blockReasons.description(actionTask.blockReason)}</> : null
+          ) : null}
         </p>
       ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-2">

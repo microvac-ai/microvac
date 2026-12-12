@@ -1,7 +1,7 @@
 window.__ModuleLoader__.load({
   id: "@microvac/plugin-blocked",
   factory: (require) => {
-    require("@microvac/ui").requireVersion("^1.5.0", "@microvac/plugin-blocked");
+    require("@microvac/ui").requireVersion("^1.9.0", "@microvac/plugin-blocked");
 const module = { exports: {} };
     const exports = module.exports;
 "use strict";
@@ -49,10 +49,23 @@ var en = {
     loadError: "Blocked tasks could not load: {{error}}",
     retry: "Retry",
     loading: "Loading blocked tasks\u2026",
-    empty: "Nothing is blocked."
+    empty: "Nothing is blocked.",
+    toHandle: "To handle",
+    waiting: "Normal waiting"
   },
   sort: { label: "Sort", byType: "By type", chronological: "Chronological" },
   badge: { agentFailed: "Agent failed", awaitingHuman: "Waiting on human", agentRunning: "Agent working", projectPaused: "Project paused" },
+  reason: {
+    active_child: "Waiting on child task",
+    active_dependency: "Waiting on dependency",
+    stalled_review: "Review stalled",
+    attention_required: "Attention required",
+    scheduled_monitor: "Scheduled monitor",
+    pending_decision: "Decision pending",
+    ready_to_resume: "Ready to resume",
+    agent_failed: "Agent failed",
+    nextCheck: "Next check: {{date}}"
+  },
   card: {
     chain: "Blocked chain",
     retryRun: "Retry run",
@@ -88,10 +101,23 @@ var fr = {
     loadError: "Les t\xE2ches bloqu\xE9es n'ont pas pu \xEAtre charg\xE9es : {{error}}",
     retry: "R\xE9essayer",
     loading: "Chargement des t\xE2ches bloqu\xE9es\u2026",
-    empty: "Rien n'est bloqu\xE9."
+    empty: "Rien n'est bloqu\xE9.",
+    toHandle: "\xC0 traiter",
+    waiting: "En attente normale"
   },
   sort: { label: "Tri", byType: "Par type", chronological: "Chronologique" },
   badge: { agentFailed: "\xC9chec de l'agent", awaitingHuman: "Attend un humain", agentRunning: "Agent au travail", projectPaused: "Projet en pause" },
+  reason: {
+    active_child: "En attente",
+    active_dependency: "En attente",
+    stalled_review: "Attend une revue",
+    attention_required: "Intervention requise",
+    scheduled_monitor: "En attente",
+    pending_decision: "Attend ta d\xE9cision",
+    ready_to_resume: "Pr\xEAte \xE0 reprendre",
+    agent_failed: "\xC9chec de l'agent",
+    nextCheck: "Prochain contr\xF4le : {{date}}"
+  },
   card: {
     chain: "Cha\xEEne de blocage",
     retryRun: "Relancer le run",
@@ -185,7 +211,28 @@ function effectiveReasonId(task) {
   if (task.blockReason?.id === "blocked_by_child") return task.blockReason.detail?.reasonId ?? null;
   return task.blockReason?.id ?? null;
 }
-function causeBadgeFor(orderedTasks) {
+var NEEDS_ATTENTION_REASONS = /* @__PURE__ */ new Set([
+  "stalled_review",
+  "attention_required",
+  "agent_failed"
+]);
+var NORMAL_WAIT_REASONS = /* @__PURE__ */ new Set([
+  "active_child",
+  "active_dependency",
+  "scheduled_monitor"
+]);
+function finalReasonFor(orderedTasks) {
+  const reason = orderedTasks.find((task) => task.blockerAttention?.reason != null)?.blockerAttention?.reason ?? null;
+  if (!reason) return null;
+  const terminalStatus = orderedTasks.map((task) => task.blockerAttention?.terminalBlocker?.status).find(Boolean) ?? orderedTasks[orderedTasks.length - 1]?.status;
+  if (reason === "scheduled_monitor" && terminalStatus === "in_review") return "stalled_review";
+  return reason;
+}
+function causeBadgeFor(orderedTasks, reason) {
+  if (reason && NEEDS_ATTENTION_REASONS.has(reason)) return "agent_failed";
+  if (reason === "pending_decision") return "awaiting_human";
+  if (reason === "ready_to_resume") return "agent_running";
+  if (reason && NORMAL_WAIT_REASONS.has(reason)) return "agent_running";
   const last = orderedTasks[orderedTasks.length - 1];
   const leaf = last ? effectiveReasonId(last) : null;
   if (leaf === "agent_failed") return "agent_failed";
@@ -227,18 +274,26 @@ function buildCauseCards(lists) {
   const cards = [];
   for (const [causeKey, members] of byCause) {
     const ordered = orderChain(members);
-    const chain = ordered.map((task) => ({ id: task.id, identifier: task.identifier, title: task.title }));
+    const reason = finalReasonFor(ordered);
+    const chain = ordered.map((task) => ({
+      id: task.id,
+      identifier: task.identifier,
+      title: task.title,
+      status: task.status,
+      blockerAttention: task.blockerAttention
+    }));
     const lastOrdered = ordered[ordered.length - 1];
     const terminal = lastOrdered.blockerAttention?.terminalBlocker;
     if (terminal && terminal.id !== lastOrdered.id) {
-      chain.push({ id: terminal.id, identifier: terminal.identifier ?? null, title: terminal.title ?? null });
+      chain.push({ id: terminal.id, identifier: terminal.identifier ?? null, title: terminal.title ?? null, status: terminal.status ?? null });
     }
     const tip = chain[chain.length - 1];
     cards.push({
       id: causeKey,
       identifier: tip.identifier,
       title: tip.title,
-      badge: causeBadgeFor(ordered),
+      badge: causeBadgeFor(ordered, reason),
+      reason,
       chain,
       tasks: ordered,
       updatedAtMs: Math.max(...ordered.map((task) => Date.parse(task.updatedAt || "") || 0))
@@ -247,7 +302,16 @@ function buildCauseCards(lists) {
   return cards;
 }
 function countStuckCauses(cards) {
-  return cards.filter((card) => card.badge === "agent_failed").length;
+  return cards.filter((card) => card.reason === "agent_failed" || !card.reason && card.badge === "agent_failed").length;
+}
+function isNormalWaitingReason(reason) {
+  return reason != null && NORMAL_WAIT_REASONS.has(reason);
+}
+function isActionRequired(card) {
+  return card.reason ? !isNormalWaitingReason(card.reason) : card.badge === "agent_failed";
+}
+function causeReasonLabel(reason) {
+  return reason ? t(`reason.${reason}`) : null;
 }
 function compareCauseCardsByRecency(a, b) {
   return b.updatedAtMs - a.updatedAtMs || a.id.localeCompare(b.id);
@@ -340,6 +404,9 @@ function useReportAgentId(target) {
 function errorMessage(error) {
   return error instanceof Error ? error.message : void 0;
 }
+function formattedDate(value) {
+  return new Intl.DateTimeFormat(void 0, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+}
 function useSortMode(companyId) {
   const [mode, setMode] = (0, import_react2.useState)(() => readSortMode(companyId));
   (0, import_react2.useEffect)(() => {
@@ -389,6 +456,8 @@ function BlockedList({ companyId, reportAgentId }) {
   const toast = (0, import_ui3.useToast)();
   const [busy, setBusy] = (0, import_react2.useState)({});
   const [sortMode, setSortMode] = useSortMode(companyId);
+  const needsAttention = state.chronological.filter(isActionRequired);
+  const normalWaiting = state.chronological.filter((card) => !isActionRequired(card));
   const refresh = (0, import_react2.useCallback)(
     () => queryClient.invalidateQueries({ queryKey: ["issues", companyId] }),
     [queryClient, companyId]
@@ -458,7 +527,20 @@ function BlockedList({ companyId, reportAgentId }) {
     state.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t2("page.loadError", { error: state.error.message }) }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Button, { variant: "outline", size: "sm", onClick: state.refetch, children: t2("page.retry") })
-    ] }) : state.isLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("page.loading") }) : state.total === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground", children: t2("page.empty") }) : sortMode === "chronological" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "space-y-2", "data-testid": "blocked-chronological-list", children: state.chronological.map((card) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CauseCardItem, { card, companyId, busy, actions }, card.id)) }) : state.groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Group, { group, companyId, busy, actions }, group.badge))
+    ] }) : state.isLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("page.loading") }) : state.total === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground", children: t2("page.empty") }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+      needsAttention.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "space-y-2", "data-blocked-section": "needs_attention", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "text-sm font-semibold text-muted-foreground", children: t2("page.toHandle") }),
+        sortMode === "chronological" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "space-y-2", "data-testid": "blocked-chronological-list", children: needsAttention.map((card) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CauseCardItem, { card, companyId, busy, actions }, card.id)) }) : state.groups.map((group) => ({ ...group, cards: group.cards.filter(isActionRequired) })).filter((group) => group.cards.length > 0).map((group) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Group, { group, companyId, busy, actions }, group.badge))
+      ] }) : null,
+      normalWaiting.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", { className: "space-y-2", "data-blocked-section": "normal_waiting", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("summary", { className: "flex cursor-pointer items-center gap-2 text-sm font-semibold text-muted-foreground", children: [
+          t2("page.waiting"),
+          " ",
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Badge, { variant: "secondary", children: normalWaiting.length })
+        ] }),
+        sortMode === "chronological" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "mt-2 space-y-2", "data-testid": "blocked-chronological-list", children: normalWaiting.map((card) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CauseCardItem, { card, companyId, busy, actions }, card.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "mt-2 space-y-2", children: state.groups.map((group) => ({ ...group, cards: group.cards.filter((card) => !isActionRequired(card)) })).filter((group) => group.cards.length > 0).map((group) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Group, { group, companyId, busy, actions }, group.badge)) })
+      ] }) : null
+    ] })
   ] });
 }
 var SORT_MODES = [
@@ -518,6 +600,13 @@ function CauseCardItem({
   const disabled = Boolean(busy[actionTask.id]);
   const busyAction = busy[actionTask.id];
   const { RotateCcw, LockOpen, MessageSquareWarning } = import_ui3.icons;
+  const reasonLabel = causeReasonLabel(card.reason);
+  const terminal = card.chain[card.chain.length - 1];
+  const nextCheckAt = card.tasks.find((task) => task.blockerAttention?.terminalBlocker?.id === terminal?.id)?.blockerAttention?.terminalBlocker?.monitorNextCheckAt ?? card.tasks.find((task) => task.monitorNextCheckAt)?.monitorNextCheckAt;
+  const nextCheckDate = nextCheckAt ? new Date(nextCheckAt) : null;
+  const hasNextCheckDate = nextCheckDate && !Number.isNaN(nextCheckDate.getTime());
+  const showTerminalDetail = card.reason === "active_child" || card.reason === "active_dependency" || card.reason === "pending_decision";
+  const hasSpecificDetail = card.reason === "scheduled_monitor" && hasNextCheckDate || showTerminalDetail && terminal;
   return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
     "li",
     {
@@ -536,7 +625,7 @@ function CauseCardItem({
               variant: card.badge === "agent_failed" ? "destructive" : "secondary",
               className: BADGE_TEXT_CLASS[card.badge],
               "data-testid": "blocked-cause-badge",
-              children: causeBadgeLabel(card.badge)
+              children: reasonLabel ?? causeBadgeLabel(card.badge)
             }
           ),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-xs text-muted-foreground", children: (0, import_ui3.relativeTime)(new Date(card.updatedAtMs)) })
@@ -549,14 +638,26 @@ function CauseCardItem({
             "data-testid": "blocked-cause-chain",
             children: card.chain.map((link, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "flex items-center gap-1", children: [
               index > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "\u2192" }) : null,
+              link.status ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.StatusIcon, { status: link.status, blockerAttention: link.blockerAttention, size: "sm" }) : null,
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Link, { to: `${prefix ? `/${prefix}` : ""}/issues/${link.identifier ?? link.id}`, className: "hover:underline", children: link.identifier ?? link.title ?? link.id })
             ] }, link.id))
           }
         ) : null,
-        card.badge === "project_paused" && actionTask.blockReason ? (
-          // ADR 0030: which project, and until when. No run to retry.
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "mt-1 text-xs text-muted-foreground", "data-testid": "blocked-cause-detail", children: import_ui3.blockReasons.description(actionTask.blockReason) })
-        ) : null,
+        reasonLabel || actionTask.blockReason ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { className: "mt-1 text-xs text-muted-foreground", "data-testid": "blocked-cause-detail", children: [
+          reasonLabel,
+          hasNextCheckDate ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+            " \xB7 ",
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("time", { dateTime: nextCheckDate.toISOString(), children: t2("reason.nextCheck", { date: formattedDate(nextCheckDate) }) })
+          ] }) : null,
+          showTerminalDetail && terminal ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+            " \xB7 ",
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Link, { to: `/issues/${terminal.identifier ?? terminal.id}`, className: "hover:underline", children: terminal.identifier ?? terminal.title ?? terminal.id })
+          ] }) : null,
+          !reasonLabel || !hasSpecificDetail ? actionTask.blockReason ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+            " \xB7 ",
+            import_ui3.blockReasons.description(actionTask.blockReason)
+          ] }) : null : null
+        ] }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "mt-2 flex flex-wrap items-center gap-2", children: [
           card.badge === "project_paused" ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui3.Button, { variant: "outline", size: "sm", disabled, onClick: () => void actions.retry(actionTask), children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "size-3.5" }),

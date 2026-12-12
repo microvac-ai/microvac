@@ -3,7 +3,7 @@ import { assertAgentInteraction } from "./agent-interaction-policy.js";
 import { instancePublicOrigin, mayContainInventedHostLink, relativizeInventedHostLinks } from "./agent-invented-host-links.js";
 import { currentPluginInteractionOrigin } from "./plugin-interaction-context.js";
 import { defaultIssueCreateStatus } from "../microvac/issue-default-status.js";
-import type { IssueDisplayStatus, IssueInboxArchiveFilter } from "@paperclipai/shared";
+import type { IssueDisplayStatus, IssueInboxArchiveFilter, IssueStatus } from "@paperclipai/shared";
 import { issueDisplayStatusSql } from "./issue-display-status.js";
 import { notifyStrandedAgentStatus, notifyActiveRunSilence } from "./live-run-recovery-notifications.js";
 import { finishedIdleWake } from "./idle-work-proof.js";
@@ -3531,6 +3531,7 @@ function lowTrustBoundaryIssueCondition(
 const BLOCKER_ATTENTION_OPEN_RECOVERY_TERMINAL_STATUSES = ["done", "cancelled"];
 export const BLOCKER_ATTENTION_MAX_DEPTH = 8;
 export const BLOCKER_ATTENTION_MAX_NODES = 2000;
+const BLOCKER_ATTENTION_FAILED_RUN_STATUSES = new Set(["failed", "timed_out"]);
 const BLOCKER_ATTENTION_INVOKABLE_AGENT_STATUSES = new Set([
   "active",
   "idle",
@@ -3546,6 +3547,9 @@ type IssueBlockerAttentionNode = {
   title: string;
   status: string;
   executionRunId?: string | null;
+  monitorNextCheckAt?: Date | null;
+  executionState?: IssueRow["executionState"];
+  unblockDescriptor?: { owner: { userId: string } | { agentId: string } | "board"; action: string } | null;
   assigneeAgentId: string | null;
   assigneeUserId: string | null;
 };
@@ -3557,6 +3561,9 @@ type IssueBlockerAttentionInputNode = Pick<
   | "identifier"
   | "title"
   | "status"
+  | "monitorNextCheckAt"
+  | "executionState"
+  | "unblockDescriptor"
   | "assigneeAgentId"
   | "assigneeUserId"
 > & { executionRunId?: string | null };
@@ -3568,6 +3575,8 @@ const blockerAttentionRootSelect = {
   identifier: issues.identifier,
   title: issues.title,
   status: issues.status,
+  monitorNextCheckAt: issues.monitorNextCheckAt,
+  executionState: issues.executionState,
   priority: issues.priority,
   assigneeAgentId: issues.assigneeAgentId,
   assigneeUserId: issues.assigneeUserId,
@@ -4043,6 +4052,9 @@ async function readIssueBlockerAttentionBatch(
           identifier: issues.identifier,
           title: issues.title,
           status: issues.status,
+          monitorNextCheckAt: issues.monitorNextCheckAt,
+          executionState: issues.executionState,
+          unblockDescriptor: issues.unblockDescriptor,
           executionRunId: issues.executionRunId,
           executionWorkspaceId: issues.executionWorkspaceId,
           assigneeAgentId: issues.assigneeAgentId,
@@ -4075,6 +4087,9 @@ async function readIssueBlockerAttentionBatch(
           identifier: explicitBlocker.identifier,
           title: explicitBlocker.title,
           status: explicitBlocker.status,
+          monitorNextCheckAt: explicitBlocker.monitorNextCheckAt,
+          executionState: explicitBlocker.executionState,
+          unblockDescriptor: explicitBlocker.unblockDescriptor,
           executionRunId: explicitBlocker.executionRunId,
           executionWorkspaceId: explicitBlocker.executionWorkspaceId,
           assigneeAgentId: explicitBlocker.assigneeAgentId,
@@ -4103,6 +4118,9 @@ async function readIssueBlockerAttentionBatch(
           identifier: issues.identifier,
           title: issues.title,
           status: issues.status,
+          monitorNextCheckAt: issues.monitorNextCheckAt,
+          executionState: issues.executionState,
+          unblockDescriptor: issues.unblockDescriptor,
           executionRunId: issues.executionRunId,
           assigneeAgentId: issues.assigneeAgentId,
           assigneeUserId: issues.assigneeUserId,
@@ -4146,6 +4164,7 @@ async function readIssueBlockerAttentionBatch(
           nodesById.set(row.blockerIssueId, {
             id: row.blockerIssueId, companyId: row.companyId, parentId: row.parentId, identifier: row.identifier,
             title: row.title, status: row.status, executionRunId: row.executionRunId,
+            monitorNextCheckAt: row.monitorNextCheckAt, executionState: row.executionState, unblockDescriptor: row.unblockDescriptor,
             assigneeAgentId: row.assigneeAgentId, assigneeUserId: row.assigneeUserId,
           });
         }
@@ -4191,12 +4210,17 @@ async function readIssueBlockerAttentionBatch(
   const evidenceNodes = new Map([...nodesById, ...observedNodes]);
   const nodeIds = [...evidenceNodes.keys()];
   const activeIssueIds = new Set<string>();
+  const explicitDecisionIssueIds = new Set<string>();
+  const latestFailedRunIssueIds = new Set<string>();
   const agentIds = new Set<string>();
   const issueIdByExecutionRunId = new Map<string, string>();
   for (const node of evidenceNodes.values()) {
     if (node.assigneeAgentId) agentIds.add(node.assigneeAgentId);
     if (node.executionRunId)
       issueIdByExecutionRunId.set(node.executionRunId, node.id);
+    if (node.unblockDescriptor && (node.unblockDescriptor.owner === "board" || "userId" in node.unblockDescriptor.owner)) {
+      explicitDecisionIssueIds.add(node.id);
+    }
   }
 
   for (const chunk of chunkList(
@@ -4219,6 +4243,30 @@ async function readIssueBlockerAttentionBatch(
     for (const row of runRows) {
       const issueId = issueIdByExecutionRunId.get(row.id);
       if (issueId) activeIssueIds.add(issueId);
+    }
+  }
+
+  for (const chunk of chunkList(nodeIds, ISSUE_LIST_RELATED_QUERY_CHUNK_SIZE)) {
+    const runIssueId = sql<string | null>`coalesce(
+      ${heartbeatRuns.issueId}::text,
+      ${heartbeatRuns.contextSnapshot} ->> 'issueId',
+      ${heartbeatRuns.contextSnapshot} ->> 'taskId'
+    )`;
+    const latestRuns: Array<{ issueId: string | null; status: string }> = await dbOrTx
+      .selectDistinctOn([runIssueId], {
+        issueId: runIssueId,
+        status: heartbeatRuns.status,
+      })
+      .from(heartbeatRuns)
+      .where(and(
+        eq(heartbeatRuns.companyId, companyId),
+        inArray(runIssueId, chunk),
+      ))
+      .orderBy(runIssueId, desc(heartbeatRuns.createdAt), desc(heartbeatRuns.id));
+    for (const row of latestRuns) {
+      if (row.issueId && BLOCKER_ATTENTION_FAILED_RUN_STATUSES.has(row.status)) {
+        latestFailedRunIssueIds.add(row.issueId);
+      }
     }
   }
 
@@ -4270,8 +4318,14 @@ async function readIssueBlockerAttentionBatch(
       explicitWaitCandidateIds,
       ISSUE_LIST_RELATED_QUERY_CHUNK_SIZE,
     )) {
-      const interactionRows: Array<{ issueId: string }> = await dbOrTx
-        .select({ issueId: issueThreadInteractions.issueId })
+      const interactionRows = await dbOrTx
+        .select({
+          issueId: issueThreadInteractions.issueId,
+          addresseeAgentId: issueThreadInteractions.addresseeAgentId,
+          addresseeUserId: issueThreadInteractions.addresseeUserId,
+          kind: issueThreadInteractions.kind,
+          payload: issueThreadInteractions.payload,
+        })
         .from(issueThreadInteractions)
         .where(
           and(
@@ -4283,8 +4337,13 @@ async function readIssueBlockerAttentionBatch(
             inArray(issueThreadInteractions.issueId, chunk),
           ),
         );
-      for (const row of interactionRows)
+      for (const row of interactionRows) {
         explicitWaitingIssueIds.add(row.issueId);
+        const payload = row.payload && typeof row.payload === "object" ? row.payload as { actions?: unknown } : null;
+        const actionCard = row.kind === "plugin_card" && !(Array.isArray(payload?.actions) && payload.actions.length > 0);
+        const agentOnly = row.addresseeAgentId != null && row.addresseeUserId == null;
+        if (!actionCard && !agentOnly) explicitDecisionIssueIds.add(row.issueId);
+      }
 
       const approvalRows: Array<{ issueId: string }> = await dbOrTx
         .select({ issueId: issueApprovals.issueId })
@@ -4300,7 +4359,10 @@ async function readIssueBlockerAttentionBatch(
             inArray(issueApprovals.issueId, chunk),
           ),
         );
-      for (const row of approvalRows) explicitWaitingIssueIds.add(row.issueId);
+      for (const row of approvalRows) {
+        explicitWaitingIssueIds.add(row.issueId);
+        explicitDecisionIssueIds.add(row.issueId);
+      }
     }
 
     // Recovery rows are intentionally company-wide: a liveness escalation for
@@ -4425,12 +4487,20 @@ async function readIssueBlockerAttentionBatch(
   }
   const agentsById = new Map(agentRows.map((agent) => [agent.id, agent]));
 
+  const hasScheduledMonitor = (node: IssueBlockerAttentionNode) => {
+    const monitor = node.executionState?.monitor;
+    const status = monitor && typeof monitor === "object" && "status" in monitor ? monitor.status : null;
+    return node.status !== "done" && node.status !== "cancelled" && !node.executionRunId && !!node.monitorNextCheckAt
+      && !Number.isNaN(node.monitorNextCheckAt.getTime()) && (!status || status === "scheduled");
+  };
+
   type PathClassification = {
     covered: boolean;
     stalled: boolean;
     sampleBlockerIdentifier: string | null;
     sampleStalledBlockerIdentifier: string | null;
     terminalBlockerIssueId?: string | null;
+    reason?: IssueBlockerAttention["reason"];
   };
   const classifyPath = (
     nodeId: string,
@@ -4473,14 +4543,16 @@ async function readIssueBlockerAttentionBatch(
         stalled: false,
         sampleBlockerIdentifier: nodeSample,
         sampleStalledBlockerIdentifier: null,
+        reason: explicitDecisionIssueIds.has(node.id) ? "pending_decision" : undefined,
       };
     }
-    if (node.assigneeUserId && node.status !== "cancelled") {
+    if (explicitDecisionIssueIds.has(node.id)) {
       return {
         covered: true,
         stalled: false,
         sampleBlockerIdentifier: nodeSample,
         sampleStalledBlockerIdentifier: null,
+        reason: "pending_decision",
       };
     }
     if (node.status === "in_review") {
@@ -4500,9 +4572,27 @@ async function readIssueBlockerAttentionBatch(
         sampleBlockerIdentifier: nodeSample,
         sampleStalledBlockerIdentifier: nodeSample,
         terminalBlockerIssueId: node.id,
+        reason: "stalled_review",
       };
     }
     if (activeIssueIds.has(node.id)) {
+      return {
+        covered: true,
+        stalled: false,
+        sampleBlockerIdentifier: nodeSample,
+        sampleStalledBlockerIdentifier: null,
+      };
+    }
+    if (hasScheduledMonitor(node)) {
+      return {
+        covered: true,
+        stalled: false,
+        sampleBlockerIdentifier: nodeSample,
+        sampleStalledBlockerIdentifier: null,
+        reason: "scheduled_monitor",
+      };
+    }
+    if (node.assigneeUserId && node.status !== "cancelled") {
       return {
         covered: true,
         stalled: false,
@@ -4559,6 +4649,7 @@ async function readIssueBlockerAttentionBatch(
           sampleBlockerIdentifier: hardAttention.sampleBlockerIdentifier,
           sampleStalledBlockerIdentifier: sampleStalled,
           terminalBlockerIssueId: hardAttention.terminalBlockerIssueId ?? null,
+          reason: hardAttention.reason ?? "attention_required",
         };
       }
       const stalledEntry = classified.find((result) => result.stalled);
@@ -4569,6 +4660,7 @@ async function readIssueBlockerAttentionBatch(
           sampleBlockerIdentifier: stalledEntry.sampleBlockerIdentifier,
           sampleStalledBlockerIdentifier: sampleStalled,
           terminalBlockerIssueId: stalledEntry.terminalBlockerIssueId ?? null,
+          reason: "stalled_review",
         };
       }
       return {
@@ -4577,6 +4669,19 @@ async function readIssueBlockerAttentionBatch(
         sampleBlockerIdentifier:
           classified[0]?.sampleBlockerIdentifier ?? nodeSample,
         sampleStalledBlockerIdentifier: null,
+        reason: classified.find((result) => result.reason === "pending_decision")?.reason
+          ?? classified.find((result) => result.reason === "scheduled_monitor")?.reason,
+      };
+    }
+
+    if (latestFailedRunIssueIds.has(node.id)) {
+      return {
+        covered: false,
+        stalled: false,
+        sampleBlockerIdentifier: nodeSample,
+        sampleStalledBlockerIdentifier: null,
+        terminalBlockerIssueId: node.id,
+        reason: "agent_failed",
       };
     }
 
@@ -4660,12 +4765,61 @@ async function readIssueBlockerAttentionBatch(
         );
         continue;
       }
+      if (explicitDecisionIssueIds.has(root.id)) {
+        attentionMap.set(root.id, createIssueBlockerAttention({
+          state: "covered",
+          reason: "pending_decision",
+          terminalBlockerIssueId: root.id,
+          terminalBlocker: {
+            id: root.id,
+            identifier: root.identifier,
+            title: root.title,
+            status: root.status as IssueStatus,
+            monitorNextCheckAt: root.monitorNextCheckAt ?? null,
+          },
+        }));
+        continue;
+      }
+      if (hasScheduledMonitor(root)) {
+        attentionMap.set(root.id, createIssueBlockerAttention({
+          state: "covered",
+          reason: "scheduled_monitor",
+          terminalBlockerIssueId: root.id,
+          terminalBlocker: {
+            id: root.id,
+            identifier: root.identifier,
+            title: root.title,
+            status: root.status as IssueStatus,
+            monitorNextCheckAt: root.monitorNextCheckAt ?? null,
+          },
+        }));
+        continue;
+      }
+      if (root.status === "in_review") {
+        attentionMap.set(root.id, createIssueBlockerAttention({
+          state: "stalled",
+          reason: "stalled_review",
+          terminalBlockerIssueId: root.id,
+          terminalBlocker: { id: root.id, identifier: root.identifier, title: root.title, status: root.status as IssueStatus },
+        }));
+        continue;
+      }
+      if (latestFailedRunIssueIds.has(root.id)) {
+        attentionMap.set(root.id, createIssueBlockerAttention({
+          state: "needs_attention",
+          reason: "agent_failed",
+          terminalBlockerIssueId: root.id,
+          terminalBlocker: { id: root.id, identifier: root.identifier, title: root.title, status: root.status as IssueStatus },
+        }));
+        continue;
+      }
       attentionMap.set(
         root.id,
         createIssueBlockerAttention({
           state: "needs_attention",
-          reason: "attention_required",
+          reason: "ready_to_resume",
           terminalBlockerIssueId: root.id,
+          terminalBlocker: { id: root.id, identifier: root.identifier, title: root.title, status: root.status as IssueStatus },
         }),
       );
       continue;
@@ -4697,8 +4851,35 @@ async function readIssueBlockerAttentionBatch(
       classified.find(
         (entry) => entry.result.stalled && entry.result.terminalBlockerIssueId,
       ) ?? classified.find((entry) => entry.result.stalled);
+
+    let state: IssueBlockerAttention["state"];
+    let reason: IssueBlockerAttention["reason"];
+    if (attentionBlockerCount > 0) {
+      state = "needs_attention";
+      reason = hardAttentionEntry?.result.reason
+        ?? classified.find((entry) => entry.result.reason === "pending_decision")?.result.reason
+        ?? classified.find((entry) => entry.result.reason === "scheduled_monitor")?.result.reason
+        ?? "attention_required";
+    } else if (stalledBlockerCount > 0) {
+      state = "stalled";
+      reason = stalledEntry?.result.reason ?? "stalled_review";
+    } else {
+      state = "covered";
+      reason = classified.find((entry) => entry.result.reason === "pending_decision")?.result.reason
+        ?? classified.find((entry) => entry.result.reason === "scheduled_monitor")?.result.reason
+        ?? (topLevelEdges.every(
+          (edge) => nodesById.get(edge.blockerIssueId)?.parentId === root.id,
+        )
+          ? "active_child"
+          : "active_dependency");
+    }
+
     const sampleEntry =
-      hardAttentionEntry ?? stalledEntry ?? classified[0] ?? null;
+      (reason && reason !== "attention_required" ? classified.find((entry) => entry.result.reason === reason) : undefined)
+      ?? hardAttentionEntry ?? stalledEntry
+      ?? classified.find((entry) => entry.result.reason === "pending_decision")
+      ?? classified.find((entry) => entry.result.reason === "scheduled_monitor")
+      ?? classified[0] ?? null;
     const sampleNode = sampleEntry
       ? nodesById.get(sampleEntry.edge.blockerIssueId)
       : null;
@@ -4717,22 +4898,6 @@ async function readIssueBlockerAttentionBatch(
       ? (nodesById.get(terminalBlockerIssueId) ?? null)
       : null;
 
-    let state: IssueBlockerAttention["state"];
-    let reason: IssueBlockerAttention["reason"];
-    if (attentionBlockerCount > 0) {
-      state = "needs_attention";
-      reason = "attention_required";
-    } else if (stalledBlockerCount > 0) {
-      state = "stalled";
-      reason = "stalled_review";
-    } else {
-      state = "covered";
-      reason = topLevelEdges.every(
-        (edge) => nodesById.get(edge.blockerIssueId)?.parentId === root.id,
-      )
-        ? "active_child"
-        : "active_dependency";
-    }
 
     attentionMap.set(
       root.id,
@@ -4765,6 +4930,8 @@ async function readIssueBlockerAttentionBatch(
               id: terminalBlockerNode.id,
               identifier: terminalBlockerNode.identifier,
               title: terminalBlockerNode.title,
+              status: terminalBlockerNode.status as IssueStatus,
+              monitorNextCheckAt: terminalBlockerNode.monitorNextCheckAt ?? null,
             }
           : null,
       }),

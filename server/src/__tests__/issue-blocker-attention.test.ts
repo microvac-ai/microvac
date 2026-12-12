@@ -19,7 +19,7 @@ import {
   getEmbeddedPostgresTestSupport,
   startEmbeddedPostgresTestDatabase,
 } from "./helpers/embedded-postgres.js";
-import type { Issue } from "@paperclipai/shared";
+import type { Issue, IssueUnblockDescriptor } from "@paperclipai/shared";
 import { issueService } from "../services/issues.js";
 import { buildIssueGraphLivenessIncidentKey } from "../services/recovery/origins.js";
 
@@ -115,6 +115,8 @@ describeEmbeddedPostgres("issue blocker attention", () => {
     originFingerprint?: string | null;
     executionState?: Record<string, unknown> | null;
     description?: string | null;
+    monitorNextCheckAt?: Date | null;
+    unblockDescriptor?: IssueUnblockDescriptor | null;
   }) {
     const id = input.id ?? randomUUID();
     await db.insert(issues).values({
@@ -131,6 +133,8 @@ describeEmbeddedPostgres("issue blocker attention", () => {
       originId: input.originId ?? null,
       originFingerprint: input.originFingerprint ?? "default",
       executionState: input.executionState ?? null,
+      monitorNextCheckAt: input.monitorNextCheckAt ?? null,
+      unblockDescriptor: input.unblockDescriptor ?? null,
       description: input.description ?? null,
     });
     return id;
@@ -152,6 +156,7 @@ describeEmbeddedPostgres("issue blocker attention", () => {
     status?: string;
     current?: boolean;
     scheduledRetryAt?: Date;
+    createdAt?: Date;
   }) {
     const runId = randomUUID();
     await db.insert(heartbeatRuns).values({
@@ -161,6 +166,7 @@ describeEmbeddedPostgres("issue blocker attention", () => {
       status: input.status ?? "running",
       contextSnapshot: { issueId: input.issueId },
       scheduledRetryAt: input.scheduledRetryAt,
+      createdAt: input.createdAt,
     });
     if (input.current !== false) {
       await db.update(issues).set({ executionRunId: runId }).where(eq(issues.id, input.issueId));
@@ -260,7 +266,7 @@ describeEmbeddedPostgres("issue blocker attention", () => {
     });
   });
 
-  it("keeps a blocked issue with no unresolved blockers and no active run as needs_attention", async () => {
+  it("reports a blocked issue with no unresolved cause as ready to resume", async () => {
     const { companyId, agentId } = await createCompany("PBN");
     const parentId = await insertIssue({
       companyId,
@@ -284,8 +290,181 @@ describeEmbeddedPostgres("issue blocker attention", () => {
 
     expect(parent?.blockerAttention).toMatchObject({
       state: "needs_attention",
-      reason: "attention_required",
+      reason: "ready_to_resume",
       terminalBlockerIssueId: parentId,
+      terminalBlocker: { status: "blocked" },
+    });
+  });
+
+  it("projects a scheduled monitor as a date wait, not an agent failure", async () => {
+    const { companyId, agentId } = await createCompany("PBM");
+    const parentId = await insertIssue({ companyId, identifier: "PBM-1", title: "Parent", status: "blocked" });
+    const nextCheckAt = new Date(Date.now() + 60_000);
+    const monitorId = await insertIssue({
+      companyId,
+      identifier: "PBM-2",
+      title: "Monitored blocker",
+      status: "in_progress",
+      assigneeAgentId: agentId,
+      executionState: { monitor: { status: "scheduled" } },
+      monitorNextCheckAt: nextCheckAt,
+    });
+    await block({ companyId, blockerIssueId: monitorId, blockedIssueId: parentId });
+
+    const parent = (await svc.list(companyId, { status: "blocked" })).find((issue) => issue.id === parentId);
+
+    expect(parent?.blockerAttention).toMatchObject({
+      state: "covered",
+      reason: "scheduled_monitor",
+      terminalBlocker: { id: monitorId, status: "in_progress", monitorNextCheckAt: nextCheckAt },
+    });
+  });
+
+  it("projects the issue's own scheduled monitor when it has no blockers", async () => {
+    const { companyId } = await createCompany("PBR");
+    const nextCheckAt = new Date(Date.now() + 60_000);
+    const parentId = await insertIssue({
+      companyId,
+      identifier: "PBR-1",
+      title: "Self-monitored parent",
+      status: "blocked",
+      executionState: { monitor: { status: "scheduled" } },
+      monitorNextCheckAt: nextCheckAt,
+    });
+
+    const parent = (await svc.list(companyId, { status: "blocked" })).find((issue) => issue.id === parentId);
+
+    expect(parent?.blockerAttention).toMatchObject({
+      state: "covered",
+      reason: "scheduled_monitor",
+      terminalBlockerIssueId: parentId,
+      terminalBlocker: { id: parentId, status: "blocked", monitorNextCheckAt: nextCheckAt },
+    });
+  });
+
+  it("prefers a scheduled monitor over a plain active blocker when sampling the attention", async () => {
+    const { companyId, agentId } = await createCompany("PBS");
+    const parentId = await insertIssue({ companyId, identifier: "PBS-1", title: "Parent", status: "blocked" });
+    const nextCheckAt = new Date(Date.now() + 60_000);
+    const monitorId = await insertIssue({
+      companyId,
+      identifier: "PBS-2",
+      title: "Monitored blocker",
+      status: "in_progress",
+      assigneeAgentId: agentId,
+      executionState: { monitor: { status: "scheduled" } },
+      monitorNextCheckAt: nextCheckAt,
+    });
+    const activeChildId = await insertIssue({
+      companyId,
+      identifier: "PBS-3",
+      title: "Active child",
+      status: "todo",
+    });
+    await block({ companyId, blockerIssueId: monitorId, blockedIssueId: parentId });
+    await block({ companyId, blockerIssueId: activeChildId, blockedIssueId: parentId });
+
+    const parent = (await svc.list(companyId, { status: "blocked" })).find((issue) => issue.id === parentId);
+
+    expect(parent?.blockerAttention).toMatchObject({
+      reason: "scheduled_monitor",
+      terminalBlocker: { id: monitorId, monitorNextCheckAt: nextCheckAt },
+    });
+  });
+
+  it("does not present a stopped monitor as scheduled", async () => {
+    const { companyId, agentId } = await createCompany("PBZ");
+    const parentId = await insertIssue({ companyId, identifier: "PBZ-1", title: "Parent", status: "blocked" });
+    const childId = await insertIssue({
+      companyId, identifier: "PBZ-2", title: "Stopped monitor", status: "in_progress",
+      assigneeAgentId: agentId, executionState: { monitor: { status: "failed" } },
+      monitorNextCheckAt: new Date(Date.now() + 60_000),
+    });
+    await block({ companyId, blockerIssueId: childId, blockedIssueId: parentId });
+    const parent = (await svc.list(companyId, { status: "blocked" })).find((issue) => issue.id === parentId);
+    expect(parent?.blockerAttention?.reason).not.toBe("scheduled_monitor");
+  });
+
+  it("projects a human-owned unblock descriptor as a pending decision", async () => {
+    const { companyId } = await createCompany("PBD");
+    const parentId = await insertIssue({ companyId, identifier: "PBD-1", title: "Parent", status: "blocked" });
+    const decisionId = await insertIssue({
+      companyId,
+      identifier: "PBD-2",
+      title: "Decision blocker",
+      status: "todo",
+      unblockDescriptor: { owner: "board", action: "Choose next step" },
+    });
+    await block({ companyId, blockerIssueId: decisionId, blockedIssueId: parentId });
+
+    const parent = (await svc.list(companyId, { status: "blocked" })).find((issue) => issue.id === parentId);
+
+    expect(parent?.blockerAttention).toMatchObject({
+      state: "covered",
+      reason: "pending_decision",
+      terminalBlocker: { id: decisionId, status: "todo" },
+    });
+  });
+
+  it("maps pending human interactions to decisions but keeps agent-addressed interactions generic", async () => {
+    const { companyId, agentId } = await createCompany("PBI");
+    const decisionRootId = await insertIssue({ companyId, identifier: "PBI-1", title: "Decision root", status: "blocked" });
+    const decisionBlockerId = await insertIssue({ companyId, identifier: "PBI-2", title: "Human interaction", status: "todo" });
+    const agentRootId = await insertIssue({ companyId, identifier: "PBI-3", title: "Agent root", status: "blocked" });
+    const agentBlockerId = await insertIssue({ companyId, identifier: "PBI-4", title: "Agent interaction", status: "todo" });
+    await block({ companyId, blockerIssueId: decisionBlockerId, blockedIssueId: decisionRootId });
+    await block({ companyId, blockerIssueId: agentBlockerId, blockedIssueId: agentRootId });
+    const payload = {
+      version: 1 as const,
+      questions: [{ id: "choice", prompt: "Choose?", options: [{ id: "yes", label: "Yes" }], selectionMode: "single" as const, required: true }],
+      supersedeOnUserComment: false,
+    };
+    await db.insert(issueThreadInteractions).values([
+      { companyId, issueId: decisionBlockerId, kind: "ask_user_questions", status: "pending", addresseeUserId: "board-user", payload },
+      { companyId, issueId: agentBlockerId, kind: "ask_user_questions", status: "pending", addresseeAgentId: agentId, payload },
+    ]);
+
+    const issuesWithAttention = await svc.list(companyId, { status: "blocked" });
+    const decisionRoot = issuesWithAttention.find((issue) => issue.id === decisionRootId);
+    const agentRoot = issuesWithAttention.find((issue) => issue.id === agentRootId);
+
+    expect(decisionRoot?.blockerAttention).toMatchObject({ state: "covered", reason: "pending_decision" });
+    expect(agentRoot?.blockerAttention).toMatchObject({ state: "covered", reason: "active_dependency" });
+  });
+
+  it("does not report an old failed run when the latest run succeeded", async () => {
+    const { companyId, agentId } = await createCompany("PBL");
+    const parentId = await insertIssue({ companyId, identifier: "PBL-1", title: "Parent", status: "blocked" });
+    const blockerId = await insertIssue({ companyId, identifier: "PBL-2", title: "Recovered blocker", status: "todo", assigneeAgentId: agentId });
+    await block({ companyId, blockerIssueId: blockerId, blockedIssueId: parentId });
+    await activeRun({ companyId, agentId, issueId: blockerId, status: "failed", current: false, createdAt: new Date("2025-01-01T00:00:00Z") });
+    await activeRun({ companyId, agentId, issueId: blockerId, status: "succeeded", current: false, createdAt: new Date("2025-01-02T00:00:00Z") });
+
+    const parent = (await svc.list(companyId, { status: "blocked" })).find((issue) => issue.id === parentId);
+
+    expect(parent?.blockerAttention).toMatchObject({ state: "needs_attention", reason: "attention_required" });
+    expect(parent?.blockerAttention?.reason).not.toBe("agent_failed");
+  });
+
+  it("labels only an actual failed latest run as agent failure", async () => {
+    const { companyId, agentId } = await createCompany("PBE");
+    const parentId = await insertIssue({ companyId, identifier: "PBE-1", title: "Parent", status: "blocked" });
+    const failedId = await insertIssue({
+      companyId,
+      identifier: "PBE-2",
+      title: "Failed blocker",
+      status: "todo",
+      assigneeAgentId: agentId,
+    });
+    await block({ companyId, blockerIssueId: failedId, blockedIssueId: parentId });
+    await activeRun({ companyId, agentId, issueId: failedId, status: "failed", current: false });
+
+    const parent = (await svc.list(companyId, { status: "blocked" })).find((issue) => issue.id === parentId);
+
+    expect(parent?.blockerAttention).toMatchObject({
+      state: "needs_attention",
+      reason: "agent_failed",
+      terminalBlocker: { id: failedId, status: "todo" },
     });
   });
 
@@ -632,6 +811,7 @@ describeEmbeddedPostgres("issue blocker attention", () => {
         id: intermediateId,
         identifier: "PBI-3",
         title: "Stalled intermediate review",
+        status: "in_review",
       },
     });
   });

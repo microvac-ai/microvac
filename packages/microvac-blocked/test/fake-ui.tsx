@@ -110,7 +110,7 @@ export const tasks = {
 const LABELS: Record<string, string> = { agent_failed: "Agent failed", blocked_by_child: "Blocked by a subtask" };
 export const blockReasons = {
   label: (reasonId: string, fallback?: string) => LABELS[reasonId] ?? fallback ?? reasonId,
-  description: (reason: BlockReason) => [LABELS[reason.id] ?? reason.label, reason.detail?.identifier].filter(Boolean).join(" — "),
+  description: (reason: BlockReason) => [LABELS[reason.id] ?? reason.label, reason.detail?.identifier, reason.detail?.text].filter(Boolean).join(" — "),
 };
 
 type Props = { children?: ReactNode } & Record<string, unknown>;
@@ -141,6 +141,11 @@ export function AssigneePicker({ value, onChange, disabled }: { value: AssigneeV
     createElement("option", { value: "me" }, "Me"),
   );
 }
+
+export const StatusIcon = ({ status }: { status: string }) => createElement("svg", {
+  role: "img",
+  "aria-label": status === "blocked" ? "Blocked" : status,
+});
 
 const icon = () => createElement("svg");
 export const icons = { LockOpen: icon, MessageSquareWarning: icon, OctagonAlert: icon, RotateCcw: icon, UserRoundPen: icon };

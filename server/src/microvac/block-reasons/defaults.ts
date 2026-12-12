@@ -1,7 +1,7 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, not, notInArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { heartbeatRuns, issueRecoveryActions, issueRelations, issues, issueThreadInteractions, projects } from "@paperclipai/db";
+import { heartbeatRuns, issueRelations, issues, issueThreadInteractions, projects } from "@paperclipai/db";
 import {
   BLOCK_REASON_AGENT_FAILED,
   BLOCK_REASON_AWAITING_HUMAN_ANSWER,
@@ -20,9 +20,6 @@ import {
 
 /** Run statuses that mean the agent's last attempt on the issue failed. */
 export const FAILED_RUN_STATUSES = ["failed", "timed_out"] as const;
-/** Recovery action statuses that mean the issue is still being recovered. */
-export const OPEN_RECOVERY_STATUSES = ["active", "escalated"] as const;
-
 const openIssue = (companyId: string) =>
   and(eq(issues.companyId, companyId), notInArray(issues.status, [...CLOSED_ISSUE_STATUSES]), isNull(issues.hiddenAt));
 
@@ -78,57 +75,34 @@ export const awaitingHumanAnswer: BlockReasonDefinition = {
   },
 };
 
-/** The agent's last run on the issue failed, or the issue is under recovery. */
+/** The agent's latest run on the issue actually failed. */
 export const agentFailed: BlockReasonDefinition = {
   id: BLOCK_REASON_AGENT_FAILED,
   label: "Agent failed",
   priority: 20,
   async detect(issueList, { db, companyId }) {
     const issueIds = ids(issueList);
-    const [recoveries, latestRuns] = await Promise.all([
-      db
-        .select({ issueId: issueRecoveryActions.sourceIssueId, nextAction: issueRecoveryActions.nextAction })
-        .from(issueRecoveryActions)
-        .where(and(
-          eq(issueRecoveryActions.companyId, companyId),
-          inArray(issueRecoveryActions.sourceIssueId, issueIds),
-          inArray(issueRecoveryActions.status, [...OPEN_RECOVERY_STATUSES]),
-        ))
-        .orderBy(desc(issueRecoveryActions.updatedAt)),
-      db
-        .selectDistinctOn([heartbeatRuns.issueId], { issueId: heartbeatRuns.issueId, status: heartbeatRuns.status, error: heartbeatRuns.error })
-        .from(heartbeatRuns)
-        .where(and(eq(heartbeatRuns.companyId, companyId), inArray(heartbeatRuns.issueId, issueIds)))
-        .orderBy(heartbeatRuns.issueId, desc(heartbeatRuns.createdAt)),
-    ]);
+    const latestRuns = await db
+      .selectDistinctOn([heartbeatRuns.issueId], { issueId: heartbeatRuns.issueId, status: heartbeatRuns.status, error: heartbeatRuns.error })
+      .from(heartbeatRuns)
+      .where(and(eq(heartbeatRuns.companyId, companyId), inArray(heartbeatRuns.issueId, issueIds)))
+      .orderBy(heartbeatRuns.issueId, desc(heartbeatRuns.createdAt));
     const found = new Map<string, IssueBlockReasonDetail | null>();
     for (const row of latestRuns) {
       if (row.issueId && (FAILED_RUN_STATUSES as readonly string[]).includes(row.status)) {
         found.set(row.issueId, row.error ? { text: row.error.slice(0, 200) } : null);
       }
     }
-    for (const row of recoveries) if (!found.has(row.issueId)) found.set(row.issueId, { text: row.nextAction });
     return found;
   },
   async candidates({ db, companyId }) {
-    const [recoveries, latestRuns] = await Promise.all([
-      db
-        .selectDistinct({ id: issues.id })
-        .from(issueRecoveryActions)
-        .innerJoin(issues, eq(issues.id, issueRecoveryActions.sourceIssueId))
-        .where(and(
-          eq(issueRecoveryActions.companyId, companyId),
-          inArray(issueRecoveryActions.status, [...OPEN_RECOVERY_STATUSES]),
-          openIssue(companyId),
-        )),
-      db
-        .selectDistinctOn([heartbeatRuns.issueId], { issueId: heartbeatRuns.issueId, status: heartbeatRuns.status })
-        .from(heartbeatRuns)
-        .innerJoin(issues, eq(issues.id, heartbeatRuns.issueId))
-        .where(and(eq(heartbeatRuns.companyId, companyId), openIssue(companyId)))
-        .orderBy(heartbeatRuns.issueId, desc(heartbeatRuns.createdAt)),
-    ]);
-    const result = new Set(recoveries.map((row) => row.id));
+    const latestRuns = await db
+      .selectDistinctOn([heartbeatRuns.issueId], { issueId: heartbeatRuns.issueId, status: heartbeatRuns.status })
+      .from(heartbeatRuns)
+      .innerJoin(issues, eq(issues.id, heartbeatRuns.issueId))
+      .where(and(eq(heartbeatRuns.companyId, companyId), openIssue(companyId)))
+      .orderBy(heartbeatRuns.issueId, desc(heartbeatRuns.createdAt));
+    const result = new Set<string>();
     for (const row of latestRuns) {
       if (row.issueId && (FAILED_RUN_STATUSES as readonly string[]).includes(row.status)) result.add(row.issueId);
     }

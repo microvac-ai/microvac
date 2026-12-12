@@ -1,5 +1,5 @@
 import { t } from "./i18n.js";
-import type { BlockedTask } from "./types.js";
+import type { BlockedTask, BlockerAttentionReason } from "./types.js";
 
 /** Tasks waiting on a human answer are on the Decisions page, not here. */
 export const DECISION_REASON = "awaiting_human_answer";
@@ -88,6 +88,8 @@ export interface ChainLink {
   id: string;
   identifier: string | null;
   title: string | null;
+  status?: string | null;
+  blockerAttention?: BlockedTask["blockerAttention"];
 }
 
 export interface CauseCard {
@@ -96,6 +98,8 @@ export interface CauseCard {
   identifier: string | null;
   title: string | null;
   badge: CauseBadge;
+  /** Canonical terminal reason from blockerAttention; null for legacy payloads. */
+  reason: BlockerAttentionReason;
   /** Root first, root cause last; every link is clickable, including a non-blocked terminal. */
   chain: ChainLink[];
   /** The blocked tasks behind this cause, same root-first order as `chain` (minus a non-blocked terminal). */
@@ -125,7 +129,34 @@ function effectiveReasonId(task: BlockedTask): string | null {
  * `blockerAttention.state` — no new classification, same signals `blockStatus`
  * used before, split into three values instead of two.
  */
-function causeBadgeFor(orderedTasks: readonly BlockedTask[]): CauseBadge {
+const NEEDS_ATTENTION_REASONS = new Set<BlockerAttentionReason>([
+  "stalled_review",
+  "attention_required",
+  "agent_failed",
+]);
+
+/** Three final server reasons are ordinary waits; the other five require action. */
+const NORMAL_WAIT_REASONS = new Set<BlockerAttentionReason>([
+  "active_child",
+  "active_dependency",
+  "scheduled_monitor",
+]);
+
+/** Prefer the server's canonical reason; an in-review monitor still needs review attention. */
+function finalReasonFor(orderedTasks: readonly BlockedTask[]): BlockerAttentionReason {
+  const reason = orderedTasks.find((task) => task.blockerAttention?.reason != null)?.blockerAttention?.reason ?? null;
+  if (!reason) return null;
+  const terminalStatus = orderedTasks.map((task) => task.blockerAttention?.terminalBlocker?.status).find(Boolean)
+    ?? orderedTasks[orderedTasks.length - 1]?.status;
+  if (reason === "scheduled_monitor" && terminalStatus === "in_review") return "stalled_review";
+  return reason;
+}
+
+function causeBadgeFor(orderedTasks: readonly BlockedTask[], reason: BlockerAttentionReason): CauseBadge {
+  if (reason && NEEDS_ATTENTION_REASONS.has(reason)) return "agent_failed";
+  if (reason === "pending_decision") return "awaiting_human";
+  if (reason === "ready_to_resume") return "agent_running";
+  if (reason && NORMAL_WAIT_REASONS.has(reason)) return "agent_running";
   const last = orderedTasks[orderedTasks.length - 1];
   const leaf = last ? effectiveReasonId(last) : null;
   if (leaf === "agent_failed") return "agent_failed";
@@ -185,18 +216,26 @@ export function buildCauseCards(lists: readonly (readonly BlockedTask[] | undefi
   const cards: CauseCard[] = [];
   for (const [causeKey, members] of byCause) {
     const ordered = orderChain(members);
-    const chain: ChainLink[] = ordered.map((task) => ({ id: task.id, identifier: task.identifier, title: task.title }));
+    const reason = finalReasonFor(ordered);
+    const chain: ChainLink[] = ordered.map((task) => ({
+      id: task.id,
+      identifier: task.identifier,
+      title: task.title,
+      status: task.status,
+      blockerAttention: task.blockerAttention,
+    }));
     const lastOrdered = ordered[ordered.length - 1]!;
     const terminal = lastOrdered.blockerAttention?.terminalBlocker;
     if (terminal && terminal.id !== lastOrdered.id) {
-      chain.push({ id: terminal.id, identifier: terminal.identifier ?? null, title: terminal.title ?? null });
+      chain.push({ id: terminal.id, identifier: terminal.identifier ?? null, title: terminal.title ?? null, status: terminal.status ?? null });
     }
     const tip = chain[chain.length - 1]!;
     cards.push({
       id: causeKey,
       identifier: tip.identifier,
       title: tip.title,
-      badge: causeBadgeFor(ordered),
+      badge: causeBadgeFor(ordered, reason),
+      reason,
       chain,
       tasks: ordered,
       updatedAtMs: Math.max(...ordered.map((task) => Date.parse(task.updatedAt || "") || 0)),
@@ -207,7 +246,19 @@ export function buildCauseCards(lists: readonly (readonly BlockedTask[] | undefi
 
 /** Causes genuinely needing Agent Ops: what the sidebar pastille counts. */
 export function countStuckCauses(cards: readonly CauseCard[]): number {
-  return cards.filter((card) => card.badge === "agent_failed").length;
+  return cards.filter((card) => card.reason === "agent_failed" || (!card.reason && card.badge === "agent_failed")).length;
+}
+
+export function isNormalWaitingReason(reason: BlockerAttentionReason): boolean {
+  return reason != null && NORMAL_WAIT_REASONS.has(reason);
+}
+
+export function isActionRequired(card: CauseCard): boolean {
+  return card.reason ? !isNormalWaitingReason(card.reason) : card.badge === "agent_failed";
+}
+
+export function causeReasonLabel(reason: BlockerAttentionReason): string | null {
+  return reason ? t(`reason.${reason}`) : null;
 }
 
 function compareCauseCardsByRecency(a: CauseCard, b: CauseCard): number {

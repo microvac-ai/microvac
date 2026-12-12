@@ -128,6 +128,111 @@ describe("Blocked page", () => {
     expect(cause("running").className).toContain("border-l-blue-500");
   });
 
+  it("separates tasks to handle from normal waits, folds waits by default, and labels chain status icons", async () => {
+    fake.tasks = [
+      task("action", { status: "blocked", blockReason: FAILED }),
+      task("wait", {
+        status: "blocked",
+        blockReason: { id: "waiting_on_ci", label: "Waiting", priority: 50, detail: { text: "CI build 742" } },
+        blockerAttention: { state: "covered", terminalBlocker: { id: "wait", identifier: "MON-wait", status: "blocked" } },
+      }),
+      task("child", {
+        status: "in_progress",
+        blockReason: CHILD("wait"),
+        blockerAttention: { state: "covered", terminalBlocker: { id: "wait", identifier: "MON-wait", status: "blocked" } },
+      }),
+    ];
+    await render();
+
+    expect(container.querySelector('[data-blocked-section="needs_attention"]')?.textContent).toContain("To handle");
+    const waiting = container.querySelector<HTMLDetailsElement>('[data-blocked-section="normal_waiting"]')!;
+    expect(waiting).not.toBeNull();
+    expect(waiting.open).toBe(false);
+    expect(waiting.querySelector("summary")?.textContent).toContain("Normal waiting");
+    expect(cause("wait").textContent).toContain("Waiting — CI build 742");
+
+    const chain = cause("wait").querySelector('[data-testid="blocked-cause-chain"]')!;
+    const icons = [...chain.querySelectorAll<SVGElement>("svg[role=img][aria-label]")];
+    expect(icons.map((icon) => icon.getAttribute("aria-label"))).toContain("Blocked");
+    expect(icons.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["active_child", true, "Waiting on child task"],
+    ["active_dependency", true, "Waiting on dependency"],
+    ["scheduled_monitor", true, "Scheduled monitor"],
+    ["pending_decision", false, "Decision pending"],
+    ["ready_to_resume", false, "Ready to resume"],
+    ["stalled_review", false, "Review stalled"],
+    ["attention_required", false, "Attention required"],
+    ["agent_failed", false, "Agent failed"],
+  ] as const)("renders %s with a labeled status icon in the expected section", async (reason, normalWait, label) => {
+    fake.tasks = [task("root", {
+      status: "blocked",
+      blockerAttention: {
+        state: normalWait ? "covered" : "needs_attention",
+        reason,
+        terminalBlocker: { id: "terminal", identifier: "MON-terminal", title: "Terminal blocker", status: "todo" },
+      },
+    })];
+    await render();
+
+    const card = cause("terminal");
+    expect(card.querySelector('[data-testid="blocked-cause-badge"]')?.textContent).toContain(label);
+    expect(card.querySelector('[data-testid="blocked-cause-detail"]')?.textContent).toContain(label);
+    expect(Boolean(container.querySelector('[data-blocked-section="normal_waiting"]'))).toBe(normalWait);
+    expect(Boolean(container.querySelector('[data-blocked-section="needs_attention"]'))).toBe(!normalWait);
+    const icons = [...card.querySelectorAll('[data-testid="blocked-cause-chain"] svg[role="img"][aria-label]')];
+    expect(icons.length).toBe(2);
+    expect(icons.every((icon) => Boolean(icon.getAttribute("aria-label")))).toBe(true);
+  });
+
+  it("shows the monitor's next-check date and overrides monitor when its terminal task is in review", async () => {
+    fake.tasks = [task("review-root", {
+      status: "blocked",
+      monitorNextCheckAt: "2027-01-15T16:30:00.000Z",
+      blockerAttention: {
+        state: "covered",
+        reason: "scheduled_monitor",
+        terminalBlocker: { id: "review-terminal", identifier: "MON-review", title: "Review task", status: "in_review" },
+      },
+    })];
+    await render();
+
+    const card = cause("review-terminal");
+    expect(card.querySelector('[data-testid="blocked-cause-badge"]')?.textContent).toContain("Review stalled");
+    expect(card.querySelector('[data-testid="blocked-cause-detail"]')?.textContent).toContain("Next check:");
+    expect(card.querySelector('[data-testid="blocked-cause-detail"] time')?.getAttribute("datetime")).toBe("2027-01-15T16:30:00.000Z");
+    expect(container.querySelector('[data-blocked-section="normal_waiting"]')).toBeNull();
+    expect(container.querySelector('[data-blocked-section="needs_attention"]')).not.toBeNull();
+  });
+
+  it("shows the distinct terminal blocker's scheduled check date", async () => {
+    fake.tasks = [task("root", {
+      status: "blocked",
+      blockerAttention: {
+        state: "covered",
+        reason: "scheduled_monitor",
+        terminalBlocker: { id: "scheduled", identifier: "MON-scheduled", title: "Monitored task", status: "in_progress", monitorNextCheckAt: "2027-01-15T16:30:00.000Z" },
+      },
+    })];
+    await render();
+    expect(cause("scheduled").querySelector('[data-testid="blocked-cause-detail"] time')?.getAttribute("datetime")).toBe("2027-01-15T16:30:00.000Z");
+  });
+
+  it("shows the terminal child link as the detail for active_child", async () => {
+    fake.tasks = [task("root", {
+      status: "blocked",
+      blockerAttention: {
+        state: "covered",
+        reason: "active_child",
+        terminalBlocker: { id: "child", identifier: "MON-child", title: "Child task", status: "in_progress" },
+      },
+    })];
+    await render();
+    expect(cause("child").querySelector('[data-testid="blocked-cause-detail"] a')?.textContent).toBe("MON-child");
+  });
+
   it("says when nothing is blocked", async () => {
     await render();
     expect(container.textContent).toContain("Nothing is blocked.");

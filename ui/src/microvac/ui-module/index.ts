@@ -30,6 +30,7 @@ import { decisions } from "./decisions";
 import { LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen } from "lucide-react";
 import { blockReasonDescription, blockReasonLabel } from "../block-reasons/BlockReasonBadge";
 import { AssigneePicker } from "./AssigneePicker";
+import { StatusIcon } from "@/components/StatusIcon";
 import { tasks } from "./tasks";
 import { MICROVAC_UI_VERSION, requireVersion, satisfies } from "./version";
 import { useHostBridge } from "../kernel/host-bridge";
@@ -184,6 +185,8 @@ export const microvacUi = Object.freeze({
   relativeTime,
   /** The upstream assignee selector: the company's agents, "Me", "No assignee" (1.2). */
   AssigneePicker,
+  /** Accessible task status glyph used by native-plugin task lists. */
+  StatusIcon,
   /** A company's icon + task prefix on an All companies row or card (1.8). */
   CompanyChip,
   /** Icons of the host's icon set (1.2). */

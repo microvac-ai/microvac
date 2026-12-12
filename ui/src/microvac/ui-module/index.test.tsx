@@ -49,7 +49,7 @@ afterEach(() => {
 
 describe("Microvac UI 1.2", () => {
   it("exports what 1.0 did, plus tasks, block reasons, the assignee picker and icons", () => {
-    expect(microvacUi.version).toBe("1.8.0");
+    expect(microvacUi.version).toBe("1.9.0");
     for (const key of ["api", "ApiError", "queryKeys", "useQuery", "useMutation", "useQueryClient", "useSelectedCompany",
       "useViewerId", "useToast", "Link", "useNavigate", "useLocation", "useSearchParams", "Button", "Badge", "cn",
       "relativeTime", "upstream", "tasks", "blockReasons", "AssigneePicker", "icons", "useAgentRunWatch"] as const) {

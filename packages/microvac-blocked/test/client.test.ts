@@ -33,6 +33,7 @@ function load(modules: Record<string, unknown>) {
 
 const ui = {
   requireVersion: () => {},
+  StatusIcon: () => null,
   icons: { OctagonAlert: () => null },
   i18n: { register: (_namespace: string, messages: { en: { nav: { blocked: string } } }) => (key: string) => (key === "nav.blocked" ? messages.en.nav.blocked : key) },
 };
@@ -44,12 +45,12 @@ describe("blocked client face", () => {
     expect(built).toBe(code);
   });
 
-  it("needs Microvac UI 1.2 and only the page's shared modules", () => {
+  it("needs Microvac UI 1.9 for the shared status icon and only the page's shared modules", () => {
     let range: unknown;
     const { face, ids, required } = load({ ...modules, "@microvac/ui": { ...ui, requireVersion: (wanted: string) => void (range = wanted) } });
     expect(ids).toEqual(["@microvac/plugin-blocked"]);
     expect([...required].every((id) => id in modules)).toBe(true);
-    expect(range).toBe("^1.5.0");
+    expect(range).toBe("^1.9.0");
     expect([...face.inject]).toEqual(["pages", "bottomBar"]);
   });
 

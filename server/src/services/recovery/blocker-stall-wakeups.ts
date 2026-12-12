@@ -30,7 +30,8 @@
  * its run could only fail the same way. It is woken once the hold settles.
  */
 import { and, desc, eq, gt, inArray, isNull, ne, notInArray, or, sql, type Placeholder } from "drizzle-orm";
-import { agents, agentWakeupRequests, executionWorkspaces, heartbeatRuns, issueRecoveryActions, issueRelations, issues, type Db } from "@paperclipai/db";
+import { agents, agentWakeupRequests, executionWorkspaces, heartbeatRuns, issueRecoveryActions, issueRelations, issues,
+  workspaceOperations, type Db } from "@paperclipai/db";
 import { ISSUE_BLOCKER_STALLED_WAKE_REASON, readRemoteWorkspaceAuthority, type IssueBlockerStalledWakeContext,
   type IssueBlockerStallRelation } from "@paperclipai/shared";
 import { logActivity } from "../activity-log.js";
@@ -445,6 +446,10 @@ export async function verifyBlockerStallWake(db: Db, input: {
   const stalledIssueId = typeof stall?.stalledIssueId === "string" ? stall.stalledIssueId : null;
   const actionId = typeof stall?.recoveryAction?.id === "string" ? stall.recoveryAction.id : null;
   if (!stalledIssueId || !actionId || stalledIssueId === input.issueId) return false;
+  if (stall?.recoveryAction?.kind === BLOCKER_WORKSPACE_FINALIZE_FAILED_KIND) {
+    return isCurrentFailedBlockerFinalization(db, { companyId: input.companyId, waiterIssueId: input.issueId,
+      blockerIssueId: stalledIssueId, operationId: actionId });
+  }
   const [current] = await readStalls(db, { companyId: input.companyId, issueIds: [stalledIssueId] }, 1);
   if (!current || current.actionId !== actionId) return false;
   if (current.parentId === input.issueId) return true;
@@ -452,4 +457,92 @@ export async function verifyBlockerStallWake(db: Db, input: {
     .where(and(eq(issueRelations.companyId, input.companyId), eq(issueRelations.type, "blocks"),
       eq(issueRelations.issueId, stalledIssueId), eq(issueRelations.relatedIssueId, input.issueId))).limit(1);
   return Boolean(edge);
+}
+
+/**
+ * A terminal blocker whose workspace finalization failed is a stall too: its
+ * dependency stays pending finalize (the barrier is not lifted), but the
+ * dependent must hear about it. The failed `workspace_finalize` operation
+ * stands in for the recovery action; it is the stall while it is still the
+ * blocker's latest operation on its workspace.
+ */
+export const BLOCKER_WORKSPACE_FINALIZE_FAILED_KIND = "workspace_finalize_failed";
+
+async function isCurrentFailedBlockerFinalization(db: Db, input: {
+  companyId: string; waiterIssueId: string; blockerIssueId: string; operationId: string;
+}) {
+  const [blocker] = await db.select({ status: issues.status, executionWorkspaceId: issues.executionWorkspaceId })
+    .from(issues).where(and(eq(issues.companyId, input.companyId), eq(issues.id, input.blockerIssueId))).limit(1);
+  if (!blocker?.executionWorkspaceId || !TERMINAL_ISSUE_STATUSES.includes(blocker.status)) return false;
+  const [edge] = await db.select({ id: issueRelations.id }).from(issueRelations)
+    .where(and(eq(issueRelations.companyId, input.companyId), eq(issueRelations.type, "blocks"),
+      eq(issueRelations.issueId, input.blockerIssueId), eq(issueRelations.relatedIssueId, input.waiterIssueId))).limit(1);
+  if (!edge) return false;
+  const [latest] = await db.select({ id: workspaceOperations.id, phase: workspaceOperations.phase, status: workspaceOperations.status })
+    .from(workspaceOperations).where(and(eq(workspaceOperations.companyId, input.companyId),
+      eq(workspaceOperations.executionWorkspaceId, blocker.executionWorkspaceId),
+      eq(workspaceOperations.issueId, input.blockerIssueId)))
+    .orderBy(desc(workspaceOperations.startedAt)).limit(1);
+  return latest?.id === input.operationId && latest.phase === "workspace_finalize" && latest.status === "failed";
+}
+
+export function blockerFinalizeFailedWakeKey(input: { waiterIssueId: string; blockerIssueId: string; operationId: string }) {
+  return issueBlockerStalledWakeKey({ waiterIssueId: input.waiterIssueId, stalledIssueId: input.blockerIssueId,
+    recoveryActionId: input.operationId });
+}
+
+const finalizeFailureWakes = new Map<string, Promise<"woken" | "already_woken" | "deferred">>();
+
+/**
+ * Wake the assignee of `waiterIssueId` once for a failed finalization of one of
+ * its terminal blockers, and record the anomaly in the activity log. The wake
+ * runs as a verified `issue_blocker_stalled` turn: it does not resolve the
+ * dependency, so any other open blocker keeps gating checkout. Keyed on the
+ * failed operation, so a repeated or concurrent sweep never wakes twice.
+ */
+export function wakeWaiterOfFailedBlockerFinalization(db: Db, enqueueWakeup: BlockerStallWakeup, input: {
+  companyId: string; waiterIssueId: string; agentId: string; blockerIssueId: string; operationId: string; reason: string;
+}): Promise<"woken" | "already_woken" | "deferred"> {
+  const idempotencyKey = blockerFinalizeFailedWakeKey(input);
+  const pending = finalizeFailureWakes.get(idempotencyKey);
+  if (pending) return pending.then(outcome => outcome === "woken" ? "already_woken" : outcome);
+  const attempt = (async () => {
+    const [existing] = await db.select({ id: agentWakeupRequests.id }).from(agentWakeupRequests)
+      .where(and(eq(agentWakeupRequests.companyId, input.companyId), eq(agentWakeupRequests.idempotencyKey, idempotencyKey),
+        inArray(agentWakeupRequests.status, DELIVERED_OR_PENDING_WAKE_STATUSES))).limit(1);
+    if (existing) return "already_woken" as const;
+    const [blocker] = await db.select({ identifier: issues.identifier, status: issues.status }).from(issues)
+      .where(and(eq(issues.companyId, input.companyId), eq(issues.id, input.blockerIssueId))).limit(1);
+    if (!blocker) return "deferred" as const;
+    const blockerStall: IssueBlockerStalledWakeContext = {
+      stalledIssueId: input.blockerIssueId, stalledIssueIdentifier: blocker.identifier,
+      // The blocker's title is not needed to act and may be private to the waiter.
+      stalledIssueTitle: "Blocker whose workspace finalization failed", stalledIssueStatus: blocker.status,
+      relation: "blocker",
+      recoveryAction: { id: input.operationId, kind: BLOCKER_WORKSPACE_FINALIZE_FAILED_KIND,
+        cause: "blocker_workspace_finalize_failed", status: "failed", ownerType: "system",
+        nextAction: "The blocker is finished but its workspace could not be finalized, so this dependency stays open. "
+          + "Inspect or repair the blocker's workspace, or re-plan this task without it." },
+    };
+    const wake = await enqueueWakeup(input.agentId, {
+      source: "automation", triggerDetail: "system", reason: ISSUE_BLOCKER_STALLED_WAKE_REASON,
+      payload: { issueId: input.waiterIssueId, ...blockerStall }, idempotencyKey,
+      requestedByActorType: "system", requestedByActorId: "issue-blocker-stall",
+      contextSnapshot: { issueId: input.waiterIssueId, taskId: input.waiterIssueId, wakeReason: ISSUE_BLOCKER_STALLED_WAKE_REASON,
+        source: "issue.blocker_workspace_finalize_failed", blockerStall },
+      allowRunCoalescing: false,
+      issueStateGuard: { statuses: WAKEABLE_WAITER_STATUSES, assigneeAgentId: input.agentId },
+    });
+    if (!wake) return "deferred" as const;
+    await logActivity(db, {
+      companyId: input.companyId, actorType: "system", actorId: "dependency-wake-backstop",
+      action: "issue.blocker_workspace_finalize_failed", entityType: "issue", entityId: input.waiterIssueId,
+      agentId: input.agentId, issueId: input.waiterIssueId,
+      details: { blockerIssueId: input.blockerIssueId, blockerIssueIdentifier: blocker.identifier,
+        workspaceOperationId: input.operationId, reason: input.reason, idempotencyKey },
+    });
+    return "woken" as const;
+  })().finally(() => finalizeFailureWakes.delete(idempotencyKey));
+  finalizeFailureWakes.set(idempotencyKey, attempt);
+  return attempt;
 }
