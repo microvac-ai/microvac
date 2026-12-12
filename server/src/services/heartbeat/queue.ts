@@ -1723,15 +1723,16 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
                 // envelope. Preserve their established claim path; only an
                 // explicitly bound queued-message envelope is subject to the
                 // live-comment discard gate below.
-                await withExternalAdmissionGuard(tx, run.companyId, run.agentId, async () => {
+                const slotClass = await withExternalAdmissionGuard(tx, run.companyId, run.agentId, async () => {
                   await assertNoExternalOverlap(tx, run.companyId, run.agentId);
-                  await assertAgentRunSlotFree(tx, run);
+                  return assertAgentRunSlotFree(tx, run);
                 });
                 await notifyChatRunMilestones(tx, { companyId: run.companyId, issueId });
                 const [claimedRun] = await tx
                   .update(heartbeatRuns)
                   .set({
                     status: "running",
+                    slotClass,
                     runnerProfileJson: sql`(case when jsonb_typeof(${heartbeatRuns.runnerProfileJson}) = 'object' then ${heartbeatRuns.runnerProfileJson} else '{}'::jsonb end) || ${JSON.stringify({ adapterDispatch: { adapterType: agent.adapterType } })}::jsonb`,
                     ...legacyControllerClaim(run.runtimeMode),
                     responsibleUserId,
@@ -1822,9 +1823,9 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
                 };
               }
 
-              await withExternalAdmissionGuard(tx, run.companyId, run.agentId, async () => {
+              const slotClass = await withExternalAdmissionGuard(tx, run.companyId, run.agentId, async () => {
                 await assertNoExternalOverlap(tx, run.companyId, run.agentId);
-                await assertAgentRunSlotFree(tx, run);
+                return assertAgentRunSlotFree(tx, run);
               });
               await notifyChatRunMilestones(tx, { companyId: run.companyId, issueId });
               await tx
@@ -1843,6 +1844,7 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
                 .update(heartbeatRuns)
                 .set({
                   status: "running",
+                  slotClass,
                   runnerProfileJson: sql`(case when jsonb_typeof(${heartbeatRuns.runnerProfileJson}) = 'object' then ${heartbeatRuns.runnerProfileJson} else '{}'::jsonb end) || ${JSON.stringify({ adapterDispatch: { adapterType: agent.adapterType } })}::jsonb`,
                     ...legacyControllerClaim(run.runtimeMode),
                   responsibleUserId,
@@ -1946,12 +1948,12 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
               eq(heartbeatRuns.id, run.id), eq(heartbeatRuns.companyId, run.companyId), eq(heartbeatRuns.agentId, run.agentId),
             )).for("update");
             if (!lockedRun || lockedRun.status !== "queued") return null;
-            await withExternalAdmissionGuard(claimTx, run.companyId, run.agentId, async () => {
+            const slotClass = await withExternalAdmissionGuard(claimTx, run.companyId, run.agentId, async () => {
               await assertNoExternalOverlap(claimTx, run.companyId, run.agentId);
-              await assertAgentRunSlotFree(claimTx, run);
+              return assertAgentRunSlotFree(claimTx, run);
             });
             await notifyChatRunMilestones(claimTx, { companyId: run.companyId, runId: run.id, issueId: issueId ?? undefined });
-            const claimedRun = await claimTx.update(heartbeatRuns).set(claimValues).where(and(
+            const claimedRun = await claimTx.update(heartbeatRuns).set({ ...claimValues, slotClass }).where(and(
               eq(heartbeatRuns.id, run.id), eq(heartbeatRuns.status, "queued"),
             )).returning().then((rows) => rows[0] ?? null);
             await bindClaimedIssueExecution(claimTx as unknown as Db, issueClaim.ownsIssue, claimedRun);
