@@ -26,9 +26,8 @@ import { quotaSnapshotVerdict, quotaUnknownGate } from "./secondary-run-admissio
  *   microvac_provider_quota_used_percent{provider="codex",account="default",window="7d"} 12
  *
  * Non-finite values invalidate their account snapshot through the quota gate.
- * A line this parser cannot read is dropped; a failed poll entirely keeps the
- * previous snapshot, which goes stale and therefore fail-closed through
- * `quotaSnapshotVerdict`'s own freshness check.
+ * An unreadable quota series invalidates the entire cache; a failed network
+ * poll keeps the previous snapshot, which expires through the freshness check.
  */
 
 export const DEFAULT_PROVIDER_QUOTA_METRIC = "microvac_provider_quota_used_percent";
@@ -99,8 +98,10 @@ export function parsePrometheusProviderQuota(
   for (const rawLine of text.split("\n")) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#") || !line.startsWith(metricName)) continue;
-    const match = linePattern.exec(line.slice(metricName.length));
-    if (!match) continue;
+    const rest = line.slice(metricName.length);
+    if (rest && !/^[{\s]/.test(rest)) continue;
+    const match = linePattern.exec(rest);
+    if (!match) throw new Error("invalid provider quota series");
     const [, labelsRaw, valueRaw] = match;
     const value = Number(valueRaw);
     const labels = new Map<string, string>();
@@ -173,7 +174,13 @@ export function startProviderQuotaPolling(
       const response = await fetch(url!, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (!response.ok) throw new Error(`provider quota exporter responded ${response.status}`);
       const text = await readQuotaResponse(response);
-      const byKey = parsePrometheusProviderQuota(text, metric);
+      let byKey: Map<string, QuotaWindowReading[]>;
+      try {
+        byKey = parsePrometheusProviderQuota(text, metric);
+      } catch (error) {
+        store.clear();
+        throw error;
+      }
       const fetchedAt = new Date();
       store.clear();
       for (const [key, windows] of byKey) {

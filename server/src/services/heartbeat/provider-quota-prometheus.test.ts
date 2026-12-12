@@ -45,6 +45,14 @@ describe("parsePrometheusProviderQuota", () => {
     expect(parsePrometheusProviderQuota(text).get(JSON.stringify(["codex", "default"]))).toEqual([{ usedPercent: NaN }]);
   });
 
+  it("rejects a response containing an unreadable quota series instead of admitting partial windows", () => {
+    const text = [
+      'microvac_provider_quota_used_percent{provider="codex",account="default",window="5h"} 10',
+      'microvac_provider_quota_used_percent{provider="codex",account="default",window="7d"} 80 invalid extra',
+    ].join("\n");
+    expect(() => parsePrometheusProviderQuota(text)).toThrow();
+  });
+
   it("matches the configured metric name literally, not as a regular expression", () => {
     const text = 'my_metric{provider="codex"} 7';
     expect(parsePrometheusProviderQuota(text, "my.metric").size).toBe(0);
@@ -156,6 +164,29 @@ describe("startProviderQuotaPolling", () => {
     } finally {
       handle?.stop();
       vi.unstubAllGlobals();
+    }
+  });
+
+  it("invalidates previous snapshots when a successful response has an unreadable quota series", async () => {
+    const fetchSpy = vi.fn()
+      .mockResolvedValueOnce(new Response('microvac_provider_quota_used_percent{provider="codex"} 11'))
+      .mockImplementation(async () => new Response('microvac_provider_quota_used_percent{provider="codex"} 80 invalid extra'));
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", fetchSpy);
+    const store = createProviderQuotaSnapshotStore();
+    const handle = startProviderQuotaPolling(store, {
+      MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL: "http://exporter.invalid/metrics",
+      MICROVAC_PROVIDER_QUOTA_POLL_MS: "100",
+    });
+    try {
+      const key = { provider: "codex", account: "default" };
+      await vi.waitFor(() => expect(store.get(key)).not.toBeNull(), { interval: 10 });
+      await vi.waitFor(() => expect(error).toHaveBeenCalled(), { interval: 10 });
+      expect(store.get(key)).toBeNull();
+    } finally {
+      handle?.stop();
+      vi.unstubAllGlobals();
+      error.mockRestore();
     }
   });
 
