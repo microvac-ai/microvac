@@ -1,6 +1,7 @@
 import { agents, heartbeatRuns, type Db } from "@paperclipai/db";
 import { sql } from "drizzle-orm";
-import { maxConcurrentRunsSql } from "./timer-policy.js";
+import { maxConcurrentRunsSql, maxSecondaryRunsSql } from "./timer-policy.js";
+import { instanceMaxConcurrentRuns } from "./instance-run-slots.js";
 
 /**
  * Admission of a secondary run (MON-1562, MON-1574).
@@ -157,4 +158,28 @@ export async function evaluateSecondaryRunAdmission(tx: Tx, input: {
   const quota = input.quota(input.agent, input.now);
   if (!quota.admissible) return { admitted: false, reason: quota.reason };
   return { admitted: true };
+}
+
+/**
+ * The next time a queued run refused only for `slot_not_free_long_enough`
+ * would become eligible again, derived purely from run rows (no stored
+ * deadline), so it survives a restart without any polling tick. Null when no
+ * queued run is waiting on that reason: either the instance cap is unset, no
+ * queued run's agent has a secondary slot to use, or no slot has gone full
+ * inside the free-slot window.
+ */
+export async function nextSecondaryRunWakeAt(db: Db, now: Date): Promise<Date | null> {
+  const instanceLimit = instanceMaxConcurrentRuns();
+  if (!instanceLimit) return null;
+  const [candidate] = await db.execute<{ exists: boolean }>(sql`
+    select exists (
+      select 1 from ${heartbeatRuns} q
+      join ${agents} on ${agents.id} = q.agent_id
+      where q.status = 'queued' and ${maxSecondaryRunsSql()} > 0
+        and (select count(*) from ${heartbeatRuns} r
+          where r.agent_id = q.agent_id and r.status = 'running' and r.slot_class = 'primary') >= ${maxConcurrentRunsSql()}
+    ) as exists`);
+  if (!candidate?.exists) return null;
+  const fullAt = await lastInstanceFullAt(db, { limit: instanceLimit, now, excluding: [] });
+  return fullAt ? new Date(fullAt.getTime() + SECONDARY_RUN_FREE_SLOT_MS) : null;
 }

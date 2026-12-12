@@ -18,6 +18,7 @@ import { registerProviderLimitResumeWork, type PrepareChatRetry } from "./native
 import { reconcileTaskChatRetryReceipts } from "./task-retry.js";
 import { registerIssueRecoveryWork } from "./recovery/work.js";
 import { registerRunDispatchWork } from "./heartbeat/dispatch-work.js";
+import { nextSecondaryRunWakeAt } from "./heartbeat/secondary-run-admission.js";
 import { listUndispatchedQueuedRuns } from "./queued-run-dispatch-liveness.js";
 import { NATIVE_RETAINED_OWNER_WAIT } from "./native-runtime/native-controller-recovery.js";
 import { describeFailedAttachment } from "./native-runtime/remote-warm-session-recovery.js";
@@ -4842,6 +4843,7 @@ export function heartbeatService(
         resumeQueuedRunsAfterDrain,
         listUndispatchedQueuedRuns: async scope => listUndispatchedQueuedRuns(db,
           { ...scope, createdAfter: await getWorktreeExecutionCutoff() }),
+        nextSecondaryRunAt: async () => (await nextSecondaryRunWakeAt(db, new Date()))?.getTime() ?? null,
         schedulingSuppressed: async () => (await getSchedulingSuppression(true)).suppressed,
       }, () => canRun() && readTaskDrain(new Date()) === null),
     promoteDueScheduledRetries,

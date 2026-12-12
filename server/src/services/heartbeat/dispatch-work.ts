@@ -13,6 +13,7 @@ export function registerRunDispatchWork(
     nextScheduledRetryAt(): Promise<number | null>;
     resumeQueuedRunsAfterDrain(scope?: RunDispatchScope): Promise<unknown>;
     listUndispatchedQueuedRuns?(scope?: RunDispatchScope): Promise<UndispatchedQueuedRun[]>;
+    nextSecondaryRunAt?(): Promise<number | null>;
     schedulingSuppressed(): Promise<boolean>;
   },
   canRun: () => boolean,
@@ -32,6 +33,7 @@ export function registerRunDispatchWork(
   const scopes = new Set<string>(["*"]);
   const redrive = createQueuedRunRedriveSchedule();
   let dispatched: "all" | Set<string> = new Set();
+  let secondaryAt: number | null = null;
   let unsubscribeRefresh: (() => void) | undefined;
   const queue = registerDeadlineWork(coordinator, DELIVERY_QUEUES.queuedRunDispatch, {
     retryMs: 30_000,
@@ -40,6 +42,10 @@ export function registerRunDispatchWork(
     onSettled: hints => { for (const hint of hints ?? ["*"]) scopes.add(hint); },
     onStop: () => { unsubscribeRefresh?.(); unsubscribeRefresh = undefined; },
     run: async signal => {
+      if (secondaryAt !== null && secondaryAt <= Date.now()) {
+        scopes.add("*");
+        secondaryAt = null;
+      }
       const dueWakes = takeDueAutomaticRunWakes();
       if (dueWakes.all) scopes.add("*");
       for (const companyId of dueWakes.companyIds) scopes.add(JSON.stringify({ companyId }));
@@ -63,7 +69,9 @@ export function registerRunDispatchWork(
       }
     },
     next: async () => {
-      if (!owner.listUndispatchedQueuedRuns) return null;
+      const secondary = await owner.nextSecondaryRunAt?.() ?? null;
+      secondaryAt = secondary;
+      if (!owner.listUndispatchedQueuedRuns) return secondary;
       const list = owner.listUndispatchedQueuedRuns;
       const refreshed = dispatched;
       dispatched = new Set();
@@ -73,7 +81,7 @@ export function registerRunDispatchWork(
       };
       let plan: QueuedRunRedrivePlan;
       try {
-        if (await owner.schedulingSuppressed()) { keep(); return null; }
+        if (await owner.schedulingSuppressed()) { keep(); return secondary; }
         const runs = refreshed === "all" ? await list()
           : (await Promise.all([...refreshed].map(companyId => list({ companyId })))).flat();
         plan = redrive.refresh(refreshed, runs);
@@ -83,7 +91,8 @@ export function registerRunDispatchWork(
       }
       for (const companyId of plan.companyIds) scopes.add(JSON.stringify({ companyId }));
       const wakeAt = nextAutomaticRunWakeAt();
-      return plan.nextAt === null ? wakeAt : wakeAt === null ? plan.nextAt : Math.min(plan.nextAt, wakeAt);
+      const earliest = [plan.nextAt, wakeAt, secondary].filter((v): v is number => v !== null);
+      return earliest.length ? Math.min(...earliest) : null;
     },
   });
   const refresh = () => {
