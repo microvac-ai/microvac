@@ -163,7 +163,10 @@ export function startProviderQuotaPolling(
     return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_PROVIDER_QUOTA_POLL_MS;
   })();
 
+  let polling = false;
   async function poll(): Promise<void> {
+    if (polling) return;
+    polling = true;
     try {
       const response = await fetch(url!, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (!response.ok) throw new Error(`provider quota exporter responded ${response.status}`);
@@ -176,6 +179,8 @@ export function startProviderQuotaPolling(
       }
     } catch (err) {
       logger.error({ err, url }, "provider quota exporter poll failed");
+    } finally {
+      polling = false;
     }
   }
 

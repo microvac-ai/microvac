@@ -155,6 +155,24 @@ describe("startProviderQuotaPolling", () => {
     }
   });
 
+  it("does not start another poll while the previous exporter request is pending", async () => {
+    vi.useFakeTimers();
+    const fetchSpy = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchSpy);
+    const handle = startProviderQuotaPolling(createProviderQuotaSnapshotStore(), {
+      MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL: "http://exporter.invalid/metrics",
+      MICROVAC_PROVIDER_QUOTA_POLL_MS: "5",
+    });
+    try {
+      await vi.advanceTimersByTimeAsync(20);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      handle?.stop();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
   it("rejects an oversized exporter response without caching its valid prefix", async () => {
     const text = 'microvac_provider_quota_used_percent{provider="codex",account="default"} 11\n' + "#".repeat(1_048_576);
     const response = new Response(text);
