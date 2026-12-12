@@ -261,4 +261,25 @@ const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_00
     const projection = (await executionProjectionsForRuns(db, f.companyId, [mine], now)).get(mine);
     expect(projection?.agentQueue).toMatchObject({ position: 1, queuedCount: 1, runningCount: 1 });
   });
+
+  it("explains why a secondary-eligible agent's head of line still cannot borrow a slot", async () => {
+    const f = await fixture({ maxConcurrentRuns: 1, running: 1 });
+    await db.update(agents).set({ runtimeConfig: { heartbeat: { maxConcurrentRuns: 1, maxSecondaryRuns: 1 } } })
+      .where(eq(agents.id, f.agentId));
+    const runId = await f.queue({ priority: "high", createdMinutesAgo: 5 });
+    const projection = (await executionProjectionsForRuns(db, f.companyId, [runId], now)).get(runId);
+    // No MICROVAC_MAX_CONCURRENT_RUNS configured in this test env: the agent
+    // opted in, but there is no instance-wide cap to borrow a slot from.
+    expect(projection?.agentQueue).toMatchObject({
+      maxSecondaryRuns: 1,
+      secondaryRefusal: { reason: "instance_cap_unset", eligibleAt: null },
+    });
+  });
+
+  it("names no secondary refusal for an agent that did not opt into secondary runs", async () => {
+    const f = await fixture({ maxConcurrentRuns: 1, running: 1 });
+    const runId = await f.queue({ priority: "high", createdMinutesAgo: 5 });
+    const projection = (await executionProjectionsForRuns(db, f.companyId, [runId], now)).get(runId);
+    expect(projection?.agentQueue).toMatchObject({ maxSecondaryRuns: 0, secondaryRefusal: null });
+  });
 });

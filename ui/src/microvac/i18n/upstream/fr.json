@@ -759,6 +759,7 @@
       "low": "Basse",
       "max": "Max",
       "maxConcurrentRuns": "Runs simultanés max.",
+      "maxSecondaryRuns": "Runs secondaires max.",
       "medium": "Moyenne",
       "minimal": "Minimal",
       "model": "Modèle",
@@ -6111,6 +6112,7 @@
       "enableClaudeSChrome": "Active l'intégration Chrome de Claude en passant --chrome.",
       "enableCodexFastMode": "Active le mode rapide de Codex. Il consomme les crédits/jetons bien plus vite et est pris en charge sur GPT-6, GPT-5.6, GPT-5.5, GPT-5.4 et les ID de modèle Codex manuels.",
       "enableCodexWebSearch": "Active la recherche web de Codex pendant les runs.",
+      "additionalRunsThisAgent": "Runs supplémentaires que cet agent peut emprunter au-delà de sa limite de concurrence, quand une place machine est libre depuis 5 min et que le quota du fournisseur est sous le seuil. 0 signifie que cet agent n'exécute jamais de run secondaire.",
       "environmentVariablesInjectedInto": "Variables d'environnement injectées dans le processus de l'adaptateur. Utilisez des valeurs simples ou des références de secrets.",
       "extraCliArgumentsFor": "Arguments CLI supplémentaires pour les adaptateurs locaux, séparés par des virgules.",
       "findTheFolderIn": "Trouvez le dossier dans le Finder.",
@@ -12383,7 +12385,16 @@
       "unknownUser": "Utilisateur inconnu"
     },
     "agentQueueWait": {
+      "instanceCapUnset": "Aucun plafond machine configuré",
+      "instanceFull": "Aucune place machine libre",
+      "notEligibleAsSecondaryReason": "Non éligible comme run secondaire : {{reason}}",
       "positionOfQueuedcountIn": "{{position}} sur {{queuedCount}} dans la file",
+      "primaryWaiting": "Un run primaire attend cette place",
+      "quotaAtOrOverThreshold": "Quota du fournisseur au seuil ou au-dessus",
+      "quotaStale": "Lecture du quota du fournisseur périmée",
+      "quotaUnknown": "Quota du fournisseur inconnu",
+      "secondaryCapReached": "Runs secondaires déjà à leur limite",
+      "slotNotFreeLongEnough": "En attente qu'une place reste libre assez longtemps",
       "waitingForAgentname": "En attente de {{agentName}}"
     },
     "agentRosterFilters": {

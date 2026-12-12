@@ -15,6 +15,8 @@ import {
 import { parseHeartbeatPolicy } from "./timer-policy.js";
 import { QUEUED_RUN_ORDER_CONTEXT_KEYS, cleanContinuationSourceRunId, listCleanContinuationSourceRunIds } from "./queued-run-provenance.js";
 import { instanceSettingsService, isTruthyRuntimeEnvValue, resolveWorktreeRunExecutionActivation } from "../instance-settings.js";
+import { instanceMaxConcurrentRuns } from "./instance-run-slots.js";
+import { currentSecondaryRunQuotaGate, evaluateSecondaryRunAdmission } from "./secondary-run-admission.js";
 
 type HeartbeatRun = typeof heartbeatRuns.$inferSelect;
 type Agent = typeof agents.$inferSelect;
@@ -257,6 +259,8 @@ export async function agentQueueLinesForRuns(
   const wanted = new Set(queuedRuns.map(run => run.id));
   await Promise.all(fullAgents.map(async ({ agent, maxConcurrentRuns, runningCount }) => {
     const line = await cachedAgentQueuedRunLine(db, issuesSvc, agent, now);
+    const maxSecondaryRuns = parseHeartbeatPolicy(agent).maxSecondaryRuns;
+    const secondaryRefusal = await headOfLineSecondaryRefusal(db, agent, maxSecondaryRuns, line, wanted, now);
     line.forEach((runId, index) => {
       if (!wanted.has(runId)) return;
       result.set(runId, {
@@ -266,10 +270,46 @@ export async function agentQueueLinesForRuns(
         runningCount,
         position: index + 1,
         queuedCount: line.length,
+        maxSecondaryRuns,
+        secondaryRefusal,
       });
     });
   }));
   return result;
+}
+
+/**
+ * Why the agent's line is not advancing through its secondary cap, evaluated
+ * against the first queued run of the line this read is asked about. Every
+ * refusal reason below the quota gate is the same for every run of this agent
+ * waiting right now, so one evaluation describes the whole wait (MON-1600).
+ * Null when the agent opted out (`maxSecondaryRuns` is 0) or no instance cap
+ * is configured to borrow a slot from.
+ */
+async function headOfLineSecondaryRefusal(
+  db: Db,
+  agent: Agent,
+  maxSecondaryRuns: number,
+  line: string[],
+  wanted: Set<string>,
+  now: Date,
+): Promise<ExecutionAgentQueue["secondaryRefusal"]> {
+  if (maxSecondaryRuns <= 0) return null;
+  const representativeRunId = line.find(runId => wanted.has(runId));
+  if (!representativeRunId) return null;
+  const instanceLimit = instanceMaxConcurrentRuns();
+  if (!instanceLimit) return { reason: "instance_cap_unset", eligibleAt: null };
+  const admission = await evaluateSecondaryRunAdmission(db, {
+    runId: representativeRunId,
+    agent,
+    secondaryLimit: maxSecondaryRuns,
+    instanceLimit,
+    excluding: [],
+    now,
+    quota: currentSecondaryRunQuotaGate(),
+  });
+  if (admission.admitted) return null;
+  return { reason: admission.reason, eligibleAt: admission.eligibleAt ? admission.eligibleAt.toISOString() : null };
 }
 
 /** The agent's queued runs, in the order dispatch starts them (the same set and order as startNextQueuedRunForAgent). */
