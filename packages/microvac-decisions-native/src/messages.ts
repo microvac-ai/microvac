@@ -37,7 +37,8 @@ const en = {
     openIssue: "Open issue",
   },
   fold: { more: "Show more", less: "Show less" },
-  grouping: { project: "Project", type: "Type", agent: "Agent", none: "None", noProject: "No project", noAgent: "No agent" },
+  grouping: { project: "Project", type: "Type", agent: "Agent", category: "Category", none: "None", noProject: "No project", noAgent: "No agent" },
+  category: { question: "Questions", review: "Reviews and approvals", other: "Other", filter: "Filter by category", all: "All categories", empty: "No decisions match this category." },
   type: {
     question: "Question",
     confirmation: "Confirmation",
@@ -100,7 +101,8 @@ const fr: typeof en = {
     openIssue: "Ouvrir la tâche",
   },
   fold: { more: "Afficher plus", less: "Afficher moins" },
-  grouping: { project: "Projet", type: "Type", agent: "Agent", none: "Aucun", noProject: "Sans projet", noAgent: "Sans agent" },
+  grouping: { project: "Projet", type: "Type", agent: "Agent", category: "Catégorie", none: "Aucun", noProject: "Sans projet", noAgent: "Sans agent" },
+  category: { question: "Questions", review: "Revues et approbations", other: "Autre", filter: "Filtrer par catégorie", all: "Toutes les catégories", empty: "Aucune décision dans cette catégorie." },
   type: {
     question: "Question",
     confirmation: "Confirmation",

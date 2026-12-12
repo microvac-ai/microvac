@@ -234,6 +234,25 @@ describe("native Decisions page", () => {
     expect(container.querySelector("h2 a")).toBeNull();
   });
 
+  it("groups and filters decisions by category", async () => {
+    fake.feeds.company = [card("1", "2026-12-02T09:00:00Z"), card("2", "2026-12-02T10:00:00Z", { sourceKind: "issue_thread_interaction" })];
+    await render();
+    const grouping = container.querySelector("select") as HTMLSelectElement;
+    await act(async () => { grouping.value = "category"; grouping.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect([...container.querySelectorAll("h2")].map((heading) => heading.textContent)).toEqual(["Questions1", "Reviews and approvals1"]);
+    const filter = container.querySelector("select[aria-label='Filter by category']") as HTMLSelectElement;
+    await act(async () => { filter.value = "question"; filter.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect([...container.querySelectorAll("article")].map((article) => article.getAttribute("data-decision-key"))).toEqual(["issue_thread_interaction:2"]);
+  });
+
+  it("hides other categories when a filter is selected", async () => {
+    fake.feeds.company = [card("1", "2026-12-02T09:00:00Z"), card("2", "2026-12-02T10:00:00Z", { sourceKind: "issue_thread_interaction" })];
+    await render();
+    const filter = container.querySelector("select[aria-label='Filter by category']") as HTMLSelectElement;
+    await act(async () => { filter.value = "question"; filter.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(container.querySelector("[data-decision-key='approval:1']")).toBeNull();
+  });
+
   it("groups by project with cards without a project last, and remembers the grouping", async () => {
     const project = { id: "p1", name: "Microvac", color: "#f80", icon: null };
     fake.feeds.company = [card("1", "2026-12-02T09:00:00Z"), card("2", "2026-12-02T10:00:00Z", { project })];

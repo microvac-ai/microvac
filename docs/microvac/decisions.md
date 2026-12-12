@@ -21,7 +21,7 @@ UI text stays in English; card content is what agents write (French here).
 ## Decisions page (native)
 
 - **One list** of everything the user may answer: addressed to them, unassigned, or addressed to the company. Each card carries a "for you" or "anyone" marker. No tabs; a "Decision history" link stays.
-- **Grouping** chosen on the page: project (default; project colour and icon, cards without a project last), type, agent, none. V1 remembers the last choice in the browser; instance and user defaults come later.
+- **Grouping** chosen on the page: project (default; project colour and icon, cards without a project last), type, agent, attention category, none. V1 remembers the last choice in the browser; instance and user defaults come later. A category filter applies to open and snoozed decisions; a direct card link clears the filter when needed.
 - **Sort**: oldest first by default, toggle remembered.
 - **Answer-first card**: title, question, recommended option highlighted, answer controls visible without scrolling on a 400 px phone; the agent's full context folded below ("Show context"). A question (ask, prompt, or a context panel without answer controls) longer than four lines folds with "Show more" / "Show less", so the controls follow it. Link to the issue.
 - **Triage**: only Snooze (3 h, tomorrow 9:00, Monday 9:00, one week), in the card's "…" menu; snoozed cards sit in a collapsed section at the end with "Wake up". Same data as upstream decision triage.

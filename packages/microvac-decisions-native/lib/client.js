@@ -79,7 +79,8 @@ var en = {
     openIssue: "Open issue"
   },
   fold: { more: "Show more", less: "Show less" },
-  grouping: { project: "Project", type: "Type", agent: "Agent", none: "None", noProject: "No project", noAgent: "No agent" },
+  grouping: { project: "Project", type: "Type", agent: "Agent", category: "Category", none: "None", noProject: "No project", noAgent: "No agent" },
+  category: { question: "Questions", review: "Reviews and approvals", other: "Other", filter: "Filter by category", all: "All categories", empty: "No decisions match this category." },
   type: {
     question: "Question",
     confirmation: "Confirmation",
@@ -141,7 +142,8 @@ var fr = {
     openIssue: "Ouvrir la t\xE2che"
   },
   fold: { more: "Afficher plus", less: "Afficher moins" },
-  grouping: { project: "Projet", type: "Type", agent: "Agent", none: "Aucun", noProject: "Sans projet", noAgent: "Sans agent" },
+  grouping: { project: "Projet", type: "Type", agent: "Agent", category: "Cat\xE9gorie", none: "Aucun", noProject: "Sans projet", noAgent: "Sans agent" },
+  category: { question: "Questions", review: "Revues et approbations", other: "Autre", filter: "Filtrer par cat\xE9gorie", all: "Toutes les cat\xE9gories", empty: "Aucune d\xE9cision dans cette cat\xE9gorie." },
   type: {
     question: "Question",
     confirmation: "Confirmation",
@@ -461,7 +463,16 @@ function decisionAgentName(item) {
   const name2 = item.originAgentName ?? item.requester?.name ?? null;
   return name2 && name2.trim() ? name2.trim() : null;
 }
-var DECISION_GROUPINGS = ["project", "type", "agent", "none"];
+var DECISION_CATEGORIES = ["question", "review", "other"];
+function decisionCategory(item) {
+  if (item.sourceKind === "issue_thread_interaction") return "question";
+  if (["decision", "approval", "join_request"].includes(item.sourceKind)) return "review";
+  return "other";
+}
+function categoryLabel(category) {
+  return t(`category.${category}`);
+}
+var DECISION_GROUPINGS = ["project", "type", "agent", "category", "none"];
 var DEFAULT_GROUPING = "project";
 var DECISION_SORTS = ["oldest", "newest"];
 var DEFAULT_SORT = "oldest";
@@ -487,6 +498,10 @@ function groupOf(decision, grouping) {
       const label = decisionTypeLabel(item);
       return { key: label, label, project: null };
     }
+    case "category": {
+      const category = decisionCategory(item);
+      return { key: category, label: categoryLabel(category), project: null };
+    }
     case "agent": {
       const name2 = decisionAgentName(item);
       return name2 ? { key: name2, label: name2, project: null } : { key: NO_GROUP_KEY, label: t("grouping.noAgent"), project: null };
@@ -508,6 +523,7 @@ function groupDecisions(decisions3, grouping, order) {
   }
   const list = [...groups.values()];
   if (grouping === "none") return list;
+  if (grouping === "category") return list.sort((a, b) => DECISION_CATEGORIES.indexOf(a.key) - DECISION_CATEGORIES.indexOf(b.key));
   const rest = list.filter((group) => group.key !== NO_GROUP_KEY);
   const missing = list.find((group) => group.key === NO_GROUP_KEY);
   return missing ? [...rest, missing] : rest;
@@ -657,7 +673,10 @@ function DecisionsList({ companyId, allCompanies }) {
   const state = useNativeDecisions(companyId || null, allCompanies);
   const [grouping, setGrouping] = useStoredChoice(GROUPING_STORAGE_KEY, DECISION_GROUPINGS, DEFAULT_GROUPING);
   const [sort, setSort] = useStoredChoice(SORT_STORAGE_KEY, DECISION_SORTS, DEFAULT_SORT);
-  const groups = (0, import_react4.useMemo)(() => groupDecisions(state.open, grouping, sort), [state.open, grouping, sort]);
+  const [category, setCategory] = (0, import_react4.useState)("");
+  const filtered = (0, import_react4.useMemo)(() => category ? state.open.filter((decision) => decisionCategory(decision.item) === category) : state.open, [state.open, category]);
+  const filteredSnoozed = (0, import_react4.useMemo)(() => category ? state.snoozed.filter((decision) => decisionCategory(decision.item) === category) : state.snoozed, [state.snoozed, category]);
+  const groups = (0, import_react4.useMemo)(() => groupDecisions(filtered, grouping, sort), [filtered, grouping, sort]);
   const keys = (0, import_react4.useMemo)(() => displayOrder(groups).map((decision) => decision.key), [groups]);
   const [openKey, setOpenKey] = (0, import_react4.useState)(null);
   const [snoozeMenuKey, setSnoozeMenuKey] = (0, import_react4.useState)(null);
@@ -685,6 +704,10 @@ function DecisionsList({ companyId, allCompanies }) {
     if (!cardParam || state.isLoading) return;
     const parsed = parseCardParam(cardParam);
     const scoped = parsed && !allCompanies ? `${companyId}:${parsed}` : null;
+    if (category && [...state.open, ...state.snoozed].some((decision) => decision.key === parsed || decision.key === scoped)) {
+      setCategory("");
+      return;
+    }
     const wanted = scoped && [...keys, ...state.snoozed.map((decision) => decision.key)].includes(scoped) ? scoped : parsed;
     if (wanted && keys.includes(wanted)) {
       setOpenKey(wanted);
@@ -698,7 +721,7 @@ function DecisionsList({ companyId, allCompanies }) {
     const next = new URLSearchParams(searchParams);
     next.delete("card");
     setSearchParams(next, { replace: true });
-  }, [cardParam, state.isLoading, keys, state.snoozed, searchParams, setSearchParams, toast, allCompanies, companyId]);
+  }, [cardParam, state.isLoading, state.open, category, keys, state.snoozed, searchParams, setSearchParams, toast, allCompanies, companyId]);
   (0, import_react4.useEffect)(() => {
     if (!openKey) return;
     const card = rootRef.current?.querySelector(cardSelector(openKey));
@@ -821,6 +844,13 @@ function DecisionsList({ companyId, allCompanies }) {
             }
           )
         ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { className: "flex items-center gap-1 text-xs text-muted-foreground", children: [
+          t2("category.filter"),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", { "aria-label": t2("category.filter"), className: "rounded-md border bg-background px-2 py-1 text-xs text-foreground", value: category, onChange: (event) => setCategory(event.target.value), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: "", children: t2("category.all") }),
+            DECISION_CATEGORIES.map((choice) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: choice, children: categoryLabel(choice) }, choice))
+          ] })
+        ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Button, { variant: "ghost", size: "sm", onClick: () => setSort(sort === "oldest" ? "newest" : "oldest"), children: sort === "oldest" ? t2("page.oldestFirst") : t2("page.newestFirst") }),
         !allCompanies ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Button, { variant: "ghost", size: "sm", onClick: () => setHistoryOpen(true), children: t2("page.history") }) : null,
         !touch ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Button, { variant: "ghost", size: "sm", "aria-label": t2("page.shortcuts"), onClick: () => setShowHelp((shown) => !shown), children: "?" }) : null
@@ -840,6 +870,7 @@ function DecisionsList({ companyId, allCompanies }) {
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm font-medium", children: t2("page.emptyTitle") }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "mt-1 text-xs text-muted-foreground", children: t2("page.emptyBody") })
     ] }) : null,
+    !state.isLoading && !state.error && state.open.length > 0 && filtered.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("category.empty") }) : null,
     groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "space-y-2", children: [
       group.label ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", { className: "flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground", children: [
         group.project ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "inline-block h-2.5 w-2.5 rounded-sm", style: { backgroundColor: group.project.color ?? "currentColor" } }) : null,
@@ -855,7 +886,7 @@ function DecisionsList({ companyId, allCompanies }) {
       ] }) : null,
       group.decisions.map((decision) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DecisionCard, { ...cardProps(decision) }, decision.key))
     ] }, group.key)),
-    state.snoozed.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "space-y-2", children: [
+    filteredSnoozed.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "space-y-2", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
         "button",
         {
@@ -866,11 +897,11 @@ function DecisionsList({ companyId, allCompanies }) {
           children: [
             showSnoozed ? "\u25BE" : "\u25B8",
             " ",
-            t2("page.snoozed", { count: state.snoozed.length })
+            t2("page.snoozed", { count: filteredSnoozed.length })
           ]
         }
       ),
-      showSnoozed ? state.snoozed.map((decision) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DecisionCard, { ...cardProps(decision) }, decision.key)) : null
+      showSnoozed ? filteredSnoozed.map((decision) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DecisionCard, { ...cardProps(decision) }, decision.key)) : null
     ] }) : null,
     !allCompanies ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.decisions.History, { companyId, open: historyOpen, onOpenChange: setHistoryOpen }) : null
   ] });

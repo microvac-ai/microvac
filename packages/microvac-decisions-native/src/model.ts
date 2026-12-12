@@ -168,7 +168,20 @@ export function decisionAgentName(item: AttentionItem): string | null {
 
 // --- Grouping and sort ------------------------------------------------------
 
-export const DECISION_GROUPINGS = ["project", "type", "agent", "none"] as const;
+export const DECISION_CATEGORIES = ["question", "review", "other"] as const;
+export type DecisionCategory = (typeof DECISION_CATEGORIES)[number];
+
+export function decisionCategory(item: AttentionItem): DecisionCategory {
+  if (item.sourceKind === "issue_thread_interaction") return "question";
+  if (["decision", "approval", "join_request"].includes(item.sourceKind)) return "review";
+  return "other";
+}
+
+export function categoryLabel(category: DecisionCategory): string {
+  return t(`category.${category}`);
+}
+
+export const DECISION_GROUPINGS = ["project", "type", "agent", "category", "none"] as const;
 export type DecisionGrouping = (typeof DECISION_GROUPINGS)[number];
 export const DEFAULT_GROUPING: DecisionGrouping = "project";
 
@@ -214,6 +227,10 @@ function groupOf(decision: NativeDecision, grouping: DecisionGrouping): Omit<Dec
       const label = decisionTypeLabel(item);
       return { key: label, label, project: null };
     }
+    case "category": {
+      const category = decisionCategory(item);
+      return { key: category, label: categoryLabel(category), project: null };
+    }
     case "agent": {
       const name = decisionAgentName(item);
       return name ? { key: name, label: name, project: null } : { key: NO_GROUP_KEY, label: t("grouping.noAgent"), project: null };
@@ -244,6 +261,7 @@ export function groupDecisions(
   }
   const list = [...groups.values()];
   if (grouping === "none") return list;
+  if (grouping === "category") return list.sort((a, b) => DECISION_CATEGORIES.indexOf(a.key as DecisionCategory) - DECISION_CATEGORIES.indexOf(b.key as DecisionCategory));
   const rest = list.filter((group) => group.key !== NO_GROUP_KEY);
   const missing = list.find((group) => group.key === NO_GROUP_KEY);
   return missing ? [...rest, missing] : rest;

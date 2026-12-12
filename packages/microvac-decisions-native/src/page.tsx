@@ -26,6 +26,10 @@ import { useQuestionFold } from "./fold.js";
 import { useT } from "./i18n.js";
 import { decisionShortcut, isTouchDevice, KBD_HINT_ATTRIBUTE, answerOptions, markKeyHints, sendButton, SHORTCUT_HELP } from "./keyboard.js";
 import {
+  DECISION_CATEGORIES,
+  categoryLabel,
+  decisionCategory,
+  type DecisionCategory,
   DECISION_GROUPINGS,
   DECISION_SORTS,
   decisionAgentName,
@@ -82,7 +86,10 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
   const state = useNativeDecisions(companyId || null, allCompanies);
   const [grouping, setGrouping] = useStoredChoice<DecisionGrouping>(GROUPING_STORAGE_KEY, DECISION_GROUPINGS, DEFAULT_GROUPING);
   const [sort, setSort] = useStoredChoice<DecisionSort>(SORT_STORAGE_KEY, DECISION_SORTS, DEFAULT_SORT);
-  const groups = useMemo(() => groupDecisions(state.open, grouping, sort), [state.open, grouping, sort]);
+  const [category, setCategory] = useState<DecisionCategory | "">("");
+  const filtered = useMemo(() => category ? state.open.filter((decision) => decisionCategory(decision.item) === category) : state.open, [state.open, category]);
+  const filteredSnoozed = useMemo(() => category ? state.snoozed.filter((decision) => decisionCategory(decision.item) === category) : state.snoozed, [state.snoozed, category]);
+  const groups = useMemo(() => groupDecisions(filtered, grouping, sort), [filtered, grouping, sort]);
   const keys = useMemo(() => displayOrder(groups).map((decision) => decision.key), [groups]);
 
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -116,6 +123,10 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
     if (!cardParam || state.isLoading) return;
     const parsed = parseCardParam(cardParam);
     const scoped = parsed && !allCompanies ? `${companyId}:${parsed}` : null;
+    if (category && [...state.open, ...state.snoozed].some((decision) => decision.key === parsed || decision.key === scoped)) {
+      setCategory("");
+      return;
+    }
     const wanted = scoped && [...keys, ...state.snoozed.map((decision) => decision.key)].includes(scoped) ? scoped : parsed;
     if (wanted && keys.includes(wanted)) {
       setOpenKey(wanted);
@@ -129,7 +140,7 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
     const next = new URLSearchParams(searchParams);
     next.delete("card");
     setSearchParams(next, { replace: true });
-  }, [cardParam, state.isLoading, keys, state.snoozed, searchParams, setSearchParams, toast, allCompanies, companyId]);
+  }, [cardParam, state.isLoading, state.open, category, keys, state.snoozed, searchParams, setSearchParams, toast, allCompanies, companyId]);
 
   // Bring the open card into view (keyboard moves, push clicks, the next card of a session).
   useEffect(() => {
@@ -270,6 +281,13 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
               ))}
             </select>
           </label>
+          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+            {t("category.filter")}
+            <select aria-label={t("category.filter")} className="rounded-md border bg-background px-2 py-1 text-xs text-foreground" value={category} onChange={(event) => setCategory(event.target.value as DecisionCategory | "")}>
+              <option value="">{t("category.all")}</option>
+              {DECISION_CATEGORIES.map((choice) => <option key={choice} value={choice}>{categoryLabel(choice)}</option>)}
+            </select>
+          </label>
           <Button variant="ghost" size="sm" onClick={() => setSort(sort === "oldest" ? "newest" : "oldest")}>
             {sort === "oldest" ? t("page.oldestFirst") : t("page.newestFirst")}
           </Button>
@@ -309,6 +327,7 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
         </div>
       ) : null}
 
+      {!state.isLoading && !state.error && state.open.length > 0 && filtered.length === 0 ? <p className="text-sm text-muted-foreground">{t("category.empty")}</p> : null}
       {groups.map((group) => (
         <section key={group.key} className="space-y-2">
           {group.label ? (
@@ -333,7 +352,7 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
         </section>
       ))}
 
-      {state.snoozed.length > 0 ? (
+      {filteredSnoozed.length > 0 ? (
         <section className="space-y-2">
           <button
             type="button"
@@ -341,9 +360,9 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
             aria-expanded={showSnoozed}
             onClick={() => setShowSnoozed((shown) => !shown)}
           >
-            {showSnoozed ? "▾" : "▸"} {t("page.snoozed", { count: state.snoozed.length })}
+            {showSnoozed ? "▾" : "▸"} {t("page.snoozed", { count: filteredSnoozed.length })}
           </button>
-          {showSnoozed ? state.snoozed.map((decision) => <DecisionCard key={decision.key} {...cardProps(decision)} />) : null}
+          {showSnoozed ? filteredSnoozed.map((decision) => <DecisionCard key={decision.key} {...cardProps(decision)} />) : null}
         </section>
       ) : null}
 
