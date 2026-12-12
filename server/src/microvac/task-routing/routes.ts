@@ -47,6 +47,8 @@ export const taskRoutingSettingsSchema = z
     pinnedModelAgentIds: z.array(z.string().uuid()).max(100).default([]),
     /** Used percent of a provider's quota from which routing avoids its models. */
     quotaLimit: z.number().min(1).max(100).default(90),
+    /** Also choose the run settings of a task created already assigned to an agent (MON-1664). */
+    routeModelForAssigned: z.boolean().default(true),
   })
   .strict();
 
@@ -66,6 +68,7 @@ export const DEFAULT_TASK_ROUTING_SETTINGS: TaskRoutingSettings = {
   decisionOrder: "project-first",
   pinnedModelAgentIds: [],
   quotaLimit: 90,
+  routeModelForAssigned: true,
 };
 
 export interface TaskRoutingScope {
@@ -153,6 +156,7 @@ export function microvacTaskRoutingRoutes(db: Db, deps: TaskRoutingRoutesDeps = 
         decisionOrder: settings.decisionOrder,
         pinnedModelAgentIds: settings.pinnedModelAgentIds,
         quotaLimit: settings.quotaLimit,
+        routeModelForAssigned: settings.routeModelForAssigned,
       },
     });
     res.json({ settings, canManage: true });

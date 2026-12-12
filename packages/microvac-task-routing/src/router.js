@@ -25,7 +25,9 @@ import { chooseRunSettings, providersInPlay, runSettingsLabel } from "./run-sett
  * @typedef {import("./routing.js").Project} Project
  * @typedef {import("./routing.js").CompanySettings} CompanySettings
  * @typedef {import("./routing.js").AllowlistEntry} AllowlistEntry
- * @typedef {{ assigneeAgentId?: string, projectId?: string, adapterConfig?: Record<string, unknown> }} RoutingPatch
+ * @typedef {{ assigneeAgentId?: string, projectId?: string, adapterConfig?: Record<string, unknown>, runSettingsFor?: string }} RoutingPatch
+ *   `runSettingsFor`: the assignee the run settings were chosen for; the port
+ *   applies nothing if the task changed hands meanwhile.
  * @typedef {{ action: string, comment: string | null, details: Record<string, unknown> }} RoutingTrace
  * @typedef {{ questionId: string, optionIds: string[] }} CardAnswer
  * @typedef {{
@@ -35,7 +37,7 @@ import { chooseRunSettings, providersInPlay, runSettingsLabel } from "./run-sett
  *   companies(): Promise<string[]>,
  *   settings(companyId: string): Promise<unknown>,
  *   task(companyId: string, issueId: string): Promise<Task | null>,
- *   eligibleTaskIds(companyId: string, limit: number): Promise<string[]>,
+ *   eligibleTaskIds(companyId: string, limit: number, options?: { modelForAssigned?: { excludedAgentIds: string[] } | null }): Promise<string[]>,
  *   ancestorProjectId(companyId: string, issueId: string): Promise<string | null>,
  *   lastUnassignedAgentId(companyId: string, issueId: string): Promise<string | null>,
  *   refusedAgentIds(companyId: string, issueId: string): Promise<string[]>,
@@ -87,8 +89,8 @@ export class TaskRouter {
     this.usage = options.usage ?? (async () => ({}));
     this.debounceMs = options.debounceMs ?? 1500;
     this.logger = options.logger ?? console;
-    /** @type {Set<string>} */
-    this.inFlight = new Set();
+    /** @type {Map<string, Promise<Outcome>>} */
+    this.inFlight = new Map();
     /** @type {Map<string, ReturnType<typeof setTimeout>>} */
     this.timers = new Map();
     this.stopped = false;
@@ -152,7 +154,13 @@ export class TaskRouter {
           if (this.stopped) return;
           const settings = normalizeSettings(await this.port.settings(companyId));
           if (!settings.enabled) continue;
-          for (const issueId of await this.port.eligibleTaskIds(companyId, SWEEP_BATCH)) {
+          // Assigned tasks without run settings too (MON-1664), but the
+          // agents whose model is fixed.
+          const modelForAssigned =
+            settings.routeModelForAssigned && settings.allowlist.length > 0
+              ? { excludedAgentIds: settings.pinnedModelAgentIds }
+              : null;
+          for (const issueId of await this.port.eligibleTaskIds(companyId, SWEEP_BATCH, { modelForAssigned })) {
             if (this.stopped) return;
             const outcome = await this.guard(this.route(companyId, issueId));
             // The decision model is off for this company: the next sweep retries.
@@ -176,12 +184,33 @@ export class TaskRouter {
    */
   async route(companyId, issueId) {
     if (this.inFlight.has(issueId)) return "skipped";
-    this.inFlight.add(issueId);
+    const work = this.routeOnce(companyId, issueId);
+    this.inFlight.set(issueId, work);
     try {
-      return await this.routeOnce(companyId, issueId);
+      return await work;
     } finally {
       this.inFlight.delete(issueId);
     }
+  }
+
+  /**
+   * Routes a task just created and waits for it, joining a routing already
+   * under way: the server holds the assignee's first wake on it (hook
+   * `issue.assignmentWake.before`), so the first run uses the run settings
+   * chosen (MON-1664). Never throws.
+   * @param {string} companyId
+   * @param {string} issueId
+   * @returns {Promise<Outcome | undefined>}
+   */
+  async settle(companyId, issueId) {
+    if (this.stopped) return "skipped";
+    const pending = this.timers.get(issueId);
+    if (pending) {
+      clearTimeout(pending);
+      this.timers.delete(issueId);
+    }
+    const running = this.inFlight.get(issueId);
+    return this.guard(running ?? this.route(companyId, issueId));
   }
 
   /** @param {string} companyId @param {string} issueId @returns {Promise<Outcome>} */
@@ -210,7 +239,7 @@ export class TaskRouter {
     if (!questions) return "skipped";
     if (questions.assignee && (await this.port.pendingCard(companyId, issueId))) return "skipped";
 
-    const agents = questions.assignee ? await this.port.agents(companyId) : [];
+    const agents = questions.assignee || questions.runSettings ? await this.port.agents(companyId) : [];
     const removed = questions.assignee ? await this.port.lastUnassignedAgentId(companyId, issueId) : null;
     // Agents that refused this task after a routing (ADR 0021): never again.
     const refused = questions.assignee ? await this.port.refusedAgentIds(companyId, issueId) : [];
@@ -245,7 +274,15 @@ export class TaskRouter {
       project && project.choice !== NO_PROJECT && isConfident(project, settings) ? project.choice : null;
     const scopeProjectId = chosenProjectId ?? task.projectId;
 
-    const candidates = candidatesFor(agents, excluded, { projectId: scopeProjectId, settings });
+    // A task already assigned (MON-1664): its agent is the only one the run
+    // settings are chosen for, and the decider sees no routing card.
+    const owner = !questions.assignee && task.assigneeAgentId
+      ? agents.find((agent) => agent.id === task.assigneeAgentId) ?? null
+      : null;
+    if (!questions.assignee && questions.runSettings && !owner) questions.runSettings = false;
+    const candidates = questions.assignee
+      ? candidatesFor(agents, excluded, { projectId: scopeProjectId, settings })
+      : owner && questions.runSettings ? [owner] : [];
     if (questions.assignee && candidates.length === 0) {
       await this.port.log(companyId, issueId, ACTIONS.failed, { reason: "no_candidates", ...(projectInvocationId ? { invocationId: projectInvocationId } : {}) });
       return "failed";
@@ -255,7 +292,7 @@ export class TaskRouter {
     const sole = questions.assignee && candidates.length === 1 ? candidates[0] : null;
     const routingAssignee = questions.assignee;
     const asked = { ...questions, project: questions.project && !projectFirst, assignee: questions.assignee && !sole };
-    if (!routingAssignee && !asked.project) return "skipped";
+    if (!routingAssignee && !asked.project && !asked.runSettings) return "skipped";
 
     const request = buildRequest({ task, questions: asked, candidates, projects, allowlist: settings.allowlist, project: taskProject });
     /** @type {DecisionResult} */
@@ -298,7 +335,7 @@ export class TaskRouter {
       details.projectId = project.choice;
       details.projectProbability = project.top;
     }
-    const usage = asked.runSettings ? await this.readUsage(settings, agents) : {};
+    const usage = asked.runSettings ? await this.readUsage(settings, owner ? [owner] : agents) : {};
     /**
      * The run settings for the agent the task goes to: never over a fixed
      * model or a low quota (MON-1368). Sets the override and the trace.
@@ -314,16 +351,22 @@ export class TaskRouter {
     };
 
     if (!assignee) {
-      // Project-only question on an assigned root task. A project the
-      // assignee is reserved away from is inconsistent: not applied.
+      // An assigned task: the project question on a root task, the run
+      // settings one (MON-1664), never its agent. A project the assignee is
+      // reserved away from is inconsistent: not applied.
+      /** @type {Record<string, unknown> | null} */
+      let projectHesitation = null;
       if (patch.projectId && task.assigneeAgentId && isReservedElsewhere(task.assigneeAgentId, patch.projectId, settings)) {
-        await this.port.log(companyId, issueId, ACTIONS.hesitated, { ...details, question: "project", reason: "inconsistent_project" });
+        projectHesitation = { question: "project", reason: "inconsistent_project" };
+      } else if (asked.project && !patch.projectId) {
+        projectHesitation = { question: "project" };
+      }
+      if (owner && asked.runSettings) return this.applyAssigned(companyId, issueId, { owner, patch, details, projectName, projectHesitation, runSettingsFor });
+      if (projectHesitation) {
+        await this.port.log(companyId, issueId, ACTIONS.hesitated, { ...details, ...projectHesitation });
         return "hesitated";
       }
-      if (!patch.projectId) {
-        await this.port.log(companyId, issueId, ACTIONS.hesitated, { ...details, question: "project" });
-        return "hesitated";
-      }
+      if (!patch.projectId) return "skipped";
       const applied = await this.port.apply(companyId, issueId, patch, {
         action: ACTIONS.applied,
         comment: routedComment({ project: projectName }),
@@ -422,6 +465,46 @@ export class TaskRouter {
       ...(patch.adapterConfig ? { adapterConfig: patch.adapterConfig } : {}),
     });
     return "hesitated";
+  }
+
+  /**
+   * Applies the run settings chosen for a task's own agent (MON-1664), with
+   * its project when one was decided: never a new agent, never a wake (the
+   * assignment woke it). Keeping the agent's model writes nothing but the
+   * trace, which marks the task decided: neither the event path nor the
+   * sweep asks again.
+   * @param {string} companyId
+   * @param {string} issueId
+   * @param {{
+   *   owner: Agent, patch: RoutingPatch, details: Record<string, unknown>, projectName: string | null,
+   *   projectHesitation: Record<string, unknown> | null, runSettingsFor: (agent: Agent) => string | null,
+   * }} input
+   * @returns {Promise<Outcome>}
+   */
+  async applyAssigned(companyId, issueId, { owner, patch, details, projectName, projectHesitation, runSettingsFor }) {
+    let project = projectName;
+    if (projectHesitation) {
+      delete patch.projectId;
+      delete details.projectId;
+      delete details.projectProbability;
+      details.project = projectHesitation;
+      project = null;
+    }
+    const model = runSettingsFor(owner);
+    patch.runSettingsFor = owner.id;
+    const trace = { ...details, runSettingsFor: owner.id };
+    if (!patch.adapterConfig && !patch.projectId) {
+      await this.port.log(companyId, issueId, ACTIONS.applied, trace);
+      return "applied";
+    }
+    const head = project ? `Routed to project ${project}` : null;
+    const runSettings = patch.adapterConfig && model ? `Run settings chosen by task routing: ${model}` : model;
+    const applied = await this.port.apply(companyId, issueId, patch, {
+      action: ACTIONS.applied,
+      comment: [head, runSettings].filter(Boolean).join(" · ") || null,
+      details: trace,
+    });
+    return applied ? "applied" : "skipped";
   }
 
   /**

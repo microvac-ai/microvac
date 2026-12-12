@@ -56,6 +56,7 @@ var en = {
   readOnly: "You need the right to manage AI connections to change these settings.",
   enabled: "Route unassigned tasks",
   projectRouting: "Also choose a project for root tasks without one",
+  routeModelForAssigned: "Also choose the model and effort of tasks created already assigned to an agent, when nobody set them (never the agent)",
   reservedProjects: "Reserved projects: keep agents to the projects set on their page, and let routed agents refuse a task",
   reserved: {
     section: "Reserved projects",
@@ -106,6 +107,7 @@ var fr = {
   readOnly: "Il vous faut le droit de g\xE9rer les connexions IA pour modifier ces r\xE9glages.",
   enabled: "Aiguiller les t\xE2ches sans responsable",
   projectRouting: "Choisir aussi un projet pour les t\xE2ches racines qui n'en ont pas",
+  routeModelForAssigned: "Choisir aussi le mod\xE8le et l'effort des t\xE2ches cr\xE9\xE9es d\xE9j\xE0 assign\xE9es \xE0 un agent, quand personne ne les a fix\xE9s (jamais l'agent)",
   reservedProjects: "Projets r\xE9serv\xE9s : garder les agents sur les projets choisis sur leur page, et laisser un agent aiguill\xE9 refuser une t\xE2che",
   reserved: {
     section: "Projets r\xE9serv\xE9s",
@@ -314,6 +316,17 @@ function TaskRoutingSettingsPanel() {
         }
       ),
       t2("projectRouting")
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_ui3.Label, { className: "flex items-center gap-2", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+        import_ui3.Checkbox,
+        {
+          checked: draft.routeModelForAssigned !== false,
+          disabled: readOnly,
+          onCheckedChange: (value) => update({ routeModelForAssigned: value === true })
+        }
+      ),
+      t2("routeModelForAssigned")
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_ui3.Label, { className: "flex items-center gap-2", children: [
       /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
