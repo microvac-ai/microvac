@@ -86,7 +86,8 @@ export function ClassicNavGroup({ userId, entries }: { userId: string | null | u
     <SortablePinnedList keys={visible} onReorder={next => order.reorder(mergeVisibleOrder(order.order, visible, next))}>
       {visible.map(id => {
         const label = labels[id as ClassicNavId]();
-        return <SortablePinnedRow key={id} id={id} label={label} disabled={!order.canCustomize} className="group/classic-nav relative [&>a]:pr-20"
+        return <SortablePinnedRow key={id} id={id} label={label} disabled={!order.canCustomize}
+          className="group/classic-nav relative [&>a]:pr-2 [&>a]:transition-[padding-right] pointer-coarse:[&>a]:pr-20 group-hover/classic-nav:[&>a]:pr-20 group-focus-within/classic-nav:[&>a]:pr-20"
           handleClassName="right-2 size-7 group-hover/classic-nav:opacity-100 group-focus-within/classic-nav:opacity-100" handleIconClassName="size-3.5">
           {handle => <>
             {entries[id as ClassicNavId]}

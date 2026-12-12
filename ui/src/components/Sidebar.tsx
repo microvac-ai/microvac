@@ -281,7 +281,7 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
             <SidebarNavItem to="/workspaces" label={T("components.Sidebar.workspaces")} icon={GitBranch} />
           ) : null}
           </>}
-          {streamlinedUiEnabled ? <SidebarStarredProjects /> : null}
+          {streamlinedUiEnabled ? <SidebarProjects /> : null}
           <PluginSlotOutlet
             slotTypes={["sidebar"]}
             context={pluginContext}
