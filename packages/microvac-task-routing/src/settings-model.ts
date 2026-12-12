@@ -26,6 +26,8 @@ export interface TaskRoutingSettings {
   pinnedModelAgentIds?: string[];
   /** MON-1368: used percent of a provider's quota from which routing avoids its models. */
   quotaLimit?: number;
+  /** MON-1664: also choose the run settings of tasks created already assigned to an agent. */
+  routeModelForAssigned?: boolean;
 }
 
 /** `GET/PUT …/agents/:agentId/reserved-projects`. */
