@@ -150,8 +150,26 @@ case does not execute the target app at all, so this mechanism is not on
 the path to that deliverable), that investment is not authorized as of
 MON-1597. The chown and PID-relocation fixes above remain correct and
 necessary for any environment that does delegate cgroups (self-hosted
-runner or a real deployment host), and are already covered by
-`docker-entrypoint.test.ts` and `archify-executor.test.ts`.
+runner or a real deployment host).
+
+Neither fix has automated regression coverage today, and that gap is
+deliberate rather than an oversight: both read the real `/proc/self/cgroup`
+of the host running the test (`own_cgroup_line` in
+`scripts/docker-entrypoint.sh`, `ownCgroupPath()` in
+`server/src/services/archify-executor.ts`), and the current
+`docker-entrypoint.test.ts`/`archify-executor.test.ts` harnesses stub
+commands via `PATH` but do not mock that file, so a test cannot force the
+`0::/`, `0::<shared-slice>`, or no-cgroup-v2 branch independently of
+whatever the test host happens to report. The safety guarantee does not
+rest on this code path regardless: `acquireChildCgroup` always makes the
+real kernel write to `cgroup.subtree_control` the authority (MON-1597
+security review, MON-1626) — a leftover process from an incomplete
+relocation, or a chown that silently failed, is still caught there and
+produces a `cgroup_delegation_unavailable` refusal, never a silent
+unconfined run. Adding that coverage would need an injectable cgroup-root
+path in both the script and `resolveCgroupBaseDir()`; left for whoever
+next touches this area, not required to close this ticket's security
+review.
 
 If a target deployment's host policy cannot support unprivileged user
 namespaces for containers and that cannot change, the documented
