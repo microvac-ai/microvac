@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AttentionItem } from "@paperclipai/shared";
 import { attentionRecordQueryKeys } from "./attention-record-views";
 import { queryKeys } from "./queryKeys";
+import { allCompaniesQueryKeys } from "../microvac/all-companies/api";
 
 function item(sourceKind: AttentionItem["sourceKind"], subject: Partial<AttentionItem["subject"]>, overrides: Partial<AttentionItem> = {}) {
   return {
@@ -22,6 +23,7 @@ describe("attentionRecordQueryKeys (PAP-771: one record, many views)", () => {
     ));
     expect(keys).toEqual([
       queryKeys.attention("company-1"),
+      allCompaniesQueryKeys.decisions,
       queryKeys.issues.interactions("issue-1"),
       queryKeys.issues.interactions("NEE-39"),
       ["issues", "pending-questions"],
@@ -32,6 +34,7 @@ describe("attentionRecordQueryKeys (PAP-771: one record, many views)", () => {
   it("refreshes an open approval page and every approval list", () => {
     expect(attentionRecordQueryKeys("company-1", item("approval", { id: "approval-1" }))).toEqual([
       queryKeys.attention("company-1"),
+      allCompaniesQueryKeys.decisions,
       ["approvals", "company-1"],
       queryKeys.approvals.detail("approval-1"),
     ]);
@@ -46,6 +49,7 @@ describe("attentionRecordQueryKeys (PAP-771: one record, many views)", () => {
   it("refreshes the budget page and the hard stop's folded override approval", () => {
     expect(attentionRecordQueryKeys("company-1", item("budget_alert", { id: "incident-1", metadata: { approvalId: "approval-9" } }))).toEqual([
       queryKeys.attention("company-1"),
+      allCompaniesQueryKeys.decisions,
       queryKeys.budgets.overview("company-1"),
       ["approvals", "company-1"],
       queryKeys.approvals.detail("approval-9"),
@@ -55,6 +59,7 @@ describe("attentionRecordQueryKeys (PAP-771: one record, many views)", () => {
   it("keeps join requests on their own list", () => {
     expect(attentionRecordQueryKeys("company-1", item("join_request", { id: "join-1" }))).toEqual([
       queryKeys.attention("company-1"),
+      allCompaniesQueryKeys.decisions,
       queryKeys.access.joinRequests("company-1"),
     ]);
   });
