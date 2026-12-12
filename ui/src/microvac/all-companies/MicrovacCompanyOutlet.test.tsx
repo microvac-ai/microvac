@@ -13,6 +13,7 @@ vi.mock("./pages", () => ({
   AllCompaniesInboxPage: () => <p>all-inbox</p>,
   AllCompaniesTasksRoute: () => <p>all-issues</p>,
   AllCompaniesDecisionsPage: () => <p>all-decisions</p>,
+  AllCompaniesBlockedPage: () => <p>all-blocked</p>,
   AllCompaniesGoalsPage: () => <p>all-goals</p>,
   AllCompaniesPickCompanyPage: ({ segments }: { segments: string[] }) => <p>pick-company:{segments.join("/")}</p>,
   AllCompaniesItemBanner: ({ company }: { company: Company | null }) => <p>banner:{company?.issuePrefix}</p>,
@@ -76,6 +77,12 @@ describe("the board outlet with the All companies mode", () => {
     await render(["/ALL-COMPANIES/issues"]);
     expect(text()).toContain("all-issues");
     expect(readAllCompaniesMode()).toBe(true);
+  });
+
+  it("opens the blocked listing on the actual all-companies route", async () => {
+    await render(["/ALL-COMPANIES/blocked"]);
+    expect(text()).toContain("all-blocked");
+    expect(text()).not.toContain("pick-company");
   });
 
   it("asks for a company on a company-only page", async () => {

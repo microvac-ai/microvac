@@ -10,6 +10,7 @@ type Filters = { status?: string; blockReason?: string | readonly string[]; incl
 
 export const fake = {
   tasks: [] as BlockedTask[],
+  allCompaniesTasks: [] as BlockedTask[],
   calls: [] as unknown[][],
   toasts: [] as { title: string; body?: string; tone?: string }[],
   retryOutcome: { started: true, message: null as string | null },
@@ -18,6 +19,7 @@ export const fake = {
   listeners: new Set<Listener>(),
   reset() {
     this.tasks = [];
+    this.allCompaniesTasks = [];
     this.calls = [];
     this.toasts = [];
     this.retryOutcome = { started: true, message: null };
@@ -40,6 +42,7 @@ function maybeFail(action: string) {
 export const api = {
   async get(path: string) {
     fake.calls.push(["get", path]);
+    if (path.startsWith("/microvac/all-companies/blocked")) return { items: fake.allCompaniesTasks };
     return { agent: fake.daneelAgentId ? { id: fake.daneelAgentId } : null };
   },
 };

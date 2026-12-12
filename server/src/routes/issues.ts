@@ -38,6 +38,7 @@ import { enqueueFastResponse } from "../services/fast-responses.js";
 import { hasRequiredWorkspaceRecovery, LEGACY_WORKSPACE_RECOVERY_SCHEMA } from "../services/workspace-restore-recovery-state.js";
 import { hasUnverifiedNativeWorkspaceFinalizationOwner } from "../services/native-runtime/native-workspace-finalization-recovery-state.js";
 import { monitorPoliciesEqual, applyActorMonitorScheduledBy, assertCanManageIssueMonitor, summarizeIssueMonitor } from "../services/issue-monitors.js";
+import { assertAgentCiWaitUsesScriptMonitor } from "../microvac/pr-ci-monitor/agent-ci-guard.js";
 import type { IssuePrivacyConstraints, WithdrawIssueThreadInteraction } from "@paperclipai/shared";
 import { canActorReadHeartbeatRun } from "../services/heartbeat-run-privacy.js";
 import {
@@ -13540,6 +13541,7 @@ export function issueRoutes(
         createBody.assigneeAgentId ?? null,
         Boolean(executionPolicy?.monitor),
       );
+      assertAgentCiWaitUsesScriptMonitor(req.actor, createBody.executionPolicy?.monitor);
       // Microvac ADR 0030: « Reactivate the project » on a person's create
       // resumes a manually paused project first, so the new task's wake runs.
       if (reactivateProjectRequested === true && actor.actorType === "user" && createAssignmentScope.projectId) {
@@ -13952,6 +13954,7 @@ export function issueRoutes(
         createBody.assigneeAgentId ?? null,
         Boolean(executionPolicy?.monitor),
       );
+      assertAgentCiWaitUsesScriptMonitor(req.actor, createBody.executionPolicy?.monitor);
       const issueId = randomUUID();
       const sourceTrust = await sourceTrustForActorWrite(
         {
@@ -14188,6 +14191,7 @@ export function issueRoutes(
           child.assigneeAgentId ?? null,
           Boolean(executionPolicy?.monitor),
         );
+        assertAgentCiWaitUsesScriptMonitor(req.actor, child.executionPolicy?.monitor);
         const childIssueId = randomUUID();
         const sourceTrust = await sourceTrustForActorWrite(
           {
@@ -15490,6 +15494,9 @@ export function issueRoutes(
         existing.assigneeAgentId,
         req.body.executionPolicy !== undefined && monitorChanged,
       );
+      if (req.body.executionPolicy !== undefined && monitorChanged) {
+        assertAgentCiWaitUsesScriptMonitor(req.actor, req.body.executionPolicy?.monitor);
+      }
 
       const transition: ReturnType<typeof applyIssueExecutionPolicyTransition> = expectedStatusVersion !== undefined
         ? { patch: {} }

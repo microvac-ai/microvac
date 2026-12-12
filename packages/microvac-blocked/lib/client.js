@@ -288,18 +288,27 @@ var REFRESH_MS = 6e4;
 function blockedTasksQueryKey(companyId) {
   return ["issues", companyId, "microvac-blocked"];
 }
-function useBlockedTasks(companyId) {
+var ALL_COMPANIES_BLOCKED_QUERY_KEY = ["microvac", "all-companies", "blocked"];
+function useBlockedTasks(companyId, allCompanies = false) {
   const query = (0, import_ui2.useQuery)({
     queryKey: blockedTasksQueryKey(companyId ?? ""),
     queryFn: () => Promise.all([
       import_ui2.tasks.list(companyId, { blockReason: "*", includeBlockedBy: true }),
       import_ui2.tasks.list(companyId, { status: "blocked", includeBlockedBy: true })
     ]),
-    enabled: Boolean(companyId),
+    enabled: Boolean(companyId) && !allCompanies,
     refetchInterval: REFRESH_MS,
     refetchOnWindowFocus: true
   });
-  const cards = (0, import_react.useMemo)(() => buildCauseCards(query.data ?? []), [query.data]);
+  const allCompaniesQuery = (0, import_ui2.useQuery)({
+    queryKey: ALL_COMPANIES_BLOCKED_QUERY_KEY,
+    queryFn: () => import_ui2.api.get("/microvac/all-companies/blocked").then((body) => [body.items]),
+    enabled: allCompanies,
+    refetchInterval: REFRESH_MS,
+    refetchOnWindowFocus: true
+  });
+  const active = allCompanies ? allCompaniesQuery : query;
+  const cards = (0, import_react.useMemo)(() => buildCauseCards(active.data ?? []), [active.data]);
   const groups = (0, import_react.useMemo)(() => groupCauseCardsByBadge(cards), [cards]);
   const chronological = (0, import_react.useMemo)(() => sortCauseCardsChronologically(cards), [cards]);
   return {
@@ -307,14 +316,15 @@ function useBlockedTasks(companyId) {
     chronological,
     total: cards.length,
     stuckTotal: countStuckCauses(cards),
-    isLoading: Boolean(companyId) && query.isPending,
-    error: query.error instanceof Error ? query.error : query.error ? new Error(String(query.error)) : null,
-    refetch: () => void query.refetch()
+    isLoading: allCompanies ? active.isPending : Boolean(companyId) && active.isPending,
+    error: active.error instanceof Error ? active.error : active.error ? new Error(String(active.error)) : null,
+    refetch: () => void active.refetch()
   };
 }
-function useBlockedCount({ companyId }) {
-  const state = useBlockedTasks(companyId);
-  return state.isLoading || state.error ? void 0 : state.stuckTotal;
+function useBlockedCount({ companyId, allCompanies }) {
+  const state = useBlockedTasks(companyId, allCompanies);
+  if (!allCompanies && !companyId || state.isLoading || state.error) return void 0;
+  return state.stuckTotal;
 }
 
 // src/page.tsx
@@ -352,12 +362,21 @@ function useDaneelAgentId(companyId, enabled) {
   });
   return enabled ? query.data?.agent?.id ?? null : null;
 }
+var CompanyPrefixContext = (0, import_react2.createContext)(null);
+function CompanyBlockedList({ company }) {
+  const daneelAgentId = useDaneelAgentId(company.id, true);
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "text-lg font-semibold", children: company.name }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CompanyPrefixContext.Provider, { value: company.issuePrefix, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BlockedList, { companyId: company.id, reportAgentId: daneelAgentId }) })
+  ] });
+}
 function createBlockedPage(target = NO_TARGET) {
-  return function BlockedPage() {
+  return function BlockedPage({ companies }) {
     const t2 = useT();
     const { companyId } = (0, import_ui3.useSelectedCompany)();
     const configuredAgentId = useReportAgentId(target);
-    const daneelAgentId = useDaneelAgentId(companyId, configuredAgentId === null);
+    const daneelAgentId = useDaneelAgentId(companyId, companies === void 0 && configuredAgentId === null);
+    if (companies) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "space-y-6", children: companies.map((company) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CompanyBlockedList, { company }, company.id)) });
     const reportAgentId = configuredAgentId ?? daneelAgentId;
     if (!companyId) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "p-4 text-sm text-muted-foreground", children: t2("page.selectCompany") });
     return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BlockedList, { companyId, reportAgentId });
@@ -494,6 +513,7 @@ function CauseCardItem({
   actions
 }) {
   const t2 = useT();
+  const prefix = (0, import_react2.useContext)(CompanyPrefixContext);
   const actionTask = card.tasks[card.tasks.length - 1];
   const disabled = Boolean(busy[actionTask.id]);
   const busyAction = busy[actionTask.id];
@@ -506,7 +526,7 @@ function CauseCardItem({
       "data-cause-badge": card.badge,
       children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap items-baseline gap-x-2 gap-y-1", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui3.Link, { to: `/issues/${card.identifier ?? card.id}`, className: "min-w-0 break-words font-medium hover:underline", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_ui3.Link, { to: `${prefix ? `/${prefix}` : ""}/issues/${card.identifier ?? card.id}`, className: "min-w-0 break-words font-medium hover:underline", children: [
             card.identifier ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "mr-1.5 font-mono text-xs text-muted-foreground", children: card.identifier }) : null,
             card.title
           ] }),
@@ -529,7 +549,7 @@ function CauseCardItem({
             "data-testid": "blocked-cause-chain",
             children: card.chain.map((link, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "flex items-center gap-1", children: [
               index > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "\u2192" }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Link, { to: `/issues/${link.identifier ?? link.id}`, className: "hover:underline", children: link.identifier ?? link.title ?? link.id })
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_ui3.Link, { to: `${prefix ? `/${prefix}` : ""}/issues/${link.identifier ?? link.id}`, className: "hover:underline", children: link.identifier ?? link.title ?? link.id })
             ] }, link.id))
           }
         ) : null,

@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { AttentionItem } from "@paperclipai/shared";
 import { queryKeys } from "./queryKeys";
+import { allCompaniesQueryKeys } from "../microvac/all-companies/api";
 import type { IssueThreadInteraction } from "./issue-thread-interactions";
 
 /**
@@ -11,7 +12,7 @@ import type { IssueThreadInteraction } from "./issue-thread-interactions";
  * from LiveUpdatesProvider.
  */
 export function attentionRecordQueryKeys(companyId: string, item: AttentionItem): ReadonlyArray<readonly unknown[]> {
-  const keys: Array<readonly unknown[]> = [queryKeys.attention(companyId)];
+  const keys: Array<readonly unknown[]> = [queryKeys.attention(companyId), allCompaniesQueryKeys.decisions];
   const metadata = item.subject.metadata;
   switch (item.sourceKind) {
     case "issue_thread_interaction": {
@@ -60,7 +61,7 @@ export function invalidateAttentionRecordViews(queryClient: QueryClient, company
  * Other people's tabs get the same change from LiveUpdatesProvider.
  */
 export function invalidateInteractionRecordViews(queryClient: QueryClient, companyId: string, interaction?: IssueThreadInteraction) {
-  const keys = [["issues", "interactions"], queryKeys.attention(companyId), ["issues", "pending-questions"], ["issues", "decision-receipts"]];
+  const keys = [["issues", "interactions"], queryKeys.attention(companyId), allCompaniesQueryKeys.decisions, ["issues", "pending-questions"], ["issues", "decision-receipts"]];
   // Initial reads can also predate this write. Cancel before invalidation so
   // they cannot restore a question that has already been answered.
   for (const queryKey of keys) {

@@ -63,6 +63,15 @@ afterEach(() => {
 });
 
 describe("native Decisions page", () => {
+  it("keeps healthy company cards visible and warns when another company fails", async () => {
+    fake.locationPath = "/ALL-COMPANIES/decisions";
+    fake.multiCompanyItems = [card("ok", "2026-12-02T09:00:00Z", { companyId: "c2", companyName: "Engawa", companyIssuePrefix: "ENG" })];
+    fake.failedCompanies = [{ id: "c1", name: "Monolith", issuePrefix: "MON" }];
+    await render();
+    expect(container.querySelector("[data-decision-key='c2:approval:ok']")).not.toBeNull();
+    expect(container.querySelector("[role='alert']")?.textContent).toContain("Monolith (MON)");
+    expect(container.querySelector("[role='alert']")?.textContent).toContain("Retry");
+  });
   it("renders all-company decisions in native cards and scopes card actions to each item's company", async () => {
     fake.locationPath = "/ALL-COMPANIES/decisions";
     fake.multiCompanyItems = [
@@ -194,6 +203,35 @@ describe("native Decisions page", () => {
     await render();
     expect(fake.toasts.map((toast) => toast.title)).toEqual(["This decision was already answered"]);
     expect(openCard()).toBe("approval:1");
+  });
+
+  it("links project headings to their projects without linking the no-project group", async () => {
+    const project = { id: "p1", name: "Microvac", color: "#f80", icon: null };
+    fake.feeds.company = [card("1", "2026-12-02T09:00:00Z", { project }), card("2", "2026-12-02T10:00:00Z")];
+    await render();
+    const headings = container.querySelectorAll("h2");
+    expect(headings[0]?.querySelector("a")?.getAttribute("href")).toBe("/projects/p1");
+    expect(headings[1]?.querySelector("a")).toBeNull();
+  });
+
+  it("links all-company project headings to the project's company", async () => {
+    fake.locationPath = "/ALL-COMPANIES/decisions";
+    fake.multiCompanyItems = [card("1", "2026-12-02T09:00:00Z", {
+      companyId: "c2", companyName: "Engawa", companyIssuePrefix: "ENG",
+      project: { id: "p2", name: "Engawa", color: null, icon: null },
+    })];
+    await render();
+    expect(container.querySelector("h2 a")?.getAttribute("href")).toBe("/ENG/projects/p2");
+  });
+
+  it("does not route an all-company project to an unknown company", async () => {
+    fake.locationPath = "/ALL-COMPANIES/decisions";
+    fake.multiCompanyItems = [card("1", "2026-12-02T09:00:00Z", {
+      companyId: "c2", project: { id: "p2", name: "Engawa", color: null, icon: null },
+    })];
+    await render();
+    expect(container.querySelector("h2")?.textContent).toContain("Engawa");
+    expect(container.querySelector("h2 a")).toBeNull();
   });
 
   it("groups by project with cards without a project last, and remembers the grouping", async () => {

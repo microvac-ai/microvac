@@ -1,6 +1,6 @@
 {
-  "id": "9caf3ec0-16b0-4385-ba8e-f66de8e265b1",
-  "prevId": "3c40a643-2c66-43b3-ab63-1cff21a07de8",
+  "id": "7cdda84e-cfea-48f6-a68f-0ae2c55b5b90",
+  "prevId": "b1b3288d-08f9-4a83-b7f7-41817f1ec818",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16740,7 +16740,21 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{\"enabled\":false,\"colors\":{\"grill_question\":\"blue\",\"gate_confirmation\":\"amber\",\"artifact_validation\":\"violet\"}}'::jsonb"
+          "default": "'{\"enabled\":true,\"colors\":{\"grill_question\":\"cyan\",\"gate_confirmation\":\"amber\",\"artifact_validation\":\"violet\"}}'::jsonb"
+        },
+        "dashboard_activity_summary_prefs": {
+          "name": "dashboard_activity_summary_prefs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"enabled\":false,\"periodHours\":24}'::jsonb"
+        },
+        "project_pause_prefs": {
+          "name": "project_pause_prefs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"resumeBehaviour\":\"resume_notify\",\"reactivateOnTaskDefault\":false}'::jsonb"
         },
         "feedback_data_sharing_enabled": {
           "name": "feedback_data_sharing_enabled",
@@ -36297,6 +36311,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "slot_class": {
+          "name": "slot_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'primary'"
+        },
+        "yield_requested_at": {
+          "name": "yield_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "yield_deadline_at": {
+          "name": "yield_deadline_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "context_snapshot": {
           "name": "context_snapshot",
           "type": "jsonb",
@@ -36605,6 +36638,44 @@
           "isUnique": true,
           "where": "\"heartbeat_runs\".\"scheduled_retry_reason\" = 'native_safe_replacement'",
           "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "heartbeat_runs_secondary_run_cession_continuation_uq": {
+          "name": "heartbeat_runs_secondary_run_cession_continuation_uq",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "retry_of_run_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"heartbeat_runs\".\"scheduled_retry_reason\" = 'secondary_run_yield_cession'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "heartbeat_runs_secondary_run_yield_deadline_idx": {
+          "name": "heartbeat_runs_secondary_run_yield_deadline_idx",
+          "columns": [
+            {
+              "expression": "yield_deadline_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"heartbeat_runs\".\"slot_class\" = 'secondary' and \"heartbeat_runs\".\"yield_deadline_at\" is not null",
+          "concurrently": true,
           "method": "btree",
           "with": {}
         },
@@ -53241,6 +53312,36 @@
         "paused_at": {
           "name": "paused_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resume_at": {
+          "name": "resume_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_by_actor_type": {
+          "name": "paused_by_actor_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_by_actor_id": {
+          "name": "paused_by_actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pause_note": {
+          "name": "pause_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resume_behaviour": {
+          "name": "resume_behaviour",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

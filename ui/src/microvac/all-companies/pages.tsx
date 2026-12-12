@@ -21,7 +21,7 @@ import { useTranslation } from "@/i18n";
 import { PageSlot } from "@/microvac/pages/PageSlot";
 import { InboxCompanyScopeProvider } from "@/hooks/useInboxCompanyScope";
 import { Inbox } from "@/pages/Inbox";
-import { Link, useNavigate, useSearchParams } from "@/lib/router";
+import { Link, Navigate, useNavigate, useSearchParams } from "@/lib/router";
 import { allCompaniesApi, allCompaniesQueryKeys } from "./api";
 import { CoordinatorTasks } from "@/pages/CoordinatorTasks";
 import { AllCompaniesIcon, CompanyChip } from "./CompanyChip";
@@ -210,6 +210,11 @@ function DecisionRow({
   );
 }
 
+export function AllCompaniesBlockedPage() {
+  const { companies } = useCompany();
+  return <PageSlot slot="blocked" props={{ companies: companies.filter((company) => company.status !== "archived") }} fallback={<Navigate to="/ALL-COMPANIES/inbox/blocked" replace />} />;
+}
+
 export function AllCompaniesDecisionsPage() {
   return <PageSlot slot="decisions" fallback={<AllCompaniesDecisionsFallback />} />;
 }
@@ -265,11 +270,17 @@ function AllCompaniesDecisionsFallback() {
 
   return (
     <PageFrame title={t("microvac.allCompanies.pages.decisions")}>
+      {(query.data?.failedCompanies?.length ?? 0) > 0 ? (
+        <div role="alert" className="flex items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm">
+          <span className="flex-1">{t("microvac.allCompanies.loadError")} {query.data?.failedCompanies?.map((company) => `${company.name} (${company.issuePrefix})`).join(", ")}</span>
+          <Button size="sm" variant="outline" onClick={() => void query.refetch()}>{t("microvac.allCompanies.retry")}</Button>
+        </div>
+      ) : null}
       {query.isPending ? <PageSkeleton variant="list" /> : query.isError ? (
         <LoadError onRetry={() => void query.refetch()} />
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && !query.data?.failedCompanies?.length ? (
         <EmptyState icon={CircleDot} message={t("microvac.allCompanies.empty.decisions")} />
-      ) : (
+      ) : items.length === 0 ? null : (
         <>
           <div className="flex items-center gap-2 text-xs text-muted-foreground" role="group" aria-label={t("microvac.allCompanies.groupBy.label")}>
             <span>{t("microvac.allCompanies.groupBy.label")}</span>

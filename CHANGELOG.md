@@ -1,3 +1,74 @@
+# [0.2.0-rc.72](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.71...microvac-v0.2.0-rc.72) (2026-12-12)
+
+
+### Bug Fixes
+
+* dispatch secondary runs after primary candidates ([8e2475e](https://github.com/microvac-ai/microvac/commit/8e2475e3faa67d3b266130937249fba5b4700dc5))
+* exclude secondary runs from dispatch primary capacity ([98c27e7](https://github.com/microvac-ai/microvac/commit/98c27e7f0481e30d3c57fd8abbc2b55ae39693eb))
+* exclude secondary runs from primary queue projection ([3ada233](https://github.com/microvac-ai/microvac/commit/3ada2335339540727ebcff8ec66e3e17c0d3dfcb))
+* exclude secondary runs from queue recovery capacity ([4e5f800](https://github.com/microvac-ai/microvac/commit/4e5f800bec3ee62abd59a4a07ed8b439543b4e7a))
+
+
+### Features
+
+* **heartbeat:** admit secondary runs atomically, primary first, fail-closed (MON-1574) ([d4d033b](https://github.com/microvac-ai/microvac/commit/d4d033bac0fbb0d611b9c80fdf86867d3733d289))
+
+# [0.2.0-rc.71](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.70...microvac-v0.2.0-rc.71) (2026-12-12)
+
+
+### Bug Fixes
+
+* **db:** mark secondaryRunYieldDeadlineIdx concurrently in schema (MON-1591) ([3a60166](https://github.com/microvac-ai/microvac/commit/3a60166cbf3f93f0e695aae5b06fb52aae5e73f2))
+
+
+### Features
+
+* **archify:** install bubblewrap on target image, prove isolation in CI (MON-1591) ([9346d43](https://github.com/microvac-ai/microvac/commit/9346d4345e8babe6a4e1af1d4089ef21b14863f6))
+* **heartbeat:** stop a secondary run past its yield deadline, queue continuation (MON-1579) ([#246](https://github.com/microvac-ai/microvac/issues/246)) ([e66d83b](https://github.com/microvac-ai/microvac/commit/e66d83b48e704fb4302fdf9d279abd4a94bb4455))
+
+# [0.2.0-rc.70](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.69...microvac-v0.2.0-rc.70) (2026-12-12)
+
+
+### Bug Fixes
+
+* refresh all-company decisions after an answer ([#242](https://github.com/microvac-ai/microvac/issues/242)) ([542a26f](https://github.com/microvac-ai/microvac/commit/542a26f2039a5b4ece825f3873517c4710c922fe))
+
+# [0.2.0-rc.69](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.68...microvac-v0.2.0-rc.69) (2026-12-12)
+
+
+### Bug Fixes
+
+* preserve decisions when a company feed fails ([#240](https://github.com/microvac-ai/microvac/issues/240)) ([b5b13e5](https://github.com/microvac-ai/microvac/commit/b5b13e55a880fc1f4db5922fd9aef278eb31acfe))
+
+# [0.2.0-rc.68](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.67...microvac-v0.2.0-rc.68) (2026-12-12)
+
+
+### Bug Fixes
+
+* **all-companies:** restore native Blocked listing ([#243](https://github.com/microvac-ai/microvac/issues/243)) ([db1a715](https://github.com/microvac-ai/microvac/commit/db1a715c017ccd1b6fc506f0db8fe852b48133ce))
+* allow later all-company decision pages ([#239](https://github.com/microvac-ai/microvac/issues/239)) ([d4aea5c](https://github.com/microvac-ai/microvac/commit/d4aea5c223e3691607d102c0e7cf23ff2c006be6))
+* **archify:** conserve snapshots and cgroups until descendants confirmed stopped (MON-1582) ([#238](https://github.com/microvac-ai/microvac/issues/238)) ([179ac89](https://github.com/microvac-ai/microvac/commit/179ac89e9d952245c16c11488cc756a63cd2b146))
+* **decisions:** link project group headings ([#233](https://github.com/microvac-ai/microvac/issues/233)) ([0606fc3](https://github.com/microvac-ai/microvac/commit/0606fc3a72cbe243f0ccf8ebfc6bba3b87656f18))
+* **ui:** reserve padding for native search clear button in Inbox ([#229](https://github.com/microvac-ai/microvac/issues/229)) ([9a4465f](https://github.com/microvac-ai/microvac/commit/9a4465fe0a030f69171e05f1f7880b86addc2bc8))
+
+
+### Features
+
+* **heartbeat:** durable reconciliation of an expired secondary-run cession (MON-1583) ([#241](https://github.com/microvac-ai/microvac/issues/241)) ([17dff07](https://github.com/microvac-ai/microvac/commit/17dff07d3d1c9f7f1760f3d56ec4c26a60a79e51))
+
+# [0.2.0-rc.67](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.66...microvac-v0.2.0-rc.67) (2026-12-12)
+
+
+### Bug Fixes
+
+* **heartbeat:** count running predecessors when admitting runs (MON-1579) ([21ab25f](https://github.com/microvac-ai/microvac/commit/21ab25f5c2a7761074ba3b074b0f94f668086cec))
+
+
+### Features
+
+* **heartbeat:** durable secondary-run yield request outside the claim rollback (MON-1573) ([#234](https://github.com/microvac-ai/microvac/issues/234)) ([4623580](https://github.com/microvac-ai/microvac/commit/4623580299aabc65df1a84e25d8b02349ea03fb5))
+* **monitors:** refuse agent CI watches outside script monitors (MON-1568) ([#232](https://github.com/microvac-ai/microvac/issues/232)) ([a859fc8](https://github.com/microvac-ai/microvac/commit/a859fc805bbef015572782c6b872c3e718f5bb2a))
+
 # [0.2.0-rc.66](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.65...microvac-v0.2.0-rc.66) (2026-12-11)
 
 

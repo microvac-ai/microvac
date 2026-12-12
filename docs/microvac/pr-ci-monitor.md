@@ -22,6 +22,12 @@ microvac issue monitor-pr <issueId> --pr https://github.com/<owner>/<repo>/pull/
 
 An agent can also send this monitor itself through the API. The server rejects a `github_pr_checks` monitor without a valid `https://github.com/<owner>/<repo>/pull/<n>` URL (422). It rejects a query string, credentials, a port and other hosts. Because the canonical URL holds no secret, the server does not redact it. Other monitor kinds keep `externalRef` redacted.
 
+## Script monitors only for CI
+
+An agent never watches CI by waking itself. The server refuses (422) an agent monitor of kind `external_service` (or without kind) whose `serviceName`, `notes` or `externalRef` names CI: `CI`, `github-ci`, `GitHub Actions`, `gh pr view|checks`, `gh run view|watch`, `statusCheckRollup`, PR checks, a workflow run or an `actions/runs/<id>` URL. Use `github_pr_checks` for a pull request and `github_workflow_run` ([probe monitors](probe-monitors.md)) for an Actions run. A board user is not refused. The guard runs on issue create, child create, `PATCH /api/issues/{id}` when the monitor changes, and the runner tool `set_task_monitor` (`server/src/microvac/pr-ci-monitor/agent-ci-guard.ts`).
+
+A script monitor wake already carries the result (`prCi`, `probe`). The agent acts on it without reading CI itself; on `pending`, it re-arms the same script monitor.
+
 ## Disposition rule
 
 A monitor fires only while the issue is `in_progress` or `in_review`, with an agent assignee and no user assignee. Set the monitor, keep the issue in one of these statuses, then end the run. Do not set the issue to `done`, `blocked` or `todo` while CI runs: the monitor then does not fire. The CLI refuses an issue in another status.

@@ -21,6 +21,7 @@ import {
   heartbeatRuns,
   issueComments,
   issueDocuments,
+  issueRelations,
   issueThreadInteractions,
   issues,
 } from "@paperclipai/db";
@@ -342,6 +343,35 @@ describeEmbeddedPostgres("heartbeat stale queued-run invalidation", () => {
       .where(eq(agentWakeupRequests.id, wakeupRequestId));
     return { runId, wakeupRequestId };
   }
+
+  it("does not execute a dependency wake if a new blocker appears while queued", async () => {
+    const { companyId, agentId } = await seedCompanyAndAgent();
+    const [parent, first, second] = await db.insert(issues).values([
+      { companyId, title: "Parent", status: "blocked", assigneeAgentId: agentId },
+      { companyId, title: "First blocker", status: "done" },
+      { companyId, title: "New blocker", status: "todo" },
+    ]).returning();
+    await db.insert(issueRelations).values({ companyId, issueId: first.id, relatedIssueId: parent.id, type: "blocks" });
+    const queued = await seedQueuedRun({ companyId, agentId, issueId: parent.id,
+      wakeReason: "issue_blockers_resolved", invocationSource: "automation" });
+    await db.insert(issueRelations).values({ companyId, issueId: second.id, relatedIssueId: parent.id, type: "blocks" });
+
+    await heartbeat.resumeQueuedRuns();
+    await heartbeat.drainActiveRunExecutions();
+    expect(countExecuteCallsForRun(queued.runId)).toBe(0);
+    expect(await heartbeat.getRun(queued.runId)).toMatchObject({ status: "cancelled", errorCode: "issue_dependencies_blocked" });
+
+    await db.update(issues).set({ status: "done" }).where(eq(issues.id, second.id));
+    mockAdapterExecute.mockImplementationOnce(async () => {
+      await db.update(issues).set({ status: "done" }).where(eq(issues.id, parent.id));
+      return { exitCode: 0, signal: null, timedOut: false, errorMessage: null,
+        summary: "Dependency wake executed.", provider: "test", model: "test-model" };
+    });
+    expect((await heartbeat.reconcileResolvedDependencyWakes()).healed).toBe(1);
+    await heartbeat.drainActiveRunExecutions();
+    expect(mockAdapterExecute).toHaveBeenCalledTimes(1);
+    expect((await heartbeat.reconcileResolvedDependencyWakes()).healed).toBe(0);
+  });
 
   async function seedContinuationSummary(input: {
     companyId: string;

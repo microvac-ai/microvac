@@ -6,12 +6,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DecisionOutcome } from "../api/decisions";
 import { replayLeaks } from "@/lib/analytics/replay-recording.test-utils";
 
-const state = vi.hoisted(() => ({ issueStatus: "todo", queriedIssueIds: [] as string[] }));
+const state = vi.hoisted(() => ({
+  issueStatus: "todo",
+  queriedIssueIds: [] as string[],
+  invalidatedKeys: [] as unknown[][],
+  decideOnSuccess: undefined as ((data: unknown) => void) | undefined,
+}));
 
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...await importOriginal<typeof import("@tanstack/react-query")>(),
-  useQueryClient: () => ({ invalidateQueries: vi.fn(), setQueryData: vi.fn() }),
-  useMutation: () => ({ isPending: false, error: null, mutate: vi.fn() }),
+  useQueryClient: () => ({
+    invalidateQueries: ({ queryKey }: { queryKey: unknown[] }) => void state.invalidatedKeys.push(queryKey),
+    setQueryData: vi.fn(),
+  }),
+  useMutation: (options: { onSuccess?: (data: unknown) => void }) => {
+    state.decideOnSuccess = options.onSuccess;
+    return { isPending: false, error: null, mutate: vi.fn() };
+  },
   useQuery: ({ queryKey }: { queryKey: readonly string[] }) => queryKey[1] === "detail"
     ? {
         data: {
@@ -76,6 +87,8 @@ describe("DecisionResolver", () => {
   beforeEach(() => {
     state.issueStatus = "todo";
     state.queriedIssueIds = [];
+    state.invalidatedKeys = [];
+    state.decideOnSuccess = undefined;
     container = document.createElement("div");
     document.body.appendChild(container);
   });
@@ -138,6 +151,18 @@ describe("DecisionResolver", () => {
     expect(container.querySelector('[data-testid="decision-status"]')).toBeNull();
     expect(replayLeaks("Yes", container).recorded).toBe(false);
     expect(replayLeaks("Yes", container).rendered).toBe(true);
+    flushSync(() => root.unmount());
+  });
+
+  it("invalidates the all-companies decisions list after an inline decide (MON-1578)", () => {
+    const root = createRoot(container);
+    flushSync(() => root.render(<DecisionResolver companyId="company-1" decisionId="decision-1" />));
+
+    expect(state.decideOnSuccess).toBeTypeOf("function");
+    flushSync(() => state.decideOnSuccess?.({ id: "decision-1", status: "decided" }));
+
+    expect(state.invalidatedKeys).toContainEqual(["microvac", "all-companies", "decisions"]);
+
     flushSync(() => root.unmount());
   });
 });

@@ -7,6 +7,7 @@ import { executionProjectionsForRuns } from "./execution-projection.js";
 import { agentQueuedRunLine, clearAgentQueueLineCache, queuedRunDispatchFacts, worktreeExecutionCutoff } from "./heartbeat/queued-run-line.js";
 import { queuedRunDispatchClass } from "./heartbeat/queued-run-dispatch-order.js";
 import { issueService } from "./issues.js";
+import { listUndispatchedQueuedRuns } from "./queued-run-dispatch-liveness.js";
 
 const support = await getEmbeddedPostgresTestSupport();
 const now = new Date("2026-11-13T12:00:00Z");
@@ -64,6 +65,24 @@ const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_00
     // The position is the dispatch line itself, not a client-side sort.
     const [agent] = await db.select().from(agents).where(eq(agents.id, f.agentId));
     expect(await agentQueuedRunLine(db, issueService(db), agent!, now)).toEqual([personRetry, critical, medium, lowOld]);
+  });
+
+  it("does not count secondary runs against the primary agent limit", async () => {
+    const f = await fixture({ maxConcurrentRuns: 2, running: 1 });
+    await db.insert(heartbeatRuns).values({ companyId: f.companyId, agentId: f.agentId, status: "running",
+      slotClass: "secondary", startedAt: minutesAgo(30), createdAt: minutesAgo(30) });
+    const runId = await f.queue({ priority: "high", createdMinutesAgo: 5 });
+    const projection = (await executionProjectionsForRuns(db, f.companyId, [runId], now)).get(runId);
+    expect(projection).toMatchObject({ phase: "queued", label: "Queued", cause: null });
+    expect(projection?.agentQueue).toBeUndefined();
+  });
+
+  it("redrives a queued primary when only a secondary occupies the other slot", async () => {
+    const f = await fixture({ maxConcurrentRuns: 2, running: 1 });
+    await db.insert(heartbeatRuns).values({ companyId: f.companyId, agentId: f.agentId, status: "running",
+      slotClass: "secondary", startedAt: minutesAgo(30), createdAt: minutesAgo(30) });
+    const runId = await f.queue({ priority: "high", createdMinutesAgo: 5 });
+    expect((await listUndispatchedQueuedRuns(db, { companyId: f.companyId })).map(run => run.runId)).toContain(runId);
   });
 
   it("does not claim a run waits on the limit while the agent has a free slot", async () => {

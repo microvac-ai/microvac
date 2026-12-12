@@ -1,6 +1,6 @@
 {
-  "id": "152c75b4-beb0-40c7-95c7-6e5027c1644f",
-  "prevId": "9caf3ec0-16b0-4385-ba8e-f66de8e265b1",
+  "id": "5a52c7ec-ea7a-4ce7-bf76-056337254a96",
+  "prevId": "b502b67b-67b0-49a1-8022-f562afd466ff",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16740,7 +16740,7 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{\"enabled\":false,\"colors\":{\"grill_question\":\"blue\",\"gate_confirmation\":\"amber\",\"artifact_validation\":\"violet\"}}'::jsonb"
+          "default": "'{\"enabled\":true,\"colors\":{\"grill_question\":\"cyan\",\"gate_confirmation\":\"amber\",\"artifact_validation\":\"violet\"}}'::jsonb"
         },
         "dashboard_activity_summary_prefs": {
           "name": "dashboard_activity_summary_prefs",
@@ -16748,6 +16748,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{\"enabled\":false,\"periodHours\":24}'::jsonb"
+        },
+        "project_pause_prefs": {
+          "name": "project_pause_prefs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"resumeBehaviour\":\"resume_notify\",\"reactivateOnTaskDefault\":false}'::jsonb"
         },
         "feedback_data_sharing_enabled": {
           "name": "feedback_data_sharing_enabled",
@@ -36304,6 +36311,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "slot_class": {
+          "name": "slot_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'primary'"
+        },
+        "yield_requested_at": {
+          "name": "yield_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "yield_deadline_at": {
+          "name": "yield_deadline_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "context_snapshot": {
           "name": "context_snapshot",
           "type": "jsonb",
@@ -53248,6 +53274,36 @@
         "paused_at": {
           "name": "paused_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resume_at": {
+          "name": "resume_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_by_actor_type": {
+          "name": "paused_by_actor_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_by_actor_id": {
+          "name": "paused_by_actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pause_note": {
+          "name": "pause_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resume_behaviour": {
+          "name": "resume_behaviour",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

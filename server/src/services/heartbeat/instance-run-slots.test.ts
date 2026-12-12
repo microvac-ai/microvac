@@ -73,6 +73,20 @@ describe("instanceMaxConcurrentRuns", () => {
   }
   const claim = (run: typeof heartbeatRuns.$inferSelect) => db.transaction(tx => assertAgentRunSlotFree(tx, run));
 
+  it.each(["retryOfRunId", "previousRunId"] as const)("counts a running predecessor referenced by %s", async (reference) => {
+    delete process.env.MICROVAC_MAX_CONCURRENT_RUNS;
+    const owner = await agent("Owner");
+    const predecessor = await running(owner, null, 2);
+    const waiting = await queued(owner, 1);
+    const continuation = reference === "retryOfRunId"
+      ? { ...waiting, retryOfRunId: predecessor }
+      : { ...waiting, contextSnapshot: { previousRunId: predecessor } };
+
+    await expect(claim(continuation)).rejects.toMatchObject({ name: "AgentRunSlotsFull" });
+    await db.update(heartbeatRuns).set({ status: "cancelled", finishedAt: now }).where(eq(heartbeatRuns.id, predecessor));
+    await expect(claim(continuation)).resolves.toBe("primary");
+  });
+
   it("keeps a run queued while the instance cap is full, and admits it once a slot frees", async () => {
     process.env.MICROVAC_MAX_CONCURRENT_RUNS = "2";
     const takumi = await agent("Takumi", "/profiles/a"), kosuke = await agent("Kōsuke", "/profiles/b");
@@ -92,7 +106,7 @@ describe("instanceMaxConcurrentRuns", () => {
     });
 
     await db.update(heartbeatRuns).set({ status: "succeeded", finishedAt: now }).where(eq(heartbeatRuns.id, first));
-    await expect(claim(waiting)).resolves.toBeUndefined();
+    await expect(claim(waiting)).resolves.toBe("primary");
   });
 
   it("does not cap anything when no instance cap is configured", async () => {
@@ -101,7 +115,7 @@ describe("instanceMaxConcurrentRuns", () => {
     await running(a, null, 3);
     await running(b, null, 2);
     const waiting = await queued(c, 1);
-    await expect(claim(waiting)).resolves.toBeUndefined();
+    await expect(claim(waiting)).resolves.toBe("primary");
     expect((await executionProjectionsForRuns(db, companyId, [waiting.id], now)).get(waiting.id)?.cause).toBeNull();
   });
 
@@ -118,7 +132,7 @@ describe("instanceMaxConcurrentRuns", () => {
     const reiRun = await queued(other, 1);
 
     await expect(claim(kaelRun)).rejects.toBeInstanceOf(SharedProfileBusy);
-    await expect(claim(reiRun)).resolves.toBeUndefined();
+    await expect(claim(reiRun)).resolves.toBe("primary");
 
     const projection = (await executionProjectionsForRuns(db, companyId, [kaelRun.id], now)).get(kaelRun.id);
     expect(projection).toMatchObject({ phase: "queued", cause: "shared_profile_busy", label: "Waiting for Takumi (shared profile)" });

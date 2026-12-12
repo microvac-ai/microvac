@@ -18,7 +18,7 @@ interface PagesContext {
   pages: {
     provide(
       slot: string,
-      occupant: { id: string; component: unknown; useCount?: (context: { companyId: string | null }) => number | undefined },
+      occupant: { id: string; component: unknown; useCount?: (context: { companyId: string | null; allCompanies?: boolean }) => number | undefined },
     ): () => void;
   };
 }

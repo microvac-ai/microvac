@@ -241,7 +241,7 @@ export async function agentQueueLinesForRuns(
     db.select().from(agents).where(and(eq(agents.companyId, companyId), inArray(agents.id, agentIds))),
     db.select({ agentId: heartbeatRuns.agentId, count: sql<number>`count(*)::int` })
       .from(heartbeatRuns)
-      .where(and(inArray(heartbeatRuns.agentId, agentIds), eq(heartbeatRuns.status, "running")))
+      .where(and(inArray(heartbeatRuns.agentId, agentIds), eq(heartbeatRuns.status, "running"), eq(heartbeatRuns.slotClass, "primary")))
       .groupBy(heartbeatRuns.agentId),
   ]);
   const runningByAgent = new Map(runningRows.map(row => [row.agentId, Number(row.count)]));

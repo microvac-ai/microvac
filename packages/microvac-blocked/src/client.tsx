@@ -21,7 +21,7 @@ interface BlockedContext {
       occupant: {
         id: string;
         component: unknown;
-        useCount?: (context: { companyId: string | null }) => number | undefined;
+        useCount?: (context: { companyId: string | null; allCompanies?: boolean }) => number | undefined;
         navigation?: { label: string | (() => string); icon: unknown; to: string };
       },
     ): () => void;

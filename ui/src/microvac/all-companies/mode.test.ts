@@ -53,6 +53,7 @@ describe("pages under the All companies token", () => {
     [["issues"], "issues"],
     [["tasks"], "issues"],
     [["decisions"], "decisions"],
+    [["blocked"], "blocked"],
     [["goals"], "goals"],
     [["issues", "MON-12"], "item"],
     [["goals", "g1"], "item"],

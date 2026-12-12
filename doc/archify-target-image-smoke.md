@@ -30,7 +30,17 @@ separately from MON-1483 and MON-1449's confinement work.
   `PAPERCLIP_ARCHIFY_TRUSTED_ROOTS` entry pointing at an empty, newly created
   directory, and a `BETTER_AUTH_SECRET` generated fresh per run with
   `openssl rand -hex 32`: no real company, credential, or production secret
-  is read, written, or required.
+  is read, written, or required. It then runs two probes inside the booted
+  container (`docker exec`, no extra privilege):
+  - `server/dist-runtime/archify-prepare-image-probe.mjs` (MON-1483): goes
+    through the real `runArchifyPrepare()` wiring and a trusted-root
+    snapshot.
+  - `server/dist-runtime/archify-executor-image-probe.mjs` (MON-1591): calls
+    `runArchifyIsolatedExecutor()` directly on a throwaway fixture command
+    and asserts the isolation guarantees themselves — the fixture process
+    actually ran inside the sandbox, and its own network connection attempt
+    failed from inside it — not just `ok: true`. See that script's header
+    for why `ok: true` alone is not sufficient proof on this image.
 - `.github/workflows/archify-target-image-smoke.yml`: runs that script on a
   GitHub-hosted `ubuntu-latest` runner, which has a working, unrestricted
   Docker daemon. Triggers: `workflow_dispatch` (on demand) and
@@ -40,12 +50,23 @@ separately from MON-1483 and MON-1449's confinement work.
 ## What this does NOT prove
 
 A green run proves the target image builds and boots under its ordinary
-security profile. It does not qualify Archify's process-isolation boundary:
-that a container is the real confinement boundary for Archify's CLI run is a
-separate, additional test (spawning `archify prepare` inside the already
-booted container and asserting the isolation holds or the run refuses) that
-MON-1483 still owns. Do not cite a green run of this script or workflow as
-isolation qualification.
+security profile, and that the two probes above returned a recognized
+shape (isolated run, or an explicit fail-closed refusal — never an
+unconfined run). It does not qualify Archify's product integration itself
+(the real `archify` CLI, MON-1419/MON-1484, owned by Takumi) or every
+limits/cleanup guarantee `doc/archify-executor.md` documents (those have
+their own fixture-based tests in
+`.github/workflows/archify-executor-fixture-tests.yml`, run directly on the
+GitHub-hosted runner rather than inside this image). It also does not
+qualify any particular *deployment's* kernel/LSM policy: this smoke test
+runs on GitHub's `ubuntu-latest` runner, not on the production host; an
+operator rolling out a new target-image version should expect the
+isolated-run branch to keep holding, but a host whose kernel or LSM
+(AppArmor, etc.) restricts unprivileged user namespaces for containers can
+legitimately make the same image refuse instead — see
+`doc/archify-executor.md`'s "Operator requirement" and MON-1591 sections for
+what to check on that host. Do not cite a green run of this script or
+workflow as a guarantee that every deployment target can run isolated.
 
 ## Running it where a real Docker daemon is available
 
