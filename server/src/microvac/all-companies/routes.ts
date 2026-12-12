@@ -119,7 +119,7 @@ export function microvacAllCompaniesRoutes(options: AllCompaniesRouteOptions) {
   router.get("/microvac/all-companies/decisions", async (req, res) => {
     const companies = await accessibleCompanies(req);
     const limit = readInt(req.query.limit, "limit", MAX_LIMIT, MAX_LIMIT) || MAX_LIMIT;
-    const offset = readInt(req.query.offset, "offset", 0, MAX_WINDOW);
+    const offset = readInt(req.query.offset, "offset", 0, Number.MAX_SAFE_INTEGER);
     const byCompany: Row[][] = [];
     const failedCompanies: { id: string; name: string; issuePrefix: string }[] = [];
     const includeDismissed = req.query.includeDismissed === "true" ? "&includeDismissed=true" : "";

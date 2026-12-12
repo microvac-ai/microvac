@@ -843,7 +843,14 @@ function DecisionsList({ companyId, allCompanies }) {
     groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "space-y-2", children: [
       group.label ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", { className: "flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground", children: [
         group.project ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "inline-block h-2.5 w-2.5 rounded-sm", style: { backgroundColor: group.project.color ?? "currentColor" } }) : null,
-        group.label,
+        group.project && (!allCompanies || group.decisions[0]?.item.companyIssuePrefix) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+          import_ui3.Link,
+          {
+            to: `${allCompanies ? `/${encodeURIComponent(group.decisions[0].item.companyIssuePrefix)}` : ""}/projects/${encodeURIComponent(group.project.id)}`,
+            className: "underline-offset-2 hover:underline focus-visible:underline",
+            children: group.label
+          }
+        ) : group.label,
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "font-normal", children: group.decisions.length })
       ] }) : null,
       group.decisions.map((decision) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DecisionCard, { ...cardProps(decision) }, decision.key))

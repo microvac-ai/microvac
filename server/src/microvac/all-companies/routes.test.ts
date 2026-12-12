@@ -23,7 +23,7 @@ const board = (companyIds: string[]) => ({
 const issue = (companyId: string, id: string, updatedAt: string, createdAt = updatedAt) => ({ id, companyId, updatedAt, createdAt });
 
 /** Stand-ins for the upstream per-company routes the aggregate reads through. */
-function fakeUpstream(calls: string[], failedCompany?: string) {
+function fakeUpstream(calls: string[], failedCompany?: string, decisionCount = 0) {
   const api = Router();
   const issues: Record<string, ReturnType<typeof issue>[]> = {
     c1: [issue("c1", "m3", "2026-12-08T10:00:00Z"), issue("c1", "m2", "2026-12-06T10:00:00Z"), issue("c1", "m1", "2026-12-01T10:00:00Z")],
@@ -57,7 +57,8 @@ function fakeUpstream(calls: string[], failedCompany?: string) {
       unassigned: [{ id: `${companyId}-a`, companyId, activityAt: "2026-12-01T00:00:00Z" }],
       company: [{ id: `${companyId}-b`, companyId, activityAt: "2026-12-02T00:00:00Z" }],
     };
-    res.json({ items: byView[view] ?? [] });
+    const extra = view === "company" ? Array.from({ length: decisionCount }, (_, index) => ({ id: `${companyId}-extra-${index}`, companyId, activityAt: "2026-12-01T00:00:00Z" })) : [];
+    res.json({ items: [...(byView[view] ?? []), ...extra] });
   });
   api.get("/companies/:companyId/goals", (req, res) => {
     res.json([{ id: `${req.params.companyId}-g`, companyId: req.params.companyId }]);
@@ -72,14 +73,14 @@ function fakeUpstream(calls: string[], failedCompany?: string) {
   return api;
 }
 
-function createApp(actor: unknown, calls: string[] = [], failedCompany?: string) {
+function createApp(actor: unknown, calls: string[] = [], failedCompany?: string, decisionCount = 0) {
   const app = express();
   app.use((req, _res, next) => {
     req.actor = actor as never;
     next();
   });
   const api = Router();
-  api.use(microvacAllCompaniesRoutes({ api: fakeUpstream(calls, failedCompany), listCompanies: async () => companies }));
+  api.use(microvacAllCompaniesRoutes({ api: fakeUpstream(calls, failedCompany, decisionCount), listCompanies: async () => companies }));
   app.use("/api", api);
   app.use(errorHandler);
   return app;
@@ -143,6 +144,13 @@ describe("GET /api/microvac/all-companies/decisions", () => {
     expect(res.status).toBe(200);
     expect(res.body.items.map((row: { id: string }) => row.id)).toEqual(["c2-a", "c2-b"]);
     expect(res.body.failedCompanies).toEqual([{ id: "c1", name: "Monolith", issuePrefix: "MON" }]);
+  });
+  it("pages beyond 1000 decisions without losing the remaining rows", async () => {
+    const app = createApp(board(["c1"]), [], undefined, 1201);
+    const res = await request(app).get("/api/microvac/all-companies/decisions?limit=200&offset=1200");
+    expect(res.status).toBe(200);
+    expect(res.body.items).toHaveLength(3);
+    expect(res.body.nextOffset).toBeNull();
   });
   it("forwards dismissed-card inclusion only to accessible, active companies", async () => {
     const calls: string[] = [];

@@ -3662,6 +3662,13 @@
       "when": 1797033331132,
       "tag": "0524_bright_karen_page",
       "breakpoints": true
+    },
+    {
+      "idx": 525,
+      "version": "7",
+      "when": 1797037747361,
+      "tag": "0525_square_black_panther",
+      "breakpoints": true
     }
   ]
 }
