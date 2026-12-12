@@ -169,6 +169,16 @@ describe("task routing settings routes", () => {
     expect((await request(app).put("/api/companies/c1/microvac/task-routing").send({ ...settings, quotaLimit: 0 })).status).toBe(400);
     expect((await request(app).put("/api/companies/c1/microvac/task-routing").send({ ...settings, pinnedModelAgentIds: ["rei"] })).status).toBe(400);
   });
+
+  it("saves whether routing chooses the model of tasks created assigned, on by default (MON-1664)", async () => {
+    const { app, store } = createApp(board("u1"));
+    const { routeModelForAssigned: _omitted, ...older } = settings as typeof settings & { routeModelForAssigned?: boolean };
+    expect((await request(app).put("/api/companies/c1/microvac/task-routing").send(older)).status).toBe(200);
+    expect((await store.get("c1"))?.routeModelForAssigned).toBe(true);
+    expect((await request(app).put("/api/companies/c1/microvac/task-routing").send({ ...settings, routeModelForAssigned: false })).status).toBe(200);
+    expect((await request(app).get("/api/companies/c1/microvac/task-routing")).body.settings.routeModelForAssigned).toBe(false);
+    expect((await request(app).put("/api/companies/c1/microvac/task-routing").send({ ...settings, routeModelForAssigned: "yes" })).status).toBe(400);
+  });
 });
 
 describe("reserved projects routes (ADR 0021)", () => {
