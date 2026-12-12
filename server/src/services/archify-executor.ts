@@ -99,6 +99,28 @@
 //   process that forks faster than this module's cpuPollIntervalMs can
 //   observe could still do brief damage before pids.max or the OOM killer
 //   catches it — but maxProcesses is no longer merely best-effort.
+// - Disk writes under workspaceDir (MON-1640, prerequisite for MON-1638): the
+//   executor binds that exact host directory into the sandbox writable (see
+//   the --bind mount below), so writes land on whatever device actually
+//   backs it. Before spawning anything, this module resolves that backing
+//   mount (see resolveWorkspaceWriteBoundTarget):
+//   - tmpfs/ramfs: writes are RAM, already hard-capped by memory.max; no
+//     separate device bound is needed or attempted (vacuously satisfied).
+//   - a real block device: `io.max`'s `wbps` (write bytes/sec) is set, on
+//     this run's own cgroup, to `diskWriteBytes / (wallClockMs / 1000)` — a
+//     kernel-enforced rate cap that makes writing past the byte budget
+//     within the wall-clock window impossible, not merely detected after
+//     the fact. This requires the `io` controller delegated in addition to
+//     cpu/memory/pids; if it is not, or the io.max write fails, run()
+//     refuses with `disk_write_bound_unavailable` before spawning anything
+//     (fail-closed, no elevated privilege requested to get it).
+//   - anything else (overlayfs, procfs, NFS, ... — no resolvable block
+//     device, or workspaceDir does not exist yet): refused the same way.
+//   On top of the hard io.max cap, a poll of `io.stat`'s `wbytes` at
+//   `cpuPollIntervalMs` kills the cgroup once the budget is reached, the
+//   same best-effort-early-kill pattern as the CPU-seconds monitor (a read
+//   failure here only degrades the early-kill signal; the io.max cap still
+//   holds regardless, unlike the CPU case which has no hard kernel cap).
 
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
@@ -126,6 +148,8 @@ const CGROUP_ROOT = "/sys/fs/cgroup";
 const REQUIRED_CONTROLLERS = ["memory", "pids"] as const;
 /** cpu is required for the aggregate CPU-seconds monitor below; without it, the budget cannot be read from cpu.stat. */
 const ALL_REQUIRED_CONTROLLERS = ["cpu", ...REQUIRED_CONTROLLERS] as const;
+/** Required in addition to ALL_REQUIRED_CONTROLLERS only when workspaceDir resolves to a real block device (see resolveWorkspaceWriteBoundTarget). */
+const DISK_CONTROLLER = "io" as const;
 
 export type ArchifyExecutorRefusalReason =
   | "platform_unsupported"
@@ -133,9 +157,10 @@ export type ArchifyExecutorRefusalReason =
   | "bwrap_unavailable"
   | "cgroup_v2_unavailable"
   | "cgroup_delegation_unavailable"
+  | "disk_write_bound_unavailable"
   | "descendants_not_confirmed_stopped";
 
-export type ArchifyExecutorLimitHit = "memory" | "pids" | "cpu_seconds" | "wall_clock_ms" | null;
+export type ArchifyExecutorLimitHit = "memory" | "pids" | "cpu_seconds" | "wall_clock_ms" | "disk_bytes" | null;
 
 export interface ArchifyExecutorLimits {
   /** Hard cap, enforced by the kernel via memory.max. */
@@ -146,7 +171,15 @@ export interface ArchifyExecutorLimits {
   cpuSeconds: number;
   /** Enforced by this module's own timer, independent of the cgroup. */
   wallClockMs: number;
-  /** How often the CPU-seconds monitor polls cpu.stat. Default 250ms. */
+  /**
+   * Hard cap on bytes written under workspaceDir over the run's wall-clock
+   * window (MON-1640). On a real block device this is enforced by io.max's
+   * wbps, a kernel rate limit, not merely monitored; on tmpfs/ramfs it is
+   * vacuously satisfied by memory.max instead (see the file header). Refuses
+   * before spawning anything if neither guarantee can be set up.
+   */
+  diskWriteBytes: number;
+  /** How often the CPU-seconds and disk-bytes monitors poll cpu.stat/io.stat. Default 250ms. */
   cpuPollIntervalMs?: number;
 }
 
@@ -198,6 +231,15 @@ export type ArchifyExecutorRunResult =
        * budget" (MON-1560).
        */
       cpuAccountingUnavailable: boolean;
+      /**
+       * Whether any io.stat read failed during this run, degrading the
+       * early-kill polling signal for diskWriteBytes (same posture as
+       * cpuAccountingUnavailable). Always `false` when the workspace is
+       * memory-bounded (tmpfs/ramfs: there is no device to poll). The
+       * io.max rate cap itself, when a real block device is in play, is
+       * not affected by this flag — it is a kernel limit, not a poll.
+       */
+      diskAccountingUnavailable: boolean;
     }
   | { ok: false; reason: ArchifyExecutorRefusalReason; detail: string };
 
@@ -495,6 +537,126 @@ export function readCgroupCpuUsageUsecForTests(cgroupDir: string): number | null
   return readCgroupCpuUsageUsec(cgroupDir);
 }
 
+const VIRTUAL_FILESYSTEM_TYPES = new Set(["tmpfs", "ramfs"]);
+
+/**
+ * What, if anything, bounds disk writes under workspaceDir's real host path
+ * (MON-1640; see the --bind mount in runArchifyIsolatedExecutorInCgroup
+ * below — this is the literal host directory, not a copy, so writes land on
+ * whatever device actually backs it):
+ * - `memory_bounded`: workspaceDir is on tmpfs/ramfs. Writes are RAM,
+ *   already hard-capped by memory.max; no separate bound is needed or
+ *   attempted (there is no block device to throttle).
+ * - `block_device`: a real block-backed filesystem. major/minor identify it
+ *   for io.max (see writeCgroupLimits).
+ * - `unresolvable`: workspaceDir does not exist yet, its mount could not be
+ *   determined, or it reports an anonymous device (major 0 — overlayfs,
+ *   procfs, sysfs, … all share this). There is no real block device this
+ *   module can throttle; this is "the guarantee cannot be set up", not
+ *   "nothing to bound", so the caller fails closed.
+ */
+export type ArchifyWorkspaceWriteBoundTarget =
+  | { kind: "memory_bounded" }
+  | { kind: "block_device"; major: number; minor: number }
+  | { kind: "unresolvable"; detail: string };
+
+function parseMountinfoEntries(raw: string): Array<{ mountPoint: string; major: number; minor: number; fstype: string }> {
+  const entries: Array<{ mountPoint: string; major: number; minor: number; fstype: string }> = [];
+  for (const line of raw.split("\n")) {
+    if (!line.trim()) continue;
+    // Format (man 5 proc_pid_mountinfo): "<id> <parentId> <major:minor> <root> <mountPoint> ... - <fstype> <source> <options>".
+    const separatorIndex = line.indexOf(" - ");
+    if (separatorIndex === -1) continue;
+    const pre = line.slice(0, separatorIndex).split(" ");
+    const post = line.slice(separatorIndex + 3).split(" ");
+    const majorMinor = pre[2];
+    const mountPoint = pre[4];
+    const fstype = post[0];
+    if (!majorMinor || !mountPoint || !fstype) continue;
+    const [majorStr, minorStr] = majorMinor.split(":");
+    const major = Number(majorStr);
+    const minor = Number(minorStr);
+    if (!Number.isFinite(major) || !Number.isFinite(minor)) continue;
+    entries.push({ mountPoint, major, minor, fstype });
+  }
+  return entries;
+}
+
+function resolveWorkspaceWriteBoundTarget(workspaceDir: string): ArchifyWorkspaceWriteBoundTarget {
+  let resolvedPath: string;
+  try {
+    resolvedPath = fs.realpathSync(workspaceDir);
+  } catch (error) {
+    return { kind: "unresolvable", detail: `Could not resolve workspaceDir (${workspaceDir}) to a real path: ${(error as Error).message}` };
+  }
+  let mountinfoRaw: string;
+  try {
+    mountinfoRaw = fs.readFileSync("/proc/self/mountinfo", "utf8");
+  } catch (error) {
+    return { kind: "unresolvable", detail: `Could not read /proc/self/mountinfo: ${(error as Error).message}` };
+  }
+  let best: { mountPoint: string; major: number; minor: number; fstype: string } | null = null;
+  for (const entry of parseMountinfoEntries(mountinfoRaw)) {
+    const prefix = entry.mountPoint.endsWith("/") ? entry.mountPoint : `${entry.mountPoint}/`;
+    const isUnderMount = resolvedPath === entry.mountPoint || resolvedPath.startsWith(prefix) || entry.mountPoint === "/";
+    if (!isUnderMount) continue;
+    if (!best || entry.mountPoint.length > best.mountPoint.length) best = entry;
+  }
+  if (!best) {
+    return { kind: "unresolvable", detail: `Could not find a mount covering ${resolvedPath} in /proc/self/mountinfo.` };
+  }
+  if (VIRTUAL_FILESYSTEM_TYPES.has(best.fstype)) {
+    return { kind: "memory_bounded" };
+  }
+  if (best.major === 0) {
+    return {
+      kind: "unresolvable",
+      detail: `${resolvedPath} is backed by an anonymous device (${best.major}:${best.minor}, fstype ${best.fstype} — common for overlayfs container roots, procfs, sysfs, …). No real block device to bound writes on; mount a dedicated volume (real block device or tmpfs) at this path to satisfy the guarantee.`,
+    };
+  }
+  return { kind: "block_device", major: best.major, minor: best.minor };
+}
+
+/** Test-only: exercises resolveWorkspaceWriteBoundTarget's mountinfo parsing/classification directly. */
+export function resolveWorkspaceWriteBoundTargetForTests(workspaceDir: string): ArchifyWorkspaceWriteBoundTarget {
+  return resolveWorkspaceWriteBoundTarget(workspaceDir);
+}
+
+function readCgroupIoWriteBytes(cgroupDir: string, major: number, minor: number): number | null {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(path.join(cgroupDir, "io.stat"), "utf8");
+  } catch {
+    return null;
+  }
+  // No line for this device yet means zero bytes written to it so far, not
+  // a read failure — only an io.stat read failure itself returns null. Parse
+  // each io.stat line ("<major>:<minor> rbytes=... wbytes=... ...") by
+  // splitting on whitespace instead of building a RegExp from major/minor,
+  // which a static analyzer otherwise flags as a non-literal regexp (even
+  // though both operands are already-validated numbers from mountinfo, not
+  // attacker input).
+  const deviceKey = `${major}:${minor}`;
+  for (const line of raw.split("\n")) {
+    const fields = line.trim().split(/\s+/);
+    if (fields[0] !== deviceKey) continue;
+    for (const field of fields.slice(1)) {
+      const [key, value] = field.split("=");
+      if (key === "wbytes") return Number(value);
+    }
+    return 0;
+  }
+  return 0;
+}
+
+/** Test-only: exercises readCgroupIoWriteBytes's read/parse behavior against a plain directory, without requiring real cgroup v2 delegation. */
+export function readCgroupIoWriteBytesForTests(cgroupDir: string, major: number, minor: number): number | null {
+  return readCgroupIoWriteBytes(cgroupDir, major, minor);
+}
+
+/** Thrown by writeCgroupLimits when the disk-write bound specifically could not be set up, so the caller reports `disk_write_bound_unavailable` instead of the generic `cgroup_delegation_unavailable`. */
+class DiskWriteBoundSetupError extends Error {}
+
 function removeCgroupDirectory(cgroupDir: string): void {
   try {
     fs.rmdirSync(cgroupDir);
@@ -517,8 +679,17 @@ function removeCgroupDirectory(cgroupDir: string): void {
  * and the caller refuses the run, instead of silently leaving swap enabled
  * on a host where it matters (MON-1560 — the previous bare `catch {}` could
  * not tell the two cases apart).
+ *
+ * `diskWriteBound`, when present (MON-1640), writes io.max's wbps for the
+ * workspace's backing device — also fail-closed, but reported via
+ * DiskWriteBoundSetupError so the caller can distinguish it from the
+ * memory/pids failures above and return `disk_write_bound_unavailable`.
  */
-function writeCgroupLimits(cgroupDir: string, limits: Pick<ArchifyExecutorLimits, "memoryBytes" | "maxProcesses">): void {
+function writeCgroupLimits(
+  cgroupDir: string,
+  limits: Pick<ArchifyExecutorLimits, "memoryBytes" | "maxProcesses">,
+  diskWriteBound?: { major: number; minor: number; wbps: number },
+): void {
   fs.writeFileSync(path.join(cgroupDir, "memory.max"), String(Math.max(1, Math.floor(limits.memoryBytes))));
   fs.writeFileSync(path.join(cgroupDir, "pids.max"), String(Math.max(1, Math.floor(limits.maxProcesses))));
   try {
@@ -528,11 +699,24 @@ function writeCgroupLimits(cgroupDir: string, limits: Pick<ArchifyExecutorLimits
       throw error;
     }
   }
+  if (diskWriteBound) {
+    try {
+      fs.writeFileSync(path.join(cgroupDir, "io.max"), `${diskWriteBound.major}:${diskWriteBound.minor} wbps=${diskWriteBound.wbps}`);
+    } catch (error) {
+      throw new DiskWriteBoundSetupError(
+        `Could not write io.max for device ${diskWriteBound.major}:${diskWriteBound.minor}: ${(error as Error).message}`,
+      );
+    }
+  }
 }
 
 /** Test-only: exercises writeCgroupLimits' required-vs-best-effort split against a plain directory, without requiring real cgroup v2 delegation. */
-export function writeCgroupLimitsForTests(cgroupDir: string, limits: Pick<ArchifyExecutorLimits, "memoryBytes" | "maxProcesses">): void {
-  writeCgroupLimits(cgroupDir, limits);
+export function writeCgroupLimitsForTests(
+  cgroupDir: string,
+  limits: Pick<ArchifyExecutorLimits, "memoryBytes" | "maxProcesses">,
+  diskWriteBound?: { major: number; minor: number; wbps: number },
+): void {
+  writeCgroupLimits(cgroupDir, limits, diskWriteBound);
 }
 
 /**
@@ -613,14 +797,35 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   const availability = checkArchifyExecutorAvailability();
   if (!availability.ok) return availability;
 
+  // MON-1640: resolved here, before acquiring any cgroup, so an
+  // unresolvable workspace (e.g. backed by overlayfs, or gone entirely)
+  // refuses cheaply without ever touching cgroup v2 delegation.
+  const diskWriteBoundTarget = resolveWorkspaceWriteBoundTarget(options.workspaceDir);
+  if (diskWriteBoundTarget.kind === "unresolvable") {
+    return { ok: false, reason: "disk_write_bound_unavailable", detail: diskWriteBoundTarget.detail };
+  }
+
   const baseDir = resolveCgroupBaseDir()!;
-  const cgroup = acquireChildCgroup(baseDir, ALL_REQUIRED_CONTROLLERS);
+  // The `io` controller is only requested when workspaceDir actually sits on
+  // a real block device: a tmpfs/ramfs-backed workspace is already bounded
+  // by memory.max (see resolveWorkspaceWriteBoundTarget), and requiring
+  // `io` unconditionally would refuse perfectly safe runs on a host that
+  // never delegates it.
+  const needsDiskController = diskWriteBoundTarget.kind === "block_device";
+  const controllers = needsDiskController ? ([...ALL_REQUIRED_CONTROLLERS, DISK_CONTROLLER] as const) : ALL_REQUIRED_CONTROLLERS;
+  const cgroup = acquireChildCgroup(baseDir, controllers);
   if (!cgroup) {
-    return {
-      ok: false,
-      reason: "cgroup_delegation_unavailable",
-      detail: `Lost cgroup delegation under ${baseDir} between availability check and run (race, or a concurrent caller exhausted it).`,
-    };
+    return needsDiskController
+      ? {
+          ok: false,
+          reason: "disk_write_bound_unavailable",
+          detail: `Could not create a child cgroup with cpu/memory/pids/io delegated under ${baseDir}. Bounding workspace disk writes on a real block device requires the io controller delegated alongside the others; see doc/archify-executor.md.`,
+        }
+      : {
+          ok: false,
+          reason: "cgroup_delegation_unavailable",
+          detail: `Lost cgroup delegation under ${baseDir} between availability check and run (race, or a concurrent caller exhausted it).`,
+        };
   }
   // Tracked for the lifetime of this run so a graceful shutdown (or any
   // other caller with data tied to this run, e.g. a snapshot workspace) can
@@ -629,7 +834,7 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   // file header's snapshot-store.ts:477 reference describes for an orderly
   // shutdown, where an async wait is actually available (MON-1560).
   activeCgroupDirectories.add(cgroup.dir);
-  const result = await runArchifyIsolatedExecutorInCgroup(options, cgroup, Date.now());
+  const result = await runArchifyIsolatedExecutorInCgroup(options, cgroup, Date.now(), diskWriteBoundTarget);
   // MON-1582: only forget this cgroup once its descendants are actually
   // confirmed gone. The previous unconditional `finally { ...delete... }`
   // dropped it from the active set the instant run() resolved, even when
@@ -662,11 +867,22 @@ async function runArchifyIsolatedExecutorInCgroup(
   options: ArchifyExecutorRunOptions,
   cgroup: { dir: string },
   startedAt: number,
+  diskWriteBoundTarget: ArchifyWorkspaceWriteBoundTarget,
 ): Promise<ArchifyExecutorRunResult> {
+  let diskWriteBound: { major: number; minor: number; wbps: number } | undefined;
+  if (diskWriteBoundTarget.kind === "block_device") {
+    const wallClockSeconds = Math.max(1, options.limits.wallClockMs / 1000);
+    const wbps = Math.max(1, Math.ceil(options.limits.diskWriteBytes / wallClockSeconds));
+    diskWriteBound = { major: diskWriteBoundTarget.major, minor: diskWriteBoundTarget.minor, wbps };
+  }
+
   try {
-    writeCgroupLimits(cgroup.dir, options.limits);
+    writeCgroupLimits(cgroup.dir, options.limits, diskWriteBound);
   } catch (err) {
     removeCgroupDirectory(cgroup.dir);
+    if (err instanceof DiskWriteBoundSetupError) {
+      return { ok: false, reason: "disk_write_bound_unavailable", detail: err.message };
+    }
     return { ok: false, reason: "cgroup_delegation_unavailable", detail: `Could not set memory.max/pids.max: ${(err as Error).message}` };
   }
 
@@ -775,6 +991,11 @@ async function runArchifyIsolatedExecutorInCgroup(
   // documented as unreliable (doc/archify-executor.md). Tracked here and
   // surfaced on the final result instead of discarded.
   let cpuAccountingUnavailable = false;
+  // MON-1640: same posture as cpuAccountingUnavailable above, for the
+  // disk-bytes early-kill poll. Only degrades the poll's responsiveness;
+  // io.max's wbps (set in writeCgroupLimits, when diskWriteBound is set)
+  // keeps holding regardless, since it is a kernel rate cap, not a poll.
+  let diskAccountingUnavailable = false;
   const stopMonitors = (): void => {
     stopped = true;
   };
@@ -812,6 +1033,29 @@ async function runArchifyIsolatedExecutorInCgroup(
         if (match && Number(match[1]) > 0 && limitHit === null) limitHit = "memory";
       } catch {
         // Best effort classification only; the kernel's own OOM kill already happened regardless.
+      }
+    }
+  })();
+
+  // MON-1640: only polls when diskWriteBound is set (a real block device is
+  // in play). A tmpfs/ramfs-backed workspace has nothing to poll — its
+  // writes are already bounded by memory.max, enforced above.
+  const diskMonitor = (async () => {
+    if (!diskWriteBound) return;
+    const { major, minor } = diskWriteBound;
+    const diskBudgetBytes = options.limits.diskWriteBytes;
+    while (!stopped) {
+      await new Promise((resolve) => setTimeout(resolve, cpuPollIntervalMs));
+      if (stopped) return;
+      const usage = readCgroupIoWriteBytes(cgroup.dir, major, minor);
+      if (usage === null) {
+        diskAccountingUnavailable = true;
+        continue;
+      }
+      if (usage >= diskBudgetBytes) {
+        if (limitHit === null) limitHit = "disk_bytes";
+        void killCgroupAndWait(cgroup.dir);
+        return;
       }
     }
   })();
@@ -876,6 +1120,7 @@ async function runArchifyIsolatedExecutorInCgroup(
       wallClockMs: Date.now() - startedAt,
     },
     cpuAccountingUnavailable,
+    diskAccountingUnavailable,
   );
 }
 
@@ -992,6 +1237,7 @@ function buildFinishedRunResult(
   cgroupDir: string,
   exitInfo: { exitCode: number | null; signal: NodeJS.Signals | null; limitHit: ArchifyExecutorLimitHit; wallClockMs: number },
   cpuAccountingUnavailable = false,
+  diskAccountingUnavailable = false,
 ): ArchifyExecutorRunResult {
   if (!descendantsConfirmedStopped) {
     return {
@@ -1008,6 +1254,7 @@ function buildFinishedRunResult(
     wallClockMs: exitInfo.wallClockMs,
     descendantsConfirmedStopped: true,
     cpuAccountingUnavailable,
+    diskAccountingUnavailable,
   };
 }
 
@@ -1024,6 +1271,7 @@ export function buildFinishedRunResultForTests(
   cgroupDir: string,
   exitInfo: { exitCode: number | null; signal: NodeJS.Signals | null; limitHit: ArchifyExecutorLimitHit; wallClockMs: number },
   cpuAccountingUnavailable = false,
+  diskAccountingUnavailable = false,
 ): ArchifyExecutorRunResult {
-  return buildFinishedRunResult(descendantsConfirmedStopped, cgroupDir, exitInfo, cpuAccountingUnavailable);
+  return buildFinishedRunResult(descendantsConfirmedStopped, cgroupDir, exitInfo, cpuAccountingUnavailable, diskAccountingUnavailable);
 }

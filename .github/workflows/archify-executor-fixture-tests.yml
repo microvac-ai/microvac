@@ -46,6 +46,13 @@ jobs:
           bwrap --version
           cat /sys/fs/cgroup/cgroup.controllers
           systemd-run --version
+          # MON-1640: whether the disk-write-bound tests exercise real
+          # enforcement (io.max) or report "skipped, never passed" depends
+          # on whether the `io` controller is delegated here and on what
+          # backs the test workspace (a real block device vs tmpfs) — log
+          # both so a failed/skipped run is diagnosable from this job alone.
+          cat /sys/fs/cgroup/cgroup.subtree_control || true
+          findmnt --target "$RUNNER_TEMP" -o TARGET,FSTYPE,SOURCE || true
       - name: Install
         run: |
           corepack enable
