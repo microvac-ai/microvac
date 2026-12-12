@@ -170,6 +170,9 @@ describeEmbeddedPostgres("heartbeat run privacy routes", { concurrent: false }, 
         issueId,
         invocationSource: "assignment",
         status: "running",
+        slotClass: "secondary",
+        yieldRequestedAt: new Date("2026-07-31T12:00:30.000Z"),
+        yieldDeadlineAt: new Date("2026-07-31T12:10:30.000Z"),
         startedAt,
         finishedAt,
         usageJson: { inputTokens: 11, cachedInputTokens: 2, outputTokens: 7 },
@@ -396,6 +399,13 @@ describeEmbeddedPostgres("heartbeat run privacy routes", { concurrent: false }, 
       expect(detail.status).toBe(200);
       expect(detail.body).toMatchObject({ issueId: fixture.issueId });
       expect(detail.body.resultJson.summary).toBe("Read the confidential email");
+      // MON-1580 assembly check: tools/paperclip-run-slot.py polls this exact route
+      // and relays slotClass/yieldRequestedAt/yieldDeadlineAt into a companion file.
+      expect(detail.body).toMatchObject({
+        slotClass: "secondary",
+        yieldRequestedAt: "2026-07-31T12:00:30.000Z",
+        yieldDeadlineAt: "2026-07-31T12:10:30.000Z",
+      });
 
       const events = await request(app).get(`/api/heartbeat-runs/${fixture.privateRunId}/events`);
       expect(events.status).toBe(200);
