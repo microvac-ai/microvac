@@ -88,6 +88,7 @@ describe.skipIf(!support.supported)("agent timer owned deadlines", () => {
       nextAgentTimerAt: () => f.scheduling.nextAgentTimerAt(),
       tickIssueMonitors: async () => {}, nextIssueMonitorAt: async () => null,
       tickRoutines: async () => {}, nextRoutineRunAt: async () => null,
+      tickExpiredSecondaryRunCessions: async () => {}, nextExpiredSecondaryRunCessionAt: async () => null,
     });
     await Promise.all([workers.timers.ready, workers.monitors.ready, workers.routines.ready]);
   }

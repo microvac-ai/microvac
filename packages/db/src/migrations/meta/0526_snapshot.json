@@ -36675,7 +36675,7 @@
           ],
           "isUnique": false,
           "where": "\"heartbeat_runs\".\"slot_class\" = 'secondary' and \"heartbeat_runs\".\"yield_deadline_at\" is not null",
-          "concurrently": false,
+          "concurrently": true,
           "method": "btree",
           "with": {}
         },

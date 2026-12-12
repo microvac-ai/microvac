@@ -1,1 +1,1 @@
-CREATE INDEX "heartbeat_runs_secondary_run_yield_deadline_idx" ON "heartbeat_runs" USING btree ("yield_deadline_at") WHERE "heartbeat_runs"."slot_class" = 'secondary' and "heartbeat_runs"."yield_deadline_at" is not null;
+CREATE INDEX CONCURRENTLY IF NOT EXISTS "heartbeat_runs_secondary_run_yield_deadline_idx" ON "heartbeat_runs" USING btree ("yield_deadline_at") WHERE "heartbeat_runs"."slot_class" = 'secondary' and "heartbeat_runs"."yield_deadline_at" is not null;
