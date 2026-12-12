@@ -1,5 +1,4 @@
 import { agents, heartbeatRuns, type Db } from "@paperclipai/db";
-import { isUuidLike } from "@paperclipai/shared";
 import { and, eq, notInArray, sql } from "drizzle-orm";
 import { maxConcurrentRunsSql } from "./timer-policy.js";
 import { countInstanceRunningRuns, instanceMaxConcurrentRuns, lockInstanceRunSlots, lockSharedProfileHolder } from "./instance-run-slots.js";
@@ -36,9 +35,7 @@ export class SharedProfileBusy extends AgentRunSlotsFull {
 type ClaimingRun = Pick<typeof heartbeatRuns.$inferSelect, "id" | "companyId" | "agentId" | "retryOfRunId" | "contextSnapshot">;
 
 export async function assertAgentRunSlotFree(tx: Pick<Db, "select" | "execute">, run: ClaimingRun) {
-  const previousRunId = (run.contextSnapshot as Record<string, unknown> | null)?.previousRunId;
-  const replaced = [run.id, run.retryOfRunId, typeof previousRunId === "string" ? previousRunId : null]
-    .filter((id): id is string => typeof id === "string" && isUuidLike(id));
+  const replaced = [run.id];
   const [running] = await tx.select({ count: sql<number>`count(*)::int` }).from(heartbeatRuns).where(and(
     eq(heartbeatRuns.companyId, run.companyId), eq(heartbeatRuns.agentId, run.agentId), eq(heartbeatRuns.status, "running"),
     notInArray(heartbeatRuns.id, replaced)));
