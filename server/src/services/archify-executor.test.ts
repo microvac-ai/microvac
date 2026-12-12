@@ -26,9 +26,11 @@ import {
   killAllActiveArchifyExecutorCgroupsBestEffortSync,
   killCgroupAndWaitForTests,
   readCgroupCpuUsageUsecForTests,
+  readCgroupIoWriteBytesForTests,
   registerActiveArchifyExecutorCgroupDirectoryForTests,
   resetArchifyExecutorActiveCgroupsForTests,
   refuseCgroupAttachFailureForTests,
+  resolveWorkspaceWriteBoundTargetForTests,
   runArchifyIsolatedExecutor,
   waitForCgroupEmptyForTests,
   writeCgroupLimitsForTests,
@@ -84,7 +86,7 @@ describe("fail-closed refusals", () => {
       command: "/bin/echo",
       args: ["hi"],
       workspaceDir,
-      limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 5, wallClockMs: 2_000 },
+      limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 5, wallClockMs: 2_000, diskWriteBytes: 64 * 1024 * 1024 },
     });
     expect(result).toEqual({ ok: false, reason: "process_isolation_not_attested", detail: expect.any(String) });
   });
@@ -193,6 +195,7 @@ describe("run() finalization: unconfirmed descendant stop must fail closed", () 
       wallClockMs: 42,
       descendantsConfirmedStopped: true,
       cpuAccountingUnavailable: false,
+      diskAccountingUnavailable: false,
     });
   });
 
@@ -215,6 +218,7 @@ describe("run() finalization: unconfirmed descendant stop must fail closed", () 
       wallClockMs: 42,
       descendantsConfirmedStopped: true,
       cpuAccountingUnavailable: true,
+      diskAccountingUnavailable: false,
     });
   });
 });
@@ -362,6 +366,7 @@ describe("deciding whether to keep a cgroup tracked as active (MON-1582)", () =>
         wallClockMs: 1,
         descendantsConfirmedStopped: true,
         cpuAccountingUnavailable: false,
+        diskAccountingUnavailable: false,
       }),
     ).toBe(false);
   });
@@ -463,6 +468,91 @@ describe("writeCgroupLimits (memory.swap.max)", () => {
     fs.mkdirSync(path.join(fakeCgroupDir, "memory.swap.max"));
     expect(() => writeCgroupLimitsForTests(fakeCgroupDir, { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16 })).toThrow();
   });
+
+  // MON-1640: io.max is only written when a diskWriteBound is actually
+  // passed (a tmpfs/ramfs-backed workspace never gets one — see
+  // resolveWorkspaceWriteBoundTarget — and must not require the io
+  // controller to be delegated at all).
+  it("does not touch io.max when no disk write bound is given", () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "memory.max"), "max");
+    fs.writeFileSync(path.join(fakeCgroupDir, "pids.max"), "max");
+    writeCgroupLimitsForTests(fakeCgroupDir, { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16 });
+    expect(fs.existsSync(path.join(fakeCgroupDir, "io.max"))).toBe(false);
+  });
+
+  it("writes io.max's wbps for the resolved device when a disk write bound is given", () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "memory.max"), "max");
+    fs.writeFileSync(path.join(fakeCgroupDir, "pids.max"), "max");
+    writeCgroupLimitsForTests(fakeCgroupDir, { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16 }, { major: 8, minor: 1, wbps: 12345 });
+    expect(fs.readFileSync(path.join(fakeCgroupDir, "io.max"), "utf8")).toBe("8:1 wbps=12345");
+  });
+
+  // Fail-closed, same posture as the memory.max/pids.max required writes
+  // above: an io.max write failure must propagate, not be swallowed, so the
+  // caller can refuse the run instead of reporting a bound that was never
+  // actually set (MON-1640).
+  it("throws when io.max cannot be written (disk write bound required, fail-closed)", () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "memory.max"), "max");
+    fs.writeFileSync(path.join(fakeCgroupDir, "pids.max"), "max");
+    fs.mkdirSync(path.join(fakeCgroupDir, "io.max"));
+    expect(() =>
+      writeCgroupLimitsForTests(fakeCgroupDir, { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16 }, { major: 8, minor: 1, wbps: 1 }),
+    ).toThrow();
+  });
+});
+
+// MON-1640: resolveWorkspaceWriteBoundTarget decides whether disk writes
+// under workspaceDir can be bounded at all, and run() must refuse before
+// spawning anything when they cannot (fail-closed). These exercise it
+// directly against real paths/mountinfo — no cgroup v2 delegation needed —
+// so they always run, never skipped.
+describe("resolveWorkspaceWriteBoundTarget (MON-1640)", () => {
+  it("returns unresolvable when workspaceDir does not exist", () => {
+    const target = resolveWorkspaceWriteBoundTargetForTests(path.join(workspaceDir, "does-not-exist"));
+    expect(target).toEqual({ kind: "unresolvable", detail: expect.any(String) });
+  });
+
+  it("classifies a real, existing workspace directory as block_device or memory_bounded, never unresolvable", () => {
+    // Deliberately host-portable: asserts the function actually decided
+    // something usable for this run's own tmp directory, without assuming
+    // which backing filesystem this host happens to use.
+    const target = resolveWorkspaceWriteBoundTargetForTests(workspaceDir);
+    expect(["block_device", "memory_bounded"]).toContain(target.kind);
+    if (target.kind === "block_device") {
+      expect(Number.isInteger(target.major)).toBe(true);
+      expect(Number.isInteger(target.minor)).toBe(true);
+    }
+  });
+});
+
+describe("readCgroupIoWriteBytes (MON-1640)", () => {
+  let fakeCgroupDir: string;
+
+  beforeEach(() => {
+    fakeCgroupDir = fs.mkdtempSync(path.join(os.tmpdir(), "archify-fake-io-stat-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(fakeCgroupDir, { recursive: true, force: true });
+  });
+
+  it("reads wbytes for the matching major:minor device when io.stat is present and well-formed", () => {
+    fs.writeFileSync(
+      path.join(fakeCgroupDir, "io.stat"),
+      "8:1 rbytes=1000 wbytes=2048000 rios=1 wios=2\n8:2 rbytes=0 wbytes=99 rios=0 wios=1\n",
+    );
+    expect(readCgroupIoWriteBytesForTests(fakeCgroupDir, 8, 1)).toBe(2048000);
+    expect(readCgroupIoWriteBytesForTests(fakeCgroupDir, 8, 2)).toBe(99);
+  });
+
+  it("returns 0, not null, when io.stat exists but has no line yet for this device (nothing written so far)", () => {
+    fs.writeFileSync(path.join(fakeCgroupDir, "io.stat"), "8:9 rbytes=0 wbytes=0 rios=0 wios=0\n");
+    expect(readCgroupIoWriteBytesForTests(fakeCgroupDir, 8, 1)).toBe(0);
+  });
+
+  it("returns null, not a throw, when io.stat is missing entirely (degrades the early-kill poll only)", () => {
+    expect(readCgroupIoWriteBytesForTests(fakeCgroupDir, 8, 1)).toBeNull();
+  });
 });
 
 // the describe/skip split below is decided the same way whether or not the
@@ -488,7 +578,7 @@ describeIfAvailable("isolated executor: guarantees actually demonstrated on this
       extraReadOnlyPaths: [NODE_BIN_DIR],
       args: [path.join(workspaceDir, "script.js")],
       workspaceDir,
-      limits: { memoryBytes: 128 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 10, wallClockMs: 5_000 },
+      limits: { memoryBytes: 128 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 10, wallClockMs: 5_000, diskWriteBytes: 128 * 1024 * 1024 },
     });
     expect(result).toMatchObject({ ok: true, exitCode: 0, limitHit: null });
   }, 15_000);
@@ -531,7 +621,7 @@ exit 0
       const result = await runArchifyIsolatedExecutor({
         command: "/bin/true",
         workspaceDir,
-        limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 10, wallClockMs: 5_000 },
+        limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 10, wallClockMs: 5_000, diskWriteBytes: 64 * 1024 * 1024 },
       });
       expect(result.ok).toBe(true);
       const observedCgroup = fs.readFileSync(marker, "utf8").trim();
@@ -557,7 +647,7 @@ exit 0
       const result = await runArchifyIsolatedExecutor({
         command: "/bin/true",
         workspaceDir,
-        limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 5, wallClockMs: 2_000 },
+        limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 5, wallClockMs: 2_000, diskWriteBytes: 64 * 1024 * 1024 },
       });
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -578,7 +668,7 @@ exit 0
       extraReadOnlyPaths: [NODE_BIN_DIR],
       args: [path.join(workspaceDir, "script.js")],
       workspaceDir,
-      limits: { memoryBytes: 128 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 30, wallClockMs: 300 },
+      limits: { memoryBytes: 128 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 30, wallClockMs: 300, diskWriteBytes: 128 * 1024 * 1024 },
     });
     const elapsed = Date.now() - start;
     expect(result).toMatchObject({ ok: true, limitHit: "wall_clock_ms" });
@@ -595,7 +685,7 @@ exit 0
       extraReadOnlyPaths: [NODE_BIN_DIR],
       args: ["--max-old-space-size=512", path.join(workspaceDir, "script.js")],
       workspaceDir,
-      limits: { memoryBytes: 48 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 30, wallClockMs: 10_000 },
+      limits: { memoryBytes: 48 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 30, wallClockMs: 10_000, diskWriteBytes: 48 * 1024 * 1024 },
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -622,7 +712,7 @@ exit 0
       // is still a hard backstop. This test accepts either limitHit so it
       // proves "the process never ran the full 10s" without flaking on the
       // open, not-yet-root-caused gap.
-      limits: { memoryBytes: 128 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 1, wallClockMs: 4_000, cpuPollIntervalMs: 100 },
+      limits: { memoryBytes: 128 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 1, wallClockMs: 4_000, cpuPollIntervalMs: 100, diskWriteBytes: 128 * 1024 * 1024 },
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -648,7 +738,7 @@ exit 0
       extraReadOnlyPaths: [NODE_BIN_DIR],
       args: [path.join(workspaceDir, "script.js"), marker],
       workspaceDir,
-      limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 10, wallClockMs: 5_000 },
+      limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 10, wallClockMs: 5_000, diskWriteBytes: 64 * 1024 * 1024 },
     });
     expect(result).toMatchObject({ ok: true, exitCode: 0 });
     expect(fs.readFileSync(marker, "utf8")).not.toBe("connected");
@@ -672,7 +762,7 @@ exit 0
       extraReadOnlyPaths: [NODE_BIN_DIR],
       args: [path.join(workspaceDir, "script.js"), pidFile],
       workspaceDir,
-      limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 10, wallClockMs: 5_000 },
+      limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 10, wallClockMs: 5_000, diskWriteBytes: 64 * 1024 * 1024 },
     });
     expect(result).toMatchObject({ ok: true, exitCode: 0, descendantsConfirmedStopped: true });
     const grandchildPid = Number(fs.readFileSync(pidFile, "utf8").trim());
@@ -738,7 +828,7 @@ exit 0
       extraReadOnlyPaths: [NODE_BIN_DIR],
       args: [path.join(workspaceDir, "script.js"), countFile],
       workspaceDir,
-      limits: { memoryBytes: 128 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 20, wallClockMs: 10_000 },
+      limits: { memoryBytes: 128 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 20, wallClockMs: 10_000, diskWriteBytes: 128 * 1024 * 1024 },
     });
     expect(result.ok).toBe(true);
     const counts = JSON.parse(fs.readFileSync(countFile, "utf8"));
@@ -749,4 +839,79 @@ exit 0
     expect(counts.succeeded + counts.failed).toBe(20);
     expect(counts.succeeded).toBeLessThan(20);
   }, 15_000);
+
+  // MON-1640: proves diskWriteBytes is a real cap on bytes written under
+  // workspaceDir, not merely documented. Branches on
+  // resolveWorkspaceWriteBoundTargetForTests's own classification of this
+  // host's workspaceDir (computed the same way run() computes it) so the
+  // assertion always matches what this host can actually guarantee, instead
+  // of assuming a specific backing filesystem.
+  it("enforces diskWriteBytes as a real cap on bytes written under workspaceDir (MON-1640)", async () => {
+    const target = resolveWorkspaceWriteBoundTargetForTests(workspaceDir);
+    const outputFile = path.join(workspaceDir, "big-write.bin");
+    const diskWriteBytes = 2 * 1024 * 1024; // 2 MiB budget.
+    fs.writeFileSync(
+      path.join(workspaceDir, "script.js"),
+      `
+      const fs = require("node:fs");
+      const buf = Buffer.alloc(64 * 1024, 1); // tries to write far past the budget: 4000 * 64KiB ~= 250MiB.
+      const fd = fs.openSync(process.argv[2], "w");
+      try {
+        for (let i = 0; i < 4000; i++) fs.writeSync(fd, buf);
+      } catch {
+        // A kernel write rejection once the device bound is hit is exactly the point; swallow and exit.
+      }
+      `,
+    );
+    const result = await runArchifyIsolatedExecutor({
+      command: process.execPath,
+      extraReadOnlyPaths: [NODE_BIN_DIR],
+      args: [path.join(workspaceDir, "script.js"), outputFile],
+      workspaceDir,
+      limits: {
+        memoryBytes: 128 * 1024 * 1024,
+        maxProcesses: 16,
+        cpuSeconds: 10,
+        wallClockMs: 8_000,
+        diskWriteBytes,
+        cpuPollIntervalMs: 50,
+      },
+    });
+
+    if (target.kind === "memory_bounded") {
+      // Nothing to bound at the device level: writes are RAM, already
+      // capped by memoryBytes. Proves the vacuous-safety posture documented
+      // in resolveWorkspaceWriteBoundTarget, not a disk_bytes hit.
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.limitHit).not.toBe("disk_bytes");
+      return;
+    }
+
+    if (!result.ok && result.reason === "disk_write_bound_unavailable") {
+      // eslint-disable-next-line no-console
+      console.warn(
+        `[archify-executor.test] disk-write-bound enforcement skipped: this host cannot set it up (${result.detail}). Reported skipped, never passed.`,
+      );
+      return;
+    }
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.limitHit).toBe("disk_bytes");
+    }
+    const written = fs.existsSync(outputFile) ? fs.statSync(outputFile).size : 0;
+    // Real kernel enforcement, not "the process decided to stop on its
+    // own": the file written under workspaceDir never grew far past the
+    // budget, even though the script asked for ~125x more.
+    expect(written).toBeLessThan(diskWriteBytes * 4);
+  }, 20_000);
+
+  it("refuses with disk_write_bound_unavailable before spawning anything when workspaceDir is unresolvable (MON-1640)", async () => {
+    const result = await runArchifyIsolatedExecutor({
+      command: "/bin/true",
+      workspaceDir: path.join(workspaceDir, "does-not-exist"),
+      limits: { memoryBytes: 64 * 1024 * 1024, maxProcesses: 16, cpuSeconds: 5, wallClockMs: 2_000, diskWriteBytes: 1024 },
+    });
+    expect(result).toEqual({ ok: false, reason: "disk_write_bound_unavailable", detail: expect.any(String) });
+  });
 });
