@@ -1,3 +1,16 @@
+# [0.2.0-rc.79](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.78...microvac-v0.2.0-rc.79) (2026-12-12)
+
+
+### Bug Fixes
+
+* **sidebar:** restore full project list and hover-only nav controls in new menu ([a998740](https://github.com/microvac-ai/microvac/commit/a9987405f10055189aab47f0228f46642cfa15d3))
+
+
+### Features
+
+* **decisions:** estimate response effort ([bd6c078](https://github.com/microvac-ai/microvac/commit/bd6c0788dd2e8fe024d646a0042a52f4e39be7fe))
+* **publications:** V1 data model and status guard (MON-1648) ([#278](https://github.com/microvac-ai/microvac/issues/278)) ([31ca8ba](https://github.com/microvac-ai/microvac/commit/31ca8ba9f0a38b78bdedb34d5ae82fd55852d8dd))
+
 # [0.2.0-rc.78](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.77...microvac-v0.2.0-rc.78) (2026-12-12)
 
 
