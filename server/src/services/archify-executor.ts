@@ -575,10 +575,14 @@ export function checkArchifyExecutorAvailability(): { ok: true } | { ok: false; 
  * CPU-seconds, this module's own wall-clock timer). Refuses before spawning
  * anything if any guarantee cannot be set up — see
  * `checkArchifyExecutorAvailability` for the exact reasons. The returned
- * promise only resolves once every descendant is confirmed dead
- * (`cgroup.procs` empty) and the cgroup directory removed, so a caller that
- * deletes data afterward (e.g. the workspace / a snapshot copy) never races
- * a surviving child — see the file header re: snapshot-store.ts:477.
+ * promise always resolves, but the cgroup directory is only ever removed
+ * once every descendant is confirmed dead (`cgroup.procs` empty); when that
+ * cannot be confirmed, the result carries
+ * `reason: "descendants_not_confirmed_stopped"` and the directory is
+ * deliberately left tracked and in place (MON-1582), not removed. A caller
+ * that deletes data afterward (e.g. the workspace / a snapshot copy) must
+ * check for that result before assuming no descendant survives — see the
+ * file header re: snapshot-store.ts:477.
  */
 export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOptions): Promise<ArchifyExecutorRunResult> {
   const availability = checkArchifyExecutorAvailability();

@@ -529,11 +529,14 @@ export function resetArchifySnapshotTrackingForTests(): void {
  * tracked snapshot directory, so no directory a live sandboxed descendant
  * might still be reading or writing is deleted out from under it.
  *
- * A run that cannot be confirmed stopped within the budget does not leave
- * the directory leaked forever (it is still removed here, the same
- * trade-off the crash-only "exit" path always made) — but `onUnconfirmed`
- * is told exactly which directories were affected, so that trade-off is
- * visible to the caller instead of happening silently on every shutdown.
+ * A run that cannot be confirmed stopped within the budget is NOT purged
+ * here (MON-1582): purging on an unproven assumption of death is exactly
+ * the race this closes, so every tracked directory is left in place and
+ * still tracked for a later graceful-shutdown retry or the next startup's
+ * `purgeOrphanArchifySnapshotsAtStartup` pass to settle once it can
+ * actually confirm the owning process is gone. `onUnconfirmed` is told
+ * exactly which directories were affected, so that deferral is visible to
+ * the caller instead of happening silently.
  *
  * `drainActiveRuns` defaults to archify-executor.ts's own
  * `drainActiveArchifyExecutorRuns`; a caller may inject a different one
