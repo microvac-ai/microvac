@@ -1,3 +1,18 @@
+# [0.2.0-rc.72](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.71...microvac-v0.2.0-rc.72) (2026-12-12)
+
+
+### Bug Fixes
+
+* dispatch secondary runs after primary candidates ([8e2475e](https://github.com/microvac-ai/microvac/commit/8e2475e3faa67d3b266130937249fba5b4700dc5))
+* exclude secondary runs from dispatch primary capacity ([98c27e7](https://github.com/microvac-ai/microvac/commit/98c27e7f0481e30d3c57fd8abbc2b55ae39693eb))
+* exclude secondary runs from primary queue projection ([3ada233](https://github.com/microvac-ai/microvac/commit/3ada2335339540727ebcff8ec66e3e17c0d3dfcb))
+* exclude secondary runs from queue recovery capacity ([4e5f800](https://github.com/microvac-ai/microvac/commit/4e5f800bec3ee62abd59a4a07ed8b439543b4e7a))
+
+
+### Features
+
+* **heartbeat:** admit secondary runs atomically, primary first, fail-closed (MON-1574) ([d4d033b](https://github.com/microvac-ai/microvac/commit/d4d033bac0fbb0d611b9c80fdf86867d3733d289))
+
 # [0.2.0-rc.71](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.70...microvac-v0.2.0-rc.71) (2026-12-12)
 
 
