@@ -170,6 +170,14 @@ if ! printf '%s' "$body" | grep -q '"status":"ok"'; then
   exit 1
 fi
 
+echo "== entrypoint logs (unconditional; not otherwise captured on the success path) =="
+# docker-entrypoint.sh's own chown-vs-skip decision (MON-1597) only ever
+# reached stderr on a failed boot (the two docker logs dumps above); on the
+# success path those lines were silently discarded. Dump them every time so
+# "delegated own cgroup" vs "could not chown own cgroup" is ground truth,
+# not inferred from a later probe refusal.
+docker logs "$container_name" 2>&1 | grep -i cgroup || echo "(no cgroup-related entrypoint log line found)"
+
 echo "== cgroup diagnostics (read-only, no behavior change) =="
 # Ground truth for the cgroup_delegation_unavailable refusal seen on this
 # runner even with --memory/--cpus/--pids-limit set (MON-1597): dumps what
@@ -181,6 +189,23 @@ docker exec "$container_name" sh -c '
   echo "cgroup.subtree_control (already enabled for children): $(cat /sys/fs/cgroup/cgroup.subtree_control 2>&1)";
   echo "cgroup.procs (processes directly in this cgroup): $(cat /sys/fs/cgroup/cgroup.procs 2>&1 | tr "\n" " ")";
   echo "uid/gid: $(id)";
+  echo "ownership of /sys/fs/cgroup and its key files: $(stat -c "%n %U:%G" /sys/fs/cgroup /sys/fs/cgroup/cgroup.procs /sys/fs/cgroup/cgroup.subtree_control 2>&1 | tr "\n" " | ")";
+' || true
+# Reproduce the exact write the probe performs, as the same non-root user,
+# to capture the real errno/message instead of the probes generic
+# cgroup_delegation_unavailable string.
+docker exec --user node "$container_name" sh -c '
+  if mkdir -p /sys/fs/cgroup/diag-mkdir-test 2>/tmp/diag-mkdir.err; then
+    echo "as node: mkdir child cgroup: ok";
+  else
+    echo "as node: mkdir child cgroup: FAILED: $(cat /tmp/diag-mkdir.err)";
+  fi;
+  if printf "+memory +cpu +pids" > /sys/fs/cgroup/cgroup.subtree_control 2>/tmp/diag-subtree.err; then
+    echo "as node: enable subtree_control: ok";
+  else
+    echo "as node: enable subtree_control: FAILED: $(cat /tmp/diag-subtree.err)";
+  fi;
+  rmdir /sys/fs/cgroup/diag-mkdir-test 2>/dev/null || true;
 ' || true
 
 echo "== running the Archify prepare image probe (MON-1483) =="
@@ -247,6 +272,13 @@ case "$executor_probe_ok" in
       exit 1
     fi
     if [ "$archify_smoke_mode" = "success" ]; then
+      echo "post-refusal cgroup state (diagnostic, read-only):" >&2
+      docker exec "$container_name" sh -c '
+        echo "cgroup.procs (root, after the probe ran its own relocation attempt): $(cat /sys/fs/cgroup/cgroup.procs 2>&1 | tr "\n" " ")";
+        echo "cgroup.subtree_control (root): $(cat /sys/fs/cgroup/cgroup.subtree_control 2>&1)";
+        echo "archify-executor-self parking dir contents: $(ls -la /sys/fs/cgroup/archify-executor-self 2>&1)";
+        echo "archify-executor-self cgroup.procs: $(cat /sys/fs/cgroup/archify-executor-self/cgroup.procs 2>&1 | tr "\n" " ")";
+      ' >&2 || true
       echo "FAIL: ARCHIFY_SMOKE_MODE=success expects the isolated-run branch on this image/runner, but the executor probe refused fail-closed (reason=$executor_probe_reason) instead — this is the gap MON-1597 closes: a refusal here must fail CI, not pass it, since this exact image+runner combination is expected to run isolated" >&2
       exit 1
     fi
