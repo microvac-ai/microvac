@@ -25,6 +25,8 @@ A pause writes `pause_reason = manual`, `paused_at`, `paused_by_actor_type` (`us
 
 ## Work during a pause
 
+The project list shows the manual pause or snooze marker alongside the unchanged project status. The sidebar also moves manually paused projects below active projects.
+
 - Tasks keep their status. Assigned agents are not woken: the wake is held (`budget.blocked` with `pause_reason = manual`) and the task waits, without an escalation comment. When the project resumes, held work is released and each task starts once.
 - People can create, comment and assign. `reactivateProject: true` on `POST /companies/:id/issues`, `POST /issues/:id/children` or `PATCH /issues/:id`, sent by a board user, resumes a manually paused project first (default off; `projectPausePrefs.reactivateOnTaskDefault` drives the UI default). Agents' flag is ignored.
 - Decisions (attention cards) of a manually paused project are hidden and come back at resume. Resume and reopen cards carry no project, so they always show.
