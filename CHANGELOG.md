@@ -1,3 +1,10 @@
+# [0.2.0-rc.80](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.79...microvac-v0.2.0-rc.80) (2026-12-12)
+
+
+### Features
+
+* **ui:** choose task priority at creation and show it everywhere (MON-1619) ([3d88b23](https://github.com/microvac-ai/microvac/commit/3d88b23a5d63bb2eb212d70b1dfaed63c6987dff))
+
 # [0.2.0-rc.79](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.78...microvac-v0.2.0-rc.79) (2026-12-12)
 
 
