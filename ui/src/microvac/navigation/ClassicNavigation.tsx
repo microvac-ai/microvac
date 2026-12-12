@@ -1,5 +1,6 @@
 import { isValidElement, type ReactNode } from "react";
-import { Eye, EyeOff, LayoutList, RotateCcw } from "lucide-react";
+import { Eye, EyeOff, LayoutList, RotateCcw, Search, Compass, ListChecks, LayoutGrid, MessagesSquare, FolderOpen, Repeat, Package, Layers, Target, GitBranch, Users, Boxes, Unplug, History } from "lucide-react";
+import { SidebarNavItem } from "@/components/SidebarNavItem";
 import { usePrimaryNavOrder } from "@/hooks/usePrimaryNavOrder";
 import { useHiddenNavigation } from "@/hooks/useHiddenNavigation";
 import { SortablePinnedList, SortablePinnedRow } from "@/components/PinnedNavigationList";
@@ -7,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { t as T } from "@/i18n";
 import { mergeVisibleOrder } from "@/components/CoordinatorSidebar";
-import { PageNavEntry, usePageOccupant } from "@/microvac/pages/PageSlot";
+import { PageCount, PageNavEntry, usePageOccupant } from "@/microvac/pages/PageSlot";
 
 export const CLASSIC_NAV_ORDER = ["search", "dashboard", "chat", "tasks", "inbox", "decisions", "blocked", "sales", "status", "conference", "projects", "routines", "artifacts", "cases", "goals", "workspaces", "agents", "skills", "apps", "activity"] as const;
 export type ClassicNavId = typeof CLASSIC_NAV_ORDER[number];
@@ -24,6 +25,48 @@ const labels: Record<ClassicNavId, () => string> = {
   workspaces: () => T("components.Sidebar.workspaces"), agents: () => T("components.Sidebar.agents"),
   skills: () => T("components.Sidebar.skills"), apps: () => "Plugins", activity: () => T("components.Sidebar.audit"),
 };
+
+interface ClassicSidebarNavigationProps {
+  userId: string | null | undefined;
+  companyId: string | null;
+  allCompanies: boolean;
+  responsibilitiesHome: boolean;
+  dashboardItem: ReactNode;
+  chatItem: ReactNode;
+  tasksItem: ReactNode;
+  inboxItem: ReactNode;
+  agentChatEnabled: boolean;
+  showDecisions: boolean;
+  attentionCount: number;
+  showStatusCards: boolean;
+  conferenceRoomChatEnabled: boolean;
+  showCases: boolean;
+  showGoalsLink: boolean;
+  showWorkspacesLink: boolean;
+}
+
+export function ClassicSidebarNavigation(p: ClassicSidebarNavigationProps) {
+  return <ClassicNavGroup userId={p.userId} entries={{
+    search: <SidebarNavItem to="/search" label={T("components.Sidebar.search")} icon={Search} />,
+    dashboard: p.responsibilitiesHome ? <SidebarNavItem to="/responsibilities" label={T("components.Sidebar.dashboard")} icon={Compass} /> : p.dashboardItem,
+    chat: p.agentChatEnabled ? p.chatItem : null, tasks: p.tasksItem, inbox: p.inboxItem,
+    decisions: p.showDecisions ? <PageCount slot="decisions" fallback={p.attentionCount} companyId={p.companyId} allCompanies={p.allCompanies}>{count => <SidebarNavItem to="/decisions" label={T("components.Sidebar.decisions")} icon={ListChecks} badge={count} badgeLabel="decisions" />}</PageCount> : null,
+    blocked: <PageNavEntry slot="blocked" companyId={p.companyId} allCompanies={p.allCompanies}>{(entry, count) => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} badgeTone="danger" />}</PageNavEntry>,
+    sales: <PageNavEntry slot="sales" companyId={p.companyId}>{entry => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}</PageNavEntry>,
+    status: p.showStatusCards ? <SidebarNavItem to="/status" label={T("components.Sidebar.status")} icon={LayoutGrid} textBadge="beta" /> : null,
+    conference: p.conferenceRoomChatEnabled ? <SidebarNavItem to="/board-chat" label={T("components.Sidebar.conferenceRoom")} icon={MessagesSquare} /> : null,
+    projects: <SidebarNavItem to="/projects" label={T("components.Sidebar.projects")} icon={FolderOpen} />,
+    routines: <SidebarNavItem to="/routines" label={T("components.Sidebar.routines")} icon={Repeat} />,
+    artifacts: <SidebarNavItem to="/artifacts" label={T("components.Sidebar.artifacts")} icon={Package} />,
+    cases: p.showCases ? <SidebarNavItem to="/cases" label={T("components.Sidebar.cases")} icon={Layers} textBadge="beta" /> : null,
+    goals: p.showGoalsLink ? <SidebarNavItem to="/goals" label={T("components.Sidebar.goals")} icon={Target} /> : null,
+    workspaces: p.showWorkspacesLink ? <SidebarNavItem to="/workspaces" label={T("components.Sidebar.workspaces")} icon={GitBranch} /> : null,
+    agents: <SidebarNavItem to="/agents" label={T("components.Sidebar.agents")} icon={Users} />,
+    skills: <SidebarNavItem to="/skills" label={T("components.Sidebar.skills")} icon={Boxes} />,
+    apps: <SidebarNavItem to="/apps" label="Plugins" icon={Unplug} />,
+    activity: <SidebarNavItem to="/activity" label={T("components.Sidebar.audit")} icon={History} />,
+  }} />;
+}
 
 export function ClassicNavGroup({ userId, entries }: { userId: string | null | undefined; entries: Partial<Record<ClassicNavId, ReactNode>> }) {
   const order = usePrimaryNavOrder(userId, CLASSIC_NAV_ORDER, "classic");
