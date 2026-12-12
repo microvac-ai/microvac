@@ -93,11 +93,26 @@ host should check:
   "it always fails on this host" should check this first.
 - cgroup v2 delegation (the "Operator requirement" section above) is a
   property of how the *process* is launched, not of the image: a plain
-  `docker run` container is normally fine (Docker gives each container its
-  own delegated cgroup with the `cpu`/`memory`/`pids` controllers present),
-  but a deployment that further nests the server inside another cgroup
-  scope (e.g. a sidecar supervisor) needs to re-check the same "no internal
-  process" constraint at that layer.
+  `docker run` container does get its own cgroup v2 subtree with the
+  `cpu`/`memory`/`pids` controllers already delegated to it by Docker. But
+  the server does not run as the container's initial root process: the
+  production image's entrypoint (`scripts/docker-entrypoint.sh`) drops to a
+  non-root `node` user before `exec`ing the app, and that delegated
+  subtree's cgroupfs files stay root-owned unless something re-owns them
+  first — a non-root process can then never write
+  `cgroup.subtree_control`/`cgroup.procs`, so every run refuses with
+  `cgroup_delegation_unavailable` even though Docker did delegate the
+  controllers (MON-1597). `scripts/docker-entrypoint.sh` closes this while
+  still root, right before dropping privileges: it resolves its own cgroup
+  path from `/proc/self/cgroup` and `chown -R`s that directory (and only
+  that directory — nothing on the host, no other container's) to the
+  `$PUID:$PGID` the app is about to run as, the same delegation a systemd
+  unit with `Delegate=yes` performs for its own non-root main process. This
+  adds no capability and does not touch `--privileged`/`--cap-add`. A
+  deployment that further nests the server inside another cgroup scope
+  (e.g. a sidecar supervisor, or a non-Docker-entrypoint launch path) needs
+  the same chown (or an equivalent delegation) at that layer; without it,
+  the same `cgroup_delegation_unavailable` refusal applies there too.
 
 `scripts/archify/target-image-boot-smoke.sh`'s executor probe
 (`server/scripts/archify-executor-image-probe.mjs`) is the CI proof for
@@ -106,9 +121,55 @@ this: it runs a throwaway fixture command through
 fixture actually executed under isolation (a marker file written inside the
 sandbox is observed afterward) and that the fixture's own network attempt
 failed from inside the sandbox — not just that the call returned `ok:
-true`. It accepts a clean fail-closed refusal as a pass too: on a host that
-cannot support the guarantees above, the correct behavior is still to
-refuse, not to run unconfined.
+true`. Since MON-1597, the CI job that runs this in `ARCHIFY_SMOKE_MODE=success`
+(the default, `boot-smoke`) REQUIRES either that isolated-run branch, or
+the one specific `cgroup_delegation_unavailable` refusal — confirmed by
+diagnostics (commits e78b23d/9f5102c/e64400e, job
+https://github.com/microvac-ai/microvac/actions/runs/48948137434/job/150548738654)
+to be a structural property of GitHub-hosted `ubuntu-latest` runners
+themselves, distinct from the chown/process-placement fixes above: those
+fixes are necessary but not sufficient there, because the runner's own
+container mounts cgroupfs read-only for its nested containers — even `mkdir`
+under `/sys/fs/cgroup` as root fails with "Read-only file system", so
+`cgroup.subtree_control` can never be written regardless of ownership. A
+refusal for any OTHER reason is still a hard CI failure: that would be an
+unexplained or different regression, not this understood limitation. A
+separate job (`ARCHIFY_SMOKE_MODE=refusal`, `refusal-smoke`) deliberately
+forces `bwrap_unavailable` and REQUIRES exactly that refusal, proving the
+fail-closed branch still works without diluting the success job's
+assertion — "on a host that cannot support the guarantees above, the
+correct behavior is still to refuse, not to run unconfined" is proven by
+that separate job, not by accepting either branch in the same one.
+
+Proving the isolated-run branch itself in CI needs a runner where the
+operator controls cgroup delegation (e.g. self-hosted, akin to a systemd
+unit with `Delegate=yes`) rather than GitHub-hosted `ubuntu-latest`.
+Provisioning one is a recurring-cost infrastructure decision; per the
+product decision on MON-1623 (Takumi: the current Archify HTML-graph use
+case does not execute the target app at all, so this mechanism is not on
+the path to that deliverable), that investment is not authorized as of
+MON-1597. The chown and PID-relocation fixes above remain correct and
+necessary for any environment that does delegate cgroups (self-hosted
+runner or a real deployment host).
+
+Neither fix has automated regression coverage today, and that gap is
+deliberate rather than an oversight: both read the real `/proc/self/cgroup`
+of the host running the test (`own_cgroup_line` in
+`scripts/docker-entrypoint.sh`, `ownCgroupPath()` in
+`server/src/services/archify-executor.ts`), and the current
+`docker-entrypoint.test.ts`/`archify-executor.test.ts` harnesses stub
+commands via `PATH` but do not mock that file, so a test cannot force the
+`0::/`, `0::<shared-slice>`, or no-cgroup-v2 branch independently of
+whatever the test host happens to report. The safety guarantee does not
+rest on this code path regardless: `acquireChildCgroup` always makes the
+real kernel write to `cgroup.subtree_control` the authority (MON-1597
+security review, MON-1626) — a leftover process from an incomplete
+relocation, or a chown that silently failed, is still caught there and
+produces a `cgroup_delegation_unavailable` refusal, never a silent
+unconfined run. Adding that coverage would need an injectable cgroup-root
+path in both the script and `resolveCgroupBaseDir()`; left for whoever
+next touches this area, not required to close this ticket's security
+review.
 
 If a target deployment's host policy cannot support unprivileged user
 namespaces for containers and that cannot change, the documented
