@@ -4680,6 +4680,13 @@
                 "null"
               ]
             },
+            "mergeOnGreen": {
+              "description": "github_pr_checks only: when CI passes and the PR is mergeable, the server merges it (merge commit) and closes the task without waking you; you are woken only if CI fails or the merge is refused.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
             "nextCheckAt": {
               "description": "Future UTC timestamp for the next check. This is one shot, not a recurring interval.",
               "type": "string"
