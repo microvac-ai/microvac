@@ -139,6 +139,14 @@ export function microvacAllCompaniesRoutes(options: AllCompaniesRouteOptions) {
     res.json(mergePage(byCompany, compareByTime<Row>("activityAt", "desc"), offset, limit));
   });
 
+  router.get("/microvac/all-companies/blocked", async (req, res) => {
+    const companies = await accessibleCompanies(req);
+    const lists: Row[][] = [];
+    lists.push(...await readEach(req, companies, (company) => `/companies/${company.id}/issues?blockReason=*&includeBlockedBy=true`, rows));
+    lists.push(...await readEach(req, companies, (company) => `/companies/${company.id}/issues?status=blocked&includeBlockedBy=true`, rows));
+    res.json({ items: lists.flat() });
+  });
+
   router.get("/microvac/all-companies/goals", async (req, res) => {
     const companies = await accessibleCompanies(req);
     const lists = await readEach(req, companies, (company) => `/companies/${company.id}/goals`, rows);

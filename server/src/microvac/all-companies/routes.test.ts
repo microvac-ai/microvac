@@ -38,7 +38,7 @@ function fakeUpstream(calls: string[], decisionCount = 0) {
       return;
     }
     calls.push(req.originalUrl);
-    const limit = Number(req.query.limit);
+    const limit = req.query.limit === undefined ? 500 : Number(req.query.limit);
     const offset = Number(req.query.offset ?? 0);
     const rows = [...(issues[companyId] ?? [])];
     if (req.query.sortDir === "asc") rows.reverse();
@@ -167,6 +167,34 @@ describe("GET /api/microvac/all-companies/decisions", () => {
       ["c1-b", "Monolith", "MON", null],
       ["c2-b", "Engawa", "ENG", "https://example.test/engawa.png"],
     ]);
+  });
+});
+
+describe("GET /api/microvac/all-companies/blocked", () => {
+  it("merges each company's block-reason and blocked-status tasks, tagged by company", async () => {
+    const res = await request(createApp(board(["c1", "c2"]))).get("/api/microvac/all-companies/blocked");
+    expect(res.status).toBe(200);
+    expect([...new Set(res.body.items.map((row: { id: string }) => row.id))].sort()).toEqual(["e1", "e2", "m1", "m2", "m3"]);
+  });
+
+  it("reads only the companies the person belongs to, never archived ones", async () => {
+    const calls: string[] = [];
+    const res = await request(createApp(board(["c1", "c4"]), calls)).get("/api/microvac/all-companies/blocked");
+    expect(res.status).toBe(200);
+    expect(calls.every((call) => call.startsWith("/api/companies/c1/"))).toBe(true);
+  });
+
+  it("forwards blockReason=* and status=blocked with includeBlockedBy", async () => {
+    const calls: string[] = [];
+    await request(createApp(board(["c1"]), calls)).get("/api/microvac/all-companies/blocked");
+    const urls = calls.map((call) => new URL(call, "http://x"));
+    expect(urls.some((url) => url.searchParams.get("blockReason") === "*" && url.searchParams.get("includeBlockedBy") === "true")).toBe(true);
+    expect(urls.some((url) => url.searchParams.get("status") === "blocked" && url.searchParams.get("includeBlockedBy") === "true")).toBe(true);
+  });
+
+  it("refuses agent keys, which never span companies", async () => {
+    const res = await request(createApp({ type: "agent", agentId: "a1", companyId: "c1" })).get("/api/microvac/all-companies/blocked");
+    expect(res.status).toBe(403);
   });
 });
 
