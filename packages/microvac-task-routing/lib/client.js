@@ -82,11 +82,13 @@ var en = {
   fallbackAgent: "Fallback agent",
   chooseAgent: "Choose an agent",
   allowlist: "Model allowlist",
-  allowlistHint: "Models and efforts routing may pick, and the only ones agents may set on a task. Empty: routing keeps each agent's model and agents are not limited.",
+  allowlistHint: "Models and efforts routing may pick, and the only ones agents may set on a task. Empty: routing keeps each agent's model and agents are not limited. A model reserved to some agents is only picked for them, except to rescue a run when every model the agent may use is over its quota.",
   model: "Model",
   effort: "Effort",
   effortPlaceholder: "Effort (optional)",
   whenToUse: "When to use",
+  entryAgentsAll: "All agents",
+  entryAgentsSome: "{{count}} agent(s) only",
   remove: "Remove",
   addModel: "Add a model",
   saving: "Saving\u2026",
@@ -130,11 +132,13 @@ var fr = {
   fallbackAgent: "Agent de repli",
   chooseAgent: "Choisir un agent",
   allowlist: "Mod\xE8les autoris\xE9s",
-  allowlistHint: "Les mod\xE8les et niveaux d'effort que l'aiguillage peut choisir, et les seuls que les agents peuvent mettre sur une t\xE2che. Vide : l'aiguillage garde le mod\xE8le de chaque agent et les agents ne sont pas limit\xE9s.",
+  allowlistHint: "Les mod\xE8les et niveaux d'effort que l'aiguillage peut choisir, et les seuls que les agents peuvent mettre sur une t\xE2che. Vide : l'aiguillage garde le mod\xE8le de chaque agent et les agents ne sont pas limit\xE9s. Un mod\xE8le r\xE9serv\xE9 \xE0 certains agents n'est choisi que pour eux, sauf en secours quand tous les mod\xE8les permis \xE0 l'agent ont d\xE9pass\xE9 leur quota.",
   model: "Mod\xE8le",
   effort: "Effort",
   effortPlaceholder: "Effort (facultatif)",
   whenToUse: "Quand l'utiliser",
+  entryAgentsAll: "Tous les agents",
+  entryAgentsSome: "{{count}} agent(s) seulement",
   remove: "Retirer",
   addModel: "Ajouter un mod\xE8le",
   saving: "Enregistrement\u2026",
@@ -152,6 +156,12 @@ function useT() {
 function reservedProjectsPath(companyId, agentId) {
   return `${settingsPath(companyId)}/agents/${agentId}/reserved-projects`;
 }
+function toggleEntryAgent(entry, agentId) {
+  const current = entry.agentIds ?? [];
+  const agentIds = current.includes(agentId) ? current.filter((id) => id !== agentId) : [...current, agentId];
+  const { agentIds: _previous, ...rest } = entry;
+  return agentIds.length > 0 ? { ...rest, agentIds } : rest;
+}
 function toggleProject(projectIds, projectId) {
   return projectIds.includes(projectId) ? projectIds.filter((id) => id !== projectId) : [...projectIds, projectId];
 }
@@ -166,7 +176,8 @@ function cleanSettings(draft) {
       model: entry.model.trim(),
       effort: entry.effort?.trim() ? entry.effort.trim() : null,
       ...entry.provider?.trim() ? { provider: entry.provider.trim() } : {},
-      ...entry.whenToUse?.trim() ? { whenToUse: entry.whenToUse.trim() } : {}
+      ...entry.whenToUse?.trim() ? { whenToUse: entry.whenToUse.trim() } : {},
+      ...entry.agentIds && entry.agentIds.length > 0 ? { agentIds: [...new Set(entry.agentIds)] } : {}
     })).filter((entry) => entry.model)
   };
 }
@@ -268,6 +279,7 @@ function TaskRoutingSettingsPanel() {
   }
   if (!draft || !query.data) return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("loading") });
   const readOnly = !query.data.canManage;
+  const activeAgents = (agentsQuery.data ?? []).filter((agent) => agent.status !== "terminated");
   const update = (patch) => setDraft({ ...draft, ...patch });
   const updateEntry = (index, patch) => update({ allowlist: draft.allowlist.map((entry, at) => at === index ? { ...entry, ...patch } : entry) });
   const save = async () => {
@@ -430,6 +442,20 @@ function TaskRoutingSettingsPanel() {
             onChange: (event) => updateEntry(index, { whenToUse: event.target.value })
           }
         ),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("details", { className: "relative text-sm", "data-testid": "allowlist-agents", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("summary", { className: "cursor-pointer select-none text-muted-foreground", children: entry.agentIds && entry.agentIds.length > 0 ? t2("entryAgentsSome", { count: String(entry.agentIds.length) }) : t2("entryAgentsAll") }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "absolute z-10 mt-1 flex max-h-64 flex-col gap-1 overflow-auto rounded-md border border-border bg-background p-2 shadow", children: activeAgents.map((agent) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_ui3.Label, { className: "flex items-center gap-2 whitespace-nowrap", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+              import_ui3.Checkbox,
+              {
+                checked: entry.agentIds?.includes(agent.id) ?? false,
+                disabled: readOnly,
+                onCheckedChange: () => update({ allowlist: draft.allowlist.map((row, at) => at === index ? toggleEntryAgent(row, agent.id) : row) })
+              }
+            ),
+            agent.name
+          ] }, agent.id)) })
+        ] }),
         /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
           import_ui3.Button,
           {

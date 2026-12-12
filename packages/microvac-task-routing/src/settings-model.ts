@@ -6,6 +6,8 @@ export interface AllowlistEntry {
   /** The provider the model runs on (`anthropic`, `openai-codex`…): its quota is checked. */
   provider?: string;
   whenToUse?: string;
+  /** The only agents the entry may be chosen for; absent or empty: every agent. */
+  agentIds?: string[];
 }
 
 export interface TaskRoutingSettings {
@@ -37,6 +39,14 @@ export function reservedProjectsPath(companyId: string, agentId: string) {
   return `${settingsPath(companyId)}/agents/${agentId}/reserved-projects`;
 }
 
+/** Toggles an agent in an allowlist entry's `agentIds`; an empty list means every agent. */
+export function toggleEntryAgent(entry: AllowlistEntry, agentId: string): AllowlistEntry {
+  const current = entry.agentIds ?? [];
+  const agentIds = current.includes(agentId) ? current.filter((id) => id !== agentId) : [...current, agentId];
+  const { agentIds: _previous, ...rest } = entry;
+  return agentIds.length > 0 ? { ...rest, agentIds } : rest;
+}
+
 /** Toggles a project in a reservation list, keeping the list's order. */
 export function toggleProject(projectIds: string[], projectId: string): string[] {
   return projectIds.includes(projectId) ? projectIds.filter((id) => id !== projectId) : [...projectIds, projectId];
@@ -57,6 +67,7 @@ export function cleanSettings(draft: TaskRoutingSettings): TaskRoutingSettings {
         effort: entry.effort?.trim() ? entry.effort.trim() : null,
         ...(entry.provider?.trim() ? { provider: entry.provider.trim() } : {}),
         ...(entry.whenToUse?.trim() ? { whenToUse: entry.whenToUse.trim() } : {}),
+        ...(entry.agentIds && entry.agentIds.length > 0 ? { agentIds: [...new Set(entry.agentIds)] } : {}),
       }))
       .filter((entry) => entry.model),
   };

@@ -52,6 +52,21 @@ describe("assertAgentRunSettingsAllowed", () => {
     ).resolves.toBeUndefined();
   });
 
+  it("hands the assignee to the hook when it is an agent id", async () => {
+    const root = new Context();
+    fibers.push(await root.plugin(HookRegistry));
+    const seen: (string | null)[] = [];
+    root.hooks.register("issue.runSettings.check", (value, context) => {
+      seen.push(context.assigneeAgentId);
+      return value;
+    });
+    const agent = { actor: { type: "agent", agentId: "a1" } };
+    await assertAgentRunSettingsAllowed(agent, "c1", overrides, "0b9c1f4e-3d0a-4c47-9a53-0d2f1b8f6a11");
+    await assertAgentRunSettingsAllowed(agent, "c1", overrides, "takumi");
+    await assertAgentRunSettingsAllowed(agent, "c1", overrides);
+    expect(seen).toEqual(["0b9c1f4e-3d0a-4c47-9a53-0d2f1b8f6a11", null, null]);
+  });
+
   it("never limits board users", async () => {
     await bootWithAllowlist();
     await expect(assertAgentRunSettingsAllowed({ actor: { type: "board" } }, "c1", overrides)).resolves.toBeUndefined();

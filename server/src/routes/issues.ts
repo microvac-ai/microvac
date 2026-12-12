@@ -13259,7 +13259,7 @@ export function issueRoutes(
         req,
         collectIssueWorkspaceCommandPaths(req.body),
       );
-      await assertAgentRunSettingsAllowed(req, companyId, req.body.assigneeAdapterOverrides);
+      await assertAgentRunSettingsAllowed(req, companyId, req.body.assigneeAdapterOverrides, req.body.assigneeAgentId);
       const sanitizedBody = await sanitizeIssueCreateAttribution(
         db,
         req,
@@ -13849,7 +13849,7 @@ export function issueRoutes(
         req,
         collectIssueWorkspaceCommandPaths(req.body),
       );
-      await assertAgentRunSettingsAllowed(req, parent.companyId, req.body.assigneeAdapterOverrides);
+      await assertAgentRunSettingsAllowed(req, parent.companyId, req.body.assigneeAdapterOverrides, req.body.assigneeAgentId);
       const sanitizedBody = await sanitizeIssueCreateAttribution(
         db,
         req,
@@ -14162,7 +14162,7 @@ export function issueRoutes(
           req,
           collectIssueWorkspaceCommandPaths(childBody),
         );
-        await assertAgentRunSettingsAllowed(req, sourceIssue.companyId, childBody.assigneeAdapterOverrides);
+        await assertAgentRunSettingsAllowed(req, sourceIssue.companyId, childBody.assigneeAdapterOverrides, childBody.assigneeAgentId);
         if (childBody.assigneeAgentId || childBody.assigneeUserId) {
           await assertCanAssignTasks(req, sourceIssue.companyId, {
             projectId: childBody.projectId ?? sourceIssue.projectId ?? null,
@@ -14990,7 +14990,12 @@ export function issueRoutes(
         req,
         collectIssueWorkspaceCommandPaths(req.body),
       );
-      await assertAgentRunSettingsAllowed(req, existing.companyId, req.body.assigneeAdapterOverrides);
+      await assertAgentRunSettingsAllowed(
+        req,
+        existing.companyId,
+        req.body.assigneeAdapterOverrides,
+        req.body.assigneeAgentId !== undefined ? req.body.assigneeAgentId : existing.assigneeAgentId,
+      );
 
       if (req.actor.type === "agent" && req.body.onBehalfOfUserId != null) {
         await auditAgentIssueCommentAttributionSpoof({

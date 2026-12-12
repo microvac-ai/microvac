@@ -4,7 +4,7 @@
  * choice, held against the agent's fixed model and each provider's quota.
  * Pure: the quota is read by `quotas.js`, the router passes it in.
  */
-import { allowlistKey, isConfident, KEEP_MODEL } from "./routing.js";
+import { allowlistKey, entryServes, isConfident, KEEP_MODEL } from "./routing.js";
 
 /**
  * @typedef {import("./routing.js").AllowlistEntry} AllowlistEntry
@@ -36,37 +36,57 @@ export function chooseRunSettings({ reading, agent, settings, usage }) {
 
   const low = (/** @type {string | null | undefined} */ provider) =>
     Boolean(provider) && typeof usage[provider ?? ""] === "number" && usage[provider ?? ""] >= settings.quotaLimit;
-  const entryOf = (/** @type {string} */ key) => settings.allowlist.find((entry) => allowlistKey(entry) === key) ?? null;
-  const chosen = reading && reading.choice !== KEEP_MODEL && isConfident(reading, settings) ? entryOf(reading.choice) : null;
+  // Entries reserved to other agents (`agentIds`) are never chosen for this
+  // one, except as the quota rescue (steps 3-4) rather than a run bound to fail.
+  const list = settings.allowlist;
+  const serves = (/** @type {AllowlistEntry} */ entry) => entryServes(entry, agent.id);
+  const entryOf = (/** @type {string} */ key) => list.find((entry) => allowlistKey(entry) === key && serves(entry)) ?? null;
+  const raw = reading && reading.choice !== KEEP_MODEL && isConfident(reading, settings) ? reading.choice : null;
+  const chosen = raw ? entryOf(raw) : null;
+  // The decider picked an entry reserved to other agents.
+  const refused = raw !== null && chosen === null;
 
   if (chosen && !low(chosen.provider)) return { entry: chosen, model: chosen.model, effort: chosen.effort, source: "decider" };
-  if (!chosen && !low(agent.provider)) return { entry: null, ...own, source: "agent" };
+  if (!chosen && !refused && !low(agent.provider)) return { entry: null, ...own, source: "agent" };
 
   const blocked = /** @type {string} */ (chosen ? chosen.provider : agent.provider);
+  const quotaHit = !refused || low(blocked);
   const quota = { provider: blocked, usedPercent: usage[blocked] ?? 0 };
-  // 1. The decider's next best option that still has quota.
+  /** @param {AllowlistEntry | null} entry @returns {RunSettingsChoice} */
+  const result = (entry) => {
+    const head = entry ? { entry, model: entry.model, effort: entry.effort } : { entry: null, ...own };
+    return quotaHit ? { ...head, source: "quota", quota } : { ...head, source: entry ? "decider" : "agent" };
+  };
+  // 1. The decider's next best option, for this agent, that still has quota.
   for (const option of reading?.ranked ?? []) {
     if (option.probability <= 0) continue;
     if (option.key === KEEP_MODEL) {
-      if (!low(agent.provider)) return { entry: null, ...own, source: "quota", quota };
+      if (!low(agent.provider)) return result(null);
       continue;
     }
     const entry = entryOf(option.key);
-    if (entry && !low(entry.provider)) return { entry, model: entry.model, effort: entry.effort, source: "quota", quota };
+    if (entry && !low(entry.provider)) return result(entry);
   }
   // 2. The allowlist runs cheapest first: the nearest cheaper entry with
   // quota, else the cheapest one with quota.
-  const list = settings.allowlist;
-  const reference = chosen ?? list.find((entry) => entry.model === agent.model && entry.effort === agent.effort) ?? null;
+  const reference =
+    chosen ??
+    (raw ? list.find((entry) => allowlistKey(entry) === raw) : null) ??
+    list.find((entry) => entry.model === agent.model && entry.effort === agent.effort) ??
+    null;
   const at = reference ? list.indexOf(reference) : list.length - 1;
   /** @param {(entry: AllowlistEntry) => boolean} usable */
   const pick = (usable) => list.slice(0, at + 1).reverse().find(usable) ?? list.find(usable) ?? null;
-  let entry = pick((candidate) => !low(candidate.provider));
-  // 3. Every provider is low: the cheapest entry of the least used one.
+  const fit = pick((candidate) => serves(candidate) && !low(candidate.provider));
+  if (fit) return result(fit);
+  if (!low(agent.provider)) return result(null);
+  // 3. Quota rescue: the cheapest entry with quota, even one reserved to other agents.
+  let entry = list.find((candidate) => !low(candidate.provider)) ?? null;
+  // 4. Every provider is low: the cheapest entry of the least used one.
   if (!entry) {
     const providers = [...new Set(list.map((candidate) => candidate.provider).filter((provider) => typeof provider === "string"))];
     const least = providers.sort((a, b) => (usage[a] ?? 0) - (usage[b] ?? 0))[0];
-    entry = list.find((candidate) => candidate.provider === least) ?? null;
+    entry = list.find((candidate) => candidate.provider === least && serves(candidate)) ?? list.find((candidate) => candidate.provider === least) ?? null;
   }
   if (!entry) return { entry: null, ...own, source: "agent" };
   return { entry, model: entry.model, effort: entry.effort, source: "quota", quota };

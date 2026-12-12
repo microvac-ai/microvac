@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanSettings, settingsPath, type TaskRoutingSettings } from "../src/settings-model.js";
+import { cleanSettings, settingsPath, toggleEntryAgent, type TaskRoutingSettings } from "../src/settings-model.js";
 
 const draft: TaskRoutingSettings = {
   enabled: true,
@@ -39,6 +39,14 @@ describe("settings panel", () => {
     });
     expect(saved.allowlist).toEqual([{ model: "gpt-6.1-terra", effort: "medium", provider: "openai-codex" }]);
     expect(saved).toMatchObject({ pinnedModelAgentIds: ["rei"], quotaLimit: 85 });
+  });
+
+  it("toggles the agents an entry is reserved to and keeps them on save", () => {
+    const entry = { model: "gpt-6-luna", effort: "medium" };
+    const reserved = toggleEntryAgent(toggleEntryAgent(entry, "takumi"), "kael");
+    expect(reserved.agentIds).toEqual(["takumi", "kael"]);
+    expect(toggleEntryAgent(toggleEntryAgent(reserved, "takumi"), "kael")).toEqual(entry);
+    expect(cleanSettings({ ...draft, allowlist: [reserved] }).allowlist).toEqual([{ ...entry, agentIds: ["takumi", "kael"] }]);
   });
 
   it("reads and writes the company's settings", () => {

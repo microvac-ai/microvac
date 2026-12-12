@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { useT } from "./i18n.js";
-import { cleanSettings, settingsPath, type AllowlistEntry, type TaskRoutingSettings } from "./settings-model.js";
+import { cleanSettings, settingsPath, toggleEntryAgent, type AllowlistEntry, type TaskRoutingSettings } from "./settings-model.js";
 import { api, Button, Checkbox, Input, Label, useQuery, useQueryClient, useSelectedCompany, useToast } from "@microvac/ui";
 
 interface SettingsResponse {
@@ -52,6 +52,7 @@ export function TaskRoutingSettingsPanel() {
   }
   if (!draft || !query.data) return <p className="text-sm text-muted-foreground">{t("loading")}</p>;
   const readOnly = !query.data.canManage;
+  const activeAgents = (agentsQuery.data ?? []).filter((agent) => agent.status !== "terminated");
   const update = (patch: Partial<TaskRoutingSettings>) => setDraft({ ...draft, ...patch });
   const updateEntry = (index: number, patch: Partial<AllowlistEntry>) =>
     update({ allowlist: draft.allowlist.map((entry, at) => (at === index ? { ...entry, ...patch } : entry)) });
@@ -198,6 +199,27 @@ export function TaskRoutingSettingsPanel() {
               disabled={readOnly}
               onChange={(event: { target: { value: string } }) => updateEntry(index, { whenToUse: event.target.value })}
             />
+            <details className="relative text-sm" data-testid="allowlist-agents">
+              <summary className="cursor-pointer select-none text-muted-foreground">
+                {entry.agentIds && entry.agentIds.length > 0
+                  ? t("entryAgentsSome", { count: String(entry.agentIds.length) })
+                  : t("entryAgentsAll")}
+              </summary>
+              <div className="absolute z-10 mt-1 flex max-h-64 flex-col gap-1 overflow-auto rounded-md border border-border bg-background p-2 shadow">
+                {activeAgents.map((agent) => (
+                  <Label key={agent.id} className="flex items-center gap-2 whitespace-nowrap">
+                    <Checkbox
+                      checked={entry.agentIds?.includes(agent.id) ?? false}
+                      disabled={readOnly}
+                      onCheckedChange={() =>
+                        update({ allowlist: draft.allowlist.map((row, at) => (at === index ? toggleEntryAgent(row, agent.id) : row)) })
+                      }
+                    />
+                    {agent.name}
+                  </Label>
+                ))}
+              </div>
+            </details>
             <Button
               variant="ghost"
               size="sm"
