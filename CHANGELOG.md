@@ -1,3 +1,10 @@
+# [0.2.0-rc.75](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.74...microvac-v0.2.0-rc.75) (2026-12-12)
+
+
+### Bug Fixes
+
+* expose run policy in agent runtime settings ([ac53d88](https://github.com/microvac-ai/microvac/commit/ac53d88c2bee056ff640eba24d1228defd8e14e6))
+
 # [0.2.0-rc.74](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.73...microvac-v0.2.0-rc.74) (2026-12-12)
 
 
