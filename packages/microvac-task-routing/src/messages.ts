@@ -14,6 +14,8 @@ const en = {
   readOnly: "You need the right to manage AI connections to change these settings.",
   enabled: "Route unassigned tasks",
   projectRouting: "Also choose a project for root tasks without one",
+  routeModelForAssigned:
+    "Also choose the model and effort of tasks created already assigned to an agent, when nobody set them (never the agent)",
   reservedProjects: "Reserved projects: keep agents to the projects set on their page, and let routed agents refuse a task",
   reserved: {
     section: "Reserved projects",
@@ -68,6 +70,8 @@ const fr: typeof en = {
   readOnly: "Il vous faut le droit de gérer les connexions IA pour modifier ces réglages.",
   enabled: "Aiguiller les tâches sans responsable",
   projectRouting: "Choisir aussi un projet pour les tâches racines qui n'en ont pas",
+  routeModelForAssigned:
+    "Choisir aussi le modèle et l'effort des tâches créées déjà assignées à un agent, quand personne ne les a fixés (jamais l'agent)",
   reservedProjects: "Projets réservés : garder les agents sur les projets choisis sur leur page, et laisser un agent aiguillé refuser une tâche",
   reserved: {
     section: "Projets réservés",

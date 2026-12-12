@@ -551,3 +551,164 @@ describe("TaskRouter run settings (MON-1368)", () => {
     );
   });
 });
+
+describe("TaskRouter on a task created already assigned (MON-1664)", () => {
+  const fleet: Agent[] = [
+    { id: "kaito", name: "Kaito", title: null, capabilities: "Code", status: "idle", model: "claude-sonnet-5", effort: "medium", provider: "anthropic" },
+    { id: "rei", name: "Rei", title: null, capabilities: "Ops", status: "idle", model: "claude-opus-5-5", effort: "medium", provider: "anthropic" },
+  ];
+  const companySettings = {
+    enabled: true,
+    projectRouting: false,
+    pinnedModelAgentIds: ["rei"],
+    allowlist: [
+      { model: "claude-haiku-5-5", effort: "low", provider: "anthropic" },
+      { model: "gpt-6-luna", effort: "medium", provider: "openai-codex", agentIds: ["rei"] },
+      { model: "claude-opus-5-5", effort: "high", provider: "anthropic" },
+    ],
+  };
+  function assignedPort(runSettings: string, taskOverrides: Partial<Task> = {}, overrides: Record<string, unknown> = {}) {
+    const made = makePort({
+      settings: vi.fn(async () => companySettings),
+      agents: vi.fn(async () => fleet),
+      decide: vi.fn(async () => ({
+        status: "succeeded" as const,
+        invocationId: "inv",
+        answers: { runSettings: { type: "choice", choice: runSettings, probabilities: { [runSettings]: 0.9 } } },
+      })),
+      ...overrides,
+    });
+    made.current.task = task({ assigneeAgentId: "kaito", ...taskOverrides });
+    return made.port;
+  }
+
+  it("chooses the model of an assigned task without run settings, never its agent, with a model-only request", async () => {
+    const port = assignedPort("claude-haiku-5-5@low");
+    expect(await new TaskRouter(port, { usage: async () => ({ anthropic: 40 }) }).route("c1", "t1")).toBe("applied");
+    const request = port.decide.mock.calls[0]![2] as { questions: Record<string, { criteria: Record<string, string> }> };
+    expect(Object.keys(request.questions)).toEqual(["runSettings"]);
+    // The allowlist filtered for the assignee: an entry reserved to another agent is not offered; keeping the model is.
+    expect(Object.keys(request.questions.runSettings!.criteria)).toEqual(["claude-haiku-5-5@low", "claude-opus-5-5@high", "keep"]);
+    expect(port.agents).toHaveBeenCalled();
+    expect(port.refusedAgentIds).not.toHaveBeenCalled();
+    expect(port.apply).toHaveBeenCalledTimes(1);
+    const [, , patch, trace] = port.apply.mock.calls[0]!;
+    expect(patch).toEqual({ adapterConfig: { model: "claude-haiku-5-5", reasoningEffort: "low", provider: "anthropic" }, runSettingsFor: "kaito" });
+    expect(patch).not.toHaveProperty("assigneeAgentId");
+    expect(trace).toMatchObject({
+      action: "task_routing.applied",
+      comment: "Run settings chosen by task routing: claude-haiku-5-5 · low",
+      details: { invocationId: "inv", runSettingsFor: "kaito", runSettings: { model: "claude-haiku-5-5", effort: "low", source: "decider" } },
+    });
+    expect(trace.details).not.toHaveProperty("agentId");
+  });
+
+  it("keeps the agent's model with only a trace, so the task is never asked again", async () => {
+    const port = assignedPort("keep");
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("applied");
+    expect(port.apply).not.toHaveBeenCalled();
+    expect(port.log).toHaveBeenCalledWith("c1", "t1", "task_routing.applied", expect.objectContaining({
+      runSettingsFor: "kaito",
+      runSettings: { model: "claude-sonnet-5", effort: "medium", source: "agent" },
+    }));
+  });
+
+  it("guards the quota of the assignee's providers only", async () => {
+    const port = assignedPort("claude-opus-5-5@high");
+    const usage = vi.fn(async () => ({ anthropic: 95 }));
+    await new TaskRouter(port, { usage }).route("c1", "t1");
+    expect(usage).toHaveBeenCalledWith(["anthropic", "openai-codex"]);
+    // Every entry this agent may use is on a low provider and so is its own: cheapest rescue.
+    expect(port.apply.mock.calls[0]![2]).toMatchObject({ adapterConfig: { model: "gpt-6-luna" }, runSettingsFor: "kaito" });
+  });
+
+  it("leaves run settings set by a human, the creating agent or a task mode untouched", async () => {
+    const port = assignedPort("claude-haiku-5-5@low", { runSettingsSetByHuman: true });
+    expect(await new TaskRouter(port).route("c1", "t1")).toBe("skipped");
+    expect(port.decide).not.toHaveBeenCalled();
+    expect(port.apply).not.toHaveBeenCalled();
+    expect(port.log).not.toHaveBeenCalled();
+  });
+
+  it("never touches an agent whose model is fixed, a chat, a started, backlog or routed task, or with the switch off", async () => {
+    const cases: [Partial<Task>, Record<string, unknown>][] = [
+      [{ assigneeAgentId: "rei" }, {}],
+      [{ conversation: true }, {}],
+      [{ started: true }, {}],
+      [{ status: "backlog" }, {}],
+      [{}, { routedBefore: vi.fn(async () => true) }],
+      [{}, { settings: vi.fn(async () => ({ ...companySettings, routeModelForAssigned: false })) }],
+      [{ assigneeUserId: "u1", assigneeAgentId: null }, {}],
+    ];
+    for (const [taskOverrides, overrides] of cases) {
+      const port = assignedPort("claude-haiku-5-5@low", taskOverrides, overrides);
+      expect(await new TaskRouter(port).route("c1", "t1")).toBe("skipped");
+      expect(port.decide).not.toHaveBeenCalled();
+      expect(port.apply).not.toHaveBeenCalled();
+    }
+  });
+
+  it("asks the project and the model in one call for an assigned root task, and keeps the model on an inconsistent project", async () => {
+    const both = vi.fn(async () => ({
+      status: "succeeded" as const,
+      invocationId: "inv",
+      answers: {
+        project: { type: "choice", choice: "p1", probabilities: { p1: 0.9, none: 0.1 } },
+        runSettings: { type: "choice", choice: "claude-opus-5-5@high", probabilities: { "claude-opus-5-5@high": 0.9 } },
+      },
+    }));
+    const settings = vi.fn(async () => ({ ...companySettings, projectRouting: true }));
+    const port = assignedPort("unused", {}, { decide: both, settings });
+    await new TaskRouter(port).route("c1", "t1");
+    expect(port.decide).toHaveBeenCalledTimes(1);
+    expect(port.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { projectId: "p1", adapterConfig: { model: "claude-opus-5-5", reasoningEffort: "high", provider: "anthropic" }, runSettingsFor: "kaito" },
+      expect.objectContaining({ comment: "Routed to project Site · Run settings chosen by task routing: claude-opus-5-5 · high" }),
+    );
+
+    const reserved = vi.fn(async () => ({ ...companySettings, projectRouting: true, reservations: { kaito: ["p2"] } }));
+    const inconsistent = assignedPort("unused", {}, { decide: both, settings: reserved });
+    await new TaskRouter(inconsistent).route("c1", "t1");
+    expect(inconsistent.apply).toHaveBeenCalledWith(
+      "c1",
+      "t1",
+      { adapterConfig: { model: "claude-opus-5-5", reasoningEffort: "high", provider: "anthropic" }, runSettingsFor: "kaito" },
+      expect.objectContaining({ details: expect.objectContaining({ project: { question: "project", reason: "inconsistent_project" } }) }),
+    );
+  });
+
+  it("sweeps assigned tasks without run settings, but the fixed-model agents", async () => {
+    const port = assignedPort("keep");
+    await new TaskRouter(port).sweep();
+    expect(port.eligibleTaskIds).toHaveBeenCalledWith("c1", 25, { modelForAssigned: { excludedAgentIds: ["rei"] } });
+    const off = assignedPort("keep", {}, { settings: vi.fn(async () => ({ ...companySettings, routeModelForAssigned: false })) });
+    await new TaskRouter(off).sweep();
+    expect(off.eligibleTaskIds).toHaveBeenCalledWith("c1", 25, { modelForAssigned: null });
+  });
+
+  it("settles a created task before its wake, joining a routing under way", async () => {
+    let release!: () => void;
+    const port = assignedPort("keep", {}, {
+      decide: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ status: "succeeded", invocationId: "inv", answers: { runSettings: { type: "choice", choice: "keep", probabilities: { keep: 1 } } } });
+          }),
+      ),
+    });
+    const router = new TaskRouter(port, { debounceMs: 60_000 });
+    router.handleEvent({ companyId: "c1", type: "activity.logged", payload: { entityType: "issue", entityId: "t1", action: "issue.created" } });
+    const first = router.route("c1", "t1");
+    await vi.waitFor(() => expect(port.decide).toHaveBeenCalled());
+    const settled = router.settle("c1", "t1");
+    release();
+    expect(await settled).toBe("applied");
+    await first;
+    // The debounced event routing was dropped: one decision only.
+    expect(router.timers.size).toBe(0);
+    expect(port.decide).toHaveBeenCalledTimes(1);
+    router.stop();
+  });
+});
