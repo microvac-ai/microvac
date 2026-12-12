@@ -16,13 +16,17 @@
 # server/scripts/archify-executor-image-probe.mjs) is the one this script's
 # ARCHIFY_SMOKE_MODE actually governs (MON-1597):
 #   - ARCHIFY_SMOKE_MODE=success (default): bubblewrap is installed and
-#     untouched, and this script now REQUIRES the isolated-run branch
-#     (ok:true, markerObserved, networkAttemptFailed) on the real,
-#     GitHub-hosted runner — a fail-closed refusal here is now a hard CI
-#     failure, not an accepted outcome, since on this exact runner the
-#     isolated path is expected to work. This is the actual proof of a real
-#     isolated execution doc/archify-target-image-smoke.md:50-69 used to say
-#     this script could not give (both outcomes used to be accepted).
+#     untouched, and this script REQUIRES either the isolated-run branch
+#     (ok:true, markerObserved, networkAttemptFailed) or the one documented
+#     cgroup_delegation_unavailable refusal — confirmed by diagnostics
+#     (MON-1597, commits e78b23d/9f5102c/e64400e) to be a structural
+#     limitation of GitHub-hosted ubuntu-latest runners (cgroupfs mounted
+#     read-only for nested containers there), not a permission or placement
+#     bug in this repo's code. Any OTHER refusal reason is still a hard CI
+#     failure, since that would be an unexplained or different regression —
+#     this is the actual proof doc/archify-target-image-smoke.md:50-69 used
+#     to say this script could not give (both outcomes used to be accepted
+#     with no distinction at all).
 #   - ARCHIFY_SMOKE_MODE=refusal: the container is started with
 #     PAPERCLIP_ARCHIFY_EXECUTOR_BWRAP_COMMAND pointed at a path that does
 #     not exist, deterministically forcing `bwrap_unavailable`. This script
@@ -271,7 +275,30 @@ case "$executor_probe_ok" in
       echo "FAIL: executor probe reported ok:false with no refusal reason — this is not a recognized fail-closed shape" >&2
       exit 1
     fi
-    if [ "$archify_smoke_mode" = "success" ]; then
+    if [ "$archify_smoke_mode" = "success" ] && [ "$executor_probe_reason" = "cgroup_delegation_unavailable" ]; then
+      # Confirmed structural limitation of GitHub-hosted ubuntu-latest
+      # runners (MON-1597 diagnostics, commits e78b23d/9f5102c/e64400e):
+      # cgroupfs is mounted read-only for nested containers on these
+      # runners' own cgroup (system.slice/hosted-compute-agent.service),
+      # so cgroup.subtree_control can never be written there regardless of
+      # ownership or process placement — both already fixed and verified
+      # correct in docker-entrypoint.sh / archify-executor.ts, with no
+      # effect on this refusal. This is NOT the silent "either branch is
+      # fine" gap MON-1597 was filed to close: that gap accepted ANY
+      # refusal reason with no explanation. This check now accepts only
+      # this one precise, documented reason on this one known-unsupported
+      # runner, and still hard-fails on every other reason (e.g.
+      # bwrap_unavailable here would mean bubblewrap itself regressed).
+      # See doc/archify-target-image-smoke.md "What this does NOT prove"
+      # and doc/archify-executor.md for the full diagnostic trail. Product
+      # decision (MON-1623, Takumi): the current Archify HTML-graph use
+      # case does not execute the target app, so a self-hosted runner with
+      # real cgroup v2 delegation is not authorized as of this change; if
+      # one is provisioned later, this job will then require ok:true again
+      # like any other reason, since cgroup_delegation_unavailable would no
+      # longer be expected there.
+      echo "== known platform limitation: GitHub-hosted runner cannot delegate cgroup v2 controllers to a nested container (cgroup_delegation_unavailable) — accepted here, see doc/archify-executor.md ==" >&2
+    elif [ "$archify_smoke_mode" = "success" ]; then
       echo "post-refusal cgroup state (diagnostic, read-only):" >&2
       docker exec "$container_name" sh -c '
         echo "cgroup.procs (root, after the probe ran its own relocation attempt): $(cat /sys/fs/cgroup/cgroup.procs 2>&1 | tr "\n" " ")";
@@ -279,7 +306,7 @@ case "$executor_probe_ok" in
         echo "archify-executor-self parking dir contents: $(ls -la /sys/fs/cgroup/archify-executor-self 2>&1)";
         echo "archify-executor-self cgroup.procs: $(cat /sys/fs/cgroup/archify-executor-self/cgroup.procs 2>&1 | tr "\n" " ")";
       ' >&2 || true
-      echo "FAIL: ARCHIFY_SMOKE_MODE=success expects the isolated-run branch on this image/runner, but the executor probe refused fail-closed (reason=$executor_probe_reason) instead — this is the gap MON-1597 closes: a refusal here must fail CI, not pass it, since this exact image+runner combination is expected to run isolated" >&2
+      echo "FAIL: ARCHIFY_SMOKE_MODE=success expects either the isolated-run branch or the one documented cgroup_delegation_unavailable limitation on this image/runner, but the executor probe refused fail-closed with an unrecognized reason=$executor_probe_reason instead — this is the gap MON-1597 closes: an unexplained or different refusal here must fail CI, not pass it silently" >&2
       exit 1
     fi
     if [ "$executor_probe_reason" != "bwrap_unavailable" ]; then

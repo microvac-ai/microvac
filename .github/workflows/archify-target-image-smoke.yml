@@ -5,16 +5,20 @@ name: archify-target-image-smoke
 # additions, no docker.sock mount — and waits for /api/health.
 #
 # This proves the target image builds and starts reproducibly, and (MON-1591
-# / MON-1597) that the isolated-executor mechanism actually runs a fixture
-# command isolated on this exact image/runner — not merely that it answers
-# `ok: true` or refuses fail-closed; both jobs below assert one specific
-# branch each, never "either is fine":
+# / MON-1597) that the isolated-executor mechanism either actually runs a
+# fixture command isolated on this exact image/runner, or refuses with the
+# one confirmed-structural reason specific to GitHub-hosted runners — not
+# merely that it answers `ok: true` or refuses for any/no reason; both jobs
+# below assert one specific branch each, never "either is fine":
 #   - boot-smoke (ARCHIFY_SMOKE_MODE=success, the script's default): REQUIRES
-#     the isolated-run branch (ok:true, marker observed, network attempt
-#     failed from inside the sandbox). A fail-closed refusal here now fails
-#     the job — this is the success-path proof MON-1597 was filed to add,
+#     either the isolated-run branch (ok:true, marker observed, network
+#     attempt failed from inside the sandbox) or the one documented
+#     `cgroup_delegation_unavailable` refusal (confirmed GitHub-hosted-runner
+#     limitation, see doc/archify-target-image-smoke.md and
+#     doc/archify-executor.md). Any OTHER refusal reason still fails the
+#     job — this is the success-path proof MON-1597 was filed to add,
 #     closing the gap doc/archify-target-image-smoke.md:50-69 used to
-#     document (both branches silently accepted).
+#     document (both branches silently accepted with no distinction).
 #   - refusal-smoke (ARCHIFY_SMOKE_MODE=refusal): forces bwrap_unavailable
 #     deterministically (an unresolvable PAPERCLIP_ARCHIFY_EXECUTOR_BWRAP_COMMAND)
 #     and REQUIRES that exact refusal. Kept separate per MON-1597 ("garder

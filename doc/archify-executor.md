@@ -122,17 +122,36 @@ fixture actually executed under isolation (a marker file written inside the
 sandbox is observed afterward) and that the fixture's own network attempt
 failed from inside the sandbox — not just that the call returned `ok:
 true`. Since MON-1597, the CI job that runs this in `ARCHIFY_SMOKE_MODE=success`
-(the default, `boot-smoke`) REQUIRES that isolated-run branch: a fail-closed
-refusal there is now a hard CI failure, because this exact
-image+GitHub-hosted-runner combination is expected to support isolation,
-and a silent regression to "always refuse" must not pass CI as if it were
-a legitimate deployment-host variation. A separate job
-(`ARCHIFY_SMOKE_MODE=refusal`, `refusal-smoke`) deliberately forces
-`bwrap_unavailable` and REQUIRES exactly that refusal, proving the
+(the default, `boot-smoke`) REQUIRES either that isolated-run branch, or
+the one specific `cgroup_delegation_unavailable` refusal — confirmed by
+diagnostics (commits e78b23d/9f5102c/e64400e, job
+https://github.com/microvac-ai/microvac/actions/runs/48948137434/job/150548738654)
+to be a structural property of GitHub-hosted `ubuntu-latest` runners
+themselves, distinct from the chown/process-placement fixes above: those
+fixes are necessary but not sufficient there, because the runner's own
+container mounts cgroupfs read-only for its nested containers — even `mkdir`
+under `/sys/fs/cgroup` as root fails with "Read-only file system", so
+`cgroup.subtree_control` can never be written regardless of ownership. A
+refusal for any OTHER reason is still a hard CI failure: that would be an
+unexplained or different regression, not this understood limitation. A
+separate job (`ARCHIFY_SMOKE_MODE=refusal`, `refusal-smoke`) deliberately
+forces `bwrap_unavailable` and REQUIRES exactly that refusal, proving the
 fail-closed branch still works without diluting the success job's
 assertion — "on a host that cannot support the guarantees above, the
 correct behavior is still to refuse, not to run unconfined" is proven by
 that separate job, not by accepting either branch in the same one.
+
+Proving the isolated-run branch itself in CI needs a runner where the
+operator controls cgroup delegation (e.g. self-hosted, akin to a systemd
+unit with `Delegate=yes`) rather than GitHub-hosted `ubuntu-latest`.
+Provisioning one is a recurring-cost infrastructure decision; per the
+product decision on MON-1623 (Takumi: the current Archify HTML-graph use
+case does not execute the target app at all, so this mechanism is not on
+the path to that deliverable), that investment is not authorized as of
+MON-1597. The chown and PID-relocation fixes above remain correct and
+necessary for any environment that does delegate cgroups (self-hosted
+runner or a real deployment host), and are already covered by
+`docker-entrypoint.test.ts` and `archify-executor.test.ts`.
 
 If a target deployment's host policy cannot support unprivileged user
 namespaces for containers and that cannot change, the documented
