@@ -73,7 +73,7 @@ export const EXPERIMENTAL_SETTING_DESCRIPTORS: Record<string, InstanceSettingDes
   enableCombinedInboxTasks: {
     title: "Combined Inbox + Task List",
     description:
-      "In the Classic workspace, fold Inbox into Tasks. One Tasks row carries the unread badge, and a Views menu reaches every personal and organization task view. Coordinator always includes personal views in Tasks. For Classic, turning this off restores its separate Inbox. No data changes.",
+      "On by default in Microvac. In the Classic workspace, fold Inbox into Tasks. One Tasks row carries the unread badge, and a Views menu reaches every personal and organization task view. Coordinator always includes personal views in Tasks. For Classic, turning this off restores its separate Inbox. No data changes.",
   },
   enableConferenceRoomChat: {
     title: "Conference Room Chat",

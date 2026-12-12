@@ -1,3 +1,4 @@
+import { microvacUiDefaults } from "../microvac/config/ui-defaults.js";
 import { notifyLiveRunRecovery, notifyLiveResourceRecovery } from "./live-run-recovery-notifications.js";
 import { notifyDeferredExecutionEligibility } from "./deferred-execution-notifications.js";
 import { notifyRunDispatch } from "./run-dispatch-notifications.js";
@@ -244,6 +245,7 @@ function normalizeGeneralSettings(raw: unknown): InstanceGeneralSettings {
 
 export function normalizeExperimentalSettings(raw: unknown): InstanceExperimentalSettings {
   const parsed = instanceExperimentalSettingsStorageSchema.safeParse(raw ?? {});
+  const uiDefaults = microvacUiDefaults(raw);
   if (parsed.success) {
     return {
       enableEnvironments: parsed.data.enableEnvironments ?? false,
@@ -254,7 +256,7 @@ export function normalizeExperimentalSettings(raw: unknown): InstanceExperimenta
       remoteWorkspaceStorageEnabled: parsed.data.remoteWorkspaceStorageEnabled ?? true,
       enableIsolatedWorkspacesByDefault: parsed.data.enableIsolatedWorkspacesByDefault ?? false,
       enableStreamlinedLeftNavigation: parsed.data.enableStreamlinedLeftNavigation ?? true,
-      enableStreamlinedUi: parsed.data.enableStreamlinedUi ?? true,
+      enableStreamlinedUi: uiDefaults.enableStreamlinedUi,
       // Apps graduated from Experimental. Ignore historical off values while
       // continuing to accept the compatibility key in stored settings.
       enableApps: true,
@@ -274,7 +276,7 @@ export function normalizeExperimentalSettings(raw: unknown): InstanceExperimenta
       enableGoogleWorkspaceConnector: parsed.data.enableGoogleWorkspaceConnector ?? false,
       enableCases: parsed.data.enableCases ?? false,
       enableAgentChat: true,
-      enableCombinedInboxTasks: parsed.data.enableCombinedInboxTasks ?? false,
+      enableCombinedInboxTasks: uiDefaults.enableCombinedInboxTasks,
       enableArtifactsV1: parsed.data.enableArtifactsV1 ?? true,
       enableConferenceRoomChat: parsed.data.enableConferenceRoomChat ?? false,
       enableClassicTaskInterface: parsed.data.enableClassicTaskInterface ?? false,
@@ -323,7 +325,7 @@ export function normalizeExperimentalSettings(raw: unknown): InstanceExperimenta
     ),
     enableIsolatedWorkspacesByDefault: false,
     enableStreamlinedLeftNavigation: true,
-    enableStreamlinedUi: true,
+    enableStreamlinedUi: uiDefaults.enableStreamlinedUi,
     enableApps: true,
     enableMcpAggregators: true,
     enablePublicMcp: true,
@@ -338,7 +340,7 @@ export function normalizeExperimentalSettings(raw: unknown): InstanceExperimenta
     enableAwsConnector: true,
     enableCases: false,
     enableAgentChat: true,
-    enableCombinedInboxTasks: false,
+    enableCombinedInboxTasks: uiDefaults.enableCombinedInboxTasks,
     enableArtifactsV1: true,
     enableConferenceRoomChat: false,
     enableClassicTaskInterface: false,

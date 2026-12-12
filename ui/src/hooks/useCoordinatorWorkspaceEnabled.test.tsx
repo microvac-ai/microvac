@@ -77,6 +77,14 @@ describe("useCoordinatorWorkspaceEnabled", () => {
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
+  it("renders Classic for the server default and Coordinator for an explicit choice", async () => {
+    await mount();
+    expect(current).toMatchObject({ enabled: false, loaded: true });
+    client.setQueryData(queryKeys.workspacePreferences.mine("a"), preference("a", true));
+    await flush();
+    expect(current).toMatchObject({ enabled: true, loaded: true });
+  });
+
   it("uses Coordinator while a person's Classic choice is loading", async () => {
     mocks.get.mockReturnValue(new Promise(() => {}));
     await mount();
