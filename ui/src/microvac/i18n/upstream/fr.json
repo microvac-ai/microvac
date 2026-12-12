@@ -5713,12 +5713,6 @@
       "taskViews": "Vues des tâches",
       "views": "Vues"
     },
-    "TaskPrioritizeButton": {
-      "jumpThisTaskAhead": "Faire passer cette tâche devant les autres runs d'agent en file.",
-      "prioritize": "Prioriser",
-      "prioritized": "Priorisée",
-      "thisTaskJumpsAhead": "Cette tâche passe devant les autres runs d'agent en file. Cliquez pour la remettre en priorité normale."
-    },
     "TaskTreeControls": {
       "applying": "Application…",
       "cancelSubtree": "Annuler la sous-arborescence...",
@@ -16265,7 +16259,6 @@
       "postTheComment": "publier le commentaire",
       "previewAgent": "Aperçu de l'agent",
       "previewIsStaleBecause": "L'aperçu est périmé car l'état de suspension du sous-arbre a changé. Réessayez pour l'actualiser.",
-      "priorityCleared": "Priorité effacée",
       "privateTask": "Tâche privée",
       "properties": "Propriétés",
       "questionCancelled": "Question annulée",
@@ -16320,7 +16313,6 @@
       "taskDetailsAreStill": "Les détails de la tâche sont encore en chargement. Réessayez.",
       "taskIsNotLoaded": "La tâche n'est pas encore chargée.",
       "taskPeople": "Personnes de la tâche",
-      "taskPrioritized": "Tâche priorisée",
       "taskRestoredToInbox": "Tâche remise dans la boîte de réception",
       "taskSidePanel": "Panneau latéral de la tâche",
       "tasks": "Tâches",
@@ -16341,8 +16333,6 @@
       "thisTaskIsA": "Cette tâche est une tâche de surveillance générée. Elle vérifie si le travail arrêté dans l'arborescence surveillée est légitime.",
       "thisTaskIsHidden": "Cette tâche est masquée",
       "thisTaskIsIn": "Cette tâche est dans {{value}}.",
-      "thisTaskNowJumps": "Cette tâche passe maintenant devant les autres runs d'agent en file.",
-      "thisTaskReturnedTo": "Cette tâche est revenue à la priorité normale dans la file des runs d'agent.",
       "tokens": "Jetons",
       "unableToApplyThe": "Impossible d'appliquer les verdicts",
       "unableToArchiveThis": "Impossible d'archiver cette tâche de la boîte de réception",
