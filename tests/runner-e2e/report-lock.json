@@ -1,6 +1,6 @@
 {
-  "inputSha256": "e10e25d02ce34791de3aa4773d34671862a584f17fac6effbc6afa530ccbc0c0",
-  "outputSha256": "24c54cb26af16f89c902c2cfa72bce9cdd94fd947fbbe7074a625800a680d06d",
-  "patchSha256": "4afaad5e03d27aa121b254d0e028a29d00883a66b7b5f17ede8b849fddf59d65",
-  "basis": "Generated with the trusted master lockfile refresh after merging origin/rc into MON-1705; review this offline correction and its hashes with the dependency changes."
+  "inputSha256": "97f6660910219278607a868a9de627b30cec83ac246717eb7bc35d4b9941e843",
+  "outputSha256": "97f6660910219278607a868a9de627b30cec83ac246717eb7bc35d4b9941e843",
+  "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "basis": "Admitted as-is: the pnpm-lock.yaml resolved by rebasing MON-1707 onto rc (after MON-1705 and other PRs merged) already reflects all reviewed dependency changes. No correction is needed."
 }
