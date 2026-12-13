@@ -1381,6 +1381,19 @@
       "utilizationpercentOfLimit": "{{utilizationPercent}}% of limit",
       "warning": "Warning"
     },
+    "QuotaBudgetCard": {
+      "agentSpecificThresholdFor": "Agent-specific threshold for this window.",
+      "companyWideDefaultForThis": "Company-wide default for this window.",
+      "currentUsage": "Current usage",
+      "enterAWholeNumberBetween": "Enter a whole number between 1 and 100.",
+      "nextReset": "Next reset",
+      "saveThreshold": "Save threshold",
+      "saving": "Saving...",
+      "thisAccountDoesNotReport": "This account does not report quota usage. Until a reading is available, this agent's runs will all be held.",
+      "thresholdPercent": "Threshold (%)",
+      "unavailable": "Unavailable",
+      "usingTheCompanyDefaultOf": "Using the company default of {{companyDefault}}%."
+    },
     "BuiltInAgentBadges": {
       "approval": "Approval",
       "needsAdapterModelSetup": "Needs adapter/model setup before the feature can run",
@@ -13623,6 +13636,9 @@
       "couldNotKeepThis": "Could not keep this agent paused.",
       "couldNotRaiseThe": "Could not raise the budget and resume.",
       "couldNotUpdateName": "Could not update {{name}}'s budget. Review the amount and try again.",
+      "couldNotUpdateQuotaThreshold": "Could not update the quota threshold. Review the amount and try again.",
+      "quotaBudgets": "Quota budgets",
+      "quotaBudgetsDescription": "Thresholds on the percent of provider subscription quota this agent can consume per window, before its new runs are held.",
       "tryAgain": "Try again."
     },
     "AgentChat": {
@@ -15560,6 +15576,9 @@
       "recordedCharges": "Recorded charges",
       "recurringMonthlySpendPolicies": "Recurring monthly spend policies for individual agents.",
       "refundsOffsetsAndCredit": "Refunds, offsets, and credit returns",
+      "quotaBudgets": "Quota budgets",
+      "quotaBudgetsDescription": "Default thresholds on provider subscription quota usage, per window, that apply to every agent unless overridden on its own budget tab.",
+      "couldNotUpdateQuotaThreshold": "Could not update the quota threshold. Review the amount and try again.",
       "reportTotalsOverlapInvoices": ". Report totals overlap invoices and run estimates and are shown separately from recorded charges.",
       "retryAccountCheck": "Retry account check",
       "selectAStartAnd": "Select a start and end date to load data.",
