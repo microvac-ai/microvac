@@ -12473,6 +12473,7 @@
       "blockedDependency": "Dépendance bloquée",
       "budget": "Budget",
       "critical": "Critique",
+      "dailyCapReached": "Plafond quotidien atteint",
       "decideNow": "Décider maintenant",
       "decision": "Décision",
       "decisionRequested": "Décision demandée",
