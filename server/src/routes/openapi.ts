@@ -4,6 +4,16 @@ import { catalogTeamInstallSchema, catalogTeamPreviewSchema, updateWorkspacePref
 import { MUSE_ASSET_VERSION, museStopBoundarySchema, museDetectorCleanupAttestationSchema, createGrokInvitationSchema, configureGrokRoutineSchema, verifyGrokRoutineSchema, recoverGrokRoutineSchema, pairGrokBindingSchema, stopGrokWorkSchema, retryGrokDeliverySchema, updateFastResponseSchema } from "@paperclipai/shared";
 import { slackTestMessageSchema, slackTestMessageResultSchema, slackManagerAuthorizationSchema, slackSetupOptionsSchema, slackManagedProvisionSchema, slackManagedResultSchema, slackRegistrationSchema, slackSetupActionSchema, slackInstallAuthorizationSchema, slackRegistrationStateSchema, slackAppConfigurationSchema, slackAvatarStateSchema, slackAccountStateSchema } from "@paperclipai/shared";
 import { experimentalApiMetadata } from "./experimental-api-metadata.js";
+import {
+  approvePublicationPhaseSchema,
+  bulkCreatePublicationsSchema,
+  bulkDecidePublicationsSchema,
+  createPublicationSchema,
+  expectedVersionBodySchema,
+  recordPublicationOutcomeSchema,
+  requestPublicationReworkSchema,
+} from "./publications-schemas.js";
+import { PUBLICATION_PIPELINE_STATUSES, PUBLICATION_TYPES, PUBLICATION_VALIDATION_PHASES } from "@paperclipai/shared";
 import { LINK_PREVIEW_BATCH_LIMIT, ATTENTION_SOURCE_KINDS } from "@paperclipai/shared";
 import { agentCaseHandoffSchema, caseWorkflowDocumentTextSchema, doneCaseHandoffSchema, createWorkflowSchema, updateWorkflowSchema, listWorkflowsSchema, readWorkflowQuerySchema } from "@paperclipai/shared";
 import {
@@ -7321,6 +7331,193 @@ registerCurrentRoute({
     403: r.forbidden,
     409: r.conflict,
     422: r.unprocessable,
+  },
+});
+
+// Publications (MON-1676)
+
+const publicationSchema = z
+  .object({
+    id: z.string().guid(),
+    companyId: z.string().guid(),
+    type: z.enum(PUBLICATION_TYPES),
+    status: z.enum([...PUBLICATION_PIPELINE_STATUSES, ...PUBLICATION_VALIDATION_PHASES]),
+    phaseApprovals: z.record(z.enum(PUBLICATION_VALIDATION_PHASES), z.boolean()),
+    content: z.record(z.string(), z.unknown()),
+    version: z.number().int().positive(),
+    createdByAgentId: z.string().nullable(),
+    createdByUserId: z.string().nullable(),
+    createdByRunId: z.string().nullable(),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .strict();
+
+const publicationItemResultSchema = z.union([
+  z.object({ ok: z.literal(true), id: z.string(), publication: publicationSchema }).strict(),
+  z.object({ ok: z.literal(false), id: z.string(), error: z.string(), code: z.string() }).strict(),
+]);
+
+registerCurrentRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/publications",
+  tags: ["publications"],
+  summary: "List publications",
+  responses: {
+    200: r.ok(z.array(publicationSchema)),
+    401: r.unauthorized,
+    403: r.forbidden,
+  },
+});
+
+registerCurrentRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/publications/{id}",
+  tags: ["publications"],
+  summary: "Get a publication",
+  responses: {
+    200: r.ok(publicationSchema),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications",
+  tags: ["publications"],
+  summary: "Create a publication",
+  body: createPublicationSchema,
+  responses: {
+    201: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/bulk",
+  tags: ["publications"],
+  summary: "Create several publications",
+  body: bulkCreatePublicationsSchema,
+  responses: {
+    207: r.ok(z.object({ results: z.array(publicationItemResultSchema) }).strict()),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/{id}/start-validation",
+  tags: ["publications"],
+  summary: "Start validation for a publication",
+  body: expectedVersionBodySchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/{id}/approve-phase",
+  tags: ["publications"],
+  summary: "Approve a publication validation phase",
+  body: approvePublicationPhaseSchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/{id}/request-rework",
+  tags: ["publications"],
+  summary: "Request rework on a publication's validation phases",
+  body: requestPublicationReworkSchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/{id}/mark-content-changed",
+  tags: ["publications"],
+  summary: "Mark a publication's content as changed",
+  body: expectedVersionBodySchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/{id}/authorize-send",
+  tags: ["publications"],
+  summary: "Authorize sending a publication (human actor only)",
+  body: expectedVersionBodySchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/{id}/record-outcome",
+  tags: ["publications"],
+  summary: "Record the delivery outcome of a publication",
+  body: recordPublicationOutcomeSchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/decisions",
+  tags: ["publications"],
+  summary: "Bulk-decide (approve or rework) several publications",
+  body: bulkDecidePublicationsSchema,
+  responses: {
+    207: r.ok(z.object({ results: z.array(publicationItemResultSchema) }).strict()),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
   },
 });
 
