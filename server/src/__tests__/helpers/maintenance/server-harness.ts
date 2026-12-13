@@ -294,10 +294,18 @@ export async function startMaintenanceServer(databaseUrl: string, options: Maint
       drain: () => request<Snapshot>("drain"), resume: () => request<Snapshot>("resume"),
       realtime: () => request<Snapshot>("realtime"),
       async advance(ms: number) {
+        // A tick jumps the mocked clock forward by up to 30s in one synchronous step. Any
+        // PostgreSQL query already in flight (frontend bytes sent, backend reply not yet
+        // observed) measures its own client-side timeouts against that same mocked clock, so
+        // ticking underneath it can make a query that would have completed in a few real
+        // milliseconds look instead like it overshot a 10s+ deadline, which is seen only under
+        // CI CPU/DB contention (slower real completion widens the race window). Settle both
+        // connection startup and in-flight queries before ticking, exactly like settleClock()
+        // already does by hand at call sites that remembered to: see MON-1719.
         const deadline = performance.now() + 30_000;
-        while (proxy.starting > 0) {
+        while (proxy.starting > 0 || proxy.pending > 0) {
           if (proxy.errors.length) throw new AggregateError(proxy.errors, "PostgreSQL observer failed");
-          if (performance.now() >= deadline) throw new Error("Maintenance database startup did not finish before clock advance");
+          if (performance.now() >= deadline) throw new Error("Maintenance database activity did not settle before clock advance");
           await delay(5);
         }
         if (proxy.errors.length) throw new AggregateError(proxy.errors, "PostgreSQL observer failed");
