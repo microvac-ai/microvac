@@ -962,6 +962,9 @@ export function budgetServiceInTransaction(db: Db, publications: ActivityPublica
         // The dollar engine (incidents, hard-stop, reservations, pauses)
         // never evaluates a quota_percent policy (ADR 0031; enforcement is
         // a separate quota engine added in a later change).
+        // MON-1719: the quota collector is dormant without an active
+        // quota_percent policy; wake it so a new reading arrives promptly.
+        await notifyDeliveryWork(db, DELIVERY_QUEUES.aiAccountQuotaCollection);
       } else if (row.isActive && amount > 0) {
         const observed = await computeObservedSpend(db, row);
         if (!hardStopReached(row, observed)) {
