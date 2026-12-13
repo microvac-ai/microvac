@@ -228,5 +228,10 @@
     "dir": "packages/microvac-openui-cards",
     "name": "@microvac/plugin-openui-cards",
     "publishFromCi": true
+  },
+  {
+    "dir": "packages/microvac-archify",
+    "name": "@microvac/plugin-archify",
+    "publishFromCi": true
   }
 ]

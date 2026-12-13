@@ -19,6 +19,8 @@ export const BOARD_ROUTE_ROOTS = new Set([
   "blocked",
   // Microvac: Sales page of the sales plugin (ui/src/lib/company-routes.ts).
   "sales",
+  // Microvac: Archify report page of the archify plugin (ui/src/lib/company-routes.ts).
+  "archify",
 ]);
 
 const URL_PATTERN = /https?:\/\/(?:\[[0-9A-Fa-f:.]+\](?::\d+)?|[^\s/?#()<>[\]"'`]+)[^\s()<>[\]"'`]*/gi;
