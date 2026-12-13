@@ -28,6 +28,23 @@ export const budgetPolicies = pgTable(
   },
   (table) => ({
     reservationNonnegative: check("budget_policies_reservation_nonnegative", sql`${table.reservationCents} >= 0`),
+    // A dollar metric (billed_cents) pairs only with a dollar window, and a
+    // quota metric (quota_percent) only with a quota window (ADR 0031).
+    metricWindowKindValid: check(
+      "budget_policies_metric_window_kind_valid",
+      sql`(${table.metric} = 'billed_cents' and ${table.windowKind} in ('calendar_month_utc', 'lifetime'))
+        or (${table.metric} = 'quota_percent' and ${table.windowKind} in ('quota_5h', 'quota_weekly'))`,
+    ),
+    // A quota budget has no project-level provider account to threshold.
+    quotaPercentScopeValid: check(
+      "budget_policies_quota_percent_scope_valid",
+      sql`${table.metric} <> 'quota_percent' or ${table.scopeType} in ('company', 'agent')`,
+    ),
+    // A quota_percent amount is a 1-100 integer threshold, not a cents amount.
+    quotaPercentAmountBounds: check(
+      "budget_policies_quota_percent_amount_bounds",
+      sql`${table.metric} <> 'quota_percent' or (${table.amount} >= 1 and ${table.amount} <= 100)`,
+    ),
     companyScopeActiveIdx: index("budget_policies_company_scope_active_idx").on(
       table.companyId,
       table.scopeType,

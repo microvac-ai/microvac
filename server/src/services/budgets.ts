@@ -254,11 +254,15 @@ function shouldResolveSoftIncident(policy: PolicyRow, observed: ObservedSpend) {
 /** Spend reached the limit, or the operator blocks unpriced usage. Only this
  * opens a hard-stop incident, pauses a scope, or stops running work. */
 function hardStopReached(policy: PolicyRow, observed: Awaited<ReturnType<typeof computeObservedSpend>>) {
+  // The dollar engine (incidents, hard-stop, reservations) only ever enforces
+  // billed_cents; a quota_percent policy is read elsewhere (ADR 0031).
+  if (policy.metric !== "billed_cents") return false;
   if (!policy.isActive || !policy.hardStopEnabled || policy.amount <= 0) return false;
   return compareCents(observed.totalExact, policy.amount) >= 0 || unpricedUsageBlocks(policy, observed);
 }
 
 export async function policyBlocks(db: Db, policy: PolicyRow) {
+  if (policy.metric !== "billed_cents") return false;
   if (!policy.isActive || !policy.hardStopEnabled || policy.amount <= 0) return false;
   return hardStopReached(policy, await computeObservedSpend(db, policy));
 }
@@ -422,6 +426,7 @@ export function budgetServiceInTransaction(db: Db, publications: ActivityPublica
     const policies = await db.select().from(budgetPolicies).where(and(
       eq(budgetPolicies.companyId, policy.companyId), eq(budgetPolicies.scopeType, policy.scopeType),
       eq(budgetPolicies.scopeId, policy.scopeId), eq(budgetPolicies.isActive, true), eq(budgetPolicies.hardStopEnabled, true),
+      eq(budgetPolicies.metric, "billed_cents"),
     ));
     const observations = await computeObservedSpends(db, policies, now);
     if (policies.some((candidate, index) => hardStopReached(candidate, observations[index]))) return;
@@ -812,7 +817,7 @@ export function budgetServiceInTransaction(db: Db, publications: ActivityPublica
     for (const [index, { scopeType, scopeId }] of scopes.entries()) {
       const scope = records[index];
       const scoped = policies.map((policy, i) => ({ policy, observed: observations[i] }))
-        .filter(({ policy }) => policy.scopeType === scopeType && policy.scopeId === scopeId);
+        .filter(({ policy }) => policy.scopeType === scopeType && policy.scopeId === scopeId && policy.metric === "billed_cents");
       const pause = scopePauseBlock(scopeType, scopeId, scope, scoped.length > 0);
       if (pause) return admission(pause);
       // Admission is independent of cleanup (SPEC 11.6, invariant 3): only a
@@ -859,7 +864,10 @@ export function budgetServiceInTransaction(db: Db, publications: ActivityPublica
 
       if (input.reservationCents !== undefined && compareCents(input.reservationCents, 0) < 0) throw unprocessable("Reservation cannot be negative");
       const metric = input.metric ?? "billed_cents";
-      const windowKind = input.windowKind ?? (input.scopeType === "project" ? "lifetime" : "calendar_month_utc");
+      const isQuotaPercent = metric === "quota_percent";
+      const windowKind = input.windowKind ?? (isQuotaPercent ? undefined : (input.scopeType === "project" ? "lifetime" : "calendar_month_utc"));
+      if (!windowKind) throw unprocessable("windowKind is required for a quota_percent policy");
+      if (isQuotaPercent && input.scopeType === "project") throw unprocessable("A quota_percent policy applies only to a company or an agent scope");
       const existing = await db
         .select()
         .from(budgetPolicies)
@@ -876,21 +884,25 @@ export function budgetServiceInTransaction(db: Db, publications: ActivityPublica
 
       if (!existing && input.amount === undefined) throw unprocessable("Amount is required for a new budget policy");
       const amount = Math.max(0, Math.floor(input.amount ?? existing!.amount));
+      if (isQuotaPercent && (amount < 1 || amount > 100)) throw unprocessable("A quota_percent threshold must be an integer between 1 and 100");
       // A saved zero disables enforcement. Raising it is an explicit limit
       // setting; editing a disabled positive policy must preserve that choice.
       const nextIsActive = amount > 0 && (input.isActive ?? (existing?.amount === 0 ? true : existing?.isActive) ?? true);
       const now = new Date();
       await notifyDeliveryWork(db, DELIVERY_QUEUES.budgetEnforcement, companyId);
+      // Dollar fields (reservation, warn threshold, hard-stop, unpriced-usage
+      // policy) have no meaning for a quota_percent policy; the dollar engine
+      // never reads them for this metric, so input for them is ignored (ADR 0031).
       const row = existing
         ? await db
           .update(budgetPolicies)
           .set({
             amount,
-            reservationCents: normalizeCents(input.reservationCents ?? existing.reservationCents ?? 0),
-            warnPercent: input.warnPercent ?? existing.warnPercent,
-            hardStopEnabled: input.hardStopEnabled ?? existing.hardStopEnabled,
+            reservationCents: isQuotaPercent ? "0" : normalizeCents(input.reservationCents ?? existing.reservationCents ?? 0),
+            warnPercent: isQuotaPercent ? existing.warnPercent : (input.warnPercent ?? existing.warnPercent),
+            hardStopEnabled: isQuotaPercent ? false : (input.hardStopEnabled ?? existing.hardStopEnabled),
             notifyEnabled: input.notifyEnabled ?? existing.notifyEnabled,
-            unpricedUsagePolicy: input.unpricedUsagePolicy ?? existing.unpricedUsagePolicy,
+            unpricedUsagePolicy: isQuotaPercent ? existing.unpricedUsagePolicy : (input.unpricedUsagePolicy ?? existing.unpricedUsagePolicy),
             isActive: nextIsActive,
             updatedByUserId: actorUserId,
             updatedAt: now,
@@ -908,11 +920,11 @@ export function budgetServiceInTransaction(db: Db, publications: ActivityPublica
             metric,
             windowKind,
             amount,
-            reservationCents: normalizeCents(input.reservationCents ?? 0),
-            warnPercent: input.warnPercent ?? 80,
-            hardStopEnabled: input.hardStopEnabled ?? true,
+            reservationCents: isQuotaPercent ? "0" : normalizeCents(input.reservationCents ?? 0),
+            warnPercent: isQuotaPercent ? 80 : (input.warnPercent ?? 80),
+            hardStopEnabled: isQuotaPercent ? false : (input.hardStopEnabled ?? true),
             notifyEnabled: input.notifyEnabled ?? true,
-            unpricedUsagePolicy: input.unpricedUsagePolicy ?? "block",
+            unpricedUsagePolicy: isQuotaPercent ? "block" : (input.unpricedUsagePolicy ?? "block"),
             isActive: nextIsActive,
             createdByUserId: actorUserId,
             updatedByUserId: actorUserId,
@@ -946,7 +958,11 @@ export function budgetServiceInTransaction(db: Db, publications: ActivityPublica
           .where(eq(agents.id, input.scopeId));
       }
 
-      if (row.isActive && amount > 0) {
+      if (isQuotaPercent) {
+        // The dollar engine (incidents, hard-stop, reservations, pauses)
+        // never evaluates a quota_percent policy (ADR 0031; enforcement is
+        // a separate quota engine added in a later change).
+      } else if (row.isActive && amount > 0) {
         const observed = await computeObservedSpend(db, row);
         if (!hardStopReached(row, observed)) {
           await resumeScopeFromBudget(row);

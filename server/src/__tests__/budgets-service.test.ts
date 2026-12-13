@@ -583,4 +583,66 @@ describeEmbeddedPostgres("budgetService release gate enforcement", () => {
     expect((await db.select().from(budgetIncidents)).filter(incident => incident.thresholdType === "hard")).toHaveLength(1);
   });
 
+  describe("quota_percent policies (MON-1658)", () => {
+    it("creates a company-scope quota policy and logs the activity", async () => {
+      const { companyId } = await createBudgetFixture();
+      const service = budgetService(db);
+      const row = await service.upsertPolicy(companyId, { scopeType: "company", scopeId: companyId,
+        metric: "quota_percent", windowKind: "quota_5h", amount: 80 }, "board");
+      expect(row).toMatchObject({ metric: "quota_percent", windowKind: "quota_5h", amount: 80, scopeType: "company" });
+      const activityCalls = mockLogActivity.mock.calls.map(([, input]) => input);
+      expect(activityCalls.filter((call) => call.action === "budget.policy_upserted" && call.entityId === row.policyId)).toHaveLength(1);
+    });
+
+    it("creates an agent-scope override quota policy alongside the company default", async () => {
+      const { companyId, agentId } = await createBudgetFixture();
+      const service = budgetService(db);
+      await service.upsertPolicy(companyId, { scopeType: "company", scopeId: companyId,
+        metric: "quota_percent", windowKind: "quota_weekly", amount: 90 }, "board");
+      const agentRow = await service.upsertPolicy(companyId, { scopeType: "agent", scopeId: agentId,
+        metric: "quota_percent", windowKind: "quota_weekly", amount: 50 }, "board");
+      expect(agentRow).toMatchObject({ scopeType: "agent", scopeId: agentId, metric: "quota_percent", amount: 50 });
+      const rows = await db.select().from(budgetPolicies).where(eq(budgetPolicies.companyId, companyId));
+      expect(rows).toHaveLength(2);
+    });
+
+    it("rejects a threshold outside the 1-100 bounds", async () => {
+      const { companyId } = await createBudgetFixture();
+      const service = budgetService(db);
+      await expect(service.upsertPolicy(companyId, { scopeType: "company", scopeId: companyId,
+        metric: "quota_percent", windowKind: "quota_5h", amount: 0 }, "board")).rejects.toThrow();
+      await expect(service.upsertPolicy(companyId, { scopeType: "company", scopeId: companyId,
+        metric: "quota_percent", windowKind: "quota_5h", amount: 101 }, "board")).rejects.toThrow();
+    });
+
+    it("isolates quota policies between companies", async () => {
+      const own = await createBudgetFixture();
+      const other = await createBudgetFixture();
+      const service = budgetService(db);
+      await service.upsertPolicy(own.companyId, { scopeType: "company", scopeId: own.companyId,
+        metric: "quota_percent", windowKind: "quota_5h", amount: 70 }, "board");
+      const otherRows = await db.select().from(budgetPolicies).where(eq(budgetPolicies.companyId, other.companyId));
+      expect(otherRows).toHaveLength(0);
+      const ownRows = await db.select().from(budgetPolicies).where(eq(budgetPolicies.companyId, own.companyId));
+      expect(ownRows).toHaveLength(1);
+    });
+
+    it("never opens an incident or a hard-stop pause for a quota_percent policy", async () => {
+      const { companyId, agentId, projectId } = await createBudgetFixture();
+      const cancelWorkForScope = vi.fn().mockResolvedValue(undefined);
+      const service = budgetService(db, { cancelWorkForScope });
+      await service.upsertPolicy(companyId, { scopeType: "company", scopeId: companyId,
+        metric: "quota_percent", windowKind: "quota_5h", amount: 1 }, "board");
+      await service.evaluateCostEvent(await insertCostEvent({ companyId, agentId, projectId, costCents: 10_000_00 }));
+      await flushBudgetEvaluationWork(db, { companyId });
+      await deliverBudgetEnforcement(db, { cancelWorkForScope }, companyId);
+      expect(cancelWorkForScope).not.toHaveBeenCalled();
+      expect(await db.select().from(budgetIncidents)).toHaveLength(0);
+      expect((await db.select().from(companies).where(eq(companies.id, companyId)))[0]).toMatchObject({ status: "active", pauseReason: null });
+      expect(await service.getInvocationBlock(companyId, agentId)).toBeNull();
+      const activityCalls = mockLogActivity.mock.calls.map(([, input]) => input);
+      expect(activityCalls.filter((call) => String(call.action).startsWith("budget.") && call.action !== "budget.policy_upserted")).toHaveLength(0);
+    });
+  });
+
 });
