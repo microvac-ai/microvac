@@ -14,6 +14,7 @@ import {
   stringifyPaperclipWakePayload,
   paperclipWakeCommentsArePromptOwned,
 } from "@paperclipai/adapter-utils/server-utils";
+import { activeMicrovacGlobalPoliciesPromptBlock } from "@paperclipai/shared/microvac/global-policies";
 import {
   ADAPTER_TYPE,
   DEFAULT_EVENT_RECONNECT_MS,
@@ -355,7 +356,11 @@ function buildInput(ctx: AdapterExecutionContext, paperclipApiUrl: string | null
       });
   const sessionHandoff = nonEmpty(ctx.context.paperclipSessionHandoffMarkdown);
   const issueWorkMode = readPaperclipIssueWorkModeFromContext(ctx.context);
+  // Microvac global policies (docs/microvac/global-policies.md) go first, on
+  // every turn including a resumed one, before the agent's own instructions.
+  const globalPoliciesPromptBlock = activeMicrovacGlobalPoliciesPromptBlock();
   const lines = [
+    ...(globalPoliciesPromptBlock ? [globalPoliciesPromptBlock, ""] : []),
     `You are ${ctx.agent.name}, an AI agent employee in a Paperclip-managed company.`,
     "",
     "Paperclip runtime identity:",
