@@ -35,15 +35,42 @@ export const ACTIVATION_LOCK_COORDINATOR_MAX_AGE_MS = 5 * 60_000;
 export const ACTIVATION_LOCK_LIVENESS_TICK_MS = 2 * 60_000;
 
 let lastCessionCoordinatorTickAt: number | null = null;
+let lastActivationDemandAt: number | null = null;
+let cessionCoordinatorWake: (() => void) | null = null;
 
 /** Called every time the cession coordinator's tick actually runs (scheduling.ts). */
 export function recordCessionCoordinatorTick(now: Date = new Date()): void {
   lastCessionCoordinatorTickAt = now.getTime();
 }
 
-/** Test-only: forgets any previously recorded tick. */
+/** Installs the in-process wake of the cession coordinator's deadline queue (index.ts). */
+export function setCessionCoordinatorWake(wake: (() => void) | null): void {
+  cessionCoordinatorWake = wake;
+}
+
+/**
+ * MON-1719: the liveness ceiling only matters while secondary admission is
+ * actually being asked for. An instance where no secondary run is ever
+ * evaluated must stay quiet (no periodic database wake), so the coordinator
+ * keeps its ceiling only within one proof window of the last admission
+ * request. The first request after a quiet period is refused fail-closed
+ * (`cession_coordinator_unproven`) and wakes the coordinator, whose tick then
+ * proves it alive for the next request.
+ */
+export function cessionCoordinatorLivenessDemanded(
+  now: Date = new Date(),
+  maxAgeMs: number = ACTIVATION_LOCK_COORDINATOR_MAX_AGE_MS,
+): boolean {
+  if (lastActivationDemandAt === null) return false;
+  const age = now.getTime() - lastActivationDemandAt;
+  return Number.isFinite(age) && age >= 0 && age <= maxAgeMs;
+}
+
+/** Test-only: forgets any previously recorded tick, demand and wake. */
 export function resetCessionCoordinatorTickForTests(): void {
   lastCessionCoordinatorTickAt = null;
+  lastActivationDemandAt = null;
+  cessionCoordinatorWake = null;
 }
 
 export function cessionCoordinatorProvenActive(
@@ -84,7 +111,12 @@ export function activationLockVerdict(
 /** Refuses every secondary run with `quota_activation_locked` until both prerequisites are proven active; delegates to `gate` once they are. */
 export function withActivationLock(gate: SecondaryRunQuotaGate): SecondaryRunQuotaGate {
   return (agent: SecondaryRunQuotaAgent, now: Date): SecondaryRunQuotaVerdict => {
-    if (activationLockVerdict(now).locked) return { admissible: false, reason: "quota_activation_locked" };
+    lastActivationDemandAt = now.getTime();
+    const verdict = activationLockVerdict(now);
+    if (verdict.locked) {
+      if (verdict.reason === "cession_coordinator_unproven") cessionCoordinatorWake?.();
+      return { admissible: false, reason: "quota_activation_locked" };
+    }
     return gate(agent, now);
   };
 }

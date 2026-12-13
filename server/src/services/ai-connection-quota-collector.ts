@@ -67,6 +67,21 @@ export function quotaCollectorIntervalMs(): number {
   return positiveMsEnv("MICROVAC_QUOTA_COLLECTOR_INTERVAL_MS", 5 * 60_000);
 }
 
+/**
+ * Next collector deadline (MON-1719). With no active `quota_percent` policy
+ * anywhere, nothing reads a quota reading, so the collector goes dormant
+ * instead of waking the database every interval on an idle instance; the
+ * budget service notifies this queue when such a policy is written.
+ */
+export async function nextQuotaCollectionAt(db: Db, now: number = Date.now()): Promise<number | null> {
+  const [policy] = await db
+    .select({ id: budgetPolicies.id })
+    .from(budgetPolicies)
+    .where(and(eq(budgetPolicies.metric, "quota_percent"), eq(budgetPolicies.isActive, true)))
+    .limit(1);
+  return policy ? now + quotaCollectorIntervalMs() : null;
+}
+
 /** How long a reading stays usable after its last successful probe. Config-only, not exposed in the UI. */
 export function quotaReadingStaleMs(): number {
   return positiveMsEnv("MICROVAC_QUOTA_READING_STALE_MS", 10 * 60_000);
