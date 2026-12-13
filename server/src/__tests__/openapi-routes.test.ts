@@ -65,6 +65,7 @@ const apiPrefixes: Record<string, string> = {
   "decision-queues.ts": "/api",
   "decisions.ts": "/api",
   "decision-training.ts": "/api",
+  "publications.ts": "/api",
   "environments.ts": "/api",
   "execution-workspaces.ts": "/api",
   "task-workspaces.ts": "/api",

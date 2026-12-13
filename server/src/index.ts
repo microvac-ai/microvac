@@ -205,6 +205,7 @@ import {
 } from "./services/device-login-reaper.js";
 import { createProductionSetupTokenReaper } from "./services/setup-token-reaper.js";
 import { localAiLoginService } from "./services/local-ai-login.js";
+import { collectQuotaReadings, quotaCollectorIntervalMs } from "./services/ai-connection-quota-collector.js";
 import { registerGitHubBotCloudSetupPoller } from "./services/chat-github-cloud-ingress.js";
 import { resolveWorktreeRunExecutionActivationState } from "./services/instance-settings.js";
 import {
@@ -1522,6 +1523,15 @@ async function startServerWithDatabaseTeardown(
   ], () => !heartbeatSchedulerStopped);
   const unsubscribeLocalLoginCleanup = localLoginCleanup.subscribeCleanupReady(localLoginCleanupWork.wake);
   server.on("close", unsubscribeLocalLoginCleanup);
+  // The quota-usage collector (MON-1659): a fixed interval, always rescheduled
+  // after it runs, independent of any particular company's data.
+  registerExecutionControlWork(deliveryWork, [
+    {
+      queue: DELIVERY_QUEUES.aiAccountQuotaCollection,
+      run: () => collectQuotaReadings(db),
+      next: async () => Date.now() + quotaCollectorIntervalMs(),
+    },
+  ], () => !heartbeatSchedulerStopped);
   // A retained native session close holds task input in process memory. When
   // it is released, wake deferred execution so held Retries re-evaluate.
   const unsubscribeNativeCleanupSettled = registerNativeCleanupReleaseWake(db, (error, companyId) => {

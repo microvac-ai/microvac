@@ -14456,6 +14456,8 @@
     },
     "CompanyAppearanceSettings": {
       "appearance": "Appearance",
+      "interface": "Interface",
+      "interfaceAppliesToTheWholeInstance": "Applies to the whole instance.",
       "logo": "Logo",
       "noOrganizationSelectedSelect": "No organization selected. Select an organization from the switcher above.",
       "removeLogo": "Remove logo",
