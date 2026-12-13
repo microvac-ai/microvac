@@ -257,4 +257,162 @@ describeEmbeddedPostgres("publications routes", () => {
     expect(reworked.phaseApprovals.media_review).toBe(true);
     expect(reworked.phaseApprovals.editorial_review).toBe(false);
   });
+
+  it("resets every phase approval (not a partial revalidation) when content changes after validation", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const created = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text_media" }).expect(201)).body;
+    const started = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/start-validation`).send({ expectedVersion: created.version }).expect(200)).body;
+    const mediaApproved = (await request(agent)
+      .post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`)
+      .send({ expectedVersion: started.version, phase: "media_review" }).expect(200)).body;
+    const editorialApproved = (await request(agent)
+      .post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`)
+      .send({ expectedVersion: mediaApproved.version, phase: "editorial_review" }).expect(200)).body;
+    expect(editorialApproved.status).toBe("send_authorization");
+
+    const changed = (await request(agent)
+      .post(`/api/companies/${companyId}/publications/${created.id}/mark-content-changed`)
+      .send({ expectedVersion: editorialApproved.version }).expect(200)).body;
+    expect(changed.status).toBe("media_review");
+    expect(changed.phaseApprovals).toEqual({});
+  });
+
+  it("rejects cross-company decisions (approve-phase) and rework writes", async () => {
+    const { companyId, agentId } = await seedCompany("Owner Co");
+    const { companyId: otherCompanyId, agentId: otherAgentId } = await seedCompany("Other Co");
+    const agent = app(agentActor(companyId, agentId));
+    const otherAgent = app(agentActor(otherCompanyId, otherAgentId));
+    const created = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text" }).expect(201)).body;
+    const started = (await request(agent)
+      .post(`/api/companies/${companyId}/publications/${created.id}/start-validation`)
+      .send({ expectedVersion: created.version }).expect(200)).body;
+
+    await request(otherAgent)
+      .post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`)
+      .send({ expectedVersion: started.version, phase: "editorial_review" })
+      .expect(403);
+    await request(otherAgent)
+      .post(`/api/companies/${companyId}/publications/${created.id}/request-rework`)
+      .send({ expectedVersion: started.version, affectedPhases: ["editorial_review"] })
+      .expect(403);
+    await request(otherAgent)
+      .post(`/api/companies/${companyId}/publications/${created.id}/mark-content-changed`)
+      .send({ expectedVersion: started.version })
+      .expect(403);
+
+    // The cross-company attempts above never touched the row.
+    const [row] = await db.select().from(publications).where(eq(publications.id, created.id));
+    expect(row?.version).toBe(started.version);
+  });
+
+  it("rejects resuming a transition once a publication has a terminal outcome", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const board = app(boardActor(companyId));
+    const created = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text" }).expect(201)).body;
+    const started = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/start-validation`).send({ expectedVersion: created.version }).expect(200)).body;
+    const approved = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`).send({ expectedVersion: started.version, phase: "editorial_review" }).expect(200)).body;
+    const authorized = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/authorize-send`).send({ expectedVersion: approved.version }).expect(200)).body;
+    const published = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/record-outcome`).send({ expectedVersion: authorized.version, outcome: "published" }).expect(200)).body;
+    expect(published.status).toBe("published");
+
+    // Once published, no transition may be resumed: not re-validation, not a
+    // second send authorization, not a rework, not a content change, not a
+    // second outcome (to_verify or failed) silently overwriting it.
+    await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/start-validation`).send({ expectedVersion: published.version }).expect(422);
+    await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`).send({ expectedVersion: published.version, phase: "editorial_review" }).expect(422);
+    await request(board).post(`/api/companies/${companyId}/publications/${created.id}/authorize-send`).send({ expectedVersion: published.version }).expect(422);
+    await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/request-rework`).send({ expectedVersion: published.version, affectedPhases: ["editorial_review"] }).expect(422);
+    await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/mark-content-changed`).send({ expectedVersion: published.version }).expect(422);
+    await request(board).post(`/api/companies/${companyId}/publications/${created.id}/record-outcome`).send({ expectedVersion: published.version, outcome: "to_verify" }).expect(422);
+
+    const [row] = await db.select().from(publications).where(eq(publications.id, created.id));
+    expect(row?.status).toBe("published");
+    expect(row?.version).toBe(published.version);
+  });
+
+  it("rejects a decision taken outside the publication's current phase", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const created = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text_media" }).expect(201)).body;
+    const started = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/start-validation`).send({ expectedVersion: created.version }).expect(200)).body;
+    expect(started.status).toBe("media_review");
+
+    // The publication is at media_review: approving editorial_review (a real
+    // phase of this type, just not the current one) must be rejected, not
+    // silently accepted out of order.
+    await request(agent)
+      .post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`)
+      .send({ expectedVersion: started.version, phase: "editorial_review" })
+      .expect(422);
+
+    const [row] = await db.select().from(publications).where(eq(publications.id, created.id));
+    expect(row?.status).toBe("media_review");
+  });
+
+  it("processes partial failures in a decisions batch without failing sibling items", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const ok = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text" }).expect(201)).body;
+    const staleVersion = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text" }).expect(201)).body;
+    await request(agent).post(`/api/companies/${companyId}/publications/${ok.id}/start-validation`).send({ expectedVersion: ok.version }).expect(200);
+    await request(agent).post(`/api/companies/${companyId}/publications/${staleVersion.id}/start-validation`).send({ expectedVersion: staleVersion.version }).expect(200);
+    const missingId = randomUUID();
+
+    const res = await request(agent)
+      .post(`/api/companies/${companyId}/publications/decisions`)
+      .send({
+        decisions: [
+          { id: ok.id, expectedVersion: 2, decision: "approve", phase: "editorial_review" },
+          { id: missingId, expectedVersion: 1, decision: "approve", phase: "editorial_review" },
+          // Stale expectedVersion (the publication is already at version 2 after start-validation).
+          { id: staleVersion.id, expectedVersion: 1, decision: "approve", phase: "editorial_review" },
+        ],
+      })
+      .expect(207);
+    expect(res.body.results[0]).toMatchObject({ ok: true, id: ok.id });
+    expect(res.body.results[0].publication.status).toBe("send_authorization");
+    expect(res.body.results[1]).toMatchObject({ ok: false, id: missingId, code: "not_found" });
+    expect(res.body.results[2]).toMatchObject({ ok: false, id: staleVersion.id, code: "publication_version_conflict" });
+
+    // The failed items never touched their rows.
+    const [staleRow] = await db.select().from(publications).where(eq(publications.id, staleVersion.id));
+    expect(staleRow?.status).toBe("editorial_review");
+    expect(staleRow?.version).toBe(2);
+  });
+
+  it("detects a concurrent version race: exactly one of two racing writers wins, no silent overwrite", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const created = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text" }).expect(201)).body;
+
+    // Two requests race on the same expectedVersion, as two concurrent agent
+    // calls reading the same stale row would. Only one may apply its
+    // transition; the other must see a detected conflict, never a silent
+    // double-apply or a lost update.
+    const [first, second] = await Promise.all([
+      request(agent)
+        .post(`/api/companies/${companyId}/publications/${created.id}/start-validation`)
+        .send({ expectedVersion: created.version }),
+      request(agent)
+        .post(`/api/companies/${companyId}/publications/${created.id}/start-validation`)
+        .send({ expectedVersion: created.version }),
+    ]);
+    const statuses = [first.status, second.status].sort();
+    expect(statuses).toEqual([200, 409]);
+
+    const winner = first.status === 200 ? first.body : second.body;
+    expect(winner.version).toBe(created.version + 1);
+
+    // The row advanced exactly once: version 2, not 3, and exactly one
+    // activity-log entry for this transition (no double-applied write).
+    const [row] = await db.select().from(publications).where(eq(publications.id, created.id));
+    expect(row?.version).toBe(created.version + 1);
+    expect(row?.status).toBe("editorial_review");
+    const transitionLogs = await db.select().from(activityLog)
+      .where(eq(activityLog.entityId, created.id));
+    const startedLogs = transitionLogs.filter((entry) => entry.action === "publication.validation_started");
+    expect(startedLogs).toHaveLength(1);
+  });
 });

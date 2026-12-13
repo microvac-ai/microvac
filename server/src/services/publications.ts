@@ -50,9 +50,19 @@ export type PublicationMutationActor = {
    * run), per the deployment-mode-corrected actor classification in
    * server/src/routes/authz.ts (`req.actor.type === "board"`). Send
    * authorization is reserved to this class of actor (ticket requirement:
-   * distinct from editorial validation, no connector, no actual send). The
-   * `local_trusted` semantics this depends on are the subject of MON-1677's
-   * dedicated review; this service only consumes the already-resolved flag.
+   * distinct from editorial validation, no connector, no actual send).
+   *
+   * MON-1677 verified the `local_trusted` deployment-mode semantics this
+   * depends on: with no login, `actorMiddleware` only grants a bearer-less
+   * request implicit board access when
+   * `localAgentProcessBoundary.grantsImplicitBoard` (server/src/middleware/
+   * local-agent-process-boundary.ts) classifies the calling OS process as
+   * not an agent run; an agent-run process calling this API directly,
+   * without its own agent key, is downgraded to `{ type: "none" }` and
+   * rejected, never elevated to "human". See
+   * local-agent-process-boundary.test.ts (process-spawning unit coverage)
+   * and publications-send-authorization-local-trusted.test.ts (this
+   * guarantee exercised end to end through `authorize-send`).
    */
   isHuman: boolean;
 };
