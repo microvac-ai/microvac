@@ -24,6 +24,17 @@ export interface DashboardRunActivityDay {
   failedByErrorCode: Record<string, number>;
 }
 
+export interface DashboardAgentAtDailyCap {
+  agentId: string;
+  agentName: string;
+  reason: "heartbeat.daily_run_limit" | "heartbeat.daily_cost_limit";
+  observed: number;
+  limit: number;
+  pendingIssueCount: number;
+  /** Midnight UTC, when the daily counter resets and the alert clears itself. */
+  resumesAt: string;
+}
+
 export interface DashboardSummary {
   companyId: string;
   agents: {
@@ -49,6 +60,16 @@ export interface DashboardSummary {
     pendingApprovals: number;
     pausedAgents: number;
     pausedProjects: number;
+  };
+  /**
+   * MON-1679: agents blocked by their own daily run/cost cap while they still
+   * have assigned todo/in_progress work — the same signal that drives the
+   * `agent_daily_cap_alert` attention card (MON-1670), surfaced here so the
+   * company health dashboard never drifts from it.
+   */
+  agentsAtDailyCapWithPendingWork: {
+    count: number;
+    agents: DashboardAgentAtDailyCap[];
   };
   runActivity: DashboardRunActivityDay[];
 }

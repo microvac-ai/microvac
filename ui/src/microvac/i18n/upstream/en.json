@@ -12400,6 +12400,7 @@
       "notEligibleAsSecondaryReason": "Not eligible as a secondary run: {{reason}}",
       "positionOfQueuedcountIn": "{{position}} of {{queuedCount}} in line",
       "primaryWaiting": "A primary run is waiting for this slot",
+      "quotaActivationLocked": "Secondary runs not yet activated on this instance",
       "quotaAtOrOverThreshold": "Provider quota at or over the secondary threshold",
       "quotaStale": "Provider quota reading is stale",
       "quotaUnknown": "Provider quota unknown",
@@ -14469,6 +14470,8 @@
     },
     "CompanyConnections": {
       "connections": "Connections",
+      "connectors": "Connectors",
+      "connectorsOptionalIntegrations": "Optional integrations agents can use.",
       "noOrganizationSelectedSelect": "No organization selected. Select an organization from the switcher above.",
       "settings": "Settings"
     },
@@ -15614,7 +15617,9 @@
     },
     "Dashboard": {
       "activeBudgetIncident": "active budget incident",
+      "agentAtDailyCapWithPendingWork": "agent at daily cap with pending work",
       "agentCounts": "{{running}} running, {{paused}} paused, {{error}} errors",
+      "agentDailyCapResumesAtMidnightUtc": "Resumes automatically at the next UTC day, or sooner if the limit is raised.",
       "agentsEnabled": "Agents Enabled",
       "agentsFromAnOrganization": "Agents from an organization import arrive paused as a safety default. Resume them so assigned tasks can start.",
       "agentsPaused": "agents paused ·",
@@ -15975,7 +15980,6 @@
       "inTheClassicWorkspace": "In the Classic workspace, fold Inbox into Tasks. One Tasks row carries the unread badge, and a Views menu reaches every personal and organization task view.",
       "instructAgentsToWrite": "Instruct agents to write user interactions (plan confirmations, questions, suggested tasks, checkbox prompts) in ASD-STE100 Simplified Technical English, with brief context on what information the decision needs and what happens for each choice.",
       "internalToolsForDeveloping": "Internal tools for developing, testing, and debugging {{product}}.",
-      "legacy": "Legacy",
       "letConnectedAppsRun": "Let connected apps run long actions, such as CI runs or deploys, as tasks {{product}} keeps track of. If an action outlasts a call, a restart, or a deploy, the agent collects the result later and the work is never started twice.",
       "letsNewCloudWorkspaces": "Lets new Cloud workspaces start their first agent right away (OpenCode / GPT-6 Luna via server proxy) before asking the user to connect a model provider.",
       "loadExperimentalSettings": "load experimental settings",
@@ -16014,7 +16018,6 @@
       "streamlinedUi": "Streamlined UI",
       "summaries": "Summaries",
       "taskPlanDecomposition": "Task Plan Decomposition",
-      "theseFeaturesAreGoing": "These features are going to be removed.",
       "theseFeaturesAreOpt": "These features are opt-in and come with no compatibility guarantees. They may change, break, or be removed without notice. Avoid relying on them for critical or production workflows.",
       "thisIsAnIsolated": "This is an isolated git-worktree preview instance. Turn this on to let the scheduler execute runs here. Only tasks created after enabling will run automatically — copied/pre-existing tasks stay parked. Toggling off and on resets the cutoff.",
       "thisSettingIsMissing": "This setting is missing its activation cutoff, so no tasks run automatically.",

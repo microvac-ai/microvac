@@ -87,7 +87,7 @@ describe("dashboard read connection recovery", () => {
         pendingApprovals: 3,
       });
       expect(test.companyParameters).toEqual([[companyId], [companyId]]);
-      expect(test.reads).toEqual(["companies", "companies", "agents", "issues", "approvals", "cost_events"]);
+      expect(test.reads).toEqual(["companies", "companies", "agents", "issues", "approvals", "cost_events", "agents"]);
       expect(test.execute).toHaveBeenCalledTimes(1);
       expect(overview).toHaveBeenCalledExactlyOnceWith(companyId);
     },
@@ -135,7 +135,7 @@ describe("dashboard read connection recovery", () => {
     expect(overview).toHaveBeenCalledTimes(1);
   });
 
-  const tables = ["companies", "agents", "issues", "approvals", "cost_events"];
+  const tables = ["companies", "agents", "issues", "approvals", "cost_events", "agents"];
   it.each(["agents", "issues", "approvals", "cost_events"])("retries only the failed %s read", async (table) => {
     const test = fixture([], { readFailures: { [table]: [disconnected()] } });
     await expect(test.service.summary(companyId)).resolves.toMatchObject({ companyId });
@@ -144,9 +144,13 @@ describe("dashboard read connection recovery", () => {
     expect(test.reads).toEqual([...prefix, table, ...suffix]);
     expect(test.select).toHaveBeenCalledTimes(tables.length + 1);
     const attempts = test.parameters.get(table)!;
-    expect(attempts).toHaveLength(2);
+    // MON-1679: listAgentsAtDailyCapWithPendingWork issues its own
+    // companyId-scoped `agents` read, so that table sees one extra
+    // successful attempt beyond the fail-then-retry pair.
+    expect(attempts).toHaveLength(table === "agents" ? 3 : 2);
     expect(attempts[0]).toContain(companyId);
     expect(attempts[1]).toEqual(attempts[0]);
+    if (table === "agents") expect(attempts[2]).toEqual(attempts[0]);
     expect(test.execute).toHaveBeenCalledTimes(1);
     expect(overview).toHaveBeenCalledExactlyOnceWith(companyId);
   });
@@ -191,7 +195,10 @@ describe("dashboard read connection recovery", () => {
       ? { readFailures: { agents: [error] } }
       : { activityFailures: [error] });
     await expect(test.service.summary(companyId)).rejects.toBe(error);
-    expect(test.reads.filter((table) => table === "agents")).toHaveLength(1);
+    // MON-1679: for the "activity" case the whole dashboard read path (both
+    // the dashboard's own agents read and listAgentsAtDailyCapWithPendingWork's)
+    // completes before the activity query fails, so two `agents` reads happen.
+    expect(test.reads.filter((table) => table === "agents")).toHaveLength(read === "activity" ? 2 : 1);
     expect(test.execute).toHaveBeenCalledTimes(read === "activity" ? 1 : 0);
     expect(overview).not.toHaveBeenCalled();
   });
