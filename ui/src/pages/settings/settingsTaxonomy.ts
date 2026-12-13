@@ -120,3 +120,27 @@ export function keysForDestination(destination: SettingsDestination): InstanceFe
   if (destination === "experimental") return EXPERIMENTAL_KEYS;
   return EXPLICIT_DESTINATION_KEYS[destination];
 }
+
+/**
+ * Route each destination's settings page, for redirecting a bookmarked
+ * `#experimental-<key>` anchor (MON-1632.7) to wherever the taxonomy now
+ * places that key. `experimental` has no entry: a key still routed there
+ * needs no redirect.
+ */
+const SETTINGS_DESTINATION_ROUTES: Record<Exclude<SettingsDestination, "experimental">, string> = {
+  appearance: "/company/settings/appearance",
+  environments: "/company/settings/instance/environments",
+  connections: "/company/settings/connections",
+  features: "/company/settings/instance/features",
+  developer: "/company/settings/instance/developer",
+};
+
+/**
+ * Route to redirect a moved key's old `#experimental-<key>` anchor to, or
+ * `null` when the key is still placed on the Experimental page itself.
+ */
+export function getSettingDestinationRoute(key: InstanceFeatureKey): string | null {
+  const destination = getSettingDestination(key);
+  if (destination === "experimental") return null;
+  return SETTINGS_DESTINATION_ROUTES[destination];
+}

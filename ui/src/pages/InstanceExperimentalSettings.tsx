@@ -1,61 +1,43 @@
 import { useEffect } from "react";
-import { AlertTriangle, FlaskConical, Play } from "lucide-react";
-import type {
-  InstanceExperimentalSettings as InstanceExperimentalSettingsData,
-  InstanceFeatureKey,
-} from "@paperclipai/shared";
-import { experimentalSettingKey } from "@paperclipai/shared";
+import { useLocation, useNavigate } from "react-router-dom";
+import { AlertTriangle, FlaskConical } from "lucide-react";
+import type { InstanceFeatureKey } from "@paperclipai/shared";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
-import { useHiddenSettings } from "@/hooks/useHiddenSettings";
 import { useExperimentalSettings } from "@/hooks/useExperimentalSettings";
-import { getWorktreeInstanceId, isWorktreeRuntime } from "../lib/worktree-branding";
 import { useBreadcrumbs } from "../context/BreadcrumbContext";
-import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { Card } from "@/components/ui/card";
-import { ManagedByCloudBadge, SettingToggleCard as ExperimentalToggleCard } from "@/components/SettingToggleCard";
+import { SettingToggleCard as ExperimentalToggleCard } from "@/components/SettingToggleCard";
+import { getSettingDestinationRoute } from "./settings/settingsTaxonomy";
 import { t as T } from "@/i18n";
 
-type WorktreeRunExecutionDisplayState =
-  | { kind: "off" }
-  | { kind: "armed"; activatedAt: string }
-  | { kind: "fail_closed"; reason: "missing_cutoff" | "missing_instance_id" | "instance_mismatch" };
+const ANCHOR_PREFIX = "experimental-";
 
 /**
- * Mirror of the server's `resolveWorktreeRunExecutionActivation` fail-closed
- * ladder (server/src/services/instance-settings.ts) so the card never claims a
- * copied/legacy row is arming execution. The derived fields are display-only —
- * the PATCH the toggle sends still writes just the boolean.
+ * A bookmarked `#experimental-<key>` anchor for a key MON-1632.4/.5/.6 moved
+ * off this page (Connexions, Fonctionnalités, Développeur) still lands here
+ * with no matching card. Redirect it to wherever
+ * `ui/src/pages/settings/settingsTaxonomy.ts` now places that key, keeping
+ * the same anchor so the destination page scrolls to the right card. A key
+ * still owned by this page (or an unrecognized hash) renders normally.
  */
-function resolveWorktreeRunExecutionDisplayState(
-  settings:
-    | Pick<
-        InstanceExperimentalSettingsData,
-        | "enableWorktreeRunExecution"
-        | "worktreeRunExecutionActivatedAt"
-        | "worktreeRunExecutionActivationInstanceId"
-      >
-    | undefined,
-  currentInstanceId: string | null,
-): WorktreeRunExecutionDisplayState {
-  if (settings?.enableWorktreeRunExecution !== true) return { kind: "off" };
-  if (!settings.worktreeRunExecutionActivatedAt) return { kind: "fail_closed", reason: "missing_cutoff" };
-  if (!currentInstanceId) return { kind: "fail_closed", reason: "missing_instance_id" };
-  if (settings.worktreeRunExecutionActivationInstanceId !== currentInstanceId) {
-    return { kind: "fail_closed", reason: "instance_mismatch" };
-  }
-  return { kind: "armed", activatedAt: settings.worktreeRunExecutionActivatedAt };
-}
+function useRedirectMovedSettingAnchor() {
+  const location = useLocation();
+  const navigate = useNavigate();
 
-function formatActivationTimestamp(iso: string): string {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return parsed.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  useEffect(() => {
+    const hash = location.hash.replace(/^#/, "");
+    if (!hash.startsWith(ANCHOR_PREFIX)) return;
+    const key = hash.slice(ANCHOR_PREFIX.length) as InstanceFeatureKey;
+    const route = getSettingDestinationRoute(key);
+    if (!route) return;
+    navigate(`${route}#${hash}`, { replace: true });
+  }, [location.hash, navigate]);
 }
 
 export function InstanceExperimentalSettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
-  const { hidden: hiddenSettings } = useHiddenSettings();
   const { query: experimentalQuery, toggleMutation, actionError } = useExperimentalSettings();
+
+  useRedirectMovedSettingAnchor();
 
   useEffect(() => {
     setBreadcrumbs([
@@ -87,34 +69,12 @@ export function InstanceExperimentalSettings() {
     );
   }
 
-  const inWorktree = isWorktreeRuntime();
   // Present only on cloud-managed instances: keys the managed overlay controls
   // render locked with the "Managed by Paperclip Cloud" badge. Self-hosted
   // responses carry no `managedKeys`, so every card stays editable.
   const managedKeys = experimentalQuery.data?.managedKeys ?? {};
-  const enableWorktreeRunExecution = experimentalQuery.data?.enableWorktreeRunExecution === true;
-  const worktreeRunExecutionManaged = managedKeys.enableWorktreeRunExecution?.managed === true;
-  const worktreeRunExecutionState = resolveWorktreeRunExecutionDisplayState(
-    experimentalQuery.data,
-    getWorktreeInstanceId(),
-  );
-  const enableChatConnectors = experimentalQuery.data?.enableChatConnectors === true;
-  const enableExternalObjects = experimentalQuery.data?.enableExternalObjects === true;
-  const enableServerInfoDebugView = experimentalQuery.data?.enableServerInfoDebugView === true;
-  const enablePaperclipDeveloperMode =
-    experimentalQuery.data?.enablePaperclipDeveloperMode === true;
-  const enableCloudTrialInference =
-    experimentalQuery.data?.enableCloudTrialInference === true;
-  const enableSmokeLab = experimentalQuery.data?.enableSmokeLab === true;
-  const autoRestartDevServerWhenIdle = experimentalQuery.data?.autoRestartDevServerWhenIdle === true;
-  const isVisible = (key: InstanceFeatureKey) => !hiddenSettings.has(experimentalSettingKey(key));
-  const showWorktreeRunExecution = inWorktree && isVisible("enableWorktreeRunExecution");
-  const showDeveloperSection = showWorktreeRunExecution || ([
-    "autoRestartDevServerWhenIdle",
-    "enablePaperclipDeveloperMode",
-    "enableServerInfoDebugView",
-    "enableSmokeLab",
-  ] satisfies InstanceFeatureKey[]).some(isVisible);
+  const enableCloudTrialInference = experimentalQuery.data?.enableCloudTrialInference === true;
+
   return (
     <div className="max-w-6xl space-y-6">
       <div className="space-y-2">
@@ -159,18 +119,6 @@ export function InstanceExperimentalSettings() {
         </div>
 
         <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.chatConnectors")}
-          description={T("pages.InstanceExperimentalSettings.connectAgentsToSlack")}
-          footnote="Turning this off hides experimental chat setup and connected-task controls. Existing chat connections keep running. AgentMail, GitHub review bots, and tool connectors are unaffected."
-          checked={enableChatConnectors}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableChatConnectors: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableChatConnectors"
-          managed={managedKeys.enableChatConnectors}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleChatConnectorsExperimental")}
-        />
-
-        <ExperimentalToggleCard
           title={T("pages.InstanceExperimentalSettings.cloudStarterInference")}
           description={T("pages.InstanceExperimentalSettings.letsNewCloudWorkspaces")}
           checked={enableCloudTrialInference}
@@ -196,30 +144,6 @@ export function InstanceExperimentalSettings() {
         />
 
         <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.enableExternalObjects")}
-          description={T("pages.InstanceExperimentalSettings.detectExternalUrlsIn")}
-          checked={enableExternalObjects}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableExternalObjects: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableExternalObjects"
-          managed={managedKeys.enableExternalObjects}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleExternalObjectsExperimental")}
-        />
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.googleWorkspaceConnectorProduct", { product: "Paperclip" })}
-          description={T("pages.InstanceExperimentalSettings.showTheBuiltIn")}
-          footnote="Off by default. While off, Google apps are offered through Composio and Arcade instead, and the built-in connector cannot be set up or run."
-          checked={experimentalQuery.data?.enableGoogleWorkspaceConnector === true}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableGoogleWorkspaceConnector: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableGoogleWorkspaceConnector"
-          managed={managedKeys.enableGoogleWorkspaceConnector}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleProductGoogleWorkspace", { product: "Paperclip" })}
-        />
-
-
-        <ExperimentalToggleCard
           title={T("pages.InstanceExperimentalSettings.grokBot")}
           description={T("pages.InstanceExperimentalSettings.connectAnExistingGrok")}
           footnote="Requires Paperclip Runner and authenticated public HTTPS. Usage is not reported. Turning this off blocks Grok calls and new dispatch."
@@ -229,7 +153,6 @@ export function InstanceExperimentalSettings() {
           settingKey="enableGrokBot" managed={managedKeys.enableGrokBot}
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleGrokBotExperimental")}
         />
-
 
         <ExperimentalToggleCard
           title={T("pages.InstanceExperimentalSettings.musePersonalAgent")}
@@ -255,124 +178,6 @@ export function InstanceExperimentalSettings() {
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleOpenaiDotExperimental")}
         />
       </section>
-
-      {showDeveloperSection ? (
-        <section className="space-y-3" aria-labelledby="developer-mode-heading">
-          <div className="space-y-1">
-            <h2 id="developer-mode-heading" className="text-sm font-semibold">
-              {T("pages.InstanceExperimentalSettings.productDeveloperMode", { product: "Paperclip" })}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {T("pages.InstanceExperimentalSettings.internalToolsForDeveloping", { product: "Paperclip" })}
-            </p>
-          </div>
-
-          <ExperimentalToggleCard
-            title={T("pages.InstanceExperimentalSettings.autoRestartDevServer")}
-            description={T("pages.InstanceExperimentalSettings.inPnpmDevOnce")}
-            checked={autoRestartDevServerWhenIdle}
-            onCheckedChange={(checked) =>
-              toggleMutation.mutate({ autoRestartDevServerWhenIdle: checked })
-            }
-            disabled={toggleMutation.isPending}
-            settingKey="autoRestartDevServerWhenIdle"
-            managed={managedKeys.autoRestartDevServerWhenIdle}
-            ariaLabel={T("pages.InstanceExperimentalSettings.toggleGuardedDevServer")}
-          />
-
-          <ExperimentalToggleCard
-            title={T("pages.InstanceExperimentalSettings.productDeveloperMode", { product: "Paperclip" })}
-            description={T("pages.InstanceExperimentalSettings.showInternalProductMaintainer", { product: "Paperclip" })}
-            checked={enablePaperclipDeveloperMode}
-            onCheckedChange={(checked) =>
-              toggleMutation.mutate({ enablePaperclipDeveloperMode: checked })
-            }
-            disabled={toggleMutation.isPending}
-            settingKey="enablePaperclipDeveloperMode"
-            managed={managedKeys.enablePaperclipDeveloperMode}
-            ariaLabel={T("pages.InstanceExperimentalSettings.toggleProductDeveloperMode", { product: "Paperclip" })}
-          />
-
-          {showWorktreeRunExecution ? (
-            <Card className="block bg-transparent p-5">
-              <div className="flex flex-col gap-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-semibold">{T("pages.InstanceExperimentalSettings.runTasksInThis")}</h3>
-                      {worktreeRunExecutionManaged ? <ManagedByCloudBadge /> : null}
-                    </div>
-                    <p className="max-w-2xl text-sm text-muted-foreground">
-                      {T("pages.InstanceExperimentalSettings.thisIsAnIsolated")}
-                    </p>
-                  </div>
-                  <ToggleSwitch
-                    checked={enableWorktreeRunExecution}
-                    onCheckedChange={(checked) => {
-                      if (worktreeRunExecutionManaged) return;
-                      toggleMutation.mutate({ enableWorktreeRunExecution: checked });
-                    }}
-                    disabled={toggleMutation.isPending || worktreeRunExecutionManaged}
-                    aria-label={T("pages.InstanceExperimentalSettings.toggleWorktreeRunExecution")}
-                  />
-                </div>
-
-                {worktreeRunExecutionState.kind === "armed" ? (
-                  <div className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-sm text-foreground">
-                    <Play className="h-4 w-4 shrink-0 text-emerald-600" />
-                    <span>
-                      {T("pages.InstanceExperimentalSettings.runningTasksCreatedAfter")}{" "}
-                      <span className="font-medium">
-                        {formatActivationTimestamp(worktreeRunExecutionState.activatedAt)}
-                      </span>
-                      .
-                    </span>
-                  </div>
-                ) : null}
-
-                {worktreeRunExecutionState.kind === "fail_closed" ? (
-                  <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                    <div className="space-y-0.5">
-                      <p className="font-medium text-foreground">{T("pages.InstanceExperimentalSettings.executionIsSuppressedEffectively")}</p>
-                      <p className="text-muted-foreground">
-                        {worktreeRunExecutionState.reason === "instance_mismatch"
-                          ? T("pages.InstanceExperimentalSettings.thisSettingWasArmed")
-                          : T("pages.InstanceExperimentalSettings.thisSettingIsMissing")}{" "}
-                        {T("pages.InstanceExperimentalSettings.toggleItOffAnd")}
-                      </p>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            </Card>
-          ) : null}
-
-          <ExperimentalToggleCard
-            title={T("pages.InstanceExperimentalSettings.serverInfoDebugView")}
-            description={T("pages.InstanceExperimentalSettings.showAServerSection")}
-            checked={enableServerInfoDebugView}
-            onCheckedChange={(checked) =>
-              toggleMutation.mutate({ enableServerInfoDebugView: checked })
-            }
-            disabled={toggleMutation.isPending}
-            settingKey="enableServerInfoDebugView"
-            managed={managedKeys.enableServerInfoDebugView}
-            ariaLabel={T("pages.InstanceExperimentalSettings.toggleServerInfoDebug")}
-          />
-
-          <ExperimentalToggleCard
-            title={T("pages.InstanceExperimentalSettings.smokeLab")}
-            description={T("pages.InstanceExperimentalSettings.addASmokeLab")}
-            checked={enableSmokeLab}
-            onCheckedChange={(checked) => toggleMutation.mutate({ enableSmokeLab: checked })}
-            disabled={toggleMutation.isPending}
-            settingKey="enableSmokeLab"
-            managed={managedKeys.enableSmokeLab}
-            ariaLabel={T("pages.InstanceExperimentalSettings.toggleSmokeLabExperimental")}
-          />
-        </section>
-      ) : null}
     </div>
   );
 }
