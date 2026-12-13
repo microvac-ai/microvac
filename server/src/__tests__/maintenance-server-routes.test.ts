@@ -1,3 +1,6 @@
+// MON-1686: no-op trigger to force a real CI run on this file under full
+// parallel shard load, to capture the next live CI-180 occurrence for the
+// [DEBUG-mon1673] instrumentation (no assertion or behavior change).
 import { createCipheriv, createHash, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes, randomUUID, sign, verify } from "node:crypto";
 import { createServer } from "node:http";
 import { Socket } from "node:net";
