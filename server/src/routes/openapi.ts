@@ -6870,6 +6870,36 @@ registry.registerPath({
   responses: { 200: r.ok(), 401: r.unauthorized },
 });
 
+// ─── Archify reports (MON-1484) ──────────────────────────────────────────────
+
+registry.registerPath({
+  method: "get",
+  path: "/api/companies/{companyId}/archify/reports",
+  tags: ["archify"],
+  summary: "List a company's stored Archify repository analysis reports",
+  request: { params: z.object({ companyId: z.string() }) },
+  responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/companies/{companyId}/archify/reports/{reportId}",
+  tags: ["archify"],
+  summary: "Get a single stored Archify report",
+  request: { params: z.object({ companyId: z.string(), reportId: z.string() }) },
+  responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden, 404: r.notFound },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/companies/{companyId}/archify/reports",
+  tags: ["archify"],
+  summary: "Run an isolated Archify analysis and store the resulting report",
+  description: "Fail-closed: a refused analysis returns 422 with a stable machine `reason`, never a fabricated success report.",
+  request: { params: z.object({ companyId: z.string() }) },
+  responses: { 201: r.ok(), 401: r.unauthorized, 403: r.forbidden, 422: r.unprocessable },
+});
+
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
 
 registry.registerPath({
