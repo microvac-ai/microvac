@@ -52,9 +52,6 @@ function formatActivationTimestamp(iso: string): string {
   return parsed.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-// PAP-11233: keep Conference Room code intact, but hide the user-facing opt-in for now.
-const SHOW_CONFERENCE_ROOM_EXPERIMENTAL_SETTING = false;
-
 export function InstanceExperimentalSettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
   const { hidden: hiddenSettings } = useHiddenSettings();
@@ -102,25 +99,10 @@ export function InstanceExperimentalSettings() {
     getWorktreeInstanceId(),
   );
   const enableChatConnectors = experimentalQuery.data?.enableChatConnectors === true;
-  const enableConferenceRoomChat = experimentalQuery.data?.enableConferenceRoomChat === true;
-  const enableIssuePlanDecompositions =
-    experimentalQuery.data?.enableIssuePlanDecompositions === true;
   const enableExternalObjects = experimentalQuery.data?.enableExternalObjects === true;
-  const enableBuiltInAgents = experimentalQuery.data?.enableBuiltInAgents === true;
-  const enableBetaSkills = experimentalQuery.data?.enableBetaSkills === true;
-  const enableSummaries = experimentalQuery.data?.enableSummaries === true;
-  const enableStatusCards = experimentalQuery.data?.enableStatusCards === true;
-  const summariesManaged = managedKeys.enableSummaries?.managed === true;
-  const statusCardsManaged = managedKeys.enableStatusCards?.managed === true;
-  const summariesRequiredByManagedStatusCards = statusCardsManaged && enableStatusCards;
-  const enableDecisions = experimentalQuery.data?.enableDecisions === true;
-  const enableResponsibilities = experimentalQuery.data?.enableResponsibilities === true;
-  const enableCases = experimentalQuery.data?.enableCases === true;
   const enableServerInfoDebugView = experimentalQuery.data?.enableServerInfoDebugView === true;
   const enablePaperclipDeveloperMode =
     experimentalQuery.data?.enablePaperclipDeveloperMode === true;
-  const enableFirstTaskPlanProposal =
-    experimentalQuery.data?.enableFirstTaskPlanProposal === true;
   const enableCloudTrialInference =
     experimentalQuery.data?.enableCloudTrialInference === true;
   const enableSmokeLab = experimentalQuery.data?.enableSmokeLab === true;
@@ -132,7 +114,6 @@ export function InstanceExperimentalSettings() {
     "enablePaperclipDeveloperMode",
     "enableServerInfoDebugView",
     "enableSmokeLab",
-    "enableIssuePlanDecompositions",
   ] satisfies InstanceFeatureKey[]).some(isVisible);
   return (
     <div className="max-w-6xl space-y-6">
@@ -178,52 +159,6 @@ export function InstanceExperimentalSettings() {
         </div>
 
         <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.areasResponsibilitiesDashboard")}
-          description={T("pages.InstanceExperimentalSettings.replaceTheClassicDashboard")}
-          footnote="Turning this off brings back the classic dashboard. Your areas and responsibilities are kept."
-          checked={enableResponsibilities}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableResponsibilities: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableResponsibilities"
-          managed={managedKeys.enableResponsibilities}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleAreasResponsibilitiesDashboard")}
-        />
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.betaSkills")}
-          description={T("pages.InstanceExperimentalSettings.allowAgentsToPin", { product: "Paperclip" })}
-          checked={enableBetaSkills}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableBetaSkills: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableBetaSkills"
-          managed={managedKeys.enableBetaSkills}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleBetaSkillsExperimental")}
-        />
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.builtInAgents")}
-          description={T("pages.InstanceExperimentalSettings.showProductManagedBuilt", { product: "Paperclip" })}
-          checked={enableBuiltInAgents}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableBuiltInAgents: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableBuiltInAgents"
-          managed={managedKeys.enableBuiltInAgents}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleBuiltInAgents")}
-        />
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.cases")}
-          description={T("pages.InstanceExperimentalSettings.durableWorkProductsBlog")}
-          footnote="Turning Cases off hides the tab and blocks the case API; existing case data is kept."
-          checked={enableCases}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableCases: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableCases"
-          managed={managedKeys.enableCases}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleCasesExperimentalSetting")}
-        />
-
-        <ExperimentalToggleCard
           title={T("pages.InstanceExperimentalSettings.chatConnectors")}
           description={T("pages.InstanceExperimentalSettings.connectAgentsToSlack")}
           footnote="Turning this off hides experimental chat setup and connected-task controls. Existing chat connections keep running. AgentMail, GitHub review bots, and tool connectors are unaffected."
@@ -246,30 +181,6 @@ export function InstanceExperimentalSettings() {
           settingKey="enableCloudTrialInference"
           managed={managedKeys.enableCloudTrialInference}
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleCloudStarterInference")}
-        />
-
-        {SHOW_CONFERENCE_ROOM_EXPERIMENTAL_SETTING ? (
-          <ExperimentalToggleCard
-            title={T("pages.InstanceExperimentalSettings.conferenceRoomChat")}
-            description={T("pages.InstanceExperimentalSettings.addsAConferenceRoom")}
-            checked={enableConferenceRoomChat}
-            onCheckedChange={(checked) => toggleMutation.mutate({ enableConferenceRoomChat: checked })}
-            disabled={toggleMutation.isPending}
-            settingKey="enableConferenceRoomChat"
-            managed={managedKeys.enableConferenceRoomChat}
-            ariaLabel={T("pages.InstanceExperimentalSettings.toggleConferenceRoomChat")}
-          />
-        ) : null}
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.decisions")}
-          description={T("pages.InstanceExperimentalSettings.showTheDecisionsItem")}
-          checked={enableDecisions}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableDecisions: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableDecisions"
-          managed={managedKeys.enableDecisions}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleDecisionsExperimentalSetting")}
         />
 
         <ExperimentalToggleCard
@@ -305,30 +216,6 @@ export function InstanceExperimentalSettings() {
           settingKey="enableExternalObjects"
           managed={managedKeys.enableExternalObjects}
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleExternalObjectsExperimental")}
-        />
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.experimentalFastResponses")}
-          description={T("pages.InstanceExperimentalSettings.allowShortAcknowledgementsWhile")}
-          checked={experimentalQuery.data?.enableFastResponses ?? false}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableFastResponses: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableFastResponses"
-          managed={managedKeys.enableFastResponses}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleFastResponsesExperimental")}
-        />
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.firstTaskProposeWith")}
-          description={T("pages.InstanceExperimentalSettings.whenTheUserS")}
-          checked={enableFirstTaskPlanProposal}
-          onCheckedChange={(checked) =>
-            toggleMutation.mutate({ enableFirstTaskPlanProposal: checked })
-          }
-          disabled={toggleMutation.isPending}
-          settingKey="enableFirstTaskPlanProposal"
-          managed={managedKeys.enableFirstTaskPlanProposal}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleFirstTaskPlan")}
         />
 
         <ExperimentalToggleCard
@@ -390,25 +277,6 @@ export function InstanceExperimentalSettings() {
           settingKey="enableOpenAiDot"
           managed={managedKeys.enableOpenAiDot}
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleOpenaiDotExperimental")}
-        />
-
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.summaries")}
-          description={T("pages.InstanceExperimentalSettings.showSummarizerGeneratedStatus")}
-          footnote="Status Cards requires Summaries. Disabling Summaries also disables Status Cards."
-          checked={enableSummaries}
-          onCheckedChange={(checked) =>
-            toggleMutation.mutate(
-              checked || !enableStatusCards
-                ? { enableSummaries: checked }
-                : { enableSummaries: false, enableStatusCards: false },
-            )
-          }
-          disabled={toggleMutation.isPending || summariesRequiredByManagedStatusCards}
-          settingKey="enableSummaries"
-          managed={managedKeys.enableSummaries}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleSummariesExperimentalSetting")}
         />
       </section>
 
@@ -526,19 +394,6 @@ export function InstanceExperimentalSettings() {
             settingKey="enableSmokeLab"
             managed={managedKeys.enableSmokeLab}
             ariaLabel={T("pages.InstanceExperimentalSettings.toggleSmokeLabExperimental")}
-          />
-
-          <ExperimentalToggleCard
-            title={T("pages.InstanceExperimentalSettings.taskPlanDecomposition")}
-            description={T("pages.InstanceExperimentalSettings.showAcceptedPlanDecomposition")}
-            checked={enableIssuePlanDecompositions}
-            onCheckedChange={(checked) =>
-              toggleMutation.mutate({ enableIssuePlanDecompositions: checked })
-            }
-            disabled={toggleMutation.isPending}
-            settingKey="enableIssuePlanDecompositions"
-            managed={managedKeys.enableIssuePlanDecompositions}
-            ariaLabel={T("pages.InstanceExperimentalSettings.toggleTaskPlanDecomposition")}
           />
         </section>
       ) : null}

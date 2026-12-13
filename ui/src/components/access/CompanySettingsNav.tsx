@@ -36,6 +36,7 @@ const builtInSuffixItems: readonly CompanySettingsNavItem[] = [
   { value: "secrets", get label() { return T("components.access.CompanySettingsNav.secrets"); }, href: "/company/settings/secrets", hiddenKey: "company.secrets" },
   { value: "instance-environments", get label() { return T("components.access.CompanySettingsNav.environments"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/environments`, hiddenKey: "instance.environments" },
   { value: "connections", get label() { return T("components.access.CompanySettingsNav.connections"); }, href: "/company/settings/connections" },
+  { value: "instance-features", get label() { return T("components.access.CompanySettingsNav.features"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/features`, hiddenKey: "instance.features" },
   { value: "instance-access", get label() { return T("components.access.CompanySettingsNav.access"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/access`, hiddenKey: "instance.access" },
   { value: "export", get label() { return T("components.access.CompanySettingsNav.export"); }, href: "/company/export", hiddenKey: "company.export" },
   { value: "import", get label() { return T("components.access.CompanySettingsNav.import"); }, href: "/company/import", hiddenKey: "company.import", hideOnCloud: true },
@@ -55,6 +56,7 @@ export type CompanySettingsTab =
   | "instance-updates"
   | "instance-environments"
   | "connections"
+  | "instance-features"
   | "instance-access"
   | "instance-experimental"
   | "instance-plugins"
@@ -94,6 +96,10 @@ export function getCompanySettingsTab(
 
   if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/environments`)) {
     return "instance-environments";
+  }
+
+  if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/features`)) {
+    return "instance-features";
   }
 
   if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/access`)) {
