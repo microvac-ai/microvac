@@ -14,6 +14,7 @@ import {
   Shield,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Upload,
   UserRoundPen,
   Users,
@@ -149,6 +150,14 @@ export function CompanySettingsSidebar() {
             />
           )}
           <SidebarNavItem to="/company/settings/connections" label={T("components.CompanySettingsSidebarProduction.connections")} icon={Link2} end />
+          {showPage("instance.features") && (
+            <SidebarNavItem
+              to={`${INSTANCE_SETTINGS_PATH_PREFIX}/features`}
+              label={T("components.CompanySettingsSidebarProduction.features")}
+              icon={Sparkles}
+              end
+            />
+          )}
           {showPage("instance.access") && (
             <SidebarNavItem
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/access`}

@@ -88,7 +88,7 @@ Daytona snapshot for future leases.
 `packages/shared/src/settings-visibility.ts`:
 
 - Any instance settings page: `instance.profile`, `instance.environments`,
-  `instance.access`, `instance.experimental`,
+  `instance.features`, `instance.access`, `instance.experimental`,
   `instance.plugins`, `instance.adapters` — removed from navigation and
   routing (the General page is the settings root and stays visible). Hiding
   `instance.access`, `instance.plugins`, or `instance.adapters` also floors

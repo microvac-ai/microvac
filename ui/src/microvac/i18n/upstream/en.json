@@ -1668,6 +1668,7 @@
       "environments": "Environments",
       "experimental": "Experimental",
       "export": "Export",
+      "features": "Features",
       "general": "General",
       "import": "Import",
       "members": "Members",
@@ -1684,6 +1685,7 @@
       "environments": "Environments",
       "experimental": "Experimental",
       "export": "Export",
+      "features": "Features",
       "general": "General",
       "heartbeats": "Heartbeats",
       "import": "Import",
@@ -6017,6 +6019,7 @@
         "environments": "Environments",
         "experimental": "Experimental",
         "export": "Export",
+        "features": "Features",
         "general": "General",
         "import": "Import",
         "members": "Members",
@@ -14689,6 +14692,12 @@
       },
       "warningRelinkThisImage": "{{warning}}\n\nRelink this image anyway?",
       "yourAgentRunsOn": "Your agent runs on a computer managed by {{product}}."
+    },
+    "CompanyFeaturesSettings": {
+      "features": "Features",
+      "loadFeatureSettings": "load feature settings",
+      "loadingFeatureSettings": "Loading feature settings...",
+      "settings": "Settings"
     },
     "CompanyExport": {
       "attachmentsTravelWithTasks": "Attachments travel with tasks and routines; re-enable one of them to include attachments.",
