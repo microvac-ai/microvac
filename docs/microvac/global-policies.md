@@ -1,9 +1,11 @@
 # Global policies
 
 Status: server state, journal and CI guard delivered (MON-1656, slice 1 of
-MON-1611). Prompt injection and the Settings page are later slices: until they
-ship, a policy switch changes only its server guard, and only through the API
-below.
+MON-1611). Prompt injection is slice 2, delivered for the shared ACPX adapter
+path only (claude-local/codex-local/kimi-local/gemini-local via ACP); the
+remaining adapters and the Settings page are later slices. Until they ship, a
+policy switch changes only its server guard and the ACPX-path prompt, and only
+through the API below.
 
 A global policy is a rule for every agent of every company on the instance.
 One switch per policy turns on both its prompt block and, when the policy has
@@ -62,11 +64,21 @@ types live in `packages/shared/src/microvac/global-policies.ts`.
 
 ## Contracts for the next slices
 
-- **Prompt injection.** Read `activeGlobalPolicies()?.list().policies` (or
-  `isGlobalPolicyEnabled(id)` for one policy) in the server when building a
-  run prompt, and place the `instructions` of each enabled policy first, before
-  the company and agent instructions. Do not cache the state across runs: the
-  store is in memory and reading it costs nothing.
+- **Prompt injection.** Delivered for the shared ACPX engine path (claude-local,
+  codex-local, kimi-local, gemini-local via ACP): `activeMicrovacGlobalPoliciesPromptBlock()`
+  (`packages/shared/src/microvac/global-policies.ts`) is an in-process registry —
+  `mountGlobalPolicies` registers the live store as its source, so every adapter
+  module in the same server process reads the same switches without importing
+  server-internal code. `packages/adapter-utils/src/acpx-engine/execute.ts`
+  prepends the block first in `joinPromptSections`, before the agent
+  instructions, on every turn including a resumed one (the reminder MON-1568
+  needed applies every wake, not only on a fresh session). Remaining
+  adapters (hermes, cursor-local, cursor-cloud, grok-local, opencode-local,
+  pi-local, openclaw-gateway, codex-local/claude-local's own exec-mode inline
+  paths) each read `instructionsFilePath` or build their prompt without this
+  shared function and still need the same one-line prepend; wire each the same
+  way, call `activeMicrovacGlobalPoliciesPromptBlock()` first in that adapter's
+  `joinPromptSections`-equivalent array.
 - **Settings.** Use the three routes above. Send the `revision` read with the
   list as `expectedRevision`, and reload on 409. The token weight of each block
   is computed from `instructions`; the page shows `enforcement` as "enforced by

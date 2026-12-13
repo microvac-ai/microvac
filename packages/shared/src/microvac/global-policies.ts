@@ -68,3 +68,39 @@ export interface MicrovacGlobalPolicySwitchResult {
 export function isMicrovacGlobalPolicyId(value: unknown): value is MicrovacGlobalPolicyId {
   return typeof value === "string" && (MICROVAC_GLOBAL_POLICY_IDS as readonly string[]).includes(value);
 }
+
+/**
+ * The live policy state, in-process only: the server's global policy store
+ * (server/src/microvac/global-policies/store.ts) registers itself here at
+ * boot, so every adapter module in the same process reads the same switches
+ * without importing server-internal code or serializing state through a run's
+ * context. No registration (a server started without the Microvac kernel, or
+ * a test that never mounts a store) means no policy block, matching the
+ * guards' own unmounted fallback.
+ */
+export type MicrovacGlobalPolicyPromptSource = () => readonly Pick<MicrovacGlobalPolicy, "instructions" | "enabled">[];
+
+let activePromptSource: MicrovacGlobalPolicyPromptSource | null = null;
+
+/** Registers the live policy snapshot source; returns the matching unregister. */
+export function registerMicrovacGlobalPoliciesPromptSource(source: MicrovacGlobalPolicyPromptSource): () => void {
+  activePromptSource = source;
+  return () => {
+    if (activePromptSource === source) activePromptSource = null;
+  };
+}
+
+/**
+ * The block every adapter prepends first in a run's prompt, before the
+ * company and agent instructions (docs/microvac/global-policies.md): the
+ * `instructions` of each enabled policy, in catalog order, separated by a
+ * blank line. Empty when no policy is enabled or none is registered.
+ */
+export function activeMicrovacGlobalPoliciesPromptBlock(): string {
+  if (!activePromptSource) return "";
+  return activePromptSource()
+    .filter((policy) => policy.enabled)
+    .map((policy) => policy.instructions.trim())
+    .filter((text) => text.length > 0)
+    .join("\n\n");
+}
