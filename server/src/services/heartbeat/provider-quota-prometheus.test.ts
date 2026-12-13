@@ -69,6 +69,22 @@ describe("parsePrometheusProviderQuota", () => {
     expect(byKey.get(JSON.stringify(["codex", "default"]))).toEqual([{ usedPercent: 7 }]);
     expect(parsePrometheusProviderQuota('my_metric{provider="codex"} 7', DEFAULT_PROVIDER_QUOTA_METRIC).size).toBe(0);
   });
+
+  it("drops an account missing an expected window instead of admitting on partial windows", () => {
+    const text = [
+      'microvac_provider_quota_used_percent{provider="codex",account="default",window="5h"} 10',
+      'microvac_provider_quota_used_percent{provider="claude",account="default",window="5h"} 10',
+      'microvac_provider_quota_used_percent{provider="claude",account="default",window="7d"} 20',
+    ].join("\n");
+    const byKey = parsePrometheusProviderQuota(text, DEFAULT_PROVIDER_QUOTA_METRIC, ["5h", "7d"]);
+    expect(byKey.get(JSON.stringify(["codex", "default"]))).toEqual([]);
+    expect(byKey.get(JSON.stringify(["claude", "default"]))).toEqual([{ usedPercent: 10 }, { usedPercent: 20 }]);
+  });
+
+  it("does not require expected windows when none are configured", () => {
+    const byKey = parsePrometheusProviderQuota('microvac_provider_quota_used_percent{provider="codex",account="default",window="5h"} 10');
+    expect(byKey.get(JSON.stringify(["codex", "default"]))).toEqual([{ usedPercent: 10 }]);
+  });
 });
 
 describe("agentProviderQuotaKey", () => {

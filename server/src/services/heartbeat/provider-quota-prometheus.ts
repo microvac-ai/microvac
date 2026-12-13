@@ -17,6 +17,14 @@ import { quotaSnapshotVerdict, quotaUnknownGate } from "./secondary-run-admissio
  * - `MICROVAC_PROVIDER_QUOTA_METRIC`: metric name, default
  *   `microvac_provider_quota_used_percent`.
  * - `MICROVAC_PROVIDER_QUOTA_POLL_MS`: poll interval, default 60s.
+ * - `MICROVAC_PROVIDER_QUOTA_EXPECTED_WINDOWS`: comma-separated window labels
+ *   (e.g. `5h,7d`) that every account must report every poll. An account
+ *   missing one of these windows in an otherwise successful response is
+ *   dropped from the cache for that poll (fails closed through
+ *   `quotaSnapshotVerdict`'s empty-windows check) instead of being admitted
+ *   on the partial set it did report. Absent, no window is required, which
+ *   preserves prior behavior for exporters that only ever expose a single
+ *   window.
  *
  * Expected exposition (standard Prometheus text format, one series per
  * provider/account/window; `# HELP` / `# TYPE` lines and blank lines are
@@ -28,6 +36,26 @@ import { quotaSnapshotVerdict, quotaUnknownGate } from "./secondary-run-admissio
  * Non-finite values invalidate their account snapshot through the quota gate.
  * An unreadable quota series invalidates the entire cache; a failed network
  * poll keeps the previous snapshot, which expires through the freshness check.
+ *
+ * Sleep-aware-background-work (rules/sleep-aware-background-work.mdc) narrow
+ * exception: this is reconciliation of an external source (a third-party
+ * Prometheus exporter) with no push/webhook/notification mechanism available
+ * to this process, so a deadline-only or event-driven trigger cannot replace
+ * polling. Scope: active only while `MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL`
+ * is set — `startProviderQuotaPolling` returns `null` and never calls
+ * `fetch` otherwise, so an unconfigured instance stays fully idle. Cadence:
+ * fixed interval (`MICROVAC_PROVIDER_QUOTA_POLL_MS`, default 60s), no
+ * backoff on failure — a failed poll logs and keeps the previous snapshot,
+ * which the 5-minute freshness check expires on its own if failures persist,
+ * so there is no growing retry storm. Stop condition: `handle.stop()`
+ * (called on server shutdown) clears the interval; the `setInterval` is also
+ * `.unref()`'d so it never keeps the process alive on its own. Sleep impact:
+ * while configured, this keeps one network call in flight roughly once per
+ * poll interval even with zero secondary-run activity; `.unref()` does not
+ * make this idle under the rule, so this is disclosed as the accepted
+ * exception rather than claimed as sleep-safe. The exporter contract itself
+ * is operator-configured (self-hosted instance), not a Paperclip-controlled
+ * notification source, which is why no replay/webhook alternative exists.
  */
 
 export const DEFAULT_PROVIDER_QUOTA_METRIC = "microvac_provider_quota_used_percent";
@@ -92,8 +120,10 @@ export function createProviderQuotaSnapshotStore(): ProviderQuotaSnapshotStore {
 export function parsePrometheusProviderQuota(
   text: string,
   metricName: string = DEFAULT_PROVIDER_QUOTA_METRIC,
+  expectedWindows?: string[],
 ): Map<string, QuotaWindowReading[]> {
   const byKey = new Map<string, QuotaWindowReading[]>();
+  const windowsSeenByKey = new Map<string, Set<string>>();
   const linePattern = /^\{([^}]*)\}\s+([^\s]+)\s*$/;
   for (const rawLine of text.split("\n")) {
     const line = rawLine.trim();
@@ -117,6 +147,19 @@ export function parsePrometheusProviderQuota(
     const windows = byKey.get(key) ?? [];
     windows.push({ usedPercent: value });
     byKey.set(key, windows);
+    if (expectedWindows && expectedWindows.length > 0) {
+      const window = labels.get("window");
+      const seen = windowsSeenByKey.get(key) ?? new Set<string>();
+      if (window) seen.add(window);
+      windowsSeenByKey.set(key, seen);
+    }
+  }
+  if (expectedWindows && expectedWindows.length > 0) {
+    for (const key of byKey.keys()) {
+      const seen = windowsSeenByKey.get(key) ?? new Set<string>();
+      const complete = expectedWindows.every(window => seen.has(window));
+      if (!complete) byKey.set(key, []);
+    }
   }
   return byKey;
 }
@@ -161,6 +204,9 @@ export function startProviderQuotaPolling(
   const url = env.MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL?.trim();
   if (!url) return null;
   const metric = env.MICROVAC_PROVIDER_QUOTA_METRIC?.trim() || DEFAULT_PROVIDER_QUOTA_METRIC;
+  const expectedWindows = env.MICROVAC_PROVIDER_QUOTA_EXPECTED_WINDOWS?.trim()
+    ? env.MICROVAC_PROVIDER_QUOTA_EXPECTED_WINDOWS.split(",").map(w => w.trim()).filter(Boolean)
+    : undefined;
   const pollMs = (() => {
     const raw = Number.parseInt(env.MICROVAC_PROVIDER_QUOTA_POLL_MS ?? "", 10);
     return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_PROVIDER_QUOTA_POLL_MS;
@@ -176,7 +222,7 @@ export function startProviderQuotaPolling(
       const text = await readQuotaResponse(response);
       let byKey: Map<string, QuotaWindowReading[]>;
       try {
-        byKey = parsePrometheusProviderQuota(text, metric);
+        byKey = parsePrometheusProviderQuota(text, metric, expectedWindows);
       } catch (error) {
         store.clear();
         throw error;
