@@ -14,6 +14,8 @@ import {
   Shield,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
+  Terminal,
   Upload,
   UserRoundPen,
   Users,
@@ -152,6 +154,14 @@ export function CompanySettingsSidebar() {
             />
           )}
           <SidebarNavItem to="/company/settings/connections" label={T("components.CompanySettingsSidebar.connections")} icon={Link2} end />
+          {showPage("instance.features") && (
+            <SidebarNavItem
+              to={`${INSTANCE_SETTINGS_PATH_PREFIX}/features`}
+              label={T("components.CompanySettingsSidebar.features")}
+              icon={Sparkles}
+              end
+            />
+          )}
           {showPage("instance.access") && (
             <SidebarNavItem
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/access`}
@@ -171,6 +181,13 @@ export function CompanySettingsSidebar() {
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/experimental`}
               label={T("components.CompanySettingsSidebar.experimental")}
               icon={FlaskConical}
+            />
+          )}
+          {showPage("instance.developer") && (
+            <SidebarNavItem
+              to={`${INSTANCE_SETTINGS_PATH_PREFIX}/developer`}
+              label={T("components.CompanySettingsSidebar.developer")}
+              icon={Terminal}
             />
           )}
           {showPage("instance.cordis-plugins") && (

@@ -12,6 +12,7 @@ import {
   expectedVersionBodySchema,
   recordPublicationOutcomeSchema,
   requestPublicationReworkSchema,
+  updatePublicationContentSchema,
 } from "./publications-schemas.js";
 
 /**
@@ -98,6 +99,16 @@ export function publicationsRoutes(db: Db) {
     assertCompanyAccess(req, companyId);
     res.json(await svc.markContentChanged({
       companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion, actor: mutationActor(req),
+    }));
+  });
+
+  // Direct-edit retouche mode (plan decision 5): replaces content; status
+  // follows the same markContentChanged guard mark-content-changed uses.
+  router.patch("/companies/:companyId/publications/:id/content", validate(updatePublicationContentSchema), async (req, res) => {
+    const companyId = req.params.companyId as string;
+    assertCompanyAccess(req, companyId);
+    res.json(await svc.updateContent({
+      companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion, content: req.body.content, actor: mutationActor(req),
     }));
   });
 

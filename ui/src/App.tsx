@@ -133,9 +133,11 @@ const Secrets = lazy(() => import("./pages/Secrets").then((module) => ({ default
 const CompanyImport = lazy(() => import("./pages/CompanyImport").then((module) => ({ default: module.CompanyImport })));
 const DesignGuide = lazy(() => import("./pages/DesignGuide").then((module) => ({ default: module.DesignGuide })));
 const InstanceExperimentalSettings = lazy(() => import("./pages/InstanceExperimentalSettings").then((module) => ({ default: module.InstanceExperimentalSettings })));
+const CompanyFeaturesSettings = lazy(() => import("./pages/CompanyFeaturesSettings").then((module) => ({ default: module.CompanyFeaturesSettings })));
 const InstanceAccess = lazy(() => import("./pages/InstanceAccess").then((module) => ({ default: module.InstanceAccess })));
 const ProfileSettings = lazy(() => import("./pages/ProfileSettings").then((module) => ({ default: module.ProfileSettings })));
 const CompanyAppearanceSettings = lazy(() => import("./pages/CompanyAppearanceSettings").then((module) => ({ default: module.CompanyAppearanceSettings })));
+const CompanyDeveloperSettings = lazy(() => import("./pages/CompanyDeveloperSettings").then((module) => ({ default: module.CompanyDeveloperSettings })));
 const InstanceUpdatesSettings = lazy(() => import("./pages/InstanceUpdatesSettings").then((module) => ({ default: module.InstanceUpdatesSettings })));
 const CordisPluginSettings = lazy(() => import("./microvac/settings/CordisPluginSettings").then((module) => ({ default: module.CordisPluginSettings })));
 const GlobalPoliciesSettings = lazy(() => import("./microvac/settings/GlobalPoliciesSettings").then((module) => ({ default: module.GlobalPoliciesSettings })));
@@ -274,8 +276,14 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
         <Route path="company/settings/instance/environments/new" element={<CompanyEnvironments mode="create" />} />
         <Route path="company/settings/instance/environments/:environmentId/edit" element={<CompanyEnvironments mode="edit" />} />
       </Route>
+      <Route element={<HiddenSettingsPageGate pageKey="instance.features" />}>
+        <Route path="company/settings/instance/features" element={<CompanyFeaturesSettings />} />
+      </Route>
       <Route element={<HiddenSettingsPageGate pageKey="instance.access" />}>
         <Route path="company/settings/instance/access" element={<InstanceAccess />} />
+      </Route>
+      <Route element={<HiddenSettingsPageGate pageKey="instance.developer" />}>
+        <Route path="company/settings/instance/developer" element={<CompanyDeveloperSettings />} />
       </Route>
       <Route element={<HiddenSettingsPageGate pageKey="instance.experimental" />}>
         <Route path="company/settings/instance/experimental" element={<InstanceExperimentalSettings />} />

@@ -1,6 +1,6 @@
 {
-  "inputSha256": "c0c193f988b7dd6294151d2fac079f36995c1a0490328c7e57657edcbd3d8183",
-  "outputSha256": "2035646de478f891b4ac2c4bd6462c9b58097dad726233db77b45a6196f2900a",
-  "patchSha256": "ead12ac10734911e2d44060f47bbe814b97f54411242fa62fc08efcd3ce02cd4",
-  "basis": "Manual review (MON-1706): adds the @paperclipai/shared workspace link import for opencode-local (grok-local already had it from MON-1691/#11792), matching the committed pnpm-lock.yaml. No refresh-lockfile.yml workflow exists in this fork to generate this proof automatically (doc/ci-workflows.md references one that is not present); this proof was computed and verified by hand against the actual two-commit lockfile diff (d52f783..6b3aa59) and checked end-to-end with tests/runner-e2e/prepare-report-lock.mjs's own hash chain before commit."
+  "inputSha256": "2035646de478f891b4ac2c4bd6462c9b58097dad726233db77b45a6196f2900a",
+  "outputSha256": "2810c012a4379d559710344fe49b6f4ecbfd635ec4a9ef728f5c66bf67f5f9b9",
+  "patchSha256": "1f8298087b89b58556e605f4f25717322278c48b3f6703af132849ec9ac1fe03",
+  "basis": "Generated with the trusted master lockfile refresh. Review this offline correction and its hashes with the dependency changes."
 }

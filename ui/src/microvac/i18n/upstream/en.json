@@ -1664,9 +1664,11 @@
       "appearance": "Appearance",
       "backToApp": "Back to app",
       "connections": "Connections",
+      "developer": "Developer",
       "environments": "Environments",
       "experimental": "Experimental",
       "export": "Export",
+      "features": "Features",
       "general": "General",
       "import": "Import",
       "members": "Members",
@@ -1683,6 +1685,7 @@
       "environments": "Environments",
       "experimental": "Experimental",
       "export": "Export",
+      "features": "Features",
       "general": "General",
       "heartbeats": "Heartbeats",
       "import": "Import",
@@ -6012,9 +6015,11 @@
         "adapters": "Adapters",
         "appearance": "Appearance",
         "connections": "Connections",
+        "developer": "Developer",
         "environments": "Environments",
         "experimental": "Experimental",
         "export": "Export",
+        "features": "Features",
         "general": "General",
         "import": "Import",
         "members": "Members",
@@ -14473,6 +14478,10 @@
       "noOrganizationSelectedSelect": "No organization selected. Select an organization from the switcher above.",
       "settings": "Settings"
     },
+    "CompanyDeveloperSettings": {
+      "developer": "Developer",
+      "settings": "Settings"
+    },
     "CompanyEnvironments": {
       "absolutePathThatProduct": "Absolute path that {{product}} will verify during SSH connection tests.",
       "activeRunsOrSandbox": "Active runs or sandbox leases currently resolve to this environment.",
@@ -14683,6 +14692,12 @@
       },
       "warningRelinkThisImage": "{{warning}}\n\nRelink this image anyway?",
       "yourAgentRunsOn": "Your agent runs on a computer managed by {{product}}."
+    },
+    "CompanyFeaturesSettings": {
+      "features": "Features",
+      "loadFeatureSettings": "load feature settings",
+      "loadingFeatureSettings": "Loading feature settings...",
+      "settings": "Settings"
     },
     "CompanyExport": {
       "attachmentsTravelWithTasks": "Attachments travel with tasks and routines; re-enable one of them to include attachments.",

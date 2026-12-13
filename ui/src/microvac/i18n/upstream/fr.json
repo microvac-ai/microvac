@@ -1664,9 +1664,11 @@
       "appearance": "Apparence",
       "backToApp": "Retour à l'app",
       "connections": "Connexions",
+      "developer": "Développeur",
       "environments": "Environnements",
       "experimental": "Expérimental",
       "export": "Exporter",
+      "features": "Fonctionnalités",
       "general": "Général",
       "import": "Importer",
       "members": "Membres",
@@ -1683,6 +1685,7 @@
       "environments": "Environnements",
       "experimental": "Expérimental",
       "export": "Exporter",
+      "features": "Fonctionnalités",
       "general": "Général",
       "heartbeats": "Heartbeats",
       "import": "Importer",
@@ -6012,9 +6015,11 @@
         "adapters": "Adaptateurs",
         "appearance": "Apparence",
         "connections": "Connexions",
+        "developer": "Développeur",
         "environments": "Environnements",
         "experimental": "Expérimental",
         "export": "Exporter",
+        "features": "Fonctionnalités",
         "general": "Général",
         "import": "Importer",
         "members": "Membres",
@@ -14473,6 +14478,10 @@
       "noOrganizationSelectedSelect": "Aucune organisation sélectionnée. Choisissez-en une dans le sélecteur ci-dessus.",
       "settings": "Réglages"
     },
+    "CompanyDeveloperSettings": {
+      "developer": "Développeur",
+      "settings": "Réglages"
+    },
     "CompanyEnvironments": {
       "absolutePathThatProduct": "Chemin absolu que {{product}} vérifiera lors des tests de connexion SSH.",
       "activeRunsOrSandbox": "Des runs actifs ou des baux de sandbox utilisent actuellement cet environnement.",
@@ -14683,6 +14692,12 @@
       },
       "warningRelinkThisImage": "{{warning}}\n\nRelier quand même cette image ?",
       "yourAgentRunsOn": "Votre agent s'exécute sur un ordinateur géré par {{product}}."
+    },
+    "CompanyFeaturesSettings": {
+      "features": "Fonctionnalités",
+      "loadFeatureSettings": "charger les réglages de fonctionnalités",
+      "loadingFeatureSettings": "Chargement des réglages de fonctionnalités...",
+      "settings": "Réglages"
     },
     "CompanyExport": {
       "attachmentsTravelWithTasks": "Les pièces jointes accompagnent les tâches et routines ; réactivez l'une d'elles pour inclure les pièces jointes.",
