@@ -1381,6 +1381,19 @@
       "utilizationpercentOfLimit": "{{utilizationPercent}} % de la limite",
       "warning": "Avertissement"
     },
+    "QuotaBudgetCard": {
+      "agentSpecificThresholdFor": "Seuil propre à l'agent pour cette fenêtre.",
+      "companyWideDefaultForThis": "Défaut de l'entreprise pour cette fenêtre.",
+      "currentUsage": "Utilisation actuelle",
+      "enterAWholeNumberBetween": "Saisissez un nombre entier entre 1 et 100.",
+      "nextReset": "Prochain reset",
+      "saveThreshold": "Enregistrer le seuil",
+      "saving": "Enregistrement...",
+      "thisAccountDoesNotReport": "Ce compte ne remonte pas d'utilisation de quota. Tant qu'aucune lecture n'est disponible, les runs de cet agent seront tous retenus.",
+      "thresholdPercent": "Seuil (%)",
+      "unavailable": "Indisponible",
+      "usingTheCompanyDefaultOf": "Utilise le défaut de l'entreprise de {{companyDefault}} %."
+    },
     "BuiltInAgentBadges": {
       "approval": "Approbation",
       "needsAdapterModelSetup": "L'adaptateur ou le modèle doit être configuré avant que la fonctionnalité puisse tourner",
@@ -12473,6 +12486,7 @@
       "blockedDependency": "Dépendance bloquée",
       "budget": "Budget",
       "critical": "Critique",
+      "dailyCapReached": "Plafond quotidien atteint",
       "decideNow": "Décider maintenant",
       "decision": "Décision",
       "decisionRequested": "Décision demandée",
@@ -13622,6 +13636,9 @@
       "couldNotKeepThis": "Impossible de maintenir cet agent en pause.",
       "couldNotRaiseThe": "Impossible d'augmenter le budget et de reprendre.",
       "couldNotUpdateName": "Impossible de mettre à jour le budget de {{name}}. Vérifiez le montant et réessayez.",
+      "couldNotUpdateQuotaThreshold": "Impossible de mettre à jour le seuil de quota. Vérifiez le montant et réessayez.",
+      "quotaBudgets": "Budgets de quota",
+      "quotaBudgetsDescription": "Seuils sur le pourcentage de quota d'abonnement fournisseur que cet agent peut consommer par fenêtre, avant que ses nouveaux runs soient retenus.",
       "tryAgain": "Réessayez."
     },
     "AgentChat": {
@@ -15559,6 +15576,9 @@
       "recordedCharges": "Frais enregistrés",
       "recurringMonthlySpendPolicies": "Politiques de dépenses mensuelles récurrentes pour chaque agent.",
       "refundsOffsetsAndCredit": "Remboursements, compensations et avoirs",
+      "quotaBudgets": "Budgets de quota",
+      "quotaBudgetsDescription": "Seuils par défaut sur l'utilisation du quota d'abonnement fournisseur, par fenêtre, qui s'appliquent à chaque agent sauf override sur son propre onglet budget.",
+      "couldNotUpdateQuotaThreshold": "Impossible de mettre à jour le seuil de quota. Vérifiez le montant et réessayez.",
       "reportTotalsOverlapInvoices": ". Les totaux des rapports recoupent factures et estimations de runs et sont affichés à part des frais enregistrés.",
       "retryAccountCheck": "Réessayer la vérification du compte",
       "selectAStartAnd": "Choisissez une date de début et de fin pour charger les données.",

@@ -1089,6 +1089,75 @@ describeEmbeddedPostgres("issueService.list participantAgentId", () => {
     });
   });
 
+  it("refuses an agent-run checkout beyond the work-in-progress limit, leaving the ticket todo", async () => {
+    const companyId = await seedAssignableAgentCompany();
+    const agentId = randomUUID();
+    await db.insert(agents).values({
+      ...agentRow(companyId, { id: agentId, name: "WipCappedAgent" }),
+      runtimeConfig: { heartbeat: { maxInProgressIssues: 1 } },
+    });
+    await db.insert(issues).values({
+      companyId, title: "Already in progress", status: "in_progress", assigneeAgentId: agentId,
+    });
+    const issue = await svc.create(companyId, {
+      title: "A second ticket at the cap", description: null, status: "todo", priority: "medium",
+      assigneeAgentId: null,
+    });
+    const checkoutRunId = randomUUID();
+    await db.insert(heartbeatRuns).values({ id: checkoutRunId, companyId, agentId, status: "running" });
+
+    await expect(svc.checkout(issue.id, agentId, ["todo"], checkoutRunId))
+      .rejects.toMatchObject({
+        status: 409,
+        details: { code: "agent_wip_limit", issueId: issue.id, agentId, observed: 1, limit: 1 },
+      });
+
+    const persisted = await db
+      .select({ status: issues.status, assigneeAgentId: issues.assigneeAgentId })
+      .from(issues)
+      .where(eq(issues.id, issue.id))
+      .then((rows) => rows[0] ?? null);
+    expect(persisted).toMatchObject({ status: "todo", assigneeAgentId: null });
+  });
+
+  it("never blocks a human/board checkout (no run id) at the work-in-progress limit", async () => {
+    const companyId = await seedAssignableAgentCompany();
+    const agentId = randomUUID();
+    await db.insert(agents).values({
+      ...agentRow(companyId, { id: agentId, name: "WipCappedAgentBoard" }),
+      runtimeConfig: { heartbeat: { maxInProgressIssues: 1 } },
+    });
+    await db.insert(issues).values({
+      companyId, title: "Already in progress", status: "in_progress", assigneeAgentId: agentId,
+    });
+    const issue = await svc.create(companyId, {
+      title: "Board assigns past the cap", description: null, status: "todo", priority: "medium",
+      assigneeAgentId: null,
+    });
+
+    const checkedOut = await svc.checkout(issue.id, agentId, ["todo"], null);
+    expect(checkedOut).toMatchObject({ id: issue.id, status: "in_progress", assigneeAgentId: agentId });
+  });
+
+  it("does not count a re-entrant checkout of the agent's own in_progress ticket against its limit", async () => {
+    const companyId = await seedAssignableAgentCompany();
+    const agentId = randomUUID();
+    const runId = randomUUID();
+    await db.insert(agents).values({
+      ...agentRow(companyId, { id: agentId, name: "WipCappedAgentReentrant" }),
+      runtimeConfig: { heartbeat: { maxInProgressIssues: 1 } },
+    });
+    await db.insert(heartbeatRuns).values({ id: runId, companyId, agentId, status: "running" });
+    const issue = await svc.create(companyId, {
+      title: "Already the agent's own in_progress ticket", description: null, status: "todo", priority: "medium",
+      assigneeAgentId: null,
+    });
+    await svc.checkout(issue.id, agentId, ["todo"], runId);
+
+    const reentered = await svc.checkout(issue.id, agentId, ["todo", "in_progress"], runId);
+    expect(reentered).toMatchObject({ id: issue.id, status: "in_progress", assigneeAgentId: agentId });
+  });
+
   it("expires a pending connection and its OAuth state when reassigned to a user without a status change", async () => {
     const companyId = await seedAssignableAgentCompany();
     const agentId = randomUUID();

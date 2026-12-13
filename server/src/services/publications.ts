@@ -1,0 +1,358 @@
+import { and, eq, inArray } from "drizzle-orm";
+import type { Db } from "@paperclipai/db";
+import { publications } from "@paperclipai/db";
+import {
+  approvePhase,
+  authorizeSend,
+  createPublication,
+  InvalidPublicationTransitionError,
+  isPublicationType,
+  isPublicationValidationPhase,
+  markContentChanged,
+  recordOutcome,
+  requestRework,
+  startValidation,
+  type PublicationOutcome,
+  type PublicationPhaseApprovals,
+  type PublicationState,
+  type PublicationStatus,
+  type PublicationType,
+  type PublicationValidationPhase,
+} from "@paperclipai/shared";
+import { badRequest, conflict, forbidden, notFound, unprocessable } from "../errors.js";
+import { logActivity } from "./activity-log.js";
+
+/**
+ * Publications V1 service (MON-1676, plan of MON-1545). Owns every write to
+ * the `publications` table: this is the only place status, phaseApprovals or
+ * version are computed. Callers (routes) never compute or pass guarded state;
+ * they pass the client-provided fields (type, content) and an expected
+ * version, and read back what the guard in
+ * packages/shared/src/microvac/publications.ts decided.
+ *
+ * Concurrency: every mutation is a single `UPDATE ... WHERE version =
+ * :expectedVersion` inside the same transaction as its `logActivity` entry
+ * (pattern: decision-retention.ts archive/revive). A publication is locked
+ * with `for("update")` before its guard runs so two concurrent requests
+ * never compute the next state from the same stale row.
+ */
+
+export type PublicationMutationActor = {
+  actorType: "agent" | "user";
+  actorId: string;
+  agentId: string | null;
+  userId: string | null;
+  runId: string | null;
+  agentApiKeyId: string | null;
+  responsibleUserId: string | null;
+  /**
+   * Whether this actor is a human, board-authenticated session (not an agent
+   * run), per the deployment-mode-corrected actor classification in
+   * server/src/routes/authz.ts (`req.actor.type === "board"`). Send
+   * authorization is reserved to this class of actor (ticket requirement:
+   * distinct from editorial validation, no connector, no actual send). The
+   * `local_trusted` semantics this depends on are the subject of MON-1677's
+   * dedicated review; this service only consumes the already-resolved flag.
+   */
+  isHuman: boolean;
+};
+
+export interface Publication {
+  id: string;
+  companyId: string;
+  type: PublicationType;
+  status: PublicationStatus;
+  phaseApprovals: PublicationPhaseApprovals;
+  content: Record<string, unknown>;
+  version: number;
+  createdByAgentId: string | null;
+  createdByUserId: string | null;
+  createdByRunId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type PublicationItemResult<T> =
+  | { ok: true; id: string; publication: T }
+  | { ok: false; id: string; error: string; code: string };
+
+function toPublication(row: typeof publications.$inferSelect): Publication {
+  return {
+    id: row.id,
+    companyId: row.companyId,
+    type: row.type,
+    status: row.status,
+    phaseApprovals: row.phaseApprovals ?? {},
+    content: row.content ?? {},
+    version: row.version,
+    createdByAgentId: row.createdByAgentId ?? null,
+    createdByUserId: row.createdByUserId ?? null,
+    createdByRunId: row.createdByRunId ?? null,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function guardedState(row: typeof publications.$inferSelect): PublicationState {
+  return { type: row.type, status: row.status, phaseApprovals: row.phaseApprovals ?? {} };
+}
+
+function transitionError(err: unknown): never {
+  if (err instanceof InvalidPublicationTransitionError) {
+    throw unprocessable(err.message, { code: "invalid_publication_transition" });
+  }
+  throw err;
+}
+
+async function recordActivity(
+  db: Db,
+  actor: PublicationMutationActor,
+  input: { companyId: string; action: string; entityId: string; details?: Record<string, unknown> },
+) {
+  await logActivity(db, {
+    companyId: input.companyId,
+    actorType: actor.actorType,
+    actorId: actor.actorId,
+    agentId: actor.agentId,
+    runId: actor.runId,
+    agentApiKeyId: actor.agentApiKeyId,
+    responsibleUserIdOverride: actor.responsibleUserId,
+    action: input.action,
+    entityType: "publication",
+    entityId: input.entityId,
+    details: input.details ?? null,
+  });
+}
+
+export type BulkDecision =
+  | { id: string; expectedVersion: number; decision: "approve"; phase: string }
+  | { id: string; expectedVersion: number; decision: "rework"; affectedPhases: string[] };
+
+export function publicationsService(db: Db) {
+  async function get(companyId: string, id: string): Promise<Publication | null> {
+    const [row] = await db.select().from(publications).where(and(eq(publications.id, id), eq(publications.companyId, companyId)));
+    return row ? toPublication(row) : null;
+  }
+
+  async function list(companyId: string): Promise<Publication[]> {
+    const rows = await db.select().from(publications).where(eq(publications.companyId, companyId));
+    return rows.map(toPublication);
+  }
+
+  async function create(input: {
+    companyId: string;
+    type: string;
+    content?: Record<string, unknown>;
+    actor: PublicationMutationActor;
+  }): Promise<Publication> {
+    if (!isPublicationType(input.type)) throw badRequest(`Unknown publication type "${input.type}"`);
+    const state = createPublication(input.type);
+    return db.transaction(async (tx) => {
+      const txDb = tx as unknown as Db;
+      const [row] = await txDb.insert(publications).values({
+        companyId: input.companyId,
+        type: state.type,
+        status: state.status,
+        phaseApprovals: state.phaseApprovals,
+        content: input.content ?? {},
+        createdByAgentId: input.actor.agentId,
+        createdByUserId: input.actor.userId,
+        createdByRunId: input.actor.runId,
+      }).returning();
+      if (!row) throw new Error("Publication insert returned no row");
+      await recordActivity(txDb, input.actor, {
+        companyId: input.companyId,
+        action: "publication.created",
+        entityId: row.id,
+        details: { type: state.type },
+      });
+      return toPublication(row);
+    });
+  }
+
+  /** Single guarded transition, locked and version-checked in one transaction. */
+  async function transition(input: {
+    companyId: string;
+    id: string;
+    expectedVersion: number;
+    actor: PublicationMutationActor;
+    action: string;
+    apply: (state: PublicationState) => PublicationState;
+    details?: Record<string, unknown>;
+  }): Promise<Publication> {
+    return db.transaction(async (tx) => {
+      const txDb = tx as unknown as Db;
+      const [row] = await txDb.select().from(publications)
+        .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId)))
+        .for("update");
+      if (!row) throw notFound("Publication not found");
+      if (row.version !== input.expectedVersion) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      let next: PublicationState;
+      try {
+        next = input.apply(guardedState(row));
+      } catch (err) {
+        transitionError(err);
+      }
+      const [updated] = await txDb.update(publications).set({
+        status: next.status,
+        phaseApprovals: next.phaseApprovals,
+        version: row.version + 1,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(publications.id, input.id),
+        eq(publications.companyId, input.companyId),
+        eq(publications.version, input.expectedVersion),
+      )).returning();
+      if (!updated) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      await recordActivity(txDb, input.actor, {
+        companyId: input.companyId,
+        action: input.action,
+        entityId: input.id,
+        details: { ...input.details, fromStatus: row.status, toStatus: next.status },
+      });
+      return toPublication(updated);
+    });
+  }
+
+  async function startPublicationValidation(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor;
+  }) {
+    return transition({ ...input, action: "publication.validation_started", apply: startValidation });
+  }
+
+  async function approvePublicationPhase(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; phase: string;
+  }) {
+    if (!isPublicationValidationPhase(input.phase)) throw badRequest(`Unknown validation phase "${input.phase}"`);
+    const phase = input.phase;
+    return transition({
+      ...input,
+      action: "publication.phase_approved",
+      apply: (state) => approvePhase(state, phase),
+      details: { phase },
+    });
+  }
+
+  /**
+   * Send authorization (ticket requirement): reserved to a human actor,
+   * distinct from editorial validation. No connector is invoked here or
+   * anywhere else in this tranche; this only flips the guarded status.
+   */
+  async function authorizePublicationSend(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor;
+  }) {
+    if (!input.actor.isHuman) {
+      throw forbidden("Send authorization is reserved to a human actor, distinct from editorial validation", { code: "publication_send_authorization_requires_human" });
+    }
+    return transition({ ...input, action: "publication.send_authorized", apply: authorizeSend });
+  }
+
+  async function recordPublicationOutcome(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; outcome: string;
+  }) {
+    const outcome = input.outcome as PublicationOutcome;
+    if (!["published", "to_verify", "failed"].includes(outcome)) throw badRequest(`Unknown outcome "${input.outcome}"`);
+    return transition({
+      ...input,
+      action: "publication.outcome_recorded",
+      apply: (state) => recordOutcome(state, outcome),
+      details: { outcome },
+    });
+  }
+
+  async function markPublicationContentChanged(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor;
+  }) {
+    return transition({ ...input, action: "publication.content_changed", apply: markContentChanged });
+  }
+
+  async function requestPublicationRework(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; affectedPhases: string[];
+  }) {
+    const invalid = input.affectedPhases.filter((phase) => !isPublicationValidationPhase(phase));
+    if (invalid.length > 0) throw badRequest(`Unknown validation phase(s): ${invalid.join(", ")}`);
+    const affectedPhases = input.affectedPhases as PublicationValidationPhase[];
+    return transition({
+      ...input,
+      action: "publication.rework_requested",
+      apply: (state) => requestRework(state, affectedPhases),
+      details: { affectedPhases },
+    });
+  }
+
+  /** Bulk creation: each item created independently; per-item results, so one bad item does not fail the batch. */
+  async function bulkCreate(input: {
+    companyId: string;
+    items: Array<{ type: string; content?: Record<string, unknown> }>;
+    actor: PublicationMutationActor;
+  }): Promise<PublicationItemResult<Publication>[]> {
+    const results: PublicationItemResult<Publication>[] = [];
+    for (const [index, item] of input.items.entries()) {
+      const id = `#${index}`;
+      try {
+        const created = await create({ companyId: input.companyId, type: item.type, content: item.content, actor: input.actor });
+        results.push({ ok: true, id, publication: created });
+      } catch (err) {
+        const httpError = err as { message?: string; status?: number };
+        results.push({ ok: false, id, error: httpError.message ?? "Creation failed", code: httpError.status === 400 ? "invalid_publication_type" : "creation_failed" });
+      }
+    }
+    return results;
+  }
+
+  /**
+   * Bulk decisions: approve or rework several publications in one call.
+   * Exact duplicate publication ids within the same batch are rejected
+   * (per-item, without touching the row) rather than applied twice.
+   */
+  async function bulkDecide(input: {
+    companyId: string;
+    decisions: BulkDecision[];
+    actor: PublicationMutationActor;
+  }): Promise<PublicationItemResult<Publication>[]> {
+    const seen = new Set<string>();
+    const results: PublicationItemResult<Publication>[] = [];
+    for (const decision of input.decisions) {
+      if (seen.has(decision.id)) {
+        results.push({ ok: false, id: decision.id, error: "Duplicate publication id in the same batch", code: "duplicate_in_batch" });
+        continue;
+      }
+      seen.add(decision.id);
+      try {
+        const updated = decision.decision === "approve"
+          ? await approvePublicationPhase({ companyId: input.companyId, id: decision.id, expectedVersion: decision.expectedVersion, actor: input.actor, phase: decision.phase })
+          : await requestPublicationRework({ companyId: input.companyId, id: decision.id, expectedVersion: decision.expectedVersion, actor: input.actor, affectedPhases: decision.affectedPhases });
+        results.push({ ok: true, id: decision.id, publication: updated });
+      } catch (err) {
+        const httpError = err as { message?: string; status?: number; details?: { code?: string } };
+        results.push({
+          ok: false,
+          id: decision.id,
+          error: httpError.message ?? "Decision failed",
+          code: httpError.details?.code ?? (httpError.status === 404 ? "not_found" : httpError.status === 409 ? "version_conflict" : "decision_failed"),
+        });
+      }
+    }
+    return results;
+  }
+
+  return {
+    get,
+    list,
+    create,
+    startValidation: startPublicationValidation,
+    approvePhase: approvePublicationPhase,
+    authorizeSend: authorizePublicationSend,
+    recordOutcome: recordPublicationOutcome,
+    markContentChanged: markPublicationContentChanged,
+    requestRework: requestPublicationRework,
+    bulkCreate,
+    bulkDecide,
+  };
+}
+
+export type PublicationsService = ReturnType<typeof publicationsService>;

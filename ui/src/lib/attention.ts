@@ -89,6 +89,7 @@ const SOURCE_META: Record<AttentionSourceKind, SourceMeta> = {
   failed_run: { get label() { return T("lib.attention.failedRun"); }, icon: RefreshCw },
   budget_alert: { get label() { return T("lib.attention.budget"); }, icon: DollarSign },
   agent_error_alert: { get label() { return T("lib.attention.agentError"); }, icon: AlertTriangle },
+  agent_daily_cap_alert: { get label() { return T("lib.attention.dailyCapReached"); }, icon: AlertTriangle },
 };
 
 export function sourceMeta(kind: AttentionSourceKind): SourceMeta {
@@ -190,6 +191,7 @@ export function attentionTone(item: AttentionItem): AttentionTone {
     case "blocker_attention":
     case "recovery_action":
     case "budget_alert":
+    case "agent_daily_cap_alert":
       return "amber";
     case "join_request":
       return "neutral";

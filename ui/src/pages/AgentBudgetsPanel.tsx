@@ -2,12 +2,18 @@ import { t as T } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AgentDetail as AgentDetailRecord, BudgetOverview, BudgetPolicySummary } from "@paperclipai/shared";
 import { budgetsApi } from "../api/budgets";
+import { costsApi } from "../api/costs";
 import { BudgetIncidentCard } from "../components/BudgetIncidentCard";
 import { BudgetPolicyCard } from "../components/BudgetPolicyCard";
+import { QuotaBudgetCard } from "../components/QuotaBudgetCard";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { queryKeys } from "../lib/queryKeys";
+import { QUOTA_BUDGET_WINDOW_KINDS, providerForAdapterType, quotaWindowReading } from "../lib/quota-budget";
 
-type BudgetAgent = Pick<AgentDetailRecord, "id" | "name" | "status" | "pauseReason" | "budgetMonthlyCents" | "spentMonthlyCents">;
+type BudgetAgent = Pick<
+  AgentDetailRecord,
+  "id" | "name" | "status" | "pauseReason" | "budgetMonthlyCents" | "spentMonthlyCents" | "adapterType"
+>;
 
 export function agentBudgetSummary(overview: BudgetOverview | undefined, agent: BudgetAgent, companyId: string): BudgetPolicySummary {
   const matched = overview?.policies.find((policy) => policy.scopeType === "agent" && policy.scopeId === agent.id);
@@ -69,6 +75,24 @@ export function AgentBudgetsPanel({ agent, companyId }: { agent: BudgetAgent; co
       }),
     onSuccess: invalidate,
   });
+  const quotaWindows = useQuery({
+    queryKey: queryKeys.usageQuotaWindows(companyId),
+    queryFn: () => costsApi.quotaWindows(companyId),
+    refetchInterval: 300_000,
+    staleTime: 5_000,
+  });
+  const provider = providerForAdapterType(agent.adapterType);
+  const quotaPolicy = useMutation({
+    mutationFn: (input: { windowKind: (typeof QUOTA_BUDGET_WINDOW_KINDS)[number]; amount: number }) =>
+      budgetsApi.upsertPolicy(companyId, {
+        scopeType: "agent",
+        scopeId: agent.id,
+        metric: "quota_percent",
+        windowKind: input.windowKind,
+        amount: input.amount,
+      }),
+    onSuccess: invalidate,
+  });
   const incident = useMutation({
     mutationFn: (input: { incidentId: string; action: "keep_paused" | "raise_budget_and_resume"; amount?: number }) =>
       budgetsApi.resolveIncident(companyId, input.incidentId, input),
@@ -107,6 +131,41 @@ export function AgentBudgetsPanel({ agent, companyId }: { agent: BudgetAgent; co
         onReservationChange={(reservationCents) => policy.mutate({ reservationCents })}
         onUnpricedUsagePolicyChange={(unpricedUsagePolicy) => policy.mutate({ unpricedUsagePolicy })}
       />
+      <div className="space-y-3">
+        <div>
+          <h3 className="text-base font-semibold">{T("pages.AgentBudgetsPanel.quotaBudgets")}</h3>
+          <p className="text-sm text-muted-foreground">{T("pages.AgentBudgetsPanel.quotaBudgetsDescription")}</p>
+        </div>
+        {quotaPolicy.error ? (
+          <p role="alert" className="text-sm text-destructive">{T("pages.AgentBudgetsPanel.couldNotUpdateQuotaThreshold")}</p>
+        ) : null}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {QUOTA_BUDGET_WINDOW_KINDS.map((windowKind) => {
+            const companyPolicy = overview.data?.policies.find(
+              (p) => p.scopeType === "company" && p.metric === "quota_percent" && p.windowKind === windowKind,
+            );
+            const agentPolicy = overview.data?.policies.find(
+              (p) => p.scopeType === "agent" && p.scopeId === agent.id && p.metric === "quota_percent" && p.windowKind === windowKind,
+            );
+            const reading = quotaWindowReading(windowKind, quotaWindows.data, provider);
+            return (
+              <QuotaBudgetCard
+                key={windowKind}
+                windowKind={windowKind}
+                scopeType="agent"
+                amount={agentPolicy?.amount ?? null}
+                isOverride={Boolean(agentPolicy)}
+                companyDefault={companyPolicy?.amount ?? null}
+                currentPercent={reading?.percent ?? null}
+                nextResetAt={reading?.resetsAt ?? null}
+                quotaAvailable={reading !== null}
+                isSaving={quotaPolicy.isPending && quotaPolicy.variables?.windowKind === windowKind}
+                onSave={(amount) => quotaPolicy.mutate({ windowKind, amount })}
+              />
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
