@@ -21,6 +21,7 @@ export {
 export { routineRoutes } from "./routines.js";
 export { routineSuggestionRoutes } from "./routine-suggestions.js";
 export { goalRoutes } from "./goals.js";
+export { archifyReportRoutes } from "./archify-reports.js";
 export { responsibilityRoutes } from "./responsibilities.js";
 export { responsibilityAreaRoutes } from "./responsibility-areas.js";
 export { responsibilityBarRoutes } from "./responsibility-bars.js";
