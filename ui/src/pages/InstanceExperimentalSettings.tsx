@@ -1,24 +1,17 @@
-import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { AlertTriangle, FlaskConical, Play } from "lucide-react";
 import type {
   InstanceExperimentalSettings,
-  InstanceExperimentalSettingsWithManaged,
   InstanceFeatureKey,
-  PatchInstanceExperimentalSettings,
 } from "@paperclipai/shared";
-import { instanceSettingsApi } from "@/api/instanceSettings";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { useHiddenSettings } from "@/hooks/useHiddenSettings";
+import { useExperimentalSettings } from "@/hooks/useExperimentalSettings";
 import { getWorktreeInstanceId, isWorktreeRuntime } from "../lib/worktree-branding";
 import { useBreadcrumbs } from "../context/BreadcrumbContext";
-import { queryKeys } from "../lib/queryKeys";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ClassicWorkspaceSetting } from "@/components/ClassicWorkspaceSetting";
 import { ManagedByCloudBadge, SettingToggleCard as ExperimentalToggleCard } from "@/components/SettingToggleCard";
-import { describeError } from "@/api/errors";
 import { t as T } from "@/i18n";
 import { experimentalSettingKey } from "@paperclipai/shared";
 
@@ -64,9 +57,8 @@ const SHOW_CONFERENCE_ROOM_EXPERIMENTAL_SETTING = false;
 
 export function InstanceExperimentalSettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
-  const queryClient = useQueryClient();
   const { hidden: hiddenSettings } = useHiddenSettings();
-  const [actionError, setActionError] = useState<string | null>(null);
+  const { query: experimentalQuery, toggleMutation, actionError } = useExperimentalSettings();
 
   useEffect(() => {
     setBreadcrumbs([
@@ -75,56 +67,11 @@ export function InstanceExperimentalSettings() {
     ]);
   }, [setBreadcrumbs]);
 
-  const experimentalQuery = useQuery({
-    queryKey: queryKeys.instance.experimentalSettings,
-    queryFn: () => instanceSettingsApi.getExperimental(),
-  });
   const experimentalView = useQueryView(experimentalQuery);
-
-  const toggleMutation = useMutation<
-    InstanceExperimentalSettingsWithManaged,
-    Error,
-    PatchInstanceExperimentalSettings,
-    { previousSettings?: InstanceExperimentalSettingsWithManaged }
-  >({
-    mutationFn: async (patch: PatchInstanceExperimentalSettings) =>
-      instanceSettingsApi.updateExperimental(patch),
-    onMutate: async (patch) => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.instance.experimentalSettings });
-      const previousSettings = queryClient.getQueryData<InstanceExperimentalSettingsWithManaged>(
-        queryKeys.instance.experimentalSettings,
-      );
-      if (previousSettings) {
-        queryClient.setQueryData<InstanceExperimentalSettingsWithManaged>(
-          queryKeys.instance.experimentalSettings,
-          { ...previousSettings, ...patch },
-        );
-      }
-      return { previousSettings };
-    },
-    onSuccess: async (updatedSettings) => {
-      setActionError(null);
-      queryClient.setQueryData(queryKeys.instance.experimentalSettings, updatedSettings);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.instance.experimentalSettings }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.adapters.all }),
-        queryClient.invalidateQueries({ queryKey: ["built-in-agents"] }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.health }),
-        queryClient.invalidateQueries({ queryKey: ["apps"] }),
-      ]);
-    },
-    onError: (error, _patch, context) => {
-      if (context?.previousSettings) {
-        queryClient.setQueryData(queryKeys.instance.experimentalSettings, context.previousSettings);
-      }
-      setActionError(describeError(error).body);
-    },
-  });
 
   if (experimentalQuery.isLoading || experimentalView.kind === "reconnecting") {
     return (
       <div className="max-w-6xl space-y-6">
-        <ClassicWorkspaceSetting key="personal-workspace" />
         <div className="text-sm text-muted-foreground">{T("pages.InstanceExperimentalSettings.loadingExperimentalSettings")}</div>
       </div>
     );
@@ -132,7 +79,7 @@ export function InstanceExperimentalSettings() {
 
   if (experimentalView.kind === "error") {
     return (
-<div className="max-w-6xl space-y-6"><ClassicWorkspaceSetting key="personal-workspace" />      <QueryErrorState
+<div className="max-w-6xl space-y-6">      <QueryErrorState
         size="page"
         error={experimentalQuery.error}
         action={T("pages.InstanceExperimentalSettings.loadExperimentalSettings")}
@@ -161,15 +108,9 @@ export function InstanceExperimentalSettings() {
   const enableIsolatedWorkspaces = experimentalQuery.data?.enableIsolatedWorkspaces === true;
   const enableIsolatedWorkspacesByDefault =
     experimentalQuery.data?.enableIsolatedWorkspacesByDefault === true;
-  // Streamlined left navigation is now the standard sidebar (PAP-12472); the
-  // experimental opt-out was retired, so it no longer surfaces a toggle here.
-  const enableStreamlinedUi = experimentalQuery.data?.enableStreamlinedUi !== false;
   const enableConferenceRoomChat = experimentalQuery.data?.enableConferenceRoomChat === true;
-  const enableClassicTaskInterface = experimentalQuery.data?.enableClassicTaskInterface === true;
   const enableIssuePlanDecompositions =
     experimentalQuery.data?.enableIssuePlanDecompositions === true;
-  const enableExperimentalFileViewer =
-    experimentalQuery.data?.enableExperimentalFileViewer === true;
   const enableExternalObjects = experimentalQuery.data?.enableExternalObjects === true;
   const enableBuiltInAgents = experimentalQuery.data?.enableBuiltInAgents === true;
   const enableBetaSkills = experimentalQuery.data?.enableBetaSkills === true;
@@ -177,17 +118,13 @@ export function InstanceExperimentalSettings() {
   const enableStatusCards = experimentalQuery.data?.enableStatusCards === true;
   const summariesManaged = managedKeys.enableSummaries?.managed === true;
   const statusCardsManaged = managedKeys.enableStatusCards?.managed === true;
-  const statusCardsBlockedByManagedSummaries = summariesManaged && !enableSummaries;
   const summariesRequiredByManagedStatusCards = statusCardsManaged && enableStatusCards;
   const enableDecisions = experimentalQuery.data?.enableDecisions === true;
   const enableResponsibilities = experimentalQuery.data?.enableResponsibilities === true;
-  const enableGoalsSidebarLink = experimentalQuery.data?.enableGoalsSidebarLink === true;
   const enableCases = experimentalQuery.data?.enableCases === true;
   const enableServerInfoDebugView = experimentalQuery.data?.enableServerInfoDebugView === true;
   const enablePaperclipDeveloperMode =
     experimentalQuery.data?.enablePaperclipDeveloperMode === true;
-  const enableSimplifiedEnglishInteractions =
-    experimentalQuery.data?.enableSimplifiedEnglishInteractions === true;
   const enableFirstTaskPlanProposal =
     experimentalQuery.data?.enableFirstTaskPlanProposal === true;
   const enableCloudTrialInference =
@@ -204,7 +141,6 @@ export function InstanceExperimentalSettings() {
     "enableSmokeLab",
     "enableIssuePlanDecompositions",
   ] satisfies InstanceFeatureKey[]).some(isVisible);
-  const showLegacySection = isVisible("enableClassicTaskInterface") || isVisible("enableGoalsSidebarLink");
   return (
     <div className="max-w-6xl space-y-6">
       <div className="space-y-2">
@@ -216,8 +152,6 @@ export function InstanceExperimentalSettings() {
           {T("pages.InstanceExperimentalSettings.optIntoFeaturesThat")}
         </p>
       </div>
-
-      <ClassicWorkspaceSetting key="personal-workspace" />
 
       <div
         role="alert"
@@ -321,18 +255,6 @@ export function InstanceExperimentalSettings() {
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleCloudStarterInference")}
         />
 
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.combinedInboxTaskList")}
-          description={T("pages.InstanceExperimentalSettings.inTheClassicWorkspace")}
-          footnote="Coordinator always includes personal views in Tasks. For Classic, turning this off restores its separate Inbox. No data changes."
-          checked={experimentalQuery.data?.enableCombinedInboxTasks ?? false}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableCombinedInboxTasks: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableCombinedInboxTasks"
-          managed={managedKeys.enableCombinedInboxTasks}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleCombinedInboxAnd")}
-        />
-
         {SHOW_CONFERENCE_ROOM_EXPERIMENTAL_SETTING ? (
           <ExperimentalToggleCard
             title={T("pages.InstanceExperimentalSettings.conferenceRoomChat")}
@@ -345,18 +267,6 @@ export function InstanceExperimentalSettings() {
             ariaLabel={T("pages.InstanceExperimentalSettings.toggleConferenceRoomChat")}
           />
         ) : null}
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.commandCtrlEnterTo")}
-          description={T("pages.InstanceExperimentalSettings.restoreThePreviousKeyboard")}
-          footnote="Off by default: Enter submits, and Shift+Enter adds a new line."
-          checked={experimentalQuery.data?.enableLegacyComposerSubmit === true}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableLegacyComposerSubmit: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableLegacyComposerSubmit"
-          managed={managedKeys.enableLegacyComposerSubmit}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleCommandCtrlEnter")}
-        />
 
         <ExperimentalToggleCard
           title={T("pages.InstanceExperimentalSettings.decisions")}
@@ -435,17 +345,6 @@ export function InstanceExperimentalSettings() {
           settingKey="enableFastResponses"
           managed={managedKeys.enableFastResponses}
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleFastResponsesExperimental")}
-        />
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.experimentalFileViewer")}
-          description={T("pages.InstanceExperimentalSettings.showTaskDetailControls")}
-          checked={enableExperimentalFileViewer}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableExperimentalFileViewer: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableExperimentalFileViewer"
-          managed={managedKeys.enableExperimentalFileViewer}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleExperimentalFileViewer")}
         />
 
         <ExperimentalToggleCard
@@ -534,49 +433,6 @@ export function InstanceExperimentalSettings() {
           settingKey="enableNativeRunner"
           managed={managedKeys.enableNativeRunner}
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleProductRunnerExperimental", { product: "Paperclip" })}
-        />
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.simplifiedEnglishInteractions")}
-          description={T("pages.InstanceExperimentalSettings.instructAgentsToWrite")}
-          checked={enableSimplifiedEnglishInteractions}
-          onCheckedChange={(checked) =>
-            toggleMutation.mutate({ enableSimplifiedEnglishInteractions: checked })
-          }
-          disabled={toggleMutation.isPending}
-          settingKey="enableSimplifiedEnglishInteractions"
-          managed={managedKeys.enableSimplifiedEnglishInteractions}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleSimplifiedEnglishInteractions")}
-        />
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.statusCards")}
-          description={T("pages.InstanceExperimentalSettings.enableTheExperimentalShared")}
-          footnote="Enabling Status Cards also enables Summaries."
-          checked={enableStatusCards}
-          onCheckedChange={(checked) =>
-            toggleMutation.mutate(
-              checked
-                ? { enableSummaries: true, enableStatusCards: true }
-                : { enableStatusCards: false },
-            )
-          }
-          disabled={toggleMutation.isPending || statusCardsBlockedByManagedSummaries}
-          settingKey="enableStatusCards"
-          managed={managedKeys.enableStatusCards}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleStatusCardsExperimental")}
-        />
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.streamlinedUi")}
-          description={T("pages.InstanceExperimentalSettings.useTheSimplifiedMain")}
-          footnote="Turning this off restores the legacy shell and navigation. Task and page data are unchanged."
-          checked={enableStreamlinedUi}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableStreamlinedUi: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableStreamlinedUi"
-          managed={managedKeys.enableStreamlinedUi}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleStreamlinedUiExperimental")}
         />
 
         <ExperimentalToggleCard
@@ -753,44 +609,6 @@ export function InstanceExperimentalSettings() {
             settingKey="enableIssuePlanDecompositions"
             managed={managedKeys.enableIssuePlanDecompositions}
             ariaLabel={T("pages.InstanceExperimentalSettings.toggleTaskPlanDecomposition")}
-          />
-        </section>
-      ) : null}
-
-      {showLegacySection ? (
-        <section className="space-y-3" aria-labelledby="legacy-heading">
-          <div className="space-y-1">
-            <h2 id="legacy-heading" className="text-sm font-semibold">
-              {T("pages.InstanceExperimentalSettings.legacy")}
-            </h2>
-            <p className="text-sm text-muted-foreground">{T("pages.InstanceExperimentalSettings.theseFeaturesAreGoing")}</p>
-          </div>
-
-          <ExperimentalToggleCard
-            title={T("pages.InstanceExperimentalSettings.classicTaskInterface")}
-            description={T("pages.InstanceExperimentalSettings.restoresThePreviousTask")}
-            footnote="Switching takes effect immediately. No task data is affected."
-            checked={enableClassicTaskInterface}
-            onCheckedChange={(checked) =>
-              toggleMutation.mutate({ enableClassicTaskInterface: checked })
-            }
-            disabled={toggleMutation.isPending}
-            settingKey="enableClassicTaskInterface"
-            managed={managedKeys.enableClassicTaskInterface}
-            ariaLabel={T("pages.InstanceExperimentalSettings.toggleClassicTaskInterface")}
-          />
-
-          <ExperimentalToggleCard
-            title={T("pages.InstanceExperimentalSettings.goalsSidebarLink")}
-            description={T("pages.InstanceExperimentalSettings.restoreTheGoalsItem")}
-            checked={enableGoalsSidebarLink}
-            onCheckedChange={(checked) =>
-              toggleMutation.mutate({ enableGoalsSidebarLink: checked })
-            }
-            disabled={toggleMutation.isPending}
-            settingKey="enableGoalsSidebarLink"
-            managed={managedKeys.enableGoalsSidebarLink}
-            ariaLabel={T("pages.InstanceExperimentalSettings.toggleGoalsSidebarLink")}
           />
         </section>
       ) : null}
