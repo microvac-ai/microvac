@@ -9,6 +9,7 @@ import {
   FEATURES_KEYS,
   SETTINGS_DESTINATIONS,
   getSettingDestination,
+  getSettingDestinationRoute,
   keysForDestination,
 } from "./settingsTaxonomy";
 
@@ -119,5 +120,23 @@ describe("settings taxonomy (MON-1632)", () => {
         "enableCloudTrialInference",
       ].sort(),
     );
+  });
+
+  it("resolves no redirect route for a key still placed on Experimental (MON-1632.7)", () => {
+    for (const key of EXPERIMENTAL_KEYS) {
+      expect(getSettingDestinationRoute(key)).toBeNull();
+    }
+  });
+
+  it("resolves the owning page's route for every moved key (MON-1632.7)", () => {
+    for (const key of CONNECTIONS_KEYS) {
+      expect(getSettingDestinationRoute(key)).toBe("/company/settings/connections");
+    }
+    for (const key of FEATURES_KEYS) {
+      expect(getSettingDestinationRoute(key)).toBe("/company/settings/instance/features");
+    }
+    for (const key of DEVELOPER_KEYS) {
+      expect(getSettingDestinationRoute(key)).toBe("/company/settings/instance/developer");
+    }
   });
 });

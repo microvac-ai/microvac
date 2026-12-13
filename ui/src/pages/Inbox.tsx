@@ -1511,11 +1511,23 @@ function StreamlinedInbox({
   }, [agents, currentUserId, mineIssues, touchedIssues]);
   const issuesToRender = useMemo(
     () => {
-      if (tab === "mine") return visibleMineIssues;
-      if (tab === "unread") return unreadTouchedIssues;
-      return visibleTouchedIssues;
+      const base = tab === "mine" ? visibleMineIssues : tab === "unread" ? unreadTouchedIssues : visibleTouchedIssues;
+      // Recent/Unread/Blocked/All only load issues the user touched directly, so a
+      // parent task the user never touched is absent and its child renders as a flat
+      // root instead of an indented tree (MON-1662). Mine avoids this because an
+      // assignee's own parent task is usually assigned to them too. Backfill the
+      // direct parent from the already-fetched row context so buildInboxNesting can
+      // find it and nest the child under it, matching the classic Tasks tree view.
+      if (tab === "mine" || contextIssues.length === 0) return base;
+      const baseIds = new Set(base.map((issue) => issue.id));
+      const missingParentIds = new Set(
+        base.map((issue) => issue.parentId).filter((id): id is string => !!id && !baseIds.has(id)),
+      );
+      if (missingParentIds.size === 0) return base;
+      const missingParents = contextIssues.filter((issue) => missingParentIds.has(issue.id));
+      return missingParents.length > 0 ? [...base, ...missingParents] : base;
     },
-    [tab, visibleMineIssues, visibleTouchedIssues, unreadTouchedIssues],
+    [tab, visibleMineIssues, visibleTouchedIssues, unreadTouchedIssues, contextIssues],
   );
 
   const agentById = useMemo(() => {
