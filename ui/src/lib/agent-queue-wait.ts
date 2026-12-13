@@ -33,6 +33,7 @@ const SECONDARY_REFUSAL_LABELS: Record<SecondaryRunRefusal, () => string> = {
   quota_unknown: () => T("lib.agentQueueWait.quotaUnknown"),
   quota_stale: () => T("lib.agentQueueWait.quotaStale"),
   quota_at_or_over_threshold: () => T("lib.agentQueueWait.quotaAtOrOverThreshold"),
+  quota_activation_locked: () => T("lib.agentQueueWait.quotaActivationLocked"),
 };
 
 /**
