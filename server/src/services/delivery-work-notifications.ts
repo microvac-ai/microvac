@@ -98,6 +98,8 @@ export const DELIVERY_QUEUES = {
   setupTokenCleanup: "setup-token-cleanup",
   localLoginCleanup: "local-login-cleanup",
   budgetEnforcement: "budget-enforcement",
+  // MON-1659: periodic AI-account quota-usage collector.
+  aiAccountQuotaCollection: "ai-account-quota-collection",
   accounting: "cost-accounting",
   taskDrainExpiry: "task-drain-expiry",
   controllerInstanceLease: "controller-instance-lease",
