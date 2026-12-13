@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { activeMicrovacGlobalPoliciesPromptBlock } from "@paperclipai/shared/microvac/global-policies";
 import { inferOpenAiCompatibleBiller, type AdapterExecutionContext, type AdapterExecutionResult } from "@paperclipai/adapter-utils";
 import {
   managedRemoteHomeEnvironment,
@@ -593,7 +594,12 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
           ? ""
           : renderTemplate(promptTemplate, templateData);
         const sessionHandoffNote = asString(context.paperclipSessionHandoffMarkdown, "").trim();
+        // Microvac global policies (docs/microvac/global-policies.md) go first, on
+        // every turn including a resumed one: it is the short reminder MON-1568 was
+        // missing, so skipping it on resume would reproduce the original problem.
+        const globalPoliciesPromptBlock = activeMicrovacGlobalPoliciesPromptBlock();
         const basePrompt = joinPromptSections([
+          globalPoliciesPromptBlock,
           instructionsPrefix,
           renderedBootstrapPrompt,
           wakePrompt,
@@ -605,6 +611,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
           basePrompt,
           promptMetrics: {
             promptChars: basePrompt.length,
+            globalPoliciesChars: globalPoliciesPromptBlock.length,
             instructionsChars: instructionsPrefix.length,
             bootstrapPromptChars: renderedBootstrapPrompt.length,
             wakePromptChars: wakePrompt.length,
