@@ -15,6 +15,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createHash, randomUUID } from "node:crypto";
 import { parseFrontmatterMarkdown } from "@paperclipai/shared";
+import { activeMicrovacGlobalPoliciesPromptBlock } from "@paperclipai/shared/microvac/global-policies";
 import { fileURLToPath } from "node:url";
 import type {
   AdapterBillingType,
@@ -3244,7 +3245,12 @@ async function buildPrompt(ctx: AdapterExecutionContext, resumedSession: boolean
   const sessionHandoffNote = asString(context.paperclipSessionHandoffMarkdown, "").trim();
   const paperclipEnvNote = externalChatTurn ? "" : renderPaperclipEnvNote(env);
   const apiAccessNote = externalChatTurn ? "" : renderApiAccessNote(env);
+  // Microvac global policies (docs/microvac/global-policies.md) go first, on
+  // every turn including a resumed one: it is the short reminder MON-1568 was
+  // missing, so skipping it on resume would reproduce the original problem.
+  const globalPoliciesPromptBlock = activeMicrovacGlobalPoliciesPromptBlock();
   const prompt = joinPromptSections([
+    globalPoliciesPromptBlock,
     promptInstructionsPrefix,
     renderedBootstrapPrompt,
     selectInitialCommunicationGuidance(context, { resumedSession }),
@@ -3261,6 +3267,7 @@ async function buildPrompt(ctx: AdapterExecutionContext, resumedSession: boolean
     commandNotes,
     promptMetrics: {
       promptChars: prompt.length,
+      globalPoliciesChars: globalPoliciesPromptBlock.length,
       instructionsChars: promptInstructionsPrefix.length,
       bootstrapPromptChars: renderedBootstrapPrompt.length,
       wakePromptChars: wakePrompt.length,

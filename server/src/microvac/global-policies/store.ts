@@ -7,7 +7,7 @@ import type {
   MicrovacGlobalPolicyId,
   MicrovacGlobalPolicySwitchResult,
 } from "@paperclipai/shared";
-import { isMicrovacGlobalPolicyId } from "@paperclipai/shared";
+import { isMicrovacGlobalPolicyId, registerMicrovacGlobalPoliciesPromptSource } from "@paperclipai/shared";
 import { conflict, notFound } from "../../errors.js";
 import { SerialQueue, writePrivateJsonFile } from "../config/json-file.js";
 import { GLOBAL_POLICY_CATALOG, globalPolicyDefinition } from "./catalog.js";
@@ -181,7 +181,11 @@ export function activeGlobalPolicies(): GlobalPolicyStore | null {
 
 export function mountGlobalPolicies(store: GlobalPolicyStore): () => void {
   active = store;
+  // Registers the same store as the in-process source every adapter's buildPrompt
+  // reads through activeMicrovacGlobalPoliciesPromptBlock() (packages/shared).
+  const unregisterPromptSource = registerMicrovacGlobalPoliciesPromptSource(() => store.list().policies);
   return () => {
+    unregisterPromptSource();
     if (active === store) active = null;
   };
 }

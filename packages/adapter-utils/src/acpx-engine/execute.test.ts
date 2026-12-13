@@ -886,6 +886,33 @@ describe("shared ACPX engine runtime behavior", () => {
     expect(promptMetrics?.runtimeNoteChars).toBeGreaterThan(0);
   });
 
+  it("prepends an enabled Microvac global policy before agent instructions, on resume too", async () => {
+    const { registerMicrovacGlobalPoliciesPromptSource } = await import("@paperclipai/shared/microvac/global-policies");
+    const unregister = registerMicrovacGlobalPoliciesPromptSource(() => [
+      { instructions: "CI is watched by a script, never by you.", enabled: true },
+      { instructions: "Disabled policy text must not appear.", enabled: false },
+    ]);
+    try {
+      const root = await makeTempRoot();
+      const instructionsFilePath = path.join(root, "AGENTS.md");
+      await fs.writeFile(instructionsFilePath, "# Agent instructions\n");
+      const config = { agent: "custom", agentCommand: "node ./fake-acp.js", instructionsFilePath };
+      const fresh = await runExecutor(config, {});
+      const prompt = String(fresh.turnInputs[0]?.text ?? "");
+      expect(prompt).toContain("CI is watched by a script, never by you.");
+      expect(prompt).not.toContain("Disabled policy text must not appear.");
+      expect(prompt.indexOf("CI is watched by a script")).toBeLessThan(prompt.indexOf("# Agent instructions"));
+      const promptMetrics = fresh.meta[0]?.promptMetrics as Record<string, number> | undefined;
+      expect(promptMetrics?.globalPoliciesChars).toBeGreaterThan(0);
+
+      const resumed = await runExecutor(config, { runtime: { sessionParams: fresh.result.sessionParams } });
+      const resumedPrompt = String(resumed.turnInputs[0]?.text ?? "");
+      expect(resumedPrompt).toContain("CI is watched by a script, never by you.");
+    } finally {
+      unregister();
+    }
+  });
+
   it("keeps large continuation history in ACP turns and preserves resume deltas", async () => {
     const root = await makeTempRoot();
     const config = {
