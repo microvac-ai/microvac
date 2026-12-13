@@ -1,14 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, FlaskConical, Lock, Play } from "lucide-react";
+import { AlertTriangle, FlaskConical, Play } from "lucide-react";
 import type {
   InstanceExperimentalSettings,
   InstanceExperimentalSettingsWithManaged,
   InstanceFeatureKey,
-  ManagedSettingMetadata,
   PatchInstanceExperimentalSettings,
 } from "@paperclipai/shared";
-import { experimentalSettingKey } from "@paperclipai/shared";
 import { instanceSettingsApi } from "@/api/instanceSettings";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { useHiddenSettings } from "@/hooks/useHiddenSettings";
@@ -16,12 +14,13 @@ import { getWorktreeInstanceId, isWorktreeRuntime } from "../lib/worktree-brandi
 import { useBreadcrumbs } from "../context/BreadcrumbContext";
 import { queryKeys } from "../lib/queryKeys";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ClassicWorkspaceSetting } from "@/components/ClassicWorkspaceSetting";
+import { ManagedByCloudBadge, SettingToggleCard as ExperimentalToggleCard } from "@/components/SettingToggleCard";
 import { describeError } from "@/api/errors";
 import { t as T } from "@/i18n";
+import { experimentalSettingKey } from "@paperclipai/shared";
 
 type WorktreeRunExecutionDisplayState =
   | { kind: "off" }
@@ -62,65 +61,6 @@ function formatActivationTimestamp(iso: string): string {
 
 // PAP-11233: keep Conference Room code intact, but hide the user-facing opt-in for now.
 const SHOW_CONFERENCE_ROOM_EXPERIMENTAL_SETTING = false;
-
-function ManagedByCloudBadge() {
-  return (
-    <Badge variant="outline" className="text-muted-foreground">
-      <Lock aria-hidden="true" />
-      {T("pages.InstanceExperimentalSettings.managedByProductCloud", { product: "Paperclip" })}
-    </Badge>
-  );
-}
-
-function ExperimentalToggleCard({
-  title,
-  description,
-  footnote,
-  checked,
-  onCheckedChange,
-  disabled,
-  settingKey,
-  managed,
-  ariaLabel,
-}: {
-  title: string;
-  description: string;
-  footnote?: ReactNode;
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-  disabled: boolean;
-  /** Flag key backing this card; operator-hidden keys render nothing. */
-  settingKey: InstanceFeatureKey;
-  managed?: ManagedSettingMetadata;
-  ariaLabel: string;
-}) {
-  const { hidden: hiddenSettings } = useHiddenSettings();
-  const isManaged = managed?.managed === true;
-  if (hiddenSettings.has(experimentalSettingKey(settingKey))) return null;
-  return (
-    <Card id={`experimental-${settingKey}`} className="block scroll-mt-4 bg-transparent p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold">{title}</h3>
-            {isManaged ? <ManagedByCloudBadge /> : null}
-          </div>
-          <p className="max-w-2xl text-sm text-muted-foreground">{description}</p>
-          {footnote ? <p className="max-w-2xl text-xs text-muted-foreground">{footnote}</p> : null}
-        </div>
-        <ToggleSwitch
-          checked={checked}
-          onCheckedChange={(next) => {
-            if (isManaged) return;
-            onCheckedChange(next);
-          }}
-          disabled={disabled || isManaged}
-          aria-label={ariaLabel}
-        />
-      </div>
-    </Card>
-  );
-}
 
 export function InstanceExperimentalSettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
