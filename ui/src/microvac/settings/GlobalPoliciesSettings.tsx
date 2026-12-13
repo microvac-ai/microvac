@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import type { MicrovacGlobalPolicy, MicrovacGlobalPolicyChange } from "@paperclipai/shared";
 import { microvacGlobalPoliciesApi } from "@/api/microvacGlobalPolicies";
 import { ApiError } from "@/api/client";
@@ -186,6 +187,10 @@ function ChangesTab() {
 
 export function GlobalPoliciesSettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const tab = requestedTab === "changes" ? "changes" : "policies";
+  const setTab = (next: string) => setSearchParams(next === "policies" ? {} : { tab: next }, { replace: true });
 
   useEffect(() => {
     setBreadcrumbs([{ label: "Settings", href: "/company/settings" }, { label: "Global policies" }]);
@@ -203,7 +208,7 @@ export function GlobalPoliciesSettings() {
           forbidden action; a guidance-only policy is prompt text only.
         </p>
       </div>
-      <Tabs defaultValue="policies">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="policies">Policies</TabsTrigger>
           <TabsTrigger value="changes">Changes</TabsTrigger>
