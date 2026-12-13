@@ -101,11 +101,9 @@ export function InstanceExperimentalSettings() {
     experimentalQuery.data,
     getWorktreeInstanceId(),
   );
-  const enableChatConnectors = experimentalQuery.data?.enableChatConnectors === true;
   const enableConferenceRoomChat = experimentalQuery.data?.enableConferenceRoomChat === true;
   const enableIssuePlanDecompositions =
     experimentalQuery.data?.enableIssuePlanDecompositions === true;
-  const enableExternalObjects = experimentalQuery.data?.enableExternalObjects === true;
   const enableBuiltInAgents = experimentalQuery.data?.enableBuiltInAgents === true;
   const enableBetaSkills = experimentalQuery.data?.enableBetaSkills === true;
   const enableSummaries = experimentalQuery.data?.enableSummaries === true;
@@ -224,18 +222,6 @@ export function InstanceExperimentalSettings() {
         />
 
         <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.chatConnectors")}
-          description={T("pages.InstanceExperimentalSettings.connectAgentsToSlack")}
-          footnote="Turning this off hides experimental chat setup and connected-task controls. Existing chat connections keep running. AgentMail, GitHub review bots, and tool connectors are unaffected."
-          checked={enableChatConnectors}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableChatConnectors: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableChatConnectors"
-          managed={managedKeys.enableChatConnectors}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleChatConnectorsExperimental")}
-        />
-
-        <ExperimentalToggleCard
           title={T("pages.InstanceExperimentalSettings.cloudStarterInference")}
           description={T("pages.InstanceExperimentalSettings.letsNewCloudWorkspaces")}
           checked={enableCloudTrialInference}
@@ -273,18 +259,6 @@ export function InstanceExperimentalSettings() {
         />
 
         <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.durableAppActionsMcp")}
-          description={T("pages.InstanceExperimentalSettings.letConnectedAppsRun", { product: "Paperclip" })}
-          footnote="Applies to apps that support MCP Tasks. Turning this off stops new tasks; apps then answer as before."
-          checked={experimentalQuery.data?.enableMcpTasks === true}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableMcpTasks: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableMcpTasks"
-          managed={managedKeys.enableMcpTasks}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleDurableAppActions")}
-        />
-
-        <ExperimentalToggleCard
           title={T("pages.InstanceExperimentalSettings.googleAntigravitySwarm")}
           description={T("pages.InstanceExperimentalSettings.startACommentOn")}
           footnote="Local computers with a Google sign-in only. Helper actions are approved automatically. Paperclip does not sandbox the helpers: their shell commands can write outside the task folder, for example in temp directories."
@@ -294,17 +268,6 @@ export function InstanceExperimentalSettings() {
           settingKey="enableAntigravitySwarm"
           managed={managedKeys.enableAntigravitySwarm}
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleGoogleAntigravitySwarm")}
-        />
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.enableExternalObjects")}
-          description={T("pages.InstanceExperimentalSettings.detectExternalUrlsIn")}
-          checked={enableExternalObjects}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableExternalObjects: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableExternalObjects"
-          managed={managedKeys.enableExternalObjects}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleExternalObjectsExperimental")}
         />
 
         <ExperimentalToggleCard
@@ -332,19 +295,6 @@ export function InstanceExperimentalSettings() {
         />
 
         <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.googleWorkspaceConnectorProduct", { product: "Paperclip" })}
-          description={T("pages.InstanceExperimentalSettings.showTheBuiltIn")}
-          footnote="Off by default. While off, Google apps are offered through Composio and Arcade instead, and the built-in connector cannot be set up or run."
-          checked={experimentalQuery.data?.enableGoogleWorkspaceConnector === true}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableGoogleWorkspaceConnector: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableGoogleWorkspaceConnector"
-          managed={managedKeys.enableGoogleWorkspaceConnector}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleProductGoogleWorkspace", { product: "Paperclip" })}
-        />
-
-
-        <ExperimentalToggleCard
           title={T("pages.InstanceExperimentalSettings.grokBot")}
           description={T("pages.InstanceExperimentalSettings.connectAnExistingGrok")}
           footnote="Requires Paperclip Runner and authenticated public HTTPS. Usage is not reported. Turning this off blocks Grok calls and new dispatch."
@@ -355,18 +305,6 @@ export function InstanceExperimentalSettings() {
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleGrokBotExperimental")}
         />
 
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.memoryConnectors")}
-          description={T("pages.InstanceExperimentalSettings.connectMem0ZepSupermemory")}
-          footnote="Turning this off hides setup for these connectors. Existing connections keep running."
-          checked={experimentalQuery.data?.enableMemoryConnectors === true}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableMemoryConnectors: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableMemoryConnectors"
-          managed={managedKeys.enableMemoryConnectors}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleMemoryConnectorsExperimental")}
-        />
 
         <ExperimentalToggleCard
           title={T("pages.InstanceExperimentalSettings.musePersonalAgent")}

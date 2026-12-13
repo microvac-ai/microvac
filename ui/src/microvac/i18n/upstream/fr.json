@@ -14468,6 +14468,8 @@
     },
     "CompanyConnections": {
       "connections": "Connexions",
+      "connectors": "Connecteurs",
+      "connectorsOptionalIntegrations": "Intégrations optionnelles que les agents peuvent utiliser.",
       "noOrganizationSelectedSelect": "Aucune organisation sélectionnée. Choisissez-en une dans le sélecteur ci-dessus.",
       "settings": "Réglages"
     },
