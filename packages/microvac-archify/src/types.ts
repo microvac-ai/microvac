@@ -16,9 +16,9 @@ export interface ArchifyReport {
   createdAt: string;
 }
 
-/** The shape of a 422 refusal body from `POST /companies/:companyId/archify/reports`. */
+/** The shape of a 422 refusal body from `POST /companies/:companyId/archify/reports`.
+ * `detail` stays server-side only (MON-1690 review: internal paths/infra topology). */
 export interface ArchifyAnalysisRefusal {
   error: string;
   reason: string;
-  detail: string;
 }

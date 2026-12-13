@@ -3,6 +3,7 @@ import type { Db } from "@paperclipai/db";
 import { runArchifyAnalysis } from "../services/archify-analysis.js";
 import { archifyReportService } from "../services/archify-report.js";
 import { logActivity } from "../services/index.js";
+import { logger } from "../middleware/logger.js";
 import { assertCompanyAccess, getActorInfo } from "./authz.js";
 
 /**
@@ -55,10 +56,16 @@ export function archifyReportRoutes(db: Db) {
 
     if (!result.ok) {
       // Fail-closed by design (archify-analysis.ts): surface the machine
-      // reason as a stable error code plus a human-readable detail, never a
-      // fabricated report. 422 signals "request understood, analysis
-      // refused", distinct from a validation or auth failure.
-      res.status(422).json({ error: "Archify analysis was refused", reason: result.reason, detail: result.detail });
+      // reason as a stable error code, never a fabricated report. The
+      // human-readable `detail` routinely carries server-internal paths and
+      // infra topology (trusted-root canonical paths, cgroup directories,
+      // binary install paths — see archify-trusted-root.ts,
+      // archify-executor.ts, archify-analysis.ts); it stays server-side
+      // (operator log only, MON-1690 review) and is never sent to the
+      // client. 422 signals "request understood, analysis refused", distinct
+      // from a validation or auth failure.
+      logger.warn({ companyId, reason: result.reason, detail: result.detail }, "archify_report.refused");
+      res.status(422).json({ error: "Archify analysis was refused", reason: result.reason });
       return;
     }
 

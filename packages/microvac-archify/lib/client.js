@@ -188,7 +188,7 @@ function ArchifyPage() {
       toast({ title: t2("page.title"), tone: "success" });
     } catch (error) {
       const refusal = error?.body;
-      const detail = refusal?.detail ?? errorText(error);
+      const detail = refusal?.reason ?? errorText(error);
       setActionError(t2("error.generic", { error: detail }));
       toast({ title: t2("error.title"), body: detail, tone: "error" });
     } finally {

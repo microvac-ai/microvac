@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { api, Badge, Button, cn, relativeTime, useQuery, useQueryClient, useSelectedCompany, useToast } from "@microvac/ui";
 import { useT } from "./i18n.js";
-import type { ArchifyAnalysisRefusal, ArchifyReport } from "./types.js";
+import type { ArchifyReport } from "./types.js";
 
 const LICENSE_DOC_URL = "https://github.com/microvac-ai/microvac/blob/rc/doc/archify-distribution/README.md";
 
@@ -71,11 +71,13 @@ export function ArchifyPage() {
       await queryClient.invalidateQueries({ queryKey: reportsKey(companyId) });
       toast({ title: t("page.title"), tone: "success" });
     } catch (error) {
-      // A 422 refusal (fail-closed) carries a machine reason + detail in the
-      // response body (`ApiError.body` in `ui/src/api/api-error.ts`); fall
-      // back to the thrown Error's own message for anything else.
-      const refusal = (error as { body?: Partial<ArchifyAnalysisRefusal> })?.body;
-      const detail = refusal?.detail ?? errorText(error);
+      // A 422 refusal (fail-closed) carries only a stable machine reason in
+      // the response body (`ApiError.body`, `ui/src/api/api-error.ts`); the
+      // server never sends the raw internal detail (MON-1690 review: it
+      // routinely contains internal paths and infra topology). Fall back to
+      // the thrown Error's own message for anything else.
+      const refusal = (error as { body?: Partial<{ reason: string }> })?.body;
+      const detail = refusal?.reason ?? errorText(error);
       setActionError(t("error.generic", { error: detail }));
       toast({ title: t("error.title"), body: detail, tone: "error" });
     } finally {

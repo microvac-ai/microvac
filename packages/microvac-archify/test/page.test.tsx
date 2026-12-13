@@ -96,16 +96,16 @@ describe("ArchifyPage", () => {
     expect(row?.querySelector('[role="alert"]')?.textContent).toContain("executor_unavailable");
   });
 
-  it("requests a new analysis and shows the server's refusal detail on error, without a fake success", async () => {
+  it("requests a new analysis and shows only the stable reason on error, never a fake success", async () => {
     fake.get = () => ({ reports: [] });
     fake.post = () => {
-      throw { body: { error: "Archify analysis was refused", reason: "cgroup_delegation_unavailable", detail: "cgroup delegation is not available" } };
+      throw { body: { error: "Archify analysis was refused", reason: "cgroup_delegation_unavailable" } };
     };
     mount();
     await flush();
     click("button");
     await flush();
     expect(fake.calls.some((call) => call[0] === "post" && call[1] === "/companies/c1/archify/reports")).toBe(true);
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("cgroup delegation is not available");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("cgroup_delegation_unavailable");
   });
 });

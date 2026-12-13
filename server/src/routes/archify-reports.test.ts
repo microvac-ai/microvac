@@ -60,12 +60,12 @@ describe("archify report routes (MON-1484)", () => {
     );
   });
 
-  it("surfaces a fail-closed refusal as 422 with the machine reason, never a fabricated report", async () => {
+  it("surfaces a fail-closed refusal as 422 with only the stable machine reason, never the raw internal detail", async () => {
     const app = await loadApp();
     runArchifyAnalysis.mockResolvedValueOnce({
       ok: false,
       reason: "bwrap_unavailable",
-      detail: "bubblewrap is not installed on this host",
+      detail: "bubblewrap is not installed on /opt/archify/runtime (host web-7)",
     });
 
     const response = await request(app).post(`/api/companies/${companyA}/archify/reports`);
@@ -73,8 +73,10 @@ describe("archify report routes (MON-1484)", () => {
     expect(response.body).toEqual({
       error: "Archify analysis was refused",
       reason: "bwrap_unavailable",
-      detail: "bubblewrap is not installed on this host",
     });
+    // The human-readable detail routinely carries server-internal paths and
+    // infra topology (MON-1690 review): it must never reach the client.
+    expect(JSON.stringify(response.body)).not.toContain("/opt/archify/runtime");
   });
 
   it("404s a report id that getReport could not find in this company", async () => {
