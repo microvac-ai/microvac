@@ -69,6 +69,8 @@ import {
 } from "../components/agent-config-primitives";
 import { ANALYTICS_NO_CAPTURE_CLASS } from "@/lib/analytics/privacy";
 import { cn } from "@/lib/utils";
+import { SettingToggleCard } from "@/components/SettingToggleCard";
+import { useExperimentalSettings } from "@/hooks/useExperimentalSettings";
 import { t as T } from "@/i18n";
 
 type EnvironmentFormState = {
@@ -1378,10 +1380,9 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
     queryFn: () => instanceSettingsApi.get(),
   });
 
-  const { data: experimentalSettings } = useQuery({
-    queryKey: queryKeys.instance.experimentalSettings,
-    queryFn: () => instanceSettingsApi.getExperimental(),
-  });
+  const { query: experimentalQuery, toggleMutation, actionError: experimentalActionError } = useExperimentalSettings();
+  const experimentalSettings = experimentalQuery.data;
+  const managedKeys = experimentalSettings?.managedKeys ?? {};
   const environmentsEnabled = experimentalSettings?.enableEnvironments === true;
   const managedSandboxOnly = experimentalSettings?.enableManagedSandboxOnly === true;
 
@@ -2006,9 +2007,88 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
     return <div className="text-sm text-muted-foreground">{T("pages.CompanyEnvironments.selectAnOrganizationContext")}</div>;
   }
 
+  const environmentsSettingsSection = !isEnvironmentFormPage ? (
+    <section className="space-y-3" aria-labelledby="environments-settings-heading">
+      <div className="space-y-1">
+        <h2 id="environments-settings-heading" className="text-sm font-semibold">
+          {T("pages.CompanyEnvironments.settingsHeading")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {T("pages.CompanyEnvironments.settingsHeadingDescription")}
+        </p>
+      </div>
+
+      {experimentalActionError && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          {experimentalActionError}
+        </div>
+      )}
+
+      <SettingToggleCard
+        title={T("pages.InstanceExperimentalSettings.enableEnvironments")}
+        description={T("pages.InstanceExperimentalSettings.showEnvironmentManagementIn")}
+        checked={environmentsEnabled}
+        onCheckedChange={(checked) => toggleMutation.mutate({ enableEnvironments: checked })}
+        disabled={toggleMutation.isPending}
+        settingKey="enableEnvironments"
+        managed={managedKeys.enableEnvironments}
+        ariaLabel={T("pages.InstanceExperimentalSettings.toggleEnvironmentsExperimentalSetting")}
+      />
+
+      <SettingToggleCard
+        title={T("pages.InstanceExperimentalSettings.productRunner", { product: "Paperclip" })}
+        description={T("pages.InstanceExperimentalSettings.allowAgentsToSelect", { product: "Paperclip" })}
+        checked={experimentalSettings?.enableNativeRunner === true}
+        onCheckedChange={(checked) => toggleMutation.mutate({ enableNativeRunner: checked })}
+        disabled={toggleMutation.isPending}
+        settingKey="enableNativeRunner"
+        managed={managedKeys.enableNativeRunner}
+        ariaLabel={T("pages.InstanceExperimentalSettings.toggleProductRunnerExperimental", { product: "Paperclip" })}
+      />
+
+      <SettingToggleCard
+        title={T("pages.InstanceExperimentalSettings.enableIsolatedWorkspaces")}
+        description={T("pages.InstanceExperimentalSettings.showExecutionWorkspaceControls")}
+        checked={experimentalSettings?.enableIsolatedWorkspaces === true}
+        onCheckedChange={(checked) => toggleMutation.mutate({ enableIsolatedWorkspaces: checked })}
+        disabled={toggleMutation.isPending}
+        settingKey="enableIsolatedWorkspaces"
+        managed={managedKeys.enableIsolatedWorkspaces}
+        ariaLabel={T("pages.InstanceExperimentalSettings.toggleIsolatedWorkspacesExperimental")}
+      />
+
+      {experimentalSettings?.enableIsolatedWorkspaces === true && (
+        <SettingToggleCard
+          title={T("pages.InstanceExperimentalSettings.useIsolatedWorkspacesBy")}
+          description={T("pages.InstanceExperimentalSettings.treatAProjectThat")}
+          checked={experimentalSettings?.enableIsolatedWorkspacesByDefault === true}
+          onCheckedChange={(checked) =>
+            toggleMutation.mutate({ enableIsolatedWorkspacesByDefault: checked })
+          }
+          disabled={toggleMutation.isPending}
+          settingKey="enableIsolatedWorkspacesByDefault"
+          managed={managedKeys.enableIsolatedWorkspacesByDefault}
+          ariaLabel={T("pages.InstanceExperimentalSettings.toggleIsolatedWorkspacesBy")}
+        />
+      )}
+
+      <SettingToggleCard
+        title={T("pages.InstanceExperimentalSettings.managedEnvironmentOnly")}
+        description={T("pages.InstanceExperimentalSettings.hideTheLocalEnvironment")}
+        checked={managedSandboxOnly}
+        onCheckedChange={(checked) => toggleMutation.mutate({ enableManagedSandboxOnly: checked })}
+        disabled={toggleMutation.isPending}
+        settingKey="enableManagedSandboxOnly"
+        managed={managedKeys.enableManagedSandboxOnly}
+        ariaLabel={T("pages.InstanceExperimentalSettings.toggleManagedEnvironmentOnly")}
+      />
+    </section>
+  ) : null;
+
   if (!environmentsEnabled) {
     return (
-      <div className="max-w-6xl space-y-4">
+      <div className="max-w-6xl space-y-6">
+        {environmentsSettingsSection}
         <div className="text-sm text-muted-foreground">
           {T("pages.CompanyEnvironments.enableEnvironmentsInInstance")}
         </div>
@@ -2018,6 +2098,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
 
   return (
     <div className="max-w-6xl space-y-6" data-testid="instance-settings-environments-section">
+      {environmentsSettingsSection}
       {!isEnvironmentFormPage ? (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
