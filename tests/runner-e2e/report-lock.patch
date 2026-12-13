@@ -1,14 +1,32 @@
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 4cbf69387c..e478a8ae3b 100644
+index e478a8ae3b..fd9fb7de7d 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -307,6 +307,9 @@ importers:
+@@ -237,6 +237,9 @@ importers:
+       '@paperclipai/adapter-utils':
+         specifier: workspace:*
+         version: link:../../adapter-utils
++      '@paperclipai/shared':
++        specifier: workspace:*
++        version: link:../../shared
        picocolors:
          specifier: ^1.1.1
          version: 1.1.1
-+      yaml:
-+        specifier: ^2.9.1
-+        version: 2.9.1
-     devDependencies:
-       '@types/node':
-         specifier: ^24.0.0
+@@ -253,6 +256,9 @@ importers:
+       '@paperclipai/adapter-utils':
+         specifier: workspace:*
+         version: link:../../adapter-utils
++      '@paperclipai/shared':
++        specifier: workspace:*
++        version: link:../../shared
+       picocolors:
+         specifier: ^1.1.1
+         version: 1.1.1
+@@ -8686,6 +8692,7 @@ packages:
+ 
+   opencode-ai@1.18.34:
+     resolution: {integrity: sha512-9WUS2T0t4HHDVzXvuwTHF0nvhXvZ9mQ0r+ozCvKdJu0LVoQpOzqAW4qWTC3ygNc5Oedcc7j+Oct24JYlQYnySA==}
++    cpu: [arm64, x64]
+     os: [darwin, linux, win32]
+     hasBin: true
+ 
