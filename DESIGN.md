@@ -133,8 +133,9 @@ A/B/C/D markers retain their frames. Disabled colours and resolved cards keep
 their neutral or status surfaces.
 
 Compact per-item verdict controls use green for approve, red for reject, and
-amber for defer. Each action keeps its text and icon; selected drafts also use
-an underline and a stronger tint. Focus indicators and disabled states remain
+amber for defer. Each action keeps its text and icon. Unselected actions use a
+subdued tint; selected drafts use an underline and a stronger tint than both
+unselected and hovered actions. Focus indicators and disabled states remain
 available, and selection does not submit a verdict by itself.
 
 Ask-user-question cards in the inbox, task thread, and composer use the same
