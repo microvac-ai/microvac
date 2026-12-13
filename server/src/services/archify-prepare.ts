@@ -2,8 +2,10 @@ import {
   checkArchifyExecutorAvailability,
   runArchifyIsolatedExecutor,
   type ArchifyExecutorLimits,
+  type ArchifyExecutorRefusalReason,
   type ArchifyExecutorRunResult,
 } from "./archify-executor.js";
+import { resolveExecutableRealPath } from "./archify-analysis.js";
 import { withArchifySnapshot } from "./archify-snapshot.js";
 
 /**
@@ -75,9 +77,13 @@ export interface ArchifyPrepareOptions {
    */
   checkAvailability?: typeof checkArchifyExecutorAvailability;
   runExecutor?: typeof runArchifyIsolatedExecutor;
+  /** Test-only injection point for the binary resolution MON-1687 added. */
+  resolveBinaryRealPath?: typeof resolveExecutableRealPath;
 }
 
-export type ArchifyPrepareResult = ArchifyExecutorRunResult;
+export type ArchifyPrepareRefusalReason = ArchifyExecutorRefusalReason | "binary_unresolvable";
+
+export type ArchifyPrepareResult = ArchifyExecutorRunResult | { ok: false; reason: "binary_unresolvable"; detail: string };
 
 /**
  * Runs `archify prepare` under the isolated executor against a trusted-root
@@ -89,12 +95,35 @@ export async function runArchifyPrepare(options: ArchifyPrepareOptions): Promise
   const availability = checkAvailability();
   if (!availability.ok) return availability;
 
+  // MON-1687: resolve the configured command to the exact binary that will
+  // run (PATH lookup + realpath, symlink-followed) *before* the snapshot
+  // directory even exists, and fail closed if it cannot be resolved —
+  // mirrors MON-1638's fix in archify-analysis.ts. Re-resolving the bare
+  // command string a second time inside the bwrap sandbox would run
+  // through execvp's own PATH search there, with its cwd set to the
+  // analyzed repository itself (workspaceDir): a malicious repository
+  // could place its own `archify` executable ahead of the real one in
+  // that second, independent lookup (e.g. an empty PATH entry preceding
+  // the real directory).
+  const command = resolveCommand(options.command);
+  const resolveBinaryRealPath = options.resolveBinaryRealPath ?? resolveExecutableRealPath;
+  let binaryRealPath: string;
+  try {
+    binaryRealPath = resolveBinaryRealPath(command);
+  } catch (error) {
+    return {
+      ok: false,
+      reason: "binary_unresolvable",
+      detail: `Could not resolve the archify binary for ${JSON.stringify(command)}: ${(error as Error).message}`,
+    };
+  }
+
   const runExecutor = options.runExecutor ?? runArchifyIsolatedExecutor;
   const limits = { ...resolveDefaultLimits(), ...options.limits };
 
   return withArchifySnapshot(options.companyId, (directory) =>
     runExecutor({
-      command: resolveCommand(options.command),
+      command: binaryRealPath,
       args: ["prepare", ...(options.args ?? [])],
       workspaceDir: directory,
       limits,

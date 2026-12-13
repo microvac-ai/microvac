@@ -1381,6 +1381,19 @@
       "utilizationpercentOfLimit": "{{utilizationPercent}} % de la limite",
       "warning": "Avertissement"
     },
+    "QuotaBudgetCard": {
+      "agentSpecificThresholdFor": "Seuil propre à l'agent pour cette fenêtre.",
+      "companyWideDefaultForThis": "Défaut de l'entreprise pour cette fenêtre.",
+      "currentUsage": "Utilisation actuelle",
+      "enterAWholeNumberBetween": "Saisissez un nombre entier entre 1 et 100.",
+      "nextReset": "Prochain reset",
+      "saveThreshold": "Enregistrer le seuil",
+      "saving": "Enregistrement...",
+      "thisAccountDoesNotReport": "Ce compte ne remonte pas d'utilisation de quota. Tant qu'aucune lecture n'est disponible, les runs de cet agent seront tous retenus.",
+      "thresholdPercent": "Seuil (%)",
+      "unavailable": "Indisponible",
+      "usingTheCompanyDefaultOf": "Utilise le défaut de l'entreprise de {{companyDefault}} %."
+    },
     "BuiltInAgentBadges": {
       "approval": "Approbation",
       "needsAdapterModelSetup": "L'adaptateur ou le modèle doit être configuré avant que la fonctionnalité puisse tourner",
@@ -12385,6 +12398,7 @@
       "notEligibleAsSecondaryReason": "Non éligible comme run secondaire : {{reason}}",
       "positionOfQueuedcountIn": "{{position}} sur {{queuedCount}} dans la file",
       "primaryWaiting": "Un run primaire attend cette place",
+      "quotaActivationLocked": "Runs secondaires pas encore activés sur cette instance",
       "quotaAtOrOverThreshold": "Quota du fournisseur au seuil ou au-dessus",
       "quotaStale": "Lecture du quota du fournisseur périmée",
       "quotaUnknown": "Quota du fournisseur inconnu",
@@ -13623,6 +13637,9 @@
       "couldNotKeepThis": "Impossible de maintenir cet agent en pause.",
       "couldNotRaiseThe": "Impossible d'augmenter le budget et de reprendre.",
       "couldNotUpdateName": "Impossible de mettre à jour le budget de {{name}}. Vérifiez le montant et réessayez.",
+      "couldNotUpdateQuotaThreshold": "Impossible de mettre à jour le seuil de quota. Vérifiez le montant et réessayez.",
+      "quotaBudgets": "Budgets de quota",
+      "quotaBudgetsDescription": "Seuils sur le pourcentage de quota d'abonnement fournisseur que cet agent peut consommer par fenêtre, avant que ses nouveaux runs soient retenus.",
       "tryAgain": "Réessayez."
     },
     "AgentChat": {
@@ -14439,6 +14456,8 @@
     },
     "CompanyAppearanceSettings": {
       "appearance": "Apparence",
+      "interface": "Interface",
+      "interfaceAppliesToTheWholeInstance": "S'applique à toute l'instance.",
       "logo": "Logo",
       "noOrganizationSelectedSelect": "Aucune organisation sélectionnée. Choisissez-en une dans le sélecteur ci-dessus.",
       "removeLogo": "Retirer le logo",
@@ -14449,6 +14468,8 @@
     },
     "CompanyConnections": {
       "connections": "Connexions",
+      "connectors": "Connecteurs",
+      "connectorsOptionalIntegrations": "Intégrations optionnelles que les agents peuvent utiliser.",
       "noOrganizationSelectedSelect": "Aucune organisation sélectionnée. Choisissez-en une dans le sélecteur ci-dessus.",
       "settings": "Réglages"
     },
@@ -14599,6 +14620,8 @@
       "selectEnvironment": "Choisir un environnement",
       "selectioncountWorkspaceIssueOr": "{{selectionCount}} {{value}} d'environnement d'espace de travail, de tâche ou de projet seront effacés.",
       "settings": "Réglages",
+      "settingsHeading": "Réglages",
+      "settingsHeadingDescription": "S'applique à toute l'instance.",
       "setupCancelled": "Configuration annulée",
       "setupCaptureUnavailable": "Capture de configuration indisponible",
       "setupConnectionDetailsCould": "Impossible d'actualiser les détails de connexion de la configuration. Vous pouvez quand même la terminer ou l'annuler.",
@@ -15560,6 +15583,9 @@
       "recordedCharges": "Frais enregistrés",
       "recurringMonthlySpendPolicies": "Politiques de dépenses mensuelles récurrentes pour chaque agent.",
       "refundsOffsetsAndCredit": "Remboursements, compensations et avoirs",
+      "quotaBudgets": "Budgets de quota",
+      "quotaBudgetsDescription": "Seuils par défaut sur l'utilisation du quota d'abonnement fournisseur, par fenêtre, qui s'appliquent à chaque agent sauf override sur son propre onglet budget.",
+      "couldNotUpdateQuotaThreshold": "Impossible de mettre à jour le seuil de quota. Vérifiez le montant et réessayez.",
       "reportTotalsOverlapInvoices": ". Les totaux des rapports recoupent factures et estimations de runs et sont affichés à part des frais enregistrés.",
       "retryAccountCheck": "Réessayer la vérification du compte",
       "selectAStartAnd": "Choisissez une date de début et de fin pour charger les données.",
@@ -15585,7 +15611,9 @@
     },
     "Dashboard": {
       "activeBudgetIncident": "incident budgétaire actif",
+      "agentAtDailyCapWithPendingWork": "agent au plafond quotidien avec du travail en attente",
       "agentCounts": "{{running}} en cours, {{paused}} en pause, {{error}} en erreur",
+      "agentDailyCapResumesAtMidnightUtc": "Se résout automatiquement au jour UTC suivant, ou plus tôt si la limite est relevée.",
       "agentsEnabled": "Agents activés",
       "agentsFromAnOrganization": "Les agents issus d'un import d'organisation arrivent en pause par sécurité. Reprenez-les pour que les tâches assignées puissent démarrer.",
       "agentsPaused": "agents en pause ·",
@@ -15946,7 +15974,6 @@
       "inTheClassicWorkspace": "Dans l'espace Classique, intégrer la boîte de réception aux Tâches. Une seule ligne Tâches porte le badge non lu, et un menu Vues donne accès à toutes les vues de tâches personnelles et d'organisation.",
       "instructAgentsToWrite": "Demander aux agents d'écrire les interactions utilisateur (confirmations de plan, questions, tâches suggérées, cases à cocher) en anglais technique simplifié ASD-STE100, avec un bref contexte sur l'information requise par la décision et sur ce qui se passe pour chaque choix.",
       "internalToolsForDeveloping": "Outils internes pour développer, tester et déboguer {{product}}.",
-      "legacy": "Ancien",
       "letConnectedAppsRun": "Permettre aux apps connectées d'exécuter de longues actions, comme des runs CI ou des déploiements, sous forme de tâches suivies par {{product}}. Si une action dure plus qu'un appel, un redémarrage ou un déploiement, l'agent récupère le résultat plus tard et le travail n'est jamais lancé deux fois.",
       "letsNewCloudWorkspaces": "Permet aux nouveaux espaces Cloud de démarrer leur premier agent tout de suite (OpenCode / GPT-6 Luna via proxy serveur) avant de demander à l'utilisateur de connecter un fournisseur de modèles.",
       "loadExperimentalSettings": "charger les réglages expérimentaux",
@@ -15985,7 +16012,6 @@
       "streamlinedUi": "Interface épurée",
       "summaries": "Résumés",
       "taskPlanDecomposition": "Décomposition du plan de tâche",
-      "theseFeaturesAreGoing": "Ces fonctionnalités vont être retirées.",
       "theseFeaturesAreOpt": "Ces fonctionnalités sont facultatives et sans garantie de compatibilité. Elles peuvent changer, casser ou disparaître sans préavis. Évitez de vous en servir pour des flux critiques ou de production.",
       "thisIsAnIsolated": "Il s'agit d'une instance d'aperçu isolée dans un worktree git. Activez cette option pour laisser le planificateur exécuter des runs ici. Seules les tâches créées après l'activation s'exécuteront automatiquement — les tâches copiées ou existantes restent en attente. Désactiver puis réactiver réinitialise la date de coupure.",
       "thisSettingIsMissing": "Ce réglage n'a pas de date de coupure d'activation, donc aucune tâche ne s'exécute automatiquement.",

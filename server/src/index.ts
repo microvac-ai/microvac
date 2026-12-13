@@ -3,6 +3,7 @@ import { agentSetupProgressService } from "./services/agent-setup-progress.js";
 import type { IdleDeadlineOwners } from "./services/idle-deadline-types.js";
 import { closeProcessRunAdmission, isProcessRunAdmissionClosed } from "./services/heartbeat/run-admission.js";
 import { registerReattachPhaseWork } from "./services/heartbeat/reattach-phase.js";
+import { bootstrapSecondaryRunQuotaGate } from "./services/heartbeat/secondary-run-quota-gate-bootstrap.js";
 import { createRunStartHandover, registerRunStartHandover } from "./services/run-start-handover.js";
 import { registerOwnershipReconciliationWork } from "./services/native-runtime/native-finalization-reconciler.js";
 import { registerPersonCommentWaitWork } from "./services/native-runtime/native-provider-turn-wait.js";
@@ -204,6 +205,7 @@ import {
 } from "./services/device-login-reaper.js";
 import { createProductionSetupTokenReaper } from "./services/setup-token-reaper.js";
 import { localAiLoginService } from "./services/local-ai-login.js";
+import { collectQuotaReadings, quotaCollectorIntervalMs } from "./services/ai-connection-quota-collector.js";
 import { registerGitHubBotCloudSetupPoller } from "./services/chat-github-cloud-ingress.js";
 import { resolveWorktreeRunExecutionActivationState } from "./services/instance-settings.js";
 import {
@@ -1521,6 +1523,15 @@ async function startServerWithDatabaseTeardown(
   ], () => !heartbeatSchedulerStopped);
   const unsubscribeLocalLoginCleanup = localLoginCleanup.subscribeCleanupReady(localLoginCleanupWork.wake);
   server.on("close", unsubscribeLocalLoginCleanup);
+  // The quota-usage collector (MON-1659): a fixed interval, always rescheduled
+  // after it runs, independent of any particular company's data.
+  registerExecutionControlWork(deliveryWork, [
+    {
+      queue: DELIVERY_QUEUES.aiAccountQuotaCollection,
+      run: () => collectQuotaReadings(db),
+      next: async () => Date.now() + quotaCollectorIntervalMs(),
+    },
+  ], () => !heartbeatSchedulerStopped);
   // A retained native session close holds task input in process memory. When
   // it is released, wake deferred execution so held Retries re-evaluate.
   const unsubscribeNativeCleanupSettled = registerNativeCleanupReleaseWake(db, (error, companyId) => {
@@ -2114,6 +2125,10 @@ async function startServerWithDatabaseTeardown(
     };
 
     const startHeartbeatScheduler = () => {
+      // MON-1601: installs the secondary-run quota gate (Prometheus-backed
+      // when configured, fail-closed otherwise) wrapped by the activation
+      // lock, once per process start.
+      bootstrapSecondaryRunQuotaGate();
       if (isCloudManagedInstance()) {
         const status = registerRoutineExecutionStatusWork(deliveryWork, routineExecutionStatusService(db as any),
           () => !isIdleTaskDrainActive() && !isWarmStandby() && !heartbeatSchedulerStopped);

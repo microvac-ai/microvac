@@ -1493,6 +1493,7 @@ export type {
   LiveDeliveryServerMessage,
   DashboardRunActivityDay,
   DashboardSummary,
+  DashboardAgentAtDailyCap,
   TimelineActorType,
   TimelineEventKind,
   TimelineEdgeKind,

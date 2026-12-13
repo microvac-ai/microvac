@@ -86,7 +86,7 @@ function resolveCommand(override?: string): string {
  * would, and the result is `realpath`-resolved so a symlinked `archify` on
  * `PATH` attests the real target, not the link.
  */
-function resolveExecutableRealPath(command: string): string {
+export function resolveExecutableRealPath(command: string): string {
   if (command.includes(path.sep) || path.isAbsolute(command)) {
     return fs.realpathSync(command);
   }

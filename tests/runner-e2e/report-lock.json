@@ -1,6 +1,6 @@
 {
-  "inputSha256": "c0c193f988b7dd6294151d2fac079f36995c1a0490328c7e57657edcbd3d8183",
-  "outputSha256": "941ad69281bf58645a6204386c28b61e3bb653cbbf7e8d8d24ee7c7103c20a7a",
-  "patchSha256": "f1d04ca1467b4adbb6d68effee724855e92e0f1673a426e251eb26bda3a0f5df",
-  "basis": "Self-reviewed by Takumi (MON-1484): the only lockfile change is the new workspace package packages/microvac-archify (devDependencies), all pinned to versions already used elsewhere in the monorepo (identical to packages/microvac-bitwarden's devDependencies pins) plus the new workspace link entry for @microvac/plugin-archify in server/package.json. No new external dependency version introduced."
+  "inputSha256": "7817f17ea373181748ceb444377911a6bd7364ee9705431625234e3dc29c5586",
+  "outputSha256": "87c293b74950cc7b5d4c73f85f0bd57c1661da9279b3b03be9787f2612ad5795",
+  "patchSha256": "d5f3c563f3798c2ad315f8cce9670a45d2a3026d46644ce9335b24897a7af698",
+  "basis": "Self-reviewed by Takumi (MON-1484): rebasing onto rc's trusted master lockfile refresh (7817f17e). The only further delta is the archify workspace package packages/microvac-archify (devDependencies) and the @microvac/plugin-archify workspace link in server/package.json, unchanged from the prior self-review already applied on top of the pre-refresh lock. No new external dependency version introduced."
 }
