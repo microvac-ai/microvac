@@ -168,6 +168,96 @@ export function heartbeatDailyCapFromTotals(policy: TimerPolicy, totals: { runs?
     return { reason: "heartbeat.daily_cost_limit", observed: Number(totals.cost ?? "0"), limit: policy.maxDailyCostCents };
   return null;
 }
+const PENDING_WORK_ISSUE_STATUSES = ["todo", "in_progress"] as const;
+
+export interface AgentDailyCapAlert {
+  agentId: string;
+  companyId: string;
+  agentName: string;
+  reason: "heartbeat.daily_run_limit" | "heartbeat.daily_cost_limit";
+  observed: number;
+  limit: number;
+  pendingIssueCount: number;
+  /** Midnight UTC, when the daily counter resets and the alert clears itself. */
+  resumesAt: Date;
+}
+
+/**
+ * MON-1670: an agent blocked by its own daily run/cost cap while it still has
+ * assigned `todo`/`in_progress` work goes unnoticed unless a human happens to
+ * check. Recomputed live from the same totals as `heartbeatDailyCapFromTotals`
+ * (no stored row), so the result clears itself the moment the UTC day rolls
+ * over or the limit is raised, without a separate reconciliation step.
+ */
+export async function listAgentsAtDailyCapWithPendingWork(
+  db: Pick<Db, "select">,
+  companyId: string,
+  now = new Date(),
+): Promise<AgentDailyCapAlert[]> {
+  const companyAgents = await db.select().from(agents).where(eq(agents.companyId, companyId));
+  const policies = new Map(companyAgents.map(agent => [agent.id, parseHeartbeatPolicy(agent)]));
+  const capCandidates = companyAgents.filter(agent => {
+    const policy = policies.get(agent.id)!;
+    return policy.maxDailyRuns !== null || policy.maxDailyCostCents !== null;
+  });
+  if (capCandidates.length === 0) return [];
+
+  const runIds = capCandidates.filter(agent => policies.get(agent.id)!.maxDailyRuns !== null).map(agent => agent.id);
+  const costIds = capCandidates.filter(agent => policies.get(agent.id)!.maxDailyCostCents !== null).map(agent => agent.id);
+
+  const runs = new Map<string, number>();
+  if (runIds.length) {
+    const rows = await db.select({ agentId: heartbeatRuns.agentId, total: sql<number>`count(*)::integer` })
+      .from(heartbeatRuns)
+      .where(dailyRunConditions(inArray(heartbeatRuns.agentId, runIds), now))
+      .groupBy(heartbeatRuns.agentId);
+    for (const row of rows) runs.set(row.agentId, Number(row.total ?? 0));
+  }
+
+  const costs = new Map<string, string>();
+  if (costIds.length) {
+    const rows = await db.select({ agentId: costEvents.agentId, total: sql<string>`coalesce(sum(${costEvents.costCents}), 0)::text` })
+      .from(costEvents)
+      .where(dailyCostConditions(inArray(costEvents.agentId, costIds), now))
+      .groupBy(costEvents.agentId);
+    for (const row of rows) if (row.agentId) costs.set(row.agentId, row.total);
+  }
+
+  const capped: AgentDailyCapAlert[] = [];
+  for (const agent of capCandidates) {
+    const policy = policies.get(agent.id)!;
+    const cap = heartbeatDailyCapFromTotals(policy, { runs: runs.get(agent.id), cost: costs.get(agent.id) });
+    if (!cap) continue;
+    capped.push({
+      agentId: agent.id,
+      companyId,
+      agentName: agent.name,
+      reason: cap.reason as AgentDailyCapAlert["reason"],
+      observed: cap.observed,
+      limit: cap.limit,
+      pendingIssueCount: 0,
+      resumesAt: currentUtcDayWindow(now).end,
+    });
+  }
+  if (capped.length === 0) return [];
+
+  const pendingRows = await db
+    .select({ agentId: issues.assigneeAgentId, total: sql<number>`count(*)::integer` })
+    .from(issues)
+    .where(and(
+      eq(issues.companyId, companyId),
+      inArray(issues.assigneeAgentId, capped.map(agent => agent.agentId)),
+      inArray(issues.status, [...PENDING_WORK_ISSUE_STATUSES]),
+    ))
+    .groupBy(issues.assigneeAgentId);
+  const pending = new Map<string, number>();
+  for (const row of pendingRows) if (row.agentId) pending.set(row.agentId, Number(row.total ?? 0));
+
+  return capped
+    .map(alert => ({ ...alert, pendingIssueCount: pending.get(alert.agentId) ?? 0 }))
+    .filter(alert => alert.pendingIssueCount > 0);
+}
+
 export function projectTimerHeartbeatSchedule(agent: TimerAgent, now: Date,
   input: { actionable: boolean | null; cap: DailyCap }) {
   const policy = parseHeartbeatPolicy(agent);

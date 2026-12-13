@@ -85,6 +85,7 @@ import { assertInteractionRoutingRecipientAllowed } from "./issue-thread-interac
 import { resolvableApprovalStatuses } from "../lib/approval-records.js";
 import { activeIssueInteractionCondition, deferrableInteractionCondition } from "./issue-question-context.js";
 import { evaluateAgentInvokability, type AgentOrgRow } from "./agent-invokability.js";
+import { listAgentsAtDailyCapWithPendingWork } from "./heartbeat/timer-policy.js";
 import { canonicalizeStoredResolverPolicy } from "./issue-thread-interaction-resolution.js";
 import { decisionQueueService } from "./decision-queues.js";
 import {
@@ -104,6 +105,7 @@ const ATTENTION_SOURCE_KINDS: AttentionSourceKind[] = [
   "failed_run",
   "budget_alert",
   "agent_error_alert",
+  "agent_daily_cap_alert",
 ];
 
 const SEVERITY_RANK: Record<AttentionSeverity, number> = {
@@ -119,12 +121,13 @@ const SOURCE_RANK: Record<AttentionSourceKind, number> = {
   blocker_attention: 2,
   budget_alert: 3,
   agent_error_alert: 4,
-  approval: 5,
-  decision: 6,
-  issue_thread_interaction: 7,
-  review: 8,
-  productivity_review: 9,
-  join_request: 10,
+  agent_daily_cap_alert: 5,
+  approval: 6,
+  decision: 7,
+  issue_thread_interaction: 8,
+  review: 9,
+  productivity_review: 10,
+  join_request: 11,
 };
 
 const PENDING_INTERACTION_STATUSES = ["pending"] as const;
@@ -2686,6 +2689,57 @@ export function attentionService(db: Db, serviceOptions: AttentionServiceOptions
         }), { issueId: null, companyScoped: true }, {
           content: { errorReason: agent.errorReason },
           since: agent.updatedAt,
+        });
+      }
+
+      // MON-1670: an agent stopped by its own heartbeat.daily_run_limit or
+      // heartbeat.daily_cost_limit while it still has assigned todo/in_progress
+      // work is otherwise invisible until someone notices the silence. Computed
+      // live (no stored row); `since`/dedupKey pin to the start of the current
+      // UTC day so the same card survives repeat snapshot builds and clears
+      // itself at the next UTC day or once the limit is raised.
+      const dayStart = new Date(Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate()));
+      for (const capped of await listAgentsAtDailyCapWithPendingWork(db, companyId, new Date(now))) {
+        const dedupKey = `agent_daily_cap:${capped.agentId}:${dayStart.toISOString().slice(0, 10)}`;
+        add(createItem({
+          companyId,
+          sourceKind: "agent_daily_cap_alert",
+          subject: {
+            kind: "agent",
+            id: capped.agentId,
+            companyId,
+            title: capped.agentName,
+            identifier: null,
+            status: null,
+            href: `/${prefix}/agents/${capped.agentId}`,
+            metadata: { reason: capped.reason, observed: capped.observed, limit: capped.limit, pendingIssueCount: capped.pendingIssueCount },
+          },
+          whyNow: `Agent reached its ${capped.reason === "heartbeat.daily_run_limit" ? "daily run limit" : "daily cost limit"} `
+            + `(${capped.observed}/${capped.limit}) with ${capped.pendingIssueCount} ticket(s) waiting, resuming at ${toIso(capped.resumesAt)}.`,
+          // PAP-749 Rule 7: the fix happens on the agent's configuration page.
+          decisionVerbs: decisionVerbs(
+            { id: "increase_limit", label: "Increase limit", description: "Open the agent's heartbeat configuration to raise the daily cap." },
+          ),
+          inlineResolvable: false,
+          entryRule: "Agent hit heartbeat.daily_run_limit or heartbeat.daily_cost_limit with pending todo/in_progress work assigned to it.",
+          exitRule: "The UTC day resets, the limit is raised past the observed total, or the agent no longer has pending work.",
+          dedupKey,
+          severity: "high",
+          activityAt: toIso(dayStart),
+          createdAt: toIso(dayStart),
+          updatedAt: toIso(dayStart),
+          relatedIssue: null,
+          detail: {
+            kind: "agent_error",
+            agentName: capped.agentName,
+            failureReasonExcerpt: excerpt(
+              `${capped.reason} (${capped.observed}/${capped.limit}), ${capped.pendingIssueCount} ticket(s) waiting.`,
+            ),
+            images: [],
+          },
+        }), { issueId: null, companyScoped: true }, {
+          content: { reason: capped.reason, observed: capped.observed, limit: capped.limit, pendingIssueCount: capped.pendingIssueCount },
+          since: dayStart,
         });
       }
 
