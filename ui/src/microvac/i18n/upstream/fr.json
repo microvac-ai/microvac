@@ -15585,7 +15585,9 @@
     },
     "Dashboard": {
       "activeBudgetIncident": "incident budgétaire actif",
+      "agentAtDailyCapWithPendingWork": "agent au plafond quotidien avec du travail en attente",
       "agentCounts": "{{running}} en cours, {{paused}} en pause, {{error}} en erreur",
+      "agentDailyCapResumesAtMidnightUtc": "Se résout automatiquement au jour UTC suivant, ou plus tôt si la limite est relevée.",
       "agentsEnabled": "Agents activés",
       "agentsFromAnOrganization": "Les agents issus d'un import d'organisation arrivent en pause par sécurité. Reprenez-les pour que les tâches assignées puissent démarrer.",
       "agentsPaused": "agents en pause ·",
