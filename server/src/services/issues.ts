@@ -76,6 +76,7 @@ import { isDeepStrictEqual } from "node:util";
 import { createHash, randomUUID } from "node:crypto";
 import { isExplicitContinuationRetryClaim } from "./explicit-continuation-retry-claim.js";
 import { nativeManualAdmissionHoldsExecution } from "./native-runtime/native-runner-ownership.js";
+import { agentWipLimitBlockFromCount, parseHeartbeatPolicy } from "./heartbeat/timer-policy.js";
 import { markdownToPlainText, parseMarkdown } from "chat";
 import { createExternalReviewWaitReader, type ExternalReviewWaitReader } from "./native-runtime/external-review-wait.js";
 import {
@@ -291,6 +292,7 @@ import { issueThreadInteractionAttentionAgentAllowed } from "./issue-thread-inte
 import { overridesAfterReassignment } from "../microvac/task-run-overrides.js";
 import { assertTaskModeAvailable } from "../microvac/task-modes/registry.js";
 import { taskModeChildAssignee } from "../microvac/task-modes/hooks.js";
+import { withTaskModeRunSettings } from "../microvac/task-modes/run-settings.js";
 
 const ALL_ISSUE_STATUSES = [
   "backlog",
@@ -10878,6 +10880,9 @@ export function issueService(db: Db) {
         issueData.assigneeAgentId = modeAssignee;
         data = { ...data, assigneeAgentId: modeAssignee };
       }
+      // The mode's run settings (ADR 0031), unless the request sets some.
+      const modeOverrides = withTaskModeRunSettings(companyId, issueData.workMode, issueData.assigneeAdapterOverrides);
+      if (modeOverrides) issueData.assigneeAdapterOverrides = modeOverrides;
       if (issueData.conversationAgentId != null && issueData.scope !== undefined && issueData.scope !== null && issueData.scope !== "chat") {
         throw unprocessable("Conversation issues must have scope 'chat'");
       }
@@ -12065,6 +12070,7 @@ export function issueService(db: Db) {
           );
         }
       }
+      let runSettingsDropped = false;
       if (
         issueData.assigneeAgentId &&
         issueData.assigneeAgentId !== existing.assigneeAgentId &&
@@ -12081,7 +12087,22 @@ export function issueService(db: Db) {
           existing.assigneeAgentId ? adapterTypes.get(existing.assigneeAgentId) ?? null : null,
           adapterTypes.get(issueData.assigneeAgentId) ?? null,
         );
-        if (remaining !== undefined) issueData.assigneeAdapterOverrides = remaining;
+        if (remaining !== undefined) {
+          issueData.assigneeAdapterOverrides = remaining;
+          runSettingsDropped = true;
+        }
+      }
+      // A task switched to a mode takes the mode's run settings (ADR 0031),
+      // unless it has some; so does a task of the mode whose run settings the
+      // reassignment above dropped (task routing assigning a Wayfinder task).
+      const modeChanged = issueData.workMode != null && issueData.workMode !== existing.workMode;
+      if (modeChanged || runSettingsDropped) {
+        const modeOverrides = withTaskModeRunSettings(
+          existing.companyId,
+          issueData.workMode !== undefined ? issueData.workMode : existing.workMode,
+          issueData.assigneeAdapterOverrides !== undefined ? issueData.assigneeAdapterOverrides : existing.assigneeAdapterOverrides,
+        );
+        if (modeOverrides) issueData.assigneeAdapterOverrides = modeOverrides;
       }
       const isolatedWorkspacesEnabled = (
         await instanceSettings.getExperimental()
@@ -13143,7 +13164,11 @@ export function issueService(db: Db) {
       options: { blockedState?: { lastStatusDecisionId: string; statusVersion: number } } = {},
     ) => {
       const issueCompany = await db
-        .select({ companyId: issues.companyId })
+        .select({
+          companyId: issues.companyId,
+          status: issues.status,
+          assigneeAgentId: issues.assigneeAgentId,
+        })
         .from(issues)
         .where(eq(issues.id, id))
         .then((rows) => rows[0] ?? null);
@@ -13151,6 +13176,39 @@ export function issueService(db: Db) {
       await assertAssignableAgent(db, issueCompany.companyId, agentId, {
         kind: "work",
       });
+
+      // MON-1668: an agent run (never a human/board action, which checks out
+      // with no `checkoutRunId`) taking a ticket it does not already hold
+      // `in_progress` must stay within its work-in-progress cap. A re-entrant
+      // checkout of a ticket already `in_progress` for this same agent is a
+      // continuation, not a new pickup, so it adds no WIP and is exempt.
+      if (
+        checkoutRunId &&
+        !(issueCompany.status === "in_progress" && issueCompany.assigneeAgentId === agentId)
+      ) {
+        const [agentRow] = await db.select().from(agents).where(eq(agents.id, agentId)).limit(1);
+        if (agentRow) {
+          const policy = parseHeartbeatPolicy(agentRow);
+          const [{ total }] = await db
+            .select({ total: sql<number>`count(*)::integer` })
+            .from(issues)
+            .where(and(
+              eq(issues.companyId, issueCompany.companyId),
+              eq(issues.assigneeAgentId, agentId),
+              eq(issues.status, "in_progress"),
+            ));
+          const wipBlock = agentWipLimitBlockFromCount(policy, Number(total ?? 0));
+          if (wipBlock) {
+            throw conflict("Agent work-in-progress ticket limit reached", {
+              code: wipBlock.reason,
+              issueId: id,
+              agentId,
+              observed: wipBlock.observed,
+              limit: wipBlock.limit,
+            });
+          }
+        }
+      }
 
       const now = new Date();
       const activePauseHold = await treeControlSvc.getActivePauseHoldGate(

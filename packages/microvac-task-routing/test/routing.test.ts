@@ -74,6 +74,27 @@ describe("questionsFor", () => {
     expect(questionsFor(task({ assigneeAgentId: "a1" }), { settings: enabled, alreadyTriedProject: true })).toBeNull();
   });
 
+  it("asks the run settings of a task assigned to an agent without any, once, never its agent (MON-1664)", () => {
+    const withAllowlist = { ...enabled, allowlist: [{ model: "claude-haiku-5-5", effort: "low" }], pinnedModelAgentIds: ["rei"] };
+    const options = { settings: withAllowlist, alreadyTriedProject: false };
+    expect(questionsFor(task({ assigneeAgentId: "a1", parentId: "p" }), options)).toEqual({ assignee: false, project: false, runSettings: true });
+    expect(questionsFor(task({ assigneeAgentId: "a1" }), options)).toEqual({ assignee: false, project: true, runSettings: true });
+    expect(questionsFor(task({ assigneeAgentId: "a1", parentId: "p" }), { ...options, alreadyTriedProject: true })).toBeNull();
+    for (const skipped of [
+      { runSettingsSetByHuman: true },
+      { conversation: true },
+      { started: true },
+      { assigneeAgentId: "rei" },
+      { status: "backlog" },
+    ]) {
+      expect(questionsFor(task({ assigneeAgentId: "a1", parentId: "p", ...skipped }), options)).toBeNull();
+    }
+    expect(questionsFor(task({ assigneeAgentId: "a1", parentId: "p" }), { ...options, settings: { ...withAllowlist, routeModelForAssigned: false } })).toBeNull();
+    expect(questionsFor(task({ assigneeAgentId: "a1", parentId: "p" }), { ...options, settings: { ...withAllowlist, allowlist: [] } })).toBeNull();
+    expect(normalizeSettings({}).routeModelForAssigned).toBe(true);
+    expect(normalizeSettings({ routeModelForAssigned: false }).routeModelForAssigned).toBe(false);
+  });
+
   it("never asks the project of a subtask, nor run settings a human set", () => {
     expect(questionsFor(task({ parentId: "p", runSettingsSetByHuman: true }), { settings: enabled, alreadyTriedProject: false })).toEqual({
       assignee: true,

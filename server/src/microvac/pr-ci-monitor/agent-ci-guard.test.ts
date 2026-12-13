@@ -1,4 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID } from "@paperclipai/shared";
+import { GLOBAL_POLICIES_FILENAME, GlobalPolicyStore, mountGlobalPolicies } from "../global-policies/store.js";
 import { assertAgentCiWaitUsesScriptMonitor, isGenericCiWaitMonitor } from "./agent-ci-guard.js";
 
 const agent = { type: "agent" };
@@ -64,5 +70,53 @@ describe("assertAgentCiWaitUsesScriptMonitor", () => {
       notes: "CI",
     })).not.toThrow();
     expect(() => assertAgentCiWaitUsesScriptMonitor(agent, null)).not.toThrow();
+  });
+});
+
+describe("assertAgentCiWaitUsesScriptMonitor and the global policy state", () => {
+  const ciMonitor = { kind: "external_service", serviceName: "github-ci", notes: "gh pr view 12" };
+  const admin = { type: "user" as const, id: "admin-1" };
+  let directory: string;
+  let unmount: () => void = () => {};
+
+  beforeEach(async () => {
+    directory = await mkdtemp(path.join(os.tmpdir(), "ci-guard-policy-"));
+  });
+
+  afterEach(async () => {
+    unmount();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it("follows the mounted policy store when the caller passes no state", async () => {
+    const store = new GlobalPolicyStore(path.join(directory, GLOBAL_POLICIES_FILENAME));
+    unmount = mountGlobalPolicies(store);
+    expect(() => assertAgentCiWaitUsesScriptMonitor(agent, ciMonitor)).toThrow(/github_pr_checks/);
+
+    await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: false, actor: admin });
+    expect(() => assertAgentCiWaitUsesScriptMonitor(agent, ciMonitor)).not.toThrow();
+
+    await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: true, actor: admin });
+    expect(() => assertAgentCiWaitUsesScriptMonitor(agent, ciMonitor)).toThrow(/github_pr_checks/);
+  });
+
+  it("refuses by default when no store is mounted", () => {
+    expect(() => assertAgentCiWaitUsesScriptMonitor(agent, ciMonitor)).toThrow(/github_pr_checks/);
+  });
+
+  // The five write paths (issue create, internal create, child issue, PATCH,
+  // set_task_monitor) must all read the same state: none may pass its own.
+  it("is called by the five monitor write paths without an explicit policy state", async () => {
+    const serverSrc = fileURLToPath(new URL("../..", import.meta.url));
+    const calls: string[] = [];
+    for (const file of ["routes/issues.ts", "services/issue-monitors.ts"]) {
+      const source = await readFile(path.join(serverSrc, file), "utf8");
+      calls.push(...(source.match(/assertAgentCiWaitUsesScriptMonitor\([^;]*\);/g) ?? []));
+    }
+    expect(calls).toHaveLength(5);
+    for (const call of calls) {
+      const args = call.slice(call.indexOf("(") + 1, call.lastIndexOf(")")).split(",");
+      expect(args, call).toHaveLength(2);
+    }
   });
 });

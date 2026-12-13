@@ -15,6 +15,11 @@ export const PR_CI_MONITOR_DEFAULT_INTERVAL_MS = 10 * 60_000;
 export const PR_CI_MONITOR_MIN_INTERVAL_MS = 60_000;
 export const PR_CI_MONITOR_MAX_INTERVAL_MS = 6 * 60 * 60_000;
 export const PR_CI_MONITOR_DEFAULT_MAX_ATTEMPTS = 6;
+/**
+ * The only merge method a `mergeOnGreen` monitor uses: a merge commit, never a
+ * squash or a rebase, so the branch history stays intact (MON-1665).
+ */
+export const PR_CI_MONITOR_MERGE_METHOD = "merge" as const;
 
 export interface GitHubPullRequestRef {
   owner: string;

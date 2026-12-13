@@ -1,7 +1,9 @@
 // Microvac PR CI monitor (docs/microvac/pr-ci-monitor.md): the scheduler side.
 // `heartbeat/scheduling.ts` calls `evaluate` for a claimed `github_pr_checks`
 // monitor. A pending result moves the monitor forward without a wake; a final
-// result posts one system comment and adds `prCi` to the wake context.
+// result posts one system comment and adds `prCi` to the wake context. A
+// `mergeOnGreen` monitor whose CI passed is merged by the server, which closes
+// the task without a wake (MON-1665, ADR 0032).
 
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { issueComments, issues, type Db } from "@paperclipai/db";
@@ -11,7 +13,15 @@ import { secretService } from "../../services/secrets.js";
 import { insertIssueComment } from "../../services/issue-comment-writes.js";
 import { notifyStatusCardIssueChange } from "../../services/status-card-notifications.js";
 import { DELIVERY_QUEUES, notifyDeliveryWork } from "../../services/delivery-work-notifications.js";
-import { logActivity } from "../../services/activity-log.js";
+import { logActivity, publishActivity, type ActivityPublication } from "../../services/activity-log.js";
+import {
+  buildIssueMonitorClearedPatch,
+  completionReviewStageEntry,
+  normalizeIssueExecutionPolicy,
+} from "../../services/issue-execution-policy.js";
+import { requiredQualityReview } from "../../services/required-quality-review.js";
+import { logger } from "../../middleware/logger.js";
+import type { IssuePostCommitAction } from "../../services/issues.js";
 import { decidePrCiMonitor, type PrCiCredential, type PrCiWakeContext } from "./decide.js";
 import type { PrCiFetch } from "./github.js";
 
@@ -72,11 +82,16 @@ interface PrCiMonitorView {
   externalRef?: string | null;
   maxAttempts?: number | null;
   timeoutAt?: string | null;
+  mergeOnGreen?: boolean | null;
 }
 
 export type PrCiEvaluation =
   | { outcome: "rescheduled"; nextCheckAt: string }
-  | { outcome: "wake"; wakeContext: { prCi: PrCiWakeContext; wakeCommentId?: string; wakeCommentIds?: string[] } };
+  | { outcome: "wake"; wakeContext: { prCi: PrCiWakeContext; wakeCommentId?: string; wakeCommentIds?: string[] } }
+  /** `mergeOnGreen`: the server merged the pull request and closed the task. No wake. */
+  | { outcome: "merged"; prCi: PrCiWakeContext; commentId: string | null };
+
+type MergedTaskClose = { closed: true } | { closed: false; reason: string };
 
 const TONES: Record<PrCiWakeContext["status"], IssueCommentPresentationTone> = {
   passed: "success",
@@ -88,6 +103,8 @@ const TONES: Record<PrCiWakeContext["status"], IssueCommentPresentationTone> = {
 };
 
 function commentTitle(context: PrCiWakeContext) {
+  if (context.merge?.outcome === "merged") return "PR merged by Microvac";
+  if (context.merge?.outcome === "failed") return "PR CI passed, merge failed";
   switch (context.status) {
     case "passed": return "PR CI passed";
     case "failed": return "PR CI failed";
@@ -177,6 +194,66 @@ export function createPrCiMonitorHook(db: Db, deps: PrCiMonitorHookDeps = {}) {
   }
 
   /**
+   * Close the task after the server merged its pull request (`mergeOnGreen`), so
+   * no sweep wakes the assignee for a finished task. Only when completing it is
+   * plain: a required quality review or a configured review stage keeps the
+   * ordinary path (the assignee is woken with the merge in `prCi`). The monitor
+   * is cleared under the caller's claim guard, so a replaced monitor or a task
+   * that moved meanwhile is left alone.
+   */
+  async function closeMergedTask(claimed: ClaimedMonitorRow, claimCondition: SQL | undefined, input: {
+    context: PrCiWakeContext; now: Date; activitySource: string;
+  }): Promise<MergedTaskClose> {
+    const [row] = await db.select().from(issues).where(claimCondition).limit(1);
+    if (!row || !row.assigneeAgentId) return { closed: false, reason: "the task changed while the monitor ran" };
+    if (requiredQualityReview(row.executionPolicy)) return { closed: false, reason: "the task requires a quality review" };
+    const reviewStage = completionReviewStageEntry(row, row.assigneeAgentId);
+    if (reviewStage.kind !== "none") {
+      return { closed: false, reason: reviewStage.kind === "starts" ? "completing the task starts its review stage" : reviewStage.message };
+    }
+    // Lazy import: issues.ts reaches the heartbeat, which loads this hook.
+    const { issueService, executeIssuePostCommitActions } = await import("../../services/issues.js");
+    const publications: ActivityPublication[] = [];
+    const postCommitActions: IssuePostCommitAction[] = [];
+    const closed = await db.transaction(async (tx) => {
+      await notifyStatusCardIssueChange(tx, claimed.companyId);
+      await notifyDeliveryWork(tx, DELIVERY_QUEUES.issueMonitors);
+      const policy = normalizeIssueExecutionPolicy(row.executionPolicy ?? null);
+      const cleared = await tx.update(issues).set({
+        ...buildIssueMonitorClearedPatch({ issue: row, policy, clearReason: "done", clearedAt: input.now }),
+        updatedAt: new Date(),
+      }).where(claimCondition).returning({ id: issues.id });
+      if (cleared.length === 0) return false;
+      const updated = await issueService(db).update(
+        claimed.id, { status: "done", companyGuard: claimed.companyId }, tx, publications, postCommitActions,
+      );
+      if (!updated) throw new Error("The task disappeared while the merged PR closed it");
+      await logActivity(tx as unknown as Db, {
+        companyId: claimed.companyId,
+        actorType: "system",
+        actorId: "heartbeat_scheduler",
+        action: "issue.updated",
+        entityType: "issue",
+        entityId: claimed.id,
+        issueId: claimed.id,
+        details: {
+          status: "done",
+          identifier: row.identifier,
+          source: "pr_ci_monitor_merge_on_green",
+          prUrl: input.context.prUrl,
+          mergeSha: input.context.merge?.mergeSha ?? null,
+          monitorSource: input.activitySource,
+          _previous: { status: row.status },
+        },
+      }, publications);
+      return true;
+    });
+    for (const publication of publications) publishActivity(publication);
+    if (postCommitActions.length > 0) await executeIssuePostCommitActions(db, postCommitActions);
+    return closed ? { closed: true } : { closed: false, reason: "the task changed while the monitor ran" };
+  }
+
+  /**
    * Evaluate a claimed monitor. Returns `null` for monitors that are not PR CI
    * monitors, so the upstream path runs unchanged.
    */
@@ -196,6 +273,7 @@ export function createPrCiMonitorHook(db: Db, deps: PrCiMonitorHookDeps = {}) {
       timeoutAt: input.monitor?.timeoutAt,
       now: input.now,
       manual: input.activitySource === "manual",
+      mergeOnGreen: input.monitor?.mergeOnGreen === true,
       resolveCredential: () => resolveCredential(claimed.companyId, claimed.id),
       fetch: deps.fetch,
     });
@@ -209,6 +287,24 @@ export function createPrCiMonitorHook(db: Db, deps: PrCiMonitorHookDeps = {}) {
       });
       // A replaced monitor is not ours to wake; report it as rescheduled (skipped).
       return { outcome: "rescheduled", nextCheckAt: moved ? decision.nextCheckAt.toISOString() : input.scheduledAtIso };
+    }
+    if (decision.action === "merged") {
+      // The merge happened: from here on, every failure wakes the assignee with it.
+      const close = await closeMergedTask(claimed, input.claimCondition, {
+        context: decision.context, now: input.now, activitySource: input.activitySource,
+      }).catch((err): MergedTaskClose => {
+        logger.warn({ err, issueId: claimed.id }, "PR CI monitor merged the PR but could not close the task");
+        return { closed: false, reason: "closing the task failed" };
+      });
+      const context: PrCiWakeContext = close.closed
+        ? { ...decision.context, summary: `${decision.context.summary} The task is done; nobody was woken.` }
+        : { ...decision.context, summary: `${decision.context.summary} The task stays open: ${close.reason}. Finish it.` };
+      const commentId = await recordResultComment(claimed, context, input.scheduledAtIso).catch(() => null);
+      if (close.closed) return { outcome: "merged", prCi: context, commentId };
+      return {
+        outcome: "wake",
+        wakeContext: { prCi: context, ...(commentId ? { wakeCommentId: commentId, wakeCommentIds: [commentId] } : {}) },
+      };
     }
     const commentId = await recordResultComment(claimed, decision.context, input.scheduledAtIso).catch(() => null);
     return {

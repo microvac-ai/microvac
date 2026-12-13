@@ -9,6 +9,8 @@ Bundled Microvac plugin `task-routing` (package `packages/microvac-task-routing`
 - no `no-auto-route` label (the one opt-out kept from the previous router);
 - `backlog` tasks are never routed.
 
+A task created **already assigned** to an agent is never given another agent; with `routeModelForAssigned` on, only its run settings are chosen (see [Tasks created already assigned](#tasks-created-already-assigned-mon-1664)).
+
 A task an instance user un-assigns becomes eligible again; the agent just removed is excluded from its candidates.
 
 ## Trigger
@@ -23,10 +25,10 @@ A task an instance user un-assigns becomes eligible again; the agent just remove
 | --- | --- | --- | --- |
 | Assignee | candidate agents (see below) | always | hesitation policy |
 | Project | non-archived company projects + "no matching project" | root task without project | no project |
-| Run settings | model allowlist entries + "keep the agent's model" | no run settings set by a human | keep the agent's model |
+| Run settings | model allowlist entries + "keep the agent's model" | no run settings set by a human; on a task created already assigned, see MON-1664 below | keep the agent's model |
 
 - Sub-tasks without project inherit their nearest ancestor's project, without a decider call.
-- A root task already assigned but without project gets only the project question, tried once.
+- A task already assigned never gets the assignee question. A root one without project gets the project question; one assigned to an agent without run settings gets the run settings question (MON-1664); both in one call, tried once.
 - Candidates: the company's agents except paused, terminated or pending approval. Agents in error stay candidates. With reserved projects on, an agent reserved to some projects is not a candidate for a task without project (ADR 0025).
 - Decision order (ADR 0025, per company): `project-first` (default) asks the project in a first call, then the agent (and run settings) among that project's candidates in a second call; `together` asks everything in one call.
 - Routing card per candidate: name, title, `capabilities` field.
@@ -73,6 +75,19 @@ An entry may carry `agentIds`: the only agents it may be chosen for (absent or e
 - Agents creating or updating a task may set run settings only from the allowlist: anything else answers **422** listing the allowed entries. Needs a hook point in the issue create/update path.
 - Humans are never limited by the allowlist.
 
+## Tasks created already assigned (MON-1664)
+
+Measured over 7 days on MON: 272 of the 295 tasks agents created were created already assigned, without run settings, so they ran on the agent's base model. Routing now chooses their run settings (model and effort), **never their agent**.
+
+- **Setting**: `routeModelForAssigned`, per company, **on by default** (panel: "Also choose the model and effort of tasks created already assigned…").
+- **Asked when**: status `todo`, assigned to an agent (not a user), no run settings on the task, not started (`startedAt` and `executionRunId` empty), not an agent conversation (`conversationAgentId` / scope `chat`), not a routine run, no `no-auto-route` label, a non-empty allowlist, the agent not in `pinnedModelAgentIds`, never routed before (no `task_routing.*` activity on the task).
+- **Final run settings**: any run settings already on the task are kept, whoever set them: a human, the creating agent (allowlist-checked on create), or a task mode that imposes a model (e.g. the Wayfinder `modelByMode` setting, MON-1663, which writes run settings). The port re-checks this at write time, so a choice never overwrites run settings set meanwhile, nor lands on a task that changed hands (`runSettingsFor`).
+- **Request**: cheaper than a full routing: one `runSettings` question (plus the project one on a root task without project), no routing cards. Options: the allowlist entries this agent may use (entries reserved to other agents via `agentIds` are left out) + "keep the agent's model". Then the same rules as any routed task (`run-settings.js`): fixed models, quota guard at `quotaLimit`, quota rescue.
+- **Apply**: `assigneeAdapterOverrides` only, no assignment and no wake (the creation already queued it). Comment `Run settings chosen by task routing: claude-haiku-5-5 · low` (with `Routed to project …` first when a project was chosen). Keeping the agent's model writes no comment, only the `task_routing.applied` trace. Activity details carry `runSettingsFor: <agentId>` and never `agentId`, so the routing refusal (ADR 0021) does not apply: the agent was not routed.
+- **Before the first run**: agents start a created task within seconds (median about 4 s), before any after-the-fact routing. The server's task create, child create and accepted plan decomposition therefore hold the assignee's wake on the hook point `issue.assignmentWake.before` (`server/src/microvac/assignment-wake-hold.ts`): the plugin routes the task (or joins the routing under way) and the wake follows, at most 40 s later; a plugin failure or timeout never cancels the wake. Without the plugin the wake is immediate, as before.
+- **Paths**: the hold above, the live `issue.created` event (debounced, dropped when the hold already routes) and the 10-minute sweep (`eligibleTaskIds` with `modelForAssigned`, for tasks whose run has not started yet). One trace per task: the task is never asked twice, whatever the outcome (applied, kept, failed).
+- **Assigned later**: a task assigned by an update follows the same rule through the event path and the sweep, without the wake hold: the choice lands only while its run has not started.
+
 ## Trace
 
 - Short **English** comment on the task, e.g. `Routed to Takumi (96 %, next: Kael 3 %) · project Tsuzuri · claude-sonnet-5 · medium`. The model the run uses is always named: `(agent's model)`, `(agent's fixed model)`, or `(anthropic quota at 93 %)` when the quota moved it. Activity details carry `runSettings: { model, effort, source, quota? }`. Translation comes later with i18n.
@@ -82,7 +97,7 @@ An entry may carry `agentIds`: the only agents it may be chosen for (absent or e
 ## Settings
 
 - `microvac.yml`: entry `task-routing` (on/off), `config.sweepMinutes`, `config.quotaCommand`.
-- Per company, in the plugin's panel (Settings › Plugins › Task routing, company selector): enabled, thresholds, hesitation policy (+ fallback agent), model allowlist, project routing on/off, decision order. API only for now: `allowlist[].provider`, `pinnedModelAgentIds`, `quotaLimit` (the panel keeps them on save).
+- Per company, in the plugin's panel (Settings › Plugins › Task routing, company selector): enabled, thresholds, hesitation policy (+ fallback agent), model allowlist, project routing on/off, run settings of tasks created assigned on/off (`routeModelForAssigned`, MON-1664), decision order. API only for now: `allowlist[].provider`, `pinnedModelAgentIds`, `quotaLimit` (the panel keeps them on save).
 
 ## Reference instance (MON) values
 
@@ -110,6 +125,7 @@ All six held; none needed an alternative.
 - `packages/microvac-task-routing`: rules (`routing.js`), loop (`router.js`), allowlist hook (`allowlist.js`), host face (`index.js`), settings panel (`client.tsx`).
 - `server/src/microvac/task-routing/`: the `taskRoutingPort` service the plugin injects (`port.ts`), the settings store and the `GET/PUT /api/companies/:companyId/microvac/task-routing` routes (reading: company access; writing: board users who manage AI connections).
 - `server/src/microvac/run-settings-policy.ts`: the `issue.runSettings.check` hook point, called on task create, child create and update when an agent sets run settings.
+- `server/src/microvac/assignment-wake-hold.ts`: the `issue.assignmentWake.before` hook point holding a created task's first wake while the plugin chooses its run settings (MON-1664).
 - `server/src/microvac/assignment-policy.ts`: the `issue.assignment.check` hook point (422 `agent_reserved_to_projects`); `server/src/microvac/wake-prompt.ts`: the `issue.wakePrompt.sections` hook point. The plugin fills both in `src/reservations.js`.
 - `ui/src/microvac/agent-settings/AgentSettingsSlot.tsx`: the `microvac.agent-settings` slot on the agent page; the plugin's `src/reserved-projects-panel.tsx` occupies it.
 

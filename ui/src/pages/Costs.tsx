@@ -27,6 +27,7 @@ import { agentsApi } from "../api/agents";
 import { BillerSpendCard } from "../components/BillerSpendCard";
 import { BudgetIncidentCard } from "../components/BudgetIncidentCard";
 import { BudgetPolicyCard } from "../components/BudgetPolicyCard";
+import { QuotaBudgetCard } from "../components/QuotaBudgetCard";
 import { EmptyState } from "../components/EmptyState";
 import { FinanceBillerCard } from "../components/FinanceBillerCard";
 import { FinanceKindCard } from "../components/FinanceKindCard";
@@ -40,6 +41,7 @@ import { useBreadcrumbs } from "../context/BreadcrumbContext";
 import { useCompany } from "../context/CompanyContext";
 import { useDateRange, PRESET_KEYS, PRESET_LABELS } from "../hooks/useDateRange";
 import { retainQuotaWindows } from "../lib/quota-refresh";
+import { QUOTA_BUDGET_WINDOW_KINDS } from "../lib/quota-budget";
 import { queryKeys } from "../lib/queryKeys";
 import { billingTypeDisplayName, cn, formatCents, formatTokens, providerDisplayName } from "../lib/utils";
 import { Button } from "@/components/ui/button";
@@ -593,10 +595,33 @@ export function Costs({
   const budgetPolicies = budgetData?.policies ?? [];
   const activeBudgetIncidents = budgetData?.activeIncidents ?? [];
   const budgetPoliciesByScope = useMemo(() => ({
-    company: budgetPolicies.filter((policy) => policy.scopeType === "company"),
-    agent: budgetPolicies.filter((policy) => policy.scopeType === "agent"),
-    project: budgetPolicies.filter((policy) => policy.scopeType === "project"),
+    company: budgetPolicies.filter((policy) => policy.scopeType === "company" && policy.metric === "billed_cents"),
+    agent: budgetPolicies.filter((policy) => policy.scopeType === "agent" && policy.metric === "billed_cents"),
+    project: budgetPolicies.filter((policy) => policy.scopeType === "project" && policy.metric === "billed_cents"),
   }), [budgetPolicies]);
+  const quotaPoliciesByWindow = useMemo(() => {
+    const map = new Map<(typeof QUOTA_BUDGET_WINDOW_KINDS)[number], BudgetPolicySummary | undefined>();
+    for (const windowKind of QUOTA_BUDGET_WINDOW_KINDS) {
+      map.set(
+        windowKind,
+        budgetPolicies.find(
+          (policy) => policy.scopeType === "company" && policy.metric === "quota_percent" && policy.windowKind === windowKind,
+        ),
+      );
+    }
+    return map;
+  }, [budgetPolicies]);
+  const quotaPolicyMutation = useMutation({
+    mutationFn: (input: { windowKind: (typeof QUOTA_BUDGET_WINDOW_KINDS)[number]; amount: number }) =>
+      budgetsApi.upsertPolicy(companyId, {
+        scopeType: "company",
+        scopeId: companyId,
+        metric: "quota_percent",
+        windowKind: input.windowKind,
+        amount: input.amount,
+      }),
+    onSuccess: invalidateBudgetViews,
+  });
 
   if (!selectedCompanyId) {
     return <EmptyState icon={DollarSign} message={T("pages.Costs.selectAnOrganizationTo")} />;
@@ -963,6 +988,31 @@ export function Costs({
                   />
                 </CardContent>
               </Card>
+
+              <div className="space-y-3">
+                <div>
+                  <h2 className="text-lg font-semibold">{T("pages.Costs.quotaBudgets")}</h2>
+                  <p className="text-sm text-muted-foreground">{T("pages.Costs.quotaBudgetsDescription")}</p>
+                </div>
+                {quotaPolicyMutation.error ? (
+                  <p role="alert" className="text-sm text-destructive">{T("pages.Costs.couldNotUpdateQuotaThreshold")}</p>
+                ) : null}
+                <div className="grid gap-4 xl:grid-cols-2">
+                  {QUOTA_BUDGET_WINDOW_KINDS.map((windowKind) => {
+                    const policy = quotaPoliciesByWindow.get(windowKind);
+                    return (
+                      <QuotaBudgetCard
+                        key={windowKind}
+                        windowKind={windowKind}
+                        scopeType="company"
+                        amount={policy?.amount ?? null}
+                        isSaving={quotaPolicyMutation.isPending && quotaPolicyMutation.variables?.windowKind === windowKind}
+                        onSave={(amount) => quotaPolicyMutation.mutate({ windowKind, amount })}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
 
               {activeBudgetIncidents.length > 0 ? (
                 <div className="space-y-3">

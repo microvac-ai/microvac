@@ -12,7 +12,7 @@ import type {
 } from "@paperclipai/shared";
 import { issueExecutionPolicySchema, issueExecutionStateSchema } from "@paperclipai/shared";
 import { unprocessable } from "../errors.js";
-import { isDisplayablePrCiMonitorExternalRef, normalizePrCiMonitorExternalRef } from "../microvac/pr-ci-monitor/policy.js";
+import { isDisplayablePrCiMonitorExternalRef, normalizePrCiMergeOnGreen, normalizePrCiMonitorExternalRef } from "../microvac/pr-ci-monitor/policy.js";
 import { displayableProbeMonitorExternalRef, normalizeProbeMonitorExternalRef, normalizeProbeMonitorMatch } from "../microvac/probe-monitors/policy.js";
 
 type AssigneeLike = {
@@ -93,6 +93,10 @@ function normalizeMonitorText(value: string | null | undefined) {
 function probeMatchField(kind: string | null | undefined, match: IssueExecutionMonitorPolicy["match"]) {
   const normalized = normalizeProbeMonitorMatch(kind, match);
   return normalized ? { match: normalized } : {};
+}
+
+function prCiMergeOnGreenField(kind: string | null | undefined, mergeOnGreen: IssueExecutionMonitorPolicy["mergeOnGreen"]) {
+  return normalizePrCiMergeOnGreen(kind, mergeOnGreen) ? { mergeOnGreen: true as const } : {};
 }
 
 export function redactIssueMonitorExternalRef(value: string | null | undefined, kind?: string | null) {
@@ -407,6 +411,8 @@ export function normalizeIssueExecutionPolicy(input: unknown): IssueExecutionPol
       recoveryPolicy: parsed.data.monitor.recoveryPolicy ?? null,
       // Microvac: the match spec of an http_content_match monitor, only when set.
       ...probeMatchField(parsed.data.monitor.kind, parsed.data.monitor.match),
+      // Microvac (MON-1665): merge the PR once CI passed, only when set.
+      ...prCiMergeOnGreenField(parsed.data.monitor.kind, parsed.data.monitor.mergeOnGreen),
     }
     : null;
 

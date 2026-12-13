@@ -171,11 +171,14 @@ export function recordOutcome(state: PublicationState, outcome: PublicationOutco
 /**
  * A content change on a publication that has already cleared validation
  * (acceptance criterion: modifying an already-validated publication sends it
- * back to validation). A publication still in draft or mid-validation is
- * unaffected: it has not been validated yet, so there is nothing to redo.
+ * back to validation). In-progress approvals are reset too; outcomes are
+ * immutable because a send may already have occurred.
  */
 export function markContentChanged(state: PublicationState): PublicationState {
-  if (!isAlreadyValidated(state)) return state;
+  if ((PUBLICATION_OUTCOMES as readonly string[]).includes(state.status)) {
+    throw new InvalidPublicationTransitionError(`Cannot change content after outcome "${state.status}"`);
+  }
+  if (state.status === "draft" || (!isAlreadyValidated(state) && !Object.values(state.phaseApprovals).some(Boolean))) return state;
   const first = validationPhasesForType(state.type)[0];
   if (!first) throw new InvalidPublicationTransitionError(`Publication type "${state.type}" has no validation phases`);
   return { type: state.type, status: first, phaseApprovals: {} };
@@ -186,11 +189,11 @@ export function markContentChanged(state: PublicationState): PublicationState {
  * criterion: a return to retouche revalidates only the affected phases).
  * Phases not listed keep their approval, however far along the publication
  * already was; the status moves back to the earliest affected phase in the
- * type's order. A publication already published is immutable: no rework.
+ * type's order. Fulfillment outcomes are immutable: no implicit retry.
  */
 export function requestRework(state: PublicationState, affectedPhases: readonly PublicationValidationPhase[]): PublicationState {
-  if (state.status === "published") {
-    throw new InvalidPublicationTransitionError("Cannot request rework: publication is already published");
+  if ((PUBLICATION_OUTCOMES as readonly string[]).includes(state.status)) {
+    throw new InvalidPublicationTransitionError(`Cannot request rework after outcome "${state.status}"`);
   }
   if (affectedPhases.length === 0) {
     throw new InvalidPublicationTransitionError("Cannot request rework: no affected phase given");

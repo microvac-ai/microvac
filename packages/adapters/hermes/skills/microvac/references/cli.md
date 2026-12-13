@@ -37,6 +37,7 @@ UUID. Use `--help` on any command for the full option list.
 | Attach a file | `microvac issue attachment:upload <id> ...` |
 | Release your checkout | `microvac issue release <id>` |
 | Watch a pull request | `microvac issue monitor-pr <id> --pr <github PR url>` |
+| Watch, then let the server merge it on green | `microvac issue monitor-pr <id> --pr <github PR url> --merge-on-green` |
 
 ## Shell safety
 

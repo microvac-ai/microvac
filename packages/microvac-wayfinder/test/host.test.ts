@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as host from "../src/index.js";
-import { childAssignee, MODES } from "../src/modes.js";
+import { childAssignee, DEFAULT_MODEL_BY_MODE, modeRunSettings, MODES } from "../src/modes.js";
 
 type Registered = { id: string; baseMode: string; skill?: string; hooks?: Record<string, (...args: never[]) => unknown> };
 
@@ -36,7 +36,7 @@ describe("wayfinder plugin", () => {
   });
 
   it("defaults child assignment to the parent agent", () => {
-    expect(host.Config({})).toEqual({ childAssignment: "parent", agents: {}, companies: {} });
+    expect(host.Config({})).toMatchObject({ childAssignment: "parent", agents: {}, companies: {} });
   });
 
   it("only the Wayfinder mode assigns children", () => {
@@ -58,8 +58,51 @@ describe("wayfinder plugin", () => {
     expect(childAssignee(orphan, config)).toBeUndefined();
   });
 
+  it("keeps the instance's child assignment for a company that only overrides models", () => {
+    const config = { childAssignment: "parent" as const, agents: {}, modelByMode: {}, companies: { c1: { modelByMode: {} } } };
+    expect(childAssignee(child("planning"), config)).toEqual({ assigneeAgentId: "agent-parent" });
+  });
+
   it("wires the configured assignment into the Wayfinder mode", () => {
     const map = boot({ childAssignment: "perMode", agents: { planning: "agent-planner" } }).find((mode) => mode.id === "wayfinder.map")!;
     expect(map.hooks?.childAssignee?.(child("planning") as never)).toEqual({ assigneeAgentId: "agent-planner" });
+  });
+});
+
+describe("model by mode", () => {
+  const opus = { model: "claude-opus-5-5", effort: "high", provider: "anthropic" };
+
+  it("defaults Grilling and Wayfinder to Opus, high, and leaves the other modes to routing", () => {
+    expect(host.Config({}).modelByMode).toEqual({ "wayfinder.grilling": opus, "wayfinder.map": opus });
+    const modes = boot();
+    const settings = Object.fromEntries(modes.map((mode) => [mode.id, mode.hooks?.runSettings?.({ companyId: "c1", workMode: mode.id } as never)]));
+    expect(settings).toEqual({ "wayfinder.map": opus, "wayfinder.grilling": opus, "wayfinder.research": null, "wayfinder.delivery": null });
+  });
+
+  it("lets a company replace or turn off a mode's entry, one mode at a time", () => {
+    const config = {
+      modelByMode: DEFAULT_MODEL_BY_MODE,
+      companies: {
+        c2: { modelByMode: { "wayfinder.map": null, "wayfinder.delivery": { model: "claude-sonnet-5", effort: "medium" } } },
+      },
+    };
+    expect(modeRunSettings({ companyId: "c2", workMode: "wayfinder.map" }, config)).toBeNull();
+    expect(modeRunSettings({ companyId: "c2", workMode: "wayfinder.grilling" }, config)).toEqual(opus);
+    expect(modeRunSettings({ companyId: "c2", workMode: "wayfinder.delivery" }, config)).toEqual({ model: "claude-sonnet-5", effort: "medium", provider: null });
+    expect(modeRunSettings({ companyId: "c1", workMode: "wayfinder.delivery" }, config)).toBeNull();
+  });
+
+  it("wires the configured map into every mode", () => {
+    const research = { model: "gpt-5.5", effort: "low" };
+    const modes = boot({ modelByMode: { "wayfinder.research": research } });
+    const of = (id: string) => modes.find((mode) => mode.id === id)!.hooks?.runSettings?.({ companyId: "c1", workMode: id } as never);
+    expect(of("wayfinder.research")).toEqual({ ...research, provider: null });
+    expect(of("wayfinder.grilling")).toBeNull();
+  });
+
+  it("validates entries: a model is required, null turns a mode off", () => {
+    expect(() => host.Config({ modelByMode: { "wayfinder.grilling": { effort: "high" } as never } })).toThrow(/model/);
+    expect(host.Config({ modelByMode: { "wayfinder.grilling": null } }).modelByMode).toEqual({ "wayfinder.grilling": null });
+    expect(host.Config({ companies: { c1: { modelByMode: { "wayfinder.map": null } } as never } }).companies.c1).toMatchObject({ modelByMode: { "wayfinder.map": null } });
   });
 });

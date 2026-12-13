@@ -21,13 +21,19 @@
  *   decisionOrder: "project-first" | "together",
  *   pinnedModelAgentIds: string[],
  *   quotaLimit: number,
+ *   routeModelForAssigned: boolean,
  * }} CompanySettings
+ *   `routeModelForAssigned` (MON-1664): also choose the run settings of a
+ *   task created already assigned to an agent, never its agent.
  * @typedef {{
  *   id: string, companyId: string, identifier: string | null, title: string, description: string | null,
  *   status: string, assigneeAgentId: string | null, assigneeUserId: string | null,
  *   projectId: string | null, parentId: string | null, originKind: string, labels: string[],
- *   hidden: boolean, runSettingsSetByHuman: boolean,
+ *   hidden: boolean, runSettingsSetByHuman: boolean, conversation?: boolean, started?: boolean,
  * }} Task
+ *   `runSettingsSetByHuman`: run settings already on the task, whoever set them
+ *   (a human, the creating agent, a task mode); `conversation`: an agent chat;
+ *   `started`: a run has taken the task.
  * @typedef {{ id: string, name: string, title: string | null, capabilities: string | null, status: string, model: string | null, effort: string | null, provider?: string | null }} Agent
  * @typedef {{ id: string, name: string, description: string | null }} Project
  * @typedef {{ assignee: boolean, project: boolean, runSettings: boolean }} Questions
@@ -59,6 +65,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   decisionOrder: "project-first",
   pinnedModelAgentIds: [],
   quotaLimit: 90,
+  routeModelForAssigned: true,
 });
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
@@ -130,12 +137,35 @@ export function normalizeSettings(raw) {
       typeof value.quotaLimit === "number" && Number.isFinite(value.quotaLimit) && value.quotaLimit > 0 && value.quotaLimit <= 100
         ? value.quotaLimit
         : DEFAULT_SETTINGS.quotaLimit,
+    routeModelForAssigned: value.routeModelForAssigned !== false,
   };
 }
 
 /**
+ * Whether routing chooses the run settings of a task already assigned to an
+ * agent (MON-1664): the switch on, an allowlist, no run settings yet (any
+ * already there are final: a human's, the creating agent's, a task mode's),
+ * no chat, not started, and an agent whose model is not fixed.
+ * @param {Task} task
+ * @param {CompanySettings} settings
+ */
+export function choosesAssignedModel(task, settings) {
+  return (
+    settings.routeModelForAssigned &&
+    settings.allowlist.length > 0 &&
+    Boolean(task.assigneeAgentId) &&
+    !task.assigneeUserId &&
+    !task.runSettingsSetByHuman &&
+    !task.conversation &&
+    !task.started &&
+    !settings.pinnedModelAgentIds.includes(task.assigneeAgentId ?? "")
+  );
+}
+
+/**
  * Which questions a task needs, or null when routing leaves it alone.
- * `alreadyTriedProject`: the project-only question is asked once per task.
+ * `alreadyTriedProject`: the task was routed before (a `task_routing.*`
+ * trace): an assigned task gets its project and run settings questions once.
  * @param {Task} task
  * @param {{ settings: CompanySettings, alreadyTriedProject: boolean }} options
  * @returns {Questions | null}
@@ -146,8 +176,11 @@ export function questionsFor(task, { settings, alreadyTriedProject }) {
   if (task.status !== "todo") return null;
   const askProject = settings.projectRouting && !task.projectId && !task.parentId;
   if (task.assigneeAgentId || task.assigneeUserId) {
-    // A root task already assigned but without project: only the project question, once.
-    return askProject && !alreadyTriedProject ? { assignee: false, project: true, runSettings: false } : null;
+    // A task already assigned: never its agent. The project when it is a root
+    // task without one, the run settings when none were set (MON-1664), once.
+    if (alreadyTriedProject) return null;
+    const runSettings = choosesAssignedModel(task, settings);
+    return askProject || runSettings ? { assignee: false, project: askProject, runSettings } : null;
   }
   return {
     assignee: true,

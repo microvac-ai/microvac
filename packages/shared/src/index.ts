@@ -579,6 +579,9 @@ export {
   BUDGET_SCOPE_TYPES,
   BUDGET_METRICS,
   BUDGET_WINDOW_KINDS,
+  BUDGET_DOLLAR_WINDOW_KINDS,
+  BUDGET_QUOTA_WINDOW_KINDS,
+  BUDGET_QUOTA_SCOPE_TYPES,
   BUDGET_THRESHOLD_TYPES,
   BUDGET_INCIDENT_STATUSES,
   BUDGET_INCIDENT_RESOLUTION_ACTIONS,
@@ -3241,3 +3244,4 @@ export * from "./microvac/task-modes.js";
 export * from "./microvac/pr-ci-monitor.js";
 export * from "./microvac/probe-monitors.js";
 export * from "./microvac/publications.js";
+export * from "./microvac/global-policies.js";

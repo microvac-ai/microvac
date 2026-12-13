@@ -18,6 +18,7 @@ export const ATTENTION_SOURCE_KINDS = [
   "failed_run",
   "budget_alert",
   "agent_error_alert",
+  "agent_daily_cap_alert",
 ] as const;
 
 export type AttentionSourceKind = (typeof ATTENTION_SOURCE_KINDS)[number];
@@ -492,6 +493,7 @@ export type AttentionCardKind = "decision" | "problem";
 const ATTENTION_PROBLEM_SOURCE_KINDS: ReadonlySet<AttentionSourceKind> = new Set([
   "failed_run",
   "agent_error_alert",
+  "agent_daily_cap_alert",
   "budget_alert",
   "blocker_attention",
   "recovery_action",
@@ -554,7 +556,8 @@ export function attentionCardType(item: Pick<AttentionItem, "sourceKind" | "subj
     case "review": return metadata.reviewAttentionState === "stalled" ? "blocked_task" : "review_task";
     case "blocker_attention": return "blocked_task";
     case "failed_run":
-    case "agent_error_alert": return "failed_run";
+    case "agent_error_alert":
+    case "agent_daily_cap_alert": return "failed_run";
     case "budget_alert": return "budget_stop";
     case "recovery_action": return "recovery";
     default: return "confirm";

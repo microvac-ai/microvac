@@ -10,6 +10,7 @@ const agent = {
   pauseReason: null,
   budgetMonthlyCents: 10_000,
   spentMonthlyCents: 2_500,
+  adapterType: "claude_local",
 } as const;
 
 function costRow(agentId: string | null, costCents: number): CostByAgent {

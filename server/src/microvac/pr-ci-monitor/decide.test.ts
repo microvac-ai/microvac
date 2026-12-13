@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decidePrCiMonitor, type PrCiCredential } from "./decide.js";
-import { isDisplayablePrCiMonitorExternalRef, normalizePrCiMonitorExternalRef } from "./policy.js";
+import { isDisplayablePrCiMonitorExternalRef, normalizePrCiMergeOnGreen, normalizePrCiMonitorExternalRef } from "./policy.js";
 import type { PrCiFetch } from "./github.js";
 
 const SHA = "abcdef0123456789abcdef0123456789abcdef01";
@@ -135,5 +135,127 @@ describe("PR CI monitor policy hooks", () => {
     expect(isDisplayablePrCiMonitorExternalRef(PR_URL)).toBe(true);
     expect(isDisplayablePrCiMonitorExternalRef(`${PR_URL}?token=x`)).toBe(false);
     expect(isDisplayablePrCiMonitorExternalRef("run-id-123")).toBe(false);
+  });
+});
+
+describe("decidePrCiMonitor with mergeOnGreen (MON-1665)", () => {
+  const green = [{ id: 1, name: "test", status: "completed", conclusion: "success" as string | null }];
+  const MERGE_SHA = "fedcba9876543210fedcba9876543210fedcba98";
+
+  /** GitHub fake that records the merge calls and answers them with `merge`. */
+  function mergingGithub(opts: { pr?: Record<string, unknown>; runs?: typeof green; merge?: { status: number; body: unknown } }) {
+    const calls: Array<{ url: string; method: string; body: unknown; auth: string | null }> = [];
+    const read = github({ pr: opts.pr, runs: opts.runs ?? green });
+    const fetch: PrCiFetch = async (url, init) => {
+      if (init?.method === "PUT") {
+        calls.push({
+          url, method: init.method, body: JSON.parse(String(init.body)),
+          auth: new Headers(init.headers).get("authorization"),
+        });
+        const merge = opts.merge ?? { status: 200, body: { sha: MERGE_SHA, merged: true, message: "Pull Request successfully merged" } };
+        return Response.json(merge.body, { status: merge.status });
+      }
+      return read(url, init);
+    };
+    return { fetch, calls };
+  }
+
+  it("merges with a merge commit pinned to the checked head, without a wake", async () => {
+    const gh = mergingGithub({});
+    const decision = await decide({ mergeOnGreen: true, fetch: gh.fetch });
+    expect(gh.calls).toEqual([{
+      url: "https://api.github.com/repos/microvac-ai/microvac/pulls/120/merge",
+      method: "PUT",
+      body: { merge_method: "merge", sha: SHA },
+      auth: "Bearer company-token",
+    }]);
+    expect(decision).toMatchObject({
+      action: "merged",
+      context: { status: "merged", headSha: SHA, merge: { method: "merge", outcome: "merged", mergeSha: MERGE_SHA, reason: null } },
+    });
+    expect(decision.context.summary).toBe(
+      `CI passed for ${PR_URL} (head abcdef0) and the server merged it with a merge commit: ${MERGE_SHA}. 1 of 1 checks passed.`,
+    );
+  });
+
+  it("keeps the plain passed wake without mergeOnGreen", async () => {
+    const gh = mergingGithub({});
+    const decision = await decide({ fetch: gh.fetch });
+    expect(gh.calls).toEqual([]);
+    expect(decision).toMatchObject({ action: "wake", context: { status: "passed" } });
+    expect(decision.context.merge).toBeUndefined();
+  });
+
+  it("never merges while CI is pending or failed", async () => {
+    const pendingGh = mergingGithub({ runs: [{ id: 1, name: "test", status: "in_progress", conclusion: null }] });
+    expect((await decide({ mergeOnGreen: true, fetch: pendingGh.fetch })).action).toBe("reschedule");
+    const failedGh = mergingGithub({ runs: [{ id: 1, name: "test", status: "completed", conclusion: "failure" }] });
+    const failed = await decide({ mergeOnGreen: true, fetch: failedGh.fetch });
+    expect(failed).toMatchObject({ action: "wake", context: { status: "failed" } });
+    expect(failed.context.merge).toBeUndefined();
+    expect([...pendingGh.calls, ...failedGh.calls]).toEqual([]);
+  });
+
+  it("wakes on a merge conflict without calling the merge endpoint", async () => {
+    const gh = mergingGithub({ pr: { mergeable: false, mergeable_state: "dirty" } });
+    const decision = await decide({ mergeOnGreen: true, fetch: gh.fetch });
+    expect(gh.calls).toEqual([]);
+    expect(decision).toMatchObject({
+      action: "wake",
+      context: { status: "passed", merge: { outcome: "failed", reason: "merge_conflict", mergeSha: null } },
+    });
+    expect(decision.context.summary).toContain("it has a merge conflict with its base branch");
+  });
+
+  it("wakes for a draft or an otherwise unmergeable PR", async () => {
+    const draft = await decide({ mergeOnGreen: true, fetch: mergingGithub({ pr: { draft: true } }).fetch });
+    expect(draft).toMatchObject({ action: "wake", context: { merge: { reason: "draft" } } });
+    const blocked = await decide({ mergeOnGreen: true, fetch: mergingGithub({ pr: { mergeable: false, mergeable_state: "blocked" } }).fetch });
+    expect(blocked).toMatchObject({ action: "wake", context: { merge: { reason: "not_mergeable" } } });
+  });
+
+  it("wakes with GitHub's reason when it refuses the merge", async () => {
+    const refused = await decide({
+      mergeOnGreen: true,
+      fetch: mergingGithub({ merge: { status: 405, body: { message: "Required status check \"e2e\" is expected." } } }).fetch,
+    });
+    expect(refused).toMatchObject({
+      action: "wake",
+      context: { status: "passed", merge: { reason: "not_mergeable", message: "Required status check \"e2e\" is expected." } },
+    });
+    expect(refused.context.summary).toContain("Merge it yourself (merge commit) or fix the cause.");
+    const moved = await decide({ mergeOnGreen: true, fetch: mergingGithub({ merge: { status: 409, body: { message: "Head branch was modified." } } }).fetch });
+    expect(moved).toMatchObject({ action: "wake", context: { merge: { reason: "head_changed" } } });
+    const forbidden = await decide({
+      mergeOnGreen: true,
+      fetch: mergingGithub({ merge: { status: 403, body: { message: "Resource not accessible by integration" } } }).fetch,
+    });
+    expect(forbidden).toMatchObject({ action: "wake", context: { merge: { reason: "merge_forbidden" } } });
+  });
+
+  it("never merges with the instance-wide token", async () => {
+    const gh = mergingGithub({ pr: { base: { repo: { private: false } } } });
+    const decision = await decide({
+      mergeOnGreen: true, fetch: gh.fetch, resolveCredential: async () => ({ token: "server", source: "server_env" }),
+    });
+    expect(gh.calls).toEqual([]);
+    expect(decision).toMatchObject({ action: "wake", context: { status: "passed", merge: { reason: "merge_credential_unavailable" } } });
+  });
+
+  it("still reports an already merged PR without merging", async () => {
+    const gh = mergingGithub({ pr: { state: "closed", merged: true } });
+    const decision = await decide({ mergeOnGreen: true, fetch: gh.fetch });
+    expect(gh.calls).toEqual([]);
+    expect(decision).toMatchObject({ action: "wake", context: { status: "merged" } });
+  });
+});
+
+describe("normalizePrCiMergeOnGreen", () => {
+  it("keeps mergeOnGreen only on a github_pr_checks monitor", () => {
+    expect(normalizePrCiMergeOnGreen("github_pr_checks", true)).toBe(true);
+    expect(normalizePrCiMergeOnGreen("github_pr_checks", false)).toBeNull();
+    expect(normalizePrCiMergeOnGreen("http_content_match", null)).toBeNull();
+    expect(() => normalizePrCiMergeOnGreen("external_service", true)).toThrow("monitor.mergeOnGreen only applies to kind github_pr_checks");
+    expect(() => normalizePrCiMergeOnGreen(null, true)).toThrow("monitor.mergeOnGreen only applies to kind github_pr_checks");
   });
 });

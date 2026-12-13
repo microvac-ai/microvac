@@ -97,6 +97,55 @@ describeEmbeddedPostgres("databaseTaskRouting", () => {
     expect((await routing.task(company.id, labelled.id))?.labels).toEqual(["no-auto-route"]);
   });
 
+  it("lists assigned tasks for a model decision only when asked: no run settings, not started, no chat, never routed (MON-1664)", async () => {
+    const { company, kaito, paused, issue } = await seed();
+    const unassigned = await issue();
+    const assigned = await issue({ assigneeAgentId: kaito.id });
+    await issue({ assigneeAgentId: kaito.id, assigneeAdapterOverrides: { adapterConfig: { model: "claude-opus-5-5" } } });
+    await issue({ assigneeAgentId: kaito.id, assigneeAdapterOverrides: { adapterConfig: { reasoningEffort: "high" } } });
+    const otherOverrides = await issue({ assigneeAgentId: kaito.id, assigneeAdapterOverrides: { useProjectWorkspace: true } });
+    await issue({ assigneeAgentId: kaito.id, startedAt: new Date() });
+    await issue({ assigneeAgentId: kaito.id, status: "backlog" });
+    await issue({ assigneeUserId: "board-user" });
+    const pinned = await issue({ assigneeAgentId: paused.id });
+    const routed = await issue({ assigneeAgentId: kaito.id });
+    await db.insert(activityLog).values({
+      companyId: company.id, actorType: "system", actorId: "task-routing", action: "task_routing.applied",
+      entityType: "issue", entityId: routed.id, details: { runSettings: { model: "base-model", source: "agent" } },
+    });
+    const { port: routing } = port();
+    expect(await routing.eligibleTaskIds(company.id, 20)).toEqual([unassigned.id]);
+    expect(await routing.eligibleTaskIds(company.id, 20, { modelForAssigned: { excludedAgentIds: [paused.id] } })).toEqual([
+      unassigned.id,
+      assigned.id,
+      otherOverrides.id,
+    ]);
+    expect(await routing.eligibleTaskIds(company.id, 20, { modelForAssigned: { excludedAgentIds: [] } })).toContain(pinned.id);
+    expect(await routing.task(company.id, assigned.id)).toMatchObject({ runSettingsSetByHuman: false, conversation: false, started: false });
+    expect((await routing.task(company.id, otherOverrides.id))?.runSettingsSetByHuman).toBe(false);
+  });
+
+  it("applies run settings to an assigned task without waking or reassigning, and never over run settings set meanwhile (MON-1664)", async () => {
+    const { company, kaito, paused, issue } = await seed();
+    const task = await issue({ assigneeAgentId: kaito.id });
+    const { port: routing, wakeup } = port();
+    const trace = { action: "task_routing.applied", comment: "Run settings: claude-haiku-5-5 · low", details: {} };
+    // Chosen for another assignee: not applied.
+    expect(await routing.apply(company.id, task.id, { adapterConfig: { model: "claude-haiku-5-5" }, runSettingsFor: paused.id }, trace)).toBe(false);
+    expect(
+      await routing.apply(company.id, task.id, { adapterConfig: { model: "claude-haiku-5-5", reasoningEffort: "low" }, runSettingsFor: kaito.id }, trace),
+    ).toBe(true);
+    const [stored] = await db.select().from(issues).where(eq(issues.id, task.id));
+    expect(stored).toMatchObject({ assigneeAgentId: kaito.id, assigneeAdapterOverrides: { adapterConfig: { model: "claude-haiku-5-5", reasoningEffort: "low" } } });
+    expect(wakeup).not.toHaveBeenCalled();
+    expect(await routing.routedBefore(company.id, task.id)).toBe(true);
+
+    const human = await issue({ assigneeAgentId: kaito.id, assigneeAdapterOverrides: { adapterConfig: { model: "claude-opus-5-5" } } });
+    expect(await routing.apply(company.id, human.id, { adapterConfig: { model: "claude-haiku-5-5" }, runSettingsFor: kaito.id }, trace)).toBe(false);
+    const [kept] = await db.select().from(issues).where(eq(issues.id, human.id));
+    expect(kept?.assigneeAdapterOverrides).toEqual({ adapterConfig: { model: "claude-opus-5-5" } });
+  });
+
   it("reads agents with their model and effort, and open projects only", async () => {
     const { company } = await seed();
     const { port: routing } = port();
@@ -193,6 +242,22 @@ describeEmbeddedPostgres("databaseTaskRouting", () => {
     expect(actions).toEqual(expect.arrayContaining(["issue.updated", "task_routing.applied"]));
     expect(wakeup).toHaveBeenCalledWith(kaito.id, expect.objectContaining({ source: "assignment", reason: "issue_assigned" }));
     expect(await routing.routedBefore(company.id, task.id)).toBe(true);
+  });
+
+  it("assigns without replacing run settings already on the task (a human's or its mode's)", async () => {
+    const { company, kaito, issue } = await seed();
+    const opus = { adapterConfig: { model: "claude-opus-5-5", reasoningEffort: "high", provider: "anthropic" } };
+    const task = await issue({ assigneeAdapterOverrides: opus });
+    const { port: routing } = port();
+    const applied = await routing.apply(
+      company.id,
+      task.id,
+      { assigneeAgentId: kaito.id, adapterConfig: { model: "claude-sonnet-5", reasoningEffort: "low" } },
+      { action: "task_routing.applied", comment: null, details: {} },
+    );
+    expect(applied).toBe(true);
+    const [stored] = await db.select().from(issues).where(eq(issues.id, task.id));
+    expect(stored).toMatchObject({ assigneeAgentId: kaito.id, assigneeAdapterOverrides: opus });
   });
 
   it("does not overwrite an assignment made meanwhile", async () => {
