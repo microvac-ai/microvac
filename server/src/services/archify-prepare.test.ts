@@ -181,7 +181,7 @@ it("resolves the binary via realpath instead of handing the bare command to the 
   fs.writeFileSync(realBinary, "#!/bin/sh\necho ok\n", { mode: 0o755 });
   const symlinkedCommand = path.join(binDir, "archify");
   fs.symlinkSync(realBinary, symlinkedCommand);
-  const runExecutor = vi.fn(async () => ({
+  const runExecutor = vi.fn(async (_opts: ArchifyExecutorRunOptions) => ({
     ok: true,
     exitCode: 0,
     signal: null,
