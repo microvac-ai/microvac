@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAgentExternalMonitorLimits, prepareIssueMonitorUpdate } from "./issue-monitors.js";
+import { applyAgentExternalMonitorLimits, prepareIssueMonitorUpdate, setTaskMonitorSchema } from "./issue-monitors.js";
 
 const now = new Date("2026-01-01T00:00:00.000Z");
 const monitor = { kind: "external_service", nextCheckAt: "2026-01-01T00:15:00.000Z" };
@@ -44,5 +44,45 @@ describe("prepareIssueMonitorUpdate CI guard (MON-1568)", () => {
       recoveryPolicy: null,
     }, { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2], new Date("2026-01-01T00:00:00.000Z")))
       .toThrow(/github_pr_checks/);
+  });
+});
+
+describe("mergeOnGreen on a PR CI monitor (MON-1665)", () => {
+  const issue = {
+    id: "i", companyId: "c", status: "in_progress", assigneeAgentId: "a", assigneeUserId: null,
+    executionPolicy: null, executionState: null, monitorAttemptCount: 0,
+  } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
+  const agent = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+  const prMonitor = {
+    nextCheckAt: "2026-01-01T00:10:00.000Z",
+    notes: "Merge on green",
+    kind: "github_pr_checks",
+    serviceName: "GitHub PR checks",
+    externalRef: "https://github.com/microvac-ai/microvac/pull/120",
+  };
+
+  it("accepts mergeOnGreen in set_task_monitor and persists it on the monitor", () => {
+    const input = setTaskMonitorSchema.parse({ idempotencyKey: "pr", monitor: { ...prMonitor, mergeOnGreen: true } });
+    const patch = prepareIssueMonitorUpdate(issue, input.monitor, agent, now);
+    expect((patch.executionPolicy as { monitor?: Record<string, unknown> }).monitor).toMatchObject({
+      kind: "github_pr_checks", externalRef: "https://github.com/microvac-ai/microvac/pull/120", mergeOnGreen: true,
+    });
+  });
+
+  it("stores no mergeOnGreen when it is false or absent", () => {
+    for (const extra of [{}, { mergeOnGreen: false }]) {
+      const input = setTaskMonitorSchema.parse({ idempotencyKey: "pr", monitor: { ...prMonitor, ...extra } });
+      const patch = prepareIssueMonitorUpdate(issue, input.monitor, agent, now);
+      expect((patch.executionPolicy as { monitor?: Record<string, unknown> }).monitor).not.toHaveProperty("mergeOnGreen");
+    }
+  });
+
+  it("refuses mergeOnGreen on a monitor that is not github_pr_checks", () => {
+    const input = setTaskMonitorSchema.parse({
+      idempotencyKey: "pr",
+      monitor: { nextCheckAt: "2026-01-01T00:10:00.000Z", notes: "Deploy", kind: "external_service", serviceName: "deploy", mergeOnGreen: true },
+    });
+    expect(() => prepareIssueMonitorUpdate(issue, input.monitor, agent, now))
+      .toThrow("monitor.mergeOnGreen only applies to kind github_pr_checks");
   });
 });

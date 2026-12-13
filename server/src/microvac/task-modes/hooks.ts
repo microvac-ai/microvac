@@ -34,6 +34,23 @@ export interface TaskModeHooks {
    * without assignee gets. Return undefined to leave the choice to the core.
    */
   childAssignee?(child: TaskModeChild): { assigneeAgentId: string | null } | undefined;
+  /**
+   * Run settings of the mode (ADR 0031): the model, effort and provider a task
+   * created in, or switched to, the mode gets, unless it already has run
+   * settings. Return null to leave the model to the agent and task routing.
+   */
+  runSettings?(task: TaskModeRunSettingsTask): TaskModeRunSettings | null | undefined;
+}
+
+export interface TaskModeRunSettingsTask {
+  companyId: string;
+  workMode: string;
+}
+
+export interface TaskModeRunSettings {
+  model: string;
+  effort?: string | null;
+  provider?: string | null;
 }
 
 export interface TaskModeChild {

@@ -93,6 +93,14 @@ export function TaskRoutingSettingsPanel() {
       </Label>
       <Label className="flex items-center gap-2">
         <Checkbox
+          checked={draft.routeModelForAssigned !== false}
+          disabled={readOnly}
+          onCheckedChange={(value: boolean) => update({ routeModelForAssigned: value === true })}
+        />
+        {t("routeModelForAssigned")}
+      </Label>
+      <Label className="flex items-center gap-2">
+        <Checkbox
           checked={draft.reservedProjects !== false}
           disabled={readOnly}
           onCheckedChange={(value: boolean) => update({ reservedProjects: value === true })}

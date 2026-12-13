@@ -302,7 +302,6 @@ import { ArtifactFileChip } from "../components/ArtifactFileChip";
 import { ScrollToBottom } from "../components/ScrollToBottom";
 import { StatusIcon } from "../components/StatusIcon";
 import { PriorityIcon } from "../components/PriorityIcon";
-import { TaskPrioritizeButton } from "../components/TaskPrioritizeButton";
 import { SHOW_TASK_PRIORITY_UI } from "../lib/ui-flags";
 import { Identity } from "../components/Identity";
 import {
@@ -7898,40 +7897,6 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
             onChange={(priority) => updateIssue.mutate({ priority })}
           />
         )}
-        {/* MON-1155: one-click "jump the queue" action, independent of
-              SHOW_TASK_PRIORITY_UI (see TaskPrioritizeButton for why). */}
-        <TaskPrioritizeButton
-          priority={issue.priority}
-          pending={
-            updateIssue.isPending &&
-            Object.prototype.hasOwnProperty.call(updateIssue.variables ?? {}, "priority")
-          }
-          onToggle={(nextPriority) =>
-            updateIssue.mutate(
-              { priority: nextPriority },
-              {
-                onSuccess: () =>
-                  pushToast(
-                    nextPriority === "critical"
-                      ? {
-                          title: T("pages.IssueDetail.taskPrioritized"),
-                          body: T("pages.IssueDetail.thisTaskNowJumps"),
-                          tone: "success",
-                        }
-                      : {
-                          title: T("pages.IssueDetail.priorityCleared"),
-                          body: T("pages.IssueDetail.thisTaskReturnedTo"),
-                          tone: "success",
-                        },
-                  ),
-                onError: (error) => {
-                  const { title, body } = describeError(error);
-                  pushToast({ title, body, tone: "error" });
-                },
-              },
-            )
-          }
-        />
         {!streamlinedTaskDetailEnabled ? (
           <span className="shrink-0 font-mono text-sm text-muted-foreground">
             {issue.identifier ?? issue.id.slice(0, 8)}

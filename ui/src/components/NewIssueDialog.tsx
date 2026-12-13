@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountBoundMutation } from "@/hooks/useAccountBoundMutation";
 import { isPluginTaskModeId, type AgentEnvConfig, type EnvBinding, type IssueWorkMode, type TaskModeId } from "@paperclipai/shared";
 import { TaskModeSelector } from "@/microvac/task-modes/TaskModeSelector";
+import { PriorityIcon } from "./PriorityIcon";
 import { AllCompaniesTaskCompanyPicker } from "@/microvac/all-companies/AllCompaniesTaskCompanyPicker";
 import { useDialog } from "../context/DialogContext";
 import { useCompany } from "../context/CompanyContext";
@@ -1838,6 +1839,13 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
                         }
                       }}
                     />
+                    <span data-slot="new-issue-compact-control" className="inline-flex h-8 items-center px-2 text-xs">
+                      <PriorityIcon
+                        priority={priority || "medium"}
+                        showLabel
+                        onChange={submittingRecoveredCreate || visiblePending ? undefined : setPriority}
+                      />
+                    </span>
                     <div className="ml-auto flex min-w-0 items-center gap-2">
                     <InlineEntitySelector
                       value={projectId}

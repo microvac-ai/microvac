@@ -14,4 +14,9 @@ describe("execution monitor guidance", () => {
     expect(PAPERCLIP_EXECUTION_PROMPT).toContain("kind: github_workflow_run");
     expect(PAPERCLIP_EXECUTION_PROMPT).toContain("docs/microvac/probe-monitors.md");
   });
+
+  it("offers mergeOnGreen so the server merges a green PR without a wake (MON-1665)", () => {
+    expect(PAPERCLIP_EXECUTION_PROMPT).toContain("mergeOnGreen: true");
+    expect(PAPERCLIP_EXECUTION_PROMPT).toContain("merge commit");
+  });
 });

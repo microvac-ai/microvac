@@ -324,6 +324,7 @@ import {
 } from "../attachment-types.js";
 import { retainBacklogHumanAssignment } from "../services/human-directed-work.js";
 import { queueIssueAssignmentWakeup } from "../services/issue-assignment-wakeup.js";
+import { queueCreatedIssueWakeup } from "../microvac/assignment-wake-hold.js";
 import { shouldWakeAssigneeForIssueComment } from "../services/issue-comment-wakeup.js";
 import { createSecretProposalsService } from "../services/secret-proposals.js";
 import {
@@ -13797,7 +13798,7 @@ export function issueRoutes(
       // work, it must not wake the assignee. Every other create keeps its wake.
 
       if (!isOnboardingFirstTask && !isClosedIssueStatus(issue.status)) {
-        void queueIssueAssignmentWakeup({
+        void queueCreatedIssueWakeup({
           heartbeat,
           issue,
           reason: "issue_assigned",
@@ -14077,7 +14078,7 @@ export function issueRoutes(
 
       await retainBacklogHumanAssignment(db, issue, actor);
       if (!serializationContext || !currentSerializedChild) {
-        void queueIssueAssignmentWakeup({
+        void queueCreatedIssueWakeup({
           heartbeat,
           issue,
           reason: "issue_assigned",
@@ -14341,7 +14342,7 @@ export function issueRoutes(
 
         await retainBacklogHumanAssignment(db, issue, actor);
         if (!serializedBlockedChildIds.has(issue.id)) {
-          void queueIssueAssignmentWakeup({
+          void queueCreatedIssueWakeup({
             heartbeat,
             issue,
             reason: "issue_assigned",

@@ -26,6 +26,10 @@ export const setTaskMonitorInputSchema = {
         timeoutAt: { type: ["string", "null"], description: "Optional deadline later than nextCheckAt." },
         maxAttempts: { type: ["integer", "null"], minimum: 1, maximum: 100, description: "Optional cumulative attempt limit for this task's monitor." },
         recoveryPolicy: { type: ["string", "null"], enum: ["wake_owner", "create_recovery_issue", "escalate_to_board", null] },
+        mergeOnGreen: {
+          type: ["boolean", "null"],
+          description: "github_pr_checks only: when CI passes and the PR is mergeable, the server merges it (merge commit) and closes the task without waking you; you are woken only if CI fails or the merge is refused.",
+        },
         match: {
           type: ["object", "null"],
           additionalProperties: false,
