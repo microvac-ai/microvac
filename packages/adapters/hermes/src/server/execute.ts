@@ -43,6 +43,8 @@ import {
   compactFreshSessionHandoff,
 } from "@paperclipai/adapter-utils/server-utils";
 
+import { activeMicrovacGlobalPoliciesPromptBlock } from "@paperclipai/shared/microvac/global-policies";
+
 import {
   HERMES_CLI,
   DEFAULT_TIMEOUT_SEC,
@@ -223,7 +225,10 @@ export function buildPrompt(
   const rendered = template && !isPaperclipRecoveryWakePayload(context.paperclipWake)
     ? renderTemplate(renderConditionalSections(template, vars), vars)
     : "";
+  // Microvac global policies (docs/microvac/global-policies.md) go first, on
+  // every turn including a resumed one, before the agent's own instructions.
   return joinPromptSections([
+    activeMicrovacGlobalPoliciesPromptBlock(),
     renderTemplate(HERMES_RUNTIME_IDENTITY_TEMPLATE, vars),
     wakePrompt,
     compactSessionHandoff(sessionHandoffMarkdown, wakePrompt, context.paperclipWake, options.resumedSession === true),

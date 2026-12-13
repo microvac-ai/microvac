@@ -210,6 +210,35 @@ describe("execute", () => {
     expect(body.session_id).toBe("paperclip:company:company-1:agent:agent-1:issue:issue-1");
   });
 
+  it.each([false, true])("prepends an enabled Microvac global policy before agent instructions (resumed=%s)", async (resumed) => {
+    const { registerMicrovacGlobalPoliciesPromptSource } = await import("@paperclipai/shared/microvac/global-policies");
+    const unregister = registerMicrovacGlobalPoliciesPromptSource(() => [
+      { instructions: "CI is watched by a script, never by you.", enabled: true },
+      { instructions: "Disabled policy text must not appear.", enabled: false },
+    ]);
+    try {
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(
+        String(input).endsWith("/v1/runs")
+          ? { run_id: "run-hermes-1", status: "started" }
+          : { status: "completed", output: "done" },
+      ), { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      const ctx = makeCtx({ apiBaseUrl: "http://127.0.0.1:8642", apiKey: "secret-key", timeoutSec: 5 });
+      if (resumed) ctx.runtime.sessionId = "prior-session";
+      await execute(ctx);
+      const calls = fetchMock.mock.calls as Array<[RequestInfo | URL, RequestInit?]>;
+      const call = calls.find(([input]) => String(input).endsWith("/v1/runs"));
+      const prompt = JSON.parse(String(call?.[1]?.body)).input as string;
+      expect(prompt).toContain("CI is watched by a script, never by you.");
+      expect(prompt).not.toContain("Disabled policy text must not appear.");
+      expect(prompt.indexOf("CI is watched by a script")).toBeLessThan(
+        prompt.indexOf("Paperclip runtime identity:"),
+      );
+    } finally {
+      unregister();
+    }
+  });
+
   it.each([false, true])("preserves chat handoff policy on gateway turns (resumed=%s)", async (resumed) => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(
       String(input).endsWith("/v1/runs")
