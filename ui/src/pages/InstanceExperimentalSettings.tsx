@@ -1,13 +1,60 @@
 import { useEffect } from "react";
-import { AlertTriangle, FlaskConical } from "lucide-react";
+import { AlertTriangle, FlaskConical, Play } from "lucide-react";
+import type {
+  InstanceExperimentalSettings as InstanceExperimentalSettingsData,
+  InstanceFeatureKey,
+} from "@paperclipai/shared";
+import { experimentalSettingKey } from "@paperclipai/shared";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
+import { useHiddenSettings } from "@/hooks/useHiddenSettings";
 import { useExperimentalSettings } from "@/hooks/useExperimentalSettings";
+import { getWorktreeInstanceId, isWorktreeRuntime } from "../lib/worktree-branding";
 import { useBreadcrumbs } from "../context/BreadcrumbContext";
-import { SettingToggleCard as ExperimentalToggleCard } from "@/components/SettingToggleCard";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { Card } from "@/components/ui/card";
+import { ManagedByCloudBadge, SettingToggleCard as ExperimentalToggleCard } from "@/components/SettingToggleCard";
 import { t as T } from "@/i18n";
+
+type WorktreeRunExecutionDisplayState =
+  | { kind: "off" }
+  | { kind: "armed"; activatedAt: string }
+  | { kind: "fail_closed"; reason: "missing_cutoff" | "missing_instance_id" | "instance_mismatch" };
+
+/**
+ * Mirror of the server's `resolveWorktreeRunExecutionActivation` fail-closed
+ * ladder (server/src/services/instance-settings.ts) so the card never claims a
+ * copied/legacy row is arming execution. The derived fields are display-only —
+ * the PATCH the toggle sends still writes just the boolean.
+ */
+function resolveWorktreeRunExecutionDisplayState(
+  settings:
+    | Pick<
+        InstanceExperimentalSettingsData,
+        | "enableWorktreeRunExecution"
+        | "worktreeRunExecutionActivatedAt"
+        | "worktreeRunExecutionActivationInstanceId"
+      >
+    | undefined,
+  currentInstanceId: string | null,
+): WorktreeRunExecutionDisplayState {
+  if (settings?.enableWorktreeRunExecution !== true) return { kind: "off" };
+  if (!settings.worktreeRunExecutionActivatedAt) return { kind: "fail_closed", reason: "missing_cutoff" };
+  if (!currentInstanceId) return { kind: "fail_closed", reason: "missing_instance_id" };
+  if (settings.worktreeRunExecutionActivationInstanceId !== currentInstanceId) {
+    return { kind: "fail_closed", reason: "instance_mismatch" };
+  }
+  return { kind: "armed", activatedAt: settings.worktreeRunExecutionActivatedAt };
+}
+
+function formatActivationTimestamp(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
 
 export function InstanceExperimentalSettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
+  const { hidden: hiddenSettings } = useHiddenSettings();
   const { query: experimentalQuery, toggleMutation, actionError } = useExperimentalSettings();
 
   useEffect(() => {
@@ -40,6 +87,7 @@ export function InstanceExperimentalSettings() {
     );
   }
 
+  const inWorktree = isWorktreeRuntime();
   // Present only on cloud-managed instances: keys the managed overlay controls
   // render locked with the "Managed by Paperclip Cloud" badge. Self-hosted
   // responses carry no `managedKeys`, so every card stays editable.
