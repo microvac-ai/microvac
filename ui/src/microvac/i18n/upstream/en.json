@@ -1381,6 +1381,19 @@
       "utilizationpercentOfLimit": "{{utilizationPercent}}% of limit",
       "warning": "Warning"
     },
+    "QuotaBudgetCard": {
+      "agentSpecificThresholdFor": "Agent-specific threshold for this window.",
+      "companyWideDefaultForThis": "Company-wide default for this window.",
+      "currentUsage": "Current usage",
+      "enterAWholeNumberBetween": "Enter a whole number between 1 and 100.",
+      "nextReset": "Next reset",
+      "saveThreshold": "Save threshold",
+      "saving": "Saving...",
+      "thisAccountDoesNotReport": "This account does not report quota usage. Until a reading is available, this agent's runs will all be held.",
+      "thresholdPercent": "Threshold (%)",
+      "unavailable": "Unavailable",
+      "usingTheCompanyDefaultOf": "Using the company default of {{companyDefault}}%."
+    },
     "BuiltInAgentBadges": {
       "approval": "Approval",
       "needsAdapterModelSetup": "Needs adapter/model setup before the feature can run",
@@ -5266,6 +5279,7 @@
       "tryAgain": "Try again"
     },
     "SidebarOrderSettings": {
+      "sales": "Sales",
       "availablePages": "Available pages",
       "dragToReorderOr": "Drag to reorder, or hide an entry — it stays reachable by its URL and can be brought back here. This is saved to this browser, for your account.",
       "hideId": "Hide {{id}}",
@@ -5711,12 +5725,6 @@
       "taskViewLabel": "Task view: {{label}}",
       "taskViews": "Task views",
       "views": "Views"
-    },
-    "TaskPrioritizeButton": {
-      "jumpThisTaskAhead": "Jump this task ahead of other queued agent runs.",
-      "prioritize": "Prioritize",
-      "prioritized": "Prioritized",
-      "thisTaskJumpsAhead": "This task jumps ahead of other queued agent runs. Click to return it to normal priority."
     },
     "TaskTreeControls": {
       "applying": "Applying…",
@@ -12479,6 +12487,7 @@
       "blockedDependency": "Blocked dependency",
       "budget": "Budget",
       "critical": "Critical",
+      "dailyCapReached": "Daily cap reached",
       "decideNow": "Decide now",
       "decision": "Decision",
       "decisionRequested": "Decision requested",
@@ -13628,6 +13637,9 @@
       "couldNotKeepThis": "Could not keep this agent paused.",
       "couldNotRaiseThe": "Could not raise the budget and resume.",
       "couldNotUpdateName": "Could not update {{name}}'s budget. Review the amount and try again.",
+      "couldNotUpdateQuotaThreshold": "Could not update the quota threshold. Review the amount and try again.",
+      "quotaBudgets": "Quota budgets",
+      "quotaBudgetsDescription": "Thresholds on the percent of provider subscription quota this agent can consume per window, before its new runs are held.",
       "tryAgain": "Try again."
     },
     "AgentChat": {
@@ -15565,6 +15577,9 @@
       "recordedCharges": "Recorded charges",
       "recurringMonthlySpendPolicies": "Recurring monthly spend policies for individual agents.",
       "refundsOffsetsAndCredit": "Refunds, offsets, and credit returns",
+      "quotaBudgets": "Quota budgets",
+      "quotaBudgetsDescription": "Default thresholds on provider subscription quota usage, per window, that apply to every agent unless overridden on its own budget tab.",
+      "couldNotUpdateQuotaThreshold": "Could not update the quota threshold. Review the amount and try again.",
       "reportTotalsOverlapInvoices": ". Report totals overlap invoices and run estimates and are shown separately from recorded charges.",
       "retryAccountCheck": "Retry account check",
       "selectAStartAnd": "Select a start and end date to load data.",
@@ -16265,7 +16280,6 @@
       "postTheComment": "post the comment",
       "previewAgent": "Preview agent",
       "previewIsStaleBecause": "Preview is stale because subtree hold state changed. Retry to refresh.",
-      "priorityCleared": "Priority cleared",
       "privateTask": "Private task",
       "properties": "Properties",
       "questionCancelled": "Question cancelled",
@@ -16320,7 +16334,6 @@
       "taskDetailsAreStill": "Task details are still loading. Please try again.",
       "taskIsNotLoaded": "Task is not loaded yet.",
       "taskPeople": "Task people",
-      "taskPrioritized": "Task prioritized",
       "taskRestoredToInbox": "Task restored to inbox",
       "taskSidePanel": "Task side panel",
       "tasks": "Tasks",
@@ -16341,8 +16354,6 @@
       "thisTaskIsA": "This task is a generated watchdog task. It verifies whether stopped work in the watched task tree is legitimate.",
       "thisTaskIsHidden": "This task is hidden",
       "thisTaskIsIn": "This task is in {{value}}.",
-      "thisTaskNowJumps": "This task now jumps ahead of other queued agent runs.",
-      "thisTaskReturnedTo": "This task returned to normal priority in the agent run queue.",
       "tokens": "Tokens",
       "unableToApplyThe": "Unable to apply the verdicts",
       "unableToArchiveThis": "Unable to archive this task from the inbox",

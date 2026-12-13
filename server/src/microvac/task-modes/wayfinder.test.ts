@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { Context } from "@deepseek-ai/cordis";
+import { eq } from "drizzle-orm";
 import { agents, companies, createDb, issues } from "@paperclipai/db";
 import { forgetTaskModeBasesForTests, resolveBaseMode } from "@paperclipai/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "../../__tests__/helpers/embedded-postgres.js";
 import { buildPaperclipTaskMarkdown } from "../../services/heartbeat/task-markdown.js";
+import { issueService } from "../../services/issues.js";
 import { DEFAULT_ENTRIES } from "../kernel/start.js";
 import { BUNDLED_PLUGINS } from "../kernel/bundled-plugins.js";
 import { taskModeChildAssignee, taskModePlanExempt, taskModeReviewsPlan } from "./hooks.js";
@@ -62,7 +64,7 @@ describe("Wayfinder plugin in the kernel", () => {
       .toContain("Ask mode directive:");
   });
 
-  describeEmbeddedPostgres("child assignment", () => {
+  describeEmbeddedPostgres("in the database", () => {
     let db!: ReturnType<typeof createDb>;
     let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
 
@@ -103,6 +105,54 @@ describe("Wayfinder plugin in the kernel", () => {
       const { companyId, mapId } = await seed();
       await start({ companies: { [companyId]: { childAssignment: "none", agents: {} } } });
       expect(await taskModeChildAssignee(db, companyId, { parentId: mapId, workMode: "wayfinder.delivery" })).toBeUndefined();
+    });
+
+    const OPUS = { model: "claude-opus-5-5", reasoningEffort: "high", provider: "anthropic" };
+    const overridesOf = async (id: string) =>
+      (await db.select({ overrides: issues.assigneeAdapterOverrides }).from(issues).where(eq(issues.id, id)))[0]?.overrides ?? null;
+
+    it("puts the mode's model on a task created in Grilling or Wayfinder, never over the request's run settings", async () => {
+      await start();
+      const { companyId, mapperId } = await seed();
+      const svc = issueService(db);
+      const grilling = await svc.create(companyId, { title: "Scope", workMode: "wayfinder.grilling", assigneeAgentId: mapperId });
+      expect(await overridesOf(grilling.id)).toEqual({ adapterConfig: OPUS });
+      const map = await svc.create(companyId, { title: "Launch", workMode: "wayfinder.map", status: "todo" });
+      expect(await overridesOf(map.id)).toEqual({ adapterConfig: OPUS });
+      const delivery = await svc.create(companyId, { title: "Ship", workMode: "wayfinder.delivery" });
+      expect(await overridesOf(delivery.id)).toBeNull();
+      const chosen = await svc.create(companyId, {
+        title: "Scope", workMode: "wayfinder.grilling", assigneeAdapterOverrides: { adapterConfig: { model: "claude-sonnet-5" } },
+      });
+      expect(await overridesOf(chosen.id)).toEqual({ adapterConfig: { model: "claude-sonnet-5" } });
+    });
+
+    it("puts it on a task switched to the mode unless the task has run settings", async () => {
+      await start();
+      const { companyId } = await seed();
+      const svc = issueService(db);
+      const task = await svc.create(companyId, { title: "Open", status: "todo" });
+      await svc.update(task.id, { workMode: "wayfinder.map" });
+      expect(await overridesOf(task.id)).toEqual({ adapterConfig: OPUS });
+      const human = await svc.create(companyId, { title: "Chosen", assigneeAdapterOverrides: { adapterConfig: { model: "gpt-5.5", reasoningEffort: "low" } } });
+      await svc.update(human.id, { workMode: "wayfinder.grilling" });
+      expect(await overridesOf(human.id)).toEqual({ adapterConfig: { model: "gpt-5.5", reasoningEffort: "low" } });
+    });
+
+    it("keeps the mode's model when the task is assigned afterwards, as task routing does", async () => {
+      await start();
+      const { companyId, mapperId } = await seed();
+      const svc = issueService(db);
+      const task = await svc.create(companyId, { title: "Launch", workMode: "wayfinder.map", status: "todo" });
+      await svc.update(task.id, { assigneeAgentId: mapperId });
+      expect(await overridesOf(task.id)).toEqual({ adapterConfig: OPUS });
+    });
+
+    it("follows the company's modelByMode override", async () => {
+      const { companyId } = await seed();
+      await start({ companies: { [companyId]: { modelByMode: { "wayfinder.grilling": null } } } });
+      const task = await issueService(db).create(companyId, { title: "Scope", workMode: "wayfinder.grilling" });
+      expect(await overridesOf(task.id)).toBeNull();
     });
 
     it("does not read the parent while the plugin is off", async () => {

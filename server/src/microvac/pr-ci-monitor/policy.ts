@@ -29,6 +29,22 @@ export function normalizePrCiMonitorExternalRef(
 }
 
 /**
+ * The `mergeOnGreen` flag of a monitor (MON-1665): `true` only on a `github_pr_checks`
+ * monitor, otherwise `null`. Throws 422 when `mergeOnGreen: true` is sent with another
+ * kind, so an agent does not believe a non-PR monitor will merge anything.
+ */
+export function normalizePrCiMergeOnGreen(
+  kind: string | null | undefined,
+  mergeOnGreen: boolean | null | undefined,
+): true | null {
+  if (mergeOnGreen !== true) return null;
+  if (kind !== GITHUB_PR_CHECKS_MONITOR_KIND) {
+    throw unprocessable("monitor.mergeOnGreen only applies to kind github_pr_checks");
+  }
+  return true;
+}
+
+/**
  * A canonical GitHub PR URL carries no secret (no query, no credentials, fixed host),
  * so monitor projections may show it. Every other external ref stays redacted.
  */

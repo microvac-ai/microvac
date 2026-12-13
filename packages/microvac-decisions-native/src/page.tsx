@@ -27,6 +27,10 @@ import { useT } from "./i18n.js";
 import { decisionShortcut, isTouchDevice, KBD_HINT_ATTRIBUTE, answerOptions, markKeyHints, sendButton, SHORTCUT_HELP } from "./keyboard.js";
 import {
   DECISION_CATEGORIES,
+  DECISION_EFFORTS,
+  decisionEffort,
+  effortLabel,
+  type DecisionEffort,
   categoryLabel,
   decisionCategory,
   type DecisionCategory,
@@ -87,8 +91,9 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
   const [grouping, setGrouping] = useStoredChoice<DecisionGrouping>(GROUPING_STORAGE_KEY, DECISION_GROUPINGS, DEFAULT_GROUPING);
   const [sort, setSort] = useStoredChoice<DecisionSort>(SORT_STORAGE_KEY, DECISION_SORTS, DEFAULT_SORT);
   const [category, setCategory] = useState<DecisionCategory | "">("");
-  const filtered = useMemo(() => category ? state.open.filter((decision) => decisionCategory(decision.item) === category) : state.open, [state.open, category]);
-  const filteredSnoozed = useMemo(() => category ? state.snoozed.filter((decision) => decisionCategory(decision.item) === category) : state.snoozed, [state.snoozed, category]);
+  const [efforts, setEfforts] = useState<DecisionEffort[]>([]);
+  const filtered = useMemo(() => state.open.filter((decision) => (!category || decisionCategory(decision.item) === category) && (!efforts.length || efforts.includes(decisionEffort(decision.item)))), [state.open, category, efforts]);
+  const filteredSnoozed = useMemo(() => state.snoozed.filter((decision) => (!category || decisionCategory(decision.item) === category) && (!efforts.length || efforts.includes(decisionEffort(decision.item)))), [state.snoozed, category, efforts]);
   const groups = useMemo(() => groupDecisions(filtered, grouping, sort), [filtered, grouping, sort]);
   const keys = useMemo(() => displayOrder(groups).map((decision) => decision.key), [groups]);
 
@@ -123,8 +128,9 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
     if (!cardParam || state.isLoading) return;
     const parsed = parseCardParam(cardParam);
     const scoped = parsed && !allCompanies ? `${companyId}:${parsed}` : null;
-    if (category && [...state.open, ...state.snoozed].some((decision) => decision.key === parsed || decision.key === scoped)) {
+    if ((category || efforts.length) && [...state.open, ...state.snoozed].some((decision) => decision.key === parsed || decision.key === scoped)) {
       setCategory("");
+      setEfforts([]);
       return;
     }
     const wanted = scoped && [...keys, ...state.snoozed.map((decision) => decision.key)].includes(scoped) ? scoped : parsed;
@@ -140,7 +146,7 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
     const next = new URLSearchParams(searchParams);
     next.delete("card");
     setSearchParams(next, { replace: true });
-  }, [cardParam, state.isLoading, state.open, category, keys, state.snoozed, searchParams, setSearchParams, toast, allCompanies, companyId]);
+  }, [cardParam, state.isLoading, state.open, category, efforts, keys, state.snoozed, searchParams, setSearchParams, toast, allCompanies, companyId]);
 
   // Bring the open card into view (keyboard moves, push clicks, the next card of a session).
   useEffect(() => {
@@ -288,6 +294,18 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
               {DECISION_CATEGORIES.map((choice) => <option key={choice} value={choice}>{categoryLabel(choice)}</option>)}
             </select>
           </label>
+          <details className="text-xs text-muted-foreground">
+            <summary>{t("effort.filter")}</summary>
+            <fieldset className="flex flex-wrap gap-2">
+              <legend className="sr-only">{t("effort.filter")}</legend>
+              {DECISION_EFFORTS.filter((level) => level !== "unknown" || efforts.includes(level) || [...state.open, ...state.snoozed].some((decision) => decisionEffort(decision.item) === level)).map((level) => (
+                <label key={level} className="flex items-center gap-1">
+                  <input type="checkbox" value={level} checked={efforts.includes(level)} onChange={(event) => setEfforts((current) => event.target.checked ? [...current, level] : current.filter((entry) => entry !== level))} />
+                  {effortLabel(level)}
+                </label>
+              ))}
+            </fieldset>
+          </details>
           <Button variant="ghost" size="sm" onClick={() => setSort(sort === "oldest" ? "newest" : "oldest")}>
             {sort === "oldest" ? t("page.oldestFirst") : t("page.newestFirst")}
           </Button>
@@ -459,6 +477,7 @@ function DecisionCard({ decision, companyId, showCompanyIdentity, viewerId, open
             <Badge variant={decision.marker === "for-you" ? "default" : "outline"}>{decision.marker === "for-you" ? t("card.forYou") : t("card.anyone")}</Badge>
             <SourceIcon aria-hidden className={cn("h-3.5 w-3.5", tone.icon)} />
             <span>{decisionTypeLabel(item)}</span>
+            <span title={t("effort.estimated")} className="rounded-full border px-1.5 py-0.5">{t("effort.badge", { level: effortLabel(decisionEffort(item)) })}</span>
             {showCompanyIdentity ? (
               <CompanyChip name={item.companyName} issuePrefix={item.companyIssuePrefix} logoUrl={item.companyLogoUrl} />
             ) : null}

@@ -1,3 +1,111 @@
+# [0.2.0-rc.84](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.83...microvac-v0.2.0-rc.84) (2026-12-13)
+
+
+### Features
+
+* **attention:** alert when a capped agent still has pending work ([#292](https://github.com/microvac-ai/microvac/issues/292)) ([844c8be](https://github.com/microvac-ai/microvac/commit/844c8bebd03abdca312a5af37f48b6759d1819e9))
+* **db:** add publications table (MON-1674) ([#291](https://github.com/microvac-ai/microvac/issues/291)) ([b6e2c0d](https://github.com/microvac-ai/microvac/commit/b6e2c0d3ff78cc94d2bf4e69d616f06673f1b053))
+
+# [0.2.0-rc.83](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.82...microvac-v0.2.0-rc.83) (2026-12-13)
+
+
+### Features
+
+* **budgets:** quota_percent policy contract (MON-1658) ([#290](https://github.com/microvac-ai/microvac/issues/290)) ([ff15299](https://github.com/microvac-ai/microvac/commit/ff15299509e5119836d34f4494052c48b5c34db1))
+
+# [0.2.0-rc.82](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.81...microvac-v0.2.0-rc.82) (2026-12-13)
+
+
+### Bug Fixes
+
+* preserve publication review and outcome guards ([#285](https://github.com/microvac-ai/microvac/issues/285)) ([b12b0cb](https://github.com/microvac-ai/microvac/commit/b12b0cb07bda2c7c71bc8546d9b1f0d05028fa62))
+* show manual pause in project list ([#281](https://github.com/microvac-ai/microvac/issues/281)) ([8e4545e](https://github.com/microvac-ai/microvac/commit/8e4545e77d2a47ad7f72b5b6bc66d445d960334c))
+
+# [0.2.0-rc.81](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.80...microvac-v0.2.0-rc.81) (2026-12-12)
+
+
+### Bug Fixes
+
+* **server:** keep a mode's run settings when its task gets an agent ([8a62614](https://github.com/microvac-ai/microvac/commit/8a6261461ba385fdb2414e357de0814e3ed604fe))
+* **server:** type the merge-on-green post-commit actions as mutable (MON-1665) ([152afd5](https://github.com/microvac-ai/microvac/commit/152afd5e5b2fa4224a9a1f375317e0a0c4731e4a))
+* **task-routing:** never replace or drop run settings already on a task ([513b8b5](https://github.com/microvac-ai/microvac/commit/513b8b5b558f3187828a700ea115017785c41f43))
+
+
+### Features
+
+* **cli:** add --merge-on-green to issue monitor-pr (MON-1665) ([271b650](https://github.com/microvac-ai/microvac/commit/271b6508fcae6242d902b80aeebaac5f5b8319fa))
+* **runner:** accept mergeOnGreen in set_task_monitor and guide agents to it (MON-1665) ([a35e20f](https://github.com/microvac-ai/microvac/commit/a35e20f905fe9fa3fd267f40faf2555b4dd96960))
+* **server:** accept mergeOnGreen only on github_pr_checks monitors (MON-1665) ([b73306a](https://github.com/microvac-ai/microvac/commit/b73306a400117e3a669afdf1ecaf646234f31eee))
+* **server:** accept the routeModelForAssigned task routing setting (MON-1664) ([628ce6a](https://github.com/microvac-ai/microvac/commit/628ce6a529bc5f11dc6486b9f229d5d6805c8060))
+* **server:** close the task after a merge on green without a wake (MON-1665) ([b2e4135](https://github.com/microvac-ai/microvac/commit/b2e4135916d7a9febf7fe26f1fd3bc78bb463738))
+* **server:** let a task mode put run settings on its tasks ([622646d](https://github.com/microvac-ai/microvac/commit/622646d82605c04b3af5fcf9ef116e9548cdf736))
+* **server:** let plugins act on a created task before its assignee wakes (MON-1664) ([b3c470d](https://github.com/microvac-ai/microvac/commit/b3c470d7a9e3d81eef2abad5660541aafa64ae20))
+* **server:** merge a green pull request from the PR CI monitor (MON-1665) ([63c144f](https://github.com/microvac-ai/microvac/commit/63c144fcbfde33777aa6e6613c0f1dd2035f10df))
+* **server:** task routing port finds and sets run settings of assigned tasks (MON-1664) ([ad65f94](https://github.com/microvac-ai/microvac/commit/ad65f946567ca2fed9376ad165ff51d58a9f6198))
+* **shared:** add mergeOnGreen to the PR CI monitor policy (MON-1665) ([1aea4e3](https://github.com/microvac-ai/microvac/commit/1aea4e33021b9b35d97f9764901ff40c6555fd16))
+* **task-routing:** choose the model of tasks created already assigned (MON-1664) ([c1a6bd8](https://github.com/microvac-ai/microvac/commit/c1a6bd876e9461ef7dcf0bdcc7ea6df217b7fd31))
+* **task-routing:** panel switch for the model of tasks created assigned (MON-1664) ([020acb4](https://github.com/microvac-ai/microvac/commit/020acb48d2b3d1fe2b9bafde21a0543a5241fbe6))
+* **wayfinder:** add the modelByMode setting ([513238a](https://github.com/microvac-ai/microvac/commit/513238aac27fef80f23074b4c1b332e9905aeb09))
+
+# [0.2.0-rc.80](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.79...microvac-v0.2.0-rc.80) (2026-12-12)
+
+
+### Features
+
+* **ui:** choose task priority at creation and show it everywhere (MON-1619) ([3d88b23](https://github.com/microvac-ai/microvac/commit/3d88b23a5d63bb2eb212d70b1dfaed63c6987dff))
+
+# [0.2.0-rc.79](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.78...microvac-v0.2.0-rc.79) (2026-12-12)
+
+
+### Bug Fixes
+
+* **sidebar:** restore full project list and hover-only nav controls in new menu ([a998740](https://github.com/microvac-ai/microvac/commit/a9987405f10055189aab47f0228f46642cfa15d3))
+
+
+### Features
+
+* **decisions:** estimate response effort ([bd6c078](https://github.com/microvac-ai/microvac/commit/bd6c0788dd2e8fe024d646a0042a52f4e39be7fe))
+* **publications:** V1 data model and status guard (MON-1648) ([#278](https://github.com/microvac-ai/microvac/issues/278)) ([31ca8ba](https://github.com/microvac-ai/microvac/commit/31ca8ba9f0a38b78bdedb34d5ae82fd55852d8dd))
+
+# [0.2.0-rc.78](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.77...microvac-v0.2.0-rc.78) (2026-12-12)
+
+
+### Bug Fixes
+
+* **archify:** CI fixes for MON-1640 — semgrep + unrelated-guarantee tests ([7b66afe](https://github.com/microvac-ai/microvac/commit/7b66afe429829baa4709ccb38521a2ebb93dcd3a)), closes [#276](https://github.com/microvac-ai/microvac/issues/276)
+
+
+### Features
+
+* **archify:** bound sandbox disk writes via cgroup io.max (MON-1640) ([0450be2](https://github.com/microvac-ai/microvac/commit/0450be2363a2a39e0193d30dd0e9348237633595))
+
+# [0.2.0-rc.77](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.76...microvac-v0.2.0-rc.77) (2026-12-12)
+
+
+### Bug Fixes
+
+* unify scheduled monitor detection ([724919b](https://github.com/microvac-ai/microvac/commit/724919b4664d33076429116677bceb539353c1e1))
+
+
+### Features
+
+* **archify:** store per-company analysis reports with provenance (MON-1484) ([0afb5a3](https://github.com/microvac-ai/microvac/commit/0afb5a35f7424c3b8026cbb793d716894f02cd42))
+* **sidebar:** customize classic menu in place ([882bc32](https://github.com/microvac-ai/microvac/commit/882bc328bef7f685fca7eb6afad4f2b8e8e7f89a))
+* **sidebar:** customize classic navigation ([39b2da9](https://github.com/microvac-ai/microvac/commit/39b2da9c2a9706e780dd38fb7d684d90e11b5c0b))
+
+# [0.2.0-rc.76](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.75...microvac-v0.2.0-rc.76) (2026-12-12)
+
+
+### Bug Fixes
+
+* **archify:** require the success path in the executor image smoke (MON-1597) ([#254](https://github.com/microvac-ai/microvac/issues/254)) ([f588ab9](https://github.com/microvac-ai/microvac/commit/f588ab9b761f433911e32138c1984a949dafe755))
+
+
+### Features
+
+* **decisions:** group and filter by attention category ([3d6fbbf](https://github.com/microvac-ai/microvac/commit/3d6fbbf5c472d02fa0c572a333c365fb41db88f3))
+* default to classic streamlined workspace ([861184a](https://github.com/microvac-ai/microvac/commit/861184acb2e3472bfda6debb2b7f5dea41e8bd78))
+
 # [0.2.0-rc.75](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.74...microvac-v0.2.0-rc.75) (2026-12-12)
 
 

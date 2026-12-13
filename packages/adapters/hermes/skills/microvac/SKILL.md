@@ -111,6 +111,12 @@ microvac issue monitor-pr <issueId> --pr <github PR url>
 This schedules a monitor that wakes you when the checks finish. Then set the
 issue to `in_review`, comment with the PR link, and end the run.
 
+If the task is finished once the PR is merged, add `--merge-on-green`. When CI
+passes, the server merges the PR with a merge commit, closes the issue and does
+not wake you. You are woken only if CI fails or the merge is refused (conflict,
+branch protection): then merge it yourself with a merge commit, or fix the cause.
+Field: `executionPolicy.monitor.mergeOnGreen` (docs/microvac/pr-ci-monitor.md).
+
 ## Reading big files
 
 Some files are huge: `server/src/routes/issues.ts` is about 780 KB.

@@ -1,5 +1,5 @@
 import { Service, type Context } from "@deepseek-ai/cordis";
-import { and, asc, desc, eq, gt, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import {
   activityLog,
   agents,
@@ -44,6 +44,8 @@ const CARD_KEY_PREFIX = "task-routing:";
 const ROUTING_ACTIONS = ["task_routing.applied", "task_routing.hesitated", "task_routing.failed"];
 const CLOSED_PROJECT_STATUSES = ["completed", "cancelled"];
 const MAX_ANCESTOR_DEPTH = 16;
+/** `adapterConfig` keys that make run settings, as `runSettingsChoice` reads them. */
+const RUN_SETTINGS_KEYS = ["model", "modelReasoningEffort", "reasoningEffort", "effort", "thinking", "variant"];
 
 export interface RoutingTask {
   id: string;
@@ -59,13 +61,25 @@ export interface RoutingTask {
   originKind: string;
   labels: string[];
   hidden: boolean;
+  /** Run settings (model or effort) already on the task, whoever set them: a human, the creating agent, a task mode. */
   runSettingsSetByHuman: boolean;
+  /** An agent conversation (chat) rather than a task. */
+  conversation: boolean;
+  /** The task has started (or a run holds it): its model is no longer chosen. */
+  started: boolean;
 }
 
 export interface RoutingPatch {
   assigneeAgentId?: string;
   projectId?: string;
   adapterConfig?: Record<string, unknown>;
+  /** Run settings chosen for this assignee (MON-1664): not applied if the task changed hands meanwhile. */
+  runSettingsFor?: string;
+}
+
+/** Which assigned tasks the sweep returns for a model decision (MON-1664). */
+export interface EligibleTaskOptions {
+  modelForAssigned?: { excludedAgentIds: string[] } | null;
 }
 
 export interface RoutingTrace {
@@ -113,6 +127,10 @@ export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, dep
         originKind: issues.originKind,
         hiddenAt: issues.hiddenAt,
         assigneeAdapterOverrides: issues.assigneeAdapterOverrides,
+        conversationAgentId: issues.conversationAgentId,
+        scope: issues.scope,
+        startedAt: issues.startedAt,
+        executionRunId: issues.executionRunId,
       })
       .from(issues)
       .where(and(eq(issues.companyId, companyId), eq(issues.id, issueId)));
@@ -122,12 +140,14 @@ export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, dep
       .from(issueLabels)
       .innerJoin(labels, eq(labels.id, issueLabels.labelId))
       .where(and(eq(issueLabels.companyId, companyId), eq(issueLabels.issueId, issueId)));
-    const { hiddenAt, assigneeAdapterOverrides, ...rest } = row;
+    const { hiddenAt, assigneeAdapterOverrides, conversationAgentId, scope, startedAt, executionRunId, ...rest } = row;
     return {
       ...rest,
       labels: labelRows.map((label) => label.name),
       hidden: hiddenAt !== null,
       runSettingsSetByHuman: runSettingsChoice(assigneeAdapterOverrides) !== null,
+      conversation: conversationAgentId !== null || scope === "chat",
+      started: startedAt !== null || executionRunId !== null,
     };
   }
 
@@ -181,8 +201,36 @@ export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, dep
 
     task,
 
-    /** Unassigned `todo` tasks routing may take, oldest first, minus the ones waiting on a routing card. */
-    async eligibleTaskIds(companyId: string, limit: number) {
+    /**
+     * Unassigned `todo` tasks routing may take, oldest first, minus the ones
+     * waiting on a routing card. With `modelForAssigned` (MON-1664), also the
+     * `todo` tasks assigned to an agent that have no run settings, have not
+     * started, are no conversation and were never routed, minus the excluded
+     * (pinned-model) agents.
+     */
+    async eligibleTaskIds(companyId: string, limit: number, options: EligibleTaskOptions = {}) {
+      const unassigned = and(isNull(issues.assigneeAgentId), isNull(issues.assigneeUserId));
+      const model = options.modelForAssigned;
+      const assigned = model
+        ? and(
+            isNotNull(issues.assigneeAgentId),
+            isNull(issues.assigneeUserId),
+            model.excludedAgentIds.length > 0 ? notInArray(issues.assigneeAgentId, model.excludedAgentIds) : undefined,
+            isNull(issues.conversationAgentId),
+            ne(issues.scope, "chat"),
+            isNull(issues.startedAt),
+            isNull(issues.executionRunId),
+            sql`not (${sql.join(
+              RUN_SETTINGS_KEYS.map((key) => sql`coalesce(btrim(${issues.assigneeAdapterOverrides} #>> ${`{adapterConfig,${key}}`}::text[]), '') <> ''`),
+              sql` or `,
+            )})`,
+            sql`not exists (
+              select 1 from ${activityLog} al
+              where al.company_id = ${issues.companyId} and al.entity_type = 'issue'
+                and al.entity_id = ${issues.id}::text and al.action like 'task_routing.%'
+            )`,
+          )
+        : undefined;
       const rows = await db
         .select({ id: issues.id })
         .from(issues)
@@ -190,8 +238,7 @@ export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, dep
           and(
             eq(issues.companyId, companyId),
             eq(issues.status, "todo"),
-            isNull(issues.assigneeAgentId),
-            isNull(issues.assigneeUserId),
+            assigned ? or(unassigned, assigned) : unassigned,
             isNull(issues.hiddenAt),
             ne(issues.originKind, "routine_execution"),
             sql`not exists (
@@ -405,6 +452,8 @@ export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, dep
         .where(and(eq(issues.companyId, companyId), eq(issues.id, issueId)));
       if (!current || current.status !== "todo") return false;
       if (patch.assigneeAgentId && (current.assigneeAgentId || current.assigneeUserId)) return false;
+      // Run settings chosen for an assignee who no longer holds the task.
+      if (patch.runSettingsFor && current.assigneeAgentId !== patch.runSettingsFor) return false;
       if (patch.assigneeAgentId) {
         const [agent] = await db
           .select({ id: agents.id })
@@ -415,7 +464,12 @@ export function databaseTaskRouting(db: Db, store: TaskRoutingSettingsStore, dep
       const data: Record<string, unknown> = {};
       if (patch.assigneeAgentId) data.assigneeAgentId = patch.assigneeAgentId;
       if (patch.projectId && !current.projectId) data.projectId = patch.projectId;
-      if (patch.adapterConfig) {
+      if (runSettingsChoice(current.overrides) !== null) {
+        // Run settings already on the task are final (a human, the creating
+        // agent or a task mode set them meanwhile, ADR 0031): routing never
+        // replaces them, nor lets the assignment it makes drop them.
+        if (data.assigneeAgentId) data.assigneeAdapterOverrides = current.overrides;
+      } else if (patch.adapterConfig) {
         const overrides = isRecord(current.overrides) ? current.overrides : {};
         const adapterConfig = isRecord(overrides.adapterConfig) ? overrides.adapterConfig : {};
         data.assigneeAdapterOverrides = { ...overrides, adapterConfig: { ...adapterConfig, ...patch.adapterConfig } };
@@ -592,8 +646,8 @@ export class TaskRoutingPortService extends Service implements TaskRoutingPort {
   task(companyId: string, issueId: string) {
     return this.need().task(companyId, issueId);
   }
-  eligibleTaskIds(companyId: string, limit: number) {
-    return this.need().eligibleTaskIds(companyId, limit);
+  eligibleTaskIds(companyId: string, limit: number, options?: EligibleTaskOptions) {
+    return this.need().eligibleTaskIds(companyId, limit, options);
   }
   ancestorProjectId(companyId: string, issueId: string) {
     return this.need().ancestorProjectId(companyId, issueId);

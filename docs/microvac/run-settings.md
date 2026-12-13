@@ -55,6 +55,12 @@ catalog. Adapters not listed keep their hand-written tables.
   command authorization) still apply first.
 - `overridesAfterReassignment`: an issue reassigned through the API to an agent
   on another adapter, without new run settings, drops them.
+- Task modes (`server/src/microvac/task-modes/run-settings.ts`, ADR 0031): a
+  mode filling the `runSettings` hook (the Wayfinder plugin's `modelByMode`)
+  writes its model, effort and provider on a task created in, or switched to,
+  it, unless the task already has a model or an effort; a reassignment that
+  dropped them writes the mode's back. Task routing then treats them as set:
+  it neither asks for nor replaces them.
 - `runSettingsTrace`: the model and effort the run hands to its adapter are
   recorded on the run's context snapshot as `paperclipRunSettings`
   (`{ model, effort, effortKey }`), shown in the run detail.

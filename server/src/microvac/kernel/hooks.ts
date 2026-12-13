@@ -80,6 +80,11 @@ export class HookRegistry extends Service {
     return () => void dispose();
   }
 
+  /** Whether a plugin fills `name`. */
+  has(name: HookName): boolean {
+    return (this.handlers.get(name)?.length ?? 0) > 0;
+  }
+
   /** Runs the handlers of `name` in order, each receiving the previous result. */
   async apply<K extends HookName>(name: K, value: HookValue<K>, context: HookContext<K>): Promise<HookValue<K>> {
     let current = value;
@@ -97,4 +102,9 @@ export class HookRegistry extends Service {
  */
 export function applyHook<K extends HookName>(name: K, value: HookValue<K>, context: HookContext<K>): Promise<HookValue<K>> {
   return activeRegistry ? activeRegistry.apply(name, value, context) : Promise.resolve(value);
+}
+
+/** Whether a running plugin fills `name`; false when no kernel is running. */
+export function hasHook(name: HookName): boolean {
+  return activeRegistry ? activeRegistry.has(name) : false;
 }

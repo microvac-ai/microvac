@@ -799,6 +799,12 @@ export interface IssueExecutionMonitorPolicy {
   recoveryPolicy?: IssueExecutionMonitorRecoveryPolicy | null;
   /** Microvac: match spec of an `http_content_match` probe monitor (docs/microvac/probe-monitors.md). */
   match?: ProbeMonitorMatch | null;
+  /**
+   * Microvac: on a `github_pr_checks` monitor, the server merges the pull request
+   * (merge commit) once CI passed and closes the issue without waking the assignee
+   * (docs/microvac/pr-ci-monitor.md).
+   */
+  mergeOnGreen?: boolean | null;
 }
 
 export interface RequiredQualityReview {

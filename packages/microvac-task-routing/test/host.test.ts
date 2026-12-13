@@ -102,6 +102,24 @@ describe("host face", () => {
     }
   });
 
+  it("holds a created task's wake on its routing once the router runs (MON-1664)", async () => {
+    const register = vi.fn();
+    const effect = vi.fn();
+    const { port, attach } = hostPort();
+    const settings = vi.fn(async () => ({ enabled: false }));
+    host.apply({ hooks: { register }, taskRoutingPort: { ...port, settings } as never, effect }, { sweepMinutes: 0 });
+    const hold = register.mock.calls.find(([name]) => name === "issue.assignmentWake.before")![1];
+    const context = { companyId: "c1", issueId: "t1", assigneeAgentId: "kaito", mutation: "create" };
+    // Router not started yet: nothing to wait for.
+    expect(await hold(null, context)).toBeNull();
+    expect(settings).not.toHaveBeenCalled();
+    const stop = effect.mock.calls[0]![0]();
+    attach();
+    expect(await hold(null, context)).toBeNull();
+    expect(settings).toHaveBeenCalledWith("c1");
+    stop();
+  });
+
   it("starts no timer while the database is not attached", () => {
     vi.useFakeTimers();
     try {

@@ -63,6 +63,34 @@ afterEach(() => {
 });
 
 describe("native Decisions page", () => {
+  it("shows, filters and groups response effort alongside categories", async () => {
+    fake.feeds.company = [card("medium", "2026-12-02T09:00:00Z"), card("quick", "2026-12-02T09:00:00Z", { sourceKind: "join_request" })];
+    await render();
+    expect(container.textContent).toContain("Response effort: Quick");
+    expect(container.textContent).toContain("Response effort: Medium");
+    const grouping = [...container.querySelectorAll("select")].find((select) => [...select.options].some((option) => option.value === "effort"))!;
+    await act(async () => { grouping.value = "effort"; grouping.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect([...container.querySelectorAll("section h2")].map((h) => h.textContent)).toEqual([expect.stringContaining("Quick"), expect.stringContaining("Medium")]);
+    const quick = container.querySelector<HTMLInputElement>("input[value='quick']")!;
+    await act(async () => quick.click());
+    expect(container.querySelector("[data-decision-key='join_request:quick']")).not.toBeNull();
+    expect(container.querySelector("[data-decision-key='approval:medium']")).toBeNull();
+  });
+  it("combines the category and multi-select effort filters and keeps unknown visible", async () => {
+    fake.feeds.company = [
+      card("question", "2026-12-02T09:00:00Z", { sourceKind: "issue_thread_interaction", subject: { id: "question", title: "Question", identifier: null, href: null, metadata: { kind: "ask_user_questions" } }, detail: null }),
+      card("approval", "2026-12-02T09:00:00Z"),
+    ];
+    await render();
+    expect(container.textContent).toContain("Response effort: Not estimated");
+    const unknown = container.querySelector<HTMLInputElement>("input[value='unknown']")!;
+    const medium = container.querySelector<HTMLInputElement>("input[value='medium']")!;
+    await act(async () => { unknown.click(); medium.click(); });
+    const category = container.querySelector<HTMLSelectElement>("select[aria-label='Filter by category']")!;
+    await act(async () => { category.value = "question"; category.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(container.querySelector("[data-decision-key='issue_thread_interaction:question']")).not.toBeNull();
+    expect(container.querySelector("[data-decision-key='approval:approval']")).toBeNull();
+  });
   it("keeps healthy company cards visible and warns when another company fails", async () => {
     fake.locationPath = "/ALL-COMPANIES/decisions";
     fake.multiCompanyItems = [card("ok", "2026-12-02T09:00:00Z", { companyId: "c2", companyName: "Engawa", companyIssuePrefix: "ENG" })];

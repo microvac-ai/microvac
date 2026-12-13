@@ -5,8 +5,9 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { SidebarOrderSettings } from "./SidebarOrderSettings";
 
+const workspace = vi.hoisted(() => ({ enabled: true }));
 vi.mock("@/hooks/useCoordinatorWorkspaceEnabled", () => ({
-  useCoordinatorWorkspaceEnabled: () => ({ enabled: true, loaded: true, userId: "user-settings-1" }),
+  useCoordinatorWorkspaceEnabled: () => ({ enabled: workspace.enabled, loaded: true, userId: "user-settings-1" }),
 }));
 vi.mock("@/hooks/useResponsibilitiesEnabled", () => ({
   useResponsibilitiesEnabled: () => ({ enabled: false, loaded: true, error: null, retry: () => {} }),
@@ -20,6 +21,17 @@ vi.mock("@/context/SidebarContext", () => ({
 
 afterEach(() => {
   localStorage.clear();
+  workspace.enabled = true;
+});
+
+it("exposes classic menu settings and plugin entries", async () => {
+  workspace.enabled = false;
+  const { host, unmount } = await mount();
+  expect(host.textContent).toContain("Left menu order");
+  expect(host.querySelector("button[aria-label='Hide Blocked']")).toBeTruthy();
+  expect(host.querySelector("button[aria-label='Hide Sales']")).toBeTruthy();
+  expect(host.querySelector("button[aria-label='Hide Decisions']")).toBeTruthy();
+  await unmount();
 });
 
 async function mount() {

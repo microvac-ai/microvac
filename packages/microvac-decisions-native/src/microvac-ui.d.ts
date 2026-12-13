@@ -71,6 +71,7 @@ export declare const decisions: {
     query: { view?: string; all?: boolean; includeDismissed?: boolean },
   ): Promise<AttentionFeed>;
   foldObligations(items: readonly AttentionItem[]): { cards: AttentionItem[] };
+  responseEffort(item: AttentionItem): "quick" | "medium" | "deep" | "unknown";
   snooze(companyId: string, item: AttentionItem, until: string): Promise<void>;
   wake(companyId: string, item: AttentionItem): Promise<void>;
   AnswerForm: ComponentType<{ item: AttentionItem; companyId: string; currentUserId?: string | null; leading?: ReactNode }>;

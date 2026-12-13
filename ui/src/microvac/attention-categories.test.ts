@@ -8,9 +8,37 @@ import {
   groupAttentionItems,
 } from "@/lib/attention";
 import { attentionCategory } from "./attention-categories";
+import { attentionResponseEffort } from "./attention-response-effort";
 
 const card = (id: string, sourceKind: AttentionItem["sourceKind"]) =>
   ({ id, sourceKind, severity: "medium", activityAt: "2026-12-01T10:00:00Z", project: null, workspace: null }) as unknown as AttentionItem;
+
+describe("response effort", () => {
+  const interaction = (kind: string, detail: Record<string, unknown> | null = null, metadata: Record<string, unknown> = {}) => ({
+    sourceKind: "issue_thread_interaction", subject: { metadata: { kind, ...metadata } }, detail: detail && { kind: kind === "ask_user_questions" ? "questions" : "item_verdicts", ...detail },
+  }) as unknown as AttentionItem;
+  it("estimates from card type and validated counts without mistaking missing data for quick", () => {
+    const cases: [AttentionItem, string][] = [
+      [interaction("request_confirmation"), "quick"],
+      [interaction("request_confirmation", null, { requestKind: "tool_action" }), "quick"],
+      [interaction("request_confirmation", null, { requestKind: "access" }), "quick"],
+      [interaction("request_confirmation", null, { requestKind: "secret" }), "medium"],
+      [interaction("request_confirmation", null, { requestKind: "connection" }), "medium"],
+      [interaction("request_confirmation", null, { requestKind: "deliverable" }), "deep"],
+      [interaction("request_confirmation", null, { isPlanTarget: true }), "deep"],
+      [interaction("suggest_tasks"), "medium"],
+      ...[1, 2, 4, 5].map((n): [AttentionItem, string] => [interaction("ask_user_questions", { questionCount: n }), n === 1 ? "quick" : n < 5 ? "medium" : "deep"]),
+      ...[1, 3, 4].map((n): [AttentionItem, string] => [interaction("request_item_verdicts", { itemCount: n }), n < 4 ? "medium" : "deep"]),
+      ...[undefined, 0, -1, 1.5, "2"].map((n): [AttentionItem, string] => [interaction("ask_user_questions", { questionCount: n }), "unknown"]),
+      [interaction("request_item_verdicts"), "unknown"],
+      ...(["decision", "approval", "join_request", "budget_alert", "review", "blocker_attention", "failed_run", "agent_error_alert", "recovery_action", "productivity_review"] as const).map((sourceKind): [AttentionItem, string] => [
+        { sourceKind, subject: { metadata: {} }, detail: null } as unknown as AttentionItem,
+        ({ decision: "medium", approval: "medium", join_request: "quick", budget_alert: "medium", review: "deep", blocker_attention: "deep", failed_run: "deep", agent_error_alert: "deep", recovery_action: "deep", productivity_review: "unknown" } as const)[sourceKind],
+      ]),
+    ];
+    for (const [value, expected] of cases) expect(attentionResponseEffort(value)).toBe(expected);
+  });
+});
 
 describe("Needs You categories", () => {
   const items = [card("r", "review"), card("q", "issue_thread_interaction"), card("f", "failed_run"), card("b", "blocker_attention"), card("$", "budget_alert"), card("a", "approval")];

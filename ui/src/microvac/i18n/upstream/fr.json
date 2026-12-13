@@ -1381,6 +1381,19 @@
       "utilizationpercentOfLimit": "{{utilizationPercent}} % de la limite",
       "warning": "Avertissement"
     },
+    "QuotaBudgetCard": {
+      "agentSpecificThresholdFor": "Seuil propre à l'agent pour cette fenêtre.",
+      "companyWideDefaultForThis": "Défaut de l'entreprise pour cette fenêtre.",
+      "currentUsage": "Utilisation actuelle",
+      "enterAWholeNumberBetween": "Saisissez un nombre entier entre 1 et 100.",
+      "nextReset": "Prochain reset",
+      "saveThreshold": "Enregistrer le seuil",
+      "saving": "Enregistrement...",
+      "thisAccountDoesNotReport": "Ce compte ne remonte pas d'utilisation de quota. Tant qu'aucune lecture n'est disponible, les runs de cet agent seront tous retenus.",
+      "thresholdPercent": "Seuil (%)",
+      "unavailable": "Indisponible",
+      "usingTheCompanyDefaultOf": "Utilise le défaut de l'entreprise de {{companyDefault}} %."
+    },
     "BuiltInAgentBadges": {
       "approval": "Approbation",
       "needsAdapterModelSetup": "L'adaptateur ou le modèle doit être configuré avant que la fonctionnalité puisse tourner",
@@ -5266,6 +5279,7 @@
       "tryAgain": "Réessayer"
     },
     "SidebarOrderSettings": {
+      "sales": "Ventes",
       "availablePages": "Pages disponibles",
       "dragToReorderOr": "Glissez pour réordonner, ou masquez une entrée — elle reste accessible par son URL et peut être réaffichée ici. Enregistré dans ce navigateur, pour votre compte.",
       "hideId": "Masquer {{id}}",
@@ -5711,12 +5725,6 @@
       "taskViewLabel": "Vue des tâches : {{label}}",
       "taskViews": "Vues des tâches",
       "views": "Vues"
-    },
-    "TaskPrioritizeButton": {
-      "jumpThisTaskAhead": "Faire passer cette tâche devant les autres runs d'agent en file.",
-      "prioritize": "Prioriser",
-      "prioritized": "Priorisée",
-      "thisTaskJumpsAhead": "Cette tâche passe devant les autres runs d'agent en file. Cliquez pour la remettre en priorité normale."
     },
     "TaskTreeControls": {
       "applying": "Application…",
@@ -12479,6 +12487,7 @@
       "blockedDependency": "Dépendance bloquée",
       "budget": "Budget",
       "critical": "Critique",
+      "dailyCapReached": "Plafond quotidien atteint",
       "decideNow": "Décider maintenant",
       "decision": "Décision",
       "decisionRequested": "Décision demandée",
@@ -13628,6 +13637,9 @@
       "couldNotKeepThis": "Impossible de maintenir cet agent en pause.",
       "couldNotRaiseThe": "Impossible d'augmenter le budget et de reprendre.",
       "couldNotUpdateName": "Impossible de mettre à jour le budget de {{name}}. Vérifiez le montant et réessayez.",
+      "couldNotUpdateQuotaThreshold": "Impossible de mettre à jour le seuil de quota. Vérifiez le montant et réessayez.",
+      "quotaBudgets": "Budgets de quota",
+      "quotaBudgetsDescription": "Seuils sur le pourcentage de quota d'abonnement fournisseur que cet agent peut consommer par fenêtre, avant que ses nouveaux runs soient retenus.",
       "tryAgain": "Réessayez."
     },
     "AgentChat": {
@@ -15565,6 +15577,9 @@
       "recordedCharges": "Frais enregistrés",
       "recurringMonthlySpendPolicies": "Politiques de dépenses mensuelles récurrentes pour chaque agent.",
       "refundsOffsetsAndCredit": "Remboursements, compensations et avoirs",
+      "quotaBudgets": "Budgets de quota",
+      "quotaBudgetsDescription": "Seuils par défaut sur l'utilisation du quota d'abonnement fournisseur, par fenêtre, qui s'appliquent à chaque agent sauf override sur son propre onglet budget.",
+      "couldNotUpdateQuotaThreshold": "Impossible de mettre à jour le seuil de quota. Vérifiez le montant et réessayez.",
       "reportTotalsOverlapInvoices": ". Les totaux des rapports recoupent factures et estimations de runs et sont affichés à part des frais enregistrés.",
       "retryAccountCheck": "Réessayer la vérification du compte",
       "selectAStartAnd": "Choisissez une date de début et de fin pour charger les données.",
@@ -16265,7 +16280,6 @@
       "postTheComment": "publier le commentaire",
       "previewAgent": "Aperçu de l'agent",
       "previewIsStaleBecause": "L'aperçu est périmé car l'état de suspension du sous-arbre a changé. Réessayez pour l'actualiser.",
-      "priorityCleared": "Priorité effacée",
       "privateTask": "Tâche privée",
       "properties": "Propriétés",
       "questionCancelled": "Question annulée",
@@ -16320,7 +16334,6 @@
       "taskDetailsAreStill": "Les détails de la tâche sont encore en chargement. Réessayez.",
       "taskIsNotLoaded": "La tâche n'est pas encore chargée.",
       "taskPeople": "Personnes de la tâche",
-      "taskPrioritized": "Tâche priorisée",
       "taskRestoredToInbox": "Tâche remise dans la boîte de réception",
       "taskSidePanel": "Panneau latéral de la tâche",
       "tasks": "Tâches",
@@ -16341,8 +16354,6 @@
       "thisTaskIsA": "Cette tâche est une tâche de surveillance générée. Elle vérifie si le travail arrêté dans l'arborescence surveillée est légitime.",
       "thisTaskIsHidden": "Cette tâche est masquée",
       "thisTaskIsIn": "Cette tâche est dans {{value}}.",
-      "thisTaskNowJumps": "Cette tâche passe maintenant devant les autres runs d'agent en file.",
-      "thisTaskReturnedTo": "Cette tâche est revenue à la priorité normale dans la file des runs d'agent.",
       "tokens": "Jetons",
       "unableToApplyThe": "Impossible d'appliquer les verdicts",
       "unableToArchiveThis": "Impossible d'archiver cette tâche de la boîte de réception",

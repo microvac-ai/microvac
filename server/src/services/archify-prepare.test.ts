@@ -7,6 +7,7 @@ import type { ArchifyExecutorRunOptions, ArchifyExecutorRunResult } from "./arch
 import {
   ARCHIFY_PREPARE_COMMAND_ENV,
   ARCHIFY_PREPARE_CPU_SECONDS_ENV,
+  ARCHIFY_PREPARE_DISK_WRITE_BYTES_ENV,
   ARCHIFY_PREPARE_MAX_PROCESSES_ENV,
   ARCHIFY_PREPARE_MEMORY_BYTES_ENV,
   ARCHIFY_PREPARE_WALL_CLOCK_MS_ENV,
@@ -23,6 +24,7 @@ const envKeys = [
   ARCHIFY_PREPARE_MAX_PROCESSES_ENV,
   ARCHIFY_PREPARE_CPU_SECONDS_ENV,
   ARCHIFY_PREPARE_WALL_CLOCK_MS_ENV,
+  ARCHIFY_PREPARE_DISK_WRITE_BYTES_ENV,
 ] as const;
 const savedEnv = new Map<string, string | undefined>();
 
@@ -77,6 +79,7 @@ it("snapshots the trusted root and runs archify prepare under the isolated execu
       wallClockMs: 42,
       descendantsConfirmedStopped: true,
       cpuAccountingUnavailable: false,
+      diskAccountingUnavailable: false,
     } satisfies ArchifyExecutorRunResult;
   });
 
@@ -98,6 +101,7 @@ it("snapshots the trusted root and runs archify prepare under the isolated execu
     maxProcesses: 64,
     cpuSeconds: 60,
     wallClockMs: 60_000,
+    diskWriteBytes: 512 * 1024 * 1024,
   });
   // The snapshot is cleaned up once the executor call resolves.
   expect(fs.existsSync(capturedWorkspaceDir)).toBe(false);
@@ -118,6 +122,7 @@ it("resolves the command and limits from env vars, overridable by explicit optio
     wallClockMs: 1,
     descendantsConfirmedStopped: true,
     cpuAccountingUnavailable: false,
+    diskAccountingUnavailable: false,
   } satisfies ArchifyExecutorRunResult));
 
   await runArchifyPrepare({
@@ -129,7 +134,7 @@ it("resolves the command and limits from env vars, overridable by explicit optio
 
   const call = runExecutor.mock.calls[0][0];
   expect(call.command).toBe("/opt/archify/bin/archify");
-  expect(call.limits).toEqual({ memoryBytes: 123456, maxProcesses: 8, cpuSeconds: 99, wallClockMs: 5000 });
+  expect(call.limits).toEqual({ memoryBytes: 123456, maxProcesses: 8, cpuSeconds: 99, wallClockMs: 5000, diskWriteBytes: 512 * 1024 * 1024 });
 });
 
 it("propagates a refusal that surfaces mid-run (e.g. unconfirmed descendants) without masking it", async () => {

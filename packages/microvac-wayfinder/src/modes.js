@@ -11,12 +11,20 @@
  * @typedef {{ companyId: string, workMode: string, parent: { id: string, workMode: string, assigneeAgentId: string | null } }} Child
  * @typedef {"parent" | "none" | "perMode"} ChildAssignment
  * @typedef {{ childAssignment: ChildAssignment, agents: Record<string, string> }} AssignmentSettings
- * @typedef {AssignmentSettings & { companies: Record<string, AssignmentSettings> }} WayfinderConfig
+ * @typedef {{ model: string, effort?: string | null, provider?: string | null }} RunSettings
+ * @typedef {Record<string, RunSettings | null>} ModelByMode
+ *   Run settings per mode id; null (or absent) leaves the model to the agent and task routing.
+ * @typedef {Partial<AssignmentSettings> & { modelByMode?: ModelByMode }} CompanySettings
+ *   A company's override: its child assignment replaces the instance's, its
+ *   `modelByMode` entries replace the instance's one mode at a time.
+ * @typedef {AssignmentSettings & { modelByMode: ModelByMode, companies: Record<string, CompanySettings> }} WayfinderConfig
+ * @typedef {{ companyId: string, workMode: string }} ModeTask
  * @typedef {{
  *   promptSection?(task: Task): string[] | null,
  *   runLiveness?(task: Task): { planExempt?: boolean } | null,
  *   planReview?(task: Task): boolean,
  *   childAssignee?(child: Child): { assigneeAgentId: string | null } | undefined,
+ *   runSettings?(task: ModeTask): RunSettings | null,
  * }} ModeHooks
  * @typedef {{ label?: string, description?: string, tabLabel?: string }} ModeTranslation
  * @typedef {{ id: string, label: string, baseMode: BaseMode, description?: string, skill?: string, tab?: { label: string }, translations?: Record<string, ModeTranslation>, hooks?: ModeHooks }} ModeDefinition
@@ -24,6 +32,17 @@
 
 /** The modes a Wayfinder task's children take; the Plan child is the core Plan mode. */
 export const CHILD_MODES = /** @type {const} */ (["wayfinder.grilling", "wayfinder.research", "planning", "wayfinder.delivery"]);
+
+/**
+ * Default `modelByMode` (MON-1663): the modes where the reasoning is the work
+ * run on Opus whatever agent holds them. Research, Plan and Delivery are left
+ * to the agent's model and task routing's run settings choice.
+ * @type {ModelByMode}
+ */
+export const DEFAULT_MODEL_BY_MODE = {
+  "wayfinder.grilling": { model: "claude-opus-5-5", effort: "high", provider: "anthropic" },
+  "wayfinder.map": { model: "claude-opus-5-5", effort: "high", provider: "anthropic" },
+};
 
 /** @type {readonly ModeDefinition[]} */
 export const MODES = [
@@ -92,11 +111,13 @@ export const MODES = [
 /**
  * Who gets a child created without assignee under a Wayfinder task.
  * @param {Child} child
- * @param {WayfinderConfig} config
+ * @param {Pick<WayfinderConfig, "childAssignment" | "agents" | "companies">} config
  * @returns {{ assigneeAgentId: string | null } | undefined}
  */
 export function childAssignee(child, config) {
-  const settings = config.companies[child.companyId] ?? config;
+  const company = config.companies[child.companyId];
+  // A company override without its own child assignment (only `modelByMode`) keeps the instance's.
+  const settings = company?.childAssignment ? company : config;
   switch (settings.childAssignment) {
     case "parent":
       return child.parent.assigneeAgentId ? { assigneeAgentId: child.parent.assigneeAgentId } : undefined;
@@ -108,4 +129,22 @@ export function childAssignee(child, config) {
       // none: left unassigned for task routing's decider (ADR 0016).
       return undefined;
   }
+}
+
+/**
+ * The run settings a task of the mode gets in its company: the company's
+ * entry for the mode when it has one (null turns it off), else the instance's.
+ * @param {ModeTask} task
+ * @param {Pick<WayfinderConfig, "modelByMode" | "companies">} config
+ * @returns {RunSettings | null}
+ */
+export function modeRunSettings(task, config) {
+  const own = config.companies[task.companyId]?.modelByMode;
+  const entry = own && Object.hasOwn(own, task.workMode) ? own[task.workMode] : config.modelByMode[task.workMode];
+  if (!entry || typeof entry.model !== "string" || !entry.model.trim()) return null;
+  return {
+    model: entry.model.trim(),
+    effort: typeof entry.effort === "string" && entry.effort.trim() ? entry.effort.trim() : null,
+    provider: typeof entry.provider === "string" && entry.provider.trim() ? entry.provider.trim() : null,
+  };
 }

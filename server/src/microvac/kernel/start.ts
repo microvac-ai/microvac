@@ -27,6 +27,7 @@ import { resolveBundledPlugins } from "./bundled-plugins.js";
 import { HookRegistry } from "./hooks.js";
 import { CONFIG_JOURNAL_FILENAME } from "../config/journal.js";
 import { configJournalPlugin } from "../config/hooks.js";
+import { GLOBAL_POLICIES_FILENAME, GlobalPolicyStore, mountGlobalPolicies } from "../global-policies/store.js";
 import { mcpSessionsPlugin } from "../mcp/hooks.js";
 import { WebCarrier } from "./web-carrier.js";
 import { isolatedPluginHostPlugin } from "./isolated-plugin-host.js";
@@ -117,6 +118,9 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     root.plugin(HookRegistry);
     root.plugin(WebCarrier);
     root.plugin(configJournalPlugin(path.join(path.dirname(options.configPath), CONFIG_JOURNAL_FILENAME)));
+    // Microvac global policies: state and journal read by their server guards (MON-1611).
+    const globalPolicies = new GlobalPolicyStore(path.join(path.dirname(options.configPath), GLOBAL_POLICIES_FILENAME));
+    root.effect(() => mountGlobalPolicies(globalPolicies), "microvac/global-policies");
     root.plugin(mcpSessionsPlugin());
     root.plugin(AdapterHost);
     // Secret providers from trusted plugins (ADR 0023), Bitwarden first.

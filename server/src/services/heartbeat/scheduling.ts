@@ -782,6 +782,8 @@ export function createHeartbeatScheduling(
       return null;
     });
     if (prCi?.outcome === "rescheduled") return { outcome: "skipped" as const, reason: "pr_ci_pending" };
+    // MON-1665: a `mergeOnGreen` monitor merged the PR and closed the task; nobody is woken.
+    if (prCi?.outcome === "merged") return { outcome: "skipped" as const, reason: "pr_ci_merged" };
     // Microvac: probe monitors (http_content_match, github_workflow_run) work the same
     // way (docs/microvac/probe-monitors.md).
     const probe = isProviderQuotaReviewMonitor || prCi ? null : await probeMonitor.evaluate(claimed, {

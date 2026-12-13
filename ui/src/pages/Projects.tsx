@@ -10,6 +10,7 @@ import { useCoordinatorWorkspaceEnabled } from "../hooks/useCoordinatorWorkspace
 import { projectPinKey, usePinnedNavigation } from "../hooks/usePinnedNavigation";
 import { ProjectTile } from "../components/ProjectTile";
 import { StatusBadge } from "../components/StatusBadge";
+import { ProjectPauseSidebarMarker } from "@/microvac/project-pause/ProjectPauseSidebarMarker";
 import { MembershipAction } from "../components/MembershipAction";
 import { StarToggle } from "../components/StarToggle";
 import { ArtifactEmptyGraphic } from "@/components/artifacts/v1/ArtifactEmptyGraphic";
@@ -216,6 +217,7 @@ export function Projects() {
                                 {formatDate(project.targetDate)}
                               </span>
                             )}
+                            <ProjectPauseSidebarMarker project={project} />
                             <StatusBadge status={project.status} />
                             {pins.canPin && (
                               <NavigationPinButton

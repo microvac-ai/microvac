@@ -25,12 +25,15 @@ export const ARCHIFY_PREPARE_MEMORY_BYTES_ENV = "PAPERCLIP_ARCHIFY_PREPARE_MEMOR
 export const ARCHIFY_PREPARE_MAX_PROCESSES_ENV = "PAPERCLIP_ARCHIFY_PREPARE_MAX_PROCESSES";
 export const ARCHIFY_PREPARE_CPU_SECONDS_ENV = "PAPERCLIP_ARCHIFY_PREPARE_CPU_SECONDS";
 export const ARCHIFY_PREPARE_WALL_CLOCK_MS_ENV = "PAPERCLIP_ARCHIFY_PREPARE_WALL_CLOCK_MS";
+/** MON-1640: bytes `prepare` may write under the snapshot over its wall-clock window; see ArchifyExecutorLimits.diskWriteBytes. */
+export const ARCHIFY_PREPARE_DISK_WRITE_BYTES_ENV = "PAPERCLIP_ARCHIFY_PREPARE_DISK_WRITE_BYTES";
 
 const DEFAULT_LIMITS: ArchifyExecutorLimits = {
   memoryBytes: 512 * 1024 * 1024,
   maxProcesses: 64,
   cpuSeconds: 60,
   wallClockMs: 60_000,
+  diskWriteBytes: 512 * 1024 * 1024,
 };
 
 function readEnvNumber(key: string, fallback: number): number {
@@ -46,6 +49,7 @@ function resolveDefaultLimits(): ArchifyExecutorLimits {
     maxProcesses: readEnvNumber(ARCHIFY_PREPARE_MAX_PROCESSES_ENV, DEFAULT_LIMITS.maxProcesses),
     cpuSeconds: readEnvNumber(ARCHIFY_PREPARE_CPU_SECONDS_ENV, DEFAULT_LIMITS.cpuSeconds),
     wallClockMs: readEnvNumber(ARCHIFY_PREPARE_WALL_CLOCK_MS_ENV, DEFAULT_LIMITS.wallClockMs),
+    diskWriteBytes: readEnvNumber(ARCHIFY_PREPARE_DISK_WRITE_BYTES_ENV, DEFAULT_LIMITS.diskWriteBytes),
   };
 }
 
