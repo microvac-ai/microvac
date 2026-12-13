@@ -101,13 +101,7 @@ export function InstanceExperimentalSettings() {
     experimentalQuery.data,
     getWorktreeInstanceId(),
   );
-  const enableEnvironments = experimentalQuery.data?.enableEnvironments === true;
-  const enableNativeRunner = experimentalQuery.data?.enableNativeRunner === true;
   const enableChatConnectors = experimentalQuery.data?.enableChatConnectors === true;
-  const enableManagedSandboxOnly = experimentalQuery.data?.enableManagedSandboxOnly === true;
-  const enableIsolatedWorkspaces = experimentalQuery.data?.enableIsolatedWorkspaces === true;
-  const enableIsolatedWorkspacesByDefault =
-    experimentalQuery.data?.enableIsolatedWorkspacesByDefault === true;
   const enableConferenceRoomChat = experimentalQuery.data?.enableConferenceRoomChat === true;
   const enableIssuePlanDecompositions =
     experimentalQuery.data?.enableIssuePlanDecompositions === true;
@@ -135,7 +129,6 @@ export function InstanceExperimentalSettings() {
   const showWorktreeRunExecution = inWorktree && isVisible("enableWorktreeRunExecution");
   const showDeveloperSection = showWorktreeRunExecution || ([
     "autoRestartDevServerWhenIdle",
-    "enableManagedSandboxOnly",
     "enablePaperclipDeveloperMode",
     "enableServerInfoDebugView",
     "enableSmokeLab",
@@ -304,17 +297,6 @@ export function InstanceExperimentalSettings() {
         />
 
         <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.enableEnvironments")}
-          description={T("pages.InstanceExperimentalSettings.showEnvironmentManagementIn")}
-          checked={enableEnvironments}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableEnvironments: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableEnvironments"
-          managed={managedKeys.enableEnvironments}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleEnvironmentsExperimentalSetting")}
-        />
-
-        <ExperimentalToggleCard
           title={T("pages.InstanceExperimentalSettings.enableExternalObjects")}
           description={T("pages.InstanceExperimentalSettings.detectExternalUrlsIn")}
           checked={enableExternalObjects}
@@ -323,17 +305,6 @@ export function InstanceExperimentalSettings() {
           settingKey="enableExternalObjects"
           managed={managedKeys.enableExternalObjects}
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleExternalObjectsExperimental")}
-        />
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.enableIsolatedWorkspaces")}
-          description={T("pages.InstanceExperimentalSettings.showExecutionWorkspaceControls")}
-          checked={enableIsolatedWorkspaces}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableIsolatedWorkspaces: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableIsolatedWorkspaces"
-          managed={managedKeys.enableIsolatedWorkspaces}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleIsolatedWorkspacesExperimental")}
         />
 
         <ExperimentalToggleCard
@@ -423,19 +394,6 @@ export function InstanceExperimentalSettings() {
 
 
         <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.productRunner", { product: "Paperclip" })}
-          description={T("pages.InstanceExperimentalSettings.allowAgentsToSelect", { product: "Paperclip" })}
-          checked={enableNativeRunner}
-          onCheckedChange={(checked) =>
-            toggleMutation.mutate({ enableNativeRunner: checked })
-          }
-          disabled={toggleMutation.isPending}
-          settingKey="enableNativeRunner"
-          managed={managedKeys.enableNativeRunner}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleProductRunnerExperimental", { product: "Paperclip" })}
-        />
-
-        <ExperimentalToggleCard
           title={T("pages.InstanceExperimentalSettings.summaries")}
           description={T("pages.InstanceExperimentalSettings.showSummarizerGeneratedStatus")}
           footnote="Status Cards requires Summaries. Disabling Summaries also disables Status Cards."
@@ -452,21 +410,6 @@ export function InstanceExperimentalSettings() {
           managed={managedKeys.enableSummaries}
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleSummariesExperimentalSetting")}
         />
-
-        {enableIsolatedWorkspaces && (
-          <ExperimentalToggleCard
-            title={T("pages.InstanceExperimentalSettings.useIsolatedWorkspacesBy")}
-            description={T("pages.InstanceExperimentalSettings.treatAProjectThat")}
-            checked={enableIsolatedWorkspacesByDefault}
-            onCheckedChange={(checked) =>
-              toggleMutation.mutate({ enableIsolatedWorkspacesByDefault: checked })
-            }
-            disabled={toggleMutation.isPending}
-            settingKey="enableIsolatedWorkspacesByDefault"
-            managed={managedKeys.enableIsolatedWorkspacesByDefault}
-            ariaLabel={T("pages.InstanceExperimentalSettings.toggleIsolatedWorkspacesBy")}
-          />
-        )}
       </section>
 
       {showDeveloperSection ? (
@@ -491,19 +434,6 @@ export function InstanceExperimentalSettings() {
             settingKey="autoRestartDevServerWhenIdle"
             managed={managedKeys.autoRestartDevServerWhenIdle}
             ariaLabel={T("pages.InstanceExperimentalSettings.toggleGuardedDevServer")}
-          />
-
-          <ExperimentalToggleCard
-            title={T("pages.InstanceExperimentalSettings.managedEnvironmentOnly")}
-            description={T("pages.InstanceExperimentalSettings.hideTheLocalEnvironment")}
-            checked={enableManagedSandboxOnly}
-            onCheckedChange={(checked) =>
-              toggleMutation.mutate({ enableManagedSandboxOnly: checked })
-            }
-            disabled={toggleMutation.isPending}
-            settingKey="enableManagedSandboxOnly"
-            managed={managedKeys.enableManagedSandboxOnly}
-            ariaLabel={T("pages.InstanceExperimentalSettings.toggleManagedEnvironmentOnly")}
           />
 
           <ExperimentalToggleCard
