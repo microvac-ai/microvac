@@ -42,6 +42,7 @@ const builtInSuffixItems: readonly CompanySettingsNavItem[] = [
   { value: "instance-experimental", get label() { return T("components.access.CompanySettingsNav.experimental"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/experimental`, hiddenKey: "instance.experimental" },
   { value: "instance-adapters", get label() { return T("components.access.CompanySettingsNav.adapters"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/adapters`, hiddenKey: "instance.adapters" },
   { value: "instance-cordis-plugins", label: "Plugins", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`, hiddenKey: "instance.cordis-plugins" },
+  { value: "instance-global-policies", label: "Global policies", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/global-policies`, hiddenKey: "instance.global-policies" },
 ];
 
 export type CompanySettingsTab =
@@ -60,6 +61,7 @@ export type CompanySettingsTab =
   | "instance-plugins"
   | "instance-adapters"
   | "instance-cordis-plugins"
+  | "instance-global-policies"
   | `plugin:${string}:${string}`;
 
 function normalizePluginRoutePath(routePath: string | null | undefined): string {
@@ -115,6 +117,10 @@ export function getCompanySettingsTab(
 
   if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`)) {
     return "instance-cordis-plugins";
+  }
+
+  if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/global-policies`)) {
+    return "instance-global-policies";
   }
 
   if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/general`)) {

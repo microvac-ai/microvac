@@ -138,6 +138,7 @@ const ProfileSettings = lazy(() => import("./pages/ProfileSettings").then((modul
 const CompanyAppearanceSettings = lazy(() => import("./pages/CompanyAppearanceSettings").then((module) => ({ default: module.CompanyAppearanceSettings })));
 const InstanceUpdatesSettings = lazy(() => import("./pages/InstanceUpdatesSettings").then((module) => ({ default: module.InstanceUpdatesSettings })));
 const CordisPluginSettings = lazy(() => import("./microvac/settings/CordisPluginSettings").then((module) => ({ default: module.CordisPluginSettings })));
+const GlobalPoliciesSettings = lazy(() => import("./microvac/settings/GlobalPoliciesSettings").then((module) => ({ default: module.GlobalPoliciesSettings })));
 const PluginManager = lazy(() => import("./pages/PluginManager").then((module) => ({ default: module.PluginManager })));
 const PluginSettings = lazy(() => import("./pages/PluginSettings").then((module) => ({ default: module.PluginSettings })));
 const AdapterManager = lazy(() => import("./pages/AdapterManager").then((module) => ({ default: module.AdapterManager })));
@@ -288,6 +289,9 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       </Route>
       <Route element={<HiddenSettingsPageGate pageKey="instance.cordis-plugins" />}>
         <Route path="company/settings/instance/cordis-plugins" element={<CordisPluginSettings />} />
+      </Route>
+      <Route element={<HiddenSettingsPageGate pageKey="instance.global-policies" />}>
+        <Route path="company/settings/instance/global-policies" element={<GlobalPoliciesSettings />} />
       </Route>
       <Route path="company/settings/:settingsRoutePath/*" element={<CompanySettingsPluginPage />} />
       <Route path="skills/sources" element={<SkillSources />} />
