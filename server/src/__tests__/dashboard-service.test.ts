@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { agents, companies, createDb, heartbeatRuns } from "@paperclipai/db";
+import { eq } from "drizzle-orm";
+import { agents, companies, createDb, heartbeatRuns, issues } from "@paperclipai/db";
 import {
   getEmbeddedPostgresTestSupport,
   startEmbeddedPostgresTestDatabase,
@@ -48,6 +49,7 @@ describeEmbeddedPostgres("dashboard service", () => {
   }, 20_000);
 
   afterEach(async () => {
+    await db.delete(issues);
     await db.delete(heartbeatRuns);
     await db.delete(agents);
     await db.delete(companies);
@@ -273,6 +275,56 @@ describeEmbeddedPostgres("dashboard service", () => {
     });
     // process_lost kills that recovered must not leak into the failed breakdown.
     expect(bucket?.failedByErrorCode.process_lost).toBeUndefined();
+  });
+
+  // MON-1679: the same signal computed by listAgentsAtDailyCapWithPendingWork
+  // (MON-1670) must be visible on the company health dashboard, and must
+  // clear itself the same way: UTC day rollover or a raised limit.
+  it("surfaces an agent at its daily cap with pending work, and clears it on reset", async () => {
+    const companyId = randomUUID();
+    const agentId = randomUUID();
+
+    await db.insert(companies).values({
+      id: companyId,
+      name: "Paperclip",
+      issuePrefix: `T${companyId.replace(/-/g, "").slice(0, 6).toUpperCase()}`,
+      requireBoardApprovalForNewAgents: false,
+    });
+    await db.insert(agents).values({
+      id: agentId,
+      companyId,
+      name: "Capped agent",
+      role: "engineer",
+      status: "idle",
+      adapterType: "codex_local",
+      adapterConfig: {},
+      runtimeConfig: { heartbeat: { enabled: true, intervalSec: 60, maxDailyRuns: 1 } },
+      permissions: {},
+    });
+    await db.insert(heartbeatRuns).values({
+      companyId, agentId, status: "succeeded", startedAt: new Date(), finishedAt: new Date(),
+    });
+    const [issue] = await db.insert(issues).values({
+      companyId, title: "Waiting ticket", status: "todo", assigneeAgentId: agentId,
+    }).returning();
+
+    const capped = await dashboardService(db).summary(companyId);
+    expect(capped.agentsAtDailyCapWithPendingWork).toMatchObject({
+      count: 1,
+      agents: [{ agentId, agentName: "Capped agent", reason: "heartbeat.daily_run_limit", pendingIssueCount: 1 }],
+    });
+
+    // Resolving the pending work clears the signal even though the cap itself still holds.
+    await db.update(issues).set({ status: "done" }).where(eq(issues.id, issue.id));
+    const resolved = await dashboardService(db).summary(companyId);
+    expect(resolved.agentsAtDailyCapWithPendingWork).toEqual({ count: 0, agents: [] });
+
+    // Raising the limit past the observed total clears it the other way too.
+    await db.update(issues).set({ status: "todo" }).where(eq(issues.id, issue.id));
+    await db.update(agents).set({ runtimeConfig: { heartbeat: { enabled: true, intervalSec: 60, maxDailyRuns: 5 } } })
+      .where(eq(agents.id, agentId));
+    const raised = await dashboardService(db).summary(companyId);
+    expect(raised.agentsAtDailyCapWithPendingWork).toEqual({ count: 0, agents: [] });
   });
 
   it("counts a recovered shutdown interrupt toward recovered, not other", async () => {
