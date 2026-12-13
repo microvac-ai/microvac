@@ -101,11 +101,12 @@ describeDatabase("assembled maintenance server production wiring", () => {
       // fingerprints turns the next CI occurrence into a self-diagnosing
       // failure instead of a bare "expected X to be Y".
       if (wallElapsedMs > 90_000 + 15_000) {
-        console.error(`[DEBUG-mon1673] ${state} realtime wait overshot by ${Math.round(wallElapsedMs - 90_000)}ms (possible CI-180 contention signature, see MON-1673)`);
+        console.error("[DEBUG-mon1673] realtime wait overshot (possible CI-180 contention signature, see MON-1673)",
+          JSON.stringify({ state, overshootMs: Math.round(wallElapsedMs - 90_000) }));
       }
       if (server.proxy.queries.length !== queryCount) {
-        console.error(`[DEBUG-mon1673] ${state} realtime-phase extra queries`,
-          JSON.stringify({ queryCount, now: server.proxy.queries.length, wallElapsedMs,
+        console.error("[DEBUG-mon1673] realtime-phase extra queries",
+          JSON.stringify({ state, queryCount, now: server.proxy.queries.length, wallElapsedMs,
             extra: receipt(server.proxy.queries.slice(queryCount)) }, null, 2));
       }
       expect(server.proxy.queries.length).toBe(queryCount);
@@ -124,8 +125,8 @@ describeDatabase("assembled maintenance server production wiring", () => {
       expect(after.now - real.now).toBe(2 * 60 * 60_000);
       expect(after.idle.active).toBe(0);
       if (server.proxy.queries.length !== queryCount) {
-        console.error(`[DEBUG-mon1673] ${state} advance-phase extra queries`,
-          JSON.stringify({ queryCount, now: server.proxy.queries.length, extra: receipt(server.proxy.queries.slice(queryCount)) }, null, 2));
+        console.error("[DEBUG-mon1673] advance-phase extra queries",
+          JSON.stringify({ state, queryCount, now: server.proxy.queries.length, extra: receipt(server.proxy.queries.slice(queryCount)) }, null, 2));
       }
       expect(server.proxy.queries.length).toBe(queryCount);
       expect(after.outgoingHttpRequests).toBe(before.outgoingHttpRequests);
