@@ -8,7 +8,7 @@ describe("issue wake diagnostics", () => {
     );
   });
 
-  it.each(["heartbeat.daily_run_limit", "heartbeat.daily_cost_limit"])(
+  it.each(["heartbeat.daily_run_limit", "heartbeat.daily_cost_limit", "agent_wip_limit"])(
     "preserves the daily cap refusal reason %s",
     (reason) => {
       expect(projectWakeDiagnosticReason(reason)).toBe(reason);
