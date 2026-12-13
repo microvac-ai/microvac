@@ -1098,11 +1098,23 @@ export type FinanceUnit = (typeof FINANCE_UNITS)[number];
 export const BUDGET_SCOPE_TYPES = ["company", "agent", "project"] as const;
 export type BudgetScopeType = (typeof BUDGET_SCOPE_TYPES)[number];
 
-export const BUDGET_METRICS = ["billed_cents"] as const;
+export const BUDGET_METRICS = ["billed_cents", "quota_percent"] as const;
 export type BudgetMetric = (typeof BUDGET_METRICS)[number];
 
-export const BUDGET_WINDOW_KINDS = ["calendar_month_utc", "lifetime"] as const;
+/** `calendar_month_utc`/`lifetime` are dollar windows (`billed_cents`);
+ * `quota_5h`/`quota_weekly` are quota windows (`quota_percent`). A policy
+ * must pair a dollar metric with a dollar window, or a quota metric with a
+ * quota window (ADR 0031). */
+export const BUDGET_WINDOW_KINDS = ["calendar_month_utc", "lifetime", "quota_5h", "quota_weekly"] as const;
 export type BudgetWindowKind = (typeof BUDGET_WINDOW_KINDS)[number];
+
+export const BUDGET_DOLLAR_WINDOW_KINDS = ["calendar_month_utc", "lifetime"] as const satisfies readonly BudgetWindowKind[];
+export const BUDGET_QUOTA_WINDOW_KINDS = ["quota_5h", "quota_weekly"] as const satisfies readonly BudgetWindowKind[];
+
+/** Quota budgets are a threshold on an agent's or the company's default
+ * share of a provider account's usage window; a project has no provider
+ * account of its own (ADR 0031). */
+export const BUDGET_QUOTA_SCOPE_TYPES = ["company", "agent"] as const satisfies readonly BudgetScopeType[];
 
 export const BUDGET_THRESHOLD_TYPES = ["soft", "hard"] as const;
 export type BudgetThresholdType = (typeof BUDGET_THRESHOLD_TYPES)[number];
