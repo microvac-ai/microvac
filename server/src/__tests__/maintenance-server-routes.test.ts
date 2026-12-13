@@ -88,6 +88,27 @@ describeDatabase("assembled maintenance server production wiring", () => {
       expect(wallElapsedMs).toBeGreaterThanOrEqual(90_000);
       expect(real.now - before.now).toBeGreaterThanOrEqual(89_000);
       expect(real.idle.active).toBe(0);
+      // MON-1673 (CI-180): this wait only bounds the real wall-clock delay from
+      // below. Under CPU contention a Node timer can fire well after its
+      // nominal deadline, so the REAL elapsed time (and therefore the mocked
+      // clock, which runs 1:1 with it during server.realtime()) can overshoot
+      // 90s by an unbounded amount. Any delivery-work queue whose polling
+      // cadence is tied to this same clock (fastResponseWorker, the
+      // heartbeat scheduler, controllerInstanceLease renewal, ...) then ticks
+      // proportionally more times than the test's nominal 90s assumes,
+      // which plausibly explains a contention-correlated (not purely random)
+      // extra query count. Logging the overshoot and the exact extra query
+      // fingerprints turns the next CI occurrence into a self-diagnosing
+      // failure instead of a bare "expected X to be Y".
+      if (wallElapsedMs > 90_000 + 15_000) {
+        console.error("[DEBUG-mon1673] realtime wait overshot (possible CI-180 contention signature, see MON-1673)",
+          JSON.stringify({ state, overshootMs: Math.round(wallElapsedMs - 90_000) }));
+      }
+      if (server.proxy.queries.length !== queryCount) {
+        console.error("[DEBUG-mon1673] realtime-phase extra queries",
+          JSON.stringify({ state, queryCount, now: server.proxy.queries.length, wallElapsedMs,
+            extra: receipt(server.proxy.queries.slice(queryCount)) }, null, 2));
+      }
       expect(server.proxy.queries.length).toBe(queryCount);
       expect(real.outgoingHttpRequests).toBe(before.outgoingHttpRequests);
       expect(real.network.nonDatabaseConnections).toBe(before.network.nonDatabaseConnections);
@@ -103,6 +124,10 @@ describeDatabase("assembled maintenance server production wiring", () => {
       const after = await server.snapshot();
       expect(after.now - real.now).toBe(2 * 60 * 60_000);
       expect(after.idle.active).toBe(0);
+      if (server.proxy.queries.length !== queryCount) {
+        console.error("[DEBUG-mon1673] advance-phase extra queries",
+          JSON.stringify({ state, queryCount, now: server.proxy.queries.length, extra: receipt(server.proxy.queries.slice(queryCount)) }, null, 2));
+      }
       expect(server.proxy.queries.length).toBe(queryCount);
       expect(after.outgoingHttpRequests).toBe(before.outgoingHttpRequests);
       expect(after.network.nonDatabaseConnections).toBe(before.network.nonDatabaseConnections);
