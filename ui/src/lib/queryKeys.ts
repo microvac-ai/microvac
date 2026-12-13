@@ -699,6 +699,8 @@ export const queryKeys = {
     generalSettings: ["instance", "general-settings"] as const,
     experimentalSettings: ["instance", "experimental-settings"] as const,
     cordisPlugins: ["instance", "cordis-plugins"] as const,
+    globalPolicies: ["instance", "global-policies"] as const,
+    globalPolicyChanges: ["instance", "global-policies", "changes"] as const,
     configJournal: ["instance", "config-journal"] as const,
     configStartup: ["instance", "config-startup"] as const,
     builtInPlugins: ["instance", "cordis-plugins", "builtins"] as const,
