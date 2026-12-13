@@ -1,6 +1,6 @@
 {
-  "inputSha256": "c0c193f988b7dd6294151d2fac079f36995c1a0490328c7e57657edcbd3d8183",
-  "outputSha256": "e10e25d02ce34791de3aa4773d34671862a584f17fac6effbc6afa530ccbc0c0",
-  "patchSha256": "1208d620753a43c0355a73e576bc39960273a1fa4d570caddd8c8db0c7908c11",
-  "basis": "Generated with the trusted master lockfile refresh. Review this offline correction and its hashes with the dependency changes."
+  "inputSha256": "e10e25d02ce34791de3aa4773d34671862a584f17fac6effbc6afa530ccbc0c0",
+  "outputSha256": "24c54cb26af16f89c902c2cfa72bce9cdd94fd947fbbe7074a625800a680d06d",
+  "patchSha256": "4afaad5e03d27aa121b254d0e028a29d00883a66b7b5f17ede8b849fddf59d65",
+  "basis": "Generated with the trusted master lockfile refresh after merging origin/rc into MON-1705; review this offline correction and its hashes with the dependency changes."
 }
