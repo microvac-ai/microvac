@@ -6,6 +6,16 @@ import { slackTestMessageSchema, slackTestMessageResultSchema, slackManagerAutho
 import { experimentalApiMetadata } from "./experimental-api-metadata.js";
 import { LINK_PREVIEW_BATCH_LIMIT, ATTENTION_SOURCE_KINDS } from "@paperclipai/shared";
 import { agentCaseHandoffSchema, caseWorkflowDocumentTextSchema, doneCaseHandoffSchema, createWorkflowSchema, updateWorkflowSchema, listWorkflowsSchema, readWorkflowQuerySchema } from "@paperclipai/shared";
+import { PUBLICATION_TYPES, PUBLICATION_VALIDATION_PHASES, PUBLICATION_PIPELINE_STATUSES } from "@paperclipai/shared";
+import {
+  createPublicationSchema,
+  bulkCreatePublicationsSchema,
+  approvePublicationPhaseSchema,
+  requestPublicationReworkSchema,
+  bulkDecidePublicationsSchema,
+  expectedVersionBodySchema,
+  recordPublicationOutcomeSchema,
+} from "./publications-schemas.js";
 import {
   experimentalApiDocs,
   experimentalApiPaths,
@@ -7271,6 +7281,199 @@ registerCurrentRoute({
     403: r.forbidden,
     404: r.notFound,
     422: r.unprocessable,
+  },
+});
+
+// Publications V1 (MON-1676, plan of MON-1545). Guarded state owned by
+// packages/shared/src/microvac/publications.ts; see server/src/routes/publications.ts.
+const publicationSchema = z
+  .object({
+    id: z.string().guid(),
+    companyId: z.string().guid(),
+    type: z.enum(PUBLICATION_TYPES),
+    status: z.enum([...PUBLICATION_PIPELINE_STATUSES, ...PUBLICATION_VALIDATION_PHASES]),
+    phaseApprovals: z.record(z.enum(PUBLICATION_VALIDATION_PHASES), z.boolean()),
+    content: z.record(z.string(), z.unknown()),
+    version: z.number().int().positive(),
+    createdByAgentId: z.string().guid().nullable(),
+    createdByUserId: z.string().nullable(),
+    createdByRunId: z.string().guid().nullable(),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .strict();
+
+const publicationItemResultSchema = z.union([
+  z.object({ ok: z.literal(true), id: z.string(), publication: publicationSchema }).strict(),
+  z.object({ ok: z.literal(false), id: z.string(), error: z.string(), code: z.string() }).strict(),
+]);
+
+registerCurrentRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/publications",
+  tags: ["publications"],
+  summary: "List publications",
+  responses: {
+    200: r.ok(z.array(publicationSchema)),
+    401: r.unauthorized,
+    403: r.forbidden,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications",
+  tags: ["publications"],
+  summary: "Create a publication",
+  body: createPublicationSchema,
+  responses: {
+    201: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/bulk",
+  tags: ["publications"],
+  summary: "Create several publications in one call",
+  body: bulkCreatePublicationsSchema,
+  responses: {
+    207: r.ok(z.object({ results: z.array(publicationItemResultSchema) }).strict()),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+  },
+});
+
+registerCurrentRoute({
+  method: "get",
+  path: "/api/companies/{companyId}/publications/{id}",
+  tags: ["publications"],
+  summary: "Get a publication",
+  responses: {
+    200: r.ok(publicationSchema),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/{id}/start-validation",
+  tags: ["publications"],
+  summary: "Move a draft publication into its first validation phase",
+  body: expectedVersionBodySchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+    422: r.unprocessable,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/{id}/approve-phase",
+  tags: ["publications"],
+  summary: "Approve the publication's current validation phase",
+  body: approvePublicationPhaseSchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+    422: r.unprocessable,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/{id}/request-rework",
+  tags: ["publications"],
+  summary: "Send a publication back to retouche for the given phases",
+  body: requestPublicationReworkSchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+    422: r.unprocessable,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/{id}/mark-content-changed",
+  tags: ["publications"],
+  summary: "Record that an already-validated publication's content changed",
+  body: expectedVersionBodySchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+    422: r.unprocessable,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/{id}/authorize-send",
+  tags: ["publications"],
+  summary: "Authorize sending a publication (reserved to a human actor)",
+  body: expectedVersionBodySchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+    422: r.unprocessable,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/{id}/record-outcome",
+  tags: ["publications"],
+  summary: "Record the fulfillment outcome of a scheduled publication",
+  body: recordPublicationOutcomeSchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+    422: r.unprocessable,
+  },
+});
+
+registerCurrentRoute({
+  method: "post",
+  path: "/api/companies/{companyId}/publications/decisions",
+  tags: ["publications"],
+  summary: "Approve or rework several publications in one call",
+  body: bulkDecidePublicationsSchema,
+  responses: {
+    207: r.ok(z.object({ results: z.array(publicationItemResultSchema) }).strict()),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
   },
 });
 
