@@ -12,6 +12,7 @@ import {
   MonitorCog,
   Puzzle,
   Shield,
+  ShieldCheck,
   SlidersHorizontal,
   Upload,
   UserRoundPen,
@@ -182,6 +183,13 @@ export function CompanySettingsSidebar() {
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`}
               label="Plugins"
               icon={Blocks}
+            />
+          )}
+          {showPage("instance.global-policies") && (
+            <SidebarNavItem
+              to={`${INSTANCE_SETTINGS_PATH_PREFIX}/global-policies`}
+              label="Global policies"
+              icon={ShieldCheck}
             />
           )}
           {showPlugins && sidebarPlugins.length > 0 ? (
