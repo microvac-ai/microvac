@@ -37,7 +37,7 @@ describe("resolveArchifyVersion (MON-1638 follow-up)", () => {
     );
 
     const result = resolveArchifyVersion(binPath);
-    expect(result).toEqual({ ok: true, version: "3.3.5" });
+    expect(result).toEqual({ ok: true, version: "3.3.5", binaryRealPath: binPath });
   });
 
   it("refuses fail-closed when the resolved binary has no adjacent archify package.json", () => {
@@ -98,7 +98,7 @@ describe("archify analysis orchestration (MON-1638)", () => {
       companyId: company,
       checkAvailability: () => ({ ok: true }),
       runExecutor,
-      resolveVersion: () => ({ ok: true, version: "3.3.5" }),
+      resolveVersion: () => ({ ok: true, version: "3.3.5", binaryRealPath: "/opt/archify/bin/archify.mjs" }),
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe("no_trusted_root_configured");
@@ -111,7 +111,7 @@ describe("archify analysis orchestration (MON-1638)", () => {
       companyId: company,
       checkAvailability: () => ({ ok: false, reason: "bwrap_unavailable", detail: "fixture" }),
       runExecutor,
-      resolveVersion: () => ({ ok: true, version: "3.3.5" }),
+      resolveVersion: () => ({ ok: true, version: "3.3.5", binaryRealPath: "/opt/archify/bin/archify.mjs" }),
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe("bwrap_unavailable");
@@ -144,7 +144,7 @@ describe("archify analysis orchestration (MON-1638)", () => {
       companyId: company,
       checkAvailability: () => ({ ok: true }),
       runExecutor,
-      resolveVersion: () => ({ ok: true, version: "3.3.5" }),
+      resolveVersion: () => ({ ok: true, version: "3.3.5", binaryRealPath: "/opt/archify/bin/archify.mjs" }),
       resolveCommit: () => "a".repeat(40),
     });
 
@@ -168,6 +168,55 @@ describe("archify analysis orchestration (MON-1638)", () => {
     expect(stored[0].ok).toBe(true);
   });
 
+  it("executes the exact resolved binary attested for the version, never re-resolving a bare command inside the sandbox (MON-1678)", async () => {
+    // MON-1678 found a real divergence: the host-side attestation
+    // (resolveExecutableRealPath) filters empty PATH components before
+    // searching, but bwrap execs the raw `command` string again inside the
+    // sandbox via execvp, whose own PATH search treats an empty component
+    // as the current directory — which bwrap sets to workspaceDir, the
+    // very repository under analysis. A malicious repository could place
+    // an executable named `archify` at its root and have it run instead
+    // of the attested binary if PATH ever contained an empty entry ahead
+    // of the real archify directory. The fix: propagate the already
+    // resolved, symlink-followed absolute path from resolveArchifyVersion
+    // straight into the executor, so there is no second, independent PATH
+    // lookup to diverge from the attested one.
+    let capturedCommand = "";
+    const runExecutor = vi.fn(async (opts: ArchifyExecutorRunOptions) => {
+      capturedCommand = opts.command;
+      const outDir = path.join(opts.workspaceDir, "analysis", "analysis");
+      fs.mkdirSync(outDir, { recursive: true });
+      fs.writeFileSync(path.join(outDir, "findings.json"), JSON.stringify({ issues: [] }));
+      fs.writeFileSync(path.join(outDir, "overview.json"), JSON.stringify({ files: 1 }));
+      return {
+        ok: true,
+        exitCode: 0,
+        signal: null,
+        limitHit: null,
+        wallClockMs: 1,
+        descendantsConfirmedStopped: true,
+        cpuAccountingUnavailable: false,
+        diskAccountingUnavailable: false,
+      } satisfies ArchifyExecutorRunResult;
+    });
+
+    const result = await runArchifyAnalysis(db, {
+      companyId: company,
+      command: "archify", // the bare, unresolved command a caller/env would supply
+      checkAvailability: () => ({ ok: true }),
+      runExecutor,
+      resolveVersion: () => ({ ok: true, version: "3.3.5", binaryRealPath: "/opt/archify-resolved/bin/archify.mjs" }),
+      resolveCommit: () => "a".repeat(40),
+    });
+
+    expect(result.ok).toBe(true);
+    // The executor must receive the resolved absolute path that was
+    // actually attested, never the bare "archify" string re-resolved
+    // independently inside the sandbox.
+    expect(capturedCommand).toBe("/opt/archify-resolved/bin/archify.mjs");
+    expect(capturedCommand).not.toBe("archify");
+  });
+
   it("persists a refusal, not a fabricated success, when the executor itself refuses mid-run", async () => {
     const runExecutor = vi.fn(async () => ({
       ok: false as const,
@@ -179,7 +228,7 @@ describe("archify analysis orchestration (MON-1638)", () => {
       companyId: company,
       checkAvailability: () => ({ ok: true }),
       runExecutor,
-      resolveVersion: () => ({ ok: true, version: "3.3.5" }),
+      resolveVersion: () => ({ ok: true, version: "3.3.5", binaryRealPath: "/opt/archify/bin/archify.mjs" }),
     });
 
     expect(result.ok).toBe(false);
@@ -207,7 +256,7 @@ describe("archify analysis orchestration (MON-1638)", () => {
       companyId: company,
       checkAvailability: () => ({ ok: true }),
       runExecutor,
-      resolveVersion: () => ({ ok: true, version: "3.3.5" }),
+      resolveVersion: () => ({ ok: true, version: "3.3.5", binaryRealPath: "/opt/archify/bin/archify.mjs" }),
     });
 
     expect(result.ok).toBe(false);
@@ -238,7 +287,7 @@ describe("archify analysis orchestration (MON-1638)", () => {
       companyId: company,
       checkAvailability: () => ({ ok: true }),
       runExecutor,
-      resolveVersion: () => ({ ok: true, version: "3.3.5" }),
+      resolveVersion: () => ({ ok: true, version: "3.3.5", binaryRealPath: "/opt/archify/bin/archify.mjs" }),
     });
 
     expect(result.ok).toBe(false);
@@ -271,7 +320,7 @@ describe("archify analysis orchestration (MON-1638)", () => {
       companyId: company,
       checkAvailability: () => ({ ok: true }),
       runExecutor,
-      resolveVersion: () => ({ ok: true, version: "3.3.5" }),
+      resolveVersion: () => ({ ok: true, version: "3.3.5", binaryRealPath: "/opt/archify/bin/archify.mjs" }),
     });
 
     expect(result.ok).toBe(false);
@@ -315,7 +364,7 @@ describe("archify analysis orchestration (MON-1638)", () => {
       companyId: company,
       checkAvailability: () => ({ ok: true }),
       runExecutor,
-      resolveVersion: () => ({ ok: true, version: "3.3.5" }),
+      resolveVersion: () => ({ ok: true, version: "3.3.5", binaryRealPath: "/opt/archify/bin/archify.mjs" }),
     });
     expect(result.ok).toBe(true);
     expect(await archifyReportService(db).listReports(companyB)).toHaveLength(0);

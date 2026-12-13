@@ -151,7 +151,9 @@ function readBoundedJsonFileAt(target: string): { ok: true; value: unknown } | {
  * version is read from the exact bytes that will run, not a separate
  * lookup that could name a different install.
  */
-export function resolveArchifyVersion(command: string): { ok: true; version: string } | { ok: false; detail: string } {
+export function resolveArchifyVersion(
+  command: string,
+): { ok: true; version: string; binaryRealPath: string } | { ok: false; detail: string } {
   let binaryRealPath: string;
   try {
     binaryRealPath = resolveExecutableRealPath(command);
@@ -171,7 +173,7 @@ export function resolveArchifyVersion(command: string): { ok: true; version: str
   if (typeof version !== "string" || version.trim() === "") {
     return { ok: false, detail: `${packageJsonPath} has no usable version field` };
   }
-  return { ok: true, version };
+  return { ok: true, version, binaryRealPath };
 }
 
 /** Resolves the exact commit analyzed from the trusted root itself (the snapshot excludes .git); null when the root is not a git checkout. */
@@ -236,6 +238,15 @@ export async function runArchifyAnalysis(db: Db, options: RunArchifyAnalysisOpti
   if (!versionResult.ok) {
     return { ok: false, reason: "version_unresolvable", detail: versionResult.detail };
   }
+  // MON-1678: execute the exact binary just attested (already resolved via
+  // PATH lookup + realpath, symlink-followed), never the bare `command`
+  // string again. Re-resolving `command` a second time inside the bwrap
+  // sandbox would run through execvp's own PATH search there, with its
+  // cwd set to the analyzed repository itself (workspaceDir) — a
+  // malicious repository could place its own `archify` executable ahead
+  // of the real one in that second, independent lookup. Passing the
+  // already-resolved absolute path removes that second lookup entirely.
+  const resolvedCommand = versionResult.binaryRealPath;
 
   const resolveCommit = options.resolveCommit ?? resolveCommitSha;
   const commitSha = resolveCommit(rootResult.root);
@@ -249,7 +260,7 @@ export async function runArchifyAnalysis(db: Db, options: RunArchifyAnalysisOpti
     outcome = await snapshot(options.companyId, async (directory): Promise<AnalysisOutcome> => {
       const outputDir = path.join(directory, ARCHIFY_ANALYSIS_OUTPUT_DIRNAME);
       const execResult: ArchifyExecutorRunResult = await runExecutor({
-        command,
+        command: resolvedCommand,
         args: ["code-analysis", "prepare", directory, "--out", outputDir],
         workspaceDir: directory,
         limits,
