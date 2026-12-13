@@ -1,3 +1,11 @@
+# [0.2.0-rc.82](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.81...microvac-v0.2.0-rc.82) (2026-12-13)
+
+
+### Bug Fixes
+
+* preserve publication review and outcome guards ([#285](https://github.com/microvac-ai/microvac/issues/285)) ([b12b0cb](https://github.com/microvac-ai/microvac/commit/b12b0cb07bda2c7c71bc8546d9b1f0d05028fa62))
+* show manual pause in project list ([#281](https://github.com/microvac-ai/microvac/issues/281)) ([8e4545e](https://github.com/microvac-ai/microvac/commit/8e4545e77d2a47ad7f72b5b6bc66d445d960334c))
+
 # [0.2.0-rc.81](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.80...microvac-v0.2.0-rc.81) (2026-12-12)
 
 

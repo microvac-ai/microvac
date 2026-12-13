@@ -1,5 +1,5 @@
 {
-  "id": "f0b3c7e7-8b23-47d5-ae36-84e8497a0f33",
+  "id": "d5c40840-3f2f-4597-9506-53b3b77a6d38",
   "prevId": "5d640a8b-f3a3-4c8c-a051-06dd0ccce484",
   "version": "7",
   "dialect": "postgresql",
@@ -8302,6 +8302,18 @@
         "budget_policies_reservation_nonnegative": {
           "name": "budget_policies_reservation_nonnegative",
           "value": "\"budget_policies\".\"reservation_cents\" >= 0"
+        },
+        "budget_policies_metric_window_kind_valid": {
+          "name": "budget_policies_metric_window_kind_valid",
+          "value": "(\"budget_policies\".\"metric\" = 'billed_cents' and \"budget_policies\".\"window_kind\" in ('calendar_month_utc', 'lifetime'))\n        or (\"budget_policies\".\"metric\" = 'quota_percent' and \"budget_policies\".\"window_kind\" in ('quota_5h', 'quota_weekly'))"
+        },
+        "budget_policies_quota_percent_scope_valid": {
+          "name": "budget_policies_quota_percent_scope_valid",
+          "value": "\"budget_policies\".\"metric\" <> 'quota_percent' or \"budget_policies\".\"scope_type\" in ('company', 'agent')"
+        },
+        "budget_policies_quota_percent_amount_bounds": {
+          "name": "budget_policies_quota_percent_amount_bounds",
+          "value": "\"budget_policies\".\"metric\" <> 'quota_percent' or (\"budget_policies\".\"amount\" >= 1 and \"budget_policies\".\"amount\" <= 100)"
         }
       },
       "isRLSEnabled": false
@@ -53791,167 +53803,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.publications": {
-      "name": "publications",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'draft'"
-        },
-        "phase_approvals": {
-          "name": "phase_approvals",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "content": {
-          "name": "content",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "created_by_agent_id": {
-          "name": "created_by_agent_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by_user_id": {
-          "name": "created_by_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by_run_id": {
-          "name": "created_by_run_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "publications_company_idx": {
-          "name": "publications_company_idx",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "publications_company_status_idx": {
-          "name": "publications_company_status_idx",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "publications_company_id_companies_id_fk": {
-          "name": "publications_company_id_companies_id_fk",
-          "tableFrom": "publications",
-          "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "publications_created_by_agent_id_agents_id_fk": {
-          "name": "publications_created_by_agent_id_agents_id_fk",
-          "tableFrom": "publications",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "created_by_agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "publications_created_by_check": {
-          "name": "publications_created_by_check",
-          "value": "\"publications\".\"created_by_agent_id\" is not null or \"publications\".\"created_by_user_id\" is not null"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.remote_agent_profiles": {
