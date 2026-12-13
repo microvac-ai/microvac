@@ -121,6 +121,16 @@ describe("heartbeat queue module boundary", () => {
     expect(queue.parseHeartbeatPolicy({ ...agent, adapterConfig: { provider: "codex" } })).toMatchObject({ maxConcurrentRuns: 20, maxDailyRuns: 3 });
     expect(database.access).not.toHaveBeenCalled();
   });
+
+  it("defaults the work-in-progress cap to one more than the agent's concurrent-run slots", () => {
+    const database = guardedDatabase();
+    const queue = createHeartbeatQueue(database.db, callbacks(database.db));
+    const agent = { adapterType: "codex_local", adapterConfig: {}, runtimeConfig: { heartbeat: { maxConcurrentRuns: 2 } } } as unknown as typeof agents.$inferSelect;
+    expect(queue.parseHeartbeatPolicy(agent)).toMatchObject({ maxConcurrentRuns: 2, maxInProgressIssues: 3 });
+    const overridden = { ...agent, runtimeConfig: { heartbeat: { maxConcurrentRuns: 2, maxInProgressIssues: 7 } } };
+    expect(queue.parseHeartbeatPolicy(overridden)).toMatchObject({ maxConcurrentRuns: 2, maxInProgressIssues: 7 });
+    expect(database.access).not.toHaveBeenCalled();
+  });
 });
 
 const external = resolveExternalTestDatabaseUrl("PAPERCLIP_QUEUE_TEST_DATABASE_URL");
@@ -1633,6 +1643,37 @@ describe.skipIf(!support.supported)("heartbeat queue database wiring", () => {
     expect(deps.releaseIssueExecutionAndPromote).toHaveBeenCalledWith(cancelled, { suppressImmediateRecovery: true });
     expect(deps.treeControlSvc.getActivePauseHoldGate).not.toHaveBeenCalled();
     expect(deps.executeRun).not.toHaveBeenCalled();
+  });
+
+  it("cancels at the agent work-in-progress limit before claiming or dispatching, leaving the ticket todo", async () => {
+    const { company, agent, issue, run } = await fixture("queued");
+    const cappedAgent = { ...agent, runtimeConfig: { heartbeat: { maxInProgressIssues: 1 } } };
+    // The agent already holds one other in_progress ticket, at the cap; `issue`
+    // (this run's target) is still `todo`, so admitting the run would be a new pickup.
+    await db.insert(issues).values({ companyId: company.id, title: "Already in progress",
+      status: "in_progress", assigneeAgentId: agent.id });
+    const deps = callbacks(db);
+    deps.getAgent.mockResolvedValue(cappedAgent);
+    expect(await createHeartbeatQueue(db, deps).claimQueuedRun(run)).toBeNull();
+    const [cancelled] = await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, run.id));
+    expect(cancelled).toMatchObject({ status: "cancelled", errorCode: "agent_wip_limit" });
+    expect(deps.setWakeupStatus).toHaveBeenCalledWith(run.wakeupRequestId, "skipped", expect.any(Object));
+    expect(deps.releaseIssueExecutionAndPromote).toHaveBeenCalledWith(cancelled, { suppressImmediateRecovery: true });
+    expect(deps.executeRun).not.toHaveBeenCalled();
+    const [untouchedIssue] = await db.select().from(issues).where(eq(issues.id, issue.id));
+    expect(untouchedIssue).toMatchObject({ status: "todo" });
+  });
+
+  it("does not gate a run resuming the agent's own already in_progress ticket at the WIP limit", async () => {
+    const { agent, issue, run } = await fixture("queued");
+    await db.update(issues).set({ status: "in_progress" }).where(eq(issues.id, issue.id));
+    await db.update(heartbeatRuns).set({ startedAt: new Date(), responsibleUserId: "queue-test-user" })
+      .where(eq(heartbeatRuns.id, run.id));
+    const [admitted] = await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, run.id));
+    const cappedAgent = { ...agent, runtimeConfig: { heartbeat: { maxInProgressIssues: 1 } } };
+    const deps = callbacks(db);
+    deps.getAgent.mockResolvedValue(cappedAgent);
+    expect(await createHeartbeatQueue(db, deps).claimQueuedRun(admitted)).toMatchObject({ id: run.id, status: "running" });
   });
 });
 

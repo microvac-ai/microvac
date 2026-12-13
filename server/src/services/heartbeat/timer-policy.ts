@@ -8,6 +8,8 @@ import { nonIdleSlackIssueCondition } from "../slack-conversation-state.js";
 const HEARTBEAT_MAX_CONCURRENT_RUNS_DEFAULT = AGENT_DEFAULT_MAX_CONCURRENT_RUNS;
 const HEARTBEAT_MAX_CONCURRENT_RUNS_MIN = 1;
 const HEARTBEAT_MAX_CONCURRENT_RUNS_MAX = 50;
+const HEARTBEAT_MAX_IN_PROGRESS_ISSUES_MIN = 1;
+const HEARTBEAT_MAX_IN_PROGRESS_ISSUES_MAX = 500;
 const TIMER_ACTIONABLE_ISSUE_STATUSES = ["todo", "in_progress"] as const;
 const SINGLE_RUN_RUNNER_PROVIDERS = ["openai_dot", "grok_bot", "muse"];
 
@@ -44,6 +46,23 @@ function normalizeMaxSecondaryRuns(value: unknown) {
   return Math.max(0, Math.min(HEARTBEAT_MAX_CONCURRENT_RUNS_MAX, parsed));
 }
 
+/**
+ * Agent work-in-progress ticket cap (MON-1668): the number of `in_progress`
+ * issues the agent may hold at once, from
+ * `runtimeConfig.heartbeat.maxInProgressIssues`. Absent or invalid falls back
+ * to `fallback` (`maxConcurrentRuns + 1`), never to "unlimited" — a WIP cap
+ * with no default would let the exact bug this guards against recur silently.
+ */
+function normalizeMaxInProgressIssues(value: unknown, fallback: number) {
+  if (value === null || value === undefined || value === "") return fallback;
+  const parsed = Math.floor(asNumber(value, fallback));
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(
+    HEARTBEAT_MAX_IN_PROGRESS_ISSUES_MIN,
+    Math.min(HEARTBEAT_MAX_IN_PROGRESS_ISSUES_MAX, parsed),
+  );
+}
+
 /** The same cap as `parseHeartbeatPolicy(agent).maxSecondaryRuns`, read in SQL. */
 export function maxSecondaryRunsSql(): SQL<number> {
   const configured = sql`${agents.runtimeConfig}->'heartbeat'->'maxSecondaryRuns'`;
@@ -65,7 +84,7 @@ export function heartbeatTimerPolicyIsWellFormed(agent: typeof agents.$inferSele
     "skipTimerWhenNoActionableWork", "requireActionableTimerWork", "issueOnlyTimer"]) {
     if (heartbeat[key] !== undefined && typeof heartbeat[key] !== "boolean") return false;
   }
-  for (const key of ["intervalSec", "maxConcurrentRuns", "maxSecondaryRuns", "maxDailyRuns", "dailyRunLimit", "dailyRunCap", "maxRunsPerDay",
+  for (const key of ["intervalSec", "maxConcurrentRuns", "maxSecondaryRuns", "maxInProgressIssues", "maxDailyRuns", "dailyRunLimit", "dailyRunCap", "maxRunsPerDay",
     "maxDailyCostCents", "dailyCostCentsLimit", "dailySpendCentsLimit", "dailyBudgetCents"]) {
     const v = heartbeat[key];
     if (v !== undefined && v !== null && v !== "" && (typeof v !== "number" || !Number.isFinite(v) || v < 0)) return false;
@@ -76,17 +95,20 @@ export function heartbeatTimerPolicyIsWellFormed(agent: typeof agents.$inferSele
 export function parseHeartbeatPolicy(agent: typeof agents.$inferSelect) {
   const runtimeConfig = parseObject(agent.runtimeConfig);
   const heartbeat = parseObject(runtimeConfig.heartbeat);
+  const isSingleRunRunner = agent.adapterType === "paperclip_runner" &&
+    SINGLE_RUN_RUNNER_PROVIDERS.includes(String(parseObject(agent.adapterConfig).provider));
+  const maxConcurrentRuns = isSingleRunRunner ? 1 : normalizeMaxConcurrentRuns(heartbeat.maxConcurrentRuns);
 
   return {
     enabled: asBoolean(heartbeat.enabled, false),
     intervalSec: Math.max(0, asNumber(heartbeat.intervalSec, 0)),
     wakeOnDemand: isHeartbeatWakeOnDemandEnabled(agent),
-    maxConcurrentRuns: agent.adapterType === "paperclip_runner" &&
-      SINGLE_RUN_RUNNER_PROVIDERS.includes(String(parseObject(agent.adapterConfig).provider))
-      ? 1 : normalizeMaxConcurrentRuns(heartbeat.maxConcurrentRuns),
-    maxSecondaryRuns: agent.adapterType === "paperclip_runner" &&
-      SINGLE_RUN_RUNNER_PROVIDERS.includes(String(parseObject(agent.adapterConfig).provider))
-      ? 0 : normalizeMaxSecondaryRuns(heartbeat.maxSecondaryRuns),
+    maxConcurrentRuns,
+    maxSecondaryRuns: isSingleRunRunner ? 0 : normalizeMaxSecondaryRuns(heartbeat.maxSecondaryRuns),
+    // MON-1668: how many `in_progress` issues the agent may hold at once.
+    // Absent config defaults to one more than its concurrent-run slots, so it
+    // can still pick up a secondary ticket without starving its queue.
+    maxInProgressIssues: normalizeMaxInProgressIssues(heartbeat.maxInProgressIssues, maxConcurrentRuns + 1),
     skipTimerWhenNoActionableWork: asBoolean(
       heartbeat.skipTimerWhenNoActionableWork ??
         heartbeat.requireActionableTimerWork ??
@@ -168,6 +190,18 @@ export function heartbeatDailyCapFromTotals(policy: TimerPolicy, totals: { runs?
     return { reason: "heartbeat.daily_cost_limit", observed: Number(totals.cost ?? "0"), limit: policy.maxDailyCostCents };
   return null;
 }
+type WipLimitBlock = { reason: "agent_wip_limit"; observed: number; limit: number } | null;
+/**
+ * MON-1668: whether the agent's `in_progress` ticket count is already at (or
+ * past) its WIP cap. A pure helper over an already-observed count, so the
+ * admission gate and its tests can supply the count without a DB round trip.
+ */
+export function agentWipLimitBlockFromCount(policy: TimerPolicy, inProgressCount: number): WipLimitBlock {
+  if (inProgressCount >= policy.maxInProgressIssues)
+    return { reason: "agent_wip_limit", observed: inProgressCount, limit: policy.maxInProgressIssues };
+  return null;
+}
+
 const PENDING_WORK_ISSUE_STATUSES = ["todo", "in_progress"] as const;
 
 export interface AgentDailyCapAlert {
@@ -293,6 +327,24 @@ export function createHeartbeatTimerPolicy(db: Pick<Db, "select">) {
       .where(actionableConditions(and(eq(issues.companyId, agent.companyId), eq(issues.assigneeAgentId, agent.id))!)).limit(1);
     return rows.length > 0;
   }
+  /**
+   * MON-1668: refuses taking a new issue into `in_progress` once the agent
+   * already holds `maxInProgressIssues` of them. `targetIssueId` identifies
+   * the issue this admission would start work on; when it is already
+   * `in_progress` for this same agent, admitting it adds no new WIP (a
+   * continuation, not a new pickup), so it is exempt from the count.
+   */
+  async function getAgentWipLimitBlock(agent: TimerAgent, policy: TimerPolicy,
+    targetIssueId: string | null, client: Pick<Db, "select"> = db): Promise<WipLimitBlock> {
+    if (!targetIssueId) return null;
+    const [target] = await client.select({ status: issues.status, assigneeAgentId: issues.assigneeAgentId })
+      .from(issues).where(and(eq(issues.id, targetIssueId), eq(issues.companyId, agent.companyId))).limit(1);
+    if (!target) return null;
+    if (target.status === "in_progress" && target.assigneeAgentId === agent.id) return null;
+    const [row] = await client.select({ total: sql<number>`count(*)::integer` }).from(issues)
+      .where(and(eq(issues.companyId, agent.companyId), eq(issues.assigneeAgentId, agent.id), eq(issues.status, "in_progress")));
+    return agentWipLimitBlockFromCount(policy, Number(row?.total ?? 0));
+  }
   async function readTimerHeartbeatSchedule(agent: TimerAgent, now = new Date()) {
     const policy = parseHeartbeatPolicy(agent);
     if (!policy.enabled || policy.intervalSec <= 0 || policy.maxDailyRuns === 0 || policy.maxDailyCostCents === 0)
@@ -374,6 +426,6 @@ export function createHeartbeatTimerPolicy(db: Pick<Db, "select">) {
   async function nextTimerHeartbeatAt(agent: TimerAgent, now = new Date()): Promise<number | null> {
     return (await readTimerHeartbeatSchedule(agent, now)).deadline;
   }
-  return { parseHeartbeatPolicy, getHeartbeatDailyCapBlock, hasActionableTimerWork, nextTimerHeartbeatAt,
+  return { parseHeartbeatPolicy, getHeartbeatDailyCapBlock, getAgentWipLimitBlock, hasActionableTimerWork, nextTimerHeartbeatAt,
     readTimerHeartbeatSchedule, readTimerHeartbeatSchedules };
 }
