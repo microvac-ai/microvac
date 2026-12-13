@@ -54,6 +54,7 @@ import {
   DEFAULT_PAPERCLIP_CONVERSATION_PROMPT_TEMPLATE,
   joinPromptSections,
 } from "@paperclipai/adapter-utils/server-utils";
+import { activeMicrovacGlobalPoliciesPromptBlock } from "@paperclipai/shared/microvac/global-policies";
 import { DEFAULT_CURSOR_LOCAL_MODEL, SANDBOX_INSTALL_COMMAND } from "../index.js";
 import { firstCursorDiagnosticLine, parseCursorJsonl, createCursorJsonlParser, isCursorUnknownSessionError } from "./parse.js";
 import { prepareCursorSandboxCommand } from "./remote-command.js";
@@ -613,7 +614,12 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
     const runAttempt = async (resumeSessionId: string | null) => {
       await hydrateFreshSessionHandoff(ctx, { resumedSession: Boolean(resumeSessionId) });
       const { basePrompt, promptMetrics } = buildPrompt(Boolean(resumeSessionId));
+      // Microvac global policies (docs/microvac/global-policies.md) go first,
+      // on every turn including a resumed one (MON-1705), before the company
+      // and agent instructions carried in basePrompt.
+      const globalPoliciesPromptBlock = activeMicrovacGlobalPoliciesPromptBlock();
       const prompt = joinPromptSections([
+        globalPoliciesPromptBlock,
         selectInitialCommunicationGuidance(context, { resumedSession: Boolean(resumeSessionId) }),
         basePrompt,
       ]);
@@ -627,7 +633,11 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
           commandArgs: args,
           env: loggedEnv,
           prompt,
-          promptMetrics: { ...promptMetrics, promptChars: prompt.length },
+          promptMetrics: {
+            ...promptMetrics,
+            promptChars: prompt.length,
+            globalPoliciesChars: globalPoliciesPromptBlock.length,
+          },
           context,
         });
       }

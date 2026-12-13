@@ -499,4 +499,73 @@ printf '%s\\n' '{"type":"result","subtype":"success","session_id":"cursor-sessio
       await fs.rm(root, { recursive: true, force: true });
     }
   });
+
+  it("prepends an enabled Microvac global policy before agent instructions, on resume too", async () => {
+    setPrepareCursorSandboxCommand.mockReset();
+    setPrepareCursorSandboxCommand.mockImplementation(async (input) => ({
+      command: input.command,
+      env: input.env,
+      remoteSystemHomeDir: null,
+      addedPathEntry: null,
+      preferredCommandPath: null,
+    }));
+    const { registerMicrovacGlobalPoliciesPromptSource } = await import("@paperclipai/shared/microvac/global-policies");
+    const unregister = registerMicrovacGlobalPoliciesPromptSource(() => [
+      { instructions: "CI is watched by a script, never by you.", enabled: true },
+      { instructions: "Disabled policy text must not appear.", enabled: false },
+    ]);
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "paperclip-cursor-global-policy-"));
+    const workspace = path.join(root, "workspace");
+    const commandPath = path.join(root, "agent.sh");
+    const capturePath = path.join(root, "prompts.txt");
+    await fs.mkdir(workspace, { recursive: true });
+    await fs.writeFile(commandPath, `#!/bin/sh
+printf '\\n--- prompt ---\\n' >> ${JSON.stringify(capturePath)}
+cat >> ${JSON.stringify(capturePath)}
+printf '%s\\n' '{"type":"system","subtype":"init","session_id":"cursor-session-policy-1","model":"auto"}'
+printf '%s\\n' '{"type":"result","subtype":"success","session_id":"cursor-session-policy-1","result":"ok"}'
+`);
+    await fs.chmod(commandPath, 0o755);
+
+    try {
+      const meta: Record<string, unknown>[] = [];
+      const result = await execute({
+        runId: "run-cursor-policy-fresh",
+        agent: { id: "agent-1", companyId: "company-1", name: "Cursor Coder", adapterType: "cursor", adapterConfig: {} },
+        runtime: { sessionId: null, sessionParams: null, sessionDisplayId: null, taskKey: null },
+        config: { command: commandPath, cwd: workspace, promptTemplate: "Follow the paperclip heartbeat." },
+        context: createPromptContextFixture(),
+        authToken: "run-jwt-token",
+        onLog: async () => {},
+        onMeta: async (entry) => {
+          meta.push(entry as unknown as Record<string, unknown>);
+        },
+      });
+      expect(result.exitCode).toBe(0);
+
+      const resumedResult = await execute({
+        runId: "run-cursor-policy-resumed",
+        agent: { id: "agent-1", companyId: "company-1", name: "Cursor Coder", adapterType: "cursor", adapterConfig: {} },
+        runtime: { sessionId: "cursor-session-policy-1", sessionParams: null, sessionDisplayId: null, taskKey: null },
+        config: { command: commandPath, cwd: workspace, promptTemplate: "Follow the paperclip heartbeat." },
+        context: createPromptContextFixture(),
+        authToken: "run-jwt-token",
+        onLog: async () => {},
+      });
+      expect(resumedResult.exitCode).toBe(0);
+
+      const prompts = await fs.readFile(capturePath, "utf8");
+      const [freshPrompt, resumedPrompt] = prompts.split("--- prompt ---\n").slice(1);
+      expect(freshPrompt).toContain("CI is watched by a script, never by you.");
+      expect(freshPrompt).not.toContain("Disabled policy text must not appear.");
+      expect(freshPrompt.indexOf("CI is watched by a script")).toBeLessThan(freshPrompt.indexOf("## Owned assignment"));
+      expect(resumedPrompt).toContain("CI is watched by a script, never by you.");
+      expect(resumedPrompt).not.toContain("Disabled policy text must not appear.");
+      const promptMetrics = meta[0]?.promptMetrics as Record<string, number> | undefined;
+      expect(promptMetrics?.globalPoliciesChars).toBeGreaterThan(0);
+    } finally {
+      unregister();
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
 });
