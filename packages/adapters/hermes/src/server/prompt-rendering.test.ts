@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import { buildPrompt } from "./execute.js";
+import { registerMicrovacGlobalPoliciesPromptSource } from "@paperclipai/shared/microvac/global-policies";
 
 function baseContext(overrides: Record<string, unknown> = {}) {
   return {
@@ -375,5 +376,22 @@ test.each([false, true])("conversation prompts preserve the handoff policy (resu
     expect(prompt).not.toContain("clear final disposition");
     expect(prompt).not.toContain("Create child issues");
     expect(prompt).not.toContain("--arg status done");
+  }
+});
+
+test.each([false, true])("prepends an enabled Microvac global policy before agent instructions (resumed=%s)", (resumedSession) => {
+  const unregister = registerMicrovacGlobalPoliciesPromptSource(() => [
+    { instructions: "CI is watched by a script, never by you.", enabled: true },
+    { instructions: "Disabled policy text must not appear.", enabled: false },
+  ]);
+  try {
+    const prompt = buildPrompt(baseContext(), {}, { resumedSession });
+    expect(prompt).toContain("CI is watched by a script, never by you.");
+    expect(prompt).not.toContain("Disabled policy text must not appear.");
+    expect(prompt.indexOf("CI is watched by a script")).toBeLessThan(
+      prompt.indexOf("Paperclip runtime identity:"),
+    );
+  } finally {
+    unregister();
   }
 });

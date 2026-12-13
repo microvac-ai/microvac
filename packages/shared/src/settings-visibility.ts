@@ -36,10 +36,12 @@ export const HIDEABLE_INSTANCE_PAGES = [
   "instance.environments",
   "instance.features",
   "instance.access",
+  "instance.developer",
   "instance.experimental",
   "instance.plugins",
   "instance.adapters",
   "instance.cordis-plugins",
+  "instance.global-policies",
 ] as const;
 
 export type HideableInstancePage = (typeof HIDEABLE_INSTANCE_PAGES)[number];

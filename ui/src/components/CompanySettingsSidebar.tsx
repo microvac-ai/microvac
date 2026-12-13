@@ -12,8 +12,10 @@ import {
   Puzzle,
   RefreshCw,
   Shield,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Terminal,
   Upload,
   UserRoundPen,
   Users,
@@ -181,11 +183,25 @@ export function CompanySettingsSidebar() {
               icon={FlaskConical}
             />
           )}
+          {showPage("instance.developer") && (
+            <SidebarNavItem
+              to={`${INSTANCE_SETTINGS_PATH_PREFIX}/developer`}
+              label={T("components.CompanySettingsSidebar.developer")}
+              icon={Terminal}
+            />
+          )}
           {showPage("instance.cordis-plugins") && (
             <SidebarNavItem
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`}
               label="Plugins"
               icon={Blocks}
+            />
+          )}
+          {showPage("instance.global-policies") && (
+            <SidebarNavItem
+              to={`${INSTANCE_SETTINGS_PATH_PREFIX}/global-policies`}
+              label="Global policies"
+              icon={ShieldCheck}
             />
           )}
           {showPlugins && sidebarPlugins.length > 0 ? (

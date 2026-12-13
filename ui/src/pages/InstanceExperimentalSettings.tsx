@@ -1,60 +1,13 @@
 import { useEffect } from "react";
-import { AlertTriangle, FlaskConical, Play } from "lucide-react";
-import type {
-  InstanceExperimentalSettings,
-  InstanceFeatureKey,
-} from "@paperclipai/shared";
+import { AlertTriangle, FlaskConical } from "lucide-react";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
-import { useHiddenSettings } from "@/hooks/useHiddenSettings";
 import { useExperimentalSettings } from "@/hooks/useExperimentalSettings";
-import { getWorktreeInstanceId, isWorktreeRuntime } from "../lib/worktree-branding";
 import { useBreadcrumbs } from "../context/BreadcrumbContext";
-import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { Card } from "@/components/ui/card";
-import { ManagedByCloudBadge, SettingToggleCard as ExperimentalToggleCard } from "@/components/SettingToggleCard";
+import { SettingToggleCard as ExperimentalToggleCard } from "@/components/SettingToggleCard";
 import { t as T } from "@/i18n";
-import { experimentalSettingKey } from "@paperclipai/shared";
-
-type WorktreeRunExecutionDisplayState =
-  | { kind: "off" }
-  | { kind: "armed"; activatedAt: string }
-  | { kind: "fail_closed"; reason: "missing_cutoff" | "missing_instance_id" | "instance_mismatch" };
-
-/**
- * Mirror of the server's `resolveWorktreeRunExecutionActivation` fail-closed
- * ladder (server/src/services/instance-settings.ts) so the card never claims a
- * copied/legacy row is arming execution. The derived fields are display-only —
- * the PATCH the toggle sends still writes just the boolean.
- */
-function resolveWorktreeRunExecutionDisplayState(
-  settings:
-    | Pick<
-        InstanceExperimentalSettings,
-        | "enableWorktreeRunExecution"
-        | "worktreeRunExecutionActivatedAt"
-        | "worktreeRunExecutionActivationInstanceId"
-      >
-    | undefined,
-  currentInstanceId: string | null,
-): WorktreeRunExecutionDisplayState {
-  if (settings?.enableWorktreeRunExecution !== true) return { kind: "off" };
-  if (!settings.worktreeRunExecutionActivatedAt) return { kind: "fail_closed", reason: "missing_cutoff" };
-  if (!currentInstanceId) return { kind: "fail_closed", reason: "missing_instance_id" };
-  if (settings.worktreeRunExecutionActivationInstanceId !== currentInstanceId) {
-    return { kind: "fail_closed", reason: "instance_mismatch" };
-  }
-  return { kind: "armed", activatedAt: settings.worktreeRunExecutionActivatedAt };
-}
-
-function formatActivationTimestamp(iso: string): string {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return parsed.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-}
 
 export function InstanceExperimentalSettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
-  const { hidden: hiddenSettings } = useHiddenSettings();
   const { query: experimentalQuery, toggleMutation, actionError } = useExperimentalSettings();
 
   useEffect(() => {
@@ -87,7 +40,6 @@ export function InstanceExperimentalSettings() {
     );
   }
 
-  const inWorktree = isWorktreeRuntime();
   // Present only on cloud-managed instances: keys the managed overlay controls
   // render locked with the "Managed by Paperclip Cloud" badge. Self-hosted
   // responses carry no `managedKeys`, so every card stays editable.
@@ -184,18 +136,6 @@ export function InstanceExperimentalSettings() {
         />
 
         <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.durableAppActionsMcp")}
-          description={T("pages.InstanceExperimentalSettings.letConnectedAppsRun", { product: "Paperclip" })}
-          footnote="Applies to apps that support MCP Tasks. Turning this off stops new tasks; apps then answer as before."
-          checked={experimentalQuery.data?.enableMcpTasks === true}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableMcpTasks: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableMcpTasks"
-          managed={managedKeys.enableMcpTasks}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleDurableAppActions")}
-        />
-
-        <ExperimentalToggleCard
           title={T("pages.InstanceExperimentalSettings.googleAntigravitySwarm")}
           description={T("pages.InstanceExperimentalSettings.startACommentOn")}
           footnote="Local computers with a Google sign-in only. Helper actions are approved automatically. Paperclip does not sandbox the helpers: their shell commands can write outside the task folder, for example in temp directories."
@@ -242,18 +182,6 @@ export function InstanceExperimentalSettings() {
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleGrokBotExperimental")}
         />
 
-
-        <ExperimentalToggleCard
-          title={T("pages.InstanceExperimentalSettings.memoryConnectors")}
-          description={T("pages.InstanceExperimentalSettings.connectMem0ZepSupermemory")}
-          footnote="Turning this off hides setup for these connectors. Existing connections keep running."
-          checked={experimentalQuery.data?.enableMemoryConnectors === true}
-          onCheckedChange={(checked) => toggleMutation.mutate({ enableMemoryConnectors: checked })}
-          disabled={toggleMutation.isPending}
-          settingKey="enableMemoryConnectors"
-          managed={managedKeys.enableMemoryConnectors}
-          ariaLabel={T("pages.InstanceExperimentalSettings.toggleMemoryConnectorsExperimental")}
-        />
 
         <ExperimentalToggleCard
           title={T("pages.InstanceExperimentalSettings.musePersonalAgent")}

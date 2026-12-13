@@ -1664,6 +1664,7 @@
       "appearance": "Appearance",
       "backToApp": "Back to app",
       "connections": "Connections",
+      "developer": "Developer",
       "environments": "Environments",
       "experimental": "Experimental",
       "export": "Export",
@@ -6014,6 +6015,7 @@
         "adapters": "Adapters",
         "appearance": "Appearance",
         "connections": "Connections",
+        "developer": "Developer",
         "environments": "Environments",
         "experimental": "Experimental",
         "export": "Export",
@@ -12401,6 +12403,7 @@
       "notEligibleAsSecondaryReason": "Not eligible as a secondary run: {{reason}}",
       "positionOfQueuedcountIn": "{{position}} of {{queuedCount}} in line",
       "primaryWaiting": "A primary run is waiting for this slot",
+      "quotaActivationLocked": "Secondary runs not yet activated on this instance",
       "quotaAtOrOverThreshold": "Provider quota at or over the secondary threshold",
       "quotaStale": "Provider quota reading is stale",
       "quotaUnknown": "Provider quota unknown",
@@ -14470,7 +14473,13 @@
     },
     "CompanyConnections": {
       "connections": "Connections",
+      "connectors": "Connectors",
+      "connectorsOptionalIntegrations": "Optional integrations agents can use.",
       "noOrganizationSelectedSelect": "No organization selected. Select an organization from the switcher above.",
+      "settings": "Settings"
+    },
+    "CompanyDeveloperSettings": {
+      "developer": "Developer",
       "settings": "Settings"
     },
     "CompanyEnvironments": {
@@ -15617,7 +15626,9 @@
     },
     "Dashboard": {
       "activeBudgetIncident": "active budget incident",
+      "agentAtDailyCapWithPendingWork": "agent at daily cap with pending work",
       "agentCounts": "{{running}} running, {{paused}} paused, {{error}} errors",
+      "agentDailyCapResumesAtMidnightUtc": "Resumes automatically at the next UTC day, or sooner if the limit is raised.",
       "agentsEnabled": "Agents Enabled",
       "agentsFromAnOrganization": "Agents from an organization import arrive paused as a safety default. Resume them so assigned tasks can start.",
       "agentsPaused": "agents paused ·",

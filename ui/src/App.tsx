@@ -137,8 +137,10 @@ const CompanyFeaturesSettings = lazy(() => import("./pages/CompanyFeaturesSettin
 const InstanceAccess = lazy(() => import("./pages/InstanceAccess").then((module) => ({ default: module.InstanceAccess })));
 const ProfileSettings = lazy(() => import("./pages/ProfileSettings").then((module) => ({ default: module.ProfileSettings })));
 const CompanyAppearanceSettings = lazy(() => import("./pages/CompanyAppearanceSettings").then((module) => ({ default: module.CompanyAppearanceSettings })));
+const CompanyDeveloperSettings = lazy(() => import("./pages/CompanyDeveloperSettings").then((module) => ({ default: module.CompanyDeveloperSettings })));
 const InstanceUpdatesSettings = lazy(() => import("./pages/InstanceUpdatesSettings").then((module) => ({ default: module.InstanceUpdatesSettings })));
 const CordisPluginSettings = lazy(() => import("./microvac/settings/CordisPluginSettings").then((module) => ({ default: module.CordisPluginSettings })));
+const GlobalPoliciesSettings = lazy(() => import("./microvac/settings/GlobalPoliciesSettings").then((module) => ({ default: module.GlobalPoliciesSettings })));
 const PluginManager = lazy(() => import("./pages/PluginManager").then((module) => ({ default: module.PluginManager })));
 const PluginSettings = lazy(() => import("./pages/PluginSettings").then((module) => ({ default: module.PluginSettings })));
 const AdapterManager = lazy(() => import("./pages/AdapterManager").then((module) => ({ default: module.AdapterManager })));
@@ -280,6 +282,9 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route element={<HiddenSettingsPageGate pageKey="instance.access" />}>
         <Route path="company/settings/instance/access" element={<InstanceAccess />} />
       </Route>
+      <Route element={<HiddenSettingsPageGate pageKey="instance.developer" />}>
+        <Route path="company/settings/instance/developer" element={<CompanyDeveloperSettings />} />
+      </Route>
       <Route element={<HiddenSettingsPageGate pageKey="instance.experimental" />}>
         <Route path="company/settings/instance/experimental" element={<InstanceExperimentalSettings />} />
       </Route>
@@ -292,6 +297,9 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       </Route>
       <Route element={<HiddenSettingsPageGate pageKey="instance.cordis-plugins" />}>
         <Route path="company/settings/instance/cordis-plugins" element={<CordisPluginSettings />} />
+      </Route>
+      <Route element={<HiddenSettingsPageGate pageKey="instance.global-policies" />}>
+        <Route path="company/settings/instance/global-policies" element={<GlobalPoliciesSettings />} />
       </Route>
       <Route path="company/settings/:settingsRoutePath/*" element={<CompanySettingsPluginPage />} />
       <Route path="skills/sources" element={<SkillSources />} />
