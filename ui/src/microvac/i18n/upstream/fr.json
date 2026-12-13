@@ -14455,6 +14455,8 @@
     },
     "CompanyAppearanceSettings": {
       "appearance": "Apparence",
+      "interface": "Interface",
+      "interfaceAppliesToTheWholeInstance": "S'applique à toute l'instance.",
       "logo": "Logo",
       "noOrganizationSelectedSelect": "Aucune organisation sélectionnée. Choisissez-en une dans le sélecteur ci-dessus.",
       "removeLogo": "Retirer le logo",
@@ -14615,6 +14617,8 @@
       "selectEnvironment": "Choisir un environnement",
       "selectioncountWorkspaceIssueOr": "{{selectionCount}} {{value}} d'environnement d'espace de travail, de tâche ou de projet seront effacés.",
       "settings": "Réglages",
+      "settingsHeading": "Réglages",
+      "settingsHeadingDescription": "S'applique à toute l'instance.",
       "setupCancelled": "Configuration annulée",
       "setupCaptureUnavailable": "Capture de configuration indisponible",
       "setupConnectionDetailsCould": "Impossible d'actualiser les détails de connexion de la configuration. Vous pouvez quand même la terminer ou l'annuler.",

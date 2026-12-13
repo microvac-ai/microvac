@@ -14455,6 +14455,8 @@
     },
     "CompanyAppearanceSettings": {
       "appearance": "Appearance",
+      "interface": "Interface",
+      "interfaceAppliesToTheWholeInstance": "Applies to the whole instance.",
       "logo": "Logo",
       "noOrganizationSelectedSelect": "No organization selected. Select an organization from the switcher above.",
       "removeLogo": "Remove logo",
@@ -14615,6 +14617,8 @@
       "selectEnvironment": "Select environment",
       "selectioncountWorkspaceIssueOr": "{{selectionCount}} workspace, issue, or project environment {{value}} will be cleared.",
       "settings": "Settings",
+      "settingsHeading": "Settings",
+      "settingsHeadingDescription": "Applies to the whole instance.",
       "setupCancelled": "Setup cancelled",
       "setupCaptureUnavailable": "Setup capture unavailable",
       "setupConnectionDetailsCould": "Setup connection details could not be refreshed. You can still finish or cancel this setup.",
