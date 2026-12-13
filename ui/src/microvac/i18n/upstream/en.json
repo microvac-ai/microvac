@@ -14617,6 +14617,8 @@
       "selectEnvironment": "Select environment",
       "selectioncountWorkspaceIssueOr": "{{selectionCount}} workspace, issue, or project environment {{value}} will be cleared.",
       "settings": "Settings",
+      "settingsSectionDescription": "Controls which environment features are available on this instance.",
+      "settingsSectionHeading": "Settings",
       "setupCancelled": "Setup cancelled",
       "setupCaptureUnavailable": "Setup capture unavailable",
       "setupConnectionDetailsCould": "Setup connection details could not be refreshed. You can still finish or cancel this setup.",
