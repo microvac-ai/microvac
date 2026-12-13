@@ -567,6 +567,10 @@ export const queryKeys = {
       ["cases", "revisions", id, key] as const,
     forIssue: (issueId: string) => ["cases", "for-issue", issueId] as const,
   },
+  publications: {
+    list: (companyId: string) => ["publications", companyId] as const,
+    detail: (id: string) => ["publications", "detail", id] as const,
+  },
   externalObjects: {
     byIssue: (issueId: string) =>
       ["external-objects", "by-issue", issueId] as const,
