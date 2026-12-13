@@ -1,3 +1,18 @@
+# [0.2.0-rc.84](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.83...microvac-v0.2.0-rc.84) (2026-12-13)
+
+
+### Features
+
+* **attention:** alert when a capped agent still has pending work ([#292](https://github.com/microvac-ai/microvac/issues/292)) ([844c8be](https://github.com/microvac-ai/microvac/commit/844c8bebd03abdca312a5af37f48b6759d1819e9))
+* **db:** add publications table (MON-1674) ([#291](https://github.com/microvac-ai/microvac/issues/291)) ([b6e2c0d](https://github.com/microvac-ai/microvac/commit/b6e2c0d3ff78cc94d2bf4e69d616f06673f1b053))
+
+# [0.2.0-rc.83](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.82...microvac-v0.2.0-rc.83) (2026-12-13)
+
+
+### Features
+
+* **budgets:** quota_percent policy contract (MON-1658) ([#290](https://github.com/microvac-ai/microvac/issues/290)) ([ff15299](https://github.com/microvac-ai/microvac/commit/ff15299509e5119836d34f4494052c48b5c34db1))
+
 # [0.2.0-rc.82](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.81...microvac-v0.2.0-rc.82) (2026-12-13)
 
 

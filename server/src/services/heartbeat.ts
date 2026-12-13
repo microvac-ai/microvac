@@ -796,7 +796,8 @@ function isCheckoutConflictError(error: unknown): boolean {
   return (
     error instanceof HttpError &&
     error.status === 409 &&
-    error.message === "Issue checkout conflict"
+    (error.message === "Issue checkout conflict" ||
+      (error.details as { code?: unknown } | undefined)?.code === "agent_wip_limit")
   );
 }
 

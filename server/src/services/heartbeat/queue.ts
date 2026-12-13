@@ -552,7 +552,7 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
 
   const isRunAdmissionClosed = () => isStartAdmissionClosed() || isReattachPhaseActive();
 
-  const { parseHeartbeatPolicy, getHeartbeatDailyCapBlock, hasActionableTimerWork, nextTimerHeartbeatAt } = createHeartbeatTimerPolicy(db);
+  const { parseHeartbeatPolicy, getHeartbeatDailyCapBlock, getAgentWipLimitBlock, hasActionableTimerWork, nextTimerHeartbeatAt } = createHeartbeatTimerPolicy(db);
 
   // claimQueuedRun works from the caller's copy of a queued run. Another
   // dispatcher (an overlapping server during a swap) may have started and even
@@ -604,6 +604,65 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
         reason: dailyCapBlock.reason,
         observed: dailyCapBlock.observed,
         limit: dailyCapBlock.limit,
+      },
+    });
+
+    await releaseIssueExecutionAndPromote(cancelled, {
+      suppressImmediateRecovery: true,
+    });
+
+    return cancelled;
+  }
+
+  /**
+   * MON-1668: refuses admission of a queued run that would take a new issue
+   * into `in_progress` once the agent is already at its WIP cap. Mirrors
+   * `cancelQueuedRunForHeartbeatDailyCap` (same cancellation, wakeup-skip and
+   * `suppressImmediateRecovery` shape) so the refusal surfaces in
+   * diagnostics/wakes under `agent_wip_limit` and never retries immediately —
+   * the same repair-loop trap MON-1460 found for `heartbeat.daily_run_limit`.
+   */
+  async function cancelQueuedRunForAgentWipLimit(
+    run: typeof heartbeatRuns.$inferSelect,
+    wipLimitBlock: NonNullable<
+      Awaited<ReturnType<typeof getAgentWipLimitBlock>>
+    >,
+  ) {
+    const now = new Date();
+    const reason =
+      "Cancelled because the agent reached its work-in-progress ticket limit before adapter invocation";
+    const cancelled = await cancelRunIfStillQueued(run.id, {
+      finishedAt: now,
+      error: reason,
+      errorCode: wipLimitBlock.reason,
+      resultJson: {
+        ...parseObject(run.resultJson),
+        stopReason: wipLimitBlock.reason,
+        observed: wipLimitBlock.observed,
+        limit: wipLimitBlock.limit,
+        effectiveTimeoutSec: 0,
+        timeoutConfigured: false,
+        timeoutSource: "heartbeat_wip_limit_gate",
+        timeoutFired: false,
+      },
+    });
+    if (!cancelled) return null;
+
+    await setWakeupStatus(run.wakeupRequestId, "skipped", {
+      finishedAt: now,
+      error: reason,
+    });
+    await releaseConversationCommentsForDailyCap(cancelled);
+
+    await appendRunEvent(cancelled, {
+      eventType: "lifecycle",
+      stream: "system",
+      level: "warn",
+      message: reason,
+      payload: {
+        reason: wipLimitBlock.reason,
+        observed: wipLimitBlock.observed,
+        limit: wipLimitBlock.limit,
       },
     });
 
@@ -1305,6 +1364,17 @@ export function createHeartbeatQueue(db: Db, dependencies: HeartbeatQueueDepende
     if (dailyCapBlock) {
       if (caseHandoffReceipt) return null;
       await cancelQueuedRunForHeartbeatDailyCap(run, dailyCapBlock);
+      return null;
+    }
+
+    const wipLimitBlock = await getAgentWipLimitBlock(
+      agent,
+      parseHeartbeatPolicy(agent),
+      readNonEmptyString(context.issueId),
+    );
+    if (wipLimitBlock) {
+      if (caseHandoffReceipt) return null;
+      await cancelQueuedRunForAgentWipLimit(run, wipLimitBlock);
       return null;
     }
 

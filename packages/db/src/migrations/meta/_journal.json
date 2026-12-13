@@ -3694,8 +3694,15 @@
     {
       "idx": 529,
       "version": "7",
-      "when": 1797123263620,
-      "tag": "0529_hot_king_cobra",
+      "when": 1797122167254,
+      "tag": "0529_spotty_mockingbird",
+      "breakpoints": true
+    },
+    {
+      "idx": 530,
+      "version": "7",
+      "when": 1797133851458,
+      "tag": "0530_overconfident_hercules",
       "breakpoints": true
     }
   ]

@@ -3,9 +3,12 @@
 // `github_workflow_run` for an Actions run): the server reads GitHub and wakes
 // the agent only on a final result. An `external_service` monitor that names CI
 // would start a full run at each check only to read a status, so it is refused.
-// See docs/microvac/pr-ci-monitor.md.
+// See docs/microvac/pr-ci-monitor.md. The global policy `ci-script-monitor`
+// turns this guard off and on (docs/microvac/global-policies.md).
 
+import { MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID } from "@paperclipai/shared";
 import { unprocessable } from "../../errors.js";
+import { isGlobalPolicyEnabled } from "../global-policies/store.js";
 
 const CI_WAIT_PATTERNS: readonly RegExp[] = [
   /\bCI\b/,
@@ -46,13 +49,17 @@ export function isGenericCiWaitMonitor(monitor: MonitorLike | null | undefined):
 
 /**
  * Throws 422 when an agent schedules a generic monitor to watch CI. A board user
- * keeps the choice; script monitor kinds are never refused here.
+ * keeps the choice; script monitor kinds are never refused here. The guard is
+ * the server side of the global policy "CI watched by a script": it applies only
+ * while that policy is on (the default). Callers pass no state, so the five
+ * monitor write paths read the same switch.
  */
 export function assertAgentCiWaitUsesScriptMonitor(
   actor: { type?: string | null } | null | undefined,
   monitor: unknown,
+  policyEnabled: boolean = isGlobalPolicyEnabled(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID),
 ): void {
-  if (actor?.type !== "agent") return;
+  if (!policyEnabled || actor?.type !== "agent") return;
   if (isGenericCiWaitMonitor(monitor as MonitorLike | null | undefined)) {
     throw unprocessable(AGENT_CI_MONITOR_REFUSAL);
   }
