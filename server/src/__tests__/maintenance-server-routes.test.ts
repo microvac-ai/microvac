@@ -159,6 +159,15 @@ describeDatabase("assembled maintenance server production wiring", () => {
         contextSnapshot: { issueId: issue!.id }, resultJson: { executionRecovery: { kind: "bootstrap", providerWorkStarted: false } } }).returning();
       const hold = await server.api<{ hold: { id: string } }>("POST", `/issues/${issue!.id}/tree-holds`, { mode: "pause", reason: "Retain ordinary Retry" });
       const retry = await server.api<{ accepted: boolean; requestId: string }>("POST", `/issues/${issue!.id}/retry`, { observedRunId: source!.id, idempotencyKey: randomUUID() });
+      // MON-1686: the 2026-12-13 occurrence of CI-180 failed *this* test, not the
+      // MON-1673-instrumented "keeps enabled quiet" tests above, which passed clean
+      // in the same run. Under CI contention `retry.accepted` can come back false
+      // (observed) for a reason the bare assertion below does not capture. Log the
+      // full response so the next occurrence is self-diagnosing here too.
+      if (!retry.accepted) {
+        console.error("[DEBUG-mon1673] ordinary Retry not accepted (possible CI-180 contention signature, see MON-1686)",
+          JSON.stringify({ issueId: issue!.id, retry, holdId: hold.hold.id, sourceRunId: source!.id }));
+      }
       expect(retry.accepted).toBe(true);
       await settleClock(server);
       const [waiting] = await fixture.$client`select status, run_id, payload->'executionWait'->>'reason' as reason from agent_wakeup_requests where id=${retry.requestId}`;
@@ -174,12 +183,22 @@ describeDatabase("assembled maintenance server production wiring", () => {
       await server.api("POST", `/issues/${issue!.id}/tree-holds/${hold.hold.id}/release`, { reason: "Resume accepted Retry", metadata: { wakeAgents: false } });
       await server.realtime();
       let executed: Record<string, unknown> | undefined;
+      const pollStart = performance.now();
       for (let step = 0; step < 300; step++) {
         await delay(100);
         [executed] = await fixture.$client`select status, stdout_excerpt, error, error_code from heartbeat_runs where context_snapshot->>'taskRetryRequestId'=${retry.requestId}`;
         if (executed?.status === "succeeded") break;
       }
+      const pollElapsedMs = performance.now() - pollStart;
       await server.freeze();
+      // MON-1686: same self-diagnosis as MON-1673's instrumented tests above, for the
+      // test that actually failed on the 2026-12-13 CI-180 occurrence. A real wall-clock
+      // overshoot here (process spawn/heartbeat polling delayed past the nominal 30s) is
+      // a plausible contention signature distinct from the one MON-1673 excluded.
+      if (executed?.status !== "succeeded") {
+        console.error("[DEBUG-mon1673] process-retry poll never observed succeeded (possible CI-180 contention signature, see MON-1686)",
+          JSON.stringify({ issueId: issue!.id, requestId: retry.requestId, pollElapsedMs: Math.round(pollElapsedMs), executed }));
+      }
       expect(executed, JSON.stringify(executed)).toMatchObject({ status: "succeeded", stdout_excerpt: expect.stringContaining("assembled-receipt-proof") });
       const [count] = await fixture.$client`select count(*)::integer as count from heartbeat_runs where context_snapshot->>'taskRetryRequestId'=${retry.requestId}`;
       expect(count!.count).toBe(1);
