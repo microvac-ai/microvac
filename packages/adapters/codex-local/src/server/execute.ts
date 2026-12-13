@@ -1,3 +1,4 @@
+import { activeMicrovacGlobalPoliciesPromptBlock } from "@paperclipai/shared/microvac/global-policies";
 import { asStringArray } from "@paperclipai/adapter-utils/server-utils";
 import { applyObservabilityEnvironment } from "@paperclipai/adapter-utils/agent-observability";
 import { prepareCodexObservabilityProfile, selectedCodexProfile, replaceCodexProfileArgs, disableCodexObservabilityArgs } from "@paperclipai/adapter-utils/codex-observability-profile";
@@ -1333,7 +1334,11 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
           ? ""
           : renderTemplate(promptTemplate, templateData);
         const sessionHandoffNote = asString(context.paperclipSessionHandoffMarkdown, "").trim();
+        // Microvac global policies (docs/microvac/global-policies.md) go first,
+        // on every turn including a resumed one, same as the shared ACPX path.
+        const globalPoliciesPromptBlock = activeMicrovacGlobalPoliciesPromptBlock();
         const prompt = joinPromptSections([
+          globalPoliciesPromptBlock,
           promptInstructionsPrefix,
           renderedBootstrapPrompt,
           selectInitialCommunicationGuidance(context, { resumedSession: Boolean(resumeSessionId) }),
@@ -1345,6 +1350,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
         ]);
         const promptMetrics = {
           promptChars: prompt.length,
+          globalPoliciesChars: globalPoliciesPromptBlock.length,
           instructionsChars: promptInstructionsPrefix.length,
           bootstrapPromptChars: renderedBootstrapPrompt.length,
           wakePromptChars: wakePrompt.length,
