@@ -1,0 +1,89 @@
+# Global policies
+
+Status: server state, journal and CI guard delivered (MON-1656, slice 1 of
+MON-1611). Prompt injection is slice 2, delivered for the shared ACPX adapter
+path only (claude-local/codex-local/kimi-local/gemini-local via ACP); the
+remaining adapters and the Settings page are later slices. Until they ship, a
+policy switch changes only its server guard and the ACPX-path prompt, and only
+through the API below.
+
+A global policy is a rule for every agent of every company on the instance.
+One switch per policy turns on both its prompt block and, when the policy has
+one, its server guard. Both read the same state, so they can never disagree.
+
+## Catalog
+
+The catalog is code (`server/src/microvac/global-policies/catalog.ts`); the
+instance stores only the state of each policy.
+
+| Id | Title | Enforcement | Default |
+| --- | --- | --- | --- |
+| `ci-script-monitor` | CI watched by a script | `server`: [the CI guard](pr-ci-monitor.md) refuses an agent `external_service` monitor that names CI (422) | on |
+
+`enforcement` is `server` when a guard refuses the forbidden action, and
+`guidance` when the policy is prompt text only.
+
+## State and journal
+
+- Kept in `microvac-global-policies.json`, a private file (mode 0600) next to
+  `microvac.yml`, like the other Microvac instance stores (ADR 0033).
+- A policy never switched has its catalog default. With no file, or a file that
+  cannot be read, every policy keeps its default: the CI guard stays on.
+  Switches over an unreadable file are refused (409 `global_policies_unreadable`)
+  so they cannot overwrite the journal.
+- A switch writes the new state and its journal entry in one atomic file
+  replacement: both are saved or neither is. Switches run one after the other.
+  `revision` increases by one at each switch; a request that sends
+  `expectedRevision` is refused (409 `global_policies_revision_mismatch`) if
+  another switch happened meanwhile.
+- A journal entry records the policy, the new and previous state, the actor
+  (`user` or `agent` with its id), the date and the revision. Numbers increase
+  and are never reused; the newest 5000 entries are kept.
+- Each switch is also written to the activity log of every company
+  (`microvac.global_policy.switched`, entity `microvac_global_policy`).
+- A request to the current state changes nothing and journals nothing.
+
+## API
+
+Every route requires an instance admin (403 otherwise, agents included). The
+types live in `packages/shared/src/microvac/global-policies.ts`.
+
+- `GET /api/microvac/global-policies` returns `MicrovacGlobalPolicies`:
+  `{ revision, policies: [{ id, title, instructions, enforcement, defaultEnabled, enabled, changedAt, changedBy }] }`.
+  `changedAt` and `changedBy` are null until the first switch.
+- `PATCH /api/microvac/global-policies/:policyId` with
+  `{ enabled: boolean, expectedRevision?: number }` returns
+  `MicrovacGlobalPolicySwitchResult`: `{ changed, revision, policy, change }`.
+  404 for an unknown policy, 400 for an invalid body, 409 for a stale revision
+  or an unreadable file.
+- `GET /api/microvac/global-policies/changes?limit=&before=` returns
+  `{ changes: MicrovacGlobalPolicyChange[] }`, newest first; `before` pages to
+  older entries (limit 1 to 500, default 50).
+- All three answer 409 `global_policies_unavailable` on a server started
+  without the Microvac kernel.
+
+## Contracts for the next slices
+
+- **Prompt injection.** Delivered for the shared ACPX engine path (claude-local,
+  codex-local, kimi-local, gemini-local via ACP): `activeMicrovacGlobalPoliciesPromptBlock()`
+  (`packages/shared/src/microvac/global-policies.ts`) is an in-process registry —
+  `mountGlobalPolicies` registers the live store as its source, so every adapter
+  module in the same server process reads the same switches without importing
+  server-internal code. `packages/adapter-utils/src/acpx-engine/execute.ts`
+  prepends the block first in `joinPromptSections`, before the agent
+  instructions, on every turn including a resumed one (the reminder MON-1568
+  needed applies every wake, not only on a fresh session). Remaining
+  adapters (hermes, cursor-local, cursor-cloud, grok-local, opencode-local,
+  pi-local, openclaw-gateway, codex-local/claude-local's own exec-mode inline
+  paths) each read `instructionsFilePath` or build their prompt without this
+  shared function and still need the same one-line prepend; wire each the same
+  way, call `activeMicrovacGlobalPoliciesPromptBlock()` first in that adapter's
+  `joinPromptSections`-equivalent array.
+- **Settings.** Use the three routes above. Send the `revision` read with the
+  list as `expectedRevision`, and reload on 409. The token weight of each block
+  is computed from `instructions`; the page shows `enforcement` as "enforced by
+  the server" or "guidance only".
+- **A new guard.** Add the policy to the catalog and to
+  `MICROVAC_GLOBAL_POLICY_IDS`, and read `isGlobalPolicyEnabled(id)` inside
+  the guard itself, so every caller shares one switch (see
+  `assertAgentCiWaitUsesScriptMonitor`).
