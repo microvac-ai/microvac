@@ -1,3 +1,10 @@
+# [0.2.0-rc.83](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.82...microvac-v0.2.0-rc.83) (2026-12-13)
+
+
+### Features
+
+* **budgets:** quota_percent policy contract (MON-1658) ([#290](https://github.com/microvac-ai/microvac/issues/290)) ([ff15299](https://github.com/microvac-ai/microvac/commit/ff15299509e5119836d34f4494052c48b5c34db1))
+
 # [0.2.0-rc.82](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.81...microvac-v0.2.0-rc.82) (2026-12-13)
 
 
