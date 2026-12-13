@@ -421,13 +421,13 @@ export function Dashboard() {
             </div>
           ) : null}
 
-          {data.agentsAtDailyCapWithPendingWork.count > 0 ? (
+          {(data.agentsAtDailyCapWithPendingWork?.count ?? 0) > 0 ? (
             <div className="flex items-start justify-between gap-3 rounded-xl border border-amber-500/20 bg-(image:--gradient-extract-1) px-4 py-3">
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
                 <div>
                   <p className="text-sm font-medium text-amber-950 dark:text-amber-50">
-                    {data.agentsAtDailyCapWithPendingWork.count} {T("pages.Dashboard.agentAtDailyCapWithPendingWork")}{data.agentsAtDailyCapWithPendingWork.count === 1 ? "" : "s"}
+                    {data.agentsAtDailyCapWithPendingWork?.count} {T("pages.Dashboard.agentAtDailyCapWithPendingWork")}{data.agentsAtDailyCapWithPendingWork?.count === 1 ? "" : "s"}
                   </p>
                   <p className="text-xs text-amber-900/70 dark:text-amber-100/70">
                     {T("pages.Dashboard.agentDailyCapResumesAtMidnightUtc")}
