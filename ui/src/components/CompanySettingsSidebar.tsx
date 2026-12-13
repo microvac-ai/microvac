@@ -14,6 +14,7 @@ import {
   Shield,
   ShieldCheck,
   SlidersHorizontal,
+  Terminal,
   Upload,
   UserRoundPen,
   Users,
@@ -171,6 +172,13 @@ export function CompanySettingsSidebar() {
               to={`${INSTANCE_SETTINGS_PATH_PREFIX}/experimental`}
               label={T("components.CompanySettingsSidebar.experimental")}
               icon={FlaskConical}
+            />
+          )}
+          {showPage("instance.developer") && (
+            <SidebarNavItem
+              to={`${INSTANCE_SETTINGS_PATH_PREFIX}/developer`}
+              label={T("components.CompanySettingsSidebar.developer")}
+              icon={Terminal}
             />
           )}
           {showPage("instance.cordis-plugins") && (

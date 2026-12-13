@@ -40,6 +40,7 @@ const builtInSuffixItems: readonly CompanySettingsNavItem[] = [
   { value: "export", get label() { return T("components.access.CompanySettingsNav.export"); }, href: "/company/export", hiddenKey: "company.export" },
   { value: "import", get label() { return T("components.access.CompanySettingsNav.import"); }, href: "/company/import", hiddenKey: "company.import", hideOnCloud: true },
   { value: "instance-experimental", get label() { return T("components.access.CompanySettingsNav.experimental"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/experimental`, hiddenKey: "instance.experimental" },
+  { value: "instance-developer", get label() { return T("components.access.CompanySettingsNav.developer"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/developer`, hiddenKey: "instance.developer" },
   { value: "instance-adapters", get label() { return T("components.access.CompanySettingsNav.adapters"); }, href: `${INSTANCE_SETTINGS_PATH_PREFIX}/adapters`, hiddenKey: "instance.adapters" },
   { value: "instance-cordis-plugins", label: "Plugins", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/cordis-plugins`, hiddenKey: "instance.cordis-plugins" },
   { value: "instance-global-policies", label: "Global policies", href: `${INSTANCE_SETTINGS_PATH_PREFIX}/global-policies`, hiddenKey: "instance.global-policies" },
@@ -58,6 +59,7 @@ export type CompanySettingsTab =
   | "connections"
   | "instance-access"
   | "instance-experimental"
+  | "instance-developer"
   | "instance-plugins"
   | "instance-adapters"
   | "instance-cordis-plugins"
@@ -104,6 +106,10 @@ export function getCompanySettingsTab(
 
   if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/experimental`)) {
     return "instance-experimental";
+  }
+
+  if (matchesSettingsPath(normalizedPath, `${INSTANCE_SETTINGS_PATH_PREFIX}/developer`)) {
+    return "instance-developer";
   }
 
   // Microvac: the upstream isolated plugin pages belong to Settings > Plugins.
