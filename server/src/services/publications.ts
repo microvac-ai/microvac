@@ -280,6 +280,57 @@ export function publicationsService(db: Db) {
     return transition({ ...input, action: "publication.content_changed", apply: markContentChanged });
   }
 
+  /**
+   * Direct-edit retouche mode (plan decision 5, acceptance criterion "retouche
+   * directe"): replaces the stored content and, per plan decision 11, applies
+   * the same `markContentChanged` guard mark-content-changed does (draft
+   * content edits do not move status; content changed after any phase was
+   * already approved resets every approval and sends the publication back to
+   * its type's first validation phase; edits are refused after a terminal
+   * outcome). Locked and version-checked like every other mutation.
+   */
+  async function updatePublicationContent(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; content: Record<string, unknown>;
+  }): Promise<Publication> {
+    return db.transaction(async (tx) => {
+      const txDb = tx as unknown as Db;
+      const [row] = await txDb.select().from(publications)
+        .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId)))
+        .for("update");
+      if (!row) throw notFound("Publication not found");
+      if (row.version !== input.expectedVersion) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      let next: PublicationState;
+      try {
+        next = markContentChanged(guardedState(row));
+      } catch (err) {
+        transitionError(err);
+      }
+      const [updated] = await txDb.update(publications).set({
+        content: input.content,
+        status: next.status,
+        phaseApprovals: next.phaseApprovals,
+        version: row.version + 1,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(publications.id, input.id),
+        eq(publications.companyId, input.companyId),
+        eq(publications.version, input.expectedVersion),
+      )).returning();
+      if (!updated) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      await recordActivity(txDb, input.actor, {
+        companyId: input.companyId,
+        action: "publication.content_updated",
+        entityId: input.id,
+        details: { fromStatus: row.status, toStatus: next.status },
+      });
+      return toPublication(updated);
+    });
+  }
+
   async function requestPublicationRework(input: {
     companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; affectedPhases: string[];
   }) {
@@ -359,6 +410,7 @@ export function publicationsService(db: Db) {
     authorizeSend: authorizePublicationSend,
     recordOutcome: recordPublicationOutcome,
     markContentChanged: markPublicationContentChanged,
+    updateContent: updatePublicationContent,
     requestRework: requestPublicationRework,
     bulkCreate,
     bulkDecide,

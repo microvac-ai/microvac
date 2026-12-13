@@ -66,3 +66,10 @@ export const recordPublicationOutcomeSchema = z
     outcome: z.enum(["published", "to_verify", "failed"]),
   })
   .strict();
+
+export const updatePublicationContentSchema = z
+  .object({
+    expectedVersion: expectedVersionSchema,
+    content: publicationContentSchema,
+  })
+  .strict();
