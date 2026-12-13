@@ -405,7 +405,7 @@
     "packages/shared/src/setting-defaults.ts": "672726c2ea0c9608829a1514d7ae3567b53d88aa",
     "packages/shared/src/settings-visibility-catalog-growth.test.ts": "3606f66ed62f437c0762609d85c577e742710221",
     "packages/shared/src/settings-visibility.test.ts": "709ca672c36b8c769e58f4fb46c8fb53c9cef5c7",
-    "packages/shared/src/settings-visibility.ts": "43b3059fec9bca9b9769704e242933d9ebb664a9",
+    "packages/shared/src/settings-visibility.ts": "2affe93d1de3fb2e05e5133e34a9f5a13c568025",
     "packages/shared/src/slack-app-manifest.test.ts": "780a0306deb2a67d7ed89060dac9449934453478",
     "packages/shared/src/slack-app-manifest.ts": "e6d3f2514242efe539eee70303d00e63308ddebb",
     "packages/shared/src/slack-tools.ts": "c53a75cd3099c6d8dcd1475e755aae589d4c88f6",

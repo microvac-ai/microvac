@@ -1664,6 +1664,7 @@
       "appearance": "Apparence",
       "backToApp": "Retour à l'app",
       "connections": "Connexions",
+      "developer": "Développeur",
       "environments": "Environnements",
       "experimental": "Expérimental",
       "export": "Exporter",
@@ -6012,6 +6013,7 @@
         "adapters": "Adaptateurs",
         "appearance": "Apparence",
         "connections": "Connexions",
+        "developer": "Développeur",
         "environments": "Environnements",
         "experimental": "Expérimental",
         "export": "Exporter",
@@ -14471,6 +14473,10 @@
       "connectors": "Connecteurs",
       "connectorsOptionalIntegrations": "Intégrations optionnelles que les agents peuvent utiliser.",
       "noOrganizationSelectedSelect": "Aucune organisation sélectionnée. Choisissez-en une dans le sélecteur ci-dessus.",
+      "settings": "Réglages"
+    },
+    "CompanyDeveloperSettings": {
+      "developer": "Développeur",
       "settings": "Réglages"
     },
     "CompanyEnvironments": {

@@ -136,6 +136,7 @@ const InstanceExperimentalSettings = lazy(() => import("./pages/InstanceExperime
 const InstanceAccess = lazy(() => import("./pages/InstanceAccess").then((module) => ({ default: module.InstanceAccess })));
 const ProfileSettings = lazy(() => import("./pages/ProfileSettings").then((module) => ({ default: module.ProfileSettings })));
 const CompanyAppearanceSettings = lazy(() => import("./pages/CompanyAppearanceSettings").then((module) => ({ default: module.CompanyAppearanceSettings })));
+const CompanyDeveloperSettings = lazy(() => import("./pages/CompanyDeveloperSettings").then((module) => ({ default: module.CompanyDeveloperSettings })));
 const InstanceUpdatesSettings = lazy(() => import("./pages/InstanceUpdatesSettings").then((module) => ({ default: module.InstanceUpdatesSettings })));
 const CordisPluginSettings = lazy(() => import("./microvac/settings/CordisPluginSettings").then((module) => ({ default: module.CordisPluginSettings })));
 const GlobalPoliciesSettings = lazy(() => import("./microvac/settings/GlobalPoliciesSettings").then((module) => ({ default: module.GlobalPoliciesSettings })));
@@ -276,6 +277,9 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       </Route>
       <Route element={<HiddenSettingsPageGate pageKey="instance.access" />}>
         <Route path="company/settings/instance/access" element={<InstanceAccess />} />
+      </Route>
+      <Route element={<HiddenSettingsPageGate pageKey="instance.developer" />}>
+        <Route path="company/settings/instance/developer" element={<CompanyDeveloperSettings />} />
       </Route>
       <Route element={<HiddenSettingsPageGate pageKey="instance.experimental" />}>
         <Route path="company/settings/instance/experimental" element={<InstanceExperimentalSettings />} />
