@@ -1,6 +1,6 @@
 {
-  "id": "5a52c7ec-ea7a-4ce7-bf76-056337254a96",
-  "prevId": "b502b67b-67b0-49a1-8022-f562afd466ff",
+  "id": "f64a9724-d7c4-40fd-a996-64bf6e24a103",
+  "prevId": "d5c40840-3f2f-4597-9506-53b3b77a6d38",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6264,6 +6264,95 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.archify_reports": {
+      "name": "archify_reports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "repository": {
+          "name": "repository",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commit_sha": {
+          "name": "commit_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archify_version": {
+          "name": "archify_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "analyzed_at": {
+          "name": "analyzed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ok": {
+          "name": "ok",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refusal_reason": {
+          "name": "refusal_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "findings": {
+          "name": "findings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "archify_reports_company_id_companies_id_fk": {
+          "name": "archify_reports_company_id_companies_id_fk",
+          "tableFrom": "archify_reports",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.assets": {
       "name": "assets",
       "schema": "",
@@ -8213,6 +8302,18 @@
         "budget_policies_reservation_nonnegative": {
           "name": "budget_policies_reservation_nonnegative",
           "value": "\"budget_policies\".\"reservation_cents\" >= 0"
+        },
+        "budget_policies_metric_window_kind_valid": {
+          "name": "budget_policies_metric_window_kind_valid",
+          "value": "(\"budget_policies\".\"metric\" = 'billed_cents' and \"budget_policies\".\"window_kind\" in ('calendar_month_utc', 'lifetime'))\n        or (\"budget_policies\".\"metric\" = 'quota_percent' and \"budget_policies\".\"window_kind\" in ('quota_5h', 'quota_weekly'))"
+        },
+        "budget_policies_quota_percent_scope_valid": {
+          "name": "budget_policies_quota_percent_scope_valid",
+          "value": "\"budget_policies\".\"metric\" <> 'quota_percent' or \"budget_policies\".\"scope_type\" in ('company', 'agent')"
+        },
+        "budget_policies_quota_percent_amount_bounds": {
+          "name": "budget_policies_quota_percent_amount_bounds",
+          "value": "\"budget_policies\".\"metric\" <> 'quota_percent' or (\"budget_policies\".\"amount\" >= 1 and \"budget_policies\".\"amount\" <= 100)"
         }
       },
       "isRLSEnabled": false
@@ -36641,6 +36742,44 @@
           "method": "btree",
           "with": {}
         },
+        "heartbeat_runs_secondary_run_cession_continuation_uq": {
+          "name": "heartbeat_runs_secondary_run_cession_continuation_uq",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "retry_of_run_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"heartbeat_runs\".\"scheduled_retry_reason\" = 'secondary_run_yield_cession'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "heartbeat_runs_secondary_run_yield_deadline_idx": {
+          "name": "heartbeat_runs_secondary_run_yield_deadline_idx",
+          "columns": [
+            {
+              "expression": "yield_deadline_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"heartbeat_runs\".\"slot_class\" = 'secondary' and \"heartbeat_runs\".\"yield_deadline_at\" is not null",
+          "concurrently": true,
+          "method": "btree",
+          "with": {}
+        },
         "heartbeat_runs_company_agent_started_idx": {
           "name": "heartbeat_runs_company_agent_started_idx",
           "columns": [
@@ -53664,6 +53803,167 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.publications": {
+      "name": "publications",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "phase_approvals": {
+          "name": "phase_approvals",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "content": {
+          "name": "content",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_by_agent_id": {
+          "name": "created_by_agent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_run_id": {
+          "name": "created_by_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "publications_company_idx": {
+          "name": "publications_company_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "publications_company_status_idx": {
+          "name": "publications_company_status_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "publications_company_id_companies_id_fk": {
+          "name": "publications_company_id_companies_id_fk",
+          "tableFrom": "publications",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "publications_created_by_agent_id_agents_id_fk": {
+          "name": "publications_created_by_agent_id_agents_id_fk",
+          "tableFrom": "publications",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "created_by_agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "publications_created_by_check": {
+          "name": "publications_created_by_check",
+          "value": "\"publications\".\"created_by_agent_id\" is not null or \"publications\".\"created_by_user_id\" is not null"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.remote_agent_profiles": {

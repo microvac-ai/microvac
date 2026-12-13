@@ -3690,6 +3690,13 @@
       "when": 1797119496100,
       "tag": "0528_big_storm",
       "breakpoints": true
+    },
+    {
+      "idx": 529,
+      "version": "7",
+      "when": 1797122167254,
+      "tag": "0529_spotty_mockingbird",
+      "breakpoints": true
     }
   ]
 }
