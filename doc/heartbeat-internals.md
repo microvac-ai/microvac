@@ -72,6 +72,22 @@ primaries and the provider quota under the admission lock. A secondary remains
 queued when quota data is unavailable.
 The dispatch pass itself does not schedule the free-slot deadline.
 
+An instance admits secondary runs only when all of these hold
+(`secondary-run-quota-gate-bootstrap.ts`, `secondary-run-activation-lock.ts`):
+
+- the agent sets `runtimeConfig.heartbeat.maxSecondaryRuns` above zero, and
+  `maxInProgressIssues` leaves room for the extra tickets (its default,
+  `maxConcurrentRuns + 1`, allows one secondary);
+- `MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL` points at a quota exporter, with
+  `MICROVAC_PROVIDER_QUOTA_METRIC` naming its used-percent metric
+  (`hermes_quota_used_percent` for the Hermes quota exporter);
+- the agent's `adapterConfig.provider` and `adapterConfig.account` match the
+  exporter's `provider` and `account` labels. Without `account` the gate looks
+  up `default`, which the Hermes exporter never reports, so the agent stays
+  fail-closed;
+- `PAPERCLIP_RUN_SLOTS` equals `MICROVAC_MAX_CONCURRENT_RUNS` in the server
+  environment, and the cession coordinator has ticked in the last five minutes.
+
 Runs fall into four tiers, started in this order:
 
 1. **Person.** A run a person asked for (an assignment, comment, chat message

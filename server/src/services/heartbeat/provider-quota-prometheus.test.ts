@@ -341,3 +341,72 @@ describe("real admission end to end (gate + activation lock composed)", () => {
     expect(gate(agent, now)).toEqual({ admissible: false, reason: "quota_activation_locked" });
   });
 });
+
+// MON-1575: the instance runs no exporter speaking the default metric. It
+// points the gate at the Hermes quota exporter, whose exposition is pinned
+// here as served on 2026-12-13 (other series trimmed to one per metric).
+describe("Hermes quota exporter wiring (MON-1575)", () => {
+  const hermesEnv = {
+    MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL: "http://127.0.0.1:9830/metrics",
+    MICROVAC_PROVIDER_QUOTA_METRIC: "hermes_quota_used_percent",
+  };
+  const exposition = (claudeWeekUsed: number) => [
+    "# HELP hermes_quota_used_percent Percentage of the quota window used.",
+    "# TYPE hermes_quota_used_percent gauge",
+    'hermes_quota_scrape_success 1',
+    'hermes_quota_remaining_percent{provider="anthropic",account="claude",window="Current session"} 91.000',
+    'hermes_quota_used_percent{provider="anthropic",account="claude",window="Current session"} 9.000',
+    `hermes_quota_used_percent{provider="anthropic",account="claude",window="Current week"} ${claudeWeekUsed.toFixed(3)}`,
+    'hermes_quota_used_percent{provider="anthropic",account="claude-fable",window="Current week"} 0.000',
+    'hermes_quota_scoped_share_percent{provider="anthropic",account="claude-fable",kind="allowance"} 50.000',
+    'hermes_quota_used_percent{provider="openai-codex",account="codex-team",window="Session"} 0.000',
+    'hermes_quota_used_percent{provider="openai-codex",account="codex-team",window="Weekly"} 55.000',
+    "",
+  ].join("\n");
+  const takumi = (adapterConfig: Record<string, unknown>): SecondaryRunQuotaAgent =>
+    ({ id: "takumi", companyId: "c", adapterType: "hermes_local", adapterConfig });
+
+  async function pollOnce(text: string) {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(text)));
+    const store = createProviderQuotaSnapshotStore();
+    const handle = startProviderQuotaPolling(store, hermesEnv);
+    await vi.waitFor(() => expect(store.get({ provider: "anthropic", account: "claude" })).not.toBeNull());
+    handle!.stop();
+    return store;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    resetCessionCoordinatorTickForTests();
+  });
+
+  it("admits a hermes_local agent bound to adapterConfig provider anthropic and account claude", async () => {
+    const store = await pollOnce(exposition(17));
+    recordCessionCoordinatorTick(new Date());
+    vi.stubEnv("PAPERCLIP_RUN_SLOTS", "4");
+    vi.stubEnv("MICROVAC_MAX_CONCURRENT_RUNS", "4");
+    const gate = withActivationLock(createProviderQuotaGate(store));
+    expect(store.get({ provider: "anthropic", account: "claude" })?.windows).toEqual([{ usedPercent: 9 }, { usedPercent: 17 }]);
+    expect(gate(takumi({ provider: "anthropic", account: "claude" }), new Date())).toEqual({ admissible: true });
+  });
+
+  it("refuses the same agent once its Claude week window reaches 70 %", async () => {
+    const store = await pollOnce(exposition(70));
+    recordCessionCoordinatorTick(new Date());
+    vi.stubEnv("PAPERCLIP_RUN_SLOTS", "4");
+    vi.stubEnv("MICROVAC_MAX_CONCURRENT_RUNS", "4");
+    const gate = withActivationLock(createProviderQuotaGate(store));
+    expect(gate(takumi({ provider: "anthropic", account: "claude" }), new Date()))
+      .toEqual({ admissible: false, reason: "quota_at_or_over_threshold" });
+  });
+
+  it("keeps an agent without adapterConfig.account fail-closed: the exporter has no default account", async () => {
+    const store = await pollOnce(exposition(17));
+    recordCessionCoordinatorTick(new Date());
+    vi.stubEnv("PAPERCLIP_RUN_SLOTS", "4");
+    vi.stubEnv("MICROVAC_MAX_CONCURRENT_RUNS", "4");
+    const gate = withActivationLock(createProviderQuotaGate(store));
+    expect(gate(takumi({ provider: "anthropic" }), new Date())).toEqual({ admissible: false, reason: "quota_unknown" });
+  });
+});
