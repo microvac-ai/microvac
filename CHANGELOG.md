@@ -1,3 +1,11 @@
+# [0.2.0-rc.92](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.91...microvac-v0.2.0-rc.92) (2026-12-14)
+
+
+### Features
+
+* **archify:** publier le plugin fin Archify (MON-1762) ([#355](https://github.com/microvac-ai/microvac/issues/355)) ([aa468d4](https://github.com/microvac-ai/microvac/commit/aa468d4fd3f7217ada785f99a825083b7e11bcb9)), closes [#354](https://github.com/microvac-ai/microvac/issues/354) [#354](https://github.com/microvac-ai/microvac/issues/354)
+* **floorplan:** integrate Floorplan as a thin Microvac plugin (MON-1763) ([#353](https://github.com/microvac-ai/microvac/issues/353)) ([92c6f92](https://github.com/microvac-ai/microvac/commit/92c6f9206e8246f84623921c8bee242c776719b1))
+
 # [0.2.0-rc.91](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.90...microvac-v0.2.0-rc.91) (2026-12-14)
 
 
