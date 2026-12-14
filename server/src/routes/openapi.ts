@@ -6921,6 +6921,36 @@ registry.registerPath({
   responses: { 201: r.ok(), 401: r.unauthorized, 403: r.forbidden, 422: r.unprocessable },
 });
 
+// ─── Floorplan reports (MON-1753) ────────────────────────────────────────────
+
+registry.registerPath({
+  method: "get",
+  path: "/api/companies/{companyId}/floorplan/reports",
+  tags: ["floorplan"],
+  summary: "List a company's stored Floorplan reports",
+  request: { params: z.object({ companyId: z.string() }) },
+  responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/companies/{companyId}/floorplan/reports/{reportId}",
+  tags: ["floorplan"],
+  summary: "Get a single stored Floorplan report",
+  request: { params: z.object({ companyId: z.string(), reportId: z.string() }) },
+  responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden, 404: r.notFound },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/companies/{companyId}/floorplan/reports",
+  tags: ["floorplan"],
+  summary: "Request a Floorplan generation and store the resulting report",
+  description: "Fail-closed: a refused generation returns 422 with a stable machine `reason`, never a fabricated success report.",
+  request: { params: z.object({ companyId: z.string() }) },
+  responses: { 201: r.ok(), 401: r.unauthorized, 403: r.forbidden, 422: r.unprocessable },
+});
+
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
 
 registry.registerPath({
