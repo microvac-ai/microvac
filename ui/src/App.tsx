@@ -457,6 +457,8 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route path="blocked" element={<PageSlot slot="blocked" fallback={<Navigate to="/inbox/blocked" replace />} />} />
       {/* Microvac: the Sales page is the sales plugin's (ADR 0022); without it, the Decisions page. */}
       <Route path="sales" element={<PageSlot slot="sales" fallback={<Navigate to="/decisions" replace />} />} />
+      {/* Microvac: the Archify page is the archify plugin's (MON-1484); without it, the Decisions page. */}
+      <Route path="archify" element={<PageSlot slot="archify" fallback={<Navigate to="/decisions" replace />} />} />
       {/* Combined Inbox + Task List: Inbox is a view inside Tasks. Every /inbox/* URL still
           resolves — it redirects into the matching view — and with the flag off
           (or in the legacy shell) the standalone pages stay. /inbox/requests

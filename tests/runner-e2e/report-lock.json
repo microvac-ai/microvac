@@ -1,6 +1,6 @@
 {
   "inputSha256": "1195e739af2be10aff1814ab0f002b6b792ae9cd61d4c11a7134c6382ca938f7",
-  "outputSha256": "1195e739af2be10aff1814ab0f002b6b792ae9cd61d4c11a7134c6382ca938f7",
-  "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "basis": "Admitted as-is: the pnpm-lock.yaml resolved by merging rc (MON-1707/MON-1705/MON-1718/MON-1699 etc.) into MON-1706 already reflects all reviewed dependency changes, confirmed by `pnpm install --frozen-lockfile --lockfile-only` producing no diff. No correction is needed."
+  "outputSha256": "cc37bd7cfb5db47e4f55bf0a4588e322ce26750f06f9958e0729dd0f4ffa3dc0",
+  "patchSha256": "32e4562100dff7631e2c4af67da34a1027f4903292883febc2b87bb218a8344c",
+  "basis": "Self-reviewed by Takumi (MON-1484): rebasing onto rc trusted master lockfile (origin/rc, admitted as-is). The only delta is the archify workspace package packages/microvac-archify (devDependencies) and the @microvac/plugin-archify workspace link in server/package.json, unchanged from the prior self-review. No new external dependency version introduced."
 }
