@@ -45,11 +45,22 @@ the deployment explicitly attests, via
 
 - `PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY`: required, checked before
   anything else in this module runs. Must be exactly one of
-  `dedicated_os_user_per_company`, `dedicated_container_per_company`, or
-  `dedicated_vm_per_company`. Unset, empty, or any other value makes every
+  `dedicated_os_user_per_company`, `dedicated_container_per_company`,
+  `dedicated_vm_per_company`, or `single_operator_trusted_companies`. Unset,
+  empty, or any other value makes every
   call refuse with `process_isolation_not_attested` — no directory is ever
   opened or pinned in that state, so there is nothing for the procfs attack
   above to find.
+- `single_operator_trusted_companies` attests that no inter-company boundary
+  exists and that none is needed: one operator owns every company on the
+  instance and trusts them equally. It is true for a personal instance where
+  every company's agents already run under the server's UID. It is false on
+  any instance that serves tenants who must not read each other's
+  repositories. With this value, a company can read any other company's
+  configured trusted root through the procfs path above. Path-level
+  protections, the fd walk, and the per-analysis sandbox still apply. Each
+  parse logs a warning that companies are not isolated, also returned by
+  `getArchifyTrustedRootConfigWarnings()`.
 - Setting this variable is **only safe if the stated boundary genuinely
   exists** for every process that could run company-adversarial code on this
   host (including Archify's own future callers per MON-1419, and anything
@@ -305,7 +316,8 @@ if (!read.ok) {
 Guarantees:
 - No company's root is ever pinned or resolved unless the deployment has
   attested, via `PAPERCLIP_ARCHIFY_PROCESS_ISOLATION_BOUNDARY`, a real
-  inter-process boundary (MON-1497).
+  inter-process boundary (MON-1497) or, explicitly, that it needs none
+  (`single_operator_trusted_companies`).
 - The resolved root is the one configured by the deployment for exactly that
   `companyId`, re-verified on disk at call time against a directory handle
   pinned since parse time, with cross-company overlap and sharing excluded at

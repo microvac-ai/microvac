@@ -50,6 +50,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { logger } from "../middleware/logger.js";
 import {
   closeWalkRoot,
   FdPrimitiveUnavailableError,
@@ -84,11 +85,19 @@ export const ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV = "PAPERCLIP_ARCHIFY_PROCESS
  * these from inside itself — it only refuses to proceed without one being
  * declared, exactly like PAPERCLIP_ARCHIFY_TRUSTED_ROOTS itself is a
  * deployment-owned, Core-enforced policy value.
+ *
+ * `single_operator_trusted_companies` is the one value that attests no
+ * inter-company boundary at all: the operator declares that every company on
+ * the instance shares one trust level, so a company reading another's
+ * repository through Archify is accepted. Every other protection in this
+ * module still applies, and parsing records a warning saying so.
  */
+export const ARCHIFY_SINGLE_OPERATOR_BOUNDARY = "single_operator_trusted_companies";
 export const ARCHIFY_PROCESS_ISOLATION_BOUNDARIES = [
   "dedicated_os_user_per_company",
   "dedicated_container_per_company",
   "dedicated_vm_per_company",
+  ARCHIFY_SINGLE_OPERATOR_BOUNDARY,
 ] as const;
 export type ArchifyProcessIsolationBoundary = (typeof ARCHIFY_PROCESS_ISOLATION_BOUNDARIES)[number];
 
@@ -182,6 +191,14 @@ function resolveProcessIsolationBoundary(warnings: string[]): ArchifyProcessIsol
         `every company's trusted root. Expected one of: ${expected}.`,
     );
     return null;
+  }
+  if (trimmed === ARCHIFY_SINGLE_OPERATOR_BOUNDARY) {
+    const warning =
+      `${ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV}=${ARCHIFY_SINGLE_OPERATOR_BOUNDARY}: companies on this instance are ` +
+      `NOT isolated from each other. Any process sharing this server's UID can read every configured trusted root. ` +
+      `Only valid when one operator owns every company and trusts them equally.`;
+    warnings.push(warning);
+    logger.warn(warning);
   }
   return trimmed as ArchifyProcessIsolationBoundary;
 }
