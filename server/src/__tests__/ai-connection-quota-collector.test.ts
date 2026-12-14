@@ -18,7 +18,9 @@ import {
   buildQuotaGate,
   collectQuotaReadings,
   linkedQuotaAccounts,
+  nextQuotaCollectionAt,
   probeAndPersistAccount,
+  quotaCollectorIntervalMs,
   quotaReadingIsStale,
   windowKindForDuration,
 } from "../services/ai-connection-quota-collector.js";
@@ -95,6 +97,20 @@ afterAll(async () => {
 
 beforeEach(() => {
   setSecondaryRunQuotaGate(null);
+});
+
+// MON-1719: declared first, before any test writes a quota_percent policy to
+// the shared embedded database.
+describe("nextQuotaCollectionAt (MON-1719)", () => {
+  it("is dormant while no active quota_percent policy exists, so an idle instance stays quiet", async () => {
+    expect(await nextQuotaCollectionAt(db, 1_000)).toBeNull();
+  });
+
+  it("schedules the next pass one interval ahead once an active quota_percent policy exists", async () => {
+    const { companyId, concernedAgentId } = await makeFixture();
+    await makeQuotaPolicy(companyId, concernedAgentId);
+    expect(await nextQuotaCollectionAt(db, 1_000)).toBe(1_000 + quotaCollectorIntervalMs());
+  });
 });
 
 describe("windowKindForDuration", () => {

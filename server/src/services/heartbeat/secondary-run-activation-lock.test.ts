@@ -3,9 +3,11 @@ import type { SecondaryRunQuotaAgent, SecondaryRunQuotaGate } from "./secondary-
 import {
   ACTIVATION_LOCK_COORDINATOR_MAX_AGE_MS,
   activationLockVerdict,
+  cessionCoordinatorLivenessDemanded,
   cessionCoordinatorProvenActive,
   recordCessionCoordinatorTick,
   resetCessionCoordinatorTickForTests,
+  setCessionCoordinatorWake,
   withActivationLock,
   wrapperRelayProvenActive,
 } from "./secondary-run-activation-lock.js";
@@ -126,5 +128,37 @@ describe("withActivationLock", () => {
       delete process.env.PAPERCLIP_RUN_SLOTS;
       delete process.env.MICROVAC_MAX_CONCURRENT_RUNS;
     }
+  });
+});
+
+// MON-1719: an instance that never evaluates a secondary run must stay quiet,
+// so the coordinator's liveness ceiling is demand-driven.
+describe("cessionCoordinatorLivenessDemanded", () => {
+  const admitAll: SecondaryRunQuotaGate = () => ({ admissible: true });
+
+  it("is not demanded before any secondary admission was asked for", () => {
+    expect(cessionCoordinatorLivenessDemanded(now)).toBe(false);
+  });
+
+  it("is demanded for one proof window after an admission request, then lapses", () => {
+    withActivationLock(admitAll)(agent, now);
+    expect(cessionCoordinatorLivenessDemanded(now)).toBe(true);
+    expect(cessionCoordinatorLivenessDemanded(new Date(now.getTime() + ACTIVATION_LOCK_COORDINATOR_MAX_AGE_MS))).toBe(true);
+    expect(cessionCoordinatorLivenessDemanded(new Date(now.getTime() + ACTIVATION_LOCK_COORDINATOR_MAX_AGE_MS + 1))).toBe(false);
+  });
+
+  it("wakes the coordinator when a request is refused for an unproven coordinator", () => {
+    let wakes = 0;
+    setCessionCoordinatorWake(() => { wakes += 1; });
+    expect(withActivationLock(admitAll)(agent, now)).toEqual({ admissible: false, reason: "quota_activation_locked" });
+    expect(wakes).toBe(1);
+  });
+
+  it("does not wake a coordinator already proven alive", () => {
+    let wakes = 0;
+    setCessionCoordinatorWake(() => { wakes += 1; });
+    recordCessionCoordinatorTick(now);
+    withActivationLock(admitAll)(agent, now);
+    expect(wakes).toBe(0);
   });
 });

@@ -4,6 +4,7 @@ import type { IdleDeadlineOwners } from "./services/idle-deadline-types.js";
 import { closeProcessRunAdmission, isProcessRunAdmissionClosed } from "./services/heartbeat/run-admission.js";
 import { registerReattachPhaseWork } from "./services/heartbeat/reattach-phase.js";
 import { bootstrapSecondaryRunQuotaGate } from "./services/heartbeat/secondary-run-quota-gate-bootstrap.js";
+import { setCessionCoordinatorWake } from "./services/heartbeat/secondary-run-activation-lock.js";
 import { createRunStartHandover, registerRunStartHandover } from "./services/run-start-handover.js";
 import { registerOwnershipReconciliationWork } from "./services/native-runtime/native-finalization-reconciler.js";
 import { registerPersonCommentWaitWork } from "./services/native-runtime/native-provider-turn-wait.js";
@@ -205,7 +206,7 @@ import {
 } from "./services/device-login-reaper.js";
 import { createProductionSetupTokenReaper } from "./services/setup-token-reaper.js";
 import { localAiLoginService } from "./services/local-ai-login.js";
-import { collectQuotaReadings, quotaCollectorIntervalMs } from "./services/ai-connection-quota-collector.js";
+import { collectQuotaReadings, nextQuotaCollectionAt } from "./services/ai-connection-quota-collector.js";
 import { registerGitHubBotCloudSetupPoller } from "./services/chat-github-cloud-ingress.js";
 import { resolveWorktreeRunExecutionActivationState } from "./services/instance-settings.js";
 import {
@@ -1523,13 +1524,14 @@ async function startServerWithDatabaseTeardown(
   ], () => !heartbeatSchedulerStopped);
   const unsubscribeLocalLoginCleanup = localLoginCleanup.subscribeCleanupReady(localLoginCleanupWork.wake);
   server.on("close", unsubscribeLocalLoginCleanup);
-  // The quota-usage collector (MON-1659): a fixed interval, always rescheduled
-  // after it runs, independent of any particular company's data.
+  // The quota-usage collector (MON-1659): a fixed interval while any active
+  // quota_percent policy exists, dormant otherwise (MON-1719); a policy write
+  // notifies this queue.
   registerExecutionControlWork(deliveryWork, [
     {
       queue: DELIVERY_QUEUES.aiAccountQuotaCollection,
       run: () => collectQuotaReadings(db),
-      next: async () => Date.now() + quotaCollectorIntervalMs(),
+      next: () => nextQuotaCollectionAt(db),
     },
   ], () => !heartbeatSchedulerStopped);
   // A retained native session close holds task input in process memory. When
@@ -2157,6 +2159,8 @@ async function startServerWithDatabaseTeardown(
           if (result.stopped > 0 || result.continued > 0) logger.info({ ...result }, "expired secondary run cession tick acted");
         }),
       });
+      setCessionCoordinatorWake(scheduled.expiredSecondaryRunCessions.wake);
+      server.on("close", () => setCessionCoordinatorWake(null));
       idleDeadlineOwners.quota = bindIdleDeadlineOwner(scheduled.monitors.reconciliationSnapshot, readIdleQuotaSchedule,
         snapshot => ({ issueWaits: snapshot.issueWaits }));
       trackHeartbeatSchedulerWork(Promise.all([scheduled.timers.ready, scheduled.monitors.ready, scheduled.routines.ready,

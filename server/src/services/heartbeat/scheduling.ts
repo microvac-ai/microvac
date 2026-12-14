@@ -9,6 +9,7 @@ import {
 } from "./expired-secondary-run-cession.js";
 import {
   ACTIVATION_LOCK_LIVENESS_TICK_MS,
+  cessionCoordinatorLivenessDemanded,
   recordCessionCoordinatorTick,
 } from "./secondary-run-activation-lock.js";
 import { notifyIssueReviewState } from "../issue-review-state-notifications.js";
@@ -1558,7 +1559,11 @@ export function createHeartbeatScheduling(
     const dueAt = row?.at ? row.at.getTime() : null;
     // MON-1601: a ceiling keeps this queue waking even with nothing due, so
     // recordCessionCoordinatorTick above keeps proving liveness instead of
-    // going stale once the current due runs are drained.
+    // going stale once the current due runs are drained. MON-1719: only while
+    // secondary admission is being asked for; otherwise an idle instance must
+    // not wake the database every two minutes. The activation lock wakes this
+    // queue again on the next refused request.
+    if (!cessionCoordinatorLivenessDemanded()) return dueAt;
     const livenessCeiling = Date.now() + ACTIVATION_LOCK_LIVENESS_TICK_MS;
     return dueAt === null ? livenessCeiling : Math.min(dueAt, livenessCeiling);
   }
