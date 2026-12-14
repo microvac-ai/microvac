@@ -11,7 +11,23 @@ Two kinds, modeled on the [PR CI monitor](pr-ci-monitor.md):
 
 ## Use
 
-With the runner tool `set_task_monitor` (or `PATCH /api/issues/{id}` with `executionPolicy.monitor`):
+With the CLI (`microvac issue monitor-probe <issueId> --kind <kind> ...`, MON-1734), or the runner tool `set_task_monitor`, or `PATCH /api/issues/{id}` with `executionPolicy.monitor`:
+
+```sh
+# GitHub Actions run outside a pull request
+microvac issue monitor-probe MON-123 --kind github_workflow_run \
+  --run https://github.com/microvac-ai/microvac/actions/runs/123456789 \
+  --every 5m --max-attempts 24 --notes "Wait for the release workflow"
+
+# Any other external condition the server cannot check itself (e.g. an npm publish)
+microvac issue monitor-probe MON-123 --kind external_service \
+  --service "npm publication (@microvac/cli)" --in 60m --max-attempts 8 \
+  --notes "Wait for quality-release.yml to publish a new rc"
+```
+
+`--kind external_service` is not script-verified: each check starts a full agent run just to re-read a status, so `--in`/`--timeout` are bounded to 60 minutes–24 hours (`EXTERNAL_SERVICE_MONITOR_MIN_INTERVAL_MS`/`_MAX_INTERVAL_MS` in `cli/src/microvac/issue-monitor-probe.ts`) and the default is 4 attempts. Prefer `github_workflow_run` or `http_content_match` whenever the condition can be checked by the server instead.
+
+Equivalent raw JSON body for `http_content_match` (PATCH or `set_task_monitor`):
 
 ```json
 {
@@ -86,6 +102,7 @@ The same sources as the PR CI monitor, through `resolvePrCiCredential`: the comp
 | Path | Role |
 | --- | --- |
 | `packages/shared/src/microvac/probe-monitors.ts` | Kinds, URL parsers, match spec, regex safety checks. |
+| `cli/src/microvac/issue-monitor-probe.ts` | `microvac issue monitor-probe` (MON-1734): CLI exposure for `github_workflow_run` and `external_service`. |
 | `packages/shared/src/validators/issue.ts` | `issueExecutionMonitorMatchSchema` and the optional `match` field. |
 | `server/src/microvac/probe-monitors/http-probe.ts` | Guarded HTTP fetch. |
 | `server/src/microvac/probe-monitors/github-workflow.ts` | Workflow run fetch (reuses the PR CI GitHub GET helper). |
