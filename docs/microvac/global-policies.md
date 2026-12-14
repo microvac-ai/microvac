@@ -69,8 +69,9 @@ types live in `packages/shared/src/microvac/global-policies.ts`.
 ## Contracts for the next slices
 
 - **Prompt injection.** Delivered for the shared ACPX engine path (claude-local,
-  codex-local, kimi-local, gemini-local via ACP), for Hermes (MON-1691) and
-  for codex-local and claude-local's own inline CLI execution path (MON-1708):
+  codex-local, kimi-local, gemini-local via ACP), for Hermes (MON-1691), for
+  codex-local and claude-local's own inline CLI execution path (MON-1708) and,
+  as of MON-1705, for cursor-local and cursor-cloud:
   `activeMicrovacGlobalPoliciesPromptBlock()`
   (`packages/shared/src/microvac/global-policies.ts`) is an in-process registry —
   `mountGlobalPolicies` registers the live store as its source, so every adapter
@@ -81,13 +82,15 @@ types live in `packages/shared/src/microvac/global-policies.ts`.
   needed applies every wake, not only on a fresh session).
   `packages/adapters/hermes/src/server/execute.ts` (`buildPrompt`'s
   `joinPromptSections` array), `src/gateway/server/execute.ts` (the
-  `buildInput` `lines` array), `packages/adapters/codex-local/src/server/execute.ts`
-  and `packages/adapters/claude-local/src/server/execute.ts` each do the same,
+  `buildInput` `lines` array), `packages/adapters/codex-local/src/server/execute.ts`,
+  `packages/adapters/claude-local/src/server/execute.ts`,
+  `packages/adapters/cursor-local/src/server/execute.ts` and
+  `packages/adapters/cursor-cloud/src/server/execute.ts` each do the same,
   prepending the block first in their own `joinPromptSections`-equivalent
-  array. Remaining adapters (cursor-local, cursor-cloud, grok-local,
-  opencode-local, pi-local, openclaw-gateway) each read `instructionsFilePath`
-  or build their prompt without this shared function and still need the same
-  one-line prepend; wire each the same way, call
+  array. Remaining adapters (grok-local, opencode-local, pi-local,
+  openclaw-gateway) each read `instructionsFilePath` or build their prompt
+  without this shared function and still need the same one-line prepend;
+  wire each the same way, call
   `activeMicrovacGlobalPoliciesPromptBlock()` first in that adapter's
   `joinPromptSections`-equivalent array.
 - **Settings.** Use the three routes above. Send the `revision` read with the
