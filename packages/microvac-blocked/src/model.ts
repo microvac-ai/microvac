@@ -246,7 +246,7 @@ export function buildCauseCards(lists: readonly (readonly BlockedTask[] | undefi
 
 /** Causes genuinely needing Agent Ops: what the sidebar pastille counts. */
 export function countStuckCauses(cards: readonly CauseCard[]): number {
-  return cards.filter((card) => card.reason === "agent_failed" || (!card.reason && card.badge === "agent_failed")).length;
+  return cards.filter((card) => card.badge === "agent_failed").length;
 }
 
 export function isNormalWaitingReason(reason: BlockerAttentionReason): boolean {
