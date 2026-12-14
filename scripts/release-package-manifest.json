@@ -220,6 +220,11 @@
     "publishFromCi": true
   },
   {
+    "dir": "packages/microvac-dashboard-classic",
+    "name": "@microvac/plugin-dashboard-classic",
+    "publishFromCi": true
+  },
+  {
     "dir": "packages/microvac-issue-defaults",
     "name": "@microvac/plugin-issue-defaults",
     "publishFromCi": true
