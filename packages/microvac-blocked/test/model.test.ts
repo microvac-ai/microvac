@@ -206,6 +206,17 @@ describe("countStuckCauses", () => {
     ]);
     expect(countStuckCauses(cards)).toBe(1);
   });
+
+  it("counts a cause the sidebar badges agent_failed, even when its underlying reason is attention_required or stalled_review (MON-1748)", () => {
+    const cards = buildCauseCards([
+      [
+        task("1", { blockReason: plugin, blockerAttention: { state: "needs_attention", reason: "attention_required" } }),
+        task("2", { blockReason: plugin, blockerAttention: { state: "stalled", reason: "stalled_review" } }),
+      ],
+    ]);
+    expect(cards.map((card) => card.badge)).toEqual(["agent_failed", "agent_failed"]);
+    expect(countStuckCauses(cards)).toBe(2);
+  });
 });
 
 describe("reportSubtask", () => {

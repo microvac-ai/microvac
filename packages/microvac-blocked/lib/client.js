@@ -302,7 +302,7 @@ function buildCauseCards(lists) {
   return cards;
 }
 function countStuckCauses(cards) {
-  return cards.filter((card) => card.reason === "agent_failed" || !card.reason && card.badge === "agent_failed").length;
+  return cards.filter((card) => card.badge === "agent_failed").length;
 }
 function isNormalWaitingReason(reason) {
   return reason != null && NORMAL_WAIT_REASONS.has(reason);
