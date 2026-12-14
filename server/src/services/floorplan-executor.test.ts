@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   FLOORPLAN_EXECUTOR_BWRAP_COMMAND_ENV,
   FLOORPLAN_EXECUTOR_NFT_COMMAND_ENV,
+  acquireChildCgroupForTests,
   buildFinishedRunResultForTests,
   checkFloorplanExecutorAvailability,
   drainActiveFloorplanExecutorRuns,
@@ -26,6 +27,7 @@ import {
   isDescendantsUnconfirmedResultForTests,
   killCgroupAndWaitForTests,
   probeNftCapabilityForTests,
+  removeCgroupDirectoryForTests,
   removeEgressAllowlistRuleForTests,
   resetFloorplanExecutorActiveCgroupsForTests,
   resolveLlmProviderHostIpsForTests,
@@ -59,14 +61,16 @@ describe("fail-closed refusals, no special host required", () => {
   });
 
   it("refuses when nft cannot be managed (no CAP_NET_ADMIN, or nft missing)", () => {
+    // Only meaningful on a host that already clears every earlier guard
+    // (bwrap, cgroup v2, delegation, cgroup.kill) without the override:
+    // on a plain CI runner without delegated cgroups, an earlier reason
+    // (e.g. cgroup_delegation_unavailable) fires first and this test has
+    // nothing further to prove about the nft probe specifically.
+    const baseline = checkFloorplanExecutorAvailability();
+    if (!baseline.ok) return;
     process.env[FLOORPLAN_EXECUTOR_NFT_COMMAND_ENV] = "/nonexistent/nft-binary";
     const result = checkFloorplanExecutorAvailability();
-    // On a host where bwrap itself is unavailable this would report that
-    // reason first; both are acceptable "cannot run anything" outcomes,
-    // but once bwrap is actually available the nft probe is what must fire.
-    if (result.ok === false && result.reason !== "bwrap_unavailable") {
-      expect(result).toEqual({ ok: false, reason: "egress_allowlist_unavailable", detail: expect.any(String) });
-    }
+    expect(result).toEqual({ ok: false, reason: "egress_allowlist_unavailable", detail: expect.any(String) });
   });
 
   it("run() refuses llm_provider_unresolvable for an unresolvable hostname, without ever installing an nft rule or spawning anything", async () => {
@@ -190,14 +194,22 @@ if (!availability.ok) {
 }
 
 describeIfAvailable("nft egress allowlist, installed and removed per run (criteria a/b/d)", () => {
-  let fakeCgroupDir: string;
+  let realCgroupDir: string | null;
 
   beforeEach(() => {
-    fakeCgroupDir = fs.mkdtempSync(path.join(os.tmpdir(), "floorplan-nft-fixture-"));
+    // nft's `socket cgroupv2 level <n> "<path>"` only resolves against a
+    // real cgroup v2 directory on disk, at its actual depth — a plain
+    // `/tmp` mkdtemp dir is never a cgroup and nft refuses it outright
+    // ("cgroupv2 path fails: No such file or directory") regardless of
+    // the level argument, so this fixture must install against one of
+    // this run's own real, delegated child cgroups, exactly as production
+    // does via acquireChildCgroupForTests (gated by describeIfAvailable,
+    // so it only runs where delegation is actually available).
+    realCgroupDir = acquireChildCgroupForTests()?.dir ?? null;
   });
 
   afterEach(() => {
-    fs.rmSync(fakeCgroupDir, { recursive: true, force: true });
+    if (realCgroupDir) removeCgroupDirectoryForTests(realCgroupDir);
   });
 
   it("probeNftCapability succeeds on a host with CAP_NET_ADMIN", () => {
@@ -205,7 +217,8 @@ describeIfAvailable("nft egress allowlist, installed and removed per run (criter
   });
 
   it("installs an ALLOW+DROP rule pair and removes both by handle, leaving no trace", () => {
-    const handles = installEgressAllowlistRuleForTests(fakeCgroupDir, ["127.0.0.1"], 443);
+    expect(realCgroupDir).not.toBeNull();
+    const handles = installEgressAllowlistRuleForTests(realCgroupDir as string, ["127.0.0.1"], 443);
     expect(handles).not.toBeNull();
     removeEgressAllowlistRuleForTests(handles ?? undefined);
     // Re-removing the same handles must be a tolerated no-op (already gone), never thrown.

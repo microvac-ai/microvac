@@ -93,8 +93,22 @@ const SELF_PARKING_CGROUP_NAME = "floorplan-executor-self";
 const NFT_FAMILY = "inet";
 const NFT_TABLE = "floorplan_egress";
 const NFT_CHAIN = "egress";
-/** `socket cgroupv2 level <n>` counts from the cgroup v2 root; every acquired cgroup here is exactly two levels below it (the self-relocated base dir, then this run's own child cgroup). */
-const NFT_CGROUP_LEVEL = 2;
+/**
+ * `socket cgroupv2 level <n> "<path>"` matches against the ancestor of the
+ * socket's own cgroup that sits exactly `n` levels below the cgroup v2
+ * root, and `path` must be that ancestor's own real on-disk path. The
+ * depth of this run's own acquired cgroup under CGROUP_ROOT is host- and
+ * harness-dependent (a bare delegated cgroup vs. one nested one level
+ * deeper inside e.g. `systemd-run --scope`'s own unit), so it must be
+ * measured from the actual path rather than assumed constant — a wrong
+ * hardcoded level makes nft refuse the path outright ("cgroupv2 path
+ * fails: No such file or directory"), which this module must never
+ * silently swallow into an unrestricted `--share-net` fallback.
+ */
+function cgroupLevelOf(cgroupDir: string): number {
+  const rel = path.relative(CGROUP_ROOT, cgroupDir);
+  return rel.split(path.sep).filter((segment) => segment.length > 0).length;
+}
 
 export type FloorplanExecutorRefusalReason =
   | "platform_unsupported"
@@ -253,7 +267,7 @@ function parseNftHandle(echoed: string): string | null {
  */
 function installEgressAllowlistRule(cgroupDir: string, ips: string[], port: number): { allowHandle: string; dropHandle: string } | null {
   if (!ensureBaseChainExists()) return null;
-  const cgroupMatch = ["socket", "cgroupv2", "level", String(NFT_CGROUP_LEVEL), `"${cgroupDir}"`];
+  const cgroupMatch = ["socket", "cgroupv2", "level", String(cgroupLevelOf(cgroupDir)), `"${cgroupDir}"`];
   let allowHandle: string | null = null;
   try {
     const ipSet = ips.length === 1 ? ips[0] : `{ ${ips.join(", ")} }`;
@@ -709,6 +723,26 @@ export function hasActiveFloorplanExecutorRuns(): boolean {
 /** Test-only: direct visibility into which cgroups a drain would currently act on. */
 export function getActiveFloorplanExecutorCgroupDirectoriesForTests(): string[] {
   return [...activeCgroupDirectories];
+}
+
+/**
+ * Test-only: acquires a real, delegated child cgroup the same way a run
+ * does, so nft fixture tests can install/remove an egress rule against an
+ * actual cgroup v2 path at its real depth under CGROUP_ROOT — a plain
+ * `/tmp` directory is not a cgroup and nft always refuses it regardless of
+ * the `level` argument. Returns null exactly when
+ * `checkFloorplanExecutorAvailability()` would already refuse
+ * `cgroup_delegation_unavailable` on this host.
+ */
+export function acquireChildCgroupForTests(): AcquiredCgroup | null {
+  const baseDir = resolveCgroupBaseDir();
+  if (!baseDir) return null;
+  return acquireChildCgroup(baseDir, REQUIRED_CONTROLLERS);
+}
+
+/** Test-only: releases a cgroup acquired via acquireChildCgroupForTests. */
+export function removeCgroupDirectoryForTests(dir: string): void {
+  removeCgroupDirectory(dir);
 }
 
 /** Test-only: clears the active-run registry between tests. */
