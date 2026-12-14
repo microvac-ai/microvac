@@ -55,6 +55,8 @@ jobs:
         run: pnpm typecheck
       - name: Microvac script tests
         run: node --test 'scripts/microvac/*.test.mjs'
+      - name: Hermes run guard tests
+        run: pipx run pytest packages/adapters/hermes/runtime/tests -q
   tests:
     # scripts/microvac/ci-tests.mjs plans the run: the whole suite on push; on a
     # pull request, the changed test files and the tests that directly import a
