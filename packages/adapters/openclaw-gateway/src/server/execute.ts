@@ -17,6 +17,7 @@ import {
   stringifyPaperclipWakePayload,
   paperclipWakeCommentsArePromptOwned,
 } from "@paperclipai/adapter-utils/server-utils";
+import { activeMicrovacGlobalPoliciesPromptBlock } from "@paperclipai/shared/microvac/global-policies";
 import crypto, { randomUUID } from "node:crypto";
 import { WebSocket } from "ws";
 
@@ -1145,7 +1146,11 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
   });
 
   const templateMessage = nonEmpty(payloadTemplate.message) ?? nonEmpty(payloadTemplate.text);
+  // Microvac global policies (docs/microvac/global-policies.md) go first, on
+  // every turn including a resumed one, before the agent's own instructions.
+  const globalPoliciesPromptBlock = activeMicrovacGlobalPoliciesPromptBlock();
   const message = joinPromptSections([
+    globalPoliciesPromptBlock,
     selectInitialCommunicationGuidance(ctx.context, { resumedSession: Boolean(ctx.runtime?.sessionId) }),
     templateMessage ? appendWakeText(templateMessage, wakeText) : wakeText,
   ]);
