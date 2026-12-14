@@ -122,18 +122,33 @@
 //   failure here only degrades the early-kill signal; the io.max cap still
 //   holds regardless, unlike the CPU case which has no hard kernel cap).
 
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import crypto from "node:crypto";
 import { getArchifyProcessIsolationBoundary } from "./archify-trusted-root.js";
+import {
+  CGROUP_ROOT,
+  DiskWriteBoundSetupError,
+  acquireChildCgroup,
+  isBwrapAvailable,
+  killCgroupAndWait,
+  minimalChildEnv,
+  readCgroupCpuUsageUsec,
+  readCgroupIoWriteBytes,
+  removeCgroupDirectory,
+  resetCgroupSandboxCacheForTests,
+  resolveCgroupBaseDir,
+  resolveWorkspaceWriteBoundTarget,
+  waitForCgroupEmpty,
+  writeCgroupLimits,
+  type WorkspaceWriteBoundTarget,
+} from "./cgroup-sandbox.js";
 
 export const ARCHIFY_EXECUTOR_CGROUP_BASE_ENV = "PAPERCLIP_ARCHIFY_EXECUTOR_CGROUP_BASE";
-/** Test-only: forces the next acquireChildCgroup call to retry self-relocation and base-dir resolution (see ensureSelfRelocatedOutOfCgroup / resolveCgroupBaseDir). */
+/** Test-only: forces the next acquireChildCgroup call to retry self-relocation and base-dir resolution (see cgroup-sandbox.ts). */
 export function resetArchifyExecutorSelfRelocationForTests(): void {
-  selfRelocationAttempted = false;
-  cachedCgroupBaseDir = undefined;
+  resetCgroupSandboxCacheForTests();
 }
 export const ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV = "PAPERCLIP_ARCHIFY_EXECUTOR_BWRAP_COMMAND";
 /**
@@ -144,7 +159,6 @@ export const ARCHIFY_EXECUTOR_BWRAP_COMMAND_ENV = "PAPERCLIP_ARCHIFY_EXECUTOR_BW
  */
 export const ARCHIFY_EXECUTOR_SHELL_COMMAND_ENV = "PAPERCLIP_ARCHIFY_EXECUTOR_SHELL_COMMAND";
 
-const CGROUP_ROOT = "/sys/fs/cgroup";
 const REQUIRED_CONTROLLERS = ["memory", "pids"] as const;
 /** cpu is required for the aggregate CPU-seconds monitor below; without it, the budget cannot be read from cpu.stat. */
 const ALL_REQUIRED_CONTROLLERS = ["cpu", ...REQUIRED_CONTROLLERS] as const;
@@ -251,466 +265,42 @@ export type ArchifyExecutorRunResult =
  */
 const activeCgroupDirectories = new Set<string>();
 
-/** Env vars ever passed to the child. Deliberately minimal: no caller env is forwarded, so no secret can leak through it. */
-const ALLOWED_CHILD_ENV_KEYS = ["PATH", "HOME", "LANG", "TERM"] as const;
+// The cgroup acquisition/limits/confirmation/env primitives below used to
+// live here; they are now shared with floorplan-executor.ts (MON-1756) via
+// cgroup-sandbox.ts (MON-1761) and imported above. This module keeps its own
+// `ArchifyExecutorLimits`/refusal-reason types and the bwrap-argv / network
+// decision (`--unshare-all`, see runArchifyIsolatedExecutorInCgroup below),
+// which is Archify's own guarantee, not a shared one (ADR 0034,
+// rules/module-boundaries.mdc).
 
-function minimalChildEnv(): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const key of ALLOWED_CHILD_ENV_KEYS) {
-    const value = process.env[key];
-    if (value) env[key] = value;
-  }
-  if (!env.HOME) env.HOME = "/tmp";
-  return env;
-}
+export type ArchifyWorkspaceWriteBoundTarget = WorkspaceWriteBoundTarget;
 
-function isBwrapAvailable(command: string): boolean {
-  try {
-    execFileSync(command, ["--version"], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function ownCgroupPath(): string | null {
-  let raw: string;
-  try {
-    raw = fs.readFileSync("/proc/self/cgroup", "utf8");
-  } catch {
-    return null;
-  }
-  // cgroup v2 is the single "0::<path>" line; a hybrid host with any other
-  // (non-zero-numbered) line present cannot be trusted to delegate purely
-  // via v2, so this module treats it as cgroup v2 unavailable rather than
-  // guessing which hierarchy actually controls resources.
-  const lines = raw.trim().split("\n").filter(Boolean);
-  if (lines.length !== 1) return null;
-  const match = /^0::(.+)$/.exec(lines[0]);
-  return match ? match[1] : null;
-}
-
-// Cached after the first resolution. This must NOT be recomputed from
-// /proc/self/cgroup on every call: ensureSelfRelocatedOutOfCgroup moves
-// this process into a child of the original base dir, so a naive re-read
-// of /proc/self/cgroup after relocation would resolve to that child
-// instead of the delegatable parent, and every later acquireChildCgroup
-// call would then try to relocate (and delegate) *again* one level deeper
-// — failing, because the still-nested self-park directory was never given
-// its own subtree_control write beyond what it needed for itself.
-let cachedCgroupBaseDir: string | null | undefined;
-
-function resolveCgroupBaseDir(): string | null {
-  if (cachedCgroupBaseDir !== undefined) return cachedCgroupBaseDir;
-  const override = process.env[ARCHIFY_EXECUTOR_CGROUP_BASE_ENV]?.trim();
-  if (override) {
-    cachedCgroupBaseDir = path.isAbsolute(override) ? override : null;
-    return cachedCgroupBaseDir;
-  }
-  const own = ownCgroupPath();
-  cachedCgroupBaseDir = own ? path.join(CGROUP_ROOT, own) : null;
-  return cachedCgroupBaseDir;
-}
-
-const SELF_PARKING_CGROUP_NAME = "archify-executor-self";
-let selfRelocationAttempted = false;
-
-/**
- * cgroup v2's "no internal process" constraint refuses to enable
- * `cgroup.subtree_control` on a cgroup that directly holds any process in
- * its own `cgroup.procs`. Under systemd `Delegate=yes`, that cgroup
- * normally holds only this server's own process, so moving just
- * `process.pid` out used to be enough.
- *
- * A plain Docker container does not give each service its own cgroup the
- * way a systemd unit does: every process started in the container (PID 1,
- * every process it forks, every helper the image runs) lands directly in
- * the same single delegated cgroup (`0::/`). Observed in CI (MON-1597): a
- * boot-smoke run with nothing unusual running still had ~25 PIDs sitting
- * in that one cgroup's `cgroup.procs`. Relocating only this process left
- * every sibling behind, so the parent cgroup was never actually emptied
- * and `subtree_control` kept refusing with `cgroup_delegation_unavailable`
- * — not a permission problem (ownership was already correct), a
- * process-placement one.
- *
- * The fix generalizes the systemd idiom: move *every* PID currently listed
- * in `baseDir`'s `cgroup.procs` into one dedicated child cgroup, not only
- * this process's own. All of those processes belong to this same
- * container (this module never touches a cgroup outside its own delegated
- * subtree, see docker-entrypoint.sh), so relocating them is safe — cgroup
- * migration only changes accounting/placement, it does not signal, pause,
- * or otherwise disturb the moved process. Run once per process (idempotent
- * from this process's point of view); every later `acquireChildCgroup`
- * call operates on the now-relocatable base. A process that exits between
- * the read and the write is simply absent from `cgroup.procs` by the next
- * read and is not an error; any other write failure (no permission, a PID
- * that never existed) is swallowed per-PID so the rest can still be moved.
- * If the base directory ends up non-empty regardless, relocation is left
- * incomplete and every caller fails closed exactly as it would without
- * this workaround.
- */
-function ensureSelfRelocatedOutOfCgroup(baseDir: string): void {
-  if (selfRelocationAttempted) return;
-  selfRelocationAttempted = true;
-  let raw: string;
-  try {
-    raw = fs.readFileSync(path.join(baseDir, "cgroup.procs"), "utf8");
-  } catch {
-    return;
-  }
-  const pids = raw.split(/\s+/).filter(Boolean);
-  if (pids.length === 0) return; // Already empty; nothing to relocate.
-  const parkingDir = path.join(baseDir, SELF_PARKING_CGROUP_NAME);
-  try {
-    fs.mkdirSync(parkingDir, { recursive: true });
-  } catch {
-    // Left for the fail-closed path below: acquireChildCgroup will simply
-    // find subtree_control still refused and report cgroup_delegation_unavailable.
-    return;
-  }
-  const parkingProcs = path.join(parkingDir, "cgroup.procs");
-  for (const pid of pids) {
-    try {
-      fs.writeFileSync(parkingProcs, pid);
-    } catch {
-      // A single PID's move can fail (it already exited, it is the parking
-      // cgroup's kernel-assigned writer restriction, etc.) without blocking
-      // the rest; tryEnableSubtreeControllers below is the real gate.
-    }
-  }
-}
-
-function readControllers(cgroupDir: string): Set<string> {
-  try {
-    const raw = fs.readFileSync(path.join(cgroupDir, "cgroup.controllers"), "utf8");
-    return new Set(raw.trim().split(/\s+/).filter(Boolean));
-  } catch {
-    return new Set();
-  }
-}
-
-/**
- * Enables the controllers this module needs for *children* of `cgroupDir`
- * by writing them to `cgroup.subtree_control`. Only controllers already
- * listed in `cgroupDir`'s own `cgroup.controllers` (i.e. already delegated
- * to this process by its parent) can be enabled this way; anything else, or
- * any write failure (no delegation, or the "no internal processes" rule
- * refusing a cgroup that already holds processes directly), means this
- * process cannot create a resource-limited child cgroup here.
- */
-function tryEnableSubtreeControllers(cgroupDir: string, controllers: readonly string[]): boolean {
-  const available = readControllers(cgroupDir);
-  if (!controllers.every((controller) => available.has(controller))) return false;
-  try {
-    fs.writeFileSync(path.join(cgroupDir, "cgroup.subtree_control"), controllers.map((c) => `+${c}`).join(" "));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-interface AcquiredCgroup {
-  dir: string;
-  controllers: readonly string[];
-}
-
-/**
- * Creates a fresh, uniquely named child cgroup under `baseDir` with the
- * requested controllers enabled, or returns null. Never throws: every
- * failure here is a fail-closed signal to the caller, not an exception to
- * propagate, so one probe (`checkArchifyExecutorAvailability`) and the real
- * acquisition in `runArchifyIsolatedExecutor` can share this exact logic.
- */
-function acquireChildCgroup(baseDir: string, controllers: readonly string[]): AcquiredCgroup | null {
-  ensureSelfRelocatedOutOfCgroup(baseDir);
-  if (!tryEnableSubtreeControllers(baseDir, controllers)) return null;
-  const name = `archify-exec-${crypto.randomBytes(8).toString("hex")}`;
-  const dir = path.join(baseDir, name);
-  try {
-    fs.mkdirSync(dir);
-  } catch {
-    return null;
-  }
-  const actual = readControllers(dir);
-  if (!controllers.every((controller) => actual.has(controller))) {
-    try {
-      fs.rmdirSync(dir);
-    } catch {
-      // Best effort; nothing more to do if this fails too.
-    }
-    return null;
-  }
-  return { dir, controllers };
-}
-
-/** Polls cgroup.procs until empty or `timeoutMs` elapses. Returns true only once genuinely empty. */
-async function waitForCgroupEmpty(cgroupDir: string, timeoutMs: number, pollMs = 25): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    let raw: string | null = null;
-    try {
-      raw = fs.readFileSync(path.join(cgroupDir, "cgroup.procs"), "utf8");
-    } catch (err) {
-      // Only "the cgroup directory itself is gone" (ENOENT) means there is
-      // genuinely nothing left to wait for. Any other read failure (EACCES,
-      // EISDIR, EIO, ...) means the cgroup may still hold live descendants
-      // that this call simply could not observe — treating that as
-      // "confirmed empty" would be the opposite of fail-closed (MON-1540).
-      if ((err as NodeJS.ErrnoException).code === "ENOENT") return true;
-    }
-    if (raw !== null && raw.trim() === "") return true;
-    if (Date.now() >= deadline) return false;
-    await new Promise((resolve) => setTimeout(resolve, pollMs));
-  }
-}
-
-/**
- * Test-only: exercises waitForCgroupEmpty's real timeout/empty logic against
- * a plain directory with a hand-written `cgroup.procs`, without requiring
- * real cgroup v2 delegation. See archify-executor.test.ts's "descendant
- * confirmation" suite, which covers the MON-1539 security review finding
- * that this boolean used to be silently discarded.
- */
+/** Test-only: exercises waitForCgroupEmpty's real timeout/empty logic directly; see cgroup-sandbox.ts for the implementation and archify-executor.test.ts's "descendant confirmation" suite. */
 export function waitForCgroupEmptyForTests(cgroupDir: string, timeoutMs: number, pollMs = 25): Promise<boolean> {
   return waitForCgroupEmpty(cgroupDir, timeoutMs, pollMs);
 }
 
-/**
- * Kills every process in the cgroup, recursively, in one atomic kernel
- * operation, then waits for it to actually empty. Returns whether that
- * emptiness was actually confirmed within the timeout: a caller that needs
- * to know "is every descendant really gone" (e.g. before deleting data)
- * must check this, not just that this function resolved. A failed
- * `cgroup.kill` write (older kernel without it, cgroup already gone, a
- * permission problem, ...) is deliberately NOT fatal here by itself: the
- * write is only ever a best-effort trigger, and `waitForCgroupEmpty` below
- * is the one real confirmation this module relies on either way (MON-1540
- * security review MON-1546: a write failure here used to be silently
- * swallowed with no consequence beyond this function's own return value —
- * that is still correct, but the caller ignoring a resulting `false` is
- * what MON-1540 fixes at the call sites below).
- */
-async function killCgroupAndWait(cgroupDir: string, confirmTimeoutMs = 5_000): Promise<boolean> {
-  try {
-    fs.writeFileSync(path.join(cgroupDir, "cgroup.kill"), "1");
-  } catch {
-    // The cgroup may already be empty/removed, or cgroup.kill may be
-    // unavailable on an older kernel; either way, waitForCgroupEmpty below
-    // is the real confirmation, not this write's success.
-  }
-  return waitForCgroupEmpty(cgroupDir, confirmTimeoutMs);
-}
-
-/**
- * Test-only: exercises killCgroupAndWait's real cgroup.kill-write-then-wait
- * logic against a plain directory, without requiring real cgroup v2
- * delegation. Proves the MON-1540/MON-1546 finding directly: a cgroup.kill
- * that cannot be written (e.g. the path is actually a directory, forcing
- * EISDIR) is tolerated, but a cgroup that still reports non-empty when the
- * confirmation window elapses still resolves `false` — see
- * archify-executor.test.ts's "descendant confirmation" suite.
- */
+/** Test-only: exercises killCgroupAndWait's real cgroup.kill-write-then-wait logic directly; see cgroup-sandbox.ts. */
 export function killCgroupAndWaitForTests(cgroupDir: string, confirmTimeoutMs = 5_000): Promise<boolean> {
   return killCgroupAndWait(cgroupDir, confirmTimeoutMs);
 }
 
-function readCgroupCpuUsageUsec(cgroupDir: string): number | null {
-  try {
-    const raw = fs.readFileSync(path.join(cgroupDir, "cpu.stat"), "utf8");
-    const match = /^usage_usec (\d+)$/m.exec(raw);
-    return match ? Number(match[1]) : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Test-only: exercises readCgroupCpuUsageUsec's read/parse behavior against
- * a plain directory, without requiring real cgroup v2 delegation. The
- * monitor loop in runArchifyIsolatedExecutor now surfaces every one of
- * these `null` results as `cpuAccountingUnavailable: true` on the final
- * result instead of silently treating it as "under budget" (MON-1560;
- * doc/archify-executor.md already discloses CPU-seconds accounting as
- * unreliable, but that was previously invisible per-run).
- */
+/** Test-only: exercises readCgroupCpuUsageUsec's read/parse behavior directly; see cgroup-sandbox.ts. */
 export function readCgroupCpuUsageUsecForTests(cgroupDir: string): number | null {
   return readCgroupCpuUsageUsec(cgroupDir);
 }
 
-const VIRTUAL_FILESYSTEM_TYPES = new Set(["tmpfs", "ramfs"]);
-
-/**
- * What, if anything, bounds disk writes under workspaceDir's real host path
- * (MON-1640; see the --bind mount in runArchifyIsolatedExecutorInCgroup
- * below — this is the literal host directory, not a copy, so writes land on
- * whatever device actually backs it):
- * - `memory_bounded`: workspaceDir is on tmpfs/ramfs. Writes are RAM,
- *   already hard-capped by memory.max; no separate bound is needed or
- *   attempted (there is no block device to throttle).
- * - `block_device`: a real block-backed filesystem. major/minor identify it
- *   for io.max (see writeCgroupLimits).
- * - `unresolvable`: workspaceDir does not exist yet, its mount could not be
- *   determined, or it reports an anonymous device (major 0 — overlayfs,
- *   procfs, sysfs, … all share this). There is no real block device this
- *   module can throttle; this is "the guarantee cannot be set up", not
- *   "nothing to bound", so the caller fails closed.
- */
-export type ArchifyWorkspaceWriteBoundTarget =
-  | { kind: "memory_bounded" }
-  | { kind: "block_device"; major: number; minor: number }
-  | { kind: "unresolvable"; detail: string };
-
-function parseMountinfoEntries(raw: string): Array<{ mountPoint: string; major: number; minor: number; fstype: string }> {
-  const entries: Array<{ mountPoint: string; major: number; minor: number; fstype: string }> = [];
-  for (const line of raw.split("\n")) {
-    if (!line.trim()) continue;
-    // Format (man 5 proc_pid_mountinfo): "<id> <parentId> <major:minor> <root> <mountPoint> ... - <fstype> <source> <options>".
-    const separatorIndex = line.indexOf(" - ");
-    if (separatorIndex === -1) continue;
-    const pre = line.slice(0, separatorIndex).split(" ");
-    const post = line.slice(separatorIndex + 3).split(" ");
-    const majorMinor = pre[2];
-    const mountPoint = pre[4];
-    const fstype = post[0];
-    if (!majorMinor || !mountPoint || !fstype) continue;
-    const [majorStr, minorStr] = majorMinor.split(":");
-    const major = Number(majorStr);
-    const minor = Number(minorStr);
-    if (!Number.isFinite(major) || !Number.isFinite(minor)) continue;
-    entries.push({ mountPoint, major, minor, fstype });
-  }
-  return entries;
-}
-
-function resolveWorkspaceWriteBoundTarget(workspaceDir: string): ArchifyWorkspaceWriteBoundTarget {
-  let resolvedPath: string;
-  try {
-    resolvedPath = fs.realpathSync(workspaceDir);
-  } catch (error) {
-    return { kind: "unresolvable", detail: `Could not resolve workspaceDir (${workspaceDir}) to a real path: ${(error as Error).message}` };
-  }
-  let mountinfoRaw: string;
-  try {
-    mountinfoRaw = fs.readFileSync("/proc/self/mountinfo", "utf8");
-  } catch (error) {
-    return { kind: "unresolvable", detail: `Could not read /proc/self/mountinfo: ${(error as Error).message}` };
-  }
-  let best: { mountPoint: string; major: number; minor: number; fstype: string } | null = null;
-  for (const entry of parseMountinfoEntries(mountinfoRaw)) {
-    const prefix = entry.mountPoint.endsWith("/") ? entry.mountPoint : `${entry.mountPoint}/`;
-    const isUnderMount = resolvedPath === entry.mountPoint || resolvedPath.startsWith(prefix) || entry.mountPoint === "/";
-    if (!isUnderMount) continue;
-    if (!best || entry.mountPoint.length > best.mountPoint.length) best = entry;
-  }
-  if (!best) {
-    return { kind: "unresolvable", detail: `Could not find a mount covering ${resolvedPath} in /proc/self/mountinfo.` };
-  }
-  if (VIRTUAL_FILESYSTEM_TYPES.has(best.fstype)) {
-    return { kind: "memory_bounded" };
-  }
-  if (best.major === 0) {
-    return {
-      kind: "unresolvable",
-      detail: `${resolvedPath} is backed by an anonymous device (${best.major}:${best.minor}, fstype ${best.fstype} — common for overlayfs container roots, procfs, sysfs, …). No real block device to bound writes on; mount a dedicated volume (real block device or tmpfs) at this path to satisfy the guarantee.`,
-    };
-  }
-  return { kind: "block_device", major: best.major, minor: best.minor };
-}
-
-/** Test-only: exercises resolveWorkspaceWriteBoundTarget's mountinfo parsing/classification directly. */
+/** Test-only: exercises resolveWorkspaceWriteBoundTarget's mountinfo parsing/classification directly; see cgroup-sandbox.ts. */
 export function resolveWorkspaceWriteBoundTargetForTests(workspaceDir: string): ArchifyWorkspaceWriteBoundTarget {
   return resolveWorkspaceWriteBoundTarget(workspaceDir);
 }
 
-function readCgroupIoWriteBytes(cgroupDir: string, major: number, minor: number): number | null {
-  let raw: string;
-  try {
-    raw = fs.readFileSync(path.join(cgroupDir, "io.stat"), "utf8");
-  } catch {
-    return null;
-  }
-  // No line for this device yet means zero bytes written to it so far, not
-  // a read failure — only an io.stat read failure itself returns null. Parse
-  // each io.stat line ("<major>:<minor> rbytes=... wbytes=... ...") by
-  // splitting on whitespace instead of building a RegExp from major/minor,
-  // which a static analyzer otherwise flags as a non-literal regexp (even
-  // though both operands are already-validated numbers from mountinfo, not
-  // attacker input).
-  const deviceKey = `${major}:${minor}`;
-  for (const line of raw.split("\n")) {
-    const fields = line.trim().split(/\s+/);
-    if (fields[0] !== deviceKey) continue;
-    for (const field of fields.slice(1)) {
-      const [key, value] = field.split("=");
-      if (key === "wbytes") return Number(value);
-    }
-    return 0;
-  }
-  return 0;
-}
-
-/** Test-only: exercises readCgroupIoWriteBytes's read/parse behavior against a plain directory, without requiring real cgroup v2 delegation. */
+/** Test-only: exercises readCgroupIoWriteBytes's read/parse behavior directly; see cgroup-sandbox.ts. */
 export function readCgroupIoWriteBytesForTests(cgroupDir: string, major: number, minor: number): number | null {
   return readCgroupIoWriteBytes(cgroupDir, major, minor);
 }
 
-/** Thrown by writeCgroupLimits when the disk-write bound specifically could not be set up, so the caller reports `disk_write_bound_unavailable` instead of the generic `cgroup_delegation_unavailable`. */
-class DiskWriteBoundSetupError extends Error {}
-
-function removeCgroupDirectory(cgroupDir: string): void {
-  try {
-    fs.rmdirSync(cgroupDir);
-  } catch {
-    // Left for an operator/future purge pass; never thrown from here, same
-    // posture as cleanupArchifySnapshotDirectory in archify-snapshot-store.ts.
-  }
-}
-
-/**
- * Writes the hard cgroup v2 limits for one run: memory.max and pids.max are
- * required (a write failure here is fail-closed; the caller refuses the run
- * and removes the cgroup), plus memory.swap.max=0. Without disabling swap, a
- * process that hits memory.max on a host with swap enabled can be reclaimed
- * onto disk instead of OOM-killed, defeating memoryBytes as a hard bound
- * (MON-1540 "risque swap"). Only ENOENT on the swap write is tolerated: that
- * means memory.swap.max does not exist at all (no swap controller delegated,
- * nothing to disable, no risk to begin with). Any other error (EACCES,
- * EISDIR, …) is fail-closed exactly like memory.max/pids.max: it propagates
- * and the caller refuses the run, instead of silently leaving swap enabled
- * on a host where it matters (MON-1560 — the previous bare `catch {}` could
- * not tell the two cases apart).
- *
- * `diskWriteBound`, when present (MON-1640), writes io.max's wbps for the
- * workspace's backing device — also fail-closed, but reported via
- * DiskWriteBoundSetupError so the caller can distinguish it from the
- * memory/pids failures above and return `disk_write_bound_unavailable`.
- */
-function writeCgroupLimits(
-  cgroupDir: string,
-  limits: Pick<ArchifyExecutorLimits, "memoryBytes" | "maxProcesses">,
-  diskWriteBound?: { major: number; minor: number; wbps: number },
-): void {
-  fs.writeFileSync(path.join(cgroupDir, "memory.max"), String(Math.max(1, Math.floor(limits.memoryBytes))));
-  fs.writeFileSync(path.join(cgroupDir, "pids.max"), String(Math.max(1, Math.floor(limits.maxProcesses))));
-  try {
-    fs.writeFileSync(path.join(cgroupDir, "memory.swap.max"), "0");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      throw error;
-    }
-  }
-  if (diskWriteBound) {
-    try {
-      fs.writeFileSync(path.join(cgroupDir, "io.max"), `${diskWriteBound.major}:${diskWriteBound.minor} wbps=${diskWriteBound.wbps}`);
-    } catch (error) {
-      throw new DiskWriteBoundSetupError(
-        `Could not write io.max for device ${diskWriteBound.major}:${diskWriteBound.minor}: ${(error as Error).message}`,
-      );
-    }
-  }
-}
-
-/** Test-only: exercises writeCgroupLimits' required-vs-best-effort split against a plain directory, without requiring real cgroup v2 delegation. */
+/** Test-only: exercises writeCgroupLimits' required-vs-best-effort split directly; see cgroup-sandbox.ts. */
 export function writeCgroupLimitsForTests(
   cgroupDir: string,
   limits: Pick<ArchifyExecutorLimits, "memoryBytes" | "maxProcesses">,
@@ -748,11 +338,11 @@ export function checkArchifyExecutorAvailability(): { ok: true } | { ok: false; 
   if (!fs.existsSync(path.join(CGROUP_ROOT, "cgroup.controllers"))) {
     return { ok: false, reason: "cgroup_v2_unavailable", detail: `cgroup v2 is not mounted at ${CGROUP_ROOT}.` };
   }
-  const baseDir = resolveCgroupBaseDir();
+  const baseDir = resolveCgroupBaseDir(ARCHIFY_EXECUTOR_CGROUP_BASE_ENV);
   if (!baseDir) {
     return { ok: false, reason: "cgroup_v2_unavailable", detail: "Could not resolve this process's own cgroup v2 path from /proc/self/cgroup (hybrid cgroup v1+v2 host, or unreadable)." };
   }
-  const probe = acquireChildCgroup(baseDir, ALL_REQUIRED_CONTROLLERS);
+  const probe = acquireChildCgroup(baseDir, ALL_REQUIRED_CONTROLLERS, "archify-exec-");
   if (!probe) {
     return {
       ok: false,
@@ -805,7 +395,7 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
     return { ok: false, reason: "disk_write_bound_unavailable", detail: diskWriteBoundTarget.detail };
   }
 
-  const baseDir = resolveCgroupBaseDir()!;
+  const baseDir = resolveCgroupBaseDir(ARCHIFY_EXECUTOR_CGROUP_BASE_ENV)!;
   // The `io` controller is only requested when workspaceDir actually sits on
   // a real block device: a tmpfs/ramfs-backed workspace is already bounded
   // by memory.max (see resolveWorkspaceWriteBoundTarget), and requiring
@@ -813,7 +403,7 @@ export async function runArchifyIsolatedExecutor(options: ArchifyExecutorRunOpti
   // never delegates it.
   const needsDiskController = diskWriteBoundTarget.kind === "block_device";
   const controllers = needsDiskController ? ([...ALL_REQUIRED_CONTROLLERS, DISK_CONTROLLER] as const) : ALL_REQUIRED_CONTROLLERS;
-  const cgroup = acquireChildCgroup(baseDir, controllers);
+  const cgroup = acquireChildCgroup(baseDir, controllers, "archify-exec-");
   if (!cgroup) {
     return needsDiskController
       ? {
