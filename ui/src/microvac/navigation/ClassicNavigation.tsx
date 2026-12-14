@@ -1,5 +1,5 @@
-import { isValidElement, type ReactNode } from "react";
-import { Eye, EyeOff, LayoutList, RotateCcw, Search, Compass, ListChecks, LayoutGrid, MessagesSquare, FolderOpen, Repeat, Package, Layers, Target, GitBranch, Users, Boxes, Unplug, History } from "lucide-react";
+import { isValidElement, useState, type ReactNode } from "react";
+import { Check, Eye, EyeOff, LayoutList, SlidersHorizontal, RotateCcw, Search, Compass, ListChecks, LayoutGrid, MessagesSquare, FolderOpen, Repeat, Package, Layers, Target, GitBranch, Users, Boxes, Unplug, History } from "lucide-react";
 import { SidebarNavItem } from "@/components/SidebarNavItem";
 import { usePrimaryNavOrder } from "@/hooks/usePrimaryNavOrder";
 import { useHiddenNavigation } from "@/hooks/useHiddenNavigation";
@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { t as T } from "@/i18n";
 import { mergeVisibleOrder } from "@/components/CoordinatorSidebar";
+import { cn } from "@/lib/utils";
 import { PageCount, PageNavEntry, usePageOccupant } from "@/microvac/pages/PageSlot";
 
 export const CLASSIC_NAV_ORDER = ["search", "dashboard", "chat", "tasks", "inbox", "decisions", "blocked", "sales", "archify", "status", "conference", "projects", "routines", "artifacts", "cases", "goals", "workspaces", "agents", "skills", "apps", "activity"] as const;
@@ -85,22 +86,31 @@ export function ClassicNavGroup({ userId, entries }: { userId: string | null | u
     }
     return true;
   });
+  const [editing, setEditing] = useState(false);
+  const canEdit = order.canCustomize || hidden.canHide;
+  const isEditing = editing && canEdit;
   return <>
     <SortablePinnedList keys={visible} onReorder={next => order.reorder(mergeVisibleOrder(order.order, visible, next))}>
       {visible.map(id => {
         const label = labels[id as ClassicNavId]();
-        return <SortablePinnedRow key={id} id={id} label={label} disabled={!order.canCustomize}
-          className="group/classic-nav relative [&>a]:pr-2 [&>a]:transition-[padding-right] pointer-coarse:[&>a]:pr-20 group-hover/classic-nav:[&>a]:pr-20 group-focus-within/classic-nav:[&>a]:pr-20"
-          handleClassName="right-2 size-7 group-hover/classic-nav:opacity-100 group-focus-within/classic-nav:opacity-100" handleIconClassName="size-3.5">
+        return <SortablePinnedRow key={id} id={id} label={label} disabled={!isEditing || !order.canCustomize}
+          className={cn("relative", isEditing && "[&>a]:pr-20")}
+          handleClassName="right-2 size-7 opacity-100" handleIconClassName="size-3.5">
           {handle => <>
             {entries[id as ClassicNavId]}
-            {hidden.canHide && <button type="button" aria-label={T("components.SidebarOrderSettings.hideLabel", { label })}
-              onClick={() => hidden.toggle(id)} className="absolute right-9 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-foreground group-hover/classic-nav:opacity-100 group-focus-within/classic-nav:opacity-100 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:opacity-100"><EyeOff className="size-3.5" /></button>}
+            {isEditing && hidden.canHide && <button type="button" aria-label={T("components.SidebarOrderSettings.hideLabel", { label })}
+              onClick={() => hidden.toggle(id)} className="absolute right-9 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"><EyeOff className="size-3.5" /></button>}
             {handle}
           </>}
         </SortablePinnedRow>;
       })}
     </SortablePinnedList>
+    {canEdit && <button type="button" aria-pressed={isEditing} onClick={() => setEditing(value => !value)}
+      className={cn("mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-(length:--text-compact) transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring",
+        isEditing ? "font-medium text-foreground" : "text-muted-foreground")}>
+      {isEditing ? <Check className="h-4 w-4 shrink-0" /> : <SlidersHorizontal className="h-4 w-4 shrink-0" />}
+      <span className="truncate">{T(isEditing ? "components.SidebarOrderSettings.doneCustomizingMenu" : "components.SidebarOrderSettings.customizeMenu")}</span>
+    </button>}
     {order.error && <p role="alert" className="px-4 py-2 text-xs text-destructive">{order.error}</p>}
     {hidden.error && <p role="alert" className="px-4 py-2 text-xs text-destructive">{hidden.error}</p>}
   </>;
