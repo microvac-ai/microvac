@@ -1,3 +1,10 @@
+# [0.2.0-rc.90](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.89...microvac-v0.2.0-rc.90) (2026-12-14)
+
+
+### Bug Fixes
+
+* **archify:** run the attested entry point under the server's node with minimal read-only binds (MON-1749) ([#346](https://github.com/microvac-ai/microvac/issues/346)) ([48e9f0d](https://github.com/microvac-ai/microvac/commit/48e9f0d73f0c02ddf28b269fbfac00145bca7fc0))
+
 # [0.2.0-rc.89](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.88...microvac-v0.2.0-rc.89) (2026-12-14)
 
 
