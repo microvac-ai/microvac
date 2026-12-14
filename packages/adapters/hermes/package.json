@@ -87,6 +87,7 @@
   "files": [
     "dist",
     "skills",
+    "runtime/*.py",
     "ui-parser.cjs",
     "gateway-ui-parser.cjs",
     "README.md",

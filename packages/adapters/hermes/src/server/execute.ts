@@ -19,9 +19,11 @@
  *   --format           stream-json: one JSON event per stdout line (ADR 0029)
  */
 
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import type {
   AdapterExecutionContext,
@@ -98,6 +100,36 @@ function cfgEnvString(v: unknown): string | undefined {
 
 export function resolveHermesCommand(config: Record<string, unknown>): string {
   return cfgString(config.hermesCommand) || cfgString(config.command) || HERMES_CLI;
+}
+
+/**
+ * Run guard shipped with this adapter (`runtime/hermes-run-guard.py`, ADR 0033):
+ * per-profile lock, wait during `hermes update`, retry of a prompt never sent,
+ * output spool for adopted runs. Same path from `src/server` and `dist/server`.
+ */
+export const HERMES_RUN_GUARD_SCRIPT = fileURLToPath(new URL("../../runtime/hermes-run-guard.py", import.meta.url));
+
+export type HermesLaunch = { command: string; prefixArgs: string[]; realHermes: string | null };
+
+/**
+ * How a `hermes chat` run is launched. A configured `hermesCommand`/`command` is
+ * used as is (an operator wrapper keeps working); otherwise the run goes through
+ * the run guard with the Hermes CLI, unless `runGuard: false` or the platform has
+ * no POSIX locks.
+ */
+export function resolveHermesLaunch(
+  config: Record<string, unknown>,
+  options: { platform?: NodeJS.Platform; guardScript?: string; guardExists?: (file: string) => boolean } = {},
+): HermesLaunch {
+  const configured = cfgString(config.hermesCommand) || cfgString(config.command);
+  if (configured) return { command: configured, prefixArgs: [], realHermes: null };
+  const platform = options.platform ?? process.platform;
+  const guardScript = options.guardScript ?? HERMES_RUN_GUARD_SCRIPT;
+  const guardExists = options.guardExists ?? existsSync;
+  if (cfgBoolean(config.runGuard) === false || platform === "win32" || !guardExists(guardScript)) {
+    return { command: HERMES_CLI, prefixArgs: [], realHermes: null };
+  }
+  return { command: "python3", prefixArgs: [guardScript], realHermes: HERMES_CLI };
 }
 
 // ---------------------------------------------------------------------------
@@ -433,7 +465,6 @@ export async function execute(
   const config = (ctx.config ?? ctx.agent?.adapterConfig ?? {}) as Record<string, unknown>;
 
   // ── Resolve configuration ──────────────────────────────────────────────
-  const hermesCmd = resolveHermesCommand(config);
   const timeoutSec = cfgNumber(config.timeoutSec) || DEFAULT_TIMEOUT_SEC;
   const graceSec = cfgNumber(config.graceSec) || DEFAULT_GRACE_SEC;
   const maxTurns = cfgNumber(config.maxTurnsPerRun);
@@ -720,7 +751,9 @@ export async function execute(
 
   let result: Awaited<ReturnType<typeof runChildProcess>>;
   try {
-    result = await runChildProcess(ctx.runId, hermesCmd, args, {
+    const launch = resolveHermesLaunch(config);
+    if (launch.realHermes && !env.PAPERCLIP_REAL_HERMES) env.PAPERCLIP_REAL_HERMES = launch.realHermes;
+    result = await runChildProcess(ctx.runId, launch.command, [...launch.prefixArgs, ...args], {
       cwd,
       env,
       timeoutSec,
