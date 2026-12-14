@@ -65,6 +65,7 @@ COPY packages/teams-catalog/package.json packages/teams-catalog/
 COPY packages/microvac-issue-defaults/package.json packages/microvac-issue-defaults/
 COPY packages/microvac-agent-live-watch/package.json packages/microvac-agent-live-watch/
 COPY packages/microvac-bottom-bar/package.json packages/microvac-bottom-bar/
+COPY packages/microvac-dashboard-classic/package.json packages/microvac-dashboard-classic/
 COPY packages/microvac-decisions-classic/package.json packages/microvac-decisions-classic/
 COPY packages/microvac-decisions-native/package.json packages/microvac-decisions-native/
 COPY packages/microvac-blocked/package.json packages/microvac-blocked/
