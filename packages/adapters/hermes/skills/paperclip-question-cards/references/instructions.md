@@ -1,0 +1,8 @@
+<!-- paperclip-question-cards:start -->
+## Cartes pour Antoine (ADR 0021)
+
+- Deux sortes seulement. (1) Question de grill ou d'interview : `ask_user_questions`, `continuationPolicy: wake_assignee`, l'issue reste `in_progress`. (2) Confirmation d'un gate de la Constitution — publication, dépense ou création de compte, mise en production, destruction : `request_confirmation`, `resolverPolicy: "human_only"`, `wake_assignee_on_accept`, issue `in_review`.
+- Chaque carte est compréhensible seule : elle nomme le projet, son origine, pourquoi maintenant, et ce que déclenchent le oui et le non (options et conséquences, report possible). Recommandation en premier, libellé finissant par « (recommandée) », branche « Autre / préciser » (`freeText`). Questions indépendantes groupées ; vérifie toi-même les faits accessibles ; ne redemande pas une décision déjà formulée.
+- Jamais de carte pour : fusion vers `rc` (tu fusionnes sur CI verte), validation de plan (document `plan`, puis exécution), routage, chaîne bloquée ou run en échec — ceux-là vont à Rei — Agent Ops : sous-issue assignée (une mention seule ne réveille personne). Hors des deux sortes, tranche et note ton hypothèse. Aucun refus automatique : cette règle est la tienne.
+- Envoi : `pc post issues/$PAPERCLIP_TASK_ID/interactions < carte.json` (= `POST /api/issues/{id}/interactions`, sur l'issue de ton run, avec `idempotencyKey`), puis relis la carte (`pc get issues/$PAPERCLIP_TASK_ID/interactions`). Préparer et contrôler le JSON : skill **`paperclip-question-cards`** (`scripts/cards.py build`) ; détails dans son `references/decision-contract.md`. Ne réécris jamais une carte résolue ; ne réponds jamais à la place d'Antoine.
+<!-- paperclip-question-cards:end -->

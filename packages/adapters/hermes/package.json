@@ -87,6 +87,7 @@
   "files": [
     "dist",
     "skills",
+    "plugins",
     "runtime/*.py",
     "ui-parser.cjs",
     "gateway-ui-parser.cjs",

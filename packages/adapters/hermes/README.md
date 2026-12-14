@@ -351,6 +351,12 @@ billing, model behavior, or measured token savings.
 
 ### Skills Integration
 
+Fleet skills and plugin (Microvac ADR 0038): each run links the packaged
+`skills/{paperclip-hot-path,paperclip-question-cards,paperclip-deliverables,paperclip-run-diagnostics,wayfinder-paperclip}`
+into `$HERMES_HOME/skills/` and `plugins/paperclip-guard` into `$HERMES_HOME/plugins/`
+(`fleetSkills: false` turns it off). A skill link left by another install of the
+same packaged skill is replaced instead of failing the run.
+
 The adapter scans two skill sources and merges them:
 
 - **Paperclip-managed skills** — bundled with the adapter, togglable from the UI
