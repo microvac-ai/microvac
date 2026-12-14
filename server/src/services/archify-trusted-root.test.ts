@@ -9,6 +9,7 @@ import {
   ARCHIFY_TRUSTED_ROOT_BASE_DIR_ENV,
   assertPathWithinArchifyTrustedRoot,
   getArchifyProcessIsolationBoundary,
+  getArchifyTrustedRootConfigWarnings,
   openArchifyTrustedRootPath,
   readArchifyTrustedRootFile,
   resetArchifyTrustedRootsCacheForTests,
@@ -534,6 +535,33 @@ describe("MON-1497: process isolation boundary for inter-company roots", () => {
     expect(getArchifyProcessIsolationBoundary()).toBe("dedicated_os_user_per_company");
     const result = resolveArchifyTrustedRoot(COMPANY_A);
     expect(result.ok).toBe(true);
+  });
+
+  it("accepts the explicit single-operator declaration and flags that companies are not isolated", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+    setConfig({ [COMPANY_A]: rootA });
+    process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV] = "single_operator_trusted_companies";
+    resetArchifyTrustedRootsCacheForTests();
+
+    expect(getArchifyProcessIsolationBoundary()).toBe("single_operator_trusted_companies");
+    expect(resolveArchifyTrustedRoot(COMPANY_A).ok).toBe(true);
+    expect(getArchifyTrustedRootConfigWarnings()).toEqual(
+      expect.arrayContaining([expect.stringContaining("NOT isolated from each other")]),
+    );
+  });
+
+  it("does not accept look-alikes of the single-operator declaration", async () => {
+    const rootA = path.join(tmpRoot, "company-a-repo");
+    await fs.promises.mkdir(rootA);
+    setConfig({ [COMPANY_A]: rootA });
+    for (const value of ["single_operator", "SINGLE_OPERATOR_TRUSTED_COMPANIES", "single_operator_trusted_companies,x"]) {
+      process.env[ARCHIFY_PROCESS_ISOLATION_BOUNDARY_ENV] = value;
+      resetArchifyTrustedRootsCacheForTests();
+      expect(getArchifyProcessIsolationBoundary()).toBeNull();
+      const result = resolveArchifyTrustedRoot(COMPANY_A);
+      expect(!result.ok && result.reason).toBe("process_isolation_not_attested");
+    }
   });
 
   it("re-parses when only the attestation env var changes (lifecycle)", async () => {
