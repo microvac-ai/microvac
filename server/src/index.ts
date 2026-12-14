@@ -231,8 +231,6 @@ import { maybePersistWorktreeRuntimePorts } from "./worktree-config.js";
 import { initTelemetry, getTelemetryClient, shutdownTelemetry } from "./telemetry.js";
 import { conflict } from "./errors.js";
 import { ensureDecisionSigningSecret } from "./services/decision-signing.js";
-import { purgeOrphanArchifySnapshotsAtStartup } from "./services/archify-snapshot.js";
-import { drainArchifySnapshotsGracefully } from "./services/archify-snapshot-store.js";
 import { createDecisionRetentionNotifyOriginAgent, createDecisionWakeOriginAgent } from "./services/decision-wakeup.js";
 import {
   afterStalledShutdownStep,
@@ -355,9 +353,6 @@ async function startServerWithDatabaseTeardown(
 ): Promise<StartedServer> {
   setStartupRecoveryPhase("starting");
   warnIfUnsupportedNodeVersion(process.versions.node, (message) => logger.warn(message));
-  // MON-1506 / F2: remove any archify-snapshot-* directory left behind by a
-  // previous process (crash, kill -9) before anything new can be pinned.
-  purgeOrphanArchifySnapshotsAtStartup(undefined, (message, detail) => logger.warn({ err: detail }, message));
 
   // Tracing must be active (or have failed and logged) before the first DB
   // connection or the HTTP server exists — see instrumentation.ts.
@@ -2499,20 +2494,6 @@ async function startServerWithDatabaseTeardown(
       },
       closeHttpListener: () =>
         closeHttpListenerForShutdown({ server, signal, log: logger }),
-      drainArchifySnapshots: async () => {
-        const { allConfirmedStopped } = await drainArchifySnapshotsGracefully({
-          onUnconfirmed: (directories) => {
-            logger.error(
-              { signal, directories },
-              "Archify snapshot drain could not confirm every run's cgroup empty within the budget — " +
-                "left in place for the next graceful drain or startup purge, fail-closed (MON-1483/MON-1582)",
-            );
-          },
-        });
-        if (!allConfirmedStopped) {
-          logger.warn({ signal }, "Archify snapshot drain left unconfirmed directories at shutdown");
-        }
-      },
       drainPendingRunFailureReports: waitForPendingRunFailureReports,
       // Mark the pool as ending before `sql.end()` rejects the first query,
       // so the error handler recognizes a request that outlived the drain.

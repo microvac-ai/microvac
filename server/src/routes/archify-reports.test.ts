@@ -50,32 +50,43 @@ describe("archify report routes (MON-1484)", () => {
     const app = await loadApp();
     runArchifyAnalysis.mockResolvedValueOnce({ ok: true, report: { id: "r2", ok: true } });
 
-    const response = await request(app).post(`/api/companies/${companyA}/archify/reports`);
+    const response = await request(app)
+      .post(`/api/companies/${companyA}/archify/reports`)
+      .send({ projectWorkspaceId: "ws-1" });
     expect(response.status).toBe(201);
     expect(response.body).toEqual({ id: "r2", ok: true });
-    expect(runArchifyAnalysis).toHaveBeenCalledWith({}, { companyId: companyA });
+    expect(runArchifyAnalysis).toHaveBeenCalledWith({}, { companyId: companyA, projectWorkspaceId: "ws-1" });
     expect(logActivity).toHaveBeenCalledWith(
       {},
       expect.objectContaining({ companyId: companyA, action: "archify_report.requested", details: { ok: true } }),
     );
   });
 
+  it("rejects a run request with no projectWorkspaceId, never calling the orchestration layer", async () => {
+    const app = await loadApp();
+    const response = await request(app).post(`/api/companies/${companyA}/archify/reports`).send({});
+    expect(response.status).toBe(400);
+    expect(runArchifyAnalysis).not.toHaveBeenCalled();
+  });
+
   it("surfaces a fail-closed refusal as 422 with only the stable machine reason, never the raw internal detail", async () => {
     const app = await loadApp();
     runArchifyAnalysis.mockResolvedValueOnce({
       ok: false,
-      reason: "bwrap_unavailable",
-      detail: "bubblewrap is not installed on /opt/archify/runtime (host web-7)",
+      reason: "no_local_checkout",
+      detail: "project workspace ws-1 has no local git checkout (cwd) on /opt/archify/runtime (host web-7)",
     });
 
-    const response = await request(app).post(`/api/companies/${companyA}/archify/reports`);
+    const response = await request(app)
+      .post(`/api/companies/${companyA}/archify/reports`)
+      .send({ projectWorkspaceId: "ws-1" });
     expect(response.status).toBe(422);
     expect(response.body).toEqual({
       error: "Archify analysis was refused",
-      reason: "bwrap_unavailable",
+      reason: "no_local_checkout",
     });
-    // The human-readable detail routinely carries server-internal paths and
-    // infra topology (MON-1690 review): it must never reach the client.
+    // The human-readable detail routinely carries server-internal paths
+    // (MON-1690 review): it must never reach the client.
     expect(JSON.stringify(response.body)).not.toContain("/opt/archify/runtime");
   });
 
