@@ -25,7 +25,10 @@ company scope here.
   with validated company membership supplying audit context. They never grant
   execution authority, change company capabilities or agent configuration, or
   rewrite canonical work records. Optional conversation guidance must retain the
-  same action permissions.
+  same action permissions. MON-1635 added the all-companies home's last-visit
+  timestamp (`allCompaniesHomeLastVisitedAt`) to this same table and route: the
+  all-companies mode has no single owning company, so it is instance-wide like
+  the rest of the table, and a visit timestamp grants nothing.
 - **The sidebar company order** in `user_sidebar_preferences` is instance-wide by
   user, because it orders the user's companies. Sidebar preferences inside one
   company stay company-scoped in `company_user_sidebar_preferences`.

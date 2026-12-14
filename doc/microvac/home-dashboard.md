@@ -1,0 +1,104 @@
+# Microvac home dashboard (MON-1635)
+
+Status: implemented (vue macro 1/2 — API only; UI is MON-1636+).
+
+## Decisions (grill of 2026-12-12, Antoine — confirmed)
+
+1. Role: macro piloting across every company and every agent. Not a chat, not
+   the Coordinator.
+2. Becomes the **home page** (replaces the Dashboard), inside one company and
+   in "All companies" mode (`/ALL-COMPANIES`, ADR 0026,
+   `docs/microvac/all-companies.md`).
+3. Visual base: mock-up A "priority column"
+   (`sketches/001-colonne-priorites/`, out of git).
+4. Order: Decisions counter + Blocked counter (links, no list) at the top,
+   then the **progress table** (delivered first: merged PRs + latest release
+   over 7 days, read from the project workspace's GitHub repo; "—" with no
+   repo), then closed(7d)/open/blocked counts, then the **"what happened"**
+   summary (closed tasks) for the chosen period.
+5. Grouping: Project (default), Agent, or Goal. Goals with no project still
+   render, with empty counts.
+6. All-companies mode: one block per company, its rows underneath.
+7. Summary period: since my last visit (default), 24h, or 7 days. The last
+   visit is stored per person and updated when they leave the home view.
+8. Cost/quota: only an alert when a provider quota reaches 80% (existing quota
+   data, no new collection).
+9. Clicking a row goes to the project/agent/goal page. Mobile: same column,
+   Open/Blocked columns hidden when narrow (UI concern, MON-1636+).
+
+Excluded from this view: decision/blocked lists, detailed costs, chat.
+
+## API contract
+
+Shared types: `packages/shared/src/microvac/home-dashboard.ts`
+(`HomeDashboardResult`, `HomeDashboardRow`, `HomeDashboardDelivery`,
+`HomeDashboardQuotaAlert`, `AllCompaniesHomeDashboardResult`).
+
+### `GET /api/companies/:companyId/dashboard?groupBy=project|agent|goal&since=last_visit|24h|7d`
+
+One company's home aggregation:
+`{ companyId, counts: { pendingDecisions, blockedTasks }, groupBy, rows[], since,
+sinceFrom, closedTasksSince, lastVisit: { previous }, quotaAlert }`.
+
+Each row: `{ kind, id, name, delivery: { repoAvailable, mergedPrCount7d,
+latestRelease, githubUnavailable }, closed7d, open, inProgress, blocked,
+lastActivityAt }`.
+
+A GitHub outage, rate limit or missing credential never breaks the page: the
+row still returns with `delivery.githubUnavailable: true` (UI renders "—").
+Only a project with no linked workspace repository reports
+`delivery.repoAvailable: false`.
+
+`pendingDecisions` reuses `sidebarBadgeService(db).get(companyId).approvals`.
+`blockedTasks` counts issues with `status = 'blocked'`. The quota alert reuses
+the existing `ai_account_quota_readings` collected by
+`server/src/services/ai-connection-quota-collector.ts`, fixed at an 80%
+threshold (decision #8; independent from the configurable `quota_percent`
+budget policy used elsewhere for hard-stops).
+
+### `PUT /api/companies/:companyId/dashboard/visit`
+
+Records that the signed-in person just left this company's home view
+(`user_company_preferences.home_last_visited_at`). No body; `204` on success.
+
+### `GET /api/microvac/all-companies/dashboard?groupBy=...&since=...`
+
+Wraps the per-company read for every accessible, non-archived company (ADR
+0026): `{ items: [{ ...HomeDashboardResult, companyName, companyIssuePrefix,
+companyLogoUrl }] }`. One company's read failing fails the whole response (the
+existing `readEach` contract), so a transient GitHub outage inside one
+company's delivery read must not raise an HTTP error — it degrades to
+`githubUnavailable` instead.
+
+### All-companies last visit
+
+The "All companies" home has no single owning company, so its last-visit
+timestamp is instance-wide by person, stored next to the other personal
+workspace preferences
+(`user_workspace_preferences.all_companies_home_last_visited_at`,
+`rules/company-scope-exceptions.mdc`). Read via
+`GET /api/workspace-preferences/me`, written via
+`PUT /api/companies/:companyId/workspace-preferences/me` with
+`{ allCompaniesHomeLastVisitedAt }` (a company id is still required to supply
+the write's audit context, per the existing exception).
+
+## Tests
+
+- `server/src/microvac/home-dashboard/github-delivery.test.ts`: repo-url
+  parsing, no-repo short-circuit, GitHub outage degrades to `githubUnavailable`
+  without throwing, successful merged-PR/release read, missing release is not
+  an outage.
+- `server/src/microvac/home-dashboard/service.test.ts` (embedded Postgres):
+  goals with no project still produce an empty row, a project with no repo
+  reports `repoAvailable: false`, a fresh company has zero counts and no quota
+  alert, recording then reading back a visit.
+- `server/src/microvac/all-companies/routes.test.ts`: the all-companies
+  dashboard read attaches company metadata and forwards `groupBy`/`since`.
+- `server/src/__tests__/workspace-preferences*.test.ts`: updated for the new
+  `allCompaniesHomeLastVisitedAt` field end-to-end (route + service).
+
+## Not yet implemented
+
+The UI (home page replacing the Dashboard, the priority-column mock-up, mobile
+behavior) is out of scope for this ticket (vue macro 1/2 = API only) and is
+tracked for MON-1636+.

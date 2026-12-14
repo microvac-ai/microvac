@@ -151,6 +151,7 @@ import { agentSetupProgressAgentRoutes, agentSetupProgressBoardRoutes } from "./
 import { setWorkloadIdentityConfiguredPublicOrigin } from "./services/workload-identity.js";
 import { executionWorkspaceRoutes } from "./routes/execution-workspaces.js";
 import { goalRoutes } from "./routes/goals.js";
+import { homeDashboardRoutes } from "./microvac/home-dashboard/routes.js";
 import { archifyReportRoutes } from "./routes/archify-reports.js";
 import { floorplanReportRoutes } from "./routes/floorplan-reports.js";
 import { responsibilityRoutes } from "./routes/responsibilities.js";
@@ -931,6 +932,7 @@ export async function createApp(
   api.use(executionWorkspaceRoutes(db, { pluginWorkerManager: workerManager }));
   api.use(emailRoutes(db, emailChannels));
   api.use(goalRoutes(db));
+  api.use(homeDashboardRoutes(db));
   api.use(archifyReportRoutes(db));
   api.use(floorplanReportRoutes(db));
   api.use(responsibilityRoutes(db));

@@ -1,0 +1,2 @@
+ALTER TABLE "user_company_preferences" ADD COLUMN "home_last_visited_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "user_workspace_preferences" ADD COLUMN "all_companies_home_last_visited_at" timestamp with time zone;
