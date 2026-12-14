@@ -1,8 +1,8 @@
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 69992fc..d502818 100644
+index 5cf3d2c7cb..4d6dd54abb 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -543,6 +543,33 @@ importers:
+@@ -546,6 +546,33 @@ importers:
          specifier: ^7.0.2
          version: 7.0.2
  
@@ -36,7 +36,7 @@ index 69992fc..d502818 100644
    packages/microvac-bitwarden:
      devDependencies:
        '@types/node':
-@@ -1264,6 +1291,9 @@ importers:
+@@ -1267,6 +1294,9 @@ importers:
        '@microvac/plugin-agent-live-watch':
          specifier: workspace:*
          version: link:../packages/microvac-agent-live-watch

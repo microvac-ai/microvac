@@ -6,6 +6,7 @@ import path from "node:path";
 import os from "node:os";
 import { prepareGrokRemoteProjectAssets } from "./remote-project-assets.js";
 import { fileURLToPath } from "node:url";
+import { activeMicrovacGlobalPoliciesPromptBlock } from "@paperclipai/shared/microvac/global-policies";
 import type { AdapterExecutionContext, AdapterExecutionResult } from "@paperclipai/adapter-utils";
 import {
   type AdapterManagedRuntimeAsset,
@@ -601,7 +602,12 @@ async function executeTurn(ctx: AdapterExecutionContext): Promise<AdapterExecuti
         || isPaperclipRecoveryWakePayload(context.paperclipWake)
         ? ""
         : renderTemplate(promptTemplate, templateData);
+      // Microvac global policies (docs/microvac/global-policies.md) go first, on
+      // every turn including a resumed one: it is the short reminder MON-1568 was
+      // missing, so skipping it on resume would reproduce the original problem.
+      const globalPoliciesPromptBlock = activeMicrovacGlobalPoliciesPromptBlock();
       const attemptBasePrompt = joinPromptSections([
+        globalPoliciesPromptBlock,
         attemptWakePrompt,
         attemptSections.taskContextNote,
         sessionHandoffNote,
@@ -615,6 +621,7 @@ async function executeTurn(ctx: AdapterExecutionContext): Promise<AdapterExecuti
       ]);
       const promptMetrics = {
         promptChars: prompt.length,
+        globalPoliciesChars: globalPoliciesPromptBlock.length,
         wakePromptChars: attemptWakePrompt.length,
         taskContextChars: attemptSections.taskContextNote.length,
         sessionHandoffChars: sessionHandoffNote.length,

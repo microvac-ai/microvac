@@ -6,16 +6,28 @@ on:
   pull_request: {branches: [rc, main]}
   push: {branches: [rc, main]}
 permissions: {contents: write, packages: write, pull-requests: write, issues: write}
-concurrency:
-  group: "${{ github.workflow }}-${{ github.ref }}"
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   # Commit the change is measured against: the PR base, or the previous tip on push.
   BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
 jobs:
+  # Per-job concurrency (MON-1735) instead of one workflow-level group: semgrep/quality/tests
+  # are cheap to kill, so each gets its own cancel-in-progress group keyed by ref (and shard for
+  # tests) — a newer push or PR update frees their runners immediately, same as before. `release`
+  # keeps a separate, non-cancelling group: a workflow-level group with cancel-in-progress would
+  # kill an in-flight `npm publish`/git-tag push the instant a new commit lands on the branch.
+  # Runs still queue and run one at a time (preventing concurrent publishes); each one reads the
+  # live remote tip before publishing (scripts/microvac/release-outcome.mjs), so only the run for
+  # the push that turns out to be the latest — i.e. the one whose test window closes before the
+  # next push lands — actually publishes. A continuous merge pace faster than the full pipeline
+  # (semgrep+quality+tests, ~20-45 min) still defers every publish until that pace slows; this
+  # fix removes the wasted full pipelines for superseded commits, it does not shorten the
+  # pipeline itself.
   semgrep:
     runs-on: ubuntu-latest
     container: semgrep/semgrep
+    concurrency:
+      group: "quality-release-semgrep-${{ github.ref }}"
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {fetch-depth: 0}
@@ -27,6 +39,9 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    concurrency:
+      group: "quality-release-quality-${{ github.ref }}"
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {fetch-depth: 0}
@@ -55,6 +70,9 @@ jobs:
       fail-fast: false
       matrix: {shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]}
     name: tests (${{ matrix.shard }}/16)
+    concurrency:
+      group: "quality-release-tests-${{ matrix.shard }}-${{ github.ref }}"
+      cancel-in-progress: true
     env:
       RUNNER_TARGET: packages/paperclip-runner/runner/target
     steps:
@@ -124,6 +142,13 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # Never cancel-in-progress (MON-1735): this job runs `npm publish` and pushes a release
+    # tag/commit. Killing it mid-step on a newer push could leave a half-published release.
+    # It still serializes (one release at a time per ref): a queued run re-checks the live
+    # remote tip before publishing and backs off if the branch moved (release-outcome.mjs).
+    concurrency:
+      group: "quality-release-release-${{ github.ref }}"
+      cancel-in-progress: false
     # id-token: npm provenance, stable releases only (ADR 0012).
     permissions: {contents: write, packages: write, pull-requests: write, issues: write, id-token: write}
     steps:

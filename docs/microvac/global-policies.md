@@ -5,11 +5,12 @@ MON-1611). Prompt injection is slice 2: delivered for the shared ACPX adapter
 path (claude-local/codex-local/kimi-local/gemini-local via ACP), for the
 Hermes adapter (`packages/adapters/hermes/src/server/execute.ts` and
 `src/gateway/server/execute.ts`, MON-1691), for the codex-local and
-claude-local inline CLI execution paths (MON-1708), and for pi-local and
-openclaw-gateway (MON-1707). The remaining adapters (cursor-local,
-cursor-cloud, grok-local, opencode-local) and the Settings page are later
-slices. Until they ship, a policy switch changes only its server guard and
-the wired adapters' prompt, and only through the API below.
+claude-local inline CLI execution paths (MON-1708), for cursor-local and
+cursor-cloud (MON-1705), for grok-local and opencode-local (MON-1706), and
+for pi-local and openclaw-gateway (MON-1707). Every adapter is now wired; the
+Settings page is the only later slice. Until it ships, a policy switch
+changes only its server guard and the wired adapters' prompt, and only
+through the API below.
 
 A global policy is a rule for every agent of every company on the instance.
 One switch per policy turns on both its prompt block and, when the policy has
@@ -71,8 +72,8 @@ types live in `packages/shared/src/microvac/global-policies.ts`.
 - **Prompt injection.** Delivered for the shared ACPX engine path (claude-local,
   codex-local, kimi-local, gemini-local via ACP), for Hermes (MON-1691), for
   codex-local and claude-local's own inline CLI execution path (MON-1708), for
-  cursor-local and cursor-cloud (MON-1705), and for pi-local and
-  openclaw-gateway (MON-1707):
+  cursor-local and cursor-cloud (MON-1705), for grok-local and opencode-local
+  (MON-1706), and for pi-local and openclaw-gateway (MON-1707):
   `activeMicrovacGlobalPoliciesPromptBlock()`
   (`packages/shared/src/microvac/global-policies.ts`) is an in-process registry —
   `mountGlobalPolicies` registers the live store as its source, so every adapter
@@ -85,17 +86,17 @@ types live in `packages/shared/src/microvac/global-policies.ts`.
   `joinPromptSections` array), `src/gateway/server/execute.ts` (the
   `buildInput` `lines` array), `packages/adapters/codex-local/src/server/execute.ts`,
   `packages/adapters/claude-local/src/server/execute.ts`,
-  `packages/adapters/cursor-local/src/server/execute.ts` and
-  `packages/adapters/cursor-cloud/src/server/execute.ts` each do the same,
+  `packages/adapters/cursor-local/src/server/execute.ts`,
+  `packages/adapters/cursor-cloud/src/server/execute.ts`,
+  `packages/adapters/grok-local/src/server/execute.ts` and
+  `packages/adapters/opencode-local/src/server/execute.ts` each do the same,
   prepending the block first in their own `joinPromptSections`-equivalent
   array. `packages/adapters/pi-local/src/server/execute.ts`
   prepends it the same way in the final `userPrompt` joinPromptSections array
   (the Pi CLI's user prompt); `packages/adapters/openclaw-gateway/src/server/execute.ts`
   prepends it in the `message` joinPromptSections array sent to the gateway.
-  Remaining adapters (grok-local, opencode-local) each read
-  `instructionsFilePath` or build their prompt without this shared function
-  and still need the same one-line prepend; wire each the same way, call
-  `activeMicrovacGlobalPoliciesPromptBlock()` first in that adapter's
+  Every adapter now carries the prepend; a new adapter wires the same way,
+  calling `activeMicrovacGlobalPoliciesPromptBlock()` first in its own
   `joinPromptSections`-equivalent array.
 - **Settings.** Use the three routes above. Send the `revision` read with the
   list as `expectedRevision`, and reload on 409. The token weight of each block

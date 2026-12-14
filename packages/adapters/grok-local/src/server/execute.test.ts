@@ -196,6 +196,33 @@ describe("grok_local execute", () => {
     expect(result.sessionParams?.sessionId).toBe("existing-session");
   });
 
+  it("prepends an enabled Microvac global policy before agent instructions, and keeps it on a resumed turn", async () => {
+    const { registerMicrovacGlobalPoliciesPromptSource } = await import("@paperclipai/shared/microvac/global-policies");
+    const unregister = registerMicrovacGlobalPoliciesPromptSource(() => [
+      { instructions: "CI is watched by a script, never by you.", enabled: true },
+      { instructions: "Disabled policy text must not appear.", enabled: false },
+    ]);
+    try {
+      const root = await makeTempRoot();
+      runProcessMock.mockResolvedValue(makeSuccessfulRunResult({ sessionId: "existing-session" }));
+      const first = await execute(await makeCtx("policy-fresh", root));
+      const firstArgs = runProcessMock.mock.calls[0][3] as string[];
+      const firstPrompt = firstArgs[firstArgs.length - 1];
+      expect(firstPrompt).toContain("CI is watched by a script, never by you.");
+      expect(firstPrompt).not.toContain("Disabled policy text must not appear.");
+      expect(firstPrompt.indexOf("CI is watched by a script")).toBeLessThan(firstPrompt.indexOf("You are agent agent-1"));
+
+      const second = await makeCtx("policy-resumed", root);
+      second.runtime.sessionParams = first.sessionParams ?? null;
+      await execute(second);
+      const secondArgs = runProcessMock.mock.calls[1][3] as string[];
+      const secondPrompt = secondArgs[secondArgs.length - 1];
+      expect(secondPrompt).toContain("CI is watched by a script, never by you.");
+    } finally {
+      unregister();
+    }
+  });
+
   it("clears an unavailable managed session when the fresh turn provides no replacement ID", async () => {
     const root = await makeTempRoot();
     const ctx = await makeCtx("missing-history", root);

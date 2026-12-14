@@ -1,6 +1,6 @@
 {
-  "inputSha256": "97f6660910219278607a868a9de627b30cec83ac246717eb7bc35d4b9941e843",
-  "outputSha256": "55249788f308c7a284c0d17abee8f89ee2aea89992061618483a9f4e04c2370d",
-  "patchSha256": "6e055e6dc193ccb94d210595f84abc6cf4683237eccebdaea0ffb6b4f7dea6d2",
-  "basis": "Self-reviewed by Takumi (MON-1484): rebasing onto rc trusted master lockfile refresh (97f66609, admitted as-is after MON-1707 batch). The only further delta is the archify workspace package packages/microvac-archify (devDependencies) and the @microvac/plugin-archify workspace link in server/package.json, unchanged from the prior self-review already applied on top of the previous rc head. No new external dependency version introduced."
+  "inputSha256": "1195e739af2be10aff1814ab0f002b6b792ae9cd61d4c11a7134c6382ca938f7",
+  "outputSha256": "cc37bd7cfb5db47e4f55bf0a4588e322ce26750f06f9958e0729dd0f4ffa3dc0",
+  "patchSha256": "32e4562100dff7631e2c4af67da34a1027f4903292883febc2b87bb218a8344c",
+  "basis": "Self-reviewed by Takumi (MON-1484): rebasing onto rc trusted master lockfile (origin/rc, admitted as-is). The only delta is the archify workspace package packages/microvac-archify (devDependencies) and the @microvac/plugin-archify workspace link in server/package.json, unchanged from the prior self-review. No new external dependency version introduced."
 }
