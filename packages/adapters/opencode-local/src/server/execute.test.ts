@@ -107,6 +107,40 @@ describe("OpenCode local skill injection", () => {
     expect(prompts[1]).toContain("Connection tools:");
   });
 
+  it("prepends an enabled Microvac global policy before agent instructions, on resume too", async () => {
+    const { registerMicrovacGlobalPoliciesPromptSource } = await import("@paperclipai/shared/microvac/global-policies");
+    const unregister = registerMicrovacGlobalPoliciesPromptSource(() => [
+      { instructions: "CI is watched by a script, never by you.", enabled: true },
+      { instructions: "Disabled policy text must not appear.", enabled: false },
+    ]);
+    try {
+      const commandPath = path.join(configHome, "fake-opencode-policy");
+      await fs.writeFile(commandPath, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+      const prompts: string[] = [];
+      runProcessMock
+        .mockReset()
+        .mockResolvedValueOnce(probeResult({ stdout: JSON.stringify({ type: "error", error: "unknown session" }) }))
+        .mockResolvedValueOnce(probeResult({ stdout: JSON.stringify({ type: "text", sessionID: "fresh", part: { text: "done" } }) }));
+      await execute({
+        runId: "run-global-policy",
+        agent: { id: "agent-1", companyId: "company-1", name: "OpenCode", adapterType: "opencode_local", adapterConfig: {} },
+        runtime: { sessionId: "previous", sessionParams: null, sessionDisplayId: null, taskKey: null },
+        config: { command: commandPath, cwd: configHome, model: "openai/gpt-5", env: { OPENCODE_ALLOW_ALL_MODELS: "1" } },
+        context: createPromptContextFixture(),
+        onLog: async () => {},
+        onMeta: async (meta) => { prompts.push(String(meta.prompt ?? "")); },
+      });
+      expect(prompts).toHaveLength(2);
+      for (const prompt of prompts) {
+        expect(prompt).toContain("CI is watched by a script, never by you.");
+        expect(prompt).not.toContain("Disabled policy text must not appear.");
+      }
+      expect(prompts[1].indexOf("CI is watched by a script")).toBeLessThan(prompts[1].indexOf("You are agent agent-1"));
+    } finally {
+      unregister();
+    }
+  });
+
   it("injects runtime skills into the configured child HOME", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "paperclip-opencode-configured-home-"));
     const processHome = path.join(root, "process-home");
