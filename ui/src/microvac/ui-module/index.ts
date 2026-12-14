@@ -27,7 +27,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { cn, relativeTime } from "@/lib/utils";
 import { cards } from "./cards";
 import { decisions } from "./decisions";
-import { LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen } from "lucide-react";
+import { LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen } from "lucide-react";
 import { blockReasonDescription, blockReasonLabel } from "../block-reasons/BlockReasonBadge";
 import { AssigneePicker } from "./AssigneePicker";
 import { StatusIcon } from "@/components/StatusIcon";
@@ -47,6 +47,7 @@ import { useAgentRunWatchCore } from "@/plugins/bridge";
 
 // Upstream components are loaded on first use, so Microvac UI adds nothing to the page's first load.
 const WhatNeedsMe = lazy(() => import("@/pages/WhatNeedsMe").then((module) => ({ default: module.WhatNeedsMe })));
+const Dashboard = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.Dashboard })));
 const IssueThreadInteractionCard = lazy(() =>
   import("@/components/IssueThreadInteractionCard").then((module) => ({ default: module.IssueThreadInteractionCard })),
 );
@@ -190,7 +191,7 @@ export const microvacUi = Object.freeze({
   /** A company's icon + task prefix on an All companies row or card (1.8). */
   CompanyChip,
   /** Icons of the host's icon set (1.2). */
-  icons: Object.freeze({ LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen }),
+  icons: Object.freeze({ LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen }),
 
   /**
    * Translation (1.5, ADR 0020): `register(namespace, { en, fr })` returns the
@@ -216,6 +217,8 @@ export const microvacUi = Object.freeze({
     DecisionsPage: WhatNeedsMe,
     InteractionCard: IssueThreadInteractionCard,
     AttentionInteractionResolver,
+    /** The classic Dashboard page (1.10), given to the `dashboard` plugin (MON-1634). */
+    Dashboard,
   }),
 });
 

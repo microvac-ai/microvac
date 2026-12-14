@@ -626,6 +626,25 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/microvac-dashboard-classic:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: 3.20.0-alpha.2
+        version: 3.20.0-alpha.2
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/microvac-decisions-classic:
     dependencies:
       '@deepseek-ai/schemastery':
@@ -1306,6 +1325,9 @@ importers:
       '@microvac/plugin-bottom-bar':
         specifier: workspace:*
         version: link:../packages/microvac-bottom-bar
+      '@microvac/plugin-dashboard-classic':
+        specifier: workspace:*
+        version: link:../packages/microvac-dashboard-classic
       '@microvac/plugin-decisions-classic':
         specifier: workspace:*
         version: link:../packages/microvac-decisions-classic
@@ -8734,7 +8756,6 @@ packages:
 
   opencode-ai@1.18.34:
     resolution: {integrity: sha512-9WUS2T0t4HHDVzXvuwTHF0nvhXvZ9mQ0r+ozCvKdJu0LVoQpOzqAW4qWTC3ygNc5Oedcc7j+Oct24JYlQYnySA==}
-    cpu: [arm64, x64]
     os: [darwin, linux, win32]
     hasBin: true
 

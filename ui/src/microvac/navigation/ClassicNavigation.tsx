@@ -47,9 +47,13 @@ interface ClassicSidebarNavigationProps {
 }
 
 export function ClassicSidebarNavigation(p: ClassicSidebarNavigationProps) {
+  // The classic Dashboard is a page plugin (MON-1634), disabled by default: its
+  // entry only shows while a plugin occupies the `dashboard` slot (the
+  // Responsibilities home has its own entry and does not depend on it).
+  const dashboardPlugin = usePageOccupant("dashboard");
   return <ClassicNavGroup userId={p.userId} entries={{
     search: <SidebarNavItem to="/search" label={T("components.Sidebar.search")} icon={Search} />,
-    dashboard: p.responsibilitiesHome ? <SidebarNavItem to="/responsibilities" label={T("components.Sidebar.dashboard")} icon={Compass} /> : p.dashboardItem,
+    dashboard: p.responsibilitiesHome ? <SidebarNavItem to="/responsibilities" label={T("components.Sidebar.dashboard")} icon={Compass} /> : (dashboardPlugin ? p.dashboardItem : null),
     chat: p.agentChatEnabled ? p.chatItem : null, tasks: p.tasksItem, inbox: p.inboxItem,
     decisions: p.showDecisions ? <PageCount slot="decisions" fallback={p.attentionCount} companyId={p.companyId} allCompanies={p.allCompanies}>{count => <SidebarNavItem to="/decisions" label={T("components.Sidebar.decisions")} icon={ListChecks} badge={count} badgeLabel="decisions" />}</PageCount> : null,
     blocked: <PageNavEntry slot="blocked" companyId={p.companyId} allCompanies={p.allCompanies}>{(entry, count) => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} badgeTone="danger" />}</PageNavEntry>,

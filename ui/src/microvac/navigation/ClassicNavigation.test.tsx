@@ -3,10 +3,13 @@ import { Context } from "@deepseek-ai/cordis";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, expect, it } from "vitest";
-import { ClassicNavGroup, ClassicNavigationSettings } from "./ClassicNavigation";
+import { afterEach, expect, it, vi } from "vitest";
+import { ClassicNavGroup, ClassicNavigationSettings, ClassicSidebarNavigation } from "./ClassicNavigation";
+import { SidebarProvider } from "@/context/SidebarContext";
 import { PageNavEntry } from "@/microvac/pages/PageSlot";
 import { PageRegistry } from "@/microvac/pages/registry";
+
+vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompany: { issuePrefix: "c1" } }) }));
 
 const entries = {
   tasks: <a href="/issues">Tasks link</a>,
@@ -111,6 +114,37 @@ it("applies saved user order and restores hidden plugin links from settings", as
   expect([...host.querySelectorAll("nav a")].map(a => a.textContent)).toEqual(["Tasks link", "Decisions link", "Blocked link", "Sales link"]);
   await act(async () => root.render(render("alice")));
   expect([...host.querySelectorAll("nav a")].map(a => a.textContent)).toEqual(["Sales link", "Tasks link", "Blocked link", "Decisions link"]);
+  await act(async () => root.unmount());
+  host.remove();
+});
+
+it("shows the Dashboard sidebar entry only while a plugin occupies the dashboard slot (MON-1634)", async () => {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true, writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false, media: query, onchange: null,
+      addListener: vi.fn(), removeListener: vi.fn(),
+      addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
+    })),
+  });
+  const ctx = new Context();
+  const registry = await ctx.plugin(PageRegistry);
+  const Icon = () => null;
+  const Page = () => null;
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const props = {
+    userId: "alice", companyId: "c1", allCompanies: false, responsibilitiesHome: false,
+    dashboardItem: <a href="/dashboard">Dashboard link</a>, chatItem: null, tasksItem: null, inboxItem: null,
+    agentChatEnabled: false, showDecisions: false, attentionCount: 0, showStatusCards: false,
+    conferenceRoomChatEnabled: false, showCases: false, showGoalsLink: false, showWorkspacesLink: false,
+  };
+  await act(async () => root.render(<MemoryRouter><SidebarProvider><nav><ClassicSidebarNavigation {...props} /></nav></SidebarProvider></MemoryRouter>));
+  expect(host.querySelector("nav a[href='/dashboard']")).toBeNull();
+  await act(async () => void ctx.pages.provide("dashboard", { id: "dashboard-classic", component: Page, navigation: { label: "Dashboard", to: "/dashboard", icon: Icon } }));
+  expect(host.querySelector("nav a[href='/dashboard']")).not.toBeNull();
+  await act(async () => void (await registry.dispose()));
+  expect(host.querySelector("nav a[href='/dashboard']")).toBeNull();
   await act(async () => root.unmount());
   host.remove();
 });

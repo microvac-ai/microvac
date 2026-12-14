@@ -168,7 +168,10 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
   return (
     <>
       <Route index element={<CompanyHomeRedirect />} />
-      <Route path="dashboard" element={<Dashboard />} />
+      {/* Microvac: the classic Dashboard is a page plugin (MON-1634), disabled by
+          default; its page slot's fallback is the same Dashboard page, so the
+          route and the home redirect (useCompanyHomePath) keep working either way. */}
+      <Route path="dashboard" element={<PageSlot slot="dashboard" fallback={<Dashboard />} />} />
       {/* Areas of responsibility (experimental): home when the flag is on. */}
       <Route element={<ResponsibilitiesGate />}>
         <Route path="responsibilities" element={<Responsibilities />} />
