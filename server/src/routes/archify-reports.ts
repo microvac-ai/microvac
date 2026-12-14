@@ -7,12 +7,12 @@ import { logger } from "../middleware/logger.js";
 import { assertCompanyAccess, getActorInfo } from "./authz.js";
 
 /**
- * Archify report routes (MON-1484, tranche 3 of MON-1449): the only HTTP
- * surface that triggers an Archify analysis or reads its stored reports.
- * `companyId` always comes from the authenticated request's own company
- * binding via `assertCompanyAccess`, never from the request body — the
- * orchestration layer (`runArchifyAnalysis`) requires exactly that and
- * refuses a client-supplied id or path (see archify-trusted-root.ts).
+ * Archify report routes (MON-1484, refaites en plugin fin par MON-1762):
+ * the only HTTP surface that triggers an Archify analysis or reads its
+ * stored reports. `companyId` always comes from the authenticated request's
+ * own company binding via `assertCompanyAccess`, never from the request
+ * body; `projectWorkspaceId` names which project's local git checkout to
+ * analyze and is checked against that company by `runArchifyAnalysis`.
  */
 export function archifyReportRoutes(db: Db) {
   const router = Router();
@@ -40,7 +40,13 @@ export function archifyReportRoutes(db: Db) {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);
 
-    const result = await runArchifyAnalysis(db, { companyId });
+    const projectWorkspaceId = req.body?.projectWorkspaceId as string | undefined;
+    if (!projectWorkspaceId) {
+      res.status(400).json({ error: "projectWorkspaceId is required" });
+      return;
+    }
+
+    const result = await runArchifyAnalysis(db, { companyId, projectWorkspaceId });
 
     const actor = getActorInfo(req);
     await logActivity(db, {
@@ -57,13 +63,12 @@ export function archifyReportRoutes(db: Db) {
     if (!result.ok) {
       // Fail-closed by design (archify-analysis.ts): surface the machine
       // reason as a stable error code, never a fabricated report. The
-      // human-readable `detail` routinely carries server-internal paths and
-      // infra topology (trusted-root canonical paths, cgroup directories,
-      // binary install paths — see archify-trusted-root.ts,
-      // archify-executor.ts, archify-analysis.ts); it stays server-side
-      // (operator log only, MON-1690 review) and is never sent to the
-      // client. 422 signals "request understood, analysis refused", distinct
-      // from a validation or auth failure.
+      // human-readable `detail` routinely carries server-internal paths
+      // (worktree/tmp directories, binary install paths — see
+      // archify-run.ts); it stays server-side (operator log only,
+      // MON-1690 review) and is never sent to the client. 422 signals
+      // "request understood, analysis refused", distinct from a validation
+      // or auth failure.
       logger.warn({ companyId, reason: result.reason, detail: result.detail }, "archify_report.refused");
       res.status(422).json({ error: "Archify analysis was refused", reason: result.reason });
       return;

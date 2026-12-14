@@ -6,13 +6,14 @@
 export interface ArchifyReport {
   id: string;
   companyId: string;
+  projectWorkspaceId: string | null;
   repository: string;
   commitSha: string | null;
   archifyVersion: string;
   analyzedAt: string;
   ok: boolean;
   refusalReason: string | null;
-  findings: unknown;
+  html: string | null;
   createdAt: string;
 }
 
@@ -21,4 +22,17 @@ export interface ArchifyReport {
 export interface ArchifyAnalysisRefusal {
   error: string;
   reason: string;
+}
+
+/** Minimal fields the plugin needs from `GET /companies/:companyId/projects`. */
+export interface ArchifyProject {
+  id: string;
+  name: string;
+}
+
+/** Minimal fields the plugin needs from `GET /projects/:id/workspaces`. */
+export interface ArchifyProjectWorkspace {
+  id: string;
+  name: string;
+  cwd: string | null;
 }
