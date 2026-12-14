@@ -66,7 +66,8 @@ import {
   type HermesStreamEvent,
   type HermesStreamResultEvent,
 } from "../shared/stream-json.js";
-import { HERMES_EXECUTION_CONTRACT, renderWakeExecutionRules } from "./microvac/execution-contract.js";
+import { HERMES_EXECUTION_CONTRACT, renderHermesWorkRules, renderWakeExecutionRules } from "./microvac/execution-contract.js";
+import { fleetSkillsEnabled } from "./microvac/fleet-skills.js";
 import { hermesReasoningArgs } from "./microvac/reasoning.js";
 import { planRunModel, runHermesHome, verifyRunModel } from "./microvac/run-model.js";
 import { reconcileHermesPaperclipSkills } from "./skills.js";
@@ -680,6 +681,7 @@ export async function execute(
     renderTemplate(HERMES_SYSTEM_PROMPT_TEMPLATE, {
       agent: ctx.agent,
     }),
+    renderHermesWorkRules({ fleetSkills: fleetSkillsEnabled(config) }),
   ]);
 
   if (ctx.runId) env.PAPERCLIP_RUN_ID = ctx.runId;
