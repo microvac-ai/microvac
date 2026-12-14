@@ -1,3 +1,10 @@
+# [0.2.0-rc.87](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.86...microvac-v0.2.0-rc.87) (2026-12-14)
+
+
+### Bug Fixes
+
+* **settings:** fix experimental anchor redirect losing company prefix (MON-1699) ([#337](https://github.com/microvac-ai/microvac/issues/337)) ([3e7b36e](https://github.com/microvac-ai/microvac/commit/3e7b36e22930843963e64ce1bc9a7369a797900f))
+
 # [0.2.0-rc.86](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.85...microvac-v0.2.0-rc.86) (2026-12-14)
 
 
