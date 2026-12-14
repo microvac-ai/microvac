@@ -1,25 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CircleDot, Layers } from "lucide-react";
-import type { HomeDashboardGroupBy, HomeDashboardRow, HomeDashboardSince } from "@paperclipai/shared";
+import { AlertTriangle, CircleDot } from "lucide-react";
+import type { HomeDashboardGroupBy, HomeDashboardSince } from "@paperclipai/shared";
 import { HOME_DASHBOARD_GROUP_BY_VALUES, HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/components/MetricCard";
 import { EmptyState } from "@/components/EmptyState";
-import { PageSkeleton } from "@/components/PageSkeleton";
-import { QueryErrorState } from "@/components/QueryView";
 import { useCompany } from "@/context/CompanyContext";
 import { useTranslation } from "@/i18n";
-import { Link } from "@/lib/router";
 import { homeDashboardApi, homeDashboardQueryKeys } from "./api";
 import { loadHomeGroupBy, loadHomeSince, saveHomeGroupBy, saveHomeSince } from "./preferences";
-
-function rowHref(row: HomeDashboardRow): string {
-  if (row.kind === "project") return `/projects/${row.id}`;
-  if (row.kind === "agent") return `/agents/${row.id}`;
-  return `/goals/${row.id}`;
-}
+import { HomeDashboardTable } from "./HomeDashboardTable";
 
 /**
  * MON-1636: the home page (vue macro), replacing the Dashboard as the
@@ -137,61 +128,15 @@ export function HomePage() {
             ))}
           </div>
         </div>
-        {query.isPending ? (
-          <PageSkeleton variant="dashboard" />
-        ) : query.isError ? (
-          <QueryErrorState error={query.error} size="inline" onRetry={() => void query.refetch()} />
-        ) : data && data.rows.length === 0 ? (
-          <EmptyState icon={Layers} message={t("microvac.home.progress.empty")} />
-        ) : data ? (
-          <Card className="overflow-hidden py-0" data-home-progress-table="">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th className="px-3 py-2 text-left font-medium">{columnHeader}</th>
-                  {groupBy !== "agent" ? <th className="px-3 py-2 text-right font-medium">{t("microvac.home.progress.delivered7d")}</th> : null}
-                  <th className="px-3 py-2 text-right font-medium">{t("microvac.home.progress.closed7d")}</th>
-                  <th className="px-3 py-2 text-right font-medium hidden sm:table-cell">{t("microvac.home.progress.open")}</th>
-                  <th className="px-3 py-2 text-right font-medium hidden sm:table-cell">{t("microvac.home.progress.blocked")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.rows.map((row) => (
-                  <tr key={`${row.kind}:${row.id}`} className="border-b border-border last:border-0 hover:bg-accent/40" data-home-progress-row={row.id}>
-                    <td className="px-3 py-2 align-top">
-                      <Link to={rowHref(row)} className="font-medium text-foreground no-underline hover:underline">
-                        {row.name}
-                      </Link>
-                    </td>
-                    {groupBy !== "agent" ? (
-                      <td className="px-3 py-2 text-right align-top tabular-nums">
-                        {row.delivery.repoAvailable === false ? (
-                          <span className="text-muted-foreground">—</span>
-                        ) : row.delivery.githubUnavailable ? (
-                          <span className="text-muted-foreground">—</span>
-                        ) : (
-                          <>
-                            {row.delivery.mergedPrCount7d != null
-                              ? t("microvac.home.progress.prCount", { count: row.delivery.mergedPrCount7d })
-                              : <span className="text-muted-foreground">—</span>}
-                            {row.delivery.latestRelease ? (
-                              <span className="block text-xs text-muted-foreground">{row.delivery.latestRelease.tag}</span>
-                            ) : null}
-                          </>
-                        )}
-                      </td>
-                    ) : null}
-                    <td className="px-3 py-2 text-right align-top tabular-nums">{row.closed7d}</td>
-                    <td className="px-3 py-2 text-right align-top tabular-nums hidden sm:table-cell">{row.open}</td>
-                    <td className={`px-3 py-2 text-right align-top tabular-nums hidden sm:table-cell ${row.blocked > 0 ? "text-destructive" : ""}`}>
-                      {row.blocked > 0 ? row.blocked : <span className="text-muted-foreground">—</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        ) : null}
+        <HomeDashboardTable
+          data={data}
+          groupBy={groupBy}
+          isPending={query.isPending}
+          isError={query.isError}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+          columnHeader={columnHeader}
+        />
       </section>
 
       <section className="flex flex-col gap-2" aria-labelledby="home-since-heading">
