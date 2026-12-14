@@ -3704,6 +3704,13 @@
       "when": 1797133851458,
       "tag": "0530_overconfident_hercules",
       "breakpoints": true
+    },
+    {
+      "idx": 531,
+      "version": "7",
+      "when": 1797239022009,
+      "tag": "0531_nostalgic_hydra",
+      "breakpoints": true
     }
   ]
 }
