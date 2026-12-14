@@ -1,12 +1,12 @@
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 5cf3d2c7cb..4d6dd54abb 100644
+index d9ff94a596..38449bcd51 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -546,6 +546,33 @@ importers:
+@@ -689,6 +689,33 @@ importers:
          specifier: ^7.0.2
          version: 7.0.2
  
-+  packages/microvac-archify:
++  packages/microvac-floorplan:
 +    devDependencies:
 +      '@types/jsdom':
 +        specifier: ^30.0.0
@@ -33,16 +33,14 @@ index 5cf3d2c7cb..4d6dd54abb 100644
 +        specifier: ^7.0.2
 +        version: 7.0.2
 +
-   packages/microvac-bitwarden:
-     devDependencies:
-       '@types/node':
-@@ -1267,6 +1294,9 @@ importers:
-       '@microvac/plugin-agent-live-watch':
-         specifier: workspace:*
-         version: link:../packages/microvac-agent-live-watch
-+      '@microvac/plugin-archify':
-+        specifier: workspace:*
-+        version: link:../packages/microvac-archify
-       '@microvac/plugin-bitwarden':
-         specifier: workspace:*
-         version: link:../packages/microvac-bitwarden
+   packages/microvac-issue-defaults:
+     dependencies:
+       '@deepseek-ai/schemastery':
+@@ -8756,6 +8783,7 @@ packages:
+ 
+   opencode-ai@1.18.34:
+     resolution: {integrity: sha512-9WUS2T0t4HHDVzXvuwTHF0nvhXvZ9mQ0r+ozCvKdJu0LVoQpOzqAW4qWTC3ygNc5Oedcc7j+Oct24JYlQYnySA==}
++    cpu: [arm64, x64]
+     os: [darwin, linux, win32]
+     hasBin: true
+ 
