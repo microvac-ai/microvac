@@ -1,3 +1,18 @@
+# [0.2.0-rc.88](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.87...microvac-v0.2.0-rc.88) (2026-12-14)
+
+
+### Bug Fixes
+
+* **ci:** restore green quality-release on rc (floorplan openapi, sidebar i18n keys) ([#345](https://github.com/microvac-ai/microvac/issues/345)) ([d37e4eb](https://github.com/microvac-ai/microvac/commit/d37e4eb9472ddd5612979fcf577c811bd875a7bc))
+* **microvac-blocked:** count every agent_failed-badged cause for the sidebar pastille (MON-1748) ([#339](https://github.com/microvac-ai/microvac/issues/339)) ([c4eeab6](https://github.com/microvac-ai/microvac/commit/c4eeab6438230c35858e5c3d77ec8853612420f7))
+
+
+### Features
+
+* **archify:** explicit single-operator isolation declaration (MON-1749) ([#343](https://github.com/microvac-ai/microvac/issues/343)) ([7319925](https://github.com/microvac-ai/microvac/commit/7319925ef7d03f9ecfab83391f8805b69b68e02a))
+* **floorplan:** schema, report service and fail-closed routes (MON-1753) ([#341](https://github.com/microvac-ai/microvac/issues/341)) ([5d49dec](https://github.com/microvac-ai/microvac/commit/5d49dec25d33a2cc576629c6c27e3299e8c1bc1e))
+* **sidebar:** show hide/reorder controls only in menu customization mode ([cc0274a](https://github.com/microvac-ai/microvac/commit/cc0274a3331b7bfd1cb992780a603b285f563a4f))
+
 # [0.2.0-rc.87](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.86...microvac-v0.2.0-rc.87) (2026-12-14)
 
 
