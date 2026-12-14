@@ -1,3 +1,18 @@
+# [0.2.0-rc.86](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.85...microvac-v0.2.0-rc.86) (2026-12-14)
+
+
+### Bug Fixes
+
+* **archify:** register archify-reports routes in OpenAPI + lockfile review ([8a07262](https://github.com/microvac-ai/microvac/commit/8a072629e6c16c2699c1e222a83c99d2bd18a1aa)), closes [#299](https://github.com/microvac-ai/microvac/issues/299)
+* **archify:** satisfy bundled-plugin manifest and route-root allowlist CI ([c83142c](https://github.com/microvac-ai/microvac/commit/c83142c9318d45d7daf43d43f69ca31973a8d354)), closes [#299](https://github.com/microvac-ai/microvac/issues/299)
+* **archify:** stop leaking internal refusal detail to the client (MON-1690) ([f624855](https://github.com/microvac-ai/microvac/commit/f624855e5bb156ece1f95491ab7fe508072521ba))
+
+
+### Features
+
+* **archify:** company-scoped report API route (MON-1484) ([1f34419](https://github.com/microvac-ai/microvac/commit/1f3441938bce184b60879d299a48a93792ec4cd9))
+* **archify:** wire Archify reports into a Microvac plugin page (MON-1484) ([d8cace4](https://github.com/microvac-ai/microvac/commit/d8cace4268d3550735fda733ec8bdffc50a06e59))
+
 # [0.2.0-rc.85](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.84...microvac-v0.2.0-rc.85) (2026-12-14)
 
 
