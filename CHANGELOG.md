@@ -1,3 +1,58 @@
+# [0.2.0-rc.85](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.84...microvac-v0.2.0-rc.85) (2026-12-14)
+
+
+### Bug Fixes
+
+* **archify:** attest version from package.json, not an unsupported --version flag (MON-1638) ([7f14b7e](https://github.com/microvac-ai/microvac/commit/7f14b7e4716f3023fd181f7575d1e7e64b3be947))
+* **archify:** execute the attested binary path, not a re-resolved bare command (MON-1638) ([b8c76a2](https://github.com/microvac-ai/microvac/commit/b8c76a2bb2064453447c371011ef713a3b9c7d95))
+* **archify:** read analysis from actual output directory ([596cb20](https://github.com/microvac-ai/microvac/commit/596cb205acbd46cc61b465929f9477f4cdf4756d))
+* **archify:** resolve binary realpath before sandbox in archify-prepare (MON-1687) ([#308](https://github.com/microvac-ai/microvac/issues/308)) ([7ffa11a](https://github.com/microvac-ai/microvac/commit/7ffa11aa862d7945c2d94852def07070c2a56878))
+* **ci:** scope quality-release concurrency per job to stop release livelock (MON-1735) ([153deba](https://github.com/microvac-ai/microvac/commit/153debae8505102bcf96d83ce2173e04b0789e5a))
+* **decisions:** keep question panel neutral ([#283](https://github.com/microvac-ai/microvac/issues/283)) ([4e8b9c9](https://github.com/microvac-ai/microvac/commit/4e8b9c91e0977c8edc6c00517c8c40b3b64ff0ee))
+* **heartbeat:** keep an idle instance quiet despite quota collector and cession liveness (MON-1719) ([#330](https://github.com/microvac-ai/microvac/issues/330)) ([0ed85e3](https://github.com/microvac-ai/microvac/commit/0ed85e3ebfcf715ff845235673376721258eda3d))
+* **heartbeat:** keep the MON-1601 activation lock in front of the quota collector's gate (MON-1724) ([#333](https://github.com/microvac-ai/microvac/issues/333)) ([7381c5a](https://github.com/microvac-ai/microvac/commit/7381c5a0ea08e838ba5267b3a24b998b2ac1930e))
+* **i18n:** remove orphaned InstanceExperimentalSettings locale keys (MON-1709) ([#316](https://github.com/microvac-ai/microvac/issues/316)) ([d2cf16c](https://github.com/microvac-ai/microvac/commit/d2cf16cf0f8a65b81b4885f9bd74c29dda1c1e7f)), closes [#310](https://github.com/microvac-ai/microvac/issues/310)
+* **inbox:** restore parent/child tree on Recent/Unread/All (MON-1662) ([#328](https://github.com/microvac-ai/microvac/issues/328)) ([1157428](https://github.com/microvac-ai/microvac/commit/1157428a47ec43f23701686468c075be3dc9db23))
+* **MON-1679:** repair CI breakage from daily-cap dashboard signal ([3e49054](https://github.com/microvac-ai/microvac/commit/3e49054d063e4b1f8dc51c6251d97a37e80a1c2d))
+* **openapi:** declare PATCH publications/{id}/content route (MON-1729) ([#331](https://github.com/microvac-ai/microvac/issues/331)) ([946c201](https://github.com/microvac-ai/microvac/commit/946c2013a92bbe2a38347ff67f3dad7688ae9eb3))
+* preserve verdict button hues on neutral surfaces ([#284](https://github.com/microvac-ai/microvac/issues/284)) ([7cb66b7](https://github.com/microvac-ai/microvac/commit/7cb66b741260745cf704bd9573d26a63a18fd3e7))
+* **server:** declare publications routes in the OpenAPI spec (MON-1700) ([#309](https://github.com/microvac-ai/microvac/issues/309)) ([ee38951](https://github.com/microvac-ai/microvac/commit/ee38951a347f4b288c76868d527e806243227536))
+* **server:** dedupe publications OpenAPI registration after rc merge (MON-1679) ([aeada22](https://github.com/microvac-ai/microvac/commit/aeada2226cf76cb674b635afd7cca362eb0f5266))
+* **server:** register publications routes in OpenAPI spec (MON-1679) ([058ebbb](https://github.com/microvac-ai/microvac/commit/058ebbbbe2a2c31672998797d2e3235bd18c25b4)), closes [MON-1676/#297](https://github.com/microvac-ai/microvac/issues/297)
+* **settings:** restore developer-mode imports lost in rc merge ([9d9f53a](https://github.com/microvac-ai/microvac/commit/9d9f53a82bc1beff6b5c92f351b5cdb399e184e1))
+* **ui:** clarify selected verdict actions ([#282](https://github.com/microvac-ai/microvac/issues/282)) ([7122dd4](https://github.com/microvac-ai/microvac/commit/7122dd410e517ffc5fd9c80b8225eeb5bca4df1e))
+
+
+### Features
+
+* **adapters:** inject Microvac global policies in codex-local/claude-local inline prompts (MON-1708) ([#323](https://github.com/microvac-ai/microvac/issues/323)) ([b2928ad](https://github.com/microvac-ai/microvac/commit/b2928ad023fe18f8b573dccdac25fcf9d41c0927)), closes [MON-1611/#305](https://github.com/microvac-ai/microvac/issues/305)
+* **adapters:** wire Microvac global policies into grok-local and opencode-local (MON-1706) ([#321](https://github.com/microvac-ai/microvac/issues/321)) ([2f229a7](https://github.com/microvac-ai/microvac/commit/2f229a7ac2001f7aec771d992bddb7b5217df4f3))
+* **archify:** wire analysis orchestration behind company boundary (MON-1638) ([33a4dd4](https://github.com/microvac-ai/microvac/commit/33a4dd43a421508fc0b603009426fc78498b854c))
+* **budgets:** periodic AI-account quota-usage collector (MON-1659) ([#303](https://github.com/microvac-ai/microvac/issues/303)) ([c0d4d0b](https://github.com/microvac-ai/microvac/commit/c0d4d0b03d9c66317b44906bec788197a54cc528)), closes [#295](https://github.com/microvac-ai/microvac/issues/295)
+* **budgets:** quota budget threshold UI (MON-1661) ([#300](https://github.com/microvac-ai/microvac/issues/300)) ([7430fff](https://github.com/microvac-ai/microvac/commit/7430fff0f4acc25c13b2347fafcee265ebdb0d52))
+* **cli:** expose executionPolicy.monitor for github_workflow_run and external_service (MON-1734) ([25ed025](https://github.com/microvac-ai/microvac/commit/25ed0255109c5b96304696bd18a8e36ccc82aeb7))
+* **diagnostics:** expose daily-cap-with-pending-work via diagnostics API (MON-1727) ([#332](https://github.com/microvac-ai/microvac/issues/332)) ([47e00c9](https://github.com/microvac-ai/microvac/commit/47e00c9ea3038fa67daea72e023eb95701d923b7))
+* **heartbeat:** admit runs against the quota budget threshold (MON-1660) ([#324](https://github.com/microvac-ai/microvac/issues/324)) ([f91d799](https://github.com/microvac-ai/microvac/commit/f91d7992cd721e2e2476ba6a7227b552e1099e17))
+* **heartbeat:** cap agent work-in-progress tickets (MON-1668) ([#293](https://github.com/microvac-ai/microvac/issues/293)) ([fd1814d](https://github.com/microvac-ai/microvac/commit/fd1814d7e8359cf0c9810686d68bd0d81cd5c5f8))
+* **heartbeat:** exhaustive window check + sleep-aware disclosure (MON-1601) ([9b2c5ab](https://github.com/microvac-ai/microvac/commit/9b2c5ab379973f8810ef2cb21a6720716e936c7c))
+* **inbox:** indented parent/child tree on the Blocked tab (MON-1720) ([#329](https://github.com/microvac-ai/microvac/issues/329)) ([a30ace2](https://github.com/microvac-ai/microvac/commit/a30ace220fb41eb99a1971f52514de1deefd71ef))
+* **microvac:** global policies Settings page (list, toggles, journal) ([#313](https://github.com/microvac-ai/microvac/issues/313)) ([09e8ab9](https://github.com/microvac-ai/microvac/commit/09e8ab93a83b2b37f19f041d1bbdd3aa4605e34c))
+* **microvac:** inject global policies prompt block in cursor-local and cursor-cloud (MON-1705) ([#320](https://github.com/microvac-ai/microvac/issues/320)) ([d201205](https://github.com/microvac-ai/microvac/commit/d20120585348856cd2f70d56514e30f51b732bb9)), closes [#311](https://github.com/microvac-ai/microvac/issues/311)
+* **policies:** global policy state, journal and CI guard switch (MON-1656) ([#294](https://github.com/microvac-ai/microvac/issues/294)) ([61a4f28](https://github.com/microvac-ai/microvac/commit/61a4f28e217dac27f2b1c353ee1d2ed1ff0c3baf))
+* **policies:** inject global policies block into ACPX prompt (MON-1611) ([#305](https://github.com/microvac-ai/microvac/issues/305)) ([9ff0ff4](https://github.com/microvac-ai/microvac/commit/9ff0ff4a2e612962617c6f03b70d49fe1eb1a21f))
+* **policies:** inject global policies block into Hermes prompts ([#311](https://github.com/microvac-ai/microvac/issues/311)) ([d874e88](https://github.com/microvac-ai/microvac/commit/d874e88b4e9969eff94fa79a5587c0da7d1e489a)), closes [MON-1611/#305](https://github.com/microvac-ai/microvac/issues/305)
+* **policies:** inject global policies block into pi-local and openclaw-gateway prompts (MON-1707) ([4fc4662](https://github.com/microvac-ai/microvac/commit/4fc4662783287c7744eb430d8c794d2b9b144c7b))
+* **publications:** add direct content-edit endpoint (MON-1649) ([#325](https://github.com/microvac-ai/microvac/issues/325)) ([ddce82f](https://github.com/microvac-ai/microvac/commit/ddce82f2fc6e62f295b698fabc6c42201be0bd0f))
+* **publications:** build Publications V1 UI (MON-1718) ([#326](https://github.com/microvac-ai/microvac/issues/326)) ([c514c24](https://github.com/microvac-ai/microvac/commit/c514c24b1cbc42421e7cf2007c5b824b3aa91066))
+* **server:** Publications service + API routes (MON-1676) ([#297](https://github.com/microvac-ai/microvac/issues/297)) ([f8db112](https://github.com/microvac-ai/microvac/commit/f8db112159d670bf0147d0a93fb2ecbdd81f9b2a))
+* **settings:** add Features page for 10 experimental toggles (MON-1697) ([ab72fa1](https://github.com/microvac-ai/microvac/commit/ab72fa1e934150eaa75cfff26b372ad94b2045f9))
+* **settings:** move Appearance > Interface toggles off Experimental (MON-1632.2) ([#310](https://github.com/microvac-ai/microvac/issues/310)) ([89a39c1](https://github.com/microvac-ai/microvac/commit/89a39c15f2bb41db55c83a6a4ee2ecdbf47ed316))
+* **settings:** move Connections toggles off Experimental (MON-1632.4) ([#315](https://github.com/microvac-ai/microvac/issues/315)) ([023f2a1](https://github.com/microvac-ai/microvac/commit/023f2a1c8dc285f42771e2b9f7ed981f92b246df))
+* **settings:** move Environments toggles off Experimental (MON-1632.3) ([#312](https://github.com/microvac-ai/microvac/issues/312)) ([8583173](https://github.com/microvac-ai/microvac/commit/8583173cf3b1508e57271fca8993113880c163c2))
+* **settings:** new Developer settings page (MON-1632.6) ([#318](https://github.com/microvac-ai/microvac/issues/318)) ([6cd3079](https://github.com/microvac-ai/microvac/commit/6cd307957f09e416bb3f7bc621482e2bfce3ccf4))
+* **settings:** reduce Experimental to 5 keys + anchor redirects (MON-1699) ([#327](https://github.com/microvac-ai/microvac/issues/327)) ([9397d9a](https://github.com/microvac-ai/microvac/commit/9397d9a1e309487f8af2dd646cdb854613d4c023))
+* **settings:** settings taxonomy + generalized toggle card (MON-1632.1) ([57d14f6](https://github.com/microvac-ai/microvac/commit/57d14f60eed0c3dbd94d97ac6e475711375a018d))
+
 # [0.2.0-rc.84](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.83...microvac-v0.2.0-rc.84) (2026-12-13)
 
 
