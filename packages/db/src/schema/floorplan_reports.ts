@@ -1,5 +1,6 @@
 import { boolean, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { companies } from "./companies.js";
+import { projects } from "./projects.js";
 
 /**
  * One stored Floorplan generation report per run, scoped to the company
@@ -20,6 +21,8 @@ export const floorplanReports = pgTable("floorplan_reports", {
   companyId: uuid("company_id")
     .notNull()
     .references(() => companies.id, { onDelete: "cascade" }),
+  /** The project whose primary workspace was mapped; null only for a legacy row predating this column (MON-1763). */
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
   /** Repository the report mapped, as given by the caller (e.g. "owner/repo" or a clone URL). */
   repository: text("repository").notNull(),
   /** Exact commit SHA mapped; required even for a failed/refused run when one was resolved. */

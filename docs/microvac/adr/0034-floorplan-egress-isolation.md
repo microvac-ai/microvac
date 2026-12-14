@@ -1,8 +1,15 @@
 # 34. Floorplan's sandbox keeps a kernel-enforced, per-run LLM-only egress allowlist
 
-- Status: accepted
+- Status: abandoned
 - Date: 2026-12-14
 - Source: MON-1754 (sous-tranche 2/3 de MON-1743)
+- Abandoned: 2026-12-14, by MON-1763. The MON-1743 isolated-executor branch for
+  Floorplan was cancelled: Antoine's request was a thin plugin that runs the
+  real, unmodified Floorplan tool in a disposable git worktree, same trust
+  model as running it yourself (skill `third-party-tool-integration`), not a
+  sandboxed executor with a kernel-enforced egress allowlist. No
+  `floorplan-executor.ts` was ever built from this ADR; nothing here is live.
+  See MON-1763 for the shipped integration.
 
 ## Context
 
