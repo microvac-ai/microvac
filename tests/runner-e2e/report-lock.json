@@ -1,6 +1,6 @@
 {
-  "inputSha256": "39c2ad12a24ddda3b2d2df71724992000eccef164d7d967543c4039ead84b7a6",
-  "outputSha256": "60c910827d238dedba73fcc7c30ed0ac91f33c99a961434e8936baa33144f687",
-  "patchSha256": "d646dff04ed4a19d0d13f6d7e994565d0ba0f52670fecb6fff05f2588ab3018a",
-  "basis": "Self-reviewed by Takumi (MON-1763): rebasing onto rc trusted master lockfile (origin/rc, admitted as-is). The only delta is the new floorplan workspace package packages/microvac-floorplan (devDependencies @types/jsdom, @types/node, @types/react, @types/react-dom, jsdom, react, react-dom, typescript, all already pinned elsewhere in the lockfile at the same versions) and the @microvac/plugin-floorplan workspace link in server/package.json. No new external dependency version introduced."
+  "inputSha256": "60c910827d238dedba73fcc7c30ed0ac91f33c99a961434e8936baa33144f687",
+  "outputSha256": "f5368d499aa89da64553855d43f550d1fa1c845cd507bb8ff9b02bb07fa35b0a",
+  "patchSha256": "23e973b51c5187076dd348f123bca498ab980617d00f2e5bdabd5aa7859e1790",
+  "basis": "Generated with the trusted master lockfile refresh. Review this offline correction and its hashes with the dependency changes."
 }

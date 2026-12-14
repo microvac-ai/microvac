@@ -1,46 +1,22 @@
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index d9ff94a596..38449bcd51 100644
+index 38449bcd51..85841fbca7 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -689,6 +689,33 @@ importers:
-         specifier: ^7.0.2
-         version: 7.0.2
- 
-+  packages/microvac-floorplan:
-+    devDependencies:
-+      '@types/jsdom':
-+        specifier: ^30.0.0
-+        version: 30.0.0
-+      '@types/node':
-+        specifier: ^24.0.0
-+        version: 24.13.3
-+      '@types/react':
-+        specifier: ^19.2.18
-+        version: 19.2.18
-+      '@types/react-dom':
-+        specifier: ^19.2.5
-+        version: 19.2.5(@types/react@19.2.18)
-+      jsdom:
-+        specifier: ^30.0.1
-+        version: 30.0.1(@noble/hashes@2.4.0)
-+      react:
-+        specifier: ^19.2.8
-+        version: 19.2.8
-+      react-dom:
-+        specifier: ^19.2.8
-+        version: 19.2.8(react@19.2.8)
-+      typescript:
-+        specifier: ^7.0.2
-+        version: 7.0.2
-+
-   packages/microvac-issue-defaults:
-     dependencies:
-       '@deepseek-ai/schemastery':
-@@ -8756,6 +8783,7 @@ packages:
+@@ -1361,6 +1361,9 @@ importers:
+       '@microvac/plugin-decisions-native':
+         specifier: workspace:*
+         version: link:../packages/microvac-decisions-native
++      '@microvac/plugin-floorplan':
++        specifier: workspace:*
++        version: link:../packages/microvac-floorplan
+       '@microvac/plugin-issue-defaults':
+         specifier: workspace:*
+         version: link:../packages/microvac-issue-defaults
+@@ -8783,7 +8786,6 @@ packages:
  
    opencode-ai@1.18.34:
      resolution: {integrity: sha512-9WUS2T0t4HHDVzXvuwTHF0nvhXvZ9mQ0r+ozCvKdJu0LVoQpOzqAW4qWTC3ygNc5Oedcc7j+Oct24JYlQYnySA==}
-+    cpu: [arm64, x64]
+-    cpu: [arm64, x64]
      os: [darwin, linux, win32]
      hasBin: true
  
