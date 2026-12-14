@@ -152,6 +152,7 @@ import { setWorkloadIdentityConfiguredPublicOrigin } from "./services/workload-i
 import { executionWorkspaceRoutes } from "./routes/execution-workspaces.js";
 import { goalRoutes } from "./routes/goals.js";
 import { archifyReportRoutes } from "./routes/archify-reports.js";
+import { floorplanReportRoutes } from "./routes/floorplan-reports.js";
 import { responsibilityRoutes } from "./routes/responsibilities.js";
 import { responsibilityAreaRoutes } from "./routes/responsibility-areas.js";
 import { responsibilityBarRoutes } from "./routes/responsibility-bars.js";
@@ -931,6 +932,7 @@ export async function createApp(
   api.use(emailRoutes(db, emailChannels));
   api.use(goalRoutes(db));
   api.use(archifyReportRoutes(db));
+  api.use(floorplanReportRoutes(db));
   api.use(responsibilityRoutes(db));
   api.use(responsibilityAreaRoutes(db));
   api.use(responsibilityBarRoutes(db));
