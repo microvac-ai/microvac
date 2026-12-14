@@ -24,10 +24,12 @@ import {
   quotaReadingIsStale,
   windowKindForDuration,
 } from "../services/ai-connection-quota-collector.js";
+import { currentSecondaryRunQuotaGate } from "../services/heartbeat/secondary-run-admission.js";
 import {
-  currentSecondaryRunQuotaGate,
-  setSecondaryRunQuotaGate,
-} from "../services/heartbeat/secondary-run-admission.js";
+  recordCessionCoordinatorTick,
+  resetCessionCoordinatorTickForTests,
+} from "../services/heartbeat/secondary-run-activation-lock.js";
+import { resetSecondaryRunQuotaSourcesForTests } from "../services/heartbeat/secondary-run-quota-sources.js";
 
 let database: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>>;
 let db: Db;
@@ -96,7 +98,9 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  setSecondaryRunQuotaGate(null);
+  resetSecondaryRunQuotaSourcesForTests();
+  resetCessionCoordinatorTickForTests();
+  vi.unstubAllEnvs();
 });
 
 // MON-1719: declared first, before any test writes a quota_percent policy to
@@ -209,7 +213,14 @@ describe("probeAndPersistAccount (MON-1659 AC1 / AC2)", () => {
 });
 
 describe("secondary-run admission gate wiring (MON-1659 AC3)", () => {
-  it("feeds the collector's persisted readings into setSecondaryRunQuotaGate", async () => {
+  /** Proves both MON-1601 prerequisites, so the gate reaches the collector's readings. */
+  function openActivationLock(now: Date) {
+    vi.stubEnv("PAPERCLIP_RUN_SLOTS", "4");
+    vi.stubEnv("MICROVAC_MAX_CONCURRENT_RUNS", "4");
+    recordCessionCoordinatorTick(now);
+  }
+
+  it("feeds the collector's persisted readings into the secondary-run quota gate", async () => {
     const { companyId, concernedAgentId, unconcernedAgentId } = await makeFixture();
     await makeAnthropicSubscriptionConnection(companyId, concernedAgentId, "gate");
     await makeQuotaPolicy(companyId, concernedAgentId);
@@ -222,11 +233,33 @@ describe("secondary-run admission gate wiring (MON-1659 AC3)", () => {
     probeSpy.mockRestore();
 
     expect(result.persisted).toBeGreaterThanOrEqual(1);
+    openActivationLock(now);
     const gate = currentSecondaryRunQuotaGate();
     const verdict = gate({ id: concernedAgentId, companyId } as never, now);
     expect(verdict).toMatchObject({ admissible: false, reason: "quota_at_or_over_threshold" });
     // An agent the collector never probed stays fail-closed (unknown).
     expect(gate({ id: unconcernedAgentId, companyId } as never, now)).toMatchObject({ admissible: false, reason: "quota_unknown" });
+  });
+
+  it("keeps the MON-1601 activation lock closed after a collector pass (MON-1724)", async () => {
+    const { companyId, concernedAgentId } = await makeFixture();
+    await makeAnthropicSubscriptionConnection(companyId, concernedAgentId, "lock");
+    await makeQuotaPolicy(companyId, concernedAgentId);
+    const probeSpy = vi.spyOn(usageModule, "probeAiConnectionUsage").mockResolvedValue({
+      status: "ok", checkedAt: new Date().toISOString(), source: "fixture", planType: null, overage: { available: false },
+      limits: [{ id: "5h", scope: null, windowDurationSeconds: 18_000, usedPercent: 10, remainingPercent: 90, limitReached: false, resetsAt: null }],
+    } as never);
+    const now = new Date("2026-01-01T00:00:00Z");
+    await collectQuotaReadings(db, now);
+    probeSpy.mockRestore();
+    vi.stubEnv("PAPERCLIP_RUN_SLOTS", "4");
+    vi.stubEnv("MICROVAC_MAX_CONCURRENT_RUNS", "4");
+
+    const agent = { id: concernedAgentId, companyId } as never;
+    // The cession coordinator never ticked: a healthy quota alone must not admit a secondary run.
+    expect(currentSecondaryRunQuotaGate()(agent, now)).toEqual({ admissible: false, reason: "quota_activation_locked" });
+    recordCessionCoordinatorTick(now);
+    expect(currentSecondaryRunQuotaGate()(agent, now)).toEqual({ admissible: true });
   });
 
   it("marks a gate reading stale once it ages past the staleness window", async () => {

@@ -42,7 +42,11 @@ export const quotaUnknownGate: SecondaryRunQuotaGate = () => ({ admissible: fals
 
 let quotaGate: SecondaryRunQuotaGate = quotaUnknownGate;
 
-/** Installs the quota source the server reads; the default refuses every secondary run. */
+/**
+ * Installs the quota gate the server reads; the default refuses every secondary run.
+ * Production code goes through `setSecondaryRunQuotaSource`
+ * (secondary-run-quota-sources.ts), which keeps the activation lock in front (MON-1724).
+ */
 export function setSecondaryRunQuotaGate(gate: SecondaryRunQuotaGate | null): void {
   quotaGate = gate ?? quotaUnknownGate;
 }

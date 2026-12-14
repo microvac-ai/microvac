@@ -1,5 +1,4 @@
-import { setSecondaryRunQuotaGate } from "./secondary-run-admission.js";
-import { withActivationLock } from "./secondary-run-activation-lock.js";
+import { setSecondaryRunQuotaSource } from "./secondary-run-quota-sources.js";
 import {
   createProviderQuotaGate,
   createProviderQuotaSnapshotStore,
@@ -13,7 +12,9 @@ import {
  * `MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL` unset: the default
  * `quotaUnknownGate` stays installed (fail-closed, MON-1574's default).
  * Set: a Prometheus-backed snapshot cache is polled outside any transaction
- * and installed behind the activation lock. No secondary run is admitted
+ * and registered as the "prometheus" quota source, which
+ * `secondary-run-quota-sources.ts` installs behind the activation lock
+ * together with the quota collector's source. No secondary run is admitted
  * before the cession coordinator (MON-1579) and the wrapper relay (MON-1580)
  * are both proven active on this instance.
  */
@@ -25,8 +26,7 @@ export function bootstrapSecondaryRunQuotaGate(env: NodeJS.ProcessEnv = process.
   const store = createProviderQuotaSnapshotStore();
   const polling: ProviderQuotaPollingHandle | null = startProviderQuotaPolling(store, env);
   const baseGate = polling ? createProviderQuotaGate(store) : undefined;
-  if (baseGate) setSecondaryRunQuotaGate(withActivationLock(baseGate));
-  // Absent exporter: leave the installed default (`quotaUnknownGate`, which
-  // already refuses every secondary run) untouched — nothing to wrap.
+  // Absent exporter: no source to register; the collector's source, if any, still applies.
+  if (baseGate) setSecondaryRunQuotaSource("prometheus", baseGate);
   return { stop: () => polling?.stop() };
 }

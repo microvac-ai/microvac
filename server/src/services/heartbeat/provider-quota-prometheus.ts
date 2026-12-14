@@ -12,7 +12,8 @@ import { quotaSnapshotVerdict, quotaUnknownGate } from "./secondary-run-admissio
  * provider/account in memory; the gate only ever reads that cache.
  *
  * Configuration (all via env, all optional — absent means the feature stays
- * off and `setSecondaryRunQuotaGate` keeps refusing every secondary run):
+ * off: no "prometheus" quota source is registered in
+ * `secondary-run-quota-sources.ts`, so this source admits nothing):
  * - `MICROVAC_PROVIDER_QUOTA_PROMETHEUS_URL`: the exporter to poll.
  * - `MICROVAC_PROVIDER_QUOTA_METRIC`: metric name, default
  *   `microvac_provider_quota_used_percent`.
