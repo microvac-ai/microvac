@@ -2,7 +2,7 @@ import { t as T } from "@/i18n";
 import { Navigate, Outlet } from "@/lib/router";
 import { QueryErrorState } from "@/components/QueryView";
 import { useResponsibilitiesEnabled } from "@/hooks/useResponsibilitiesEnabled";
-import { DASHBOARD_HOME_PATH } from "@/lib/company-home";
+import { HOME_PATH } from "@/lib/company-home";
 
 /**
  * Layout route guard for the Responsibilities surfaces.
@@ -16,6 +16,6 @@ export function ResponsibilitiesGate() {
   const { enabled, loaded, error, retry } = useResponsibilitiesEnabled();
   if (error) return <QueryErrorState error={error} size="page" action={T("components.ResponsibilitiesGate.loadYourSettings")} onRetry={retry} />;
   if (!loaded) return null;
-  if (!enabled) return <Navigate to={DASHBOARD_HOME_PATH} replace />;
+  if (!enabled) return <Navigate to={HOME_PATH} replace />;
   return <Outlet />;
 }

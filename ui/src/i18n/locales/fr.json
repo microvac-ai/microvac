@@ -19,6 +19,44 @@
     }
   },
   "microvac": {
+    "home": {
+      "title": "Vue d'ensemble",
+      "counters": {
+        "decisions": "Décisions",
+        "blocked": "Bloquées"
+      },
+      "groupBy": {
+        "label": "Découpage",
+        "project": "Projet",
+        "agent": "Agent",
+        "goal": "Objectif"
+      },
+      "period": {
+        "label": "Période",
+        "lastVisit": "Depuis ma visite",
+        "h24": "24 h",
+        "d7": "7 j"
+      },
+      "progress": {
+        "heading": "Avancement",
+        "delivered7d": "Livré",
+        "closed7d": "Fermées (7 j)",
+        "open": "Ouvertes",
+        "blocked": "Bloquées",
+        "prCount": "{{count}} PR",
+        "prCount_other": "{{count}} PR",
+        "empty": "Rien à suivre pour l'instant : crée un projet, un agent ou un objectif pour voir son avancement ici."
+      },
+      "since": {
+        "heading": "Ce qui s'est passé",
+        "count": "{{count}} fermées",
+        "empty": "Rien de fermé {{period}} pour l'instant."
+      },
+      "quotaAlert": {
+        "text": "L'usage de {{provider}} atteint {{percent}} % de son quota.",
+        "dismiss": "Ignorer"
+      }
+    },
     "trust": {
       "internal": "Interne",
       "officialMicrovac": "Microvac officiel",
