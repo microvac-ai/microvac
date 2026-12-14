@@ -9,7 +9,8 @@ built on this are specified in [decisions.md](decisions.md).
 
 A route whose page a plugin may provide renders `<PageSlot slot fallback>`
 (`ui/src/microvac/pages/PageSlot.tsx`). Today: `decisions` (fallback: the
-upstream `WhatNeedsMe` page). Its client plugin provides the page:
+upstream `WhatNeedsMe` page), `dashboard` (fallback: the upstream Dashboard
+page). Its client plugin provides the page:
 
 ```ts
 export const name = "@microvac/plugin-decisions";
@@ -57,6 +58,13 @@ The bundled `blocked` plugin (`packages/microvac-blocked`, enabled by default)
 fills `blocked` with the Blocked page and its count, and adds a `blocked`
 bottom bar entry the instance layout can list. Without it, `/blocked` opens the
 Inbox Blocked tab.
+
+The bundled `dashboard-classic` plugin (`packages/microvac-dashboard-classic`,
+**off by default** — not in `DEFAULT_ENTRIES`) fills `dashboard` with the
+classic Dashboard page and a sidebar `navigation` entry to `/dashboard`.
+`/dashboard`'s route always falls back to the same Dashboard page, so it stays
+reachable while the plugin is off; only the sidebar entry depends on it. See
+[ADR 0035](adr/0035-dashboard-page-plugin-and-macro-overview.md).
 
 ## Styling a client plugin
 
