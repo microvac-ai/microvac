@@ -96,18 +96,30 @@ const NFT_CHAIN = "egress";
 /**
  * `socket cgroupv2 level <n> "<path>"` matches against the ancestor of the
  * socket's own cgroup that sits exactly `n` levels below the cgroup v2
- * root, and `path` must be that ancestor's own real on-disk path. The
- * depth of this run's own acquired cgroup under CGROUP_ROOT is host- and
+ * root. `path` is NOT the on-disk filesystem path: nft resolves it
+ * relative to the cgroup v2 mount itself (CGROUP_ROOT), with no leading
+ * slash — passing the full `/sys/fs/cgroup/...` path nft was actually
+ * given makes it look for a cgroup literally nested under its own root
+ * ("cgroupv2 path fails: No such file or directory"), even though the
+ * directory exists on disk at that exact absolute path. The depth of
+ * this run's own acquired cgroup under CGROUP_ROOT is host- and
  * harness-dependent (a bare delegated cgroup vs. one nested one level
- * deeper inside e.g. `systemd-run --scope`'s own unit), so it must be
- * measured from the actual path rather than assumed constant — a wrong
- * hardcoded level makes nft refuse the path outright ("cgroupv2 path
- * fails: No such file or directory"), which this module must never
- * silently swallow into an unrestricted `--share-net` fallback.
+ * deeper inside e.g. `systemd-run --scope`'s own unit), so both the
+ * level and the relative path must be measured from the actual
+ * filesystem path rather than assumed constant — this module must never
+ * silently swallow a wrong one into an unrestricted `--share-net`
+ * fallback.
  */
+function cgroupRelativePathOf(cgroupDir: string): string {
+  return path
+    .relative(CGROUP_ROOT, cgroupDir)
+    .split(path.sep)
+    .filter((segment) => segment.length > 0)
+    .join("/");
+}
+
 function cgroupLevelOf(cgroupDir: string): number {
-  const rel = path.relative(CGROUP_ROOT, cgroupDir);
-  return rel.split(path.sep).filter((segment) => segment.length > 0).length;
+  return cgroupRelativePathOf(cgroupDir).split("/").filter((segment) => segment.length > 0).length;
 }
 
 export type FloorplanExecutorRefusalReason =
@@ -267,7 +279,7 @@ function parseNftHandle(echoed: string): string | null {
  */
 function installEgressAllowlistRule(cgroupDir: string, ips: string[], port: number): { allowHandle: string; dropHandle: string } | null {
   if (!ensureBaseChainExists()) return null;
-  const cgroupMatch = ["socket", "cgroupv2", "level", String(cgroupLevelOf(cgroupDir)), `"${cgroupDir}"`];
+  const cgroupMatch = ["socket", "cgroupv2", "level", String(cgroupLevelOf(cgroupDir)), `"${cgroupRelativePathOf(cgroupDir)}"`];
   let allowHandle: string | null = null;
   try {
     const ipSet = ips.length === 1 ? ips[0] : `{ ${ips.join(", ")} }`;
