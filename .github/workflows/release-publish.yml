@@ -31,6 +31,12 @@ jobs:
     # id-token: npm provenance, stable releases only (ADR 0012).
     permissions: {contents: write, packages: write, pull-requests: write, issues: write, id-token: write}
     steps:
+      # nosemgrep: yaml.github-actions.security.workflow-run-target-code-checkout.workflow-run-target-code-checkout
+      # quality-release.yml (the triggering workflow) also runs on pull_request, so
+      # workflow_run events do fire for fork PRs -- but the job-level `if:` above
+      # only lets this job execute when the completed run's event was `push` to
+      # `rc`/`main`, both protected branches. A push there already required write
+      # access, so this checkout never runs against untrusted fork PR code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ github.event.workflow_run.head_sha }}", fetch-depth: 0}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -54,8 +60,10 @@ jobs:
       # github.ref/GITHUB_REF_NAME are the workflow-run event's ref here, not the
       # triggering branch: pass head_branch explicitly.
       - name: Check the release outcome
-        env: {TAGS_BEFORE: "${{ steps.tags.outputs.before }}"}
-        run: node scripts/microvac/release-outcome.mjs "${{ github.event.workflow_run.head_branch }}" "$TAGS_BEFORE"
+        env:
+          TAGS_BEFORE: "${{ steps.tags.outputs.before }}"
+          HEAD_BRANCH: "${{ github.event.workflow_run.head_branch }}"
+        run: node scripts/microvac/release-outcome.mjs "$HEAD_BRANCH" "$TAGS_BEFORE"
   back-merge:
     # After a stable release, merge main back into rc (merge commit) so the stable tag is
     # reachable from rc: otherwise rc keeps releasing X.Y.Z-rc.N below the stable and Beta
