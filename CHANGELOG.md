@@ -1,3 +1,10 @@
+# [0.2.0-rc.89](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.88...microvac-v0.2.0-rc.89) (2026-12-14)
+
+
+### Features
+
+* **microvac:** home dashboard aggregation API (MON-1635) ([b8659b8](https://github.com/microvac-ai/microvac/commit/b8659b8204f5e4fce5b7fa9058e010bb13c1af4d))
+
 # [0.2.0-rc.88](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.87...microvac-v0.2.0-rc.88) (2026-12-14)
 
 
