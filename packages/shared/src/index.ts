@@ -1494,6 +1494,7 @@ export type {
   DashboardRunActivityDay,
   DashboardSummary,
   DashboardAgentAtDailyCap,
+  AgentDailyCapDiagnostics,
   TimelineActorType,
   TimelineEventKind,
   TimelineEdgeKind,

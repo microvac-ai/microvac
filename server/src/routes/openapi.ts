@@ -6868,6 +6868,16 @@ registry.registerPath({
 
 registry.registerPath({
   method: "get",
+  path: "/api/companies/{companyId}/diagnostics/agents-at-daily-cap",
+  tags: ["dashboard"],
+  summary: "Get agents stopped by their own daily run/cost cap with pending work",
+  description: "MON-1727: the same listAgentsAtDailyCapWithPendingWork signal (MON-1670) that backs the agent_daily_cap_alert attention card and the company health dashboard's agentsAtDailyCapWithPendingWork field (MON-1679), exposed on its own for monitoring/ops tooling.",
+  request: { params: z.object({ companyId: z.string() }) },
+  responses: { 200: r.ok(), 401: r.unauthorized },
+});
+
+registry.registerPath({
+  method: "get",
   path: "/api/companies/{companyId}/recovery-observability",
   tags: ["dashboard"],
   summary: "Get recovery observability report",
