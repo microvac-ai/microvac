@@ -1,6 +1,6 @@
 {
-  "id": "f64a9724-d7c4-40fd-a996-64bf6e24a103",
-  "prevId": "d5c40840-3f2f-4597-9506-53b3b77a6d38",
+  "id": "89a41ae1-72d8-4c2e-91a1-cd3669c470f1",
+  "prevId": "ea089982-c06f-4713-aba6-f81b42fefa15",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4775,6 +4775,204 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.ai_account_quota_readings": {
+      "name": "ai_account_quota_readings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grant_id": {
+          "name": "grant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "window_kind": {
+          "name": "window_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_percent": {
+          "name": "used_percent",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "resets_at": {
+          "name": "resets_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "observed_at": {
+          "name": "observed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_probed_at": {
+          "name": "last_probed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_error_code": {
+          "name": "last_error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_account_quota_readings_company_idx": {
+          "name": "ai_account_quota_readings_company_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_account_quota_readings_observed_at_idx": {
+          "name": "ai_account_quota_readings_observed_at_idx",
+          "columns": [
+            {
+              "expression": "observed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_account_quota_readings_grant_window_uq": {
+          "name": "ai_account_quota_readings_grant_window_uq",
+          "columns": [
+            {
+              "expression": "connection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "grant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "window_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_account_quota_readings_company_id_companies_id_fk": {
+          "name": "ai_account_quota_readings_company_id_companies_id_fk",
+          "tableFrom": "ai_account_quota_readings",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_account_quota_readings_connection_id_tool_connections_id_fk": {
+          "name": "ai_account_quota_readings_connection_id_tool_connections_id_fk",
+          "tableFrom": "ai_account_quota_readings",
+          "tableTo": "tool_connections",
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_account_quota_readings_company_grant_fk": {
+          "name": "ai_account_quota_readings_company_grant_fk",
+          "tableFrom": "ai_account_quota_readings",
+          "tableTo": "connection_grants",
+          "columnsFrom": [
+            "company_id",
+            "grant_id"
+          ],
+          "columnsTo": [
+            "company_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ai_account_quota_readings_window_kind_check": {
+          "name": "ai_account_quota_readings_window_kind_check",
+          "value": "\"ai_account_quota_readings\".\"window_kind\" in ('quota_5h', 'quota_weekly')"
+        },
+        "ai_account_quota_readings_used_percent_bounds": {
+          "name": "ai_account_quota_readings_used_percent_bounds",
+          "value": "\"ai_account_quota_readings\".\"used_percent\" >= 0 and \"ai_account_quota_readings\".\"used_percent\" <= 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.ai_connection_defaults": {
       "name": "ai_connection_defaults",
       "schema": "",
@@ -6281,6 +6479,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "project_workspace_id": {
+          "name": "project_workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "repository": {
           "name": "repository",
           "type": "text",
@@ -6317,9 +6521,9 @@
           "primaryKey": false,
           "notNull": false
         },
-        "findings": {
-          "name": "findings",
-          "type": "jsonb",
+        "html": {
+          "name": "html",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -6339,6 +6543,19 @@
           "tableTo": "companies",
           "columnsFrom": [
             "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "archify_reports_project_workspace_id_project_workspaces_id_fk": {
+          "name": "archify_reports_project_workspace_id_project_workspaces_id_fk",
+          "tableFrom": "archify_reports",
+          "tableTo": "project_workspaces",
+          "columnsFrom": [
+            "project_workspace_id"
           ],
           "columnsTo": [
             "id"
@@ -34292,6 +34509,95 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.floorplan_reports": {
+      "name": "floorplan_reports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "repository": {
+          "name": "repository",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commit_sha": {
+          "name": "commit_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "floorplan_version": {
+          "name": "floorplan_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ok": {
+          "name": "ok",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refusal_reason": {
+          "name": "refusal_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "findings": {
+          "name": "findings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "floorplan_reports_company_id_companies_id_fk": {
+          "name": "floorplan_reports_company_id_companies_id_fk",
+          "tableFrom": "floorplan_reports",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -67985,6 +68291,12 @@
           "notNull": true,
           "default": false
         },
+        "home_last_visited_at": {
+          "name": "home_last_visited_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -68803,6 +69115,12 @@
         "time_zone": {
           "name": "time_zone",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "all_companies_home_last_visited_at": {
+          "name": "all_companies_home_last_visited_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

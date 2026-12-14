@@ -1,0 +1,2 @@
+-- paperclip:migration-compat requires_staging: contract step of MON-1762 (Archify plugin fin), dropping the jsonb findings column now that archify-report.ts and its tests write/read html instead; archify_reports has never carried real production data (Archify was never demonstrated end-to-end — see MON-1762), so the previous release reading/writing this column during a rolling deploy has no user-facing impact. Accepted by Takumi — Lead Dev général as a maintenance deploy for this internal, not-yet-used table.
+ALTER TABLE "archify_reports" DROP COLUMN "findings";
