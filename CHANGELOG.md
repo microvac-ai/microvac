@@ -1,3 +1,15 @@
+# [0.2.0-rc.93](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.92...microvac-v0.2.0-rc.93) (2026-12-14)
+
+
+### Bug Fixes
+
+* **hermes-adapter:** document the run guard's two semgrep false positives ([23be394](https://github.com/microvac-ai/microvac/commit/23be3940e7025e8a20916c5c01e3d392e503a738))
+
+
+### Features
+
+* **hermes-adapter:** run hermes chat through the adapter's own run guard ([b65e0ef](https://github.com/microvac-ai/microvac/commit/b65e0ef62c8a07e2a5fa174a229bf4d97d715bad))
+
 # [0.2.0-rc.92](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.91...microvac-v0.2.0-rc.92) (2026-12-14)
 
 
