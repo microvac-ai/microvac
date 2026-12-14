@@ -1,0 +1,76 @@
+name: floorplan-executor-fixture-tests
+# Non-production CI path for MON-1756: runs floorplan-executor.test.ts under
+# a correctly delegated cgroup v2 scope, with bubblewrap and nftables
+# installed and CAP_NET_ADMIN granted, so the enforcement tests actually
+# exercise the mechanism instead of reporting "skipped, never passed"
+# (which is what they report, by design, when the host cannot delegate
+# cgroup v2 or manage nft rules — see
+# server/src/services/floorplan-executor.test.ts and
+# doc/floorplan-executor.md's "Target-image prerequisites" section).
+# Mirrors archify-executor-fixture-tests.yml's job shape exactly.
+on:
+  workflow_dispatch: {}
+  pull_request:
+    branches: [rc, main]
+    paths:
+      - "server/src/services/floorplan-executor.ts"
+      - "server/src/services/floorplan-executor.test.ts"
+      - "server/src/services/cgroup-sandbox.ts"
+      - ".github/workflows/floorplan-executor-fixture-tests.yml"
+  push:
+    branches: [rc, main]
+    paths:
+      - "server/src/services/floorplan-executor.ts"
+      - "server/src/services/floorplan-executor.test.ts"
+      - "server/src/services/cgroup-sandbox.ts"
+      - ".github/workflows/floorplan-executor-fixture-tests.yml"
+permissions: {contents: read}
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  fixture-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: {node-version: 24}
+      - name: Install bubblewrap, nftables, curl and record the environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap nftables curl
+          bwrap --version
+          sudo nft --version
+          cat /sys/fs/cgroup/cgroup.controllers
+          systemd-run --version
+          cat /sys/fs/cgroup/cgroup.subtree_control || true
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Locate the vitest CLI
+        id: vitest
+        working-directory: server
+        run: |
+          CLI=$(node -e "
+            const path = require('path');
+            const pkgPath = require.resolve('vitest/package.json');
+            const pkg = require(pkgPath);
+            console.log(path.join(path.dirname(pkgPath), pkg.bin.vitest));
+          ")
+          echo "cli=$CLI" >> "$GITHUB_OUTPUT"
+      - name: Run floorplan-executor.test.ts under a delegated cgroup scope with CAP_NET_ADMIN
+        # systemd-run --user --scope -p Delegate=yes delegates cpu/memory/pids
+        # the same way archify-executor-fixture-tests.yml does. `sudo` here
+        # runs the whole scope (and therefore the test process) as root,
+        # which both satisfies the cgroup "no internal process" ownership
+        # this process already works around and grants the CAP_NET_ADMIN
+        # the nft egress-allowlist probe requires.
+        working-directory: server
+        run: |
+          sudo systemd-run --uid="$(id -u)" --gid="$(id -g)" --scope -p Delegate=yes -- \
+            sudo setcap 'cap_net_admin=eip' "$(command -v nft)" || true
+          sudo systemd-run --scope -p Delegate=yes -- \
+            node "${{ steps.vitest.outputs.cli }}" run src/services/floorplan-executor.test.ts \
+            --reporter=verbose --pool=threads --no-file-parallelism
