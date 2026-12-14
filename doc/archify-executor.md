@@ -95,6 +95,25 @@ operator decision as any other unmet guarantee in this module (see
 "Target-image prerequisites" below) — not a change this module makes
 silently.
 
+## What the analysis sandbox sees of the Archify install (MON-1749)
+
+The sandbox binds only `/usr`, `/bin`, `/lib` and `/lib64` read-only, plus
+the workspace. `archify-analysis.ts` therefore does not launch the attested
+`archify/bin/archify.mjs` through its `#!/usr/bin/env node` shebang. It runs
+the server's own `node` (`realpath(process.execPath)`) by absolute path, with
+the attested entry point as its first argument, and adds two read-only binds:
+that interpreter binary and the attested package directory (the one holding
+the `package.json` the reported version came from). Nothing else from the host
+is exposed, and no `PATH` lookup happens inside the sandbox. A host install
+outside `/usr`, such as a `systemd --user` service with Archify unpacked under
+`$HOME`, works without root. Set `PAPERCLIP_ARCHIFY_ANALYSIS_COMMAND` to the
+absolute path of `archify/bin/archify.mjs`.
+
+On a host that delegates `cpu`/`memory`/`pids` but not `io`, put the snapshots
+on tmpfs (`PAPERCLIP_ARCHIFY_SNAPSHOT_BASE_DIR`, for example
+`/run/user/<uid>`): the memory limit then bounds disk writes, as described
+above.
+
 ## Target-image prerequisites and risks (MON-1591)
 
 The production Dockerfile stage installs the `bubblewrap` apt package with
