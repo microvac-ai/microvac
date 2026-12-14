@@ -621,7 +621,7 @@ class RunContext:
 
     def prepare(self) -> None:
         self.directory.mkdir(mode=0o700, exist_ok=True)
-        os.chmod(self.directory, 0o700)
+        os.chmod(self.directory, 0o700)  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions -- owner-only, stricter than 0o644
         _write_private(Path(self.home) / RUN_CONTEXT_FILE, dispatcher_script(self.home))
         self.pending.touch(mode=0o600)
 
@@ -1023,7 +1023,7 @@ def _api(method: str, path: str, body: dict | None = None, timeout: float = 10.0
         method=method,
         headers=headers,
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- fixed base URL of the local Microvac API (PAPERCLIP_API_URL), http(s) only
         raw = resp.read().decode("utf-8")
     return json.loads(raw) if raw.strip() else None
 
