@@ -12,6 +12,10 @@ vi.mock("../context/BreadcrumbContext", () => ({
   useBreadcrumbs: () => ({ setBreadcrumbs: vi.fn() }),
 }));
 
+vi.mock("@/context/CompanyContext", () => ({
+  useCompany: () => ({ selectedCompany: { issuePrefix: "MON" } }),
+}));
+
 vi.mock("@/hooks/useExperimentalSettings", () => ({
   useExperimentalSettings: () => ({
     query: {
@@ -61,7 +65,7 @@ function renderAt(initialEntry: string, destinationPath: string, destinationLabe
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
-          <Route path="/experimental" element={<InstanceExperimentalSettings />} />
+          <Route path="/MON/company/settings/instance/experimental" element={<InstanceExperimentalSettings />} />
           <Route path={destinationPath} element={<DestinationProbe label={destinationLabel} />} />
         </Routes>
       </MemoryRouter>
@@ -76,11 +80,11 @@ function renderAt(initialEntry: string, destinationPath: string, destinationLabe
  * still owned by Experimental renders this page as-is.
  */
 describe("InstanceExperimentalSettings anchor redirects (MON-1632.7)", () => {
-  it("redirects a Connections-owned anchor (e.g. enableChatConnectors) to /company/settings/connections", async () => {
+  it("redirects a Connections-owned anchor (e.g. enableChatConnectors) to /MON/company/settings/connections", async () => {
     await act(async () => {
       renderAt(
-        "/experimental#experimental-enableChatConnectors",
-        "/company/settings/connections",
+        "/MON/company/settings/instance/experimental#experimental-enableChatConnectors",
+        "/MON/company/settings/connections",
         "connections",
       );
     });
@@ -88,11 +92,11 @@ describe("InstanceExperimentalSettings anchor redirects (MON-1632.7)", () => {
     expect(container.querySelector('[data-testid="destination"]')?.textContent).toBe("connections");
   });
 
-  it("redirects a Developer-owned anchor (e.g. enableSmokeLab) to /company/settings/instance/developer", async () => {
+  it("redirects a Developer-owned anchor (e.g. enableSmokeLab) to /MON/company/settings/instance/developer, keeping the company prefix (MON-1699)", async () => {
     await act(async () => {
       renderAt(
-        "/experimental#experimental-enableSmokeLab",
-        "/company/settings/instance/developer",
+        "/MON/company/settings/instance/experimental#experimental-enableSmokeLab",
+        "/MON/company/settings/instance/developer",
         "developer",
       );
     });
@@ -102,7 +106,11 @@ describe("InstanceExperimentalSettings anchor redirects (MON-1632.7)", () => {
 
   it("stays on the Experimental page for a key it still owns (e.g. enableMuse)", async () => {
     await act(async () => {
-      renderAt("/experimental#experimental-enableMuse", "/company/settings/connections", "connections");
+      renderAt(
+        "/MON/company/settings/instance/experimental#experimental-enableMuse",
+        "/MON/company/settings/connections",
+        "connections",
+      );
     });
 
     expect(container.querySelector('[data-testid="destination"]')).toBeNull();
