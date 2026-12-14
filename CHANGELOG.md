@@ -1,3 +1,15 @@
+# [0.2.0-rc.94](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.93...microvac-v0.2.0-rc.94) (2026-12-14)
+
+
+### Bug Fixes
+
+* **hermes:** replace skill links left by another install instead of failing the run ([3e009cd](https://github.com/microvac-ai/microvac/commit/3e009cde95b314fbccfc28a06a48d3a5b63dc7ea))
+
+
+### Features
+
+* **hermes:** ship the fleet skills and the paperclip-guard plugin with the adapter ([3eebc88](https://github.com/microvac-ai/microvac/commit/3eebc881b3f4fe4a1fed4c9b483c616dcc2789a7))
+
 # [0.2.0-rc.93](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.92...microvac-v0.2.0-rc.93) (2026-12-14)
 
 
