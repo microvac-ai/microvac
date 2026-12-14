@@ -709,6 +709,19 @@ async function settleStartupHousekeeping() {
   }
 }
 
+// Readiness after a held startup pass. The tail of startServer() does real I/O
+// (first-time dynamic imports such as the adapter registry), so a fixed number of
+// event-loop turns is not enough on a cold module cache or a loaded CI runner:
+// wait for the observable instead. The held work stays unresolved, so a startup
+// that waited on it would still time out here.
+async function waitForStartupReady(started: () => boolean) {
+  await vi.waitFor(() => {
+    expect(started()).toBe(true);
+    expect(getStartupRecoveryState().phase).toBe("ready");
+  }, { timeout: 10_000, interval: 10 });
+  await settleStartupHousekeeping();
+}
+
 beforeEach(() => {
   fakeServer.resetFixture();
   fakeServer = createFakeServer();
@@ -1788,7 +1801,7 @@ describe("startServer feedback export wiring", () => {
     const starting = startServer().then(server => { started = true; return server; });
     try {
       await vi.waitFor(() => expect(issueThreadInteractionServiceMock.mergedPullRequestConfirmationPage).toHaveBeenCalled());
-      await settleStartupHousekeeping(); expect(started).toBe(true); expect(getStartupRecoveryState().phase).toBe("ready");
+      await waitForStartupReady(() => started);
     } finally { release(); await starting; timer.mockRestore(); }
   });
 
@@ -1902,9 +1915,7 @@ describe("startServer feedback export wiring", () => {
     let stopped = false;
     try {
       await vi.waitFor(() => expect(register).toHaveBeenCalledOnce());
-      await settleStartupHousekeeping();
-      expect(started).toBe(true);
-      expect(getStartupRecoveryState().phase).toBe("ready");
+      await waitForStartupReady(() => started);
       if (owner === "native response presentation") expect(idleWorkSnapshot().active).toBeGreaterThan(0);
       expect(heartbeatServiceMock.registerNativeStatusReassessmentWork).toHaveBeenCalledOnce();
       const server = await starting;
