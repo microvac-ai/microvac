@@ -1,0 +1,79 @@
+name: release-publish
+# Publishes rc/main after quality-release goes green on a push, decoupled from
+# that heavier pipeline (MON-1737). quality-release's release job used to run
+# semantic-release inline, serialized behind quality+tests (~25-40 min) by its
+# push concurrency group (cancel-in-progress: false). When merges land on rc
+# faster than that full run, semantic-release always finds the branch moved by
+# the time it checks ("the local branch rc is behind the remote one") and
+# defers to "the next push's run" (scripts/microvac/release-outcome.mjs) --
+# which is equally stale by the time it finishes, forever. This workflow does
+# only the lean publish step (install + semantic-release, no test matrix), so
+# it can usually finish inside one merge interval even when quality-release
+# cannot.
+on:
+  workflow_run:
+    workflows: ["quality-release"]
+    types: [completed]
+permissions: {contents: read}
+concurrency:
+  # cancel-in-progress: a newer green quality-release run on the same branch
+  # supersedes an in-flight publish attempt for an older, now-stale head.
+  group: "release-publish-${{ github.event.workflow_run.head_branch }}"
+  cancel-in-progress: true
+jobs:
+  release:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      contains(fromJson('["rc", "main"]'), github.event.workflow_run.head_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # id-token: npm provenance, stable releases only (ADR 0012).
+    permissions: {contents: write, packages: write, pull-requests: write, issues: write, id-token: write}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {ref: "${{ github.event.workflow_run.head_sha }}", fetch-depth: 0}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: {node-version: 24, registry-url: "https://registry.npmjs.org"}
+      # The npm publication (scripts/microvac/publish-npm.mjs) builds the workspace.
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Count release tags
+        id: tags
+        run: echo "before=$(git tag -l 'microvac-v*' | wc -l)" >> "$GITHUB_OUTPUT"
+      - name: Semantic release (rc = prerelease, main = stable)
+        run: >-
+          npx -y -p semantic-release@24 -p @semantic-release/changelog@6 -p @semantic-release/git@10
+          -p @semantic-release/exec@6 semantic-release
+        env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}", NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}"}
+      # semantic-release exits 0 without publishing when the branch moved during the
+      # run: fail when releasable commits are left unreleased on an unchanged branch.
+      # github.ref/GITHUB_REF_NAME are the workflow-run event's ref here, not the
+      # triggering branch: pass head_branch explicitly.
+      - name: Check the release outcome
+        env: {TAGS_BEFORE: "${{ steps.tags.outputs.before }}"}
+        run: node scripts/microvac/release-outcome.mjs "${{ github.event.workflow_run.head_branch }}" "$TAGS_BEFORE"
+  back-merge:
+    # After a stable release, merge main back into rc (merge commit) so the stable tag is
+    # reachable from rc: otherwise rc keeps releasing X.Y.Z-rc.N below the stable and Beta
+    # instances are offered the stable instead of the latest rc. Pushed with GITHUB_TOKEN,
+    # so it starts no run on rc: the next merge to rc builds and releases it. A conflict
+    # outside CHANGELOG.md fails this job: merge main into rc by hand through a PR.
+    needs: [release]
+    if: github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {ref: main, fetch-depth: 0}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: {node-version: 24}
+      - name: Merge main into rc
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/microvac/back-merge-main.mjs
