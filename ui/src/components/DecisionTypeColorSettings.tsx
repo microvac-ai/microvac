@@ -21,7 +21,7 @@ const TYPE_LABEL: Record<DecisionCardType, string> = {
 const TYPE_HINT: Record<DecisionCardType, string> = {
   grill_question: "ask_user_questions — une question posée avant de continuer un travail.",
   gate_confirmation: "request_confirmation — accord explicite avant une action protégée par la Constitution.",
-  artifact_validation: "request_item_verdicts — verdict sur un ou plusieurs livrables.",
+  artifact_validation: "request_item_verdicts / request_checkbox_confirmation — verdict ou sélection sur un ou plusieurs livrables.",
 };
 
 const HUE_LABEL: Record<DecisionHueToken, string> = {
