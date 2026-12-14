@@ -247,6 +247,16 @@ export async function runArchifyAnalysis(db: Db, options: RunArchifyAnalysisOpti
   // of the real one in that second, independent lookup. Passing the
   // already-resolved absolute path removes that second lookup entirely.
   const resolvedCommand = versionResult.binaryRealPath;
+  // MON-1749: the attested entry point is a Node script. Run it under this
+  // server's own interpreter, by absolute path, rather than through its
+  // `#!/usr/bin/env node` shebang: that shebang would do another PATH lookup
+  // from the analyzed repository's directory, and the sandbox exposes only
+  // /usr, /bin and /lib*, so a host install of node or Archify outside /usr
+  // would be invisible to it. Only the interpreter binary and the attested
+  // package directory (the one holding the package.json the version came
+  // from) are added, read-only.
+  const interpreter = fs.realpathSync(process.execPath);
+  const archifyPackageDir = path.dirname(path.dirname(resolvedCommand));
 
   const resolveCommit = options.resolveCommit ?? resolveCommitSha;
   const commitSha = resolveCommit(rootResult.root);
@@ -260,8 +270,9 @@ export async function runArchifyAnalysis(db: Db, options: RunArchifyAnalysisOpti
     outcome = await snapshot(options.companyId, async (directory): Promise<AnalysisOutcome> => {
       const outputDir = path.join(directory, ARCHIFY_ANALYSIS_OUTPUT_DIRNAME);
       const execResult: ArchifyExecutorRunResult = await runExecutor({
-        command: resolvedCommand,
-        args: ["code-analysis", "prepare", directory, "--out", outputDir],
+        command: interpreter,
+        args: [resolvedCommand, "code-analysis", "prepare", directory, "--out", outputDir],
+        extraReadOnlyPaths: [interpreter, archifyPackageDir],
         workspaceDir: directory,
         limits,
       });

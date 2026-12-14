@@ -149,11 +149,11 @@ describe("archify analysis orchestration (MON-1638)", () => {
     });
 
     expect(result.ok).toBe(true);
-    expect(capturedArgs[0]).toBe("code-analysis");
-    expect(capturedArgs[1]).toBe("prepare");
-    expect(capturedArgs[2]).toBe(capturedWorkspaceDir);
-    expect(capturedArgs[3]).toBe("--out");
-    expect(capturedArgs[4]).toBe(path.join(capturedWorkspaceDir, "analysis"));
+    expect(capturedArgs[1]).toBe("code-analysis");
+    expect(capturedArgs[2]).toBe("prepare");
+    expect(capturedArgs[3]).toBe(capturedWorkspaceDir);
+    expect(capturedArgs[4]).toBe("--out");
+    expect(capturedArgs[5]).toBe(path.join(capturedWorkspaceDir, "analysis"));
 
     if (result.ok) {
       expect(result.report.companyId).toBe(company);
@@ -181,9 +181,9 @@ describe("archify analysis orchestration (MON-1638)", () => {
     // resolved, symlink-followed absolute path from resolveArchifyVersion
     // straight into the executor, so there is no second, independent PATH
     // lookup to diverge from the attested one.
-    let capturedCommand = "";
+    let capturedEntryPoint = "";
     const runExecutor = vi.fn(async (opts: ArchifyExecutorRunOptions) => {
-      capturedCommand = opts.command;
+      capturedEntryPoint = opts.args?.[0] ?? "";
       const outDir = path.join(opts.workspaceDir, "analysis", "analysis");
       fs.mkdirSync(outDir, { recursive: true });
       fs.writeFileSync(path.join(outDir, "findings.json"), JSON.stringify({ issues: [] }));
@@ -213,8 +213,48 @@ describe("archify analysis orchestration (MON-1638)", () => {
     // The executor must receive the resolved absolute path that was
     // actually attested, never the bare "archify" string re-resolved
     // independently inside the sandbox.
-    expect(capturedCommand).toBe("/opt/archify-resolved/bin/archify.mjs");
-    expect(capturedCommand).not.toBe("archify");
+    expect(capturedEntryPoint).toBe("/opt/archify-resolved/bin/archify.mjs");
+    expect(capturedEntryPoint).not.toBe("archify");
+  });
+
+  it("runs the attested entry point under the server's own node, binding only the interpreter and the attested package read-only (MON-1749)", async () => {
+    // The sandbox exposes /usr, /bin, /lib and /lib64 only. On a host where
+    // node and Archify live outside /usr, a shebang-launched archify.mjs
+    // finds neither, and `#!/usr/bin/env node` would also redo a PATH lookup
+    // from the analyzed repository's directory. Launching the interpreter by
+    // absolute path removes that lookup.
+    let captured: ArchifyExecutorRunOptions | undefined;
+    const runExecutor = vi.fn(async (opts: ArchifyExecutorRunOptions) => {
+      captured = opts;
+      const outDir = path.join(opts.workspaceDir, "analysis", "analysis");
+      fs.mkdirSync(outDir, { recursive: true });
+      fs.writeFileSync(path.join(outDir, "findings.json"), JSON.stringify({ issues: [] }));
+      fs.writeFileSync(path.join(outDir, "overview.json"), JSON.stringify({ files: 1 }));
+      return {
+        ok: true,
+        exitCode: 0,
+        signal: null,
+        limitHit: null,
+        wallClockMs: 1,
+        descendantsConfirmedStopped: true,
+        cpuAccountingUnavailable: false,
+        diskAccountingUnavailable: false,
+      } satisfies ArchifyExecutorRunResult;
+    });
+
+    const result = await runArchifyAnalysis(db, {
+      companyId: company,
+      checkAvailability: () => ({ ok: true }),
+      runExecutor,
+      resolveVersion: () => ({ ok: true, version: "3.3.5", binaryRealPath: "/opt/archify-resolved/archify/bin/archify.mjs" }),
+      resolveCommit: () => "a".repeat(40),
+    });
+
+    expect(result.ok).toBe(true);
+    const interpreter = fs.realpathSync(process.execPath);
+    expect(captured?.command).toBe(interpreter);
+    expect(captured?.args?.[0]).toBe("/opt/archify-resolved/archify/bin/archify.mjs");
+    expect(captured?.extraReadOnlyPaths).toEqual([interpreter, "/opt/archify-resolved/archify"]);
   });
 
   it("persists a refusal, not a fabricated success, when the executor itself refuses mid-run", async () => {
