@@ -1283,7 +1283,9 @@
       "valueOfCompanyBudget": "{{value}}% of company budget"
     },
     "BlockedInboxView": {
+      "collapseSubTasks": "Collapse sub-tasks",
       "couldnTLoadThe": "Couldn't load the Blocked tab.",
+      "expandSubTasks": "Expand sub-tasks",
       "loadTheBlockedTab": "load the Blocked tab",
       "noStoppedItemsMatch": "No stopped items match your search.",
       "noWorkIsStopped": "No work is stopped.",

@@ -1,7 +1,7 @@
 import { AgentIdentity } from "@/components/AgentIdentity";
 import { useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight } from "lucide-react";
 import type { Issue } from "@paperclipai/shared";
 import { describeError } from "../api/errors";
 import { issuesApi } from "../api/issues";
@@ -14,6 +14,7 @@ import { createIssueDetailPath } from "../lib/issueDetailBreadcrumb";
 import { resolveInboxIssueBlockerAttention } from "../lib/inbox-live-descendants";
 import {
   blockedRowMatchesSearch,
+  buildBlockedInboxNesting,
   buildBlockedInboxRows,
   formatStoppedAge,
   groupBlockedInboxRows,
@@ -76,6 +77,7 @@ export function BlockedInboxView({
   presentation = "legacy",
 }: BlockedInboxViewProps) {
   const [collapsedVariants, setCollapsedVariants] = useState<Set<string>>(() => new Set());
+  const [collapsedBlockedParents, setCollapsedBlockedParents] = useState<Set<string>>(() => new Set());
   const [loadedPages, setLoadedPages] = useState(1);
   const companyPath = useInboxCompanyPath();
 
@@ -165,6 +167,11 @@ export function BlockedInboxView({
     () => groupBlockedInboxRows(issueFilteredRows, sortBy),
     [issueFilteredRows, sortBy],
   );
+  const nestedRoot = useMemo(() => buildBlockedInboxNesting(sortedRows), [sortedRows]);
+  const nestedGroups = useMemo(
+    () => groups.map((group) => ({ ...group, nested: buildBlockedInboxNesting(group.rows) })),
+    [groups],
+  );
 
   const toggleVariant = (variant: string) => {
     setCollapsedVariants((prev) => {
@@ -173,6 +180,55 @@ export function BlockedInboxView({
       else next.add(variant);
       return next;
     });
+  };
+
+  const toggleBlockedParent = (issueId: string) => {
+    setCollapsedBlockedParents((prev) => {
+      const next = new Set(prev);
+      if (next.has(issueId)) next.delete(issueId);
+      else next.add(issueId);
+      return next;
+    });
+  };
+
+  const renderBlockedRowTree = (
+    row: BlockedInboxIssueRow,
+    depth: number,
+    childrenByIssueId: ReadonlyMap<string, BlockedInboxIssueRow[]>,
+    seen: ReadonlySet<string>,
+  ): ReturnType<typeof BlockedInboxRow>[] => {
+    if (seen.has(row.issue.id)) return [];
+    const nextSeen = new Set(seen);
+    nextSeen.add(row.issue.id);
+    const childRows = childrenByIssueId.get(row.issue.id) ?? [];
+    const hasChildren = childRows.length > 0;
+    const isExpanded = hasChildren && !collapsedBlockedParents.has(row.issue.id);
+    const node = (
+      <BlockedInboxRow
+        key={row.issue.id}
+        row={row}
+        issueLinkState={issueLinkState}
+        companyPath={companyPath}
+        agentNameById={agentNameById} agents={agents}
+        userLabelById={userLabelById}
+        liveIssueIds={liveIssueIds}
+        subtreeLiveCounts={subtreeLiveCounts}
+        showStatusColumn={showStatusColumn}
+        showIdentifierColumn={showIdentifierColumn}
+        showUpdatedColumn={showUpdatedColumn}
+        presentation={presentation}
+        depth={depth}
+        hasChildren={hasChildren}
+        isExpanded={isExpanded}
+        childCount={childRows.length}
+        onToggleCollapse={hasChildren ? () => toggleBlockedParent(row.issue.id) : undefined}
+      />
+    );
+    if (!isExpanded) return [node];
+    return [
+      node,
+      ...childRows.flatMap((child) => renderBlockedRowTree(child, depth + 1, childrenByIssueId, nextSeen)),
+    ];
   };
 
   // A loaded list stays on screen through a failed refetch; an outage before
@@ -277,24 +333,9 @@ export function BlockedInboxView({
       {partialFailure}
       <div className="overflow-hidden rounded-xl">
         {groupBy === "none" ? (
-          sortedRows.map((row) => (
-            <BlockedInboxRow
-              key={row.issue.id}
-              row={row}
-              issueLinkState={issueLinkState}
-              companyPath={companyPath}
-              agentNameById={agentNameById} agents={agents}
-              userLabelById={userLabelById}
-              liveIssueIds={liveIssueIds}
-              subtreeLiveCounts={subtreeLiveCounts}
-              showStatusColumn={showStatusColumn}
-              showIdentifierColumn={showIdentifierColumn}
-              showUpdatedColumn={showUpdatedColumn}
-              presentation={presentation}
-            />
-          ))
+          nestedRoot.displayRows.flatMap((row) => renderBlockedRowTree(row, 0, nestedRoot.childrenByIssueId, new Set()))
         ) : (
-          groups.map((group) => {
+          nestedGroups.map((group) => {
             const isCollapsed = collapsedVariants.has(group.variant);
             return (
               <div key={group.variant} data-testid={`blocked-inbox-group-${group.variant}`}>
@@ -308,22 +349,9 @@ export function BlockedInboxView({
                 </div>
                 {!isCollapsed && (
                   <div>
-                    {group.rows.map((row) => (
-                      <BlockedInboxRow
-                        key={row.issue.id}
-                        row={row}
-                        issueLinkState={issueLinkState}
-                        companyPath={companyPath}
-                        agentNameById={agentNameById} agents={agents}
-                        userLabelById={userLabelById}
-                        liveIssueIds={liveIssueIds}
-                        subtreeLiveCounts={subtreeLiveCounts}
-                        showStatusColumn={showStatusColumn}
-                        showIdentifierColumn={showIdentifierColumn}
-                        showUpdatedColumn={showUpdatedColumn}
-                        presentation={presentation}
-                      />
-                    ))}
+                    {group.nested.displayRows.flatMap((row) =>
+                      renderBlockedRowTree(row, 0, group.nested.childrenByIssueId, new Set()),
+                    )}
                   </div>
                 )}
               </div>
@@ -349,6 +377,16 @@ interface BlockedInboxRowProps {
   showIdentifierColumn: boolean;
   showUpdatedColumn: boolean;
   presentation: IssueRowPresentation;
+  /** Ancestor depth in the blocked parent/child tree; 0 for a root row. */
+  depth?: number;
+  /** Whether this row has at least one child also present in the blocked list. */
+  hasChildren?: boolean;
+  /** Whether this row's children are currently rendered below it. */
+  isExpanded?: boolean;
+  /** Number of direct children, shown as a count badge while collapsed. */
+  childCount?: number;
+  /** Collapses/expands this row's children; omitted when hasChildren is false. */
+  onToggleCollapse?: () => void;
 }
 
 function resolveOwnerName(
@@ -380,6 +418,11 @@ function BlockedInboxRow({
   showIdentifierColumn,
   showUpdatedColumn,
   presentation,
+  depth = 0,
+  hasChildren = false,
+  isExpanded = false,
+  childCount = 0,
+  onToggleCollapse,
 }: BlockedInboxRowProps) {
   const { label: ownerName, isAgent } = resolveOwnerName(row, agentNameById, userLabelById);
   const stoppedAge = formatStoppedAge(row.attention.stoppedSinceAt);
@@ -387,6 +430,26 @@ function BlockedInboxRow({
     isLive: liveIssueIds.has(row.issue.id),
     loadedSubtreeLiveCount: subtreeLiveCounts.get(row.issue.id) ?? 0,
   });
+
+  const collapseButton = hasChildren && onToggleCollapse ? (
+    <button
+      type="button"
+      data-slot="icon-button"
+      data-testid="blocked-row-collapse-toggle"
+      className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+      aria-label={isExpanded
+        ? T("components.BlockedInboxView.collapseSubTasks")
+        : T("components.BlockedInboxView.expandSubTasks")}
+      aria-expanded={isExpanded}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onToggleCollapse();
+      }}
+    >
+      <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", isExpanded && "rotate-90")} aria-hidden="true" />
+    </button>
+  ) : null;
 
   const desktopTrailing = (
     <span className="flex shrink-0 items-center gap-3 text-xs">
@@ -439,6 +502,11 @@ function BlockedInboxRow({
       issueHref={companyPath(row.issue.companyId, createIssueDetailPath(row.issue.identifier ?? row.issue.id))}
       presentation={presentation}
       showDivider={presentation === "legacy"}
+      treeGuides={depth}
+      chevronInGuide={presentation === "task" && depth > 0 && hasChildren}
+      leadingControl={presentation === "task" ? (
+        collapseButton ?? <span data-slot="task-row-disclosure-spacer" className="h-4 w-4 shrink-0" aria-hidden="true" />
+      ) : undefined}
       statusSlot={presentation === "task"
         ? showStatusColumn
           ? <StatusIcon {...taskStatusIconProps(row.issue)} blockerAttention={blockerAttention} />
@@ -446,20 +514,30 @@ function BlockedInboxRow({
         : undefined}
       showIdentifier={presentation === "task" ? showIdentifierColumn : undefined}
       desktopMetaLeading={presentation === "legacy" ? (
-        <BlockedRowDesktopMeta
-          row={row}
-          blockerAttention={blockerAttention}
-          showStatusColumn={showStatusColumn}
-          showIdentifierColumn={showIdentifierColumn}
-        />
+        <>
+          {depth === 0 && collapseButton ? collapseButton : <span className="block w-4 shrink-0" aria-hidden="true" />}
+          <BlockedRowDesktopMeta
+            row={row}
+            blockerAttention={blockerAttention}
+            showStatusColumn={showStatusColumn}
+            showIdentifierColumn={showIdentifierColumn}
+          />
+        </>
       ) : undefined}
       mobileLeading={
         <span className="flex shrink-0 items-center gap-1.5 pt-px">
-          <StatusIcon {...taskStatusIconProps(row.issue)} blockerAttention={blockerAttention} />
+          {presentation === "legacy" && depth === 0 && collapseButton
+            ? collapseButton
+            : <StatusIcon {...taskStatusIconProps(row.issue)} blockerAttention={blockerAttention} />}
         </span>
       }
       titleSuffix={
         <>
+          {hasChildren && !isExpanded ? (
+            <span className="ml-1.5 text-xs text-muted-foreground" data-testid="blocked-row-collapsed-count">
+              ({childCount} sub-task{childCount !== 1 ? "s" : ""})
+            </span>
+          ) : null}
           <InboxRowCompanyChip companyId={row.issue.companyId} />
           <BlockedReasonChip
             reason={row.attention.reason}

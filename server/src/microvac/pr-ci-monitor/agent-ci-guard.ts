@@ -24,8 +24,8 @@ const CI_WAIT_PATTERNS: readonly RegExp[] = [
 export const AGENT_CI_MONITOR_REFUSAL =
   "An agent never watches CI itself. For a pull request, use the script monitor kind github_pr_checks "
   + "(`microvac issue monitor-pr <issueId> --pr <url>`); for a GitHub Actions run, use kind github_workflow_run "
-  + "with externalRef = https://github.com/<owner>/<repo>/actions/runs/<id>. The server reads GitHub and wakes "
-  + "you only on a final result. An external_service monitor that names CI is refused (MON-1568).";
+  + "(`microvac issue monitor-probe <issueId> --kind github_workflow_run --run <url>`). The server reads GitHub "
+  + "and wakes you only on a final result. An external_service monitor that names CI is refused (MON-1568).";
 
 type MonitorLike = {
   kind?: unknown;
