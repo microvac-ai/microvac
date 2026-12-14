@@ -23,6 +23,7 @@ import { listUndispatchedQueuedRuns } from "./queued-run-dispatch-liveness.js";
 import { NATIVE_RETAINED_OWNER_WAIT } from "./native-runtime/native-controller-recovery.js";
 import { describeFailedAttachment } from "./native-runtime/remote-warm-session-recovery.js";
 import { createProviderLimitWait } from "./heartbeat/provider-limit-wait.js";
+import { createQuotaBudgetWait } from "./heartbeat/quota-budget-admission.js";
 import { externalConversationSettlementWork } from "./external-conversation-settlement-work.js";
 import { nativeRecoveryNoticeWork } from "./native-runtime/native-recovery-notice-work.js";
 import { nativeRunProjectionWork } from "./native-runtime/native-run-projection-work.js";
@@ -1984,6 +1985,15 @@ export function heartbeatService(
     return withRunExecutionTiming(runId, () => runInOwnStorageScope(() => executeRunAttempt(runId, runOptions)));
   }
 
+  const { deferRunForQuotaBudget } = createQuotaBudgetWait(db, {
+    setRunStatusIfRunning,
+    setWakeupStatus,
+    appendRunEvent,
+    scheduleBoundedRetryForRun,
+    releaseIssueExecutionAndPromote,
+    finalizeAgentStatus,
+  });
+
   const { deferRunForProviderLimit } = createProviderLimitWait(db, {
     setRunStatusIfRunning,
     setWakeupStatus,
@@ -2282,6 +2292,13 @@ export function heartbeatService(
           .from(issues).where(and(eq(issues.companyId, run.companyId), eq(issues.id, dispatchIssueId))).then(rows => rows[0] ?? null)
         : null;
       if (await deferRunForProviderLimit(run, agent, {
+        resumingAdmittedRun: !!runOptions.nativeLeaseOwner,
+        conversation: isConversation(conversationIdentity),
+      })) return;
+      // The agent's quota budget (ADR 0031, MON-1660) is scoped by agent, not
+      // by account, so one check per run suffices here; router-mode agents
+      // are exempt (see quota-budget-admission.ts module doc).
+      if (await deferRunForQuotaBudget(run, agent, {
         resumingAdmittedRun: !!runOptions.nativeLeaseOwner,
         conversation: isConversation(conversationIdentity),
       })) return;

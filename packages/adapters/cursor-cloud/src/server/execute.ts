@@ -27,6 +27,7 @@ import {
   isPaperclipRecoveryWakePayload,
   renderTemplate,
 } from "@paperclipai/adapter-utils/server-utils";
+import { activeMicrovacGlobalPoliciesPromptBlock } from "@paperclipai/shared/microvac/global-policies";
 
 type CursorCloudSession = {
   cursorAgentId: string;
@@ -434,7 +435,12 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
       ? ""
       : renderTemplate(promptTemplate, templateData).trim();
   const paperclipEnvNote = renderPaperclipEnvNote(remoteEnv);
+  // Microvac global policies (docs/microvac/global-policies.md) go first, on
+  // every turn including a resumed one (MON-1705), before the company and
+  // agent instructions.
+  const globalPoliciesPromptBlock = activeMicrovacGlobalPoliciesPromptBlock();
   const prompt = joinPromptSections([
+    globalPoliciesPromptBlock,
     selectInitialCommunicationGuidance(context, { resumedSession: canReuseSession }),
     instructions.prefix,
     renderedBootstrapPrompt,
@@ -447,6 +453,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
   const finalPrompt = joinPromptSections([prompt, sessionHandoffNote]);
   const promptMetrics = {
     promptChars: finalPrompt.length,
+    globalPoliciesChars: globalPoliciesPromptBlock.length,
     instructionsChars: instructions.chars,
     bootstrapPromptChars: renderedBootstrapPrompt.length,
     wakePromptChars: wakePrompt.length,

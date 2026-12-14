@@ -362,6 +362,57 @@ describe("cursor_cloud execute", () => {
     });
   });
 
+  it("prepends an enabled Microvac global policy before agent instructions, on resume too", async () => {
+    const { registerMicrovacGlobalPoliciesPromptSource } = await import("@paperclipai/shared/microvac/global-policies");
+    const unregister = registerMicrovacGlobalPoliciesPromptSource(() => [
+      { instructions: "CI is watched by a script, never by you.", enabled: true },
+      { instructions: "Disabled policy text must not appear.", enabled: false },
+    ]);
+    try {
+      const sdkAgent = createMockSdkAgent();
+      createMock.mockResolvedValue(sdkAgent);
+      const ctx = createContext({ context: createPromptContextFixture() });
+      delete ctx.config.promptTemplate;
+      const result = await execute(ctx);
+      expect(result.exitCode).toBe(0);
+      const prompt = String(sdkAgent.send.mock.calls[0]?.[0]);
+      expect(prompt).toContain("CI is watched by a script, never by you.");
+      expect(prompt).not.toContain("Disabled policy text must not appear.");
+      expect(prompt.indexOf("CI is watched by a script")).toBeLessThan(prompt.indexOf("## Owned assignment"));
+      const promptMetrics = ctx.meta[0]?.promptMetrics as Record<string, number> | undefined;
+      expect(promptMetrics?.globalPoliciesChars).toBeGreaterThan(0);
+
+      getRunMock.mockResolvedValue(createMockRun({ status: "finished" }));
+      const resumedRun = createMockRun({ id: "run-resumed", agentId: "agent-resumed" });
+      const resumedSdkAgent = createMockSdkAgent({ agentId: "agent-resumed", sendRun: resumedRun });
+      resumeMock.mockResolvedValue(resumedSdkAgent);
+      const resumeCtx = createContext({
+        context: createPromptContextFixture(),
+        runtime: {
+          sessionId: null,
+          sessionDisplayId: "agent-previous",
+          taskKey: null,
+          sessionParams: {
+            cursorAgentId: "agent-previous",
+            latestRunId: "run-previous",
+            runtime: "cloud",
+            envType: "cloud",
+            repos: [{ url: "https://github.com/paperclipai/paperclip.git", startingRef: "main" }],
+          },
+        },
+      });
+      delete resumeCtx.config.promptTemplate;
+      const resumedResult = await execute(resumeCtx);
+      expect(resumedResult.exitCode).toBe(0);
+      expect(resumeMock).toHaveBeenCalledTimes(1);
+      const resumedPrompt = String(resumedSdkAgent.send.mock.calls[0]?.[0]);
+      expect(resumedPrompt).toContain("CI is watched by a script, never by you.");
+      expect(resumedPrompt).not.toContain("Disabled policy text must not appear.");
+    } finally {
+      unregister();
+    }
+  });
+
   it("resumes a matching saved session when no active run can be reattached", async () => {
     getRunMock.mockResolvedValue(createMockRun({ status: "finished" }));
     const resumedRun = createMockRun({ id: "run-resumed", agentId: "agent-resumed" });

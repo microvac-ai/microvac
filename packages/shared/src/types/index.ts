@@ -1077,6 +1077,7 @@ export type {
 } from "./heartbeat.js";
 export type { LiveEvent, LiveDeliveryClientMessage, LiveDeliveryServerMessage } from "./live.js";
 export type { DashboardAgentAtDailyCap, DashboardRunActivityDay, DashboardSummary } from "./dashboard.js";
+export type { AgentDailyCapDiagnostics } from "./diagnostics.js";
 export type {
   TimelineActorType,
   TimelineEventKind,

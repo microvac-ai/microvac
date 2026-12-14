@@ -15,6 +15,7 @@ import {
   blockedRowMatchesSearch,
   blockedSeverityRank,
   blockedVariantLabel,
+  buildBlockedInboxNesting,
   buildBlockedInboxRows,
   compareBlockedAttention,
   compareBlockedRows,
@@ -271,5 +272,40 @@ describe("blockedInbox", () => {
     expect(formatStoppedAge("2026-05-09T20:00:00.000Z", now)).toBe("stopped 4h");
     expect(formatStoppedAge("2026-05-07T00:00:00.000Z", now)).toBe("stopped 3d");
     expect(formatStoppedAge("2026-04-15T00:00:00.000Z", now)).toBe("stopped 3w");
+  });
+
+  describe("buildBlockedInboxNesting", () => {
+    it("pulls a child whose parent is also blocked out of the root list", () => {
+      const rows = buildBlockedInboxRows([
+        makeIssue({ id: "parent-1" }, makeAttention()),
+        makeIssue({ id: "child-1", parentId: "parent-1" }, makeAttention()),
+      ]);
+      const { displayRows, childrenByIssueId } = buildBlockedInboxNesting(rows);
+      expect(displayRows.map((r) => r.issue.id)).toEqual(["parent-1"]);
+      expect(childrenByIssueId.get("parent-1")?.map((r) => r.issue.id)).toEqual(["child-1"]);
+    });
+
+    it("leaves a child as an independent root when its parent is not in the blocked list", () => {
+      const rows = buildBlockedInboxRows([
+        makeIssue({ id: "orphan-child", parentId: "missing-parent" }, makeAttention()),
+      ]);
+      const { displayRows, childrenByIssueId } = buildBlockedInboxNesting(rows);
+      expect(displayRows.map((r) => r.issue.id)).toEqual(["orphan-child"]);
+      expect(childrenByIssueId.size).toBe(0);
+    });
+
+    it("nests a multi-level chain and keeps unrelated rows as separate roots", () => {
+      const rows = buildBlockedInboxRows([
+        makeIssue({ id: "grandparent" }, makeAttention()),
+        makeIssue({ id: "parent", parentId: "grandparent" }, makeAttention()),
+        makeIssue({ id: "child", parentId: "parent" }, makeAttention()),
+        makeIssue({ id: "unrelated" }, makeAttention()),
+      ]);
+      const { displayRows, childrenByIssueId } = buildBlockedInboxNesting(rows);
+      expect(displayRows.map((r) => r.issue.id)).toEqual(["grandparent", "unrelated"]);
+      expect(childrenByIssueId.get("grandparent")?.map((r) => r.issue.id)).toEqual(["parent"]);
+      expect(childrenByIssueId.get("parent")?.map((r) => r.issue.id)).toEqual(["child"]);
+      expect(childrenByIssueId.has("child")).toBe(false);
+    });
   });
 });

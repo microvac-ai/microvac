@@ -27,6 +27,7 @@ import {
   LayoutGrid,
   Users,
   Compass,
+  FileText,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -268,6 +269,7 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
           ) : null}
           <SidebarNavItem to="/routines" label={T("components.Sidebar.routines")} icon={Repeat} />
           <SidebarNavItem to="/artifacts" label={T("components.Sidebar.artifacts")} icon={Package} />
+          <SidebarNavItem to="/publications" label={T("components.Sidebar.publications")} icon={FileText} />
           {showCases ? (
             <SidebarNavItem to="/cases" label={T("components.Sidebar.cases")} icon={Layers} textBadge="beta" />
           ) : null}

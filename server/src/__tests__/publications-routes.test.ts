@@ -332,6 +332,75 @@ describeEmbeddedPostgres("publications routes", () => {
     expect(row?.version).toBe(published.version);
   });
 
+  it("direct-edits content on a draft without moving status", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const created = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text", content: { text: "first" } }).expect(201)).body;
+
+    const edited = (await request(agent)
+      .patch(`/api/companies/${companyId}/publications/${created.id}/content`)
+      .send({ expectedVersion: created.version, content: { text: "second" } })
+      .expect(200)).body;
+    expect(edited.status).toBe("draft");
+    expect(edited.content).toEqual({ text: "second" });
+    expect(edited.version).toBe(created.version + 1);
+  });
+
+  it("direct-editing content after validation resets every phase approval (plan decision 11)", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const created = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text_media", content: { text: "first" } }).expect(201)).body;
+    const started = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/start-validation`).send({ expectedVersion: created.version }).expect(200)).body;
+    const mediaApproved = (await request(agent)
+      .post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`)
+      .send({ expectedVersion: started.version, phase: "media_review" }).expect(200)).body;
+    const editorialApproved = (await request(agent)
+      .post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`)
+      .send({ expectedVersion: mediaApproved.version, phase: "editorial_review" }).expect(200)).body;
+    expect(editorialApproved.status).toBe("send_authorization");
+
+    const edited = (await request(agent)
+      .patch(`/api/companies/${companyId}/publications/${created.id}/content`)
+      .send({ expectedVersion: editorialApproved.version, content: { text: "revised" } })
+      .expect(200)).body;
+    expect(edited.status).toBe("media_review");
+    expect(edited.phaseApprovals).toEqual({});
+    expect(edited.content).toEqual({ text: "revised" });
+  });
+
+  it("rejects direct content edits across companies, on a stale version, and after a terminal outcome", async () => {
+    const { companyId, agentId } = await seedCompany("Owner Co");
+    const { companyId: otherCompanyId, agentId: otherAgentId } = await seedCompany("Other Co");
+    const agent = app(agentActor(companyId, agentId));
+    const otherAgent = app(agentActor(otherCompanyId, otherAgentId));
+    const board = app(boardActor(companyId));
+    const created = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text" }).expect(201)).body;
+
+    await request(otherAgent)
+      .patch(`/api/companies/${companyId}/publications/${created.id}/content`)
+      .send({ expectedVersion: created.version, content: { text: "hijacked" } })
+      .expect(403);
+
+    const started = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/start-validation`).send({ expectedVersion: created.version }).expect(200)).body;
+    await request(agent)
+      .patch(`/api/companies/${companyId}/publications/${created.id}/content`)
+      .send({ expectedVersion: created.version, content: { text: "stale" } })
+      .expect(409);
+
+    const approved = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`).send({ expectedVersion: started.version, phase: "editorial_review" }).expect(200)).body;
+    const authorized = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/authorize-send`).send({ expectedVersion: approved.version }).expect(200)).body;
+    const published = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/record-outcome`).send({ expectedVersion: authorized.version, outcome: "published" }).expect(200)).body;
+
+    await request(agent)
+      .patch(`/api/companies/${companyId}/publications/${created.id}/content`)
+      .send({ expectedVersion: published.version, content: { text: "too late" } })
+      .expect(422);
+
+    const [row] = await db.select().from(publications).where(eq(publications.id, created.id));
+    expect(row?.status).toBe("published");
+    expect(row?.version).toBe(published.version);
+  });
+
   it("rejects a decision taken outside the publication's current phase", async () => {
     const { companyId, agentId } = await seedCompany();
     const agent = app(agentActor(companyId, agentId));

@@ -12,6 +12,7 @@ import {
   expectedVersionBodySchema,
   recordPublicationOutcomeSchema,
   requestPublicationReworkSchema,
+  updatePublicationContentSchema,
 } from "./publications-schemas.js";
 import { PUBLICATION_PIPELINE_STATUSES, PUBLICATION_TYPES, PUBLICATION_VALIDATION_PHASES } from "@paperclipai/shared";
 import { LINK_PREVIEW_BATCH_LIMIT, ATTENTION_SOURCE_KINDS } from "@paperclipai/shared";
@@ -6867,6 +6868,16 @@ registry.registerPath({
 
 registry.registerPath({
   method: "get",
+  path: "/api/companies/{companyId}/diagnostics/agents-at-daily-cap",
+  tags: ["dashboard"],
+  summary: "Get agents stopped by their own daily run/cost cap with pending work",
+  description: "MON-1727: the same listAgentsAtDailyCapWithPendingWork signal (MON-1670) that backs the agent_daily_cap_alert attention card and the company health dashboard's agentsAtDailyCapWithPendingWork field (MON-1679), exposed on its own for monitoring/ops tooling.",
+  request: { params: z.object({ companyId: z.string() }) },
+  responses: { 200: r.ok(), 401: r.unauthorized },
+});
+
+registry.registerPath({
+  method: "get",
   path: "/api/companies/{companyId}/recovery-observability",
   tags: ["dashboard"],
   summary: "Get recovery observability report",
@@ -7495,6 +7506,22 @@ registerCurrentRoute({
   tags: ["publications"],
   summary: "Mark a publication's content as changed",
   body: expectedVersionBodySchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+  },
+});
+
+registerCurrentRoute({
+  method: "patch",
+  path: "/api/companies/{companyId}/publications/{id}/content",
+  tags: ["publications"],
+  summary: "Replace a publication's content (direct-edit retouche mode)",
+  body: updatePublicationContentSchema,
   responses: {
     200: r.ok(publicationSchema),
     400: r.badRequest,

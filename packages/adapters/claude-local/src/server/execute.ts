@@ -1,4 +1,5 @@
 import { isOpenRouterUrl, openRouterClaudeHeaders } from "@paperclipai/shared/openrouter-attribution";
+import { activeMicrovacGlobalPoliciesPromptBlock } from "@paperclipai/shared/microvac/global-policies";
 import { applyObservabilityEnvironment } from "@paperclipai/adapter-utils/agent-observability";
 import { createProviderStoppedBoundary } from "@paperclipai/adapter-utils/provider-stopped-boundary";
 import { createUsageCheckpointLog } from "@paperclipai/adapter-utils/usage-checkpoint";
@@ -940,7 +941,11 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
         ? ""
         : renderTemplate(promptTemplate, templateData);
       const sessionHandoffNote = asString(context.paperclipSessionHandoffMarkdown, "").trim();
+      // Microvac global policies (docs/microvac/global-policies.md) go first,
+      // on every turn including a resumed one, same as the shared ACPX path.
+      const globalPoliciesPromptBlock = activeMicrovacGlobalPoliciesPromptBlock();
       const prompt = joinPromptSections([
+        globalPoliciesPromptBlock,
         instructionsPathDirective,
         renderedBootstrapPrompt,
         selectInitialCommunicationGuidance(context, { resumedSession: Boolean(resumeSessionId) }),
@@ -951,6 +956,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
       ]);
       const promptMetrics = {
         promptChars: prompt.length,
+        globalPoliciesChars: globalPoliciesPromptBlock.length,
         bootstrapPromptChars: renderedBootstrapPrompt.length,
         wakePromptChars: wakePrompt.length,
         sessionHandoffChars: sessionHandoffNote.length,

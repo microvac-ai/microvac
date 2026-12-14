@@ -18,10 +18,10 @@ import { probeAiConnectionUsage } from "./ai-connection-usage.js";
 import { aiConnectionService } from "./ai-connections.js";
 import {
   quotaSnapshotVerdict,
-  setSecondaryRunQuotaGate,
   type SecondaryRunQuotaAgent,
   type SecondaryRunQuotaGate,
 } from "./heartbeat/secondary-run-admission.js";
+import { setSecondaryRunQuotaSource } from "./heartbeat/secondary-run-quota-sources.js";
 
 /**
  * The periodic quota-usage collector (MON-1659, part 2/4 of MON-1618).
@@ -31,10 +31,11 @@ import {
  * threshold (its own policy, or its company's default — ADR 0031), and
  * persists the last account-scope (`scope = null`) reading per window. A
  * failed probe never refreshes `observedAt`, so staleness is derived purely
- * from the age of the last success. `setSecondaryRunQuotaGate` is wired to an
- * in-memory snapshot refreshed on every pass so the secondary-run admission
- * gate (`server/src/services/heartbeat/secondary-run-admission.ts`) stays
- * synchronous. Full admission semantics — waiting, fail-closed and router
+ * from the age of the last success. An in-memory snapshot refreshed on every
+ * pass is registered as the "collector" quota source
+ * (`heartbeat/secondary-run-quota-sources.ts`), which installs it behind the
+ * MON-1601 activation lock, so the secondary-run admission gate stays
+ * synchronous and never bypasses that lock (MON-1724). Full admission semantics — waiting, fail-closed and router
  * pools of accounts — are MON-1660 (ticket 3/4); this gate only reports what
  * the collector observed for one agent's directly linked account(s).
  */
@@ -65,6 +66,21 @@ function positiveMsEnv(name: string, fallback: number): number {
 /** How often the collector probes every concerned AI account. Config-only, not exposed in the UI. */
 export function quotaCollectorIntervalMs(): number {
   return positiveMsEnv("MICROVAC_QUOTA_COLLECTOR_INTERVAL_MS", 5 * 60_000);
+}
+
+/**
+ * Next collector deadline (MON-1719). With no active `quota_percent` policy
+ * anywhere, nothing reads a quota reading, so the collector goes dormant
+ * instead of waking the database every interval on an idle instance; the
+ * budget service notifies this queue when such a policy is written.
+ */
+export async function nextQuotaCollectionAt(db: Db, now: number = Date.now()): Promise<number | null> {
+  const [policy] = await db
+    .select({ id: budgetPolicies.id })
+    .from(budgetPolicies)
+    .where(and(eq(budgetPolicies.metric, "quota_percent"), eq(budgetPolicies.isActive, true)))
+    .limit(1);
+  return policy ? now + quotaCollectorIntervalMs() : null;
 }
 
 /** How long a reading stays usable after its last successful probe. Config-only, not exposed in the UI. */
@@ -283,7 +299,7 @@ export function buildQuotaGate(cache: QuotaGateCache = gateCache): SecondaryRunQ
   };
 }
 
-/** Rebuilds the agent -> readings cache from the persisted table and installs the gate. Exported for tests. */
+/** Rebuilds the agent -> readings cache from the persisted table and registers it as the collector quota source. Exported for tests. */
 export async function refreshQuotaGateCache(db: Db, now: Date = new Date()): Promise<QuotaGateCache> {
   const links = await linkedQuotaAccounts(db);
   const next: QuotaGateCache = new Map();
@@ -313,7 +329,7 @@ export async function refreshQuotaGateCache(db: Db, now: Date = new Date()): Pro
     }
   }
   gateCache = next;
-  setSecondaryRunQuotaGate(buildQuotaGate(next));
+  setSecondaryRunQuotaSource("collector", buildQuotaGate(next));
   return next;
 }
 
