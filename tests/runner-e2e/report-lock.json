@@ -1,6 +1,6 @@
 {
-  "inputSha256": "cc37bd7cfb5db47e4f55bf0a4588e322ce26750f06f9958e0729dd0f4ffa3dc0",
-  "outputSha256": "39c2ad12a24ddda3b2d2df71724992000eccef164d7d967543c4039ead84b7a6",
-  "patchSha256": "32e4562100dff7631e2c4af67da34a1027f4903292883febc2b87bb218a8344c",
-  "basis": "Self-reviewed by Takumi (MON-1634): rebasing onto rc trusted master lockfile (origin/rc, admitted as-is). The only delta is the new dashboard-classic workspace package packages/microvac-dashboard-classic (devDependencies react, @types/react, @types/node, typescript, all already pinned elsewhere in the lockfile at the same versions) and the @microvac/plugin-dashboard-classic workspace link in server/package.json. No new external dependency version introduced."
+  "inputSha256": "60c910827d238dedba73fcc7c30ed0ac91f33c99a961434e8936baa33144f687",
+  "outputSha256": "f5368d499aa89da64553855d43f550d1fa1c845cd507bb8ff9b02bb07fa35b0a",
+  "patchSha256": "23e973b51c5187076dd348f123bca498ab980617d00f2e5bdabd5aa7859e1790",
+  "basis": "Generated with the trusted master lockfile refresh. Review this offline correction and its hashes with the dependency changes."
 }

@@ -238,5 +238,10 @@
     "dir": "packages/microvac-archify",
     "name": "@microvac/plugin-archify",
     "publishFromCi": true
+  },
+  {
+    "dir": "packages/microvac-floorplan",
+    "name": "@microvac/plugin-floorplan",
+    "publishFromCi": true
   }
 ]

@@ -241,6 +241,9 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
           <PageNavEntry slot="archify" companyId={selectedCompanyId}>
             {(entry) => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}
           </PageNavEntry>
+          <PageNavEntry slot="floorplan" companyId={selectedCompanyId}>
+            {(entry) => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}
+          </PageNavEntry>
           {showStatusCards ? (
             <SidebarNavItem to="/status" label={T("components.Sidebar.status")} icon={LayoutGrid} textBadge="beta" />
           ) : null}

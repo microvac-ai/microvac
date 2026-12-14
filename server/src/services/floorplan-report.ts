@@ -1,17 +1,28 @@
-// Floorplan generation report storage (MON-1753, tranche 1 of MON-1743).
+// Floorplan generation report storage and triggering (MON-1753 tranche 1,
+// real generator wired in MON-1763).
 //
 // Every stored row carries its own provenance (the exact repository and
 // commit mapped, the Floorplan generator version that produced it, and
-// when the generation ran), so a reader never has to trust an out-of-band
-// claim about what was mapped. A refused/failed run is stored with its
-// machine refusal reason instead of being silently dropped, so the plugin
-// surfacing this service can render a clear user-facing error instead of
-// pretending nothing was requested. Calqued on archify-report.ts.
+// when it ran), so a reader never has to trust an out-of-band claim about
+// what was mapped. A refused/failed run is stored with its machine refusal
+// reason instead of being silently dropped, so the plugin surfacing this
+// service can render a clear user-facing error instead of pretending
+// nothing was requested. Calqued on archify-report.ts.
 //
 // Reports are strictly company-scoped (AGENTS.md section 5.1): every read
 // here filters by companyId, never trusting an id alone.
 import { and, desc, eq } from "drizzle-orm";
-import { floorplanReports, type FloorplanReportRow, type Db } from "@paperclipai/db";
+import { floorplanReports, projectWorkspaces, type FloorplanReportRow, type Db } from "@paperclipai/db";
+import { resolveProjectDefaultWorkspaceId } from "./project-default-workspace.js";
+import { runFloorplanGeneration } from "./floorplan-runner.js";
+
+/**
+ * Floorplan's own documented version at the time this integration was
+ * written (see its README version badge). Floorplan exposes no `--version`
+ * flag to read this back at run time; bump this constant when Floorplan is
+ * deliberately upgraded (`claude plugin update floorplan@floorplan`).
+ */
+const FLOORPLAN_VERSION = "0.11.0";
 
 /**
  * Thrown when a caller asks to store a result that cannot be true: a
@@ -28,6 +39,8 @@ export class FloorplanReportRefusalError extends Error {
 
 export interface StoreFloorplanReportInput {
   companyId: string;
+  /** The project whose primary workspace was mapped; null for a legacy caller. */
+  projectId: string | null;
   repository: string;
   /** Exact commit SHA mapped; null only for a refused/failed run where none was resolved. */
   commitSha: string | null;
@@ -43,6 +56,7 @@ export interface StoreFloorplanReportInput {
 export interface FloorplanReport {
   id: string;
   companyId: string;
+  projectId: string | null;
   repository: string;
   commitSha: string | null;
   floorplanVersion: string;
@@ -57,6 +71,7 @@ function toReport(row: FloorplanReportRow): FloorplanReport {
   return {
     id: row.id,
     companyId: row.companyId,
+    projectId: row.projectId,
     repository: row.repository,
     commitSha: row.commitSha,
     floorplanVersion: row.floorplanVersion,
@@ -90,6 +105,7 @@ export function floorplanReportService(db: Db) {
         .insert(floorplanReports)
         .values({
           companyId: input.companyId,
+          projectId: input.projectId,
           repository: input.repository,
           commitSha: input.commitSha,
           floorplanVersion: input.floorplanVersion,
@@ -110,11 +126,15 @@ export function floorplanReportService(db: Db) {
       return row ? toReport(row) : null;
     },
 
-    async listReports(companyId: string, limit = 50): Promise<FloorplanReport[]> {
+    async listReports(companyId: string, projectId?: string, limit = 50): Promise<FloorplanReport[]> {
       const rows = await db
         .select()
         .from(floorplanReports)
-        .where(eq(floorplanReports.companyId, companyId))
+        .where(
+          projectId
+            ? and(eq(floorplanReports.companyId, companyId), eq(floorplanReports.projectId, projectId))
+            : eq(floorplanReports.companyId, companyId),
+        )
         .orderBy(desc(floorplanReports.createdAt))
         .limit(limit);
       return rows.map(toReport);
@@ -127,23 +147,66 @@ export type FloorplanGenerationResult =
   | { ok: false; reason: string; detail: string };
 
 /**
- * Entry point a route calls to trigger Floorplan generation for a company.
- * The real generator (what actually scans a repository and produces a map)
- * is wired in a follow-up tranche (sub-issue 2 of MON-1743). Until then
- * this refuses fail-closed instead of fabricating a report, with the same
- * contract as archify-analysis.ts when a guarantee is missing: a stable
- * machine `reason` and a server-only `detail`. Nothing is persisted here,
- * exactly like archify-analysis.ts's early guarantee checks (resolveArchifyTrustedRoot,
- * checkArchifyExecutorAvailability): no real attempt was made, so there is
- * no provenance (repository, commit, generator version) to attach to a row.
+ * Entry point a route calls to trigger Floorplan generation for a company's
+ * project. Resolves the project's primary local-path workspace (the same
+ * checkout this host already keeps for that project), runs the real
+ * Floorplan plugin in a disposable worktree of it (`floorplan-runner.ts`),
+ * and stores the outcome either way — a refusal is persisted with its
+ * machine reason, never silently dropped, same contract as a success.
  */
 export async function triggerFloorplanGeneration(
-  _db: Db,
-  _options: { companyId: string },
+  db: Db,
+  options: { companyId: string; projectId: string },
 ): Promise<FloorplanGenerationResult> {
-  return {
-    ok: false,
-    reason: "not_implemented",
-    detail: "Floorplan generation is not wired yet (MON-1743 sub-issue 2); refusing instead of fabricating a report.",
-  };
+  const { companyId, projectId } = options;
+  const svc = floorplanReportService(db);
+  const generatedAt = new Date();
+
+  // Same resolution order execution workspaces already use for this project
+  // (its configured default workspace, else the primary/oldest one) — not a
+  // Floorplan-specific notion of "the project's repo" (module-boundaries).
+  const workspaceId = await resolveProjectDefaultWorkspaceId(db, { companyId, projectId });
+  const [workspace] = workspaceId
+    ? await db
+        .select()
+        .from(projectWorkspaces)
+        .where(and(eq(projectWorkspaces.companyId, companyId), eq(projectWorkspaces.id, workspaceId)))
+    : [];
+
+  if (!workspace || workspace.sourceType !== "local_path" || !workspace.cwd) {
+    return {
+      ok: false,
+      reason: "project_workspace_unavailable",
+      detail: "The project has no primary local-path workspace to run Floorplan against.",
+    };
+  }
+
+  const repository = workspace.repoUrl ?? workspace.cwd;
+  const result = await runFloorplanGeneration({ repoPath: workspace.cwd });
+
+  if (!result.ok) {
+    await svc.storeReport({
+      companyId,
+      projectId,
+      repository,
+      commitSha: null,
+      floorplanVersion: FLOORPLAN_VERSION,
+      generatedAt,
+      ok: false,
+      refusalReason: result.reason,
+    });
+    return { ok: false, reason: result.reason, detail: result.detail };
+  }
+
+  const report = await svc.storeReport({
+    companyId,
+    projectId,
+    repository,
+    commitSha: result.commitSha,
+    floorplanVersion: FLOORPLAN_VERSION,
+    generatedAt,
+    ok: true,
+    findings: { html: result.html },
+  });
+  return { ok: true, report };
 }
