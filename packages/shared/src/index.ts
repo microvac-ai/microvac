@@ -3247,3 +3247,4 @@ export * from "./microvac/pr-ci-monitor.js";
 export * from "./microvac/probe-monitors.js";
 export * from "./microvac/publications.js";
 export * from "./microvac/global-policies.js";
+export * from "./microvac/home-dashboard.js";

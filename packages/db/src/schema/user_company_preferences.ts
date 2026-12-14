@@ -8,6 +8,10 @@ export const userCompanyPreferences = pgTable("user_company_preferences", {
   userId: text("user_id").notNull(),
   primaryAgentId: uuid("primary_agent_id").references(() => agents.id, { onDelete: "set null" }),
   primaryAgentInitialized: boolean("primary_agent_initialized").notNull().default(false),
+  // MON-1635: last time this person left the Microvac home view, read back as
+  // the default start of the "what happened" period and the all-companies
+  // equivalent. Null until the first visit is recorded.
+  homeLastVisitedAt: timestamp("home_last_visited_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, table => ({

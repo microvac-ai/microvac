@@ -6,6 +6,8 @@ export interface WorkspacePreference {
   coordinatorWorkspaceEnabled: boolean;
   /** IANA time zone reported by the person's browser, or null when unknown. */
   timeZone: string | null;
+  /** MON-1635: ISO timestamp this person last left the all-companies home, or null. */
+  allCompaniesHomeLastVisitedAt: string | null;
   updatedAt: string | null;
 }
 
@@ -27,9 +29,11 @@ export const updateWorkspacePreferenceSchema = z.object({
   timeZone: z.string().trim().min(1).max(WORKSPACE_PREFERENCE_TIME_ZONE_MAX_LENGTH)
     .refine(isValidIanaTimeZone, { message: "Use an IANA time zone such as America/Chicago" })
     .optional(),
+  allCompaniesHomeLastVisitedAt: z.string().datetime().optional(),
 }).strict().refine(
-  value => value.coordinatorWorkspaceEnabled !== undefined || value.timeZone !== undefined,
-  { message: "Provide coordinatorWorkspaceEnabled or timeZone" },
+  value => value.coordinatorWorkspaceEnabled !== undefined || value.timeZone !== undefined
+    || value.allCompaniesHomeLastVisitedAt !== undefined,
+  { message: "Provide coordinatorWorkspaceEnabled, timeZone or allCompaniesHomeLastVisitedAt" },
 );
 
 export type UpdateWorkspacePreference = z.infer<typeof updateWorkspacePreferenceSchema>;

@@ -64,6 +64,7 @@ function fakeUpstream(calls: string[], failedCompany?: string, decisionCount = 0
     res.json([{ id: `${req.params.companyId}-g`, companyId: req.params.companyId }]);
   });
   api.get("/companies/:companyId/dashboard", (req, res) => {
+    calls.push(req.originalUrl);
     if (req.params.companyId === "c2") {
       res.status(500).json({ error: "boom" });
       return;
@@ -261,6 +262,15 @@ describe("GET /api/microvac/all-companies/dashboard", () => {
 
   it("returns one summary per company", async () => {
     const res = await request(createApp(board(["c1"]))).get("/api/microvac/all-companies/dashboard");
-    expect(res.body.items).toEqual([{ companyId: "c1", tasks: { open: 1 } }]);
+    expect(res.body.items).toEqual([{
+      companyId: "c1", tasks: { open: 1 },
+      companyName: "Monolith", companyIssuePrefix: "MON", companyLogoUrl: null,
+    }]);
+  });
+
+  it("forwards groupBy and since to each company's dashboard read", async () => {
+    const calls: string[] = [];
+    await request(createApp(board(["c1"]), calls)).get("/api/microvac/all-companies/dashboard?groupBy=agent&since=24h");
+    expect(calls.some((call) => call === "/api/companies/c1/dashboard?groupBy=agent&since=24h")).toBe(true);
   });
 });

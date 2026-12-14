@@ -180,8 +180,26 @@ export function microvacAllCompaniesRoutes(options: AllCompaniesRouteOptions) {
 
   router.get("/microvac/all-companies/dashboard", async (req, res) => {
     const companies = await accessibleCompanies(req);
-    const summaries = await readEach(req, companies, (company) => `/companies/${company.id}/dashboard`, (body) => body);
-    res.json({ items: summaries });
+    const groupBy = typeof req.query.groupBy === "string" ? req.query.groupBy : undefined;
+    const since = typeof req.query.since === "string" ? req.query.since : undefined;
+    const qs = new URLSearchParams();
+    if (groupBy) qs.set("groupBy", groupBy);
+    if (since) qs.set("since", since);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    const summaries = await readEach(
+      req,
+      companies,
+      (company) => `/companies/${company.id}/dashboard${suffix}`,
+      (body) => body as Record<string, unknown>,
+    );
+    res.json({
+      items: companies.map((company, index) => ({
+        ...summaries[index],
+        companyName: company.name,
+        companyIssuePrefix: company.issuePrefix,
+        companyLogoUrl: company.logoUrl ?? null,
+      })),
+    });
   });
 
   return router;
