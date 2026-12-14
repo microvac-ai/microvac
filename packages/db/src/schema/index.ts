@@ -1,4 +1,5 @@
 export { archifyReports, type ArchifyReportRow, type NewArchifyReportRow } from "./archify_reports.js";
+export { floorplanReports, type FloorplanReportRow, type NewFloorplanReportRow } from "./floorplan_reports.js";
 export { chatSlackRegistrations } from "./chat_slack_registrations.js";
 export { companies } from "./companies.js";
 export { companyLogos } from "./company_logos.js";
