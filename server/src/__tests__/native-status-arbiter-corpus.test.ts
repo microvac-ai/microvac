@@ -2698,7 +2698,7 @@ describe("P6-31 Section 18.13 executable status-authority corpus", () => {
             : { version: 1, prompt: "Review" },
           createdAt: new Date(Date.now() - 2000) });
         if (changed === "question history writer") await db.insert(issueComments).values({ id: commentId,
-          companyId, issueId: seeded.issueId, authorUserId: "operator", authorType: "user", body: "Continue with the new direction" });
+          companyId, issueId: seeded.issueId, authorUserId: "operator", authorType: "user", body: "Continue with the new direction", clientRequestId: randomUUID() });
       }
       const scope = { companyId, issueId: seeded.issueId, runId: seeded.runId, executionState: null };
       expect(await pendingNativeGovernance({ db, ...scope })).toBeNull();

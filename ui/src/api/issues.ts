@@ -1,3 +1,4 @@
+import { createUuid } from "@/lib/uuid";
 import { t as T } from "@/i18n";
 import type { IssueInboxArchiveFilter, SetIssueTitle } from "@paperclipai/shared";
 import { ISSUE_CHAT_BOOTSTRAP_MAX_IDS, ISSUE_SUMMARIES_MAX_IDS, type IssueChatBootstrap } from "@paperclipai/shared";
@@ -744,7 +745,9 @@ export const issuesApi = {
       api.post<IssueComment>(`/issues/${id}/comments`, {
         body,
         ...(nativeCommand ? { nativeCommand } : {}),
-        ...(clientRequestId ? { clientRequestId } : {}),
+        // A typed message always carries a clientRequestId: the server reads
+        // it as "a person wrote this" (a later message answers a question).
+        clientRequestId: clientRequestId ?? createUuid(),
         ...(reopen === undefined ? {} : { reopen }),
         ...(interrupt === undefined ? {} : { interrupt }),
         ...(attachmentIds?.length ? { attachmentIds } : {}),
