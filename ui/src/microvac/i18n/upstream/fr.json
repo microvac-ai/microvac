@@ -1283,7 +1283,9 @@
       "valueOfCompanyBudget": "{{value}} % du budget de l'entreprise"
     },
     "BlockedInboxView": {
+      "collapseSubTasks": "Replier les sous-tâches",
       "couldnTLoadThe": "Impossible de charger l'onglet Bloquées.",
+      "expandSubTasks": "Déplier les sous-tâches",
       "loadTheBlockedTab": "charger l'onglet Bloqués",
       "noStoppedItemsMatch": "Aucun élément arrêté ne correspond à votre recherche.",
       "noWorkIsStopped": "Aucun travail n'est arrêté.",

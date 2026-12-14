@@ -216,6 +216,40 @@ export function groupBlockedInboxRows(
   return groups;
 }
 
+export interface BlockedInboxNestedRows {
+  displayRows: BlockedInboxIssueRow[];
+  childrenByIssueId: Map<string, BlockedInboxIssueRow[]>;
+}
+
+/**
+ * Nests a blocked-inbox row list by direct parent/child issue relation, the
+ * same contract as `buildInboxNesting` (lib/inbox.ts) for the classic Tasks
+ * tree:
+ *
+ * - A child whose parent is also present in `rows` is removed from the top
+ *   level and stored in `childrenByIssueId`, keeping the caller's order.
+ * - If a parent is absent from the blocked list (e.g. it isn't itself
+ *   blocked), its children remain as independent roots.
+ */
+export function buildBlockedInboxNesting(
+  rows: readonly BlockedInboxIssueRow[],
+): BlockedInboxNestedRows {
+  const rowById = new Map(rows.map((row) => [row.issue.id, row]));
+  const childrenByIssueId = new Map<string, BlockedInboxIssueRow[]>();
+  const childIds = new Set<string>();
+  for (const row of rows) {
+    const parentId = row.issue.parentId;
+    if (parentId && rowById.has(parentId)) {
+      childIds.add(row.issue.id);
+      const children = childrenByIssueId.get(parentId) ?? [];
+      children.push(row);
+      childrenByIssueId.set(parentId, children);
+    }
+  }
+  const displayRows = rows.filter((row) => !childIds.has(row.issue.id));
+  return { displayRows, childrenByIssueId };
+}
+
 export function blockedRowMatchesSearch(row: BlockedInboxIssueRow, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
