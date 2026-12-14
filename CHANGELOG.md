@@ -1,3 +1,15 @@
+# [0.2.0-rc.91](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.90...microvac-v0.2.0-rc.91) (2026-12-14)
+
+
+### Bug Fixes
+
+* **microvac:** align UI module version tests with 1.10.0 bump (MON-1634) ([2c53857](https://github.com/microvac-ai/microvac/commit/2c53857ca24d1eccecabd23b1b3c5cf5b8b3097f))
+
+
+### Features
+
+* **microvac:** Dashboard as a disabled-by-default page plugin (MON-1634) ([cd605b8](https://github.com/microvac-ai/microvac/commit/cd605b8148a5a181e17c747b502ef9edb9bcefb3))
+
 # [0.2.0-rc.90](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.89...microvac-v0.2.0-rc.90) (2026-12-14)
 
 
