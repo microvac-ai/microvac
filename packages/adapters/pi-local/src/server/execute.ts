@@ -56,6 +56,7 @@ import {
   runChildProcess,
   sanitizeInheritedPaperclipEnv,
 } from "@paperclipai/adapter-utils/server-utils";
+import { activeMicrovacGlobalPoliciesPromptBlock } from "@paperclipai/shared/microvac/global-policies";
 import { shellQuote } from "@paperclipai/adapter-utils/ssh";
 import { isPiUnknownSessionError, parsePiJsonl, createPiJsonlParser } from "./parse.js";
 import { createPiStdoutCompactor, resolvePiStdoutLogMode } from "./stdout-compaction.js";
@@ -713,6 +714,10 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
           attemptRenderedHeartbeatPrompt,
         ]);
         const userPrompt = joinPromptSections([
+          // Microvac global policies (docs/microvac/global-policies.md) go
+          // first, on every turn including a resumed one, before the agent's
+          // own instructions.
+          activeMicrovacGlobalPoliciesPromptBlock(),
           selectInitialCommunicationGuidance(context, { resumedSession: attemptResumedSession }),
           attemptBaseUserPrompt,
         ]);
