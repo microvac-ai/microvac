@@ -109,7 +109,7 @@ export function ClassicNavGroup({ userId, entries }: { userId: string | null | u
       className={cn("mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-(length:--text-compact) transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring",
         isEditing ? "font-medium text-foreground" : "text-muted-foreground")}>
       {isEditing ? <Check className="h-4 w-4 shrink-0" /> : <SlidersHorizontal className="h-4 w-4 shrink-0" />}
-      <span className="truncate">{T(isEditing ? "components.SidebarOrderSettings.doneCustomizingMenu" : "components.SidebarOrderSettings.customizeMenu")}</span>
+      <span className="truncate">{isEditing ? T("components.SidebarOrderSettings.doneCustomizingMenu") : T("components.SidebarOrderSettings.customizeMenu")}</span>
     </button>}
     {order.error && <p role="alert" className="px-4 py-2 text-xs text-destructive">{order.error}</p>}
     {hidden.error && <p role="alert" className="px-4 py-2 text-xs text-destructive">{hidden.error}</p>}
