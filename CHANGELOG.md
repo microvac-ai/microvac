@@ -1,3 +1,10 @@
+# [0.2.0-rc.97](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.96...microvac-v0.2.0-rc.97) (2026-12-15)
+
+
+### Bug Fixes
+
+* **archify:** shipper le manifest de distribution avec le package npm (MON-1762) ([#362](https://github.com/microvac-ai/microvac/issues/362)) ([f356b2a](https://github.com/microvac-ai/microvac/commit/f356b2a5780740ce7ced8b786e1f5337d156cb36)), closes [#354](https://github.com/microvac-ai/microvac/issues/354)
+
 # [0.2.0-rc.96](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.95...microvac-v0.2.0-rc.96) (2026-12-15)
 
 
