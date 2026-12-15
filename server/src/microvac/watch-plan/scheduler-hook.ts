@@ -6,9 +6,11 @@
 // (`engine.ts`) to decide whether to reschedule, wake the assignee with a
 // report, or close the task with no wake once every check has passed.
 //
-// `workflow_on_sha` / `npm_version` / probe check types and the per-check
-// flake-retry budget are not wired here yet (MON-1768-C/D). `pr_merge` and
-// head invalidation (even while paused) are wired (MON-1785).
+// `workflow_on_sha` / `npm_version` check deciders now exist
+// (`check-deciders.ts`, MON-1786) and this hook passes each check its
+// `firstAttemptAt` anchor; the probe check types and the per-check
+// flake-retry budget are still unimplemented (a future ticket). `pr_merge`
+// and head invalidation (even while paused) are wired (MON-1785).
 
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { issues, microvacWatchPlans, type Db, type WatchPlanRow } from "@paperclipai/db";
@@ -270,6 +272,7 @@ export function createWatchPlanMonitorHook(db: Db, deps: WatchPlanMonitorHookDep
           nextAttemptCount: input.nextAttemptCount,
           now: input.now,
           manual: input.activitySource === "manual",
+          firstAttemptAt: current.attempts[0] ? new Date(current.attempts[0].at) : null,
         })
       : { outcome: "failed" as const, reason: `No check decider is registered for type "${current.type}" yet.` };
 
