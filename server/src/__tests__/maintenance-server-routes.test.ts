@@ -21,7 +21,11 @@ if (!databaseSupport.supported) console.warn(`Skipping maintenance PostgreSQL te
 // Each case already owns its server process, home, proxy, ports and provider.
 // Give it an owned database too, so the real observation windows can overlap.
 // An explicitly shared external database retains the original serial behavior.
-vi.setConfig({ maxConcurrency: externalDatabaseUrl ? 1 : 2 });
+// Four slots: the two 90 s real-time windows hold two of them, mostly idle, and
+// the other cases run beside them instead of queueing behind them. Four matches
+// the vCPUs of a standard GitHub runner; more slots add CPU contention, which the
+// real-time windows are sensitive to (MON-1673).
+vi.setConfig({ maxConcurrency: externalDatabaseUrl ? 1 : 4 });
 const maintenanceTest = it.extend<{ databaseUrl: string }>({
   databaseUrl: async ({}, use) => {
     const temporary = externalDatabaseUrl ? undefined : await startEmbeddedPostgresTestDatabase("maintenance-server-");
