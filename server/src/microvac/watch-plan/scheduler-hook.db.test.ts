@@ -190,6 +190,55 @@ describeDb("watch plan monitor dispatch", () => {
     expect(wakesAfterReset).toHaveLength(1); // only the original check_b failure wake
   });
 
+  it("restarts a plan paused at its very first check once a later poll shows a genuinely new commit (MON-1787)", async () => {
+    // check_a (e.g. pr_ci) fails outright on its first attempt: no head is
+    // pinned yet (`state.headSha` stays null) when the plan pauses. A first
+    // poll only learns the current head without restarting (not yet a
+    // "change"); a later poll that shows a different head does restart.
+    const { agentId, issueId, planId } = await seed(["check_a", "check_b"]);
+    await db.update(microvacWatchPlans).set({
+      checks: [
+        { type: "check_a", params: { prUrl: "https://github.com/microvac-ai/microvac/pull/120" }, status: "pending", outputs: null, attempts: [] },
+        { type: "check_b", params: {}, status: "pending", outputs: null, attempts: [] },
+      ],
+    }).where(eq(microvacWatchPlans.id, planId));
+    let polled = 0;
+    const heartbeat = heartbeatService(db);
+    registerWatchPlanKind(
+      { check_a: stubDecider(async () => ({ outcome: "failed", reason: "check_a blew up" })), check_b: stubDecider(async () => ({ outcome: "passed", outputs: {} })) },
+      {
+        pollPausedPlanHead: async () => {
+          polled += 1;
+          return { kind: "head", headSha: polled === 1 ? "sha-1" : "sha-2" };
+        },
+      },
+    );
+
+    const firstTick = new Date("2026-12-15T12:01:00.000Z");
+    await heartbeat.tickIssueMonitors(firstTick); // check_a fails, plan pauses, rearmed
+    const planAfterFailure = await planRow(planId);
+    expect(planAfterFailure?.status).toBe("paused");
+    expect(planAfterFailure?.headSha).toBeNull();
+
+    // First poll: learns sha-1, no restart (nothing to compare to yet), but
+    // the sighting must be persisted (the regression this test guards).
+    await heartbeat.tickIssueMonitors(new Date(firstTick.getTime() + 6 * 60 * 1000));
+    const planAfterFirstPoll = await planRow(planId);
+    expect(planAfterFirstPoll?.status).toBe("paused");
+    expect(planAfterFirstPoll?.headSha).toBe("sha-1");
+
+    // Second poll: sha-2 differs from the now-persisted sha-1, so the plan restarts.
+    await heartbeat.tickIssueMonitors(new Date(firstTick.getTime() + 12 * 60 * 1000));
+    const planAfterSecondPoll = await planRow(planId);
+    expect(planAfterSecondPoll?.status).toBe("running");
+    expect(planAfterSecondPoll?.headSha).toBe("sha-2");
+    expect(planAfterSecondPoll?.currentCheckIndex).toBe(0);
+    expect(polled).toBe(2);
+
+    const wakesAfterRestart = await wakeups(agentId);
+    expect(wakesAfterRestart).toHaveLength(1); // only the original check_a failure
+  });
+
   it("wakes again when the pull request is merged or closed by someone else while paused (MON-1785)", async () => {
     const { agentId, issueId, planId } = await seed(["check_a", "check_b"]);
     await db.update(microvacWatchPlans).set({
