@@ -87,7 +87,8 @@
         "succeeded": "Done",
         "rolledBack": "Failed, rolled back",
         "failed": "Failed",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "external": "在介面之外完成"
       },
       "kind": {
         "update": "Update",

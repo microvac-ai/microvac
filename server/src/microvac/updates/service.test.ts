@@ -94,6 +94,52 @@ afterEach(() => {
 });
 
 describe("Microvac core updates", () => {
+
+  describe("a version change made outside the UI", () => {
+    function writeState(state: Record<string, unknown>) {
+      const file = path.join(root, "instance", "microvac-updates.json");
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ version: 1, settings: { autoUpdate: false, window: "03:00", notifyPush: false }, check: null, notifiedVersion: null, lastAutoWindow: null, ...state }));
+    }
+    const staleRun = {
+      id: "old", kind: "update", state: "rolled_back", trigger: "manual", fromVersion: "0.1.0-rc.17", targetVersion: "0.1.0-rc.18",
+      startedAt: "2026-12-01T10:00:00.000Z", finishedAt: "2026-12-01T10:05:00.000Z", activeRuns: null,
+      error: "Updated payload failed service validation and was rolled back to 0.1.0-rc.17.", handle: null, drainDeadline: null,
+    };
+
+    it("replaces a stale failed run with the update that actually happened", async () => {
+      writeState({ run: staleRun });
+      const { updates } = makeUpdates();
+      updates.start();
+      const run = (await updates.status()).run;
+      expect(run).toMatchObject({ kind: "update", state: "succeeded", trigger: "external", fromVersion: "0.1.0-rc.17", targetVersion: "0.1.0-rc.20", error: null, log: [] });
+      expect(run!.finishedAt).toBe("2026-12-03T00:00:00.000Z");
+      // Recorded once: the next start finds nothing new.
+      const again = makeUpdates();
+      again.updates.start();
+      expect((await again.updates.status()).run).toMatchObject({ id: run!.id, trigger: "external" });
+    });
+
+    it("records a downgrade made outside the UI as a rollback", async () => {
+      writeState({ run: null, lastSeenVersion: "0.1.0-rc.22" });
+      const { updates } = makeUpdates();
+      updates.start();
+      expect((await updates.status()).run).toMatchObject({ kind: "rollback", state: "succeeded", trigger: "external", fromVersion: "0.1.0-rc.22", targetVersion: "0.1.0-rc.20" });
+    });
+
+    it("keeps the last run when the version did not change", async () => {
+      writeState({ run: { ...staleRun, state: "succeeded", error: null, targetVersion: "0.1.0-rc.20" } });
+      const { updates } = makeUpdates();
+      updates.start();
+      expect((await updates.status()).run).toMatchObject({ id: "old", trigger: "manual" });
+    });
+
+    it("records nothing on a first start", async () => {
+      const { updates } = makeUpdates();
+      updates.start();
+      expect((await updates.status()).run).toBeNull();
+    });
+  });
   it("shows the manual procedure and checks nothing on a source install", async () => {
     const registry = fakeRegistry({ beta: { version: "0.1.0-rc.21", installable: true } });
     const { updates } = makeUpdates({ installMode: "source", registry });

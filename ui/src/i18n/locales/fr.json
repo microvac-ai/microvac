@@ -87,7 +87,8 @@
         "succeeded": "Terminé",
         "rolledBack": "Échec, retour arrière effectué",
         "failed": "Échec",
-        "cancelled": "Annulé"
+        "cancelled": "Annulé",
+        "external": "effectuée hors de l'interface"
       },
       "kind": {
         "update": "Mise à jour",
