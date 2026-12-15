@@ -12,6 +12,7 @@ import {
   expectedVersionBodySchema,
   recordPublicationOutcomeSchema,
   requestPublicationReworkSchema,
+  setScheduledDateSchema,
   updatePublicationContentSchema,
 } from "./publications-schemas.js";
 
@@ -46,6 +47,15 @@ export function publicationsRoutes(db: Db) {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);
     res.json(await svc.list(companyId));
+  });
+
+  // Rattrapage d'échéance manquée (MON-1650): liste des publications dont la
+  // date programmée est passée, lue par le mécanisme de réveil d'agent.
+  // Registered before the generic GET /:id route below, or ":id" would match "due".
+  router.get("/companies/:companyId/publications/due", async (req, res) => {
+    const companyId = req.params.companyId as string;
+    assertCompanyAccess(req, companyId);
+    res.json(await svc.listDue(companyId));
   });
 
   router.get("/companies/:companyId/publications/:id", async (req, res) => {
@@ -128,7 +138,17 @@ export function publicationsRoutes(db: Db) {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);
     res.json(await svc.recordOutcome({
-      companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion, outcome: req.body.outcome, actor: mutationActor(req),
+      companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion, outcome: req.body.outcome, link: req.body.link ?? null, actor: mutationActor(req),
+    }));
+  });
+
+  // Fil/calendrier (MON-1650): date de programmation proposée par l'agent,
+  // modifiable par tout acteur tant que l'envoi est déjà autorisé.
+  router.patch("/companies/:companyId/publications/:id/schedule", validate(setScheduledDateSchema), async (req, res) => {
+    const companyId = req.params.companyId as string;
+    assertCompanyAccess(req, companyId);
+    res.json(await svc.setScheduledDate({
+      companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion, scheduledAt: new Date(req.body.scheduledAt), actor: mutationActor(req),
     }));
   });
 
