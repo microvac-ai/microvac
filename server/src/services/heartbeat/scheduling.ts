@@ -181,8 +181,10 @@ export function createHeartbeatScheduling(
 
   // Watch plan (ADR 0037, MON-1768): registers `watch_plan` through the same
   // core registry, reusing the PR CI monitor's credential and decision logic
-  // for its `pr_ci` check. `pr_merge` / `workflow_on_sha` / `npm_version` and
-  // the other check deciders are not wired yet (MON-1785, MON-1768-C/D).
+  // for its `pr_ci` check. `pr_merge` (MON-1785) and `workflow_on_sha` /
+  // `npm_version` (MON-1786) deciders exist in check-deciders.ts but are not
+  // registered here yet: no arm/template mechanism builds a plan containing
+  // them yet (ADR 0037's "Templates" decision, a future ticket).
   const watchPlanMonitor = createWatchPlanMonitorHook(db, {
     checkDeciders: {
       pr_ci: createPrCiCheckDecider({

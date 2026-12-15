@@ -1,17 +1,26 @@
-// Watch plan check deciders (ADR 0037 / MON-1768, MON-1785): map each check
-// `type` to a `WatchPlanCheckDecision`.
+// Watch plan check deciders (ADR 0037 / MON-1768, MON-1785, MON-1786): map
+// each check `type` to a `WatchPlanCheckDecision`.
 //
 // `pr_ci` reuses the existing PR CI monitor's decision logic (`decidePrCiMonitor`)
 // read-only (`mergeOnGreen` is always false here: merging is its own `pr_merge`
 // check type). The flake-retry budget ("1 automatic re-run of failed jobs per
-// head SHA before waking") and the `workflow_on_sha`/`npm_version`/probe
-// deciders are not in this file yet (MON-1768-C/D).
+// head SHA before waking") and the probe deciders are not in this file yet
+// (a future ticket); `pr_merge`, `workflow_on_sha` and `npm_version` exist here
+// but are not registered into `services/heartbeat/scheduling.ts`'s checkDeciders
+// map yet, pending the templates/arm ticket that will actually build plans
+// containing them (ADR 0037's "Templates" decision).
 //
 // `pr_merge` merges the pull request with a merge commit pinned to the head SHA
 // an earlier check verified (never squash or rebase; GitHub's branch protection
 // decides, ADR 0032). It writes only with a company token that can write: the
 // instance-wide server token never merges, same rule as `mergeOnGreen`. An
 // already-merged pull request passes without writing, and outputs its merge SHA.
+//
+// `workflow_on_sha` and `npm_version` are read-only: they poll GitHub (and, for
+// `npm_version`, the public npm registry) with two anchors relative to this
+// check's own first attempt (`firstAttemptAt`, since no arm/template mechanism
+// computes per-check absolute deadlines yet): an "appear" deadline and a
+// "complete"/"catch up" deadline, both overridable per check via params.
 import { decidePrCiMonitor, type PrCiCredential } from "../pr-ci-monitor/decide.js";
 import {
   fetchPullRequestSnapshot,
@@ -20,6 +29,8 @@ import {
   type PrMergeFailureReason,
 } from "../pr-ci-monitor/github.js";
 import { parseGitHubPullRequestUrl } from "@paperclipai/shared";
+import { compareCommits, compareContainsBase, resolveWorkflowOnSha, type WorkflowRunRepoRef } from "./github-workflow-search.js";
+import { fetchNpmDistTagVersion, resolveGitTagCommit, type NpmFetch } from "./npm-registry.js";
 import type { WatchPlanCheckDecision } from "./engine.js";
 
 export interface WatchPlanCheckDeciderInput {
@@ -31,6 +42,12 @@ export interface WatchPlanCheckDeciderInput {
   nextAttemptCount: number;
   now: Date;
   manual: boolean;
+  /**
+   * When this check was first attempted (the earliest recorded attempt), or
+   * `null` on its very first attempt. The anchor `workflow_on_sha` and
+   * `npm_version` count their default timeouts from (MON-1786).
+   */
+  firstAttemptAt: Date | null;
 }
 
 export type WatchPlanCheckDecider = (input: WatchPlanCheckDeciderInput) => Promise<WatchPlanCheckDecision>;
@@ -166,6 +183,253 @@ export function createPrMergeCheckDecider(deps: PrMergeCheckDeciderDeps): WatchP
       outcome: "passed",
       outputs: { mergeSha: merged.sha },
       note: `The pull request ${ref.url} was merged with a merge commit: ${merged.sha}.`,
+    };
+  };
+}
+
+const WORKFLOW_ON_SHA_DEFAULT_APPEAR_TIMEOUT_MS = 15 * 60_000;
+const WORKFLOW_ON_SHA_DEFAULT_COMPLETE_TIMEOUT_MS = 60 * 60_000;
+const WORKFLOW_ON_SHA_DEFAULT_INTERVAL_MS = 2 * 60_000;
+const NPM_VERSION_DEFAULT_TIMEOUT_MS = 30 * 60_000;
+const NPM_VERSION_DEFAULT_INTERVAL_MS = 2 * 60_000;
+const DEFAULT_TAG_PREFIX = "microvac-v";
+
+/** Reasons worth a reschedule instead of an immediate failure: likely transient. */
+const TRANSIENT_GITHUB_REASONS = new Set(["github_rate_limited", "github_error", "github_unreachable"]);
+
+function readStringParam(params: Record<string, unknown>, key: string): string | null {
+  const value = params[key];
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function readPositiveNumberParam(params: Record<string, unknown>, key: string, fallback: number): number {
+  const value = params[key];
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+function readRepoRef(params: Record<string, unknown>): WorkflowRunRepoRef | null {
+  const ref = parseGitHubPullRequestUrl(readPrUrl(params));
+  return ref ? { owner: ref.owner, repo: ref.repo } : null;
+}
+
+function readMergeSha(outputs: Record<string, unknown>): string | null {
+  const value = outputs.mergeSha;
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function formatMinutes(ms: number): string {
+  const minutes = Math.round(ms / 60_000);
+  return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+}
+
+export interface WorkflowOnShaCheckDeciderDeps {
+  resolveCredential: (companyId: string, issueId: string) => Promise<PrCiCredential | null>;
+  fetch?: PrCiFetch;
+}
+
+/**
+ * The `workflow_on_sha` check (ADR 0037 / MON-1786): finds the run of workflow
+ * `params.workflowName` on `params.branch` whose head is the merge SHA an
+ * earlier check verified. Default timeouts, both overridable per check and
+ * counted from this check's first attempt (`appearTimeoutMs`: 15 minutes for
+ * the run to appear; `completeTimeoutMs`: 1 hour for it to finish). A run
+ * cancelled by concurrency is followed to the newest run of the same workflow
+ * on the branch whose head commit contains the merge SHA (GitHub compare);
+ * none found that way is a definitive failure, not a timeout.
+ */
+export function createWorkflowOnShaCheckDecider(deps: WorkflowOnShaCheckDeciderDeps): WatchPlanCheckDecider {
+  return async (input) => {
+    const workflowName = readStringParam(input.params, "workflowName");
+    const branch = readStringParam(input.params, "branch");
+    const ref = readRepoRef(input.params);
+    if (!workflowName || !branch || !ref) {
+      return { outcome: "failed", reason: "The workflow_on_sha check needs a valid prUrl, a workflowName and a branch." };
+    }
+    const mergeSha = readMergeSha(input.outputs);
+    if (!mergeSha) {
+      return { outcome: "failed", reason: "The workflow_on_sha check has no verified merge SHA: an earlier check must output one first." };
+    }
+    const credential = await deps.resolveCredential(input.companyId, input.issueId).catch(() => null);
+    if (!credential) {
+      return {
+        outcome: "failed",
+        reason: `No GitHub token is set for this company. Add a GITHUB_TOKEN secret or connect GitHub to watch the "${workflowName}" workflow on ${ref.owner}/${ref.repo}.`,
+      };
+    }
+    const instanceToken = credential.source === "server_env";
+
+    const anchor = input.firstAttemptAt ?? input.now;
+    const appearTimeoutMs = readPositiveNumberParam(input.params, "appearTimeoutMs", WORKFLOW_ON_SHA_DEFAULT_APPEAR_TIMEOUT_MS);
+    const completeTimeoutMs = readPositiveNumberParam(input.params, "completeTimeoutMs", WORKFLOW_ON_SHA_DEFAULT_COMPLETE_TIMEOUT_MS);
+    const intervalMs = readPositiveNumberParam(input.params, "intervalMs", WORKFLOW_ON_SHA_DEFAULT_INTERVAL_MS);
+    const appearDeadline = anchor.getTime() + appearTimeoutMs;
+    const completeDeadline = anchor.getTime() + completeTimeoutMs;
+    const shortSha = mergeSha.slice(0, 7);
+
+    const resolved = await resolveWorkflowOnSha({
+      ref, branch, workflowName, headSha: mergeSha, token: credential.token, fetch: deps.fetch,
+    });
+    if (!resolved.ok) {
+      if (instanceToken && resolved.reason === "github_not_found") {
+        return {
+          outcome: "failed",
+          reason: `The server's instance-wide GitHub token cannot see ${ref.owner}/${ref.repo}. Add a GITHUB_TOKEN company secret or connect GitHub.`,
+        };
+      }
+      if (TRANSIENT_GITHUB_REASONS.has(resolved.reason) && input.now.getTime() < completeDeadline) {
+        return {
+          outcome: "pending",
+          nextCheckAt: new Date(Math.min(input.now.getTime() + intervalMs, completeDeadline)),
+          note: `GitHub was unreachable while looking for the "${workflowName}" run (${resolved.reason}).`,
+        };
+      }
+      return { outcome: "failed", reason: `GitHub could not be read while looking for the "${workflowName}" run on ${ref.owner}/${ref.repo}: ${resolved.reason}.` };
+    }
+
+    if (resolved.outcome === "cancelled_no_successor") {
+      return {
+        outcome: "failed",
+        reason: `The "${workflowName}" run for merge commit ${shortSha} was cancelled (likely by a concurrent run), and no newer run of "${workflowName}" on ${branch} has a head commit that contains it.`,
+      };
+    }
+
+    if (resolved.outcome === "not_appeared") {
+      if (input.now.getTime() >= appearDeadline) {
+        return { outcome: "failed", reason: `No "${workflowName}" run appeared for merge commit ${shortSha} on ${branch} within ${formatMinutes(appearTimeoutMs)}.` };
+      }
+      return {
+        outcome: "pending",
+        nextCheckAt: new Date(Math.min(input.now.getTime() + intervalMs, appearDeadline)),
+        note: `Waiting for a "${workflowName}" run on ${branch} for merge commit ${shortSha}.`,
+      };
+    }
+
+    const { run, followedFromCancelled } = resolved;
+    if (!run.completed) {
+      if (input.now.getTime() >= completeDeadline) {
+        return { outcome: "failed", reason: `The "${workflowName}" run (${run.htmlUrl ?? `run ${run.runId}`}) did not complete within ${formatMinutes(completeTimeoutMs)}.` };
+      }
+      return {
+        outcome: "pending",
+        nextCheckAt: new Date(Math.min(input.now.getTime() + intervalMs, completeDeadline)),
+        note: `The "${workflowName}" run is still ${run.runStatus}.`,
+      };
+    }
+    if (run.conclusion === "success") {
+      return {
+        outcome: "passed",
+        outputs: { workflowRunUrl: run.htmlUrl },
+        note: `The "${workflowName}" run passed${followedFromCancelled ? " (the originally triggered run was cancelled by concurrency; this one superseded it)" : ""}: ${run.htmlUrl ?? run.runId}.`,
+      };
+    }
+    return { outcome: "failed", reason: `The "${workflowName}" run (${run.htmlUrl ?? run.runId}) finished with conclusion "${run.conclusion}".` };
+  };
+}
+
+export interface NpmVersionCheckDeciderDeps {
+  resolveCredential: (companyId: string, issueId: string) => Promise<PrCiCredential | null>;
+  fetch?: PrCiFetch;
+  /** The npm registry fetch; tests inject a fake instead of the public registry. */
+  npmFetch?: NpmFetch;
+  /** The npm registry base URL (default `https://registry.npmjs.org`). */
+  registry?: string;
+}
+
+/**
+ * The `npm_version` check (ADR 0037 / MON-1786): reads `params.package`'s
+ * `params.distTag` version from the npm registry, resolves the matching
+ * semantic-release git tag (`${tagPrefix}${version}`, default prefix
+ * `microvac-v`) to its commit, and passes once that commit contains the merge
+ * SHA an earlier check verified. Tolerates npm registry lag up to
+ * `versionTimeoutMs` (default 30 minutes) from this check's first attempt;
+ * past that, fails with a reason that names both possible causes (registry
+ * lag, or a release-less merge such as one with only refactor/chore commits)
+ * since the two are not distinguishable from here.
+ */
+export function createNpmVersionCheckDecider(deps: NpmVersionCheckDeciderDeps): WatchPlanCheckDecider {
+  return async (input) => {
+    const packageName = readStringParam(input.params, "package");
+    const distTag = readStringParam(input.params, "distTag");
+    const ref = readRepoRef(input.params);
+    if (!packageName || !distTag || !ref) {
+      return { outcome: "failed", reason: "The npm_version check needs a valid prUrl, a package and a distTag." };
+    }
+    const tagPrefix = readStringParam(input.params, "tagPrefix") ?? DEFAULT_TAG_PREFIX;
+    const mergeSha = readMergeSha(input.outputs);
+    if (!mergeSha) {
+      return { outcome: "failed", reason: "The npm_version check has no verified merge SHA: an earlier check must output one first." };
+    }
+    const credential = await deps.resolveCredential(input.companyId, input.issueId).catch(() => null);
+    if (!credential) {
+      return {
+        outcome: "failed",
+        reason: `No GitHub token is set for this company. Add a GITHUB_TOKEN secret or connect GitHub to check the release tag on ${ref.owner}/${ref.repo}.`,
+      };
+    }
+    const instanceToken = credential.source === "server_env";
+
+    const anchor = input.firstAttemptAt ?? input.now;
+    const timeoutMs = readPositiveNumberParam(input.params, "versionTimeoutMs", NPM_VERSION_DEFAULT_TIMEOUT_MS);
+    const intervalMs = readPositiveNumberParam(input.params, "intervalMs", NPM_VERSION_DEFAULT_INTERVAL_MS);
+    const deadline = anchor.getTime() + timeoutMs;
+    const timedOut = input.now.getTime() >= deadline;
+    const shortSha = mergeSha.slice(0, 7);
+    const reschedule = (note: string): WatchPlanCheckDecision => ({
+      outcome: "pending",
+      nextCheckAt: new Date(Math.min(input.now.getTime() + intervalMs, deadline)),
+      note,
+    });
+
+    const distTagResult = await fetchNpmDistTagVersion({ packageName, distTag, registry: deps.registry, fetch: deps.npmFetch });
+    if (!distTagResult.ok) {
+      if (distTagResult.reason === "npm_unreachable" && !timedOut) {
+        return reschedule(`The npm registry was unreachable for "${packageName}".`);
+      }
+      return { outcome: "failed", reason: `Could not read the "${distTag}" dist-tag of "${packageName}" from the npm registry: ${distTagResult.reason}.` };
+    }
+    const version = distTagResult.version;
+    const tag = `${tagPrefix}${version}`;
+
+    const tagCommit = await resolveGitTagCommit({ ref, tag, token: credential.token, fetch: deps.fetch });
+    if (!tagCommit.ok) {
+      if (instanceToken && tagCommit.reason === "github_not_found") {
+        return {
+          outcome: "failed",
+          reason: `The server's instance-wide GitHub token cannot see ${ref.owner}/${ref.repo}. Add a GITHUB_TOKEN company secret or connect GitHub.`,
+        };
+      }
+      if (tagCommit.reason === "github_not_found" && !timedOut) {
+        return reschedule(`npm's "${distTag}" dist-tag already points at ${version}, but the git tag "${tag}" is not visible on GitHub yet.`);
+      }
+      if (TRANSIENT_GITHUB_REASONS.has(tagCommit.reason) && !timedOut) {
+        return reschedule(`GitHub was unreachable while reading the "${tag}" tag (${tagCommit.reason}).`);
+      }
+      return { outcome: "failed", reason: `Could not read the "${tag}" git tag from GitHub: ${tagCommit.reason}.` };
+    }
+
+    const compare = await compareCommits({ ref, base: mergeSha, head: tagCommit.sha, token: credential.token, fetch: deps.fetch });
+    if (!compare.ok) {
+      if (TRANSIENT_GITHUB_REASONS.has(compare.reason) && !timedOut) {
+        return reschedule(`GitHub was unreachable while comparing the merge commit ${shortSha} to the "${tag}" tag.`);
+      }
+      return { outcome: "failed", reason: `Could not compare the merge commit ${shortSha} to the "${tag}" tag on GitHub: ${compare.reason}.` };
+    }
+    if (compareContainsBase(compare.status)) {
+      return {
+        outcome: "passed",
+        outputs: { version, tag },
+        note: `npm's "${distTag}" dist-tag of "${packageName}" is ${version} (tag ${tag}), which contains the merge ${shortSha}.`,
+      };
+    }
+    if (!timedOut) {
+      return reschedule(`npm's "${distTag}" dist-tag of "${packageName}" is still ${version} (tag ${tag}), which does not contain the merge ${shortSha} yet.`);
+    }
+    return {
+      outcome: "failed",
+      reason:
+        `npm's "${distTag}" dist-tag of "${packageName}" is ${version} (tag ${tag}), whose commit does not contain the merge ${shortSha}, ` +
+        `${formatMinutes(timeoutMs)} after the release workflow passed. This can mean the npm registry has not caught up yet, or that no new version ` +
+        `was released for this merge (for example, only refactor/chore commits). Examine the dist-tag and the release workflow yourself.`,
     };
   };
 }
