@@ -105,6 +105,48 @@ describe("managed install store", () => {
     expect(payloads.slice(1).every((payload) => fs.existsSync(payload))).toBe(true);
   });
 
+  it("does not prune a payload a running embedded PostgreSQL still uses (MON-1779)", () => {
+    const payloads = ["1", "2", "3", "4"].map((version) => payloadPathFor(paths, "npm", version));
+    for (const payload of payloads) fs.mkdirSync(payload, { recursive: true });
+    const previousManifest: InstallManifest = {
+      schemaVersion: INSTALL_MANIFEST_VERSION,
+      ...record(payloads[2], "3"),
+      previous: [record(payloads[1], "2"), record(payloads[0], "1")],
+    };
+    const next = buildNextManifest(record(payloads[3], "4"), previousManifest);
+
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "paperclip-embedded-pg-data-"));
+    const configDir = fs.mkdtempSync(path.join(os.tmpdir(), "paperclip-embedded-pg-config-"));
+    const configPath = path.join(configDir, "config.json");
+    fs.writeFileSync(
+      configPath,
+      JSON.stringify({
+        database: { mode: "embedded-postgres", embeddedPostgresDataDir: dataDir, embeddedPostgresPort: 54399 },
+      }),
+    );
+    // Simulates a persistent embedded Postgres still running from the oldest
+    // payload (normally pruned), recorded there by `migration-runtime.ts`.
+    const runningBinaryRoot = path.join(payloads[0], "node_modules", "@embedded-postgres", "linux-x64");
+    fs.writeFileSync(path.join(dataDir, ".embedded-postgres-binary-root"), runningBinaryRoot);
+
+    const previousConfigEnv = process.env.PAPERCLIP_CONFIG;
+    const previousDatabaseUrl = process.env.DATABASE_URL;
+    process.env.PAPERCLIP_CONFIG = configPath;
+    delete process.env.DATABASE_URL;
+    try {
+      expect(pruneInstallPayloads(next, paths)).toEqual([]);
+    } finally {
+      if (previousConfigEnv === undefined) delete process.env.PAPERCLIP_CONFIG;
+      else process.env.PAPERCLIP_CONFIG = previousConfigEnv;
+      if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = previousDatabaseUrl;
+      fs.rmSync(dataDir, { recursive: true, force: true });
+      fs.rmSync(configDir, { recursive: true, force: true });
+    }
+
+    expect(payloads.every((payload) => fs.existsSync(payload))).toBe(true);
+  });
+
   it("writes a stable shim with the validated runtime and custom store path", () => {
     writeManagedShim(paths);
     const shim = fs.readFileSync(paths.shimPath, "utf8");
