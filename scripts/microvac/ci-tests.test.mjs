@@ -12,6 +12,7 @@ import {
   partitionShards,
   resolveImport,
   runnerEnv,
+  scaleByLane,
   selectDirectTests,
 } from "./ci-tests.mjs";
 
@@ -174,6 +175,25 @@ test("splits tests into a deterministic, complete, non-overlapping cover balance
   ]);
   assert.deepEqual(partitionShards([...all].reverse(), 2, { weightOf: (item) => item.weight, laneStartup: 0 }), shards);
   assert.deepEqual(partitionShards([], 3, { weightOf: () => 1 }), [[], [], []]);
+});
+
+test("puts each lane's weights in the general server lane's unit", () => {
+  const weightOf = scaleByLane((item) => item.weight, { "general-workspaces-a": 7.5, "general-server-without-chat": 1 });
+  assert.equal(weightOf({ file: "ui/src/x.test.tsx", lane: "general-workspaces-a", weight: 100 }), 750);
+  assert.equal(weightOf({ file: "server/src/a.test.ts", lane: "general-server-without-chat", weight: 100 }), 100);
+  assert.equal(weightOf({ file: "server/src/s.test.ts", lane: "serialized", weight: 100 }), 100);
+});
+
+test("splits an underweighted lane once its scale shows its real cost", () => {
+  const all = items([
+    ["server/src/a.test.ts", "general-server-without-chat", 1000],
+    ["server/src/b.test.ts", "general-server-without-chat", 1000],
+    ...Array.from({ length: 20 }, (_, index) => [`ui/src/${String(index).padStart(2, "0")}.test.tsx`, "general-workspaces-a", 10]),
+  ]);
+  const uiShardCount = (scales) => partitionShards(all, 2, { weightOf: scaleByLane((item) => item.weight, scales), laneStartup: 0 })
+    .filter((shard) => shard.some((item) => item.lane === "general-workspaces-a")).length;
+  assert.equal(uiShardCount({}), 1);
+  assert.equal(uiShardCount({ "general-workspaces-a": 10 }), 2);
 });
 
 test("keeps the small files of a lane together instead of starting that lane on every shard", () => {
