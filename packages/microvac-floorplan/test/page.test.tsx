@@ -128,6 +128,8 @@ describe("FloorplanPage", () => {
       expect(view.className).toContain("h-[calc(100dvh-7rem)]");
       const iframe = view.querySelector("iframe[data-floorplan-map='r1']")!;
       expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
+      expect(iframe.getAttribute("referrerpolicy")).toBe("no-referrer");
+      expect(iframe.getAttribute("allow")).toContain("clipboard-read 'none'");
       expect(iframe.getAttribute("srcdoc")).toBe(okReport.findings.html);
       expect(iframe.className).toContain("flex-1");
       expect(view.textContent).toContain("/repos/naoki-card");
