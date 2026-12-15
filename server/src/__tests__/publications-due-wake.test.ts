@@ -6,7 +6,7 @@ function publication(overrides: Partial<Publication> = {}): Publication {
   return {
     id: "pub-1",
     companyId: "company-1",
-    type: "linkedin_post",
+    type: "linkedin_text",
     status: "scheduled",
     phaseApprovals: {},
     content: {},
@@ -31,7 +31,7 @@ describe("buildPublicationDueWakeIssue (MON-1788)", () => {
     expect(issue?.originKind).toBe("publication_due");
     expect(issue?.originId).toBe("pub-1");
     expect(issue?.status).toBe("todo");
-    expect(issue?.title).toContain("linkedin_post");
+    expect(issue?.title).toContain("linkedin_text");
     expect(issue?.description).toContain("pub-1");
     expect(issue?.description).toContain("/publications/due");
   });
