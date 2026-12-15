@@ -1,3 +1,18 @@
+# [0.2.0-rc.106](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.105...microvac-v0.2.0-rc.106) (2026-12-15)
+
+
+### Bug Fixes
+
+* **archify:** scope the analysis so large repositories fit in one report ([3fbc305](https://github.com/microvac-ai/microvac/commit/3fbc3056f0207a6a5fd5af413e3bf1824cb6f2f7))
+* **archify:** strip TypeScript 7-only compiler options before running Archify ([8e0d70f](https://github.com/microvac-ai/microvac/commit/8e0d70fe7fc4b775c2e9e48d909e89f2a44fb608))
+* **openapi:** document POST /api/issues/{id}/watch-plan ([b4b5844](https://github.com/microvac-ai/microvac/commit/b4b5844cf2f6f904d6aa0cca593267ce2707668e))
+
+
+### Features
+
+* **microvac:** watch plan monitor-plan CLI + server arming (MON-1787) ([#381](https://github.com/microvac-ai/microvac/issues/381)) ([14cea1d](https://github.com/microvac-ai/microvac/commit/14cea1d1eecce99567f5d132ad137431a819d783))
+* **microvac:** watch-plan paused-plan poller, MON-1762 e2e test, docs (MON-1787) ([#382](https://github.com/microvac-ai/microvac/issues/382)) ([a262911](https://github.com/microvac-ai/microvac/commit/a2629113d877e96b9bcda96d93951ea9946b3f92))
+
 # [0.2.0-rc.105](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.104...microvac-v0.2.0-rc.105) (2026-12-15)
 
 
