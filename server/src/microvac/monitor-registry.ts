@@ -29,7 +29,17 @@ export interface MonitorRegistryEvaluateInput {
 
 export type MonitorRegistryEvaluation =
   | { outcome: "rescheduled"; nextCheckAt: string }
-  | { outcome: "wake"; wakeContext: Record<string, unknown> }
+  | {
+      outcome: "wake";
+      wakeContext: Record<string, unknown>;
+      /**
+       * MON-1785: keep the monitor alive past this wake instead of clearing it
+       * (the normal behavior for every other kind). Dispatch re-arms
+       * `monitorNextCheckAt` to this time atomically with the wake, so a
+       * paused watch plan keeps polling its PR for invalidation.
+       */
+      rearm?: { nextCheckAt: string };
+    }
   /** Only a kind whose `mergedSkipReason` is set may return this (MON-1665). */
   | { outcome: "merged"; [key: string]: unknown };
 

@@ -6,9 +6,9 @@
 // (`engine.ts`) to decide whether to reschedule, wake the assignee with a
 // report, or close the task with no wake once every check has passed.
 //
-// `pr_merge` / `workflow_on_sha` / `npm_version` / probe check types, the
-// per-check flake-retry budget, and `headSha` invalidation while the plan is
-// past its first check are not wired here yet (MON-1785, MON-1768-C/D).
+// `workflow_on_sha` / `npm_version` / probe check types and the per-check
+// flake-retry budget are not wired here yet (MON-1768-C/D). `pr_merge` and
+// head invalidation (even while paused) are wired (MON-1785).
 
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { issues, microvacWatchPlans, type Db, type WatchPlanRow } from "@paperclipai/db";
@@ -27,6 +27,7 @@ import { logger } from "../../middleware/logger.js";
 import type { IssuePostCommitAction } from "../../services/issues.js";
 import {
   advanceWatchPlan,
+  resetWatchPlanForNewHead,
   type WatchPlanState,
   type WatchPlanWakeReport,
 } from "./engine.js";
@@ -45,9 +46,17 @@ interface WatchPlanMonitorView {
 
 export type WatchPlanEvaluation =
   | { outcome: "rescheduled"; nextCheckAt: string }
-  | { outcome: "wake"; wakeContext: { watchPlan: WatchPlanWakeReport & { planId: string } } }
+  | {
+      outcome: "wake";
+      wakeContext: { watchPlan: WatchPlanWakeReport & { planId: string } };
+      /** MON-1785: keeps the monitor alive to poll the paused plan's PR for invalidation. */
+      rearm?: { nextCheckAt: string };
+    }
   /** Every check passed: the task is closed with no wake (MON-1665's "merged" shape, reused generically). */
   | { outcome: "merged"; watchPlan: { planId: string } };
+
+/** How often a paused plan polls its PR for a new commit or an external merge/close (MON-1785). */
+const PAUSED_PLAN_POLL_INTERVAL_MS = 5 * 60 * 1000;
 
 type ClosedTask = { closed: true } | { closed: false; reason: string };
 
@@ -64,6 +73,28 @@ function rowToState(row: WatchPlanRow): WatchPlanState {
 
 export interface WatchPlanMonitorHookDeps {
   checkDeciders: Record<string, WatchPlanCheckDecider>;
+  /**
+   * Polls the PR a paused plan watches (MON-1785): finds its current head SHA
+   * so a new commit resets the plan silently, or reports the PR was merged or
+   * closed outside the plan (one wake, then the plan goes terminal). `null`
+   * when there is nothing to poll yet, so paused plans without a known PR url
+   * stay inert.
+   */
+  pollPausedPlanHead?: (input: { companyId: string; issueId: string; planId: string; prUrl: string }) => Promise<PausedPlanHeadPoll>;
+}
+
+export type PausedPlanHeadPoll =
+  | { kind: "head"; headSha: string }
+  | { kind: "closed_externally"; reason: string }
+  | { kind: "unavailable" };
+
+/** The PR url any check in the plan carries (checks share one PR; the first one found wins). */
+function findPlanPrUrl(state: WatchPlanState): string | null {
+  for (const check of state.checks) {
+    const value = (check.params as Record<string, unknown> | null | undefined)?.prUrl;
+    if (typeof value === "string" && value.length > 0) return value;
+  }
+  return null;
 }
 
 export function createWatchPlanMonitorHook(db: Db, deps: WatchPlanMonitorHookDeps) {
@@ -179,9 +210,49 @@ export function createWatchPlanMonitorHook(db: Db, deps: WatchPlanMonitorHookDep
       return { outcome: "wake", wakeContext: { watchPlan: { failedCheckIndex: -1, failedCheckType: "", reason: "The watch plan's record is missing.", passedCheckTypes: [], planId } } };
     }
     if (row.status !== "running") {
-      // A paused or terminal plan is not re-evaluated here yet: MON-1785 adds
-      // head-polling invalidation for a paused plan. Keep the monitor alive.
-      return { outcome: "rescheduled", nextCheckAt: input.scheduledAtIso };
+      if (row.status !== "paused" || !deps.pollPausedPlanHead) {
+        // A terminal plan (passed/failed), or no poller wired: nothing to invalidate.
+        return { outcome: "rescheduled", nextCheckAt: input.scheduledAtIso };
+      }
+      const state = rowToState(row);
+      const prUrl = findPlanPrUrl(state);
+      if (!prUrl) return { outcome: "rescheduled", nextCheckAt: input.scheduledAtIso };
+      const poll = await deps.pollPausedPlanHead({ companyId: claimed.companyId, issueId: claimed.id, planId, prUrl })
+        .catch((err): PausedPlanHeadPoll => {
+          logger.warn({ err, issueId: claimed.id, planId }, "watch plan could not poll its paused PR head");
+          return { kind: "unavailable" };
+        });
+      if (poll.kind === "unavailable") {
+        return { outcome: "rescheduled", nextCheckAt: input.scheduledAtIso };
+      }
+      if (poll.kind === "head") {
+        const { state: resetState, reset } = resetWatchPlanForNewHead(state, poll.headSha);
+        if (!reset) return { outcome: "rescheduled", nextCheckAt: input.scheduledAtIso };
+        await persistState(planId, claimed.companyId, resetState);
+        await postSummaryComment(
+          claimed,
+          `Watch plan: a new commit landed on the pull request (head ${poll.headSha.slice(0, 7)}). The plan restarted at its first check.`,
+          "danger",
+          "Watch plan restarted",
+        );
+        return { outcome: "rescheduled", nextCheckAt: input.scheduledAtIso };
+      }
+      // poll.kind === "closed_externally": one more wake, then the plan goes terminal
+      // (no further polling: the next tick sees `status !== "paused"` and stops here).
+      await persistState(planId, claimed.companyId, { ...state, status: "failed", pausedReason: poll.reason });
+      await postSummaryComment(claimed, `Watch plan stopped: ${poll.reason}`, "danger", "Watch plan stopped");
+      return {
+        outcome: "wake",
+        wakeContext: {
+          watchPlan: {
+            failedCheckIndex: state.currentCheckIndex,
+            failedCheckType: state.checks[state.currentCheckIndex]?.type ?? "",
+            reason: poll.reason,
+            passedCheckTypes: state.checks.slice(0, state.currentCheckIndex).map((c) => c.type),
+            planId,
+          },
+        },
+      };
     }
     const state = rowToState(row);
     const current = state.checks[state.currentCheckIndex];
@@ -195,13 +266,27 @@ export function createWatchPlanMonitorHook(db: Db, deps: WatchPlanMonitorHookDep
           companyId: claimed.companyId,
           issueId: claimed.id,
           params: current.params,
+          outputs: state.outputs,
           nextAttemptCount: input.nextAttemptCount,
           now: input.now,
           manual: input.activitySource === "manual",
         })
       : { outcome: "failed" as const, reason: `No check decider is registered for type "${current.type}" yet.` };
 
-    const { state: nextState, signal } = advanceWatchPlan(state, decision, input.now);
+    const { state: advancedState, signal } = advanceWatchPlan(state, decision, input.now);
+    // MON-1785: pin the plan's verified head SHA as soon as a check reports one
+    // (normally the first check, e.g. `pr_ci`), so a later paused-poll reset can
+    // detect a genuine change instead of mistaking this first sighting for one.
+    const pinnedHeadSha = advancedState.outputs.headSha;
+    const { state: nextState, reset: midRunHeadChange } =
+      typeof pinnedHeadSha === "string" && pinnedHeadSha.length > 0
+        ? resetWatchPlanForNewHead(advancedState, pinnedHeadSha)
+        : { state: advancedState, reset: false };
+    if (midRunHeadChange) {
+      // Not expected in the current wiring (only a paused poll re-checks an
+      // already-pinned head): log it rather than silently act on a stale signal.
+      logger.warn({ issueId: claimed.id, planId }, "watch plan head changed while running; plan was reset");
+    }
 
     if (signal.kind === "reschedule") {
       const moved = await reschedule(claimed, input.claimCondition, { nextCheckAt: signal.nextCheckAt, nextAttemptCount: input.nextAttemptCount });
@@ -218,7 +303,12 @@ export function createWatchPlanMonitorHook(db: Db, deps: WatchPlanMonitorHookDep
         "danger",
         "Watch plan paused",
       );
-      return { outcome: "wake", wakeContext: { watchPlan: { ...signal.report, planId } } };
+      // MON-1785: keep polling the PR while paused, so a new commit resets the
+      // plan or an external merge/close wakes again, without a human re-arming it.
+      const rearm = deps.pollPausedPlanHead && findPlanPrUrl(nextState)
+        ? { nextCheckAt: new Date(input.now.getTime() + PAUSED_PLAN_POLL_INTERVAL_MS).toISOString() }
+        : undefined;
+      return { outcome: "wake", wakeContext: { watchPlan: { ...signal.report, planId } }, rearm };
     }
 
     // signal.kind === "plan_passed"

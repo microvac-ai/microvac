@@ -965,8 +965,23 @@ export function createHeartbeatScheduling(
       const consumed = await db.transaction(async tx => {
         await notifyStatusCardIssueChange(tx, claimed.companyId);
         await notifyDeliveryWork(tx, DELIVERY_QUEUES.issueMonitors);
-        return tx.update(issues)
-        .set({
+        // MON-1785: a monitor kind can ask to stay alive past its own wake
+        // (e.g. a paused watch plan keeps polling its PR for invalidation)
+        // instead of the normal clear-on-wake patch every other kind uses.
+        const rearmAt = monitorEvaluation?.outcome === "wake" ? monitorEvaluation.rearm?.nextCheckAt : undefined;
+        if (rearmAt) {
+          return tx.update(issues).set({
+            monitorNextCheckAt: new Date(rearmAt),
+            monitorWakeRequestedAt: null,
+            updatedAt: new Date(),
+            executionPolicy: sql`jsonb_set(${issues.executionPolicy}, '{monitor,nextCheckAt}', to_jsonb(${rearmAt}::text))`,
+            executionState: sql`case
+              when jsonb_typeof(${issues.executionState}->'monitor') = 'object'
+              then jsonb_set(${issues.executionState} - 'monitorDeferral', '{monitor,nextCheckAt}', to_jsonb(${rearmAt}::text))
+              else ${issues.executionState} - 'monitorDeferral' end`,
+          }).where(issueMonitorClaimCondition(claimed)).returning({ id: issues.id });
+        }
+        return tx.update(issues).set({
           ...monitorOnlyDispatchPatch(buildIssueMonitorTriggeredPatch({
             issue: claimed,
             policy,
