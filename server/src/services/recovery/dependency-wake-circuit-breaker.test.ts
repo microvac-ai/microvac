@@ -9,8 +9,13 @@ import {
 const now = Date.parse("2099-01-01T12:00:00.000Z");
 let nextId = 0;
 
-function run(status: string, minutesAgo: number, id = `run-${nextId++}`): DependencyWakeRunSample {
-  return { id, status, finishedAt: new Date(now - minutesAgo * 60_000) };
+function run(
+  status: string,
+  minutesAgo: number,
+  id = `run-${nextId++}`,
+  errorCode: string | null = null,
+): DependencyWakeRunSample {
+  return { id, status, finishedAt: new Date(now - minutesAgo * 60_000), errorCode };
 }
 
 function decide(runs: DependencyWakeRunSample[], latestBlockerChangeAt: Date | null = null) {
@@ -66,5 +71,45 @@ describe("decideDependencyWakeCircuit", () => {
     const runs = [run("failed", 0), run("failed", 2), run("failed", 3)];
     expect(decide(runs, new Date(now - 90_000))).toMatchObject({ state: "backoff", consecutiveFailures: 1 });
     expect(decide(runs, new Date(now))).toEqual({ state: "closed", consecutiveFailures: 0 });
+  });
+
+  // MON-1778: a run the admission gate cancels before adapter invocation never
+  // executed, so it leaves the same dependency-ready state behind as the wake
+  // that produced it. Counting it like a failure is what throttles the
+  // issue_blockers_resolved backstop instead of re-emitting a wake every sweep.
+  describe("admission-gate cancellations (MON-1778)", () => {
+    it("counts an agent_wip_limit cancellation toward the backoff streak", () => {
+      expect(decide([run("cancelled", 0, undefined, "agent_wip_limit")]))
+        .toEqual({ state: "backoff", consecutiveFailures: 1, retryAt: now + 60_000 });
+    });
+
+    it("counts a streak of wip-limit cancellations like repeated failures", () => {
+      expect(decide([
+        run("cancelled", 0, undefined, "agent_wip_limit"),
+        run("cancelled", 1, undefined, "agent_wip_limit"),
+        run("cancelled", 2, undefined, "agent_wip_limit"),
+      ])).toMatchObject({ state: "backoff", consecutiveFailures: 3 });
+    });
+
+    it("counts the daily run and cost cap cancellations the same way", () => {
+      expect(decide([run("cancelled", 0, undefined, "heartbeat.daily_run_limit")]))
+        .toMatchObject({ state: "backoff", consecutiveFailures: 1 });
+      expect(decide([run("cancelled", 0, undefined, "heartbeat.daily_cost_limit")]))
+        .toMatchObject({ state: "backoff", consecutiveFailures: 1 });
+    });
+
+    it("still resets on a cancellation with no recognized admission-gate error code", () => {
+      expect(decide([run("cancelled", 0, undefined, "some_other_reason"), run("failed", 1)]))
+        .toEqual({ state: "closed", consecutiveFailures: 0 });
+      expect(decide([run("cancelled", 0), run("failed", 1)])).toEqual({ state: "closed", consecutiveFailures: 0 });
+    });
+
+    it("clears the streak once a wip-limit cycle is followed by a successful run", () => {
+      expect(decide([
+        run("succeeded", 0),
+        run("cancelled", 1, undefined, "agent_wip_limit"),
+        run("cancelled", 2, undefined, "agent_wip_limit"),
+      ])).toEqual({ state: "closed", consecutiveFailures: 0 });
+    });
   });
 });
