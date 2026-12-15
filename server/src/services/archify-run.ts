@@ -199,6 +199,23 @@ function describeRunFailure(err: unknown): string {
   return [error.message.trim(), ...messages].join("\n");
 }
 
+/** Analysis scope Microvac passes to every run (`--config`). Archify embeds
+ * every finding, task and snippet in one JSON string inside the HTML; on a
+ * repository Microvac's size the defaults exceed V8's maximum string length
+ * and the run dies with `internal/unclassified: Invalid string length`.
+ * Leaving out tests/generated code and the per-function complexity rule (about
+ * 2,500 of Microvac's findings) keeps the architecture view (module graph,
+ * coupling, cycles) and brings the report to ~100 MB. */
+export const MICROVAC_ARCHIFY_CONFIG = {
+  schema_version: 1,
+  exclude: [
+    "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**",
+    "**/*.d.ts", "**/test/**", "**/tests/**", "**/__tests__/**", "**/fixtures/**",
+    "**/*.test.*", "**/*.spec.*", "**/*.stories.*", "**/storybook/**",
+  ],
+  ignore: ["complexity/function"],
+};
+
 export interface ArchifyRunResult {
   commitSha: string;
   html: string;
@@ -234,11 +251,16 @@ export async function runArchifyOnWorkspace(
     );
 
     await stripTypeScript7OnlyCompilerOptions(worktreeDir, deps);
+    const configPath = path.join(runRoot, "archify-config.json");
+    await writeFile(configPath, `${JSON.stringify(MICROVAC_ARCHIFY_CONFIG, null, 2)}\n`, "utf8");
 
     try {
       await deps.execFileImpl(
         "node",
-        [archifyBin, "code-analysis", "prepare", worktreeDir, "--out", outDir, "--language", "ts"],
+        [
+          archifyBin, "code-analysis", "prepare", worktreeDir,
+          "--out", outDir, "--language", "ts", "--config", configPath,
+        ],
         { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
       );
     } catch (err) {

@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { ArchifyRunRefusalError, runArchifyOnWorkspace } from "./archify-run.js";
+import { ArchifyRunRefusalError, MICROVAC_ARCHIFY_CONFIG, runArchifyOnWorkspace } from "./archify-run.js";
 
 const FAKE_COMMIT = "f".repeat(40);
 
@@ -117,6 +117,10 @@ describe("runArchifyOnWorkspace (MON-1762: thin plugin, no sandbox)", () => {
 
     expect(seenAtRun).not.toContain("checkers");
     expect(seenAtRun).toContain('"target": "ES2023"');
+    const nodeArgs = execFileImpl.mock.calls.find((c) => c[0] === "node")?.[1] as string[];
+    const configPath = nodeArgs[nodeArgs.indexOf("--config") + 1]!;
+    expect(path.basename(configPath)).toBe("archify-config.json");
+    expect(MICROVAC_ARCHIFY_CONFIG.ignore).toContain("complexity/function");
     const lsFilesCall = execFileImpl.mock.calls.find((c) => c[1]?.includes("ls-files"));
     expect(lsFilesCall?.[1]).toEqual(expect.arrayContaining(["-C", worktreeDir]));
   });
