@@ -73,7 +73,16 @@ function ReportView({ reportId }: { reportId: string }) {
           {t("page.refusalReason", { reason: report.refusalReason })}
         </p>
       ) : report?.html ? (
-        <iframe title="archify-diagram" srcDoc={report.html} className="min-h-0 w-full flex-1 rounded-md border border-border" />
+        <iframe
+          title="archify-diagram"
+          srcDoc={report.html}
+          // Opaque origin: never add allow-same-origin, or the generated HTML
+          // could reach the board's cookies, storage and API with the session.
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+          allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'"
+          className="min-h-0 w-full flex-1 rounded-md border border-border"
+        />
       ) : null}
     </div>
   );

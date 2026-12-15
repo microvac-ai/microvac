@@ -221,7 +221,17 @@ function ReportView({ reportId }) {
       ] }) : null,
       /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "ml-auto inline-flex items-center gap-1", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(NewTabLink, { to: reportRoute(reportId), label: t2("page.openNewTab"), className: "text-foreground" }) })
     ] }),
-    query.isPending ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("page.diagramLoading") }) : query.error ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { role: "alert", className: "text-sm text-destructive", children: t2("page.diagramLoadError", { error: errorText(query.error) }) }) : report && !report.ok ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { role: "alert", className: "text-sm text-destructive", children: t2("page.refusalReason", { reason: report.refusalReason }) }) : report?.html ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("iframe", { title: "archify-diagram", srcDoc: report.html, className: "min-h-0 w-full flex-1 rounded-md border border-border" }) : null
+    query.isPending ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("page.diagramLoading") }) : query.error ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { role: "alert", className: "text-sm text-destructive", children: t2("page.diagramLoadError", { error: errorText(query.error) }) }) : report && !report.ok ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { role: "alert", className: "text-sm text-destructive", children: t2("page.refusalReason", { reason: report.refusalReason }) }) : report?.html ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+      "iframe",
+      {
+        title: "archify-diagram",
+        srcDoc: report.html,
+        sandbox: "allow-scripts",
+        referrerPolicy: "no-referrer",
+        allow: "camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'",
+        className: "min-h-0 w-full flex-1 rounded-md border border-border"
+      }
+    ) : null
   ] });
 }
 function ReportRow({ report }) {
