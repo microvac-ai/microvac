@@ -230,8 +230,14 @@ export function createWatchPlanMonitorHook(db: Db, deps: WatchPlanMonitorHookDep
       }
       if (poll.kind === "head") {
         const { state: resetState, reset } = resetWatchPlanForNewHead(state, poll.headSha);
-        if (!reset) return { outcome: "rescheduled", nextCheckAt: input.scheduledAtIso };
+        // Persist even on a first sighting (reset === false, state.headSha was
+        // null): a plan that paused before any check pinned a head (e.g. the
+        // very first check, `pr_ci`, failed) must still remember the head it
+        // just observed, or every later poll re-reads `headSha: null` from the
+        // row and treats a genuinely new commit as another "first sighting"
+        // forever, never restarting the plan (MON-1787).
         await persistState(planId, claimed.companyId, resetState);
+        if (!reset) return { outcome: "rescheduled", nextCheckAt: input.scheduledAtIso };
         await postSummaryComment(
           claimed,
           `Watch plan: a new commit landed on the pull request (head ${poll.headSha.slice(0, 7)}). The plan restarted at its first check.`,

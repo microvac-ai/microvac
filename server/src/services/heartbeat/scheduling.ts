@@ -98,6 +98,7 @@ import {
   createHttpContentMatchCheckDecider,
   createExternalServiceCheckDecider,
 } from "../../microvac/watch-plan/check-deciders.js";
+import { createPausedPlanHeadPoller } from "../../microvac/watch-plan/paused-plan-poll.js";
 
 type HeartbeatQueue = ReturnType<typeof createHeartbeatQueue>;
 type RunPreparation = ReturnType<typeof createHeartbeatRunPreparation>;
@@ -204,6 +205,14 @@ export function createHeartbeatScheduling(
       http_content_match: createHttpContentMatchCheckDecider(),
       external_service: createExternalServiceCheckDecider(),
     },
+    // MON-1785/MON-1787: keeps a paused plan polling its PR so a new commit
+    // restarts it, or an external merge/close wakes the assignee again,
+    // without a human re-arming it; this is also what keeps a paused plan
+    // counted as a live wake path by the disposition guard
+    // (`monitorKindCountsAsWakePath`, `services/recovery/issue-graph-liveness.ts`):
+    // without a rearmed `monitorNextCheckAt`, a paused plan would look
+    // indistinguishable from a dead monitor.
+    pollPausedPlanHead: createPausedPlanHeadPoller({ resolveCredential: watchPlanCredential }),
   });
   registerMonitorKind({
     kind: WATCH_PLAN_MONITOR_KIND,
