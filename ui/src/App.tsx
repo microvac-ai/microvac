@@ -465,8 +465,12 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route path="sales" element={<PageSlot slot="sales" fallback={<Navigate to="/decisions" replace />} />} />
       {/* Microvac: the Archify page is the archify plugin's (MON-1484); without it, the Decisions page. */}
       <Route path="archify" element={<PageSlot slot="archify" fallback={<Navigate to="/decisions" replace />} />} />
+      {/* One Archify report full screen in the board layout (MON-1803): the same slot reads the report from the route. */}
+      <Route path="archify/reports/:reportId" element={<PageSlot slot="archify" fallback={<Navigate to="/decisions" replace />} />} />
       {/* Microvac: the Floorplan page is the floorplan plugin's (MON-1763); without it, the Decisions page. */}
       <Route path="floorplan" element={<PageSlot slot="floorplan" fallback={<Navigate to="/decisions" replace />} />} />
+      {/* One Floorplan map full screen in the board layout (MON-1803): the same slot reads the report from the route. */}
+      <Route path="floorplan/reports/:reportId" element={<PageSlot slot="floorplan" fallback={<Navigate to="/decisions" replace />} />} />
       {/* Combined Inbox + Task List: Inbox is a view inside Tasks. Every /inbox/* URL still
           resolves — it redirects into the matching view — and with the flag off
           (or in the legacy shell) the standalone pages stay. /inbox/requests
