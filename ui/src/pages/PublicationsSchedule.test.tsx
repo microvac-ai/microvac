@@ -1,0 +1,155 @@
+// @vitest-environment jsdom
+
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PublicationsCalendar, PublicationsTimeline } from "./PublicationsSchedule";
+import type { Publication } from "@/api/publications";
+
+function publication(overrides: Partial<Publication>): Publication {
+  return {
+    id: "pub-1",
+    companyId: "company-1",
+    type: "linkedin_text",
+    status: "scheduled",
+    phaseApprovals: {},
+    content: { text: "Hello world" },
+    scheduledAt: null,
+    outcomeLink: null,
+    version: 1,
+    createdByAgentId: "agent-1",
+    createdByUserId: null,
+    createdByRunId: "run-1",
+    createdAt: "2026-04-10T00:00:00.000Z",
+    updatedAt: "2026-04-10T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+async function flushReact() {
+  await act(async () => {
+    await Promise.resolve();
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+  });
+}
+
+describe("PublicationsTimeline", () => {
+  let container: HTMLDivElement;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+  });
+
+  afterEach(() => {
+    container.remove();
+    document.body.innerHTML = "";
+    vi.clearAllMocks();
+  });
+
+  async function renderTimeline(publications: Publication[], onSchedule = vi.fn()) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <PublicationsTimeline publications={publications} busy={false} onSchedule={onSchedule} />
+        </QueryClientProvider>,
+      );
+    });
+    await flushReact();
+    return root;
+  }
+
+  it("only shows validated publications that have a scheduled date", async () => {
+    const dated = publication({ id: "pub-dated", scheduledAt: "2027-01-10T09:00:00.000Z" });
+    const undated = publication({ id: "pub-undated", status: "draft", content: { text: "Not dated yet" } });
+    const root = await renderTimeline([dated, undated]);
+
+    expect(container.querySelectorAll('[data-testid="publications-timeline-row"]')).toHaveLength(1);
+    expect(container.textContent).toContain("Hello world");
+    expect(container.textContent).not.toContain("Not dated yet");
+
+    await act(async () => root.unmount());
+  });
+
+  it("shows \"publiée\" only when an outcome link is on record, else \"à vérifier\"", async () => {
+    const proven = publication({ id: "proven", status: "published", outcomeLink: "https://example.com/post", scheduledAt: "2026-01-01T09:00:00.000Z" });
+    const unproven = publication({ id: "unproven", status: "published", outcomeLink: null, scheduledAt: "2026-01-02T09:00:00.000Z" });
+    const root = await renderTimeline([proven, unproven]);
+
+    expect(container.textContent).toContain("Published");
+    expect(container.textContent).toContain("To verify");
+
+    await act(async () => root.unmount());
+  });
+
+  it("flags a missed deadline without hiding or marking the publication abandoned", async () => {
+    const missed = publication({ id: "missed", status: "scheduled", scheduledAt: "2000-01-01T09:00:00.000Z" });
+    const root = await renderTimeline([missed]);
+
+    expect(container.querySelectorAll('[data-testid="publications-timeline-row"]')).toHaveLength(1);
+    expect(container.textContent).toContain("Missed deadline");
+    expect(container.textContent).toContain("Scheduled");
+    expect(container.textContent).not.toContain("Failed");
+
+    await act(async () => root.unmount());
+  });
+
+  it("lets the date be changed through the schedule callback", async () => {
+    const onSchedule = vi.fn();
+    const dated = publication({ id: "pub-1", version: 3, scheduledAt: "2027-01-10T09:00:00.000Z" });
+    const root = await renderTimeline([dated], onSchedule);
+
+    const changeButton = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Change date");
+    await act(async () => { changeButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await flushReact();
+
+    const saveButton = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Save date");
+    await act(async () => { saveButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await flushReact();
+
+    expect(onSchedule).toHaveBeenCalledTimes(1);
+    expect(onSchedule.mock.calls[0][0]).toMatchObject({ id: "pub-1" });
+    expect(typeof onSchedule.mock.calls[0][1]).toBe("string");
+
+    await act(async () => root.unmount());
+  });
+});
+
+describe("PublicationsCalendar", () => {
+  let container: HTMLDivElement;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+  });
+
+  afterEach(() => {
+    container.remove();
+    document.body.innerHTML = "";
+    vi.clearAllMocks();
+  });
+
+  it("shows the same dated publications as the timeline, grouped onto their day", async () => {
+    const now = new Date();
+    const sameMonthDay = new Date(now.getFullYear(), now.getMonth(), Math.min(now.getDate(), 20), 9, 0, 0);
+    const dated = publication({ id: "pub-1", scheduledAt: sameMonthDay.toISOString() });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <PublicationsCalendar publications={[dated]} busy={false} onSchedule={vi.fn()} />
+        </QueryClientProvider>,
+      );
+    });
+    await flushReact();
+
+    expect(container.querySelector('[data-testid="publications-calendar"]')).toBeTruthy();
+    expect(container.querySelectorAll('[data-testid="publications-calendar-entry"]')).toHaveLength(1);
+
+    await act(async () => root.unmount());
+  });
+});

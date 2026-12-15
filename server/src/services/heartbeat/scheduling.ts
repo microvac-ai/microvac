@@ -33,6 +33,7 @@ import {
   PROVIDER_QUOTA_MONITOR_SERVICE_NAME,
   EXECUTION_RECONCILIATION_CAUSES,
   isUuidLike,
+  WATCH_PLAN_MONITOR_KIND,
 } from "@paperclipai/shared";
 import {
   and,
@@ -84,9 +85,12 @@ import {
   resolveScheduledMonitorDeferralUpdate,
 } from "./issue-monitor-deferral.js";
 import { createPrCiMonitorHook, type PrCiMonitorHook } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
+import { resolvePrCiCredential, defaultPrCiCredentialSources } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
 import { createProbeMonitorHook, type ProbeMonitorHook } from "../../microvac/probe-monitors/scheduler-hook.js";
-import { getMonitorKindDefinition } from "../../microvac/monitor-registry.js";
+import { getMonitorKindDefinition, registerMonitorKind } from "../../microvac/monitor-registry.js";
 import { registerBuiltinMonitorKinds } from "../../microvac/monitor-registry-builtins.js";
+import { createWatchPlanMonitorHook } from "../../microvac/watch-plan/scheduler-hook.js";
+import { createPrCiCheckDecider } from "../../microvac/watch-plan/check-deciders.js";
 
 type HeartbeatQueue = ReturnType<typeof createHeartbeatQueue>;
 type RunPreparation = ReturnType<typeof createHeartbeatRunPreparation>;
@@ -174,6 +178,29 @@ export function createHeartbeatScheduling(
   const prCiMonitor = dependencies.prCiMonitor ?? createPrCiMonitorHook(db);
   const probeMonitor = dependencies.probeMonitor ?? createProbeMonitorHook(db);
   registerBuiltinMonitorKinds({ prCiMonitor, probeMonitor });
+
+  // Watch plan (ADR 0037, MON-1768): registers `watch_plan` through the same
+  // core registry, reusing the PR CI monitor's credential and decision logic
+  // for its `pr_ci` check. `pr_merge` / `workflow_on_sha` / `npm_version` and
+  // the other check deciders are not wired yet (MON-1785, MON-1768-C/D).
+  const watchPlanMonitor = createWatchPlanMonitorHook(db, {
+    checkDeciders: {
+      pr_ci: createPrCiCheckDecider({
+        resolveCredential: (companyId, issueId) => resolvePrCiCredential(companyId, issueId, defaultPrCiCredentialSources(db)),
+      }),
+    },
+  });
+  registerMonitorKind({
+    kind: WATCH_PLAN_MONITOR_KIND,
+    evaluate: (claimed, input) =>
+      watchPlanMonitor.evaluate(claimed, {
+        ...input,
+        monitor: input.monitor as Parameters<typeof watchPlanMonitor.evaluate>[1]["monitor"],
+      }),
+    pendingSkipReason: "watch_plan_pending",
+    mergedSkipReason: "watch_plan_passed",
+    redactExternalRef: (value) => value,
+  });
 
   const issueMonitorDispatchColumns = {
     id: issues.id,

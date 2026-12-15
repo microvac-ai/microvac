@@ -416,7 +416,11 @@ export function normalizeIssueExecutionPolicy(input: unknown): IssueExecutionPol
       serviceName: normalizeMonitorText(parsed.data.monitor.serviceName),
       externalRef: normalizePrCiMonitorExternalRef(parsed.data.monitor.kind, parsed.data.monitor.externalRef)
         ?? normalizeProbeMonitorExternalRef(parsed.data.monitor.kind, parsed.data.monitor.externalRef)
-        ?? redactIssueMonitorExternalRef(parsed.data.monitor.externalRef),
+        // Microvac (MON-1767, MON-1768): honor a registered kind's own
+        // redactExternalRef before falling back to the pre-registry rules
+        // above — otherwise a new kind's externalRef (e.g. watch_plan's
+        // internal plan id) is redacted here before `evaluate` ever sees it.
+        ?? redactIssueMonitorExternalRef(parsed.data.monitor.externalRef, parsed.data.monitor.kind),
       timeoutAt: parsed.data.monitor.timeoutAt ?? null,
       maxAttempts: parsed.data.monitor.maxAttempts ?? null,
       recoveryPolicy: parsed.data.monitor.recoveryPolicy ?? null,
