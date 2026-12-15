@@ -1293,6 +1293,8 @@ export async function flushBudgetEvaluationWorkPage(db: Db, options: { companyId
         const projects = new Set(inputs.map(input => input.projectId));
         const policies = (await fenceBudgetPolicies(tx, companyId)).filter(policy => policy.scopeType === "company"
           || (policy.scopeType === "agent" ? agents : projects).has(policy.scopeId));
+        // (fenceBudgetPolicies' SELECT ... FOR UPDATE is this writer's aggregate
+        // row lock: see isolationLevel comment below for why it must queue, not abort.)
         const existing: PolicyRow[] = [];
         const scopes = new Map<string, ScopeRecord>();
         for (const policy of policies) {
@@ -1320,7 +1322,7 @@ export async function flushBudgetEvaluationWorkPage(db: Db, options: { companyId
           throw Object.assign(new Error("Budget window changed during evaluation"), { code: "40001" });
         await tx.delete(budgetEvaluationWork).where(inArray(budgetEvaluationWork.id, inputs.map(input => input.id)));
         return inputs.length;
-      });
+      }, { isolationLevel: "read committed" });
     } catch (error) {
       // One company's control contention or malformed retained input must not
       // suppress another company's evaluations or already-committed Stops.
@@ -1373,7 +1375,7 @@ export async function reconcileDueBudgetPolicies(db: Db, options: { startup?: bo
         if (Date.now() >= currentUtcMonthWindow(now).end.getTime())
           throw Object.assign(new Error("Budget window changed during reconciliation"), { code: "40001" });
         return result;
-      });
+      }, { isolationLevel: "read committed" });
     } catch (error) {
       if (error instanceof HttpError && error.status === 404) continue;
       hadFailures = true;
@@ -1387,12 +1389,18 @@ export function budgetService(db: Db, _hooks: BudgetServiceHooks = {}) {
   const mutate = <T>(companyId: string, work: (service: ReturnType<typeof budgetServiceInTransaction>) => Promise<T>,
     scope?: { scopeType: string; scopeId: string }) => withOperationAccountingTransaction(db, companyId, async (tx, publications) => {
       const now = new Date();
+      // fenceBudgetPolicies' SELECT ... FOR UPDATE is this writer's aggregate
+      // row lock (see withOperationAccountingTransaction's isolation comment):
+      // under the default REPEATABLE READ, concurrent policy writers that all
+      // lock the same company's policy rows abort each other with 40001
+      // instead of queuing (MON-1783). READ COMMITTED lets the lock itself
+      // serialize them: each waiter re-reads the fresh row once granted.
       const policies = await fenceBudgetPolicies(tx, companyId, scope);
       const result = await work(budgetServiceInTransaction(tx, publications, { evaluate: true, now }));
       if ((policies.some(policy => policy.windowKind === "calendar_month_utc") || scope) && Date.now() >= currentUtcMonthWindow(now).end.getTime())
         throw Object.assign(new Error("Budget window changed during publication"), { code: "40001" });
       return result;
-    });
+    }, { isolationLevel: "read committed" });
   return {
     listPolicies: (companyId: string) => withAccountingReadSnapshot(db, companyId,
       tx => budgetServiceInTransaction(tx).listPolicies(companyId)),
