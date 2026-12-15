@@ -34,6 +34,8 @@ import { recordDeclinedInteractionRead } from "../services/chat-interaction-outc
 import { runRetainsIssueIdentity } from "../services/task-repository-acquisition.js";
 import { withConversationReadState } from "../services/agent-chat-read-state.js";
 import { markIssueReadSchema } from "@paperclipai/shared";
+import { armWatchPlanRequestSchema } from "@paperclipai/shared";
+import { armWatchPlan } from "../microvac/watch-plan/arm.js";
 import { enqueueFastResponse } from "../services/fast-responses.js";
 import { hasRequiredWorkspaceRecovery, LEGACY_WORKSPACE_RECOVERY_SCHEMA } from "../services/workspace-restore-recovery-state.js";
 import { hasUnverifiedNativeWorkspaceFinalizationOwner } from "../services/native-runtime/native-workspace-finalization-recovery-state.js";
@@ -11240,6 +11242,52 @@ export function issueRoutes(
         },
       });
       res.json({ refreshed: results });
+    },
+  );
+
+  router.post(
+    "/issues/:id/watch-plan",
+    validate(armWatchPlanRequestSchema),
+    async (req, res) => {
+      const id = req.params.id as string;
+      const issue = await getAccessibleResource(
+        req,
+        res,
+        svc.getById(id),
+        "Issue not found",
+      );
+      if (!issue) return;
+      if (!(await assertAgentIssueMutationAllowed(req, res, issue))) return;
+      if (issue.status !== "in_progress" && issue.status !== "in_review") {
+        res.status(422).json({
+          error: `Issue status is "${issue.status}". A watch plan can only be armed while the issue is in_progress or in_review.`,
+        });
+        return;
+      }
+      await assertCanManageIssueMonitor(access, req, issue.companyId, issue.assigneeAgentId, true);
+      const { planId } = await armWatchPlan(db, {
+        companyId: issue.companyId,
+        issueId: issue.id,
+        checks: req.body.checks,
+      });
+      const actor = getActorInfo(req);
+      await logActivity(db, {
+        companyId: issue.companyId,
+        actorType: actor.actorType,
+        actorId: actor.actorId,
+        agentId: actor.agentId,
+        runId: actor.runId,
+        agentApiKeyId: actor.agentApiKeyId,
+        action: "watch_plan.armed",
+        entityType: "issue",
+        entityId: issue.id,
+        details: {
+          issueId: issue.id,
+          planId,
+          checkTypes: (req.body.checks as { type: string }[]).map((check) => check.type),
+        },
+      });
+      res.json({ planId });
     },
   );
 
