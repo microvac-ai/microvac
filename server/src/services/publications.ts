@@ -357,12 +357,30 @@ export function publicationsService(db: Db) {
     });
   }
 
+  /** Rows shared by `listDue` and `listAllDue`: every "scheduled" publication,
+   * company-scoped or not. The due-date comparison itself stays in one place
+   * (below), so the two read paths can never diverge on what "due" means. */
+  async function scheduledRows(companyId?: string) {
+    return db.select().from(publications).where(
+      companyId ? and(eq(publications.companyId, companyId), eq(publications.status, "scheduled"))
+        : eq(publications.status, "scheduled"),
+    );
+  }
+
   /** Every scheduled publication whose send date has passed (ticket acceptance criterion: "échéance manquée rattrapée, pas abandonnée" — this is the read path a wake/catch-up mechanism scans). */
   async function listDue(companyId: string, now: Date = new Date()): Promise<Publication[]> {
-    const rows = await db.select().from(publications).where(and(
-      eq(publications.companyId, companyId),
-      eq(publications.status, "scheduled"),
-    ));
+    const rows = await scheduledRows(companyId);
+    return rows.filter((row) => row.scheduledAt !== null && row.scheduledAt.getTime() <= now.getTime()).map(toPublication);
+  }
+
+  /**
+   * `listDue` across every company, for the periodic cross-company wake scan
+   * (MON-1792): the single source of truth for "due" stays in `scheduledRows`
+   * plus the same comparison `listDue` uses, so this is never a second,
+   * divergent definition of "due" — only a wider read of it.
+   */
+  async function listAllDue(now: Date = new Date()): Promise<Publication[]> {
+    const rows = await scheduledRows();
     return rows.filter((row) => row.scheduledAt !== null && row.scheduledAt.getTime() <= now.getTime()).map(toPublication);
   }
 
@@ -506,6 +524,7 @@ export function publicationsService(db: Db) {
     requestRework: requestPublicationRework,
     setScheduledDate,
     listDue,
+    listAllDue,
     bulkCreate,
     bulkDecide,
   };

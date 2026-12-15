@@ -92,6 +92,8 @@ export const DELIVERY_QUEUES = {
   microvacSecretRequestExpiry: "microvac-secret-request-expiry",
   // Microvac (ADR 0030): snoozed projects reaching their resume date.
   microvacProjectSnoozeResume: "microvac-project-snooze-resume",
+  // MON-1788/MON-1792: periodic scan for "scheduled" publications reaching their send date.
+  microvacPublicationDueWake: "microvac-publication-due-wake",
   customImageExpiry: "custom-image-expiry",
   historicalCleanup: "historical-cleanup",
   adapterLoginCleanup: "adapter-login-cleanup",

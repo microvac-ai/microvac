@@ -223,6 +223,7 @@ import { startMicrovacServer } from "./microvac/kernel/start.js";
 import { startMicrovacCoreUpdates } from "./microvac/updates/start.js";
 import { registerSecretRequestExpiryWork } from "./microvac/secret-requests/expiry.js";
 import { registerProjectSnoozeResumeWork } from "./microvac/project-pause/expiry.js";
+import { registerPublicationsDueWakeScan } from "./services/publications-due-wake-scan.js";
 import { createStorageServiceFromConfig } from "./storage/index.js";
 import { abortInFlightMultipartUploads } from "./storage/s3-multipart.js";
 import { printStartupBanner } from "./startup-banner.js";
@@ -2077,6 +2078,9 @@ async function startServerWithDatabaseTeardown(
         () => !isIdleTaskDrainActive() && !heartbeatSchedulerStopped && !isWarmStandby()).ready);
       // Microvac (ADR 0030): snoozed projects resume at their date.
       await step("microvac_project_snooze_resume", () => registerProjectSnoozeResumeWork(deliveryWork, db as any,
+        () => !isIdleTaskDrainActive() && !heartbeatSchedulerStopped && !isWarmStandby()).ready);
+      // MON-1788/MON-1792: scheduled Publications V1 sends reaching their date get a real wake issue.
+      await step("microvac_publications_due_wake", () => registerPublicationsDueWakeScan(deliveryWork, db as any,
         () => !isIdleTaskDrainActive() && !heartbeatSchedulerStopped && !isWarmStandby()).ready);
       await step("custom_image_setup_cleanup", () => registerCustomImageCleanupWork(deliveryWork, environmentCustomImages,
         () => !isIdleTaskDrainActive() && !isWarmStandby() && !heartbeatSchedulerStopped,
