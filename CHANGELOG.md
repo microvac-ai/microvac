@@ -1,3 +1,11 @@
+# [0.2.0-rc.108](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.107...microvac-v0.2.0-rc.108) (2026-12-15)
+
+
+### Bug Fixes
+
+* **archify:** render the diagram in an opaque-origin sandboxed iframe (MON-1804) ([ff32aa0](https://github.com/microvac-ai/microvac/commit/ff32aa06e403b7c773c6dc4b9a9ea636342ceb90))
+* **floorplan:** drop the referrer and device access from the map iframe (MON-1804) ([238ccd5](https://github.com/microvac-ai/microvac/commit/238ccd5e969813061d40bbb3edd3cd5ca6833396))
+
 # [0.2.0-rc.107](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.106...microvac-v0.2.0-rc.107) (2026-12-15)
 
 
