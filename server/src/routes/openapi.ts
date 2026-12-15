@@ -113,6 +113,7 @@ import {
   restoreIssueDocumentRevisionSchema,
   upsertIssueFeedbackVoteSchema,
   upsertIssueWatchdogSchema,
+  armWatchPlanRequestSchema,
   runnerGoalActionRequestSchema,
   selectTaskWorkspaceSchema,
   prepareWorkspaceRepositorySchema,
@@ -4996,6 +4997,16 @@ registry.registerPath({
   description: "Queues an authorized repository for the next normal admission. The response does not claim the repository is available in an already-running provider session.",
   request: { params: z.object({ id: z.string().uuid() }), body: jsonBody(prepareWorkspaceRepositorySchema) },
   responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden, 404: r.notFound, 409: r.conflict },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/issues/{id}/watch-plan",
+  tags: ["issues"],
+  summary: "Arm a watch plan on an issue",
+  description: "Arms the issue's watch plan (ADR 0037): checks the server polls while the issue is in_progress or in_review. One plan per issue; re-arming replaces it.",
+  request: { params: z.object({ id: z.string() }), body: jsonBody(armWatchPlanRequestSchema) },
+  responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden, 404: r.notFound, 422: r.unprocessable },
 });
 
 registry.registerPath({
