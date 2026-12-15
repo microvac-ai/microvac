@@ -1,3 +1,15 @@
+# [0.2.0-rc.104](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.103...microvac-v0.2.0-rc.104) (2026-12-15)
+
+
+### Bug Fixes
+
+* **home-dashboard:** serve the home aggregation on its own path (MON-1636) ([babaa01](https://github.com/microvac-ai/microvac/commit/babaa012332a09e799f234e0fe3e64ee389d9771))
+
+
+### Features
+
+* **microvac:** watch plan workflow_on_sha + npm_version checks (MON-1786) ([#378](https://github.com/microvac-ai/microvac/issues/378)) ([16f2a18](https://github.com/microvac-ai/microvac/commit/16f2a184dbec848557080ee6bfda791d4bd3697a))
+
 # [0.2.0-rc.103](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.102...microvac-v0.2.0-rc.103) (2026-12-15)
 
 
