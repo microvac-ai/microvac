@@ -1,3 +1,16 @@
+# [0.2.0-rc.102](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.101...microvac-v0.2.0-rc.102) (2026-12-15)
+
+
+### Bug Fixes
+
+* **publications:** CI failures on MON-1788 tranche 1 (PR [#372](https://github.com/microvac-ai/microvac/issues/372)) ([8cc32b5](https://github.com/microvac-ai/microvac/commit/8cc32b52778579184e7986c7fd07ea264624d5e8))
+
+
+### Features
+
+* **publications:** periodic wake scan for scheduled sends (MON-1792) ([c7b7298](https://github.com/microvac-ai/microvac/commit/c7b7298ecd03c875f651eb7accbcc6db1f5ad49a))
+* **publications:** schema for a real wake issue at publication due date (MON-1788) ([2a86ab6](https://github.com/microvac-ai/microvac/commit/2a86ab6f89302136a3eeca204b9df878415f4d76))
+
 # [0.2.0-rc.101](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.100...microvac-v0.2.0-rc.101) (2026-12-15)
 
 
