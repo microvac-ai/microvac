@@ -9,6 +9,7 @@ import {
   isPublicationType,
   isPublicationValidationPhase,
   markContentChanged,
+  proposeScheduledDate,
   recordOutcome,
   requestRework,
   startValidation,
@@ -74,6 +75,8 @@ export interface Publication {
   status: PublicationStatus;
   phaseApprovals: PublicationPhaseApprovals;
   content: Record<string, unknown>;
+  scheduledAt: Date | null;
+  outcomeLink: string | null;
   version: number;
   createdByAgentId: string | null;
   createdByUserId: string | null;
@@ -94,6 +97,8 @@ function toPublication(row: typeof publications.$inferSelect): Publication {
     status: row.status,
     phaseApprovals: row.phaseApprovals ?? {},
     content: row.content ?? {},
+    scheduledAt: row.scheduledAt ?? null,
+    outcomeLink: row.outcomeLink ?? null,
     version: row.version,
     createdByAgentId: row.createdByAgentId ?? null,
     createdByUserId: row.createdByUserId ?? null,
@@ -262,16 +267,103 @@ export function publicationsService(db: Db) {
   }
 
   async function recordPublicationOutcome(input: {
-    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; outcome: string;
-  }) {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; outcome: string; link?: string | null;
+  }): Promise<Publication> {
     const outcome = input.outcome as PublicationOutcome;
     if (!["published", "to_verify", "failed"].includes(outcome)) throw badRequest(`Unknown outcome "${input.outcome}"`);
-    return transition({
-      ...input,
-      action: "publication.outcome_recorded",
-      apply: (state) => recordOutcome(state, outcome),
-      details: { outcome },
+    const link = input.link ?? null;
+    return db.transaction(async (tx) => {
+      const txDb = tx as unknown as Db;
+      const [row] = await txDb.select().from(publications)
+        .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId)))
+        .for("update");
+      if (!row) throw notFound("Publication not found");
+      if (row.version !== input.expectedVersion) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      let next: PublicationState;
+      try {
+        next = recordOutcome(guardedState(row), outcome, link);
+      } catch (err) {
+        transitionError(err);
+      }
+      const [updated] = await txDb.update(publications).set({
+        status: next.status,
+        phaseApprovals: next.phaseApprovals,
+        outcomeLink: outcome === "published" ? link : null,
+        version: row.version + 1,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(publications.id, input.id),
+        eq(publications.companyId, input.companyId),
+        eq(publications.version, input.expectedVersion),
+      )).returning();
+      if (!updated) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      await recordActivity(txDb, input.actor, {
+        companyId: input.companyId,
+        action: "publication.outcome_recorded",
+        entityId: input.id,
+        details: { outcome, link, fromStatus: row.status, toStatus: next.status },
+      });
+      return toPublication(updated);
     });
+  }
+
+  /**
+   * Proposes or changes the send date (ticket acceptance criterion: "date
+   * proposée par l'agent et modifiable"). Any actor (agent or human) may
+   * call this; only the guard-enforced status ("scheduled") gates it. Never
+   * clears a past date on its own — a missed deadline is caught up by
+   * calling this again with a new date, never silently abandoned.
+   */
+  async function setScheduledDate(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; scheduledAt: Date;
+  }): Promise<Publication> {
+    return db.transaction(async (tx) => {
+      const txDb = tx as unknown as Db;
+      const [row] = await txDb.select().from(publications)
+        .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId)))
+        .for("update");
+      if (!row) throw notFound("Publication not found");
+      if (row.version !== input.expectedVersion) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      try {
+        proposeScheduledDate(guardedState(row), input.scheduledAt);
+      } catch (err) {
+        transitionError(err);
+      }
+      const [updated] = await txDb.update(publications).set({
+        scheduledAt: input.scheduledAt,
+        version: row.version + 1,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(publications.id, input.id),
+        eq(publications.companyId, input.companyId),
+        eq(publications.version, input.expectedVersion),
+      )).returning();
+      if (!updated) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      await recordActivity(txDb, input.actor, {
+        companyId: input.companyId,
+        action: "publication.scheduled_date_set",
+        entityId: input.id,
+        details: { scheduledAt: input.scheduledAt.toISOString() },
+      });
+      return toPublication(updated);
+    });
+  }
+
+  /** Every scheduled publication whose send date has passed (ticket acceptance criterion: "échéance manquée rattrapée, pas abandonnée" — this is the read path a wake/catch-up mechanism scans). */
+  async function listDue(companyId: string, now: Date = new Date()): Promise<Publication[]> {
+    const rows = await db.select().from(publications).where(and(
+      eq(publications.companyId, companyId),
+      eq(publications.status, "scheduled"),
+    ));
+    return rows.filter((row) => row.scheduledAt !== null && row.scheduledAt.getTime() <= now.getTime()).map(toPublication);
   }
 
   async function markPublicationContentChanged(input: {
@@ -412,6 +504,8 @@ export function publicationsService(db: Db) {
     markContentChanged: markPublicationContentChanged,
     updateContent: updatePublicationContent,
     requestRework: requestPublicationRework,
+    setScheduledDate,
+    listDue,
     bulkCreate,
     bulkDecide,
   };

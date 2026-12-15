@@ -157,7 +157,7 @@ describeEmbeddedPostgres("publications routes", () => {
 
     const published = (await request(board)
       .post(`/api/companies/${companyId}/publications/${created.id}/record-outcome`)
-      .send({ expectedVersion: authorized.version, outcome: "published" }).expect(200)).body;
+      .send({ expectedVersion: authorized.version, outcome: "published", link: "https://linkedin.com/posts/example" }).expect(200)).body;
     expect(published.status).toBe("published");
   });
 
@@ -314,7 +314,7 @@ describeEmbeddedPostgres("publications routes", () => {
     const started = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/start-validation`).send({ expectedVersion: created.version }).expect(200)).body;
     const approved = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`).send({ expectedVersion: started.version, phase: "editorial_review" }).expect(200)).body;
     const authorized = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/authorize-send`).send({ expectedVersion: approved.version }).expect(200)).body;
-    const published = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/record-outcome`).send({ expectedVersion: authorized.version, outcome: "published" }).expect(200)).body;
+    const published = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/record-outcome`).send({ expectedVersion: authorized.version, outcome: "published", link: "https://linkedin.com/posts/example" }).expect(200)).body;
     expect(published.status).toBe("published");
 
     // Once published, no transition may be resumed: not re-validation, not a
@@ -389,7 +389,7 @@ describeEmbeddedPostgres("publications routes", () => {
 
     const approved = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`).send({ expectedVersion: started.version, phase: "editorial_review" }).expect(200)).body;
     const authorized = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/authorize-send`).send({ expectedVersion: approved.version }).expect(200)).body;
-    const published = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/record-outcome`).send({ expectedVersion: authorized.version, outcome: "published" }).expect(200)).body;
+    const published = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/record-outcome`).send({ expectedVersion: authorized.version, outcome: "published", link: "https://linkedin.com/posts/example" }).expect(200)).body;
 
     await request(agent)
       .patch(`/api/companies/${companyId}/publications/${created.id}/content`)
@@ -483,5 +483,99 @@ describeEmbeddedPostgres("publications routes", () => {
       .where(eq(activityLog.entityId, created.id));
     const startedLogs = transitionLogs.filter((entry) => entry.action === "publication.validation_started");
     expect(startedLogs).toHaveLength(1);
+  });
+
+  it("rejects a published outcome without a verifiable link (MON-1650 acceptance criterion)", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const board = app(boardActor(companyId));
+    const created = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text" }).expect(201)).body;
+    const started = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/start-validation`).send({ expectedVersion: created.version }).expect(200)).body;
+    const approved = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`).send({ expectedVersion: started.version, phase: "editorial_review" }).expect(200)).body;
+    const authorized = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/authorize-send`).send({ expectedVersion: approved.version }).expect(200)).body;
+
+    await request(board)
+      .post(`/api/companies/${companyId}/publications/${created.id}/record-outcome`)
+      .send({ expectedVersion: authorized.version, outcome: "published" })
+      .expect(422);
+
+    // to_verify needs no link, and leaves the row untouched by the rejected attempt above.
+    const toVerify = (await request(board)
+      .post(`/api/companies/${companyId}/publications/${created.id}/record-outcome`)
+      .send({ expectedVersion: authorized.version, outcome: "to_verify" })
+      .expect(200)).body;
+    expect(toVerify.status).toBe("to_verify");
+    expect(toVerify.outcomeLink).toBeNull();
+  });
+
+  it("persists the verifiable link on a published outcome", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const board = app(boardActor(companyId));
+    const created = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text" }).expect(201)).body;
+    const started = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/start-validation`).send({ expectedVersion: created.version }).expect(200)).body;
+    const approved = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`).send({ expectedVersion: started.version, phase: "editorial_review" }).expect(200)).body;
+    const authorized = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/authorize-send`).send({ expectedVersion: approved.version }).expect(200)).body;
+
+    const published = (await request(board)
+      .post(`/api/companies/${companyId}/publications/${created.id}/record-outcome`)
+      .send({ expectedVersion: authorized.version, outcome: "published", link: "https://linkedin.com/posts/example" })
+      .expect(200)).body;
+    expect(published.outcomeLink).toBe("https://linkedin.com/posts/example");
+
+    const [row] = await db.select().from(publications).where(eq(publications.id, created.id));
+    expect(row?.outcomeLink).toBe("https://linkedin.com/posts/example");
+  });
+
+  it("sets and updates the proposed send date once send is authorized (MON-1650 acceptance criterion)", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const board = app(boardActor(companyId));
+    const created = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text" }).expect(201)).body;
+
+    // Too early: send is not authorized yet.
+    await request(agent)
+      .patch(`/api/companies/${companyId}/publications/${created.id}/schedule`)
+      .send({ expectedVersion: created.version, scheduledAt: "2027-01-10T09:00:00Z" })
+      .expect(422);
+
+    const started = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/start-validation`).send({ expectedVersion: created.version }).expect(200)).body;
+    const approved = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`).send({ expectedVersion: started.version, phase: "editorial_review" }).expect(200)).body;
+    const authorized = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/authorize-send`).send({ expectedVersion: approved.version }).expect(200)).body;
+
+    const scheduled = (await request(agent)
+      .patch(`/api/companies/${companyId}/publications/${created.id}/schedule`)
+      .send({ expectedVersion: authorized.version, scheduledAt: "2027-01-10T09:00:00.000Z" })
+      .expect(200)).body;
+    expect(scheduled.scheduledAt).toBe("2027-01-10T09:00:00.000Z");
+
+    // Modifiable: the agent (or a human) can move the date without re-authorizing send.
+    const rescheduled = (await request(agent)
+      .patch(`/api/companies/${companyId}/publications/${created.id}/schedule`)
+      .send({ expectedVersion: scheduled.version, scheduledAt: "2027-02-01T09:00:00.000Z" })
+      .expect(200)).body;
+    expect(rescheduled.scheduledAt).toBe("2027-02-01T09:00:00.000Z");
+  });
+
+  it("lists publications whose proposed date has passed, without clearing a missed deadline (MON-1650 acceptance criterion)", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const board = app(boardActor(companyId));
+    const created = (await request(agent).post(`/api/companies/${companyId}/publications`).send({ type: "linkedin_text" }).expect(201)).body;
+    const started = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/start-validation`).send({ expectedVersion: created.version }).expect(200)).body;
+    const approved = (await request(agent).post(`/api/companies/${companyId}/publications/${created.id}/approve-phase`).send({ expectedVersion: started.version, phase: "editorial_review" }).expect(200)).body;
+    const authorized = (await request(board).post(`/api/companies/${companyId}/publications/${created.id}/authorize-send`).send({ expectedVersion: approved.version }).expect(200)).body;
+    await request(agent)
+      .patch(`/api/companies/${companyId}/publications/${created.id}/schedule`)
+      .send({ expectedVersion: authorized.version, scheduledAt: "2020-01-01T00:00:00.000Z" })
+      .expect(200);
+
+    const due = (await request(agent).get(`/api/companies/${companyId}/publications/due`).expect(200)).body;
+    expect(due.map((p: { id: string }) => p.id)).toContain(created.id);
+
+    // The missed deadline is still there to be caught up — nothing abandons it or clears scheduledAt.
+    const [row] = await db.select().from(publications).where(eq(publications.id, created.id));
+    expect(row?.status).toBe("scheduled");
+    expect(row?.scheduledAt?.toISOString()).toBe("2020-01-01T00:00:00.000Z");
   });
 });
