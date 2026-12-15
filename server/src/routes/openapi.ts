@@ -12,6 +12,7 @@ import {
   expectedVersionBodySchema,
   recordPublicationOutcomeSchema,
   requestPublicationReworkSchema,
+  setScheduledDateSchema,
   updatePublicationContentSchema,
 } from "./publications-schemas.js";
 import { PUBLICATION_PIPELINE_STATUSES, PUBLICATION_TYPES, PUBLICATION_VALIDATION_PHASES } from "@paperclipai/shared";
@@ -7443,6 +7444,18 @@ registerCurrentRoute({
 
 registerCurrentRoute({
   method: "get",
+  path: "/api/companies/{companyId}/publications/due",
+  tags: ["publications"],
+  summary: "List publications past their scheduled send date",
+  responses: {
+    200: r.ok(z.array(publicationSchema)),
+    401: r.unauthorized,
+    403: r.forbidden,
+  },
+});
+
+registerCurrentRoute({
+  method: "get",
   path: "/api/companies/{companyId}/publications/{id}",
   tags: ["publications"],
   summary: "Get a publication",
@@ -7584,6 +7597,22 @@ registerCurrentRoute({
   tags: ["publications"],
   summary: "Record the delivery outcome of a publication",
   body: recordPublicationOutcomeSchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+  },
+});
+
+registerCurrentRoute({
+  method: "patch",
+  path: "/api/companies/{companyId}/publications/{id}/schedule",
+  tags: ["publications"],
+  summary: "Set or update a publication's scheduled send date",
+  body: setScheduledDateSchema,
   responses: {
     200: r.ok(publicationSchema),
     400: r.badRequest,
