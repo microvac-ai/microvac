@@ -6,14 +6,11 @@ import { logger } from "../middleware/logger.js";
 import { assertCompanyAccess, getActorInfo } from "./authz.js";
 
 /**
- * Floorplan report routes (MON-1753, tranche 1 of MON-1743): the only HTTP
- * surface that triggers Floorplan generation or reads its stored reports.
- * `companyId` always comes from the authenticated request's own company
- * binding via `assertCompanyAccess`, never from the request body.
- *
- * The real generator is wired in a follow-up tranche (sub-issue 2); until
- * then POST always refuses fail-closed with reason=not_implemented rather
- * than fabricating a report (see triggerFloorplanGeneration).
+ * Floorplan report routes (MON-1753 tranche 1, real generation wired in
+ * MON-1763): the only HTTP surface that triggers Floorplan generation or
+ * reads its stored reports. `companyId` always comes from the authenticated
+ * request's own company binding via `assertCompanyAccess`, never from the
+ * request body.
  */
 export function floorplanReportRoutes(db: Db) {
   const router = Router();
@@ -22,7 +19,8 @@ export function floorplanReportRoutes(db: Db) {
   router.get("/companies/:companyId/floorplan/reports", async (req, res) => {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);
-    const reports = await svc.listReports(companyId);
+    const projectId = typeof req.query.projectId === "string" ? req.query.projectId : undefined;
+    const reports = await svc.listReports(companyId, projectId);
     res.json({ reports });
   });
 
@@ -40,8 +38,13 @@ export function floorplanReportRoutes(db: Db) {
   router.post("/companies/:companyId/floorplan/reports", async (req, res) => {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);
+    const projectId = typeof req.body?.projectId === "string" ? req.body.projectId : undefined;
+    if (!projectId) {
+      res.status(400).json({ error: "projectId is required" });
+      return;
+    }
 
-    const result = await triggerFloorplanGeneration(db, { companyId });
+    const result = await triggerFloorplanGeneration(db, { companyId, projectId });
 
     const actor = getActorInfo(req);
     await logActivity(db, {
@@ -62,7 +65,7 @@ export function floorplanReportRoutes(db: Db) {
       // same contract as archify-reports.ts) and is never sent to the
       // client. 422 signals "request understood, generation refused",
       // distinct from a validation or auth failure.
-      logger.warn({ companyId, reason: result.reason, detail: result.detail }, "floorplan_report.refused");
+      logger.warn({ companyId, projectId, reason: result.reason, detail: result.detail }, "floorplan_report.refused");
       res.status(422).json({ error: "Floorplan generation was refused", reason: result.reason });
       return;
     }

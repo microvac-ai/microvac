@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const companyA = "11111111-1111-4111-8111-111111111111";
 const companyB = "22222222-2222-4222-8222-222222222222";
+const projectId = "33333333-3333-4333-8333-333333333333";
 
 const storeReport = vi.fn();
 const getReport = vi.fn();
@@ -30,7 +31,7 @@ async function loadApp() {
   return app;
 }
 
-describe("floorplan report routes (MON-1753)", () => {
+describe("floorplan report routes (MON-1753, real generation wired MON-1763)", () => {
   it("lists reports scoped to the requester's own company, refusing a different companyId in the path", async () => {
     const app = await loadApp();
     listReports.mockResolvedValueOnce([{ id: "r1" }]);
@@ -38,44 +39,64 @@ describe("floorplan report routes (MON-1753)", () => {
     const ok = await request(app).get(`/api/companies/${companyA}/floorplan/reports`);
     expect(ok.status).toBe(200);
     expect(ok.body.reports).toEqual([{ id: "r1" }]);
-    expect(listReports).toHaveBeenCalledWith(companyA);
+    expect(listReports).toHaveBeenCalledWith(companyA, undefined);
 
     const crossCompany = await request(app).get(`/api/companies/${companyB}/floorplan/reports`);
     expect(crossCompany.status).toBe(403);
   });
 
-  it("surfaces a fail-closed not_implemented refusal as 422, never a fabricated report", async () => {
+  it("passes a projectId query filter through to listReports", async () => {
+    const app = await loadApp();
+    listReports.mockResolvedValueOnce([{ id: "r1" }]);
+
+    const response = await request(app).get(`/api/companies/${companyA}/floorplan/reports?projectId=${projectId}`);
+    expect(response.status).toBe(200);
+    expect(listReports).toHaveBeenCalledWith(companyA, projectId);
+  });
+
+  it("requires a projectId to trigger generation", async () => {
+    const app = await loadApp();
+    const response = await request(app).post(`/api/companies/${companyA}/floorplan/reports`).send({});
+    expect(response.status).toBe(400);
+    expect(triggerFloorplanGeneration).not.toHaveBeenCalled();
+  });
+
+  it("surfaces a refusal as 422, never a fabricated report", async () => {
     const app = await loadApp();
     triggerFloorplanGeneration.mockResolvedValueOnce({
       ok: false,
-      reason: "not_implemented",
-      detail: "Floorplan generation is not wired yet (MON-1743 sub-issue 2); refusing instead of fabricating a report.",
+      reason: "claude_cli_failed",
+      detail: "claude exited 1 (see server log)",
     });
 
-    const response = await request(app).post(`/api/companies/${companyA}/floorplan/reports`);
+    const response = await request(app)
+      .post(`/api/companies/${companyA}/floorplan/reports`)
+      .send({ projectId });
     expect(response.status).toBe(422);
     expect(response.body).toEqual({
       error: "Floorplan generation was refused",
-      reason: "not_implemented",
+      reason: "claude_cli_failed",
     });
-    expect(triggerFloorplanGeneration).toHaveBeenCalledWith({}, { companyId: companyA });
+    expect(triggerFloorplanGeneration).toHaveBeenCalledWith({}, { companyId: companyA, projectId });
     expect(logActivity).toHaveBeenCalledWith(
       {},
       expect.objectContaining({
         companyId: companyA,
         action: "floorplan_report.requested",
-        details: { ok: false, reason: "not_implemented" },
+        details: { ok: false, reason: "claude_cli_failed" },
       }),
     );
     // The human-readable detail stays server-side, never reaches the client.
-    expect(JSON.stringify(response.body)).not.toContain("MON-1743 sub-issue 2");
+    expect(JSON.stringify(response.body)).not.toContain("see server log");
   });
 
-  it("persists a stored success report and returns it, for when generation is wired", async () => {
+  it("persists a stored success report and returns it", async () => {
     const app = await loadApp();
     triggerFloorplanGeneration.mockResolvedValueOnce({ ok: true, report: { id: "r2", ok: true } });
 
-    const response = await request(app).post(`/api/companies/${companyA}/floorplan/reports`);
+    const response = await request(app)
+      .post(`/api/companies/${companyA}/floorplan/reports`)
+      .send({ projectId });
     expect(response.status).toBe(201);
     expect(response.body).toEqual({ id: "r2", ok: true });
     expect(logActivity).toHaveBeenCalledWith(

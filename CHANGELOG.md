@@ -1,3 +1,49 @@
+# [0.2.0-rc.96](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.95...microvac-v0.2.0-rc.96) (2026-12-15)
+
+
+### Bug Fixes
+
+* **hermes-adapter:** repointer les skills de flotte après le lot 3e du recentrage de company-os ([28b235f](https://github.com/microvac-ai/microvac/commit/28b235fff06a2f0d7d90617ae059c48dc30d26d2))
+
+# [0.2.0-rc.95](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.94...microvac-v0.2.0-rc.95) (2026-12-15)
+
+
+### Features
+
+* **hermes-adapter:** carry the agents' work rules once, in the system overlay (MON-1486) ([acf509d](https://github.com/microvac-ai/microvac/commit/acf509d648e6f388934821c2f27eb513f8818af9))
+
+# [0.2.0-rc.94](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.93...microvac-v0.2.0-rc.94) (2026-12-14)
+
+
+### Bug Fixes
+
+* **hermes:** replace skill links left by another install instead of failing the run ([3e009cd](https://github.com/microvac-ai/microvac/commit/3e009cde95b314fbccfc28a06a48d3a5b63dc7ea))
+
+
+### Features
+
+* **hermes:** ship the fleet skills and the paperclip-guard plugin with the adapter ([3eebc88](https://github.com/microvac-ai/microvac/commit/3eebc881b3f4fe4a1fed4c9b483c616dcc2789a7))
+
+# [0.2.0-rc.93](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.92...microvac-v0.2.0-rc.93) (2026-12-14)
+
+
+### Bug Fixes
+
+* **hermes-adapter:** document the run guard's two semgrep false positives ([23be394](https://github.com/microvac-ai/microvac/commit/23be3940e7025e8a20916c5c01e3d392e503a738))
+
+
+### Features
+
+* **hermes-adapter:** run hermes chat through the adapter's own run guard ([b65e0ef](https://github.com/microvac-ai/microvac/commit/b65e0ef62c8a07e2a5fa174a229bf4d97d715bad))
+
+# [0.2.0-rc.92](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.91...microvac-v0.2.0-rc.92) (2026-12-14)
+
+
+### Features
+
+* **archify:** publier le plugin fin Archify (MON-1762) ([#355](https://github.com/microvac-ai/microvac/issues/355)) ([aa468d4](https://github.com/microvac-ai/microvac/commit/aa468d4fd3f7217ada785f99a825083b7e11bcb9)), closes [#354](https://github.com/microvac-ai/microvac/issues/354) [#354](https://github.com/microvac-ai/microvac/issues/354)
+* **floorplan:** integrate Floorplan as a thin Microvac plugin (MON-1763) ([#353](https://github.com/microvac-ai/microvac/issues/353)) ([92c6f92](https://github.com/microvac-ai/microvac/commit/92c6f9206e8246f84623921c8bee242c776719b1))
+
 # [0.2.0-rc.91](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.90...microvac-v0.2.0-rc.91) (2026-12-14)
 
 

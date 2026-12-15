@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { companies, createDb, applyPendingMigrations, type Db } from "@paperclipai/db";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { companies, createDb, applyPendingMigrations, projects, projectWorkspaces, type Db } from "@paperclipai/db";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startEmbeddedPostgresTestDatabase } from "../__tests__/helpers/embedded-postgres.js";
 import { floorplanReportService, FloorplanReportRefusalError, triggerFloorplanGeneration } from "./floorplan-report.js";
+import { runFloorplanGeneration } from "./floorplan-runner.js";
 
-describe("floorplan report service (MON-1753)", () => {
+vi.mock("./floorplan-runner.js", () => ({ runFloorplanGeneration: vi.fn() }));
+const mockedRunFloorplanGeneration = vi.mocked(runFloorplanGeneration);
+
+describe("floorplan report service (MON-1753, real generation wired MON-1763)", () => {
   let postgres: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>>;
   let db: Db;
   beforeAll(async () => {
@@ -28,17 +32,32 @@ describe("floorplan report service (MON-1753)", () => {
     return companyId;
   }
 
+  async function seedProjectWithWorkspace(companyId: string, overrides: Partial<typeof projectWorkspaces.$inferInsert> = {}) {
+    const [project] = await db.insert(projects).values({ companyId, name: "Naoki Card" }).returning();
+    await db.insert(projectWorkspaces).values({
+      companyId,
+      projectId: project!.id,
+      name: "primary",
+      sourceType: "local_path",
+      cwd: "/home/hermes/projects/naoki-card",
+      isPrimary: true,
+      ...overrides,
+    });
+    return project!.id;
+  }
+
   it("stores a successful report with its full provenance and returns it scoped to the company", async () => {
     const companyId = await seedCompany();
     const service = floorplanReportService(db);
     const stored = await service.storeReport({
       companyId,
+      projectId: null,
       repository: "tt-a1i/floorplan-fixture",
       commitSha: "a".repeat(40),
       floorplanVersion: "1.0.0",
       generatedAt: new Date("2026-01-01T00:00:00.000Z"),
       ok: true,
-      findings: { nodes: [] },
+      findings: { html: "<html></html>" },
     });
     expect(stored.companyId).toBe(companyId);
     expect(stored.commitSha).toBe("a".repeat(40));
@@ -47,7 +66,7 @@ describe("floorplan report service (MON-1753)", () => {
 
     const fetched = await service.getReport(companyId, stored.id);
     expect(fetched?.id).toBe(stored.id);
-    expect(fetched?.findings).toEqual({ nodes: [] });
+    expect(fetched?.findings).toEqual({ html: "<html></html>" });
 
     const listed = await service.listReports(companyId);
     expect(listed.map(r => r.id)).toContain(stored.id);
@@ -58,15 +77,16 @@ describe("floorplan report service (MON-1753)", () => {
     const service = floorplanReportService(db);
     const stored = await service.storeReport({
       companyId,
+      projectId: null,
       repository: "tt-a1i/floorplan-fixture",
       commitSha: null,
       floorplanVersion: "1.0.0",
       generatedAt: new Date("2026-01-01T00:00:00.000Z"),
       ok: false,
-      refusalReason: "not_implemented",
+      refusalReason: "claude_cli_failed",
     });
     expect(stored.ok).toBe(false);
-    expect(stored.refusalReason).toBe("not_implemented");
+    expect(stored.refusalReason).toBe("claude_cli_failed");
     expect(stored.findings).toBeNull();
   });
 
@@ -76,6 +96,7 @@ describe("floorplan report service (MON-1753)", () => {
     await expect(
       service.storeReport({
         companyId,
+        projectId: null,
         repository: "tt-a1i/floorplan-fixture",
         commitSha: "b".repeat(40),
         floorplanVersion: "1.0.0",
@@ -92,6 +113,7 @@ describe("floorplan report service (MON-1753)", () => {
     await expect(
       service.storeReport({
         companyId,
+        projectId: null,
         repository: "tt-a1i/floorplan-fixture",
         commitSha: null,
         floorplanVersion: "1.0.0",
@@ -107,27 +129,81 @@ describe("floorplan report service (MON-1753)", () => {
     const service = floorplanReportService(db);
     const stored = await service.storeReport({
       companyId: companyA,
+      projectId: null,
       repository: "tt-a1i/floorplan-fixture",
       commitSha: "c".repeat(40),
       floorplanVersion: "1.0.0",
       generatedAt: new Date(),
       ok: true,
-      findings: {},
+      findings: { html: "" },
     });
     expect(await service.getReport(companyB, stored.id)).toBeNull();
     expect((await service.listReports(companyB)).map(r => r.id)).not.toContain(stored.id);
   });
 
-  it("triggerFloorplanGeneration refuses fail-closed with not_implemented and persists nothing (real generator lands in a follow-up tranche)", async () => {
+  it("filters listReports by projectId when given one", async () => {
     const companyId = await seedCompany();
-    const result = await triggerFloorplanGeneration(db, { companyId });
+    const service = floorplanReportService(db);
+    const projectIdA = await seedProjectWithWorkspace(companyId);
+    const projectIdB = await seedProjectWithWorkspace(companyId);
+    const reportA = await service.storeReport({
+      companyId, projectId: projectIdA, repository: "r", commitSha: null, floorplanVersion: "1.0.0",
+      generatedAt: new Date(), ok: true, findings: { html: "a" },
+    });
+    await service.storeReport({
+      companyId, projectId: projectIdB, repository: "r", commitSha: null, floorplanVersion: "1.0.0",
+      generatedAt: new Date(), ok: true, findings: { html: "b" },
+    });
+    const listed = await service.listReports(companyId, projectIdA);
+    expect(listed.map(r => r.id)).toEqual([reportA.id]);
+  });
+
+  it("refuses fail-closed with project_workspace_unavailable when the project has no primary local workspace", async () => {
+    const companyId = await seedCompany();
+    const [project] = await db.insert(projects).values({ companyId, name: "No workspace" }).returning();
+    const result = await triggerFloorplanGeneration(db, { companyId, projectId: project!.id });
     expect(result).toEqual({
       ok: false,
-      reason: "not_implemented",
-      detail: expect.stringContaining("not wired yet"),
+      reason: "project_workspace_unavailable",
+      detail: expect.stringContaining("no primary local-path workspace"),
     });
-
     const service = floorplanReportService(db);
     expect(await service.listReports(companyId)).toEqual([]);
+  });
+
+  it("runs the real generator against the project's primary workspace cwd and stores a success report", async () => {
+    const companyId = await seedCompany();
+    const projectId = await seedProjectWithWorkspace(companyId, { cwd: "/some/repo" });
+    mockedRunFloorplanGeneration.mockResolvedValueOnce({
+      ok: true,
+      html: "<html>map</html>",
+      commitSha: "d".repeat(40),
+    });
+
+    const result = await triggerFloorplanGeneration(db, { companyId, projectId });
+    expect(mockedRunFloorplanGeneration).toHaveBeenCalledWith({ repoPath: "/some/repo" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.report.commitSha).toBe("d".repeat(40));
+    expect(result.report.findings).toEqual({ html: "<html>map</html>" });
+    expect(result.report.projectId).toBe(projectId);
+  });
+
+  it("stores a refused report when the generator itself refuses, never fabricating success", async () => {
+    const companyId = await seedCompany();
+    const projectId = await seedProjectWithWorkspace(companyId, { cwd: "/some/repo" });
+    mockedRunFloorplanGeneration.mockResolvedValueOnce({
+      ok: false,
+      reason: "claude_cli_failed",
+      detail: "claude exited 1",
+    });
+
+    const result = await triggerFloorplanGeneration(db, { companyId, projectId });
+    expect(result).toEqual({ ok: false, reason: "claude_cli_failed", detail: "claude exited 1" });
+    const service = floorplanReportService(db);
+    const listed = await service.listReports(companyId, projectId);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]?.ok).toBe(false);
+    expect(listed[0]?.refusalReason).toBe("claude_cli_failed");
   });
 });
