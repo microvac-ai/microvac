@@ -1,4 +1,13 @@
 export { archifyReports, type ArchifyReportRow, type NewArchifyReportRow } from "./archify_reports.js";
+export {
+  microvacWatchPlans,
+  type WatchPlanRow,
+  type NewWatchPlanRow,
+  type WatchPlanStatus,
+  type WatchPlanCheckStatus,
+  type WatchPlanCheckRecord,
+  type WatchPlanCheckAttempt,
+} from "./microvac_watch_plans.js";
 export { floorplanReports, type FloorplanReportRow, type NewFloorplanReportRow } from "./floorplan_reports.js";
 export { chatSlackRegistrations } from "./chat_slack_registrations.js";
 export { companies } from "./companies.js";

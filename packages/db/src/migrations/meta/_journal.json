@@ -3753,6 +3753,13 @@
       "when": 1797327445923,
       "tag": "0537_blue_ricochet",
       "breakpoints": true
+    },
+    {
+      "idx": 538,
+      "version": "7",
+      "when": 1797332473859,
+      "tag": "0538_wandering_killer_shrike",
+      "breakpoints": true
     }
   ]
 }
