@@ -64,6 +64,14 @@ export const recordPublicationOutcomeSchema = z
   .object({
     expectedVersion: expectedVersionSchema,
     outcome: z.enum(["published", "to_verify", "failed"]),
+    link: z.string().trim().min(1).max(2000).optional(),
+  })
+  .strict();
+
+export const setScheduledDateSchema = z
+  .object({
+    expectedVersion: expectedVersionSchema,
+    scheduledAt: z.string().datetime({ offset: true }),
   })
   .strict();
 

@@ -1,6 +1,6 @@
 {
-  "id": "a7046c2e-aa1f-44b8-86fd-6bdb873623e9",
-  "prevId": "620c7436-af7d-4fc9-9a98-4c47adb32251",
+  "id": "9c9cbdda-c686-4321-8638-da9258ec98c9",
+  "prevId": "6c118044-1ea2-498c-8923-5b3e5be33753",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6479,6 +6479,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "project_workspace_id": {
+          "name": "project_workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "repository": {
           "name": "repository",
           "type": "text",
@@ -6515,9 +6521,9 @@
           "primaryKey": false,
           "notNull": false
         },
-        "findings": {
-          "name": "findings",
-          "type": "jsonb",
+        "html": {
+          "name": "html",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -6537,6 +6543,19 @@
           "tableTo": "companies",
           "columnsFrom": [
             "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "archify_reports_project_workspace_id_project_workspaces_id_fk": {
+          "name": "archify_reports_project_workspace_id_project_workspaces_id_fk",
+          "tableFrom": "archify_reports",
+          "tableTo": "project_workspaces",
+          "columnsFrom": [
+            "project_workspace_id"
           ],
           "columnsTo": [
             "id"
@@ -34516,6 +34535,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "repository": {
           "name": "repository",
           "type": "text",
@@ -34574,6 +34599,19 @@
           "tableTo": "companies",
           "columnsFrom": [
             "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "floorplan_reports_project_id_projects_id_fk": {
+          "name": "floorplan_reports_project_id_projects_id_fk",
+          "tableFrom": "floorplan_reports",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
           ],
           "columnsTo": [
             "id"
@@ -47223,6 +47261,134 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.microvac_watch_plans": {
+      "name": "microvac_watch_plans",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issue_id": {
+          "name": "issue_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'running'"
+        },
+        "current_check_index": {
+          "name": "current_check_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "checks": {
+          "name": "checks",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outputs": {
+          "name": "outputs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "head_sha": {
+          "name": "head_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_reason": {
+          "name": "paused_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "microvac_watch_plans_issue_uq": {
+          "name": "microvac_watch_plans_issue_uq",
+          "columns": [
+            {
+              "expression": "issue_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "microvac_watch_plans_company_id_companies_id_fk": {
+          "name": "microvac_watch_plans_company_id_companies_id_fk",
+          "tableFrom": "microvac_watch_plans",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "microvac_watch_plans_issue_id_issues_id_fk": {
+          "name": "microvac_watch_plans_issue_id_issues_id_fk",
+          "tableFrom": "microvac_watch_plans",
+          "tableTo": "issues",
+          "columnsFrom": [
+            "issue_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.native_harness_backups": {
       "name": "native_harness_backups",
       "schema": "",
@@ -54135,6 +54301,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::jsonb"
+        },
+        "scheduled_at": {
+          "name": "scheduled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outcome_link": {
+          "name": "outcome_link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "version": {
           "name": "version",
@@ -68272,6 +68450,12 @@
           "notNull": true,
           "default": false
         },
+        "home_last_visited_at": {
+          "name": "home_last_visited_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -69090,6 +69274,12 @@
         "time_zone": {
           "name": "time_zone",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "all_companies_home_last_visited_at": {
+          "name": "all_companies_home_last_visited_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

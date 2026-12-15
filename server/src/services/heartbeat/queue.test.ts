@@ -1675,6 +1675,38 @@ describe.skipIf(!support.supported)("heartbeat queue database wiring", () => {
     deps.getAgent.mockResolvedValue(cappedAgent);
     expect(await createHeartbeatQueue(db, deps).claimQueuedRun(admitted)).toMatchObject({ id: run.id, status: "running" });
   });
+
+  it("does not count a ticket parked on an idle scheduled monitor against the WIP cap (MON-1766)", async () => {
+    const { company, agent, run } = await fixture("queued");
+    await db.update(heartbeatRuns).set({ responsibleUserId: "queue-test-user" }).where(eq(heartbeatRuns.id, run.id));
+    const cappedAgent = { ...agent, runtimeConfig: { heartbeat: { maxInProgressIssues: 1 } } };
+    // Another ticket sits `in_progress` only because a scheduled monitor (PR CI
+    // watch, http probe...) parked it with no live run. It must not count as
+    // WIP, or the very gate it is waiting behind also cancels every other wake
+    // for the agent in a loop (observed: 965/1000 runs cancelled in 2h30).
+    await db.insert(issues).values({ companyId: company.id, title: "Parked on scheduled monitor",
+      status: "in_progress", assigneeAgentId: agent.id,
+      executionState: { monitor: { status: "scheduled", nextCheckAt: new Date(Date.now() + 60_000).toISOString() } } });
+    const deps = callbacks(db);
+    deps.getAgent.mockResolvedValue(cappedAgent);
+    const [admitted] = await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, run.id));
+    expect(await createHeartbeatQueue(db, deps).claimQueuedRun(admitted)).toMatchObject({ id: run.id, status: "running" });
+  });
+
+  it("still counts a ticket toward the WIP cap while its scheduled monitor has a live run", async () => {
+    const { company, agent, run } = await fixture("queued");
+    const cappedAgent = { ...agent, runtimeConfig: { heartbeat: { maxInProgressIssues: 1 } } };
+    const [monitored] = await db.insert(issues).values({ companyId: company.id, title: "Monitor with a live run",
+      status: "in_progress", assigneeAgentId: agent.id,
+      executionState: { monitor: { status: "scheduled", nextCheckAt: new Date(Date.now() + 60_000).toISOString() } } }).returning();
+    await db.insert(heartbeatRuns).values({ companyId: company.id, agentId: agent.id, status: "running",
+      startedAt: new Date(), contextSnapshot: { issueId: monitored.id } });
+    const deps = callbacks(db);
+    deps.getAgent.mockResolvedValue(cappedAgent);
+    expect(await createHeartbeatQueue(db, deps).claimQueuedRun(run)).toBeNull();
+    const [cancelled] = await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, run.id));
+    expect(cancelled).toMatchObject({ status: "cancelled", errorCode: "agent_wip_limit" });
+  });
 });
 
 describe("a /swarm request survives wake coalescing", () => {

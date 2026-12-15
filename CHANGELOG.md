@@ -1,3 +1,21 @@
+# [0.2.0-rc.99](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.98...microvac-v0.2.0-rc.99) (2026-12-15)
+
+
+### Bug Fixes
+
+* **budgets:** queue concurrent policy writes instead of aborting (MON-1783) ([55ccbea](https://github.com/microvac-ai/microvac/commit/55ccbea368aaf5074070c6e3ccfb43c8a1e361fa))
+* **db:** stop stale embedded PostgreSQL before reusing it at startup ([#368](https://github.com/microvac-ai/microvac/issues/368)) ([04deddf](https://github.com/microvac-ai/microvac/commit/04deddff5545102e88a9f3a7ceb313e728ad55be))
+* **heartbeat:** exclude parked-monitor issues from WIP cap (MON-1766) ([#367](https://github.com/microvac-ai/microvac/issues/367)) ([acaf3bb](https://github.com/microvac-ai/microvac/commit/acaf3bb9b7180138283f2e455da10d1a2d777cde))
+* **recovery:** count admission-gate cancellations in dependency-wake circuit breaker ([#366](https://github.com/microvac-ai/microvac/issues/366)) ([17865ce](https://github.com/microvac-ai/microvac/commit/17865ce34b9946e319d52d80bab654255484ccd0))
+* **ui:** update stale /dashboard fallback assertions to /home ([25cd24d](https://github.com/microvac-ai/microvac/commit/25cd24de6f31afa7660ae71e922f9c485d1dab2e))
+
+
+### Features
+
+* **microvac:** macro overview home page, mono-company (MON-1636) ([8448b5b](https://github.com/microvac-ai/microvac/commit/8448b5b8798452e7250cc7baf8c2f95fe1bd14cd)), closes [#2](https://github.com/microvac-ai/microvac/issues/2)
+* **microvac:** macro overview home, All companies mode (MON-1636) ([8556612](https://github.com/microvac-ai/microvac/commit/855661293158dd7a87f3646c3fa20215a6b79b0d)), closes [#6](https://github.com/microvac-ai/microvac/issues/6)
+* **microvac:** monitor kind registry in the dispatch core (MON-1767) ([20097cf](https://github.com/microvac-ai/microvac/commit/20097cfb5db70a5cd6e5250fca05ad688420d60e))
+
 # [0.2.0-rc.98](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.97...microvac-v0.2.0-rc.98) (2026-12-15)
 
 

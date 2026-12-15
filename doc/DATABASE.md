@@ -36,6 +36,17 @@ This mode is ideal for local development and one-command installs.
 
 Docker note: the Docker quickstart image also uses embedded PostgreSQL by default. Persist `/paperclip` to keep DB state across container restarts (see `doc/DOCKER.md`).
 
+Embedded PostgreSQL runs `persistent: true`: it keeps running, unrestarted,
+across a Microvac update, so an update does not pay for a full database
+restart. On every start, `migration-runtime.ts` records which installation's
+binaries provided the running cluster next to its `postmaster.pid`. If a
+later start finds that recorded binary root missing or no longer matching
+(for example, installation pruning removed the payload a still-running
+cluster depends on), it stops that orphaned process cleanly and starts a
+fresh instance on the current installation's binaries instead of reusing it.
+Installation pruning (`pruneInstallPayloads`) reads the same marker and never
+removes a payload a running embedded cluster still depends on.
+
 ## 2. Local PostgreSQL (Docker)
 
 For a full PostgreSQL server locally, use the included Docker Compose setup:

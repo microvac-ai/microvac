@@ -160,12 +160,37 @@ export function authorizeSend(state: PublicationState): PublicationState {
   return { ...state, status: "scheduled" };
 }
 
-/** Records the fulfillment outcome of a scheduled publication (plan decisions 14, 15: no automatic retry). */
-export function recordOutcome(state: PublicationState, outcome: PublicationOutcome): PublicationState {
+/**
+ * Records the fulfillment outcome of a scheduled publication (plan decisions
+ * 14, 15: no automatic retry). A `published` outcome requires a non-blank
+ * verifiable link (plan decision 5: "un envoi n'est publié qu'avec un lien
+ * vérifiable"; otherwise it is `to_verify`, not `published`) — reject it here
+ * so no call path can mark a publication published without one.
+ */
+export function recordOutcome(state: PublicationState, outcome: PublicationOutcome, link?: string | null): PublicationState {
   if (state.status !== "scheduled") {
     throw new InvalidPublicationTransitionError(`Cannot record an outcome: publication is at status "${state.status}", expected "scheduled"`);
   }
+  if (outcome === "published" && (!link || link.trim().length === 0)) {
+    throw new InvalidPublicationTransitionError('Cannot record outcome "published" without a verifiable link; use "to_verify" instead');
+  }
   return { ...state, status: outcome };
+}
+
+/**
+ * Proposes or changes the send date of a scheduled publication (ticket
+ * acceptance criterion: "date proposée par l'agent et modifiable"). Only
+ * valid once send is authorized (`status === "scheduled"`); a missed date is
+ * never cleared by this guard (plan decision 24: caught up, not abandoned)
+ * — callers reschedule by calling this again with a later date.
+ */
+export function proposeScheduledDate(state: Pick<PublicationState, "status">, scheduledAt: Date): void {
+  if (state.status !== "scheduled") {
+    throw new InvalidPublicationTransitionError(`Cannot set a send date: publication is at status "${state.status}", expected "scheduled"`);
+  }
+  if (Number.isNaN(scheduledAt.getTime())) {
+    throw new InvalidPublicationTransitionError("Cannot set a send date: invalid date");
+  }
 }
 
 /**

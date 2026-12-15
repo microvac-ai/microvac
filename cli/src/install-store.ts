@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { readEmbeddedPostgresBinaryRootMarker } from "@paperclipai/db/migration-runtime";
+import { resolveDatabaseTarget } from "@paperclipai/db/runtime-config";
 import { resolvePaperclipHomeDir } from "./config/home.js";
 import { distribution } from "./distribution.js";
 
@@ -322,6 +324,30 @@ export function buildNextManifest(
   return { schemaVersion: INSTALL_MANIFEST_VERSION, ...record, previous };
 }
 
+/** Resolves the binary-root marker of a currently-configured embedded
+ * PostgreSQL data directory, if the marker is present. Embedded Postgres is
+ * `persistent: true` and can keep running, unrestarted, across several
+ * Microvac updates; pruning must not delete the payload that provided its
+ * binaries while it is still relying on them (see MON-1779). */
+function resolveRunningEmbeddedPostgresBinaryRoot(): string | null {
+  try {
+    const target = resolveDatabaseTarget();
+    if (target.mode !== "embedded-postgres") return null;
+    return readEmbeddedPostgresBinaryRootMarker(target.dataDir);
+  } catch {
+    return null;
+  }
+}
+
+function isWithinProtectedBinaryRoot(resolvedCandidate: string, protectedRoot: string | null): boolean {
+  if (!protectedRoot) return false;
+  const resolvedProtectedRoot = path.resolve(protectedRoot);
+  return (
+    resolvedProtectedRoot === resolvedCandidate ||
+    resolvedProtectedRoot.startsWith(resolvedCandidate + path.sep)
+  );
+}
+
 export function pruneInstallPayloads(
   manifest: InstallManifest,
   paths = resolveInstallStorePaths(),
@@ -329,6 +355,7 @@ export function pruneInstallPayloads(
   const retained = new Set(
     [manifest, ...manifest.previous].map((record) => path.resolve(record.payloadPath)),
   );
+  const protectedRoot = resolveRunningEmbeddedPostgresBinaryRoot();
   const removed: string[] = [];
   for (const source of ["npm", "git"] as const) {
     const sourceRoot = path.join(paths.installsRoot, source);
@@ -340,10 +367,11 @@ export function pruneInstallPayloads(
     for (const entry of fs.readdirSync(sourceRoot)) {
       if (entry.startsWith(".")) continue;
       const candidate = path.join(sourceRoot, entry);
-      if (!retained.has(path.resolve(candidate))) {
-        fs.rmSync(candidate, { recursive: true, force: true });
-        removed.push(candidate);
-      }
+      const resolvedCandidate = path.resolve(candidate);
+      if (retained.has(resolvedCandidate)) continue;
+      if (isWithinProtectedBinaryRoot(resolvedCandidate, protectedRoot)) continue;
+      fs.rmSync(candidate, { recursive: true, force: true });
+      removed.push(candidate);
     }
   }
   return removed;
