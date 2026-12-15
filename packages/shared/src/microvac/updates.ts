@@ -73,7 +73,8 @@ export interface MicrovacUpdateRun {
   id: string;
   kind: MicrovacUpdateRunKind;
   state: MicrovacUpdateRunState;
-  trigger: "manual" | "auto";
+  /** `external`: the version changed outside the UI (CLI, script), seen at server start. */
+  trigger: "manual" | "auto" | "external";
   fromVersion: string | null;
   targetVersion: string | null;
   startedAt: string;

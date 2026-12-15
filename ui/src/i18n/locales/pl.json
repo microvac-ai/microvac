@@ -87,7 +87,8 @@
         "succeeded": "Done",
         "rolledBack": "Failed, rolled back",
         "failed": "Failed",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "external": "zastosowano poza interfejsem"
       },
       "kind": {
         "update": "Update",

@@ -108,6 +108,14 @@ describe("CoreUpdatesSection", () => {
     expect(container.textContent).not.toContain("Update to 0.1.0-rc.21");
   });
 
+  it("tells an update made outside the UI apart, without the stale failure", async () => {
+    mocks.api.status.mockResolvedValue(
+      baseStatus({ updateAvailable: false, latestVersion: "0.1.0-rc.20", run: { id: "x1", kind: "update", state: "succeeded", trigger: "external", fromVersion: "0.1.0-rc.17", targetVersion: "0.1.0-rc.20", startedAt: "", finishedAt: "2026-12-03T00:00:00.000Z", activeRuns: null, log: [], error: null } }),
+    );
+    await render();
+    expect(container.textContent).toContain("Update 0.1.0-rc.17 → 0.1.0-rc.20: Done, applied outside the UI.");
+  });
+
   it("links the release page when GitHub gave no notes", async () => {
     mocks.api.status.mockResolvedValue(baseStatus({ releaseNotes: null }));
     await render();

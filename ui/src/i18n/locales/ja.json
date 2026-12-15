@@ -87,7 +87,8 @@
         "succeeded": "Done",
         "rolledBack": "Failed, rolled back",
         "failed": "Failed",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "external": "UI の外で適用されました"
       },
       "kind": {
         "update": "Update",

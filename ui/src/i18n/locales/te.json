@@ -87,7 +87,8 @@
         "succeeded": "Done",
         "rolledBack": "Failed, rolled back",
         "failed": "Failed",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "external": "ఇంటర్‌ఫేస్ వెలుపల వర్తింపజేయబడింది"
       },
       "kind": {
         "update": "Update",
