@@ -180,6 +180,18 @@ export function microvacAllCompaniesRoutes(options: AllCompaniesRouteOptions) {
 
   router.get("/microvac/all-companies/dashboard", async (req, res) => {
     const companies = await accessibleCompanies(req);
+    const summaries = await readEach(
+      req,
+      companies,
+      (company) => `/companies/${company.id}/dashboard`,
+      (body) => body as Record<string, unknown>,
+    );
+    res.json({ items: companies.map((company, index) => withCompanyMetadata(summaries[index], company)) });
+  });
+
+  // MON-1635: the home aggregation of every company, one block per company.
+  router.get("/microvac/all-companies/home-dashboard", async (req, res) => {
+    const companies = await accessibleCompanies(req);
     const groupBy = typeof req.query.groupBy === "string" ? req.query.groupBy : undefined;
     const since = typeof req.query.since === "string" ? req.query.since : undefined;
     const qs = new URLSearchParams();
@@ -189,20 +201,22 @@ export function microvacAllCompaniesRoutes(options: AllCompaniesRouteOptions) {
     const summaries = await readEach(
       req,
       companies,
-      (company) => `/companies/${company.id}/dashboard${suffix}`,
+      (company) => `/companies/${company.id}/home-dashboard${suffix}`,
       (body) => body as Record<string, unknown>,
     );
-    res.json({
-      items: companies.map((company, index) => ({
-        ...summaries[index],
-        companyName: company.name,
-        companyIssuePrefix: company.issuePrefix,
-        companyLogoUrl: company.logoUrl ?? null,
-      })),
-    });
+    res.json({ items: companies.map((company, index) => withCompanyMetadata(summaries[index], company)) });
   });
 
   return router;
+}
+
+function withCompanyMetadata(body: Record<string, unknown>, company: AllCompaniesCompany) {
+  return {
+    ...body,
+    companyName: company.name,
+    companyIssuePrefix: company.issuePrefix,
+    companyLogoUrl: company.logoUrl ?? null,
+  };
 }
 
 /** Production wiring: the company directory comes from the company service. */
