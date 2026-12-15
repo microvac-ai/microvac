@@ -1,3 +1,10 @@
+# [0.2.0-rc.95](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.94...microvac-v0.2.0-rc.95) (2026-12-15)
+
+
+### Features
+
+* **hermes-adapter:** carry the agents' work rules once, in the system overlay (MON-1486) ([acf509d](https://github.com/microvac-ai/microvac/commit/acf509d648e6f388934821c2f27eb513f8818af9))
+
 # [0.2.0-rc.94](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.93...microvac-v0.2.0-rc.94) (2026-12-14)
 
 
