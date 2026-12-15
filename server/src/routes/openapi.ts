@@ -7446,7 +7446,7 @@ registerCurrentRoute({
   method: "get",
   path: "/api/companies/{companyId}/publications/due",
   tags: ["publications"],
-  summary: "List publications past their scheduled send date",
+  summary: "List scheduled publications whose scheduledAt has passed",
   responses: {
     200: r.ok(z.array(publicationSchema)),
     401: r.unauthorized,
@@ -7611,7 +7611,7 @@ registerCurrentRoute({
   method: "patch",
   path: "/api/companies/{companyId}/publications/{id}/schedule",
   tags: ["publications"],
-  summary: "Set or update a publication's scheduled send date",
+  summary: "Set or change a publication's scheduled send date",
   body: setScheduledDateSchema,
   responses: {
     200: r.ok(publicationSchema),
