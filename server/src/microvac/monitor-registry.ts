@@ -1,0 +1,92 @@
+// Monitor kind registry (ADR 0037, MON-1767): the core dispatch extension
+// point. `heartbeat/scheduling.ts` looks up a claimed monitor's definition by
+// `kind` instead of calling the PR CI and probe monitor hooks directly. A
+// trusted, in-process Microvac plugin (bundled; never an isolated SDK plugin)
+// registers its own kind the same way the four built-in kinds do.
+//
+// Registering a kind also opens `executionPolicy.monitor.kind` validation to it
+// (`@paperclipai/shared`'s `registerMonitorKind`), and documents whether a live
+// monitor of that kind counts as a wake path for the issue disposition guard
+// (`services/recovery/issue-graph-liveness.ts`).
+
+import type { SQL } from "drizzle-orm";
+import { registerMonitorKind as openMonitorKindValidation } from "@paperclipai/shared";
+
+export interface MonitorRegistryClaimedRow {
+  id: string;
+  companyId: string;
+  executionPolicy: Record<string, unknown> | null;
+}
+
+export interface MonitorRegistryEvaluateInput {
+  monitor: unknown;
+  nextAttemptCount: number;
+  scheduledAtIso: string;
+  now: Date;
+  activitySource: "manual" | "scheduled";
+  claimCondition: SQL | undefined;
+}
+
+export type MonitorRegistryEvaluation =
+  | { outcome: "rescheduled"; nextCheckAt: string }
+  | { outcome: "wake"; wakeContext: Record<string, unknown> }
+  /** Only a kind whose `mergedSkipReason` is set may return this (MON-1665). */
+  | { outcome: "merged"; [key: string]: unknown };
+
+export interface MonitorKindDefinition {
+  /** The `executionPolicy.monitor.kind` value this definition owns. */
+  kind: string;
+  /**
+   * Runs the monitor's check for a claimed task: reschedules a pending result,
+   * or returns the final wake (or merge) outcome. The scheduler's claim guard
+   * still applies: `evaluate` must use `input.claimCondition` for any write.
+   */
+  evaluate: (
+    claimed: MonitorRegistryClaimedRow,
+    input: MonitorRegistryEvaluateInput,
+  ) => Promise<MonitorRegistryEvaluation | null>;
+  /** `dispatchClaimedIssueMonitor`'s skip reason while this kind reschedules. */
+  pendingSkipReason: string;
+  /** Only for a kind whose `evaluate` can return `merged` (MON-1665). */
+  mergedSkipReason?: string;
+  /**
+   * Redacts `executionPolicy.monitor.externalRef` for a viewer who is not the
+   * monitor's owner. Return the displayable value, or `null`/`undefined` to
+   * redact it (the caller then shows `REDACTED_ISSUE_MONITOR_EXTERNAL_REF`).
+   * Omit to always redact a non-empty value.
+   */
+  redactExternalRef?: (value: string, kind: string) => string | null | undefined;
+  /**
+   * Whether a live (unconsumed or scheduled) monitor of this kind counts as a
+   * wake path for the issue disposition guard. Defaults to `true`, matching
+   * every kind's behavior before this registry existed.
+   */
+  countsAsWakePath?: boolean;
+}
+
+const registry = new Map<string, MonitorKindDefinition>();
+
+/** Register (or replace) a monitor kind's definition in the core dispatch registry. */
+export function registerMonitorKind(definition: MonitorKindDefinition): void {
+  registry.set(definition.kind, definition);
+  openMonitorKindValidation(definition.kind);
+}
+
+export function getMonitorKindDefinition(kind: string): MonitorKindDefinition | undefined {
+  return registry.get(kind);
+}
+
+export function listMonitorKindDefinitions(): MonitorKindDefinition[] {
+  return [...registry.values()];
+}
+
+/** Disposition guard helper: defaults to `true` for an unregistered kind. */
+export function monitorKindCountsAsWakePath(kind: string | null | undefined): boolean {
+  if (!kind) return true;
+  return registry.get(kind)?.countsAsWakePath ?? true;
+}
+
+/** Test-only: remove a registered kind so suites do not leak state across files. */
+export function __unregisterMonitorKindForTests(kind: string): void {
+  registry.delete(kind);
+}

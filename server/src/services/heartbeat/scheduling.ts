@@ -85,6 +85,8 @@ import {
 } from "./issue-monitor-deferral.js";
 import { createPrCiMonitorHook, type PrCiMonitorHook } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
 import { createProbeMonitorHook, type ProbeMonitorHook } from "../../microvac/probe-monitors/scheduler-hook.js";
+import { getMonitorKindDefinition } from "../../microvac/monitor-registry.js";
+import { registerBuiltinMonitorKinds } from "../../microvac/monitor-registry-builtins.js";
 
 type HeartbeatQueue = ReturnType<typeof createHeartbeatQueue>;
 type RunPreparation = ReturnType<typeof createHeartbeatRunPreparation>;
@@ -171,6 +173,7 @@ export function createHeartbeatScheduling(
   } = dependencies;
   const prCiMonitor = dependencies.prCiMonitor ?? createPrCiMonitorHook(db);
   const probeMonitor = dependencies.probeMonitor ?? createProbeMonitorHook(db);
+  registerBuiltinMonitorKinds({ prCiMonitor, probeMonitor });
 
   const issueMonitorDispatchColumns = {
     id: issues.id,
@@ -773,29 +776,32 @@ export function createHeartbeatScheduling(
         }
       : {};
 
-    // Microvac: a PR CI monitor reads CI first and wakes only on a final result
-    // (docs/microvac/pr-ci-monitor.md). It applies its own attempt and timeout bounds.
-    const prCi = isProviderQuotaReviewMonitor ? null : await prCiMonitor.evaluate(claimed, {
-      monitor, nextAttemptCount, scheduledAtIso, now: input.now,
-      activitySource: input.activitySource, claimCondition: issueMonitorClaimCondition(claimed),
-    }).catch((err) => {
-      logger.warn({ err, issueId: claimed.id }, "PR CI monitor check failed; using the plain monitor wake");
-      return null;
-    });
-    if (prCi?.outcome === "rescheduled") return { outcome: "skipped" as const, reason: "pr_ci_pending" };
+    // Microvac: monitor dispatch goes through the kind registry (ADR 0037,
+    // MON-1767). Each kind's `evaluate` reads its own final result first and
+    // wakes only once it has one (docs/microvac/pr-ci-monitor.md,
+    // docs/microvac/probe-monitors.md); a quota-review monitor skips every
+    // kind's check, as before.
+    const monitorKind = monitor?.kind ?? null;
+    const monitorDefinition = isProviderQuotaReviewMonitor || !monitorKind
+      ? undefined
+      : getMonitorKindDefinition(monitorKind);
+    const monitorEvaluation = monitorDefinition
+      ? await monitorDefinition.evaluate(claimed, {
+          monitor, nextAttemptCount, scheduledAtIso, now: input.now,
+          activitySource: input.activitySource, claimCondition: issueMonitorClaimCondition(claimed),
+        }).catch((err) => {
+          logger.warn({ err, issueId: claimed.id, monitorKind }, "Monitor kind check failed; using the plain monitor wake");
+          return null;
+        })
+      : null;
+    if (monitorEvaluation?.outcome === "rescheduled") {
+      return { outcome: "skipped" as const, reason: monitorDefinition!.pendingSkipReason };
+    }
     // MON-1665: a `mergeOnGreen` monitor merged the PR and closed the task; nobody is woken.
-    if (prCi?.outcome === "merged") return { outcome: "skipped" as const, reason: "pr_ci_merged" };
-    // Microvac: probe monitors (http_content_match, github_workflow_run) work the same
-    // way (docs/microvac/probe-monitors.md).
-    const probe = isProviderQuotaReviewMonitor || prCi ? null : await probeMonitor.evaluate(claimed, {
-      monitor, nextAttemptCount, scheduledAtIso, now: input.now,
-      activitySource: input.activitySource, claimCondition: issueMonitorClaimCondition(claimed),
-    }).catch((err) => {
-      logger.warn({ err, issueId: claimed.id }, "Probe monitor check failed; using the plain monitor wake");
-      return null;
-    });
-    if (probe?.outcome === "rescheduled") return { outcome: "skipped" as const, reason: "probe_pending" };
-    const prCiWakeContext = prCi?.outcome === "wake" ? prCi.wakeContext : probe?.outcome === "wake" ? probe.wakeContext : null;
+    if (monitorEvaluation?.outcome === "merged") {
+      return { outcome: "skipped" as const, reason: monitorDefinition!.mergedSkipReason ?? "monitor_merged" };
+    }
+    const prCiWakeContext = monitorEvaluation?.outcome === "wake" ? monitorEvaluation.wakeContext : null;
 
     if (clearReason && !prCiWakeContext) {
       return clearIssueMonitorAndRecover({
