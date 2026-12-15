@@ -24,7 +24,7 @@
  */
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -139,6 +139,66 @@ async function ensureArchifyInstalled(deps: ArchifyRunDeps): Promise<string> {
   return ARCHIFY_ENTRYPOINT;
 }
 
+/** Compiler options only TypeScript 7 (the native compiler) knows. Archify
+ * 3.3.5 parses tsconfig files with its own TypeScript 5.6–6.0 SDK and refuses
+ * the whole run on any unknown option (`extract/tsconfig-invalid`), so a
+ * repository on TypeScript 7 (Microvac itself: `"checkers": 2`) could never
+ * be analysed. They only tune the type checker's parallelism and have no
+ * bearing on module resolution, so dropping them from the disposable
+ * worktree's copies leaves the analysis unchanged. */
+const TYPESCRIPT7_ONLY_COMPILER_OPTIONS = ["checkers", "builders", "singleThreaded"];
+const TS7_ONLY_OPTION_LINE = new RegExp(
+  `^[ \\t]*"(?:${TYPESCRIPT7_ONLY_COMPILER_OPTIONS.join("|")})"[ \\t]*:[^\\n]*\\n?`,
+  "gm",
+);
+
+/** Removes TypeScript-7-only compiler options from the tracked tsconfig
+ * files of the disposable worktree (never the real checkout). */
+export async function stripTypeScript7OnlyCompilerOptions(
+  worktreeDir: string,
+  deps: Pick<ArchifyRunDeps, "execFileImpl">,
+): Promise<string[]> {
+  const { stdout } = await deps.execFileImpl(
+    "git",
+    ["-C", worktreeDir, "ls-files", "-z", "--", "tsconfig*.json", "**/tsconfig*.json", "jsconfig*.json", "**/jsconfig*.json"],
+    { encoding: "utf8" },
+  );
+  const changed: string[] = [];
+  for (const relativePath of String(stdout ?? "").split("\0").filter(Boolean)) {
+    const absolutePath = path.join(worktreeDir, relativePath);
+    const original = await readFile(absolutePath, "utf8").catch(() => null);
+    if (original === null) continue;
+    const stripped = original.replace(TS7_ONLY_OPTION_LINE, "");
+    if (stripped !== original) {
+      await writeFile(absolutePath, stripped, "utf8");
+      changed.push(relativePath);
+    }
+  }
+  return changed;
+}
+
+/** Archify reports why it refused as JSON diagnostics on stdout; the bare
+ * `Command failed: …` message alone says nothing actionable. */
+function describeRunFailure(err: unknown): string {
+  const error = err as Error & { stdout?: string; stderr?: string };
+  const messages: string[] = [];
+  try {
+    const parsed = JSON.parse(String(error.stdout ?? "")) as {
+      diagnostics?: Array<{ code?: string; message?: string }>;
+    };
+    for (const diagnostic of parsed.diagnostics ?? []) {
+      messages.push([diagnostic.code, diagnostic.message].filter(Boolean).join(": "));
+    }
+  } catch {
+    // Not Archify's JSON output: fall back to the raw streams below.
+  }
+  if (!messages.length) {
+    const raw = [error.stderr, error.stdout].map((s) => String(s ?? "").trim()).filter(Boolean).join("\n");
+    if (raw) messages.push(raw.slice(0, 2000));
+  }
+  return [error.message.trim(), ...messages].join("\n");
+}
+
 export interface ArchifyRunResult {
   commitSha: string;
   html: string;
@@ -173,14 +233,16 @@ export async function runArchifyOnWorkspace(
       { encoding: "utf8" },
     );
 
+    await stripTypeScript7OnlyCompilerOptions(worktreeDir, deps);
+
     try {
       await deps.execFileImpl(
         "node",
         [archifyBin, "code-analysis", "prepare", worktreeDir, "--out", outDir, "--language", "ts"],
-        { encoding: "utf8" },
+        { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
       );
     } catch (err) {
-      throw new ArchifyRunRefusalError("run_failed", (err as Error).message);
+      throw new ArchifyRunRefusalError("run_failed", describeRunFailure(err));
     }
 
     const htmlPath = path.join(outDir, "analysis", "repo.analysis.html");

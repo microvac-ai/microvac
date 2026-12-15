@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { ArchifyRunRefusalError, runArchifyOnWorkspace } from "./archify-run.js";
@@ -83,5 +83,68 @@ describe("runArchifyOnWorkspace (MON-1762: thin plugin, no sandbox)", () => {
         archifyEntrypointOverride: "/fake/archify/bin/archify.mjs",
       }),
     ).rejects.toMatchObject({ reason: "html_missing" });
+  });
+
+  it("strips TypeScript-7-only compiler options from the disposable worktree's tsconfig files before running Archify", async () => {
+    let worktreeDir = "";
+    let seenAtRun = "";
+    const tsconfig = '{\n  "compilerOptions": {\n    "checkers": 2,\n    "target": "ES2023",\n    "module": "NodeNext",\n  }\n}\n';
+    const execFileImpl = vi.fn(async (file: string, args: string[]) => {
+      if (file === "git" && args.includes("add")) {
+        worktreeDir = args[args.indexOf("--detach") + 1]!;
+        await mkdir(path.join(worktreeDir, "packages", "a"), { recursive: true });
+        await writeFile(path.join(worktreeDir, "tsconfig.base.json"), tsconfig, "utf8");
+        await writeFile(path.join(worktreeDir, "packages", "a", "tsconfig.json"), '{ "extends": "../../tsconfig.base.json" }\n', "utf8");
+      }
+      if (file === "git" && args.includes("rev-parse")) return { stdout: `${FAKE_COMMIT}\n`, stderr: "" };
+      if (file === "git" && args.includes("ls-files")) {
+        return { stdout: "tsconfig.base.json\0packages/a/tsconfig.json\0", stderr: "" };
+      }
+      if (file === "node") {
+        seenAtRun = await readFile(path.join(worktreeDir, "tsconfig.base.json"), "utf8");
+        const outDir = args[args.indexOf("--out") + 1]!;
+        await mkdir(path.join(outDir, "analysis"), { recursive: true });
+        await writeFile(path.join(outDir, "analysis", "repo.analysis.html"), "<html/>", "utf8");
+      }
+      return { stdout: "", stderr: "" };
+    });
+
+    await runArchifyOnWorkspace("/repos/fixture", {
+      fetchImpl: vi.fn() as unknown as typeof fetch,
+      execFileImpl: execFileImpl as never,
+      archifyEntrypointOverride: "/fake/archify/bin/archify.mjs",
+    });
+
+    expect(seenAtRun).not.toContain("checkers");
+    expect(seenAtRun).toContain('"target": "ES2023"');
+    const lsFilesCall = execFileImpl.mock.calls.find((c) => c[1]?.includes("ls-files"));
+    expect(lsFilesCall?.[1]).toEqual(expect.arrayContaining(["-C", worktreeDir]));
+  });
+
+  it("puts Archify's stdout diagnostics into the run_failed detail", async () => {
+    const execFileImpl = vi.fn(async (file: string, args: string[]) => {
+      if (file === "git" && args.includes("rev-parse")) return { stdout: `${FAKE_COMMIT}\n`, stderr: "" };
+      if (file === "node") {
+        throw Object.assign(new Error("Command failed: node archify.mjs code-analysis prepare"), {
+          stdout: JSON.stringify({
+            status: "error",
+            diagnostics: [{ code: "extract/tsconfig-invalid", message: "Unknown compiler option 'foo'." }],
+          }),
+          stderr: "",
+        });
+      }
+      return { stdout: "", stderr: "" };
+    });
+
+    await expect(
+      runArchifyOnWorkspace("/repos/fixture", {
+        fetchImpl: vi.fn() as unknown as typeof fetch,
+        execFileImpl: execFileImpl as never,
+        archifyEntrypointOverride: "/fake/archify/bin/archify.mjs",
+      }),
+    ).rejects.toMatchObject({
+      reason: "run_failed",
+      detail: expect.stringContaining("extract/tsconfig-invalid: Unknown compiler option 'foo'."),
+    });
   });
 });
