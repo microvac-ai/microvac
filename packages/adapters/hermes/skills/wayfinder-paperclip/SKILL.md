@@ -55,7 +55,7 @@ Microvac fournit un plugin Wayfinder (`@microvac/plugin-wayfinder`, désactivé 
 
 Plugin actif :
 
-- Le **label reste posé** avec le mode : `ops-watch` (`tools/ops-watch/stale_work.py`) et les recherches lisent les labels.
+- Le **label reste posé** avec le mode : `ops-watch` (`~/projects/vps-hermes/tools/ops-watch/stale_work.py`) et les recherches lisent les labels.
 - Ouvrir la map, c'est passer la tâche d'entrée en `wayfinder.map` dans le même `PATCH` que le label `wayfinder:map` ; son onglet **Map** (panneau latéral de la tâche, « + ») montre alors les enfants par mode, les questions ouvertes, le plan et la progression : ne pas recopier cet état dans un commentaire.
 - Le mode porte sa skill (`wayfinder` pour la map, `grill-with-docs` pour Grilling) : le run la reçoit sans `skillIds` explicite.
 - Un enfant créé **sans assignee** sous la map reçoit l'agent du réglage `childAssignment` du plugin (par défaut, celui de la map) ; une affectation explicite l'emporte toujours. Laisser l'assignee vide pour suivre le réglage ; le préciser seulement quand la carte vise un autre agent (ex. Rei pour une chaîne en échec).
