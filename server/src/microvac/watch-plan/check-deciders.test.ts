@@ -11,7 +11,7 @@ import type { PrCiFetch } from "../pr-ci-monitor/github.js";
 import type { PrCiCredential } from "../pr-ci-monitor/decide.js";
 import type { GitHubWorkflowRunFixture } from "../probe-monitors/github-workflow.js";
 import type { NpmFetch } from "./npm-registry.js";
-import { createPrMergeCheckDecider, createWorkflowOnShaCheckDecider, createNpmVersionCheckDecider } from "./check-deciders.js";
+import { createPrMergeCheckDecider, createWorkflowOnShaCheckDecider, createNpmVersionCheckDecider, createHttpContentMatchCheckDecider, createExternalServiceCheckDecider } from "./check-deciders.js";
 import type { WatchPlanCheckDeciderInput } from "./check-deciders.js";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
@@ -374,5 +374,71 @@ describe("createNpmVersionCheckDecider", () => {
     const decision = await decider(input({ params, outputs: { mergeSha: MERGE_SHA }, firstAttemptAt: NOW, now: new Date(NOW.getTime() + minutes(5)) }));
     expect(decision).toMatchObject({ outcome: "pending" });
     if (decision.outcome === "pending") expect(decision.note).toMatch(/not visible on GitHub yet/);
+  });
+});
+
+describe("createHttpContentMatchCheckDecider", () => {
+  const httpParams = { url: "https://example.test/status", match: { type: "literal" as const, pattern: "ready" } };
+
+  it("passes once the body matches", async () => {
+    const httpProbe = async () => ({ ok: true as const, status: 200, finalUrl: httpParams.url, headers: {}, body: "service ready", truncated: false });
+    const decider = createHttpContentMatchCheckDecider({ httpProbe });
+    const decision = await decider(input({ params: httpParams }));
+    expect(decision).toMatchObject({ outcome: "passed" });
+  });
+
+  it("reschedules while the body does not match yet, within the attempt budget", async () => {
+    const httpProbe = async () => ({ ok: true as const, status: 200, finalUrl: httpParams.url, headers: {}, body: "service starting", truncated: false });
+    const decider = createHttpContentMatchCheckDecider({ httpProbe });
+    const decision = await decider(input({ params: httpParams, nextAttemptCount: 1 }));
+    expect(decision).toMatchObject({ outcome: "pending" });
+  });
+
+  it("fails once the attempt budget is spent without a match", async () => {
+    const httpProbe = async () => ({ ok: true as const, status: 200, finalUrl: httpParams.url, headers: {}, body: "service starting", truncated: false });
+    const decider = createHttpContentMatchCheckDecider({ httpProbe });
+    const decision = await decider(input({ params: { ...httpParams, maxAttempts: 1 }, nextAttemptCount: 1 }));
+    expect(decision).toMatchObject({ outcome: "failed" });
+  });
+
+  it("fails immediately on an invalid URL, without calling the probe", async () => {
+    const httpProbe = async () => { throw new Error("must not be called"); };
+    const decider = createHttpContentMatchCheckDecider({ httpProbe });
+    const decision = await decider(input({ params: { url: "ftp://example.test", match: httpParams.match } }));
+    expect(decision).toMatchObject({ outcome: "failed" });
+    if (decision.outcome === "failed") expect(decision.reason).toMatch(/valid http\(s\) URL/);
+  });
+
+  it("fails immediately when the server refuses the address (SSRF guard)", async () => {
+    const httpProbe = async () => ({ ok: false as const, reason: "blocked_address" as const });
+    const decider = createHttpContentMatchCheckDecider({ httpProbe });
+    const decision = await decider(input({ params: httpParams }));
+    expect(decision).toMatchObject({ outcome: "failed" });
+    if (decision.outcome === "failed") expect(decision.reason).toMatch(/did not check/);
+  });
+});
+
+describe("createExternalServiceCheckDecider", () => {
+  it("fails on an automatic tick, naming the service and its notes", async () => {
+    const decider = createExternalServiceCheckDecider();
+    const decision = await decider(input({ params: { serviceName: "Vendor dashboard", notes: "check the migration banner" } }));
+    expect(decision).toMatchObject({ outcome: "failed" });
+    if (decision.outcome === "failed") {
+      expect(decision.reason).toMatch(/Vendor dashboard/);
+      expect(decision.reason).toMatch(/migration banner/);
+    }
+  });
+
+  it("passes on a manual recheck", async () => {
+    const decider = createExternalServiceCheckDecider();
+    const decision = await decider(input({ params: { serviceName: "Vendor dashboard" }, manual: true }));
+    expect(decision).toMatchObject({ outcome: "passed" });
+  });
+
+  it("fails without a serviceName, manual or not", async () => {
+    const decider = createExternalServiceCheckDecider();
+    const decision = await decider(input({ params: {}, manual: true }));
+    expect(decision).toMatchObject({ outcome: "failed" });
+    if (decision.outcome === "failed") expect(decision.reason).toMatch(/serviceName/);
   });
 });

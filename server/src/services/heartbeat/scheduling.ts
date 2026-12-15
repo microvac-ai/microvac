@@ -90,7 +90,14 @@ import { createProbeMonitorHook, type ProbeMonitorHook } from "../../microvac/pr
 import { getMonitorKindDefinition, registerMonitorKind } from "../../microvac/monitor-registry.js";
 import { registerBuiltinMonitorKinds } from "../../microvac/monitor-registry-builtins.js";
 import { createWatchPlanMonitorHook } from "../../microvac/watch-plan/scheduler-hook.js";
-import { createPrCiCheckDecider } from "../../microvac/watch-plan/check-deciders.js";
+import {
+  createPrCiCheckDecider,
+  createPrMergeCheckDecider,
+  createWorkflowOnShaCheckDecider,
+  createNpmVersionCheckDecider,
+  createHttpContentMatchCheckDecider,
+  createExternalServiceCheckDecider,
+} from "../../microvac/watch-plan/check-deciders.js";
 
 type HeartbeatQueue = ReturnType<typeof createHeartbeatQueue>;
 type RunPreparation = ReturnType<typeof createHeartbeatRunPreparation>;
@@ -179,17 +186,23 @@ export function createHeartbeatScheduling(
   const probeMonitor = dependencies.probeMonitor ?? createProbeMonitorHook(db);
   registerBuiltinMonitorKinds({ prCiMonitor, probeMonitor });
 
-  // Watch plan (ADR 0037, MON-1768): registers `watch_plan` through the same
-  // core registry, reusing the PR CI monitor's credential and decision logic
-  // for its `pr_ci` check. `pr_merge` (MON-1785) and `workflow_on_sha` /
-  // `npm_version` (MON-1786) deciders exist in check-deciders.ts but are not
-  // registered here yet: no arm/template mechanism builds a plan containing
-  // them yet (ADR 0037's "Templates" decision, a future ticket).
+  // Watch plan (ADR 0037, MON-1768, MON-1785, MON-1786, MON-1787): registers
+  // `watch_plan` through the same core registry, reusing the PR CI monitor's
+  // credential and decision logic for `pr_ci` and `pr_merge`, and the probe
+  // monitor's decider for `http_content_match`. No per-project template or
+  // default-template arming mechanism exists yet (ADR 0037's "Templates"
+  // decision, a future ticket); the CLI arms an ad-hoc check list directly
+  // (`microvac issue monitor-plan`, MON-1787).
+  const watchPlanCredential = (companyId: string, issueId: string) =>
+    resolvePrCiCredential(companyId, issueId, defaultPrCiCredentialSources(db));
   const watchPlanMonitor = createWatchPlanMonitorHook(db, {
     checkDeciders: {
-      pr_ci: createPrCiCheckDecider({
-        resolveCredential: (companyId, issueId) => resolvePrCiCredential(companyId, issueId, defaultPrCiCredentialSources(db)),
-      }),
+      pr_ci: createPrCiCheckDecider({ resolveCredential: watchPlanCredential }),
+      pr_merge: createPrMergeCheckDecider({ resolveCredential: watchPlanCredential }),
+      workflow_on_sha: createWorkflowOnShaCheckDecider({ resolveCredential: watchPlanCredential }),
+      npm_version: createNpmVersionCheckDecider({ resolveCredential: watchPlanCredential }),
+      http_content_match: createHttpContentMatchCheckDecider(),
+      external_service: createExternalServiceCheckDecider(),
     },
   });
   registerMonitorKind({
