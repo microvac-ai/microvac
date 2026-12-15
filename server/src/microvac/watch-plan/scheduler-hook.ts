@@ -8,9 +8,10 @@
 //
 // `workflow_on_sha` / `npm_version` check deciders now exist
 // (`check-deciders.ts`, MON-1786) and this hook passes each check its
-// `firstAttemptAt` anchor; the probe check types and the per-check
-// flake-retry budget are still unimplemented (a future ticket). `pr_merge`
-// and head invalidation (even while paused) are wired (MON-1785).
+// `firstAttemptAt` anchor. `http_content_match` and `external_service`
+// (MON-1787) are registered the same way as the other check types; the
+// per-check flake-retry budget is still unimplemented (a future ticket).
+// `pr_merge` and head invalidation (even while paused) are wired (MON-1785).
 
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { issues, microvacWatchPlans, type Db, type WatchPlanRow } from "@paperclipai/db";

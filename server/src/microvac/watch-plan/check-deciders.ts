@@ -1,14 +1,10 @@
-// Watch plan check deciders (ADR 0037 / MON-1768, MON-1785, MON-1786): map
-// each check `type` to a `WatchPlanCheckDecision`.
+// Watch plan check deciders (ADR 0037 / MON-1768, MON-1785, MON-1786,
+// MON-1787): map each check `type` to a `WatchPlanCheckDecision`.
 //
 // `pr_ci` reuses the existing PR CI monitor's decision logic (`decidePrCiMonitor`)
 // read-only (`mergeOnGreen` is always false here: merging is its own `pr_merge`
 // check type). The flake-retry budget ("1 automatic re-run of failed jobs per
-// head SHA before waking") and the probe deciders are not in this file yet
-// (a future ticket); `pr_merge`, `workflow_on_sha` and `npm_version` exist here
-// but are not registered into `services/heartbeat/scheduling.ts`'s checkDeciders
-// map yet, pending the templates/arm ticket that will actually build plans
-// containing them (ADR 0037's "Templates" decision).
+// head SHA before waking") is not in this file yet (a future ticket).
 //
 // `pr_merge` merges the pull request with a merge commit pinned to the head SHA
 // an earlier check verified (never squash or rebase; GitHub's branch protection
@@ -21,6 +17,14 @@
 // check's own first attempt (`firstAttemptAt`, since no arm/template mechanism
 // computes per-check absolute deadlines yet): an "appear" deadline and a
 // "complete"/"catch up" deadline, both overridable per check via params.
+//
+// `http_content_match` (MON-1787) wraps the existing probe monitor decider
+// (`decideProbeMonitor`) verbatim: same URL/match/attempts/timeout rules, no
+// GitHub credential. `external_service` (MON-1787) has no automated check (same
+// as the plain `external_service` monitor, docs/microvac/probe-monitors.md): an
+// automatic tick always fails with a reason naming the service, pausing the
+// plan so the assignee looks at it; a manual recheck (`manual: true`, the agent
+// confirming it itself) passes the check.
 import { decidePrCiMonitor, type PrCiCredential } from "../pr-ci-monitor/decide.js";
 import {
   fetchPullRequestSnapshot,
@@ -28,7 +32,8 @@ import {
   type PrCiFetch,
   type PrMergeFailureReason,
 } from "../pr-ci-monitor/github.js";
-import { parseGitHubPullRequestUrl } from "@paperclipai/shared";
+import { HTTP_CONTENT_MATCH_MONITOR_KIND, parseGitHubPullRequestUrl, type ProbeMonitorMatch } from "@paperclipai/shared";
+import { decideProbeMonitor, type HttpProbe } from "../probe-monitors/decide.js";
 import { compareCommits, compareContainsBase, resolveWorkflowOnSha, type WorkflowRunRepoRef } from "./github-workflow-search.js";
 import { fetchNpmDistTagVersion, resolveGitTagCommit, type NpmFetch } from "./npm-registry.js";
 import type { WatchPlanCheckDecision } from "./engine.js";
@@ -430,6 +435,85 @@ export function createNpmVersionCheckDecider(deps: NpmVersionCheckDeciderDeps): 
         `npm's "${distTag}" dist-tag of "${packageName}" is ${version} (tag ${tag}), whose commit does not contain the merge ${shortSha}, ` +
         `${formatMinutes(timeoutMs)} after the release workflow passed. This can mean the npm registry has not caught up yet, or that no new version ` +
         `was released for this merge (for example, only refactor/chore commits). Examine the dist-tag and the release workflow yourself.`,
+    };
+  };
+}
+
+function readMatchParam(params: Record<string, unknown>): ProbeMonitorMatch | null {
+  const raw = params.match;
+  if (!raw || typeof raw !== "object") return null;
+  const value = raw as Record<string, unknown>;
+  if (value.type !== "literal" && value.type !== "regex") return null;
+  if (typeof value.pattern !== "string") return null;
+  return {
+    type: value.type,
+    pattern: value.pattern,
+    header: typeof value.header === "string" ? value.header : null,
+    negate: value.negate === true,
+  };
+}
+
+export interface HttpContentMatchCheckDeciderDeps {
+  /** Default: `fetchHttpProbe` (SSRF guard, 10 s, 1 MiB), same as the plain monitor. */
+  httpProbe?: HttpProbe;
+}
+
+/**
+ * The `http_content_match` check (ADR 0037 / MON-1787): fetches `params.url`
+ * and wakes once the body (or one response header) matches `params.match`.
+ * Wraps the existing probe monitor decider (`decideProbeMonitor`) verbatim —
+ * same URL validation, SSRF guard, attempt budget and `timeoutAt` rules as
+ * the plain `http_content_match` monitor (docs/microvac/probe-monitors.md).
+ */
+export function createHttpContentMatchCheckDecider(deps: HttpContentMatchCheckDeciderDeps = {}): WatchPlanCheckDecider {
+  return async (input) => {
+    const decision = await decideProbeMonitor({
+      kind: HTTP_CONTENT_MATCH_MONITOR_KIND,
+      externalRef: readStringParam(input.params, "url"),
+      match: readMatchParam(input.params),
+      nextAttemptCount: input.nextAttemptCount,
+      maxAttempts: readMaxAttempts(input.params),
+      timeoutAt: readTimeoutAt(input.params),
+      now: input.now,
+      manual: input.manual,
+      httpProbe: deps.httpProbe,
+    });
+    if (decision.action === "reschedule") {
+      return { outcome: "pending", nextCheckAt: decision.nextCheckAt, note: decision.context.summary };
+    }
+    if (decision.context.status === "matched") {
+      return { outcome: "passed", outputs: {}, note: decision.context.summary };
+    }
+    // `unchecked` (invalid url/match, blocked address) or `pending` with the
+    // attempt budget or timeout spent: neither can still succeed on its own.
+    return { outcome: "failed", reason: decision.context.summary };
+  };
+}
+
+/**
+ * The `external_service` check (ADR 0037 / MON-1787): names a condition the
+ * server cannot verify itself (`params.serviceName`, optional `params.notes`),
+ * mirroring the plain `external_service` monitor (docs/microvac/probe-monitors.md),
+ * which has no automated check either and always wakes when due. An automatic
+ * tick therefore always fails, pausing the plan so the assignee looks at the
+ * service; a manual recheck (`manual: true`, the assignee confirming it looked
+ * and the condition holds) passes the check.
+ */
+export function createExternalServiceCheckDecider(): WatchPlanCheckDecider {
+  return async (input) => {
+    const serviceName = readStringParam(input.params, "serviceName");
+    if (!serviceName) {
+      return { outcome: "failed", reason: "The external_service check needs a serviceName." };
+    }
+    if (input.manual) {
+      return { outcome: "passed", outputs: {}, note: `"${serviceName}" was manually confirmed.` };
+    }
+    const notes = readStringParam(input.params, "notes");
+    return {
+      outcome: "failed",
+      reason:
+        `"${serviceName}" cannot be checked automatically${notes ? `: ${notes}` : "."} ` +
+        "Check it yourself, then resume this check with a manual recheck.",
     };
   };
 }
