@@ -1,3 +1,10 @@
+# [0.2.0-rc.96](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.95...microvac-v0.2.0-rc.96) (2026-12-15)
+
+
+### Bug Fixes
+
+* **hermes-adapter:** repointer les skills de flotte après le lot 3e du recentrage de company-os ([28b235f](https://github.com/microvac-ai/microvac/commit/28b235fff06a2f0d7d90617ae059c48dc30d26d2))
+
 # [0.2.0-rc.95](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.94...microvac-v0.2.0-rc.95) (2026-12-15)
 
 
