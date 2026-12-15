@@ -15,8 +15,8 @@ function toQueryString(query: HomeDashboardQuery): string {
 
 export const homeDashboardApi = {
   get: (companyId: string, query: HomeDashboardQuery) =>
-    api.get<HomeDashboardResult>(`/companies/${companyId}/dashboard${toQueryString(query)}`),
-  recordVisit: (companyId: string) => api.put<void>(`/companies/${companyId}/dashboard/visit`, {}),
+    api.get<HomeDashboardResult>(`/companies/${companyId}/home-dashboard${toQueryString(query)}`),
+  recordVisit: (companyId: string) => api.put<void>(`/companies/${companyId}/home-dashboard/visit`, {}),
 };
 
 export const homeDashboardQueryKeys = {

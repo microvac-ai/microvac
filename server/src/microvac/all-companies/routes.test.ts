@@ -71,6 +71,14 @@ function fakeUpstream(calls: string[], failedCompany?: string, decisionCount = 0
     }
     res.json({ companyId: req.params.companyId, tasks: { open: 1 } });
   });
+  api.get("/companies/:companyId/home-dashboard", (req, res) => {
+    calls.push(req.originalUrl);
+    if (req.params.companyId === "c2") {
+      res.status(500).json({ error: "boom" });
+      return;
+    }
+    res.json({ companyId: req.params.companyId, rows: [] });
+  });
   const sidebarBadgesByCompany: Record<string, { inbox: number; approvals: number; failedRuns: number; joinRequests: number; unreadIssueIds: string[] }> = {
     c1: { inbox: 3, approvals: 1, failedRuns: 1, joinRequests: 0, unreadIssueIds: ["m1", "m2"] },
     c2: { inbox: 2, approvals: 0, failedRuns: 0, joinRequests: 2, unreadIssueIds: ["e1"] },
@@ -268,9 +276,31 @@ describe("GET /api/microvac/all-companies/dashboard", () => {
     }]);
   });
 
-  it("forwards groupBy and since to each company's dashboard read", async () => {
+  it("reads each company's classic dashboard summary", async () => {
     const calls: string[] = [];
     await request(createApp(board(["c1"]), calls)).get("/api/microvac/all-companies/dashboard?groupBy=agent&since=24h");
-    expect(calls.some((call) => call === "/api/companies/c1/dashboard?groupBy=agent&since=24h")).toBe(true);
+    expect(calls).toContain("/api/companies/c1/dashboard");
+    expect(calls.some((call) => call.includes("home-dashboard"))).toBe(false);
+  });
+});
+
+describe("GET /api/microvac/all-companies/home-dashboard", () => {
+  it("fails as a whole when one company cannot be read", async () => {
+    const res = await request(createApp(board(["c1", "c2"]))).get("/api/microvac/all-companies/home-dashboard");
+    expect(res.status).toBe(502);
+  });
+
+  it("returns one home block per company with its metadata", async () => {
+    const res = await request(createApp(board(["c1"]))).get("/api/microvac/all-companies/home-dashboard");
+    expect(res.body.items).toEqual([{
+      companyId: "c1", rows: [],
+      companyName: "Monolith", companyIssuePrefix: "MON", companyLogoUrl: null,
+    }]);
+  });
+
+  it("forwards groupBy and since to each company's home read", async () => {
+    const calls: string[] = [];
+    await request(createApp(board(["c1"]), calls)).get("/api/microvac/all-companies/home-dashboard?groupBy=agent&since=24h");
+    expect(calls).toContain("/api/companies/c1/home-dashboard?groupBy=agent&since=24h");
   });
 });
