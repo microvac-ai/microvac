@@ -17,6 +17,8 @@ export interface GitHubPullRequestFixture {
   mergeable_state?: string | null;
   head?: { sha?: string | null } | null;
   base?: { repo?: { private?: boolean | null } | null } | null;
+  /** The merge commit GitHub created, once `merged` is true. */
+  merge_commit_sha?: string | null;
 }
 
 /** Subset of one item of `GET /repos/{o}/{r}/commits/{sha}/check-runs`. */
@@ -202,6 +204,51 @@ export async function fetchPullRequestCi(input: {
 
   const isPrivate = typeof pullRequest.base?.repo?.private === "boolean" ? pullRequest.base.repo.private : null;
   return { ok: true, isPrivate, ...classifyPullRequestCi({ pullRequest, checkRuns, statuses }) };
+}
+
+export interface GitHubPullRequestSnapshot {
+  headSha: string | null;
+  state: "open" | "closed" | string;
+  merged: boolean;
+  /** The merge commit, once `merged` is true. */
+  mergeCommitSha: string | null;
+  mergeable: boolean | null;
+  mergeableState: string | null;
+  draft: boolean;
+}
+
+export type PullRequestSnapshotResult =
+  | { ok: true; snapshot: GitHubPullRequestSnapshot }
+  | GitHubFetchFailure;
+
+/**
+ * A lightweight `GET /repos/{o}/{r}/pulls/{n}` read: the pull request's head,
+ * merge, and mergeability state, with none of `fetchPullRequestCi`'s check-run
+ * or status calls. Used by the `pr_merge` check (MON-1785) and by a paused
+ * watch plan polling the PR for a new commit or an external merge/close.
+ */
+export async function fetchPullRequestSnapshot(input: {
+  ref: Pick<GitHubPullRequestRef, "owner" | "repo" | "number">;
+  token: string | null;
+  fetch?: PrCiFetch;
+  timeoutMs?: number;
+}): Promise<PullRequestSnapshotResult> {
+  const getJson = createGitHubJsonGetter({ token: input.token, fetch: input.fetch, timeoutMs: input.timeoutMs });
+  const pull = await getJson<GitHubPullRequestFixture>(`${gitHubRepoApiPath(input.ref)}/pulls/${input.ref.number}`);
+  if (!pull.ok) return pull;
+  const p = pull.body;
+  return {
+    ok: true,
+    snapshot: {
+      headSha: p.head?.sha ?? null,
+      state: p.state,
+      merged: Boolean(p.merged || p.merged_at),
+      mergeCommitSha: typeof p.merge_commit_sha === "string" ? p.merge_commit_sha : null,
+      mergeable: typeof p.mergeable === "boolean" ? p.mergeable : null,
+      mergeableState: typeof p.mergeable_state === "string" ? p.mergeable_state : null,
+      draft: p.draft === true,
+    },
+  };
 }
 
 export type PrMergeFailureReason =

@@ -79,8 +79,11 @@ describeDb("watch plan monitor dispatch", () => {
     return outcomes;
   }
 
-  function registerWatchPlanKind(checkDeciders: Record<string, WatchPlanCheckDecider>) {
-    const hook = createWatchPlanMonitorHook(db, { checkDeciders });
+  function registerWatchPlanKind(
+    checkDeciders: Record<string, WatchPlanCheckDecider>,
+    extraDeps: Partial<Parameters<typeof createWatchPlanMonitorHook>[1]> = {},
+  ) {
+    const hook = createWatchPlanMonitorHook(db, { checkDeciders, ...extraDeps });
     const definition: MonitorKindDefinition = {
       kind: WATCH_PLAN_MONITOR_KIND,
       evaluate: (claimed, input) => hook.evaluate(claimed, input as Parameters<typeof hook.evaluate>[1]),
@@ -150,5 +153,75 @@ describeDb("watch plan monitor dispatch", () => {
     expect((wake?.payload as { watchPlan?: { failedCheckType: string; passedCheckTypes: string[] } }).watchPlan).toMatchObject({
       failedCheckType: "check_b", passedCheckTypes: ["check_a"], reason: "check_b blew up",
     });
+  });
+
+  it("resets a paused plan to its first check when a new commit lands, with no wake (MON-1785)", async () => {
+    const { agentId, issueId, planId } = await seed(["check_a", "check_b"]);
+    // Seed a prUrl on check_a's params so the paused poller knows what to watch.
+    await db.update(microvacWatchPlans).set({
+      checks: [
+        { type: "check_a", params: { prUrl: "https://github.com/microvac-ai/microvac/pull/120" }, status: "pending", outputs: null, attempts: [] },
+        { type: "check_b", params: {}, status: "pending", outputs: null, attempts: [] },
+      ],
+    }).where(eq(microvacWatchPlans.id, planId));
+    const heartbeat = heartbeatService(db);
+    registerWatchPlanKind(
+      {
+        check_a: stubDecider(async () => ({ outcome: "passed", outputs: { headSha: "sha-1" } })),
+        check_b: stubDecider(async () => ({ outcome: "failed", reason: "check_b blew up" })),
+      },
+      { pollPausedPlanHead: async () => ({ kind: "head", headSha: "sha-2" }) },
+    );
+
+    const firstTick = new Date("2026-12-15T12:01:00.000Z");
+    await heartbeat.tickIssueMonitors(firstTick);
+    await heartbeat.tickIssueMonitors(new Date(firstTick.getTime() + 1000));
+    // The plan is now paused (check_b failed) and rearmed ~5 minutes out: tick past that to poll.
+    await heartbeat.tickIssueMonitors(new Date(firstTick.getTime() + 1000 + 6 * 60 * 1000));
+
+    const plan = await planRow(planId);
+    expect(plan?.status).toBe("running");
+    expect(plan?.currentCheckIndex).toBe(0);
+    expect(plan?.headSha).toBe("sha-2");
+    expect(plan?.checks.every((c) => c.status === "pending")).toBe(true);
+    const issue = await issueRow(issueId);
+    expect(issue?.status).toBe("in_review"); // untouched: no new wake for a silent restart
+    const wakesAfterReset = await wakeups(agentId);
+    expect(wakesAfterReset).toHaveLength(1); // only the original check_b failure wake
+  });
+
+  it("wakes again when the pull request is merged or closed by someone else while paused (MON-1785)", async () => {
+    const { agentId, issueId, planId } = await seed(["check_a", "check_b"]);
+    await db.update(microvacWatchPlans).set({
+      checks: [
+        { type: "check_a", params: { prUrl: "https://github.com/microvac-ai/microvac/pull/120" }, status: "pending", outputs: null, attempts: [] },
+        { type: "check_b", params: {}, status: "pending", outputs: null, attempts: [] },
+      ],
+    }).where(eq(microvacWatchPlans.id, planId));
+    const heartbeat = heartbeatService(db);
+    registerWatchPlanKind(
+      {
+        check_a: stubDecider(async () => ({ outcome: "passed", outputs: { headSha: "sha-1" } })),
+        check_b: stubDecider(async () => ({ outcome: "failed", reason: "check_b blew up" })),
+      },
+      { pollPausedPlanHead: async () => ({ kind: "closed_externally", reason: "The pull request was merged outside the watch plan." }) },
+    );
+
+    const firstTick = new Date("2026-12-15T12:01:00.000Z");
+    await heartbeat.tickIssueMonitors(firstTick);
+    await heartbeat.tickIssueMonitors(new Date(firstTick.getTime() + 1000));
+    await heartbeat.tickIssueMonitors(new Date(firstTick.getTime() + 1000 + 6 * 60 * 1000));
+
+    const plan = await planRow(planId);
+    expect(plan?.status).toBe("failed");
+    expect(plan?.pausedReason).toBe("The pull request was merged outside the watch plan.");
+    const wakesAfter = await wakeups(agentId);
+    expect(wakesAfter).toHaveLength(2); // the original check_b failure, plus this external-closure wake
+    expect((wakesAfter[1]!.payload as { watchPlan?: { reason: string } }).watchPlan?.reason)
+      .toBe("The pull request was merged outside the watch plan.");
+
+    // A further tick does not wake a third time: the plan is terminal now.
+    await heartbeat.tickIssueMonitors(new Date(firstTick.getTime() + 1000 + 12 * 60 * 1000));
+    expect(await wakeups(agentId)).toHaveLength(2);
   });
 });
