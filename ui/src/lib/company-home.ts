@@ -2,14 +2,16 @@
  * The company home: where the app lands when no other page was asked for
  * (company root, company switch, a gated page whose flag is off).
  *
- * Dashboard is home by default. With the experimental Responsibilities flag
- * on, the Responsibilities overview is home and Dashboard moves to a
- * secondary position. This is the only place that decision is made.
+ * The macro overview (MON-1636) is home by default, replacing Dashboard
+ * (decision #2 of the 2026-12-12 grill, `doc/microvac/home-dashboard.md`).
+ * With the experimental Responsibilities flag on, the Responsibilities
+ * overview is home instead. This is the only place that decision is made.
+ * `/dashboard` keeps working as a direct, bookmarkable link.
  */
-export const DASHBOARD_HOME_PATH = "/dashboard";
+export const HOME_PATH = "/home";
 export const RESPONSIBILITIES_HOME_PATH = "/responsibilities";
 
-export type CompanyHomePath = typeof DASHBOARD_HOME_PATH | typeof RESPONSIBILITIES_HOME_PATH;
+export type CompanyHomePath = typeof HOME_PATH | typeof RESPONSIBILITIES_HOME_PATH;
 
 /**
  * Company-relative home path, or `null` while the flag is still loading so
@@ -17,5 +19,5 @@ export type CompanyHomePath = typeof DASHBOARD_HOME_PATH | typeof RESPONSIBILITI
  */
 export function resolveCompanyHomePath(flag: { enabled: boolean; loaded: boolean }): CompanyHomePath | null {
   if (!flag.loaded) return null;
-  return flag.enabled ? RESPONSIBILITIES_HOME_PATH : DASHBOARD_HOME_PATH;
+  return flag.enabled ? RESPONSIBILITIES_HOME_PATH : HOME_PATH;
 }
