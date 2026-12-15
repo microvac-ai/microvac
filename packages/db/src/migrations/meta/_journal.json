@@ -3746,6 +3746,13 @@
       "when": 1797325562752,
       "tag": "0536_square_skin",
       "breakpoints": true
+    },
+    {
+      "idx": 537,
+      "version": "7",
+      "when": 1797327445923,
+      "tag": "0537_blue_ricochet",
+      "breakpoints": true
     }
   ]
 }
