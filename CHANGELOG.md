@@ -1,3 +1,23 @@
+# [0.2.0-rc.100](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.99...microvac-v0.2.0-rc.100) (2026-12-15)
+
+
+### Bug Fixes
+
+* **home-dashboard:** decode lastActivityAt before toISOString (MON-1636) ([#374](https://github.com/microvac-ai/microvac/issues/374)) ([45515de](https://github.com/microvac-ai/microvac/commit/45515def3562f8f3a72b318a723e58fd340dfd17))
+
+
+### Features
+
+* **publications:** fil and calendrier views for scheduled sends (MON-1789) ([#373](https://github.com/microvac-ai/microvac/issues/373)) ([0c38bed](https://github.com/microvac-ai/microvac/commit/0c38bedd9b0f8604f52768f3cae885caa87b888c)), closes [#370](https://github.com/microvac-ai/microvac/issues/370)
+* **publications:** scheduled send date and link-proven outcomes (MON-1650) ([#370](https://github.com/microvac-ai/microvac/issues/370)) ([1c902fd](https://github.com/microvac-ai/microvac/commit/1c902fd6be0573481f95e1ed6d7ba2db739cdeee))
+* **publications:** schema for a real wake issue at publication due date (MON-1788) ([#372](https://github.com/microvac-ai/microvac/issues/372)) ([1b0112e](https://github.com/microvac-ai/microvac/commit/1b0112ee666292730e6593fcea7fd34ad94268d8))
+
+
+### Performance Improvements
+
+* **ci:** put every lane's shard weights in the server lane's unit ([821074d](https://github.com/microvac-ai/microvac/commit/821074d9c7f1fb61759dd811dd90231ee6aa0f2e))
+* **ci:** refresh measured durations and lane scales from rc run 49502866993 ([f3f958a](https://github.com/microvac-ai/microvac/commit/f3f958adc1dd64370e8324fd51630544163aa99d))
+
 # [0.2.0-rc.99](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.98...microvac-v0.2.0-rc.99) (2026-12-15)
 
 
