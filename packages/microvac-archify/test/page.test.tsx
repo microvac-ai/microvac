@@ -28,6 +28,14 @@ function click(selector: string) {
   });
 }
 
+function selectOption(selector: string, value: string) {
+  const el = container.querySelector(selector) as HTMLSelectElement;
+  act(() => {
+    el.value = value;
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
 describe("ArchifyPage", () => {
   beforeEach(() => {
     fake.reset();
@@ -42,30 +50,33 @@ describe("ArchifyPage", () => {
   });
 
   it("shows the license notice and an empty state with no report yet", async () => {
-    fake.get = () => ({ reports: [] });
+    fake.get = (path) => (path.includes("/archify/reports") ? { reports: [] } : []);
     mount();
     await flush();
-    expect(container.textContent).toContain("doc/archify-distribution/README.md");
+    expect(container.textContent).toContain("server/doc/archify-distribution/README.md");
     expect(container.textContent).toContain("No analysis yet.");
   });
 
   it("renders a successful report's provenance", async () => {
-    fake.get = () => ({
-      reports: [
-        {
-          id: "r1",
-          companyId: "c1",
-          repository: "/trusted/root",
-          commitSha: "a".repeat(40),
-          archifyVersion: "3.3.5",
-          analyzedAt: "2026-12-13T00:00:00.000Z",
-          ok: true,
-          refusalReason: null,
-          findings: { findings: [] },
-          createdAt: "2026-12-13T00:00:00.000Z",
-        },
-      ],
-    });
+    fake.get = (path) =>
+      path.includes("/archify/reports")
+        ? {
+            reports: [
+              {
+                id: "r1",
+                companyId: "c1",
+                repository: "/trusted/root",
+                commitSha: "a".repeat(40),
+                archifyVersion: "3.3.5",
+                analyzedAt: "2026-12-13T00:00:00.000Z",
+                ok: true,
+                refusalReason: null,
+                findings: { findings: [] },
+                createdAt: "2026-12-13T00:00:00.000Z",
+              },
+            ],
+          }
+        : [];
     mount();
     await flush();
     expect(container.querySelector("[data-archify-report='r1']")?.textContent).toContain("3.3.5");
@@ -74,22 +85,25 @@ describe("ArchifyPage", () => {
   });
 
   it("renders a refused report's reason as a visible error, not a fabricated success", async () => {
-    fake.get = () => ({
-      reports: [
-        {
-          id: "r2",
-          companyId: "c1",
-          repository: "/trusted/root",
-          commitSha: null,
-          archifyVersion: "3.3.5",
-          analyzedAt: "2026-12-13T00:00:00.000Z",
-          ok: false,
-          refusalReason: "executor_unavailable",
-          findings: null,
-          createdAt: "2026-12-13T00:00:00.000Z",
-        },
-      ],
-    });
+    fake.get = (path) =>
+      path.includes("/archify/reports")
+        ? {
+            reports: [
+              {
+                id: "r2",
+                companyId: "c1",
+                repository: "/trusted/root",
+                commitSha: null,
+                archifyVersion: "3.3.5",
+                analyzedAt: "2026-12-13T00:00:00.000Z",
+                ok: false,
+                refusalReason: "executor_unavailable",
+                findings: null,
+                createdAt: "2026-12-13T00:00:00.000Z",
+              },
+            ],
+          }
+        : [];
     mount();
     await flush();
     const row = container.querySelector("[data-archify-report='r2']");
@@ -97,11 +111,18 @@ describe("ArchifyPage", () => {
   });
 
   it("requests a new analysis and shows only the stable reason on error, never a fake success", async () => {
-    fake.get = () => ({ reports: [] });
+    fake.get = (path) => {
+      if (path.includes("/archify/reports")) return { reports: [] };
+      if (path.includes("/workspaces")) return [{ id: "w1", name: "main", cwd: "/repos/fixture" }];
+      if (path.includes("/projects")) return [{ id: "p1", name: "fixture" }];
+      return [];
+    };
     fake.post = () => {
       throw { body: { error: "Archify analysis was refused", reason: "cgroup_delegation_unavailable" } };
     };
     mount();
+    await flush();
+    selectOption('select[aria-label="Project"]', "p1");
     await flush();
     click("button");
     await flush();

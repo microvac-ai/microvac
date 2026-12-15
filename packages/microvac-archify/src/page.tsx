@@ -11,7 +11,7 @@ import { api, Badge, Button, cn, relativeTime, useQuery, useQueryClient, useSele
 import { useT } from "./i18n.js";
 import type { ArchifyProject, ArchifyProjectWorkspace, ArchifyReport } from "./types.js";
 
-const LICENSE_DOC_URL = "https://github.com/microvac-ai/microvac/blob/rc/doc/archify-distribution/README.md";
+const LICENSE_DOC_URL = "https://github.com/microvac-ai/microvac/blob/rc/server/doc/archify-distribution/README.md";
 
 const reportsKey = (companyId: string | null) => ["microvac-archify", "reports", companyId] as const;
 const reportsPath = (companyId: string) => `/companies/${companyId}/archify/reports`;

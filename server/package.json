@@ -30,7 +30,8 @@
     "dist",
     "ui-dist",
     "skills",
-    "scripts/install-copilot-assets.mjs"
+    "scripts/install-copilot-assets.mjs",
+    "doc/archify-distribution"
   ],
   "scripts": {
     "dev": "tsx src/index.ts",
