@@ -1,3 +1,15 @@
+# [0.2.0-rc.101](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.100...microvac-v0.2.0-rc.101) (2026-12-15)
+
+
+### Bug Fixes
+
+* **openapi:** document publications due/schedule routes (MON-1650 gap) ([e72eb9b](https://github.com/microvac-ai/microvac/commit/e72eb9b4eed740ca33a42c0ad8647897d3a76c09))
+
+
+### Features
+
+* **microvac:** watch plan monitor engine and pr_ci check decider (MON-1768) ([245042d](https://github.com/microvac-ai/microvac/commit/245042d3a5d2b1315624a75ad1d637a7a04024d5))
+
 # [0.2.0-rc.100](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.99...microvac-v0.2.0-rc.100) (2026-12-15)
 
 
