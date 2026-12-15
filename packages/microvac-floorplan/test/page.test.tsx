@@ -67,7 +67,7 @@ describe("FloorplanPage", () => {
     expect(fake.calls.some((call) => call[0] === "get" && String(call[1]).includes("/floorplan/reports?projectId=p1"))).toBe(true);
   });
 
-  it("renders a successful report's provenance and its map in a sandboxed iframe", async () => {
+  it("renders a successful report's provenance with links to its full-screen map, no inline map (MON-1803)", async () => {
     fake.get = (path) =>
       path.includes("/projects")
         ? [{ id: "p1", name: "Naoki Card" }]
@@ -96,10 +96,55 @@ describe("FloorplanPage", () => {
     expect(card?.textContent).toContain("0.11.0");
     expect(card?.textContent).toContain("a".repeat(40));
     expect(card?.querySelector('[role="alert"]')).toBeNull();
-    const iframe = card?.querySelector("iframe[data-floorplan-map='r1']") as HTMLIFrameElement;
-    expect(iframe).toBeTruthy();
-    expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
-    expect(iframe.getAttribute("srcdoc")).toBe("<html><body>map</body></html>");
+    expect(container.querySelector("iframe")).toBeNull();
+    const view = card?.querySelector<HTMLAnchorElement>("a[data-floorplan-view-report]")!;
+    expect(view.getAttribute("href")).toBe("/MON/floorplan/reports/r1");
+    const newTab = card?.querySelector<HTMLAnchorElement>("a[target='_blank']")!;
+    expect(newTab.getAttribute("href")).toBe("/MON/floorplan/reports/r1");
+    expect(newTab.getAttribute("rel")).toContain("noopener");
+  });
+
+  describe("full-screen map (MON-1803)", () => {
+    const okReport = {
+      id: "r1",
+      companyId: "c1",
+      projectId: "p1",
+      repository: "/repos/naoki-card",
+      commitSha: "a".repeat(40),
+      floorplanVersion: "0.11.0",
+      generatedAt: "2026-12-14T00:00:00.000Z",
+      ok: true,
+      refusalReason: null,
+      findings: { html: "<html><body>map</body></html>" },
+      createdAt: "2026-12-14T00:00:00.000Z",
+    };
+
+    it("shows the map filling the page in the same sandbox, with provenance, a way back and a new tab link", async () => {
+      fake.get = (path) => (path === "/companies/c1/floorplan/reports/r1" ? okReport : undefined);
+      fake.pathname = "/MON/floorplan/reports/r1";
+      mount();
+      await flush();
+      const view = container.querySelector("[data-floorplan-report-view='r1']")!;
+      expect(view.className).toContain("h-[calc(100dvh-7rem)]");
+      const iframe = view.querySelector("iframe[data-floorplan-map='r1']")!;
+      expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
+      expect(iframe.getAttribute("srcdoc")).toBe(okReport.findings.html);
+      expect(iframe.className).toContain("flex-1");
+      expect(view.textContent).toContain("/repos/naoki-card");
+      expect(view.textContent).toContain("a".repeat(12));
+      expect(view.textContent).toContain("0.11.0");
+      expect(view.querySelector("a[data-floorplan-back]")?.getAttribute("href")).toBe("/MON/floorplan");
+      expect(view.querySelector("a[target='_blank']")?.getAttribute("href")).toBe("/MON/floorplan/reports/r1");
+    });
+
+    it("shows a refused report's reason instead of a map", async () => {
+      fake.get = () => ({ ...okReport, ok: false, findings: null, refusalReason: "run_failed" });
+      fake.pathname = "/MON/floorplan/reports/r1";
+      mount();
+      await flush();
+      expect(container.querySelector("iframe")).toBeNull();
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain("run_failed");
+    });
   });
 
   it("renders a refused report's reason as a visible error, not a fabricated map", async () => {

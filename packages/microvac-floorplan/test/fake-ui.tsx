@@ -12,7 +12,9 @@ export const fake = {
   get: (() => undefined) as Handler,
   post: (() => ({})) as Handler,
   put: (() => ({})) as Handler,
+  pathname: "/MON/floorplan",
   reset() {
+    this.pathname = "/MON/floorplan";
     this.calls = [];
     this.toasts = [];
     this.get = () => undefined;
@@ -68,6 +70,11 @@ export function useToast() {
 }
 
 type Props = { children?: ReactNode } & Record<string, unknown>;
+/** The host router, scripted: `fake.pathname` is the current route; `Link` prefixes like the host's. */
+export function useLocation() {
+  return { pathname: fake.pathname };
+}
+export const Link = ({ to, children, ...rest }: Props & { to: string }) => createElement("a", { href: `/MON${to}`, ...rest }, children);
 export const Button = ({ variant: _variant, size: _size, children, ...rest }: Props) => createElement("button", rest, children);
 export const Badge = ({ variant: _variant, children, ...rest }: Props) => createElement("span", rest, children);
 export function cn(...classes: unknown[]) {

@@ -158,6 +158,43 @@ describe("floorplan report service (MON-1753, real generation wired MON-1763)", 
     expect(listed.map(r => r.id)).toEqual([reportA.id]);
   });
 
+  describe("latestOkReportForProject (MON-1803)", () => {
+    async function store(companyId: string, projectId: string, ok: boolean) {
+      return floorplanReportService(db).storeReport({
+        companyId, projectId, repository: "r", commitSha: null, floorplanVersion: "0.11.0", generatedAt: new Date(), ok,
+        ...(ok ? { findings: { html: "<html></html>" } } : { refusalReason: "run_failed" }),
+      });
+    }
+
+    it("returns the project's newest successful report and ignores a newer refused one", async () => {
+      const companyId = await seedCompany();
+      const projectId = await seedProjectWithWorkspace(companyId);
+      await store(companyId, projectId, true);
+      const newest = await store(companyId, projectId, true);
+      await store(companyId, projectId, false);
+      const latest = await floorplanReportService(db).latestOkReportForProject(companyId, projectId);
+      expect(latest?.id).toBe(newest.id);
+    });
+
+    it("returns null when the project only has refused reports, or none", async () => {
+      const companyId = await seedCompany();
+      const projectId = await seedProjectWithWorkspace(companyId);
+      expect(await floorplanReportService(db).latestOkReportForProject(companyId, projectId)).toBeNull();
+      await store(companyId, projectId, false);
+      expect(await floorplanReportService(db).latestOkReportForProject(companyId, projectId)).toBeNull();
+    });
+
+    it("never returns another project's or another company's report", async () => {
+      const companyA = await seedCompany();
+      const companyB = await seedCompany();
+      const projectA = await seedProjectWithWorkspace(companyA);
+      const projectB = await seedProjectWithWorkspace(companyB);
+      await store(companyA, projectA, true);
+      expect(await floorplanReportService(db).latestOkReportForProject(companyB, projectB)).toBeNull();
+      expect(await floorplanReportService(db).latestOkReportForProject(companyB, projectA)).toBeNull();
+    });
+  });
+
   it("refuses fail-closed with project_workspace_unavailable when the project has no primary local workspace", async () => {
     const companyId = await seedCompany();
     const [project] = await db.insert(projects).values({ companyId, name: "No workspace" }).returning();

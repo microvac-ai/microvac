@@ -30,12 +30,16 @@ const en = {
     viewDiagram: "View diagram",
     diagramLoading: "Loading diagram…",
     diagramLoadError: "The diagram could not load: {{error}}",
-    close: "Close",
+    backToList: "← All reports",
+    openNewTab: "Open in a new tab",
     licenses: {
       title: "Licenses and provenance",
       summary: "Archify 3.3.5 is distributed under Apache-2.0 (with MIT-licensed portions and third-party dependencies); full inventory, notices and unresolved items:",
       link: "server/doc/archify-distribution/README.md",
     },
+  },
+  project: {
+    latestReport: "Latest Archify report",
   },
   error: {
     title: "Archify analysis refused",
@@ -72,12 +76,16 @@ const fr: typeof en = {
     viewDiagram: "Voir le diagramme",
     diagramLoading: "Chargement du diagramme…",
     diagramLoadError: "Le diagramme n'a pas pu être chargé : {{error}}",
-    close: "Fermer",
+    backToList: "← Tous les rapports",
+    openNewTab: "Ouvrir dans un nouvel onglet",
     licenses: {
       title: "Licences et provenance",
       summary: "Archify 3.3.5 est distribué sous Apache-2.0 (avec des portions sous licence MIT et des dépendances tierces) ; inventaire complet, notices et éléments non résolus :",
       link: "server/doc/archify-distribution/README.md",
     },
+  },
+  project: {
+    latestReport: "Dernier rapport Archify",
   },
   error: {
     title: "Analyse Archify refusée",

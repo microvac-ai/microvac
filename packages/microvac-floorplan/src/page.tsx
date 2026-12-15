@@ -6,19 +6,80 @@
  * side) shows its machine reason as a clear user-facing error instead of a
  * silent failure or a fabricated success. Calqued on `microvac-archify`'s
  * page, with a project selector added since Floorplan reports are
- * project-scoped (one map per project's repo), not company-wide.
+ * project-scoped (one map per project's repo), not company-wide. A map
+ * opens on its own full-screen board page (`/floorplan/reports/:reportId`,
+ * MON-1803), in the same `allow-scripts` sandbox.
  */
 import { useState } from "react";
-import { api, Badge, Button, cn, relativeTime, useQuery, useQueryClient, useSelectedCompany, useToast } from "@microvac/ui";
+import { api, Badge, Button, cn, Link, relativeTime, useQuery, useQueryClient, useSelectedCompany, useToast } from "@microvac/ui";
 import { useT } from "./i18n.js";
+import { NewTabLink, reportRoute, useRouteReportId } from "./link.js";
 import type { FloorplanProjectOption, FloorplanReport } from "./types.js";
 
 const projectsPath = (companyId: string) => `/companies/${companyId}/projects`;
 const reportsPath = (companyId: string, projectId: string) => `/companies/${companyId}/floorplan/reports?projectId=${encodeURIComponent(projectId)}`;
 const generatePath = (companyId: string) => `/companies/${companyId}/floorplan/reports`;
+const reportPath = (companyId: string, reportId: string) => `/companies/${companyId}/floorplan/reports/${encodeURIComponent(reportId)}`;
+const LIST_ROUTE = "/floorplan";
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * One map on its own board page (MON-1803): the map fills the content area
+ * beside the usual sidebar, under a thin bar with the way back, the report's
+ * provenance and a new tab link. A refused report shows its reason.
+ */
+function ReportView({ reportId }: { reportId: string }) {
+  const t = useT();
+  const { companyId } = useSelectedCompany();
+  const query = useQuery<FloorplanReport>({
+    queryKey: ["microvac-floorplan-report", companyId, reportId],
+    queryFn: () => api.get<FloorplanReport>(reportPath(companyId!, reportId)),
+    enabled: Boolean(companyId),
+  });
+  if (!companyId) return <p className="p-6 text-sm text-muted-foreground">{t("page.selectCompany")}</p>;
+  const report = query.data;
+  return (
+    <div data-floorplan-report-view={reportId} className="flex h-[calc(100dvh-7rem)] min-h-0 flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <Link data-floorplan-back="" to={LIST_ROUTE} className="font-medium text-foreground underline">
+          {t("page.backToList")}
+        </Link>
+        {report ? (
+          <>
+            <span className="font-mono">{report.repository}</span>
+            <span className="font-mono">{report.commitSha ? report.commitSha.slice(0, 12) : t("page.commitUnknown")}</span>
+            <span className="font-mono">{report.floorplanVersion}</span>
+            <span>{relativeTime(report.generatedAt)}</span>
+          </>
+        ) : null}
+        <span className="ml-auto inline-flex items-center gap-1">
+          <NewTabLink to={reportRoute(reportId)} label={t("page.openNewTab")} className="text-foreground" />
+        </span>
+      </div>
+      {query.isPending ? (
+        <p className="text-sm text-muted-foreground">{t("page.mapLoading")}</p>
+      ) : query.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t("page.mapLoadError", { error: errorText(query.error) })}
+        </p>
+      ) : report && !report.ok ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t("page.refusalReason", { reason: report.refusalReason })}
+        </p>
+      ) : report?.findings?.html ? (
+        <iframe
+          title={t("page.map")}
+          data-floorplan-map={report.id}
+          srcDoc={report.findings.html}
+          sandbox="allow-scripts"
+          className="min-h-0 w-full flex-1 rounded-md border border-border"
+        />
+      ) : null}
+    </div>
+  );
 }
 
 function ReportCard({ report }: { report: FloorplanReport }) {
@@ -29,6 +90,18 @@ function ReportCard({ report }: { report: FloorplanReport }) {
         <Badge variant={report.ok ? "default" : "secondary"}>{report.ok ? t("page.statusOk") : t("page.statusRefused")}</Badge>
         <span className="text-xs text-muted-foreground">{relativeTime(report.generatedAt)}</span>
         <span className="font-mono text-xs text-muted-foreground">{report.floorplanVersion}</span>
+        {report.ok ? (
+          <span className="inline-flex items-center gap-1">
+            <Link
+              data-floorplan-view-report={report.id}
+              to={reportRoute(report.id)}
+              className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent"
+            >
+              {t("page.viewMap")}
+            </Link>
+            <NewTabLink to={reportRoute(report.id)} label={t("page.openNewTab")} className="text-muted-foreground hover:text-foreground" />
+          </span>
+        ) : null}
       </div>
       <dl className="grid gap-1 text-sm sm:grid-cols-2">
         <div>
@@ -44,23 +117,21 @@ function ReportCard({ report }: { report: FloorplanReport }) {
         <p role="alert" className="text-sm text-destructive">
           {t("page.refusalReason", { reason: report.refusalReason })}
         </p>
-      ) : report.findings?.html ? (
-        <div>
-          <h3 className="mb-1 text-xs font-semibold text-muted-foreground">{t("page.map")}</h3>
-          <iframe
-            title={t("page.map")}
-            data-floorplan-map={report.id}
-            srcDoc={report.findings.html}
-            sandbox="allow-scripts"
-            className="h-[70vh] w-full rounded-md border border-border"
-          />
-        </div>
       ) : null}
     </div>
   );
 }
 
+/**
+ * The `floorplan` page slot: the report list, or one map full screen when
+ * the route names it (`/floorplan/reports/:reportId`, MON-1803).
+ */
 export function FloorplanPage() {
+  const reportId = useRouteReportId();
+  return reportId ? <ReportView reportId={reportId} /> : <ReportList />;
+}
+
+function ReportList() {
   const t = useT();
   const { companyId } = useSelectedCompany();
   const queryClient = useQueryClient();

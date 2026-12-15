@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { companies, createDb, applyPendingMigrations, projectWorkspaces, projects, type Db } from "@paperclipai/db";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startEmbeddedPostgresTestDatabase } from "../__tests__/helpers/embedded-postgres.js";
 import { archifyReportService, ArchifyReportRefusalError } from "./archify-report.js";
@@ -114,5 +115,51 @@ describe("archify report service (MON-1484, refait en plugin fin par MON-1762)",
     });
     expect(await service.getReport(companyB, stored.id)).toBeNull();
     expect((await service.listReports(companyB)).map(r => r.id)).not.toContain(stored.id);
+  });
+
+  describe("latestOkReportForProject (MON-1803)", () => {
+    async function store(companyId: string, projectWorkspaceId: string, ok: boolean) {
+      return archifyReportService(db).storeReport({
+        companyId,
+        projectWorkspaceId,
+        repository: "/repos/archify-fixture",
+        commitSha: ok ? "d".repeat(40) : null,
+        archifyVersion: "3.3.5",
+        analyzedAt: new Date(),
+        ok,
+        ...(ok ? { html: "<html></html>" } : { refusalReason: "run_failed" }),
+      });
+    }
+
+    async function projectOf(projectWorkspaceId: string) {
+      const [row] = await db.select().from(projectWorkspaces).where(eq(projectWorkspaces.id, projectWorkspaceId));
+      return row!.projectId;
+    }
+
+    it("returns the project's newest successful report and ignores a newer refused one", async () => {
+      const { companyId, projectWorkspaceId } = await seedWorkspace();
+      await store(companyId, projectWorkspaceId, true);
+      const newest = await store(companyId, projectWorkspaceId, true);
+      await store(companyId, projectWorkspaceId, false);
+      const latest = await archifyReportService(db).latestOkReportForProject(companyId, await projectOf(projectWorkspaceId));
+      expect(latest?.id).toBe(newest.id);
+      expect(latest?.ok).toBe(true);
+    });
+
+    it("returns null when the project only has refused reports, or none", async () => {
+      const { companyId, projectWorkspaceId } = await seedWorkspace();
+      const projectId = await projectOf(projectWorkspaceId);
+      expect(await archifyReportService(db).latestOkReportForProject(companyId, projectId)).toBeNull();
+      await store(companyId, projectWorkspaceId, false);
+      expect(await archifyReportService(db).latestOkReportForProject(companyId, projectId)).toBeNull();
+    });
+
+    it("never returns another project's or another company's report", async () => {
+      const a = await seedWorkspace();
+      const b = await seedWorkspace();
+      await store(a.companyId, a.projectWorkspaceId, true);
+      expect(await archifyReportService(db).latestOkReportForProject(b.companyId, await projectOf(b.projectWorkspaceId))).toBeNull();
+      expect(await archifyReportService(db).latestOkReportForProject(b.companyId, await projectOf(a.projectWorkspaceId))).toBeNull();
+    });
   });
 });

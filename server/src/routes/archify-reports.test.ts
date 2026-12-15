@@ -9,11 +9,12 @@ const companyB = "22222222-2222-4222-8222-222222222222";
 const storeReport = vi.fn();
 const getReport = vi.fn();
 const listReports = vi.fn();
+const latestOkReportForProject = vi.fn();
 const runArchifyAnalysis = vi.fn();
 const logActivity = vi.fn(async (..._args: unknown[]) => undefined);
 
 vi.mock("../services/archify-report.js", () => ({
-  archifyReportService: () => ({ storeReport, getReport, listReports }),
+  archifyReportService: () => ({ storeReport, getReport, listReports, latestOkReportForProject }),
 }));
 vi.mock("../services/archify-analysis.js", () => ({
   runArchifyAnalysis: (db: unknown, options: unknown) => runArchifyAnalysis(db, options),
@@ -95,5 +96,40 @@ describe("archify report routes (MON-1484)", () => {
     getReport.mockResolvedValueOnce(null);
     const response = await request(app).get(`/api/companies/${companyA}/archify/reports/missing`);
     expect(response.status).toBe(404);
+  });
+
+  describe("latest successful report of a project (MON-1803)", () => {
+    const projectId = "33333333-3333-4333-8333-333333333333";
+
+    it("returns the project's latest ok report without its HTML payload", async () => {
+      const app = await loadApp();
+      latestOkReportForProject.mockResolvedValueOnce({ id: "r9", ok: true, html: "<html>big</html>", archifyVersion: "3.3.5" });
+      const response = await request(app).get(`/api/companies/${companyA}/archify/latest-report?projectId=${projectId}`);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ report: { id: "r9", ok: true, archifyVersion: "3.3.5" } });
+      expect(latestOkReportForProject).toHaveBeenCalledWith(companyA, projectId);
+    });
+
+    it("answers report: null when the project has no successful report", async () => {
+      const app = await loadApp();
+      latestOkReportForProject.mockResolvedValueOnce(null);
+      const response = await request(app).get(`/api/companies/${companyA}/archify/latest-report?projectId=${projectId}`);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ report: null });
+    });
+
+    it("rejects a missing or malformed projectId without querying", async () => {
+      const app = await loadApp();
+      latestOkReportForProject.mockClear();
+      expect((await request(app).get(`/api/companies/${companyA}/archify/latest-report`)).status).toBe(400);
+      expect((await request(app).get(`/api/companies/${companyA}/archify/latest-report?projectId=nope`)).status).toBe(400);
+      expect(latestOkReportForProject).not.toHaveBeenCalled();
+    });
+
+    it("refuses another company's latest report", async () => {
+      const app = await loadApp();
+      const response = await request(app).get(`/api/companies/${companyB}/archify/latest-report?projectId=${projectId}`);
+      expect(response.status).toBe(403);
+    });
   });
 });
