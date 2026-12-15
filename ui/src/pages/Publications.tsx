@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { SelectPopover, type SelectPopoverOption } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable-panels";
 import {
   isVideoMediaUrl,
@@ -33,10 +34,11 @@ import {
   publicationsApi,
   type Publication,
 } from "@/api/publications";
+import { PublicationsCalendar, PublicationsTimeline } from "./PublicationsSchedule";
 
 const ALL = "all";
 
-function statusLabel(status: PublicationStatus): string {
+export function statusLabel(status: PublicationStatus): string {
   switch (status) {
     case "draft": return T("pages.Publications.statusDraft");
     case "media_review": return T("pages.Publications.statusMediaReview");
@@ -56,7 +58,7 @@ function phaseLabel(phase: PublicationValidationPhase): string {
 
 const TERMINAL_OUTCOMES: readonly PublicationStatus[] = ["published", "to_verify", "failed"];
 
-function statusBadgeVariant(status: PublicationStatus): "outline" | "secondary" | "default" | "destructive" {
+export function statusBadgeVariant(status: PublicationStatus): "outline" | "secondary" | "default" | "destructive" {
   if (status === "failed") return "destructive";
   if (status === "published") return "default";
   if (status === "draft") return "outline";
@@ -261,6 +263,7 @@ export function Publications() {
 
   const [statusFilter, setStatusFilter] = useState<string>(ALL);
   const [typeFilter, setTypeFilter] = useState<string>(ALL);
+  const [view, setView] = useState<"list" | "timeline" | "calendar">("list");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [showCreate, setShowCreate] = useState(false);
@@ -371,6 +374,13 @@ export function Publications() {
     onError: mutationErrorHandler(T("pages.Publications.requestReworkOnThe")),
   });
 
+  const scheduleMutation = useMutation({
+    mutationFn: ({ publication, scheduledAt }: { publication: Publication; scheduledAt: string }) =>
+      publicationsApi.schedule(selectedCompanyId!, publication.id, publication.version, scheduledAt),
+    onSuccess: () => { setActionError(null); invalidateList(); },
+    onError: mutationErrorHandler(T("pages.Publications.changeDate")),
+  });
+
   const checkedRecords = records.filter((item) => checkedIds.has(item.id));
   const checkedApprovable = checkedRecords.filter((item) => isPublicationValidationPhase(item.status));
   const busy = createMutation.isPending || startValidationMutation.isPending || approvePhaseMutation.isPending
@@ -416,118 +426,144 @@ export function Publications() {
         />
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <SelectPopover aria-label={T("pages.Publications.filterByStatus")} value={statusFilter} onValueChange={setStatusFilter} options={statusOptions} />
-        <SelectPopover aria-label={T("pages.Publications.filterByType")} value={typeFilter} onValueChange={setTypeFilter} options={typeOptions} />
-        {checkedRecords.length > 0 ? (
-          <div className="ml-auto flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">{T("pages.Publications.valueSelected", { value: checkedRecords.length })}</span>
-            <Button size="sm" variant="outline" disabled={busy || checkedApprovable.length === 0}
-              onClick={() => bulkApproveMutation.mutate(checkedApprovable)}>
-              {T("pages.Publications.approveTheSelection")}
-            </Button>
-            <Button size="sm" variant="outline" disabled={busy}
-              onClick={() => bulkReworkMutation.mutate(checkedRecords)}>
-              {T("pages.Publications.requestReworkOnThe")}
-            </Button>
+      <Tabs value={view} onValueChange={(value) => setView(value as typeof view)}>
+        <TabsList>
+          <TabsTrigger value="list">{T("pages.Publications.viewList")}</TabsTrigger>
+          <TabsTrigger value="timeline">{T("pages.Publications.viewTimeline")}</TabsTrigger>
+          <TabsTrigger value="calendar">{T("pages.Publications.viewCalendar")}</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="list" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <SelectPopover aria-label={T("pages.Publications.filterByStatus")} value={statusFilter} onValueChange={setStatusFilter} options={statusOptions} />
+            <SelectPopover aria-label={T("pages.Publications.filterByType")} value={typeFilter} onValueChange={setTypeFilter} options={typeOptions} />
+            {checkedRecords.length > 0 ? (
+              <div className="ml-auto flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">{T("pages.Publications.valueSelected", { value: checkedRecords.length })}</span>
+                <Button size="sm" variant="outline" disabled={busy || checkedApprovable.length === 0}
+                  onClick={() => bulkApproveMutation.mutate(checkedApprovable)}>
+                  {T("pages.Publications.approveTheSelection")}
+                </Button>
+                <Button size="sm" variant="outline" disabled={busy}
+                  onClick={() => bulkReworkMutation.mutate(checkedRecords)}>
+                  {T("pages.Publications.requestReworkOnThe")}
+                </Button>
+              </div>
+            ) : null}
           </div>
-        ) : null}
-      </div>
 
-      {records.length === 0 ? (
-        <EmptyState icon={FileText} message={T("pages.Publications.noPublicationsYet")} />
-      ) : (
-        <ResizablePanelGroup className="min-h-[28rem] flex-1 rounded-md border border-border">
-          <ResizablePanel defaultSize={40} minSize="280px">
-            <div className="h-full overflow-y-auto">
-              {records.map((item) => (
-                <PublicationListRow
-                  key={item.id}
-                  publication={item}
-                  selected={item.id === selectedId}
-                  checked={checkedIds.has(item.id)}
-                  onSelect={() => setSelectedId(item.id)}
-                  onToggleCheck={(value) => {
-                    setCheckedIds((previous) => {
-                      const next = new Set(previous);
-                      if (value) next.add(item.id); else next.delete(item.id);
-                      return next;
-                    });
-                  }}
-                />
-              ))}
-            </div>
-          </ResizablePanel>
-          <ResizableHandle />
-          <ResizablePanel defaultSize={60} minSize="320px">
-            <div className="h-full overflow-y-auto p-4">
-              {!selected ? (
-                <p className="text-sm text-muted-foreground">{T("pages.Publications.selectAPublicationTo")}</p>
-              ) : (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline">{selected.type}</Badge>
-                    <Badge variant={statusBadgeVariant(selected.status)}>{statusLabel(selected.status)}</Badge>
-                    <span className="text-xs text-muted-foreground">{T("pages.Publications.versionValue", { value: selected.version })}</span>
-                  </div>
-
-                  <PublicationMediaPreview content={selected.content} />
-                  <p className="whitespace-pre-wrap text-sm text-foreground">
-                    {publicationText(selected.content) || T("pages.Publications.noTextContent")}
-                  </p>
-
-                  <div className="flex flex-wrap gap-2">
-                    {selected.status === "draft" ? (
-                      <Button size="sm" disabled={busy} onClick={() => startValidationMutation.mutate()}>
-                        {T("pages.Publications.startValidation")}
-                      </Button>
-                    ) : null}
-                    {isPublicationValidationPhase(selected.status) ? (
-                      <Button size="sm" disabled={busy} onClick={() => approvePhaseMutation.mutate(selected.status as PublicationValidationPhase)}>
-                        {T("pages.Publications.approveThisPhase")}
-                      </Button>
-                    ) : null}
-                    {selected.status === "send_authorization" ? (
-                      <Button size="sm" disabled={busy} onClick={() => authorizeSendMutation.mutate()}>
-                        {T("pages.Publications.authorizeSend")}
-                      </Button>
-                    ) : null}
-                    {!TERMINAL_OUTCOMES.includes(selected.status) ? (
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => setShowReworkForm((value) => !value)}>
-                        {T("pages.Publications.requestRework")}
-                      </Button>
-                    ) : null}
-                    {!TERMINAL_OUTCOMES.includes(selected.status) ? (
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => setShowEditForm((value) => !value)}>
-                        {T("pages.Publications.editContentDirectly")}
-                      </Button>
-                    ) : null}
-                  </div>
-
-                  {showReworkForm ? (
-                    <ReworkForm
-                      type={selected.type}
-                      defaultPhases={isPublicationValidationPhase(selected.status) ? [selected.status as PublicationValidationPhase] : PUBLICATION_PHASES_BY_TYPE[selected.type]}
-                      busy={reworkMutation.isPending}
-                      onSubmit={(phases) => reworkMutation.mutate(phases)}
-                      onCancel={() => setShowReworkForm(false)}
+          {records.length === 0 ? (
+            <EmptyState icon={FileText} message={T("pages.Publications.noPublicationsYet")} />
+          ) : (
+            <ResizablePanelGroup className="min-h-[28rem] flex-1 rounded-md border border-border">
+              <ResizablePanel defaultSize={40} minSize="280px">
+                <div className="h-full overflow-y-auto">
+                  {records.map((item) => (
+                    <PublicationListRow
+                      key={item.id}
+                      publication={item}
+                      selected={item.id === selectedId}
+                      checked={checkedIds.has(item.id)}
+                      onSelect={() => setSelectedId(item.id)}
+                      onToggleCheck={(value) => {
+                        setCheckedIds((previous) => {
+                          const next = new Set(previous);
+                          if (value) next.add(item.id); else next.delete(item.id);
+                          return next;
+                        });
+                      }}
                     />
-                  ) : null}
-
-                  {showEditForm ? (
-                    <ContentEditForm
-                      publication={selected}
-                      busy={updateContentMutation.isPending}
-                      onSubmit={(content) => updateContentMutation.mutate(content)}
-                      onCancel={() => setShowEditForm(false)}
-                    />
-                  ) : null}
+                  ))}
                 </div>
-              )}
-            </div>
-          </ResizablePanel>
-        </ResizablePanelGroup>
-      )}
+              </ResizablePanel>
+              <ResizableHandle />
+              <ResizablePanel defaultSize={60} minSize="320px">
+                <div className="h-full overflow-y-auto p-4">
+                  {!selected ? (
+                    <p className="text-sm text-muted-foreground">{T("pages.Publications.selectAPublicationTo")}</p>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="outline">{selected.type}</Badge>
+                        <Badge variant={statusBadgeVariant(selected.status)}>{statusLabel(selected.status)}</Badge>
+                        <span className="text-xs text-muted-foreground">{T("pages.Publications.versionValue", { value: selected.version })}</span>
+                      </div>
+
+                      <PublicationMediaPreview content={selected.content} />
+                      <p className="whitespace-pre-wrap text-sm text-foreground">
+                        {publicationText(selected.content) || T("pages.Publications.noTextContent")}
+                      </p>
+
+                      <div className="flex flex-wrap gap-2">
+                        {selected.status === "draft" ? (
+                          <Button size="sm" disabled={busy} onClick={() => startValidationMutation.mutate()}>
+                            {T("pages.Publications.startValidation")}
+                          </Button>
+                        ) : null}
+                        {isPublicationValidationPhase(selected.status) ? (
+                          <Button size="sm" disabled={busy} onClick={() => approvePhaseMutation.mutate(selected.status as PublicationValidationPhase)}>
+                            {T("pages.Publications.approveThisPhase")}
+                          </Button>
+                        ) : null}
+                        {selected.status === "send_authorization" ? (
+                          <Button size="sm" disabled={busy} onClick={() => authorizeSendMutation.mutate()}>
+                            {T("pages.Publications.authorizeSend")}
+                          </Button>
+                        ) : null}
+                        {!TERMINAL_OUTCOMES.includes(selected.status) ? (
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => setShowReworkForm((value) => !value)}>
+                            {T("pages.Publications.requestRework")}
+                          </Button>
+                        ) : null}
+                        {!TERMINAL_OUTCOMES.includes(selected.status) ? (
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => setShowEditForm((value) => !value)}>
+                            {T("pages.Publications.editContentDirectly")}
+                          </Button>
+                        ) : null}
+                      </div>
+
+                      {showReworkForm ? (
+                        <ReworkForm
+                          type={selected.type}
+                          defaultPhases={isPublicationValidationPhase(selected.status) ? [selected.status as PublicationValidationPhase] : PUBLICATION_PHASES_BY_TYPE[selected.type]}
+                          busy={reworkMutation.isPending}
+                          onSubmit={(phases) => reworkMutation.mutate(phases)}
+                          onCancel={() => setShowReworkForm(false)}
+                        />
+                      ) : null}
+
+                      {showEditForm ? (
+                        <ContentEditForm
+                          publication={selected}
+                          busy={updateContentMutation.isPending}
+                          onSubmit={(content) => updateContentMutation.mutate(content)}
+                          onCancel={() => setShowEditForm(false)}
+                        />
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+              </ResizablePanel>
+            </ResizablePanelGroup>
+          )}
+        </TabsContent>
+
+        <TabsContent value="timeline">
+          <PublicationsTimeline
+            publications={listQuery.data ?? []}
+            busy={scheduleMutation.isPending}
+            onSchedule={(publication, scheduledAt) => scheduleMutation.mutate({ publication, scheduledAt })}
+          />
+        </TabsContent>
+
+        <TabsContent value="calendar">
+          <PublicationsCalendar
+            publications={listQuery.data ?? []}
+            busy={scheduleMutation.isPending}
+            onSchedule={(publication, scheduledAt) => scheduleMutation.mutate({ publication, scheduledAt })}
+          />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

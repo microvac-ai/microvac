@@ -17,6 +17,7 @@ const authorizeSendMock = vi.hoisted(() => vi.fn());
 const recordOutcomeMock = vi.hoisted(() => vi.fn());
 const bulkDecideMock = vi.hoisted(() => vi.fn());
 const bulkCreateMock = vi.hoisted(() => vi.fn());
+const scheduleMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/api/publications", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/publications")>();
@@ -33,6 +34,7 @@ vi.mock("@/api/publications", async (importOriginal) => {
       recordOutcome: (...args: unknown[]) => recordOutcomeMock(...args),
       bulkDecide: (...args: unknown[]) => bulkDecideMock(...args),
       bulkCreate: (...args: unknown[]) => bulkCreateMock(...args),
+      schedule: (...args: unknown[]) => scheduleMock(...args),
     },
   };
 });
@@ -75,6 +77,8 @@ function publication(overrides: Partial<Publication>): Publication {
     status: "media_review",
     phaseApprovals: {},
     content: { text: "Hello world", mediaUrl: "https://cdn.example.com/photo.png" },
+    scheduledAt: null,
+    outcomeLink: null,
     version: 1,
     createdByAgentId: "agent-1",
     createdByUserId: null,
@@ -227,6 +231,47 @@ describe("Publications", () => {
       { id: "pub-1", expectedVersion: 1, decision: "approve", phase: "media_review" },
       { id: "pub-2", expectedVersion: 2, decision: "approve", phase: "editorial_review" },
     ]);
+
+    await act(async () => root.unmount());
+  });
+
+  it("shows the same validated and dated publications in the fil tab, regardless of the list status filter", async () => {
+    listMock.mockResolvedValue([
+      publication({ id: "pub-scheduled", status: "scheduled", scheduledAt: "2027-01-10T09:00:00.000Z", content: { text: "Scheduled post" } }),
+      publication({ id: "pub-published", status: "published", outcomeLink: "https://example.com/post", scheduledAt: "2026-02-01T09:00:00.000Z", content: { text: "Published post" } }),
+      publication({ id: "pub-draft", status: "draft", content: { text: "Still a draft" } }),
+    ]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = await renderPage(client);
+
+    const timelineTab = findButton("Timeline");
+    expect(timelineTab).toBeTruthy();
+    await act(async () => {
+      timelineTab?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      timelineTab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      timelineTab?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
+      timelineTab?.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+      timelineTab?.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0 }));
+    });
+    await flushReact();
+
+    expect(container.querySelectorAll('[data-testid="publications-timeline-row"]')).toHaveLength(2);
+    expect(container.textContent).toContain("Scheduled post");
+    expect(container.textContent).toContain("Published post");
+    expect(container.textContent).not.toContain("Still a draft");
+    expect(container.textContent).toContain("Published");
+
+    const calendarTab = findButton("Calendar");
+    await act(async () => {
+      calendarTab?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      calendarTab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      calendarTab?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
+      calendarTab?.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+      calendarTab?.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0 }));
+    });
+    await flushReact();
+
+    expect(container.querySelector('[data-testid="publications-calendar"]')).toBeTruthy();
 
     await act(async () => root.unmount());
   });
