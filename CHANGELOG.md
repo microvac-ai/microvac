@@ -1,3 +1,13 @@
+# [0.2.0-rc.107](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.106...microvac-v0.2.0-rc.107) (2026-12-15)
+
+
+### Features
+
+* **archify:** open a report full screen on its own board page (MON-1803) ([8b881ac](https://github.com/microvac-ai/microvac/commit/8b881acabe22d56f7ddbe9240bc7f4f513bdad29))
+* **floorplan:** open a map full screen on its own board page (MON-1803) ([8ee2922](https://github.com/microvac-ai/microvac/commit/8ee2922aca357d35465f726ff079ce65f9bd840a))
+* **server:** latest successful Archify and Floorplan report of a project (MON-1803) ([51acb05](https://github.com/microvac-ai/microvac/commit/51acb052ebf4bd3d22b6a3408c8a296a61062e09))
+* **ui:** route Archify and Floorplan report pages (MON-1803) ([6e5801c](https://github.com/microvac-ai/microvac/commit/6e5801cfcdc20260e06f7d092fe9c0ab1c4a6487))
+
 # [0.2.0-rc.106](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.105...microvac-v0.2.0-rc.106) (2026-12-15)
 
 
