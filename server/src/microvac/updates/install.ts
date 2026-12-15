@@ -16,7 +16,7 @@ export interface ManagedInstallManifest {
   channel: string;
   payloadPath: string;
   /** When the active payload was installed, ISO. */
-  installedAt: string | null;
+  installedAt?: string | null;
   previous: Array<{ version: string; payloadPath: string }>;
 }
 
