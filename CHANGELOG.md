@@ -1,3 +1,10 @@
+# [0.2.0-rc.105](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.104...microvac-v0.2.0-rc.105) (2026-12-15)
+
+
+### Features
+
+* **microvac:** wire http_content_match + external_service watch plan checks (MON-1787) ([#380](https://github.com/microvac-ai/microvac/issues/380)) ([2e97ff4](https://github.com/microvac-ai/microvac/commit/2e97ff4f0a46df11c59541a8c74dd591e8f682be))
+
 # [0.2.0-rc.104](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.103...microvac-v0.2.0-rc.104) (2026-12-15)
 
 
