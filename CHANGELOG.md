@@ -1,3 +1,11 @@
+# [0.2.0-rc.98](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.97...microvac-v0.2.0-rc.98) (2026-12-15)
+
+
+### Bug Fixes
+
+* **updates:** keep installedAt optional on the read manifest ([99e835c](https://github.com/microvac-ai/microvac/commit/99e835c5c29ae46cef9ce3baf1dc5abbb829d6ad))
+* **updates:** record a version change made outside the UI as the last run ([b58ec6c](https://github.com/microvac-ai/microvac/commit/b58ec6cb7d5b918b1b5df0665111b1df95eb6ee5))
+
 # [0.2.0-rc.97](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.96...microvac-v0.2.0-rc.97) (2026-12-15)
 
 
