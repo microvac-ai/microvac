@@ -40,6 +40,7 @@ import {
 } from "./common.js";
 import { registerIssueMonitorPrCommand } from "../../microvac/issue-monitor-pr.js";
 import { registerIssueMonitorProbeCommand } from "../../microvac/issue-monitor-probe.js";
+import { registerIssueMonitorPlanCommand } from "../../microvac/issue-monitor-plan.js";
 import {
   buildFeedbackTraceQuery,
   normalizeFeedbackTraceExportFormat,
@@ -179,6 +180,7 @@ export function registerIssueCommands(program: Command): void {
   const issue = program.command("issue").description("Issue operations");
   registerIssueMonitorPrCommand(issue); // Microvac: docs/microvac/pr-ci-monitor.md
   registerIssueMonitorProbeCommand(issue); // Microvac: docs/microvac/probe-monitors.md (MON-1734)
+  registerIssueMonitorPlanCommand(issue); // Microvac: docs/microvac/watch-plan.md (MON-1787)
 
   addCommonClientOptions(
     issue
