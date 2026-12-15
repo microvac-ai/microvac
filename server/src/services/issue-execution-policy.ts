@@ -14,6 +14,7 @@ import { issueExecutionPolicySchema, issueExecutionStateSchema } from "@papercli
 import { unprocessable } from "../errors.js";
 import { isDisplayablePrCiMonitorExternalRef, normalizePrCiMergeOnGreen, normalizePrCiMonitorExternalRef } from "../microvac/pr-ci-monitor/policy.js";
 import { displayableProbeMonitorExternalRef, normalizeProbeMonitorExternalRef, normalizeProbeMonitorMatch } from "../microvac/probe-monitors/policy.js";
+import { getMonitorKindDefinition } from "../microvac/monitor-registry.js";
 
 type AssigneeLike = {
   assigneeAgentId?: string | null;
@@ -100,6 +101,16 @@ function prCiMergeOnGreenField(kind: string | null | undefined, mergeOnGreen: Is
 }
 
 export function redactIssueMonitorExternalRef(value: string | null | undefined, kind?: string | null) {
+  // Microvac (MON-1767): a registered kind's own redaction rule wins first.
+  if (kind) {
+    const definition = getMonitorKindDefinition(kind);
+    if (definition?.redactExternalRef) {
+      const normalized = normalizeMonitorText(value);
+      if (!normalized) return null;
+      return definition.redactExternalRef(normalized, kind) ?? REDACTED_ISSUE_MONITOR_EXTERNAL_REF;
+    }
+  }
+  // Fallback kept for an unregistered kind (and for every kind before the registry existed).
   // Microvac: a canonical GitHub PR URL (PR CI monitor) carries no secret, nor does
   // the canonical URL of a probe monitor of that kind (docs/microvac/probe-monitors.md).
   if (isDisplayablePrCiMonitorExternalRef(value)) return value;

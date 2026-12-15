@@ -5,6 +5,7 @@ import { maxStringLength } from "./text.js";
 import { ISSUE_CHAT_BOOTSTRAP_MAX_IDS, ISSUE_DOCUMENT_BATCH_MAX_IDS, ISSUE_SUMMARIES_MAX_IDS } from "../constants.js";
 import { normalizeIssueIdentifier } from "../issue-references.js";
 import { PROBE_MATCH_PATTERN_MAX_LENGTH, probeMatchPatternProblem } from "../microvac/probe-monitors.js";
+import { isKnownMonitorKind } from "../microvac/monitor-kind-registry.js";
 
 import {
   ISSUE_EXECUTION_DECISION_OUTCOMES,
@@ -432,6 +433,20 @@ export const issueExecutionStageSchema = z.object({
 });
 
 /**
+ * Microvac (MON-1767): accepts a build-time kind (`ISSUE_EXECUTION_MONITOR_KINDS`)
+ * or one a trusted in-process plugin registered at runtime through the server's
+ * monitor registry (`registerMonitorKind` in `../microvac/monitor-kind-registry.js`).
+ */
+const issueExecutionMonitorKindSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(60)
+  .refine((kind) => isKnownMonitorKind(kind, ISSUE_EXECUTION_MONITOR_KINDS), {
+    message: "Unknown monitor kind",
+  });
+
+/**
  * Microvac: the match spec of an `http_content_match` probe monitor
  * (docs/microvac/probe-monitors.md). The server requires it for that kind and
  * refuses it for every other kind.
@@ -453,8 +468,7 @@ export const issueExecutionMonitorPolicySchema = z.object({
     .enum(ISSUE_MONITOR_SCHEDULED_BY)
     .optional()
     .default("assignee"),
-  kind: z
-    .enum(ISSUE_EXECUTION_MONITOR_KINDS)
+  kind: issueExecutionMonitorKindSchema
     .optional()
     .nullable()
     .default(null),
@@ -531,8 +545,7 @@ export const issueExecutionMonitorStateSchema = z.object({
   attemptCount: z.number().int().nonnegative().default(0),
   notes: z.string().max(500).nullable(),
   scheduledBy: z.enum(ISSUE_MONITOR_SCHEDULED_BY).nullable(),
-  kind: z
-    .enum(ISSUE_EXECUTION_MONITOR_KINDS)
+  kind: issueExecutionMonitorKindSchema
     .nullable()
     .optional()
     .default(null),

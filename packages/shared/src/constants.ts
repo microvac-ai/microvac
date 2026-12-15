@@ -640,7 +640,11 @@ export const ISSUE_EXECUTION_MONITOR_KINDS = [
   HTTP_CONTENT_MATCH_MONITOR_KIND,
   GITHUB_WORKFLOW_RUN_MONITOR_KIND,
 ] as const;
-export type IssueExecutionMonitorKind = (typeof ISSUE_EXECUTION_MONITOR_KINDS)[number];
+// Microvac (MON-1767): a trusted in-process plugin can register another kind at
+// runtime through the server's monitor registry, which also opens validation to
+// it (`./microvac/monitor-kind-registry.js`). `string & {}` keeps the known-kind
+// literals for autocomplete while still accepting a registered string.
+export type IssueExecutionMonitorKind = (typeof ISSUE_EXECUTION_MONITOR_KINDS)[number] | (string & {});
 
 export const PROVIDER_QUOTA_MONITOR_SERVICE_NAME = "AI provider quota";
 
