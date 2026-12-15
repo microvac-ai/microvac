@@ -213,6 +213,8 @@ function ReportView({ reportId }) {
         "data-floorplan-map": report.id,
         srcDoc: report.findings.html,
         sandbox: "allow-scripts",
+        referrerPolicy: "no-referrer",
+        allow: "camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'",
         className: "min-h-0 w-full flex-1 rounded-md border border-border"
       }
     ) : null

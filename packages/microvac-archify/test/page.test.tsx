@@ -167,6 +167,9 @@ describe("ArchifyPage", () => {
       const view = container.querySelector("[data-archify-report-view='r1']")!;
       expect(view.className).toContain("h-[calc(100dvh-7rem)]");
       const iframe = view.querySelector("iframe")!;
+      expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
+      expect(iframe.getAttribute("referrerpolicy")).toBe("no-referrer");
+      expect(iframe.getAttribute("allow")).toContain("clipboard-read 'none'");
       expect(iframe.getAttribute("srcdoc")).toBe(okReport.html);
       expect(iframe.className).toContain("flex-1");
       expect(view.textContent).toContain("/repos/fixture");
