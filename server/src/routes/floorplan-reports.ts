@@ -12,6 +12,8 @@ import { assertCompanyAccess, getActorInfo } from "./authz.js";
  * request's own company binding via `assertCompanyAccess`, never from the
  * request body.
  */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function floorplanReportRoutes(db: Db) {
   const router = Router();
   const svc = floorplanReportService(db);
@@ -22,6 +24,26 @@ export function floorplanReportRoutes(db: Db) {
     const projectId = typeof req.query.projectId === "string" ? req.query.projectId : undefined;
     const reports = await svc.listReports(companyId, projectId);
     res.json({ reports });
+  });
+
+  // The project page shortcut (MON-1803): the newest successful report of a
+  // project, without its findings (the button only needs the id). Its own
+  // path, not `/floorplan/reports/latest`, which `:reportId` would answer.
+  router.get("/companies/:companyId/floorplan/latest-report", async (req, res) => {
+    const companyId = req.params.companyId as string;
+    assertCompanyAccess(req, companyId);
+    const projectId = typeof req.query.projectId === "string" ? req.query.projectId : "";
+    if (!UUID_PATTERN.test(projectId)) {
+      res.status(400).json({ error: "projectId must be a project id" });
+      return;
+    }
+    const report = await svc.latestOkReportForProject(companyId, projectId);
+    if (!report) {
+      res.json({ report: null });
+      return;
+    }
+    const { findings: _findings, ...summary } = report;
+    res.json({ report: summary });
   });
 
   router.get("/companies/:companyId/floorplan/reports/:reportId", async (req, res) => {

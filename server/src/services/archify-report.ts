@@ -4,7 +4,7 @@
  * workspace, and never returns a row to the wrong company.
  */
 import { and, desc, eq } from "drizzle-orm";
-import { archifyReports, type ArchifyReportRow, type Db } from "@paperclipai/db";
+import { archifyReports, projectWorkspaces, type ArchifyReportRow, type Db } from "@paperclipai/db";
 
 export class ArchifyReportRefusalError extends Error {
   constructor(public readonly reason: string) {
@@ -100,6 +100,29 @@ export function archifyReportService(db: Db) {
         .orderBy(desc(archifyReports.createdAt))
         .limit(limit);
       return rows.map(toReport);
+    },
+
+    /**
+     * The newest successful report of a project (MON-1803, the project page
+     * shortcut). Reports point at a project workspace, so the project comes
+     * from `project_workspaces`; both sides are filtered by company.
+     */
+    async latestOkReportForProject(companyId: string, projectId: string): Promise<ArchifyReport | null> {
+      const [row] = await db
+        .select({ report: archifyReports })
+        .from(archifyReports)
+        .innerJoin(projectWorkspaces, eq(archifyReports.projectWorkspaceId, projectWorkspaces.id))
+        .where(
+          and(
+            eq(archifyReports.companyId, companyId),
+            eq(projectWorkspaces.companyId, companyId),
+            eq(projectWorkspaces.projectId, projectId),
+            eq(archifyReports.ok, true),
+          ),
+        )
+        .orderBy(desc(archifyReports.createdAt))
+        .limit(1);
+      return row ? toReport(row.report) : null;
     },
   };
 }

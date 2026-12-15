@@ -6924,6 +6924,16 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: "get",
+  path: "/api/companies/{companyId}/archify/latest-report",
+  tags: ["archify"],
+  summary: "Get the newest successful Archify report of a project, without its HTML",
+  description: "Answers `{ report: null }` when the project has no successful report.",
+  request: { params: z.object({ companyId: z.string() }), query: z.object({ projectId: z.string().uuid() }) },
+  responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden },
+});
+
+registry.registerPath({
   method: "post",
   path: "/api/companies/{companyId}/archify/reports",
   tags: ["archify"],
@@ -6951,6 +6961,16 @@ registry.registerPath({
   summary: "Get a single stored Floorplan report",
   request: { params: z.object({ companyId: z.string(), reportId: z.string() }) },
   responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden, 404: r.notFound },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/companies/{companyId}/floorplan/latest-report",
+  tags: ["floorplan"],
+  summary: "Get the newest successful Floorplan report of a project, without its findings",
+  description: "Answers `{ report: null }` when the project has no successful report.",
+  request: { params: z.object({ companyId: z.string() }), query: z.object({ projectId: z.string().uuid() }) },
+  responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden },
 });
 
 registry.registerPath({

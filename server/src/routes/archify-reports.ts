@@ -14,6 +14,8 @@ import { assertCompanyAccess, getActorInfo } from "./authz.js";
  * body; `projectWorkspaceId` names which project's local git checkout to
  * analyze and is checked against that company by `runArchifyAnalysis`.
  */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function archifyReportRoutes(db: Db) {
   const router = Router();
   const svc = archifyReportService(db);
@@ -23,6 +25,26 @@ export function archifyReportRoutes(db: Db) {
     assertCompanyAccess(req, companyId);
     const reports = await svc.listReports(companyId);
     res.json({ reports });
+  });
+
+  // The project page shortcut (MON-1803): the newest successful report of a
+  // project, without its HTML (the button only needs the id). Its own path,
+  // not `/archify/reports/latest`, which `:reportId` below would answer.
+  router.get("/companies/:companyId/archify/latest-report", async (req, res) => {
+    const companyId = req.params.companyId as string;
+    assertCompanyAccess(req, companyId);
+    const projectId = typeof req.query.projectId === "string" ? req.query.projectId : "";
+    if (!UUID_PATTERN.test(projectId)) {
+      res.status(400).json({ error: "projectId must be a project id" });
+      return;
+    }
+    const report = await svc.latestOkReportForProject(companyId, projectId);
+    if (!report) {
+      res.json({ report: null });
+      return;
+    }
+    const { html: _html, ...summary } = report;
+    res.json({ report: summary });
   });
 
   router.get("/companies/:companyId/archify/reports/:reportId", async (req, res) => {
