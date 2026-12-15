@@ -34,7 +34,7 @@ const en = {
     licenses: {
       title: "Licenses and provenance",
       summary: "Archify 3.3.5 is distributed under Apache-2.0 (with MIT-licensed portions and third-party dependencies); full inventory, notices and unresolved items:",
-      link: "doc/archify-distribution/README.md",
+      link: "server/doc/archify-distribution/README.md",
     },
   },
   error: {
@@ -76,7 +76,7 @@ const fr: typeof en = {
     licenses: {
       title: "Licences et provenance",
       summary: "Archify 3.3.5 est distribué sous Apache-2.0 (avec des portions sous licence MIT et des dépendances tierces) ; inventaire complet, notices et éléments non résolus :",
-      link: "doc/archify-distribution/README.md",
+      link: "server/doc/archify-distribution/README.md",
     },
   },
   error: {

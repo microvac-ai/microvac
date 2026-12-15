@@ -9,9 +9,18 @@
  * leave anything in a commit of the real checkout.
  *
  * The verified release archive (sha256-pinned manifest in
- * `doc/archify-distribution/archive-files.json`, MON-1690) is downloaded
- * once per process and cached under the OS tmp dir; a corrupted or
- * mismatching download is refused rather than run.
+ * `server/doc/archify-distribution/archive-files.json`, MON-1690) is
+ * downloaded once per process and cached under the OS tmp dir; a corrupted
+ * or mismatching download is refused rather than run.
+ *
+ * `server/doc/archify-distribution` (not a repo-root `doc/`) is deliberate:
+ * `server/package.json`'s `files` ships it with the published
+ * `@paperclipai/server` npm package, at the same two-levels-up path from
+ * this module's own directory in both dev (`server/src/services/` ->
+ * `server/`) and the installed package (`<pkg>/dist/services/` ->
+ * `<pkg>/`). A repo-root `doc/` has no equivalent once published standalone
+ * (MON-1762 follow-up: shipped without it, every production Archify run
+ * refused with `distribution_fetch_failed`).
  */
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -25,8 +34,8 @@ const execFileAsync = promisify(execFile);
 
 export const ARCHIFY_VERSION = "3.3.5";
 const ARCHIFY_RELEASE_URL = `https://github.com/tt-a1i/archify/releases/download/v${ARCHIFY_VERSION}/archify.zip`;
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const MANIFEST_PATH = path.join(REPO_ROOT, "doc", "archify-distribution", "archive-files.json");
+const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const MANIFEST_PATH = path.join(PACKAGE_ROOT, "doc", "archify-distribution", "archive-files.json");
 const INSTALL_ROOT = path.join(tmpdir(), "microvac-archify-runtime", ARCHIFY_VERSION);
 const ARCHIFY_ENTRYPOINT = path.join(INSTALL_ROOT, "archify", "bin", "archify.mjs");
 
@@ -71,11 +80,15 @@ async function ensureArchifyInstalled(deps: ArchifyRunDeps): Promise<string> {
   const manifestRaw = await readFile(MANIFEST_PATH, "utf8").catch((err) => {
     throw new ArchifyRunRefusalError("distribution_fetch_failed", `manifest unreadable: ${(err as Error).message}`);
   });
-  const manifest = JSON.parse(manifestRaw) as { version: string; files: Record<string, string> };
-  if (manifest.version !== ARCHIFY_VERSION) {
+  const manifest = JSON.parse(manifestRaw) as {
+    source: string;
+    sha256: string;
+    files: Array<{ path: string; sha256: string; size: number }>;
+  };
+  if (manifest.source !== ARCHIFY_RELEASE_URL) {
     throw new ArchifyRunRefusalError(
       "distribution_hash_mismatch",
-      `manifest pinned to ${manifest.version}, expected ${ARCHIFY_VERSION}`,
+      `manifest pinned to ${manifest.source}, expected ${ARCHIFY_RELEASE_URL}`,
     );
   }
 
@@ -93,10 +106,18 @@ async function ensureArchifyInstalled(deps: ArchifyRunDeps): Promise<string> {
     const { writeFile } = await import("node:fs/promises");
     await writeFile(zipPath, bytes);
 
+    const zipHash = await sha256(zipPath);
+    if (zipHash !== manifest.sha256) {
+      throw new ArchifyRunRefusalError(
+        "distribution_hash_mismatch",
+        `downloaded archive.zip hash ${zipHash} does not match pinned ${manifest.sha256}`,
+      );
+    }
+
     await mkdir(INSTALL_ROOT, { recursive: true });
     await deps.execFileImpl("unzip", ["-q", "-o", zipPath, "-d", INSTALL_ROOT], { encoding: "utf8" });
 
-    for (const [relativePath, expectedHash] of Object.entries(manifest.files)) {
+    for (const { path: relativePath, sha256: expectedHash } of manifest.files) {
       const absolutePath = path.join(INSTALL_ROOT, relativePath);
       const actualHash = await sha256(absolutePath).catch((err) => {
         throw new ArchifyRunRefusalError(

@@ -70,7 +70,7 @@ var en = {
     licenses: {
       title: "Licenses and provenance",
       summary: "Archify 3.3.5 is distributed under Apache-2.0 (with MIT-licensed portions and third-party dependencies); full inventory, notices and unresolved items:",
-      link: "doc/archify-distribution/README.md"
+      link: "server/doc/archify-distribution/README.md"
     }
   },
   error: {
@@ -111,7 +111,7 @@ var fr = {
     licenses: {
       title: "Licences et provenance",
       summary: "Archify 3.3.5 est distribu\xE9 sous Apache-2.0 (avec des portions sous licence MIT et des d\xE9pendances tierces) ; inventaire complet, notices et \xE9l\xE9ments non r\xE9solus :",
-      link: "doc/archify-distribution/README.md"
+      link: "server/doc/archify-distribution/README.md"
     }
   },
   error: {
@@ -155,7 +155,7 @@ function ArchifyIcon({ className }) {
 var import_react = require("react");
 var import_ui2 = require("@microvac/ui");
 var import_jsx_runtime2 = require("react/jsx-runtime");
-var LICENSE_DOC_URL = "https://github.com/microvac-ai/microvac/blob/rc/doc/archify-distribution/README.md";
+var LICENSE_DOC_URL = "https://github.com/microvac-ai/microvac/blob/rc/server/doc/archify-distribution/README.md";
 var reportsKey = (companyId) => ["microvac-archify", "reports", companyId];
 var reportsPath = (companyId) => `/companies/${companyId}/archify/reports`;
 var reportPath = (companyId, reportId) => `/companies/${companyId}/archify/reports/${reportId}`;
