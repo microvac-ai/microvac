@@ -1,3 +1,10 @@
+# [0.2.0-rc.103](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.102...microvac-v0.2.0-rc.103) (2026-12-15)
+
+
+### Features
+
+* **microvac:** pr_merge watch-plan check and head invalidation (MON-1785) ([#377](https://github.com/microvac-ai/microvac/issues/377)) ([3e33d19](https://github.com/microvac-ai/microvac/commit/3e33d193bced989bc5a75b07edf33e32540ceba2))
+
 # [0.2.0-rc.102](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.101...microvac-v0.2.0-rc.102) (2026-12-15)
 
 
