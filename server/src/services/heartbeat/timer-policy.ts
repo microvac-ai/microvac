@@ -202,6 +202,35 @@ export function agentWipLimitBlockFromCount(policy: TimerPolicy, inProgressCount
   return null;
 }
 
+const ACTIVE_HEARTBEAT_RUN_STATUSES = ["queued", "running", "scheduled_retry"] as const;
+
+/**
+ * MON-1766: a `scheduled` monitor (PR CI watch, http probe, external wait)
+ * parks its issue `in_progress` with no live run until the monitor fires.
+ * Counting that issue as WIP means every `issue_blockers_resolved` /
+ * monitor wake on the agent's *other* tickets gets cancelled by the very
+ * gate the parked issue is itself waiting behind, in an unbounded loop
+ * (observed: 965/1000 runs cancelled by `agent_wip_limit` in 2h30, 0 useful
+ * runs). Excluded only while no run for it is still active, so a monitor
+ * issue that is genuinely mid-run still counts.
+ */
+function isParkedOnScheduledMonitorWithNoActiveRunSql(): SQL {
+  return sql`coalesce((
+    ${issues.executionState}->'monitor'->>'status' = 'scheduled'
+    and not exists (
+      select 1 from ${heartbeatRuns}
+      where coalesce(${heartbeatRuns.issueId}::text, ${heartbeatRuns.nativeIssueId}::text,
+          ${heartbeatRuns.contextSnapshot}->>'issueId', ${heartbeatRuns.contextSnapshot}->>'taskId') = ${issues.id}::text
+        and ${heartbeatRuns.status} in (${sql.join(ACTIVE_HEARTBEAT_RUN_STATUSES.map(status => sql`${status}`), sql`, `)})
+    )
+  ), false)`;
+}
+
+/** Counted toward an agent's WIP cap: `in_progress` and not parked on an idle scheduled monitor (MON-1766). */
+export function agentWipCountableIssueCondition(scope: SQL): SQL {
+  return and(scope, sql`not ${isParkedOnScheduledMonitorWithNoActiveRunSql()}`)!;
+}
+
 const PENDING_WORK_ISSUE_STATUSES = ["todo", "in_progress"] as const;
 
 export interface AgentDailyCapAlert {
@@ -342,7 +371,9 @@ export function createHeartbeatTimerPolicy(db: Pick<Db, "select">) {
     if (!target) return null;
     if (target.status === "in_progress" && target.assigneeAgentId === agent.id) return null;
     const [row] = await client.select({ total: sql<number>`count(*)::integer` }).from(issues)
-      .where(and(eq(issues.companyId, agent.companyId), eq(issues.assigneeAgentId, agent.id), eq(issues.status, "in_progress")));
+      .where(agentWipCountableIssueCondition(
+        and(eq(issues.companyId, agent.companyId), eq(issues.assigneeAgentId, agent.id), eq(issues.status, "in_progress"))!,
+      ));
     return agentWipLimitBlockFromCount(policy, Number(row?.total ?? 0));
   }
   async function readTimerHeartbeatSchedule(agent: TimerAgent, now = new Date()) {
