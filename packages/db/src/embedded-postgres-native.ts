@@ -1,4 +1,4 @@
-import { promises as fs } from "node:fs";
+import { promises as fs, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -71,15 +71,39 @@ export async function ensureLinuxSharedLibraryAliases(libDir: string): Promise<s
   return created;
 }
 
-export async function prepareEmbeddedPostgresNativeRuntime(): Promise<void> {
+function resolveNativeRoot(): string | null {
   const nativePackageName = resolveNativePackageName();
   const packageRoot = resolveEmbeddedPostgresPackageRoot();
-  if (!nativePackageName || !packageRoot) return;
+  if (!nativePackageName || !packageRoot) return packageRoot;
+  return path.resolve(packageRoot, "..", "@embedded-postgres", nativePackageName);
+}
 
-  const nativeRoot = path.resolve(packageRoot, "..", "@embedded-postgres", nativePackageName);
+export async function prepareEmbeddedPostgresNativeRuntime(): Promise<void> {
+  const nativeRoot = resolveNativeRoot();
+  if (!nativeRoot) return;
+
   const libDir = path.join(nativeRoot, "native", "lib");
   if (!(await pathExists(libDir))) return;
 
   prependPathEnv("LD_LIBRARY_PATH", libDir);
   await ensureLinuxSharedLibraryAliases(libDir);
+}
+
+/**
+ * Identifies the on-disk directory that provides the embedded PostgreSQL
+ * binaries (server executable and loadable modules such as `plpgsql`) for
+ * this process. It lives inside this install's payload, so a different
+ * install (or one whose payload has since been pruned) resolves to a
+ * different, non-existent path. Returns `null` when the identity cannot be
+ * determined (unsupported platform); callers must then skip staleness
+ * checks rather than treat that as a mismatch.
+ */
+export function resolveEmbeddedPostgresBinaryRoot(): string | null {
+  const nativeRoot = resolveNativeRoot();
+  if (!nativeRoot) return null;
+  try {
+    return realpathSync(nativeRoot);
+  } catch {
+    return nativeRoot;
+  }
 }
