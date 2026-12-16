@@ -1,3 +1,16 @@
+# [0.2.0-rc.109](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.108...microvac-v0.2.0-rc.109) (2026-12-16)
+
+
+### Bug Fixes
+
+* **server:** document watch-plan-templates routes in the OpenAPI spec (MON-1769) ([3cc0708](https://github.com/microvac-ai/microvac/commit/3cc07080e64f15181a782c7510d62ec29dd1e937))
+* **server:** use templateId path param in watch-plan-templates OpenAPI spec (MON-1769) ([adeebec](https://github.com/microvac-ai/microvac/commit/adeebec496b44a214cec2242e2d730bbd22d1494))
+
+
+### Features
+
+* **microvac:** per-project watch plan templates CRUD (MON-1769) ([24b7f9a](https://github.com/microvac-ai/microvac/commit/24b7f9a1f0e4448be01c42b4ba8861bacc54cd6b))
+
 # [0.2.0-rc.108](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.107...microvac-v0.2.0-rc.108) (2026-12-15)
 
 
