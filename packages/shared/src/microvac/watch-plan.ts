@@ -112,3 +112,35 @@ export const armWatchPlanRequestSchema = z.object({
 }).strict();
 
 export type ArmWatchPlanRequest = z.infer<typeof armWatchPlanRequestSchema>;
+
+/**
+ * The body of `GET /api/issues/:id/watch-plan` (MON-1818): the task-page
+ * checklist slot's read model for the issue's active or most recent watch
+ * plan. Mirrors `WatchPlanRow`/`WatchPlanCheckRecord` (`@paperclipai/db`)
+ * without re-exposing `params`/`attempts` (internal check inputs and retry
+ * history the checklist does not show); `nextCheckAt` comes from the issue's
+ * own monitor column (`issues.monitorNextCheckAt`), not the plan row.
+ */
+export type WatchPlanViewCheckStatus = "pending" | "passed" | "failed" | "reset";
+export type WatchPlanViewStatus = "running" | "paused" | "passed" | "failed";
+
+export interface WatchPlanViewCheck {
+  type: string;
+  status: WatchPlanViewCheckStatus;
+}
+
+export interface WatchPlanView {
+  status: WatchPlanViewStatus;
+  currentCheckIndex: number;
+  checks: WatchPlanViewCheck[];
+  pausedReason: string | null;
+  headSha: string | null;
+  /** When the next check runs; null once the plan is no longer `running`. */
+  nextCheckAt: string | null;
+  updatedAt: string;
+}
+
+export interface GetWatchPlanResponse {
+  /** `null` when the issue has no watch plan armed. */
+  plan: WatchPlanView | null;
+}

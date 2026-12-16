@@ -25,29 +25,11 @@ export const KERNEL_BUILT_INS = {
     displayName: "Paperclip server",
     description: "The upstream Paperclip control plane (API, board UI, agent runs), started as a kernel plugin.",
   },
-  hermes: {
-    id: "hermes-adapter",
-    name: "@paperclipai/hermes-paperclip-adapter",
-    displayName: "Hermes adapter",
-    description: "Runs Hermes agents, on the local CLI or through a Hermes gateway.",
-  },
   blockReasons: {
     id: "block-reasons",
     name: "cordis:microvac/block-reasons",
     displayName: "Block reasons",
     description: "Registry of block reasons and Microvac's default reasons.",
-  },
-  taskRouting: {
-    id: "task-routing-port",
-    name: "cordis:microvac/task-routing-port",
-    displayName: "Task routing port",
-    description: "Reads and assigns tasks for the task routing plugin.",
-  },
-  sales: {
-    id: "sales-port",
-    name: "cordis:microvac/sales-port",
-    displayName: "Sales port",
-    description: "State, vault, decision cards and runs for the sales plugin.",
   },
   taskModes: {
     id: "task-modes",

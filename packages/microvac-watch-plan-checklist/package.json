@@ -1,0 +1,45 @@
+{
+  "name": "@microvac/plugin-watch-plan-checklist",
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "Microvac plugin: per-check checklist of a task's active watch plan on the task detail page.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "lib"
+  ],
+  "microvac": {
+    "ui": "^1.9.0"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "slots"
+      ],
+      "external": [
+        "@microvac/ui"
+      ],
+      "immediately": true
+    }
+  },
+  "scripts": {
+    "build:client": "node ../../scripts/microvac/build-client-plugin.mjs .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.5",
+    "jsdom": "^30.0.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "typescript": "^7.0.2"
+  }
+}

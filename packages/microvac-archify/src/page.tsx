@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { api, Badge, Button, cn, Link, relativeTime, useQuery, useQueryClient, useSelectedCompany, useToast } from "@microvac/ui";
 import { useT } from "./i18n.js";
 import { NewTabLink, reportRoute, useRouteReportId } from "./link.js";
-import type { ArchifyProject, ArchifyProjectWorkspace, ArchifyReport } from "./types.js";
+import type { ArchifyProject, ArchifyProjectWorkspace, ArchifyReport, ArchifyReportSummary } from "./types.js";
 
 const LICENSE_DOC_URL = "https://github.com/microvac-ai/microvac/blob/rc/server/doc/archify-distribution/README.md";
 
@@ -88,7 +88,7 @@ function ReportView({ reportId }: { reportId: string }) {
   );
 }
 
-function ReportRow({ report }: { report: ArchifyReport }) {
+function ReportRow({ report }: { report: ArchifyReportSummary }) {
   const t = useT();
   return (
     <li data-archify-report={report.id} className="rounded-md border border-border p-3">
@@ -157,9 +157,9 @@ function ReportList() {
     queryFn: () => api.get<ArchifyProjectWorkspace[]>(workspacesPath(projectId!)),
     enabled: Boolean(projectId),
   });
-  const reportsQuery = useQuery<{ reports: ArchifyReport[] }>({
+  const reportsQuery = useQuery<{ reports: ArchifyReportSummary[] }>({
     queryKey: reportsKey(companyId),
-    queryFn: () => api.get<{ reports: ArchifyReport[] }>(reportsPath(companyId!)),
+    queryFn: () => api.get<{ reports: ArchifyReportSummary[] }>(reportsPath(companyId!)),
     enabled: Boolean(companyId),
   });
 

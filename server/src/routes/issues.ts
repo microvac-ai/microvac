@@ -35,7 +35,9 @@ import { runRetainsIssueIdentity } from "../services/task-repository-acquisition
 import { withConversationReadState } from "../services/agent-chat-read-state.js";
 import { markIssueReadSchema } from "@paperclipai/shared";
 import { armWatchPlanRequestSchema } from "@paperclipai/shared";
+import type { GetWatchPlanResponse } from "@paperclipai/shared";
 import { armWatchPlan } from "../microvac/watch-plan/arm.js";
+import { toWatchPlanView } from "../microvac/watch-plan/view.js";
 import { substituteDefaultWatchPlanTemplate } from "../microvac/watch-plan/default-template.js";
 import { enqueueFastResponse } from "../services/fast-responses.js";
 import { hasRequiredWorkspaceRecovery, LEGACY_WORKSPACE_RECOVERY_SCHEMA } from "../services/workspace-restore-recovery-state.js";
@@ -108,6 +110,7 @@ import {
   issueRecoveryActions,
   issueThreadInteractions,
   issues as issueRows,
+  microvacWatchPlans,
   issueWorkProducts,
   instanceUserRoles,
   projectWorkspaces,
@@ -11291,6 +11294,25 @@ export function issueRoutes(
       res.json({ planId });
     },
   );
+
+  router.get("/issues/:id/watch-plan", async (req, res) => {
+    const id = req.params.id as string;
+    const issue = await getAccessibleResource(
+      req,
+      res,
+      getIssueById(req, id),
+      "Issue not found",
+    );
+    if (!issue) return;
+    if (!(await assertIssueReadAllowed(req, res, issue))) return;
+    const [row] = await db
+      .select()
+      .from(microvacWatchPlans)
+      .where(and(eq(microvacWatchPlans.issueId, issue.id), eq(microvacWatchPlans.companyId, issue.companyId)))
+      .limit(1);
+    const plan: GetWatchPlanResponse["plan"] = row ? toWatchPlanView(row, issue.monitorNextCheckAt ?? null) : null;
+    res.json({ plan } satisfies GetWatchPlanResponse);
+  });
 
   registerIssueDocumentBatchRoute(router, db, {
     filterReadable: filterIssuesForActor,

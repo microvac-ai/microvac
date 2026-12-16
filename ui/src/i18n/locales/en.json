@@ -385,6 +385,15 @@
       "confirmBody": "The plugin stops and its settings, secrets included, are deleted from microvac.yml. This cannot be undone.",
       "removePlugin": "Remove plugin"
     },
+    "hermesAdapter": {
+      "confirmTitle": "Disable the Hermes adapter?",
+      "confirmBody": "Agents configured for it will fail cleanly on their next run instead of running through Hermes. Its settings stay untouched; re-enabling brings everything back exactly as it was.",
+      "affectedCount_one": "{{count}} agent would fail cleanly on its next run:",
+      "affectedCount_other": "{{count}} agents would fail cleanly on their next run:",
+      "affectedAgent": "{{name}} ({{company}})",
+      "noAffected": "No agent is currently configured for it.",
+      "disable": "Disable"
+    },
     "configForm": {
       "secretSet": "Configured — leave empty to keep it",
       "default": "Default ({{value}})",

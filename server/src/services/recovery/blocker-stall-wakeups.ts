@@ -35,7 +35,7 @@ import { agents, agentWakeupRequests, executionWorkspaces, heartbeatRuns, issueR
 import { ISSUE_BLOCKER_STALLED_WAKE_REASON, readRemoteWorkspaceAuthority, type IssueBlockerStalledWakeContext,
   type IssueBlockerStallRelation } from "@paperclipai/shared";
 import { logActivity } from "../activity-log.js";
-import { parseHeartbeatPolicy } from "../heartbeat/timer-policy.js";
+import { createHeartbeatTimerPolicy, parseHeartbeatPolicy } from "../heartbeat/timer-policy.js";
 import { authorizationService } from "../authorization.js";
 import { preparedStatements } from "../prepared-statements.js";
 import { readRemoteWorkspaceWriterHold, REMOTE_WORKSPACE_WRITER_PENDING_MESSAGE,
@@ -302,14 +302,36 @@ export async function wakeWaitersOfStalledIssues(db: Db, enqueueWakeup: BlockerS
       parentIssueId: stall.parentId, assigneeAgentId: stall.assigneeAgentId, assigneeUserId: stall.assigneeUserId,
       status: stall.issueStatus },
   })).allowed;
+  const agentCache = new Map<string, typeof agents.$inferSelect | null>();
+  const cachedAgent = async (agentId: string) => {
+    if (!agentCache.has(agentId)) {
+      const [agent] = await db.select().from(agents).where(eq(agents.id, agentId));
+      agentCache.set(agentId, agent ?? null);
+    }
+    return agentCache.get(agentId) ?? null;
+  };
   const agentAcceptsWakes = new Map<string, boolean>();
   const acceptsWakes = async (agentId: string) => {
     if (!agentAcceptsWakes.has(agentId)) {
-      const [agent] = await db.select().from(agents).where(eq(agents.id, agentId));
+      const agent = await cachedAgent(agentId);
       agentAcceptsWakes.set(agentId, Boolean(agent) && !NON_INVOKABLE_AGENT_STATUSES.includes(agent!.status)
         && parseHeartbeatPolicy(agent!).wakeOnDemand);
     }
     return agentAcceptsWakes.get(agentId)!;
+  };
+  // MON-1825: a wake that would move the waiter into `in_progress` past its
+  // agent's WIP cap is admitted the same way MON-1766/1821's stranded-issue
+  // sweep was: the recovery worker enqueues it, the run dispatcher's admission
+  // gate cancels it (`agent_wip_limit`), and with no idempotency key yet
+  // recorded this sweep enqueues the same wake again next pass — forever,
+  // never reaching MAX_FAILED_STALL_DELIVERIES because a WIP-capped
+  // cancellation is `cancelled`, not `failed`. Checking the cap up front, like
+  // `isAgentWipCapBlocked` in service.ts, skips the doomed enqueue instead of
+  // retrying after it is refused.
+  const heartbeatTimerPolicy = createHeartbeatTimerPolicy(db);
+  const isAgentWipCapBlocked = async (agentId: string, targetIssueId: string) => {
+    const agent = await cachedAgent(agentId);
+    return Boolean(agent && await heartbeatTimerPolicy.getAgentWipLimitBlock(agent, parseHeartbeatPolicy(agent), targetIssueId));
   };
 
   for (const stall of stalled) {
@@ -376,6 +398,11 @@ export async function wakeWaitersOfStalledIssues(db: Db, enqueueWakeup: BlockerS
           continue;
         }
         if (!(await acceptsWakes(waiter.assigneeAgentId!))) {
+          result.deferred += 1;
+          retryAt(Date.now() + REFUSED_WAKE_RETRY_MS);
+          continue;
+        }
+        if (await isAgentWipCapBlocked(waiter.assigneeAgentId!, waiter.id)) {
           result.deferred += 1;
           retryAt(Date.now() + REFUSED_WAKE_RETRY_MS);
           continue;

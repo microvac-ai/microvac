@@ -3251,4 +3251,5 @@ export * from "./microvac/watch-plan-templates.js";
 export * from "./microvac/monitor-kind-registry.js";
 export * from "./microvac/publications.js";
 export * from "./microvac/global-policies.js";
+export * from "./microvac/hermes-adapter.js";
 export * from "./microvac/home-dashboard.js";

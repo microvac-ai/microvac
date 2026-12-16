@@ -64,6 +64,30 @@ describe("archify report service (MON-1484, refait en plugin fin par MON-1762)",
     expect(listed.map(r => r.id)).toContain(stored.id);
   });
 
+  it("lists reports without their html diagram payload, so the list stays cheap to load", async () => {
+    // MON-1830: the list only renders metadata (repository, commit, status);
+    // selecting the stored `html` for every row made the Archify list page
+    // slow for no reason, since that diagram is only needed on the single
+    // report view (`getReport`).
+    const { companyId, projectWorkspaceId } = await seedWorkspace();
+    const service = archifyReportService(db);
+    await service.storeReport({
+      companyId,
+      projectWorkspaceId,
+      repository: "/repos/archify-fixture",
+      commitSha: "e".repeat(40),
+      archifyVersion: "3.3.5",
+      analyzedAt: new Date(),
+      ok: true,
+      html: "<html>".padEnd(5000, "x"),
+    });
+    const listed = await service.listReports(companyId);
+    expect(listed.length).toBeGreaterThan(0);
+    for (const row of listed) {
+      expect(row).not.toHaveProperty("html");
+    }
+  });
+
   it("stores a refused run with its machine reason and no html, never fabricating success", async () => {
     const { companyId, projectWorkspaceId } = await seedWorkspace();
     const service = archifyReportService(db);

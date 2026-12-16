@@ -1,6 +1,6 @@
 {
-  "inputSha256": "f5368d499aa89da64553855d43f550d1fa1c845cd507bb8ff9b02bb07fa35b0a",
-  "outputSha256": "c1a64910033abd6fad9d89869a5f2ec9910741d473ced6d6b834123c9691a871",
-  "patchSha256": "c23a5ee085cbbba92fbba6fe6777e85046d2a84c6fb2d56769ccd1e103e5baa7",
-  "basis": "Generated with the trusted master lockfile refresh. Review this offline correction and its hashes with the dependency changes."
+  "inputSha256": "a530c0edcc40d97d5ed010b63b98378753787073e7910737bad3aaf39158aefd",
+  "outputSha256": "a530c0edcc40d97d5ed010b63b98378753787073e7910737bad3aaf39158aefd",
+  "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "basis": "MON-1817: merges origin/rc into this branch. pnpm-lock.yaml combines the microvac-watch-plan-templates (this branch) and microvac-watch-plan-checklist (MON-1818, rc) workspace importer entries both server/package.json declares; `pnpm install --lockfile-only` regenerated the merged file byte-for-byte identical, confirming no external dependency resolution changed. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
 }

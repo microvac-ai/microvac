@@ -6,6 +6,8 @@ import Loader from "@deepseek-ai/cordis-plugin-loader";
 import type { PluginWorkerManager } from "../../services/plugin-worker-manager.js";
 import { activePluginSettings, mountPluginSettings } from "../settings/plugin-settings.js";
 import * as hermesAdapterPlugin from "@paperclipai/hermes-paperclip-adapter/cordis";
+import { HermesAdapterLifecycle, mountHermesAdapterLifecycle } from "../hermes-adapter/lifecycle.js";
+import { HermesAdapterSettingsStore, HERMES_ADAPTER_STORE_FILENAME } from "../hermes-adapter/settings-store.js";
 import { AdapterHost } from "./adapters.js";
 import { SecretProviderHost } from "./secret-providers.js";
 import * as vaultSealedBlockReason from "../secret-providers/block-reason.js";
@@ -17,9 +19,10 @@ import { PUSH_PLUGIN_NAME, pushNotificationsPlugin } from "../push/notifier.js";
 import { DANEEL_PLUGIN_NAME, daneelPlugin } from "../daneel/plugin.js";
 import { DANEEL_REGISTRY_FILENAME } from "../daneel/registry.js";
 import { PUSH_STORE_FILENAME } from "../push/store.js";
-import { taskRoutingPortPlugin } from "../task-routing/port.js";
+import { taskRoutingPort } from "../task-routing/port.js";
 import { mountTaskRoutingStore, TASK_ROUTING_STORE_FILENAME, TaskRoutingSettingsStore } from "../task-routing/settings-store.js";
-import { SALES_STORE_FILENAME, SalesStateStore, salesPortPlugin } from "../sales/port.js";
+import { SALES_STORE_FILENAME, SalesStateStore, salesPort } from "../sales/port.js";
+import { microvacPortsPlugin } from "./ports.js";
 import { MICROVAC_MARKETPLACE_PLUGIN_NAME } from "@paperclipai/shared";
 import { mountMarketplaceCompatibility } from "../marketplace/compatibility.js";
 import { marketplacePlugin, readMarketplaceSources } from "../marketplace/sources.js";
@@ -126,16 +129,25 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     root.plugin(AdapterHost);
     // Secret providers from trusted plugins (ADR 0023), Bitwarden first.
     root.plugin(SecretProviderHost);
-    // The task routing port (ADR 0016): the server side the bundled task routing plugin injects.
+    // Ports the bundled plugins open in their own context (MON-1837): task
+    // routing (ADR 0016) and sales (ADR 0022) start and stop with their plugin.
     const taskRoutingStore = new TaskRoutingSettingsStore(path.join(path.dirname(options.configPath), TASK_ROUTING_STORE_FILENAME));
     root.effect(() => mountTaskRoutingStore(taskRoutingStore), "microvac/task-routing-store");
-    builtIns.add(KERNEL_BUILT_INS.taskRouting, root.plugin(taskRoutingPortPlugin(taskRoutingStore)));
-    // The sales port (ADR 0022): the server side the bundled sales plugin injects.
     const salesStore = new SalesStateStore(path.join(path.dirname(options.configPath), SALES_STORE_FILENAME));
-    builtIns.add(KERNEL_BUILT_INS.sales, root.plugin(salesPortPlugin(salesStore)));
-    // The first plugin extracted from upstream: applied before the legacy
-    // server so its adapters are registered before any run starts.
-    builtIns.add(KERNEL_BUILT_INS.hermes, root.plugin(hermesAdapterPlugin));
+    root.plugin(microvacPortsPlugin({ taskRoutingPort: taskRoutingPort(taskRoutingStore), salesPort: salesPort(salesStore) }));
+    // The first plugin extracted from upstream: mounted directly on the root
+    // (not through the Loader/microvac.yml) so it is registered before the
+    // legacy server starts (ADR 0008). Activable from Settings > Plugins
+    // without a restart, through its own store and fiber lifecycle (ADR 0021).
+    const hermesAdapterStore = new HermesAdapterSettingsStore(
+      path.join(path.dirname(options.configPath), HERMES_ADAPTER_STORE_FILENAME),
+    );
+    const hermesAdapterLifecycle = new HermesAdapterLifecycle({
+      store: hermesAdapterStore,
+      mount: () => root.plugin(hermesAdapterPlugin),
+      unmount: (fiber) => fiber.dispose(),
+    });
+    root.effect(() => mountHermesAdapterLifecycle(hermesAdapterLifecycle), "microvac/hermes-adapter-lifecycle");
     builtIns.add(KERNEL_BUILT_INS.blockReasons, root.plugin(BlockReasonRegistry));
     root.plugin(defaultBlockReasons);
     root.plugin(vaultSealedBlockReason);

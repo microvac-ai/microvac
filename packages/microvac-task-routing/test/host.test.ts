@@ -83,7 +83,7 @@ describe("host face", () => {
       const register = vi.fn();
       const effect = vi.fn();
       const { port, unsubscribe, detach, attach } = hostPort();
-      host.apply({ hooks: { register }, taskRoutingPort: port as never, effect }, { sweepMinutes: 10 });
+      host.apply({ hooks: { register }, microvacPorts: { open: () => port as never }, effect }, { sweepMinutes: 10 });
       expect(register).toHaveBeenCalledWith("issue.runSettings.check", expect.any(Function));
       expect(register).toHaveBeenCalledWith("issue.assignment.check", expect.any(Function));
       expect(register).toHaveBeenCalledWith("issue.wakePrompt.sections", expect.any(Function));
@@ -107,7 +107,7 @@ describe("host face", () => {
     const effect = vi.fn();
     const { port, attach } = hostPort();
     const settings = vi.fn(async () => ({ enabled: false }));
-    host.apply({ hooks: { register }, taskRoutingPort: { ...port, settings } as never, effect }, { sweepMinutes: 0 });
+    host.apply({ hooks: { register }, microvacPorts: { open: () => ({ ...port, settings }) as never }, effect }, { sweepMinutes: 0 });
     const hold = register.mock.calls.find(([name]) => name === "issue.assignmentWake.before")![1];
     const context = { companyId: "c1", issueId: "t1", assigneeAgentId: "kaito", mutation: "create" };
     // Router not started yet: nothing to wait for.
@@ -125,7 +125,7 @@ describe("host face", () => {
     try {
       const effect = vi.fn();
       const { port, detach } = hostPort();
-      host.apply({ hooks: { register: vi.fn() }, taskRoutingPort: port as never, effect }, {});
+      host.apply({ hooks: { register: vi.fn() }, microvacPorts: { open: () => port as never }, effect }, {});
       const stop = effect.mock.calls[0]![0]();
       expect(vi.getTimerCount()).toBe(0);
       stop();
@@ -136,7 +136,7 @@ describe("host face", () => {
   });
 
   it("injects the port and the hook registry", () => {
-    expect(host.inject).toEqual(["hooks", "taskRoutingPort"]);
+    expect(host.inject).toEqual(["hooks", "microvacPorts"]);
     expect(host.name).toBe("@microvac/plugin-task-routing");
   });
 });

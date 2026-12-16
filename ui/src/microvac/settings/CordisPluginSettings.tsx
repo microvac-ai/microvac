@@ -5,9 +5,20 @@ import { MICROVAC_PLUGIN_SETTINGS_SLOT, type MicrovacPluginSettings } from "@pap
 import { adaptersApi } from "@/api/adapters";
 import { ApiError } from "@/api/client";
 import { describeError } from "@/api/errors";
+import { microvacHermesAdapterApi } from "@/api/microvacHermesAdapter";
 import { microvacPluginsApi } from "@/api/microvacPlugins";
 import { pluginsApi } from "@/api/plugins";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -204,6 +215,11 @@ export function CordisPluginSettings() {
     queryFn: () => microvacPluginsApi.listBuiltIns(),
     enabled: !selectedId,
   });
+  const hermesAdapterQuery = useQuery({
+    queryKey: [...queryKeys.instance.cordisPlugins, "hermes-adapter"],
+    queryFn: () => microvacHermesAdapterApi.get(),
+    enabled: !selectedId,
+  });
   const isolatedQuery = useQuery({ queryKey: queryKeys.plugins.all, queryFn: () => pluginsApi.list(), enabled: !selectedId });
   const adaptersQuery = useQuery({ queryKey: queryKeys.adapters.all, queryFn: () => adaptersApi.list(), enabled: !selectedId });
   const availableBundledQuery = useQuery({
@@ -232,6 +248,9 @@ export function CordisPluginSettings() {
         case "microvac":
           await microvacPluginsApi.setDisabled(row.toggleId, !row.disabled);
           return;
+        case "hermes-adapter":
+          await microvacHermesAdapterApi.setEnabled({ enabled: Boolean(row.disabled) });
+          return;
         case "isolated":
           await (row.disabled ? pluginsApi.enable(row.toggleId) : pluginsApi.disable(row.toggleId));
           return;
@@ -250,6 +269,17 @@ export function CordisPluginSettings() {
       ]);
     },
   });
+  // Switching the Hermes adapter off can break every agent configured for
+  // hermes_local/hermes_gateway (ADR 0008): confirm, naming them, before
+  // the actual call. Any other row toggles straight away.
+  const [confirmDisableHermesAdapter, setConfirmDisableHermesAdapter] = useState<InstalledRow | null>(null);
+  const requestToggleDisabled = (row: InstalledRow) => {
+    if (row.kind === "hermes-adapter" && !row.disabled) {
+      setConfirmDisableHermesAdapter(row);
+      return;
+    }
+    toggleDisabled.mutate(row);
+  };
   const updatesQuery = useQuery({
     queryKey: [...queryKeys.instance.cordisPlugins, "updates"],
     queryFn: () => microvacPluginsApi.updates(),
@@ -279,9 +309,10 @@ export function CordisPluginSettings() {
             isolated: isolatedQuery.data,
             adapters: adaptersQuery.data,
             availableBundled: availableBundledQuery.data,
+            hermesAdapter: hermesAdapterQuery.data,
           })
         : [],
-    [pluginsQuery.data, builtInsQuery.data, isolatedQuery.data, adaptersQuery.data, availableBundledQuery.data],
+    [pluginsQuery.data, builtInsQuery.data, isolatedQuery.data, adaptersQuery.data, availableBundledQuery.data, hermesAdapterQuery.data],
   );
   const listErrors = [
     builtInsQuery.error ? t("microvac.pluginsPage.list.builtIn") : null,
@@ -340,7 +371,7 @@ export function CordisPluginSettings() {
                 updates={updateBadges(updatesQuery.data)}
                 onEnableBundled={(name) => enableBundled.mutate(name)}
                 enablingBundledName={enableBundled.isPending ? (enableBundled.variables ?? null) : null}
-                onToggleDisabled={(row) => toggleDisabled.mutate(row)}
+                onToggleDisabled={(row) => requestToggleDisabled(row)}
                 togglingRowKey={toggleDisabled.isPending ? (toggleDisabled.variables?.key ?? null) : null}
               />
             )}
@@ -368,6 +399,48 @@ export function CordisPluginSettings() {
           </TabsContent>
         </Tabs>
       )}
+      <AlertDialog
+        open={confirmDisableHermesAdapter !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDisableHermesAdapter(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("microvac.hermesAdapter.confirmTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("microvac.hermesAdapter.confirmBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="max-h-48 space-y-2 overflow-y-auto text-sm">
+            {hermesAdapterQuery.data && hermesAdapterQuery.data.affectedAgents.length > 0 ? (
+              <>
+                <p className="font-medium">
+                  {t("microvac.hermesAdapter.affectedCount", { count: hermesAdapterQuery.data.affectedAgents.length })}
+                </p>
+                <ul className="list-disc space-y-1 pl-5">
+                  {hermesAdapterQuery.data.affectedAgents.map((agent) => (
+                    <li key={agent.id}>
+                      {t("microvac.hermesAdapter.affectedAgent", { name: agent.name, company: agent.companyName })}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="text-muted-foreground">{t("microvac.hermesAdapter.noAffected")}</p>
+            )}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("microvac.common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (confirmDisableHermesAdapter) toggleDisabled.mutate(confirmDisableHermesAdapter);
+                setConfirmDisableHermesAdapter(null);
+              }}
+            >
+              {t("microvac.hermesAdapter.disable")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

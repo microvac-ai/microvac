@@ -225,6 +225,7 @@ import { readBrandedStaticIndexHtml } from "./static-index-html.js";
 import { injectKernelHtml, shellPeer } from "./microvac/kernel/web-carrier.js";
 import { webCarrierMiddleware } from "./microvac/kernel/web-carrier-express.js";
 import { microvacPluginSettingsRoutes } from "./microvac/settings/routes.js";
+import { microvacHermesAdapterRoutes } from "./microvac/hermes-adapter/routes.js";
 import { microvacPushRoutes } from "./microvac/push/routes.js";
 import { microvacConfigRoutes } from "./microvac/config/routes.js";
 import { microvacUpdatesRoutes } from "./microvac/updates/routes.js";
@@ -989,6 +990,7 @@ export async function createApp(
   api.use(instanceSettingsRoutes(db, workerManager, opts.prepareIdleDatabaseBackup, opts.idleDeadlineOwners,
     input => resourceLifecycleDelivery.prepareForIdleSleep(input)));
   api.use(microvacPluginSettingsRoutes(db));
+  api.use(microvacHermesAdapterRoutes(db));
   api.use(microvacPushRoutes(db));
   api.use(microvacConfigRoutes(db));
   api.use(microvacUpdatesRoutes(db));

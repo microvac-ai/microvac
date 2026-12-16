@@ -2,7 +2,8 @@
 /**
  * Host face of the `task-routing` plugin (ADR 0016, `docs/microvac/task-routing.md`):
  * routes `todo` tasks created without assignee to an agent, a project and run
- * settings, through the server's task routing port (`taskRoutingPort`).
+ * settings, through the server's task routing port (`taskRoutingPort`), which
+ * it opens in its own context: the port runs only while the plugin does.
  * Triggers: company live events, plus a sweep every `sweepMinutes`. It also
  * fills the `issue.runSettings.check` hook point with each company's model
  * allowlist, and, for reserved projects (ADR 0021), `issue.assignment.check`
@@ -28,7 +29,7 @@ import { TaskRouter } from "./router.js";
 
 export const name = "@microvac/plugin-task-routing";
 
-export const inject = ["hooks", "taskRoutingPort"];
+export const inject = ["hooks", "microvacPorts"];
 
 export const Config = z.object({
   sweepMinutes: z
@@ -51,7 +52,7 @@ export const Config = z.object({
  * }} HostPort
  * @typedef {{
  *   hooks: { register(name: string, handler: (value: any, context: any) => any): unknown },
- *   taskRoutingPort: HostPort,
+ *   microvacPorts: { open(name: "taskRoutingPort"): HostPort },
  *   effect(start: () => () => void, label?: string): unknown,
  * }} TaskRoutingContext
  */
@@ -61,7 +62,7 @@ export const Config = z.object({
  * @param {{ sweepMinutes?: number, quotaCommand?: string[] }} [config]
  */
 export function apply(ctx, config = {}) {
-  const port = ctx.taskRoutingPort;
+  const port = ctx.microvacPorts.open("taskRoutingPort");
   ctx.hooks.register("issue.runSettings.check", (value, context) =>
     checkRunSettings(value, context, (companyId) => port.settings(companyId)),
   );
