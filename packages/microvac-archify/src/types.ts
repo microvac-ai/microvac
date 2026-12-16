@@ -17,6 +17,23 @@ export interface ArchifyReport {
   createdAt: string;
 }
 
+/**
+ * Shape of a listed report (MON-1830): `GET /companies/:companyId/archify/reports`
+ * never sends the stored `html` diagram, only the metadata the list renders.
+ */
+export interface ArchifyReportSummary {
+  id: string;
+  companyId: string;
+  projectWorkspaceId: string | null;
+  repository: string;
+  commitSha: string | null;
+  archifyVersion: string;
+  analyzedAt: string;
+  ok: boolean;
+  refusalReason: string | null;
+  createdAt: string;
+}
+
 /** The shape of a 422 refusal body from `POST /companies/:companyId/archify/reports`.
  * `detail` stays server-side only (MON-1690 review: internal paths/infra topology). */
 export interface ArchifyAnalysisRefusal {
