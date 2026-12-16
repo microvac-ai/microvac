@@ -250,6 +250,11 @@
     "publishFromCi": true
   },
   {
+    "dir": "packages/microvac-home-overview",
+    "name": "@microvac/plugin-home-overview",
+    "publishFromCi": true
+  },
+  {
     "dir": "packages/microvac-publications",
     "name": "@microvac/plugin-publications",
     "publishFromCi": true

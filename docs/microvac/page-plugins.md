@@ -66,6 +66,19 @@ classic Dashboard page and a sidebar `navigation` entry to `/dashboard`.
 reachable while the plugin is off; only the sidebar entry depends on it. See
 [ADR 0035](adr/0035-dashboard-page-plugin-and-macro-overview.md).
 
+The bundled `home-overview` plugin (`packages/microvac-home-overview`,
+**enabled by default** — in `DEFAULT_ENTRIES`, unlike `dashboard-classic`)
+fills `home` and `home-all-companies` with the macro overview home page and
+its All companies block, with no navigation entry. `/home`'s route
+(`App.tsx`) and the All-companies `"home"` case
+(`MicrovacCompanyOutlet.tsx`) fall back to the classic Dashboard (single
+company, or All companies) while the plugin is off, so both stay reachable
+either way; the aggregation's data
+(`server/src/microvac/home-dashboard`, database-backed) is unaffected by the
+plugin's on/off state. See
+[ADR 0040](adr/0040-home-overview-page-plugin-default-on.md), which revises
+[ADR 0035](adr/0035-dashboard-page-plugin-and-macro-overview.md).
+
 ## Styling a client plugin
 
 The page's Tailwind build scans `packages/microvac-*/src` (`ui/src/index.css`,
