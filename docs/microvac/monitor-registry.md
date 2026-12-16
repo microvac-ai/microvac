@@ -21,9 +21,16 @@ with no behavior change, and that a trusted plugin can extend at runtime.
   internally).
 
 A kind is unusable until something calls the server's `registerMonitorKind`.
-`server/src/microvac/monitor-registry-builtins.ts` does that for the four
-built-in kinds when `createHeartbeatScheduling` constructs its PR CI and probe
-monitor hooks (`services/heartbeat/scheduling.ts`).
+`server/src/microvac/monitor-registry-builtins.ts` does that for
+`github_pr_checks`, the one kind still unconditional in core, when
+`createHeartbeatScheduling` constructs its PR CI hook
+(`services/heartbeat/scheduling.ts`). The other three built-in kinds
+(`http_content_match`, `github_workflow_run`, `external_service`) register
+only while the bundled plugin `@microvac/plugin-probe-monitors` is on
+(MON-1846, ADR 0032): see `docs/microvac/probe-monitors.md#plugin-gating`.
+A disabled plugin's kind is refused with a 422 on a new arm attempt
+(`assertMonitorKindAvailable`, `services/issue-monitors.ts`); an
+already-armed monitor keeps its row and simply stops progressing.
 
 ## `MonitorKindDefinition`
 
@@ -97,4 +104,11 @@ validation, and the heartbeat tick dispatches it like any built-in kind.
   `packages/shared/src/microvac/*.test.ts`,
   `server/src/services/issue-execution-policy.test.ts`,
   `server/src/services/recovery/issue-graph-liveness.test.ts`): the registry
-  is a pass-through for them, not a rewrite of their logic.
+  is a pass-through for them, not a rewrite of their logic. Since MON-1846,
+  the probe-monitors suites arm `probeMonitorsPort` in their own setup (the
+  way `@microvac/plugin-probe-monitors` does at runtime), because the three
+  probe kinds no longer register unconditionally.
+- `server/src/microvac/probe-monitors/port.test.ts`: the plugin's port
+  itself — register/unregister, deferred arming until the database is
+  attached, and that unregistering never touches a kind owned by another
+  plugin.
