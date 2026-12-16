@@ -8,9 +8,12 @@ import { MetricCard } from "@/components/MetricCard";
 import { EmptyState } from "@/components/EmptyState";
 import { useCompany } from "@/context/CompanyContext";
 import { useTranslation } from "@/i18n";
+import { useResourceMemberships, starredResourceIds } from "@/hooks/useResourceMemberships";
 import { homeDashboardApi, homeDashboardQueryKeys } from "./api";
-import { loadHomeGroupBy, loadHomeSince, saveHomeGroupBy, saveHomeSince } from "./preferences";
+import { loadHomeDisplayPrefs, loadHomeGroupBy, loadHomeSince, saveHomeDisplayPrefs, saveHomeGroupBy, saveHomeSince } from "./preferences";
 import { HomeDashboardTable } from "./HomeDashboardTable";
+import { HomeDisplayFilterButton } from "./HomeDisplayFilterButton";
+import type { HomeDisplayPrefs } from "./displayPrefs";
 
 /**
  * MON-1636: the home page (vue macro), replacing the Dashboard as the
@@ -25,6 +28,13 @@ export function HomePage() {
   const [groupBy, setGroupBy] = useState<HomeDashboardGroupBy>(() => loadHomeGroupBy());
   const [since, setSince] = useState<HomeDashboardSince>(() => loadHomeSince());
   const [quotaDismissed, setQuotaDismissed] = useState(false);
+  const [displayPrefs, setDisplayPrefs] = useState<HomeDisplayPrefs>(() => loadHomeDisplayPrefs());
+
+  const membershipsQuery = useResourceMemberships(selectedCompanyId);
+  const starredIds = useMemo(() => {
+    const resourceType = groupBy === "agent" ? "agent" : groupBy === "project" ? "project" : null;
+    return resourceType ? new Set(starredResourceIds(membershipsQuery.data, resourceType)) : new Set<string>();
+  }, [membershipsQuery.data, groupBy]);
 
   const query = useQuery({
     queryKey: selectedCompanyId ? homeDashboardQueryKeys.get(selectedCompanyId, { groupBy, since }) : ["microvac", "home-dashboard", "none"],
@@ -71,6 +81,10 @@ export function HomePage() {
     setSince(value);
     saveHomeSince(value);
   };
+  const setDisplayPrefsAndSave = (value: HomeDisplayPrefs) => {
+    setDisplayPrefs(value);
+    saveHomeDisplayPrefs(value);
+  };
 
   if (!selectedCompanyId) return null;
 
@@ -112,7 +126,7 @@ export function HomePage() {
           <h2 id="home-progress-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {t("microvac.home.progress.heading")}
           </h2>
-          <div className="ml-auto flex gap-1" role="group" aria-label={t("microvac.home.groupBy.label")}>
+          <div className="ml-auto flex items-center gap-1" role="group" aria-label={t("microvac.home.groupBy.label")}>
             {HOME_DASHBOARD_GROUP_BY_VALUES.map((value) => (
               <Button
                 key={value}
@@ -126,6 +140,7 @@ export function HomePage() {
                 {groupByLabels[value]}
               </Button>
             ))}
+            <HomeDisplayFilterButton prefs={displayPrefs} onChange={setDisplayPrefsAndSave} />
           </div>
         </div>
         <HomeDashboardTable
@@ -136,6 +151,8 @@ export function HomePage() {
           error={query.error}
           onRetry={() => void query.refetch()}
           columnHeader={columnHeader}
+          displayPrefs={displayPrefs}
+          starredIds={starredIds}
         />
       </section>
 

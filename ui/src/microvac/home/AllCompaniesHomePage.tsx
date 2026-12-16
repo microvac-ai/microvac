@@ -8,9 +8,12 @@ import { MetricCard } from "@/components/MetricCard";
 import { EmptyState } from "@/components/EmptyState";
 import { useCompany } from "@/context/CompanyContext";
 import { useTranslation } from "@/i18n";
+import { useResourceMemberships, starredResourceIds } from "@/hooks/useResourceMemberships";
 import { homeDashboardApi, homeDashboardQueryKeys } from "./api";
-import { loadHomeGroupBy, loadHomeSince, saveHomeGroupBy, saveHomeSince } from "./preferences";
+import { loadHomeDisplayPrefs, loadHomeGroupBy, loadHomeSince, saveHomeDisplayPrefs, saveHomeGroupBy, saveHomeSince } from "./preferences";
 import { HomeDashboardTable } from "./HomeDashboardTable";
+import { HomeDisplayFilterButton } from "./HomeDisplayFilterButton";
+import type { HomeDisplayPrefs } from "./displayPrefs";
 import { CompanyChip } from "@/microvac/all-companies/CompanyChip";
 
 /**
@@ -28,6 +31,7 @@ export function AllCompaniesHomePage() {
   const activeCompanies = companies.filter((company) => company.status !== "archived");
   const [groupBy, setGroupBy] = useState<HomeDashboardGroupBy>(() => loadHomeGroupBy());
   const [since, setSince] = useState<HomeDashboardSince>(() => loadHomeSince());
+  const [displayPrefs, setDisplayPrefs] = useState<HomeDisplayPrefs>(() => loadHomeDisplayPrefs());
 
   const results = useQueries({
     queries: activeCompanies.map((company) => ({
@@ -55,6 +59,10 @@ export function AllCompaniesHomePage() {
   const setSinceAndSave = (value: HomeDashboardSince) => {
     setSince(value);
     saveHomeSince(value);
+  };
+  const setDisplayPrefsAndSave = (value: HomeDisplayPrefs) => {
+    setDisplayPrefs(value);
+    saveHomeDisplayPrefs(value);
   };
 
   if (activeCompanies.length === 0) {
@@ -105,6 +113,7 @@ export function AllCompaniesHomePage() {
             </Button>
           ))}
         </div>
+        <HomeDisplayFilterButton prefs={displayPrefs} onChange={setDisplayPrefsAndSave} />
       </div>
 
       {activeCompanies.map((company, index) => {
@@ -128,6 +137,7 @@ export function AllCompaniesHomePage() {
             quotaProvider={quotaAlert?.provider}
             quotaPercent={quotaAlert?.usedPercent}
             queryClient={queryClient}
+            displayPrefs={displayPrefs}
           />
         );
       })}
@@ -150,6 +160,7 @@ function CompanyHomeBlock({
   quotaProvider,
   quotaPercent,
   queryClient,
+  displayPrefs,
 }: {
   companyId: string;
   companyName: string;
@@ -165,10 +176,16 @@ function CompanyHomeBlock({
   quotaProvider: string | null | undefined;
   quotaPercent: number | null | undefined;
   queryClient: ReturnType<typeof useQueryClient>;
+  displayPrefs: HomeDisplayPrefs;
 }) {
   const { t } = useTranslation();
   const [quotaDismissed, setQuotaDismissed] = useState(false);
   const showQuotaAlert = quotaTriggered && !quotaDismissed;
+  const membershipsQuery = useResourceMemberships(companyId);
+  const starredIds = (() => {
+    const resourceType = groupBy === "agent" ? "agent" : groupBy === "project" ? "project" : null;
+    return resourceType ? new Set(starredResourceIds(membershipsQuery.data, resourceType)) : new Set<string>();
+  })();
 
   return (
     <section className="flex flex-col gap-3 rounded-lg border border-border p-4" data-all-companies-home-block={companyId}>
@@ -212,6 +229,8 @@ function CompanyHomeBlock({
         error={error}
         onRetry={onRetry}
         columnHeader={columnHeader}
+        displayPrefs={displayPrefs}
+        starredIds={starredIds}
       />
 
       <VisitRecorder companyId={companyId} queryClient={queryClient} />
