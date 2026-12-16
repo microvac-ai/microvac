@@ -3,20 +3,6 @@ import type { Db } from "@paperclipai/db";
 import { logger } from "../../middleware/logger.js";
 import { secretRequestService, withSecretScopeEnv } from "./service.js";
 
-declare module "../kernel/hooks.js" {
-  interface HookPoints {
-    /**
-     * Run preparation (ADR 0019 / MON-1842): the agent's adapter config with
-     * the env bindings of every secret scope that reaches it. Filled by the
-     * `secret-requests` plugin; off or absent, `value` comes back unchanged.
-     */
-    "agent.run.secretScopeEnv": {
-      value: Record<string, unknown>;
-      context: { companyId: string; agentId: string; lowTrust: boolean };
-    };
-  }
-}
-
 type Desk = ReturnType<typeof secretRequestService>;
 
 let activeDesk: Desk | null = null;

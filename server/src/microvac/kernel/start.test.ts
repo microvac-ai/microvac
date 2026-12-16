@@ -63,6 +63,7 @@ describe("startMicrovacServer", () => {
       ["push-notifications", "running"],
       ["daneel", "running"],
       ["task-routing", "running"],
+      ["secret-requests", "running"],
     ]);
     const card = (body: string) =>
       applyHook(

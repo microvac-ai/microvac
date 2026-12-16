@@ -45,6 +45,21 @@ import { buildExecutionWorkspaceConfigSnapshot, stripWorkspaceRuntimeFromExecuti
 import type { HeartbeatWorkspacePreparationInput } from "./workspace-preparation.js";
 import { applyHook } from "../../microvac/kernel/hooks.js";
 
+/**
+ * Hook point through which a plugin adds env bindings to the agent's run
+ * config before the run starts (ADR 0019 / MON-1842: the `secret-requests`
+ * plugin applies the scoped secrets reaching this agent). Without a
+ * handler, or off, `value` comes back unchanged.
+ */
+declare module "../../microvac/kernel/hooks.js" {
+  interface HookPoints {
+    "agent.run.secretScopeEnv": {
+      value: Record<string, unknown>;
+      context: { companyId: string; agentId: string; lowTrust: boolean };
+    };
+  }
+}
+
 const ACCEPTED_PLAN_CONVERSION_SKILL_KEY =
   "paperclipai/paperclip/paperclip-converting-plans-to-tasks";
 
