@@ -41,6 +41,11 @@ import {
 } from "./helpers/embedded-postgres.js";
 
 import { resolveExternalTestDatabaseUrl } from "./helpers/external-test-database.js";
+import {
+  attachProbeMonitorsDatabase,
+  probeMonitorsPort,
+  __resetProbeMonitorsPortForTests,
+} from "../microvac/probe-monitors/port.js";
 
 const mockAdapterExecute = vi.hoisted(() =>
   vi.fn(async () => ({
@@ -105,12 +110,19 @@ if (!embeddedPostgresSupport.supported) {
 describeEmbeddedPostgres("heartbeat resolved dependency wake reconciliation", () => {
   let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
   let db: ReturnType<typeof createDb>;
+  let unregisterProbeMonitors: (() => void) | null = null;
 
   beforeAll(async () => {
     if (!externalUrl) {
       tempDb = await startEmbeddedPostgresTestDatabase("paperclip-heartbeat-issue-liveness-");
     }
     db = createDb(externalUrl ?? tempDb!.connectionString);
+    // The `external_service` monitor kind this suite arms only dispatches
+    // while the probe-monitors plugin runs (MON-1846, ADR 0032); arm its
+    // port the way `kernel/start.ts` does, same pattern as
+    // `probe-monitors/scheduler-hook.db.test.ts`.
+    attachProbeMonitorsDatabase(db);
+    unregisterProbeMonitors = probeMonitorsPort()({} as never).register();
   }, EMBEDDED_POSTGRES_TEST_TIMEOUT_MS);
 
   afterEach(async () => {
@@ -154,6 +166,8 @@ describeEmbeddedPostgres("heartbeat resolved dependency wake reconciliation", ()
   });
 
   afterAll(async () => {
+    unregisterProbeMonitors?.();
+    __resetProbeMonitorsPortForTests();
     await db?.$client.end({ timeout: 1 });
     await tempDb?.cleanup();
   }, 30_000);
