@@ -8,7 +8,7 @@ import {
   type GitHubCommitStatusFixture,
   type GitHubPullRequestFixture,
   type PrCiFetch,
-} from "./github.js";
+} from "../src/github.js";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const openPr: GitHubPullRequestFixture = { state: "open", merged: false, head: { sha: SHA }, base: { repo: { private: false } } };

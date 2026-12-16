@@ -3,7 +3,7 @@
 // GitHub GET helper, so errors map to the same reasons.
 
 import type { GitHubWorkflowRunRef } from "@paperclipai/shared";
-import { createGitHubJsonGetter, gitHubRepoApiPath, type GitHubFetchFailure, type PrCiFetch } from "../pr-ci-monitor/github.js";
+import { createGitHubJsonGetter, gitHubRepoApiPath, type GitHubFetchFailure, type PrCiFetch } from "@microvac/plugin-pr-ci-monitor";
 
 /** Subset of `GET /repos/{o}/{r}/actions/runs/{id}`. */
 export interface GitHubWorkflowRunFixture {

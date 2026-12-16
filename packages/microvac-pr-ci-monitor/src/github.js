@@ -1,54 +1,56 @@
+// @ts-check
 // Microvac PR CI monitor (docs/microvac/pr-ci-monitor.md): read the CI result
 // of one GitHub pull request. `fetch` is injectable so tests use fixtures.
 
-import { PR_CI_MONITOR_MERGE_METHOD, type GitHubPullRequestRef } from "@paperclipai/shared";
+import { PR_CI_MONITOR_MERGE_METHOD } from "@paperclipai/shared";
 
-export type PrCiFetch = (url: string, init: RequestInit) => Promise<Response>;
+/** @typedef {(url: string, init: RequestInit) => Promise<Response>} PrCiFetch */
 
-/** Subset of `GET /repos/{o}/{r}/pulls/{n}`. */
-export interface GitHubPullRequestFixture {
-  state: "open" | "closed" | string;
-  merged?: boolean | null;
-  merged_at?: string | null;
-  draft?: boolean | null;
-  /** `null` while GitHub is still computing it. */
-  mergeable?: boolean | null;
-  /** For example `clean`, `dirty` (conflict), `blocked`, `behind`, `unstable`, `unknown`. */
-  mergeable_state?: string | null;
-  head?: { sha?: string | null } | null;
-  base?: { repo?: { private?: boolean | null } | null } | null;
-  /** The merge commit GitHub created, once `merged` is true. */
-  merge_commit_sha?: string | null;
-}
+/**
+ * Subset of `GET /repos/{o}/{r}/pulls/{n}`.
+ * @typedef {{
+ *   state: "open" | "closed" | string,
+ *   merged?: boolean | null,
+ *   merged_at?: string | null,
+ *   draft?: boolean | null,
+ *   mergeable?: boolean | null,
+ *   mergeable_state?: string | null,
+ *   head?: { sha?: string | null } | null,
+ *   base?: { repo?: { private?: boolean | null } | null } | null,
+ *   merge_commit_sha?: string | null,
+ * }} GitHubPullRequestFixture
+ */
 
-/** Subset of one item of `GET /repos/{o}/{r}/commits/{sha}/check-runs`. */
-export interface GitHubCheckRunFixture {
-  id: number;
-  name: string;
-  status: "queued" | "in_progress" | "completed" | "waiting" | "requested" | "pending" | string;
-  conclusion?: string | null;
-}
+/**
+ * Subset of one item of `GET /repos/{o}/{r}/commits/{sha}/check-runs`.
+ * @typedef {{
+ *   id: number,
+ *   name: string,
+ *   status: "queued" | "in_progress" | "completed" | "waiting" | "requested" | "pending" | string,
+ *   conclusion?: string | null,
+ * }} GitHubCheckRunFixture
+ */
 
-/** Subset of one item of `GET /repos/{o}/{r}/commits/{sha}/status` → `statuses`. */
-export interface GitHubCommitStatusFixture {
-  context: string;
-  state: "pending" | "success" | "failure" | "error" | string;
-}
+/**
+ * Subset of one item of `GET /repos/{o}/{r}/commits/{sha}/status` -> `statuses`.
+ * @typedef {{ context: string, state: "pending" | "success" | "failure" | "error" | string }} GitHubCommitStatusFixture
+ */
 
-export type PrCiStatus = "passed" | "failed" | "pending" | "merged" | "closed";
+/** @typedef {"passed" | "failed" | "pending" | "merged" | "closed"} PrCiStatus */
 
-export interface PrCiClassification {
-  status: PrCiStatus;
-  headSha: string | null;
-  failingChecks: string[];
-  pendingChecks: string[];
-  passedCount: number;
-  totalChecks: number;
-  /** GitHub's view of the pull request, used by a `mergeOnGreen` monitor. */
-  mergeable: boolean | null;
-  mergeableState: string | null;
-  draft: boolean;
-}
+/**
+ * @typedef {{
+ *   status: PrCiStatus,
+ *   headSha: string | null,
+ *   failingChecks: string[],
+ *   pendingChecks: string[],
+ *   passedCount: number,
+ *   totalChecks: number,
+ *   mergeable: boolean | null,
+ *   mergeableState: string | null,
+ *   draft: boolean,
+ * }} PrCiClassification
+ */
 
 const FAILING_CONCLUSIONS = new Set(["failure", "timed_out", "cancelled", "action_required", "startup_failure"]);
 const PASSING_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
@@ -61,25 +63,23 @@ const PASSING_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
  *   re-run replaces the failed attempt.
  * - `pending` while any check is not complete, or while the head has no checks yet
  *   (CI may not have started). Else `failed` when any check failed, else `passed`.
+ * @param {{ pullRequest: GitHubPullRequestFixture, checkRuns: readonly GitHubCheckRunFixture[], statuses: readonly GitHubCommitStatusFixture[] }} input
+ * @returns {PrCiClassification}
  */
-export function classifyPullRequestCi(input: {
-  pullRequest: GitHubPullRequestFixture;
-  checkRuns: readonly GitHubCheckRunFixture[];
-  statuses: readonly GitHubCommitStatusFixture[];
-}): PrCiClassification {
+export function classifyPullRequestCi(input) {
   const headSha = input.pullRequest.head?.sha ?? null;
-  const latestRuns = new Map<string, GitHubCheckRunFixture>();
+  const latestRuns = new Map();
   for (const run of input.checkRuns) {
     const previous = latestRuns.get(run.name);
     if (!previous || run.id > previous.id) latestRuns.set(run.name, run);
   }
-  const latestStatuses = new Map<string, GitHubCommitStatusFixture>();
+  const latestStatuses = new Map();
   for (const status of input.statuses) {
     if (!latestStatuses.has(status.context)) latestStatuses.set(status.context, status);
   }
 
-  const failingChecks: string[] = [];
-  const pendingChecks: string[] = [];
+  const failingChecks = [];
+  const pendingChecks = [];
   let passedCount = 0;
   for (const run of latestRuns.values()) {
     if (run.status !== "completed") pendingChecks.push(run.name);
@@ -109,28 +109,28 @@ export function classifyPullRequestCi(input: {
   return { status: "passed", ...base };
 }
 
-export type PrCiFetchResult =
-  | ({ ok: true; isPrivate: boolean | null } & PrCiClassification)
-  | { ok: false; reason: "github_not_found" | "github_unauthorized" | "github_rate_limited" | "github_error" | "github_unreachable"; httpStatus?: number };
+/**
+ * @typedef {({ ok: true, isPrivate: boolean | null } & PrCiClassification)
+ *   | { ok: false, reason: "github_not_found" | "github_unauthorized" | "github_rate_limited" | "github_error" | "github_unreachable", httpStatus?: number }
+ * } PrCiFetchResult
+ */
 
 const MAX_CHECK_RUN_PAGES = 5;
 
-export type GitHubFetchFailure = Extract<PrCiFetchResult, { ok: false }>;
-export type GitHubJsonGetter = <T>(url: string) => Promise<{ ok: true; body: T } | GitHubFetchFailure>;
+/** @typedef {Extract<PrCiFetchResult, { ok: false }>} GitHubFetchFailure */
+/** @typedef {<T>(url: string) => Promise<{ ok: true, body: T } | GitHubFetchFailure>} GitHubJsonGetter */
 
 /**
  * A GET helper for the GitHub REST API, shared by the PR CI monitor and the
  * `github_workflow_run` probe monitor. Never throws for GitHub failures; the result
  * says what went wrong. The token is sent only in the `Authorization` header.
+ * @param {{ token: string | null, fetch?: PrCiFetch, timeoutMs?: number, userAgent?: string }} input
+ * @returns {GitHubJsonGetter}
  */
-export function createGitHubJsonGetter(input: {
-  token: string | null;
-  fetch?: PrCiFetch;
-  timeoutMs?: number;
-  userAgent?: string;
-}): GitHubJsonGetter {
-  const doFetch: PrCiFetch = input.fetch ?? ((url, init) => fetch(url, init));
-  const headers: Record<string, string> = {
+export function createGitHubJsonGetter(input) {
+  const doFetch = input.fetch ?? ((url, init) => fetch(url, init));
+  /** @type {Record<string, string>} */
+  const headers = {
     accept: "application/vnd.github+json",
     "x-github-api-version": "2022-11-28",
     "user-agent": input.userAgent ?? "microvac-pr-ci-monitor",
@@ -138,33 +138,36 @@ export function createGitHubJsonGetter(input: {
   if (input.token) headers.authorization = `Bearer ${input.token}`;
   const timeoutMs = input.timeoutMs ?? 15_000;
 
-  return async function getJson<T>(url: string) {
-    let response: Response;
+  return async function getJson(url) {
+    let response;
     try {
       response = await doFetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
     } catch {
-      return { ok: false, reason: "github_unreachable" } as const;
+      return { ok: false, reason: "github_unreachable" };
     }
     if (response.ok) {
       try {
-        return { ok: true, body: (await response.json()) as T } as const;
+        return { ok: true, body: /** @type {any} */ (await response.json()) };
       } catch {
-        return { ok: false, reason: "github_error", httpStatus: response.status } as const;
+        return { ok: false, reason: "github_error", httpStatus: response.status };
       }
     }
     const httpStatus = response.status;
-    if (httpStatus === 404) return { ok: false, reason: "github_not_found", httpStatus } as const;
-    if (httpStatus === 401) return { ok: false, reason: "github_unauthorized", httpStatus } as const;
+    if (httpStatus === 404) return { ok: false, reason: "github_not_found", httpStatus };
+    if (httpStatus === 401) return { ok: false, reason: "github_unauthorized", httpStatus };
     if (httpStatus === 429 || (httpStatus === 403 && response.headers.get("x-ratelimit-remaining") === "0")) {
-      return { ok: false, reason: "github_rate_limited", httpStatus } as const;
+      return { ok: false, reason: "github_rate_limited", httpStatus };
     }
-    if (httpStatus === 403) return { ok: false, reason: "github_unauthorized", httpStatus } as const;
-    return { ok: false, reason: "github_error", httpStatus } as const;
+    if (httpStatus === 403) return { ok: false, reason: "github_unauthorized", httpStatus };
+    return { ok: false, reason: "github_error", httpStatus };
   };
 }
 
-/** `https://api.github.com/repos/<owner>/<repo>` with both parts URL-encoded. */
-export function gitHubRepoApiPath(ref: { owner: string; repo: string }) {
+/**
+ * `https://api.github.com/repos/<owner>/<repo>` with both parts URL-encoded.
+ * @param {{ owner: string, repo: string }} ref
+ */
+export function gitHubRepoApiPath(ref) {
   return `https://api.github.com/repos/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}`;
 }
 
@@ -172,33 +175,28 @@ export function gitHubRepoApiPath(ref: { owner: string; repo: string }) {
  * Fetch the pull request, its head check runs and its combined commit status, then
  * classify them. Never throws for GitHub failures; the result says what went wrong.
  * The token is sent only in the `Authorization` header and never appears in a result.
+ * @param {{ ref: { owner: string, repo: string, number: number }, token: string | null, fetch?: PrCiFetch, timeoutMs?: number }} input
+ * @returns {Promise<PrCiFetchResult>}
  */
-export async function fetchPullRequestCi(input: {
-  ref: Pick<GitHubPullRequestRef, "owner" | "repo" | "number">;
-  token: string | null;
-  fetch?: PrCiFetch;
-  timeoutMs?: number;
-}): Promise<PrCiFetchResult> {
+export async function fetchPullRequestCi(input) {
   const repoPath = gitHubRepoApiPath(input.ref);
   const getJson = createGitHubJsonGetter({ token: input.token, fetch: input.fetch, timeoutMs: input.timeoutMs });
 
-  const pull = await getJson<GitHubPullRequestFixture>(`${repoPath}/pulls/${input.ref.number}`);
+  const pull = await getJson(`${repoPath}/pulls/${input.ref.number}`);
   if (!pull.ok) return pull;
   const pullRequest = pull.body;
   const sha = pullRequest.head?.sha;
   if (!sha || !/^[0-9a-f]{7,64}$/i.test(sha)) return { ok: false, reason: "github_error" };
 
-  const checkRuns: GitHubCheckRunFixture[] = [];
+  const checkRuns = [];
   for (let page = 1; page <= MAX_CHECK_RUN_PAGES; page += 1) {
-    const runs = await getJson<{ total_count?: number; check_runs?: GitHubCheckRunFixture[] }>(
-      `${repoPath}/commits/${sha}/check-runs?per_page=100&page=${page}`,
-    );
+    const runs = await getJson(`${repoPath}/commits/${sha}/check-runs?per_page=100&page=${page}`);
     if (!runs.ok) return runs;
     const batch = Array.isArray(runs.body.check_runs) ? runs.body.check_runs : [];
     checkRuns.push(...batch);
     if (batch.length < 100 || checkRuns.length >= (runs.body.total_count ?? 0)) break;
   }
-  const combined = await getJson<{ statuses?: GitHubCommitStatusFixture[] }>(`${repoPath}/commits/${sha}/status?per_page=100`);
+  const combined = await getJson(`${repoPath}/commits/${sha}/status?per_page=100`);
   if (!combined.ok) return combined;
   const statuses = Array.isArray(combined.body.statuses) ? combined.body.statuses : [];
 
@@ -206,35 +204,31 @@ export async function fetchPullRequestCi(input: {
   return { ok: true, isPrivate, ...classifyPullRequestCi({ pullRequest, checkRuns, statuses }) };
 }
 
-export interface GitHubPullRequestSnapshot {
-  headSha: string | null;
-  state: "open" | "closed" | string;
-  merged: boolean;
-  /** The merge commit, once `merged` is true. */
-  mergeCommitSha: string | null;
-  mergeable: boolean | null;
-  mergeableState: string | null;
-  draft: boolean;
-}
+/**
+ * @typedef {{
+ *   headSha: string | null,
+ *   state: "open" | "closed" | string,
+ *   merged: boolean,
+ *   mergeCommitSha: string | null,
+ *   mergeable: boolean | null,
+ *   mergeableState: string | null,
+ *   draft: boolean,
+ * }} GitHubPullRequestSnapshot
+ */
 
-export type PullRequestSnapshotResult =
-  | { ok: true; snapshot: GitHubPullRequestSnapshot }
-  | GitHubFetchFailure;
+/** @typedef {{ ok: true, snapshot: GitHubPullRequestSnapshot } | GitHubFetchFailure} PullRequestSnapshotResult */
 
 /**
  * A lightweight `GET /repos/{o}/{r}/pulls/{n}` read: the pull request's head,
  * merge, and mergeability state, with none of `fetchPullRequestCi`'s check-run
  * or status calls. Used by the `pr_merge` check (MON-1785) and by a paused
  * watch plan polling the PR for a new commit or an external merge/close.
+ * @param {{ ref: { owner: string, repo: string, number: number }, token: string | null, fetch?: PrCiFetch, timeoutMs?: number }} input
+ * @returns {Promise<PullRequestSnapshotResult>}
  */
-export async function fetchPullRequestSnapshot(input: {
-  ref: Pick<GitHubPullRequestRef, "owner" | "repo" | "number">;
-  token: string | null;
-  fetch?: PrCiFetch;
-  timeoutMs?: number;
-}): Promise<PullRequestSnapshotResult> {
+export async function fetchPullRequestSnapshot(input) {
   const getJson = createGitHubJsonGetter({ token: input.token, fetch: input.fetch, timeoutMs: input.timeoutMs });
-  const pull = await getJson<GitHubPullRequestFixture>(`${gitHubRepoApiPath(input.ref)}/pulls/${input.ref.number}`);
+  const pull = await getJson(`${gitHubRepoApiPath(input.ref)}/pulls/${input.ref.number}`);
   if (!pull.ok) return pull;
   const p = pull.body;
   return {
@@ -251,23 +245,19 @@ export async function fetchPullRequestSnapshot(input: {
   };
 }
 
-export type PrMergeFailureReason =
-  | "not_mergeable"
-  | "head_changed"
-  | "merge_forbidden"
-  | "github_not_found"
-  | "github_rate_limited"
-  | "github_error"
-  | "github_unreachable";
+/**
+ * @typedef {"not_mergeable" | "head_changed" | "merge_forbidden" | "github_not_found"
+ *   | "github_rate_limited" | "github_error" | "github_unreachable"
+ * } PrMergeFailureReason
+ */
 
-export type PrMergeResult =
-  | { ok: true; sha: string }
-  | { ok: false; reason: PrMergeFailureReason; httpStatus?: number; message: string | null };
+/** @typedef {{ ok: true, sha: string } | { ok: false, reason: PrMergeFailureReason, httpStatus?: number, message: string | null }} PrMergeResult */
 
 const MERGE_MESSAGE_LIMIT = 300;
 
-function gitHubMessage(body: unknown): string | null {
-  const message = body && typeof body === "object" ? (body as { message?: unknown }).message : null;
+/** @param {unknown} body */
+function gitHubMessage(body) {
+  const message = body && typeof body === "object" ? (/** @type {{ message?: unknown }} */ (body)).message : null;
   if (typeof message !== "string") return null;
   const trimmed = message.replace(/\s+/g, " ").trim();
   return trimmed ? trimmed.slice(0, MERGE_MESSAGE_LIMIT) : null;
@@ -279,16 +269,12 @@ function gitHubMessage(body: unknown): string | null {
  * checked: GitHub answers 409 when the branch moved since. Never throws for GitHub
  * failures. The token is sent only in the `Authorization` header and never appears
  * in a result; `message` is GitHub's own error text.
+ * @param {{ ref: { owner: string, repo: string, number: number }, token: string, sha: string, fetch?: PrCiFetch, timeoutMs?: number }} input
+ * @returns {Promise<PrMergeResult>}
  */
-export async function mergePullRequest(input: {
-  ref: Pick<GitHubPullRequestRef, "owner" | "repo" | "number">;
-  token: string;
-  sha: string;
-  fetch?: PrCiFetch;
-  timeoutMs?: number;
-}): Promise<PrMergeResult> {
-  const doFetch: PrCiFetch = input.fetch ?? ((url, init) => fetch(url, init));
-  let response: Response;
+export async function mergePullRequest(input) {
+  const doFetch = input.fetch ?? ((url, init) => fetch(url, init));
+  let response;
   try {
     response = await doFetch(`${gitHubRepoApiPath(input.ref)}/pulls/${input.ref.number}/merge`, {
       method: "PUT",
@@ -305,11 +291,11 @@ export async function mergePullRequest(input: {
   } catch {
     return { ok: false, reason: "github_unreachable", message: null };
   }
-  const body: unknown = await response.json().catch(() => null);
+  const body = await response.json().catch(() => null);
   const httpStatus = response.status;
   if (response.ok) {
-    const sha = body && typeof body === "object" ? (body as { sha?: unknown; merged?: unknown }).sha : null;
-    const merged = body && typeof body === "object" ? (body as { merged?: unknown }).merged : null;
+    const sha = body && typeof body === "object" ? (/** @type {{ sha?: unknown, merged?: unknown }} */ (body)).sha : null;
+    const merged = body && typeof body === "object" ? (/** @type {{ merged?: unknown }} */ (body)).merged : null;
     if (merged !== false && typeof sha === "string" && /^[0-9a-f]{7,64}$/i.test(sha)) return { ok: true, sha };
     return { ok: false, reason: "github_error", httpStatus, message: gitHubMessage(body) };
   }

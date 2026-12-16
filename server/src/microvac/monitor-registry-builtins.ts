@@ -10,7 +10,7 @@
 // only live while that plugin runs: see `docs/microvac/probe-monitors.md`.
 
 import { GITHUB_PR_CHECKS_MONITOR_KIND } from "@paperclipai/shared";
-import { isDisplayablePrCiMonitorExternalRef } from "./pr-ci-monitor/policy.js";
+import { isDisplayablePrCiMonitorExternalRef } from "@microvac/plugin-pr-ci-monitor";
 import type { PrCiMonitorHook } from "./pr-ci-monitor/scheduler-hook.js";
 import { registerMonitorKind, type MonitorKindDefinition } from "./monitor-registry.js";
 

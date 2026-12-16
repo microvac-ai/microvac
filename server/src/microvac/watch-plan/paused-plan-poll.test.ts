@@ -1,7 +1,6 @@
 // Watch plan paused-plan poller (ADR 0037 / MON-1785, MON-1787).
 import { describe, expect, it } from "vitest";
-import type { PrCiFetch } from "../pr-ci-monitor/github.js";
-import type { PrCiCredential } from "../pr-ci-monitor/decide.js";
+import type { PrCiCredential, PrCiFetch } from "@microvac/plugin-pr-ci-monitor";
 import { createPausedPlanHeadPoller } from "./paused-plan-poll.js";
 
 const PR_URL = "https://github.com/microvac-ai/microvac/pull/355";

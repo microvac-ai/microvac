@@ -15,8 +15,7 @@ import { insertIssueComment } from "../../services/issue-comment-writes.js";
 import { notifyStatusCardIssueChange } from "../../services/status-card-notifications.js";
 import { DELIVERY_QUEUES, notifyDeliveryWork } from "../../services/delivery-work-notifications.js";
 import { logActivity } from "../../services/activity-log.js";
-import type { PrCiCredential } from "../pr-ci-monitor/decide.js";
-import type { PrCiFetch } from "../pr-ci-monitor/github.js";
+import type { PrCiCredential, PrCiFetch } from "@microvac/plugin-pr-ci-monitor";
 import { defaultPrCiCredentialSources, resolvePrCiCredential } from "../pr-ci-monitor/scheduler-hook.js";
 import { decideProbeMonitor, type HttpProbe, type ProbeWakeContext } from "./decide.js";
 
