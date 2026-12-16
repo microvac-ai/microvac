@@ -1,3 +1,10 @@
+# [0.2.0-rc.111](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.110...microvac-v0.2.0-rc.111) (2026-12-16)
+
+
+### Features
+
+* **server:** arm project's default watch plan template on plain monitor-pr (MON-1815) ([#390](https://github.com/microvac-ai/microvac/issues/390)) ([005f37b](https://github.com/microvac-ai/microvac/commit/005f37b1e61d58d96427e0f9e2b9996f710b43b1))
+
 # [0.2.0-rc.110](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.109...microvac-v0.2.0-rc.110) (2026-12-16)
 
 
