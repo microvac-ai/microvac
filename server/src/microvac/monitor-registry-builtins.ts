@@ -8,7 +8,7 @@ import {
   GITHUB_WORKFLOW_RUN_MONITOR_KIND,
   HTTP_CONTENT_MATCH_MONITOR_KIND,
 } from "@paperclipai/shared";
-import { isDisplayablePrCiMonitorExternalRef } from "./pr-ci-monitor/policy.js";
+import { isDisplayablePrCiMonitorExternalRef } from "@microvac/plugin-pr-ci-monitor";
 import { displayableProbeMonitorExternalRef } from "./probe-monitors/policy.js";
 import type { PrCiMonitorHook } from "./pr-ci-monitor/scheduler-hook.js";
 import type { ProbeMonitorHook } from "./probe-monitors/scheduler-hook.js";

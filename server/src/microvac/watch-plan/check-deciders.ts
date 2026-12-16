@@ -25,13 +25,14 @@
 // automatic tick always fails with a reason naming the service, pausing the
 // plan so the assignee looks at it; a manual recheck (`manual: true`, the agent
 // confirming it itself) passes the check.
-import { decidePrCiMonitor, type PrCiCredential } from "../pr-ci-monitor/decide.js";
 import {
+  decidePrCiMonitor,
   fetchPullRequestSnapshot,
   mergePullRequest,
+  type PrCiCredential,
   type PrCiFetch,
   type PrMergeFailureReason,
-} from "../pr-ci-monitor/github.js";
+} from "@microvac/plugin-pr-ci-monitor";
 import { HTTP_CONTENT_MATCH_MONITOR_KIND, parseGitHubPullRequestUrl, type ProbeMonitorMatch } from "@paperclipai/shared";
 import { decideProbeMonitor, type HttpProbe } from "../probe-monitors/decide.js";
 import { compareCommits, compareContainsBase, resolveWorkflowOnSha, type WorkflowRunRepoRef } from "./github-workflow-search.js";

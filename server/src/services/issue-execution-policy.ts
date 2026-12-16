@@ -12,7 +12,7 @@ import type {
 } from "@paperclipai/shared";
 import { issueExecutionPolicySchema, issueExecutionStateSchema } from "@paperclipai/shared";
 import { unprocessable } from "../errors.js";
-import { isDisplayablePrCiMonitorExternalRef, normalizePrCiMergeOnGreen, normalizePrCiMonitorExternalRef } from "../microvac/pr-ci-monitor/policy.js";
+import { isDisplayablePrCiMonitorExternalRef, normalizePrCiMergeOnGreen, normalizePrCiMonitorExternalRef } from "@microvac/plugin-pr-ci-monitor";
 import { displayableProbeMonitorExternalRef, normalizeProbeMonitorExternalRef, normalizeProbeMonitorMatch } from "../microvac/probe-monitors/policy.js";
 import { getMonitorKindDefinition } from "../microvac/monitor-registry.js";
 
@@ -97,7 +97,9 @@ function probeMatchField(kind: string | null | undefined, match: IssueExecutionM
 }
 
 function prCiMergeOnGreenField(kind: string | null | undefined, mergeOnGreen: IssueExecutionMonitorPolicy["mergeOnGreen"]) {
-  return normalizePrCiMergeOnGreen(kind, mergeOnGreen) ? { mergeOnGreen: true as const } : {};
+  const result = normalizePrCiMergeOnGreen(kind, mergeOnGreen);
+  if (!result.ok) throw unprocessable(result.message);
+  return result.value ? { mergeOnGreen: true as const } : {};
 }
 
 export function redactIssueMonitorExternalRef(value: string | null | undefined, kind?: string | null) {
@@ -414,13 +416,20 @@ export function normalizeIssueExecutionPolicy(input: unknown): IssueExecutionPol
       scheduledBy: parsed.data.monitor.scheduledBy,
       kind: parsed.data.monitor.kind ?? null,
       serviceName: normalizeMonitorText(parsed.data.monitor.serviceName),
-      externalRef: normalizePrCiMonitorExternalRef(parsed.data.monitor.kind, parsed.data.monitor.externalRef)
-        ?? normalizeProbeMonitorExternalRef(parsed.data.monitor.kind, parsed.data.monitor.externalRef)
-        // Microvac (MON-1767, MON-1768): honor a registered kind's own
-        // redactExternalRef before falling back to the pre-registry rules
-        // above — otherwise a new kind's externalRef (e.g. watch_plan's
-        // internal plan id) is redacted here before `evaluate` ever sees it.
-        ?? redactIssueMonitorExternalRef(parsed.data.monitor.externalRef, parsed.data.monitor.kind),
+      externalRef: (() => {
+        // The github_pr_checks package returns a result object instead of throwing
+        // (it has no dependency on the server's own HttpError, see policy.js), so
+        // the 422 for an invalid PR URL is raised here, at the server boundary.
+        const prCi = normalizePrCiMonitorExternalRef(parsed.data.monitor.kind, parsed.data.monitor.externalRef);
+        if (!prCi.ok) throw unprocessable(prCi.message);
+        return prCi.value
+          ?? normalizeProbeMonitorExternalRef(parsed.data.monitor.kind, parsed.data.monitor.externalRef)
+          // Microvac (MON-1767, MON-1768): honor a registered kind's own
+          // redactExternalRef before falling back to the pre-registry rules
+          // above — otherwise a new kind's externalRef (e.g. watch_plan's
+          // internal plan id) is redacted here before `evaluate` ever sees it.
+          ?? redactIssueMonitorExternalRef(parsed.data.monitor.externalRef, parsed.data.monitor.kind);
+      })(),
       timeoutAt: parsed.data.monitor.timeoutAt ?? null,
       maxAttempts: parsed.data.monitor.maxAttempts ?? null,
       recoveryPolicy: parsed.data.monitor.recoveryPolicy ?? null,
