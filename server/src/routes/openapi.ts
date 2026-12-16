@@ -5164,6 +5164,16 @@ registry.registerPath({
 
 registry.registerPath({
   method: "get",
+  path: "/api/issues/{id}/watch-plan",
+  tags: ["issues"],
+  summary: "Get the issue's watch plan view (MON-1818)",
+  description: "Returns the issue's watch plan with per-check status, next check time and pause reason, or `plan: null` when none is armed.",
+  request: { params: z.object({ id: z.string() }) },
+  responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden, 404: r.notFound },
+});
+
+registry.registerPath({
+  method: "get",
   path: "/api/issues/{id}/watchdog",
   tags: ["issues"],
   summary: "Get active issue watchdog",
