@@ -20,7 +20,7 @@ describe("Microvac UI version", () => {
   });
 
   it("is 1.10: the Dashboard page and its icon were added, so plugins on 1.0 through 1.9 still start", () => {
-    expect(MICROVAC_UI_VERSION).toBe("1.10.0");
+    expect(MICROVAC_UI_VERSION).toBe("1.11.0");
     expect(satisfies(MICROVAC_UI_VERSION, "^1.0.0")).toBe(true);
     expect(satisfies(MICROVAC_UI_VERSION, "^1.1.0")).toBe(true);
   });
