@@ -16,7 +16,7 @@ import * as defaultBlockReasons from "../block-reasons/defaults.js";
 import { BlockReasonRegistry } from "../block-reasons/registry.js";
 import { TaskModeRegistry } from "../task-modes/registry.js";
 import { PUSH_PLUGIN_NAME, pushNotificationsPlugin } from "../push/notifier.js";
-import { DANEEL_PLUGIN_NAME, daneelPlugin } from "../daneel/plugin.js";
+import { daneelPort } from "../daneel/port.js";
 import { DANEEL_REGISTRY_FILENAME } from "../daneel/registry.js";
 import { PUSH_STORE_FILENAME } from "../push/store.js";
 import { taskRoutingPort } from "../task-routing/port.js";
@@ -56,7 +56,7 @@ export const DEFAULT_ENTRIES: unknown[] = [
   { id: "blocked", name: "@microvac/plugin-blocked" },
   { id: "openui-cards", name: "@microvac/plugin-openui-cards" },
   { id: "push-notifications", name: `cordis:${PUSH_PLUGIN_NAME}` },
-  { id: "daneel", name: `cordis:${DANEEL_PLUGIN_NAME}` },
+  { id: "daneel", name: "@microvac/plugin-daneel" },
   { id: "task-routing", name: "@microvac/plugin-task-routing" },
   { id: "home-overview", name: "@microvac/plugin-home-overview" },
 ];
@@ -131,15 +131,18 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     // Secret providers from trusted plugins (ADR 0023), Bitwarden first.
     root.plugin(SecretProviderHost);
     // Ports the bundled plugins open in their own context (MON-1837): task
-    // routing (ADR 0016) and sales (ADR 0022) start and stop with their plugin.
+    // routing (ADR 0016), sales (ADR 0022) and Daneel (ADR 0013, MON-1839)
+    // start and stop with their plugin.
     const taskRoutingStore = new TaskRoutingSettingsStore(path.join(path.dirname(options.configPath), TASK_ROUTING_STORE_FILENAME));
     root.effect(() => mountTaskRoutingStore(taskRoutingStore), "microvac/task-routing-store");
     const salesStore = new SalesStateStore(path.join(path.dirname(options.configPath), SALES_STORE_FILENAME));
+    const daneelRegistryFile = path.join(path.dirname(options.configPath), DANEEL_REGISTRY_FILENAME);
     root.plugin(
       microvacPortsPlugin({
         taskRoutingPort: taskRoutingPort(taskRoutingStore),
         salesPort: salesPort(salesStore),
         watchPlanPort: watchPlanPort(),
+        daneelPort: daneelPort(daneelRegistryFile),
       }),
     );
     // The first plugin extracted from upstream: mounted directly on the root
@@ -176,9 +179,6 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
         path.join(path.dirname(options.configPath), PUSH_STORE_FILENAME),
       );
       root.loader.builtins[MICROVAC_MARKETPLACE_PLUGIN_NAME] = marketplacePlugin();
-      root.loader.builtins[DANEEL_PLUGIN_NAME] = daneelPlugin(
-        path.join(path.dirname(options.configPath), DANEEL_REGISTRY_FILENAME),
-      );
       Object.assign(root.loader.builtins, options.builtins);
       for (const name of BUILTIN_CLIENT_PLUGINS) {
         const id = await root.loader.create({ name });
