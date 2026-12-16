@@ -1,4 +1,4 @@
-import { Service, type Context } from "@deepseek-ai/cordis";
+import type { Context } from "@deepseek-ai/cordis";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import {
   activityLog,
@@ -24,17 +24,11 @@ import type { TaskRoutingSettingsStore } from "./settings-store.js";
 
 /**
  * The server side of the `task-routing` plugin (ADR 0016): what the bundled
- * plugin (`packages/microvac-task-routing`) reads and writes, as the Cordis
- * service `taskRoutingPort`. The plugin decides; this port reads tasks,
+ * plugin (`packages/microvac-task-routing`) reads and writes, as the port
+ * `taskRoutingPort` it opens through `microvacPorts`. The plugin decides; this port reads tasks,
  * agents and projects, calls the decision model service and applies a
  * routing in one task update followed by the assignee's wake.
  */
-
-declare module "@deepseek-ai/cordis" {
-  interface Context {
-    taskRoutingPort: TaskRoutingPort;
-  }
-}
 
 /** The decision model feature task routing calls in the background. */
 export const taskRoutingDecision = defineDecisionFeature("tasks.route", { background: true });
@@ -580,21 +574,18 @@ export function attachTaskRoutingDatabase(db: Db, deps: TaskRoutingDeps) {
   for (const listener of attachListeners) listener();
 }
 
-let portStore: TaskRoutingSettingsStore | null = null;
-
 /**
- * The `taskRoutingPort` Cordis service. Until the server attaches its
- * database, the plugin does not start its router (`whenAttached`).
+ * The `taskRoutingPort` the plugin opens in its own context: it lives while the
+ * plugin runs. Until the server attaches its database, the plugin does not
+ * start its router (`whenAttached`).
  */
-export class TaskRoutingPortService extends Service implements TaskRoutingPort {
+export class TaskRoutingPortService implements TaskRoutingPort {
   private port: TaskRoutingPort | null = null;
-  private readonly store: TaskRoutingSettingsStore;
 
-  constructor(ctx: Context) {
-    super(ctx, "taskRoutingPort");
-    if (!portStore) throw new Error("Task routing: load the port with taskRoutingPortPlugin(store)");
-    const store = portStore;
-    this.store = store;
+  constructor(
+    ctx: Context,
+    private readonly store: TaskRoutingSettingsStore,
+  ) {
     const connect = () => {
       if (attached && !this.port) this.port = databaseTaskRouting(attached.db, store, attached.deps);
     };
@@ -693,8 +684,7 @@ export class TaskRoutingPortService extends Service implements TaskRoutingPort {
   }
 }
 
-/** The `taskRoutingPort` service class, reading settings from `store`. */
-export function taskRoutingPortPlugin(store: TaskRoutingSettingsStore): typeof TaskRoutingPortService {
-  portStore = store;
-  return TaskRoutingPortService;
+/** The `taskRoutingPort` factory `microvacPorts` declares, reading settings from `store`. */
+export function taskRoutingPort(store: TaskRoutingSettingsStore) {
+  return (owner: Context) => new TaskRoutingPortService(owner, store);
 }
