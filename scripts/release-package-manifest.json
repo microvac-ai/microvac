@@ -253,5 +253,10 @@
     "dir": "packages/microvac-publications",
     "name": "@microvac/plugin-publications",
     "publishFromCi": true
+  },
+  {
+    "dir": "packages/microvac-watch-plan-templates",
+    "name": "@microvac/plugin-watch-plan-templates",
+    "publishFromCi": true
   }
 ]
