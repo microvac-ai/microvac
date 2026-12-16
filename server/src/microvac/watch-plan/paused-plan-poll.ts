@@ -4,8 +4,7 @@
 // Read-only (`GET /repos/{o}/{r}/pulls/{n}`), the same lightweight PR
 // snapshot `pr_merge` and the DB test harness already use.
 import { parseGitHubPullRequestUrl } from "@paperclipai/shared";
-import { fetchPullRequestSnapshot, type PrCiFetch } from "../pr-ci-monitor/github.js";
-import type { PrCiCredential } from "../pr-ci-monitor/decide.js";
+import { fetchPullRequestSnapshot, type PrCiCredential, type PrCiFetch } from "@microvac/plugin-pr-ci-monitor";
 import type { PausedPlanHeadPoll } from "./scheduler-hook.js";
 
 export interface PausedPlanHeadPollerDeps {

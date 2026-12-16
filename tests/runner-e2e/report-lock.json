@@ -1,6 +1,6 @@
 {
-  "inputSha256": "1dc98153700a2fdae1e6dc99d375abb20b7bffb697e00fe62decec85786fc110",
-  "outputSha256": "1dc98153700a2fdae1e6dc99d375abb20b7bffb697e00fe62decec85786fc110",
+  "inputSha256": "1d457b304b0699c1fa8a37fb9ccb573778ce98bc958fd953d913a49f98d01b75",
+  "outputSha256": "1d457b304b0699c1fa8a37fb9ccb573778ce98bc958fd953d913a49f98d01b75",
   "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "basis": "MON-1842 merge with rc (MON-1843/MON-1835 + others already on rc): pnpm-lock.yaml only combines the @microvac/plugin-secret-requests, @microvac/plugin-home-overview and @microvac/plugin-publications workspace importer entries each branch's server/package.json already declares; no external dependency resolution changed. Reviewed in this pull request. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
+  "basis": "MON-1842 merge with rc (MON-1834/MON-1855 and other changes already on rc): pnpm-lock.yaml combines the @microvac/plugin-secret-requests workspace importer entries this branch already declares with the @microvac/plugin-pr-ci-monitor and @microvac/plugin-watch-plan entries rc already declares; no external dependency resolution changed. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
 }

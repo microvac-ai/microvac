@@ -29,8 +29,7 @@ import {
   createNpmVersionCheckDecider,
 } from "./check-deciders.js";
 import { createPausedPlanHeadPoller } from "./paused-plan-poll.js";
-import type { PrCiFetch } from "../pr-ci-monitor/github.js";
-import type { PrCiCredential } from "../pr-ci-monitor/decide.js";
+import type { PrCiCredential, PrCiFetch } from "@microvac/plugin-pr-ci-monitor";
 import type { NpmFetch } from "./npm-registry.js";
 
 const support = await getEmbeddedPostgresTestSupport();

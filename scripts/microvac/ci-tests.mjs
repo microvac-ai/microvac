@@ -50,7 +50,7 @@ const workspacesBProjects = new Set([
   "@paperclipai/plugin-sdk", "@paperclipai/create-paperclip-plugin", "@microvac/plugin-issue-defaults",
   "@microvac/plugin-blocked", "@microvac/plugin-bottom-bar", "@microvac/plugin-decisions-classic",
   "@microvac/plugin-decisions-native", "@microvac/plugin-openui-cards", "@microvac/plugin-task-routing",
-  "@microvac/plugin-wayfinder", "@microvac/plugin-sales", "@microvac/plugin-bitwarden",
+  "@microvac/plugin-wayfinder", "@microvac/plugin-sales", "@microvac/plugin-bitwarden", "@microvac/plugin-pr-ci-monitor",
   "@microvac/plugin-dashboard-classic", "@microvac/plugin-secret-requests",
 ]);
 // Native Runner suites build the Rust Runner with cargo in beforeAll, under a
