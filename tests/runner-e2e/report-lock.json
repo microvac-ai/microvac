@@ -1,6 +1,6 @@
 {
-  "inputSha256": "8d79cf17831e23eb9dbe33c54352bf5e8039407639fae47b3c87a80b294e4d75",
-  "outputSha256": "8d79cf17831e23eb9dbe33c54352bf5e8039407639fae47b3c87a80b294e4d75",
+  "inputSha256": "fc873fcaf5cfe5977ce3af9c68f6793fc365f1c16a9ddb2c71b8a299dc37a816",
+  "outputSha256": "fc873fcaf5cfe5977ce3af9c68f6793fc365f1c16a9ddb2c71b8a299dc37a816",
   "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "basis": "MON-1851 rebase onto rc: pnpm-lock.yaml only adds the packages/microvac-pr-ci-monitor workspace importer and the @microvac/plugin-pr-ci-monitor server dependency link, both already declared in their package.json files, plus a harmless pnpm-regenerated `cpu` metadata drop on the unrelated already-present opencode-ai optional dependency (no version or integrity changed). Reviewed in this pull request. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
+  "basis": "MON-1871 merge of Daneel and PR CI monitor: combined workspace lockfile and empty reporting patch."
 }

@@ -52,7 +52,7 @@ describe("startMicrovacServer", () => {
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-issue-defaults['"]/);
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-bottom-bar['"]/);
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]?cordis:microvac\/push-notifications['"]?/);
-    expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]?cordis:microvac\/daneel['"]?/);
+    expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-daneel['"]/);
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-task-routing['"]/);
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-home-overview['"]/);
     expect(activePluginSettings()!.list().map((plugin) => [plugin.id, plugin.state])).toEqual([

@@ -1,0 +1,21 @@
+{
+  "name": "@microvac/plugin-daneel",
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "Microvac plugin: Daneel, the company's configuration agent (ADR 0013).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}

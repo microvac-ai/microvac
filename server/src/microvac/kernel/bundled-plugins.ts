@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
  * which reads their `package.json`) resolve the packages it lists from that
  * file's directory, which has no `node_modules`.
  */
-export const BUNDLED_PLUGINS: readonly string[] = ["@microvac/plugin-issue-defaults", "@microvac/plugin-bottom-bar", "@microvac/plugin-decisions-classic", "@microvac/plugin-decisions-native", "@microvac/plugin-blocked", "@microvac/plugin-openui-cards", "@microvac/plugin-task-routing", "@microvac/plugin-wayfinder", "@microvac/plugin-sales", "@microvac/plugin-bitwarden", "@microvac/plugin-agent-live-watch", "@microvac/plugin-archify", "@microvac/plugin-dashboard-classic", "@microvac/plugin-floorplan", "@microvac/plugin-watch-plan-checklist", "@microvac/plugin-home-overview", "@microvac/plugin-publications", "@microvac/plugin-pr-ci-monitor"];
+export const BUNDLED_PLUGINS: readonly string[] = ["@microvac/plugin-issue-defaults", "@microvac/plugin-bottom-bar", "@microvac/plugin-decisions-classic", "@microvac/plugin-decisions-native", "@microvac/plugin-blocked", "@microvac/plugin-openui-cards", "@microvac/plugin-task-routing", "@microvac/plugin-wayfinder", "@microvac/plugin-sales", "@microvac/plugin-bitwarden", "@microvac/plugin-agent-live-watch", "@microvac/plugin-archify", "@microvac/plugin-dashboard-classic", "@microvac/plugin-floorplan", "@microvac/plugin-watch-plan-checklist", "@microvac/plugin-home-overview", "@microvac/plugin-publications", "@microvac/plugin-pr-ci-monitor", "@microvac/plugin-daneel"];
 
 const fromServer = createRequire(new URL("../../../package.json", import.meta.url));
 
