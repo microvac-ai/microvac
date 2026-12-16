@@ -180,4 +180,50 @@ export function PluginCard({ interaction }: { interaction: PluginCardInteraction
   );
 }
 
-export const cards = Object.freeze({ register, lookup, useRenderer, respond, PluginCard });
+/**
+ * First-class interaction kind registry (ADR 0019, MON-1853): unlike
+ * `register`/`lookup` (a `plugin_card` interaction's `payload.plugin` and
+ * `payload.type`), this is keyed directly by `interaction.kind` — for a kind
+ * baked into the schema (e.g. `request_secret`) whose body a plugin supplies.
+ * A kind with no registered renderer draws nothing: the interaction
+ * disappears cleanly when its plugin is off, instead of a disabled notice.
+ */
+export type KindRenderer = ComponentType<{ interaction: IssueThreadInteraction }>;
+
+const kindRenderers = new Map<string, KindRenderer>();
+const kindListeners = new Set<() => void>();
+let kindRevision = 0;
+
+function kindChanged() {
+  kindRevision += 1;
+  for (const listener of kindListeners) listener();
+}
+
+/** Registers the renderer of a first-class interaction `kind`. Returns the function that removes it. */
+function registerKind(kind: string, renderer: KindRenderer): () => void {
+  kindRenderers.set(kind, renderer);
+  kindChanged();
+  return () => {
+    if (kindRenderers.get(kind) !== renderer) return;
+    kindRenderers.delete(kind);
+    kindChanged();
+  };
+}
+
+/** The renderer for a `kind`, `null` when its plugin is not running. */
+function lookupKind(kind: string): KindRenderer | null {
+  return kindRenderers.get(kind) ?? null;
+}
+
+function subscribeKind(listener: () => void) {
+  kindListeners.add(listener);
+  return () => void kindListeners.delete(listener);
+}
+
+/** `lookupKind` as a hook: the component draws again when the owning plugin starts or stops. */
+function useKindRenderer(kind: string): KindRenderer | null {
+  useSyncExternalStore(subscribeKind, () => kindRevision, () => kindRevision);
+  return lookupKind(kind);
+}
+
+export const cards = Object.freeze({ register, lookup, useRenderer, respond, PluginCard, registerKind, lookupKind, useKindRenderer });
