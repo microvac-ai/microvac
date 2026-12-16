@@ -123,7 +123,7 @@ All six held; none needed an alternative.
 ## Code
 
 - `packages/microvac-task-routing`: rules (`routing.js`), loop (`router.js`), allowlist hook (`allowlist.js`), host face (`index.js`), settings panel (`client.tsx`).
-- `server/src/microvac/task-routing/`: the `taskRoutingPort` service the plugin injects (`port.ts`), the settings store and the `GET/PUT /api/companies/:companyId/microvac/task-routing` routes (reading: company access; writing: board users who manage AI connections).
+- `server/src/microvac/task-routing/`: the `taskRoutingPort` the plugin opens in its own context through the kernel's `microvacPorts` registry (`port.ts`, MON-1837): the port runs only while the plugin does and has no separate built-in row in Settings > Plugins, the settings store and the `GET/PUT /api/companies/:companyId/microvac/task-routing` routes (reading: company access; writing: board users who manage AI connections).
 - `server/src/microvac/run-settings-policy.ts`: the `issue.runSettings.check` hook point, called on task create, child create and update when an agent sets run settings.
 - `server/src/microvac/assignment-wake-hold.ts`: the `issue.assignmentWake.before` hook point holding a created task's first wake while the plugin chooses its run settings (MON-1664).
 - `server/src/microvac/assignment-policy.ts`: the `issue.assignment.check` hook point (422 `agent_reserved_to_projects`); `server/src/microvac/wake-prompt.ts`: the `issue.wakePrompt.sections` hook point. The plugin fills both in `src/reservations.js`.

@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Readable } from "node:stream";
-import { Context, Service } from "@deepseek-ai/cordis";
 import { and, count, eq, gte } from "drizzle-orm";
 import { heartbeatRuns, issues, type Db } from "@paperclipai/db";
 import { logActivity, publishActivity, type ActivityPublication } from "../../services/activity-log.js";
@@ -275,22 +274,12 @@ export function databaseSalesPort(store: SalesStateStore, access: () => Attached
   };
 }
 
-declare module "@deepseek-ai/cordis" {
-  interface Context {
-    salesPort: SalesPortService;
-  }
-}
-
-let portStore: SalesStateStore | null = null;
-
-/** The `salesPort` service the sales plugin injects. */
-export class SalesPortService extends Service {
+/** The `salesPort` the sales plugin opens through `microvacPorts`: it lives while the plugin runs. */
+export class SalesPortService {
   readonly port: SalesPort;
 
-  constructor(ctx: Context) {
-    super(ctx, "salesPort");
-    if (!portStore) throw new Error("salesPortPlugin(store) must be called before the sales port starts");
-    this.port = databaseSalesPort(portStore);
+  constructor(store: SalesStateStore) {
+    this.port = databaseSalesPort(store);
   }
 
   serve(desk: SalesDeskApi): () => void {
@@ -298,8 +287,7 @@ export class SalesPortService extends Service {
   }
 }
 
-/** The `salesPort` service class, keeping the plugin's state in `store`. */
-export function salesPortPlugin(store: SalesStateStore): typeof SalesPortService {
-  portStore = store;
-  return SalesPortService;
+/** The `salesPort` factory `microvacPorts` declares, keeping the plugin's state in `store`. */
+export function salesPort(store: SalesStateStore) {
+  return () => new SalesPortService(store);
 }

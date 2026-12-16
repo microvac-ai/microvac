@@ -5,7 +5,7 @@ import * as plugin from "../src/index.js";
 describe("host face", () => {
   it("names the plugin and injects the server's sales port", () => {
     expect(plugin.name).toBe("@microvac/plugin-sales");
-    expect(plugin.inject).toEqual(["salesPort"]);
+    expect(plugin.inject).toEqual(["microvacPorts"]);
   });
 
   it("serves a desk over the port while it runs", () => {
@@ -14,13 +14,15 @@ describe("host face", () => {
     let stop: (() => void) | null = null;
     const port = {} as never;
     plugin.apply({
-      salesPort: {
-        port,
-        serve: (desk) => {
-          served = desk;
-          events.push("serve");
-          return () => events.push("stop");
-        },
+      microvacPorts: {
+        open: () => ({
+          port,
+          serve: (desk: never) => {
+            served = desk;
+            events.push("serve");
+            return () => events.push("stop");
+          },
+        }),
       },
       effect: (start) => {
         stop = start();
