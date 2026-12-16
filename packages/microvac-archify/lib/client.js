@@ -188,7 +188,6 @@ function NewTabLink({ to, label, className }) {
 
 // src/page.tsx
 var import_jsx_runtime3 = require("react/jsx-runtime");
-var LICENSE_DOC_URL = "https://github.com/microvac-ai/microvac/blob/rc/server/doc/archify-distribution/README.md";
 var reportsKey = (companyId) => ["microvac-archify", "reports", companyId];
 var reportsPath = (companyId) => `/companies/${companyId}/archify/reports`;
 var reportPath = (companyId, reportId) => `/companies/${companyId}/archify/reports/${reportId}`;
@@ -364,14 +363,6 @@ function ReportList() {
     projectId && !workspacesQuery.isPending && workspacesWithCheckout.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("page.noWorkspace") }) : null,
     actionError ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { role: "alert", className: "text-sm text-destructive", children: actionError }) : null,
     /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "rounded-lg border border-border bg-card p-4", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { className: "mb-2 text-sm font-semibold", children: t2("page.licenses.title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("p", { className: "text-sm text-muted-foreground", children: [
-        t2("page.licenses.summary"),
-        " ",
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("a", { href: LICENSE_DOC_URL, target: "_blank", rel: "noreferrer", className: (0, import_ui3.cn)("underline"), children: t2("page.licenses.link") })
-      ] })
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "rounded-lg border border-border bg-card p-4", children: [
       /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { className: "mb-3 text-sm font-semibold", children: t2("page.provenance") }),
       reportsQuery.isPending ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("page.loading") }) : reportsQuery.error ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { role: "alert", className: "text-sm text-destructive", children: t2("page.loadError", { error: errorText(reportsQuery.error) }) }) : !reportsQuery.data?.reports.length ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("page.empty") }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("ul", { className: "space-y-2", children: reportsQuery.data.reports.map((report) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(ReportRow, { report }, report.id)) })
     ] })
@@ -406,10 +397,32 @@ function LatestReportLink({ companyId, projectId, prefix }) {
   );
 }
 
+// src/license-settings.tsx
+var import_jsx_runtime5 = require("react/jsx-runtime");
+function LicenseSettings() {
+  const t2 = useT();
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("details", { className: "text-sm", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("summary", { className: "cursor-pointer font-medium", children: [
+      "\u24D8 ",
+      t2("page.licenses.title")
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("p", { className: "mt-2 text-muted-foreground", children: [
+      t2("page.licenses.summary"),
+      " ",
+      " ",
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("a", { href: "https://github.com/microvac-ai/microvac/blob/rc/server/doc/archify-distribution/README.md", target: "_blank", rel: "noreferrer", className: "underline", children: t2("page.licenses.link") })
+    ] })
+  ] });
+}
+
 // src/client.tsx
+var import_jsx_runtime6 = require("react/jsx-runtime");
 var name = "@microvac/plugin-archify";
 var inject = ["pages", "slots"];
 var TOOLBAR_BUTTON_SLOT = "paperclip.toolbarButton";
+function SettingsOccupant(props) {
+  return props.context?.pluginName === name ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(LicenseSettings, {}) : null;
+}
 function apply(ctx) {
   ctx.pages.provide("archify", {
     id: name,
@@ -417,6 +430,7 @@ function apply(ctx) {
     navigation: { label: () => t("nav.archify"), icon: ArchifyIcon, to: "/archify" }
   });
   ctx.effect(() => ctx.slots.register({ name: TOOLBAR_BUTTON_SLOT, id: name }, ProjectShortcut), "archify: project page shortcut");
+  ctx.effect(() => ctx.slots.register({ name: "microvac.plugin-settings", id: name }, SettingsOccupant), "archify: license information");
 }
 
     return module.exports;

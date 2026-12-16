@@ -8,6 +8,7 @@ import { t } from "./i18n.js";
 import { ArchifyIcon } from "./icon.js";
 import { ArchifyPage } from "./page.js";
 import { ProjectShortcut } from "./project-shortcut.js";
+import { LicenseSettings } from "./license-settings.js";
 
 export const name = "@microvac/plugin-archify";
 export const inject = ["pages", "slots"];
@@ -28,6 +29,10 @@ interface ArchifyContext {
   effect(start: () => () => void, label?: string): unknown;
 }
 
+function SettingsOccupant(props: { context?: { pluginName?: string } }) {
+  return props.context?.pluginName === name ? <LicenseSettings /> : null;
+}
+
 export function apply(ctx: ArchifyContext) {
   ctx.pages.provide("archify", {
     id: name,
@@ -35,4 +40,5 @@ export function apply(ctx: ArchifyContext) {
     navigation: { label: () => t("nav.archify"), icon: ArchifyIcon, to: "/archify" },
   });
   ctx.effect(() => ctx.slots.register({ name: TOOLBAR_BUTTON_SLOT, id: name }, ProjectShortcut), "archify: project page shortcut");
+  ctx.effect(() => ctx.slots.register({ name: "microvac.plugin-settings", id: name }, SettingsOccupant), "archify: license information");
 }

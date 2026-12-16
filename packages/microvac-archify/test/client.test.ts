@@ -29,6 +29,6 @@ describe("client face", () => {
       slots: { register: (options, component) => (registered.push([options, component]), () => undefined) },
       effect: (start) => start(),
     });
-    expect(registered).toEqual([[{ name: "paperclip.toolbarButton", id: "@microvac/plugin-archify" }, ProjectShortcut]]);
+    expect(registered).toContainEqual([{ name: "paperclip.toolbarButton", id: "@microvac/plugin-archify" }, ProjectShortcut]);
   });
 });
