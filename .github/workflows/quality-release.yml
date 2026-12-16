@@ -24,7 +24,11 @@ jobs:
   # pipeline itself.
   semgrep:
     runs-on: ubuntu-latest
-    container: semgrep/semgrep
+    # MON-1877: no `container: semgrep/semgrep` — the anonymous Docker Hub pull it
+    # required hit Docker Hub's rate limit on shared GitHub-hosted runners
+    # (`authentication required` then `429 Too Many Requests`, no scan ever run).
+    # pipx installs semgrep from PyPI instead, same as the `quality` job's
+    # `pipx run pytest` step: no registry pull, no credential to manage.
     concurrency:
       group: "quality-release-semgrep-${{ github.ref }}"
       cancel-in-progress: true
@@ -33,9 +37,7 @@ jobs:
         with: {fetch-depth: 0}
       # Only findings introduced by the change fail the build: the inherited
       # Paperclip code base is not re-audited on every PR.
-      - run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          semgrep scan --config p/default --error --baseline-commit "$BASE_SHA"
+      - run: pipx run semgrep scan --config p/default --error --baseline-commit "$BASE_SHA"
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 60
