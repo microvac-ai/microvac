@@ -1,22 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { registerMonitorKind, __unregisterMonitorKindForTests } from "@paperclipai/shared";
+import { __unregisterMonitorKindForTests, HTTP_CONTENT_MATCH_MONITOR_KIND, registerMonitorKind } from "@paperclipai/shared";
 import { normalizeIssueExecutionPolicy, redactIssueMonitorExternalRef } from "../../services/issue-execution-policy.js";
 import { displayableProbeMonitorExternalRef, normalizeProbeMonitorExternalRef, normalizeProbeMonitorMatch } from "./policy.js";
 
 const NEXT = "2026-12-10T12:00:00.000Z";
 
 describe("probe monitor policy", () => {
-  // MON-1841: `http_content_match`/`external_service` are bundled-plugin
-  // monitor kinds opened at runtime via the monitor-kind registry, not built
-  // in to the schema; register them so normalizeIssueExecutionPolicy accepts
-  // the fixtures below the same way it would once the owning plugin
-  // registers them in production.
+  // `http_content_match` and `external_service` are plugin-registered at
+  // runtime (MON-1841), not build-time kinds, so the schema-backed test below
+  // registers them itself instead of relying on another suite having
+  // registered them first.
   beforeEach(() => {
-    registerMonitorKind("http_content_match");
+    registerMonitorKind(HTTP_CONTENT_MATCH_MONITOR_KIND);
     registerMonitorKind("external_service");
   });
   afterEach(() => {
-    __unregisterMonitorKindForTests("http_content_match");
+    __unregisterMonitorKindForTests(HTTP_CONTENT_MATCH_MONITOR_KIND);
     __unregisterMonitorKindForTests("external_service");
   });
 
