@@ -1,7 +1,6 @@
 {
-  "inputSha256": "08e74b287c16a0de65315f1f9aaa3bf3990e6c958d5cfdd5dbd300d37510234d",
-  "outputSha256": "08e74b287c16a0de65315f1f9aaa3bf3990e6c958d5cfdd5dbd300d37510234d",
+  "inputSha256": "8d79cf17831e23eb9dbe33c54352bf5e8039407639fae47b3c87a80b294e4d75",
+  "outputSha256": "8d79cf17831e23eb9dbe33c54352bf5e8039407639fae47b3c87a80b294e4d75",
   "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "basis": "MON-1843/MON-1835 merge with rc: pnpm-lock.yaml only adds the @microvac/plugin-home-overview and @microvac/plugin-publications workspace importer entries server/package.json already declares; no external dependency resolution changed. Reviewed in this pull request. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
+  "basis": "MON-1851 rebase onto rc: pnpm-lock.yaml only adds the packages/microvac-pr-ci-monitor workspace importer and the @microvac/plugin-pr-ci-monitor server dependency link, both already declared in their package.json files, plus a harmless pnpm-regenerated `cpu` metadata drop on the unrelated already-present opencode-ai optional dependency (no version or integrity changed). Reviewed in this pull request. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
 }
-
