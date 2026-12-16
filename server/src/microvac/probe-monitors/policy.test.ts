@@ -1,10 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { normalizeIssueExecutionPolicy, redactIssueMonitorExternalRef } from "../../services/issue-execution-policy.js";
+import { registerMonitorKind, unregisterMonitorKind } from "../monitor-registry.js";
 import { displayableProbeMonitorExternalRef, normalizeProbeMonitorExternalRef, normalizeProbeMonitorMatch } from "./policy.js";
 
 const NEXT = "2026-12-10T12:00:00.000Z";
 
 describe("probe monitor policy", () => {
+  // normalizeIssueExecutionPolicy's monitor.kind validation only accepts a
+  // kind the core dispatch registry currently knows (MON-1846); register the
+  // two kinds this file exercises for the duration of the suite, as the
+  // probe-monitors plugin would while it runs.
+  beforeAll(() => {
+    registerMonitorKind({ kind: "http_content_match", evaluate: async () => null, pendingSkipReason: "probe_pending" });
+    registerMonitorKind({ kind: "external_service", evaluate: async () => null, pendingSkipReason: "external_service_pending" });
+  });
+  afterAll(() => {
+    unregisterMonitorKind("http_content_match");
+    unregisterMonitorKind("external_service");
+  });
   it("canonicalizes probe refs and leaves other kinds to the caller", () => {
     expect(normalizeProbeMonitorExternalRef("http_content_match", " https://Example.com/v#x ")).toBe("https://example.com/v");
     expect(normalizeProbeMonitorExternalRef("github_workflow_run", "https://github.com/o/r/actions/runs/7/attempts/2#every=600"))

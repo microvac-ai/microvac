@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyAgentExternalMonitorLimits, assertMonitorKindAvailable, prepareIssueMonitorUpdate, setTaskMonitorSchema } from "./issue-monitors.js";
 import { registerMonitorKind, unregisterMonitorKind } from "../microvac/monitor-registry.js";
 
@@ -49,6 +49,21 @@ describe("prepareIssueMonitorUpdate CI guard (MON-1568)", () => {
 });
 
 describe("mergeOnGreen on a PR CI monitor (MON-1665)", () => {
+  // external_service only registers while the probe-monitors plugin runs
+  // (MON-1846); github_pr_checks is core-registered but, like every dynamic
+  // monitor kind since MON-1841 slice 1, only through a runtime call
+  // (registerBuiltinMonitorKinds inside createHeartbeatScheduling) this
+  // isolated unit file never makes. Both are needed for this describe
+  // block's set_task_monitor calls regardless of which plugin owns them.
+  beforeAll(() => {
+    registerMonitorKind({ kind: "github_pr_checks", evaluate: async () => null, pendingSkipReason: "pr_ci_pending", mergedSkipReason: "pr_ci_merged" });
+    registerMonitorKind({ kind: "external_service", evaluate: async () => null, pendingSkipReason: "external_service_pending" });
+  });
+  afterAll(() => {
+    unregisterMonitorKind("github_pr_checks");
+    unregisterMonitorKind("external_service");
+  });
+
   const issue = {
     id: "i", companyId: "c", status: "in_progress", assigneeAgentId: "a", assigneeUserId: null,
     executionPolicy: null, executionState: null, monitorAttemptCount: 0,
