@@ -796,6 +796,15 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/microvac-secret-requests:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/microvac-task-routing:
     dependencies:
       '@deepseek-ai/schemastery':
@@ -1400,6 +1409,9 @@ importers:
       '@microvac/plugin-sales':
         specifier: workspace:*
         version: link:../packages/microvac-sales
+      '@microvac/plugin-secret-requests':
+        specifier: workspace:*
+        version: link:../packages/microvac-secret-requests
       '@microvac/plugin-task-routing':
         specifier: workspace:*
         version: link:../packages/microvac-task-routing

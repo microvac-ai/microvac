@@ -20,6 +20,7 @@ import { PUSH_STORE_FILENAME } from "../push/store.js";
 import { taskRoutingPort } from "../task-routing/port.js";
 import { mountTaskRoutingStore, TASK_ROUTING_STORE_FILENAME, TaskRoutingSettingsStore } from "../task-routing/settings-store.js";
 import { SALES_STORE_FILENAME, SalesStateStore, salesPort } from "../sales/port.js";
+import { secretRequestPort } from "../secret-requests/port.js";
 import { microvacPortsPlugin } from "./ports.js";
 import { MICROVAC_MARKETPLACE_PLUGIN_NAME } from "@paperclipai/shared";
 import { mountMarketplaceCompatibility } from "../marketplace/compatibility.js";
@@ -55,6 +56,7 @@ export const DEFAULT_ENTRIES: unknown[] = [
   { id: "push-notifications", name: `cordis:${PUSH_PLUGIN_NAME}` },
   { id: "daneel", name: `cordis:${DANEEL_PLUGIN_NAME}` },
   { id: "task-routing", name: "@microvac/plugin-task-routing" },
+  { id: "secret-requests", name: "@microvac/plugin-secret-requests" },
 ];
 
 /** Loader builtin name under which `microvac.yml` is mounted. */
@@ -131,7 +133,11 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     const taskRoutingStore = new TaskRoutingSettingsStore(path.join(path.dirname(options.configPath), TASK_ROUTING_STORE_FILENAME));
     root.effect(() => mountTaskRoutingStore(taskRoutingStore), "microvac/task-routing-store");
     const salesStore = new SalesStateStore(path.join(path.dirname(options.configPath), SALES_STORE_FILENAME));
-    root.plugin(microvacPortsPlugin({ taskRoutingPort: taskRoutingPort(taskRoutingStore), salesPort: salesPort(salesStore) }));
+    root.plugin(microvacPortsPlugin({
+      taskRoutingPort: taskRoutingPort(taskRoutingStore),
+      salesPort: salesPort(salesStore),
+      secretRequestPort: secretRequestPort(),
+    }));
     // The first plugin extracted from upstream: applied before the legacy
     // server so its adapters are registered before any run starts.
     builtIns.add(KERNEL_BUILT_INS.hermes, root.plugin(hermesAdapterPlugin));
