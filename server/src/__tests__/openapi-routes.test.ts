@@ -16,6 +16,7 @@ const ROUTES_DIR = path.resolve(__dirname, "../routes");
 const apiPrefixes: Record<string, string> = {
   "archify-reports.ts": "/api",
   "floorplan-reports.ts": "/api",
+  "microvac-watch-plan-templates.ts": "/api",
   "cases.ts": "/api",
   "case-handoffs.ts": "/api",
   "workflows.ts": "/api",

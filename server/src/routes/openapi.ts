@@ -1,5 +1,6 @@
 import { createAgentSetupProgressSchema, setAgentSetupChecklistSchema, updateAgentSetupItemSchema, finishAgentSetupSchema } from "@paperclipai/shared";
 import { createProjectFutureMilestoneSchema, updateProjectFutureMilestoneSchema, reorderProjectFutureMilestonesSchema, writeProjectHermesSummarySchema } from "@paperclipai/shared";
+import { createWatchPlanTemplateRequestSchema, updateWatchPlanTemplateRequestSchema } from "@paperclipai/shared";
 import { catalogTeamInstallSchema, catalogTeamPreviewSchema, updateWorkspacePreferenceSchema, issueDocumentBatchQuerySchema } from "@paperclipai/shared";
 import { MUSE_ASSET_VERSION, museStopBoundarySchema, museDetectorCleanupAttestationSchema, createGrokInvitationSchema, configureGrokRoutineSchema, verifyGrokRoutineSchema, recoverGrokRoutineSchema, pairGrokBindingSchema, stopGrokWorkSchema, retryGrokDeliverySchema, updateFastResponseSchema } from "@paperclipai/shared";
 import { slackTestMessageSchema, slackTestMessageResultSchema, slackManagerAuthorizationSchema, slackSetupOptionsSchema, slackManagedProvisionSchema, slackManagedResultSchema, slackRegistrationSchema, slackSetupActionSchema, slackInstallAuthorizationSchema, slackRegistrationStateSchema, slackAppConfigurationSchema, slackAvatarStateSchema, slackAccountStateSchema } from "@paperclipai/shared";
@@ -1550,6 +1551,11 @@ const BOARD_ONLY_OPERATIONS = new Set([
   "PUT /api/companies/{companyId}/observability",
   "DELETE /api/companies/{companyId}/observability",
   "POST /api/companies/{companyId}/observability/test",
+  // Only the board edits a watch plan template directly (ADR 0037 "Templates", MON-1769);
+  // reads stay agent-accessible (`monitor-plan --template` needs them).
+  "POST /api/projects/{projectId}/watch-plan-templates",
+  "PATCH /api/projects/{projectId}/watch-plan-templates/{templateId}",
+  "DELETE /api/projects/{projectId}/watch-plan-templates/{templateId}",
   ...browserUseOperations.map(([method, path]) => `${method.toUpperCase()} ${path}`),
   ...mcpAppsOperations.map(([method, path]) => `${method.toUpperCase()} ${path}`),
   ...mcpSkillsBoardOperations.map(([method, path]) => `${method.toUpperCase()} ${path}`),
@@ -3769,6 +3775,89 @@ registry.registerPath({
 
 const projectHermesSummaryParams = z.object({
   projectId: z.string(),
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/projects/{projectId}/watch-plan-templates",
+  tags: ["projects"],
+  summary: "List a project's watch plan templates (ADR 0037 Templates, MON-1769)",
+  description: "Open to any company member (agent or board); `monitor-plan --template` needs read access.",
+  request: { params: projectFutureMilestoneParams },
+  responses: {
+    200: r.ok(),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/projects/{projectId}/watch-plan-templates/{templateId}",
+  tags: ["projects"],
+  summary: "Get one of a project's watch plan templates",
+  request: { params: projectFutureMilestoneIdParams },
+  responses: {
+    200: r.ok(),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/projects/{projectId}/watch-plan-templates",
+  tags: ["projects"],
+  summary: "Create a watch plan template on a project (board only)",
+  description: "Only the board edits a watch plan template directly. An agent actor gets 403 "
+    + "watch_plan_template_board_only and proposes a template or a change through a decision card instead.",
+  request: {
+    params: projectFutureMilestoneParams,
+    body: jsonBody(createWatchPlanTemplateRequestSchema),
+  },
+  responses: {
+    201: r.ok(),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/projects/{projectId}/watch-plan-templates/{templateId}",
+  tags: ["projects"],
+  summary: "Update a project's watch plan template (board only)",
+  description: "Only the board edits a watch plan template directly; an agent actor gets 403 watch_plan_template_board_only.",
+  request: {
+    params: projectFutureMilestoneIdParams,
+    body: jsonBody(updateWatchPlanTemplateRequestSchema),
+  },
+  responses: {
+    200: r.ok(),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/projects/{projectId}/watch-plan-templates/{templateId}",
+  tags: ["projects"],
+  summary: "Delete a project's watch plan template (board only)",
+  description: "Only the board edits a watch plan template directly; an agent actor gets 403 watch_plan_template_board_only.",
+  request: { params: projectFutureMilestoneIdParams },
+  responses: {
+    204: { description: "Deleted" },
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+  },
 });
 
 registry.registerPath({
