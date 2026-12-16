@@ -1,3 +1,16 @@
+# [0.2.0-rc.113](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.112...microvac-v0.2.0-rc.113) (2026-12-16)
+
+
+### Bug Fixes
+
+* **recovery:** ne pas relancer un ticket todo refusé par le plafond WIP (MON-1766/MON-1821) ([#393](https://github.com/microvac-ai/microvac/issues/393)) ([2ba75f5](https://github.com/microvac-ai/microvac/commit/2ba75f56bb2df1bc0fe075ac9e8389094f1aea0c))
+* **recovery:** ne pas réveiller un waiter issue_blocker_stalled au plafond WIP (MON-1766/MON-1825) ([#395](https://github.com/microvac-ai/microvac/issues/395)) ([e80c49a](https://github.com/microvac-ai/microvac/commit/e80c49a39d42d585b3d178b84f65f551878a1d1f)), closes [#393](https://github.com/microvac-ai/microvac/issues/393)
+
+
+### Performance Improvements
+
+* **archify:** stop selecting html diagram when listing reports (MON-1830) ([a4e6858](https://github.com/microvac-ai/microvac/commit/a4e68582f5204e08d685a69d79bd150c06548d7c))
+
 # [0.2.0-rc.112](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.111...microvac-v0.2.0-rc.112) (2026-12-16)
 
 
