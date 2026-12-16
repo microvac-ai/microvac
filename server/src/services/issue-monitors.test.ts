@@ -125,6 +125,7 @@ describe("assertMonitorKindAvailable (MON-1846, ADR 0032)", () => {
   });
 
   it("refuses a kind the core dispatch registry has no definition for (plugin disabled)", () => {
+    unregisterMonitorKind("http_content_match");
     expect(() => assertMonitorKindAvailable("http_content_match"))
       .toThrow(/not available right now/);
   });

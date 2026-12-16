@@ -7,6 +7,9 @@ import os from "node:os";
 import path from "node:path";
 import { Server as TlsServer } from "node:tls";
 import { registerBuiltinMonitorKinds } from "../microvac/monitor-registry-builtins.js";
+import { registerMonitorKind } from "../microvac/monitor-registry.js";
+import { PROBE_MONITOR_PLUGIN_KINDS } from "../microvac/probe-monitors/port.js";
+import { displayableProbeMonitorExternalRef } from "../microvac/probe-monitors/policy.js";
 
 // MON-1855: `registerBuiltinMonitorKinds` normally runs once, as a side
 // effect of `createHeartbeatScheduling` at server boot (services/heartbeat/scheduling.ts).
@@ -18,10 +21,15 @@ import { registerBuiltinMonitorKinds } from "../microvac/monitor-registry-builti
 // Registering the no-op stub here, once per test file, restores the same
 // "kind known" state every real server process has, without giving any test
 // a live PR-CI/probe evaluator it did not ask for.
-registerBuiltinMonitorKinds({
-  prCiMonitor: { evaluate: async () => null },
-  probeMonitor: { evaluate: async () => null },
-});
+registerBuiltinMonitorKinds({ prCiMonitor: { evaluate: async () => null } });
+for (const kind of PROBE_MONITOR_PLUGIN_KINDS) {
+  registerMonitorKind({
+    kind,
+    evaluate: async () => null,
+    pendingSkipReason: kind === "external_service" ? "external_service_pending" : "probe_pending",
+    ...(kind === "external_service" ? {} : { redactExternalRef: (value: string, k: string) => displayableProbeMonitorExternalRef(k, value) }),
+  });
+}
 
 
 type SupertestServer = NetServer & {
