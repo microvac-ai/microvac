@@ -1,5 +1,5 @@
 import { agents, heartbeatRuns, type Db } from "@paperclipai/db";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { SecondaryRunRefusal } from "@paperclipai/shared";
 import { maxConcurrentRunsSql, maxSecondaryRunsSql } from "./timer-policy.js";
 import { instanceMaxConcurrentRuns } from "./instance-run-slots.js";
@@ -78,6 +78,12 @@ export function quotaSnapshotVerdict(
 
 type Tx = Pick<Db, "select" | "execute">;
 
+/** `and <column> not in (...)`, or nothing when no run is excluded: `not in ()` is invalid SQL. */
+function excludingRuns(column: SQL, excluding: string[]): SQL {
+  if (excluding.length === 0) return sql``;
+  return sql`and ${column} not in (${sql.join(excluding.map(id => sql`${id}::uuid`), sql`, `)})`;
+}
+
 /**
  * When the last instance slot to free became free, if it is within the last
  * SECONDARY_RUN_FREE_SLOT_MS: the latest end of a run that left the instance
@@ -90,9 +96,7 @@ export async function lastInstanceFullAt(tx: Pick<Db, "execute">, input: {
 }): Promise<Date | null> {
   const windowStart = new Date(input.now.getTime() - SECONDARY_RUN_FREE_SLOT_MS).toISOString();
   const now = input.now.toISOString();
-  const excluded = input.excluding.length
-    ? sql`and r.id not in (${sql.join(input.excluding.map(id => sql`${id}::uuid`), sql`, `)})`
-    : sql``;
+  const excluded = excludingRuns(sql`r.id`, input.excluding);
   const rows = await tx.execute<{ at: string | Date | null }>(sql`
     with occupants as (
       select r.started_at,
@@ -145,7 +149,7 @@ export async function evaluateSecondaryRunAdmission(tx: Tx, input: {
   const rows = await tx.execute<{ count: number }>(sql`
     select count(*)::int as count from ${heartbeatRuns}
     where agent_id = ${input.agent.id}::uuid and status = 'running' and slot_class = 'secondary'
-      and id not in (${sql.join(input.excluding.map(id => sql`${id}::uuid`), sql`, `)})`);
+      ${excludingRuns(sql`id`, input.excluding)}`);
   if (Number([...rows][0]?.count ?? 0) >= input.secondaryLimit) return { admitted: false, reason: "secondary_cap_reached" };
   const fullAt = await lastInstanceFullAt(tx, { limit: input.instanceLimit, now: input.now, excluding: input.excluding });
   if (fullAt) {

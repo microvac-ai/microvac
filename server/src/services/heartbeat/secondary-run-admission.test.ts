@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "../../__tests__/helpers/embedded-postgres.js";
 import { AgentRunSlotsFull, assertAgentRunSlotFree, InstanceRunSlotsFull, SecondaryRunNotAdmitted } from "./run-slot-admission.js";
 import {
+  evaluateSecondaryRunAdmission,
   nextSecondaryRunWakeAt,
   quotaSnapshotVerdict,
   SECONDARY_RUN_FREE_SLOT_MS,
@@ -203,6 +204,17 @@ describe("maxSecondaryRuns policy (MON-1574)", () => {
     expect((await refusal(db.transaction(tx => assertAgentRunSlotFree(tx, run, { now })))).reason).toBe("quota_unknown");
     expect((await refusal(claim(run, () => ({ admissible: false, reason: "quota_at_or_over_threshold" })))).reason)
       .toBe("quota_at_or_over_threshold");
+  });
+
+  it("evaluates a queued line with no run to exclude, as the waiting-reason projection does", async () => {
+    const a = await agent("A");
+    await running(a, 30);
+    await running(a, 20, "secondary");
+    const run = await queued(a);
+    const [row] = await db.select().from(agents).where(eq(agents.id, a));
+    await expect(evaluateSecondaryRunAdmission(db, {
+      runId: run.id, agent: row!, secondaryLimit: 1, instanceLimit: 4, excluding: [], now, quota: quotaOk,
+    })).resolves.toEqual({ admitted: false, reason: "secondary_cap_reached" });
   });
 
   it("admits one secondary run when two claims race for the last free slot", async () => {
