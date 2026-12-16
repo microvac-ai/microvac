@@ -8,6 +8,11 @@ export {
   type WatchPlanCheckRecord,
   type WatchPlanCheckAttempt,
 } from "./microvac_watch_plans.js";
+export {
+  microvacWatchPlanTemplates,
+  type WatchPlanTemplateRow,
+  type NewWatchPlanTemplateRow,
+} from "./microvac_watch_plan_templates.js";
 export { floorplanReports, type FloorplanReportRow, type NewFloorplanReportRow } from "./floorplan_reports.js";
 export { chatSlackRegistrations } from "./chat_slack_registrations.js";
 export { companies } from "./companies.js";
