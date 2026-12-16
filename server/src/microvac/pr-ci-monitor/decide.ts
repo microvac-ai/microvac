@@ -5,7 +5,11 @@
 import {
   parseGitHubPullRequestUrl,
   PR_CI_MONITOR_DEFAULT_MAX_ATTEMPTS,
+  PR_CI_MONITOR_RUNNING_GRACE_MS,
 } from "@paperclipai/shared";
+
+/** The `maxAttempts` ceiling of the monitor policy schema. */
+const PR_CI_MONITOR_MAX_ATTEMPTS_CAP = 100;
 import {
   fetchPullRequestCi,
   mergePullRequest,
@@ -65,7 +69,13 @@ export interface PrCiWakeContext {
 }
 
 export type PrCiMonitorDecision =
-  | { action: "reschedule"; nextCheckAt: Date; context: PrCiWakeContext }
+  | {
+      action: "reschedule";
+      nextCheckAt: Date;
+      context: PrCiWakeContext;
+      /** MON-1867: raise the monitor's limits once, while checks are still running. */
+      extendLimits?: { maxAttempts: number; timeoutAt: Date };
+    }
   | { action: "wake"; context: PrCiWakeContext }
   /** `mergeOnGreen`: CI passed and the server merged the pull request. No wake by itself. */
   | { action: "merged"; context: PrCiWakeContext };
@@ -253,6 +263,28 @@ export async function decidePrCiMonitor(input: {
         : `Pending checks: ${list(result.pendingChecks)}.`;
       if (!finalCheck) {
         return reschedule({ ...context, summary: `CI is still pending for ${ref.url}${head}. ${pendingText}` });
+      }
+      // MON-1867: the attempt budget is spent but checks are still running, and
+      // nobody bounded the wait with a timeout. Wake-free waiting costs nothing,
+      // while a wake here only makes the agent re-arm the monitor at the cost of
+      // a full model run: extend the limits once, bounded by a timeout.
+      if (limitReason === "attempts_exhausted" && result.pendingChecks.length > 0 && !timeoutAt) {
+        const graceTimeoutAt = new Date(input.now.getTime() + PR_CI_MONITOR_RUNNING_GRACE_MS);
+        const graceAttempts = Math.ceil(PR_CI_MONITOR_RUNNING_GRACE_MS / ref.intervalMs);
+        const extendedMaxAttempts = Math.min(PR_CI_MONITOR_MAX_ATTEMPTS_CAP, input.nextAttemptCount + graceAttempts);
+        if (extendedMaxAttempts > input.nextAttemptCount) {
+          const graceHours = Math.round(PR_CI_MONITOR_RUNNING_GRACE_MS / 3_600_000);
+          return {
+            action: "reschedule",
+            nextCheckAt: new Date(input.now.getTime() + ref.intervalMs),
+            context: {
+              ...context,
+              maxAttempts: extendedMaxAttempts,
+              summary: `CI is still pending for ${ref.url}${head} after the ${maxAttempts}-check budget, and checks are still running: waiting up to ${graceHours} h more without a wake. ${pendingText}`,
+            },
+            extendLimits: { maxAttempts: extendedMaxAttempts, timeoutAt: graceTimeoutAt },
+          };
+        }
       }
       const why = limitReason === "manual_check"
         ? "A manual check found CI still pending"

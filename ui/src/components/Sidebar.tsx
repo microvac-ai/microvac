@@ -19,7 +19,6 @@ import {
   GitBranch,
   Package,
   Settings,
-  FolderOpen,
   Unplug,
   MessagesSquare,
   MessageCircle,
@@ -34,7 +33,6 @@ import { SidebarSection } from "./SidebarSection";
 import { SidebarNavItem } from "./SidebarNavItem";
 import { SidebarAgents } from "./SidebarAgents";
 import { SidebarProjects } from "./SidebarProjects";
-import { SidebarStarredProjects } from "./SidebarStarredProjects";
 import { useAgentChatEnabled } from "@/hooks/useAgentChatEnabled";
 import { useAgentChatNavigation } from "@/hooks/useAgentChatNavigation";
 import { useResponsibilitiesEnabled } from "@/hooks/useResponsibilitiesEnabled";
@@ -263,12 +261,6 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
               {tasksItem}
             </>
           )}
-          {streamlinedUiEnabled ? (
-            <>
-              <SidebarNavItem to="/projects" label={T("components.Sidebar.projects")} icon={FolderOpen} />
-              <SidebarStarredProjects />
-            </>
-          ) : null}
           <SidebarNavItem to="/routines" label={T("components.Sidebar.routines")} icon={Repeat} />
           <SidebarNavItem to="/artifacts" label={T("components.Sidebar.artifacts")} icon={Package} />
           {/* Microvac: the Publications sidebar entry is the publications plugin's (ADR 0009/0010, MON-1835). */}

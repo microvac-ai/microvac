@@ -19,8 +19,13 @@ vi.mock("./pages", () => ({
   AllCompaniesItemBanner: ({ company }: { company: Company | null }) => <p>banner:{company?.issuePrefix}</p>,
 }));
 
-vi.mock("@/microvac/home/AllCompaniesHomePage", () => ({
-  AllCompaniesHomePage: () => <p>all-home</p>,
+// Microvac: the all-companies home is now a page slot (MON-1843, ADR 0040)
+// occupied by a plugin in production; here it is mocked like
+// App.report-routes.test.tsx, since loading the real plugin kernel is out of
+// scope for this routing test.
+vi.mock("@/microvac/pages/PageSlot", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/microvac/pages/PageSlot")>()),
+  PageSlot: ({ slot }: { slot: string }) => <p data-testid="page-slot">slot:{slot}</p>,
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -89,9 +94,9 @@ describe("the board outlet with the All companies mode", () => {
     expect(text()).not.toContain("pick-company");
   });
 
-  it("opens the macro home on the all-companies home route (MON-1636)", async () => {
+  it("opens the macro home's page slot on the all-companies home route (MON-1636, MON-1843)", async () => {
     await render(["/ALL-COMPANIES/home"]);
-    expect(text()).toContain("all-home");
+    expect(text()).toContain("slot:home-all-companies");
   });
 
   it("asks for a company on a company-only page", async () => {

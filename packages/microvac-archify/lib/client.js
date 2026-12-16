@@ -210,29 +210,36 @@ function ReportView({ reportId }) {
   });
   if (!companyId) return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "p-6 text-sm text-muted-foreground", children: t2("page.selectCompany") });
   const report = query.data;
-  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { "data-archify-report-view": reportId, className: "flex h-[calc(100dvh-7rem)] min-h-0 flex-col gap-2", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_ui3.Link, { "data-archify-back": "", to: LIST_ROUTE, className: "font-medium text-foreground underline", children: t2("page.backToList") }),
-      report ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "font-mono", children: report.repository }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "font-mono", children: report.commitSha ? report.commitSha.slice(0, 12) : t2("page.commitUnknown") }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "font-mono", children: report.archifyVersion }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: (0, import_ui3.relativeTime)(report.analyzedAt) })
-      ] }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "ml-auto inline-flex items-center gap-1", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(NewTabLink, { to: reportRoute(reportId), label: t2("page.openNewTab"), className: "text-foreground" }) })
-    ] }),
-    query.isPending ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("page.diagramLoading") }) : query.error ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { role: "alert", className: "text-sm text-destructive", children: t2("page.diagramLoadError", { error: errorText(query.error) }) }) : report && !report.ok ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { role: "alert", className: "text-sm text-destructive", children: t2("page.refusalReason", { reason: report.refusalReason }) }) : report?.html ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-      "iframe",
-      {
-        title: "archify-diagram",
-        srcDoc: report.html,
-        sandbox: "allow-scripts",
-        referrerPolicy: "no-referrer",
-        allow: "camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'",
-        className: "min-h-0 w-full flex-1 rounded-md border border-border"
-      }
-    ) : null
-  ] });
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+    "div",
+    {
+      "data-archify-report-view": reportId,
+      className: "flex h-[calc(100dvh-7rem)] min-h-(--sz-420px) flex-col gap-2 md:h-full md:min-h-0",
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_ui3.Link, { "data-archify-back": "", to: LIST_ROUTE, className: "font-medium text-foreground underline", children: t2("page.backToList") }),
+          report ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "font-mono", children: report.repository }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "font-mono", children: report.commitSha ? report.commitSha.slice(0, 12) : t2("page.commitUnknown") }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "font-mono", children: report.archifyVersion }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: (0, import_ui3.relativeTime)(report.analyzedAt) })
+          ] }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "ml-auto inline-flex items-center gap-1", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(NewTabLink, { to: reportRoute(reportId), label: t2("page.openNewTab"), className: "text-foreground" }) })
+        ] }),
+        query.isPending ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "text-sm text-muted-foreground", children: t2("page.diagramLoading") }) : query.error ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { role: "alert", className: "text-sm text-destructive", children: t2("page.diagramLoadError", { error: errorText(query.error) }) }) : report && !report.ok ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { role: "alert", className: "text-sm text-destructive", children: t2("page.refusalReason", { reason: report.refusalReason }) }) : report?.html ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          "iframe",
+          {
+            title: "archify-diagram",
+            srcDoc: report.html,
+            sandbox: "allow-scripts",
+            referrerPolicy: "no-referrer",
+            allow: "camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'",
+            className: "min-h-0 w-full flex-1 rounded-md border border-border"
+          }
+        ) : null
+      ]
+    }
+  );
 }
 function ReportRow({ report }) {
   const t2 = useT();

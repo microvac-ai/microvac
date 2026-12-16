@@ -22,6 +22,10 @@ function company(overrides: Partial<Company> = {}): Company {
 
 const companyState = vi.hoisted(() => ({ companies: [] as Company[] }));
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => companyState }));
+vi.mock("@/hooks/useResourceMemberships", () => ({
+  useResourceMemberships: () => ({ data: undefined }),
+  starredResourceIds: () => [],
+}));
 
 function baseResult(companyId: string, overrides: Partial<HomeDashboardResult> = {}): HomeDashboardResult {
   return {
@@ -77,6 +81,8 @@ vi.mock("./preferences", () => ({
   saveHomeGroupBy: () => {},
   loadHomeSince: () => "last_visit",
   saveHomeSince: () => {},
+  loadHomeDisplayPrefs: () => ({ sortBy: "activity", hideInactive: false, favoritesFirst: true }),
+  saveHomeDisplayPrefs: () => {},
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
