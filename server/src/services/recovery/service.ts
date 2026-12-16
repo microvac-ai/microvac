@@ -2424,6 +2424,13 @@ export function recoveryService(
     return Boolean(await readInvocationBudgetBlock(issue, agentId));
   }
 
+  async function isAgentWipCapBlocked(issueId: string, agentId: string) {
+    const agent = await getAgent(agentId);
+    return Boolean(agent && await heartbeatTimerPolicy.getAgentWipLimitBlock(
+      agent, heartbeatTimerPolicy.parseHeartbeatPolicy(agent), issueId,
+    ));
+  }
+
   async function reconcileUnassignedBlockingIssues(opts?: { companyId?: string }) {
     const candidates = await db
       .select({
@@ -5935,7 +5942,10 @@ export function recoveryService(
           continue;
         }
 
-        if (await isInvocationBudgetBlocked(issue, agentId)) {
+        if (
+          await isInvocationBudgetBlocked(issue, agentId) ||
+          await isAgentWipCapBlocked(issue.id, agentId)
+        ) {
           result.skipped += 1;
           continue;
         }
