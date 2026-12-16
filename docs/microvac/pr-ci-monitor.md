@@ -55,7 +55,8 @@ When the monitor is due, the scheduler (`tickDueIssueMonitors`) calls the Microv
 | All checks complete, one or more failed | Wake: `failed`, with the names of the failed checks. |
 | Pull request merged or closed | Wake: `merged` or `closed`, also when checks are pending. |
 | A check is pending, or the head has no checks yet | No wake. `nextCheckAt` += interval (clamped to `timeoutAt`). The attempt is counted. |
-| Pending at the last attempt, at `timeoutAt`, or on "check now" | Wake: `pending`, reason `attempts_exhausted`, `timeout` or `manual_check`. |
+| Checks still running at the last attempt, and no `timeoutAt` | No wake, once (MON-1867). The server raises `maxAttempts` to cover 3 more hours at the monitor interval (capped at 100) and sets `timeoutAt` to now + 3 h. |
+| Pending at the last attempt (head without checks, or limits already extended), at `timeoutAt`, or on "check now" | Wake: `pending`, reason `attempts_exhausted`, `timeout` or `manual_check`. |
 | GitHub 5xx, rate limit or network error | Same as pending (retry), and a wake at the last attempt. |
 | No credential, token refused, or repository not visible | Wake: `unchecked`, with the reason. The agent examines CI itself. |
 

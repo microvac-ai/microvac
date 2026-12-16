@@ -1,3 +1,31 @@
+# [0.2.0-rc.115](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.114...microvac-v0.2.0-rc.115) (2026-12-16)
+
+
+### Bug Fixes
+
+* **pr-ci-monitor:** keep waiting without a wake while checks run past the budget (MON-1867) ([b054d48](https://github.com/microvac-ai/microvac/commit/b054d48e639df67d906707384e5fa3fe1826d9e1))
+
+# [0.2.0-rc.114](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.113...microvac-v0.2.0-rc.114) (2026-12-16)
+
+
+### Bug Fixes
+
+* **ci:** correct report-lock.json pnpm-lock.yaml hash after rc merge ([4385d50](https://github.com/microvac-ai/microvac/commit/4385d50d2e4a55732c571cd6dfdaf9d1c1c3fcee))
+* **ci:** drop orphaned Sidebar.publications key, register probe monitor kind in test ([dfbe9ba](https://github.com/microvac-ai/microvac/commit/dfbe9ba38258f0d218302f5b79338bd21f4c4631))
+* **ci:** register release manifest entry, monitor-kind test fixtures, SDK input pin (MON-1835) ([72f8bb8](https://github.com/microvac-ai/microvac/commit/72f8bb812660c098bf4378b008c7c56a20bd5f17))
+* **heartbeat:** ne pas générer « not in () » dans l'admission secondaire (MON-1575) ([6f1f576](https://github.com/microvac-ai/microvac/commit/6f1f5764e5e4e841b865913bdf0764614174eaf2))
+* **microvac:** floorplan/archify map fills real desktop height (MON-1829) ([199e6b2](https://github.com/microvac-ai/microvac/commit/199e6b2ac2c036619d88b3451a002fb351ed6908))
+* **sidebar:** show starred projects under the Projects nav row (MON-1828) ([#415](https://github.com/microvac-ai/microvac/issues/415)) ([120c3a3](https://github.com/microvac-ai/microvac/commit/120c3a350e3a06830fb02bc7a62d4ea057367a69))
+* **ui:** register external_service monitor kind in execution-policy test ([71fa7de](https://github.com/microvac-ai/microvac/commit/71fa7de5af2ff3b628455f5d0ba0450993cda92b)), closes [#406](https://github.com/microvac-ai/microvac/issues/406)
+* **ui:** update all-companies home test for the PageSlot plugin (MON-1843) ([24c5b9a](https://github.com/microvac-ai/microvac/commit/24c5b9af141e33dc2960e78d6ece7a82944ca87a)), closes [#404](https://github.com/microvac-ai/microvac/issues/404)
+* **ui:** update kernel start test for home-overview default plugin (MON-1843) ([187c25b](https://github.com/microvac-ai/microvac/commit/187c25b581bc0e84f317796987b8d010ed6e8d12))
+
+
+### Features
+
+* **microvac:** make PR CI / probe / external_service monitor kinds plugin-only (MON-1841) ([bcfad5a](https://github.com/microvac-ai/microvac/commit/bcfad5a35b8ec9bda566df4f1cf39e520ce6859c))
+* **microvac:** make the Hermes adapter an activable plugin (MON-1844) ([fd874f2](https://github.com/microvac-ai/microvac/commit/fd874f24c1364e0d18beb827fa8a1511e92d420b))
+
 # [0.2.0-rc.113](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.112...microvac-v0.2.0-rc.113) (2026-12-16)
 
 

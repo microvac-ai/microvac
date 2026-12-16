@@ -19,7 +19,6 @@ import {
   GitBranch,
   Package,
   Settings,
-  FolderOpen,
   Unplug,
   MessagesSquare,
   MessageCircle,
@@ -27,7 +26,6 @@ import {
   LayoutGrid,
   Users,
   Compass,
-  FileText,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -35,7 +33,6 @@ import { SidebarSection } from "./SidebarSection";
 import { SidebarNavItem } from "./SidebarNavItem";
 import { SidebarAgents } from "./SidebarAgents";
 import { SidebarProjects } from "./SidebarProjects";
-import { SidebarStarredProjects } from "./SidebarStarredProjects";
 import { useAgentChatEnabled } from "@/hooks/useAgentChatEnabled";
 import { useAgentChatNavigation } from "@/hooks/useAgentChatNavigation";
 import { useResponsibilitiesEnabled } from "@/hooks/useResponsibilitiesEnabled";
@@ -264,15 +261,12 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
               {tasksItem}
             </>
           )}
-          {streamlinedUiEnabled ? (
-            <>
-              <SidebarNavItem to="/projects" label={T("components.Sidebar.projects")} icon={FolderOpen} />
-              <SidebarStarredProjects />
-            </>
-          ) : null}
           <SidebarNavItem to="/routines" label={T("components.Sidebar.routines")} icon={Repeat} />
           <SidebarNavItem to="/artifacts" label={T("components.Sidebar.artifacts")} icon={Package} />
-          <SidebarNavItem to="/publications" label={T("components.Sidebar.publications")} icon={FileText} />
+          {/* Microvac: the Publications sidebar entry is the publications plugin's (ADR 0009/0010, MON-1835). */}
+          <PageNavEntry slot="publications" companyId={selectedCompanyId}>
+            {(entry) => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}
+          </PageNavEntry>
           {showCases ? (
             <SidebarNavItem to="/cases" label={T("components.Sidebar.cases")} icon={Layers} textBadge="beta" />
           ) : null}

@@ -45,7 +45,8 @@
         "blocked": "Bloquées",
         "prCount": "{{count}} PR",
         "prCount_other": "{{count}} PR",
-        "empty": "Rien à suivre pour l'instant : crée un projet, un agent ou un objectif pour voir son avancement ici."
+        "empty": "Rien à suivre pour l'instant : crée un projet, un agent ou un objectif pour voir son avancement ici.",
+        "allFilteredOut": "Toutes les lignes sont masquées par les filtres d'affichage actuels. Ouvre Affichage pour les ajuster."
       },
       "since": {
         "heading": "Ce qui s'est passé",
@@ -55,6 +56,16 @@
       "quotaAlert": {
         "text": "L'usage de {{provider}} atteint {{percent}} % de son quota.",
         "dismiss": "Ignorer"
+      },
+      "display": {
+        "label": "Affichage",
+        "sortBy": {
+          "label": "Trier par",
+          "activity": "Dernière activité",
+          "name": "Nom"
+        },
+        "favoritesFirst": "Favoris en premier",
+        "hideInactive": "Masquer les inactifs"
       }
     },
     "trust": {
@@ -603,6 +614,15 @@
         "reactivateOnTaskDefault": "Cocher « Réactiver le projet » par défaut",
         "reactivateOnTaskDefaultHint": "Quand vous créez ou assignez une tâche dans un projet en pause."
       }
+    },
+    "hermesAdapter": {
+      "confirmTitle": "Disable the Hermes adapter?",
+      "confirmBody": "Agents configured for it will fail cleanly on their next run instead of running through Hermes. Its settings stay untouched; re-enabling brings everything back exactly as it was.",
+      "affectedCount_one": "{{count}} agent would fail cleanly on its next run:",
+      "affectedCount_other": "{{count}} agents would fail cleanly on their next run:",
+      "affectedAgent": "{{name}} ({{company}})",
+      "noAffected": "No agent is currently configured for it.",
+      "disable": "Disable"
     }
   }
 }

@@ -1,3 +1,17 @@
+import { registerMonitorKind } from "@paperclipai/shared";
+
+// MON-1855: `github_pr_checks`, `http_content_match`, `github_workflow_run`
+// and `external_service` are plugin-registered monitor kinds since MON-1841
+// (ISSUE_EXECUTION_MONITOR_KINDS is empty by design); the server only opens
+// `executionPolicy.monitor.kind` validation to them at boot. Vitest gives
+// each test file its own module graph, so a UI test validating
+// `issueExecutionPolicySchema` against one of these kinds needs the same
+// registration the running server always has. No evaluator exists on the UI
+// side to stub: this only opens schema validation, matching production.
+for (const kind of ["github_pr_checks", "http_content_match", "github_workflow_run", "external_service"]) {
+  registerMonitorKind(kind);
+}
+
 const storageEntries = new Map<string, string>();
 
 function installStorageMock(target: Record<string, unknown>) {

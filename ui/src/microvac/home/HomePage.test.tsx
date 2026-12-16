@@ -11,6 +11,10 @@ import { HomePage } from "./HomePage";
 
 const companyState = vi.hoisted(() => ({ selectedCompanyId: "c1" as string | null }));
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => companyState }));
+vi.mock("@/hooks/useResourceMemberships", () => ({
+  useResourceMemberships: () => ({ data: undefined }),
+  starredResourceIds: () => [],
+}));
 
 function baseResult(overrides: Partial<HomeDashboardResult> = {}): HomeDashboardResult {
   return {
@@ -66,6 +70,8 @@ vi.mock("./preferences", () => ({
   saveHomeGroupBy: () => {},
   loadHomeSince: () => "last_visit",
   saveHomeSince: () => {},
+  loadHomeDisplayPrefs: () => ({ sortBy: "activity", hideInactive: false, favoritesFirst: true }),
+  saveHomeDisplayPrefs: () => {},
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -10,7 +10,6 @@ import { Layout } from "./components/Layout";
 import { ConferenceRoomChatGate } from "./components/ConferenceRoomChatGate";
 import { ResponsibilitiesGate } from "./components/ResponsibilitiesGate";
 import { CompanyHomeRedirect } from "./components/CompanyHomeRedirect";
-import { HomePage } from "./microvac/home/HomePage";
 import { useCompanyHomePath } from "./hooks/useCompanyHomePath";
 import { CasesExperimentalGate } from "./components/CasesExperimentalGate";
 import { StatusCardsExperimentalGate } from "./components/StatusCardsExperimentalGate";
@@ -99,7 +98,6 @@ const UserProfile = lazy(() => import("./pages/UserProfile").then((module) => ({
 const ExecutionWorkspaceDetail = lazy(() => import("./pages/ExecutionWorkspaceDetail").then((module) => ({ default: module.ExecutionWorkspaceDetail })));
 const Goals = lazy(() => import("./pages/Goals").then((module) => ({ default: module.Goals })));
 const Artifacts = lazy(() => import("./pages/Artifacts").then((module) => ({ default: module.Artifacts })));
-const Publications = lazy(() => import("./pages/Publications").then((module) => ({ default: module.Publications })));
 const GoalDetail = lazy(() => import("./pages/GoalDetail").then((module) => ({ default: module.GoalDetail })));
 const Approvals = lazy(() => import("./pages/Approvals").then((module) => ({ default: module.Approvals })));
 const ApprovalDetail = lazy(() => import("./pages/ApprovalDetail").then((module) => ({ default: module.ApprovalDetail })));
@@ -169,8 +167,11 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
   return (
     <>
       <Route index element={<CompanyHomeRedirect />} />
-      {/* MON-1636: the macro overview is home by default, replacing Dashboard. */}
-      <Route path="home" element={<HomePage />} />
+      {/* Microvac: the macro overview is a page plugin (MON-1843, ADR 0040),
+          enabled by default; its page slot's fallback is the classic
+          Dashboard page, so the route and the home redirect
+          (useCompanyHomePath) keep working either way. */}
+      <Route path="home" element={<PageSlot slot="home" fallback={<Dashboard />} />} />
       {/* Microvac: the classic Dashboard is a page plugin (MON-1634), disabled by
           default; its page slot's fallback is the same Dashboard page, so the
           route and the home redirect (useCompanyHomePath) keep working either way. */}
@@ -415,7 +416,8 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route path="goals" element={<Goals />} />
       <Route path="goals/:goalId" element={<GoalDetail />} />
       <Route path="artifacts" element={<Artifacts />} />
-      <Route path="publications" element={<Publications />} />
+      {/* Microvac: the Publications page is the publications plugin's (ADR 0009/0010, MON-1835); without it, the Decisions page. */}
+      <Route path="publications" element={<PageSlot slot="publications" fallback={<Navigate to="/decisions" replace />} />} />
       <Route path="approvals" element={<Navigate to="/approvals/pending" replace />} />
       <Route path="approvals/pending" element={<Approvals />} />
       <Route path="approvals/all" element={<Approvals />} />
