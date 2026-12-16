@@ -19,7 +19,7 @@ import {
   AllCompaniesItemBanner,
   AllCompaniesPickCompanyPage,
 } from "./pages";
-import { AllCompaniesHomePage } from "@/microvac/home/AllCompaniesHomePage";
+import { PageSlot } from "@/microvac/pages/PageSlot";
 
 /**
  * The board outlet of the company layout, with the All companies mode
@@ -46,7 +46,10 @@ export function MicrovacCompanyOutlet({ companyPrefix, matchedCompany }: { compa
   if (underToken) {
     switch (classifyAllCompaniesRoute(segments)) {
       case "dashboard": return <AllCompaniesDashboardPage />;
-      case "home": return <AllCompaniesHomePage />;
+      // Microvac: the All companies macro overview is a page plugin
+      // (MON-1843, ADR 0040), enabled by default; its page slot's fallback
+      // is the All companies Dashboard, so the route keeps working either way.
+      case "home": return <PageSlot slot="home-all-companies" fallback={<AllCompaniesDashboardPage />} />;
       case "inbox": return <AllCompaniesInboxPage />;
       case "issues": return <AllCompaniesTasksRoute />;
       case "decisions": return <AllCompaniesDecisionsPage />;

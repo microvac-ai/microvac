@@ -10,7 +10,6 @@ import { Layout } from "./components/Layout";
 import { ConferenceRoomChatGate } from "./components/ConferenceRoomChatGate";
 import { ResponsibilitiesGate } from "./components/ResponsibilitiesGate";
 import { CompanyHomeRedirect } from "./components/CompanyHomeRedirect";
-import { HomePage } from "./microvac/home/HomePage";
 import { useCompanyHomePath } from "./hooks/useCompanyHomePath";
 import { CasesExperimentalGate } from "./components/CasesExperimentalGate";
 import { StatusCardsExperimentalGate } from "./components/StatusCardsExperimentalGate";
@@ -169,8 +168,11 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
   return (
     <>
       <Route index element={<CompanyHomeRedirect />} />
-      {/* MON-1636: the macro overview is home by default, replacing Dashboard. */}
-      <Route path="home" element={<HomePage />} />
+      {/* Microvac: the macro overview is a page plugin (MON-1843, ADR 0040),
+          enabled by default; its page slot's fallback is the classic
+          Dashboard page, so the route and the home redirect
+          (useCompanyHomePath) keep working either way. */}
+      <Route path="home" element={<PageSlot slot="home" fallback={<Dashboard />} />} />
       {/* Microvac: the classic Dashboard is a page plugin (MON-1634), disabled by
           default; its page slot's fallback is the same Dashboard page, so the
           route and the home redirect (useCompanyHomePath) keep working either way. */}

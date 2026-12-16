@@ -55,6 +55,7 @@ export const DEFAULT_ENTRIES: unknown[] = [
   { id: "push-notifications", name: `cordis:${PUSH_PLUGIN_NAME}` },
   { id: "daneel", name: `cordis:${DANEEL_PLUGIN_NAME}` },
   { id: "task-routing", name: "@microvac/plugin-task-routing" },
+  { id: "home-overview", name: "@microvac/plugin-home-overview" },
 ];
 
 /** Loader builtin name under which `microvac.yml` is mounted. */

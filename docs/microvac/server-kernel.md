@@ -20,7 +20,7 @@ The built-in plugins always run and start first, without waiting for `microvac.y
 
 - Location: next to the instance's `config.json` (`resolvePaperclipConfigPath()`), so `~/.paperclip/instances/<id>/microvac.yml` by default.
 - Format: the Cordis loader's (a list of `{ id, name, config, disabled }` entries).
-- Written with `DEFAULT_ENTRIES` (`start.ts`) when it does not exist: Microvac's own plugins, today `issue-defaults`, `bottom-bar`, `decisions-native`, `blocked`, `openui-cards`, the push notifications plugin, `daneel` and `task-routing`. It lists the plugins added on top of the built-ins. A file written before a plugin joined the defaults does not get it; add its entry by hand.
+- Written with `DEFAULT_ENTRIES` (`start.ts`) when it does not exist: Microvac's own plugins, today `issue-defaults`, `bottom-bar`, `decisions-native`, `blocked`, `openui-cards`, the push notifications plugin, `daneel`, `task-routing` and `home-overview`. It lists the plugins added on top of the built-ins. A file written before a plugin joined the defaults does not get it; add its entry by hand.
 - Its entries are children of a loader entry, so `dsh-client-modules` sees them: it serves their client faces and syncs their volatile configuration to the page.
 - Hot-reloaded: the kernel watches the file's directory and applies a hand edit without a restart. A file that cannot be reloaded leaves the running plugins as they were and logs a warning.
 - An unreadable or invalid file stops the server at startup with the loader error.

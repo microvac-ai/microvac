@@ -248,5 +248,10 @@
     "dir": "packages/microvac-watch-plan-checklist",
     "name": "@microvac/plugin-watch-plan-checklist",
     "publishFromCi": true
+  },
+  {
+    "dir": "packages/microvac-home-overview",
+    "name": "@microvac/plugin-home-overview",
+    "publishFromCi": true
   }
 ]

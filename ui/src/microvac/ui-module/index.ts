@@ -48,6 +48,10 @@ import { useAgentRunWatchCore } from "@/plugins/bridge";
 // Upstream components are loaded on first use, so Microvac UI adds nothing to the page's first load.
 const WhatNeedsMe = lazy(() => import("@/pages/WhatNeedsMe").then((module) => ({ default: module.WhatNeedsMe })));
 const Dashboard = lazy(() => import("@/pages/Dashboard").then((module) => ({ default: module.Dashboard })));
+const HomePage = lazy(() => import("@/microvac/home/HomePage").then((module) => ({ default: module.HomePage })));
+const AllCompaniesHomePage = lazy(() =>
+  import("@/microvac/home/AllCompaniesHomePage").then((module) => ({ default: module.AllCompaniesHomePage })),
+);
 const IssueThreadInteractionCard = lazy(() =>
   import("@/components/IssueThreadInteractionCard").then((module) => ({ default: module.IssueThreadInteractionCard })),
 );
@@ -219,6 +223,9 @@ export const microvacUi = Object.freeze({
     AttentionInteractionResolver,
     /** The classic Dashboard page (1.10), given to the `dashboard` plugin (MON-1634). */
     Dashboard,
+    /** The macro overview home page, and its All companies block (1.11), given to the `home` plugin (MON-1843, ADR 0040). */
+    HomePage,
+    AllCompaniesHomePage,
   }),
 });
 
