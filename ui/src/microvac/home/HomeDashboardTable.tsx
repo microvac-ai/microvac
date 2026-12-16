@@ -6,6 +6,9 @@ import { useTranslation } from "@/i18n";
 import { Link } from "@/lib/router";
 import { Layers } from "lucide-react";
 import type { HomeDashboardGroupBy, HomeDashboardResult, HomeDashboardRow } from "@paperclipai/shared";
+import { applyHomeDisplayPrefs, DEFAULT_HOME_DISPLAY_PREFS, type HomeDisplayPrefs } from "./displayPrefs";
+
+const EMPTY_STARRED_IDS: ReadonlySet<string> = new Set();
 
 function rowHref(row: HomeDashboardRow): string {
   if (row.kind === "project") return `/projects/${row.id}`;
@@ -27,6 +30,8 @@ export function HomeDashboardTable({
   error,
   onRetry,
   columnHeader,
+  displayPrefs = DEFAULT_HOME_DISPLAY_PREFS,
+  starredIds = EMPTY_STARRED_IDS,
 }: {
   data: HomeDashboardResult | undefined;
   groupBy: HomeDashboardGroupBy;
@@ -35,12 +40,16 @@ export function HomeDashboardTable({
   error: unknown;
   onRetry: () => void;
   columnHeader: string;
+  displayPrefs?: HomeDisplayPrefs;
+  starredIds?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation();
   if (isPending) return <PageSkeleton variant="dashboard" />;
   if (isError) return <QueryErrorState error={error} size="inline" onRetry={onRetry} />;
   if (!data) return null;
   if (data.rows.length === 0) return <EmptyState icon={Layers} message={t("microvac.home.progress.empty")} />;
+  const rows = applyHomeDisplayPrefs(data.rows, displayPrefs, starredIds);
+  if (rows.length === 0) return <EmptyState icon={Layers} message={t("microvac.home.progress.allFilteredOut")} />;
   return (
     <Card className="overflow-hidden py-0" data-home-progress-table="">
       <table className="w-full border-collapse text-sm">
@@ -54,7 +63,7 @@ export function HomeDashboardTable({
           </tr>
         </thead>
         <tbody>
-          {data.rows.map((row) => (
+          {rows.map((row) => (
             <tr key={`${row.kind}:${row.id}`} className="border-b border-border last:border-0 hover:bg-accent/40" data-home-progress-row={row.id}>
               <td className="px-3 py-2 align-top">
                 <Link to={rowHref(row)} className="font-medium text-foreground no-underline hover:underline">

@@ -45,7 +45,8 @@
         "blocked": "Blocked",
         "prCount": "{{count}} PR",
         "prCount_other": "{{count}} PRs",
-        "empty": "Nothing to track yet: create a project, agent or goal to see its progress here."
+        "empty": "Nothing to track yet: create a project, agent or goal to see its progress here.",
+        "allFilteredOut": "Every row is hidden by the current display filters. Open Display to adjust them."
       },
       "since": {
         "heading": "What happened",
@@ -55,6 +56,16 @@
       "quotaAlert": {
         "text": "{{provider}} usage is at {{percent}}% of its quota.",
         "dismiss": "Dismiss"
+      },
+      "display": {
+        "label": "Display",
+        "sortBy": {
+          "label": "Sort by",
+          "activity": "Last activity",
+          "name": "Name"
+        },
+        "favoritesFirst": "Favorites first",
+        "hideInactive": "Hide inactive"
       }
     },
     "trust": {
