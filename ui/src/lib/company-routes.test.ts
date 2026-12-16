@@ -19,6 +19,12 @@ describe("company routes", () => {
     expect(applyCompanyPrefix("/org", "ORG")).toBe("/ORG/org");
     expect(applyCompanyPrefix("/issues/ORG-1", "ORG")).toBe("/ORG/issues/ORG-1");
   });
+  it("keeps home in the selected company", () => {
+    expect(applyCompanyPrefix("/home", "PAP")).toBe("/PAP/home");
+    expect(applyCompanyPrefix("/home", "ALL-COMPANIES")).toBe("/ALL-COMPANIES/home");
+    expect(toCompanyRelativePath("/PAP/home")).toBe("/home");
+  });
+
   it("treats the task-list alias as an unprefixed board route", () => {
     expect(isBoardPathWithoutPrefix("/tasks")).toBe(true);
     expect(extractCompanyPrefixFromPath("/tasks")).toBeNull();
