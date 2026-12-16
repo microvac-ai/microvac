@@ -87,9 +87,10 @@ import {
 import { createPrCiMonitorHook, type PrCiMonitorHook } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
 import { resolvePrCiCredential, defaultPrCiCredentialSources } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
 import { createProbeMonitorHook, type ProbeMonitorHook } from "../../microvac/probe-monitors/scheduler-hook.js";
-import { getMonitorKindDefinition, registerMonitorKind } from "../../microvac/monitor-registry.js";
+import { getMonitorKindDefinition } from "../../microvac/monitor-registry.js";
 import { registerBuiltinMonitorKinds } from "../../microvac/monitor-registry-builtins.js";
 import { createWatchPlanMonitorHook } from "../../microvac/watch-plan/scheduler-hook.js";
+import { attachWatchPlanEngine } from "../../microvac/watch-plan/port.js";
 import {
   createPrCiCheckDecider,
   createPrMergeCheckDecider,
@@ -215,7 +216,13 @@ export function createHeartbeatScheduling(
     // indistinguishable from a dead monitor.
     pollPausedPlanHead: createPausedPlanHeadPoller({ resolveCredential: watchPlanCredential }),
   });
-  registerMonitorKind({
+  // MON-1880: the engine builds its definition here (same deciders and
+  // credentials as before — no behavior change), then hands it to the
+  // watch-plan port instead of registering it directly. The port only
+  // enters it into the core dispatch registry while the watch-plan plugin's
+  // effect is also running (`server/src/microvac/watch-plan/port.ts`), in
+  // whichever order the two start.
+  const detachWatchPlanEngine = attachWatchPlanEngine({
     kind: WATCH_PLAN_MONITOR_KIND,
     evaluate: (claimed, input) =>
       watchPlanMonitor.evaluate(claimed, {
@@ -1659,5 +1666,14 @@ export function createHeartbeatScheduling(
     nextExpiredSecondaryRunCessionAt,
     recoverActiveSessionGoals,
     recoverPendingSessionGoalActions,
+    /**
+     * Withdraws this instance's watch-plan engine definition from the
+     * `watch_plan` monitor-registry registration (MON-1880). Not called in
+     * production — the legacy server runs one scheduling instance for the
+     * process's lifetime — but a test that creates more than one
+     * `createHeartbeatScheduling` must call this between them so a stale
+     * definition never outlives the `db` it closed over.
+     */
+    stopWatchPlanEngine: detachWatchPlanEngine,
   };
 }

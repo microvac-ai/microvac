@@ -25,7 +25,18 @@ export function isKnownMonitorKind(kind: string, builtinKinds: readonly string[]
   return builtinKinds.includes(kind) || dynamicMonitorKinds.has(kind);
 }
 
+/**
+ * Closes `executionPolicy.monitor.kind` validation for a kind no longer
+ * backed by a registered definition (the server registry's disposer calls
+ * this). Production-safe: unlike the test-only helper below, a caller only
+ * reaches this through `registerMonitorKind`'s own disposer, which already
+ * guards against closing a kind a later registration took over.
+ */
+export function closeMonitorKindValidation(kind: string): void {
+  dynamicMonitorKinds.delete(kind);
+}
+
 /** Test-only: drop a dynamically registered kind so suites do not leak state. */
 export function __unregisterMonitorKindForTests(kind: string): void {
-  dynamicMonitorKinds.delete(kind);
+  closeMonitorKindValidation(kind);
 }
