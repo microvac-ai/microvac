@@ -90,6 +90,7 @@
     "@microvac/plugin-dashboard-classic": "workspace:*",
     "@microvac/plugin-floorplan": "workspace:*",
     "@microvac/plugin-publications": "workspace:*",
+    "@microvac/plugin-watch-plan": "workspace:*",
     "@microvac/plugin-watch-plan-checklist": "workspace:*",
     "@microvac/plugin-home-overview": "workspace:*",
     "@microvac/plugin-pr-ci-monitor": "workspace:*",

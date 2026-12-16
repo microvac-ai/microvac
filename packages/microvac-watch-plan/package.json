@@ -1,0 +1,24 @@
+{
+  "name": "@microvac/plugin-watch-plan",
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "Microvac plugin: watch plan (ADR 0037) — monitors a PR's own CI plus post-merge checks (release, deploy, smoke, workflow) it decides from its template, with a human fallback on an undecidable check.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/host.d.ts",
+      "default": "./src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}
