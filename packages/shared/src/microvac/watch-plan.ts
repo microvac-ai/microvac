@@ -102,8 +102,10 @@ export type WatchPlanCheckSpecInput = z.infer<typeof watchPlanCheckSpecSchema>;
 /**
  * The body of `POST /api/issues/:id/watch-plan` (CLI `microvac issue
  * monitor-plan <issueId> --plan <file.json>`, MON-1787): an ordered, ad-hoc
- * check list. No per-project template or default-arming mechanism exists yet
- * (ADR 0037's "Templates" decision, a future ticket).
+ * check list. Named per-project templates live in `watch-plan-templates.ts`
+ * (MON-1769, ADR 0037's "Templates" decision); the server does not yet
+ * substitute a project's default template for a plain `monitor-pr` arm
+ * (follow-up ticket).
  */
 export const armWatchPlanRequestSchema = z.object({
   checks: z.array(watchPlanCheckSpecSchema).min(1).max(20),

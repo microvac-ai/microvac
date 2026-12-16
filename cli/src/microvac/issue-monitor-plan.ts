@@ -3,10 +3,20 @@
 // ad-hoc ordered check list on the issue (PR CI, merge, release workflow on a
 // SHA, npm version, URL content, external service) so the agent can end its
 // run: the server wakes the assignee only when a check fails or times out
-// (MON-1787). No per-project default template exists yet (ADR 0037).
+// (MON-1787). `--template <name> --pr <url>` arms a named project template
+// instead (MON-1769): the board owns the template's content in the UI; this
+// CLI only reads it. The server does not yet substitute a project's default
+// template for a plain `monitor-pr` (ADR 0037 "Templates", follow-up ticket).
 
 import type { Command } from "commander";
-import { armWatchPlanRequestSchema, WATCH_PLAN_MONITOR_KIND, type Issue } from "@paperclipai/shared";
+import {
+  armWatchPlanRequestSchema,
+  expandWatchPlanTemplateChecks,
+  parseGitHubPullRequestUrl,
+  WATCH_PLAN_MONITOR_KIND,
+  type Issue,
+  type WatchPlanTemplate,
+} from "@paperclipai/shared";
 import {
   addCommonClientOptions,
   apiPath,
@@ -18,8 +28,37 @@ import {
 import { readTextFile } from "./text-input.js";
 
 interface MonitorPlanOptions extends BaseClientOptions {
-  plan: string;
+  plan?: string;
+  template?: string;
+  pr?: string;
   notes?: string;
+}
+
+/**
+ * Resolves `--template <name> --pr <url>` into an arm-ready check list: reads
+ * the issue's project template by name and injects the PR URL (ADR 0037
+ * "Templates"). The board owns the template's content; this never writes it.
+ */
+export async function resolveTemplateChecks(
+  ctx: { api: { get: <T>(path: string) => Promise<T | null> } },
+  issue: Pick<Issue, "projectId" | "identifier" | "id">,
+  opts: { template: string; pr?: string },
+) {
+  if (!opts.pr) throw new Error("--template requires --pr <url> (the template's one parameter)");
+  if (!parseGitHubPullRequestUrl(opts.pr)) {
+    throw new Error("--pr must look like https://github.com/<owner>/<repo>/pull/<number>");
+  }
+  if (!issue.projectId) {
+    throw new Error(`Issue ${issue.identifier ?? issue.id} has no project; a watch plan template is project-scoped`);
+  }
+  const page = await ctx.api.get<{ templates: WatchPlanTemplate[] }>(
+    apiPath`/api/projects/${issue.projectId}/watch-plan-templates`,
+  );
+  const template = page?.templates.find((t) => t.name === opts.template);
+  if (!template) {
+    throw new Error(`No watch plan template named "${opts.template}" for this project`);
+  }
+  return expandWatchPlanTemplateChecks(template.checks, opts.pr);
 }
 
 /** The monitor keeps working only while the issue is in one of these statuses. */
@@ -85,27 +124,35 @@ export function registerIssueMonitorPlanCommand(issue: Command): void {
     issue
       .command("monitor-plan")
       .description(
-        "Arm an ad-hoc watch plan (CI, merge, workflow, npm, URL, external service); wakes only on trouble (Microvac)",
+        "Arm an ad-hoc or named-template watch plan (CI, merge, workflow, npm, URL, external service); wakes only on trouble (Microvac)",
       )
       .argument("<issueId>", "Issue ID or identifier")
-      .requiredOption("--plan <file>", "Path to a JSON file with { checks: [...] } (or - for stdin)")
+      .option("--plan <file>", "Path to a JSON file with { checks: [...] } (or - for stdin)")
+      .option("--template <name>", "Name of the project's watch plan template to arm (requires --pr)")
+      .option("--pr <url>", "GitHub pull request URL; the template's one parameter")
       .option("--notes <text>", "Monitor notes shown on the issue")
       .action(async (issueId: string, opts: MonitorPlanOptions) => {
         try {
+          if (!opts.plan === !opts.template) {
+            throw new Error("Pass exactly one of --plan <file> or --template <name>");
+          }
           const ctx = resolveCommandContext(opts);
-          const raw = await readTextFile(opts.plan);
-          const plan = parseWatchPlanFile(raw);
           const current = await ctx.api.get<Issue>(apiPath`/api/issues/${issueId}`);
           if (!current) throw new Error(`Issue ${issueId} not found`);
           assertWatchPlanIssueStatus(current.status);
+
+          const checks = opts.template
+            ? await resolveTemplateChecks(ctx, current, { template: opts.template, pr: opts.pr })
+            : parseWatchPlanFile(await readTextFile(opts.plan!)).checks;
+
           const armed = await ctx.api.post<{ planId: string }>(
             apiPath`/api/issues/${current.id}/watch-plan`,
-            { checks: plan.checks },
+            { checks },
           );
           if (!armed) throw new Error("The server did not return a watch plan id");
           const executionPolicy = buildWatchPlanMonitorPolicy(current, {
             planId: armed.planId,
-            checkCount: plan.checks.length,
+            checkCount: checks.length,
             notes: opts.notes,
           });
           const updated = await ctx.api.patch<Issue>(apiPath`/api/issues/${current.id}`, { executionPolicy });
@@ -113,10 +160,10 @@ export function registerIssueMonitorPlanCommand(issue: Command): void {
             printOutput(updated, { json: true });
             return;
           }
-          const checkTypes = plan.checks.map((check) => check.type).join(", ");
+          const checkTypes = checks.map((check) => check.type).join(", ");
           console.log(
             `Watch plan armed on ${current.identifier ?? current.id}: ${armed.planId} ` +
-            `(${plan.checks.length} check(s): ${checkTypes}).\n` +
+            `(${checks.length} check(s): ${checkTypes}).\n` +
             "End the run now; the server wakes the assignee only if a check fails or times out.",
           );
         } catch (err) {
