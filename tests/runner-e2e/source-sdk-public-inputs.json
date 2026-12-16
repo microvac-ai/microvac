@@ -320,7 +320,7 @@
     "packages/shared/src/microvac/hermes-adapter.ts": "c0beada98216987698ee37bea9921ac86fd187ea",
     "packages/shared/src/microvac/home-dashboard.ts": "178cfbc84e9f730e291e906d2f92add3e3b0a29a",
     "packages/shared/src/microvac/marketplace.ts": "8542230a9e53a4ec677fda6644e8abbbc786ee0d",
-    "packages/shared/src/microvac/monitor-kind-registry.ts": "e60e1a8a151048172b2ca022920142ba7fcbb503",
+    "packages/shared/src/microvac/monitor-kind-registry.ts": "dc9339b732fd902087271e8bb6e2bc0e57a78719",
     "packages/shared/src/microvac/plugin-card.test.ts": "3cc4955585dfad8b4c7ab07348bc2a785cf180bd",
     "packages/shared/src/microvac/plugin-card.ts": "b767f730b41d304477fa8777800f3b0f8a246c17",
     "packages/shared/src/microvac/plugin-settings.ts": "aed6fd1b4e5e30c72626d9fe56c88d6ebe962709",
