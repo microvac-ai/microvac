@@ -33,6 +33,10 @@ API and its data are untouched by the plugin's on/off state.
 
 Excluded from this view: decision/blocked lists, detailed costs, chat.
 
+The classic navigation and Coordinator's More menu offer separate Home (`/home`)
+and classic Dashboard (`/dashboard`) links. The routes stay available when the
+corresponding page plugin is disabled, using their existing fallbacks.
+
 ## API contract
 
 Shared types: `packages/shared/src/microvac/home-dashboard.ts`

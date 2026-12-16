@@ -63,7 +63,7 @@ it("lists the main rows, excluding Dashboard while Responsibilities is off", asy
 it("lists every available page with a pin control", async () => {
   const { host, unmount } = await mount();
   const buttons = Array.from(host.querySelectorAll("button[aria-label^='Pin ']"));
-  expect(buttons.length).toBe(10); // moreDestinations has 10 entries, none pinned yet
+  expect(buttons.length).toBe(11); // Includes Home and Dashboard.
   await unmount();
 });
 
