@@ -33,6 +33,7 @@ import {
   PROVIDER_QUOTA_MONITOR_SERVICE_NAME,
   EXECUTION_RECONCILIATION_CAUSES,
   isUuidLike,
+  WATCH_PLAN_MONITOR_KIND,
 } from "@paperclipai/shared";
 import {
   and,
@@ -84,7 +85,20 @@ import {
   resolveScheduledMonitorDeferralUpdate,
 } from "./issue-monitor-deferral.js";
 import { createPrCiMonitorHook, type PrCiMonitorHook } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
+import { resolvePrCiCredential, defaultPrCiCredentialSources } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
 import { createProbeMonitorHook, type ProbeMonitorHook } from "../../microvac/probe-monitors/scheduler-hook.js";
+import { getMonitorKindDefinition, registerMonitorKind } from "../../microvac/monitor-registry.js";
+import { registerBuiltinMonitorKinds } from "../../microvac/monitor-registry-builtins.js";
+import { createWatchPlanMonitorHook } from "../../microvac/watch-plan/scheduler-hook.js";
+import {
+  createPrCiCheckDecider,
+  createPrMergeCheckDecider,
+  createWorkflowOnShaCheckDecider,
+  createNpmVersionCheckDecider,
+  createHttpContentMatchCheckDecider,
+  createExternalServiceCheckDecider,
+} from "../../microvac/watch-plan/check-deciders.js";
+import { createPausedPlanHeadPoller } from "../../microvac/watch-plan/paused-plan-poll.js";
 
 type HeartbeatQueue = ReturnType<typeof createHeartbeatQueue>;
 type RunPreparation = ReturnType<typeof createHeartbeatRunPreparation>;
@@ -171,6 +185,46 @@ export function createHeartbeatScheduling(
   } = dependencies;
   const prCiMonitor = dependencies.prCiMonitor ?? createPrCiMonitorHook(db);
   const probeMonitor = dependencies.probeMonitor ?? createProbeMonitorHook(db);
+  registerBuiltinMonitorKinds({ prCiMonitor, probeMonitor });
+
+  // Watch plan (ADR 0037, MON-1768, MON-1785, MON-1786, MON-1787): registers
+  // `watch_plan` through the same core registry, reusing the PR CI monitor's
+  // credential and decision logic for `pr_ci` and `pr_merge`, and the probe
+  // monitor's decider for `http_content_match`. No per-project template or
+  // default-template arming mechanism exists yet (ADR 0037's "Templates"
+  // decision, a future ticket); the CLI arms an ad-hoc check list directly
+  // (`microvac issue monitor-plan`, MON-1787).
+  const watchPlanCredential = (companyId: string, issueId: string) =>
+    resolvePrCiCredential(companyId, issueId, defaultPrCiCredentialSources(db));
+  const watchPlanMonitor = createWatchPlanMonitorHook(db, {
+    checkDeciders: {
+      pr_ci: createPrCiCheckDecider({ resolveCredential: watchPlanCredential }),
+      pr_merge: createPrMergeCheckDecider({ resolveCredential: watchPlanCredential }),
+      workflow_on_sha: createWorkflowOnShaCheckDecider({ resolveCredential: watchPlanCredential }),
+      npm_version: createNpmVersionCheckDecider({ resolveCredential: watchPlanCredential }),
+      http_content_match: createHttpContentMatchCheckDecider(),
+      external_service: createExternalServiceCheckDecider(),
+    },
+    // MON-1785/MON-1787: keeps a paused plan polling its PR so a new commit
+    // restarts it, or an external merge/close wakes the assignee again,
+    // without a human re-arming it; this is also what keeps a paused plan
+    // counted as a live wake path by the disposition guard
+    // (`monitorKindCountsAsWakePath`, `services/recovery/issue-graph-liveness.ts`):
+    // without a rearmed `monitorNextCheckAt`, a paused plan would look
+    // indistinguishable from a dead monitor.
+    pollPausedPlanHead: createPausedPlanHeadPoller({ resolveCredential: watchPlanCredential }),
+  });
+  registerMonitorKind({
+    kind: WATCH_PLAN_MONITOR_KIND,
+    evaluate: (claimed, input) =>
+      watchPlanMonitor.evaluate(claimed, {
+        ...input,
+        monitor: input.monitor as Parameters<typeof watchPlanMonitor.evaluate>[1]["monitor"],
+      }),
+    pendingSkipReason: "watch_plan_pending",
+    mergedSkipReason: "watch_plan_passed",
+    redactExternalRef: (value) => value,
+  });
 
   const issueMonitorDispatchColumns = {
     id: issues.id,
@@ -773,29 +827,32 @@ export function createHeartbeatScheduling(
         }
       : {};
 
-    // Microvac: a PR CI monitor reads CI first and wakes only on a final result
-    // (docs/microvac/pr-ci-monitor.md). It applies its own attempt and timeout bounds.
-    const prCi = isProviderQuotaReviewMonitor ? null : await prCiMonitor.evaluate(claimed, {
-      monitor, nextAttemptCount, scheduledAtIso, now: input.now,
-      activitySource: input.activitySource, claimCondition: issueMonitorClaimCondition(claimed),
-    }).catch((err) => {
-      logger.warn({ err, issueId: claimed.id }, "PR CI monitor check failed; using the plain monitor wake");
-      return null;
-    });
-    if (prCi?.outcome === "rescheduled") return { outcome: "skipped" as const, reason: "pr_ci_pending" };
+    // Microvac: monitor dispatch goes through the kind registry (ADR 0037,
+    // MON-1767). Each kind's `evaluate` reads its own final result first and
+    // wakes only once it has one (docs/microvac/pr-ci-monitor.md,
+    // docs/microvac/probe-monitors.md); a quota-review monitor skips every
+    // kind's check, as before.
+    const monitorKind = monitor?.kind ?? null;
+    const monitorDefinition = isProviderQuotaReviewMonitor || !monitorKind
+      ? undefined
+      : getMonitorKindDefinition(monitorKind);
+    const monitorEvaluation = monitorDefinition
+      ? await monitorDefinition.evaluate(claimed, {
+          monitor, nextAttemptCount, scheduledAtIso, now: input.now,
+          activitySource: input.activitySource, claimCondition: issueMonitorClaimCondition(claimed),
+        }).catch((err) => {
+          logger.warn({ err, issueId: claimed.id, monitorKind }, "Monitor kind check failed; using the plain monitor wake");
+          return null;
+        })
+      : null;
+    if (monitorEvaluation?.outcome === "rescheduled") {
+      return { outcome: "skipped" as const, reason: monitorDefinition!.pendingSkipReason };
+    }
     // MON-1665: a `mergeOnGreen` monitor merged the PR and closed the task; nobody is woken.
-    if (prCi?.outcome === "merged") return { outcome: "skipped" as const, reason: "pr_ci_merged" };
-    // Microvac: probe monitors (http_content_match, github_workflow_run) work the same
-    // way (docs/microvac/probe-monitors.md).
-    const probe = isProviderQuotaReviewMonitor || prCi ? null : await probeMonitor.evaluate(claimed, {
-      monitor, nextAttemptCount, scheduledAtIso, now: input.now,
-      activitySource: input.activitySource, claimCondition: issueMonitorClaimCondition(claimed),
-    }).catch((err) => {
-      logger.warn({ err, issueId: claimed.id }, "Probe monitor check failed; using the plain monitor wake");
-      return null;
-    });
-    if (probe?.outcome === "rescheduled") return { outcome: "skipped" as const, reason: "probe_pending" };
-    const prCiWakeContext = prCi?.outcome === "wake" ? prCi.wakeContext : probe?.outcome === "wake" ? probe.wakeContext : null;
+    if (monitorEvaluation?.outcome === "merged") {
+      return { outcome: "skipped" as const, reason: monitorDefinition!.mergedSkipReason ?? "monitor_merged" };
+    }
+    const prCiWakeContext = monitorEvaluation?.outcome === "wake" ? monitorEvaluation.wakeContext : null;
 
     if (clearReason && !prCiWakeContext) {
       return clearIssueMonitorAndRecover({
@@ -932,8 +989,23 @@ export function createHeartbeatScheduling(
       const consumed = await db.transaction(async tx => {
         await notifyStatusCardIssueChange(tx, claimed.companyId);
         await notifyDeliveryWork(tx, DELIVERY_QUEUES.issueMonitors);
-        return tx.update(issues)
-        .set({
+        // MON-1785: a monitor kind can ask to stay alive past its own wake
+        // (e.g. a paused watch plan keeps polling its PR for invalidation)
+        // instead of the normal clear-on-wake patch every other kind uses.
+        const rearmAt = monitorEvaluation?.outcome === "wake" ? monitorEvaluation.rearm?.nextCheckAt : undefined;
+        if (rearmAt) {
+          return tx.update(issues).set({
+            monitorNextCheckAt: new Date(rearmAt),
+            monitorWakeRequestedAt: null,
+            updatedAt: new Date(),
+            executionPolicy: sql`jsonb_set(${issues.executionPolicy}, '{monitor,nextCheckAt}', to_jsonb(${rearmAt}::text))`,
+            executionState: sql`case
+              when jsonb_typeof(${issues.executionState}->'monitor') = 'object'
+              then jsonb_set(${issues.executionState} - 'monitorDeferral', '{monitor,nextCheckAt}', to_jsonb(${rearmAt}::text))
+              else ${issues.executionState} - 'monitorDeferral' end`,
+          }).where(issueMonitorClaimCondition(claimed)).returning({ id: issues.id });
+        }
+        return tx.update(issues).set({
           ...monitorOnlyDispatchPatch(buildIssueMonitorTriggeredPatch({
             issue: claimed,
             policy,

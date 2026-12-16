@@ -473,6 +473,7 @@ export {
   ISSUE_THREAD_INTERACTION_STATUSES,
   ISSUE_THREAD_INTERACTION_CONTINUATION_POLICIES,
   ISSUE_ORIGIN_KINDS,
+  PUBLICATION_DUE_ORIGIN_KIND,
   TASK_WATCHDOG_PRODUCT_BUG_ORIGIN_KIND,
   ONBOARDING_FIRST_TASK_ORIGIN_KIND,
   RESPONSIBILITY_BAR_ORIGIN_KIND,
@@ -3245,6 +3246,8 @@ export * from "./microvac/updates.js";
 export * from "./microvac/task-modes.js";
 export * from "./microvac/pr-ci-monitor.js";
 export * from "./microvac/probe-monitors.js";
+export * from "./microvac/watch-plan.js";
+export * from "./microvac/monitor-kind-registry.js";
 export * from "./microvac/publications.js";
 export * from "./microvac/global-policies.js";
 export * from "./microvac/home-dashboard.js";

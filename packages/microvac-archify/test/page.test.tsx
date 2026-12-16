@@ -129,4 +129,64 @@ describe("ArchifyPage", () => {
     expect(fake.calls.some((call) => call[0] === "post" && call[1] === "/companies/c1/archify/reports")).toBe(true);
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("cgroup_delegation_unavailable");
   });
+
+  describe("full-screen report (MON-1803)", () => {
+    const okReport = {
+      id: "r1",
+      companyId: "c1",
+      projectWorkspaceId: "w1",
+      repository: "/repos/fixture",
+      commitSha: "a".repeat(40),
+      archifyVersion: "3.3.5",
+      analyzedAt: "2026-12-13T00:00:00.000Z",
+      ok: true,
+      refusalReason: null,
+      html: "<html><body>diagram</body></html>",
+      createdAt: "2026-12-13T00:00:00.000Z",
+    };
+
+    it("lists a report with a board link to its full-screen page and a new tab link, and no modal", async () => {
+      fake.get = (path) => (path.includes("/archify/reports") ? { reports: [okReport] } : []);
+      mount();
+      await flush();
+      const row = container.querySelector("[data-archify-report='r1']")!;
+      const view = row.querySelector<HTMLAnchorElement>("a[data-archify-view-report]")!;
+      expect(view.getAttribute("href")).toBe("/MON/archify/reports/r1");
+      const newTab = row.querySelector<HTMLAnchorElement>("a[target='_blank']")!;
+      expect(newTab.getAttribute("href")).toBe("/MON/archify/reports/r1");
+      expect(newTab.getAttribute("rel")).toContain("noopener");
+      expect(container.querySelector("iframe")).toBeNull();
+      expect(container.querySelector(".fixed")).toBeNull();
+    });
+
+    it("shows the report's diagram filling the page, with provenance, a way back and a new tab link", async () => {
+      fake.get = (path) => (path === "/companies/c1/archify/reports/r1" ? okReport : undefined);
+      fake.pathname = "/MON/archify/reports/r1";
+      mount();
+      await flush();
+      const view = container.querySelector("[data-archify-report-view='r1']")!;
+      expect(view.className).toContain("h-[calc(100dvh-7rem)]");
+      const iframe = view.querySelector("iframe")!;
+      expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
+      expect(iframe.getAttribute("referrerpolicy")).toBe("no-referrer");
+      expect(iframe.getAttribute("allow")).toContain("clipboard-read 'none'");
+      expect(iframe.getAttribute("srcdoc")).toBe(okReport.html);
+      expect(iframe.className).toContain("flex-1");
+      expect(view.textContent).toContain("/repos/fixture");
+      expect(view.textContent).toContain("a".repeat(12));
+      expect(view.textContent).toContain("3.3.5");
+      expect(view.querySelector("a[data-archify-back]")?.getAttribute("href")).toBe("/MON/archify");
+      const newTab = view.querySelector<HTMLAnchorElement>("a[target='_blank']")!;
+      expect(newTab.getAttribute("href")).toBe("/MON/archify/reports/r1");
+    });
+
+    it("shows a refused report's reason instead of a diagram", async () => {
+      fake.get = () => ({ ...okReport, ok: false, html: null, refusalReason: "run_failed" });
+      fake.pathname = "/MON/archify/reports/r1";
+      mount();
+      await flush();
+      expect(container.querySelector("iframe")).toBeNull();
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain("run_failed");
+    });
+  });
 });

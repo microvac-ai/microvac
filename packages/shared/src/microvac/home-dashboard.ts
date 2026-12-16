@@ -2,8 +2,8 @@ import { z } from "zod";
 
 /**
  * MON-1635: typed contract for the Microvac home aggregation route
- * (`GET /companies/:companyId/dashboard`) and its all-companies wrapper
- * (`GET /microvac/all-companies/dashboard`, docs/microvac/all-companies.md).
+ * (`GET /companies/:companyId/home-dashboard`) and its all-companies wrapper
+ * (`GET /microvac/all-companies/home-dashboard`, docs/microvac/all-companies.md).
  * See docs/microvac/home-dashboard.md for the full decision record (grill of
  * 2026-12-12, ADR 0026 continuation).
  */

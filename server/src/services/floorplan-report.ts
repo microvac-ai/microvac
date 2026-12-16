@@ -139,6 +139,23 @@ export function floorplanReportService(db: Db) {
         .limit(limit);
       return rows.map(toReport);
     },
+
+    /** The newest successful report of a project (MON-1803, the project page shortcut). */
+    async latestOkReportForProject(companyId: string, projectId: string): Promise<FloorplanReport | null> {
+      const [row] = await db
+        .select()
+        .from(floorplanReports)
+        .where(
+          and(
+            eq(floorplanReports.companyId, companyId),
+            eq(floorplanReports.projectId, projectId),
+            eq(floorplanReports.ok, true),
+          ),
+        )
+        .orderBy(desc(floorplanReports.createdAt))
+        .limit(1);
+      return row ? toReport(row) : null;
+    },
   };
 }
 

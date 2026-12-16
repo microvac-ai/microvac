@@ -21,6 +21,7 @@ How an installed Microvac instance learns about, applies and reverts a new versi
 - The server checks the dist-tag of its channel every 6 hours, plus a "Check now" button.
 - Instance admins only: a badge on Settings > Instance and a discreet banner at the top of the UI, with the release notes of the target version (GitHub release).
 - Push notification for a new version: optional, off by default.
+- A version change made outside the UI (CLI `microvac update`, script) is seen at server start: it becomes the last run (trigger `external`, succeeded, previous version → running version), so a stale failure stops showing.
 
 ## Applying an update
 

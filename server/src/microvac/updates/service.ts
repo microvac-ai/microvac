@@ -85,6 +85,8 @@ interface UpdateState {
   /** Local date (`YYYY-MM-DD`) of the last window an auto-update fired in. */
   lastAutoWindow: string | null;
   run: StoredRun | null;
+  /** Version the server ran at its last start, to spot a change made outside the UI. */
+  lastSeenVersion?: string | null;
 }
 
 export interface UpdateNotice {
@@ -169,6 +171,7 @@ export class MicrovacCoreUpdates {
   /** Restores the deadlines from the state file and finishes a run the previous server started. */
   start(): void {
     this.stopped = false;
+    this.recordExternalChange();
     const run = this.state.run;
     if (run?.state === "running") this.scheduleRunPoll(0);
     else if (run?.state === "draining") this.scheduleDrainPoll(0);
@@ -250,6 +253,34 @@ export class MicrovacCoreUpdates {
       if (!known || known.backupTakenAt < entry.backupTakenAt) newest.set(name.fromVersion, entry);
     }
     return [...newest.values()].sort((left, right) => compareMicrovacVersions(right.version, left.version));
+  }
+
+  /**
+   * The version changed since the last known one without a run of this server
+   * (CLI update, script): record it as the last run, so a stale failure does
+   * not stay on screen.
+   */
+  private recordExternalChange(): void {
+    const current = this.options.currentVersion;
+    if (this.state.lastSeenVersion === current) return;
+    const run = this.state.run;
+    const settled = run && !isLive(run) ? (run.state === "succeeded" ? run.targetVersion : run.fromVersion) : null;
+    const known = this.state.lastSeenVersion ?? settled;
+    if (known && known !== current && !isLive(run) && this.installMode() === "managed") {
+      const manifest = readManagedInstallManifest(this.layout);
+      const at = (manifest?.version === current ? manifest.installedAt : null) ?? this.now().toISOString();
+      const kind: MicrovacUpdateRunKind = compareMicrovacVersions(current, known) >= 0 ? "update" : "rollback";
+      this.state.run = {
+        ...this.newRun(kind, "external", current),
+        state: "succeeded",
+        fromVersion: known,
+        startedAt: at,
+        finishedAt: at,
+      };
+      logger.info({ from: known, to: current }, "microvac core version changed outside the UI");
+    }
+    this.state.lastSeenVersion = current;
+    this.save();
   }
 
   // -------------------------------------------------------------------- check
@@ -397,7 +428,7 @@ export class MicrovacCoreUpdates {
     if (isLive(this.state.run)) throw conflict("An update is already in progress.");
   }
 
-  private newRun(kind: MicrovacUpdateRunKind, trigger: "manual" | "auto", target: string): StoredRun {
+  private newRun(kind: MicrovacUpdateRunKind, trigger: MicrovacUpdateRun["trigger"], target: string): StoredRun {
     return {
       id: `${this.now().toISOString().replace(/[-:]/g, "").replace(/\..*/, "")}-${randomUUID().slice(0, 8)}`,
       kind,

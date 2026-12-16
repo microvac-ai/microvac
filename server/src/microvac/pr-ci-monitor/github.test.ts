@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   classifyPullRequestCi,
   fetchPullRequestCi,
+  fetchPullRequestSnapshot,
   mergePullRequest,
   type GitHubCheckRunFixture,
   type GitHubCommitStatusFixture,
@@ -153,6 +154,41 @@ describe("mergePullRequest (MON-1665)", () => {
     expect(await mergePullRequest({ ref, token: "t", sha: SHA, fetch: offline })).toEqual({ ok: false, reason: "github_unreachable", message: null });
     expect(await mergePullRequest({ ref, token: "t", sha: SHA, fetch: answer(200, { merged: false, message: "odd" }).fetch }))
       .toEqual({ ok: false, reason: "github_error", httpStatus: 200, message: "odd" });
+  });
+});
+
+describe("fetchPullRequestSnapshot (MON-1785)", () => {
+  const ref = { owner: "microvac-ai", repo: "microvac", number: 120 };
+
+  it("reads only the pull request, not its check runs or status", async () => {
+    const github = fakeGitHub({ "/pulls/120": { body: { ...openPr, mergeable: true, mergeable_state: "clean" } } });
+    const result = await fetchPullRequestSnapshot({ ref, token: "test-token", fetch: github.fetch });
+    expect(result).toEqual({
+      ok: true,
+      snapshot: { headSha: SHA, state: "open", merged: false, mergeCommitSha: null, mergeable: true, mergeableState: "clean", draft: false },
+    });
+    expect(github.calls).toHaveLength(1);
+    expect(new URL(github.calls[0]!.url).pathname).toBe("/repos/microvac-ai/microvac/pulls/120");
+  });
+
+  it("reports an already-merged pull request with its merge commit", async () => {
+    const github = fakeGitHub({
+      "/pulls/120": { body: { ...openPr, state: "closed", merged: true, merge_commit_sha: "fedcba9876543210fedcba9876543210fedcba98" } },
+    });
+    const result = await fetchPullRequestSnapshot({ ref, token: "t", fetch: github.fetch });
+    expect(result).toMatchObject({ ok: true, snapshot: { merged: true, mergeCommitSha: "fedcba9876543210fedcba9876543210fedcba98" } });
+  });
+
+  it("reports a pull request closed without a merge", async () => {
+    const github = fakeGitHub({ "/pulls/120": { body: { ...openPr, state: "closed", merged: false } } });
+    const result = await fetchPullRequestSnapshot({ ref, token: "t", fetch: github.fetch });
+    expect(result).toMatchObject({ ok: true, snapshot: { state: "closed", merged: false } });
+  });
+
+  it("maps GitHub failures to reasons without throwing", async () => {
+    expect(await fetchPullRequestSnapshot({ ref, token: "t", fetch: fakeGitHub({}).fetch })).toEqual({ ok: false, reason: "github_not_found", httpStatus: 404 });
+    expect(await fetchPullRequestSnapshot({ ref, token: "t", fetch: async () => { throw new Error("ECONNRESET"); } }))
+      .toEqual({ ok: false, reason: "github_unreachable" });
   });
 });
 

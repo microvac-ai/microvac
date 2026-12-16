@@ -34,6 +34,10 @@ export declare const api: {
   put<T>(path: string, body: unknown): Promise<T>;
 };
 
+/** The host's company-prefixed router link and location (Microvac UI 1.0). */
+export declare const Link: AnyComponent;
+export declare function useLocation(): { pathname: string };
+
 export declare const Button: AnyComponent;
 export declare const Badge: AnyComponent;
 export declare function cn(...classes: unknown[]): string;

@@ -1,6 +1,6 @@
 {
-  "id": "90e81f0c-003d-406d-a7c2-eca17e0ee5e2",
-  "prevId": "a7046c2e-aa1f-44b8-86fd-6bdb873623e9",
+  "id": "6c118044-1ea2-498c-8923-5b3e5be33753",
+  "prevId": "04d8b63e-a1ac-479f-ab83-ff2aa82d6125",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6479,6 +6479,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "project_workspace_id": {
+          "name": "project_workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "repository": {
           "name": "repository",
           "type": "text",
@@ -6515,9 +6521,9 @@
           "primaryKey": false,
           "notNull": false
         },
-        "findings": {
-          "name": "findings",
-          "type": "jsonb",
+        "html": {
+          "name": "html",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -6537,6 +6543,19 @@
           "tableTo": "companies",
           "columnsFrom": [
             "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "archify_reports_project_workspace_id_project_workspaces_id_fk": {
+          "name": "archify_reports_project_workspace_id_project_workspaces_id_fk",
+          "tableFrom": "archify_reports",
+          "tableTo": "project_workspaces",
+          "columnsFrom": [
+            "project_workspace_id"
           ],
           "columnsTo": [
             "id"
@@ -34516,6 +34535,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "repository": {
           "name": "repository",
           "type": "text",
@@ -34574,6 +34599,19 @@
           "tableTo": "companies",
           "columnsFrom": [
             "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "floorplan_reports_project_id_projects_id_fk": {
+          "name": "floorplan_reports_project_id_projects_id_fk",
+          "tableFrom": "floorplan_reports",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
           ],
           "columnsTo": [
             "id"
@@ -54135,6 +54173,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::jsonb"
+        },
+        "scheduled_at": {
+          "name": "scheduled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outcome_link": {
+          "name": "outcome_link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "version": {
           "name": "version",

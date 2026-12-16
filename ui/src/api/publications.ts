@@ -21,6 +21,10 @@ export interface Publication {
   status: PublicationStatus;
   phaseApprovals: PublicationPhaseApprovals;
   content: Record<string, unknown>;
+  /** Send date proposed by the agent, modifiable by the user (MON-1650). Set once send is authorized. */
+  scheduledAt: string | null;
+  /** Verifiable proof link recorded with a "published" outcome (MON-1650); null while still "to_verify". */
+  outcomeLink: string | null;
   version: number;
   createdByAgentId: string | null;
   createdByUserId: string | null;
@@ -68,6 +72,9 @@ export const publicationsApi = {
     api.post<Publication>(`/companies/${companyId}/publications/${id}/record-outcome`, { expectedVersion, outcome }),
   bulkDecide: (companyId: string, decisions: BulkPublicationDecision[]) =>
     api.post<{ results: PublicationItemResult<Publication>[] }>(`/companies/${companyId}/publications/decisions`, { decisions }),
+  /** Fil/calendrier (MON-1650): proposes or changes the send date; server rejects it off "scheduled". */
+  schedule: (companyId: string, id: string, expectedVersion: number, scheduledAt: string) =>
+    api.patch<Publication>(`/companies/${companyId}/publications/${id}/schedule`, { expectedVersion, scheduledAt }),
 };
 
 /** Best-effort media URL read from a publication's opaque `content` (UI convention: `content.mediaUrl`). */
@@ -80,6 +87,28 @@ export function publicationMediaUrl(content: Record<string, unknown>): string | 
 export function publicationText(content: Record<string, unknown>): string {
   const value = content.text;
   return typeof value === "string" ? value : "";
+}
+
+/** Publications shown in the fil/calendrier (MON-1789): validated and dated, oldest date first. */
+export function scheduledPublications(publications: readonly Publication[]): Publication[] {
+  return publications
+    .filter((item): item is Publication & { scheduledAt: string } => item.scheduledAt !== null)
+    .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
+}
+
+/**
+ * "publiée" is only true once a verifiable link is on record (ticket
+ * acceptance criterion); otherwise show "à vérifier" even if `status` already
+ * reads "published" (defensive — `recordOutcome` should never allow that
+ * combination, see packages/shared/src/microvac/publications.ts).
+ */
+export function isPublicationProvenPublished(publication: Pick<Publication, "status" | "outcomeLink">): boolean {
+  return publication.status === "published" && !!publication.outcomeLink;
+}
+
+/** A scheduled send date that has passed with no outcome recorded yet (ticket: caught up, not hidden or abandoned). */
+export function isMissedSchedule(publication: Pick<Publication, "status" | "scheduledAt">, now: Date = new Date()): boolean {
+  return publication.status === "scheduled" && publication.scheduledAt !== null && new Date(publication.scheduledAt).getTime() < now.getTime();
 }
 
 const VIDEO_EXTENSIONS = /\.(mp4|webm|mov|m4v)(\?.*)?$/i;

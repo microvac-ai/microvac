@@ -15,6 +15,8 @@ export interface ManagedInstallManifest {
   /** CLI channel: `latest` (Stable), `canary` (Beta) or `pinned`. */
   channel: string;
   payloadPath: string;
+  /** When the active payload was installed, ISO. */
+  installedAt?: string | null;
   previous: Array<{ version: string; payloadPath: string }>;
 }
 
@@ -58,6 +60,7 @@ export function readManagedInstallManifest(layout: ManagedInstallLayout): Manage
     version: record.version,
     channel: typeof record.channel === "string" ? record.channel : "pinned",
     payloadPath: record.payloadPath,
+    installedAt: typeof record.installedAt === "string" ? record.installedAt : null,
     previous,
   };
 }

@@ -239,6 +239,23 @@ export function laneOf({ project, file }, owners) {
   throw new Error(`No upstream workspace lane runs project ${project} (${file})`);
 }
 
+// Lanes record per-file weights in different units (the server lanes' file wall
+// time under parallel workers, the UI lanes' Vitest figure without import and
+// jsdom setup). `scales`, measured by refresh-ci-test-durations.mjs, puts every
+// lane in the general server lane's unit; a lane without a scale keeps its own.
+export function scaleByLane(weightOf, scales = {}) {
+  return (item) => weightOf(item) * (scales[item.lane] ?? 1);
+}
+
+function loadLaneScales(manifestPath) {
+  try {
+    const scales = JSON.parse(readFileSync(manifestPath, "utf8")).laneScales ?? {};
+    return Object.fromEntries(Object.entries(scales).filter(([, scale]) => Number.isFinite(scale) && scale > 0));
+  } catch {
+    return {};
+  }
+}
+
 // Longest-processing-time partition, heaviest unit first, each to the shard
 // where it ends lightest; a shard pays `laneStartup` the first time it runs a
 // lane. A unit is one file, or a contiguous chunk (by path) of a lane in
@@ -466,7 +483,10 @@ async function buildPlan(options) {
     .filter((test) => !isExcluded(test.file, exclusions))
     .filter((test) => selection.full || selection.selected.has(test.file))
     .map((test) => ({ ...test, lane: laneOf(test, owners) }));
-  const weightOf = (item) => durations[item.file] ?? (item.project === serverProject ? serverWeight : nonServerWeight);
+  const weightOf = scaleByLane(
+    (item) => durations[item.file] ?? (item.project === serverProject ? serverWeight : nonServerWeight),
+    loadLaneScales(path.join(repoRoot, "scripts/microvac/ci-test-durations.json")),
+  );
   const shards = partitionShards(items, options.shard.count, { weightOf });
   return {
     selection: { full: selection.full, reason: selection.reason, changed: selection.changed?.length ?? null },

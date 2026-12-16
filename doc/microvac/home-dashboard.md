@@ -34,7 +34,7 @@ Shared types: `packages/shared/src/microvac/home-dashboard.ts`
 (`HomeDashboardResult`, `HomeDashboardRow`, `HomeDashboardDelivery`,
 `HomeDashboardQuotaAlert`, `AllCompaniesHomeDashboardResult`).
 
-### `GET /api/companies/:companyId/dashboard?groupBy=project|agent|goal&since=last_visit|24h|7d`
+### `GET /api/companies/:companyId/home-dashboard?groupBy=project|agent|goal&since=last_visit|24h|7d`
 
 One company's home aggregation:
 `{ companyId, counts: { pendingDecisions, blockedTasks }, groupBy, rows[], since,
@@ -56,12 +56,12 @@ the existing `ai_account_quota_readings` collected by
 threshold (decision #8; independent from the configurable `quota_percent`
 budget policy used elsewhere for hard-stops).
 
-### `PUT /api/companies/:companyId/dashboard/visit`
+### `PUT /api/companies/:companyId/home-dashboard/visit`
 
 Records that the signed-in person just left this company's home view
 (`user_company_preferences.home_last_visited_at`). No body; `204` on success.
 
-### `GET /api/microvac/all-companies/dashboard?groupBy=...&since=...`
+### `GET /api/microvac/all-companies/home-dashboard?groupBy=...&since=...`
 
 Wraps the per-company read for every accessible, non-archived company (ADR
 0026): `{ items: [{ ...HomeDashboardResult, companyName, companyIssuePrefix,
@@ -102,3 +102,13 @@ the write's audit context, per the existing exception).
 The UI (home page replacing the Dashboard, the priority-column mock-up, mobile
 behavior) is out of scope for this ticket (vue macro 1/2 = API only) and is
 tracked for MON-1636+.
+## Why `home-dashboard` and not `dashboard`
+
+The first cut answered on `/companies/:companyId/dashboard`, the path of the
+classic `DashboardSummary` (`server/src/routes/dashboard.ts`). Mounted first,
+it shadowed the classic summary: the classic Dashboard page crashed on
+`budgets.activeIncidents`, and the all-companies Dashboard and
+`microvac dashboard` read the wrong shape. The home aggregation now has its own
+path; `/microvac/all-companies/dashboard` reads the classic summaries again and
+`/microvac/all-companies/home-dashboard` wraps the home aggregation.
+`server/src/microvac/home-dashboard/routes.test.ts` guards the split.

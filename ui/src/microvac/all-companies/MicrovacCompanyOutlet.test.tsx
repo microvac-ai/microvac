@@ -19,6 +19,10 @@ vi.mock("./pages", () => ({
   AllCompaniesItemBanner: ({ company }: { company: Company | null }) => <p>banner:{company?.issuePrefix}</p>,
 }));
 
+vi.mock("@/microvac/home/AllCompaniesHomePage", () => ({
+  AllCompaniesHomePage: () => <p>all-home</p>,
+}));
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -83,6 +87,11 @@ describe("the board outlet with the All companies mode", () => {
     await render(["/ALL-COMPANIES/blocked"]);
     expect(text()).toContain("all-blocked");
     expect(text()).not.toContain("pick-company");
+  });
+
+  it("opens the macro home on the all-companies home route (MON-1636)", async () => {
+    await render(["/ALL-COMPANIES/home"]);
+    expect(text()).toContain("all-home");
   });
 
   it("asks for a company on a company-only page", async () => {

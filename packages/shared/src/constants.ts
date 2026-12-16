@@ -446,11 +446,21 @@ export const RESPONSIBILITY_DASHBOARD_ORIGIN_KIND = "responsibility_dashboard";
 export const ONBOARDING_CHAT_ORIGIN_KIND = "onboarding_chat";
 export const ONBOARDING_WELCOME_CHOICE_KEY_PREFIX = "onboarding-welcome-choice:";
 
+/**
+ * The task that wakes a real agent run when a Publications V1 "scheduled"
+ * publication reaches its scheduledAt; its origin id is the publication id.
+ * One active (non done/cancelled, not hidden) issue per publication at a
+ * time, enforced by `issues_active_publication_due_wake_uq`. See
+ * server/src/services/publications.ts (MON-1788).
+ */
+export const PUBLICATION_DUE_ORIGIN_KIND = "publication_due";
+
 export const ISSUE_ORIGIN_KINDS = [
   "manual",
   "routine_execution",
   "stale_active_run_evaluation",
   "harness_liveness_escalation",
+  PUBLICATION_DUE_ORIGIN_KIND,
   // Historical origin only; automatic productivity reviews have been retired.
   "issue_productivity_review",
   "stranded_issue_recovery",
@@ -640,7 +650,11 @@ export const ISSUE_EXECUTION_MONITOR_KINDS = [
   HTTP_CONTENT_MATCH_MONITOR_KIND,
   GITHUB_WORKFLOW_RUN_MONITOR_KIND,
 ] as const;
-export type IssueExecutionMonitorKind = (typeof ISSUE_EXECUTION_MONITOR_KINDS)[number];
+// Microvac (MON-1767): a trusted in-process plugin can register another kind at
+// runtime through the server's monitor registry, which also opens validation to
+// it (`./microvac/monitor-kind-registry.js`). `string & {}` keeps the known-kind
+// literals for autocomplete while still accepting a registered string.
+export type IssueExecutionMonitorKind = (typeof ISSUE_EXECUTION_MONITOR_KINDS)[number] | (string & {});
 
 export const PROVIDER_QUOTA_MONITOR_SERVICE_NAME = "AI provider quota";
 

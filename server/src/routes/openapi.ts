@@ -12,6 +12,7 @@ import {
   expectedVersionBodySchema,
   recordPublicationOutcomeSchema,
   requestPublicationReworkSchema,
+  setScheduledDateSchema,
   updatePublicationContentSchema,
 } from "./publications-schemas.js";
 import { PUBLICATION_PIPELINE_STATUSES, PUBLICATION_TYPES, PUBLICATION_VALIDATION_PHASES } from "@paperclipai/shared";
@@ -112,6 +113,7 @@ import {
   restoreIssueDocumentRevisionSchema,
   upsertIssueFeedbackVoteSchema,
   upsertIssueWatchdogSchema,
+  armWatchPlanRequestSchema,
   runnerGoalActionRequestSchema,
   selectTaskWorkspaceSchema,
   prepareWorkspaceRepositorySchema,
@@ -4998,6 +5000,16 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: "post",
+  path: "/api/issues/{id}/watch-plan",
+  tags: ["issues"],
+  summary: "Arm a watch plan on an issue",
+  description: "Arms the issue's watch plan (ADR 0037): checks the server polls while the issue is in_progress or in_review. One plan per issue; re-arming replaces it.",
+  request: { params: z.object({ id: z.string() }), body: jsonBody(armWatchPlanRequestSchema) },
+  responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden, 404: r.notFound, 422: r.unprocessable },
+});
+
+registry.registerPath({
   method: "get",
   path: "/api/issues/{id}/watchdog",
   tags: ["issues"],
@@ -6912,6 +6924,16 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: "get",
+  path: "/api/companies/{companyId}/archify/latest-report",
+  tags: ["archify"],
+  summary: "Get the newest successful Archify report of a project, without its HTML",
+  description: "Answers `{ report: null }` when the project has no successful report.",
+  request: { params: z.object({ companyId: z.string() }), query: z.object({ projectId: z.string().uuid() }) },
+  responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden },
+});
+
+registry.registerPath({
   method: "post",
   path: "/api/companies/{companyId}/archify/reports",
   tags: ["archify"],
@@ -6939,6 +6961,16 @@ registry.registerPath({
   summary: "Get a single stored Floorplan report",
   request: { params: z.object({ companyId: z.string(), reportId: z.string() }) },
   responses: { 200: r.ok(), 401: r.unauthorized, 403: r.forbidden, 404: r.notFound },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/companies/{companyId}/floorplan/latest-report",
+  tags: ["floorplan"],
+  summary: "Get the newest successful Floorplan report of a project, without its findings",
+  description: "Answers `{ report: null }` when the project has no successful report.",
+  request: { params: z.object({ companyId: z.string() }), query: z.object({ projectId: z.string().uuid() }) },
+  responses: { 200: r.ok(), 400: r.badRequest, 401: r.unauthorized, 403: r.forbidden },
 });
 
 registry.registerPath({
@@ -7443,6 +7475,18 @@ registerCurrentRoute({
 
 registerCurrentRoute({
   method: "get",
+  path: "/api/companies/{companyId}/publications/due",
+  tags: ["publications"],
+  summary: "List scheduled publications whose scheduledAt has passed",
+  responses: {
+    200: r.ok(z.array(publicationSchema)),
+    401: r.unauthorized,
+    403: r.forbidden,
+  },
+});
+
+registerCurrentRoute({
+  method: "get",
   path: "/api/companies/{companyId}/publications/{id}",
   tags: ["publications"],
   summary: "Get a publication",
@@ -7584,6 +7628,22 @@ registerCurrentRoute({
   tags: ["publications"],
   summary: "Record the delivery outcome of a publication",
   body: recordPublicationOutcomeSchema,
+  responses: {
+    200: r.ok(publicationSchema),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+  },
+});
+
+registerCurrentRoute({
+  method: "patch",
+  path: "/api/companies/{companyId}/publications/{id}/schedule",
+  tags: ["publications"],
+  summary: "Set or change a publication's scheduled send date",
+  body: setScheduledDateSchema,
   responses: {
     200: r.ok(publicationSchema),
     400: r.badRequest,

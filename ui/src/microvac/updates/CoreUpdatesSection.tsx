@@ -272,6 +272,7 @@ function RunProgress({ run }: { run: MicrovacUpdateRun }) {
     <div className="max-w-2xl space-y-2" aria-live="polite">
       <p className="text-sm">
         <span className="font-medium">{title}</span>: {runLabel(run.state)}
+        {run.trigger === "external" ? `, ${t("microvac.updates.run.external")}` : ""}
         {run.activeRuns ? ` ${t("microvac.updates.activeRuns", { count: run.activeRuns })}` : ""}.
         {run.state === "running" ? ` ${t("microvac.updates.reconnects")}` : null}
       </p>

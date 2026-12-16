@@ -10,6 +10,7 @@ import { Layout } from "./components/Layout";
 import { ConferenceRoomChatGate } from "./components/ConferenceRoomChatGate";
 import { ResponsibilitiesGate } from "./components/ResponsibilitiesGate";
 import { CompanyHomeRedirect } from "./components/CompanyHomeRedirect";
+import { HomePage } from "./microvac/home/HomePage";
 import { useCompanyHomePath } from "./hooks/useCompanyHomePath";
 import { CasesExperimentalGate } from "./components/CasesExperimentalGate";
 import { StatusCardsExperimentalGate } from "./components/StatusCardsExperimentalGate";
@@ -168,6 +169,8 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
   return (
     <>
       <Route index element={<CompanyHomeRedirect />} />
+      {/* MON-1636: the macro overview is home by default, replacing Dashboard. */}
+      <Route path="home" element={<HomePage />} />
       {/* Microvac: the classic Dashboard is a page plugin (MON-1634), disabled by
           default; its page slot's fallback is the same Dashboard page, so the
           route and the home redirect (useCompanyHomePath) keep working either way. */}
@@ -462,8 +465,12 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route path="sales" element={<PageSlot slot="sales" fallback={<Navigate to="/decisions" replace />} />} />
       {/* Microvac: the Archify page is the archify plugin's (MON-1484); without it, the Decisions page. */}
       <Route path="archify" element={<PageSlot slot="archify" fallback={<Navigate to="/decisions" replace />} />} />
+      {/* One Archify report full screen in the board layout (MON-1803): the same slot reads the report from the route. */}
+      <Route path="archify/reports/:reportId" element={<PageSlot slot="archify" fallback={<Navigate to="/decisions" replace />} />} />
       {/* Microvac: the Floorplan page is the floorplan plugin's (MON-1763); without it, the Decisions page. */}
       <Route path="floorplan" element={<PageSlot slot="floorplan" fallback={<Navigate to="/decisions" replace />} />} />
+      {/* One Floorplan map full screen in the board layout (MON-1803): the same slot reads the report from the route. */}
+      <Route path="floorplan/reports/:reportId" element={<PageSlot slot="floorplan" fallback={<Navigate to="/decisions" replace />} />} />
       {/* Combined Inbox + Task List: Inbox is a view inside Tasks. Every /inbox/* URL still
           resolves — it redirects into the matching view — and with the flag off
           (or in the legacy shell) the standalone pages stay. /inbox/requests
@@ -919,6 +926,7 @@ export function App() {
           <Route path="projects/:projectId/configuration" element={<UnprefixedBoardRedirect />} />
           <Route path="workspaces" element={<UnprefixedBoardRedirect />} />
           <Route path="dashboard" element={<UnprefixedBoardRedirect />} />
+          <Route path="home" element={<UnprefixedBoardRedirect />} />
           <Route path="apps" element={<UnprefixedBoardRedirect />} />
           <Route path="apps/connect" element={<UnprefixedBoardRedirect />} />
           <Route path="chats" element={<UnprefixedBoardRedirect />} />

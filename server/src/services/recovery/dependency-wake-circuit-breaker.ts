@@ -22,6 +22,19 @@ import { boundRunIssueIdSql } from "../run-task-binding.js";
  * wait, one wake probes again, so a fix that ships later is picked up. A run
  * that did not fail (any wake reason) or a newer blocker change resets it.
  * Interrupted runs (server restart, deploy) are neutral.
+ *
+ * MON-1778: a run the admission gate cancels before adapter invocation
+ * (`agent_wip_limit`, the daily run/cost caps) never executed, so it never
+ * leaves a `done` blocker set or a cycle change behind — nothing distinguishes
+ * the dependency-ready state from the one that produced the last wake. Without
+ * counting these cancellations the breaker saw `status !== "failed"`, broke out
+ * of the streak at zero, and reported `closed` forever: the backstop re-emitted
+ * a wake every sweep, the queued run was cancelled by the same gate, and the
+ * cycle repeated once per sweep (MON-1763: ~1/s for hours). These cancellations
+ * count toward the same backoff streak as a failed run, so the gate's own cap
+ * (unchanged) throttles the backstop until the limit moves. A `cancelled` run
+ * for any other reason (a human action, a superseded task) still resets the
+ * breaker: only this known, deterministic admission refusal counts.
  */
 export const DEPENDENCY_WAKE_BASE_BACKOFF_MS = 60_000;
 export const DEPENDENCY_WAKE_BACKOFF_FACTOR = 5;
@@ -32,11 +45,29 @@ const RUN_SAMPLE_LIMIT = 12;
 
 const FAILED_RUN_STATUSES = new Set(["failed", "timed_out"]);
 const NEUTRAL_RUN_STATUSES = new Set(["interrupted"]);
+/**
+ * Error codes the admission gate stamps on a `cancelled` run it refused before
+ * adapter invocation (queue.ts `cancelQueuedRunForAgentWipLimit` and
+ * `cancelQueuedRunForHeartbeatDailyCap`). The dependency-ready state these runs
+ * saw never changed, so they count toward the circuit breaker's failure streak
+ * like a true failure.
+ */
+export const ADMISSION_GATE_CANCELLATION_ERROR_CODES = new Set([
+  "agent_wip_limit",
+  "heartbeat.daily_run_limit",
+  "heartbeat.daily_cost_limit",
+]);
+
+function isAdmissionGateCancellation(run: Pick<DependencyWakeRunSample, "status" | "errorCode">): boolean {
+  return run.status === "cancelled" && run.errorCode !== null
+    && ADMISSION_GATE_CANCELLATION_ERROR_CODES.has(run.errorCode);
+}
 
 export type DependencyWakeRunSample = {
   id: string;
   status: string;
   finishedAt: Date | null;
+  errorCode: string | null;
 };
 
 export type DependencyWakeCircuitDecision =
@@ -67,7 +98,7 @@ export function decideDependencyWakeCircuit(input: {
     // Only attempts made against the current blockers and their results count.
     if (input.latestBlockerChangeAt && run.finishedAt.getTime() <= input.latestBlockerChangeAt.getTime()) break;
     if (NEUTRAL_RUN_STATUSES.has(run.status)) continue;
-    if (!FAILED_RUN_STATUSES.has(run.status)) break;
+    if (!FAILED_RUN_STATUSES.has(run.status) && !isAdmissionGateCancellation(run)) break;
     consecutiveFailures += 1;
     latestFailureAt ??= run.finishedAt.getTime();
   }
@@ -86,7 +117,8 @@ export async function readDependencyWakeCircuit(
   // their company-scoped indexes; the coalesced binding keeps the match exact.
   // Unfinished runs are skipped.
   const runs = await db
-    .select({ id: heartbeatRuns.id, status: heartbeatRuns.status, finishedAt: heartbeatRuns.finishedAt })
+    .select({ id: heartbeatRuns.id, status: heartbeatRuns.status, finishedAt: heartbeatRuns.finishedAt,
+      errorCode: heartbeatRuns.errorCode })
     .from(heartbeatRuns)
     .where(and(
       eq(heartbeatRuns.companyId, input.companyId),
@@ -100,7 +132,9 @@ export async function readDependencyWakeCircuit(
     ))
     .orderBy(desc(heartbeatRuns.createdAt), desc(heartbeatRuns.id))
     .limit(RUN_SAMPLE_LIMIT);
-  if (!runs.some((run) => FAILED_RUN_STATUSES.has(run.status))) return { state: "closed", consecutiveFailures: 0 };
+  if (!runs.some((run) => FAILED_RUN_STATUSES.has(run.status) || isAdmissionGateCancellation(run))) {
+    return { state: "closed", consecutiveFailures: 0 };
+  }
 
   const changeTimes: unknown[] = [];
   if (input.blockerIssueIds.length > 0) {

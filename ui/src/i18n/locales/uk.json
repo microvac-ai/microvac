@@ -19,6 +19,44 @@
     }
   },
   "microvac": {
+    "home": {
+      "title": "Overview",
+      "counters": {
+        "decisions": "Decisions",
+        "blocked": "Blocked"
+      },
+      "groupBy": {
+        "label": "Group by",
+        "project": "Project",
+        "agent": "Agent",
+        "goal": "Goal"
+      },
+      "period": {
+        "label": "Period",
+        "lastVisit": "Since my visit",
+        "h24": "24 h",
+        "d7": "7 d"
+      },
+      "progress": {
+        "heading": "Progress",
+        "delivered7d": "Delivered",
+        "closed7d": "Closed (7 d)",
+        "open": "Open",
+        "blocked": "Blocked",
+        "prCount": "{{count}} PR",
+        "prCount_other": "{{count}} PRs",
+        "empty": "Nothing to track yet: create a project, agent or goal to see its progress here."
+      },
+      "since": {
+        "heading": "What happened",
+        "count": "{{count}} closed",
+        "empty": "Nothing closed {{period}} yet."
+      },
+      "quotaAlert": {
+        "text": "{{provider}} usage is at {{percent}}% of its quota.",
+        "dismiss": "Dismiss"
+      }
+    },
     "trust": {
       "internal": "Internal",
       "officialMicrovac": "Official Microvac",
@@ -87,7 +125,8 @@
         "succeeded": "Done",
         "rolledBack": "Failed, rolled back",
         "failed": "Failed",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "external": "застосовано поза інтерфейсом"
       },
       "kind": {
         "update": "Update",

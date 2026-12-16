@@ -1,5 +1,6 @@
 import { getAgentWorkEligibility, type AgentWorkEligibility } from "@paperclipai/shared";
 import { buildIssueGraphLivenessIncidentKey } from "./origins.js";
+import { monitorKindCountsAsWakePath } from "../../microvac/monitor-registry.js";
 
 export type IssueLivenessSeverity = "warning" | "critical";
 
@@ -269,6 +270,9 @@ export function hasUnconsumedIssueMonitorPath(issue: IssueLivenessIssueInput, no
   if (nextCheckAtMs === null) return false;
 
   const { policyMonitor, stateMonitor } = monitorFromIssue(issue);
+  const kind = (policyMonitor?.kind ?? stateMonitor?.kind) as string | null | undefined;
+  if (!monitorKindCountsAsWakePath(kind)) return false;
+
   const timeoutAtMs = readDateMs(policyMonitor?.timeoutAt ?? stateMonitor?.timeoutAt);
   if (timeoutAtMs !== null && timeoutAtMs <= nowMs) return false;
 

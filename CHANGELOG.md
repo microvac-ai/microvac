@@ -1,3 +1,140 @@
+# [0.2.0-rc.108](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.107...microvac-v0.2.0-rc.108) (2026-12-15)
+
+
+### Bug Fixes
+
+* **archify:** render the diagram in an opaque-origin sandboxed iframe (MON-1804) ([ff32aa0](https://github.com/microvac-ai/microvac/commit/ff32aa06e403b7c773c6dc4b9a9ea636342ceb90))
+* **floorplan:** drop the referrer and device access from the map iframe (MON-1804) ([238ccd5](https://github.com/microvac-ai/microvac/commit/238ccd5e969813061d40bbb3edd3cd5ca6833396))
+
+# [0.2.0-rc.107](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.106...microvac-v0.2.0-rc.107) (2026-12-15)
+
+
+### Features
+
+* **archify:** open a report full screen on its own board page (MON-1803) ([8b881ac](https://github.com/microvac-ai/microvac/commit/8b881acabe22d56f7ddbe9240bc7f4f513bdad29))
+* **floorplan:** open a map full screen on its own board page (MON-1803) ([8ee2922](https://github.com/microvac-ai/microvac/commit/8ee2922aca357d35465f726ff079ce65f9bd840a))
+* **server:** latest successful Archify and Floorplan report of a project (MON-1803) ([51acb05](https://github.com/microvac-ai/microvac/commit/51acb052ebf4bd3d22b6a3408c8a296a61062e09))
+* **ui:** route Archify and Floorplan report pages (MON-1803) ([6e5801c](https://github.com/microvac-ai/microvac/commit/6e5801cfcdc20260e06f7d092fe9c0ab1c4a6487))
+
+# [0.2.0-rc.106](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.105...microvac-v0.2.0-rc.106) (2026-12-15)
+
+
+### Bug Fixes
+
+* **archify:** scope the analysis so large repositories fit in one report ([3fbc305](https://github.com/microvac-ai/microvac/commit/3fbc3056f0207a6a5fd5af413e3bf1824cb6f2f7))
+* **archify:** strip TypeScript 7-only compiler options before running Archify ([8e0d70f](https://github.com/microvac-ai/microvac/commit/8e0d70fe7fc4b775c2e9e48d909e89f2a44fb608))
+* **openapi:** document POST /api/issues/{id}/watch-plan ([b4b5844](https://github.com/microvac-ai/microvac/commit/b4b5844cf2f6f904d6aa0cca593267ce2707668e))
+
+
+### Features
+
+* **microvac:** watch plan monitor-plan CLI + server arming (MON-1787) ([#381](https://github.com/microvac-ai/microvac/issues/381)) ([14cea1d](https://github.com/microvac-ai/microvac/commit/14cea1d1eecce99567f5d132ad137431a819d783))
+* **microvac:** watch-plan paused-plan poller, MON-1762 e2e test, docs (MON-1787) ([#382](https://github.com/microvac-ai/microvac/issues/382)) ([a262911](https://github.com/microvac-ai/microvac/commit/a2629113d877e96b9bcda96d93951ea9946b3f92))
+
+# [0.2.0-rc.105](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.104...microvac-v0.2.0-rc.105) (2026-12-15)
+
+
+### Features
+
+* **microvac:** wire http_content_match + external_service watch plan checks (MON-1787) ([#380](https://github.com/microvac-ai/microvac/issues/380)) ([2e97ff4](https://github.com/microvac-ai/microvac/commit/2e97ff4f0a46df11c59541a8c74dd591e8f682be))
+
+# [0.2.0-rc.104](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.103...microvac-v0.2.0-rc.104) (2026-12-15)
+
+
+### Bug Fixes
+
+* **home-dashboard:** serve the home aggregation on its own path (MON-1636) ([babaa01](https://github.com/microvac-ai/microvac/commit/babaa012332a09e799f234e0fe3e64ee389d9771))
+
+
+### Features
+
+* **microvac:** watch plan workflow_on_sha + npm_version checks (MON-1786) ([#378](https://github.com/microvac-ai/microvac/issues/378)) ([16f2a18](https://github.com/microvac-ai/microvac/commit/16f2a184dbec848557080ee6bfda791d4bd3697a))
+
+# [0.2.0-rc.103](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.102...microvac-v0.2.0-rc.103) (2026-12-15)
+
+
+### Features
+
+* **microvac:** pr_merge watch-plan check and head invalidation (MON-1785) ([#377](https://github.com/microvac-ai/microvac/issues/377)) ([3e33d19](https://github.com/microvac-ai/microvac/commit/3e33d193bced989bc5a75b07edf33e32540ceba2))
+
+# [0.2.0-rc.102](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.101...microvac-v0.2.0-rc.102) (2026-12-15)
+
+
+### Bug Fixes
+
+* **publications:** CI failures on MON-1788 tranche 1 (PR [#372](https://github.com/microvac-ai/microvac/issues/372)) ([8cc32b5](https://github.com/microvac-ai/microvac/commit/8cc32b52778579184e7986c7fd07ea264624d5e8))
+
+
+### Features
+
+* **publications:** periodic wake scan for scheduled sends (MON-1792) ([c7b7298](https://github.com/microvac-ai/microvac/commit/c7b7298ecd03c875f651eb7accbcc6db1f5ad49a))
+* **publications:** schema for a real wake issue at publication due date (MON-1788) ([2a86ab6](https://github.com/microvac-ai/microvac/commit/2a86ab6f89302136a3eeca204b9df878415f4d76))
+
+# [0.2.0-rc.101](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.100...microvac-v0.2.0-rc.101) (2026-12-15)
+
+
+### Bug Fixes
+
+* **openapi:** document publications due/schedule routes (MON-1650 gap) ([e72eb9b](https://github.com/microvac-ai/microvac/commit/e72eb9b4eed740ca33a42c0ad8647897d3a76c09))
+
+
+### Features
+
+* **microvac:** watch plan monitor engine and pr_ci check decider (MON-1768) ([245042d](https://github.com/microvac-ai/microvac/commit/245042d3a5d2b1315624a75ad1d637a7a04024d5))
+
+# [0.2.0-rc.100](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.99...microvac-v0.2.0-rc.100) (2026-12-15)
+
+
+### Bug Fixes
+
+* **home-dashboard:** decode lastActivityAt before toISOString (MON-1636) ([#374](https://github.com/microvac-ai/microvac/issues/374)) ([45515de](https://github.com/microvac-ai/microvac/commit/45515def3562f8f3a72b318a723e58fd340dfd17))
+
+
+### Features
+
+* **publications:** fil and calendrier views for scheduled sends (MON-1789) ([#373](https://github.com/microvac-ai/microvac/issues/373)) ([0c38bed](https://github.com/microvac-ai/microvac/commit/0c38bedd9b0f8604f52768f3cae885caa87b888c)), closes [#370](https://github.com/microvac-ai/microvac/issues/370)
+* **publications:** scheduled send date and link-proven outcomes (MON-1650) ([#370](https://github.com/microvac-ai/microvac/issues/370)) ([1c902fd](https://github.com/microvac-ai/microvac/commit/1c902fd6be0573481f95e1ed6d7ba2db739cdeee))
+* **publications:** schema for a real wake issue at publication due date (MON-1788) ([#372](https://github.com/microvac-ai/microvac/issues/372)) ([1b0112e](https://github.com/microvac-ai/microvac/commit/1b0112ee666292730e6593fcea7fd34ad94268d8))
+
+
+### Performance Improvements
+
+* **ci:** put every lane's shard weights in the server lane's unit ([821074d](https://github.com/microvac-ai/microvac/commit/821074d9c7f1fb61759dd811dd90231ee6aa0f2e))
+* **ci:** refresh measured durations and lane scales from rc run 49502866993 ([f3f958a](https://github.com/microvac-ai/microvac/commit/f3f958adc1dd64370e8324fd51630544163aa99d))
+
+# [0.2.0-rc.99](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.98...microvac-v0.2.0-rc.99) (2026-12-15)
+
+
+### Bug Fixes
+
+* **budgets:** queue concurrent policy writes instead of aborting (MON-1783) ([55ccbea](https://github.com/microvac-ai/microvac/commit/55ccbea368aaf5074070c6e3ccfb43c8a1e361fa))
+* **db:** stop stale embedded PostgreSQL before reusing it at startup ([#368](https://github.com/microvac-ai/microvac/issues/368)) ([04deddf](https://github.com/microvac-ai/microvac/commit/04deddff5545102e88a9f3a7ceb313e728ad55be))
+* **heartbeat:** exclude parked-monitor issues from WIP cap (MON-1766) ([#367](https://github.com/microvac-ai/microvac/issues/367)) ([acaf3bb](https://github.com/microvac-ai/microvac/commit/acaf3bb9b7180138283f2e455da10d1a2d777cde))
+* **recovery:** count admission-gate cancellations in dependency-wake circuit breaker ([#366](https://github.com/microvac-ai/microvac/issues/366)) ([17865ce](https://github.com/microvac-ai/microvac/commit/17865ce34b9946e319d52d80bab654255484ccd0))
+* **ui:** update stale /dashboard fallback assertions to /home ([25cd24d](https://github.com/microvac-ai/microvac/commit/25cd24de6f31afa7660ae71e922f9c485d1dab2e))
+
+
+### Features
+
+* **microvac:** macro overview home page, mono-company (MON-1636) ([8448b5b](https://github.com/microvac-ai/microvac/commit/8448b5b8798452e7250cc7baf8c2f95fe1bd14cd)), closes [#2](https://github.com/microvac-ai/microvac/issues/2)
+* **microvac:** macro overview home, All companies mode (MON-1636) ([8556612](https://github.com/microvac-ai/microvac/commit/855661293158dd7a87f3646c3fa20215a6b79b0d)), closes [#6](https://github.com/microvac-ai/microvac/issues/6)
+* **microvac:** monitor kind registry in the dispatch core (MON-1767) ([20097cf](https://github.com/microvac-ai/microvac/commit/20097cfb5db70a5cd6e5250fca05ad688420d60e))
+
+# [0.2.0-rc.98](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.97...microvac-v0.2.0-rc.98) (2026-12-15)
+
+
+### Bug Fixes
+
+* **updates:** keep installedAt optional on the read manifest ([99e835c](https://github.com/microvac-ai/microvac/commit/99e835c5c29ae46cef9ce3baf1dc5abbb829d6ad))
+* **updates:** record a version change made outside the UI as the last run ([b58ec6c](https://github.com/microvac-ai/microvac/commit/b58ec6cb7d5b918b1b5df0665111b1df95eb6ee5))
+
+# [0.2.0-rc.97](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.96...microvac-v0.2.0-rc.97) (2026-12-15)
+
+
+### Bug Fixes
+
+* **archify:** shipper le manifest de distribution avec le package npm (MON-1762) ([#362](https://github.com/microvac-ai/microvac/issues/362)) ([f356b2a](https://github.com/microvac-ai/microvac/commit/f356b2a5780740ce7ced8b786e1f5337d156cb36)), closes [#354](https://github.com/microvac-ai/microvac/issues/354)
+
 # [0.2.0-rc.96](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.95...microvac-v0.2.0-rc.96) (2026-12-15)
 
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { companies, createDb, applyPendingMigrations, goals, projects, type Db } from "@paperclipai/db";
+import { companies, createDb, applyPendingMigrations, goals, issues, projects, type Db } from "@paperclipai/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startEmbeddedPostgresTestDatabase } from "../../__tests__/helpers/embedded-postgres.js";
 import { homeDashboardService } from "./service.js";
@@ -76,5 +76,23 @@ describe("home dashboard service (MON-1635)", () => {
     const result = await service.get(companyId, userId, {});
 
     expect(result.lastVisit.previous).toBe(at.toISOString());
+  });
+
+  it("returns an ISO lastActivityAt string for a bucket with closed issues (MON-1636 regression)", async () => {
+    const companyId = await seedCompany();
+    const project = await db.insert(projects).values({ id: randomUUID(), companyId, name: "Shipping project" }).returning();
+    const projectId = project[0]!.id;
+    await db.insert(issues).values({
+      id: randomUUID(), companyId, projectId, scope: "board", title: "Done issue",
+      status: "done", completedAt: new Date("2026-12-14T09:00:00.000Z"),
+    });
+    const service = homeDashboardService(db);
+
+    const result = await service.get(companyId, null, { groupBy: "project" });
+
+    const row = result.rows.find((r) => r.name === "Shipping project");
+    expect(row).toBeDefined();
+    expect(typeof row!.lastActivityAt).toBe("string");
+    expect(row!.lastActivityAt).not.toBeNull();
   });
 });

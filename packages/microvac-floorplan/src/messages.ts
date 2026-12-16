@@ -27,6 +27,14 @@ const en = {
     statusRefused: "Refused",
     refusalReason: "Reason: {{reason}}",
     map: "Map",
+    viewMap: "View map",
+    mapLoading: "Loading map…",
+    mapLoadError: "The map could not load: {{error}}",
+    backToList: "← All maps",
+    openNewTab: "Open in a new tab",
+  },
+  project: {
+    latestReport: "Latest Floorplan map",
   },
   error: {
     title: "Floorplan generation refused",
@@ -60,6 +68,14 @@ const fr: typeof en = {
     statusRefused: "Refusé",
     refusalReason: "Raison : {{reason}}",
     map: "Carte",
+    viewMap: "Voir la carte",
+    mapLoading: "Chargement de la carte…",
+    mapLoadError: "La carte n'a pas pu être chargée : {{error}}",
+    backToList: "← Toutes les cartes",
+    openNewTab: "Ouvrir dans un nouvel onglet",
+  },
+  project: {
+    latestReport: "Dernier plan Floorplan",
   },
   error: {
     title: "Génération Floorplan refusée",

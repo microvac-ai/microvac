@@ -14,6 +14,7 @@ import { issueExecutionPolicySchema, issueExecutionStateSchema } from "@papercli
 import { unprocessable } from "../errors.js";
 import { isDisplayablePrCiMonitorExternalRef, normalizePrCiMergeOnGreen, normalizePrCiMonitorExternalRef } from "../microvac/pr-ci-monitor/policy.js";
 import { displayableProbeMonitorExternalRef, normalizeProbeMonitorExternalRef, normalizeProbeMonitorMatch } from "../microvac/probe-monitors/policy.js";
+import { getMonitorKindDefinition } from "../microvac/monitor-registry.js";
 
 type AssigneeLike = {
   assigneeAgentId?: string | null;
@@ -100,6 +101,16 @@ function prCiMergeOnGreenField(kind: string | null | undefined, mergeOnGreen: Is
 }
 
 export function redactIssueMonitorExternalRef(value: string | null | undefined, kind?: string | null) {
+  // Microvac (MON-1767): a registered kind's own redaction rule wins first.
+  if (kind) {
+    const definition = getMonitorKindDefinition(kind);
+    if (definition?.redactExternalRef) {
+      const normalized = normalizeMonitorText(value);
+      if (!normalized) return null;
+      return definition.redactExternalRef(normalized, kind) ?? REDACTED_ISSUE_MONITOR_EXTERNAL_REF;
+    }
+  }
+  // Fallback kept for an unregistered kind (and for every kind before the registry existed).
   // Microvac: a canonical GitHub PR URL (PR CI monitor) carries no secret, nor does
   // the canonical URL of a probe monitor of that kind (docs/microvac/probe-monitors.md).
   if (isDisplayablePrCiMonitorExternalRef(value)) return value;
@@ -405,7 +416,11 @@ export function normalizeIssueExecutionPolicy(input: unknown): IssueExecutionPol
       serviceName: normalizeMonitorText(parsed.data.monitor.serviceName),
       externalRef: normalizePrCiMonitorExternalRef(parsed.data.monitor.kind, parsed.data.monitor.externalRef)
         ?? normalizeProbeMonitorExternalRef(parsed.data.monitor.kind, parsed.data.monitor.externalRef)
-        ?? redactIssueMonitorExternalRef(parsed.data.monitor.externalRef),
+        // Microvac (MON-1767, MON-1768): honor a registered kind's own
+        // redactExternalRef before falling back to the pre-registry rules
+        // above — otherwise a new kind's externalRef (e.g. watch_plan's
+        // internal plan id) is redacted here before `evaluate` ever sees it.
+        ?? redactIssueMonitorExternalRef(parsed.data.monitor.externalRef, parsed.data.monitor.kind),
       timeoutAt: parsed.data.monitor.timeoutAt ?? null,
       maxAttempts: parsed.data.monitor.maxAttempts ?? null,
       recoveryPolicy: parsed.data.monitor.recoveryPolicy ?? null,

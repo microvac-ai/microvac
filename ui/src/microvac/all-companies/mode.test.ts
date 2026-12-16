@@ -48,6 +48,7 @@ describe("pages under the All companies token", () => {
   it.each([
     [[], "dashboard"],
     [["dashboard"], "dashboard"],
+    [["home"], "home"],
     [["inbox"], "inbox"],
     [["inbox", "mine"], "inbox"],
     [["issues"], "issues"],
@@ -91,12 +92,14 @@ describe("the company menu", () => {
     expect(allCompaniesTargetFor("/MON/issues/MON-12")).toBe("/ALL-COMPANIES/issues");
     expect(allCompaniesTargetFor("/MON/inbox/mine")).toBe("/ALL-COMPANIES/inbox/mine");
     expect(allCompaniesTargetFor("/MON/decisions")).toBe("/ALL-COMPANIES/decisions");
+    expect(allCompaniesTargetFor("/MON/home")).toBe("/ALL-COMPANIES/home");
     expect(allCompaniesTargetFor("/MON/agents/all")).toBe("/ALL-COMPANIES/dashboard");
   });
 
   it("opens the same page in the picked company when leaving « All companies »", () => {
     expect(companyTargetFromAll("/ALL-COMPANIES/issues", "?q=x", "ENG")).toBe("/ENG/issues?q=x");
     expect(companyTargetFromAll("/ALL-COMPANIES/agents", "", "ENG")).toBe("/ENG/agents");
+    expect(companyTargetFromAll("/ALL-COMPANIES/home", "", "ENG")).toBe("/ENG/home");
     expect(companyTargetFromAll("/ALL-COMPANIES", "", "ENG")).toBe("/ENG/dashboard");
     expect(companyTargetFromAll("/MON/issues", "", "ENG")).toBeNull();
   });

@@ -85,7 +85,10 @@ async function bucketedIssueCounts(
       bucketId: row.bucketId,
       open: Number(row.open), inProgress: Number(row.inProgress),
       blocked: Number(row.blocked), closed7d: Number(row.closed7d),
-      lastActivityAt: row.lastActivityAt,
+      // The raw sql `max(...)` aggregate loses the timestamp column's decode
+      // function: the pg driver hands back a string here, not a Date,
+      // whatever `sql<Date | null>` claims at the type level (MON-1636).
+      lastActivityAt: row.lastActivityAt ? new Date(row.lastActivityAt) : null,
     });
   }
   return map;

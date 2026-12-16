@@ -2,13 +2,15 @@
  * The Archify page (MON-1484, refaite en plugin fin par MON-1762): pick a
  * project workspace with a local git checkout, run Archify's own CLI
  * against it (no sandbox, see `server/src/services/archify-run.ts`), and
- * view the generated HTML diagram. A refused analysis (fail-closed, server
+ * view the generated HTML diagram on its own full-screen board page
+ * (`/archify/reports/:reportId`, MON-1803). A refused analysis (fail-closed, server
  * side) shows its machine reason as a clear user-facing error instead of a
  * silent failure or a fabricated success.
  */
 import { useEffect, useState } from "react";
-import { api, Badge, Button, cn, relativeTime, useQuery, useQueryClient, useSelectedCompany, useToast } from "@microvac/ui";
+import { api, Badge, Button, cn, Link, relativeTime, useQuery, useQueryClient, useSelectedCompany, useToast } from "@microvac/ui";
 import { useT } from "./i18n.js";
+import { NewTabLink, reportRoute, useRouteReportId } from "./link.js";
 import type { ArchifyProject, ArchifyProjectWorkspace, ArchifyReport } from "./types.js";
 
 const LICENSE_DOC_URL = "https://github.com/microvac-ai/microvac/blob/rc/server/doc/archify-distribution/README.md";
@@ -25,38 +27,68 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-function DiagramModal({ companyId, reportId, onClose }: { companyId: string; reportId: string; onClose: () => void }) {
+const LIST_ROUTE = "/archify";
+
+/**
+ * One report on its own board page (MON-1803): the diagram fills the content
+ * area beside the usual sidebar, under a thin bar with the way back, the
+ * report's provenance and a new tab link. A refused report shows its reason.
+ */
+function ReportView({ reportId }: { reportId: string }) {
   const t = useT();
+  const { companyId } = useSelectedCompany();
   const query = useQuery<ArchifyReport>({
     queryKey: ["microvac-archify", "report", companyId, reportId],
-    queryFn: () => api.get<ArchifyReport>(reportPath(companyId, reportId)),
+    queryFn: () => api.get<ArchifyReport>(reportPath(companyId!, reportId)),
+    enabled: Boolean(companyId),
   });
+  if (!companyId) return <p className="p-6 text-sm text-muted-foreground">{t("page.selectCompany")}</p>;
+  const report = query.data;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="flex h-[85vh] w-full max-w-5xl flex-col rounded-lg bg-background shadow-lg">
-        <div className="flex items-center justify-between border-b border-border p-3">
-          <h2 className="text-sm font-semibold">{t("page.title")}</h2>
-          <Button size="sm" variant="secondary" onClick={onClose}>
-            {t("page.close")}
-          </Button>
-        </div>
-        <div className="flex-1 overflow-hidden">
-          {query.isPending ? (
-            <p className="p-4 text-sm text-muted-foreground">{t("page.diagramLoading")}</p>
-          ) : query.error ? (
-            <p role="alert" className="p-4 text-sm text-destructive">
-              {t("page.diagramLoadError", { error: errorText(query.error) })}
-            </p>
-          ) : query.data?.html ? (
-            <iframe title="archify-diagram" srcDoc={query.data.html} className="h-full w-full border-0" />
-          ) : null}
-        </div>
+    <div data-archify-report-view={reportId} className="flex h-[calc(100dvh-7rem)] min-h-0 flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <Link data-archify-back="" to={LIST_ROUTE} className="font-medium text-foreground underline">
+          {t("page.backToList")}
+        </Link>
+        {report ? (
+          <>
+            <span className="font-mono">{report.repository}</span>
+            <span className="font-mono">{report.commitSha ? report.commitSha.slice(0, 12) : t("page.commitUnknown")}</span>
+            <span className="font-mono">{report.archifyVersion}</span>
+            <span>{relativeTime(report.analyzedAt)}</span>
+          </>
+        ) : null}
+        <span className="ml-auto inline-flex items-center gap-1">
+          <NewTabLink to={reportRoute(reportId)} label={t("page.openNewTab")} className="text-foreground" />
+        </span>
       </div>
+      {query.isPending ? (
+        <p className="text-sm text-muted-foreground">{t("page.diagramLoading")}</p>
+      ) : query.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t("page.diagramLoadError", { error: errorText(query.error) })}
+        </p>
+      ) : report && !report.ok ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t("page.refusalReason", { reason: report.refusalReason })}
+        </p>
+      ) : report?.html ? (
+        <iframe
+          title="archify-diagram"
+          srcDoc={report.html}
+          // Opaque origin: never add allow-same-origin, or the generated HTML
+          // could reach the board's cookies, storage and API with the session.
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+          allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'"
+          className="min-h-0 w-full flex-1 rounded-md border border-border"
+        />
+      ) : null}
     </div>
   );
 }
 
-function ReportRow({ companyId, report, onView }: { companyId: string; report: ArchifyReport; onView: (id: string) => void }) {
+function ReportRow({ report }: { report: ArchifyReport }) {
   const t = useT();
   return (
     <li data-archify-report={report.id} className="rounded-md border border-border p-3">
@@ -65,9 +97,16 @@ function ReportRow({ companyId, report, onView }: { companyId: string; report: A
         <span className="text-xs text-muted-foreground">{relativeTime(report.analyzedAt)}</span>
         <span className="font-mono text-xs text-muted-foreground">{report.archifyVersion}</span>
         {report.ok ? (
-          <Button size="sm" variant="secondary" onClick={() => onView(report.id)}>
-            {t("page.viewDiagram")}
-          </Button>
+          <span className="inline-flex items-center gap-1">
+            <Link
+              data-archify-view-report={report.id}
+              to={reportRoute(report.id)}
+              className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent"
+            >
+              {t("page.viewDiagram")}
+            </Link>
+            <NewTabLink to={reportRoute(report.id)} label={t("page.openNewTab")} className="text-muted-foreground hover:text-foreground" />
+          </span>
         ) : null}
       </div>
       <dl className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
@@ -89,7 +128,16 @@ function ReportRow({ companyId, report, onView }: { companyId: string; report: A
   );
 }
 
+/**
+ * The `archify` page slot: the report list, or one report full screen when
+ * the route names it (`/archify/reports/:reportId`, MON-1803).
+ */
 export function ArchifyPage() {
+  const reportId = useRouteReportId();
+  return reportId ? <ReportView reportId={reportId} /> : <ReportList />;
+}
+
+function ReportList() {
   const t = useT();
   const { companyId } = useSelectedCompany();
   const queryClient = useQueryClient();
@@ -98,7 +146,6 @@ export function ArchifyPage() {
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [viewingReportId, setViewingReportId] = useState<string | null>(null);
 
   const projectsQuery = useQuery<ArchifyProject[]>({
     queryKey: projectsKey(companyId),
@@ -219,14 +266,11 @@ export function ArchifyPage() {
         ) : (
           <ul className="space-y-2">
             {reportsQuery.data.reports.map((report) => (
-              <ReportRow key={report.id} companyId={companyId} report={report} onView={setViewingReportId} />
+              <ReportRow key={report.id} report={report} />
             ))}
           </ul>
         )}
       </section>
-      {viewingReportId ? (
-        <DiagramModal companyId={companyId} reportId={viewingReportId} onClose={() => setViewingReportId(null)} />
-      ) : null}
     </div>
   );
 }

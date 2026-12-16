@@ -10,11 +10,12 @@ const projectId = "33333333-3333-4333-8333-333333333333";
 const storeReport = vi.fn();
 const getReport = vi.fn();
 const listReports = vi.fn();
+const latestOkReportForProject = vi.fn();
 const triggerFloorplanGeneration = vi.fn();
 const logActivity = vi.fn(async (..._args: unknown[]) => undefined);
 
 vi.mock("../services/floorplan-report.js", () => ({
-  floorplanReportService: () => ({ storeReport, getReport, listReports }),
+  floorplanReportService: () => ({ storeReport, getReport, listReports, latestOkReportForProject }),
   triggerFloorplanGeneration: (db: unknown, options: unknown) => triggerFloorplanGeneration(db, options),
 }));
 vi.mock("../services/index.js", () => ({ logActivity: (db: unknown, input: unknown) => logActivity(db, input) }));
@@ -110,5 +111,38 @@ describe("floorplan report routes (MON-1753, real generation wired MON-1763)", (
     getReport.mockResolvedValueOnce(null);
     const response = await request(app).get(`/api/companies/${companyA}/floorplan/reports/missing`);
     expect(response.status).toBe(404);
+  });
+
+  describe("latest successful report of a project (MON-1803)", () => {
+    it("returns the project's latest ok report without its findings payload", async () => {
+      const app = await loadApp();
+      latestOkReportForProject.mockResolvedValueOnce({ id: "r9", ok: true, findings: { html: "<html>big</html>" }, floorplanVersion: "0.11.0" });
+      const response = await request(app).get(`/api/companies/${companyA}/floorplan/latest-report?projectId=${projectId}`);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ report: { id: "r9", ok: true, floorplanVersion: "0.11.0" } });
+      expect(latestOkReportForProject).toHaveBeenCalledWith(companyA, projectId);
+    });
+
+    it("answers report: null when the project has no successful report", async () => {
+      const app = await loadApp();
+      latestOkReportForProject.mockResolvedValueOnce(null);
+      const response = await request(app).get(`/api/companies/${companyA}/floorplan/latest-report?projectId=${projectId}`);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ report: null });
+    });
+
+    it("rejects a missing or malformed projectId without querying", async () => {
+      const app = await loadApp();
+      latestOkReportForProject.mockClear();
+      expect((await request(app).get(`/api/companies/${companyA}/floorplan/latest-report`)).status).toBe(400);
+      expect((await request(app).get(`/api/companies/${companyA}/floorplan/latest-report?projectId=nope`)).status).toBe(400);
+      expect(latestOkReportForProject).not.toHaveBeenCalled();
+    });
+
+    it("refuses another company's latest report", async () => {
+      const app = await loadApp();
+      const response = await request(app).get(`/api/companies/${companyB}/floorplan/latest-report?projectId=${projectId}`);
+      expect(response.status).toBe(403);
+    });
   });
 });

@@ -19,6 +19,7 @@ import {
   AllCompaniesItemBanner,
   AllCompaniesPickCompanyPage,
 } from "./pages";
+import { AllCompaniesHomePage } from "@/microvac/home/AllCompaniesHomePage";
 
 /**
  * The board outlet of the company layout, with the All companies mode
@@ -45,6 +46,7 @@ export function MicrovacCompanyOutlet({ companyPrefix, matchedCompany }: { compa
   if (underToken) {
     switch (classifyAllCompaniesRoute(segments)) {
       case "dashboard": return <AllCompaniesDashboardPage />;
+      case "home": return <AllCompaniesHomePage />;
       case "inbox": return <AllCompaniesInboxPage />;
       case "issues": return <AllCompaniesTasksRoute />;
       case "decisions": return <AllCompaniesDecisionsPage />;
