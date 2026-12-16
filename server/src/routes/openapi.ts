@@ -1,6 +1,6 @@
 import { createAgentSetupProgressSchema, setAgentSetupChecklistSchema, updateAgentSetupItemSchema, finishAgentSetupSchema } from "@paperclipai/shared";
 import { createProjectFutureMilestoneSchema, updateProjectFutureMilestoneSchema, reorderProjectFutureMilestonesSchema, writeProjectHermesSummarySchema } from "@paperclipai/shared";
-import { createWatchPlanTemplateRequestSchema, updateWatchPlanTemplateRequestSchema } from "@paperclipai/shared";
+import { createWatchPlanTemplateRequestSchema, updateWatchPlanTemplateRequestSchema, proposeWatchPlanTemplateRequestSchema } from "@paperclipai/shared";
 import { catalogTeamInstallSchema, catalogTeamPreviewSchema, updateWorkspacePreferenceSchema, issueDocumentBatchQuerySchema } from "@paperclipai/shared";
 import { MUSE_ASSET_VERSION, museStopBoundarySchema, museDetectorCleanupAttestationSchema, createGrokInvitationSchema, configureGrokRoutineSchema, verifyGrokRoutineSchema, recoverGrokRoutineSchema, pairGrokBindingSchema, stopGrokWorkSchema, retryGrokDeliverySchema, updateFastResponseSchema } from "@paperclipai/shared";
 import { slackTestMessageSchema, slackTestMessageResultSchema, slackManagerAuthorizationSchema, slackSetupOptionsSchema, slackManagedProvisionSchema, slackManagedResultSchema, slackRegistrationSchema, slackSetupActionSchema, slackInstallAuthorizationSchema, slackRegistrationStateSchema, slackAppConfigurationSchema, slackAvatarStateSchema, slackAccountStateSchema } from "@paperclipai/shared";
@@ -1556,6 +1556,10 @@ const BOARD_ONLY_OPERATIONS = new Set([
   "POST /api/projects/{projectId}/watch-plan-templates",
   "PATCH /api/projects/{projectId}/watch-plan-templates/{templateId}",
   "DELETE /api/projects/{projectId}/watch-plan-templates/{templateId}",
+  // Proposing is open to the issue's assignee agent; only accepting/declining
+  // the resulting card is board-only (MON-1816).
+  "POST /api/issues/{id}/watch-plan-template-proposals/{interactionId}/accept",
+  "POST /api/issues/{id}/watch-plan-template-proposals/{interactionId}/decline",
   ...browserUseOperations.map(([method, path]) => `${method.toUpperCase()} ${path}`),
   ...mcpAppsOperations.map(([method, path]) => `${method.toUpperCase()} ${path}`),
   ...mcpSkillsBoardOperations.map(([method, path]) => `${method.toUpperCase()} ${path}`),
@@ -3862,6 +3866,61 @@ registry.registerPath({
     401: r.unauthorized,
     403: r.forbidden,
     404: r.notFound,
+  },
+});
+
+const issueIdParams = z.object({ id: z.string().uuid() });
+const issueWatchPlanTemplateProposalIdParams = z.object({ id: z.string().uuid(), interactionId: z.string().uuid() });
+
+registry.registerPath({
+  method: "post",
+  path: "/api/issues/{id}/watch-plan-template-proposals",
+  tags: ["projects"],
+  summary: "Propose a watch plan template, or a change to one, from an issue (MON-1816, ADR 0037 Templates)",
+  description: "Only the issue's assignee agent may call this. It files a pending request_confirmation card "
+    + "on the issue and applies nothing yet; a board user's .../accept call is what writes the template, "
+    + "through the same CRUD service POST/PATCH /api/projects/{projectId}/watch-plan-templates use.",
+  request: { params: issueIdParams, body: jsonBody(proposeWatchPlanTemplateRequestSchema) },
+  responses: {
+    201: r.ok(),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/issues/{id}/watch-plan-template-proposals/{interactionId}/accept",
+  tags: ["projects"],
+  summary: "Accept a pending watch plan template proposal (board only)",
+  description: "Writes the proposed template now, as the board, via createWatchPlanTemplate/updateWatchPlanTemplate.",
+  request: { params: issueWatchPlanTemplateProposalIdParams },
+  responses: {
+    200: r.ok(),
+    400: r.badRequest,
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/issues/{id}/watch-plan-template-proposals/{interactionId}/decline",
+  tags: ["projects"],
+  summary: "Decline a pending watch plan template proposal (board only)",
+  description: "Nothing is written; the card is marked rejected with an optional reason.",
+  request: { params: issueWatchPlanTemplateProposalIdParams, body: jsonBody(z.object({ reason: z.string().trim().min(1).max(2000).optional() })) },
+  responses: {
+    200: r.ok(),
+    401: r.unauthorized,
+    403: r.forbidden,
+    404: r.notFound,
+    409: r.conflict,
   },
 });
 
