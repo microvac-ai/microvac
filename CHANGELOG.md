@@ -1,3 +1,10 @@
+# [0.2.0-rc.115](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.114...microvac-v0.2.0-rc.115) (2026-12-16)
+
+
+### Bug Fixes
+
+* **pr-ci-monitor:** keep waiting without a wake while checks run past the budget (MON-1867) ([b054d48](https://github.com/microvac-ai/microvac/commit/b054d48e639df67d906707384e5fa3fe1826d9e1))
+
 # [0.2.0-rc.114](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.113...microvac-v0.2.0-rc.114) (2026-12-16)
 
 
