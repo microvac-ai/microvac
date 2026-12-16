@@ -7,6 +7,7 @@
 
 export declare const AGENT_CI_MONITOR_REFUSAL: string;
 export declare function isGenericCiWaitMonitor(monitor: unknown): boolean;
+export declare function shouldRefuseAgentCiWait(actor: { type?: string | null } | null | undefined, monitor: unknown, policyEnabled: boolean): boolean;
 
 export type PrCiFetch = (url: string, init: RequestInit) => Promise<Response>;
 

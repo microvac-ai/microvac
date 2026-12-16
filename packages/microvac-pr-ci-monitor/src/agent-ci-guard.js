@@ -30,3 +30,12 @@ export function isGenericCiWaitMonitor(monitor) {
   const haystack = [value.serviceName, value.notes, value.externalRef].map(text).join("\n");
   return CI_WAIT_PATTERNS.some((pattern) => pattern.test(haystack));
 }
+
+/**
+ * @param {{ type?: string | null } | null | undefined} actor
+ * @param {unknown} monitor
+ * @param {boolean} policyEnabled
+ */
+export function shouldRefuseAgentCiWait(actor, monitor, policyEnabled) {
+  return policyEnabled && actor?.type === "agent" && isGenericCiWaitMonitor(monitor);
+}
