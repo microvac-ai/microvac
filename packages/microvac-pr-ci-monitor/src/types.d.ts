@@ -154,7 +154,13 @@ export interface PrCiWakeContext {
 }
 
 export type PrCiMonitorDecision =
-  | { action: "reschedule"; nextCheckAt: Date; context: PrCiWakeContext }
+  | {
+      action: "reschedule";
+      nextCheckAt: Date;
+      context: PrCiWakeContext;
+      /** MON-1867: raise the monitor's limits once, while checks are still running. */
+      extendLimits?: { maxAttempts: number; timeoutAt: Date };
+    }
   | { action: "wake"; context: PrCiWakeContext }
   | { action: "merged"; context: PrCiWakeContext };
 
