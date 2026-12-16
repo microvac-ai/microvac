@@ -1,10 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { registerMonitorKind, __unregisterMonitorKindForTests } from "@paperclipai/shared";
 import { normalizeIssueExecutionPolicy, redactIssueMonitorExternalRef } from "../../services/issue-execution-policy.js";
 import { displayableProbeMonitorExternalRef, normalizeProbeMonitorExternalRef, normalizeProbeMonitorMatch } from "./policy.js";
 
 const NEXT = "2026-12-10T12:00:00.000Z";
 
 describe("probe monitor policy", () => {
+  // MON-1841: `http_content_match`/`external_service` are bundled-plugin
+  // monitor kinds opened at runtime via the monitor-kind registry, not built
+  // in to the schema; register them so normalizeIssueExecutionPolicy accepts
+  // the fixtures below the same way it would once the owning plugin
+  // registers them in production.
+  beforeEach(() => {
+    registerMonitorKind("http_content_match");
+    registerMonitorKind("external_service");
+  });
+  afterEach(() => {
+    __unregisterMonitorKindForTests("http_content_match");
+    __unregisterMonitorKindForTests("external_service");
+  });
+
   it("canonicalizes probe refs and leaves other kinds to the caller", () => {
     expect(normalizeProbeMonitorExternalRef("http_content_match", " https://Example.com/v#x ")).toBe("https://example.com/v");
     expect(normalizeProbeMonitorExternalRef("github_workflow_run", "https://github.com/o/r/actions/runs/7/attempts/2#every=600"))
