@@ -190,9 +190,10 @@ export function createHeartbeatScheduling(
   // Watch plan (ADR 0037, MON-1768, MON-1785, MON-1786, MON-1787): registers
   // `watch_plan` through the same core registry, reusing the PR CI monitor's
   // credential and decision logic for `pr_ci` and `pr_merge`, and the probe
-  // monitor's decider for `http_content_match`. No per-project template or
-  // default-template arming mechanism exists yet (ADR 0037's "Templates"
-  // decision, a future ticket); the CLI arms an ad-hoc check list directly
+  // monitor's decider for `http_content_match`. Per-project templates
+  // (MON-1769) and the per-project default-template substitution of a plain
+  // `monitor-pr` arm (MON-1815, `../../microvac/watch-plan/default-template.ts`)
+  // are both in place; the CLI also arms an ad-hoc check list directly
   // (`microvac issue monitor-plan`, MON-1787).
   const watchPlanCredential = (companyId: string, issueId: string) =>
     resolvePrCiCredential(companyId, issueId, defaultPrCiCredentialSources(db));

@@ -5,8 +5,9 @@
 // run: the server wakes the assignee only when a check fails or times out
 // (MON-1787). `--template <name> --pr <url>` arms a named project template
 // instead (MON-1769): the board owns the template's content in the UI; this
-// CLI only reads it. The server does not yet substitute a project's default
-// template for a plain `monitor-pr` (ADR 0037 "Templates", follow-up ticket).
+// CLI only reads it. A plain `microvac issue monitor-pr` is substituted
+// server-side for the project's default template, if it has one (MON-1815,
+// `server/src/microvac/watch-plan/default-template.ts`).
 
 import type { Command } from "commander";
 import {

@@ -1,0 +1,139 @@
+// Default watch plan template substitution (ADR 0037 "Templates", MON-1815 —
+// sub-brick B of MON-1769): a plain monitor-pr arm on a project with a
+// default template is substituted server-side for that template's
+// watch_plan monitor; a project without a default template keeps the plain
+// github_pr_checks monitor.
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { companies, createDb, issues, microvacWatchPlans, projects } from "@paperclipai/db";
+import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "../../__tests__/helpers/embedded-postgres.js";
+import { createWatchPlanTemplate } from "./templates.js";
+import { substituteDefaultWatchPlanTemplate } from "./default-template.js";
+
+const support = await getEmbeddedPostgresTestSupport();
+const describeDb = support.supported ? describe : describe.skip;
+
+describeDb("substituteDefaultWatchPlanTemplate", () => {
+  let db!: ReturnType<typeof createDb>;
+  let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
+
+  beforeAll(async () => {
+    tempDb = await startEmbeddedPostgresTestDatabase("paperclip-watch-plan-default-template-");
+    db = createDb(tempDb.connectionString);
+  }, 30_000);
+
+  afterAll(async () => {
+    await tempDb?.cleanup();
+  });
+
+  async function seedProjectIssue() {
+    const companyId = randomUUID();
+    const issueId = randomUUID();
+    const prefix = `P${companyId.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+    await db.insert(companies).values({
+      id: companyId, name: "Microvac", issuePrefix: prefix, requireBoardApprovalForNewAgents: false, defaultResponsibleUserId: "responsible-user",
+    });
+    const [project] = await db.insert(projects).values({ companyId, name: "Microvac" }).returning();
+    await db.insert(issues).values({
+      id: issueId, companyId, projectId: project!.id, title: "Monitor-pr substitution", status: "in_review", priority: "medium",
+      issueNumber: 1, identifier: `${prefix}-1`,
+    });
+    return { companyId, projectId: project!.id, issueId };
+  }
+
+  function plainPrCiPolicy(prUrl: string) {
+    return {
+      mode: "normal" as const,
+      commentRequired: true,
+      stages: [],
+      monitor: {
+        nextCheckAt: new Date().toISOString(),
+        notes: null,
+        scheduledBy: "assignee" as const,
+        kind: "github_pr_checks",
+        serviceName: "GitHub PR checks",
+        externalRef: prUrl,
+        timeoutAt: null,
+        maxAttempts: 20,
+        recoveryPolicy: "wake_owner" as const,
+      },
+    };
+  }
+
+  it("substitutes the project's default template for a plain monitor-pr arm", async () => {
+    const { companyId, projectId, issueId } = await seedProjectIssue();
+    await createWatchPlanTemplate(db, {
+      companyId, projectId, name: "PR microvac -> rc", isDefault: true,
+      checks: [
+        { type: "pr_ci", params: {} },
+        { type: "pr_merge", params: {} },
+      ],
+    });
+    const prUrl = "https://github.com/microvac-ai/microvac/pull/42";
+
+    const result = await substituteDefaultWatchPlanTemplate(db, {
+      companyId, projectId, issueId, policy: plainPrCiPolicy(prUrl),
+    });
+
+    expect(result?.monitor?.kind).toBe("watch_plan");
+    const planId = result?.monitor?.externalRef;
+    expect(planId).toBeTruthy();
+    const [plan] = await db.select().from(microvacWatchPlans).where(eq(microvacWatchPlans.id, planId as string));
+    expect(plan).toMatchObject({ companyId, issueId, status: "running" });
+    expect(plan!.checks).toEqual([
+      { type: "pr_ci", params: { prUrl }, status: "pending", outputs: null, attempts: [] },
+      { type: "pr_merge", params: { prUrl }, status: "pending", outputs: null, attempts: [] },
+    ]);
+  });
+
+  it("leaves a plain monitor-pr arm untouched when the project has no default template", async () => {
+    const { companyId, projectId, issueId } = await seedProjectIssue();
+    const prUrl = "https://github.com/microvac-ai/microvac/pull/7";
+    const policy = plainPrCiPolicy(prUrl);
+
+    const result = await substituteDefaultWatchPlanTemplate(db, {
+      companyId, projectId, issueId, policy,
+    });
+
+    expect(result).toEqual(policy);
+    const rows = await db.select().from(microvacWatchPlans).where(eq(microvacWatchPlans.issueId, issueId));
+    expect(rows).toHaveLength(0);
+  });
+
+  it("leaves a non-github_pr_checks monitor untouched even with a default template", async () => {
+    const { companyId, projectId, issueId } = await seedProjectIssue();
+    await createWatchPlanTemplate(db, {
+      companyId, projectId, name: "Default", isDefault: true, checks: [{ type: "pr_ci", params: {} }],
+    });
+    const policy = {
+      mode: "normal" as const,
+      commentRequired: true,
+      stages: [],
+      monitor: {
+        nextCheckAt: new Date().toISOString(),
+        notes: null,
+        scheduledBy: "assignee" as const,
+        kind: "watch_plan",
+        serviceName: "Watch plan",
+        externalRef: randomUUID(),
+        timeoutAt: null,
+        maxAttempts: null,
+        recoveryPolicy: "wake_owner" as const,
+      },
+    };
+
+    const result = await substituteDefaultWatchPlanTemplate(db, {
+      companyId, projectId, issueId, policy,
+    });
+
+    expect(result).toEqual(policy);
+  });
+
+  it("leaves a policy with no monitor untouched", async () => {
+    const { companyId, projectId, issueId } = await seedProjectIssue();
+    const policy = { mode: "normal" as const, commentRequired: true, stages: [] };
+    const result = await substituteDefaultWatchPlanTemplate(db, { companyId, projectId, issueId, policy });
+    expect(result).toEqual(policy);
+  });
+});

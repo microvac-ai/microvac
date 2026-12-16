@@ -36,6 +36,7 @@ import { withConversationReadState } from "../services/agent-chat-read-state.js"
 import { markIssueReadSchema } from "@paperclipai/shared";
 import { armWatchPlanRequestSchema } from "@paperclipai/shared";
 import { armWatchPlan } from "../microvac/watch-plan/arm.js";
+import { substituteDefaultWatchPlanTemplate } from "../microvac/watch-plan/default-template.js";
 import { enqueueFastResponse } from "../services/fast-responses.js";
 import { hasRequiredWorkspaceRecovery, LEGACY_WORKSPACE_RECOVERY_SCHEMA } from "../services/workspace-restore-recovery-state.js";
 import { hasUnverifiedNativeWorkspaceFinalizationOwner } from "../services/native-runtime/native-workspace-finalization-recovery-state.js";
@@ -15524,10 +15525,21 @@ export function issueRoutes(
         }
       }
       if (req.body.executionPolicy !== undefined) {
-        updateFields.executionPolicy = applyActorMonitorScheduledBy(
+        const requestedExecutionPolicy = applyActorMonitorScheduledBy(
           normalizeIssueExecutionPolicy(req.body.executionPolicy),
           actor.actorType,
         );
+        // MON-1815 (ADR 0037 "Templates"): a plain monitor-pr arm on a
+        // project with a default watch plan template is substituted
+        // server-side for that template's watch_plan monitor. Every other
+        // policy (no monitor, a different kind, no default template) is
+        // returned unchanged.
+        updateFields.executionPolicy = await substituteDefaultWatchPlanTemplate(db, {
+          companyId: existing.companyId,
+          projectId: existing.projectId,
+          issueId: existing.id,
+          policy: requestedExecutionPolicy,
+        });
       }
       const previousExecutionPolicy = normalizeIssueExecutionPolicy(
         existing.executionPolicy ?? null,
