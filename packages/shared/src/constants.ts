@@ -1,6 +1,3 @@
-import { GITHUB_PR_CHECKS_MONITOR_KIND } from "./microvac/pr-ci-monitor.js";
-import { GITHUB_WORKFLOW_RUN_MONITOR_KIND, HTTP_CONTENT_MATCH_MONITOR_KIND } from "./microvac/probe-monitors.js";
-
 /**
  * UI locales a user can explicitly pick in Settings > Profile (ADR 0020).
  * `ui/src/i18n/locales` ships more locale files than this, but only these
@@ -642,18 +639,20 @@ export type IssueExecutionStageType = (typeof ISSUE_EXECUTION_STAGE_TYPES)[numbe
 export const ISSUE_MONITOR_SCHEDULED_BY = ["assignee", "board"] as const;
 export type IssueMonitorScheduledBy = (typeof ISSUE_MONITOR_SCHEDULED_BY)[number];
 
-// Microvac: `github_pr_checks` adds the PR CI monitor (docs/microvac/pr-ci-monitor.md);
-// `http_content_match` and `github_workflow_run` add the probe monitors (docs/microvac/probe-monitors.md).
-export const ISSUE_EXECUTION_MONITOR_KINDS = [
-  "external_service",
-  GITHUB_PR_CHECKS_MONITOR_KIND,
-  HTTP_CONTENT_MATCH_MONITOR_KIND,
-  GITHUB_WORKFLOW_RUN_MONITOR_KIND,
-] as const;
-// Microvac (MON-1767): a trusted in-process plugin can register another kind at
-// runtime through the server's monitor registry, which also opens validation to
-// it (`./microvac/monitor-kind-registry.js`). `string & {}` keeps the known-kind
-// literals for autocomplete while still accepting a registered string.
+// Microvac (MON-1841): `github_pr_checks` (PR CI monitor, docs/microvac/pr-ci-monitor.md),
+// `http_content_match` / `github_workflow_run` (probe monitors,
+// docs/microvac/probe-monitors.md) and `external_service` have no build-time
+// entry: they are bundled-plugin kinds (ADR 0017/0032), registered at runtime
+// through the server's monitor registry the same way `watch_plan` is
+// (MON-1767). This list only holds a kind the core itself always knows; it is
+// empty today, kept as a typed extension point for a future true core kind.
+export const ISSUE_EXECUTION_MONITOR_KINDS = [] as const;
+// Microvac (MON-1767): a trusted in-process plugin registers a kind at runtime
+// through the server's monitor registry, which also opens validation to it
+// (`./microvac/monitor-kind-registry.js`). A plugin that is off never calls
+// `registerMonitorKind`, so arming its kind is refused by this schema (422),
+// not a heartbeat crash. `string & {}` keeps room for a future build-time
+// literal's autocomplete while still accepting any registered string.
 export type IssueExecutionMonitorKind = (typeof ISSUE_EXECUTION_MONITOR_KINDS)[number] | (string & {});
 
 export const PROVIDER_QUOTA_MONITOR_SERVICE_NAME = "AI provider quota";

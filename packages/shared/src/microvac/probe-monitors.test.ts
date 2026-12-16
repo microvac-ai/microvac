@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, afterEach } from "vitest";
 import {
   formatProbeMonitorExternalRef,
   GITHUB_WORKFLOW_RUN_MONITOR_KIND,
@@ -12,6 +12,7 @@ import {
 } from "./probe-monitors.js";
 import { ISSUE_EXECUTION_MONITOR_KINDS } from "../constants.js";
 import { issueExecutionMonitorPolicySchema } from "../validators/issue.js";
+import { __unregisterMonitorKindForTests, registerMonitorKind } from "./monitor-kind-registry.js";
 
 describe("parseHttpProbeUrl", () => {
   it("accepts http and https URLs, drops the fragment and keeps the query", () => {
@@ -114,13 +115,24 @@ describe("probe match", () => {
 describe("monitor policy schema", () => {
   const base = { nextCheckAt: "2026-12-05T12:00:00.000Z" };
 
-  it("lists the probe kinds and accepts a match spec", () => {
-    expect(ISSUE_EXECUTION_MONITOR_KINDS).toContain("http_content_match");
-    expect(ISSUE_EXECUTION_MONITOR_KINDS).toContain("github_workflow_run");
-    const parsed = issueExecutionMonitorPolicySchema.parse({
+  afterEach(() => {
+    __unregisterMonitorKindForTests(HTTP_CONTENT_MATCH_MONITOR_KIND);
+    __unregisterMonitorKindForTests(GITHUB_WORKFLOW_RUN_MONITOR_KIND);
+  });
+
+  it("are not build-time kinds: a plugin registers them at runtime (MON-1841)", () => {
+    expect(ISSUE_EXECUTION_MONITOR_KINDS).not.toContain("http_content_match");
+    expect(ISSUE_EXECUTION_MONITOR_KINDS).not.toContain("github_workflow_run");
+  });
+
+  it("refuses http_content_match while its plugin is off, accepts it once registered (MON-1841)", () => {
+    const policy = {
       ...base, kind: "http_content_match", externalRef: "https://example.com/v",
       match: { type: "literal", pattern: "rc.58", header: "x-version" },
-    });
+    };
+    expect(issueExecutionMonitorPolicySchema.safeParse(policy).success).toBe(false);
+    registerMonitorKind(HTTP_CONTENT_MATCH_MONITOR_KIND);
+    const parsed = issueExecutionMonitorPolicySchema.parse(policy);
     expect(parsed.match).toEqual({ type: "literal", pattern: "rc.58", header: "x-version" });
   });
 
