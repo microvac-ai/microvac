@@ -28,6 +28,7 @@ import type { issues } from "@paperclipai/db";
 import { z } from "zod";
 import { forbidden, unprocessable } from "../errors.js";
 import { assertAgentCiWaitUsesScriptMonitor } from "../microvac/pr-ci-monitor/agent-ci-guard.js";
+import { getMonitorKindDefinition } from "../microvac/monitor-registry.js";
 import type { accessService } from "./access.js";
 import { authorizationDeniedDetails, type AuthorizationActor } from "./authorization.js";
 import { applyIssueMonitorPolicyTransition, normalizeIssueExecutionPolicy, parseIssueExecutionState, redactIssueMonitorExternalRef, setIssueExecutionPolicyMonitorScheduledBy } from "./issue-execution-policy.js";
@@ -52,6 +53,21 @@ export function applyActorMonitorScheduledBy(
     policy,
     actorType === "user" ? "board" : "assignee",
   );
+}
+
+/**
+ * Refuses arming a monitor kind the core dispatch registry does not currently
+ * have a definition for (MON-1846, ADR 0032): its plugin is disabled, or was
+ * never registered. Call this before `prepareIssueMonitorUpdate` on every new
+ * arm attempt; an already-armed monitor row is untouched by this check, it
+ * only blocks setting a *new* one (`services/native-runtime/paperclip-runner-tool-authority.ts`,
+ * `set_task_monitor`).
+ */
+export function assertMonitorKindAvailable(kind: string | null | undefined): void {
+  if (!kind) return;
+  if (!getMonitorKindDefinition(kind)) {
+    throw unprocessable(`Monitor kind "${kind}" is not available right now (its plugin may be disabled)`);
+  }
 }
 
 type SelfWakeMonitor = { recoveryPolicy?: string | null; serviceName?: string | null; scheduledBy?: string | null };

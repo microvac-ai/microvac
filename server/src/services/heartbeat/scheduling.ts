@@ -86,7 +86,7 @@ import {
 } from "./issue-monitor-deferral.js";
 import { createPrCiMonitorHook, type PrCiMonitorHook } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
 import { resolvePrCiCredential, defaultPrCiCredentialSources } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
-import { createProbeMonitorHook, type ProbeMonitorHook } from "../../microvac/probe-monitors/scheduler-hook.js";
+import { attachProbeMonitorsDatabase } from "../../microvac/probe-monitors/port.js";
 import { getMonitorKindDefinition, registerMonitorKind } from "../../microvac/monitor-registry.js";
 import { registerBuiltinMonitorKinds } from "../../microvac/monitor-registry-builtins.js";
 import { createWatchPlanMonitorHook } from "../../microvac/watch-plan/scheduler-hook.js";
@@ -114,7 +114,6 @@ export interface HeartbeatSchedulingDependencies
   cancelRunInternal: (runId: string, reason?: string) => Promise<unknown>;
   /** Microvac PR CI monitor; tests inject a fake GitHub. */
   prCiMonitor?: PrCiMonitorHook;
-  probeMonitor?: ProbeMonitorHook;
 }
 
 function readNonEmptyString(value: unknown): string | null {
@@ -184,8 +183,11 @@ export function createHeartbeatScheduling(
     cancelRunInternal,
   } = dependencies;
   const prCiMonitor = dependencies.prCiMonitor ?? createPrCiMonitorHook(db);
-  const probeMonitor = dependencies.probeMonitor ?? createProbeMonitorHook(db);
-  registerBuiltinMonitorKinds({ prCiMonitor, probeMonitor });
+  registerBuiltinMonitorKinds({ prCiMonitor });
+  // The three probe monitor kinds (http_content_match, github_workflow_run,
+  // external_service) register themselves only while `@microvac/plugin-probe-monitors`
+  // runs (MON-1846, ADR 0032): this just hands the port a database reference.
+  attachProbeMonitorsDatabase(db);
 
   // Watch plan (ADR 0037, MON-1768, MON-1785, MON-1786, MON-1787): registers
   // `watch_plan` through the same core registry, reusing the PR CI monitor's

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyAgentExternalMonitorLimits, prepareIssueMonitorUpdate, setTaskMonitorSchema } from "./issue-monitors.js";
+import { applyAgentExternalMonitorLimits, assertMonitorKindAvailable, prepareIssueMonitorUpdate, setTaskMonitorSchema } from "./issue-monitors.js";
+import { registerMonitorKind, unregisterMonitorKind } from "../microvac/monitor-registry.js";
 
 const now = new Date("2026-01-01T00:00:00.000Z");
 const monitor = { kind: "external_service", nextCheckAt: "2026-01-01T00:15:00.000Z" };
@@ -84,5 +85,26 @@ describe("mergeOnGreen on a PR CI monitor (MON-1665)", () => {
     });
     expect(() => prepareIssueMonitorUpdate(issue, input.monitor, agent, now))
       .toThrow("monitor.mergeOnGreen only applies to kind github_pr_checks");
+  });
+});
+
+describe("assertMonitorKindAvailable (MON-1846, ADR 0032)", () => {
+  it("does nothing when no kind is set", () => {
+    expect(() => assertMonitorKindAvailable(null)).not.toThrow();
+    expect(() => assertMonitorKindAvailable(undefined)).not.toThrow();
+  });
+
+  it("refuses a kind the core dispatch registry has no definition for (plugin disabled)", () => {
+    expect(() => assertMonitorKindAvailable("http_content_match"))
+      .toThrow(/not available right now/);
+  });
+
+  it("accepts a kind currently registered by its plugin", () => {
+    registerMonitorKind({ kind: "http_content_match", evaluate: async () => null, pendingSkipReason: "probe_pending" });
+    try {
+      expect(() => assertMonitorKindAvailable("http_content_match")).not.toThrow();
+    } finally {
+      unregisterMonitorKind("http_content_match");
+    }
   });
 });
