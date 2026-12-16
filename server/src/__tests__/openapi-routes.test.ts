@@ -17,6 +17,7 @@ const apiPrefixes: Record<string, string> = {
   "archify-reports.ts": "/api",
   "floorplan-reports.ts": "/api",
   "microvac-watch-plan-templates.ts": "/api",
+  "microvac-watch-plan-template-proposals.ts": "/api",
   "cases.ts": "/api",
   "case-handoffs.ts": "/api",
   "workflows.ts": "/api",

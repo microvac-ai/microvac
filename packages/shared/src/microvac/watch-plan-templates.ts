@@ -106,6 +106,50 @@ export interface WatchPlanTemplate {
 }
 
 /**
+ * `POST /api/issues/:id/watch-plan-template-proposals` (MON-1816, ADR 0037):
+ * an agent proposes a new template or a change to one on its own task. The
+ * server does not apply anything yet — it only files a `request_confirmation`
+ * card; `watchPlanTemplateProposalPayloadSchema` below is that card's typed
+ * `templateProposal` payload field, applied only once a board user accepts it
+ * (`.../accept`), through the same `createWatchPlanTemplate` /
+ * `updateWatchPlanTemplate` the board's own CRUD routes use.
+ */
+export const proposeWatchPlanTemplateRequestSchema = z.object({
+  projectId: z.string().guid(),
+  mode: z.enum(["create", "update"]),
+  templateId: z.string().guid().optional(),
+  name: z.string().trim().min(1).max(200),
+  checks: z.array(watchPlanTemplateCheckSpecSchema).min(1).max(20),
+  isDefault: z.boolean().optional(),
+}).strict().refine(
+  (body) => body.mode === "create" || !!body.templateId,
+  { message: "templateId is required when mode is \"update\"", path: ["templateId"] },
+);
+export type ProposeWatchPlanTemplateRequest = z.infer<typeof proposeWatchPlanTemplateRequestSchema>;
+
+/** The `templateProposal` field carried on the card's `request_confirmation` payload. */
+export const watchPlanTemplateProposalPayloadSchema = z.object({
+  version: z.literal(1),
+  projectId: z.string().guid(),
+  mode: z.enum(["create", "update"]),
+  templateId: z.string().guid().optional(),
+  name: z.string().trim().min(1).max(200),
+  checks: z.array(watchPlanTemplateCheckSpecSchema).min(1).max(20),
+  isDefault: z.boolean().optional(),
+  proposedByAgentId: z.string().guid(),
+}).strict();
+export type WatchPlanTemplateProposalPayload = z.infer<typeof watchPlanTemplateProposalPayloadSchema>;
+
+/** The `templateProposal` field carried on the card's `request_confirmation` result once resolved. */
+export const watchPlanTemplateProposalResultSchema = z.object({
+  version: z.literal(1),
+  status: z.enum(["executed", "declined"]),
+  templateId: z.string().guid().optional(),
+  updatedAt: z.string().datetime({ offset: true }),
+}).strict();
+export type WatchPlanTemplateProposalResult = z.infer<typeof watchPlanTemplateProposalResultSchema>;
+
+/**
  * Expands a template's checks into an ad-hoc arm-ready check list by
  * injecting `prUrl` into every check type that needs it. Pure, no I/O: used
  * both by `monitor-plan --template` and by the server's default-template

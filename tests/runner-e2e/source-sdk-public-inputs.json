@@ -337,7 +337,7 @@
     "packages/shared/src/microvac/trust.test.ts": "054d497f654e3c4b5a309cfe6ef3b3898a3419bc",
     "packages/shared/src/microvac/trust.ts": "b55077cfe1fc7e127404db883c052ec4eab4cab6",
     "packages/shared/src/microvac/updates.ts": "606ca7a66471839619d1916d7bac2cce3a8c1409",
-    "packages/shared/src/microvac/watch-plan-templates.ts": "63a285efcdbcae95a284a1b078c4a279e5fa064d",
+    "packages/shared/src/microvac/watch-plan-templates.ts": "1ee137924392881300556791d31cd84d8f5b8d17",
     "packages/shared/src/microvac/watch-plan.ts": "47eef04993012f67cdea52101354e2b1948e0428",
     "packages/shared/src/money.ts": "156663aa931e5227fe22d813d1e3faa7173c94c6",
     "packages/shared/src/muse-invitations.ts": "fe464a54c374d5621137225773cb2635c2e3eb01",

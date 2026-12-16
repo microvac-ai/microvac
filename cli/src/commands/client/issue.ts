@@ -27,6 +27,7 @@ import {
   type IssueComment,
   upsertIssueDocumentSchema,
   upsertIssueFeedbackVoteSchema,
+  proposeWatchPlanTemplateRequestSchema,
 } from "@paperclipai/shared";
 import {
   addCommonClientOptions,
@@ -176,11 +177,99 @@ interface TreeHoldListOptions extends BaseClientOptions {
   includeMembers?: boolean;
 }
 
+interface IssueWatchPlanTemplateProposeOptions extends BaseClientOptions {
+  projectId: string;
+  mode: string;
+  templateId?: string;
+  name: string;
+  checksJson: string;
+  default?: boolean;
+}
+
+interface IssueWatchPlanTemplateDeclineOptions extends BaseClientOptions {
+  reason?: string;
+}
+
 export function registerIssueCommands(program: Command): void {
   const issue = program.command("issue").description("Issue operations");
   registerIssueMonitorPrCommand(issue); // Microvac: docs/microvac/pr-ci-monitor.md
   registerIssueMonitorProbeCommand(issue); // Microvac: docs/microvac/probe-monitors.md (MON-1734)
   registerIssueMonitorPlanCommand(issue); // Microvac: docs/microvac/watch-plan.md (MON-1787)
+
+  addCommonClientOptions(
+    issue
+      .command("propose-watch-plan-template")
+      .description(
+        "Propose a project watch plan template (create) or a change to one (update); " +
+        "see docs/microvac/watch-plan.md. Files a request_confirmation card on <issueId>; " +
+        "applies nothing until a board user accepts it (MON-1816, ADR 0037 Templates).",
+      )
+      .argument("<issueId>", "Issue ID (must be your own assigned issue)")
+      .requiredOption("--project-id <id>", "Project ID the template belongs to")
+      .option("--mode <mode>", "create or update", "create")
+      .option("--template-id <id>", "Existing template ID (required when --mode update)")
+      .requiredOption("--name <name>", "Template name")
+      .requiredOption("--checks-json <json>", "JSON array of check specs (see watchPlanTemplateCheckSpecSchema)")
+      .option("--default", "Propose setting this as the project's default template")
+      .action(async (issueId: string, opts: IssueWatchPlanTemplateProposeOptions) => {
+        try {
+          const ctx = resolveCommandContext(opts);
+          const payload = proposeWatchPlanTemplateRequestSchema.parse({
+            projectId: opts.projectId,
+            mode: opts.mode,
+            templateId: opts.templateId,
+            name: opts.name,
+            checks: JSON.parse(opts.checksJson),
+            isDefault: opts.default,
+          });
+          const row = await ctx.api.post(apiPath`/api/issues/${issueId}/watch-plan-template-proposals`, payload);
+          printOutput(row, { json: ctx.json });
+        } catch (err) {
+          handleCommandError(err);
+        }
+      }),
+  );
+
+  addCommonClientOptions(
+    issue
+      .command("accept-watch-plan-template-proposal")
+      .description("Board only: accept a pending watch plan template proposal; this writes the template (MON-1816)")
+      .argument("<issueId>", "Issue ID the proposal was filed on")
+      .argument("<interactionId>", "Interaction ID of the pending proposal")
+      .action(async (issueId: string, interactionId: string, opts: BaseClientOptions) => {
+        try {
+          const ctx = resolveCommandContext(opts);
+          const row = await ctx.api.post(
+            apiPath`/api/issues/${issueId}/watch-plan-template-proposals/${interactionId}/accept`,
+            {},
+          );
+          printOutput(row, { json: ctx.json });
+        } catch (err) {
+          handleCommandError(err);
+        }
+      }),
+  );
+
+  addCommonClientOptions(
+    issue
+      .command("decline-watch-plan-template-proposal")
+      .description("Board only: decline a pending watch plan template proposal; nothing is written (MON-1816)")
+      .argument("<issueId>", "Issue ID the proposal was filed on")
+      .argument("<interactionId>", "Interaction ID of the pending proposal")
+      .option("--reason <text>", "Optional reason shown to the proposing agent")
+      .action(async (issueId: string, interactionId: string, opts: IssueWatchPlanTemplateDeclineOptions) => {
+        try {
+          const ctx = resolveCommandContext(opts);
+          const row = await ctx.api.post(
+            apiPath`/api/issues/${issueId}/watch-plan-template-proposals/${interactionId}/decline`,
+            { reason: opts.reason },
+          );
+          printOutput(row, { json: ctx.json });
+        } catch (err) {
+          handleCommandError(err);
+        }
+      }),
+  );
 
   addCommonClientOptions(
     issue
