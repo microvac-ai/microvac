@@ -88,6 +88,7 @@
     "@microvac/plugin-archify": "workspace:*",
     "@microvac/plugin-dashboard-classic": "workspace:*",
     "@microvac/plugin-floorplan": "workspace:*",
+    "@microvac/plugin-publications": "workspace:*",
     "@microvac/plugin-watch-plan-checklist": "workspace:*",
     "@microvac/plugin-watch-plan-templates": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.31.0",

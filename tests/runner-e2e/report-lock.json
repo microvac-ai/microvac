@@ -1,6 +1,6 @@
 {
-  "inputSha256": "a530c0edcc40d97d5ed010b63b98378753787073e7910737bad3aaf39158aefd",
-  "outputSha256": "a530c0edcc40d97d5ed010b63b98378753787073e7910737bad3aaf39158aefd",
+  "inputSha256": "45aec1922891b21608148c6f1c78bb13e0f5b42a6034624e836915b6536bb1fa",
+  "outputSha256": "45aec1922891b21608148c6f1c78bb13e0f5b42a6034624e836915b6536bb1fa",
   "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "basis": "MON-1817: merges origin/rc into this branch. pnpm-lock.yaml combines the microvac-watch-plan-templates (this branch) and microvac-watch-plan-checklist (MON-1818, rc) workspace importer entries both server/package.json declares; `pnpm install --lockfile-only` regenerated the merged file byte-for-byte identical, confirming no external dependency resolution changed. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
+  "basis": "MON-1817: merges the latest origin/rc into this branch again (rc advanced to include MON-1835 plugin-publications after a first merge). pnpm-lock.yaml auto-merged cleanly; `pnpm install --lockfile-only` regenerated it byte-for-byte identical, confirming no external dependency resolution changed. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
 }
