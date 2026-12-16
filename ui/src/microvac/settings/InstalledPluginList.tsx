@@ -33,8 +33,9 @@ function RowBody({ row, update }: { row: InstalledRow; update?: string }) {
  * detail. `updates` maps a row key to the newer registry version, if any.
  * A bundled plugin not yet in `microvac.yml` (ADR 0011) carries no detail
  * link; it gets a toggle instead, enabling it in place via `onEnableBundled`.
- * Any other row with a `toggleId` (Microvac, isolated or adapter plugin)
- * gets a live enable/disable toggle next to its link, via `onToggleDisabled`.
+ * Any other row with a `toggleId` (Microvac, isolated or adapter plugin, or
+ * the Hermes adapter built-in, ADR 0008 / ADR 0011) gets a live enable/disable
+ * toggle via `onToggleDisabled`, next to its link when it has one.
  */
 export function InstalledPluginList({
   rows,
@@ -69,6 +70,16 @@ export function InstalledPluginList({
                   onCheckedChange={() => onToggleDisabled?.(row)}
                 />
               ) : null}
+            </div>
+          ) : row.toggleId !== null ? (
+            <div className="flex items-center gap-4 px-4 py-3">
+              <RowBody row={row} update={updates[row.key]} />
+              <ToggleSwitch
+                checked={!row.disabled}
+                disabled={togglingRowKey === row.key}
+                aria-label={t("microvac.plugins.toggleLine", { name: row.name })}
+                onCheckedChange={() => onToggleDisabled?.(row)}
+              />
             </div>
           ) : row.bundledName ? (
             <div className="flex items-center gap-4 px-4 py-3">

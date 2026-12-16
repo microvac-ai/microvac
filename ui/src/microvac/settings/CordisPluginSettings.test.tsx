@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => ({
   isolatedDisable: vi.fn(),
   adapterSetDisabled: vi.fn(),
   setBreadcrumbs: vi.fn(),
+  hermesAdapterGet: vi.fn(),
+  hermesAdapterSetEnabled: vi.fn(),
 }));
 vi.mock("@/api/microvacPlugins", () => ({
   microvacPluginsApi: {
@@ -53,6 +55,9 @@ vi.mock("@/api/plugins", () => ({
   pluginsApi: { list: mocks.listIsolated, listBundled: mocks.listBundled, enable: mocks.isolatedEnable, disable: mocks.isolatedDisable },
 }));
 vi.mock("@/api/adapters", () => ({ adaptersApi: { list: mocks.listAdapters, setDisabled: mocks.adapterSetDisabled } }));
+vi.mock("@/api/microvacHermesAdapter", () => ({
+  microvacHermesAdapterApi: { get: mocks.hermesAdapterGet, setEnabled: mocks.hermesAdapterSetEnabled },
+}));
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompany: null }), useOptionalCompany: () => null }));
 vi.mock("@/context/BreadcrumbContext", () => ({ useBreadcrumbs: () => ({ setBreadcrumbs: mocks.setBreadcrumbs }) }));
 
@@ -93,6 +98,7 @@ beforeEach(() => {
   mocks.searchMarketplace.mockResolvedValue({ listings: [], errors: [], hiddenIncompatible: 0 });
   mocks.listBundled.mockResolvedValue([]);
   mocks.listAvailableBundled.mockResolvedValue([]);
+  mocks.hermesAdapterGet.mockResolvedValue(undefined);
   container = document.body.appendChild(document.createElement("div"));
 });
 
@@ -383,6 +389,36 @@ describe("CordisPluginSettings", () => {
     act(() => (row.querySelector('button[role="switch"]') as HTMLButtonElement).click());
     await vi.waitFor(() => expect(container.querySelector('[role="alert"]')).not.toBeNull());
     expect(container.querySelector('[role="alert"]')!.textContent).toContain("already listed");
+  });
+
+  it("names the affected agents and confirms before disabling the Hermes adapter (ADR 0008)", async () => {
+    mocks.list.mockResolvedValue([plugin]);
+    mocks.hermesAdapterGet.mockResolvedValue({
+      id: "hermes-adapter", name: "@paperclipai/hermes-paperclip-adapter", displayName: "Hermes adapter",
+      description: "Runs Hermes agents.", version: "1.4.0", trustLevel: "internal", state: "running",
+      enabled: true, changedAt: null, changedBy: null,
+      affectedAgents: [{ id: "a1", name: "Kenji", companyId: "c1", companyName: "Acme", adapterType: "hermes_local" }],
+    });
+    await renderList();
+    const row = await vi.waitFor(() => container.querySelector('[data-plugin-row="hermes-adapter:hermes-adapter"]')!);
+    const hermesSwitch = row.querySelector('button[role="switch"]') as HTMLButtonElement;
+    expect(hermesSwitch.getAttribute("aria-checked")).toBe("true");
+
+    act(() => hermesSwitch.click());
+    await flush();
+    expect(mocks.hermesAdapterSetEnabled).not.toHaveBeenCalled();
+    expect(container.textContent).not.toContain("Kenji (Acme)");
+    expect(document.body.textContent).toContain("Kenji (Acme)");
+
+    mocks.hermesAdapterSetEnabled.mockResolvedValue({
+      id: "hermes-adapter", name: "@paperclipai/hermes-paperclip-adapter", displayName: "Hermes adapter",
+      description: "Runs Hermes agents.", version: "1.4.0", trustLevel: "internal", state: "stopped",
+      enabled: false, changedAt: "2026-12-16T00:00:00.000Z", changedBy: { type: "user", id: "u1" },
+      affectedAgents: [{ id: "a1", name: "Kenji", companyId: "c1", companyName: "Acme", adapterType: "hermes_local" }],
+    });
+    act(() => ([...document.body.querySelectorAll("button")].find((node) => node.textContent === "Disable") as HTMLButtonElement).click());
+    await flush();
+    expect(mocks.hermesAdapterSetEnabled).toHaveBeenCalledWith({ enabled: false });
   });
 });
 

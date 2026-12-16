@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { __unregisterMonitorKindForTests, registerMonitorKind as registerSharedMonitorKind } from "@paperclipai/shared";
 import { applyAgentExternalMonitorLimits, assertMonitorKindAvailable, prepareIssueMonitorUpdate, setTaskMonitorSchema } from "./issue-monitors.js";
 import { registerMonitorKind, unregisterMonitorKind } from "../microvac/monitor-registry.js";
 
@@ -62,6 +63,20 @@ describe("mergeOnGreen on a PR CI monitor (MON-1665)", () => {
   afterAll(() => {
     unregisterMonitorKind("github_pr_checks");
     unregisterMonitorKind("external_service");
+  });
+
+  // MON-1841: `github_pr_checks`/`external_service` are also bundled-plugin
+  // monitor kinds opened at runtime via @paperclipai/shared's schema-level
+  // registry, not built in to the schema; register them so
+  // setTaskMonitorSchema.parse accepts the fixtures below the same way it
+  // would once the owning plugins register them in production.
+  beforeEach(() => {
+    registerSharedMonitorKind("github_pr_checks");
+    registerSharedMonitorKind("external_service");
+  });
+  afterEach(() => {
+    __unregisterMonitorKindForTests("github_pr_checks");
+    __unregisterMonitorKindForTests("external_service");
   });
 
   const issue = {

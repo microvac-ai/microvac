@@ -1,6 +1,6 @@
 {
-  "inputSha256": "437b9c0f494a4c7dee5b164f9967f97e6ed18921ba4b18c248bfbb8e0017cee2",
-  "outputSha256": "437b9c0f494a4c7dee5b164f9967f97e6ed18921ba4b18c248bfbb8e0017cee2",
+  "inputSha256": "0c8d4dddcb4c47167b771c858d9ca359f98493394f7747eba7e4c11321f5022b",
+  "outputSha256": "0c8d4dddcb4c47167b771c858d9ca359f98493394f7747eba7e4c11321f5022b",
   "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "basis": "MON-1846: pnpm-lock.yaml only adds the @microvac/plugin-probe-monitors workspace importer entry server/package.json already declares (devDependencies @types/node, typescript, both already pinned elsewhere in the lockfile); no external dependency resolution changed. Reviewed in this pull request, same precedent as MON-1818. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
+  "basis": "MON-1846 merge of origin/rc (which carried MON-1835's @microvac/plugin-publications workspace importer, commit 72f8bb8126): pnpm-lock.yaml now combines the MON-1846 @microvac/plugin-probe-monitors workspace importer (devDependencies @types/node, typescript, both already pinned elsewhere in the lockfile) with the already-reviewed MON-1835 @microvac/plugin-publications importer; no external dependency resolution changed for either, `pnpm install --frozen-lockfile` confirms the lockfile needs no resolution step. Reviewed in this pull request, same precedent as MON-1818/MON-1846's own prior refresh. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
 }

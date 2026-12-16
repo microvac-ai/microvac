@@ -3,6 +3,7 @@ import {
   pluginDisplayName,
   type MicrovacAvailableBundledPlugin,
   type MicrovacBuiltInPlugin,
+  type MicrovacHermesAdapterSettings,
   type MicrovacPluginSettings,
   type MicrovacTrustLevel,
   type PluginRecord,
@@ -12,9 +13,11 @@ import { t } from "@/i18n";
 
 /**
  * One row of Settings > Plugins > Installed (ADR 0011): every kind of plugin
- * the instance runs, in one compact list with its trust level.
+ * the instance runs, in one compact list with its trust level. `hermes-adapter`
+ * is a built-in (same label, same trust level) with its own on/off switch and
+ * endpoints (ADR 0008 / ADR 0011), instead of the read-only kernel built-ins.
  */
-export type InstalledKind = "microvac" | "builtin" | "isolated" | "adapter";
+export type InstalledKind = "microvac" | "builtin" | "hermes-adapter" | "isolated" | "adapter";
 
 export interface InstalledRow {
   key: string;
@@ -53,6 +56,7 @@ export function kindLabel(kind: InstalledKind): string {
   switch (kind) {
     case "microvac": return t("microvac.plugins.kind.microvac");
     case "builtin": return t("microvac.plugins.kind.builtin");
+    case "hermes-adapter": return t("microvac.plugins.kind.builtin");
     case "isolated": return t("microvac.plugins.kind.isolated");
     case "adapter": return t("microvac.plugins.kind.adapter");
   }
@@ -95,6 +99,8 @@ export interface InstalledSources {
   adapters?: AdapterInfo[];
   /** Bundled packages (`BUNDLED_PLUGINS`) `microvac.yml` does not list yet. */
   availableBundled?: MicrovacAvailableBundledPlugin[];
+  /** Settings of the activable Hermes adapter plugin (ADR 0008 / ADR 0011). */
+  hermesAdapter?: MicrovacHermesAdapterSettings;
 }
 
 /** Rows of the Installed tab: Microvac plugins, built-ins, isolated plugins, then npm adapters. */
@@ -104,6 +110,7 @@ export function installedRows({
   isolated = [],
   adapters = [],
   availableBundled = [],
+  hermesAdapter,
 }: InstalledSources): InstalledRow[] {
   const rows: InstalledRow[] = [];
   for (const plugin of microvac) {
@@ -157,6 +164,23 @@ export function installedRows({
       // Kernel built-ins ship with the server and have no on/off switch.
       disabled: null,
       toggleId: null,
+    });
+  }
+  if (hermesAdapter) {
+    rows.push({
+      key: `hermes-adapter:${hermesAdapter.id}`,
+      kind: "hermes-adapter",
+      name: hermesAdapter.displayName,
+      packageName: hermesAdapter.name,
+      description: hermesAdapter.description,
+      version: hermesAdapter.version,
+      trustLevel: hermesAdapter.trustLevel,
+      status: hermesAdapter.enabled ? stateLabel(hermesAdapter.state) : t("microvac.plugins.status.disabled"),
+      failing: hermesAdapter.state === "failed",
+      href: null,
+      bundledName: null,
+      disabled: !hermesAdapter.enabled,
+      toggleId: hermesAdapter.id,
     });
   }
   for (const plugin of isolated) {
