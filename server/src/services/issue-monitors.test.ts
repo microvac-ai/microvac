@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { __unregisterMonitorKindForTests, registerMonitorKind } from "@paperclipai/shared";
 import { applyAgentExternalMonitorLimits, prepareIssueMonitorUpdate, setTaskMonitorSchema } from "./issue-monitors.js";
+import { __unregisterMonitorKindForTests, GITHUB_PR_CHECKS_MONITOR_KIND, registerMonitorKind } from "@paperclipai/shared";
 
 const now = new Date("2026-01-01T00:00:00.000Z");
 const monitor = { kind: "external_service", nextCheckAt: "2026-01-01T00:15:00.000Z" };
@@ -49,19 +49,6 @@ describe("prepareIssueMonitorUpdate CI guard (MON-1568)", () => {
 });
 
 describe("mergeOnGreen on a PR CI monitor (MON-1665)", () => {
-  // MON-1841: `github_pr_checks`/`external_service` are bundled-plugin monitor
-  // kinds opened at runtime via the monitor-kind registry, not built in to
-  // the schema; register them so setTaskMonitorSchema.parse accepts the
-  // fixtures below the same way it would once the owning plugins register
-  // them in production.
-  beforeEach(() => {
-    registerMonitorKind("github_pr_checks");
-    registerMonitorKind("external_service");
-  });
-  afterEach(() => {
-    __unregisterMonitorKindForTests("github_pr_checks");
-    __unregisterMonitorKindForTests("external_service");
-  });
   const issue = {
     id: "i", companyId: "c", status: "in_progress", assigneeAgentId: "a", assigneeUserId: null,
     executionPolicy: null, executionState: null, monitorAttemptCount: 0,
@@ -74,6 +61,18 @@ describe("mergeOnGreen on a PR CI monitor (MON-1665)", () => {
     serviceName: "GitHub PR checks",
     externalRef: "https://github.com/microvac-ai/microvac/pull/120",
   };
+
+  // MON-1841: github_pr_checks and external_service are plugin-registered at runtime
+  // (not build-time kinds), so schema parsing needs them registered explicitly here
+  // instead of relying on another suite in the same vitest worker to have done it.
+  beforeEach(() => {
+    registerMonitorKind(GITHUB_PR_CHECKS_MONITOR_KIND);
+    registerMonitorKind("external_service");
+  });
+  afterEach(() => {
+    __unregisterMonitorKindForTests(GITHUB_PR_CHECKS_MONITOR_KIND);
+    __unregisterMonitorKindForTests("external_service");
+  });
 
   it("accepts mergeOnGreen in set_task_monitor and persists it on the monitor", () => {
     const input = setTaskMonitorSchema.parse({ idempotencyKey: "pr", monitor: { ...prMonitor, mergeOnGreen: true } });
