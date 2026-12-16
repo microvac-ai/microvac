@@ -8,11 +8,11 @@ import { errorHandler } from "../../middleware/index.js";
 import { ConfigGrants } from "../config/grants.js";
 import type { ConfigService } from "../config/service.js";
 import { createConfigStores, mountConfigStores } from "../config/stores.js";
-import { activeDaneel, daneelPlugin, type ActiveDaneel } from "./plugin.js";
 import { DaneelRegistry } from "./registry.js";
 import { microvacDaneelRoutes } from "./routes.js";
 import { CONFERENCE_ROOM_KEY, DaneelService, type AgentSummary, type DaneelAgents } from "./service.js";
 import { DANEEL_SKILL } from "./skill.js";
+import { activeDaneel, daneelPort, type ActiveDaneel } from "./port.js";
 
 let dir: string;
 beforeEach(async () => {
@@ -76,18 +76,17 @@ describe("DaneelRegistry", () => {
   });
 });
 
-describe("daneel plugin", () => {
-  it("makes the company's Daneel an implicit holder of Configure Microvac while it runs", async () => {
+describe("daneel port", () => {
+  it("makes the company's Daneel an implicit holder of Configure Microvac while active", async () => {
     const stores = createConfigStores(dir);
     const unmount = mountConfigStores(stores);
-    const effects: (() => void)[] = [];
-    const ctx = { effect: (run: () => () => void) => effects.push(run()) };
     try {
-      daneelPlugin(path.join(dir, "daneel.json")).apply(ctx as never, { codeChangeAssignee: "", defaultAdapterType: "hermes_local" });
+      const port = daneelPort(path.join(dir, "daneel.json"))();
+      const deactivate = port.activate({ codeChangeAssignee: "", defaultAdapterType: "hermes_local" });
       await activeDaneel()!.registry.set("c1", "a1", "u1");
       expect(await stores.grants.holds({ agentId: "a1", companyId: "c1" })).toBe(true);
       expect(await stores.grants.holds({ agentId: "a1", companyId: "c2" })).toBe(false);
-      for (const dispose of effects) dispose();
+      deactivate();
       expect(activeDaneel()).toBeNull();
       expect(await stores.grants.holds({ agentId: "a1", companyId: "c1" })).toBe(false);
     } finally {
