@@ -205,6 +205,11 @@
     "publishFromCi": true
   },
   {
+    "dir": "packages/microvac-probe-monitors",
+    "name": "@microvac/plugin-probe-monitors",
+    "publishFromCi": true
+  },
+  {
     "dir": "packages/microvac-bottom-bar",
     "name": "@microvac/plugin-bottom-bar",
     "publishFromCi": true
