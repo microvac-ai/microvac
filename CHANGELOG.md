@@ -1,3 +1,10 @@
+# [0.2.0-rc.110](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.109...microvac-v0.2.0-rc.110) (2026-12-16)
+
+
+### Features
+
+* **server,cli:** MON-1816 watch plan template proposal cards ([fa9ee01](https://github.com/microvac-ai/microvac/commit/fa9ee0177bed14ee32b7f190fab16ff3242d5172)), closes [#388](https://github.com/microvac-ai/microvac/issues/388)
+
 # [0.2.0-rc.109](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.108...microvac-v0.2.0-rc.109) (2026-12-16)
 
 
