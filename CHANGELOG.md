@@ -1,3 +1,13 @@
+# [0.2.0-rc.116](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.115...microvac-v0.2.0-rc.116) (2026-12-16)
+
+
+### Bug Fixes
+
+* **microvac:** register pr-ci-monitor plugin in release manifest and bundle policy ([86677ce](https://github.com/microvac-ai/microvac/commit/86677cee391bdfc2cc3545bf957232bbb51cc30c))
+* **microvac:** repoint pr-ci-monitor server imports to the new plugin ([87abe3d](https://github.com/microvac-ai/microvac/commit/87abe3da8d13004746706bd82d188de8d11b2a92))
+* **microvac:** sync plugin-pr-ci-monitor types.d.ts with MON-1867 extendLimits ([37e0b73](https://github.com/microvac-ai/microvac/commit/37e0b7315e65dc1a5434850db5c1f4b38566b018))
+* **test:** stop blind 1s ticks in GitHub recovery pagination test (MON-1866) ([#417](https://github.com/microvac-ai/microvac/issues/417)) ([68a9c32](https://github.com/microvac-ai/microvac/commit/68a9c32ead86f1a2baf3d2842df01157c1583410))
+
 # [0.2.0-rc.115](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.114...microvac-v0.2.0-rc.115) (2026-12-16)
 
 
