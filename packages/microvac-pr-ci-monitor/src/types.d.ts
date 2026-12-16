@@ -121,6 +121,15 @@ export type PrCiCredentialSource = "company_secret" | "managed_connection" | "se
 export type PrCiCredential = { token: string; source: PrCiCredentialSource };
 export type PrCiCredentialResolver = () => Promise<PrCiCredential | null>;
 
+export interface PrCiCredentialSources {
+  managed: (companyId: string, context: { issueId: string; responsibleUserId: string | null; agentId: string | null }) =>
+    Promise<{ configured: boolean; credential?: { token: string }; error?: string }>;
+  legacy: (companyId: string) => Promise<PrCiCredential | null>;
+  issue: (companyId: string, issueId: string) => Promise<{ responsibleUserId: string | null; assigneeAgentId: string | null } | null>;
+}
+
+export declare function resolvePrCiCredential(companyId: string, issueId: string, sources: PrCiCredentialSources): Promise<PrCiCredential | null>;
+
 export type PrCiUncheckedReason =
   | "invalid_pr_url"
   | "no_credential"
