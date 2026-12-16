@@ -7,8 +7,7 @@
 // `npm_version` waits for a package's dist-tag to point at a version whose
 // release git tag contains the merge SHA.
 import { describe, expect, it } from "vitest";
-import type { PrCiFetch } from "../pr-ci-monitor/github.js";
-import type { PrCiCredential } from "../pr-ci-monitor/decide.js";
+import type { PrCiCredential, PrCiFetch } from "@microvac/plugin-pr-ci-monitor";
 import type { GitHubWorkflowRunFixture } from "../probe-monitors/github-workflow.js";
 import type { NpmFetch } from "./npm-registry.js";
 import { createPrMergeCheckDecider, createWorkflowOnShaCheckDecider, createNpmVersionCheckDecider, createHttpContentMatchCheckDecider, createExternalServiceCheckDecider } from "./check-deciders.js";

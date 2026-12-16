@@ -4,7 +4,7 @@
 // decider can check it contains the merge SHA an earlier check verified
 // (grill-notes-watch-plan.md, "settled by me" and round 3).
 
-import { createGitHubJsonGetter, gitHubRepoApiPath, type GitHubFetchFailure, type PrCiFetch } from "../pr-ci-monitor/github.js";
+import { createGitHubJsonGetter, gitHubRepoApiPath, type GitHubFetchFailure, type PrCiFetch } from "@microvac/plugin-pr-ci-monitor";
 
 export type NpmFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
