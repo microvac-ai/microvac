@@ -1,34 +1,23 @@
-// Microvac PR CI monitor (docs/microvac/pr-ci-monitor.md): the scheduler side.
-// `heartbeat/scheduling.ts` calls `evaluate` for a claimed `github_pr_checks`
-// monitor. A pending result moves the monitor forward without a wake; a final
-// result posts one system comment and adds `prCi` to the wake context. A
-// `mergeOnGreen` monitor whose CI passed is merged by the server, which closes
-// the task without a wake (MON-1665, ADR 0032).
-//
-// The database and service access this needs (git credentials, secrets,
-// comments, activity log, execution policy, quality review, issue updates)
-// goes through the injected `PrCiMonitorPort` (`./port.js`, the `SalesPort`
-// pattern): this file holds only the decision-driven orchestration
-// (MON-1845/MON-1850 extraction prep, no behavior change).
+// Microvac PR CI monitor (docs/microvac/pr-ci-monitor.md): binds the database
+// port to the plugin's decision-driven orchestration (MON-1851/MON-1872). The
+// database and service access itself (git credentials, secrets, comments,
+// activity log, execution policy, quality review, issue updates) stays here,
+// behind `PrCiMonitorPort` (`./port.js`, the `SalesPort` pattern): it retains
+// invariant ownership (transactions, company isolation, audit) per
+// `rules/module-boundaries.mdc`. The orchestration itself
+// (`createPrCiMonitorHook`'s `evaluate`) lives in the plugin as plain JS,
+// unit-tested there without a database (`packages/microvac-pr-ci-monitor/test/scheduler-hook.test.ts`);
+// this file only wires it to `db` for the server's convenience call sites.
 
 import type { Db } from "@paperclipai/db";
-import type { SQL } from "drizzle-orm";
-import { GITHUB_PR_CHECKS_MONITOR_KIND } from "@paperclipai/shared";
 import { logger } from "../../middleware/logger.js";
 import {
-  decidePrCiMonitor,
+  createPrCiMonitorHook as createHook,
   resolvePrCiCredential,
   type PrCiCredential,
   type PrCiFetch,
-  type PrCiWakeContext,
 } from "@microvac/plugin-pr-ci-monitor";
-import {
-  databasePrCiMonitorPort,
-  type ClaimedMonitorRow,
-  type MergedTaskClose,
-  type PrCiCredentialSources,
-  type PrCiMonitorPort,
-} from "./port.js";
+import { databasePrCiMonitorPort, type PrCiCredentialSources, type PrCiMonitorPort } from "./port.js";
 
 export { resolvePrCiCredential } from "@microvac/plugin-pr-ci-monitor";
 export type { PrCiCredentialSources };
@@ -46,94 +35,16 @@ export function defaultPrCiCredentialSources(db: Db): PrCiCredentialSources {
   return databasePrCiMonitorPort(db).credentialSources();
 }
 
-interface PrCiMonitorView {
-  kind?: string | null;
-  externalRef?: string | null;
-  maxAttempts?: number | null;
-  timeoutAt?: string | null;
-  mergeOnGreen?: boolean | null;
-}
-
-export type PrCiEvaluation =
-  | { outcome: "rescheduled"; nextCheckAt: string }
-  | { outcome: "wake"; wakeContext: { prCi: PrCiWakeContext; wakeCommentId?: string; wakeCommentIds?: string[] } }
-  /** `mergeOnGreen`: the server merged the pull request and closed the task. No wake. */
-  | { outcome: "merged"; prCi: PrCiWakeContext; commentId: string | null };
-
 export function createPrCiMonitorHook(db: Db, deps: PrCiMonitorHookDeps = {}) {
   const port = deps.port ?? databasePrCiMonitorPort(db);
-  const resolveCredential = deps.resolveCredential
-    ?? ((companyId: string, issueId: string) => resolvePrCiCredential(companyId, issueId, port.credentialSources()));
-
-  function isPrCiMonitor(monitor: PrCiMonitorView | null | undefined) {
-    return monitor?.kind === GITHUB_PR_CHECKS_MONITOR_KIND;
-  }
-
-  /**
-   * Evaluate a claimed monitor. Returns `null` for monitors that are not PR CI
-   * monitors, so the upstream path runs unchanged.
-   */
-  async function evaluate(claimed: ClaimedMonitorRow, input: {
-    monitor: PrCiMonitorView | null;
-    nextAttemptCount: number;
-    scheduledAtIso: string;
-    now: Date;
-    activitySource: "manual" | "scheduled";
-    claimCondition: SQL | undefined;
-  }): Promise<PrCiEvaluation | null> {
-    if (!isPrCiMonitor(input.monitor)) return null;
-    const decision = await decidePrCiMonitor({
-      externalRef: input.monitor?.externalRef,
-      nextAttemptCount: input.nextAttemptCount,
-      maxAttempts: input.monitor?.maxAttempts,
-      timeoutAt: input.monitor?.timeoutAt,
-      now: input.now,
-      manual: input.activitySource === "manual",
-      mergeOnGreen: input.monitor?.mergeOnGreen === true,
-      resolveCredential: () => resolveCredential(claimed.companyId, claimed.id),
-      fetch: deps.fetch,
-    });
-    if (decision.action === "reschedule") {
-      const moved = await port.reschedule(claimed, input.claimCondition, {
-        nextCheckAt: decision.nextCheckAt,
-        nextAttemptCount: input.nextAttemptCount,
-        context: decision.context,
-        now: input.now,
-        activitySource: input.activitySource,
-        extendLimits: decision.extendLimits,
-      });
-      // A replaced monitor is not ours to wake; report it as rescheduled (skipped).
-      return { outcome: "rescheduled", nextCheckAt: moved ? decision.nextCheckAt.toISOString() : input.scheduledAtIso };
-    }
-    if (decision.action === "merged") {
-      // The merge happened: from here on, every failure wakes the assignee with it.
-      const close = await port.closeMergedTask(claimed, input.claimCondition, {
-        context: decision.context, now: input.now, activitySource: input.activitySource,
-      }).catch((err): MergedTaskClose => {
-        logger.warn({ err, issueId: claimed.id }, "PR CI monitor merged the PR but could not close the task");
-        return { closed: false, reason: "closing the task failed" };
-      });
-      const context: PrCiWakeContext = close.closed
-        ? { ...decision.context, summary: `${decision.context.summary} The task is done; nobody was woken.` }
-        : { ...decision.context, summary: `${decision.context.summary} The task stays open: ${close.reason}. Finish it.` };
-      const commentId = await port.recordResultComment(claimed, context, input.scheduledAtIso).catch(() => null);
-      if (close.closed) return { outcome: "merged", prCi: context, commentId };
-      return {
-        outcome: "wake",
-        wakeContext: { prCi: context, ...(commentId ? { wakeCommentId: commentId, wakeCommentIds: [commentId] } : {}) },
-      };
-    }
-    const commentId = await port.recordResultComment(claimed, decision.context, input.scheduledAtIso).catch(() => null);
-    return {
-      outcome: "wake",
-      wakeContext: {
-        prCi: decision.context,
-        ...(commentId ? { wakeCommentId: commentId, wakeCommentIds: [commentId] } : {}),
-      },
-    };
-  }
-
-  return { isPrCiMonitor, evaluate };
+  return createHook(port, {
+    resolveCredential: deps.resolveCredential,
+    fetch: deps.fetch,
+    onCloseMergedTaskError: (err, issueId) => {
+      logger.warn({ err, issueId }, "PR CI monitor merged the PR but could not close the task");
+    },
+  });
 }
 
-export type PrCiMonitorHook = ReturnType<typeof createPrCiMonitorHook>;
+export type PrCiEvaluation = Awaited<ReturnType<ReturnType<typeof createHook>["evaluate"]>>;
+export type PrCiMonitorHook = ReturnType<typeof createHook>;
