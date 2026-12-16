@@ -126,6 +126,7 @@ describe("FloorplanPage", () => {
       await flush();
       const view = container.querySelector("[data-floorplan-report-view='r1']")!;
       expect(view.className).toContain("h-[calc(100dvh-7rem)]");
+      expect(view.className).toContain("md:h-full");
       const iframe = view.querySelector("iframe[data-floorplan-map='r1']")!;
       expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
       expect(iframe.getAttribute("referrerpolicy")).toBe("no-referrer");
