@@ -19,7 +19,7 @@ import {
 } from "../../services/issue-execution-policy.js";
 import { requiredQualityReview } from "../../services/required-quality-review.js";
 import type { IssuePostCommitAction } from "../../services/issues.js";
-import type { PrCiCredential, PrCiWakeContext } from "./decide.js";
+import type { PrCiCredential, PrCiWakeContext } from "@microvac/plugin-pr-ci-monitor";
 
 export interface ClaimedMonitorRow {
   id: string;

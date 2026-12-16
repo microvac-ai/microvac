@@ -549,18 +549,19 @@ export type PublicationsService = ReturnType<typeof publicationsService>;
  * runs. The routes answer 404 and the due-wake scan skips its pass while
  * this is false, exactly as `activeSalesDesk` gates the sales routes.
  */
-let active = false;
+let active: symbol | null = null;
 
 /** Whether the `publications` plugin is currently running. */
 export function publicationsActive(): boolean {
-  return active;
+  return active !== null;
 }
 
 /** Marks the plugin running until the returned function is called (its Cordis effect). */
 export function activatePublications(): () => void {
-  active = true;
+  const activation = Symbol("publications");
+  active = activation;
   return () => {
-    active = false;
+    if (active === activation) active = null;
   };
 }
 

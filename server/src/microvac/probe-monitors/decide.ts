@@ -13,8 +13,7 @@ import {
   type ProbeMonitorKind,
   type ProbeMonitorMatch,
 } from "@paperclipai/shared";
-import type { PrCiCredentialResolver, PrCiCredentialSource } from "../pr-ci-monitor/decide.js";
-import type { PrCiFetch } from "../pr-ci-monitor/github.js";
+import type { PrCiCredentialResolver, PrCiCredentialSource, PrCiFetch } from "@microvac/plugin-pr-ci-monitor";
 import { fetchHttpProbe, type HttpProbeFailureReason, type HttpProbeResult } from "./http-probe.js";
 import { fetchWorkflowRun } from "./github-workflow.js";
 

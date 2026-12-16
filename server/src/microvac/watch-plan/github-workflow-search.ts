@@ -9,7 +9,7 @@
 // probe monitor's run classification, so errors and run shapes map the same
 // way everywhere in the codebase.
 
-import { createGitHubJsonGetter, gitHubRepoApiPath, type GitHubFetchFailure, type PrCiFetch } from "../pr-ci-monitor/github.js";
+import { createGitHubJsonGetter, gitHubRepoApiPath, type GitHubFetchFailure, type PrCiFetch } from "@microvac/plugin-pr-ci-monitor";
 import { classifyWorkflowRun, type GitHubWorkflowRunFixture } from "../probe-monitors/github-workflow.js";
 
 export interface WorkflowRunRepoRef {

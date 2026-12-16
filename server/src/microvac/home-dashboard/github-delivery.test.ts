@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseGitHubRepoUrl, readProjectDelivery } from "./github-delivery.js";
-import type { GitHubJsonGetter } from "../pr-ci-monitor/github.js";
+import type { GitHubJsonGetter } from "@microvac/plugin-pr-ci-monitor";
 
 describe("parseGitHubRepoUrl", () => {
   it("parses a github.com repo URL", () => {
