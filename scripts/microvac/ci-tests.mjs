@@ -51,7 +51,7 @@ const workspacesBProjects = new Set([
   "@microvac/plugin-blocked", "@microvac/plugin-bottom-bar", "@microvac/plugin-decisions-classic",
   "@microvac/plugin-decisions-native", "@microvac/plugin-openui-cards", "@microvac/plugin-task-routing",
   "@microvac/plugin-wayfinder", "@microvac/plugin-sales", "@microvac/plugin-bitwarden",
-  "@microvac/plugin-dashboard-classic",
+  "@microvac/plugin-dashboard-classic", "@microvac/plugin-secret-requests",
 ]);
 // Native Runner suites build the Rust Runner with cargo in beforeAll, under a
 // timeout. A shard that runs any of them first builds the binaries they use, so
