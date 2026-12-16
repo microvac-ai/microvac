@@ -75,11 +75,12 @@ check list and creates or replaces the issue's single
 `executionPolicy.monitor` with `kind: "watch_plan"` and an immediate first
 check.
 
-No per-project default template exists yet: a plain `monitor-pr` still arms
-the standalone single-stage `github_pr_checks` monitor. The ADR's "Templates"
-decision (a named, reusable plan an agent arms with just its parameters, and
-a per-project default that upgrades a plain `monitor-pr` automatically) is
-future work.
+A project can define a default template. While the watch-plan plugin is active,
+`monitor-pr` uses that template when the request has a valid PR URL. When the
+plugin is inactive, `monitor-pr` keeps the standalone `github_pr_checks`
+monitor. Templates and existing plans remain stored. This is a partial
+migration: existing plans and the other watch-plan routes still run from core
+and are not yet disabled by the plugin toggle.
 
 ## Where the pieces live
 
