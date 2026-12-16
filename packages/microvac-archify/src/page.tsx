@@ -45,7 +45,12 @@ function ReportView({ reportId }: { reportId: string }) {
   if (!companyId) return <p className="p-6 text-sm text-muted-foreground">{t("page.selectCompany")}</p>;
   const report = query.data;
   return (
-    <div data-archify-report-view={reportId} className="flex h-[calc(100dvh-7rem)] min-h-0 flex-col gap-2">
+    <div
+      data-archify-report-view={reportId}
+      // calc(100dvh-7rem) is a mobile-only fallback (MON-1829); desktop fills
+      // `main`'s real height (OrgChart.tsx pattern) instead of guessing it.
+      className="flex h-[calc(100dvh-7rem)] min-h-(--sz-420px) flex-col gap-2 md:h-full md:min-h-0"
+    >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <Link data-archify-back="" to={LIST_ROUTE} className="font-medium text-foreground underline">
           {t("page.backToList")}

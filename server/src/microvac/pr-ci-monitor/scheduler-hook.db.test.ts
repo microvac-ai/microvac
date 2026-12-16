@@ -112,7 +112,7 @@ describeDb("PR CI monitor scheduling", () => {
     await tempDb?.cleanup();
   });
 
-  async function seed(input: { attemptCount?: number; maxAttempts?: number; mergeOnGreen?: boolean } = {}) {
+  async function seed(input: { attemptCount?: number; maxAttempts?: number; mergeOnGreen?: boolean; timeoutAt?: string } = {}) {
     const companyId = randomUUID();
     const agentId = randomUUID();
     const issueId = randomUUID();
@@ -126,6 +126,7 @@ describeDb("PR CI monitor scheduling", () => {
       serviceName: "GitHub PR checks",
       externalRef: PR_URL,
       maxAttempts: input.maxAttempts ?? 6,
+      ...(input.timeoutAt ? { timeoutAt: input.timeoutAt } : {}),
       ...(input.mergeOnGreen ? { mergeOnGreen: true } : {}),
     };
     await db.insert(companies).values({ id: companyId, name: "Microvac", issuePrefix: prefix, requireBoardApprovalForNewAgents: false,
@@ -145,7 +146,7 @@ describeDb("PR CI monitor scheduling", () => {
         monitor: {
           status: "scheduled", nextCheckAt: nextCheckAt.toISOString(), lastTriggeredAt: null,
           attemptCount: input.attemptCount ?? 0, notes: "Wait for CI", scheduledBy: "assignee", serviceName: "GitHub PR checks",
-          externalRef: PR_URL, timeoutAt: null, maxAttempts: input.maxAttempts ?? 6, recoveryPolicy: null, clearedAt: null, clearReason: null,
+          externalRef: PR_URL, timeoutAt: input.timeoutAt ?? null, maxAttempts: input.maxAttempts ?? 6, recoveryPolicy: null, clearedAt: null, clearReason: null,
         },
       },
       monitorNextCheckAt: nextCheckAt,
@@ -200,8 +201,22 @@ describeDb("PR CI monitor scheduling", () => {
     expect(issue.status).toBe("in_review");
   });
 
-  it("wakes on the last attempt while CI is still pending, without monitor recovery", async () => {
+  it("extends the limits without a wake when the budget is spent while checks run (MON-1867)", async () => {
     const { agentId, issueId } = await seed({ attemptCount: 5, maxAttempts: 6 });
+    fake.checkRuns = [{ id: 1, name: "e2e", status: "queued" }];
+    const result = await heartbeatService(db).tickIssueMonitors(new Date("2026-12-05T12:01:00.000Z"));
+    expect(result.triggered).toBe(0);
+    expect(await wakeups(agentId)).toHaveLength(0);
+    expect(await db.select().from(issueRecoveryActions)).toHaveLength(0);
+    const issue = await issueRow(issueId);
+    expect(issue.monitorAttemptCount).toBe(6);
+    expect(issue.monitorNextCheckAt?.toISOString()).toBe("2026-12-05T12:11:00.000Z");
+    const monitor = (issue.executionPolicy as { monitor: Record<string, unknown> }).monitor;
+    expect(monitor).toMatchObject({ maxAttempts: 24, timeoutAt: "2026-12-05T15:01:00.000Z", nextCheckAt: "2026-12-05T12:11:00.000Z", kind: "github_pr_checks" });
+  });
+
+  it("wakes on the last attempt while CI is still pending once a timeout bounds the wait, without monitor recovery", async () => {
+    const { agentId, issueId } = await seed({ attemptCount: 5, maxAttempts: 6, timeoutAt: "2026-12-05T18:00:00.000Z" });
     fake.checkRuns = [{ id: 1, name: "e2e", status: "queued" }];
     const result = await heartbeatService(db).tickIssueMonitors(new Date("2026-12-05T12:01:00.000Z"));
     expect(result.triggered).toBe(1);

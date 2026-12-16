@@ -1,6 +1,11 @@
 # Microvac home dashboard (MON-1635)
 
-Status: implemented (vue macro 1/2 — API only; UI is MON-1636+).
+Status: implemented (API, MON-1635; UI, MON-1636). Since MON-1843, the UI
+(`ui/src/microvac/home`) is served through the `home` / `home-all-companies`
+page slots by the bundled, default-on `@microvac/plugin-home-overview`
+plugin (`docs/microvac/page-plugins.md`, ADR 0040, revising ADR 0035); this
+API and its data are untouched by the plugin's on/off state.
+
 
 ## Decisions (grill of 2026-12-12, Antoine — confirmed)
 

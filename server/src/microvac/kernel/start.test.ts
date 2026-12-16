@@ -54,6 +54,7 @@ describe("startMicrovacServer", () => {
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]?cordis:microvac\/push-notifications['"]?/);
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]?cordis:microvac\/daneel['"]?/);
     expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-task-routing['"]/);
+    expect(readFileSync(configPath, "utf8")).toMatch(/name: ['"]@microvac\/plugin-home-overview['"]/);
     expect(activePluginSettings()!.list().map((plugin) => [plugin.id, plugin.state])).toEqual([
       ["issue-defaults", "running"],
       ["bottom-bar", "running"],
@@ -64,6 +65,7 @@ describe("startMicrovacServer", () => {
       ["daneel", "running"],
       ["task-routing", "running"],
       ["probe-monitors", "running"],
+      ["home-overview", "running"],
     ]);
     const card = (body: string) =>
       applyHook(

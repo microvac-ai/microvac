@@ -45,7 +45,8 @@
         "blocked": "Bloquées",
         "prCount": "{{count}} PR",
         "prCount_other": "{{count}} PR",
-        "empty": "Rien à suivre pour l'instant : crée un projet, un agent ou un objectif pour voir son avancement ici."
+        "empty": "Rien à suivre pour l'instant : crée un projet, un agent ou un objectif pour voir son avancement ici.",
+        "allFilteredOut": "Toutes les lignes sont masquées par les filtres d'affichage actuels. Ouvre Affichage pour les ajuster."
       },
       "since": {
         "heading": "Ce qui s'est passé",
@@ -55,6 +56,16 @@
       "quotaAlert": {
         "text": "L'usage de {{provider}} atteint {{percent}} % de son quota.",
         "dismiss": "Ignorer"
+      },
+      "display": {
+        "label": "Affichage",
+        "sortBy": {
+          "label": "Trier par",
+          "activity": "Dernière activité",
+          "name": "Nom"
+        },
+        "favoritesFirst": "Favoris en premier",
+        "hideInactive": "Masquer les inactifs"
       }
     },
     "trust": {

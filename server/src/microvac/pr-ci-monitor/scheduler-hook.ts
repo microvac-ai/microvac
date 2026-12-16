@@ -114,6 +114,7 @@ export function createPrCiMonitorHook(db: Db, deps: PrCiMonitorHookDeps = {}) {
         context: decision.context,
         now: input.now,
         activitySource: input.activitySource,
+        extendLimits: decision.extendLimits,
       });
       // A replaced monitor is not ours to wake; report it as rescheduled (skipped).
       return { outcome: "rescheduled", nextCheckAt: moved ? decision.nextCheckAt.toISOString() : input.scheduledAtIso };

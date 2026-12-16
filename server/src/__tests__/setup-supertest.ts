@@ -6,6 +6,22 @@ import type { AddressInfo, Server as NetServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { Server as TlsServer } from "node:tls";
+import { registerBuiltinMonitorKinds } from "../microvac/monitor-registry-builtins.js";
+
+// MON-1855: `registerBuiltinMonitorKinds` normally runs once, as a side
+// effect of `createHeartbeatScheduling` at server boot (services/heartbeat/scheduling.ts).
+// Vitest gives each test file its own module graph (`isolate: true` below),
+// so a file that validates `setTaskMonitorSchema`/`issueExecutionPolicySchema`
+// against a kind such as `github_pr_checks` without booting the heartbeat
+// service first sees it as unknown (ISSUE_EXECUTION_MONITOR_KINDS is empty by
+// design since MON-1841 — these kinds are plugin-registered at runtime).
+// Registering the no-op stub here, once per test file, restores the same
+// "kind known" state every real server process has, without giving any test
+// a live PR-CI/probe evaluator it did not ask for.
+registerBuiltinMonitorKinds({
+  prCiMonitor: { evaluate: async () => null },
+  probeMonitor: { evaluate: async () => null },
+});
 
 
 type SupertestServer = NetServer & {
