@@ -950,6 +950,15 @@ select:where(:not([multiple]):not(.appearance-none)):where(:not([size]), [size="
 select:where(:not([multiple]):not(.appearance-none)):where(:not([size]), [size="0"], [size="1"]):dir(rtl) {
   background-position: left var(--native-select-caret-inset) center, left calc(var(--native-select-caret-inset) + var(--native-select-caret-half)) center;
 }
+/* A transparent <select> lets Chromium on Windows paint its native option
+   list on a white popup while the options inherit the light dark-theme text,
+   which makes them unreadable. Give the options the popover surface so the
+   list follows the app theme whatever background the field itself uses. */
+.dark select option,
+.dark select optgroup {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+}
 @media (forced-colors: active) {
   select:where(:not([multiple]):not(.appearance-none)):where(:not([size]), [size="0"], [size="1"]) {
     appearance: auto;
