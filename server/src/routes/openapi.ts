@@ -3777,6 +3777,11 @@ const projectHermesSummaryParams = z.object({
   projectId: z.string(),
 });
 
+const projectWatchPlanTemplateIdParams = z.object({
+  projectId: z.string(),
+  templateId: z.string(),
+});
+
 registry.registerPath({
   method: "get",
   path: "/api/projects/{projectId}/watch-plan-templates",
@@ -3797,7 +3802,7 @@ registry.registerPath({
   path: "/api/projects/{projectId}/watch-plan-templates/{templateId}",
   tags: ["projects"],
   summary: "Get one of a project's watch plan templates",
-  request: { params: projectFutureMilestoneIdParams },
+  request: { params: projectWatchPlanTemplateIdParams },
   responses: {
     200: r.ok(),
     401: r.unauthorized,
@@ -3833,7 +3838,7 @@ registry.registerPath({
   summary: "Update a project's watch plan template (board only)",
   description: "Only the board edits a watch plan template directly; an agent actor gets 403 watch_plan_template_board_only.",
   request: {
-    params: projectFutureMilestoneIdParams,
+    params: projectWatchPlanTemplateIdParams,
     body: jsonBody(updateWatchPlanTemplateRequestSchema),
   },
   responses: {
@@ -3851,7 +3856,7 @@ registry.registerPath({
   tags: ["projects"],
   summary: "Delete a project's watch plan template (board only)",
   description: "Only the board edits a watch plan template directly; an agent actor gets 403 watch_plan_template_board_only.",
-  request: { params: projectFutureMilestoneIdParams },
+  request: { params: projectWatchPlanTemplateIdParams },
   responses: {
     204: { description: "Deleted" },
     401: r.unauthorized,
