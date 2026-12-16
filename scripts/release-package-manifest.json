@@ -258,5 +258,10 @@
     "dir": "packages/microvac-publications",
     "name": "@microvac/plugin-publications",
     "publishFromCi": true
+  },
+  {
+    "dir": "packages/microvac-daneel",
+    "name": "@microvac/plugin-daneel",
+    "publishFromCi": true
   }
 ]
