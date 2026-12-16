@@ -27,7 +27,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { cn, relativeTime } from "@/lib/utils";
 import { cards } from "./cards";
 import { decisions } from "./decisions";
-import { LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen } from "lucide-react";
+import { FileText, LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen } from "lucide-react";
 import { blockReasonDescription, blockReasonLabel } from "../block-reasons/BlockReasonBadge";
 import { AssigneePicker } from "./AssigneePicker";
 import { StatusIcon } from "@/components/StatusIcon";
@@ -52,6 +52,7 @@ const HomePage = lazy(() => import("@/microvac/home/HomePage").then((module) => 
 const AllCompaniesHomePage = lazy(() =>
   import("@/microvac/home/AllCompaniesHomePage").then((module) => ({ default: module.AllCompaniesHomePage })),
 );
+const Publications = lazy(() => import("@/pages/Publications").then((module) => ({ default: module.Publications })));
 const IssueThreadInteractionCard = lazy(() =>
   import("@/components/IssueThreadInteractionCard").then((module) => ({ default: module.IssueThreadInteractionCard })),
 );
@@ -195,7 +196,7 @@ export const microvacUi = Object.freeze({
   /** A company's icon + task prefix on an All companies row or card (1.8). */
   CompanyChip,
   /** Icons of the host's icon set (1.2). */
-  icons: Object.freeze({ LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen }),
+  icons: Object.freeze({ LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen, FileText }),
 
   /**
    * Translation (1.5, ADR 0020): `register(namespace, { en, fr })` returns the
@@ -226,6 +227,8 @@ export const microvacUi = Object.freeze({
     /** The macro overview home page, and its All companies block (1.11), given to the `home` plugin (MON-1843, ADR 0040). */
     HomePage,
     AllCompaniesHomePage,
+    /** The Publications page (1.11), given to the `publications` plugin (MON-1835). */
+    Publications,
   }),
 });
 

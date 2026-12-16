@@ -2,5 +2,5 @@
   "inputSha256": "cd11e13c56fc3b548d998b9e2a40b3f15de4237cd4fed5f5da52628385b416b1",
   "outputSha256": "cd11e13c56fc3b548d998b9e2a40b3f15de4237cd4fed5f5da52628385b416b1",
   "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "basis": "MON-1843: pnpm-lock.yaml only adds the @microvac/plugin-home-overview workspace importer entries server/package.json already declares; no external dependency resolution changed. Reviewed in this pull request. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
+  "basis": "MON-1843/MON-1835 merge with rc: pnpm-lock.yaml only adds the @microvac/plugin-home-overview and @microvac/plugin-publications workspace importer entries server/package.json already declares; no external dependency resolution changed. Reviewed in this pull request. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
 }

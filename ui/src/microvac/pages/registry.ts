@@ -18,7 +18,7 @@ import type { ComponentType } from "react";
  * interaction, in the issue thread and on the Decisions page). Plugins may
  * provide others; nothing shows them yet.
  */
-export type PageSlotName = "dashboard" | "home" | "home-all-companies" | "decisions" | "blocked" | "sales" | "archify" | "floorplan" | "interaction-card" | (string & {});
+export type PageSlotName = "dashboard" | "home" | "home-all-companies" | "decisions" | "blocked" | "sales" | "archify" | "floorplan" | "publications" | "interaction-card" | (string & {});
 
 export interface PageCountContext {
   /** The selected company, `null` while none is selected. */

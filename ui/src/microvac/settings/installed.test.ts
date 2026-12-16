@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MicrovacAvailableBundledPlugin, PluginRecord } from "@paperclipai/shared";
-import { installedRows } from "./installed";
+import { installedRows, kindLabel } from "./installed";
 
 describe("installedRows", () => {
   it("ranks local-folder isolated plugins and adapters as custom, and skips uninstalled ones", () => {
@@ -53,5 +53,58 @@ describe("installedRows", () => {
       ["isolated:i", true, "i"],
       ["adapter:slack", true, "slack"],
     ]);
+  });
+
+  it("lists the Hermes adapter as a toggleable built-in, with no detail link", () => {
+    const hermesAdapter = {
+      id: "hermes-adapter",
+      name: "@paperclipai/hermes-paperclip-adapter",
+      displayName: "Hermes adapter",
+      description: "Runs Hermes agents.",
+      version: "1.4.0",
+      trustLevel: "internal",
+      state: "running",
+      enabled: true,
+      changedAt: null,
+      changedBy: null,
+      affectedAgents: [],
+    } as never;
+    const rows = installedRows({ microvac: [], hermesAdapter });
+    expect(rows).toEqual([{
+      key: "hermes-adapter:hermes-adapter",
+      kind: "hermes-adapter",
+      name: "Hermes adapter",
+      packageName: "@paperclipai/hermes-paperclip-adapter",
+      description: "Runs Hermes agents.",
+      version: "1.4.0",
+      trustLevel: "internal",
+      status: "Running",
+      failing: false,
+      href: null,
+      bundledName: null,
+      disabled: false,
+      toggleId: "hermes-adapter",
+    }]);
+    expect(kindLabel(rows[0].kind)).toBe(kindLabel("builtin"));
+  });
+
+  it("shows the Hermes adapter as disabled, without erroring, when switched off", () => {
+    const hermesAdapter = {
+      id: "hermes-adapter",
+      name: "@paperclipai/hermes-paperclip-adapter",
+      displayName: "Hermes adapter",
+      description: "Runs Hermes agents.",
+      version: "1.4.0",
+      trustLevel: "internal",
+      state: "stopped",
+      enabled: false,
+      changedAt: "2026-12-16T00:00:00.000Z",
+      changedBy: { type: "user", id: "u1" },
+      affectedAgents: [],
+    } as never;
+    const [row] = installedRows({ microvac: [], hermesAdapter });
+    expect(row.disabled).toBe(true);
+    expect(row.failing).toBe(false);
+    expect(row.status).toBe("Disabled");
   });
 });

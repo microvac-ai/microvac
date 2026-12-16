@@ -1,6 +1,18 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { issueExecutionPolicySchema, type IssueExecutionPolicy } from "@paperclipai/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  __unregisterMonitorKindForTests,
+  issueExecutionPolicySchema,
+  registerMonitorKind,
+  type IssueExecutionPolicy,
+} from "@paperclipai/shared";
 import { buildExecutionPolicy, stageParticipantValues } from "./issue-execution-policy";
+
+// Microvac (MON-1841): `external_service` is a bundled-plugin monitor kind,
+// opened at runtime via the monitor-kind registry rather than built in to
+// the schema (ADR 0017/0032). Register it so these fixtures parse the same
+// way they would once the owning plugin registers it in production.
+beforeEach(() => registerMonitorKind("external_service"));
+afterEach(() => __unregisterMonitorKindForTests("external_service"));
 
 const AGENT_ID = "00000000-0000-4000-8000-000000000001";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -37,17 +49,23 @@ describe("reading execution policy defaults", () => {
 });
 
 // Persisted monitor-only policies can omit fields supplied by schema defaults.
+// `kind` is plugin-registered at runtime (MON-1841), so these tests register
+// it themselves instead of relying on a build-time constant.
+const MONITOR_KIND = "external_service";
 const monitorOnlyPolicy = {
   monitor: {
     nextCheckAt: "2026-10-08T16:00:00.000Z",
     notes: "Check pull request",
     scheduledBy: "assignee",
-    kind: "external_service",
+    kind: MONITOR_KIND,
     serviceName: "github-pr",
     externalRef: "https://github.com/example/repo/pull/1",
     maxAttempts: 5,
   },
 } as IssueExecutionPolicy;
+
+beforeEach(() => registerMonitorKind(MONITOR_KIND));
+afterEach(() => __unregisterMonitorKindForTests(MONITOR_KIND));
 
 describe("stageParticipantValues", () => {
   it.each(["review", "approval"] as const)("reads %s participants from a monitor-only policy", (stageType) => {

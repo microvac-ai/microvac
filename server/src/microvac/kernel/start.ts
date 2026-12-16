@@ -6,6 +6,8 @@ import Loader from "@deepseek-ai/cordis-plugin-loader";
 import type { PluginWorkerManager } from "../../services/plugin-worker-manager.js";
 import { activePluginSettings, mountPluginSettings } from "../settings/plugin-settings.js";
 import * as hermesAdapterPlugin from "@paperclipai/hermes-paperclip-adapter/cordis";
+import { HermesAdapterLifecycle, mountHermesAdapterLifecycle } from "../hermes-adapter/lifecycle.js";
+import { HermesAdapterSettingsStore, HERMES_ADAPTER_STORE_FILENAME } from "../hermes-adapter/settings-store.js";
 import { AdapterHost } from "./adapters.js";
 import { SecretProviderHost } from "./secret-providers.js";
 import * as vaultSealedBlockReason from "../secret-providers/block-reason.js";
@@ -133,9 +135,19 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     root.effect(() => mountTaskRoutingStore(taskRoutingStore), "microvac/task-routing-store");
     const salesStore = new SalesStateStore(path.join(path.dirname(options.configPath), SALES_STORE_FILENAME));
     root.plugin(microvacPortsPlugin({ taskRoutingPort: taskRoutingPort(taskRoutingStore), salesPort: salesPort(salesStore) }));
-    // The first plugin extracted from upstream: applied before the legacy
-    // server so its adapters are registered before any run starts.
-    builtIns.add(KERNEL_BUILT_INS.hermes, root.plugin(hermesAdapterPlugin));
+    // The first plugin extracted from upstream: mounted directly on the root
+    // (not through the Loader/microvac.yml) so it is registered before the
+    // legacy server starts (ADR 0008). Activable from Settings > Plugins
+    // without a restart, through its own store and fiber lifecycle (ADR 0021).
+    const hermesAdapterStore = new HermesAdapterSettingsStore(
+      path.join(path.dirname(options.configPath), HERMES_ADAPTER_STORE_FILENAME),
+    );
+    const hermesAdapterLifecycle = new HermesAdapterLifecycle({
+      store: hermesAdapterStore,
+      mount: () => root.plugin(hermesAdapterPlugin),
+      unmount: (fiber) => fiber.dispose(),
+    });
+    root.effect(() => mountHermesAdapterLifecycle(hermesAdapterLifecycle), "microvac/hermes-adapter-lifecycle");
     builtIns.add(KERNEL_BUILT_INS.blockReasons, root.plugin(BlockReasonRegistry));
     root.plugin(defaultBlockReasons);
     root.plugin(vaultSealedBlockReason);
