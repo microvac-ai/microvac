@@ -1,3 +1,17 @@
+# [0.2.0-rc.117](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.116...microvac-v0.2.0-rc.117) (2026-12-16)
+
+
+### Bug Fixes
+
+* **ci:** run semgrep via pipx instead of Docker Hub container (MON-1876) ([#420](https://github.com/microvac-ai/microvac/issues/420)) ([e333fb4](https://github.com/microvac-ai/microvac/commit/e333fb49ccaf51a19cd2ee9f457d1981729d94bf))
+* **microvac:** register @microvac/plugin-watch-plan in release manifest (MON-1834) ([ef23f84](https://github.com/microvac-ai/microvac/commit/ef23f84de0e7c65eda7322941136ddace9e35f88))
+* register pr ci monitor in test lanes ([3a6dc32](https://github.com/microvac-ai/microvac/commit/3a6dc327df832f0cc088fa5f96b0f6520c8c29aa))
+
+
+### Features
+
+* **microvac:** scaffold @microvac/plugin-watch-plan (MON-1834 tranche 1/N, ADR 0037) ([3092709](https://github.com/microvac-ai/microvac/commit/3092709cf1e0e3e5962d66cc0c345199c58f57d3))
+
 # [0.2.0-rc.116](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.115...microvac-v0.2.0-rc.116) (2026-12-16)
 
 
