@@ -2,5 +2,5 @@
   "inputSha256": "c18024e58c14997928b455219955d76b2f640601047db40fc942777609c4638e",
   "outputSha256": "c18024e58c14997928b455219955d76b2f640601047db40fc942777609c4638e",
   "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "basis": "MON-1834 merge of rc: pnpm-lock.yaml combines existing rc workspace imports with the watch-plan server workspace link. No external dependency resolution changed by this merge. This fork does not run the upstream lockfile-refresh bot; input equals output."
+  "basis": "MON-1839 rebase onto rc (placeholder, regenerated after rebase)."
 }
