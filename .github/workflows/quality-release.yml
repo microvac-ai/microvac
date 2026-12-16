@@ -24,18 +24,23 @@ jobs:
   # pipeline itself.
   semgrep:
     runs-on: ubuntu-latest
-    container: semgrep/semgrep
+    # Runs on a plain ubuntu-latest runner, no `container:`, and installs the
+    # semgrep CLI via pipx instead (MON-1878). The previous `container:
+    # semgrep/semgrep` pulled the image anonymously from Docker Hub on every
+    # run with no docker/login-action and no secret, which hit Docker Hub's
+    # anonymous-pull rate limit on shared GitHub-hosted runners and failed the
+    # job before semgrep ever ran. pipx install from PyPI has no such limit.
     concurrency:
       group: "quality-release-semgrep-${{ github.ref }}"
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {fetch-depth: 0}
+      - name: Install semgrep
+        run: pipx install semgrep
       # Only findings introduced by the change fail the build: the inherited
       # Paperclip code base is not re-audited on every PR.
-      - run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          semgrep scan --config p/default --error --baseline-commit "$BASE_SHA"
+      - run: semgrep scan --config p/default --error --baseline-commit "$BASE_SHA"
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 60
