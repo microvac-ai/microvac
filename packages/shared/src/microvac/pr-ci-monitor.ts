@@ -16,6 +16,14 @@ export const PR_CI_MONITOR_MIN_INTERVAL_MS = 60_000;
 export const PR_CI_MONITOR_MAX_INTERVAL_MS = 6 * 60 * 60_000;
 export const PR_CI_MONITOR_DEFAULT_MAX_ATTEMPTS = 6;
 /**
+ * Extra waiting time, past `maxAttempts`, while the head's checks are still
+ * running. A busy CI (sharded test jobs queued on shared runners) often takes
+ * longer than the attempt budget; waking the agent only to re-arm the monitor
+ * costs a full model run per wake (MON-1867). A head with no checks at all
+ * still wakes at the budget: CI may never have started.
+ */
+export const PR_CI_MONITOR_RUNNING_GRACE_MS = 3 * 60 * 60_000;
+/**
  * The only merge method a `mergeOnGreen` monitor uses: a merge commit, never a
  * squash or a rebase, so the branch history stays intact (MON-1665).
  */
