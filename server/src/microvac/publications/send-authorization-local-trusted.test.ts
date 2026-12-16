@@ -1,4 +1,4 @@
-import { resolveExternalTestDatabaseUrl } from "./helpers/external-test-database.js";
+import { resolveExternalTestDatabaseUrl } from "../../__tests__/helpers/external-test-database.js";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
@@ -16,19 +16,20 @@ import {
 import {
   getEmbeddedPostgresTestSupport,
   startEmbeddedPostgresTestDatabase,
-} from "./helpers/embedded-postgres.js";
-import { actorMiddleware } from "../middleware/auth.js";
-import { errorHandler } from "../middleware/index.js";
-import { createLocalAgentProcessBoundary } from "../middleware/local-agent-process-boundary.js";
-import { publicationsRoutes } from "../routes/publications.js";
+} from "../../__tests__/helpers/embedded-postgres.js";
+import { actorMiddleware } from "../../middleware/auth.js";
+import { errorHandler } from "../../middleware/index.js";
+import { createLocalAgentProcessBoundary } from "../../middleware/local-agent-process-boundary.js";
+import { activatePublications } from "./port.js";
+import { publicationsRoutes } from "./routes.js";
 
 /**
  * MON-1677: verifies the `local_trusted` deployment-mode semantics that
  * `authorize-send`'s human check (`req.actor.type === "board"`,
- * server/src/services/publications.ts `isHuman`) relies on, end to end
+ * server/src/microvac/publications/port.ts `isHuman`) relies on, end to end
  * through real HTTP requests from separate OS processes — not a hand-built
- * `req.actor` fixture (see publications-routes.test.ts for the fixture-level
- * coverage of the 403/200 split between an agent and a board actor).
+ * `req.actor` fixture (see routes.test.ts for the fixture-level coverage of
+ * the 403/200 split between an agent and a board actor).
  *
  * In `local_trusted` mode (no login), `actorMiddleware` grants implicit board
  * access to a request with no bearer credential only when
@@ -58,11 +59,13 @@ describeSupported("authorize-send honors the local_trusted agent-process boundar
   let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
   let server: Server;
   let baseUrl: string;
+  let deactivate: (() => void) | null = null;
 
   beforeAll(async () => {
     if (external) await applyPendingMigrations(external);
     else tempDb = await startEmbeddedPostgresTestDatabase("paperclip-publications-local-trusted-");
     db = createDb(external ?? tempDb!.connectionString);
+    deactivate = activatePublications();
 
     const app = express();
     app.use(express.json());
@@ -86,6 +89,7 @@ describeSupported("authorize-send honors the local_trusted agent-process boundar
   });
 
   afterAll(async () => {
+    deactivate?.();
     await new Promise((resolve) => server.close(resolve));
     await db?.$client.end({ timeout: 1 });
     await tempDb?.cleanup();

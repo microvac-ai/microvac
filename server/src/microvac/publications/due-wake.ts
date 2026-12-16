@@ -1,5 +1,5 @@
 import { PUBLICATION_DUE_ORIGIN_KIND } from "@paperclipai/shared";
-import type { Publication } from "./publications.js";
+import type { Publication } from "./port.js";
 
 /**
  * Pure builder for the issue that performs the real wake of the agent who

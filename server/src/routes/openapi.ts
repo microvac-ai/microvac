@@ -15,7 +15,7 @@ import {
   requestPublicationReworkSchema,
   setScheduledDateSchema,
   updatePublicationContentSchema,
-} from "./publications-schemas.js";
+} from "../microvac/publications/schemas.js";
 import { PUBLICATION_PIPELINE_STATUSES, PUBLICATION_TYPES, PUBLICATION_VALIDATION_PHASES } from "@paperclipai/shared";
 import { LINK_PREVIEW_BATCH_LIMIT, ATTENTION_SOURCE_KINDS } from "@paperclipai/shared";
 import { agentCaseHandoffSchema, caseWorkflowDocumentTextSchema, doneCaseHandoffSchema, createWorkflowSchema, updateWorkflowSchema, listWorkflowsSchema, readWorkflowQuerySchema } from "@paperclipai/shared";

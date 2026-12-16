@@ -20,15 +20,20 @@ import {
   type PublicationType,
   type PublicationValidationPhase,
 } from "@paperclipai/shared";
-import { badRequest, conflict, forbidden, notFound, unprocessable } from "../errors.js";
-import { logActivity } from "./activity-log.js";
+import { badRequest, conflict, forbidden, notFound, unprocessable } from "../../errors.js";
+import { logActivity } from "../../services/activity-log.js";
 
 /**
- * Publications V1 service (MON-1676, plan of MON-1545). Owns every write to
- * the `publications` table: this is the only place status, phaseApprovals or
- * version are computed. Callers (routes) never compute or pass guarded state;
- * they pass the client-provided fields (type, content) and an expected
- * version, and read back what the guard in
+ * Publications V1 service (MON-1676, plan of MON-1545), the server side of
+ * the `publications` plugin's backend gating (MON-1838, ADR 0037, following
+ * the `taskRoutingPort` pattern: MON-1837 lets a bundled plugin open a port
+ * that starts and stops with it, and the business logic — direct database
+ * access, transactions, optimistic locking — stays here rather than moving
+ * into the plugin package, since it is not swappable third-party logic).
+ * Owns every write to the `publications` table: this is the only place
+ * status, phaseApprovals or version are computed. Callers (routes) never
+ * compute or pass guarded state; they pass the client-provided fields (type,
+ * content) and an expected version, and read back what the guard in
  * packages/shared/src/microvac/publications.ts decided.
  *
  * Concurrency: every mutation is a single `UPDATE ... WHERE version =
@@ -36,6 +41,13 @@ import { logActivity } from "./activity-log.js";
  * (pattern: decision-retention.ts archive/revive). A publication is locked
  * with `for("update")` before its guard runs so two concurrent requests
  * never compute the next state from the same stale row.
+ *
+ * Activation: `publicationsActive()` reports whether the `publications`
+ * plugin is currently running; the routes (`./routes.js`) answer 404 while
+ * it is off, and the due-wake scan (`./due-wake-scan.js`) skips its scan.
+ * `activatePublications()` is called once, by the plugin's own host face
+ * (`packages/microvac-publications/src/index.js`), in the Cordis context it
+ * opens its port in — never by the kernel directly.
  */
 
 export type PublicationMutationActor = {
@@ -62,8 +74,8 @@ export type PublicationMutationActor = {
    * without its own agent key, is downgraded to `{ type: "none" }` and
    * rejected, never elevated to "human". See
    * local-agent-process-boundary.test.ts (process-spawning unit coverage)
-   * and publications-send-authorization-local-trusted.test.ts (this
-   * guarantee exercised end to end through `authorize-send`).
+   * and send-authorization-local-trusted.test.ts (this guarantee exercised
+   * end to end through `authorize-send`).
    */
   isHuman: boolean;
 };
@@ -531,3 +543,28 @@ export function publicationsService(db: Db) {
 }
 
 export type PublicationsService = ReturnType<typeof publicationsService>;
+
+/**
+ * Activation toggle (MON-1838): true only while the `publications` plugin
+ * runs. The routes answer 404 and the due-wake scan skips its pass while
+ * this is false, exactly as `activeSalesDesk` gates the sales routes.
+ */
+let active = false;
+
+/** Whether the `publications` plugin is currently running. */
+export function publicationsActive(): boolean {
+  return active;
+}
+
+/** Marks the plugin running until the returned function is called (its Cordis effect). */
+export function activatePublications(): () => void {
+  active = true;
+  return () => {
+    active = false;
+  };
+}
+
+/** The `publicationsPort` factory `microvacPorts` declares (MON-1837): no state of its own, only the activation toggle above. */
+export function publicationsPort() {
+  return () => ({ activate: activatePublications });
+}

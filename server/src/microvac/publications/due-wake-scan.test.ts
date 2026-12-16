@@ -1,7 +1,7 @@
-import { resolveExternalTestDatabaseUrl } from "./helpers/external-test-database.js";
+import { resolveExternalTestDatabaseUrl } from "../../__tests__/helpers/external-test-database.js";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   activityLog,
   agents,
@@ -14,9 +14,10 @@ import {
 import {
   getEmbeddedPostgresTestSupport,
   startEmbeddedPostgresTestDatabase,
-} from "./helpers/embedded-postgres.js";
-import { createDeliveryWorkCoordinator } from "../services/delivery-work-coordinator.js";
-import { registerPublicationsDueWakeScan } from "../services/publications-due-wake-scan.js";
+} from "../../__tests__/helpers/embedded-postgres.js";
+import { createDeliveryWorkCoordinator } from "../../services/delivery-work-coordinator.js";
+import { activatePublications } from "./port.js";
+import { registerPublicationsDueWakeScan } from "./due-wake-scan.js";
 
 const external = resolveExternalTestDatabaseUrl("PAPERCLIP_PUBLICATIONS_DUE_WAKE_SCAN_TEST_DATABASE_URL");
 const embeddedPostgresSupport = external ? { supported: true, reason: undefined } : await getEmbeddedPostgresTestSupport();
@@ -34,10 +35,14 @@ if (!embeddedPostgresSupport.supported) {
  * `publicationsService(db).listDue` or the `issues` unique index, so this is
  * the test that proves the three acceptance criteria inherited from MON-1788
  * actually hold once wired together.
+ *
+ * MON-1838: the scan is also gated on the `publications` plugin being
+ * active, same as the routes answering 404 while it is off.
  */
 describeEmbeddedPostgres("publications due wake scan (MON-1792)", () => {
   let db!: ReturnType<typeof createDb>;
   let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
+  let deactivate: (() => void) | null = null;
 
   beforeAll(async () => {
     if (external) await applyPendingMigrations(external);
@@ -45,7 +50,13 @@ describeEmbeddedPostgres("publications due wake scan (MON-1792)", () => {
     db = createDb(external ?? tempDb!.connectionString);
   }, 30_000);
 
+  beforeEach(() => {
+    deactivate = activatePublications();
+  });
+
   afterEach(async () => {
+    deactivate?.();
+    deactivate = null;
     await db.delete(activityLog);
     await db.delete(issues);
     await db.delete(publications);
@@ -131,6 +142,17 @@ describeEmbeddedPostgres("publications due wake scan (MON-1792)", () => {
   it("does not wake anything for a publication whose send date has not been reached yet", async () => {
     const { companyId, agentId } = await seedCompany();
     const publicationId = await seedScheduledPublication(companyId, agentId, new Date(Date.now() + 60 * 60 * 1000));
+
+    await runOneFullScan();
+
+    expect(await wakeIssues(companyId, publicationId)).toHaveLength(0);
+  });
+
+  it("does not scan, and creates no wake issue, while the publications plugin is not enabled", async () => {
+    deactivate?.();
+    deactivate = null;
+    const { companyId, agentId } = await seedCompany();
+    const publicationId = await seedScheduledPublication(companyId, agentId, new Date(Date.now() - 6 * 60 * 60 * 1000));
 
     await runOneFullScan();
 
