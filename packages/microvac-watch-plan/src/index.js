@@ -10,9 +10,9 @@
  * plugin), so Settings > Plugins can list and toggle it. The engine, its
  * routes and the `watch_plan` monitor-registry registration still live in
  * the core (`server/src/microvac/watch-plan/*`) and move here in the next
- * tranches. Until then, enabling this plugin has no behavior effect:
- * `monitor-pr` keeps running the simple PR CI monitor regardless of this
- * toggle.
+ * tranches. Default-template substitution follows this toggle: when off,
+ * `monitor-pr` remains a simple PR CI monitor. Existing plans and routes still
+ * run from core until their lifecycle is moved behind the plugin.
  *
  *     # microvac.yml
  *     - id: watch-plan

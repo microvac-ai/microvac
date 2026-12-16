@@ -5,11 +5,12 @@
 // github_pr_checks monitor.
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { companies, createDb, issues, microvacWatchPlans, projects } from "@paperclipai/db";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "../../__tests__/helpers/embedded-postgres.js";
 import { createWatchPlanTemplate } from "./templates.js";
 import { substituteDefaultWatchPlanTemplate } from "./default-template.js";
+import { serveWatchPlanPlugin } from "./port.js";
 
 const support = await getEmbeddedPostgresTestSupport();
 const describeDb = support.supported ? describe : describe.skip;
@@ -17,6 +18,10 @@ const describeDb = support.supported ? describe : describe.skip;
 describeDb("substituteDefaultWatchPlanTemplate", () => {
   let db!: ReturnType<typeof createDb>;
   let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
+  let stopPlugin: () => void;
+
+  beforeEach(() => { stopPlugin = serveWatchPlanPlugin(); });
+  afterEach(() => { stopPlugin(); });
 
   beforeAll(async () => {
     tempDb = await startEmbeddedPostgresTestDatabase("paperclip-watch-plan-default-template-");
@@ -60,6 +65,20 @@ describeDb("substituteDefaultWatchPlanTemplate", () => {
       },
     };
   }
+
+  it("falls back to PR CI while disabled and reuses the saved template after reactivation", async () => {
+    const { companyId, projectId, issueId } = await seedProjectIssue();
+    await createWatchPlanTemplate(db, {
+      companyId, projectId, name: "Default", isDefault: true, checks: [{ type: "pr_ci", params: {} }],
+    });
+    const policy = plainPrCiPolicy("https://github.com/microvac-ai/microvac/pull/42");
+    stopPlugin();
+    expect(await substituteDefaultWatchPlanTemplate(db, { companyId, projectId, issueId, policy })).toEqual(policy);
+    expect(await db.select().from(microvacWatchPlans).where(eq(microvacWatchPlans.issueId, issueId))).toHaveLength(0);
+    stopPlugin = serveWatchPlanPlugin();
+    const result = await substituteDefaultWatchPlanTemplate(db, { companyId, projectId, issueId, policy });
+    expect(result?.monitor?.kind).toBe("watch_plan");
+  });
 
   it("substitutes the project's default template for a plain monitor-pr arm", async () => {
     const { companyId, projectId, issueId } = await seedProjectIssue();

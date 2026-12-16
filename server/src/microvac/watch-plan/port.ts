@@ -11,9 +11,9 @@
  * routes (`server/src/routes/microvac-watch-plan-template*.ts`) and the
  * `watch_plan` monitor-registry registration (today wired from
  * `services/heartbeat/scheduling.ts`) still live in the core and move behind
- * this port in the next tranches. Until then, toggling this plugin has no
- * behavior effect: it only proves the bundling, build and Settings > Plugins
- * plumbing ahead of moving the engine.
+ * this port in the next tranches. Default-template substitution already
+ * follows the active flag; existing plans and the remaining routes do not yet
+ * follow the plugin lifecycle.
  *
  * Opened through `microvacPorts` (MON-1837): the plugin's own context opens
  * `watchPlanPort`, so the port starts and stops with the plugin instead of
