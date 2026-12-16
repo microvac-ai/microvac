@@ -49,11 +49,11 @@ describe("ArchifyPage", () => {
     container.remove();
   });
 
-  it("shows the license notice and an empty state with no report yet", async () => {
+  it("shows an empty state without the license notice on the report page", async () => {
     fake.get = (path) => (path.includes("/archify/reports") ? { reports: [] } : []);
     mount();
     await flush();
-    expect(container.textContent).toContain("server/doc/archify-distribution/README.md");
+    expect(container.textContent).not.toContain("server/doc/archify-distribution/README.md");
     expect(container.textContent).toContain("No analysis yet.");
   });
 

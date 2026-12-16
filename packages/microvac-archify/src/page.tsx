@@ -8,12 +8,10 @@
  * silent failure or a fabricated success.
  */
 import { useEffect, useState } from "react";
-import { api, Badge, Button, cn, Link, relativeTime, useQuery, useQueryClient, useSelectedCompany, useToast } from "@microvac/ui";
+import { api, Badge, Button, Link, relativeTime, useQuery, useQueryClient, useSelectedCompany, useToast } from "@microvac/ui";
 import { useT } from "./i18n.js";
 import { NewTabLink, reportRoute, useRouteReportId } from "./link.js";
 import type { ArchifyProject, ArchifyProjectWorkspace, ArchifyReport, ArchifyReportSummary } from "./types.js";
-
-const LICENSE_DOC_URL = "https://github.com/microvac-ai/microvac/blob/rc/server/doc/archify-distribution/README.md";
 
 const reportsKey = (companyId: string | null) => ["microvac-archify", "reports", companyId] as const;
 const reportsPath = (companyId: string) => `/companies/${companyId}/archify/reports`;
@@ -249,15 +247,6 @@ function ReportList() {
           {actionError}
         </p>
       ) : null}
-      <section className="rounded-lg border border-border bg-card p-4">
-        <h2 className="mb-2 text-sm font-semibold">{t("page.licenses.title")}</h2>
-        <p className="text-sm text-muted-foreground">
-          {t("page.licenses.summary")}{" "}
-          <a href={LICENSE_DOC_URL} target="_blank" rel="noreferrer" className={cn("underline")}>
-            {t("page.licenses.link")}
-          </a>
-        </p>
-      </section>
       <section className="rounded-lg border border-border bg-card p-4">
         <h2 className="mb-3 text-sm font-semibold">{t("page.provenance")}</h2>
         {reportsQuery.isPending ? (
