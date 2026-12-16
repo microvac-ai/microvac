@@ -5,6 +5,9 @@
 // needs a `.d.ts`, so this file restates the exported shapes by hand. Keep it
 // in sync with `src/decide.js`, `src/github.js`, `src/policy.js`.
 
+export declare const AGENT_CI_MONITOR_REFUSAL: string;
+export declare function isGenericCiWaitMonitor(monitor: unknown): boolean;
+
 export type PrCiFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 export interface GitHubPullRequestFixture {
