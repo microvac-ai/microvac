@@ -23,19 +23,21 @@ jobs:
   # fix removes the wasted full pipelines for superseded commits, it does not shorten the
   # pipeline itself.
   semgrep:
+    # Runs on the plain ubuntu-latest runner (no `container:`) so the job never
+    # pulls semgrep/semgrep from Docker Hub: anonymous pulls share a per-IP rate
+    # limit across every GitHub-hosted runner and fail intermittently with
+    # "429 Too Many Requests" (MON-1876). The CLI installs from PyPI instead.
     runs-on: ubuntu-latest
-    container: semgrep/semgrep
     concurrency:
       group: "quality-release-semgrep-${{ github.ref }}"
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {fetch-depth: 0}
+      - run: pipx install semgrep
       # Only findings introduced by the change fail the build: the inherited
       # Paperclip code base is not re-audited on every PR.
-      - run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          semgrep scan --config p/default --error --baseline-commit "$BASE_SHA"
+      - run: semgrep scan --config p/default --error --baseline-commit "$BASE_SHA"
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 60
