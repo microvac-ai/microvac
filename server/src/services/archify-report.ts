@@ -39,6 +39,26 @@ export interface ArchifyReport {
   createdAt: Date;
 }
 
+/**
+ * A report's metadata without its `html` diagram payload (MON-1830). The
+ * list view only ever renders this metadata, so `listReports` selects these
+ * columns directly instead of the full row: the stored diagram can run to
+ * hundreds of kilobytes per report, and selecting it for every row (up to
+ * `limit`) made the Archify list page slow to load for no reason.
+ */
+export interface ArchifyReportSummary {
+  id: string;
+  companyId: string;
+  projectWorkspaceId: string | null;
+  repository: string;
+  commitSha: string | null;
+  archifyVersion: string;
+  analyzedAt: Date;
+  ok: boolean;
+  refusalReason: string | null;
+  createdAt: Date;
+}
+
 function toReport(row: ArchifyReportRow): ArchifyReport {
   return {
     id: row.id,
@@ -92,14 +112,25 @@ export function archifyReportService(db: Db) {
       return row ? toReport(row) : null;
     },
 
-    async listReports(companyId: string, limit = 50): Promise<ArchifyReport[]> {
+    async listReports(companyId: string, limit = 50): Promise<ArchifyReportSummary[]> {
       const rows = await db
-        .select()
+        .select({
+          id: archifyReports.id,
+          companyId: archifyReports.companyId,
+          projectWorkspaceId: archifyReports.projectWorkspaceId,
+          repository: archifyReports.repository,
+          commitSha: archifyReports.commitSha,
+          archifyVersion: archifyReports.archifyVersion,
+          analyzedAt: archifyReports.analyzedAt,
+          ok: archifyReports.ok,
+          refusalReason: archifyReports.refusalReason,
+          createdAt: archifyReports.createdAt,
+        })
         .from(archifyReports)
         .where(eq(archifyReports.companyId, companyId))
         .orderBy(desc(archifyReports.createdAt))
         .limit(limit);
-      return rows.map(toReport);
+      return rows;
     },
 
     /**
