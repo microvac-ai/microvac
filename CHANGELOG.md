@@ -1,3 +1,10 @@
+# [0.2.0-rc.112](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.111...microvac-v0.2.0-rc.112) (2026-12-16)
+
+
+### Features
+
+* **microvac:** watch plan checklist slot on task page (MON-1818) ([#391](https://github.com/microvac-ai/microvac/issues/391)) ([fd32da2](https://github.com/microvac-ai/microvac/commit/fd32da2a843e7a033c89e976238bc99167b673e9))
+
 # [0.2.0-rc.111](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.110...microvac-v0.2.0-rc.111) (2026-12-16)
 
 
