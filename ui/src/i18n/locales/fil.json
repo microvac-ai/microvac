@@ -488,15 +488,6 @@
       "save": "Save scope"
     },
     "secretRequest": {
-      "requested": "Secret requested:",
-      "givenAs": "Given to agents as",
-      "reason": "Reason (optional)",
-      "value": "Secret value",
-      "tooLong": "The value is longer than 64 KB.",
-      "back": "Back",
-      "refuse": "Refuse",
-      "refuseEllipsis": "Refuse…",
-      "save": "Save secret",
       "outcome": {
         "set": "Secret saved in the vault",
         "refused": "Refused",
@@ -505,11 +496,7 @@
         "pending": "Waiting for the secret",
         "unlocked": "Vault unlocked"
       },
-      "title": "Secret requested: {{name}}",
-      "unlockTitle": "Unlock the vault {{vault}}",
-      "unlockHint": "The vault is sealed, so runs that need its secrets are waiting. The master password stays in server memory only; it is not stored.",
-      "masterPassword": "Master password",
-      "unlock": "Unlock"
+      "title": "Secret requested: {{name}}"
     },
     "attention": {
       "question": "Questions",
