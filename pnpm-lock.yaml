@@ -846,6 +846,15 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/microvac-watch-plan:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/microvac-watch-plan-checklist:
     devDependencies:
       '@types/jsdom':
@@ -1425,6 +1434,9 @@ importers:
       '@microvac/plugin-task-routing':
         specifier: workspace:*
         version: link:../packages/microvac-task-routing
+      '@microvac/plugin-watch-plan':
+        specifier: workspace:*
+        version: link:../packages/microvac-watch-plan
       '@microvac/plugin-watch-plan-checklist':
         specifier: workspace:*
         version: link:../packages/microvac-watch-plan-checklist
