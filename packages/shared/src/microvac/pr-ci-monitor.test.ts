@@ -1,13 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, afterEach } from "vitest";
 import {
   formatPrCiMonitorExternalRef,
   isCanonicalPrCiMonitorExternalRef,
   parseGitHubPullRequestUrl,
   parsePrCiMonitorInterval,
   PR_CI_MONITOR_DEFAULT_INTERVAL_MS,
+  GITHUB_PR_CHECKS_MONITOR_KIND,
 } from "./pr-ci-monitor.js";
 import { ISSUE_EXECUTION_MONITOR_KINDS } from "../constants.js";
 import { issueExecutionMonitorPolicySchema } from "../validators/issue.js";
+import { __unregisterMonitorKindForTests, registerMonitorKind } from "./monitor-kind-registry.js";
 
 describe("parseGitHubPullRequestUrl", () => {
   it("accepts a pull request URL and canonicalizes it", () => {
@@ -62,15 +64,22 @@ describe("parsePrCiMonitorInterval", () => {
 });
 
 describe("github_pr_checks monitor kind", () => {
-  it("is a valid monitor kind in the shared schema", () => {
-    expect(ISSUE_EXECUTION_MONITOR_KINDS).toContain("github_pr_checks");
-    const parsed = issueExecutionMonitorPolicySchema.safeParse({
+  afterEach(() => __unregisterMonitorKindForTests(GITHUB_PR_CHECKS_MONITOR_KIND));
+
+  it("is not a build-time kind: a plugin registers it at runtime (MON-1841)", () => {
+    expect(ISSUE_EXECUTION_MONITOR_KINDS).not.toContain("github_pr_checks");
+  });
+
+  it("is refused while its plugin is off, accepted once registered (MON-1841)", () => {
+    const policy = {
       nextCheckAt: "2026-12-05T12:00:00.000Z",
       kind: "github_pr_checks",
       serviceName: "GitHub PR checks",
       externalRef: "https://github.com/a/b/pull/3",
       maxAttempts: 6,
-    });
-    expect(parsed.success).toBe(true);
+    };
+    expect(issueExecutionMonitorPolicySchema.safeParse(policy).success).toBe(false);
+    registerMonitorKind(GITHUB_PR_CHECKS_MONITOR_KIND);
+    expect(issueExecutionMonitorPolicySchema.safeParse(policy).success).toBe(true);
   });
 });
