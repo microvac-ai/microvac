@@ -1,0 +1,44 @@
+{
+  "name": "@microvac/plugin-home-overview",
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "Microvac plugin: the macro overview home page and its All companies block, as a page plugin enabled by default (MON-1843, ADR 0040).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "lib"
+  ],
+  "microvac": {
+    "ui": "^1.11.0"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "pages"
+      ],
+      "external": [
+        "@microvac/ui"
+      ],
+      "immediately": true
+    }
+  },
+  "scripts": {
+    "build:client": "node ../../scripts/microvac/build-client-plugin.mjs .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.20.0-alpha.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.18",
+    "react": "^19.2.8",
+    "typescript": "^7.0.2"
+  }
+}

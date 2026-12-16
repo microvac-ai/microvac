@@ -716,6 +716,25 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/microvac-home-overview:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: 3.20.0-alpha.2
+        version: 3.20.0-alpha.2
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/microvac-issue-defaults:
     dependencies:
       '@deepseek-ai/schemastery':
@@ -765,6 +784,19 @@ importers:
       react-dom:
         specifier: ^19.2.8
         version: 19.2.8(react@19.2.8)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/microvac-pr-ci-monitor:
+    dependencies:
+      '@paperclipai/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -1419,12 +1451,18 @@ importers:
       '@microvac/plugin-floorplan':
         specifier: workspace:*
         version: link:../packages/microvac-floorplan
+      '@microvac/plugin-home-overview':
+        specifier: workspace:*
+        version: link:../packages/microvac-home-overview
       '@microvac/plugin-issue-defaults':
         specifier: workspace:*
         version: link:../packages/microvac-issue-defaults
       '@microvac/plugin-openui-cards':
         specifier: workspace:*
         version: link:../packages/microvac-openui-cards
+      '@microvac/plugin-pr-ci-monitor':
+        specifier: workspace:*
+        version: link:../packages/microvac-pr-ci-monitor
       '@microvac/plugin-publications':
         specifier: workspace:*
         version: link:../packages/microvac-publications
@@ -8850,7 +8888,6 @@ packages:
 
   opencode-ai@1.18.34:
     resolution: {integrity: sha512-9WUS2T0t4HHDVzXvuwTHF0nvhXvZ9mQ0r+ozCvKdJu0LVoQpOzqAW4qWTC3ygNc5Oedcc7j+Oct24JYlQYnySA==}
-    cpu: [arm64, x64]
     os: [darwin, linux, win32]
     hasBin: true
 

@@ -1,3 +1,4 @@
+// @ts-check
 // Microvac PR CI monitor (docs/microvac/pr-ci-monitor.md): decide what a due
 // `github_pr_checks` monitor does. Pure apart from the injected credential
 // resolver and fetch, so the reschedule-or-wake rule is unit-tested.
@@ -5,84 +6,82 @@
 import {
   parseGitHubPullRequestUrl,
   PR_CI_MONITOR_DEFAULT_MAX_ATTEMPTS,
+  PR_CI_MONITOR_RUNNING_GRACE_MS,
 } from "@paperclipai/shared";
-import {
-  fetchPullRequestCi,
-  mergePullRequest,
-  type PrCiFetch,
-  type PrCiStatus,
-  type PrMergeFailureReason,
-} from "./github.js";
+import { fetchPullRequestCi, mergePullRequest } from "./github.js";
 
-export type PrCiCredentialSource = "company_secret" | "managed_connection" | "server_env";
-export type PrCiCredential = { token: string; source: PrCiCredentialSource };
-export type PrCiCredentialResolver = () => Promise<PrCiCredential | null>;
+/** The `maxAttempts` ceiling of the monitor policy schema. */
+const PR_CI_MONITOR_MAX_ATTEMPTS_CAP = 100;
 
-export type PrCiUncheckedReason =
-  | "invalid_pr_url"
-  | "no_credential"
-  | "company_token_required"
-  | "github_not_found"
-  | "github_unauthorized"
-  | "github_rate_limited"
-  | "github_error"
-  | "github_unreachable";
+/** @typedef {"company_secret" | "managed_connection" | "server_env"} PrCiCredentialSource */
+/** @typedef {{ token: string, source: PrCiCredentialSource }} PrCiCredential */
+/** @typedef {() => Promise<PrCiCredential | null>} PrCiCredentialResolver */
 
-/** Why a `mergeOnGreen` monitor could not merge a pull request whose CI passed. */
-export type PrCiMergeFailureReason =
-  | PrMergeFailureReason
-  | "merge_credential_unavailable"
-  | "merge_conflict"
-  | "draft";
+/**
+ * @typedef {"invalid_pr_url" | "no_credential" | "company_token_required" | "github_not_found"
+ *   | "github_unauthorized" | "github_rate_limited" | "github_error" | "github_unreachable"
+ * } PrCiUncheckedReason
+ */
 
-/** The merge a `mergeOnGreen` monitor attempted (MON-1665). */
-export interface PrCiMergeAttempt {
-  method: "merge";
-  outcome: "merged" | "failed";
-  /** The merge commit, when the server merged. */
-  mergeSha: string | null;
-  reason: PrCiMergeFailureReason | null;
-  /** GitHub's error message, when it gave one. */
-  message: string | null;
-}
+/** Why a `mergeOnGreen` monitor could not merge a pull request whose CI passed.
+ * @typedef {import("./github.js").PrMergeFailureReason | "merge_credential_unavailable" | "merge_conflict" | "draft"} PrCiMergeFailureReason
+ */
 
-/** Wake context added to the wake payload and run context as `prCi`. */
-export interface PrCiWakeContext {
-  status: PrCiStatus | "unchecked";
-  prUrl: string | null;
-  headSha: string | null;
-  failingChecks: string[];
-  pendingChecks: string[];
-  attempt: number;
-  maxAttempts: number;
-  checkedAt: string;
-  credentialSource: PrCiCredentialSource | null;
-  /** Why the wake happened without a final CI result. */
-  reason: PrCiUncheckedReason | "attempts_exhausted" | "timeout" | "manual_check" | null;
-  summary: string;
-  /** Only on a `mergeOnGreen` monitor whose CI passed: the merge the server attempted. */
-  merge?: PrCiMergeAttempt;
-}
+/**
+ * The merge a `mergeOnGreen` monitor attempted (MON-1665).
+ * @typedef {{
+ *   method: "merge",
+ *   outcome: "merged" | "failed",
+ *   mergeSha: string | null,
+ *   reason: PrCiMergeFailureReason | null,
+ *   message: string | null,
+ * }} PrCiMergeAttempt
+ */
 
-export type PrCiMonitorDecision =
-  | { action: "reschedule"; nextCheckAt: Date; context: PrCiWakeContext }
-  | { action: "wake"; context: PrCiWakeContext }
-  /** `mergeOnGreen`: CI passed and the server merged the pull request. No wake by itself. */
-  | { action: "merged"; context: PrCiWakeContext };
+/**
+ * Wake context added to the wake payload and run context as `prCi`.
+ * @typedef {{
+ *   status: import("./github.js").PrCiStatus | "unchecked",
+ *   prUrl: string | null,
+ *   headSha: string | null,
+ *   failingChecks: string[],
+ *   pendingChecks: string[],
+ *   attempt: number,
+ *   maxAttempts: number,
+ *   checkedAt: string,
+ *   credentialSource: PrCiCredentialSource | null,
+ *   reason: PrCiUncheckedReason | "attempts_exhausted" | "timeout" | "manual_check" | null,
+ *   summary: string,
+ *   merge?: PrCiMergeAttempt,
+ * }} PrCiWakeContext
+ */
 
-const TRANSIENT_REASONS = new Set<PrCiUncheckedReason>(["github_rate_limited", "github_error", "github_unreachable"]);
+/**
+ * @typedef {{ action: "reschedule", nextCheckAt: Date, context: PrCiWakeContext, extendLimits?: { maxAttempts: number, timeoutAt: Date } }
+ *   | { action: "wake", context: PrCiWakeContext }
+ *   | { action: "merged", context: PrCiWakeContext }
+ * } PrCiMonitorDecision
+ */
+
+const TRANSIENT_REASONS = new Set(["github_rate_limited", "github_error", "github_unreachable"]);
 const LIST_LIMIT = 20;
 
-function list(names: readonly string[]) {
+/** @param {readonly string[]} names */
+function list(names) {
   const shown = names.slice(0, LIST_LIMIT).join(", ");
   return names.length > LIST_LIMIT ? `${shown} (+${names.length - LIST_LIMIT} more)` : shown;
 }
 
-function shortSha(sha: string | null) {
+/** @param {string | null} sha */
+function shortSha(sha) {
   return sha ? ` (head ${sha.slice(0, 7)})` : "";
 }
 
-function uncheckedSummary(reason: PrCiUncheckedReason, prUrl: string | null) {
+/**
+ * @param {PrCiUncheckedReason} reason
+ * @param {string | null} prUrl
+ */
+function uncheckedSummary(reason, prUrl) {
   const target = prUrl ?? "the pull request";
   switch (reason) {
     case "invalid_pr_url":
@@ -103,7 +102,11 @@ function uncheckedSummary(reason: PrCiUncheckedReason, prUrl: string | null) {
   }
 }
 
-function mergeFailureText(reason: PrCiMergeFailureReason, message: string | null) {
+/**
+ * @param {PrCiMergeFailureReason} reason
+ * @param {string | null} message
+ */
+function mergeFailureText(reason, message) {
   const detail = message ? ` GitHub said: "${message}"` : "";
   switch (reason) {
     case "merge_credential_unavailable":
@@ -136,32 +139,34 @@ function mergeFailureText(reason: PrCiMergeFailureReason, message: string | null
  * manual check, or when the attempt budget or `timeoutAt` is spent. Otherwise CI is still
  * pending: reschedule for `now + interval` (clamped to `timeoutAt`) without a wake.
  * A transient GitHub failure counts as pending, so it does not wake the agent early.
+ * @param {{
+ *   externalRef: string | null | undefined,
+ *   nextAttemptCount: number,
+ *   maxAttempts: number | null | undefined,
+ *   timeoutAt: string | null | undefined,
+ *   now: Date,
+ *   manual: boolean,
+ *   mergeOnGreen?: boolean | null,
+ *   resolveCredential: PrCiCredentialResolver,
+ *   fetch?: import("./github.js").PrCiFetch,
+ * }} input
+ * @returns {Promise<PrCiMonitorDecision>}
  */
-export async function decidePrCiMonitor(input: {
-  externalRef: string | null | undefined;
-  nextAttemptCount: number;
-  maxAttempts: number | null | undefined;
-  timeoutAt: string | null | undefined;
-  now: Date;
-  manual: boolean;
-  /** Merge the pull request with a merge commit once CI passed (MON-1665). */
-  mergeOnGreen?: boolean | null;
-  resolveCredential: PrCiCredentialResolver;
-  fetch?: PrCiFetch;
-}): Promise<PrCiMonitorDecision> {
+export async function decidePrCiMonitor(input) {
   const maxAttempts = input.maxAttempts ?? PR_CI_MONITOR_DEFAULT_MAX_ATTEMPTS;
   const ref = parseGitHubPullRequestUrl(input.externalRef);
   const base = {
     prUrl: ref?.url ?? null,
-    headSha: null as string | null,
-    failingChecks: [] as string[],
-    pendingChecks: [] as string[],
+    headSha: /** @type {string | null} */ (null),
+    failingChecks: /** @type {string[]} */ ([]),
+    pendingChecks: /** @type {string[]} */ ([]),
     attempt: input.nextAttemptCount,
     maxAttempts,
     checkedAt: input.now.toISOString(),
-    credentialSource: null as PrCiCredentialSource | null,
+    credentialSource: /** @type {PrCiCredentialSource | null} */ (null),
   };
-  const unchecked = (reason: PrCiUncheckedReason): PrCiMonitorDecision => ({
+  /** @param {PrCiUncheckedReason} reason @returns {PrCiMonitorDecision} */
+  const unchecked = (reason) => ({
     action: "wake",
     context: { ...base, status: "unchecked", reason, summary: uncheckedSummary(reason, base.prUrl) },
   });
@@ -177,7 +182,8 @@ export async function decidePrCiMonitor(input: {
   const budgetSpent = input.nextAttemptCount >= maxAttempts;
   const finalCheck = input.manual || timedOut || budgetSpent;
   const limitReason = input.manual ? "manual_check" : timedOut ? "timeout" : "attempts_exhausted";
-  const reschedule = (context: PrCiWakeContext): PrCiMonitorDecision => {
+  /** @param {PrCiWakeContext} context @returns {PrCiMonitorDecision} */
+  const reschedule = (context) => {
     let next = new Date(input.now.getTime() + ref.intervalMs);
     if (timeoutAt && !Number.isNaN(timeoutAt.getTime()) && timeoutAt.getTime() < next.getTime()) next = timeoutAt;
     return { action: "reschedule", nextCheckAt: next, context };
@@ -195,7 +201,8 @@ export async function decidePrCiMonitor(input: {
   }
   if (instanceToken && result.isPrivate !== false) return unchecked("company_token_required");
 
-  const context: PrCiWakeContext = {
+  /** @type {PrCiWakeContext} */
+  const context = {
     ...base,
     status: result.status,
     headSha: result.headSha,
@@ -217,7 +224,8 @@ export async function decidePrCiMonitor(input: {
       }
       // MON-1665: the server merges with a merge commit instead of waking the agent
       // to do it. Every failure wakes the agent with the reason.
-      const failed = (reason: PrCiMergeFailureReason, message: string | null = null): PrCiMonitorDecision => ({
+      /** @param {import("./decide.js").PrCiMergeFailureReason} reason @param {string | null} [message] @returns {PrCiMonitorDecision} */
+      const failed = (reason, message = null) => ({
         action: "wake",
         context: {
           ...context,
@@ -253,6 +261,28 @@ export async function decidePrCiMonitor(input: {
         : `Pending checks: ${list(result.pendingChecks)}.`;
       if (!finalCheck) {
         return reschedule({ ...context, summary: `CI is still pending for ${ref.url}${head}. ${pendingText}` });
+      }
+      // MON-1867: the attempt budget is spent but checks are still running, and
+      // nobody bounded the wait with a timeout. Wake-free waiting costs nothing,
+      // while a wake here only makes the agent re-arm the monitor at the cost of
+      // a full model run: extend the limits once, bounded by a timeout.
+      if (limitReason === "attempts_exhausted" && result.pendingChecks.length > 0 && !timeoutAt) {
+        const graceTimeoutAt = new Date(input.now.getTime() + PR_CI_MONITOR_RUNNING_GRACE_MS);
+        const graceAttempts = Math.ceil(PR_CI_MONITOR_RUNNING_GRACE_MS / ref.intervalMs);
+        const extendedMaxAttempts = Math.min(PR_CI_MONITOR_MAX_ATTEMPTS_CAP, input.nextAttemptCount + graceAttempts);
+        if (extendedMaxAttempts > input.nextAttemptCount) {
+          const graceHours = Math.round(PR_CI_MONITOR_RUNNING_GRACE_MS / 3_600_000);
+          return {
+            action: "reschedule",
+            nextCheckAt: new Date(input.now.getTime() + ref.intervalMs),
+            context: {
+              ...context,
+              maxAttempts: extendedMaxAttempts,
+              summary: `CI is still pending for ${ref.url}${head} after the ${maxAttempts}-check budget, and checks are still running: waiting up to ${graceHours} h more without a wake. ${pendingText}`,
+            },
+            extendLimits: { maxAttempts: extendedMaxAttempts, timeoutAt: graceTimeoutAt },
+          };
+        }
       }
       const why = limitReason === "manual_check"
         ? "A manual check found CI still pending"

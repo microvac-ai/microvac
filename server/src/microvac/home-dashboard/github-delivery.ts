@@ -9,7 +9,7 @@
 // `repoAvailable: false`.
 
 import type { HomeDashboardDelivery } from "@paperclipai/shared";
-import { createGitHubJsonGetter, gitHubRepoApiPath, type GitHubJsonGetter } from "../pr-ci-monitor/github.js";
+import { createGitHubJsonGetter, gitHubRepoApiPath, type GitHubJsonGetter } from "@microvac/plugin-pr-ci-monitor";
 import { isGitHubDotCom } from "../../services/github-fetch.js";
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;

@@ -18,7 +18,7 @@ import {
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "../../__tests__/helpers/embedded-postgres.js";
 import { heartbeatService } from "../../services/heartbeat.js";
 import { parseIssueExecutionState } from "../../services/issue-execution-policy.js";
-import type { PrCiCredential } from "../pr-ci-monitor/decide.js";
+import type { PrCiCredential } from "@microvac/plugin-pr-ci-monitor";
 import type { HttpProbeResult } from "./http-probe.js";
 
 // A fake web server, GitHub and credential behind the real scheduler hook.

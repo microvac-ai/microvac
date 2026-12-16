@@ -1,6 +1,7 @@
 import { isValidElement, useState, type ReactNode } from "react";
 import { Check, Eye, EyeOff, LayoutList, SlidersHorizontal, RotateCcw, Search, Compass, ListChecks, LayoutGrid, MessagesSquare, FolderOpen, Repeat, Package, Layers, Target, GitBranch, Users, Boxes, Unplug, History } from "lucide-react";
 import { SidebarNavItem } from "@/components/SidebarNavItem";
+import { SidebarStarredProjects } from "@/components/SidebarStarredProjects";
 import { usePrimaryNavOrder } from "@/hooks/usePrimaryNavOrder";
 import { useHiddenNavigation } from "@/hooks/useHiddenNavigation";
 import { SortablePinnedList, SortablePinnedRow } from "@/components/PinnedNavigationList";
@@ -62,7 +63,10 @@ export function ClassicSidebarNavigation(p: ClassicSidebarNavigationProps) {
     floorplan: <PageNavEntry slot="floorplan" companyId={p.companyId}>{entry => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}</PageNavEntry>,
     status: p.showStatusCards ? <SidebarNavItem to="/status" label={T("components.Sidebar.status")} icon={LayoutGrid} textBadge="beta" /> : null,
     conference: p.conferenceRoomChatEnabled ? <SidebarNavItem to="/board-chat" label={T("components.Sidebar.conferenceRoom")} icon={MessagesSquare} /> : null,
-    projects: <SidebarNavItem to="/projects" label={T("components.Sidebar.projects")} icon={FolderOpen} />,
+    projects: <>
+      <SidebarNavItem to="/projects" label={T("components.Sidebar.projects")} icon={FolderOpen} />
+      <SidebarStarredProjects />
+    </>,
     routines: <SidebarNavItem to="/routines" label={T("components.Sidebar.routines")} icon={Repeat} />,
     artifacts: <SidebarNavItem to="/artifacts" label={T("components.Sidebar.artifacts")} icon={Package} />,
     cases: p.showCases ? <SidebarNavItem to="/cases" label={T("components.Sidebar.cases")} icon={Layers} textBadge="beta" /> : null,

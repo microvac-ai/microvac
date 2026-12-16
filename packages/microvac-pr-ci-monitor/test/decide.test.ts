@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { decidePrCiMonitor, type PrCiCredential } from "./decide.js";
-import { isDisplayablePrCiMonitorExternalRef, normalizePrCiMergeOnGreen, normalizePrCiMonitorExternalRef } from "./policy.js";
-import type { PrCiFetch } from "./github.js";
+import { decidePrCiMonitor, type PrCiCredential } from "../src/decide.js";
+import { isDisplayablePrCiMonitorExternalRef, normalizePrCiMergeOnGreen, normalizePrCiMonitorExternalRef } from "../src/policy.js";
+import type { PrCiFetch } from "../src/github.js";
 
 const SHA = "abcdef0123456789abcdef0123456789abcdef01";
 const PR_URL = "https://github.com/microvac-ai/microvac/pull/120";
@@ -80,10 +80,33 @@ describe("decidePrCiMonitor", () => {
     expect(closed).toMatchObject({ action: "wake", context: { status: "closed" } });
   });
 
-  it("wakes on the last attempt while CI is still pending", async () => {
+  it("extends the limits once, without a wake, when the budget is spent while checks run", async () => {
     const decision = await decide({ nextAttemptCount: 6 });
+    expect(decision.action).toBe("reschedule");
+    if (decision.action !== "reschedule") return;
+    expect(decision.nextCheckAt.toISOString()).toBe("2026-12-05T12:10:00.000Z");
+    // Default interval 10 min: the 3 h grace is 18 more checks, bounded by a timeout.
+    expect(decision.extendLimits).toEqual({ maxAttempts: 24, timeoutAt: new Date("2026-12-05T15:00:00.000Z") });
+    expect(decision.context).toMatchObject({ status: "pending", reason: null, pendingChecks: ["test"], attempt: 6, maxAttempts: 24 });
+    expect(decision.context.summary).toContain("checks are still running");
+  });
+
+  it("does not extend twice: once a timeout bounds the wait, the budget wakes", async () => {
+    const decision = await decide({ nextAttemptCount: 24, maxAttempts: 24, timeoutAt: "2026-12-05T15:00:00.000Z" });
+    expect(decision).toMatchObject({ action: "wake", context: { status: "pending", reason: "attempts_exhausted", attempt: 24, maxAttempts: 24 } });
+  });
+
+  it("caps the extension at the schema ceiling of 100 attempts", async () => {
+    const decision = await decide({ nextAttemptCount: 95, maxAttempts: 95 });
+    expect(decision).toMatchObject({ action: "reschedule", extendLimits: { maxAttempts: 100 } });
+    expect(await decide({ nextAttemptCount: 100, maxAttempts: 100 })).toMatchObject({ action: "wake", context: { reason: "attempts_exhausted" } });
+  });
+
+  it("wakes on the last attempt when the head has no checks at all", async () => {
+    const decision = await decide({ nextAttemptCount: 6, fetch: github({}) });
     expect(decision).toMatchObject({ action: "wake", context: { status: "pending", reason: "attempts_exhausted", attempt: 6, maxAttempts: 6 } });
     expect(decision.context.summary).toContain("CI is still pending after 6 of 6 checks");
+    expect(decision.context.summary).toContain("The head commit has no CI checks yet.");
   });
 
   it("wakes at timeoutAt and on a manual check while CI is still pending", async () => {
@@ -125,10 +148,10 @@ describe("decidePrCiMonitor", () => {
 
 describe("PR CI monitor policy hooks", () => {
   it("canonicalizes the ref of a github_pr_checks monitor and rejects a bad one", () => {
-    expect(normalizePrCiMonitorExternalRef("github_pr_checks", `${PR_URL}/checks`)).toBe(PR_URL);
-    expect(normalizePrCiMonitorExternalRef("external_service", "https://example.test?token=x")).toBeUndefined();
-    expect(() => normalizePrCiMonitorExternalRef("github_pr_checks", "https://example.test/pull/1")).toThrow(/github_pr_checks/);
-    expect(() => normalizePrCiMonitorExternalRef("github_pr_checks", null)).toThrow();
+    expect(normalizePrCiMonitorExternalRef("github_pr_checks", `${PR_URL}/checks`)).toEqual({ ok: true, value: PR_URL });
+    expect(normalizePrCiMonitorExternalRef("external_service", "https://example.test?token=x")).toEqual({ ok: true, value: undefined });
+    expect(normalizePrCiMonitorExternalRef("github_pr_checks", "https://example.test/pull/1")).toMatchObject({ ok: false, message: expect.stringMatching(/github_pr_checks/) });
+    expect(normalizePrCiMonitorExternalRef("github_pr_checks", null)).toMatchObject({ ok: false });
   });
 
   it("only shows canonical PR URLs unredacted", () => {
@@ -252,10 +275,10 @@ describe("decidePrCiMonitor with mergeOnGreen (MON-1665)", () => {
 
 describe("normalizePrCiMergeOnGreen", () => {
   it("keeps mergeOnGreen only on a github_pr_checks monitor", () => {
-    expect(normalizePrCiMergeOnGreen("github_pr_checks", true)).toBe(true);
-    expect(normalizePrCiMergeOnGreen("github_pr_checks", false)).toBeNull();
-    expect(normalizePrCiMergeOnGreen("http_content_match", null)).toBeNull();
-    expect(() => normalizePrCiMergeOnGreen("external_service", true)).toThrow("monitor.mergeOnGreen only applies to kind github_pr_checks");
-    expect(() => normalizePrCiMergeOnGreen(null, true)).toThrow("monitor.mergeOnGreen only applies to kind github_pr_checks");
+    expect(normalizePrCiMergeOnGreen("github_pr_checks", true)).toEqual({ ok: true, value: true });
+    expect(normalizePrCiMergeOnGreen("github_pr_checks", false)).toEqual({ ok: true, value: null });
+    expect(normalizePrCiMergeOnGreen("http_content_match", null)).toEqual({ ok: true, value: null });
+    expect(normalizePrCiMergeOnGreen("external_service", true)).toEqual({ ok: false, message: "monitor.mergeOnGreen only applies to kind github_pr_checks" });
+    expect(normalizePrCiMergeOnGreen(null, true)).toEqual({ ok: false, message: "monitor.mergeOnGreen only applies to kind github_pr_checks" });
   });
 });

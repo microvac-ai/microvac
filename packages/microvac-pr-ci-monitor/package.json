@@ -1,0 +1,27 @@
+{
+  "name": "@microvac/plugin-pr-ci-monitor",
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "Microvac plugin: the github_pr_checks monitor kind (docs/microvac/pr-ci-monitor.md, ADR 0017/0032). Extraction in progress (MON-1845): not yet bundled or toggleable (MON-1845-C).",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/types.d.ts",
+      "default": "./src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@paperclipai/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}

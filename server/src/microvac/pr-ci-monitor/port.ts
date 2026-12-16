@@ -19,7 +19,7 @@ import {
 } from "../../services/issue-execution-policy.js";
 import { requiredQualityReview } from "../../services/required-quality-review.js";
 import type { IssuePostCommitAction } from "../../services/issues.js";
-import type { PrCiCredential, PrCiWakeContext } from "./decide.js";
+import type { PrCiCredential, PrCiWakeContext } from "@microvac/plugin-pr-ci-monitor";
 
 export interface ClaimedMonitorRow {
   id: string;
@@ -65,6 +65,8 @@ export interface PrCiMonitorPort {
   /** Move a pending monitor forward one interval. Keeps the claim guard of the caller. */
   reschedule(claimed: ClaimedMonitorRow, claimCondition: SQL | undefined, input: {
     nextCheckAt: Date; nextAttemptCount: number; context: PrCiWakeContext; now: Date; activitySource: string;
+    /** MON-1867: also raise the monitor's `maxAttempts` and set its `timeoutAt`. */
+    extendLimits?: { maxAttempts: number; timeoutAt: Date };
   }): Promise<boolean>;
   /**
    * Post the CI result as a system comment, once per scheduled check. A deferred
@@ -104,6 +106,11 @@ export function databasePrCiMonitorPort(db: Db): PrCiMonitorPort {
 
     async reschedule(claimed, claimCondition, input) {
       const nextIso = input.nextCheckAt.toISOString();
+      // MON-1867: the limit extension is merged into the same monitor objects, so
+      // liveness and recovery see a monitor that is still within its limits.
+      const limits = input.extendLimits
+        ? JSON.stringify({ maxAttempts: input.extendLimits.maxAttempts, timeoutAt: input.extendLimits.timeoutAt.toISOString() })
+        : "{}";
       const updated = await db.transaction(async (tx) => {
         await notifyStatusCardIssueChange(tx, claimed.companyId);
         await notifyDeliveryWork(tx, DELIVERY_QUEUES.issueMonitors);
@@ -111,12 +118,13 @@ export function databasePrCiMonitorPort(db: Db): PrCiMonitorPort {
           monitorNextCheckAt: input.nextCheckAt,
           monitorAttemptCount: input.nextAttemptCount,
           monitorWakeRequestedAt: null,
-          executionPolicy: sql`jsonb_set(${issues.executionPolicy}, '{monitor,nextCheckAt}', to_jsonb(${nextIso}::text))`,
+          executionPolicy: sql`jsonb_set(${issues.executionPolicy}, '{monitor}',
+            (${issues.executionPolicy}->'monitor') || ${limits}::jsonb || jsonb_build_object('nextCheckAt', ${nextIso}::text))`,
           executionState: sql`case
             when jsonb_typeof(${issues.executionState}->'monitor') = 'object'
-            then jsonb_set(jsonb_set(${issues.executionState} - 'monitorDeferral',
-              '{monitor,nextCheckAt}', to_jsonb(${nextIso}::text)),
-              '{monitor,attemptCount}', to_jsonb(${input.nextAttemptCount}::int))
+            then jsonb_set(${issues.executionState} - 'monitorDeferral', '{monitor}',
+              (${issues.executionState}->'monitor') || ${limits}::jsonb
+                || jsonb_build_object('nextCheckAt', ${nextIso}::text, 'attemptCount', ${input.nextAttemptCount}::int))
             else ${issues.executionState} - 'monitorDeferral' end`,
         }).where(claimCondition).returning({ id: issues.id });
       });
@@ -135,6 +143,9 @@ export function databasePrCiMonitorPort(db: Db): PrCiMonitorPort {
           prCiStatus: input.context.status,
           prCiReason: input.context.reason,
           pendingChecks: input.context.pendingChecks.slice(0, 20),
+          ...(input.extendLimits
+            ? { extendedMaxAttempts: input.extendLimits.maxAttempts, extendedTimeoutAt: input.extendLimits.timeoutAt.toISOString() }
+            : {}),
           source: input.activitySource,
         },
       }).catch(() => undefined);

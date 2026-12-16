@@ -15,8 +15,12 @@ import type { Db } from "@paperclipai/db";
 import type { SQL } from "drizzle-orm";
 import { GITHUB_PR_CHECKS_MONITOR_KIND } from "@paperclipai/shared";
 import { logger } from "../../middleware/logger.js";
-import { decidePrCiMonitor, type PrCiCredential, type PrCiWakeContext } from "./decide.js";
-import type { PrCiFetch } from "./github.js";
+import {
+  decidePrCiMonitor,
+  type PrCiCredential,
+  type PrCiFetch,
+  type PrCiWakeContext,
+} from "@microvac/plugin-pr-ci-monitor";
 import {
   databasePrCiMonitorPort,
   type ClaimedMonitorRow,
@@ -114,6 +118,7 @@ export function createPrCiMonitorHook(db: Db, deps: PrCiMonitorHookDeps = {}) {
         context: decision.context,
         now: input.now,
         activitySource: input.activitySource,
+        extendLimits: decision.extendLimits,
       });
       // A replaced monitor is not ours to wake; report it as rescheduled (skipped).
       return { outcome: "rescheduled", nextCheckAt: moved ? decision.nextCheckAt.toISOString() : input.scheduledAtIso };

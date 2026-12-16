@@ -10,6 +10,12 @@ import { PageNavEntry } from "@/microvac/pages/PageSlot";
 import { PageRegistry } from "@/microvac/pages/registry";
 
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompany: { issuePrefix: "c1" } }) }));
+// MON-1828: proves the Projects nav row also mounts starred projects, so a
+// future refactor that re-hides it behind the wrong flag fails loudly here
+// instead of only being visible by clicking around production.
+vi.mock("@/components/SidebarStarredProjects", () => ({
+  SidebarStarredProjects: () => <div data-testid="starred-projects-marker" />,
+}));
 
 const entries = {
   tasks: <a href="/issues">Tasks link</a>,
@@ -145,6 +151,23 @@ it("shows the Dashboard sidebar entry only while a plugin occupies the dashboard
   expect(host.querySelector("nav a[href='/dashboard']")).not.toBeNull();
   await act(async () => void (await registry.dispose()));
   expect(host.querySelector("nav a[href='/dashboard']")).toBeNull();
+  await act(async () => root.unmount());
+  host.remove();
+});
+
+it("mounts starred projects under the Projects nav row (MON-1828)", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const props = {
+    userId: "alice", companyId: "c1", allCompanies: false, responsibilitiesHome: false,
+    dashboardItem: null, chatItem: null, tasksItem: null, inboxItem: null,
+    agentChatEnabled: false, showDecisions: false, attentionCount: 0, showStatusCards: false,
+    conferenceRoomChatEnabled: false, showCases: false, showGoalsLink: false, showWorkspacesLink: false,
+  };
+  await act(async () => root.render(<MemoryRouter><SidebarProvider><nav><ClassicSidebarNavigation {...props} /></nav></SidebarProvider></MemoryRouter>));
+  const projectsLink = host.querySelector("nav a[href='/C1/projects']");
+  expect(projectsLink).not.toBeNull();
+  expect(host.querySelector("nav [data-testid='starred-projects-marker']")).not.toBeNull();
   await act(async () => root.unmount());
   host.remove();
 });
