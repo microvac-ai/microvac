@@ -19,19 +19,14 @@ import {
 } from "../../services/issue-execution-policy.js";
 import { requiredQualityReview } from "../../services/required-quality-review.js";
 import type { IssuePostCommitAction } from "../../services/issues.js";
-import type { PrCiCredential, PrCiWakeContext } from "@microvac/plugin-pr-ci-monitor";
+import type { PrCiCredentialSources, PrCiWakeContext } from "@microvac/plugin-pr-ci-monitor";
+
+export type { PrCiCredentialSources } from "@microvac/plugin-pr-ci-monitor";
 
 export interface ClaimedMonitorRow {
   id: string;
   companyId: string;
   executionPolicy: Record<string, unknown> | null;
-}
-
-export interface PrCiCredentialSources {
-  managed: (companyId: string, context: { issueId: string; responsibleUserId: string | null; agentId: string | null }) =>
-    Promise<{ configured: boolean; credential?: { token: string }; error?: string }>;
-  legacy: (companyId: string) => Promise<PrCiCredential | null>;
-  issue: (companyId: string, issueId: string) => Promise<{ responsibleUserId: string | null; assigneeAgentId: string | null } | null>;
 }
 
 export type MergedTaskClose = { closed: true } | { closed: false; reason: string };

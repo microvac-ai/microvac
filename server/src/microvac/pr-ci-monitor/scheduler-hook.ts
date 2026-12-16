@@ -17,6 +17,7 @@ import { GITHUB_PR_CHECKS_MONITOR_KIND } from "@paperclipai/shared";
 import { logger } from "../../middleware/logger.js";
 import {
   decidePrCiMonitor,
+  resolvePrCiCredential,
   type PrCiCredential,
   type PrCiFetch,
   type PrCiWakeContext,
@@ -29,6 +30,7 @@ import {
   type PrCiMonitorPort,
 } from "./port.js";
 
+export { resolvePrCiCredential } from "@microvac/plugin-pr-ci-monitor";
 export type { PrCiCredentialSources };
 
 export interface PrCiMonitorHookDeps {
@@ -37,26 +39,6 @@ export interface PrCiMonitorHookDeps {
   fetch?: PrCiFetch;
   /** Default: `databasePrCiMonitorPort(db)`. Tests inject a fake port. */
   port?: PrCiMonitorPort;
-}
-
-/**
- * The GitHub token a PR CI check uses: the company's GitHub connection (the one
- * the assignee pushes with: dedicated agent grant, the issue's responsible user,
- * or a standing delegation), then a `GITHUB_TOKEN`-like company secret, then the
- * server env token. A connection that is configured but unusable falls back:
- * this is a read-only status check, unlike a git push.
- */
-export async function resolvePrCiCredential(
-  companyId: string, issueId: string, sources: PrCiCredentialSources,
-): Promise<PrCiCredential | null> {
-  const issue = await sources.issue(companyId, issueId);
-  const managed = await sources.managed(companyId, {
-    issueId, responsibleUserId: issue?.responsibleUserId ?? null, agentId: issue?.assigneeAgentId ?? null,
-  }).catch(() => ({ configured: false as const }));
-  if (managed.configured && managed.credential?.token) {
-    return { token: managed.credential.token, source: "managed_connection" };
-  }
-  return sources.legacy(companyId);
 }
 
 /** The production credential sources; the probe monitors reuse them. */
