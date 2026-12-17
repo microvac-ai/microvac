@@ -1,6 +1,6 @@
 import { itemVerdictHref } from "@/lib/item-verdict-links";
 import { PluginCardBody } from "@/microvac/plugin-cards/PluginCardBody";
-import { SecretRequestCardBody } from "@/microvac/secret-requests/SecretRequestCard";
+import { NativeInteractionCardBody } from "@/microvac/plugin-cards/NativeInteractionCardBody";
 import { Link } from "@/lib/router";
 import {
   useEffect,
@@ -626,7 +626,7 @@ function ReceiptDisclosure({
   } else if (interaction.kind === "plugin_card") {
     request = <PluginCardBody interaction={interaction} />;
   } else if (interaction.kind === "request_secret") {
-    request = <SecretRequestCardBody interaction={interaction} />;
+    request = <NativeInteractionCardBody interaction={interaction} />;
   } else {
     request = (
       <div className="grid gap-2">
@@ -2201,7 +2201,7 @@ export function TaskChatCompactInteractionCard({
       ) : interaction.kind === "plugin_card" ? (
         <PluginCardBody interaction={interaction} />
       ) : interaction.kind === "request_secret" ? (
-        <SecretRequestCardBody interaction={interaction} />
+        <NativeInteractionCardBody interaction={interaction} />
       ) : (
         <ItemVerdictsCard
           interaction={interaction}

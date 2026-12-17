@@ -1,23 +1,25 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { api, MarkdownBody, Button, Input, useQueryClient, invalidateInteractionRecordViews } from "@microvac/ui";
 import type { IssueThreadInteraction, SecretRequestInteraction, SecretRequestScope } from "@paperclipai/shared";
 import { SECRET_REQUEST_MAX_VALUE_BYTES } from "@paperclipai/shared";
-import { api } from "@/api/client";
-import { MarkdownBody } from "@/components/MarkdownBody";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { invalidateInteractionRecordViews } from "@/lib/attention-record-views";
-import { t, useTranslation } from "@/i18n";
-import { scopeLabel, ScopePicker, apiErrorText, secretScopesKey } from "./SecretScope";
+import { scopeLabel, ScopePicker, apiErrorText, secretScopesKey } from "./SecretScope.js";
+import { useT, t } from "./i18n.js";
 
 /**
  * The secret request card (ADR 0019): the agent's justification, a masked
  * value field and the scope. The value goes from this field to the fulfil
  * route and nowhere else: it is not kept in a draft, a query cache or a log.
+ *
+ * Ported from the host (MON-1853): the card used to be imported directly by
+ * `IssueThreadInteractionCard.tsx` (ADR 0019 pre-dated the card kind
+ * registry). It now registers under `request_secret` (`src/client.tsx`), so
+ * turning this plugin off makes the card draw nothing instead of a disabled
+ * notice — the route already answers a clean 409 (MON-1842).
  */
-export function SecretRequestCardBody({ interaction }: { interaction: SecretRequestInteraction }) {
-  const { t } = useTranslation();
-  const { payload, result } = interaction;
+export function SecretRequestCardBody({ interaction }: { interaction: IssueThreadInteraction }) {
+  const request = interaction as SecretRequestInteraction;
+  const t = useT();
+  const { payload, result } = request;
   const queryClient = useQueryClient();
   const [value, setValue] = useState("");
   const [scope, setScope] = useState<SecretRequestScope>(payload.suggestedScope);
@@ -35,14 +37,14 @@ export function SecretRequestCardBody({ interaction }: { interaction: SecretRequ
     setError(null);
     try {
       const resolved = await api.post<IssueThreadInteraction>(
-        `/microvac/issues/${interaction.issueId}/secret-requests/${interaction.id}/${path}`,
+        `/microvac/issues/${request.issueId}/secret-requests/${request.id}/${path}`,
         body,
       );
       setValue("");
-      invalidateInteractionRecordViews(queryClient, interaction.companyId, resolved);
-      await queryClient.invalidateQueries({ queryKey: secretScopesKey(interaction.companyId) });
+      invalidateInteractionRecordViews(queryClient, request.companyId, resolved);
+      await queryClient.invalidateQueries({ queryKey: secretScopesKey(request.companyId) });
     } catch (cause) {
-      setError(apiErrorText(cause, t("microvac.cards.notSent")));
+      setError(apiErrorText(cause, t("card.notSent")));
     } finally {
       setSending(false);
     }
@@ -54,25 +56,25 @@ export function SecretRequestCardBody({ interaction }: { interaction: SecretRequ
         {unlock ? (
           <>
             <p className="text-sm font-medium text-foreground">
-              {t("microvac.secretRequest.unlockTitle", { vault: unlock.vaultName })}
+              {t("card.unlockTitle", { vault: unlock.vaultName })}
             </p>
-            <p className="text-sm text-muted-foreground">{t("microvac.secretRequest.unlockHint")}</p>
+            <p className="text-sm text-muted-foreground">{t("card.unlockHint")}</p>
           </>
         ) : (
           <>
             <p className="text-sm font-medium text-foreground">
-              {t("microvac.secretRequest.requested")} <span className="font-mono">{payload.name}</span>
+              {t("card.requested")} <span className="font-mono">{payload.name}</span>
             </p>
             {payload.description ? <p className="text-sm text-muted-foreground">{payload.description}</p> : null}
             <MarkdownBody className="text-sm text-foreground">{payload.justification}</MarkdownBody>
             <p className="text-xs text-muted-foreground">
-              {t("microvac.secretRequest.givenAs")} <span className="font-mono">{payload.envKey}</span>
+              {t("card.givenAs")} <span className="font-mono">{payload.envKey}</span>
             </p>
           </>
         )}
       </div>
 
-      {interaction.status === "pending" ? (
+      {request.status === "pending" ? (
         <form
           className="grid gap-3"
           autoComplete="off"
@@ -84,33 +86,33 @@ export function SecretRequestCardBody({ interaction }: { interaction: SecretRequ
         >
           {refusing ? (
             <Input
-              aria-label={t("microvac.secretRequest.reason")}
-              placeholder={t("microvac.secretRequest.reason")}
+              aria-label={t("card.reason")}
+              placeholder={t("card.reason")}
               value={reason}
               maxLength={1000}
-              onChange={(event) => setReason(event.target.value)}
+              onChange={(event: React.ChangeEvent<HTMLInputElement>) => setReason(event.target.value)}
             />
           ) : (
             <>
               <Input
                 type="password"
-                aria-label={unlock ? t("microvac.secretRequest.masterPassword") : t("microvac.secretRequest.value")}
-                placeholder={unlock ? t("microvac.secretRequest.masterPassword") : t("microvac.secretRequest.value")}
+                aria-label={unlock ? t("card.masterPassword") : t("card.value")}
+                placeholder={unlock ? t("card.masterPassword") : t("card.value")}
                 autoComplete="new-password"
                 spellCheck={false}
                 value={value}
                 disabled={sending}
-                onChange={(event) => setValue(event.target.value)}
+                onChange={(event: React.ChangeEvent<HTMLInputElement>) => setValue(event.target.value)}
               />
-              {tooLong ? <p className="text-xs text-destructive">{t("microvac.secretRequest.tooLong")}</p> : null}
-              {unlock ? null : <ScopePicker companyId={interaction.companyId} value={scope} onChange={setScope} disabled={sending} />}
+              {tooLong ? <p className="text-xs text-destructive">{t("card.tooLong")}</p> : null}
+              {unlock ? null : <ScopePicker companyId={request.companyId} value={scope} onChange={setScope} disabled={sending} />}
             </>
           )}
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <div className="flex flex-wrap justify-end gap-2">
             {refusing ? (
               <>
-                <Button type="button" variant="ghost" size="sm" disabled={sending} onClick={() => setRefusing(false)}>{t("microvac.secretRequest.back")}</Button>
+                <Button type="button" variant="ghost" size="sm" disabled={sending} onClick={() => setRefusing(false)}>{t("card.back")}</Button>
                 <Button
                   type="button"
                   variant="destructive"
@@ -118,14 +120,14 @@ export function SecretRequestCardBody({ interaction }: { interaction: SecretRequ
                   disabled={sending}
                   onClick={() => void send("refuse", { reason: reason.trim() || null })}
                 >
-                  {t("microvac.secretRequest.refuse")}
+                  {t("card.refuse")}
                 </Button>
               </>
             ) : (
               <>
-                <Button type="button" variant="ghost" size="sm" disabled={sending} onClick={() => setRefusing(true)}>{t("microvac.secretRequest.refuseEllipsis")}</Button>
+                <Button type="button" variant="ghost" size="sm" disabled={sending} onClick={() => setRefusing(true)}>{t("card.refuseEllipsis")}</Button>
                 <Button type="submit" size="sm" disabled={sending || !value || tooLong || invalidScope}>
-                  {sending ? t("microvac.common.saving") : unlock ? t("microvac.secretRequest.unlock") : t("microvac.secretRequest.save")}
+                  {sending ? t("saving") : unlock ? t("card.unlock") : t("card.save")}
                 </Button>
               </>
             )}
@@ -133,30 +135,30 @@ export function SecretRequestCardBody({ interaction }: { interaction: SecretRequ
         </form>
       ) : (
         <p className="text-sm text-muted-foreground" data-slot="secret-request-outcome">
-          {secretRequestOutcome(interaction)}
-          {result?.outcome === "set" && result.scope ? ` · ${scopeLabel(result.scope.kind)}` : ""}
+          {secretRequestOutcome(request, t)}
+          {result?.outcome === "set" && result.scope ? ` · ${scopeLabel(result.scope.kind, t)}` : ""}
         </p>
       )}
     </div>
   );
 }
 
-export function secretRequestOutcome(interaction: SecretRequestInteraction): string {
+export function secretRequestOutcome(interaction: SecretRequestInteraction, translate: ReturnType<typeof useT> = t): string {
   const outcome = interaction.result?.outcome;
-  if (outcome === "set") return t("microvac.secretRequest.outcome.set");
-  if (outcome === "unlocked") return t("microvac.secretRequest.outcome.unlocked");
+  if (outcome === "set") return translate("card.outcome.set");
+  if (outcome === "unlocked") return translate("card.outcome.unlocked");
   if (outcome === "refused") {
     return interaction.result?.reason
-      ? t("microvac.secretRequest.outcome.refusedWithReason", { reason: interaction.result.reason })
-      : t("microvac.secretRequest.outcome.refused");
+      ? translate("card.outcome.refusedWithReason", { reason: interaction.result.reason })
+      : translate("card.outcome.refused");
   }
-  if (interaction.status === "expired" || outcome === "expired") return t("microvac.secretRequest.outcome.expired");
-  if (interaction.status === "pending") return t("microvac.secretRequest.outcome.pending");
+  if (interaction.status === "expired" || outcome === "expired") return translate("card.outcome.expired");
+  if (interaction.status === "pending") return translate("card.outcome.pending");
   return interaction.status.replaceAll("_", " ");
 }
 
 /** One-line summary for thread rows and receipts. */
 export function secretRequestSummary(interaction: SecretRequestInteraction): string {
-  const title = interaction.title ?? t("microvac.secretRequest.title", { name: interaction.payload.name });
+  const title = interaction.title ?? t("card.title", { name: interaction.payload.name });
   return interaction.status === "pending" ? title : `${title} · ${secretRequestOutcome(interaction)}`;
 }

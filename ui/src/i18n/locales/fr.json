@@ -488,15 +488,6 @@
       "save": "Enregistrer la portée"
     },
     "secretRequest": {
-      "requested": "Secret demandé :",
-      "givenAs": "Donné aux agents sous",
-      "reason": "Raison (facultatif)",
-      "value": "Valeur du secret",
-      "tooLong": "La valeur dépasse 64 Ko.",
-      "back": "Retour",
-      "refuse": "Refuser",
-      "refuseEllipsis": "Refuser…",
-      "save": "Enregistrer le secret",
       "outcome": {
         "set": "Secret enregistré dans le coffre",
         "refused": "Refusé",
@@ -505,11 +496,7 @@
         "pending": "En attente du secret",
         "unlocked": "Coffre déverrouillé"
       },
-      "title": "Secret demandé : {{name}}",
-      "unlockTitle": "Déverrouiller le coffre {{vault}}",
-      "unlockHint": "Le coffre est scellé : les exécutions qui ont besoin de ses secrets attendent. Le mot de passe maître reste dans la mémoire du serveur ; il n'est pas enregistré.",
-      "masterPassword": "Mot de passe maître",
-      "unlock": "Déverrouiller"
+      "title": "Secret demandé : {{name}}"
     },
     "attention": {
       "question": "Questions",

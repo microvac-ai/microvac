@@ -4,6 +4,7 @@ import * as Router from "@/lib/router";
 import { api, ApiError } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { MarkdownBody } from "@/components/MarkdownBody";
+import { invalidateInteractionRecordViews } from "@/lib/attention-record-views";
 import { CompanyPatternIcon } from "@/components/CompanyPatternIcon";
 import {
   DropdownMenu,
@@ -145,6 +146,8 @@ export const microvacUi = Object.freeze({
   api,
   ApiError,
   queryKeys,
+  /** Invalidates every host view of a record after a direct write (1.11, ADR 0019 / MON-1853). */
+  invalidateInteractionRecordViews,
   useQuery: ReactQuery.useQuery,
   useQueries: ReactQuery.useQueries,
   useMutation: ReactQuery.useMutation,
@@ -210,6 +213,9 @@ export const microvacUi = Object.freeze({
   /**
    * Plugin cards (since 1.3.0, ADR 0015): the card body registry
    * (`register`, `lookup`, `useRenderer`), the answer call and the host frame.
+   * Since 1.11.0 (ADR 0019 / MON-1853), also `registerKind`/`lookupKind`/
+   * `useKindRenderer`, keyed by `interaction.kind` for a first-class kind a
+   * plugin owns outside the generic `plugin_card` shape.
    */
   cards,
 

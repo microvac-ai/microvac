@@ -4,18 +4,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { SecretRequestInteraction } from "@paperclipai/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as fakeUi from "./fake-ui.js";
 
-const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
-
-vi.mock("@/api/client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/api/client")>();
-  return { ...actual, api: { ...actual.api, post: mocks.post, get: mocks.get } };
-});
-vi.mock("@/components/MarkdownBody", () => ({
-  MarkdownBody: ({ children }: { children: string }) => <div data-markdown>{children}</div>,
-}));
-
-import { SecretRequestCardBody, secretRequestSummary } from "./SecretRequestCard";
+import { SecretRequestCardBody, secretRequestSummary } from "../src/SecretRequestCard.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -30,7 +21,7 @@ afterEach(() => {
   act(() => root?.unmount());
   root = undefined;
   document.body.innerHTML = "";
-  vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 function request(overrides: Partial<SecretRequestInteraction> = {}): SecretRequestInteraction {
@@ -73,9 +64,9 @@ function type(input: HTMLInputElement, value: string) {
   });
 }
 
-describe("SecretRequestCardBody", () => {
+describe("SecretRequestCardBody (plugin, MON-1853)", () => {
   it("masks the value and sends it only to the fulfil route, with the chosen scope", async () => {
-    mocks.post.mockResolvedValue(request({ status: "answered" }));
+    const post = vi.spyOn(fakeUi.api, "post").mockResolvedValue(request({ status: "answered" }));
     render(request());
     const field = container.querySelector<HTMLInputElement>('input[aria-label="Secret value"]')!;
     expect(field.type).toBe("password");
@@ -87,8 +78,8 @@ describe("SecretRequestCardBody", () => {
     await act(async () => {
       container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
-    expect(mocks.post).toHaveBeenCalledTimes(1);
-    expect(mocks.post).toHaveBeenCalledWith(
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith(
       "/microvac/issues/issue-1/secret-requests/card-1/fulfil",
       { value: "sk-test", scope: { kind: "all" } },
     );
@@ -96,12 +87,12 @@ describe("SecretRequestCardBody", () => {
   });
 
   it("refuses with a reason", async () => {
-    mocks.post.mockResolvedValue(request({ status: "rejected" }));
+    const post = vi.spyOn(fakeUi.api, "post").mockResolvedValue(request({ status: "rejected" }));
     render(request());
     act(() => [...container.querySelectorAll("button")].find((b) => b.textContent === "Refuse…")!.click());
     type(container.querySelector<HTMLInputElement>('input[aria-label="Reason (optional)"]')!, "Not now");
     await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Refuse")!.click());
-    expect(mocks.post).toHaveBeenCalledWith("/microvac/issues/issue-1/secret-requests/card-1/refuse", { reason: "Not now" });
+    expect(post).toHaveBeenCalledWith("/microvac/issues/issue-1/secret-requests/card-1/refuse", { reason: "Not now" });
   });
 
   it("shows the outcome once resolved, never a value field", () => {
@@ -119,7 +110,7 @@ describe("SecretRequestCardBody", () => {
   });
 
   it("asks for a vault's master password without a scope picker (ADR 0023)", async () => {
-    mocks.post.mockResolvedValue(request({ status: "answered" }));
+    const post = vi.spyOn(fakeUi.api, "post").mockResolvedValue(request({ status: "answered" }));
     const base = request();
     render(request({
       payload: { ...base.payload, name: "vault/unlock", vaultUnlock: { providerConfigId: "v-1", provider: "bitwarden_password_manager", vaultName: "Team vault" } },
@@ -132,7 +123,7 @@ describe("SecretRequestCardBody", () => {
     await act(async () => {
       container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
-    expect(mocks.post).toHaveBeenCalledWith(
+    expect(post).toHaveBeenCalledWith(
       "/microvac/issues/issue-1/secret-requests/card-1/fulfil",
       { value: "fake-pw", scope: { kind: "requester" } },
     );
