@@ -168,10 +168,10 @@ export function prepareIssueMonitorUpdate(
   now = new Date(),
 ) {
   monitor = structuredClone(monitor);
-  actor = structuredClone(actor);
   if (monitor && Date.parse(monitor.nextCheckAt) <= now.getTime()) {
     throw unprocessable("Monitor nextCheckAt must be in the future");
   }
+  actor = structuredClone(actor);
   assertAgentCiWaitUsesScriptMonitor(actor, monitor);
   if (monitor && actor.type === "agent" &&
       monitor.serviceName !== PROVIDER_QUOTA_MONITOR_SERVICE_NAME &&
