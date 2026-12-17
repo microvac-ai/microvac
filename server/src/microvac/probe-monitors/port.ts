@@ -20,17 +20,13 @@ import type { Context } from "@deepseek-ai/cordis";
 import type { Db } from "@paperclipai/db";
 import { GITHUB_WORKFLOW_RUN_MONITOR_KIND, HTTP_CONTENT_MATCH_MONITOR_KIND } from "@paperclipai/shared";
 import { registerMonitorKind, unregisterMonitorKind, type MonitorKindDefinition } from "../monitor-registry.js";
-import { displayableProbeMonitorExternalRef } from "./policy.js";
+import { displayableProbeMonitorExternalRef, EXTERNAL_SERVICE_MONITOR_KIND, PROBE_MONITOR_PLUGIN_KINDS } from "./policy.js";
 import { createProbeMonitorHook, type ProbeMonitorHook } from "./scheduler-hook.js";
 
-/** `external_service` has no dedicated hook: its only action is the generic wake. */
-const EXTERNAL_SERVICE_KIND = "external_service";
-
-export const PROBE_MONITOR_PLUGIN_KINDS = [
-  HTTP_CONTENT_MATCH_MONITOR_KIND,
-  GITHUB_WORKFLOW_RUN_MONITOR_KIND,
-  EXTERNAL_SERVICE_KIND,
-] as const;
+// Re-exported for existing importers (e.g. port.test.ts); lives in policy.ts
+// so `setup-supertest.ts` can depend on it without pulling in this file's
+// `scheduler-hook.js` import (see the comment on policy.ts, MON-1886).
+export { PROBE_MONITOR_PLUGIN_KINDS };
 
 function probeMonitorDefinitions(hook: Pick<ProbeMonitorHook, "evaluate">): MonitorKindDefinition[] {
   const probeDefinition = (kind: string): MonitorKindDefinition => ({
@@ -47,7 +43,7 @@ function probeMonitorDefinitions(hook: Pick<ProbeMonitorHook, "evaluate">): Moni
     probeDefinition(HTTP_CONTENT_MATCH_MONITOR_KIND),
     probeDefinition(GITHUB_WORKFLOW_RUN_MONITOR_KIND),
     {
-      kind: EXTERNAL_SERVICE_KIND,
+      kind: EXTERNAL_SERVICE_MONITOR_KIND,
       // `dispatchClaimedIssueMonitor` wakes an `external_service` monitor
       // directly; it never asks a hook to evaluate it (no automated check
       // exists for it).

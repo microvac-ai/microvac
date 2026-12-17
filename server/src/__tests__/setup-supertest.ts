@@ -8,8 +8,7 @@ import path from "node:path";
 import { Server as TlsServer } from "node:tls";
 import { registerBuiltinMonitorKinds } from "../microvac/monitor-registry-builtins.js";
 import { registerMonitorKind } from "../microvac/monitor-registry.js";
-import { PROBE_MONITOR_PLUGIN_KINDS } from "../microvac/probe-monitors/port.js";
-import { displayableProbeMonitorExternalRef } from "../microvac/probe-monitors/policy.js";
+import { PROBE_MONITOR_PLUGIN_KINDS, displayableProbeMonitorExternalRef } from "../microvac/probe-monitors/policy.js";
 
 // MON-1855: `registerBuiltinMonitorKinds` normally runs once, as a side
 // effect of `createHeartbeatScheduling` at server boot (services/heartbeat/scheduling.ts).
