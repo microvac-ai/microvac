@@ -1385,6 +1385,14 @@ describe("issue execution policy routes", () => {
     vi.resetModules();
     const actual = await import("../microvac/pr-ci-monitor/agent-ci-guard.js");
     const { unprocessable } = await import("../errors.js");
+    const { mkdtemp, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { GlobalPolicyStore, mountGlobalPolicies } = await import("../microvac/global-policies/store.js");
+    const { MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID } = await import("@paperclipai/shared");
+    const directory = await mkdtemp(join(tmpdir(), "composed-monitor-policy-"));
+    const store = new GlobalPolicyStore(join(directory, "policies.json"));
+    let unmount = () => {};
     const extra = vi.fn(() => { throw unprocessable("Second validator refused"); });
     const compose = (validators: Array<typeof actual.assertAgentCiWaitUsesScriptMonitor>) => {
       if (!validators.includes(actual.assertAgentCiWaitUsesScriptMonitor)) throw new Error("Required CI validator missing");
@@ -1419,8 +1427,21 @@ describe("issue execution policy routes", () => {
       expect(other.status).toBe(422);
       expect(other.body.error).toBe("Second validator refused");
       expect(extra).toHaveBeenCalledOnce();
+      unmount = mountGlobalPolicies(store);
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: false, actor: { type: "user", id: "admin" } });
+      const disabled = await send("33333333-3333-4333-8333-333333333333", "github-ci", "gh pr view 12");
+      expect(disabled.status).toBe(422);
+      expect(disabled.body.error).toBe("Second validator refused");
+      expect(extra).toHaveBeenCalledTimes(2);
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: true, actor: { type: "user", id: "admin" } });
+      const enabled = await send("33333333-3333-4333-8333-333333333333", "github-ci", "gh pr view 12");
+      expect(enabled.status).toBe(422);
+      expect(enabled.body.error).toContain("github_pr_checks");
+      expect(extra).toHaveBeenCalledTimes(2);
       expect(mockIssueService.createChild).not.toHaveBeenCalled();
     } finally {
+      unmount();
+      await rm(directory, { recursive: true, force: true });
       vi.doUnmock("../microvac/pr-ci-monitor/agent-ci-guard.js");
       vi.resetModules();
     }
