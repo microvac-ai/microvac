@@ -175,9 +175,20 @@ describeEmbeddedPostgres("native task monitors", () => {
       expect(runAfter.resultJson).toEqual(runBefore.resultJson);
       expect(await db.select().from(activityLog).where(eq(activityLog.entityId, value.issueId))).toEqual([]);
     }
-    const accepted = await value.call({ ...input, monitor: { ...value.monitor, serviceName: "deployment" } });
+    const validInput = { ...input, monitor: { ...value.monitor, serviceName: "deployment" } };
+    const accepted = await value.call(validInput);
     expect(accepted).toMatchObject({ taskId: value.issueId, replayed: false, monitor: { serviceName: "deployment" } });
-    expect((await value.read()).monitorNextCheckAt?.toISOString()).toBe(value.monitor.nextCheckAt);
+    const saved = await value.read();
+    expect(saved.monitorNextCheckAt?.toISOString()).toBe(value.monitor.nextCheckAt);
+    const runSaved = (await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, value.runId)))[0]!;
+    const auditSaved = await db.select().from(activityLog).where(eq(activityLog.entityId, value.issueId));
+    expect(auditSaved).toHaveLength(1);
+
+    expect(await value.call(validInput)).toMatchObject({ taskId: value.issueId, replayed: true, monitor: { serviceName: "deployment" } });
+    expect(await value.read()).toEqual(saved);
+    const runReplayed = (await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, value.runId)))[0]!;
+    expect(runReplayed.resultJson).toEqual(runSaved.resultJson);
+    expect(await db.select().from(activityLog).where(eq(activityLog.entityId, value.issueId))).toEqual(auditSaved);
   });
 
   it("persists a monitor and its audit atomically while preserving review policy", async () => {
