@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { assertAgentCiWaitUsesScriptMonitor } from "../../microvac/pr-ci-monitor/agent-ci-guard.js";
+import { prepareIssueMonitorUpdate } from "../../services/issue-monitors.js";
 
 type Actor = Parameters<typeof assertAgentCiWaitUsesScriptMonitor>[0];
 type Validator = typeof assertAgentCiWaitUsesScriptMonitor;
@@ -12,6 +13,13 @@ export function composeMonitorValidators(validators: Validator[], policyEnabled:
   return (actor, monitor) => {
     const enabled = policyEnabled();
     for (const validator of snapshot) validator(structuredClone(actor), structuredClone(monitor), enabled);
+  };
+}
+
+export function prototypePrepareIssueMonitorUpdate(validate: Validate) {
+  return (...args: Parameters<typeof prepareIssueMonitorUpdate>) => {
+    validate(args[2], args[1]);
+    return prepareIssueMonitorUpdate(...args);
   };
 }
 
