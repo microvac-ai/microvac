@@ -14,6 +14,12 @@ The current CI monitor package does not expose a Cordis plugin entry point in `p
 
 PR #436 also observes a PATCH refusal after private project and membership side effects; it does not demonstrate rollback. This experiment neither corrects that behavior nor proves startup or rollback safety. The scheduler and production paths remain unchanged.
 
+## Real seam investigation (MON-1956)
+
+The child-creation HTTP route calls `assertCanManageIssueMonitor` before the CI guard; `prepareIssueMonitorUpdate` checks `nextCheckAt` before its CI guard and applies agent limits afterward. A shared implementation must retain both sequences rather than wrapping the service with an earlier guard. The child route validates the incoming policy but later creates a normalized policy: any snapshot solution must demonstrate that the exact validated values are the ones consumed after authorization and normalization. Do not treat the existing `vi.doMock` experiment as evidence of shared integration.
+
+On the isolated child workspace based on `44152049b7`, the existing 13 prototype tests passed with `server/vitest.monitor-isolated.config.ts`. The existing real child-route policy test also passed with that no-global-setup configuration and a 120-second hook timeout; the first attempt exceeded the default 30-second hook timeout during cold initialization. This test mocks route dependencies, so it is not evidence that the route avoids loading or constructing heartbeat, nor that it shares a composition with the service. No new integration seam has been implemented or verified in this investigation.
+
 ## Independent adversarial review
 
 A bounded independent review identified: test-only entry points cannot establish real route and service integration; original HTTP fixture trusted request actor; validator list verification before copying could be defeated by an overridden list method or iterator; the first tests did not typecheck; the first policy test used only a local variable; and missing package, asynchronous validators, cloning and module identity remain limits. The actor now comes from the test fixture, the copied list is checked, missing arguments were added, and the real policy store has a separate test. The tests still do not cover actual integration or startup and are not security approval. Follow-up review is needed after a real integration seam is designed.
