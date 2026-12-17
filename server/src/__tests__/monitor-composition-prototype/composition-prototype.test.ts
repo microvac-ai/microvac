@@ -33,6 +33,12 @@ describe("isolated monitor composition prototype", () => {
       __unregisterMonitorKindForTests("external_service");
     }
   });
+  it("rejects asynchronous validators rather than accepting a pending validation", () => {
+    const asyncValidator = async () => {};
+    const validate = composeMonitorValidators([assertAgentCiWaitUsesScriptMonitor, asyncValidator], () => true);
+    expect(() => validate(actor, { kind: "external_service", serviceName: "ordinary" })).toThrow(/synchronous/);
+  });
+
   it("requires the real CI validator, even with an unrelated validator or wrapper", () => {
     const other = vi.fn();
     const wrapper = (...args: Parameters<typeof assertAgentCiWaitUsesScriptMonitor>) => assertAgentCiWaitUsesScriptMonitor(...args);
