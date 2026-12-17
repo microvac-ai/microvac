@@ -3,7 +3,7 @@ import { assertAgentCiWaitUsesScriptMonitor } from "../../microvac/pr-ci-monitor
 import { prepareIssueMonitorUpdate } from "../../services/issue-monitors.js";
 
 type Actor = Parameters<typeof assertAgentCiWaitUsesScriptMonitor>[0];
-type Validator = typeof assertAgentCiWaitUsesScriptMonitor;
+type Validator = (...args: Parameters<typeof assertAgentCiWaitUsesScriptMonitor>) => unknown;
 type Validate = (actor: Actor, monitor: unknown) => void;
 
 // Experimental only: not wired into the production routes or services.
@@ -12,7 +12,13 @@ export function composeMonitorValidators(validators: Validator[], policyEnabled:
   if (!snapshot.includes(assertAgentCiWaitUsesScriptMonitor)) throw new Error("Required CI validator missing");
   return (actor, monitor) => {
     const enabled = policyEnabled();
-    for (const validator of snapshot) validator(structuredClone(actor), structuredClone(monitor), enabled);
+    for (const validator of snapshot) {
+      const result = validator(structuredClone(actor), structuredClone(monitor), enabled);
+      if (result !== undefined) {
+        if (result instanceof Promise) void result.catch(() => {});
+        throw new Error("Monitor validators must be synchronous and return undefined");
+      }
+    }
   };
 }
 
