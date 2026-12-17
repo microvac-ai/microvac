@@ -1,9 +1,9 @@
 import { Router } from "express";
 import type { Db } from "@paperclipai/db";
-import { forbidden, notFound } from "../errors.js";
-import { validate } from "../middleware/validate.js";
-import { publicationsService, type PublicationMutationActor } from "../services/publications.js";
-import { assertCompanyAccess, getActorInfo } from "./authz.js";
+import { forbidden, notFound } from "../../errors.js";
+import { validate } from "../../middleware/validate.js";
+import { assertCompanyAccess, getActorInfo } from "../../routes/authz.js";
+import { publicationsActive, publicationsService, type PublicationMutationActor } from "./port.js";
 import {
   approvePublicationPhaseSchema,
   bulkCreatePublicationsSchema,
@@ -14,16 +14,18 @@ import {
   requestPublicationReworkSchema,
   setScheduledDateSchema,
   updatePublicationContentSchema,
-} from "./publications-schemas.js";
+} from "./schemas.js";
 
 /**
- * Publications V1 REST routes (MON-1676, plan of MON-1545). Company-scoped
- * under /companies/:companyId/publications, following the mutation pattern
- * of decision-queues.ts / decision-retention.ts: `assertCompanyAccess` gates
+ * Publications V1 REST routes (MON-1676, plan of MON-1545; gated behind the
+ * `publications` plugin since MON-1838). Company-scoped under
+ * /companies/:companyId/publications, following the mutation pattern of
+ * decision-queues.ts / decision-retention.ts: `assertCompanyAccess` gates
  * every route (including the viewer-is-read-only check on non-safe methods),
  * and every state-changing field is derived server-side by publicationsService
  * from packages/shared/src/microvac/publications.ts — never accepted from the
- * client.
+ * client. Every route answers 404 while the plugin is not running
+ * (`publicationsActive()`), the same gate the sales routes apply.
  */
 function mutationActor(req: Parameters<typeof getActorInfo>[0]): PublicationMutationActor {
   const actor = getActorInfo(req);
@@ -42,6 +44,11 @@ function mutationActor(req: Parameters<typeof getActorInfo>[0]): PublicationMuta
 export function publicationsRoutes(db: Db) {
   const router = Router();
   const svc = publicationsService(db);
+
+  router.use("/companies/:companyId/publications", (_req, _res, next) => {
+    if (!publicationsActive()) throw notFound("The publications plugin is not enabled");
+    next();
+  });
 
   router.get("/companies/:companyId/publications", async (req, res) => {
     const companyId = req.params.companyId as string;

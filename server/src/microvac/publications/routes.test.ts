@@ -1,9 +1,9 @@
-import { resolveExternalTestDatabaseUrl } from "./helpers/external-test-database.js";
+import { resolveExternalTestDatabaseUrl } from "../../__tests__/helpers/external-test-database.js";
 import { randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { eq } from "drizzle-orm";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   activityLog,
   agents,
@@ -15,9 +15,10 @@ import {
 import {
   getEmbeddedPostgresTestSupport,
   startEmbeddedPostgresTestDatabase,
-} from "./helpers/embedded-postgres.js";
-import { errorHandler } from "../middleware/index.js";
-import { publicationsRoutes } from "../routes/publications.js";
+} from "../../__tests__/helpers/embedded-postgres.js";
+import { errorHandler } from "../../middleware/index.js";
+import { activatePublications } from "./port.js";
+import { publicationsRoutes } from "./routes.js";
 
 const external = resolveExternalTestDatabaseUrl("PAPERCLIP_PUBLICATIONS_TEST_DATABASE_URL");
 const embeddedPostgresSupport = external ? { supported: true, reason: undefined } : await getEmbeddedPostgresTestSupport();
@@ -32,6 +33,10 @@ if (!embeddedPostgresSupport.supported) {
 describeEmbeddedPostgres("publications routes", () => {
   let db!: ReturnType<typeof createDb>;
   let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
+  // The `publications` plugin is normally activated by its own host face
+  // (packages/microvac-publications/src/index.js); the routes answer 404
+  // otherwise (MON-1838).
+  let deactivate: (() => void) | null = null;
 
   beforeAll(async () => {
     if (external) await applyPendingMigrations(external);
@@ -39,7 +44,13 @@ describeEmbeddedPostgres("publications routes", () => {
     db = createDb(external ?? tempDb!.connectionString);
   }, 30_000);
 
+  beforeEach(() => {
+    deactivate = activatePublications();
+  });
+
   afterEach(async () => {
+    deactivate?.();
+    deactivate = null;
     await db.delete(activityLog);
     await db.delete(publications);
     await db.delete(agents);
@@ -96,6 +107,16 @@ describeEmbeddedPostgres("publications routes", () => {
       runId: null,
     };
   }
+
+  it("answers 404 while the publications plugin is not enabled (MON-1838)", async () => {
+    deactivate?.();
+    deactivate = null;
+    const { companyId, agentId } = await seedCompany();
+    await request(app(agentActor(companyId, agentId)))
+      .post(`/api/companies/${companyId}/publications`)
+      .send({ type: "linkedin_text" })
+      .expect(404);
+  });
 
   it("creates a draft linkedin_text_media publication with server-derived state", async () => {
     const { companyId, agentId } = await seedCompany();
