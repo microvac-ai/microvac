@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, registerMonitorKind, __unregisterMonitorKindForTests } from "@paperclipai/shared";
+import { MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, registerMonitorKind, isKnownMonitorKind, __unregisterMonitorKindForTests } from "@paperclipai/shared";
 import { prepareIssueMonitorUpdate } from "../../services/issue-monitors.js";
 import { GlobalPolicyStore, isGlobalPolicyEnabled, mountGlobalPolicies } from "../../microvac/global-policies/store.js";
 import express from "express";
@@ -13,7 +13,28 @@ import { composeMonitorValidators, prototypeMonitorService, prototypeMonitorRout
 const actor = { type: "agent" };
 const ci = { kind: "external_service", serviceName: "github-ci", notes: "gh pr view 12" };
 
+function withExternalServiceRegistered(run: () => void) {
+  const wasRegistered = isKnownMonitorKind("external_service", []);
+  if (!wasRegistered) registerMonitorKind("external_service");
+  try {
+    run();
+  } finally {
+    if (!wasRegistered) __unregisterMonitorKindForTests("external_service");
+  }
+}
+
 describe("isolated monitor composition prototype", () => {
+  it("restores an absent monitor kind after the scoped registration", () => {
+    const initiallyRegistered = isKnownMonitorKind("external_service", []);
+    if (initiallyRegistered) __unregisterMonitorKindForTests("external_service");
+    try {
+      withExternalServiceRegistered(() => expect(isKnownMonitorKind("external_service", [])).toBe(true));
+      expect(isKnownMonitorKind("external_service", [])).toBe(false);
+    } finally {
+      if (initiallyRegistered) registerMonitorKind("external_service");
+    }
+  });
+
   it("composes before invoking the real service without global test setup", () => {
     const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
     const serviceActor = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
@@ -23,14 +44,19 @@ describe("isolated monitor composition prototype", () => {
     });
     const validate = composeMonitorValidators([observer, assertAgentCiWaitUsesScriptMonitor], () => true);
     const service = prototypePrepareIssueMonitorUpdate(validate);
+    const initiallyRegistered = isKnownMonitorKind("external_service", []);
     registerMonitorKind("external_service");
     try {
-      expect(service(issue, monitor, serviceActor, new Date("2026-01-01T00:00:00.000Z"))).toMatchObject({ executionPolicy: { monitor: { serviceName: "ordinary" } } });
-      expect(observer).toHaveBeenCalledOnce();
-      expect(monitor.serviceName).toBe("ordinary");
-      expect(() => service(issue, { ...monitor, serviceName: "github-ci" }, serviceActor, new Date("2026-01-01T00:00:00.000Z"))).toThrow(/github_pr_checks/);
+      withExternalServiceRegistered(() => {
+        expect(service(issue, monitor, serviceActor, new Date("2026-01-01T00:00:00.000Z"))).toMatchObject({ executionPolicy: { monitor: { serviceName: "ordinary" } } });
+        expect(observer).toHaveBeenCalledOnce();
+        expect(monitor.serviceName).toBe("ordinary");
+        expect(() => service(issue, { ...monitor, serviceName: "github-ci" }, serviceActor, new Date("2026-01-01T00:00:00.000Z"))).toThrow(/github_pr_checks/);
+      });
+      expect(isKnownMonitorKind("external_service", [])).toBe(true);
     } finally {
-      __unregisterMonitorKindForTests("external_service");
+      if (initiallyRegistered) registerMonitorKind("external_service");
+      else __unregisterMonitorKindForTests("external_service");
     }
   });
   it("exposes disagreement between the external composition and the service's own policy", () => {
