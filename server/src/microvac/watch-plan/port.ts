@@ -30,9 +30,17 @@
  * `services/heartbeat/scheduling.ts` falls back to the plain wake) — no
  * heartbeat crash either.
  *
- * Still in the next tranches: the engine's routes
- * (`server/src/routes/microvac-watch-plan-template*.ts`) do not yet follow
- * the plugin lifecycle.
+ * The engine's template/proposal routes
+ * (`server/src/microvac/watch-plan/microvac-watch-plan-template*.ts`, thin
+ * re-exports at `server/src/routes/microvac-watch-plan-template*.ts`) and the
+ * per-issue `/issues/:id/watch-plan` routes (`server/src/routes/issues.ts`)
+ * now all gate on {@link activeWatchPlanPlugin}, returning 404 while the
+ * plugin is stopped (MON-1902). `substituteDefaultWatchPlanTemplate` is
+ * re-exported below so callers outside this module (the PATCH `issues`
+ * handler) import the engine only through this port, not
+ * `./default-template.js` directly; the function already no-ops unless the
+ * plugin is active, so the guard was already correct — only the import path
+ * changes.
  *
  * Opened through `microvacPorts` (MON-1837): the plugin's own context opens
  * `watchPlanPort`, so the port starts and stops with the plugin instead of
@@ -54,6 +62,14 @@ import {
   createExternalServiceCheckDecider,
 } from "./check-deciders.js";
 import { createPausedPlanHeadPoller } from "./paused-plan-poll.js";
+
+/**
+ * Re-exported so other modules (`server/src/routes/issues.ts`'s PATCH
+ * handler) reach the engine's default-template substitution only through
+ * this port, instead of importing `./default-template.js` directly. See the
+ * module doc above (MON-1902).
+ */
+export { substituteDefaultWatchPlanTemplate } from "./default-template.js";
 
 let activeToken: symbol | null = null;
 let attachedDefinition: MonitorKindDefinition | null = null;
