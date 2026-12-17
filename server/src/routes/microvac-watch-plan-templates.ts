@@ -11,6 +11,7 @@ import { projects } from "@paperclipai/db";
 import { createWatchPlanTemplateRequestSchema, updateWatchPlanTemplateRequestSchema } from "@paperclipai/shared";
 import { forbidden, notFound } from "../errors.js";
 import { validate } from "../middleware/validate.js";
+import { activeWatchPlanPlugin } from "../microvac/watch-plan/port.js";
 import { assertCompanyAccess, getActorInfo, hasCompanyAccess } from "./authz.js";
 import {
   createWatchPlanTemplate,
@@ -27,6 +28,10 @@ async function loadProject(db: Db, projectId: string) {
 
 export function microvacWatchPlanTemplateRoutes(db: Db) {
   const router = Router();
+  router.use("/projects/:projectId/watch-plan-templates", (_req, _res, next) => {
+    if (!activeWatchPlanPlugin()) return next(notFound("The watch plan plugin is not enabled"));
+    next();
+  });
 
   async function authorizeRead(req: Request, projectId: string) {
     const project = await loadProject(db, projectId);

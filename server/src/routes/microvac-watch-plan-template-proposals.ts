@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import { proposeWatchPlanTemplateRequestSchema } from "@paperclipai/shared";
 import { forbidden, notFound } from "../errors.js";
 import { validate } from "../middleware/validate.js";
+import { activeWatchPlanPlugin } from "../microvac/watch-plan/port.js";
 import { assertBoard, assertCompanyAccess, getActorInfo, hasCompanyAccess } from "./authz.js";
 import { logActivity } from "../services/index.js";
 import {
@@ -27,6 +28,10 @@ async function loadIssue(db: Db, req: Request, issueId: string) {
 
 export function microvacWatchPlanTemplateProposalRoutes(db: Db) {
   const router = Router();
+  router.use("/issues/:id/watch-plan-template-proposals", (_req, _res, next) => {
+    if (!activeWatchPlanPlugin()) return next(notFound("The watch plan plugin is not enabled"));
+    next();
+  });
 
   router.post("/issues/:id/watch-plan-template-proposals", validate(proposeWatchPlanTemplateRequestSchema), async (req, res) => {
     const issue = await loadIssue(db, req, req.params.id as string);
