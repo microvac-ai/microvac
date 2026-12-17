@@ -223,7 +223,7 @@ import { startMicrovacServer } from "./microvac/kernel/start.js";
 import { startMicrovacCoreUpdates } from "./microvac/updates/start.js";
 import { registerSecretRequestExpiryWork } from "./microvac/secret-requests/expiry.js";
 import { registerProjectSnoozeResumeWork } from "./microvac/project-pause/expiry.js";
-import { registerPublicationsDueWakeScan } from "./services/publications-due-wake-scan.js";
+import { registerPublicationsDueWakeScan } from "./microvac/publications/due-wake-scan.js";
 import { createStorageServiceFromConfig } from "./storage/index.js";
 import { abortInFlightMultipartUploads } from "./storage/s3-multipart.js";
 import { printStartupBanner } from "./startup-banner.js";

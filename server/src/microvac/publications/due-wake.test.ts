@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildPublicationDueWakeIssue } from "../services/publications-due-wake.js";
-import type { Publication } from "../services/publications.js";
+import { buildPublicationDueWakeIssue } from "./due-wake.js";
+import type { Publication } from "./port.js";
 
 function publication(overrides: Partial<Publication> = {}): Publication {
   return {
