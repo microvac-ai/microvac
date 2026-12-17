@@ -15551,10 +15551,26 @@ export function issueRoutes(
           }
         }
       }
+      const previousExecutionPolicy = normalizeIssueExecutionPolicy(
+        existing.executionPolicy ?? null,
+      );
       if (req.body.executionPolicy !== undefined) {
         const requestedExecutionPolicy = applyActorMonitorScheduledBy(
           normalizeIssueExecutionPolicy(req.body.executionPolicy),
           actor.actorType,
+        );
+        // MON-1902: substitution below arms a watch plan (a DB write) as a
+        // side effect of a plain monitor-pr request. Gate on monitor-manage
+        // authorization for the *requested* policy before calling it, so an
+        // actor who cannot manage this issue's monitor never causes that
+        // write, even though the later, authoritative assertCanManageIssueMonitor
+        // call (after substitution) still re-checks the substituted policy.
+        await assertCanManageIssueMonitor(
+          access,
+          req,
+          existing.companyId,
+          existing.assigneeAgentId,
+          monitorPoliciesEqual(previousExecutionPolicy, requestedExecutionPolicy) === false,
         );
         // MON-1815 (ADR 0037 "Templates"): a plain monitor-pr arm on a
         // project with a default watch plan template is substituted
@@ -15568,9 +15584,6 @@ export function issueRoutes(
           policy: requestedExecutionPolicy,
         });
       }
-      const previousExecutionPolicy = normalizeIssueExecutionPolicy(
-        existing.executionPolicy ?? null,
-      );
       const nextExecutionPolicy =
         updateFields.executionPolicy !== undefined
           ? (updateFields.executionPolicy as NormalizedExecutionPolicy | null)
