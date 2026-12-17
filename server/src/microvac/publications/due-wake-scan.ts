@@ -1,17 +1,18 @@
 import { issues, type Db } from "@paperclipai/db";
-import { logger } from "../middleware/logger.js";
-import type { createDeliveryWorkCoordinator } from "./delivery-work-coordinator.js";
-import { DELIVERY_QUEUES } from "./delivery-work-notifications.js";
-import { publicationsService } from "./publications.js";
-import { buildPublicationDueWakeIssue } from "./publications-due-wake.js";
-import { registerScopedDeadlineWork } from "./scoped-deadline-work.js";
+import { logger } from "../../middleware/logger.js";
+import type { createDeliveryWorkCoordinator } from "../../services/delivery-work-coordinator.js";
+import { DELIVERY_QUEUES } from "../../services/delivery-work-notifications.js";
+import { registerScopedDeadlineWork } from "../../services/scoped-deadline-work.js";
+import { publicationsActive, publicationsService } from "./port.js";
+import { buildPublicationDueWakeIssue } from "./due-wake.js";
 
 type Entry = { id: string; companyId: string; dueAt: number };
 
 /**
  * Periodic cross-company scan that gives a "scheduled" Publications V1
  * publication a real wake issue once its `scheduledAt` is reached (MON-1788,
- * tranche 2 / MON-1792).
+ * tranche 2 / MON-1792). Gated on the `publications` plugin (MON-1838): the
+ * scan never runs while it is off, same as the routes answering 404.
  *
  * The scan owns no notion of "due" of its own: every read goes through
  * `publicationsService(db).listDue`/`listAllDue` (single source of truth),
@@ -60,5 +61,5 @@ export function registerPublicationsDueWakeScan(
       // the unique index keeps a repeat insert a no-op.
       return null;
     },
-  }, canRun);
+  }, () => canRun() && publicationsActive());
 }
