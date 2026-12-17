@@ -5,14 +5,14 @@ import { errorHandler } from "../../middleware/index.js";
 import { isSecretSensitiveHttpRequest } from "../../middleware/http-log-policy.js";
 import { microvacSecretRequestRoutes } from "./routes.js";
 
-function app(actor: Record<string, unknown>) {
+function app(actor: Record<string, unknown>, opts: { attachPort?: boolean } = {}) {
   const server = express();
   server.use(express.json());
   server.use((req, _res, next) => {
     (req as unknown as { actor: unknown }).actor = actor;
     next();
   });
-  server.use("/api", microvacSecretRequestRoutes({} as never));
+  server.use("/api", microvacSecretRequestRoutes({} as never, opts));
   server.use(errorHandler);
   return server;
 }
@@ -36,5 +36,12 @@ describe("secret request routes (ADR 0019)", () => {
       .post("/api/microvac/issues/i-1/secret-requests/c-1/fulfil")
       .send({ value: "", scope: { kind: "all" } });
     expect(res.status).toBe(400);
+  });
+
+  it("turned off (plugin not attached): rejects cleanly instead of crashing (MON-1842)", async () => {
+    const res = await request(app({ type: "board", userId: "u-1", source: "session", isInstanceAdmin: true, companyIds: ["c-1"] }, { attachPort: false }))
+      .get("/api/microvac/companies/c-1/secret-scopes");
+    expect(res.status).toBe(409);
+    expect(res.body?.code).toBe("secret_requests_disabled");
   });
 });

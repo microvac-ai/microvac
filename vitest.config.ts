@@ -42,6 +42,7 @@ export default defineConfig({
       "packages/microvac-sales",
       "packages/microvac-pr-ci-monitor",
       "packages/microvac-bitwarden",
+      "packages/microvac-secret-requests",
       "server",
       "ui",
       "cli",
