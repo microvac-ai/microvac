@@ -62,7 +62,7 @@ describe("isolated monitor composition prototype", () => {
   it("reports an expired monitor before inspecting an uncloneable actor", () => {
     const issue = {} as Parameters<typeof prepareIssueMonitorUpdate>[0];
     const actor = { type: "agent", callback: () => {} } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[2];
-    const monitor = { nextCheckAt: "2025-01-01T00:00:00.000Z", notes: "check" };
+    const monitor = { nextCheckAt: "2025-01-01T00:00:00.000Z", notes: "check", kind: null, serviceName: null, externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
     expect(() => prepareIssueMonitorUpdate(issue, monitor, actor, new Date("2026-01-01T00:00:00.000Z")))
       .toThrow("Monitor nextCheckAt must be in the future");
   });
@@ -70,7 +70,7 @@ describe("isolated monitor composition prototype", () => {
   it("reports an expired monitor before inspecting uncloneable monitor fields", () => {
     const issue = {} as Parameters<typeof prepareIssueMonitorUpdate>[0];
     const serviceActor = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
-    const monitor = { nextCheckAt: "2025-01-01T00:00:00.000Z", notes: "check", extra: () => {} };
+    const monitor = { nextCheckAt: "2025-01-01T00:00:00.000Z", notes: "check", kind: null, serviceName: null, externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null, extra: () => {} };
     expect(() => prepareIssueMonitorUpdate(issue, monitor, serviceActor, new Date("2026-01-01T00:00:00.000Z")))
       .toThrow("Monitor nextCheckAt must be in the future");
   });
