@@ -12,6 +12,7 @@ export function composeMonitorValidators(validators: Validator[], policyEnabled:
   if (!snapshot.includes(assertAgentCiWaitUsesScriptMonitor)) throw new Error("Required CI validator missing");
   return (actor, monitor) => {
     const enabled = policyEnabled();
+    if (typeof enabled !== "boolean") throw new Error("Monitor policy must be a boolean");
     for (const validator of snapshot) {
       const result = validator(structuredClone(actor), structuredClone(monitor), enabled);
       if (result !== undefined) {
