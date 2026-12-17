@@ -1,3 +1,13 @@
+# [0.2.0-rc.121](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.120...microvac-v0.2.0-rc.121) (2026-12-17)
+
+
+### Features
+
+* **archify:** show the diagram over the whole content area, provenance in the top bar (MON-1914) ([fde1e6a](https://github.com/microvac-ai/microvac/commit/fde1e6a0547f5da39f4cb736db4202ec0c0c0e36))
+* **floorplan:** show the map over the whole content area, provenance in the top bar, without its heading and Ask box (MON-1914) ([a1a2ac2](https://github.com/microvac-ai/microvac/commit/a1a2ac280c1737f043cea8cf1bc64b2b6e893762))
+* **ui:** drop main padding around full-screen pages on desktop (MON-1914) ([449972f](https://github.com/microvac-ai/microvac/commit/449972fd9380576e2f988bdbec0c3604c59a7d8d))
+* **ui:** Microvac UI 1.12 adds useBreadcrumbs for plugin pages (MON-1914) ([4f8538c](https://github.com/microvac-ai/microvac/commit/4f8538c4b1a6bdf74a523f261233450bfe2cf2b8))
+
 # [0.2.0-rc.120](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.119...microvac-v0.2.0-rc.120) (2026-12-17)
 
 
