@@ -1,6 +1,6 @@
 # Monitor composition prototype: work in progress
 
-This experiment is under `server/src/__tests__/monitor-composition-prototype` and is not connected to production. It shares one composition between two small test-only entry points. They are not the real issue route or `prepareIssueMonitorUpdate`; their results do not prove authorization, company isolation, transactions, or production integration. The route uses a fixed injected actor, not authentication. Do not merge this draft as a completed security design.
+This experiment is under `server/src/__tests__/monitor-composition-prototype` and is not connected to production. It shares one composition between two small test-only entry points. A further test-only adapter runs the composition before the real `prepareIssueMonitorUpdate`; this observes the real service result but does not inject the composition into that service, which still calls its guard separately. The HTTP route remains a fixture, not the real issue route. These results do not prove authorization, company isolation, transactions, or production integration. The route uses a fixed injected actor, not authentication. Do not merge this draft as a completed security design.
 
 The composition captures its validator list and clones actor and monitor for each synchronous validator. The actual CI guard is mandatory by reference. This relies on a trusted module loader and does not attest the module against substitution. Cloneability, synchronous validator behavior, and policy source validity remain unproven assumptions.
 
