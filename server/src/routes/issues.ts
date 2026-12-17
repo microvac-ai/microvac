@@ -35,6 +35,7 @@ import { runRetainsIssueIdentity } from "../services/task-repository-acquisition
 import { withConversationReadState } from "../services/agent-chat-read-state.js";
 import { markIssueReadSchema } from "@paperclipai/shared";
 import { armWatchPlanRequestSchema } from "@paperclipai/shared";
+import { GITHUB_PR_CHECKS_MONITOR_KIND } from "@paperclipai/shared";
 import type { GetWatchPlanResponse } from "@paperclipai/shared";
 import { armWatchPlan } from "../microvac/watch-plan/arm.js";
 import { toWatchPlanView } from "../microvac/watch-plan/view.js";
@@ -15565,12 +15566,27 @@ export function issueRoutes(
         // actor who cannot manage this issue's monitor never causes that
         // write, even though the later, authoritative assertCanManageIssueMonitor
         // call (after substitution) still re-checks the substituted policy.
+        //
+        // The substitution below reads the project's CURRENT default watch
+        // plan template, not just the request body: it can still write even
+        // when requestedExecutionPolicy is textually identical to
+        // previousExecutionPolicy, if a default template appeared or changed
+        // on the project between the previous PATCH and this one (security
+        // review on PR #435). So the pre-check must not be skipped merely
+        // because monitorPoliciesEqual is true: force it whenever the
+        // requested policy is one substituteDefaultWatchPlanTemplate can act
+        // on at all (a plain github_pr_checks monitor on a project), in
+        // addition to the "policy actually changed" case.
+        const requestedMonitorMaySubstitute =
+          requestedExecutionPolicy?.monitor?.kind === GITHUB_PR_CHECKS_MONITOR_KIND &&
+          !!existing.projectId;
         await assertCanManageIssueMonitor(
           access,
           req,
           existing.companyId,
           existing.assigneeAgentId,
-          monitorPoliciesEqual(previousExecutionPolicy, requestedExecutionPolicy) === false,
+          requestedMonitorMaySubstitute ||
+            monitorPoliciesEqual(previousExecutionPolicy, requestedExecutionPolicy) === false,
         );
         // MON-1815 (ADR 0037 "Templates"): a plain monitor-pr arm on a
         // project with a default watch plan template is substituted
