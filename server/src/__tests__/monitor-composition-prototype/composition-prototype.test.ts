@@ -67,6 +67,14 @@ describe("isolated monitor composition prototype", () => {
       .toThrow("Monitor nextCheckAt must be in the future");
   });
 
+  it("reports an expired monitor before inspecting uncloneable monitor fields", () => {
+    const issue = {} as Parameters<typeof prepareIssueMonitorUpdate>[0];
+    const serviceActor = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+    const monitor = { nextCheckAt: "2025-01-01T00:00:00.000Z", notes: "check", extra: () => {} };
+    expect(() => prepareIssueMonitorUpdate(issue, monitor, serviceActor, new Date("2026-01-01T00:00:00.000Z")))
+      .toThrow("Monitor nextCheckAt must be in the future");
+  });
+
   it("the real service consumes one monitor snapshot even with a changing getter", () => {
     const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
     const serviceActor = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];

@@ -28,6 +28,10 @@ On the isolated child workspace based on `44152049b7`, the existing 13 prototype
 
 With an expired monitor and an uncloneable actor, the WIP snapshot raised a clone error before the existing expired-date error. The isolated regression failed for that reason before moving the actor clone after the date check, and passes afterward. This does not resolve an uncloneable monitor being cloned before that check; compatibility, the shared production composition and the actual child route remain open. No security approval is implied.
 
+## Clone error-order slice (MON-1960, incomplete)
+
+An expired monitor containing an uncloneable extra field produced `DataCloneError` instead of the earlier expired-date error; the new isolated regression failed before the change. The service now checks the original date when cloning throws, then rethrows the clone error if the date is not expired. This preserves a single cloned value for the successful path; it does not establish compatibility of cloning all accepted inputs. The earlier descriptor-copy candidate was rejected after independent Claude Opus 5.5 review found changed getter receivers, inherited/non-enumerable dates becoming own properties, and proxies becoming cloneable. That candidate is not in this branch. The shared production seam, compatibility and complete security review remain open; this branch is not a merge candidate.
+
 ## Independent adversarial review
 
 A bounded independent review identified: test-only entry points cannot establish real route and service integration; original HTTP fixture trusted request actor; validator list verification before copying could be defeated by an overridden list method or iterator; the first tests did not typecheck; the first policy test used only a local variable; and missing package, asynchronous validators, cloning and module identity remain limits. The actor now comes from the test fixture, the copied list is checked, missing arguments were added, and the real policy store has a separate test. The tests still do not cover actual integration or startup and are not security approval. Follow-up review is needed after a real integration seam is designed.
