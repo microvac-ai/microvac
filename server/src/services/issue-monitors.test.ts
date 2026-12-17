@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyAgentExternalMonitorLimits, prepareIssueMonitorUpdate, setTaskMonitorSchema } from "./issue-monitors.js";
 import { __unregisterMonitorKindForTests, GITHUB_PR_CHECKS_MONITOR_KIND, MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, registerMonitorKind } from "@paperclipai/shared";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -74,6 +74,30 @@ describe("service CI guard and dynamic policy", () => {
     } finally {
       unmount();
       await rm(directory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("service validator identity boundary", () => {
+  it("documents that replacing the imported CI guard with an unrelated no-op is not detected", async () => {
+    vi.resetModules();
+    const unrelatedValidator = vi.fn();
+    vi.doMock("../microvac/pr-ci-monitor/agent-ci-guard.js", () => ({
+      assertAgentCiWaitUsesScriptMonitor: unrelatedValidator,
+    }));
+    const isolatedShared = await import("@paperclipai/shared");
+    try {
+      const { prepareIssueMonitorUpdate: prepare } = await import("./issue-monitors.js");
+      isolatedShared.registerMonitorKind("external_service");
+      const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepare>[0];
+      const actor = { type: "agent", agentId: "a" } as Parameters<typeof prepare>[2];
+      const ciMonitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", kind: "external_service", serviceName: "github-ci", notes: "gh pr view 12", externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
+      expect(prepare(issue, ciMonitor, actor, now).executionPolicy).toMatchObject({ monitor: { serviceName: "github-ci" } });
+      expect(unrelatedValidator).toHaveBeenCalledOnce();
+    } finally {
+      vi.doUnmock("../microvac/pr-ci-monitor/agent-ci-guard.js");
+      vi.resetModules();
+      isolatedShared.__unregisterMonitorKindForTests("external_service");
     }
   });
 });
