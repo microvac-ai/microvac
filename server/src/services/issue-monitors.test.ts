@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyAgentExternalMonitorLimits, prepareIssueMonitorUpdate, setTaskMonitorSchema } from "./issue-monitors.js";
-import { __unregisterMonitorKindForTests, GITHUB_PR_CHECKS_MONITOR_KIND, registerMonitorKind } from "@paperclipai/shared";
+import { __unregisterMonitorKindForTests, GITHUB_PR_CHECKS_MONITOR_KIND, MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, registerMonitorKind } from "@paperclipai/shared";
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { GlobalPolicyStore, mountGlobalPolicies } from "../microvac/global-policies/store.js";
 
 const now = new Date("2026-01-01T00:00:00.000Z");
 const monitor = { kind: "external_service", nextCheckAt: "2026-01-01T00:15:00.000Z" };
@@ -45,6 +49,32 @@ describe("prepareIssueMonitorUpdate CI guard (MON-1568)", () => {
       recoveryPolicy: null,
     }, { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2], new Date("2026-01-01T00:00:00.000Z")))
       .toThrow(/github_pr_checks/);
+  });
+});
+
+describe("service CI guard and dynamic policy", () => {
+  it("reads the mounted policy on each service call", async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), "monitor-service-policy-"));
+    const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
+    const actor = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+    const ciMonitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", kind: "external_service", serviceName: "github-ci", notes: "gh pr view 12", externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
+    const run = () => prepareIssueMonitorUpdate(issue, ciMonitor, actor, now);
+    const store = new GlobalPolicyStore(path.join(directory, "policies.json"));
+    let unmount = () => {};
+    __unregisterMonitorKindForTests("external_service");
+    try {
+      expect(run).toThrow(/github_pr_checks/);
+      unmount = mountGlobalPolicies(store);
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: false, actor: { type: "user", id: "admin" } });
+      expect(run).toThrow("Invalid execution policy");
+      registerMonitorKind("external_service");
+      expect(run().executionPolicy).toMatchObject({ monitor: { serviceName: "github-ci" } });
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: true, actor: { type: "user", id: "admin" } });
+      expect(run).toThrow(/github_pr_checks/);
+    } finally {
+      unmount();
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });
 
