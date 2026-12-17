@@ -192,6 +192,7 @@ describeEmbeddedPostgres("routine routes end-to-end", () => {
   async function createApp(actor: Record<string, unknown>) {
     markTiming("createApp:import:start");
     const { errorHandler } = await import("../middleware/index.js");
+    markTiming("createApp:import:middleware-done");
     const { routineRoutes } = await import("../routes/routines.js");
     markTiming("createApp:import:end");
     const app = express();
@@ -208,7 +209,9 @@ describeEmbeddedPostgres("routine routes end-to-end", () => {
   async function createAuthenticatedApp() {
     markTiming("createAuthenticatedApp:import:start");
     const { actorMiddleware } = await import("../middleware/auth.js");
+    markTiming("createAuthenticatedApp:import:auth-done");
     const { routineRoutes } = await import("../routes/routines.js");
+    markTiming("createAuthenticatedApp:import:routines-done");
     const { errorHandler } = await import("../middleware/index.js");
     markTiming("createAuthenticatedApp:import:end");
     const resolveSession = vi.fn(async () => null);
