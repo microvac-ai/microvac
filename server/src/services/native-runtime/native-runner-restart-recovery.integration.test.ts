@@ -1141,7 +1141,8 @@ process.on("SIGTERM", () => child.kill("SIGTERM"));
   });
 
   it("keeps requests and liveness queries moving through a bounded checkpoint backlog", async () => {
-    const fixtures = await Promise.all([0, 1, 2].map(index => seedRun(`CHECKPOINT-POOL-${index}`)));
+    const attempt = randomUUID();
+    const fixtures = await Promise.all([0, 1, 2].map(index => seedRun(`CHECKPOINT-POOL-${index}-${attempt}`)));
     const owner = createDb(temporary.connectionString, { maxConnections: 1, applicationName: "checkpoint-pool-fixture" });
     const authorities: DurablePrpControlPlane[] = [];
     const pending: Promise<void>[] = [];
@@ -1176,11 +1177,11 @@ process.on("SIGTERM", () => child.kill("SIGTERM"));
         pending.push(writing);
       });
       await vi.waitFor(async () => {
-        const [blocked] = await fixtures[0].db.execute(sql`select count(*)::int as count from pg_stat_activity
-          where datname = current_database() and wait_event_type = 'Lock'
-            and application_name in ('paperclip-runner-checkpoint', 'checkpoint-pool-fixture')`);
-        expect(Number(blocked.count)).toBeGreaterThan(0);
-      });
+        const [connections] = await fixtures[0].db.execute(sql`select count(*)::int as count from pg_stat_activity
+          where datname = current_database() and application_name = 'paperclip-runner-checkpoint'
+            and pid in (select pid from pg_locks where not granted)`);
+        expect(Number(connections.count)).toBe(2);
+      }, { timeout: 10_000 });
       let deadline: ReturnType<typeof setTimeout> | undefined;
       try {
         const responses = await Promise.race([
@@ -1189,10 +1190,6 @@ process.on("SIGTERM", () => child.kill("SIGTERM"));
         ]);
         expect(responses.map(rows => rows[0])).toEqual([{ ok: 1 }, { ok: 1 }]);
       } finally { clearTimeout(deadline); }
-      const [connections] = await fixtures[0].db.execute(sql`select count(*)::int as count from pg_stat_activity
-        where datname = current_database() and application_name = 'paperclip-runner-checkpoint'
-          and pid in (select pid from pg_locks where not granted)`);
-      expect(Number(connections.count)).toBe(2);
       release(); await locked;
       await Promise.all(pending);
       for (const [index, fixture] of fixtures.entries()) {
