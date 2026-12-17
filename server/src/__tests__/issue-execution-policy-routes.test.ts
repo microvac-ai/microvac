@@ -1381,6 +1381,51 @@ describe("issue execution policy routes", () => {
     expect(mockIssueService.createChild).not.toHaveBeenCalled();
   });
 
+  it("propagates both refusals through an experimentally composed child-route validator", async () => {
+    vi.resetModules();
+    const actual = await import("../microvac/pr-ci-monitor/agent-ci-guard.js");
+    const { unprocessable } = await import("../errors.js");
+    const extra = vi.fn(() => { throw unprocessable("Second validator refused"); });
+    const compose = (validators: Array<typeof actual.assertAgentCiWaitUsesScriptMonitor>) => {
+      if (!validators.includes(actual.assertAgentCiWaitUsesScriptMonitor)) throw new Error("Required CI validator missing");
+      return (actor: Parameters<typeof actual.assertAgentCiWaitUsesScriptMonitor>[0], monitor: unknown) => {
+        for (const validate of validators) validate(actor, monitor);
+      };
+    };
+    expect(() => compose([extra])).toThrow("Required CI validator missing");
+    const composed = compose([actual.assertAgentCiWaitUsesScriptMonitor, extra]);
+    vi.doMock("../microvac/pr-ci-monitor/agent-ci-guard.js", () => ({ ...actual, assertAgentCiWaitUsesScriptMonitor: composed }));
+    mockAccessService.hasPermission.mockResolvedValue(true);
+    mockIssueService.getById.mockResolvedValue({
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", companyId: "company-1", status: "in_progress",
+      assigneeAgentId: "33333333-3333-4333-8333-333333333333", assigneeUserId: null,
+      createdByUserId: "local-board", identifier: "PAP-1001", title: "Parent issue",
+      executionPolicy: null, executionState: null,
+    });
+    try {
+      const app = await createApp({ type: "agent", agentId: "33333333-3333-4333-8333-333333333333", companyId: "company-1", runId: "run-1" });
+      const send = (assigneeAgentId: string, serviceName: string, notes: string) => request(app)
+        .post("/api/issues/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/children")
+        .send({ title: "Child monitor", status: "in_review", assigneeAgentId,
+          executionPolicy: { monitor: { serviceName, notes, nextCheckAt: "2099-04-11T12:30:00.000Z" } } });
+      const unauthorized = await send("22222222-2222-4222-8222-222222222222", "github-ci", "gh pr view 12");
+      expect(unauthorized.status).toBe(403);
+      expect(extra).not.toHaveBeenCalled();
+      const ci = await send("33333333-3333-4333-8333-333333333333", "github-ci", "gh pr view 12");
+      expect(ci.status).toBe(422);
+      expect(ci.body.error).toContain("github_pr_checks");
+      expect(extra).not.toHaveBeenCalled();
+      const other = await send("33333333-3333-4333-8333-333333333333", "ordinary-service", "ordinary check");
+      expect(other.status).toBe(422);
+      expect(other.body.error).toBe("Second validator refused");
+      expect(extra).toHaveBeenCalledOnce();
+      expect(mockIssueService.createChild).not.toHaveBeenCalled();
+    } finally {
+      vi.doUnmock("../microvac/pr-ci-monitor/agent-ci-guard.js");
+      vi.resetModules();
+    }
+  });
+
   it("reads CI policy changes after constructing the child route", async () => {
     const { mkdtemp, rm } = await import("node:fs/promises");
     const { tmpdir } = await import("node:os");
