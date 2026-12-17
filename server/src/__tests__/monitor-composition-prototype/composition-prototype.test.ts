@@ -74,6 +74,18 @@ describe("isolated monitor composition prototype", () => {
     expect(() => validate(actor, ci)).toThrow(/policy.*boolean/i);
   });
 
+  it("consumes the same monitor snapshot that validators inspect", () => {
+    let reads = 0;
+    const changing = {
+      kind: "external_service",
+      get serviceName() { return ++reads === 1 ? "ordinary" : "github-ci"; },
+    };
+    const validate = composeMonitorValidators([assertAgentCiWaitUsesScriptMonitor], () => true);
+    const result = prototypeMonitorService(validate)(actor, changing) as { serviceName: string };
+    expect(result.serviceName).toBe("ordinary");
+    expect(reads).toBe(1);
+  });
+
   it("fails closed when mutable input cannot be cloned", () => {
     const observer = vi.fn();
     const validate = composeMonitorValidators([observer, assertAgentCiWaitUsesScriptMonitor], () => true);

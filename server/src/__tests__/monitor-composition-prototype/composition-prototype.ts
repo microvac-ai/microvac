@@ -4,7 +4,7 @@ import { prepareIssueMonitorUpdate } from "../../services/issue-monitors.js";
 
 type Actor = Parameters<typeof assertAgentCiWaitUsesScriptMonitor>[0];
 type Validator = (...args: Parameters<typeof assertAgentCiWaitUsesScriptMonitor>) => unknown;
-type Validate = (actor: Actor, monitor: unknown) => void;
+type Validate = (actor: Actor, monitor: unknown) => unknown;
 
 // Experimental only: not wired into the production routes or services.
 export function composeMonitorValidators(validators: Validator[], policyEnabled: () => boolean): Validate {
@@ -13,13 +13,16 @@ export function composeMonitorValidators(validators: Validator[], policyEnabled:
   return (actor, monitor) => {
     const enabled = policyEnabled();
     if (typeof enabled !== "boolean") throw new Error("Monitor policy must be a boolean");
+    const actorSnapshot = structuredClone(actor);
+    const monitorSnapshot = structuredClone(monitor);
     for (const validator of snapshot) {
-      const result = validator(structuredClone(actor), structuredClone(monitor), enabled);
+      const result = validator(structuredClone(actorSnapshot), structuredClone(monitorSnapshot), enabled);
       if (result !== undefined) {
         if (result instanceof Promise) void result.catch(() => {});
         throw new Error("Monitor validators must be synchronous and return undefined");
       }
     }
+    return monitorSnapshot;
   };
 }
 
@@ -31,18 +34,14 @@ export function prototypePrepareIssueMonitorUpdate(validate: Validate) {
 }
 
 export function prototypeMonitorService(validate: Validate) {
-  return (actor: Actor, monitor: unknown) => {
-    validate(actor, monitor);
-    return monitor;
-  };
+  return (actor: Actor, monitor: unknown) => validate(actor, monitor);
 }
 
 export function prototypeMonitorRoute(validate: Validate, actor: Actor) {
   const router = Router();
   router.post("/monitor", (req, res) => {
     try {
-      validate(actor, req.body.monitor);
-      res.json(req.body.monitor);
+      res.json(validate(actor, req.body.monitor));
     } catch (error) {
       res.status(422).json({ error: error instanceof Error ? error.message : "Validation failed" });
     }
