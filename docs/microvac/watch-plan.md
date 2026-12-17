@@ -78,9 +78,14 @@ check.
 A project can define a default template. While the watch-plan plugin is active,
 `monitor-pr` uses that template when the request has a valid PR URL. When the
 plugin is inactive, `monitor-pr` keeps the standalone `github_pr_checks`
-monitor. Templates and existing plans remain stored. This is a partial
-migration: existing plans and the other watch-plan routes still run from core
-and are not yet disabled by the plugin toggle.
+monitor. Templates and existing plans remain stored. The checklist is part of
+`@microvac/plugin-watch-plan` and uses the existing `paperclip.taskDetailView`
+slot. The former `@microvac/plugin-watch-plan-checklist` entry remains loadable
+for existing configurations, but no longer renders a second checklist. The
+browser plugin composition is established when the page loads: after changing
+plugin activation, reload existing tabs. If a previously loaded checklist
+receives a 404, it hides cached data and stops its interval until remounted.
+Other request failures are displayed and retried on the normal interval.
 
 ## Where the pieces live
 
