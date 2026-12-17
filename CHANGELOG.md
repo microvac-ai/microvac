@@ -1,3 +1,19 @@
+# [0.2.0-rc.119](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.118...microvac-v0.2.0-rc.119) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ci:** correct report-lock hash for lockfile after rc rebase (MON-1839) ([0b1b8d9](https://github.com/microvac-ai/microvac/commit/0b1b8d9e26a4ce94dac31366263c435af01eca89))
+* **ci:** recompute report-lock hash for post-rebase lockfile (MON-1839) ([3518d9d](https://github.com/microvac-ai/microvac/commit/3518d9dad3387ec35cd156b36982cc0c3d8a87f3))
+* **daneel:** register plugin-daneel in release manifest + lock policy (MON-1839) ([d3149a6](https://github.com/microvac-ai/microvac/commit/d3149a6a8056004c481cb8dee54ec187a21314b5))
+* **server:** register runtime monitor kinds in issue-monitors test ([cbe2282](https://github.com/microvac-ai/microvac/commit/cbe22824f51ac344b54462e3ea5a6d34a89d7bb6)), closes [#401](https://github.com/microvac-ai/microvac/issues/401)
+* **server:** register runtime monitor kinds in probe-monitors policy test ([4d261c9](https://github.com/microvac-ai/microvac/commit/4d261c9f75b05552e1939f2ba42f8e0f239e44ef)), closes [#401](https://github.com/microvac-ai/microvac/issues/401)
+
+
+### Features
+
+* **daneel:** extract Daneel into bundled plugin @microvac/plugin-daneel (MON-1839, ADR 0013) ([d1ca092](https://github.com/microvac-ai/microvac/commit/d1ca09246319222e2e92f949b88b955ae04945c1))
+
 # [0.2.0-rc.118](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.117...microvac-v0.2.0-rc.118) (2026-12-17)
 
 
