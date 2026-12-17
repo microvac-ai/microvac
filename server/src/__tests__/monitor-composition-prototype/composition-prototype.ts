@@ -28,8 +28,8 @@ export function composeMonitorValidators(validators: Validator[], policyEnabled:
 
 export function prototypePrepareIssueMonitorUpdate(validate: Validate) {
   return (...args: Parameters<typeof prepareIssueMonitorUpdate>) => {
-    validate(args[2], args[1]);
-    return prepareIssueMonitorUpdate(...args);
+    const validatedMonitor = validate(args[2], args[1]) as Parameters<typeof prepareIssueMonitorUpdate>[1];
+    return prepareIssueMonitorUpdate(args[0], validatedMonitor, args[2], args[3]);
   };
 }
 
