@@ -1,3 +1,10 @@
+# [0.2.0-rc.120](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.119...microvac-v0.2.0-rc.120) (2026-12-17)
+
+
+### Bug Fixes
+
+* **server:** let a credential-less local Hermes terminal write the Summarizer revision of its live run (MON-1908) ([2445e3a](https://github.com/microvac-ai/microvac/commit/2445e3af009f0f04fc4fbbd332c3ea6b94fcf4a4))
+
 # [0.2.0-rc.119](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.118...microvac-v0.2.0-rc.119) (2026-12-17)
 
 
