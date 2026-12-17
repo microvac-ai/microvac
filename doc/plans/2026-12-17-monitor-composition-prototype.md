@@ -34,7 +34,7 @@ An expired monitor containing an uncloneable extra field produced `DataCloneErro
 
 ## Clone characterization (MON-1961, incomplete)
 
-On Node v26.8.1, the isolated clone-compatibility tests show that structuredClone evaluates an own enumerable getter once with its original receiver, drops inherited and non-enumerable fields, and throws for function-valued fields and proxies. These are JavaScript-level observations, not proof of compatibility with the service's prior behavior or the HTTP route. The production shared seam, red-green integration, normalization checks and final independent reviews remain outstanding. This branch is a draft and must not be merged.
+On Node v26.8.1, the isolated clone-compatibility tests show that structuredClone evaluates an own enumerable getter once with its original receiver, drops inherited and non-enumerable fields, and throws for function-valued fields and proxies. The real service now also has characterization tests: an extra function or proxy monitor raises `DataCloneError`, and an inherited `nextCheckAt` is dropped and results in `Invalid execution policy`. These tests characterize the WIP service, not the pre-snapshot service; they do not prove backward compatibility or the HTTP route. The production shared seam, red-green integration, normalization checks and final independent reviews remain outstanding. This branch is a draft and must not be merged.
 
 ## Independent adversarial review
 

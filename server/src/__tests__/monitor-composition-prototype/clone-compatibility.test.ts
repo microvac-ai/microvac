@@ -1,4 +1,29 @@
 import { describe, expect, it } from "vitest";
+import { prepareIssueMonitorUpdate } from "../../services/issue-monitors.js";
+
+const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
+const actor = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+const now = new Date("2026-01-01T00:00:00.000Z");
+const monitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", notes: "check", kind: null, serviceName: null, externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
+
+describe("real monitor service clone compatibility", () => {
+  it("rejects an otherwise ordinary monitor with an extra function", () => {
+    const withFunction = { ...monitor, extra: () => {} };
+    expect(() => prepareIssueMonitorUpdate(issue, withFunction, actor, now))
+      .toThrow(expect.objectContaining({ name: "DataCloneError" }));
+  });
+
+  it("rejects a proxy monitor before applying the monitor policy", () => {
+    expect(() => prepareIssueMonitorUpdate(issue, new Proxy(monitor, {}), actor, now))
+      .toThrow(expect.objectContaining({ name: "DataCloneError" }));
+  });
+
+  it("rejects an inherited nextCheckAt after the clone drops it", () => {
+    const inherited = Object.assign(Object.create({ nextCheckAt: monitor.nextCheckAt }), { ...monitor });
+    delete inherited.nextCheckAt;
+    expect(() => prepareIssueMonitorUpdate(issue, inherited, actor, now)).toThrow("Invalid execution policy");
+  });
+});
 
 describe("structuredClone monitor input compatibility", () => {
   it("evaluates an own enumerable getter once with its original receiver", () => {
