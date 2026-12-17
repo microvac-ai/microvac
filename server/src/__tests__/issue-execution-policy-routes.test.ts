@@ -1398,17 +1398,21 @@ describe("issue execution policy routes", () => {
       executionPolicy: null, executionState: null,
     });
     const app = await createApp({ type: "agent", agentId: "33333333-3333-4333-8333-333333333333", companyId: "company-1", runId: "run-1" });
-    const send = () => request(app).post("/api/issues/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/children").send({
-      title: "Child monitor", status: "in_review", assigneeAgentId: "33333333-3333-4333-8333-333333333333",
+    const send = (assigneeAgentId = "33333333-3333-4333-8333-333333333333") => request(app).post("/api/issues/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/children").send({
+      title: "Child monitor", status: "in_review", assigneeAgentId,
       executionPolicy: { monitor: { serviceName: "github-ci", notes: "gh pr view 12", nextCheckAt: "2099-04-11T12:30:00.000Z" } },
     });
     let unmount = () => {};
     try {
       registerMonitorKind("external_service");
+      const unauthorized = () => send("22222222-2222-4222-8222-222222222222");
+      expect((await unauthorized()).status).toBe(403);
       expect((await send()).status).toBe(422);
       expect(mockIssueService.createChild).not.toHaveBeenCalled();
       unmount = mountGlobalPolicies(store);
       await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: false, actor: { type: "user", id: "admin" } });
+      expect((await unauthorized()).status).toBe(403);
+      expect(mockIssueService.createChild).not.toHaveBeenCalled();
       expect((await send()).status).toBe(201);
       expect(mockIssueService.createChild).toHaveBeenCalledTimes(1);
       await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: true, actor: { type: "user", id: "admin" } });
