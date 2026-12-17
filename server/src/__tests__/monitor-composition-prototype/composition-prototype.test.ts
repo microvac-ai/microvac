@@ -59,6 +59,18 @@ describe("isolated monitor composition prototype", () => {
       else __unregisterMonitorKindForTests("external_service");
     }
   });
+  it("passes the validated monitor snapshot to the real service adapter", () => {
+    const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
+    const serviceActor = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+    let reads = 0;
+    const monitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", kind: "external_service" as const, get serviceName() { return ++reads === 1 ? "ordinary" : "github-ci"; }, notes: "check", externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
+    const service = prototypePrepareIssueMonitorUpdate(composeMonitorValidators([assertAgentCiWaitUsesScriptMonitor], () => true));
+    withExternalServiceRegistered(() => {
+      expect(service(issue, monitor, serviceActor, new Date("2026-01-01T00:00:00.000Z"))).toMatchObject({ executionPolicy: { monitor: { serviceName: "ordinary" } } });
+    });
+    expect(reads).toBe(1);
+  });
+
   it("exposes disagreement between the external composition and the service's own policy", () => {
     const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
     const serviceActor = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
