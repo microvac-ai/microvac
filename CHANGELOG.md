@@ -1,3 +1,13 @@
+# [0.2.0-rc.122](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.121...microvac-v0.2.0-rc.122) (2026-12-17)
+
+
+### Bug Fixes
+
+* check monitor-manage authorization before watch plan substitution ([e4908b0](https://github.com/microvac-ai/microvac/commit/e4908b0a8e56a1115afd13c57dc32b2f074a2544))
+* gate watch-plan substitution on authorization even when policy is replayed verbatim ([80682f8](https://github.com/microvac-ai/microvac/commit/80682f8b03ca8123a4c81fa355f51073ee23ea44)), closes [#435](https://github.com/microvac-ai/microvac/issues/435)
+* guard issue watch plan routes by lifecycle ([0d1354c](https://github.com/microvac-ai/microvac/commit/0d1354c35029a4e9113df58dfe53e5215deb7a34))
+* guard watch plan template routes by plugin lifecycle ([dc8e74e](https://github.com/microvac-ai/microvac/commit/dc8e74e8f46cbe30d8f308019c2071c49920fe0e))
+
 # [0.2.0-rc.121](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.120...microvac-v0.2.0-rc.121) (2026-12-17)
 
 
