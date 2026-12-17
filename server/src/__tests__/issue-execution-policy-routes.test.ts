@@ -1481,6 +1481,14 @@ describe("issue execution policy routes", () => {
       expect(mockIssueService.createChild).not.toHaveBeenCalled();
       expect((await send()).status).toBe(201);
       expect(mockIssueService.createChild).toHaveBeenCalledTimes(1);
+      expect(mockIssueService.createChild.mock.calls[0]?.[1]).toMatchObject({
+        executionPolicy: { monitor: {
+          serviceName: "github-ci",
+          notes: "gh pr view 12",
+          nextCheckAt: "2099-04-11T12:30:00.000Z",
+          scheduledBy: "assignee",
+        } },
+      });
       await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: true, actor: { type: "user", id: "admin" } });
       expect((await send()).status).toBe(422);
       expect(mockIssueService.createChild).toHaveBeenCalledTimes(1);

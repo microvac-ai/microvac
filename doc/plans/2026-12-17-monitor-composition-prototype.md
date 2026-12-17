@@ -46,7 +46,11 @@ A further direct-service characterization uses an expired `nextCheckAt` and an u
 
 ## Expired input ordering correction (MON-1961, incomplete)
 
-The direct-service expired-date regression now asserts zero unrelated getter reads: it failed with one read before the change and passes with the date check before cloning. The cloned date is checked again before the guard; a non-expired `nextCheckAt` getter is therefore read twice, an observable compatibility limitation requiring resolution before delivery. Structured cloning still rejects functions and proxies and drops inherited fields. The shared production seam and HTTP evidence remain absent. This is a draft, not a merge candidate.
+The direct-service expired-date regression now asserts zero unrelated getter reads: it failed with one read before the change and passes with the date check before cloning. The cloned date is checked again before the guard; a non-expired `nextCheckAt` getter is therefore read twice, an observable compatibility limitation requiring resolution before delivery. Structured cloning still rejects functions and proxies and drops inherited fields. The shared production seam and HTTP integration evidence remain absent. This is a draft, not a merge candidate.
+
+## Child route normalized output (MON-1961, incomplete)
+
+The existing isolated HTTP policy-switch test now also asserts the actual `createChild` payload after the policy is disabled: `serviceName`, `notes` and `nextCheckAt` are preserved and `scheduledBy` is normalized to `assignee`. The focused test passed with no global Vitest setup and without mocking the CI guard; other route dependencies, including the issue service and heartbeat, remain mocked. This is a baseline for ordinary JSON input, not evidence of a shared production composition, database persistence, getter compatibility, or a red-green fix.
 
 ## Independent adversarial review
 
