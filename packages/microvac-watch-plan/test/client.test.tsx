@@ -55,14 +55,20 @@ describe("WatchPlanChecklistOccupant", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("Unable to load watch plan");
   });
 
-  it("queries the issue's watch plan on an interval", () => {
+  it("polls only a running or paused plan, not an absent or completed plan", () => {
     __setFakeQueryData({ plan: null } satisfies GetWatchPlanResponse);
     mount({ entityType: "issue", entityId: "issue-1" });
     const query = queryCalls.at(-1)!;
     expect(query.queryKey).toEqual(["microvac-watch-plan-checklist", "issue-1"]);
     expect(query.enabled).toBe(true);
     expect(typeof query.refetchInterval).toBe("function");
-    if (typeof query.refetchInterval === "function") expect(query.refetchInterval({ state: { error: null } })).toBe(15_000);
+    if (typeof query.refetchInterval === "function") {
+      const interval = query.refetchInterval as Function;
+      expect(interval({ state: { error: null, data: { plan: null } } })).toBe(false);
+      expect(interval({ state: { error: null, data: { plan: { status: "passed" } } } })).toBe(false);
+      expect(interval({ state: { error: null, data: { plan: { status: "running" } } } })).toBe(15_000);
+      expect(interval({ state: { error: null, data: { plan: { status: "paused" } } } })).toBe(15_000);
+    }
   });
 
   it("lists each check with its status, highlighting the current one", () => {
