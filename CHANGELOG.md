@@ -1,3 +1,16 @@
+# [0.2.0-rc.118](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.117...microvac-v0.2.0-rc.118) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ci:** register plugin-secret-requests in workspaces-b project lists ([9331ef1](https://github.com/microvac-ai/microvac/commit/9331ef12a6866d820f0308b2d7cf5d02da882ea7))
+* **dashboard:** back off after a failed activity summary attempt ([7ceb09b](https://github.com/microvac-ai/microvac/commit/7ceb09befa3d9630c42fe115126e3268cf766450))
+* **dashboard:** log delayed retries without stack traces ([fb3aaa2](https://github.com/microvac-ai/microvac/commit/fb3aaa28856d4720e814c6f07741bae37b622e26))
+* expose home and classic dashboard navigation ([8933bca](https://github.com/microvac-ai/microvac/commit/8933bca3447900f398ff3210ae81694403dac384))
+* recognize home board links ([bc015bb](https://github.com/microvac-ai/microvac/commit/bc015bbf5ec1cb4d435d584a1e4b232b29bde473))
+* **summary-slots:** accept dashboard_activity as a company-scoped singleton ([1a4925a](https://github.com/microvac-ai/microvac/commit/1a4925ad2a1dcba8f9716e0879433890bb32146b))
+* **watch-plan:** honor plugin state for default monitor ([1a0f615](https://github.com/microvac-ai/microvac/commit/1a0f6154cce62a077cb29067dd4989dc8d18b6fc))
+
 # [0.2.0-rc.117](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.116...microvac-v0.2.0-rc.117) (2026-12-16)
 
 
