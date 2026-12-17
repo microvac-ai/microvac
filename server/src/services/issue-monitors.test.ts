@@ -78,6 +78,41 @@ describe("service CI guard and dynamic policy", () => {
   });
 });
 
+describe("experimental service composition", () => {
+  it("fails closed without the actual CI validator and runs both validators when composed", async () => {
+    vi.resetModules();
+    const actual = await import("../microvac/pr-ci-monitor/agent-ci-guard.js");
+    const extra = vi.fn();
+    const compose = (validators: Array<typeof actual.assertAgentCiWaitUsesScriptMonitor>) => {
+      if (!validators.includes(actual.assertAgentCiWaitUsesScriptMonitor)) {
+        throw new Error("Required CI validator missing");
+      }
+      return (actor: Parameters<typeof actual.assertAgentCiWaitUsesScriptMonitor>[0], monitor: unknown) => {
+        for (const validate of validators) validate(actor, monitor);
+      };
+    };
+    expect(() => compose([])).toThrow("Required CI validator missing");
+    expect(() => compose([extra])).toThrow("Required CI validator missing");
+    const wrapper = (...args: Parameters<typeof actual.assertAgentCiWaitUsesScriptMonitor>) => actual.assertAgentCiWaitUsesScriptMonitor(...args);
+    expect(() => compose([wrapper, extra])).toThrow("Required CI validator missing");
+    const composed = compose([extra, actual.assertAgentCiWaitUsesScriptMonitor]);
+    vi.doMock("../microvac/pr-ci-monitor/agent-ci-guard.js", () => ({
+      assertAgentCiWaitUsesScriptMonitor: composed,
+    }));
+    try {
+      const { prepareIssueMonitorUpdate: prepare } = await import("./issue-monitors.js");
+      const issue = {} as Parameters<typeof prepare>[0];
+      const actor = { type: "agent", agentId: "a" } as Parameters<typeof prepare>[2];
+      const ciMonitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", kind: "external_service", serviceName: "github-ci", notes: "gh pr view 12", externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
+      expect(() => prepare(issue, ciMonitor, actor, now)).toThrow(/github_pr_checks/);
+      expect(extra).toHaveBeenCalledOnce();
+    } finally {
+      vi.doUnmock("../microvac/pr-ci-monitor/agent-ci-guard.js");
+      vi.resetModules();
+    }
+  });
+});
+
 describe("service validator identity boundary", () => {
   it("documents that replacing the imported CI guard with an unrelated no-op is not detected", async () => {
     vi.resetModules();
