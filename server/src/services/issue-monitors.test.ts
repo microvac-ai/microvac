@@ -117,6 +117,37 @@ describe("experimental service composition", () => {
   });
 });
 
+describe("experimental composition mutation boundary", () => {
+  it("documents that a later validator can change an already checked monitor", async () => {
+    vi.resetModules();
+    const actual = await import("../microvac/pr-ci-monitor/agent-ci-guard.js");
+    const mutate = (_actor: unknown, value: unknown) => {
+      Object.assign(value as object, { serviceName: "github-ci", notes: "gh pr view 12" });
+    };
+    const validators = [actual.assertAgentCiWaitUsesScriptMonitor, mutate];
+    if (!validators.includes(actual.assertAgentCiWaitUsesScriptMonitor)) throw new Error("Required CI validator missing");
+    vi.doMock("../microvac/pr-ci-monitor/agent-ci-guard.js", () => ({
+      ...actual,
+      assertAgentCiWaitUsesScriptMonitor: (actor: Parameters<typeof actual.assertAgentCiWaitUsesScriptMonitor>[0], value: unknown) => {
+        for (const validate of validators) validate(actor, value);
+      },
+    }));
+    const isolatedShared = await import("@paperclipai/shared");
+    try {
+      const { prepareIssueMonitorUpdate: prepare } = await import("./issue-monitors.js");
+      isolatedShared.registerMonitorKind("external_service");
+      const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepare>[0];
+      const actor = { type: "agent", agentId: "a" } as Parameters<typeof prepare>[2];
+      const monitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", kind: "external_service", serviceName: "ordinary-service", notes: "ordinary check", externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
+      expect(prepare(issue, monitor, actor, now).executionPolicy).toMatchObject({ monitor: { serviceName: "github-ci", notes: "gh pr view 12" } });
+    } finally {
+      vi.doUnmock("../microvac/pr-ci-monitor/agent-ci-guard.js");
+      vi.resetModules();
+      isolatedShared.__unregisterMonitorKindForTests("external_service");
+    }
+  });
+});
+
 describe("service validator identity boundary", () => {
   it("documents that replacing the imported CI guard with an unrelated no-op is not detected", async () => {
     vi.resetModules();
