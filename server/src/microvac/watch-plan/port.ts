@@ -39,8 +39,21 @@
  * showing as a separate built-in row in Settings > Plugins.
  */
 
+import type { Db } from "@paperclipai/db";
+import { WATCH_PLAN_MONITOR_KIND } from "@paperclipai/shared";
+import type { PrCiCredential } from "@microvac/plugin-pr-ci-monitor";
 import type { MonitorKindDefinition } from "../monitor-registry.js";
 import { registerMonitorKind } from "../monitor-registry.js";
+import { createWatchPlanMonitorHook } from "./scheduler-hook.js";
+import {
+  createPrCiCheckDecider,
+  createPrMergeCheckDecider,
+  createWorkflowOnShaCheckDecider,
+  createNpmVersionCheckDecider,
+  createHttpContentMatchCheckDecider,
+  createExternalServiceCheckDecider,
+} from "./check-deciders.js";
+import { createPausedPlanHeadPoller } from "./paused-plan-poll.js";
 
 let activeToken: symbol | null = null;
 let attachedDefinition: MonitorKindDefinition | null = null;
@@ -113,4 +126,52 @@ export class WatchPlanPortService {
 /** The `watchPlanPort` factory `microvacPorts` declares. */
 export function watchPlanPort() {
   return () => new WatchPlanPortService();
+}
+
+/**
+ * Builds the watch-plan engine's `MonitorKindDefinition` (same check
+ * deciders, paused-plan poller and credentials as the engine always had) and
+ * attaches it through {@link attachWatchPlanEngine}, so the engine
+ * construction itself — not just its registration — lives behind this port.
+ *
+ * `services/heartbeat/scheduling.ts` (MON-1834 tranche: no direct import of
+ * `./scheduler-hook.js`, `./check-deciders.js` or `./paused-plan-poll.js`
+ * outside this file) calls this once per server start with the PR CI
+ * credential resolver it already builds for the `pr_ci_monitor` kind — the
+ * same credential source `pr_ci`/`pr_merge`/`workflow_on_sha`/`npm_version`
+ * checks always used, no behavior change.
+ */
+export function attachWatchPlanEngineFromDb(
+  db: Db,
+  resolveCredential: (companyId: string, issueId: string) => Promise<PrCiCredential | null>,
+): () => void {
+  const watchPlanMonitor = createWatchPlanMonitorHook(db, {
+    checkDeciders: {
+      pr_ci: createPrCiCheckDecider({ resolveCredential }),
+      pr_merge: createPrMergeCheckDecider({ resolveCredential }),
+      workflow_on_sha: createWorkflowOnShaCheckDecider({ resolveCredential }),
+      npm_version: createNpmVersionCheckDecider({ resolveCredential }),
+      http_content_match: createHttpContentMatchCheckDecider(),
+      external_service: createExternalServiceCheckDecider(),
+    },
+    // MON-1785/MON-1787: keeps a paused plan polling its PR so a new commit
+    // restarts it, or an external merge/close wakes the assignee again,
+    // without a human re-arming it; this is also what keeps a paused plan
+    // counted as a live wake path by the disposition guard
+    // (`monitorKindCountsAsWakePath`, `services/recovery/issue-graph-liveness.ts`):
+    // without a rearmed `monitorNextCheckAt`, a paused plan would look
+    // indistinguishable from a dead monitor.
+    pollPausedPlanHead: createPausedPlanHeadPoller({ resolveCredential }),
+  });
+  return attachWatchPlanEngine({
+    kind: WATCH_PLAN_MONITOR_KIND,
+    evaluate: (claimed, input) =>
+      watchPlanMonitor.evaluate(claimed, {
+        ...input,
+        monitor: input.monitor as Parameters<typeof watchPlanMonitor.evaluate>[1]["monitor"],
+      }),
+    pendingSkipReason: "watch_plan_pending",
+    mergedSkipReason: "watch_plan_passed",
+    redactExternalRef: (value) => value,
+  });
 }
