@@ -10,7 +10,10 @@
 // (`services/recovery/issue-graph-liveness.ts`).
 
 import type { SQL } from "drizzle-orm";
-import { registerMonitorKind as openMonitorKindValidation } from "@paperclipai/shared";
+import {
+  registerMonitorKind as openMonitorKindValidation,
+  closeMonitorKindValidation,
+} from "@paperclipai/shared";
 
 export interface MonitorRegistryClaimedRow {
   id: string;
@@ -76,10 +79,23 @@ export interface MonitorKindDefinition {
 
 const registry = new Map<string, MonitorKindDefinition>();
 
-/** Register (or replace) a monitor kind's definition in the core dispatch registry. */
-export function registerMonitorKind(definition: MonitorKindDefinition): void {
+/**
+ * Register (or replace) a monitor kind's definition in the core dispatch
+ * registry. Returns a disposer that withdraws this exact definition: it is a
+ * no-op if a later `registerMonitorKind` call for the same `kind` has since
+ * replaced it (so an earlier registration's teardown can never clobber a
+ * newer one — the same guard `serveSalesDesk`/`serveWatchPlanPlugin` apply to
+ * a plugin's own active handle).
+ */
+export function registerMonitorKind(definition: MonitorKindDefinition): () => void {
   registry.set(definition.kind, definition);
   openMonitorKindValidation(definition.kind);
+  return () => {
+    if (registry.get(definition.kind) === definition) {
+      registry.delete(definition.kind);
+      closeMonitorKindValidation(definition.kind);
+    }
+  };
 }
 
 export function getMonitorKindDefinition(kind: string): MonitorKindDefinition | undefined {
