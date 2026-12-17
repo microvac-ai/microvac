@@ -5,3 +5,4 @@ export * from "./credential.js";
 export * from "./decide.js";
 export * from "./github.js";
 export * from "./policy.js";
+export * from "./scheduler-hook.js";
