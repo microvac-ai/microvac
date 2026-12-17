@@ -119,4 +119,37 @@ describe("assertAgentCiWaitUsesScriptMonitor and the global policy state", () =>
       expect(args, call).toHaveLength(2);
     }
   });
+
+  // MON-1903/MON-1904: "disabled" and "physically absent" are two distinct
+  // failure modes for this guard's own validator, and only the first one is
+  // proven reversible by the suite above (GlobalPolicyStore.switch). This
+  // test proves the second structurally, from the real repo files, instead
+  // of asserting it from prose: the guard imports its validator package the
+  // same static way a missing dependency would fail — at module resolution,
+  // before any request or policy read runs — because the package is a real,
+  // non-optional npm dependency bundled with every release, not a kernel
+  // plugin loaded dynamically at runtime.
+  it("distinguishes a disabled policy (runtime, reversible) from an absent validator package (static import, build-time)", async () => {
+    const guardSrc = fileURLToPath(new URL("./agent-ci-guard.ts", import.meta.url));
+    const guardSource = await readFile(guardSrc, "utf8");
+    const importLine = guardSource.split("\n").find((line) => line.includes("@microvac/plugin-pr-ci-monitor"));
+    expect(importLine, guardSource).toMatch(/^import \{[^}]*\} from "@microvac\/plugin-pr-ci-monitor";$/);
+    // A static top-level import is never inside a try/catch or a conditional
+    // dynamic import(): if the package were physically absent, Node's module
+    // resolution throws at load time, before `assertAgentCiWaitUsesScriptMonitor`
+    // or any policy flag is ever reached. That failure mode cannot be toggled
+    // by GlobalPolicyStore, unlike the "disabled" branch exercised above.
+    expect(guardSource).not.toMatch(/dynamic import\(|await import\("@microvac\/plugin-pr-ci-monitor"\)/);
+
+    const serverSrc = fileURLToPath(new URL("../..", import.meta.url));
+    const serverPackageJson = JSON.parse(await readFile(path.join(serverSrc, "..", "package.json"), "utf8"));
+    expect(serverPackageJson.dependencies, "the validator package must be a real, non-optional npm dependency")
+      .toHaveProperty("@microvac/plugin-pr-ci-monitor");
+
+    const bundledPluginsSource = await readFile(
+      path.join(serverSrc, "microvac", "kernel", "bundled-plugins.ts"), "utf8",
+    );
+    expect(bundledPluginsSource, "the validator package must ship bundled with every release, not be optional")
+      .toMatch(/"@microvac\/plugin-pr-ci-monitor"/);
+  });
 });
