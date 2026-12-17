@@ -1,6 +1,6 @@
 {
-  "inputSha256": "1d457b304b0699c1fa8a37fb9ccb573778ce98bc958fd953d913a49f98d01b75",
-  "outputSha256": "1d457b304b0699c1fa8a37fb9ccb573778ce98bc958fd953d913a49f98d01b75",
+  "inputSha256": "b110490365278c348428474cebdfdadd448a1fe69223d1d7e4c5968f018497c1",
+  "outputSha256": "b110490365278c348428474cebdfdadd448a1fe69223d1d7e4c5968f018497c1",
   "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "basis": "MON-1842 merge with rc (MON-1834/MON-1855 and other changes already on rc): pnpm-lock.yaml combines the @microvac/plugin-secret-requests workspace importer entries this branch already declares with the @microvac/plugin-pr-ci-monitor and @microvac/plugin-watch-plan entries rc already declares; no external dependency resolution changed. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
+  "basis": "MON-1839 merge with rc: pnpm-lock.yaml combines the Daneel and secret-requests workspace importers; no report-lock correction patch is applied."
 }
