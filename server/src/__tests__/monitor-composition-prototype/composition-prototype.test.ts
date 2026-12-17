@@ -33,6 +33,15 @@ describe("isolated monitor composition prototype", () => {
       __unregisterMonitorKindForTests("external_service");
     }
   });
+  it("exposes disagreement between the external composition and the service's own policy", () => {
+    const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
+    const serviceActor = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+    const monitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", kind: "external_service", serviceName: "github-ci", notes: "check", externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
+    const validate = composeMonitorValidators([assertAgentCiWaitUsesScriptMonitor], () => false);
+    expect(() => validate(serviceActor, monitor)).not.toThrow();
+    expect(() => prototypePrepareIssueMonitorUpdate(validate)(issue, monitor, serviceActor, new Date("2026-01-01T00:00:00.000Z"))).toThrow(/github_pr_checks/);
+  });
+
   it("rejects asynchronous validators rather than accepting a pending validation", () => {
     const asyncValidator = async () => {};
     const validate = composeMonitorValidators([assertAgentCiWaitUsesScriptMonitor, asyncValidator], () => true);
