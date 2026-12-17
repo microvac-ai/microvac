@@ -7,6 +7,19 @@ const now = new Date("2026-01-01T00:00:00.000Z");
 const monitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", notes: "check", kind: null, serviceName: null, externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
 
 describe("real monitor service clone compatibility", () => {
+  it("rechecks a changed nextCheckAt getter after the initial future check", () => {
+    let reads = 0;
+    const changing = {
+      ...monitor,
+      get nextCheckAt() {
+        return ++reads === 1 ? "2026-01-01T02:00:00.000Z" : "2025-01-01T00:00:00.000Z";
+      },
+    };
+    expect(() => prepareIssueMonitorUpdate(issue, changing, actor, now))
+      .toThrow("Monitor nextCheckAt must be in the future");
+    expect(reads).toBe(2);
+  });
+
   it("rejects an expired date without evaluating unrelated getters", () => {
     let reads = 0;
     const expired = {

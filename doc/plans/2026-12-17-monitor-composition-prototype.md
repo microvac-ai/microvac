@@ -48,6 +48,10 @@ A further direct-service characterization uses an expired `nextCheckAt` and an u
 
 The direct-service expired-date regression now asserts zero unrelated getter reads: it failed with one read before the change and passes with the date check before cloning. The cloned date is checked again before the guard; a non-expired `nextCheckAt` getter is therefore read twice, an observable compatibility limitation requiring resolution before delivery. Structured cloning still rejects functions and proxies and drops inherited fields. The shared production seam and HTTP integration evidence remain absent. This is a draft, not a merge candidate.
 
+## Changing date getter comparison (MON-1961, incomplete)
+
+A direct-service test supplies a `nextCheckAt` getter that returns a future date first and an expired date thereafter. The WIP reads it twice and rejects with the expired-date error; the exact pre-snapshot service (`824367b785^`) accepts the same fixture, so the WIP rejection assertion fails there. This is a concrete compatibility difference, not a red-green fix or evidence about HTTP JSON. A solution must reconcile the initial date error ordering with consuming one validated snapshot; it must not silently remove the second check while preserving a mutable getter.
+
 ## Child route normalized output (MON-1961, incomplete)
 
 The existing isolated HTTP policy-switch test now also asserts the actual `createChild` payload after the policy is disabled: `serviceName`, `notes` and `nextCheckAt` are preserved and `scheduledBy` is normalized to `assignee`. The focused test passed with no global Vitest setup and without mocking the CI guard; other route dependencies, including the issue service and heartbeat, remain mocked. This is a baseline for ordinary JSON input, not evidence of a shared production composition, database persistence, getter compatibility, or a red-green fix.
