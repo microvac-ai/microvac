@@ -1,3 +1,4 @@
+import type { Context } from "@deepseek-ai/cordis";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import { publications } from "@paperclipai/db";
@@ -565,7 +566,30 @@ export function activatePublications(): () => void {
   };
 }
 
-/** The `publicationsPort` factory `microvacPorts` declares (MON-1837): no state of its own, only the activation toggle above. */
-export function publicationsPort() {
-  return () => ({ activate: activatePublications });
+/**
+ * Display name of the one plugin trusted to open `publicationsPort` (MON-1945).
+ * `ctx.plugin()` copies this from the loaded module's exported `name`
+ * (`packages/microvac-publications/src/index.js`), so `owner.fiber.name`
+ * reports it for whichever plugin is the caller when the factory below runs
+ * in the caller's own context (see `MicrovacPorts.open`, MON-1837).
+ */
+const TRUSTED_PLUGIN_NAME = "@microvac/plugin-publications";
+
+/**
+ * The `publicationsPort` factory `microvacPorts` declares (MON-1837). Any
+ * plugin that injects `microvacPorts` can call `open("publicationsPort")`;
+ * without an identity check here, that plugin would get the same
+ * `activate()` capability as the real Publications plugin and could forge
+ * activation or a stale deactivation for it (MON-1945). Refuse every caller
+ * except the one plugin this port exists for.
+ */
+export function publicationsPort(): (owner: Context) => { activate(): () => void } {
+  return (owner) => {
+    if (owner.fiber.name !== TRUSTED_PLUGIN_NAME) {
+      throw new Error(
+        `Microvac port "publicationsPort" refused caller "${owner.fiber.name}": only "${TRUSTED_PLUGIN_NAME}" may open it`,
+      );
+    }
+    return { activate: activatePublications };
+  };
 }
