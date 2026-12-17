@@ -58,7 +58,7 @@ Use these routes directly. Do not guess unscoped `/api/issues` or alternate summ
 - Gather execution-workspace issues: `GET /api/companies/{companyId}/issues?executionWorkspaceId=...`
 - Write the new revision: `PUT /api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}` with `scopeId`, `markdown`, `changeSummary`, `baseRevisionId`, `generationIssueId`, and `model` in the JSON body.
 
-For `workspaces_overview`, omit `scopeId` from the read query and send it as `null` in the write body. All calls use the run-scoped Paperclip API URL and bearer token already present in the environment.
+For `workspaces_overview`, omit `scopeId` from the read query and send it as `null` in the write body. All calls use the run-scoped Paperclip API URL and bearer token already present in the environment. Some local runtimes (Hermes gateway terminals) run your shell without `PAPERCLIP_API_KEY`: then send no `Authorization` header at all (an empty bearer is rejected) and call the local server directly; the server accepts the write only from a local operator process, and only for the generation task's live Summarizer run named by `generationIssueId`.
 
 Complete project-slot write example:
 
@@ -90,9 +90,9 @@ jq -n \
     model: $model
   }' |
 curl -sS -X PUT \
-  -H "Authorization: Bearer $PAPERCLIP_API_KEY" \
+  ${PAPERCLIP_API_KEY:+-H "Authorization: Bearer $PAPERCLIP_API_KEY"} \
   -H "Content-Type: application/json" \
-  "$PAPERCLIP_API_URL/api/companies/$COMPANY_ID/summary-slots/project/header" \
+  "${PAPERCLIP_API_URL:-http://127.0.0.1:3100}/api/companies/$COMPANY_ID/summary-slots/project/header" \
   --data-binary @-
 ```
 

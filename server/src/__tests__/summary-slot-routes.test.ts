@@ -23,6 +23,7 @@ const mockSummarySlotService = vi.hoisted(() => ({
   listRevisions: vi.fn(),
   generate: vi.fn(),
   write: vi.fn(),
+  resolveLocalRunWriter: vi.fn(),
 }));
 
 const mockLogActivity = vi.hoisted(() => vi.fn());
@@ -101,6 +102,13 @@ const agentActor = {
   companyId,
   source: "agent_jwt",
   runId: "run-123",
+};
+
+const localImplicitActor = {
+  type: "board",
+  userId: "local-board",
+  isInstanceAdmin: true,
+  source: "local_implicit",
 };
 
 const slotPath = `/api/companies/${companyId}/summary-slots/project/header?scopeId=${projectId}`;
@@ -276,6 +284,63 @@ describe("summary slot routes", () => {
       const app = await createApp(boardActor);
       const res = await request(app).put(slotPath).send({ markdown: "# Summary" });
       expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(mockSummarySlotService.write).not.toHaveBeenCalled();
+    });
+
+    it("attributes a local implicit board write to the live Summarizer run of the generation task", async () => {
+      mockSummarySlotService.resolveLocalRunWriter.mockResolvedValue({ agentId, runId: "run-live" });
+      const app = await createApp(localImplicitActor);
+      const res = await request(app).put(slotPath).send({
+        markdown: "# Summary",
+        generationIssueId: generatingIssueId,
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(mockSummarySlotService.resolveLocalRunWriter).toHaveBeenCalledWith(
+        expect.objectContaining({ companyId, scopeKind: "project", slotKey: "header", scopeId: projectId, generationIssueId: generatingIssueId }),
+      );
+      expect(mockSummarySlotService.write).toHaveBeenCalledWith(
+        expect.objectContaining({ generationIssueId: generatingIssueId }),
+        { agentId, runId: "run-live" },
+      );
+      expect(mockLogActivity).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          action: "summary_slot.write",
+          actorType: "user",
+          actorId: "local-board",
+          agentId,
+          runId: "run-live",
+          details: expect.objectContaining({ writerAuthorization: "local_implicit_live_generation_run" }),
+        }),
+      );
+    });
+
+    it("passes the local caller's run header so the service can pin the live run", async () => {
+      mockSummarySlotService.resolveLocalRunWriter.mockResolvedValue({ agentId, runId: "run-live" });
+      const app = await createApp({ ...localImplicitActor, runId: "run-live" });
+      const res = await request(app).put(slotPath).send({ markdown: "# Summary", generationIssueId: generatingIssueId });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(mockSummarySlotService.resolveLocalRunWriter).toHaveBeenCalledWith(
+        expect.objectContaining({ runId: "run-live" }),
+      );
+    });
+
+    it("rejects a local implicit write the service cannot tie to a live Summarizer run", async () => {
+      const { forbidden } = await vi.importActual<typeof import("../errors.js")>("../errors.js");
+      mockSummarySlotService.resolveLocalRunWriter.mockRejectedValue(
+        forbidden("Summary write must run from the linked generation task"),
+      );
+      const app = await createApp(localImplicitActor);
+      const res = await request(app).put(slotPath).send({ markdown: "# Summary", generationIssueId: generatingIssueId });
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(mockSummarySlotService.write).not.toHaveBeenCalled();
+    });
+
+    it("never delegates session board writes to the Summarizer run", async () => {
+      const app = await createApp({ ...boardActor, isInstanceAdmin: true });
+      const res = await request(app).put(slotPath).send({ markdown: "# Summary", generationIssueId: generatingIssueId });
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(mockSummarySlotService.resolveLocalRunWriter).not.toHaveBeenCalled();
       expect(mockSummarySlotService.write).not.toHaveBeenCalled();
     });
 
