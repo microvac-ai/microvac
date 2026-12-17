@@ -6,15 +6,36 @@ import { apply, inject, name, TASK_DETAIL_VIEW_SLOT } from "../src/client.js";
 const packageDir = new URL("..", import.meta.url).pathname;
 
 describe("watch-plan-checklist client plugin", () => {
-  it("is the build of src/client.tsx (run `pnpm --filter @microvac/plugin-watch-plan-checklist build:client`)", async () => {
+  it("is the build of src/client.tsx (run `pnpm --filter @microvac/plugin-watch-plan build:client`)", async () => {
     const built = readFileSync(new URL("../lib/client.js", import.meta.url), "utf8");
     const { code } = await buildClientPlugin({ packageDir, write: false });
     expect(built).toBe(code);
   });
 
   it("declares its Cordis identity and injected services", () => {
-    expect(name).toBe("@microvac/plugin-watch-plan-checklist");
+    expect(name).toBe("@microvac/plugin-watch-plan");
     expect(inject).toEqual(["slots"]);
+  });
+
+  it("registers and disposes the checklist, then restores it for existing plans", () => {
+    let occupant: typeof import("../src/client.js").WatchPlanChecklistOccupant | undefined;
+    let dispose: (() => void) | undefined;
+    const ctx = {
+      slots: {
+        register(_options: { name: string; id: string }, component: typeof import("../src/client.js").WatchPlanChecklistOccupant) {
+          occupant = component;
+          return () => { occupant = undefined; };
+        },
+      },
+      effect(start: () => () => void) { dispose = start(); },
+    };
+    apply(ctx);
+    expect(occupant).toBeDefined();
+    dispose?.();
+    expect(occupant).toBeUndefined();
+    apply(ctx);
+    expect(occupant).toBeDefined();
+    dispose?.();
   });
 
   it("registers one occupant in the issue conversation (taskDetailView) slot", () => {
