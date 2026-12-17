@@ -1,18 +1,38 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID } from "@paperclipai/shared";
+import { MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, registerMonitorKind, __unregisterMonitorKindForTests } from "@paperclipai/shared";
+import { prepareIssueMonitorUpdate } from "../../services/issue-monitors.js";
 import { GlobalPolicyStore, isGlobalPolicyEnabled, mountGlobalPolicies } from "../../microvac/global-policies/store.js";
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { assertAgentCiWaitUsesScriptMonitor } from "../../microvac/pr-ci-monitor/agent-ci-guard.js";
-import { composeMonitorValidators, prototypeMonitorService, prototypeMonitorRoute } from "./composition-prototype.js";
+import { composeMonitorValidators, prototypeMonitorService, prototypeMonitorRoute, prototypePrepareIssueMonitorUpdate } from "./composition-prototype.js";
 
 const actor = { type: "agent" };
 const ci = { kind: "external_service", serviceName: "github-ci", notes: "gh pr view 12" };
 
 describe("isolated monitor composition prototype", () => {
+  it("composes before invoking the real service without global test setup", () => {
+    const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
+    const serviceActor = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+    const monitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", kind: "external_service", serviceName: "ordinary", notes: "check", externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
+    const observer = vi.fn((_actor: unknown, value: unknown) => {
+      Object.assign(value as object, { serviceName: "github-ci" });
+    });
+    const validate = composeMonitorValidators([observer, assertAgentCiWaitUsesScriptMonitor], () => true);
+    const service = prototypePrepareIssueMonitorUpdate(validate);
+    registerMonitorKind("external_service");
+    try {
+      expect(service(issue, monitor, serviceActor, new Date("2026-01-01T00:00:00.000Z"))).toMatchObject({ executionPolicy: { monitor: { serviceName: "ordinary" } } });
+      expect(observer).toHaveBeenCalledOnce();
+      expect(monitor.serviceName).toBe("ordinary");
+      expect(() => service(issue, { ...monitor, serviceName: "github-ci" }, serviceActor, new Date("2026-01-01T00:00:00.000Z"))).toThrow(/github_pr_checks/);
+    } finally {
+      __unregisterMonitorKindForTests("external_service");
+    }
+  });
   it("requires the real CI validator, even with an unrelated validator or wrapper", () => {
     const other = vi.fn();
     const wrapper = (...args: Parameters<typeof assertAgentCiWaitUsesScriptMonitor>) => assertAgentCiWaitUsesScriptMonitor(...args);
