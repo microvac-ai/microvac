@@ -167,14 +167,10 @@ export function prepareIssueMonitorUpdate(
   actor: AuthorizationActor,
   now = new Date(),
 ) {
-  try {
-    monitor = structuredClone(monitor);
-  } catch (error) {
-    if (monitor && Date.parse(monitor.nextCheckAt) <= now.getTime()) {
-      throw unprocessable("Monitor nextCheckAt must be in the future");
-    }
-    throw error;
+  if (monitor && Date.parse(monitor.nextCheckAt) <= now.getTime()) {
+    throw unprocessable("Monitor nextCheckAt must be in the future");
   }
+  monitor = structuredClone(monitor);
   if (monitor && Date.parse(monitor.nextCheckAt) <= now.getTime()) {
     throw unprocessable("Monitor nextCheckAt must be in the future");
   }
