@@ -6,6 +6,8 @@ The composition captures its validator list and clones actor and monitor for eac
 
 The isolated Vitest config has no global setup. Tests exercise the actual guard and global policy store before and after the store is mounted. A disabled policy is not a disabled plugin and is not a physically absent package. The latter was tested separately in `agent-ci-guard.test.ts` in PR #436: absence causes module loading to fail, not a demonstrated server startup guarantee.
 
+The current CI monitor package does not expose a Cordis plugin entry point in `packages/microvac-pr-ci-monitor/src/index.js`; it exports functions. Its monitor kind is registered by `server/src/microvac/monitor-registry-builtins.ts` independently of a plugin lifecycle, and `agent-ci-guard.ts` imports the package statically. Inclusion in `BUNDLED_PLUGINS` alone therefore does not establish that disabling a plugin unregisters the kind or removes the guard. There is no demonstrated on/off lifecycle for this package to exercise in this prototype; a policy switch is not evidence of one. A future plugin lifecycle needs its own enable/disable integration test, distinct from the existing package-absence test.
+
 PR #436 also observes a PATCH refusal after private project and membership side effects; it does not demonstrate rollback. This experiment neither corrects that behavior nor proves startup or rollback safety. The scheduler and production paths remain unchanged.
 
 ## Independent adversarial review
