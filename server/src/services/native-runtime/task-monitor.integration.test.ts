@@ -163,6 +163,23 @@ describeEmbeddedPostgres("native task monitors", () => {
     expect((await value.read()).monitorNextCheckAt?.toISOString()).toBe(value.monitor.nextCheckAt);
   });
 
+  it("rolls back a rejected CI monitor and permits the same key on a later valid attempt", async () => {
+    const value = await fixture();
+    const input = { idempotencyKey: "ci-refused", monitor: { ...value.monitor, kind: "external_service", serviceName: "github-ci", notes: "gh pr view 12" } };
+    const before = await value.read();
+    const runBefore = (await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, value.runId)))[0]!;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await expect(value.call(input)).rejects.toThrow(/github_pr_checks/);
+      expect(await value.read()).toEqual(before);
+      const runAfter = (await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, value.runId)))[0]!;
+      expect(runAfter.resultJson).toEqual(runBefore.resultJson);
+      expect(await db.select().from(activityLog).where(eq(activityLog.entityId, value.issueId))).toEqual([]);
+    }
+    const accepted = await value.call({ ...input, monitor: { ...value.monitor, serviceName: "deployment" } });
+    expect(accepted).toMatchObject({ taskId: value.issueId, replayed: false, monitor: { serviceName: "deployment" } });
+    expect((await value.read()).monitorNextCheckAt?.toISOString()).toBe(value.monitor.nextCheckAt);
+  });
+
   it("persists a monitor and its audit atomically while preserving review policy", async () => {
     const value = await fixture();
     const policy = { mode: "normal", commentRequired: false, stages: [{ id: randomUUID(), type: "review", approvalsNeeded: 1, participants: [{ type: "user", userId: "reviewer" }] }] };
