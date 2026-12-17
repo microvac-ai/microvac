@@ -143,6 +143,39 @@ describe("private task production review", () => {
     }
   });
 
+  it("persists a personal-project membership before rejecting an agent CI monitor", async () => {
+    const f = await fixture();
+    const [project] = await db.insert(projects).values({ companyId: f.company.id, name: "Personal", visibility: "private", personalOwnerUserId: f.owner, privacyOwnerUserId: f.owner }).returning();
+    await db.insert(projectAccessMembers).values({ companyId: f.company.id, projectId: project.id, subjectType: "agent", subjectId: f.agent.id });
+    const ownerMembers = () => db.select().from(projectAccessMembers).where(and(eq(projectAccessMembers.projectId, project.id), eq(projectAccessMembers.subjectType, "user"), eq(projectAccessMembers.subjectId, f.owner)));
+    expect(await ownerMembers()).toHaveLength(0);
+    const [task] = await db.insert(issues).values({ companyId: f.company.id, title: "Monitor task", status: "in_progress", assigneeAgentId: f.agent.id, responsibleUserId: f.owner }).returning();
+    const [run] = await db.insert(heartbeatRuns).values({ companyId: f.company.id, agentId: f.agent.id, invocationSource: "assignment", status: "running", contextSnapshot: { issueId: task.id } }).returning();
+    const { issueRoutes } = await import("../routes/issues.js");
+    const { errorHandler } = await import("../middleware/index.js");
+    const { registerMonitorKind, __unregisterMonitorKindForTests, isKnownMonitorKind } = await import("@paperclipai/shared");
+    const registered = isKnownMonitorKind("external_service", []);
+    registerMonitorKind("external_service");
+    try {
+      const app = express();
+      app.use(express.json());
+      app.use((req, _res, next) => { req.actor = { type: "agent", agentId: f.agent.id, companyId: f.company.id, source: "agent_jwt", runId: run.id }; next(); });
+      app.use("/api", issueRoutes(db, {} as any));
+      app.use(errorHandler);
+      const response = await request(app).patch(`/api/issues/${task.id}`).send({
+        visibility: "private",
+        executionPolicy: { monitor: { kind: "external_service", serviceName: "github-ci", notes: "gh pr view 12", nextCheckAt: "2099-04-11T12:30:00.000Z" } },
+      });
+      expect(response.status, JSON.stringify(response.body)).toBe(422);
+      expect(response.body.error).toContain("github_pr_checks");
+      const saved = await db.select().from(issues).where(eq(issues.id, task.id));
+      expect(saved[0]).toMatchObject({ visibility: "open", projectId: null, executionPolicy: null });
+      expect(await ownerMembers()).toHaveLength(1);
+    } finally {
+      if (!registered) __unregisterMonitorKindForTests("external_service");
+    }
+  });
+
   it("making a parent private also protects existing descendants", async () => {
     const f = await fixture();
     const { issueService } = await import("../services/issues.js");
