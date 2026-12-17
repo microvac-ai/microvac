@@ -164,13 +164,6 @@ describeEmbeddedPostgres("routine routes end-to-end", () => {
     vi.doUnmock("../routes/authz.js");
     vi.doUnmock("../middleware/index.js");
     registerRoutineServiceMock();
-    vi.doMock("../services/index.js", async () => {
-      const [{ accessService }, { documentAnnotationService }, { logActivity }, { routineService }] = await Promise.all([
-        import("../services/access.js"), import("../services/document-annotations.js"),
-        import("../services/activity-log.js"), import("../services/routines.js"),
-      ]);
-      return { accessService, documentAnnotationService, logActivity, routineService };
-    });
     vi.doMock("../routes/authz.js", async () => vi.importActual("../routes/authz.js"));
     vi.clearAllMocks();
   });
@@ -1137,17 +1130,14 @@ describeEmbeddedPostgres("routine routes end-to-end", () => {
       const memberId = randomUUID();
       await accessService(db).ensureMembership(companyId, "user", memberId, "operator", "active");
       // A member who may not assign tasks, as under a restricted assignment policy.
-      vi.doMock("../services/index.js", async () => {
-        const [{ accessService: realAccess }, { documentAnnotationService }, { logActivity }, { routineService }] = await Promise.all([
-          import("../services/access.js"), import("../services/document-annotations.js"),
-          import("../services/activity-log.js"), import("../services/routines.js"),
-        ]);
+      vi.doMock("../services/access.js", async (importOriginal) => {
+        const actual = await importOriginal<typeof import("../services/access.js")>();
         const accessService = (database: typeof db) => {
-          const access = realAccess(database);
+          const access = actual.accessService(database);
           return { ...access, canUser: async (...args: Parameters<typeof access.canUser>) =>
             (args[1] === memberId && args[2] === "tasks:assign" ? false : access.canUser(...args)) };
         };
-        return { accessService, documentAnnotationService, logActivity, routineService };
+        return { ...actual, accessService };
       });
       const ownersRoutine = await personRoutine(companyId, agentId, userId);
       const membersRoutine = await personRoutine(companyId, agentId, userId, { status: "paused" });
