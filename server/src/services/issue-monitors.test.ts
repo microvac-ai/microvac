@@ -118,6 +118,34 @@ describe("experimental service composition", () => {
 });
 
 describe("experimental composition mutation boundary", () => {
+  it("isolates actor mutations before the CI validator and from the service", async () => {
+    vi.resetModules();
+    const actual = await import("../microvac/pr-ci-monitor/agent-ci-guard.js");
+    const mutate = vi.fn((actor: unknown) => { Object.assign(actor as object, { type: "board" }); });
+    const validators = [mutate, actual.assertAgentCiWaitUsesScriptMonitor];
+    vi.doMock("../microvac/pr-ci-monitor/agent-ci-guard.js", () => ({
+      ...actual,
+      assertAgentCiWaitUsesScriptMonitor: (actor: Parameters<typeof actual.assertAgentCiWaitUsesScriptMonitor>[0], value: unknown) => {
+        for (const validate of validators) validate(structuredClone(actor), structuredClone(value));
+      },
+    }));
+    const isolatedShared = await import("@paperclipai/shared");
+    try {
+      const { prepareIssueMonitorUpdate: prepare } = await import("./issue-monitors.js");
+      isolatedShared.registerMonitorKind("external_service");
+      const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepare>[0];
+      const actor = { type: "agent", agentId: "a" } as Parameters<typeof prepare>[2];
+      const ciMonitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", kind: "external_service", serviceName: "github-ci", notes: "gh pr view 12", externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
+      expect(() => prepare(issue, ciMonitor, actor, now)).toThrow(/github_pr_checks/);
+      expect(mutate).toHaveBeenCalledOnce();
+      expect(actor.type).toBe("agent");
+    } finally {
+      vi.doUnmock("../microvac/pr-ci-monitor/agent-ci-guard.js");
+      vi.resetModules();
+      isolatedShared.__unregisterMonitorKindForTests("external_service");
+    }
+  });
+
   it("keeps later validator mutations out of the service result when each receives a copy", async () => {
     vi.resetModules();
     const actual = await import("../microvac/pr-ci-monitor/agent-ci-guard.js");
