@@ -1381,6 +1381,46 @@ describe("issue execution policy routes", () => {
     expect(mockIssueService.createChild).not.toHaveBeenCalled();
   });
 
+  it("reads CI policy changes after constructing the child route", async () => {
+    const { mkdtemp, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { GlobalPolicyStore, mountGlobalPolicies } = await import("../microvac/global-policies/store.js");
+    const { MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, registerMonitorKind, isKnownMonitorKind, __unregisterMonitorKindForTests } = await import("@paperclipai/shared");
+    const kindWasRegistered = isKnownMonitorKind("external_service", []);
+    const directory = await mkdtemp(join(tmpdir(), "monitor-http-policy-"));
+    const store = new GlobalPolicyStore(join(directory, "policies.json"));
+    mockAccessService.hasPermission.mockResolvedValue(true);
+    mockIssueService.getById.mockResolvedValue({
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", companyId: "company-1", status: "in_progress",
+      assigneeAgentId: "33333333-3333-4333-8333-333333333333", assigneeUserId: null,
+      createdByUserId: "local-board", identifier: "PAP-1001", title: "Parent issue",
+      executionPolicy: null, executionState: null,
+    });
+    const app = await createApp({ type: "agent", agentId: "33333333-3333-4333-8333-333333333333", companyId: "company-1", runId: "run-1" });
+    const send = () => request(app).post("/api/issues/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/children").send({
+      title: "Child monitor", status: "in_review", assigneeAgentId: "33333333-3333-4333-8333-333333333333",
+      executionPolicy: { monitor: { serviceName: "github-ci", notes: "gh pr view 12", nextCheckAt: "2099-04-11T12:30:00.000Z" } },
+    });
+    let unmount = () => {};
+    try {
+      registerMonitorKind("external_service");
+      expect((await send()).status).toBe(422);
+      expect(mockIssueService.createChild).not.toHaveBeenCalled();
+      unmount = mountGlobalPolicies(store);
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: false, actor: { type: "user", id: "admin" } });
+      expect((await send()).status).toBe(201);
+      expect(mockIssueService.createChild).toHaveBeenCalledTimes(1);
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: true, actor: { type: "user", id: "admin" } });
+      expect((await send()).status).toBe(422);
+      expect(mockIssueService.createChild).toHaveBeenCalledTimes(1);
+    } finally {
+      unmount();
+      if (!kindWasRegistered) __unregisterMonitorKindForTests("external_service");
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("normalizes spoofed child monitor scheduledBy to the assignee actor", async () => {
     mockAccessService.hasPermission.mockResolvedValue(true);
     mockIssueService.getById.mockResolvedValue({
