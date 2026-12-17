@@ -70,6 +70,23 @@ describeDb("substituteDefaultWatchPlanTemplate", () => {
     };
   }
 
+  it("denies cross-company watch plan reads and writes without creating a plan", async () => {
+    const { issueId } = await seedProjectIssue();
+    const { companyId: otherCompanyId } = await seedProjectIssue();
+    const [agent] = await db.insert(agents).values({ companyId: otherCompanyId, name: "Other company", role: "engineer", status: "active", adapterType: "process", adapterConfig: {}, runtimeConfig: {}, permissions: {} }).returning();
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => {
+      req.actor = { type: "agent", agentId: agent!.id, companyId: otherCompanyId, source: "agent_jwt" };
+      next();
+    });
+    app.use("/api", issueRoutes(db, {} as never));
+    app.use(errorHandler);
+    expect((await request(app).get(`/api/issues/${issueId}/watch-plan`)).status).toBe(404);
+    expect((await request(app).post(`/api/issues/${issueId}/watch-plan`).send({ checks: [{ type: "pr_ci", params: { prUrl: "https://github.com/microvac-ai/microvac/pull/42" } }] })).status).toBe(404);
+    expect(await db.select().from(microvacWatchPlans).where(eq(microvacWatchPlans.issueId, issueId))).toHaveLength(0);
+  });
+
   it("does not arm a plan when a non-assignee agent's PATCH is denied", async () => {
     const { companyId, projectId, issueId } = await seedProjectIssue();
     await createWatchPlanTemplate(db, {
