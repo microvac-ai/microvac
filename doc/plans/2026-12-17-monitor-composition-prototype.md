@@ -24,6 +24,10 @@ On the isolated child workspace based on `44152049b7`, the existing 13 prototype
 
 `prepareIssueMonitorUpdate` now clones the monitor and actor before validation and consumes those snapshots. A changing `serviceName` getter produced a different stored value before this slice; the new isolated test failed on that mismatch and passes after it. This slice changes production security-adjacent code and requires Miki's independent review before any merge. Cloning can reject uncloneable inputs and precedes the existing date check; compatibility and error ordering still require review. The actual shared route/service composition, route authorization and snapshot evidence, and bounded adversarial review are not implemented. This branch is a handoff, not a merge candidate.
 
+## Error-order regression slice (MON-1959, incomplete)
+
+With an expired monitor and an uncloneable actor, the WIP snapshot raised a clone error before the existing expired-date error. The isolated regression failed for that reason before moving the actor clone after the date check, and passes afterward. This does not resolve an uncloneable monitor being cloned before that check; compatibility, the shared production composition and the actual child route remain open. No security approval is implied.
+
 ## Independent adversarial review
 
 A bounded independent review identified: test-only entry points cannot establish real route and service integration; original HTTP fixture trusted request actor; validator list verification before copying could be defeated by an overridden list method or iterator; the first tests did not typecheck; the first policy test used only a local variable; and missing package, asynchronous validators, cloning and module identity remain limits. The actor now comes from the test fixture, the copied list is checked, missing arguments were added, and the real policy store has a separate test. The tests still do not cover actual integration or startup and are not security approval. Follow-up review is needed after a real integration seam is designed.
