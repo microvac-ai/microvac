@@ -95,7 +95,7 @@ describe("experimental service composition", () => {
     expect(() => compose([extra])).toThrow("Required CI validator missing");
     const wrapper = (...args: Parameters<typeof actual.assertAgentCiWaitUsesScriptMonitor>) => actual.assertAgentCiWaitUsesScriptMonitor(...args);
     expect(() => compose([wrapper, extra])).toThrow("Required CI validator missing");
-    const composed = compose([extra, actual.assertAgentCiWaitUsesScriptMonitor]);
+    const composed = compose([actual.assertAgentCiWaitUsesScriptMonitor, extra]);
     vi.doMock("../microvac/pr-ci-monitor/agent-ci-guard.js", () => ({
       assertAgentCiWaitUsesScriptMonitor: composed,
     }));
@@ -105,6 +105,10 @@ describe("experimental service composition", () => {
       const actor = { type: "agent", agentId: "a" } as Parameters<typeof prepare>[2];
       const ciMonitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", kind: "external_service", serviceName: "github-ci", notes: "gh pr view 12", externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
       expect(() => prepare(issue, ciMonitor, actor, now)).toThrow(/github_pr_checks/);
+      expect(extra).not.toHaveBeenCalled();
+      extra.mockImplementationOnce(() => { throw new Error("Second validator refused"); });
+      expect(() => prepare(issue, { ...ciMonitor, serviceName: "ordinary-service", notes: "ordinary check" }, actor, now))
+        .toThrow("Second validator refused");
       expect(extra).toHaveBeenCalledOnce();
     } finally {
       vi.doUnmock("../microvac/pr-ci-monitor/agent-ci-guard.js");
