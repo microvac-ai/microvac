@@ -100,15 +100,6 @@ if (!embeddedPostgresSupport.supported) {
   );
 }
 
-// TEMP diagnostic instrumentation for MON-1938 (CI timeout root-cause). Remove
-// once the CI mechanism is confirmed; do not merge to rc with this enabled.
-const TIMING = process.env.PAPERCLIP_DEBUG_ROUTINES_E2E_TIMING !== "0";
-let timingTestStart = 0;
-function markTiming(label: string) {
-  if (!TIMING) return;
-  console.error(`[routines-e2e-timing] ${label} at +${(performance.now() - timingTestStart).toFixed(1)}ms`);
-}
-
 describeEmbeddedPostgres("routine routes end-to-end", () => {
   let db!: ReturnType<typeof createDb>;
   let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
@@ -119,7 +110,6 @@ describeEmbeddedPostgres("routine routes end-to-end", () => {
   }, 20_000);
 
   afterEach(async () => {
-    markTiming("afterEach:start");
     vi.unstubAllEnvs();
     await db.delete(activityLog);
     await db.delete(secretAccessEvents);
@@ -150,7 +140,6 @@ describeEmbeddedPostgres("routine routes end-to-end", () => {
     await db.delete(agents);
     await db.delete(companies);
     await db.delete(instanceSettings);
-    markTiming("afterEach:end");
   });
 
   afterAll(async () => {
@@ -158,8 +147,6 @@ describeEmbeddedPostgres("routine routes end-to-end", () => {
   });
 
   beforeEach(() => {
-    timingTestStart = performance.now();
-    markTiming("beforeEach:start");
     vi.resetModules();
     vi.doUnmock("@paperclipai/shared/telemetry");
     vi.doUnmock("../telemetry.js");
@@ -186,15 +173,11 @@ describeEmbeddedPostgres("routine routes end-to-end", () => {
     });
     vi.doMock("../routes/authz.js", async () => vi.importActual("../routes/authz.js"));
     vi.clearAllMocks();
-    markTiming("beforeEach:end");
   });
 
   async function createApp(actor: Record<string, unknown>) {
-    markTiming("createApp:import:start");
     const { errorHandler } = await import("../middleware/index.js");
-    markTiming("createApp:import:middleware-done");
     const { routineRoutes } = await import("../routes/routines.js");
-    markTiming("createApp:import:end");
     const app = express();
     app.use(express.json());
     app.use((req, _res, next) => {
@@ -207,13 +190,9 @@ describeEmbeddedPostgres("routine routes end-to-end", () => {
   }
 
   async function createAuthenticatedApp() {
-    markTiming("createAuthenticatedApp:import:start");
     const { actorMiddleware } = await import("../middleware/auth.js");
-    markTiming("createAuthenticatedApp:import:auth-done");
     const { routineRoutes } = await import("../routes/routines.js");
-    markTiming("createAuthenticatedApp:import:routines-done");
     const { errorHandler } = await import("../middleware/index.js");
-    markTiming("createAuthenticatedApp:import:end");
     const resolveSession = vi.fn(async () => null);
     const app = express();
     app.use(express.json());
