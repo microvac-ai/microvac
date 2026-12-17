@@ -39,6 +39,7 @@ import type { GetWatchPlanResponse } from "@paperclipai/shared";
 import { armWatchPlan } from "../microvac/watch-plan/arm.js";
 import { toWatchPlanView } from "../microvac/watch-plan/view.js";
 import { substituteDefaultWatchPlanTemplate } from "../microvac/watch-plan/default-template.js";
+import { activeWatchPlanPlugin } from "../microvac/watch-plan/port.js";
 import { enqueueFastResponse } from "../services/fast-responses.js";
 import { hasRequiredWorkspaceRecovery, LEGACY_WORKSPACE_RECOVERY_SCHEMA } from "../services/workspace-restore-recovery-state.js";
 import { hasUnverifiedNativeWorkspaceFinalizationOwner } from "../services/native-runtime/native-workspace-finalization-recovery-state.js";
@@ -11248,6 +11249,11 @@ export function issueRoutes(
       res.json({ refreshed: results });
     },
   );
+
+  router.use("/issues/:id/watch-plan", (_req, _res, next) => {
+    if (!activeWatchPlanPlugin()) return next(notFound("The watch plan plugin is not enabled"));
+    next();
+  });
 
   router.post(
     "/issues/:id/watch-plan",
