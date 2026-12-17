@@ -33,8 +33,9 @@
  * The engine's template/proposal routes
  * (`server/src/microvac/watch-plan/microvac-watch-plan-template*.ts`, thin
  * re-exports at `server/src/routes/microvac-watch-plan-template*.ts`) and the
- * per-issue `/issues/:id/watch-plan` routes (`server/src/routes/issues.ts`)
- * now all gate on {@link activeWatchPlanPlugin}, returning 404 while the
+ * per-issue `/issues/:id/watch-plan` routes (`./issue-routes.ts`, registered
+ * through this port with the core's existing access checks) all gate on
+ * {@link activeWatchPlanPlugin}, returning 404 while the
  * plugin is stopped (MON-1902). `substituteDefaultWatchPlanTemplate` is
  * re-exported below so callers outside this module (the PATCH `issues`
  * handler) import the engine only through this port, not
@@ -70,6 +71,7 @@ import { createPausedPlanHeadPoller } from "./paused-plan-poll.js";
  * module doc above (MON-1902).
  */
 export { substituteDefaultWatchPlanTemplate } from "./default-template.js";
+export { registerWatchPlanIssueRoutes } from "./issue-routes.js";
 
 let activeToken: symbol | null = null;
 let attachedDefinition: MonitorKindDefinition | null = null;
