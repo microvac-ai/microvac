@@ -619,6 +619,94 @@ describeEmbeddedPostgres("summary slot service", () => {
       ).rejects.toMatchObject({ status: 403 });
     });
 
+    describe("local implicit writer resolution (Hermes gateway terminal without agent key)", () => {
+      it("resolves the Summarizer and its live run, and the resolved writer can write", async () => {
+        const companyId = await seedCompany();
+        const projectId = await seedProject(companyId);
+        const summarizerAgentId = await seedSummarizer(companyId);
+        const { svc, generationIssueId, runId } = await startGeneration(companyId, projectId, summarizerAgentId);
+
+        const writer = await svc.resolveLocalRunWriter({ ...projectSelector(companyId, projectId), generationIssueId });
+        expect(writer).toEqual({ agentId: summarizerAgentId, runId });
+
+        const written = await svc.write(
+          { ...projectSelector(companyId, projectId), markdown: "# Local", generationIssueId },
+          writer,
+        );
+        expect(written.revision.revisionNumber).toBe(1);
+        expect(written.slot.lastGeneratedByAgentId).toBe(summarizerAgentId);
+      });
+
+      it("rejects when the linked run is no longer running", async () => {
+        const companyId = await seedCompany();
+        const projectId = await seedProject(companyId);
+        const summarizerAgentId = await seedSummarizer(companyId);
+        const { svc, generationIssueId, runId } = await startGeneration(companyId, projectId, summarizerAgentId);
+        await db.update(heartbeatRuns).set({ status: "succeeded" }).where(eq(heartbeatRuns.id, runId));
+
+        await expect(
+          svc.resolveLocalRunWriter({ ...projectSelector(companyId, projectId), generationIssueId }),
+        ).rejects.toMatchObject({ status: 403 });
+      });
+
+      it("rejects when the caller pins a run that is not the task's live run", async () => {
+        const companyId = await seedCompany();
+        const projectId = await seedProject(companyId);
+        const summarizerAgentId = await seedSummarizer(companyId);
+        const { svc, generationIssueId } = await startGeneration(companyId, projectId, summarizerAgentId);
+        const otherRunId = await seedRun(companyId, summarizerAgentId);
+
+        await expect(
+          svc.resolveLocalRunWriter({ ...projectSelector(companyId, projectId), generationIssueId, runId: otherRunId }),
+        ).rejects.toMatchObject({ status: 403 });
+      });
+
+      it("rejects when the live run belongs to another agent", async () => {
+        const companyId = await seedCompany();
+        const projectId = await seedProject(companyId);
+        const summarizerAgentId = await seedSummarizer(companyId);
+        const plainAgentId = await seedPlainAgent(companyId);
+        const { svc, generationIssueId } = await startGeneration(companyId, projectId, summarizerAgentId);
+        const foreignRunId = await seedRun(companyId, plainAgentId);
+        await db.update(issues).set({ checkoutRunId: foreignRunId }).where(eq(issues.id, generationIssueId));
+
+        await expect(
+          svc.resolveLocalRunWriter({ ...projectSelector(companyId, projectId), generationIssueId }),
+        ).rejects.toMatchObject({ status: 403 });
+      });
+
+      it("rejects a task reassigned away from the Summarizer even with a live run", async () => {
+        const companyId = await seedCompany();
+        const projectId = await seedProject(companyId);
+        const summarizerAgentId = await seedSummarizer(companyId);
+        const plainAgentId = await seedPlainAgent(companyId);
+        const { svc, generationIssueId } = await startGeneration(companyId, projectId, summarizerAgentId);
+        const plainRunId = await seedRun(companyId, plainAgentId);
+        await db
+          .update(issues)
+          .set({ assigneeAgentId: plainAgentId, checkoutRunId: plainRunId })
+          .where(eq(issues.id, generationIssueId));
+
+        await expect(
+          svc.resolveLocalRunWriter({ ...projectSelector(companyId, projectId), generationIssueId }),
+        ).rejects.toMatchObject({ status: 403 });
+      });
+
+      it("rejects without a generation task or for a slot with no active generation", async () => {
+        const companyId = await seedCompany();
+        const projectId = await seedProject(companyId);
+        await seedSummarizer(companyId);
+        const svc = summarySlotService(db);
+
+        await expect(svc.resolveLocalRunWriter(projectSelector(companyId, projectId))).rejects.toMatchObject({
+          status: 403,
+        });
+        await expect(
+          svc.resolveLocalRunWriter({ ...projectSelector(companyId, projectId), generationIssueId: randomUUID() }),
+        ).rejects.toMatchObject({ status: 403 });
+      });
+    });
+
     it("rejects writes when there is no active generation", async () => {
       const companyId = await seedCompany();
       const projectId = await seedProject(companyId);
