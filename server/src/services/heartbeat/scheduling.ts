@@ -33,7 +33,6 @@ import {
   PROVIDER_QUOTA_MONITOR_SERVICE_NAME,
   EXECUTION_RECONCILIATION_CAUSES,
   isUuidLike,
-  WATCH_PLAN_MONITOR_KIND,
 } from "@paperclipai/shared";
 import {
   and,
@@ -89,17 +88,7 @@ import { resolvePrCiCredential, defaultPrCiCredentialSources } from "../../micro
 import { createProbeMonitorHook, type ProbeMonitorHook } from "../../microvac/probe-monitors/scheduler-hook.js";
 import { getMonitorKindDefinition } from "../../microvac/monitor-registry.js";
 import { registerBuiltinMonitorKinds } from "../../microvac/monitor-registry-builtins.js";
-import { createWatchPlanMonitorHook } from "../../microvac/watch-plan/scheduler-hook.js";
-import { attachWatchPlanEngine } from "../../microvac/watch-plan/port.js";
-import {
-  createPrCiCheckDecider,
-  createPrMergeCheckDecider,
-  createWorkflowOnShaCheckDecider,
-  createNpmVersionCheckDecider,
-  createHttpContentMatchCheckDecider,
-  createExternalServiceCheckDecider,
-} from "../../microvac/watch-plan/check-deciders.js";
-import { createPausedPlanHeadPoller } from "../../microvac/watch-plan/paused-plan-poll.js";
+import { attachWatchPlanEngineFromDb } from "../../microvac/watch-plan/port.js";
 
 type HeartbeatQueue = ReturnType<typeof createHeartbeatQueue>;
 type RunPreparation = ReturnType<typeof createHeartbeatRunPreparation>;
@@ -196,43 +185,16 @@ export function createHeartbeatScheduling(
   // `monitor-pr` arm (MON-1815, `../../microvac/watch-plan/default-template.ts`)
   // are both in place; the CLI also arms an ad-hoc check list directly
   // (`microvac issue monitor-plan`, MON-1787).
+  //
+  // MON-1834 (watch-plan plugin, further tranche): the engine's own
+  // construction (check deciders, paused-plan poller) now lives behind
+  // `watch-plan/port.ts`'s `attachWatchPlanEngineFromDb` — this file only
+  // supplies the PR CI credential resolver, same as before (no behavior
+  // change). MON-1880 already moved the `watch_plan` registration itself
+  // onto the port's own start/stop lifecycle.
   const watchPlanCredential = (companyId: string, issueId: string) =>
     resolvePrCiCredential(companyId, issueId, defaultPrCiCredentialSources(db));
-  const watchPlanMonitor = createWatchPlanMonitorHook(db, {
-    checkDeciders: {
-      pr_ci: createPrCiCheckDecider({ resolveCredential: watchPlanCredential }),
-      pr_merge: createPrMergeCheckDecider({ resolveCredential: watchPlanCredential }),
-      workflow_on_sha: createWorkflowOnShaCheckDecider({ resolveCredential: watchPlanCredential }),
-      npm_version: createNpmVersionCheckDecider({ resolveCredential: watchPlanCredential }),
-      http_content_match: createHttpContentMatchCheckDecider(),
-      external_service: createExternalServiceCheckDecider(),
-    },
-    // MON-1785/MON-1787: keeps a paused plan polling its PR so a new commit
-    // restarts it, or an external merge/close wakes the assignee again,
-    // without a human re-arming it; this is also what keeps a paused plan
-    // counted as a live wake path by the disposition guard
-    // (`monitorKindCountsAsWakePath`, `services/recovery/issue-graph-liveness.ts`):
-    // without a rearmed `monitorNextCheckAt`, a paused plan would look
-    // indistinguishable from a dead monitor.
-    pollPausedPlanHead: createPausedPlanHeadPoller({ resolveCredential: watchPlanCredential }),
-  });
-  // MON-1880: the engine builds its definition here (same deciders and
-  // credentials as before — no behavior change), then hands it to the
-  // watch-plan port instead of registering it directly. The port only
-  // enters it into the core dispatch registry while the watch-plan plugin's
-  // effect is also running (`server/src/microvac/watch-plan/port.ts`), in
-  // whichever order the two start.
-  const detachWatchPlanEngine = attachWatchPlanEngine({
-    kind: WATCH_PLAN_MONITOR_KIND,
-    evaluate: (claimed, input) =>
-      watchPlanMonitor.evaluate(claimed, {
-        ...input,
-        monitor: input.monitor as Parameters<typeof watchPlanMonitor.evaluate>[1]["monitor"],
-      }),
-    pendingSkipReason: "watch_plan_pending",
-    mergedSkipReason: "watch_plan_passed",
-    redactExternalRef: (value) => value,
-  });
+  const detachWatchPlanEngine = attachWatchPlanEngineFromDb(db, watchPlanCredential);
 
   const issueMonitorDispatchColumns = {
     id: issues.id,
