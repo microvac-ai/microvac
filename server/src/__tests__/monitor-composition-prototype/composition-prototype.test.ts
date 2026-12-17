@@ -92,6 +92,27 @@ describe("isolated monitor composition prototype", () => {
     expect(() => prototypePrepareIssueMonitorUpdate(validate)(issue, monitor, serviceActor, new Date("2026-01-01T00:00:00.000Z"))).toThrow(/github_pr_checks/);
   });
 
+  it("the real service reads the mounted policy dynamically without an adapter", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "service-policy-"));
+    const store = new GlobalPolicyStore(join(directory, "policies.json"));
+    const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
+    const serviceActor = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+    const monitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", kind: "external_service" as const, serviceName: "github-ci", notes: "check", externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
+    const prepare = () => prepareIssueMonitorUpdate(issue, monitor, serviceActor, new Date("2026-01-01T00:00:00.000Z"));
+    let unmount = () => {};
+    try {
+      expect(prepare).toThrow(/github_pr_checks/);
+      unmount = mountGlobalPolicies(store);
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: false, actor: { type: "user", id: "admin" } });
+      withExternalServiceRegistered(() => expect(prepare()).toMatchObject({ executionPolicy: { monitor: { serviceName: "github-ci" } } }));
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: true, actor: { type: "user", id: "admin" } });
+      expect(prepare).toThrow(/github_pr_checks/);
+    } finally {
+      unmount();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("fails closed when the policy source returns a non-boolean value", () => {
     const invalidPolicy: boolean = JSON.parse("null");
     const validate = composeMonitorValidators([assertAgentCiWaitUsesScriptMonitor], () => invalidPolicy);
