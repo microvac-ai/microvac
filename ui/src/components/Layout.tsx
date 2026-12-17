@@ -651,6 +651,9 @@ export function Layout({ sidebarSections }: { sidebarSections?: ReactNode }) {
               }
               className={cn(
                 "flex-1 p-4 outline-none md:p-6",
+                // A full-screen page (a Floorplan/Archify map, MON-1914) takes
+                // the whole desktop content area: no page padding around it.
+                "md:has-[[data-board-fullbleed]]:p-0",
                 desktopAgentChat && "min-w-0",
                 // The task thread owns its scrollable top spacing. Leaving the
                 // page shell's top padding in place creates a stationary dark
