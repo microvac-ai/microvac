@@ -4,7 +4,7 @@ import type { IssueThreadInteraction } from "@/lib/issue-thread-interactions";
 import { Link } from "@/lib/router";
 import { CoordinatorRelativeTime } from "./CoordinatorRelativeTime";
 import { decisionReceiptHref } from "@/lib/decision-receipt-navigation";
-import { secretRequestOutcome } from "@/microvac/secret-requests/SecretRequestCard";
+import { secretRequestOutcome } from "@/microvac/plugin-cards/secretRequestSummary";
 
 /** Compact notification; the original request and its full result stay in the task. */
 export function CoordinatorInteractionReceipt({ interaction }: { interaction: IssueThreadInteraction }) {

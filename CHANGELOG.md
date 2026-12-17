@@ -1,3 +1,49 @@
+# [0.2.0-rc.121](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.120...microvac-v0.2.0-rc.121) (2026-12-17)
+
+
+### Features
+
+* **archify:** show the diagram over the whole content area, provenance in the top bar (MON-1914) ([fde1e6a](https://github.com/microvac-ai/microvac/commit/fde1e6a0547f5da39f4cb736db4202ec0c0c0e36))
+* **floorplan:** show the map over the whole content area, provenance in the top bar, without its heading and Ask box (MON-1914) ([a1a2ac2](https://github.com/microvac-ai/microvac/commit/a1a2ac280c1737f043cea8cf1bc64b2b6e893762))
+* **ui:** drop main padding around full-screen pages on desktop (MON-1914) ([449972f](https://github.com/microvac-ai/microvac/commit/449972fd9380576e2f988bdbec0c3604c59a7d8d))
+* **ui:** Microvac UI 1.12 adds useBreadcrumbs for plugin pages (MON-1914) ([4f8538c](https://github.com/microvac-ai/microvac/commit/4f8538c4b1a6bdf74a523f261233450bfe2cf2b8))
+
+# [0.2.0-rc.120](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.119...microvac-v0.2.0-rc.120) (2026-12-17)
+
+
+### Bug Fixes
+
+* **server:** let a credential-less local Hermes terminal write the Summarizer revision of its live run (MON-1908) ([2445e3a](https://github.com/microvac-ai/microvac/commit/2445e3af009f0f04fc4fbbd332c3ea6b94fcf4a4))
+
+# [0.2.0-rc.119](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.118...microvac-v0.2.0-rc.119) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ci:** correct report-lock hash for lockfile after rc rebase (MON-1839) ([0b1b8d9](https://github.com/microvac-ai/microvac/commit/0b1b8d9e26a4ce94dac31366263c435af01eca89))
+* **ci:** recompute report-lock hash for post-rebase lockfile (MON-1839) ([3518d9d](https://github.com/microvac-ai/microvac/commit/3518d9dad3387ec35cd156b36982cc0c3d8a87f3))
+* **daneel:** register plugin-daneel in release manifest + lock policy (MON-1839) ([d3149a6](https://github.com/microvac-ai/microvac/commit/d3149a6a8056004c481cb8dee54ec187a21314b5))
+* **server:** register runtime monitor kinds in issue-monitors test ([cbe2282](https://github.com/microvac-ai/microvac/commit/cbe22824f51ac344b54462e3ea5a6d34a89d7bb6)), closes [#401](https://github.com/microvac-ai/microvac/issues/401)
+* **server:** register runtime monitor kinds in probe-monitors policy test ([4d261c9](https://github.com/microvac-ai/microvac/commit/4d261c9f75b05552e1939f2ba42f8e0f239e44ef)), closes [#401](https://github.com/microvac-ai/microvac/issues/401)
+
+
+### Features
+
+* **daneel:** extract Daneel into bundled plugin @microvac/plugin-daneel (MON-1839, ADR 0013) ([d1ca092](https://github.com/microvac-ai/microvac/commit/d1ca09246319222e2e92f949b88b955ae04945c1))
+
+# [0.2.0-rc.118](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.117...microvac-v0.2.0-rc.118) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ci:** register plugin-secret-requests in workspaces-b project lists ([9331ef1](https://github.com/microvac-ai/microvac/commit/9331ef12a6866d820f0308b2d7cf5d02da882ea7))
+* **dashboard:** back off after a failed activity summary attempt ([7ceb09b](https://github.com/microvac-ai/microvac/commit/7ceb09befa3d9630c42fe115126e3268cf766450))
+* **dashboard:** log delayed retries without stack traces ([fb3aaa2](https://github.com/microvac-ai/microvac/commit/fb3aaa28856d4720e814c6f07741bae37b622e26))
+* expose home and classic dashboard navigation ([8933bca](https://github.com/microvac-ai/microvac/commit/8933bca3447900f398ff3210ae81694403dac384))
+* recognize home board links ([bc015bb](https://github.com/microvac-ai/microvac/commit/bc015bbf5ec1cb4d435d584a1e4b232b29bde473))
+* **summary-slots:** accept dashboard_activity as a company-scoped singleton ([1a4925a](https://github.com/microvac-ai/microvac/commit/1a4925ad2a1dcba8f9716e0879433890bb32146b))
+* **watch-plan:** honor plugin state for default monitor ([1a0f615](https://github.com/microvac-ai/microvac/commit/1a0f6154cce62a077cb29067dd4989dc8d18b6fc))
+
 # [0.2.0-rc.117](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.116...microvac-v0.2.0-rc.117) (2026-12-16)
 
 

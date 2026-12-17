@@ -26,6 +26,8 @@ export declare function useQuery<T>(options: {
 }): { data?: T; error: unknown; isPending: boolean; refetch(): Promise<unknown> };
 export declare function useQueryClient(): { invalidateQueries(filters: { queryKey: readonly unknown[] }): Promise<void> };
 export declare function useSelectedCompany(): { companyId: string | null; company: { issuePrefix?: string | null } | null };
+/** Sets the board's top bar trail; `href` is a board path, company prefix added by the host (Microvac UI 1.12). */
+export declare function useBreadcrumbs(crumbs: readonly { label: string; href?: string }[]): void;
 export declare function useToast(): (input: { title: string; body?: string; tone?: "info" | "success" | "warn" | "error" }) => void;
 
 export declare const api: {

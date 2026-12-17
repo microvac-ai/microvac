@@ -30,6 +30,7 @@ vi.mock("@/components/InlineEntitySelector", () => ({
 }));
 
 import { microvacUi } from "./index";
+import { BreadcrumbProvider, useBreadcrumbs } from "@/context/BreadcrumbContext";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -47,9 +48,31 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+describe("Microvac UI 1.12", () => {
+  it("sets the board's top bar trail from a plugin page, and does nothing outside a breadcrumb provider", async () => {
+    let trail: unknown;
+    function Probe() {
+      trail = useBreadcrumbs().breadcrumbs;
+      return null;
+    }
+    function Page() {
+      microvacUi.useBreadcrumbs([{ label: "Floorplan", href: "/floorplan" }, { label: "microvac · abc" }]);
+      return null;
+    }
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(<BreadcrumbProvider><Page /><Probe /></BreadcrumbProvider>);
+    });
+    expect(trail).toEqual([{ label: "Floorplan", href: "/floorplan" }, { label: "microvac · abc" }]);
+    await act(async () => {
+      root!.render(<Page />);
+    });
+  });
+});
+
 describe("Microvac UI 1.2", () => {
   it("exports what 1.0 did, plus tasks, block reasons, the assignee picker and icons", () => {
-    expect(microvacUi.version).toBe("1.11.0");
+    expect(microvacUi.version).toBe("1.12.0");
     for (const key of ["api", "ApiError", "queryKeys", "useQuery", "useMutation", "useQueryClient", "useSelectedCompany",
       "useViewerId", "useToast", "Link", "useNavigate", "useLocation", "useSearchParams", "Button", "Badge", "cn",
       "relativeTime", "upstream", "tasks", "blockReasons", "AssigneePicker", "icons", "useAgentRunWatch"] as const) {

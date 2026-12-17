@@ -19,8 +19,9 @@ describe("Microvac UI version", () => {
     expect(satisfies("3.0.0", "*")).toBe(true);
   });
 
-  it("is 1.11: the home overview and Publications pages were added, so plugins on 1.0 through 1.10 still start", () => {
-    expect(MICROVAC_UI_VERSION).toBe("1.11.0");
+  it("is 1.12: useBreadcrumbs was added, so plugins on 1.0 through 1.11 still start", () => {
+    expect(MICROVAC_UI_VERSION).toBe("1.12.0");
+    expect(satisfies(MICROVAC_UI_VERSION, "^1.11.0")).toBe(true);
     expect(satisfies(MICROVAC_UI_VERSION, "^1.0.0")).toBe(true);
     expect(satisfies(MICROVAC_UI_VERSION, "^1.10.0")).toBe(true);
   });

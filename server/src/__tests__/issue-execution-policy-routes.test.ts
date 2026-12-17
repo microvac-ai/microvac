@@ -1342,6 +1342,45 @@ describe("issue execution policy routes", () => {
     expect(mockIssueService.createChild).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { assignee: "22222222-2222-4222-8222-222222222222", status: 403 },
+    { assignee: "33333333-3333-4333-8333-333333333333", status: 422 },
+  ])("rejects an agent's generic CI child monitor without writing (status $status)", async ({ assignee, status }) => {
+    mockAccessService.hasPermission.mockResolvedValue(true);
+    mockIssueService.getById.mockResolvedValue({
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      companyId: "company-1",
+      status: "in_progress",
+      assigneeAgentId: "33333333-3333-4333-8333-333333333333",
+      assigneeUserId: null,
+      createdByUserId: "local-board",
+      identifier: "PAP-1001",
+      title: "Parent issue",
+      executionPolicy: null,
+      executionState: null,
+    });
+    const res = await request(await createApp({
+      type: "agent",
+      agentId: "33333333-3333-4333-8333-333333333333",
+      companyId: "company-1",
+      runId: "run-1",
+    }))
+      .post("/api/issues/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/children")
+      .send({
+        title: "Child monitor",
+        status: "in_review",
+        assigneeAgentId: assignee,
+        executionPolicy: { monitor: {
+          serviceName: "github-ci",
+          notes: "gh pr view 12",
+          nextCheckAt: "2099-04-11T12:30:00.000Z",
+        } },
+      });
+    expect(res.status, JSON.stringify(res.body)).toBe(status);
+    if (status === 422) expect(res.body.error).toContain("github_pr_checks");
+    expect(mockIssueService.createChild).not.toHaveBeenCalled();
+  });
+
   it("normalizes spoofed child monitor scheduledBy to the assignee actor", async () => {
     mockAccessService.hasPermission.mockResolvedValue(true);
     mockIssueService.getById.mockResolvedValue({

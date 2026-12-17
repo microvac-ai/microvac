@@ -57,9 +57,12 @@ export function summarySlotRoutes(db: Db) {
       action: "summary_slot.generate_requested" | "summary_slot.write";
       slotId: string;
       details: Record<string, unknown>;
+      writer?: { agentId: string; runId: string };
     },
   ) {
     const actor = getActorInfo(req);
+    const agentId = input.writer?.agentId ?? actor.agentId;
+    const runId = input.writer?.runId ?? actor.runId;
     await logActivity(db, {
       companyId: input.companyId,
       actorType: actor.actorType,
@@ -67,10 +70,36 @@ export function summarySlotRoutes(db: Db) {
       action: input.action,
       entityType: "summary_slot",
       entityId: input.slotId,
-      ...(actor.agentId ? { agentId: actor.agentId } : {}),
-      ...(actor.runId ? { runId: actor.runId } : {}),
+      ...(agentId ? { agentId } : {}),
+      ...(runId ? { runId } : {}),
       details: input.details,
     });
+  }
+
+  /**
+   * Summarizer writes normally carry the agent's own credentials. A Hermes
+   * gateway terminal loses them and reaches the API as the implicit local
+   * board (MON-1908); only that caller may borrow the live Summarizer run of
+   * the generation task it names. Session boards and board keys never do.
+   */
+  async function resolveSummaryWriter(
+    req: Request,
+    selector: { companyId: string; scopeKind: string; slotKey: string; scopeId: string | null },
+    generationIssueId: string | null,
+  ) {
+    if (req.actor.type === "agent") {
+      const actor = getActorInfo(req);
+      return { agentId: actor.agentId, runId: actor.runId ?? null, delegated: null };
+    }
+    if (req.actor.type === "board" && req.actor.source === "local_implicit") {
+      const writer = await svc.resolveLocalRunWriter({
+        ...selector,
+        generationIssueId,
+        runId: req.actor.runId ?? null,
+      });
+      return { ...writer, delegated: writer };
+    }
+    throw forbidden("Only the Summarizer built-in agent may write summaries");
   }
 
   router.get("/companies/:companyId/summary-slots/:scopeKind/:slotKey", async (req, res) => {
@@ -165,27 +194,25 @@ export function summarySlotRoutes(db: Db) {
       const companyId = req.params.companyId as string;
       assertCompanyAccess(req, companyId);
       await assertSummariesEnabled();
-      if (req.actor.type !== "agent") {
-        throw forbidden("Only the Summarizer built-in agent may write summaries");
-      }
-      const actor = getActorInfo(req);
+      const selector = {
+        companyId,
+        scopeKind: req.params.scopeKind as string,
+        slotKey: req.params.slotKey as string,
+        scopeId: (req.body?.scopeId as string | null | undefined) ?? readScopeId(req),
+      };
+      const generationIssueId = (req.body.generationIssueId as string | null | undefined) ?? null;
+      const writer = await resolveSummaryWriter(req, selector, generationIssueId);
       const result = await svc.write(
         {
-          companyId,
-          scopeKind: req.params.scopeKind as string,
-          slotKey: req.params.slotKey as string,
-          scopeId: (req.body?.scopeId as string | null | undefined) ?? readScopeId(req),
+          ...selector,
           markdown: req.body.markdown,
           title: req.body.title ?? null,
           changeSummary: req.body.changeSummary ?? null,
           baseRevisionId: req.body.baseRevisionId ?? null,
-          generationIssueId: req.body.generationIssueId ?? null,
+          generationIssueId,
           model: req.body.model ?? null,
         },
-        {
-          agentId: actor.agentId,
-          runId: actor.runId ?? null,
-        },
+        { agentId: writer.agentId, runId: writer.runId },
       );
       await logSummaryMutation(req, {
         companyId,
@@ -198,7 +225,9 @@ export function summarySlotRoutes(db: Db) {
           documentId: result.document.id,
           revisionId: result.revision.id,
           revisionNumber: result.revision.revisionNumber,
+          ...(writer.delegated ? { writerAuthorization: "local_implicit_live_generation_run" } : {}),
         },
+        ...(writer.delegated ? { writer: writer.delegated } : {}),
       });
       res.json(result);
     },

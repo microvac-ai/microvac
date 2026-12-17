@@ -1,6 +1,6 @@
 import { Children, createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PluginCardBody } from "@/microvac/plugin-cards/PluginCardBody";
-import { SecretRequestCardBody } from "@/microvac/secret-requests/SecretRequestCard";
+import { NativeInteractionCardBody } from "@/microvac/plugin-cards/NativeInteractionCardBody";
 import type { Agent } from "@paperclipai/shared";
 import { AlertTriangle, ArrowUpRight, Bot, Check, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Clock, ExternalLink, FileText, GitBranch, ImagePlus, KeyRound, Loader2, Lock, MessageSquareQuote, MinusCircle, ShieldAlert, ThumbsUp, TriangleAlert, Wrench, X, XCircle } from "lucide-react";
 import { Link } from "@/lib/router";
@@ -4829,7 +4829,7 @@ export function IssueThreadInteractionCard({
           ) : interaction.kind === "plugin_card" ? (
             <PluginCardBody interaction={interaction} />
           ) : interaction.kind === "request_secret" ? (
-            <SecretRequestCardBody interaction={interaction} />
+            <NativeInteractionCardBody interaction={interaction} />
           ) : (
             <RequestConfirmationCard
               footerSlot={footerSlot}
