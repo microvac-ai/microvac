@@ -1,0 +1,12 @@
+# Semgrep's own defaults (common vendor/build dirs, lockfiles, etc.) still apply;
+# this file only adds repo-specific generated paths.
+#
+# Each Microvac plugin ships a bundled client (packages/microvac-*/lib/client.js),
+# built by scripts/microvac/build-client-plugin.mjs (esbuild, minified, vendors its
+# runtime deps such as zod). It is a generated artifact, not hand-written source, so
+# it is not re-audited here -- same policy as the inherited upstream code base (see
+# .github/workflows/quality-release.yml). Without this, every new or touched plugin
+# bundle trips zod's internal `new RegExp(dynamicArg)` validators
+# (javascript.lang.security.audit.detect-non-literal-regexp), a false positive in
+# vendored code the plugin author does not control.
+packages/microvac-*/lib/**

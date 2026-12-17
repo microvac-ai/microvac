@@ -159,12 +159,13 @@ describe("ArchifyPage", () => {
       expect(container.querySelector(".fixed")).toBeNull();
     });
 
-    it("shows the report's diagram filling the page, with provenance, a way back and a new tab link", async () => {
+    it("shows the report's diagram over the whole content area, its provenance and way back in the top bar trail", async () => {
       fake.get = (path) => (path === "/companies/c1/archify/reports/r1" ? okReport : undefined);
       fake.pathname = "/MON/archify/reports/r1";
       mount();
       await flush();
       const view = container.querySelector("[data-archify-report-view='r1']")!;
+      expect(view.hasAttribute("data-board-fullbleed")).toBe(true);
       expect(view.className).toContain("h-[calc(100dvh-7rem)]");
       expect(view.className).toContain("md:h-full");
       const iframe = view.querySelector("iframe")!;
@@ -173,12 +174,13 @@ describe("ArchifyPage", () => {
       expect(iframe.getAttribute("allow")).toContain("clipboard-read 'none'");
       expect(iframe.getAttribute("srcdoc")).toBe(okReport.html);
       expect(iframe.className).toContain("flex-1");
-      expect(view.textContent).toContain("/repos/fixture");
-      expect(view.textContent).toContain("a".repeat(12));
-      expect(view.textContent).toContain("3.3.5");
-      expect(view.querySelector("a[data-archify-back]")?.getAttribute("href")).toBe("/MON/archify");
-      const newTab = view.querySelector<HTMLAnchorElement>("a[target='_blank']")!;
-      expect(newTab.getAttribute("href")).toBe("/MON/archify/reports/r1");
+      expect(iframe.className).not.toContain("rounded");
+      // No bar of its own: no back link, no new tab link over the diagram.
+      expect(view.querySelector("a")).toBeNull();
+      expect(fake.breadcrumbs).toEqual([
+        { label: "Archify", href: "/archify" },
+        { label: expect.stringContaining(`fixture · ${"a".repeat(12)} · 3.3.5`) },
+      ]);
     });
 
     it("shows a refused report's reason instead of a diagram", async () => {

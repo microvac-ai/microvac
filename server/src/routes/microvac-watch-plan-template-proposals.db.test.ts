@@ -12,6 +12,7 @@ import { eq } from "drizzle-orm";
 import { errorHandler } from "../middleware/index.js";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "../__tests__/helpers/embedded-postgres.js";
 import { microvacWatchPlanTemplateProposalRoutes } from "./microvac-watch-plan-template-proposals.js";
+import { serveWatchPlanPlugin } from "../microvac/watch-plan/port.js";
 import { listWatchPlanTemplates } from "../microvac/watch-plan/templates.js";
 
 const support = await getEmbeddedPostgresTestSupport();
@@ -21,12 +22,15 @@ describeDb("watch plan template proposal routes", () => {
   let db!: ReturnType<typeof createDb>;
   let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
 
+  let stopPlugin: () => void;
   beforeAll(async () => {
+    stopPlugin = serveWatchPlanPlugin();
     tempDb = await startEmbeddedPostgresTestDatabase("paperclip-watch-plan-template-proposal-routes-");
     db = createDb(tempDb.connectionString);
   }, 30_000);
 
   afterAll(async () => {
+    stopPlugin?.();
     await tempDb?.cleanup();
   });
 

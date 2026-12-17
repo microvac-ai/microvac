@@ -2,7 +2,7 @@
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { FloorplanPage } from "../src/page.js";
+import { FloorplanPage, mapDocument, repositoryName } from "../src/page.js";
 import { fake } from "./fake-ui.js";
 
 let container: HTMLDivElement;
@@ -119,25 +119,42 @@ describe("FloorplanPage", () => {
       createdAt: "2026-12-14T00:00:00.000Z",
     };
 
-    it("shows the map filling the page in the same sandbox, with provenance, a way back and a new tab link", async () => {
+    it("shows the map over the whole content area in the same sandbox, its provenance and way back in the top bar trail", async () => {
       fake.get = (path) => (path === "/companies/c1/floorplan/reports/r1" ? okReport : undefined);
       fake.pathname = "/MON/floorplan/reports/r1";
       mount();
       await flush();
       const view = container.querySelector("[data-floorplan-report-view='r1']")!;
+      expect(view.hasAttribute("data-board-fullbleed")).toBe(true);
       expect(view.className).toContain("h-[calc(100dvh-7rem)]");
       expect(view.className).toContain("md:h-full");
       const iframe = view.querySelector("iframe[data-floorplan-map='r1']")!;
       expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
       expect(iframe.getAttribute("referrerpolicy")).toBe("no-referrer");
       expect(iframe.getAttribute("allow")).toContain("clipboard-read 'none'");
-      expect(iframe.getAttribute("srcdoc")).toBe(okReport.findings.html);
+      expect(iframe.getAttribute("srcdoc")).toBe(mapDocument(okReport.findings.html));
       expect(iframe.className).toContain("flex-1");
-      expect(view.textContent).toContain("/repos/naoki-card");
-      expect(view.textContent).toContain("a".repeat(12));
-      expect(view.textContent).toContain("0.11.0");
-      expect(view.querySelector("a[data-floorplan-back]")?.getAttribute("href")).toBe("/MON/floorplan");
-      expect(view.querySelector("a[target='_blank']")?.getAttribute("href")).toBe("/MON/floorplan/reports/r1");
+      expect(iframe.className).not.toContain("rounded");
+      // No bar of its own: no back link, no new tab link over the map.
+      expect(view.querySelector("a")).toBeNull();
+      expect(fake.breadcrumbs).toEqual([
+        { label: "Floorplan", href: "/floorplan" },
+        { label: expect.stringContaining(`naoki-card · ${"a".repeat(12)} · 0.11.0`) },
+      ]);
+    });
+
+    it("hides the map's own heading and its Ask box, which the sandbox cannot serve", () => {
+      const html = "<html><head><title>m</title></head><body><div id=\"context\"></div><div id=\"ask\"></div></body></html>";
+      const doc = mapDocument(html);
+      expect(doc).toMatch(/<style data-microvac-floorplan>#context,#ask\{display:none!important\}<\/style><\/head>/);
+      expect(doc.replace(/<style data-microvac-floorplan>.*?<\/style>/, "")).toBe(html);
+      expect(mapDocument("<div></div>")).toMatch(/^<style data-microvac-floorplan>/);
+    });
+
+    it("names a repository by its last path segment", () => {
+      expect(repositoryName("https://github.com/microvac-ai/microvac.git")).toBe("microvac");
+      expect(repositoryName("git@github.com:me/naoki-card.git")).toBe("naoki-card");
+      expect(repositoryName("/repos/naoki-card/")).toBe("naoki-card");
     });
 
     it("shows a refused report's reason instead of a map", async () => {

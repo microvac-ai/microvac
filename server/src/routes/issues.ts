@@ -34,11 +34,8 @@ import { recordDeclinedInteractionRead } from "../services/chat-interaction-outc
 import { runRetainsIssueIdentity } from "../services/task-repository-acquisition.js";
 import { withConversationReadState } from "../services/agent-chat-read-state.js";
 import { markIssueReadSchema } from "@paperclipai/shared";
-import { armWatchPlanRequestSchema } from "@paperclipai/shared";
-import type { GetWatchPlanResponse } from "@paperclipai/shared";
-import { armWatchPlan } from "../microvac/watch-plan/arm.js";
-import { toWatchPlanView } from "../microvac/watch-plan/view.js";
-import { substituteDefaultWatchPlanTemplate } from "../microvac/watch-plan/default-template.js";
+import { GITHUB_PR_CHECKS_MONITOR_KIND } from "@paperclipai/shared";
+import { substituteDefaultWatchPlanTemplate, registerWatchPlanIssueRoutes } from "../microvac/watch-plan/port.js";
 import { enqueueFastResponse } from "../services/fast-responses.js";
 import { hasRequiredWorkspaceRecovery, LEGACY_WORKSPACE_RECOVERY_SCHEMA } from "../services/workspace-restore-recovery-state.js";
 import { hasUnverifiedNativeWorkspaceFinalizationOwner } from "../services/native-runtime/native-workspace-finalization-recovery-state.js";
@@ -110,7 +107,6 @@ import {
   issueRecoveryActions,
   issueThreadInteractions,
   issues as issueRows,
-  microvacWatchPlans,
   issueWorkProducts,
   instanceUserRoles,
   projectWorkspaces,
@@ -11249,69 +11245,19 @@ export function issueRoutes(
     },
   );
 
-  router.post(
-    "/issues/:id/watch-plan",
-    validate(armWatchPlanRequestSchema),
-    async (req, res) => {
-      const id = req.params.id as string;
-      const issue = await getAccessibleResource(
-        req,
-        res,
-        svc.getById(id),
-        "Issue not found",
-      );
-      if (!issue) return;
-      if (!(await assertAgentIssueMutationAllowed(req, res, issue))) return;
-      if (issue.status !== "in_progress" && issue.status !== "in_review") {
-        res.status(422).json({
-          error: `Issue status is "${issue.status}". A watch plan can only be armed while the issue is in_progress or in_review.`,
-        });
-        return;
-      }
-      await assertCanManageIssueMonitor(access, req, issue.companyId, issue.assigneeAgentId, true);
-      const { planId } = await armWatchPlan(db, {
-        companyId: issue.companyId,
-        issueId: issue.id,
-        checks: req.body.checks,
-      });
-      const actor = getActorInfo(req);
-      await logActivity(db, {
-        companyId: issue.companyId,
-        actorType: actor.actorType,
-        actorId: actor.actorId,
-        agentId: actor.agentId,
-        runId: actor.runId,
-        agentApiKeyId: actor.agentApiKeyId,
-        action: "watch_plan.armed",
-        entityType: "issue",
-        entityId: issue.id,
-        details: {
-          issueId: issue.id,
-          planId,
-          checkTypes: (req.body.checks as { type: string }[]).map((check) => check.type),
-        },
-      });
-      res.json({ planId });
+  registerWatchPlanIssueRoutes(router, db, {
+    getForRead: async (req, res, id) => {
+      const issue = await getAccessibleResource(req, res, getIssueById(req, id), "Issue not found");
+      if (!issue || !(await assertIssueReadAllowed(req, res, issue))) return null;
+      return issue;
     },
-  );
-
-  router.get("/issues/:id/watch-plan", async (req, res) => {
-    const id = req.params.id as string;
-    const issue = await getAccessibleResource(
-      req,
-      res,
-      getIssueById(req, id),
-      "Issue not found",
-    );
-    if (!issue) return;
-    if (!(await assertIssueReadAllowed(req, res, issue))) return;
-    const [row] = await db
-      .select()
-      .from(microvacWatchPlans)
-      .where(and(eq(microvacWatchPlans.issueId, issue.id), eq(microvacWatchPlans.companyId, issue.companyId)))
-      .limit(1);
-    const plan: GetWatchPlanResponse["plan"] = row ? toWatchPlanView(row, issue.monitorNextCheckAt ?? null) : null;
-    res.json({ plan } satisfies GetWatchPlanResponse);
+    getForMutation: async (req, res, id) => {
+      const issue = await getAccessibleResource(req, res, svc.getById(id), "Issue not found");
+      if (!issue || !(await assertAgentIssueMutationAllowed(req, res, issue))) return null;
+      return issue;
+    },
+    assertManageMonitor: (req, issue) =>
+      assertCanManageIssueMonitor(access, req, issue.companyId, issue.assigneeAgentId, true),
   });
 
   registerIssueDocumentBatchRoute(router, db, {
@@ -15546,10 +15492,41 @@ export function issueRoutes(
           }
         }
       }
+      const previousExecutionPolicy = normalizeIssueExecutionPolicy(
+        existing.executionPolicy ?? null,
+      );
       if (req.body.executionPolicy !== undefined) {
         const requestedExecutionPolicy = applyActorMonitorScheduledBy(
           normalizeIssueExecutionPolicy(req.body.executionPolicy),
           actor.actorType,
+        );
+        // MON-1902: substitution below arms a watch plan (a DB write) as a
+        // side effect of a plain monitor-pr request. Gate on monitor-manage
+        // authorization for the *requested* policy before calling it, so an
+        // actor who cannot manage this issue's monitor never causes that
+        // write, even though the later, authoritative assertCanManageIssueMonitor
+        // call (after substitution) still re-checks the substituted policy.
+        //
+        // The substitution below reads the project's CURRENT default watch
+        // plan template, not just the request body: it can still write even
+        // when requestedExecutionPolicy is textually identical to
+        // previousExecutionPolicy, if a default template appeared or changed
+        // on the project between the previous PATCH and this one (security
+        // review on PR #435). So the pre-check must not be skipped merely
+        // because monitorPoliciesEqual is true: force it whenever the
+        // requested policy is one substituteDefaultWatchPlanTemplate can act
+        // on at all (a plain github_pr_checks monitor on a project), in
+        // addition to the "policy actually changed" case.
+        const requestedMonitorMaySubstitute =
+          requestedExecutionPolicy?.monitor?.kind === GITHUB_PR_CHECKS_MONITOR_KIND &&
+          !!existing.projectId;
+        await assertCanManageIssueMonitor(
+          access,
+          req,
+          existing.companyId,
+          existing.assigneeAgentId,
+          requestedMonitorMaySubstitute ||
+            monitorPoliciesEqual(previousExecutionPolicy, requestedExecutionPolicy) === false,
         );
         // MON-1815 (ADR 0037 "Templates"): a plain monitor-pr arm on a
         // project with a default watch plan template is substituted
@@ -15563,9 +15540,6 @@ export function issueRoutes(
           policy: requestedExecutionPolicy,
         });
       }
-      const previousExecutionPolicy = normalizeIssueExecutionPolicy(
-        existing.executionPolicy ?? null,
-      );
       const nextExecutionPolicy =
         updateFields.executionPolicy !== undefined
           ? (updateFields.executionPolicy as NormalizedExecutionPolicy | null)

@@ -124,6 +124,11 @@ export function BreadcrumbProvider({ children, companyName }: BreadcrumbProvider
   );
 }
 
+/** The breadcrumb context, or null outside a BreadcrumbProvider (Microvac UI's plugin hook). */
+export function useOptionalBreadcrumbs() {
+  return useContext(BreadcrumbContext);
+}
+
 export function useBreadcrumbs() {
   const ctx = useContext(BreadcrumbContext);
   if (!ctx) {
