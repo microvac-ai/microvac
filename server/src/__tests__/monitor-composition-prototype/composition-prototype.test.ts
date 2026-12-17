@@ -42,6 +42,12 @@ describe("isolated monitor composition prototype", () => {
     expect(() => prototypePrepareIssueMonitorUpdate(validate)(issue, monitor, serviceActor, new Date("2026-01-01T00:00:00.000Z"))).toThrow(/github_pr_checks/);
   });
 
+  it("fails closed when the policy source returns a non-boolean value", () => {
+    const invalidPolicy: boolean = JSON.parse("null");
+    const validate = composeMonitorValidators([assertAgentCiWaitUsesScriptMonitor], () => invalidPolicy);
+    expect(() => validate(actor, ci)).toThrow(/policy.*boolean/i);
+  });
+
   it("rejects asynchronous validators rather than accepting a pending validation", () => {
     const asyncValidator = async () => {};
     const validate = composeMonitorValidators([assertAgentCiWaitUsesScriptMonitor, asyncValidator], () => true);
