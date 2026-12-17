@@ -48,6 +48,16 @@ describe("isolated monitor composition prototype", () => {
     expect(() => validate(actor, ci)).toThrow(/policy.*boolean/i);
   });
 
+  it("fails closed when mutable input cannot be cloned", () => {
+    const observer = vi.fn();
+    const validate = composeMonitorValidators([observer, assertAgentCiWaitUsesScriptMonitor], () => true);
+    const service = prototypeMonitorService(validate);
+    const uncloneable = { ...ci, nested: { callback: () => {} } };
+    expect(() => service(actor, uncloneable)).toThrow();
+    expect(observer).not.toHaveBeenCalled();
+    expect(uncloneable.serviceName).toBe("github-ci");
+  });
+
   it("rejects asynchronous validators rather than accepting a pending validation", () => {
     const asyncValidator = async () => {};
     const validate = composeMonitorValidators([assertAgentCiWaitUsesScriptMonitor, asyncValidator], () => true);
