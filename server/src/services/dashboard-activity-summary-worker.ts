@@ -161,10 +161,11 @@ export function registerDashboardActivitySummaryWork(
           await generateFor(company);
           retryAfter.delete(company.companyId);
         } catch (error) {
-          retryAfter.set(company.companyId, Date.now() + failedAttemptRetryMs(company.periodHours));
+          const retryMs = Math.max(POLL_RETRY_MS, failedAttemptRetryMs(company.periodHours));
+          retryAfter.set(company.companyId, Date.now() + retryMs);
           logger.warn(
-            { err: error, companyId: company.companyId },
-            "Dashboard activity summary generation failed",
+            { error: error instanceof Error ? error.message : String(error), companyId: company.companyId, retryMs },
+            "Dashboard activity summary generation failed; retry delayed",
           );
         }
       }
