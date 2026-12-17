@@ -5,8 +5,12 @@
 // github_pr_checks monitor.
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import express from "express";
+import request from "supertest";
+import { issueRoutes } from "../../routes/issues.js";
+import { errorHandler } from "../../middleware/index.js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { companies, createDb, issues, microvacWatchPlans, projects } from "@paperclipai/db";
+import { agents, companies, createDb, issues, microvacWatchPlans, projects } from "@paperclipai/db";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "../../__tests__/helpers/embedded-postgres.js";
 import { createWatchPlanTemplate } from "./templates.js";
 import { substituteDefaultWatchPlanTemplate } from "./default-template.js";
@@ -65,6 +69,27 @@ describeDb("substituteDefaultWatchPlanTemplate", () => {
       },
     };
   }
+
+  it("does not arm a plan when a non-assignee agent's PATCH is denied", async () => {
+    const { companyId, projectId, issueId } = await seedProjectIssue();
+    await createWatchPlanTemplate(db, {
+      companyId, projectId, name: "Default", isDefault: true, checks: [{ type: "pr_ci", params: {} }],
+    });
+    const [agent] = await db.insert(agents).values({ companyId, name: "Reader", role: "engineer", status: "active", adapterType: "process", adapterConfig: {}, runtimeConfig: {}, permissions: {} }).returning();
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => {
+      req.actor = { type: "agent", agentId: agent!.id, companyId, source: "agent_jwt" };
+      next();
+    });
+    app.use("/api", issueRoutes(db, {} as never));
+    app.use(errorHandler);
+    const response = await request(app).patch(`/api/issues/${issueId}`).send({
+      executionPolicy: plainPrCiPolicy("https://github.com/microvac-ai/microvac/pull/42"),
+    });
+    expect(response.status).toBe(403);
+    expect(await db.select().from(microvacWatchPlans).where(eq(microvacWatchPlans.issueId, issueId))).toHaveLength(0);
+  });
 
   it("falls back to PR CI while disabled and reuses the saved template after reactivation", async () => {
     const { companyId, projectId, issueId } = await seedProjectIssue();
