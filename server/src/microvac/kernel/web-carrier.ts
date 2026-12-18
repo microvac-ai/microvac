@@ -104,6 +104,15 @@ export class WebCarrier extends Service {
   }
 }
 
+/** Reads the same serialized graph the shell gives this actor; no kernel returns undefined. */
+export function clientGraphForActor(actor: { type: string } | undefined): unknown | undefined {
+  if (!activeCarrier) return undefined;
+  const rows = activeCarrier.injections(shellPeer(actor));
+  const row = rows.findLast((item) => item.kind === "global" && item.name === "__DSH_BOOT__");
+  if (!row || row.kind !== "global" || row.value === undefined) return undefined;
+  return JSON.parse(JSON.stringify(row.value)) as unknown;
+}
+
 /** Routes a request through the running carrier; undefined when no kernel runs or no route owns it. */
 export function webCarrierFetch(request: Request): Promise<Response | undefined> {
   return activeCarrier ? activeCarrier.fetch(request) : Promise.resolve(undefined);

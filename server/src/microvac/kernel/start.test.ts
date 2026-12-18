@@ -10,7 +10,7 @@ import { listBlockReasonIds } from "../block-reasons/registry.js";
 import { activePluginSettings } from "../settings/plugin-settings.js";
 import type { LegacyServerDeps, ShutdownSignal } from "./legacy-paperclip.js";
 import { BUILTIN_CLIENT_PLUGINS, startMicrovacServer, type MicrovacServerOptions } from "./start.js";
-import { injectKernelHtml, shellPeer, webCarrierFetch } from "./web-carrier.js";
+import { clientGraphForActor, injectKernelHtml, shellPeer, webCarrierFetch } from "./web-carrier.js";
 
 declare module "./hooks.js" {
   interface HookPoints {
@@ -91,7 +91,14 @@ describe("startMicrovacServer", () => {
     expect(ownerPage).toContain("plugins/??@microvac/plugin-issue-defaults/client.js");
     expect(policyIn(ownerPage)).toBe("last-used");
     expect(policyIn(injectKernelHtml(shell, shellPeer({ type: "none" })))).toBe("unassigned");
+    const ownerGraph = clientGraphForActor({ type: "board" });
+    expect(JSON.stringify(ownerGraph)).toContain('"policy":"last-used"');
+    expect(JSON.stringify(clientGraphForActor({ type: "none" }))).toContain('"policy":"unassigned"');
+    expect(ownerGraph).not.toBe(clientGraphForActor({ type: "board" }));
+    await activePluginSettings()!.update("issue-defaults", { policy: "unassigned" });
+    expect(JSON.stringify(clientGraphForActor({ type: "board" }))).toContain('"policy":"unassigned"');
     await started.shutdown("SIGTERM");
+    expect(clientGraphForActor({ type: "board" })).toBeUndefined();
   });
 
   it("serves the bottom-bar client face with the instance layout", async () => {
