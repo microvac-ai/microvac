@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
+import { tmpdir } from "node:os";
 import { MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, registerMonitorKind } from "@paperclipai/shared";
 import { GlobalPolicyStore, mountGlobalPolicies } from "../microvac/global-policies/store.js";
 import { prepareIssueMonitorUpdate } from "./issue-monitors.js";
@@ -70,7 +71,7 @@ describe("capture candidate compared with pre-snapshot service", () => {
     expect(reads).toBeGreaterThan(1);
   });
   it("uses the original inherited actor and the live policy", async () => {
-    const directory = await mkdtemp(path.join(process.env.TMPDIR!, "capture-policy-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "capture-policy-"));
     const store = new GlobalPolicyStore(path.join(directory, "policies.json"));
     const unmount = mountGlobalPolicies(store);
     registerMonitorKind("external_service");
@@ -88,7 +89,7 @@ describe("capture candidate compared with pre-snapshot service", () => {
     }
   });
   it("characterizes a dynamic CI service name with the policy enabled", async () => {
-    const directory = await mkdtemp(path.join(process.env.TMPDIR!, "capture-dynamic-policy-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "capture-dynamic-policy-"));
     const store = new GlobalPolicyStore(path.join(directory, "policies.json"));
     const unmount = mountGlobalPolicies(store);
     function make() {
