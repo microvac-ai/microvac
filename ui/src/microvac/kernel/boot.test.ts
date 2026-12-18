@@ -40,6 +40,9 @@ function fakeWindow(rows: string[], plugins: Record<string, unknown>) {
       async start(loader: { create(options: { name: string }): Promise<unknown> }) {
         for (const row of rows) await loader.create({ name: row });
       },
+      async sync() {
+        // Exercised by the dedicated syncGraph tests below with a richer fake.
+      },
     },
     async import(name: string) {
       if (plugins[name] instanceof Error) throw plugins[name];
@@ -207,6 +210,53 @@ describe("bootBrowserKernel", () => {
     await kernel!.reconcile({ plugins: [{ id: "broken" }] });
     expect(clientPluginFailure("a")).toBeUndefined();
     expect(clientPluginFailure("broken")).toMatch(/import failed \(boom\)/);
+    await kernel!.dispose();
+  });
+
+  it("syncGraph applies a freshly fetched Host graph through ClientEntries.sync, unlike ids-only reconcile", async () => {
+    // Unlike the fake `entries.start` used elsewhere, this fake's `sync`
+    // materializes a graph row this tab was never served at boot — exactly
+    // the case ids-only `reconcile` cannot handle (see the test above it).
+    const graphPlugins: Record<string, unknown> = { renderer: FakeRenderer };
+    let syncedGraph: unknown;
+    let loaderRef: { create(options: { name: string }): Promise<unknown> } | undefined;
+    const create = vi.fn((options: { staticModules: readonly { id: string }[] }) => ({
+      manifest: { plugins: [{ id: "renderer", immediately: true }] },
+      staticModules: options.staticModules,
+      prefetch: vi.fn(async () => {}),
+      importError: (name: string) => (name in graphPlugins ? undefined : new Error(`${name} is not a row in the boot graph`)),
+      dispose: vi.fn(async () => {}),
+      entries: {
+        async start(loader: { create(options: { name: string }): Promise<unknown> }) {
+          await loader.create({ name: "renderer" });
+        },
+        async sync(graph: unknown) {
+          syncedGraph = graph;
+          const rows = (graph as { plugins: { id: string }[] }).plugins;
+          for (const row of rows) {
+            graphPlugins[row.id] ??= { name: row.id, apply() {} };
+            await loaderRef?.create({ name: row.id });
+          }
+        },
+      },
+      async import(name: string) {
+        if (!(name in graphPlugins)) throw new Error(`${name} is not a row in the boot graph`);
+        return graphPlugins[name];
+      },
+    }));
+    const win: BrowserKernelWindow = {
+      location: { origin: "http://kernel.test" },
+      __DSH_BOOT__: { raw: true },
+      __ModuleLoader__: { create } as never,
+    };
+    const kernel = await bootBrowserKernel({ win, container: {} as HTMLElement });
+    loaderRef = kernel!.ctx.loader as unknown as { create(options: { name: string }): Promise<unknown> };
+
+    const graph = { release: "r1", plugins: [{ id: "renderer" }, { id: "brand-new" }] };
+    await kernel!.syncGraph(graph);
+
+    expect(syncedGraph).toEqual(graph);
+    expect(clientPluginFailure("brand-new")).toBeUndefined();
     await kernel!.dispose();
   });
 
