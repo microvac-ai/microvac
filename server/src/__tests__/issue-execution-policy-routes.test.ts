@@ -1281,7 +1281,7 @@ describe("issue execution policy routes", () => {
         assigneeAgentId: "33333333-3333-4333-8333-333333333333",
         executionPolicy: {
           monitor: {
-            nextCheckAt: "2026-04-11T12:30:00.000Z",
+            nextCheckAt: "2099-04-11T12:30:00.000Z",
             scheduledBy: "assignee",
           },
         },
@@ -1490,13 +1490,16 @@ describe("issue execution policy routes", () => {
       expect(prepare()).toMatchObject({ executionPolicy: { monitor: {
         serviceName: "github-ci", notes: "gh pr view 12", nextCheckAt: "2099-04-11T12:30:00.000Z", scheduledBy: "assignee", maxAttempts: 4,
       } } });
+      // Shared composition (composeIssueMonitorPolicy): the child route now applies
+      // the same agent external-monitor limits as prepareIssueMonitorUpdate, so
+      // maxAttempts is no longer left null here while the service defaults it to 4.
       expect(mockIssueService.createChild.mock.calls[0]?.[1]).toMatchObject({
         executionPolicy: { monitor: {
           serviceName: "github-ci",
           notes: "gh pr view 12",
           nextCheckAt: "2099-04-11T12:30:00.000Z",
           scheduledBy: "assignee",
-          maxAttempts: null,
+          maxAttempts: 4,
         } },
       });
       await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: true, actor: { type: "user", id: "admin" } });
@@ -1538,7 +1541,7 @@ describe("issue execution policy routes", () => {
         assigneeAgentId: "33333333-3333-4333-8333-333333333333",
         executionPolicy: {
           monitor: {
-            nextCheckAt: "2026-04-11T12:30:00.000Z",
+            nextCheckAt: "2099-04-11T12:30:00.000Z",
             scheduledBy: "board",
             externalRef: "https://example.test/deploy?token=secret",
           },

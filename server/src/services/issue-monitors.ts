@@ -160,44 +160,65 @@ export const setTaskMonitorSchema = z.object({
   }).nullable(),
 }).strict();
 
-/** Caller holds the issue lock; merge only monitor state, never review policy.
+/**
+ * Shared composition for the child-creation HTTP route and
+ * `prepareIssueMonitorUpdate`: a single snapshot-then-validate sequence so
+ * both entry points apply the exact same CI-guard decision, clone
+ * compatibility and agent external-monitor limits to the same consumed
+ * values, rather than each reimplementing it.
  *
  * `nextCheckAt` is read exactly once, into `capturedNextCheckAt`, before any
- * other field on `monitor` is touched. The expiry rejection below is decided
- * from that single captured value, never from a second read of
+ * other field on `monitor` is touched. The expiry rejection is decided from
+ * that single captured value, never from a second read of
  * `monitor.nextCheckAt` — so a `monitor` whose `nextCheckAt` is implemented as
  * a getter (dynamic, or mutated between calls) cannot pass validation on one
  * value and have a different value persisted (MON-1961/MON-1963). The
- * captured value is also pinned back onto the clone used for persistence, so
- * `structuredClone` (which evaluates every getter while cloning) cannot
- * reintroduce a second, differing read of `nextCheckAt` after validation.
- * Other fields on `monitor` are still evaluated once by `structuredClone`,
- * after the expiry check has already decided whether to reject (never
- * before it), and in the same order as before this fix so the CI guard below
- * keeps seeing the cloned, settled values it already relied on. */
+ * captured value is pinned back onto the clone, so `structuredClone` (which
+ * evaluates every getter while cloning) cannot reintroduce a second,
+ * differing read of `nextCheckAt` after validation. Order matters and must
+ * not change: the captured-nextCheckAt expiry check, then the real dynamic CI
+ * guard, then agent limits, then the timeoutAt/nextCheckAt invariant. Returns
+ * the cloned actor too: downstream code must consume it, not the original, so
+ * a changing getter cannot diverge between the decision made here and any
+ * later use of the same values.
+ */
+export function composeIssueMonitorPolicy<
+  T extends { kind?: string | null; serviceName?: string | null; nextCheckAt: string; timeoutAt?: string | null; maxAttempts?: number | null },
+>(
+  monitor: T | null | undefined,
+  actor: AuthorizationActor,
+  now = new Date(),
+): { monitor: T | null; actor: AuthorizationActor } {
+  const capturedNextCheckAt = monitor?.nextCheckAt;
+  if (monitor && Date.parse(capturedNextCheckAt!) <= now.getTime()) {
+    throw unprocessable("Monitor nextCheckAt must be in the future");
+  }
+  let composedMonitor: T | null = monitor
+    ? { ...structuredClone(monitor), nextCheckAt: capturedNextCheckAt! }
+    : null;
+  const composedActor = structuredClone(actor);
+  assertAgentCiWaitUsesScriptMonitor(composedActor, composedMonitor);
+  if (composedMonitor && composedActor.type === "agent" &&
+      composedMonitor.serviceName !== PROVIDER_QUOTA_MONITOR_SERVICE_NAME &&
+      (composedMonitor.kind == null || composedMonitor.kind === "external_service")) {
+    composedMonitor = applyAgentExternalMonitorLimits(composedMonitor, now);
+  }
+  if (composedMonitor?.timeoutAt && Date.parse(composedMonitor.timeoutAt) <= Date.parse(composedMonitor.nextCheckAt)) {
+    throw unprocessable("Monitor timeoutAt must be later than nextCheckAt");
+  }
+  return { monitor: composedMonitor, actor: composedActor };
+}
+
+/** Caller holds the issue lock; merge only monitor state, never review policy. */
 export function prepareIssueMonitorUpdate(
   issue: typeof issues.$inferSelect,
   monitor: z.infer<typeof setTaskMonitorSchema>["monitor"],
   actor: AuthorizationActor,
   now = new Date(),
 ) {
-  const capturedNextCheckAt = monitor?.nextCheckAt;
-  if (monitor && Date.parse(capturedNextCheckAt!) <= now.getTime()) {
-    throw unprocessable("Monitor nextCheckAt must be in the future");
-  }
-  if (monitor) {
-    monitor = { ...structuredClone(monitor), nextCheckAt: capturedNextCheckAt! };
-  }
-  actor = structuredClone(actor);
-  assertAgentCiWaitUsesScriptMonitor(actor, monitor);
-  if (monitor && actor.type === "agent" &&
-      monitor.serviceName !== PROVIDER_QUOTA_MONITOR_SERVICE_NAME &&
-      (monitor.kind == null || monitor.kind === "external_service")) {
-    monitor = applyAgentExternalMonitorLimits(monitor, now);
-  }
-  if (monitor?.timeoutAt && Date.parse(monitor.timeoutAt) <= Date.parse(monitor.nextCheckAt)) {
-    throw unprocessable("Monitor timeoutAt must be later than nextCheckAt");
-  }
+  const composed = composeIssueMonitorPolicy(monitor, actor, now);
+  monitor = composed.monitor;
+  actor = composed.actor;
   const previousPolicy = normalizeIssueExecutionPolicy(issue.executionPolicy);
   const policy = applyActorMonitorScheduledBy(normalizeIssueExecutionPolicy({
     ...previousPolicy, monitor,
