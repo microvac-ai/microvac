@@ -100,12 +100,15 @@ var POLL_INTERVAL_MS = 15e3;
 function isNotFound(error) {
   return typeof error === "object" && error !== null && "status" in error && error.status === 404;
 }
+function isLivePlan(plan) {
+  return plan?.status === "running" || plan?.status === "paused";
+}
 function useWatchPlan(issueId) {
   return (0, import_ui2.useQuery)({
     queryKey: ["microvac-watch-plan-checklist", issueId ?? ""],
     queryFn: () => import_ui2.api.get(`/issues/${encodeURIComponent(issueId)}/watch-plan`),
     enabled: issueId !== null,
-    refetchInterval: (query) => isNotFound(query.state.error) ? false : POLL_INTERVAL_MS,
+    refetchInterval: (query) => isNotFound(query.state.error) || !isLivePlan(query.state.data?.plan) ? false : POLL_INTERVAL_MS,
     refetchOnWindowFocus: false,
     retry: false
   });

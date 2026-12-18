@@ -41,12 +41,18 @@ function isNotFound(error: unknown): boolean {
   return typeof error === "object" && error !== null && "status" in error && error.status === 404;
 }
 
+/** Only an actively progressing plan still changes server-side; an absent or finished one never will again. */
+function isLivePlan(plan: WatchPlanView | null | undefined): boolean {
+  return plan?.status === "running" || plan?.status === "paused";
+}
+
 function useWatchPlan(issueId: string | null) {
   return useQuery<GetWatchPlanResponse>({
     queryKey: ["microvac-watch-plan-checklist", issueId ?? ""],
     queryFn: () => api.get<GetWatchPlanResponse>(`/issues/${encodeURIComponent(issueId!)}/watch-plan`),
     enabled: issueId !== null,
-    refetchInterval: (query) => isNotFound(query.state.error) ? false : POLL_INTERVAL_MS,
+    refetchInterval: (query) =>
+      isNotFound(query.state.error) || !isLivePlan(query.state.data?.plan) ? false : POLL_INTERVAL_MS,
     refetchOnWindowFocus: false,
     retry: false,
   });
