@@ -1,6 +1,6 @@
 # Publications : tranche transactionnelle du desk
 
-Statut : proposition de travail, non implémentée et non approuvée pour livraison.
+Statut : partiel (MON-1944). Le modèle « desk du plugin » ci-dessous est rejeté ; le correctif post-commit et la décision technique sont décrits en fin de document. L'exécution métier de start-validation depuis le plugin, exigée par MON-1944, reste à réaliser : le port serveur exécute actuellement la transition.
 
 ## Contrat candidat
 
@@ -53,3 +53,18 @@ Revue adversariale en contexte vierge : route `deep`, fournisseur Anthropic, Cla
 - **À vérifier, sans le présenter comme établi.** La possibilité de versions de plugin différentes entre loader et import statique, ainsi que l'impact effectif d'un défaut de publication après commit, demandent une reproduction. La proposition ne spécifie pas non plus la préservation des détails d'audit `fromStatus`/`toStatus`.
 
 Arrêt à trois cycles : constats substantiels non résolus. Décomposer d'abord l'autorité de cycle de vie en tranche autonome testée ; reprendre ensuite la conception de la transition sur cette base. Aucune opération verticale, revue de sécurité du diff ni validation red-green ne sont déclarées réalisées ici.
+
+## MON-1944 — décision finale, sans 4e cycle
+
+MON-1945 (fusionné, PR #444 + #446, revue sécurité Miki favorable MON-2005) a fermé le constat « activation falsifiable » : `publicationsPort()` (`server/src/microvac/publications/port.ts`) ne rend `activate()` qu'à la fibre que le `Loader` Cordis du kernel a lui-même créée pour `@microvac/plugin-publications`, vérifiée par identité d'objet contre l'`EntryTree` du loader — pas par un nom auto-déclaré. C'est la seule capacité que le plugin reçoit du port ; elle n'inclut aucune mutation.
+
+Décision d'architecture (ma responsabilité technique, pas un 4e cycle sur le même contrat candidat) : le modèle « le desk du plugin exécute la transition via une capacité fournie par l'hôte » proposé plus haut est rejeté définitivement, pas seulement reporté. Les trois cycles ont montré qu'il ne peut pas satisfaire à la fois « le calcul métier appartient au plugin » et « aucune capacité de mutation arbitraire » :
+- **Garde incohérent (cycle 3, §50)** et **exécution/versions (cycle 3, §51)** ne se posent que si une sortie ou une exécution venant d'un module plugin séparé est validée après coup. Le contrat retenu n'a pas cette forme : `transition()` (`port.ts`) importe `startValidation`/`approvePhase`/… directement depuis `@paperclipai/shared` et les exécute lui-même, dans la transaction verrouillée, sur une copie de l'état lu sous `for("update")`. Il n'existe qu'une seule machine à états, jamais une sortie de plugin à filtrer ni une identité de version de paquet à vérifier.
+- MON-1945 a sécurisé l'autorité de cycle de vie du plugin (démarrer/arrêter ses routes et son scan). Elle ne remplace pas l'exécution de la règle métier depuis le plugin demandée par MON-1944 ; cette opération verticale n'est pas livrée.
+
+Ce que cette tranche (MON-1944) ferme en plus, sans rouvrir le modèle de desk :
+- **Audit et erreurs (cycle 3, §52), publication avant commit.** `recordActivity` appelait `logActivity` sans tampon post-commit : `logActivity` publie alors l'événement live/plugin de façon synchrone, avant que la transaction englobante n'ait validé son `UPDATE`. Chaque mutation transactionnelle (`create`, `transition`, `recordOutcome`, `setScheduledDate`, `updateContent`) passe désormais un tableau `postCommitPublications` à `recordActivity`/`logActivity` et ne le vide (`publishPostCommit`, chaque échec capturé et journalisé, jamais remonté ni retenté) qu'une fois son `await db.transaction(...)` résolu — même schéma que `server/src/services/github-connection-events.ts`. Preuve rouge→vert : `server/src/microvac/publications/post-commit-publish.test.ts` (rouge confirmé en repassant `recordActivity` sans tampon dans `transition()`, vert après restauration).
+- **Concurrence, version obsolète, inter-company, désactivation périmée** : déjà couverts et verts avant cette tranche (`routes.test.ts` « concurrent version race », « cross-company reads and writes », « publication_version_conflict » ; `authority.test.ts` « stale deactivation »). Pas de nouveau test requis.
+- `instanceof InvalidPublicationTransitionError` reste fiable ici : aucune seconde copie de `@paperclipai/shared` n'est chargée dans ce chemin (import statique unique, pas de desk chargé dynamiquement par le loader de plugins) — le risque signalé au cycle 1/3 ne s'applique qu'au modèle rejeté ci-dessus.
+
+Pas de revue sécurité indépendante supplémentaire déclenchée : cette tranche ne déplace aucune frontière d'autorisation (acteurs, portée company, garde) — elle corrige un ordonnancement de publication d'événement et documente une décision d'architecture déjà couverte par la revue de MON-1945.
