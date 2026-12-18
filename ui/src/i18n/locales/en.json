@@ -481,21 +481,6 @@
       },
       "empty": "No plugin is installed. Find one in the marketplace or add an entry to microvac.yml."
     },
-    "secretScope": {
-      "requester": "Requesting agent only",
-      "all": "All agents",
-      "agents": "Chosen agents",
-      "whoReceives": "Who receives it",
-      "agentsError": "Agents could not be loaded.",
-      "loadError": "The scope could not be loaded.",
-      "title": "Scope",
-      "unmanaged": "Not managed by a scope yet: set one to give this secret to agents automatically.",
-      "hint": "Added to each run of the agents in scope, unless an agent sets this variable itself.",
-      "saveError": "The scope was not saved.",
-      "conflicts_one": "{{count}} agent already sets this variable and keeps its own value.",
-      "conflicts_other": "{{count}} agents already set this variable and keep their own value.",
-      "save": "Save scope"
-    },
     "secretRequest": {
       "outcome": {
         "set": "Secret saved in the vault",

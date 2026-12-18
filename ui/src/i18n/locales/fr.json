@@ -472,21 +472,6 @@
       },
       "empty": "Aucun plugin n'est installé. Trouvez-en un dans la place de marché ou ajoutez une entrée à microvac.yml."
     },
-    "secretScope": {
-      "requester": "Agent demandeur seulement",
-      "all": "Tous les agents",
-      "agents": "Agents choisis",
-      "whoReceives": "Qui le reçoit",
-      "agentsError": "Les agents n'ont pas pu être chargés.",
-      "loadError": "La portée n'a pas pu être chargée.",
-      "title": "Portée",
-      "unmanaged": "Pas encore géré par une portée : définissez-en une pour donner ce secret aux agents automatiquement.",
-      "hint": "Ajouté à chaque run des agents de la portée, sauf si un agent définit lui-même cette variable.",
-      "saveError": "La portée n'a pas été enregistrée.",
-      "conflicts_one": "{{count}} agent définit déjà cette variable et garde sa propre valeur.",
-      "conflicts_other": "{{count}} agents définissent déjà cette variable et gardent leur propre valeur.",
-      "save": "Enregistrer la portée"
-    },
     "secretRequest": {
       "outcome": {
         "set": "Secret enregistré dans le coffre",
