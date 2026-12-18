@@ -1,6 +1,6 @@
 {
-  "inputSha256": "d9e8c95505379849b209c96475d0ea8dafa7b72344ebb888f0099711dd357d32",
-  "outputSha256": "d9e8c95505379849b209c96475d0ea8dafa7b72344ebb888f0099711dd357d32",
+  "inputSha256": "c983de7d47384a25d8ff5f3b2e330b5dcc2245e7cbcf610b9e8d8c8a7f112138",
+  "outputSha256": "c983de7d47384a25d8ff5f3b2e330b5dcc2245e7cbcf610b9e8d8c8a7f112138",
   "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "basis": "Admitted after commit 30479a14ac (\"fix: restore managed dependency lockfile\", authored by the repo owner monnierant on this branch lineage) resynced pnpm-lock.yaml with packages/microvac-watch-plan/package.json. Verified `pnpm install --lockfile-only --frozen-lockfile` reports no drift against the current committed lockfile; the only prior divergence was the removed devDependencies entries for packages/microvac-watch-plan, no external dependency resolution changed. No correction patch is needed: input equals output."
+  "basis": "Merged origin/rc (PR #409, MON-1846 probe-monitors) into this MON-1933 branch to resolve a not-mergeable PR #440. pnpm-lock.yaml auto-merged cleanly (no importer conflict); `pnpm install --lockfile-only --frozen-lockfile` reports no drift against the merged lockfile. No correction patch is needed: input equals output."
 }

@@ -97,6 +97,30 @@ A wake keeps the reason `issue_monitor_due`. The wake payload and the run contex
 
 The same sources as the PR CI monitor, through `resolvePrCiCredential`: the company GitHub connection, then a company secret `GITHUB_TOKEN` / `GH_TOKEN` / `PAPERCLIP_GITHUB_TOKEN`, then the server environment token for public repositories only (`company_token_required` otherwise). The token goes only into the `Authorization` header.
 
+## Plugin gating (MON-1846, ADR 0032)
+
+All three probe monitor kinds — `http_content_match`, `github_workflow_run`,
+and `external_service` — dispatch only while the bundled plugin
+`@microvac/plugin-probe-monitors` is on (Settings > Plugins). The engine
+(`decide.ts`, `http-probe.ts`, `github-workflow.ts`, `policy.ts`) stays in
+core and keeps running unconditionally — `server/src/microvac/watch-plan/*`
+(MON-1834) imports it directly for its own deciders — only the
+*registration* in the dispatch registry is plugin-gated, through
+`server/src/microvac/probe-monitors/port.ts` (`probeMonitorsPort`, opened by
+the plugin in its own Cordis context, same mechanism as
+`taskRoutingPort`/`salesPort`, MON-1837).
+
+Off: arming a new `http_content_match`, `github_workflow_run`, or
+`external_service` monitor is refused with a 422 (`Monitor kind "..." is not available right now`,
+`assertMonitorKindAvailable` in `services/issue-monitors.ts`); the heartbeat
+never crashes. A monitor armed before the plugin was turned off keeps its
+stored row and simply stops progressing until the plugin is back on.
+
+On again: the plugin re-registers the same three kinds against the same
+database (`attachProbeMonitorsDatabase`, called once by
+`services/heartbeat/scheduling.ts` regardless of the plugin's on/off state)
+and dispatch resumes from the stored row, with no data loss.
+
 ## Code
 
 | Path | Role |
@@ -109,6 +133,8 @@ The same sources as the PR CI monitor, through `resolvePrCiCredential`: the comp
 | `server/src/microvac/probe-monitors/decide.ts` | Reschedule-or-wake decision. |
 | `server/src/microvac/probe-monitors/scheduler-hook.ts` | Database update, comment, wake context. |
 | `server/src/microvac/probe-monitors/policy.ts` | `externalRef` and `match` validation, redaction exception. |
+| `server/src/microvac/probe-monitors/port.ts` | `probeMonitorsPort`: arms/disarms the three kinds in the dispatch registry while `@microvac/plugin-probe-monitors` is on. |
+| `packages/microvac-probe-monitors/` | The bundled plugin itself (opens `probeMonitorsPort`; no UI). |
 | `packages/paperclip-runner/src/protocol-actions/set-task-monitor.ts` | Runner tool schema (kinds and `match`). |
 
 Hooks in upstream files: the monitor kind list (`packages/shared/src/constants.ts`), `normalizeIssueExecutionPolicy` and `redactIssueMonitorExternalRef` (`server/src/services/issue-execution-policy.ts`), `dispatchClaimedIssueMonitor` (`server/src/services/heartbeat/scheduling.ts`) and the execution prompt (`packages/paperclip-runner/src/contracts/runtime-context-prompts.ts`). No database migration: `match` lives in the `executionPolicy` JSON.

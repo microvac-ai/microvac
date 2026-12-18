@@ -20,6 +20,7 @@ import { heartbeatService } from "../../services/heartbeat.js";
 import { parseIssueExecutionState } from "../../services/issue-execution-policy.js";
 import type { PrCiCredential } from "@microvac/plugin-pr-ci-monitor";
 import type { HttpProbeResult } from "./http-probe.js";
+import { attachProbeMonitorsDatabase, probeMonitorsPort, __resetProbeMonitorsPortForTests } from "./port.js";
 
 // A fake web server, GitHub and credential behind the real scheduler hook.
 const fake = vi.hoisted(() => ({
@@ -70,10 +71,17 @@ const describeDb = support.supported ? describe : describe.skip;
 describeDb("probe monitor scheduling", () => {
   let db!: ReturnType<typeof createDb>;
   let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
+  let unregisterProbeMonitors: (() => void) | null = null;
 
   beforeAll(async () => {
     tempDb = await startEmbeddedPostgresTestDatabase("paperclip-probe-monitor-");
     db = createDb(tempDb.connectionString);
+    // The three probe monitor kinds only dispatch while the probe-monitors
+    // plugin runs (MON-1846); arm its port the way kernel/start.ts does. The
+    // `./scheduler-hook.js` mock above is module-scoped, so the port's own
+    // `createProbeMonitorHook` import picks up the same fakes.
+    attachProbeMonitorsDatabase(db);
+    unregisterProbeMonitors = probeMonitorsPort()({} as never).register();
   }, 30_000);
 
   afterEach(async () => {
@@ -102,6 +110,8 @@ describeDb("probe monitor scheduling", () => {
   });
 
   afterAll(async () => {
+    unregisterProbeMonitors?.();
+    __resetProbeMonitorsPortForTests();
     await tempDb?.cleanup();
   });
 

@@ -810,6 +810,15 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/microvac-probe-monitors:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/microvac-publications:
     dependencies:
       '@deepseek-ai/schemastery':
@@ -1527,6 +1536,9 @@ importers:
       '@microvac/plugin-pr-ci-monitor':
         specifier: workspace:*
         version: link:../packages/microvac-pr-ci-monitor
+      '@microvac/plugin-probe-monitors':
+        specifier: workspace:*
+        version: link:../packages/microvac-probe-monitors
       '@microvac/plugin-publications':
         specifier: workspace:*
         version: link:../packages/microvac-publications
