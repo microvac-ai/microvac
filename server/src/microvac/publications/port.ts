@@ -1,7 +1,7 @@
 import type { Context } from "@deepseek-ai/cordis";
-// Module augmentation side effect only: declares `Fiber.entry`, written by the
-// loader's own `internal/plugin` listener (see `loaderEntryName` below).
-import type {} from "@deepseek-ai/cordis-plugin-loader";
+// `Entry` type only; module augmentation side effect declares `Fiber.entry`
+// and `Context.loader`, both read by `verifiedEntryName` below.
+import type { Entry } from "@deepseek-ai/cordis-plugin-loader";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import { publications } from "@paperclipai/db";
@@ -582,34 +582,80 @@ const TRUSTED_PLUGIN_NAME = "@microvac/plugin-publications";
 /**
  * The Cordis loader entry that caused `owner`'s fiber (or the nearest
  * ancestor fiber with one) to exist, if any — mirrors
- * `Loader.locate()` (`@deepseek-ai/cordis-plugin-loader` `index.ts`).
+ * `Loader.locate()` (`@deepseek-ai/cordis-plugin-loader` `index.ts`), but
+ * returns the `Entry` object itself rather than only its id, since
+ * `verifiedEntryName` below needs the object to run its identity check.
  *
  * `Fiber.entry` is written exactly once, by the loader's own
- * `internal/plugin` listener, from `fiber.parent[Entry.key]` — a marker only
- * `Entry`'s constructor ever sets, on the context it extends right before
- * importing `entry.options.name` and applying the result
- * (`Entry._init`, `config/entry.ts`). A plugin's own exported `name` (what
- * `owner.fiber.name` reports) never reaches this value: it is the specifier
- * the loader actually resolved and imported to produce this fiber, not
- * whatever the loaded module declares itself to be — unlike `fiber.name`,
- * the plugin itself cannot set it (MON-1949, MON-1983).
- *
- * A fiber created without the loader (a direct `ctx.plugin()` call, as every
- * non-loader caller in this port's tests is) has no entry anywhere in its
- * fiber chain and resolves to `undefined`: the in-process guarantee this
- * closes is that only a plugin the kernel's own Cordis loader imported from
- * the trusted specifier can activate or deactivate publications — not a
- * cryptographic guarantee of what `resolveBundledPlugins()` resolved that
- * specifier to on disk (documented, accepted limit, MON-1983).
+ * `internal/plugin` listener: `if (fiber.parent[Entry.key] && !fiber.entry)
+ * fiber.entry = fiber.parent[Entry.key]`. `Entry.key` is
+ * `Symbol.for("cordis.entry")` (`config/entry.ts`) — a *global* symbol
+ * registry key, not a module-private one. Any plugin running in the same
+ * process can read the same symbol and set it on a context it controls
+ * (`ctx.extend({ [Symbol.for("cordis.entry")]: { options: { name: "..." } }
+ * }).plugin(child)`), handing its child fiber a forged object this listener
+ * accepts as `fiber.entry` without ever involving the real `Loader` (MON-1988
+ * verdict, reproduced in `authority.test.ts`). Reading `entry.options.name`
+ * off that object, as the previous revision did, therefore trusts a value
+ * the attacker placed there itself — the walk found *an* entry-shaped
+ * object, not proof the loader's own `EntryTree` created it.
  */
-function loaderEntryName(owner: Context): string | undefined {
+function loaderEntry(owner: Context): Entry | undefined {
   let fiber = owner.fiber;
   for (;;) {
-    if (fiber.entry) return fiber.entry.options.name;
+    if (fiber.entry) return fiber.entry;
     const parentFiber = fiber.parent.fiber;
     if (parentFiber === fiber) return undefined;
     fiber = parentFiber;
   }
+}
+
+/**
+ * The module specifier the kernel's own Cordis `Loader` actually imported to
+ * produce `owner`'s fiber, verified against the loader's own `EntryTree` by
+ * object identity — not merely trusting whatever `Entry`-shaped object the
+ * fiber chain walk in `loaderEntry` turns up (MON-1988: that object is
+ * forgeable via the global `Symbol.for("cordis.entry")` key, independently of
+ * `options.name`).
+ *
+ * `Context.loader` is the one `Loader` instance for the whole tree
+ * (`ctx.reflect.provide("loader", this, ...)` in the loader's constructor);
+ * `loader.resolve(id)` looks an entry up *in the tree the loader itself
+ * maintains* and returns the tree's own `Entry` object for that id, never a
+ * caller-supplied one. A forged object can declare any `id` and any
+ * `options.name` it likes, but it cannot make `loader.resolve()` hand back a
+ * reference to itself: `resolve()` always returns the tree's real entry (or
+ * throws/returns undefined), so `resolved === entry` only holds when `entry`
+ * *is* that real, loader-owned object. This closes the forgery the identity
+ * check previously missed: the previous `loaderEntryName` reads `fiber.entry`
+ * off the chain walk and trusts its `.options.name` directly, which is
+ * exactly the field MON-1988's reproduction (`ctx.extend({ [Symbol.for(
+ * "cordis.entry")]: { options: { name: TRUSTED_PLUGIN_NAME } } })`) forges.
+ *
+ * Still an in-process guarantee, not a cryptographic one: it proves the
+ * caller's fiber is the one the kernel's own `Loader` created for the trusted
+ * specifier, not what `resolveBundledPlugins()` resolved that specifier to on
+ * disk (documented, accepted limit, MON-1983/MON-1988).
+ */
+function verifiedEntryName(owner: Context): string | undefined {
+  const entry = loaderEntry(owner);
+  if (!entry) return undefined;
+  // `owner.loader` throws "cannot get property \"loader\" without inject"
+  // unless the caller declared `inject: ["loader"]` — which neither the
+  // trusted plugin nor an impostor is required to do. `ctx.get(name)` reads
+  // the same reflect store without that requirement, returning `undefined`
+  // when the service is absent instead of throwing (same pattern as every
+  // optional-service read elsewhere in this codebase).
+  const loader = owner.get("loader");
+  if (!loader) return undefined;
+  let resolved: Entry | undefined;
+  try {
+    resolved = loader.resolve(entry.id);
+  } catch {
+    return undefined;
+  }
+  if (resolved !== entry) return undefined;
+  return entry.options.name;
 }
 
 /**
@@ -633,19 +679,23 @@ const FIBER_STATE_LOADING = 1;
  * activation or a stale deactivation for it (MON-1945). Refuse every caller
  * except the one plugin this port exists for.
  *
- * The identity check below is `loaderEntryName()`, not `owner.fiber.name`:
- * `Fiber.name` is copied straight from whatever the loaded plugin declares
- * itself to be, so it is self-asserted, not a provenance guarantee — an
- * impostor can simply declare itself `"@microvac/plugin-publications"` too
- * (MON-1949), including synchronously during its own startup, before the
- * loading-state check below can tell it apart from the real plugin booting
- * (MON-1983 reproduced this bypass). `loaderEntryName()` instead reads the
- * specifier the kernel's own Cordis loader actually imported to create the
- * caller's fiber, which the loaded module has no way to set for itself.
+ * The identity check below is `verifiedEntryName()`, not `owner.fiber.name`
+ * nor a bare fiber-chain walk: `Fiber.name` is copied straight from whatever
+ * the loaded plugin declares itself to be, so it is self-asserted, not a
+ * provenance guarantee — an impostor can simply declare itself
+ * `"@microvac/plugin-publications"` too (MON-1949), including synchronously
+ * during its own startup, before the loading-state check below can tell it
+ * apart from the real plugin booting (MON-1983 reproduced this bypass).
+ * `verifiedEntryName()` reads the specifier the kernel's own Cordis loader
+ * actually imported to create the caller's fiber, confirmed by object
+ * identity against the loader's own `EntryTree` — not only "some object
+ * shaped like an entry reachable from this fiber", which is forgeable
+ * through the global `Symbol.for("cordis.entry")` key the loader's
+ * `internal/plugin` listener reads without otherwise validating (MON-1988).
  */
 export function publicationsPort(): (owner: Context) => { activate(): () => void } {
   return (owner) => {
-    const entryName = loaderEntryName(owner);
+    const entryName = verifiedEntryName(owner);
     if (entryName !== TRUSTED_PLUGIN_NAME) {
       throw new Error(
         `Microvac port "publicationsPort" refused caller "${owner.fiber.name}" ` +

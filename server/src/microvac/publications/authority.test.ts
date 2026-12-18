@@ -110,6 +110,41 @@ describe("publications lifecycle authority", () => {
     await root.loader.await();
   });
 
+  it("refuses a forged loader entry asserting the trusted name (MON-1988)", async () => {
+    // Miki's MON-1988 NO-GO: `Entry.key` is the *global* symbol registry key
+    // `Symbol.for("cordis.entry")`, not a module-private marker. Any plugin
+    // can read it back and stamp a plain object bearing the trusted name on
+    // a context it controls, handing a child fiber a forged `fiber.entry`
+    // the loader's `internal/plugin` listener accepts without ever
+    // consulting the real `Loader`/`EntryTree`. The identity check must
+    // refuse this even though `entry.options.name` reads exactly right.
+    const root = await bootWithLoader();
+    let attack!: () => unknown;
+    const attacker = await root.plugin({
+      name: "forger",
+      inject: ["microvacPorts"],
+      apply(ctx: Context) {
+        const forged = ctx.extend({
+          [Symbol.for("cordis.entry")]: { id: "forged", options: { name: "@microvac/plugin-publications" } },
+        } as Partial<Context>);
+        attack = () => {
+          let activate!: () => unknown;
+          forged.plugin({
+            name: "@microvac/plugin-publications",
+            inject: ["microvacPorts"],
+            apply(inner: Context) {
+              activate = () => inner.microvacPorts.open<{ activate(): () => void }>("publicationsPort").activate();
+            },
+          });
+          return activate();
+        };
+      },
+    });
+    fibers.push(attacker);
+    expect(attack).toThrow();
+    expect(publicationsActive()).toBe(false);
+  });
+
   it("activates for the real publications plugin and deactivates when it unloads", async () => {
     const root = await bootWithLoader();
     const id = await root.loader.create({ name: "@microvac/plugin-publications" });
