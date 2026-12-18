@@ -56,6 +56,12 @@ A direct-service test supplies a `nextCheckAt` getter that returns a future date
 
 The existing isolated HTTP policy-switch test now also asserts the actual `createChild` payload after the policy is disabled: `serviceName`, `notes` and `nextCheckAt` are preserved and `scheduledBy` is normalized to `assignee`. The focused test passed with no global Vitest setup and without mocking the CI guard; other route dependencies, including the issue service and heartbeat, remain mocked. This is a baseline for ordinary JSON input, not evidence of a shared production composition, database persistence, getter compatibility, or a red-green fix.
 
+## Shared policy baseline (MON-1961, incomplete)
+
+The isolated child-route policy-switch test also invokes the real `prepareIssueMonitorUpdate` against the same mounted policy store: both reject, accept when disabled, then reject when re-enabled. For the accepted input, the route passes `maxAttempts: null` to the mocked child service, whereas the direct monitor service produces `maxAttempts: 4`; other asserted fields match. This compares current entry points, not a shared composition or persistence, and the route still mocks heartbeat and issue services. No red-green production fix is claimed.
+
+An independent adversarial review (Anthropic Claude Opus 5.5) of a proposed explicit field capture found a missing-schema-field risk (`match`, `mergeOnGreen`), nested-value snapshot risks, proxy/getter ordering risks, and actor capture ordering risks. The proposed capture was not implemented. Existing rejection tests describe WIP behavior, not an obligation to retain regressions against the pre-snapshot service. The final composition and its independent security review remain open.
+
 ## Independent adversarial review
 
 A bounded independent review identified: test-only entry points cannot establish real route and service integration; original HTTP fixture trusted request actor; validator list verification before copying could be defeated by an overridden list method or iterator; the first tests did not typecheck; the first policy test used only a local variable; and missing package, asynchronous validators, cloning and module identity remain limits. The actor now comes from the test fixture, the copied list is checked, missing arguments were added, and the real policy store has a separate test. The tests still do not cover actual integration or startup and are not security approval. Follow-up review is needed after a real integration seam is designed.
