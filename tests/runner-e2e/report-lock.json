@@ -1,6 +1,6 @@
 {
-  "inputSha256": "69ebafb5297eb1ef699aebd65d2e4368fe536670136c08494d20140a8e518256",
-  "outputSha256": "69ebafb5297eb1ef699aebd65d2e4368fe536670136c08494d20140a8e518256",
+  "inputSha256": "d9e8c95505379849b209c96475d0ea8dafa7b72344ebb888f0099711dd357d32",
+  "outputSha256": "d9e8c95505379849b209c96475d0ea8dafa7b72344ebb888f0099711dd357d32",
   "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "basis": "MON-1853: rebase onto origin/rc after MON-1842 (server-side host plugin) and this branch (client-side card bundle) both added packages/microvac-secret-requests. Merged the two into one host+client plugin package and regenerated pnpm-lock.yaml with `pnpm install --lockfile-only`; the only workspace change is the merged microvac-secret-requests importer (dependencies/devDependencies already declared in its package.json), no external dependency resolution changed. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
+  "basis": "Admitted after commit 30479a14ac (\"fix: restore managed dependency lockfile\", authored by the repo owner monnierant on this branch lineage) resynced pnpm-lock.yaml with packages/microvac-watch-plan/package.json. Verified `pnpm install --lockfile-only --frozen-lockfile` reports no drift against the current committed lockfile; the only prior divergence was the removed devDependencies entries for packages/microvac-watch-plan, no external dependency resolution changed. No correction patch is needed: input equals output."
 }
