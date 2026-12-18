@@ -75,6 +75,33 @@ describe("actual pre-snapshot monitor service baseline", () => {
     expect(sourceReads).toBe(2);
   });
 
+  it("cannot replace a non-configurable source getter before running a closed-over timeout getter", () => {
+    const board = { type: "board" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+    const failure = new Error("timeout getter");
+    let sourceReads = 0;
+    const source = { ...monitor };
+    Object.defineProperty(source, "nextCheckAt", {
+      configurable: false,
+      enumerable: true,
+      get() { sourceReads++; return future; },
+    });
+    Object.defineProperty(source, "timeoutAt", {
+      configurable: false,
+      enumerable: true,
+      get() { void source.nextCheckAt; throw failure; },
+    });
+    Object.preventExtensions(source);
+    const captured = source.nextCheckAt;
+    expect(Reflect.defineProperty(source, "nextCheckAt", { value: captured })).toBe(false);
+    const wrapped = new Proxy(source, {
+      get(target, key, receiver) {
+        return key === "nextCheckAt" ? captured : Reflect.get(target, key, receiver);
+      },
+    });
+    expect(() => prepareIssueMonitorUpdate(issue, wrapped, board, now)).toThrow(failure);
+    expect(sourceReads).toBe(2);
+  });
+
   it("accepts a future-then-expired getter without a second date check", () => {
     let reads = 0;
     const input = { ...monitor, get nextCheckAt() { return ++reads === 1 ? future : expired; } };
