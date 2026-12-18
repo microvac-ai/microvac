@@ -1,4 +1,4 @@
-import { issueExecutionMonitorPolicySchema, PROVIDER_QUOTA_MONITOR_SERVICE_NAME } from "@paperclipai/shared";
+import { GITHUB_PR_CHECKS_MONITOR_KIND, issueExecutionMonitorPolicySchema, PROVIDER_QUOTA_MONITOR_SERVICE_NAME } from "@paperclipai/shared";
 
 export const AGENT_EXTERNAL_MONITOR_MIN_INTERVAL_MS = 60 * 60_000;
 export const AGENT_EXTERNAL_MONITOR_DEFAULT_MAX_ATTEMPTS = 4;
@@ -212,6 +212,18 @@ export function composeIssueMonitorPolicy<
   let composedMonitor: T | null = monitor
     ? { ...structuredClone(monitor), nextCheckAt: capturedNextCheckAt! }
     : null;
+  // MON-1852: refuse arming a *new* `github_pr_checks` monitor while
+  // `@microvac/plugin-pr-ci-monitor` is disabled, with a readable 422
+  // instead of silently storing a row that can never progress. Scoped to
+  // this one kind: the probe monitor kinds (MON-1846, ADR 0032) keep their
+  // existing behavior here, since some callers (dynamic CI-guard policy
+  // tests, for example) unregister/register those for unrelated reasons and
+  // must not trip this check. An already-armed `github_pr_checks` monitor is
+  // untouched, because callers only reach this function when the monitor
+  // actually changed (see `monitorChanged` in the PATCH route).
+  if (composedMonitor?.kind === GITHUB_PR_CHECKS_MONITOR_KIND) {
+    assertMonitorKindAvailable(composedMonitor.kind);
+  }
   // `actor` (typically `req.actor`) may carry an in-place memoization cache
   // of in-flight authorization promises (see
   // `__responsibleUserSnapshotMemo` in authorization.ts), attached by an

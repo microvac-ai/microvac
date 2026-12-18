@@ -77,6 +77,33 @@ The hook uses `resolvePrCiCredential` (`server/src/microvac/pr-ci-monitor/schedu
 
 The token goes only into the `Authorization` header. It is never written to the wake payload, the comment or the activity log.
 
+## Plugin gating (MON-1852, ADR 0017)
+
+`github_pr_checks` dispatches, and can be newly armed, only while the
+bundled plugin `@microvac/plugin-pr-ci-monitor` is on (Settings > Plugins).
+The engine (`decide.ts`, `github.ts`, `policy.ts`, `scheduler-hook.ts`) stays
+in core and keeps running unconditionally — only the *registration* in the
+dispatch registry is plugin-gated, through
+`server/src/microvac/pr-ci-monitor/registration-port.ts`
+(`prCiMonitorPort`, opened by the plugin in its own Cordis context, same
+mechanism as `probeMonitorsPort`/`taskRoutingPort`/`salesPort`, MON-1837 and
+MON-1846).
+
+Off: arming a new `github_pr_checks` monitor through issue create,
+child-create, decomposition or `PATCH /api/issues/{id}` (`microvac issue
+monitor-pr`, or a direct API call) is refused with a 422 (`Monitor kind
+"github_pr_checks" is not available right now (its plugin may be
+disabled)`, `assertMonitorKindAvailable` in `services/issue-monitors.ts`)
+instead of a crash; the CLI prints that message (`handleCommandError`). The
+`set_task_monitor` runner tool checks the same way. A monitor armed before
+the plugin was turned off keeps its stored row untouched and simply stops
+progressing until the plugin is back on.
+
+On again: `services/heartbeat/scheduling.ts` attaches the same
+`MonitorKindDefinition` on every server start regardless of the plugin's
+on/off state (`attachPrCiMonitorDefinition`); the plugin's `apply()` just
+arms it. Dispatch resumes from the stored row, with no data loss.
+
 ## Code
 
 | Path | Role |
@@ -86,6 +113,8 @@ The token goes only into the `Authorization` header. It is never written to the 
 | `server/src/microvac/pr-ci-monitor/decide.ts` | Reschedule, wake or merge decision. |
 | `server/src/microvac/pr-ci-monitor/scheduler-hook.ts` | Database update, comment, wake context, task close after a merge. |
 | `server/src/microvac/pr-ci-monitor/policy.ts` | `externalRef` and `mergeOnGreen` validation, redaction exception. |
+| `server/src/microvac/pr-ci-monitor/registration-port.ts` | `prCiMonitorPort`: arms/disarms `github_pr_checks` in the dispatch registry while `@microvac/plugin-pr-ci-monitor` is on. |
+| `packages/microvac-pr-ci-monitor/src/index.js` | The bundled plugin itself (opens `prCiMonitorPort`; no UI). |
 | `cli/src/microvac/issue-monitor-pr.ts` | CLI command. |
 
 Hooks in upstream files: the monitor kind list (`packages/shared/src/constants.ts`), `normalizeIssueExecutionPolicy` and `redactIssueMonitorExternalRef` (`server/src/services/issue-execution-policy.ts`), `dispatchClaimedIssueMonitor` (`server/src/services/heartbeat/scheduling.ts`) and `registerIssueCommands` (`cli/src/commands/client/issue.ts`). No database migration.
