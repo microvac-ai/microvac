@@ -51,6 +51,25 @@ describe("real monitor service clone compatibility", () => {
 });
 
 describe("structuredClone monitor input compatibility", () => {
+  it("a shallow copy can revisit the original date getter through a nested cycle", () => {
+    let reads = 0;
+    const source = { get nextCheckAt() { reads++; return "future"; }, back: {} as object };
+    source.back = { root: source };
+    const date = source.nextCheckAt;
+    const copy = { back: source.back, nextCheckAt: date };
+    structuredClone(copy);
+    expect(reads).toBe(2);
+  });
+
+  it("a shallow copy can run a later getter before reporting an uncloneable field", () => {
+    let reads = 0;
+    const source = { bad: () => {}, get later() { reads++; return 1; } };
+    expect(() => structuredClone(source)).toThrow(expect.objectContaining({ name: "DataCloneError" }));
+    expect(reads).toBe(0);
+    expect(() => structuredClone({ ...source })).toThrow(expect.objectContaining({ name: "DataCloneError" }));
+    expect(reads).toBe(1);
+  });
+
   it("evaluates an own enumerable getter once with its original receiver", () => {
     let reads = 0;
     const monitor = { value: "ordinary", get serviceName() { reads++; return this.value; } };
