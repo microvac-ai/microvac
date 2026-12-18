@@ -1,6 +1,6 @@
 # Publications : tranche transactionnelle du desk
 
-Statut : clos (MON-1944). Le modèle « desk du plugin » ci-dessous est rejeté ; le contrat final retenu et son raisonnement sont dans « MON-1944 — décision finale, sans 4e cycle » en fin de document.
+Statut : partiel (MON-1944). Le modèle « desk du plugin » ci-dessous est rejeté ; le correctif post-commit et la décision technique sont décrits en fin de document. L'exécution métier de start-validation depuis le plugin, exigée par MON-1944, reste à réaliser : le port serveur exécute actuellement la transition.
 
 ## Contrat candidat
 
@@ -60,7 +60,7 @@ MON-1945 (fusionné, PR #444 + #446, revue sécurité Miki favorable MON-2005) a
 
 Décision d'architecture (ma responsabilité technique, pas un 4e cycle sur le même contrat candidat) : le modèle « le desk du plugin exécute la transition via une capacité fournie par l'hôte » proposé plus haut est rejeté définitivement, pas seulement reporté. Les trois cycles ont montré qu'il ne peut pas satisfaire à la fois « le calcul métier appartient au plugin » et « aucune capacité de mutation arbitraire » :
 - **Garde incohérent (cycle 3, §50)** et **exécution/versions (cycle 3, §51)** ne se posent que si une sortie ou une exécution venant d'un module plugin séparé est validée après coup. Le contrat retenu n'a pas cette forme : `transition()` (`port.ts`) importe `startValidation`/`approvePhase`/… directement depuis `@paperclipai/shared` et les exécute lui-même, dans la transaction verrouillée, sur une copie de l'état lu sous `for("update")`. Il n'existe qu'une seule machine à états, jamais une sortie de plugin à filtrer ni une identité de version de paquet à vérifier.
-- La vraie capacité « verticale » que le plugin doit posséder en propre est son autorité de cycle de vie (démarrer/arrêter ses propres routes et son scan), pas l'exécution de la règle métier : c'est exactement ce que MON-1945 a sécurisé.
+- MON-1945 a sécurisé l'autorité de cycle de vie du plugin (démarrer/arrêter ses routes et son scan). Elle ne remplace pas l'exécution de la règle métier depuis le plugin demandée par MON-1944 ; cette opération verticale n'est pas livrée.
 
 Ce que cette tranche (MON-1944) ferme en plus, sans rouvrir le modèle de desk :
 - **Audit et erreurs (cycle 3, §52), publication avant commit.** `recordActivity` appelait `logActivity` sans tampon post-commit : `logActivity` publie alors l'événement live/plugin de façon synchrone, avant que la transaction englobante n'ait validé son `UPDATE`. Chaque mutation transactionnelle (`create`, `transition`, `recordOutcome`, `setScheduledDate`, `updateContent`) passe désormais un tableau `postCommitPublications` à `recordActivity`/`logActivity` et ne le vide (`publishPostCommit`, chaque échec capturé et journalisé, jamais remonté ni retenté) qu'une fois son `await db.transaction(...)` résolu — même schéma que `server/src/services/github-connection-events.ts`. Preuve rouge→vert : `server/src/microvac/publications/post-commit-publish.test.ts` (rouge confirmé en repassant `recordActivity` sans tampon dans `transition()`, vert après restauration).
