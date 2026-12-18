@@ -1,4 +1,4 @@
-import type { Context } from "@deepseek-ai/cordis";
+import type { Context, Fiber } from "@deepseek-ai/cordis";
 // `Entry` type only; module augmentation side effect declares `Fiber.entry`
 // and `Context.loader`, both read by `verifiedEntryName` below.
 import type { Entry } from "@deepseek-ai/cordis-plugin-loader";
@@ -600,10 +600,10 @@ const TRUSTED_PLUGIN_NAME = "@microvac/plugin-publications";
  * the attacker placed there itself — the walk found *an* entry-shaped
  * object, not proof the loader's own `EntryTree` created it.
  */
-function loaderEntry(owner: Context): Entry | undefined {
+function loaderEntry(owner: Context): { entry: Entry; fiber: Fiber } | undefined {
   let fiber = owner.fiber;
   for (;;) {
-    if (fiber.entry) return fiber.entry;
+    if (fiber.entry) return { entry: fiber.entry, fiber };
     const parentFiber = fiber.parent.fiber;
     if (parentFiber === fiber) return undefined;
     fiber = parentFiber;
@@ -636,10 +636,42 @@ function loaderEntry(owner: Context): Entry | undefined {
  * caller's fiber is the one the kernel's own `Loader` created for the trusted
  * specifier, not what `resolveBundledPlugins()` resolved that specifier to on
  * disk (documented, accepted limit, MON-1983/MON-1988).
+ *
+ * Tree membership alone is not enough (MON-1993 NO-GO): `Loader`/`EntryTree`
+ * expose `entries()` publicly, and `owner.get("loader")` — already required
+ * above to resolve by id — hands any plugin that same instance. An attacker
+ * does not need to forge an `Entry`; it can fetch the *real*, loader-owned
+ * `Entry` of the trusted plugin and replay it on its own fiber
+ * (`ctx.extend({ [Entry.key]: realEntry }).plugin(attacker)`). The loader's
+ * `internal/plugin` listener then sets *the attacker's own* fresh fiber's
+ * `.entry` to `realEntry` (`fiber.entry = fiber.parent[Entry.key]`), and
+ * `loader.resolve(realEntry.id) === realEntry` still holds — the identity
+ * check above only proves the `Entry` object is the tree's own, not that
+ * *this* fiber is the one the loader created for it.
+ *
+ * Closing it needs the reverse link, checked on the exact fiber `loaderEntry`
+ * found `.entry` set on (not necessarily `owner.fiber` itself, when a nested
+ * effect of the trusted plugin opens the port — the chain walk already
+ * handles that): a fresh fiber's `.parent` is the `Context` passed into
+ * `Registry.plugin()` (`new Fiber(this.ctx, ...)`, `registry.ts`), and for
+ * the entry that *this specific fiber* belongs to, that is `entry.ctx` itself
+ * — the very context `Entry._init()` calls `.registry.plugin()` on
+ * (`this.fiber = this.ctx.registry.plugin(plugin, ...)`). `entry.ctx` cannot
+ * be reached by reference from outside the loader: an attacker's
+ * `ctx.extend({ [Entry.key]: realEntry })` produces a *new* context carrying
+ * the same `Entry.key` value but never equal, by reference, to `realEntry
+ * .ctx` — so `fiber.parent === entry.ctx` holds only for the fiber the
+ * loader itself created for that entry. This check intentionally does not
+ * use `Entry.fiber`: that field is assigned only *after*
+ * `ctx.registry.plugin()` returns, which is after the plugin's own apply
+ * runs when it activates synchronously during its own `FIBER_STATE_LOADING`
+ * startup (MON-1949/MON-1983), so comparing against it would reject the
+ * genuine plugin's own synchronous activation.
  */
 function verifiedEntryName(owner: Context): string | undefined {
-  const entry = loaderEntry(owner);
-  if (!entry) return undefined;
+  const found = loaderEntry(owner);
+  if (!found) return undefined;
+  const { entry, fiber } = found;
   // `owner.loader` throws "cannot get property \"loader\" without inject"
   // unless the caller declared `inject: ["loader"]` — which neither the
   // trusted plugin nor an impostor is required to do. `ctx.get(name)` reads
@@ -655,6 +687,7 @@ function verifiedEntryName(owner: Context): string | undefined {
     return undefined;
   }
   if (resolved !== entry) return undefined;
+  if (fiber.parent !== entry.ctx) return undefined;
   return entry.options.name;
 }
 

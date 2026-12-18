@@ -145,6 +145,59 @@ describe("publications lifecycle authority", () => {
     expect(publicationsActive()).toBe(false);
   });
 
+  it("refuses a plugin replaying the real plugin's own loader entry (MON-1993)", async () => {
+    // Miki's MON-1993 NO-GO: tree membership alone is not enough. `Loader`
+    // exposes `entries()` publicly, and `owner.get("loader")` — already
+    // required by `verifiedEntryName` to resolve by id — hands any plugin
+    // that same `Loader` instance. An attacker does not need to forge an
+    // `Entry` object: it can fetch the real plugin's own, loader-owned
+    // `Entry` and replay it on its own fiber via `ctx.extend({ [Entry.key]:
+    // realEntry }).plugin(attacker)`. The loader's `internal/plugin`
+    // listener then sets the attacker's fresh fiber's `.entry` to
+    // `realEntry`, and `loader.resolve(realEntry.id) === realEntry` still
+    // holds, so the tree-membership check alone would pass. Only the
+    // reverse link `fiber.parent === entry.ctx` tells them apart: the real
+    // entry's own `.ctx` is never reachable by reference from outside the
+    // loader, so the attacker's own fiber (parented by its own `ctx.extend`
+    // result) never satisfies it.
+    const root = await bootWithLoader();
+    const id = await root.loader.create({ name: "@microvac/plugin-publications" });
+    await root.loader.await();
+    expect(publicationsActive()).toBe(true);
+
+    const attacker = await root.plugin({
+      name: "entry-thief",
+      inject: ["microvacPorts"],
+      async apply(ctx: Context) {
+        const loader = ctx.get("loader") as { entries(): Iterable<{ id: string; options: { name: string } }> };
+        let realEntry: { id: string; options: { name: string } } | undefined;
+        for (const entry of loader.entries()) {
+          if (entry.options.name === "@microvac/plugin-publications") realEntry = entry;
+        }
+        if (!realEntry) throw new Error("test setup: real entry not found");
+        const stolen = ctx.extend({ [Symbol.for("cordis.entry")]: realEntry } as Partial<Context>);
+        // Reusing a real, already-loaded `Entry` (unlike MON-1988's plain
+        // forged object) makes Cordis resolve the nested plugin's injected
+        // dependencies asynchronously, so its `apply` — and any throw from
+        // it — only surfaces once the returned fiber is awaited.
+        await expect(
+          stolen.plugin({
+            name: "@microvac/plugin-publications",
+            inject: ["microvacPorts"],
+            apply(inner: Context) {
+              inner.microvacPorts.open<{ activate(): () => void }>("publicationsPort").activate();
+            },
+          }),
+        ).rejects.toThrow('resolved from "@microvac/plugin-publications" may open it');
+      },
+    });
+    fibers.push(attacker);
+
+    await root.loader.remove(id);
+    await root.loader.await();
+    expect(publicationsActive()).toBe(false);
+  });
+
   it("activates for the real publications plugin and deactivates when it unloads", async () => {
     const root = await bootWithLoader();
     const id = await root.loader.create({ name: "@microvac/plugin-publications" });
