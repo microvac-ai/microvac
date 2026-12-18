@@ -23,6 +23,7 @@ export const WORKSPACES_B_PROJECT_DURATIONS_MS = Object.freeze({
   "@paperclipai/adapter-cursor-cloud": 2_300,
   "@paperclipai/skills-catalog": 1_600,
   "@paperclipai/create-paperclip-plugin": 700,
+  "@microvac/plugin-secret-requests": 700,
 });
 
 function projectWeight(project, weights) {

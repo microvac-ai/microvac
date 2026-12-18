@@ -1,7 +1,10 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { build } from "esbuild";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID } from "@paperclipai/shared";
 import { GLOBAL_POLICIES_FILENAME, GlobalPolicyStore, mountGlobalPolicies } from "../global-policies/store.js";
@@ -118,5 +121,76 @@ describe("assertAgentCiWaitUsesScriptMonitor and the global policy state", () =>
       const args = call.slice(call.indexOf("(") + 1, call.lastIndexOf(")")).split(",");
       expect(args, call).toHaveLength(2);
     }
+  });
+
+  // MON-1903/MON-1904: "disabled" and "physically absent" are two distinct
+  // failure modes for this guard's own validator, and only the first one is
+  // proven reversible by the suite above (GlobalPolicyStore.switch). This
+  // test proves the second structurally, from the real repo files, instead
+  // of asserting it from prose: the guard imports its validator package the
+  // same static way a missing dependency would fail — at module resolution,
+  // before any request or policy read runs — because the package is a real,
+  // non-optional npm dependency bundled with every release, not a kernel
+  // plugin loaded dynamically at runtime.
+  it("fails to load the real guard when its validator package is physically absent", async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), "ci-guard-absence-"));
+    const output = path.join(directory, "guard.mjs");
+    const packageDir = fileURLToPath(new URL("../../../../packages/microvac-pr-ci-monitor", import.meta.url));
+    try {
+      await build({
+        entryPoints: [fileURLToPath(new URL("./agent-ci-guard.ts", import.meta.url))],
+        outfile: output,
+        bundle: true,
+        platform: "node",
+        format: "esm",
+        external: ["@microvac/plugin-pr-ci-monitor"],
+        logLevel: "silent",
+      });
+      const loader = createRequire(import.meta.url).resolve("tsx/esm");
+      const run = () => spawnSync(process.execPath, ["--import", loader, "--input-type=module", "-e", `
+        import { assertAgentCiWaitUsesScriptMonitor } from ${JSON.stringify(pathToFileURL(output).href)};
+        try {
+          assertAgentCiWaitUsesScriptMonitor({ type: "agent" }, { kind: "external_service", serviceName: "github-ci" }, true);
+          process.exitCode = 2;
+        } catch (error) {
+          if (error.status !== 422) throw error;
+        }
+      `], { encoding: "utf8", env: { ...process.env, NODE_OPTIONS: "" } });
+      const absent = run();
+      expect(absent.status).not.toBe(0);
+      expect(absent.stderr).toContain("ERR_MODULE_NOT_FOUND");
+      expect(absent.stderr).toContain("@microvac/plugin-pr-ci-monitor");
+
+      await mkdir(path.join(directory, "node_modules", "@microvac"), { recursive: true });
+      await symlink(packageDir, path.join(directory, "node_modules", "@microvac", "plugin-pr-ci-monitor"), "dir");
+      const present = run();
+      expect(present.status, present.stderr).toBe(0);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("distinguishes a disabled policy (runtime, reversible) from an absent validator package (static import, build-time)", async () => {
+    const guardSrc = fileURLToPath(new URL("./agent-ci-guard.ts", import.meta.url));
+    const guardSource = await readFile(guardSrc, "utf8");
+    const importLine = guardSource.split("\n").find((line) => line.includes("@microvac/plugin-pr-ci-monitor"));
+    expect(importLine, guardSource).toMatch(/^import \{[^}]*\} from "@microvac\/plugin-pr-ci-monitor";$/);
+    // A static top-level import is never inside a try/catch or a conditional
+    // dynamic import(): if the package were physically absent, Node's module
+    // resolution throws at load time, before `assertAgentCiWaitUsesScriptMonitor`
+    // or any policy flag is ever reached. That failure mode cannot be toggled
+    // by GlobalPolicyStore, unlike the "disabled" branch exercised above.
+    expect(guardSource).not.toMatch(/dynamic import\(|await import\("@microvac\/plugin-pr-ci-monitor"\)/);
+
+    const serverSrc = fileURLToPath(new URL("../..", import.meta.url));
+    const serverPackageJson = JSON.parse(await readFile(path.join(serverSrc, "..", "package.json"), "utf8"));
+    expect(serverPackageJson.dependencies, "the validator package must be a real, non-optional npm dependency")
+      .toHaveProperty("@microvac/plugin-pr-ci-monitor");
+
+    const bundledPluginsSource = await readFile(
+      path.join(serverSrc, "microvac", "kernel", "bundled-plugins.ts"), "utf8",
+    );
+    expect(bundledPluginsSource, "the validator package must ship bundled with every release, not be optional")
+      .toMatch(/"@microvac\/plugin-pr-ci-monitor"/);
   });
 });

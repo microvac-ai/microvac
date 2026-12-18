@@ -153,6 +153,7 @@ test("assigns each test to the upstream lane that owns it", () => {
   assert.equal(laneOf({ project: "paperclipai", file: "cli/src/a.test.ts" }, owners), "general-workspaces-a");
   assert.equal(laneOf({ project: "@paperclipai/db", file: "packages/db/src/a.test.ts" }, owners), "general-workspaces-c");
   assert.equal(laneOf({ project: "@microvac/plugin-blocked", file: "packages/microvac-blocked/src/a.test.ts" }, owners), "general-workspaces-b");
+  assert.equal(laneOf({ project: "@microvac/plugin-pr-ci-monitor", file: "packages/microvac-pr-ci-monitor/test/agent-ci-guard.test.ts" }, owners), "general-workspaces-b");
   assert.throws(() => laneOf({ project: "@paperclipai/server", file: "server/src/orphan.test.ts" }, owners), /lane/);
   assert.throws(() => laneOf({ project: "@unknown/pkg", file: "packages/unknown/a.test.ts" }, owners), /project/);
 });

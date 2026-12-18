@@ -8,12 +8,10 @@
  * silent failure or a fabricated success.
  */
 import { useEffect, useState } from "react";
-import { api, Badge, Button, cn, Link, relativeTime, useQuery, useQueryClient, useSelectedCompany, useToast } from "@microvac/ui";
+import { api, Badge, Button, Link, relativeTime, useBreadcrumbs, useQuery, useQueryClient, useSelectedCompany, useToast } from "@microvac/ui";
 import { useT } from "./i18n.js";
 import { NewTabLink, reportRoute, useRouteReportId } from "./link.js";
 import type { ArchifyProject, ArchifyProjectWorkspace, ArchifyReport, ArchifyReportSummary } from "./types.js";
-
-const LICENSE_DOC_URL = "https://github.com/microvac-ai/microvac/blob/rc/server/doc/archify-distribution/README.md";
 
 const reportsKey = (companyId: string | null) => ["microvac-archify", "reports", companyId] as const;
 const reportsPath = (companyId: string) => `/companies/${companyId}/archify/reports`;
@@ -30,9 +28,10 @@ function errorText(error: unknown) {
 const LIST_ROUTE = "/archify";
 
 /**
- * One report on its own board page (MON-1803): the diagram fills the content
- * area beside the usual sidebar, under a thin bar with the way back, the
- * report's provenance and a new tab link. A refused report shows its reason.
+ * One report on its own board page (MON-1803): the diagram fills the whole
+ * content area beside the usual sidebar (MON-1914: no page padding, no bar
+ * of its own). The way back and the report's provenance sit in the board's
+ * top bar trail. A refused report shows its reason.
  */
 function ReportView({ reportId }: { reportId: string }) {
   const t = useT();
@@ -42,39 +41,39 @@ function ReportView({ reportId }: { reportId: string }) {
     queryFn: () => api.get<ArchifyReport>(reportPath(companyId!, reportId)),
     enabled: Boolean(companyId),
   });
-  if (!companyId) return <p className="p-6 text-sm text-muted-foreground">{t("page.selectCompany")}</p>;
   const report = query.data;
+  useBreadcrumbs([
+    { label: t("page.title"), href: LIST_ROUTE },
+    ...(report
+      ? [
+          {
+            label: [
+              repositoryName(report.repository),
+              report.commitSha ? report.commitSha.slice(0, 12) : t("page.commitUnknown"),
+              report.archifyVersion,
+              relativeTime(report.analyzedAt),
+            ].join(" · "),
+          },
+        ]
+      : []),
+  ]);
+  if (!companyId) return <p className="p-6 text-sm text-muted-foreground">{t("page.selectCompany")}</p>;
   return (
     <div
       data-archify-report-view={reportId}
+      data-board-fullbleed=""
       // calc(100dvh-7rem) is a mobile-only fallback (MON-1829); desktop fills
       // `main`'s real height (OrgChart.tsx pattern) instead of guessing it.
-      className="flex h-[calc(100dvh-7rem)] min-h-(--sz-420px) flex-col gap-2 md:h-full md:min-h-0"
+      className="flex h-[calc(100dvh-7rem)] min-h-(--sz-420px) flex-col md:h-full md:min-h-0"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <Link data-archify-back="" to={LIST_ROUTE} className="font-medium text-foreground underline">
-          {t("page.backToList")}
-        </Link>
-        {report ? (
-          <>
-            <span className="font-mono">{report.repository}</span>
-            <span className="font-mono">{report.commitSha ? report.commitSha.slice(0, 12) : t("page.commitUnknown")}</span>
-            <span className="font-mono">{report.archifyVersion}</span>
-            <span>{relativeTime(report.analyzedAt)}</span>
-          </>
-        ) : null}
-        <span className="ml-auto inline-flex items-center gap-1">
-          <NewTabLink to={reportRoute(reportId)} label={t("page.openNewTab")} className="text-foreground" />
-        </span>
-      </div>
       {query.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("page.diagramLoading")}</p>
+        <p className="p-6 text-sm text-muted-foreground">{t("page.diagramLoading")}</p>
       ) : query.error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="p-6 text-sm text-destructive">
           {t("page.diagramLoadError", { error: errorText(query.error) })}
         </p>
       ) : report && !report.ok ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="p-6 text-sm text-destructive">
           {t("page.refusalReason", { reason: report.refusalReason })}
         </p>
       ) : report?.html ? (
@@ -86,11 +85,17 @@ function ReportView({ reportId }: { reportId: string }) {
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'"
-          className="min-h-0 w-full flex-1 rounded-md border border-border"
+          className="block min-h-0 w-full flex-1 border-0"
         />
       ) : null}
     </div>
   );
+}
+
+/** The short repository name of a clone URL or path (`microvac` for `https://github.com/microvac-ai/microvac.git`). */
+export function repositoryName(repository: string): string {
+  const last = repository.replace(/[\\/]+$/, "").split(/[\\/:]/).pop() ?? repository;
+  return last.replace(/\.git$/, "") || repository;
 }
 
 function ReportRow({ report }: { report: ArchifyReportSummary }) {
@@ -144,6 +149,7 @@ export function ArchifyPage() {
 
 function ReportList() {
   const t = useT();
+  useBreadcrumbs([{ label: t("page.title") }]);
   const { companyId } = useSelectedCompany();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -249,15 +255,6 @@ function ReportList() {
           {actionError}
         </p>
       ) : null}
-      <section className="rounded-lg border border-border bg-card p-4">
-        <h2 className="mb-2 text-sm font-semibold">{t("page.licenses.title")}</h2>
-        <p className="text-sm text-muted-foreground">
-          {t("page.licenses.summary")}{" "}
-          <a href={LICENSE_DOC_URL} target="_blank" rel="noreferrer" className={cn("underline")}>
-            {t("page.licenses.link")}
-          </a>
-        </p>
-      </section>
       <section className="rounded-lg border border-border bg-card p-4">
         <h2 className="mb-3 text-sm font-semibold">{t("page.provenance")}</h2>
         {reportsQuery.isPending ? (

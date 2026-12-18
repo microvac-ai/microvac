@@ -4,6 +4,7 @@ import {
   documentRevisions,
   documents,
   executionWorkspaces,
+  heartbeatRuns,
   issues,
   projectWorkspaces,
   projects,
@@ -617,6 +618,54 @@ export function summarySlotService(db: Db) {
     }
   }
 
+  /**
+   * Hermes runs its terminal tools inside the shared gateway process, not the
+   * run's own process, so a Summarizer writing from there reaches the API as the
+   * implicit local board, without its agent key (MON-1908). The writer is then
+   * derived from the in-flight generation task: its assignee must be the
+   * Summarizer built-in and its checked-out run must still be running. `write`
+   * re-applies every Summarizer check on the derived identity.
+   */
+  async function resolveLocalRunWriter(
+    input: SummarySlotSelectorInput & { generationIssueId?: string | null; runId?: string | null },
+  ): Promise<{ agentId: string; runId: string }> {
+    const sel = resolveSelector(input);
+    const generationIssueId = input.generationIssueId ?? null;
+    if (!generationIssueId) {
+      throw forbidden("Summary writes must identify the active generation task");
+    }
+    const { row } = await loadIssueRef(sel.companyId, generationIssueId);
+    const assigneeAgentId = row?.assigneeAgentId ?? null;
+    const assignee = assigneeAgentId ? await agents.getById(assigneeAgentId) : null;
+    if (
+      !assignee ||
+      assignee.companyId !== sel.companyId ||
+      readBuiltInAgentMarker(assignee.metadata)?.key !== SUMMARIZER_BUILT_IN_KEY
+    ) {
+      throw forbidden("Only the Summarizer built-in agent may write summaries");
+    }
+    const taskRunIds = [row!.checkoutRunId, row!.executionRunId].filter((id): id is string => !!id);
+    const candidateRunIds = input.runId ? taskRunIds.filter((id) => id === input.runId) : taskRunIds;
+    const liveRun = candidateRunIds.length
+      ? await db
+          .select({ id: heartbeatRuns.id })
+          .from(heartbeatRuns)
+          .where(
+            and(
+              inArray(heartbeatRuns.id, candidateRunIds),
+              eq(heartbeatRuns.companyId, sel.companyId),
+              eq(heartbeatRuns.agentId, assignee.id),
+              eq(heartbeatRuns.status, "running"),
+            ),
+          )
+          .then((rows) => rows[0] ?? null)
+      : null;
+    if (!liveRun) {
+      throw forbidden("Summary write must run from the linked generation task");
+    }
+    return { agentId: assignee.id, runId: liveRun.id };
+  }
+
   async function write(
     input: SummarySlotSelectorInput & {
       markdown: string;
@@ -770,5 +819,6 @@ export function summarySlotService(db: Db) {
     listRevisions,
     generate,
     write,
+    resolveLocalRunWriter,
   };
 }

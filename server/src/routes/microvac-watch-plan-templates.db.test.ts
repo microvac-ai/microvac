@@ -10,6 +10,7 @@ import { companies, createDb, projects } from "@paperclipai/db";
 import { errorHandler } from "../middleware/index.js";
 import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } from "../__tests__/helpers/embedded-postgres.js";
 import { microvacWatchPlanTemplateRoutes } from "./microvac-watch-plan-templates.js";
+import { serveWatchPlanPlugin } from "../microvac/watch-plan/port.js";
 
 const support = await getEmbeddedPostgresTestSupport();
 const describeDb = support.supported ? describe : describe.skip;
@@ -18,12 +19,15 @@ describeDb("watch plan template routes", () => {
   let db!: ReturnType<typeof createDb>;
   let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
 
+  let stopPlugin: () => void;
   beforeAll(async () => {
+    stopPlugin = serveWatchPlanPlugin();
     tempDb = await startEmbeddedPostgresTestDatabase("paperclip-watch-plan-template-routes-");
     db = createDb(tempDb.connectionString);
   }, 30_000);
 
   afterAll(async () => {
+    stopPlugin?.();
     await tempDb?.cleanup();
   });
 

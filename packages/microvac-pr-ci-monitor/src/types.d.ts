@@ -5,6 +5,10 @@
 // needs a `.d.ts`, so this file restates the exported shapes by hand. Keep it
 // in sync with `src/decide.js`, `src/github.js`, `src/policy.js`.
 
+export declare const AGENT_CI_MONITOR_REFUSAL: string;
+export declare function isGenericCiWaitMonitor(monitor: unknown): boolean;
+export declare function shouldRefuseAgentCiWait(actor: { type?: string | null } | null | undefined, monitor: unknown, policyEnabled: boolean): boolean;
+
 export type PrCiFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 export interface GitHubPullRequestFixture {
@@ -118,6 +122,15 @@ export type PrCiCredentialSource = "company_secret" | "managed_connection" | "se
 export type PrCiCredential = { token: string; source: PrCiCredentialSource };
 export type PrCiCredentialResolver = () => Promise<PrCiCredential | null>;
 
+export interface PrCiCredentialSources {
+  managed: (companyId: string, context: { issueId: string; responsibleUserId: string | null; agentId: string | null }) =>
+    Promise<{ configured: boolean; credential?: { token: string }; error?: string }>;
+  legacy: (companyId: string) => Promise<PrCiCredential | null>;
+  issue: (companyId: string, issueId: string) => Promise<{ responsibleUserId: string | null; assigneeAgentId: string | null } | null>;
+}
+
+export declare function resolvePrCiCredential(companyId: string, issueId: string, sources: PrCiCredentialSources): Promise<PrCiCredential | null>;
+
 export type PrCiUncheckedReason =
   | "invalid_pr_url"
   | "no_credential"
@@ -190,3 +203,50 @@ export declare function normalizePrCiMergeOnGreen(
 ): PrCiMergeOnGreenResult;
 
 export declare function isDisplayablePrCiMonitorExternalRef(value: string | null | undefined): value is string;
+
+// Keep in sync with `src/scheduler-hook.js`.
+
+export interface ClaimedMonitorRow {
+  id: string;
+  companyId: string;
+  executionPolicy: Record<string, unknown> | null;
+}
+
+export type MergedTaskClose = { closed: true } | { closed: false; reason: string };
+
+/** What `evaluate` needs from the database and services it reaches (structurally the
+ *  server's `PrCiMonitorPort`, `server/src/microvac/pr-ci-monitor/port.ts`). */
+export interface PrCiMonitorPort {
+  credentialSources(): PrCiCredentialSources;
+  reschedule(claimed: ClaimedMonitorRow, claimCondition: unknown, input: {
+    nextCheckAt: Date; nextAttemptCount: number; context: PrCiWakeContext; now: Date; activitySource: string;
+    extendLimits?: { maxAttempts: number; timeoutAt: Date };
+  }): Promise<boolean>;
+  recordResultComment(claimed: ClaimedMonitorRow, context: PrCiWakeContext, scheduledAtIso: string): Promise<string | null>;
+  closeMergedTask(claimed: ClaimedMonitorRow, claimCondition: unknown, input: {
+    context: PrCiWakeContext; now: Date; activitySource: string;
+  }): Promise<MergedTaskClose>;
+}
+
+export interface PrCiMonitorHookDeps {
+  resolveCredential?: (companyId: string, issueId: string) => Promise<PrCiCredential | null>;
+  fetch?: PrCiFetch;
+  onCloseMergedTaskError?: (err: unknown, issueId: string) => void;
+}
+
+export type PrCiEvaluation =
+  | { outcome: "rescheduled"; nextCheckAt: string }
+  | { outcome: "wake"; wakeContext: { prCi: PrCiWakeContext; wakeCommentId?: string; wakeCommentIds?: string[] } }
+  | { outcome: "merged"; prCi: PrCiWakeContext; commentId: string | null };
+
+export declare function createPrCiMonitorHook(port: PrCiMonitorPort, deps?: PrCiMonitorHookDeps): {
+  isPrCiMonitor(monitor: { kind?: string | null } | null | undefined): boolean;
+  evaluate(claimed: ClaimedMonitorRow, input: {
+    monitor: { kind?: string | null; externalRef?: string | null; maxAttempts?: number | null; timeoutAt?: string | null; mergeOnGreen?: boolean | null } | null;
+    nextAttemptCount: number;
+    scheduledAtIso: string;
+    now: Date;
+    activitySource: "manual" | "scheduled";
+    claimCondition: unknown;
+  }): Promise<PrCiEvaluation | null>;
+};

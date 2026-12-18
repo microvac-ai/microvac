@@ -18,6 +18,7 @@ import {
 } from "@paperclipai/shared";
 import { armWatchPlan } from "./arm.js";
 import { getDefaultWatchPlanTemplate } from "./templates.js";
+import { activeWatchPlanPlugin } from "./port.js";
 
 export interface SubstituteDefaultWatchPlanTemplateInput {
   companyId: string;
@@ -36,6 +37,7 @@ export async function substituteDefaultWatchPlanTemplate(
   db: Db,
   input: SubstituteDefaultWatchPlanTemplateInput,
 ): Promise<IssueExecutionPolicy | null> {
+  if (!activeWatchPlanPlugin()) return input.policy;
   const monitor = input.policy?.monitor;
   if (!monitor || monitor.kind !== GITHUB_PR_CHECKS_MONITOR_KIND) return input.policy;
   if (!input.projectId) return input.policy;

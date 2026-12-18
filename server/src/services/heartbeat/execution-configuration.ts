@@ -43,7 +43,22 @@ import {
 } from "./run-preparation.js";
 import { buildExecutionWorkspaceConfigSnapshot, stripWorkspaceRuntimeFromExecutionRunConfig } from "./workspaces.js";
 import type { HeartbeatWorkspacePreparationInput } from "./workspace-preparation.js";
-import { withSecretScopeEnv } from "../../microvac/secret-requests/service.js";
+import { applyHook } from "../../microvac/kernel/hooks.js";
+
+/**
+ * Hook point through which a plugin adds env bindings to the agent's run
+ * config before the run starts (ADR 0019 / MON-1842: the `secret-requests`
+ * plugin applies the scoped secrets reaching this agent). Without a
+ * handler, or off, `value` comes back unchanged.
+ */
+declare module "../../microvac/kernel/hooks.js" {
+  interface HookPoints {
+    "agent.run.secretScopeEnv": {
+      value: Record<string, unknown>;
+      context: { companyId: string; agentId: string; lowTrust: boolean };
+    };
+  }
+}
 
 const ACCEPTED_PLAN_CONVERSION_SKILL_KEY =
   "paperclipai/paperclip/paperclip-converting-plans-to-tasks";
@@ -206,10 +221,12 @@ export async function prepareHeartbeatExecutionConfiguration(db: Db, input: Hear
       selectedEnvironmentForConfig?.driver ?? "local",
     );
 
-  // Microvac (ADR 0019): secrets whose scope reaches this agent, as env bindings.
-  const scopedRunConfig = await withSecretScopeEnv(db, {
+  // Microvac (ADR 0019 / MON-1842): secrets whose scope reaches this agent, as
+  // env bindings, through the `secret-requests` plugin's hook; off or absent,
+  // this is a no-op and `executionRunConfig` comes back unchanged.
+  const scopedRunConfig = await applyHook("agent.run.secretScopeEnv", executionRunConfig, {
     companyId: agent.companyId, agentId: agent.id, lowTrust: trustPreset.kind === "low_trust_review",
-  }, executionRunConfig, (err) => logger.warn({ err, runId: run.id }, "Scoped secrets could not be added; the run continues without them"));
+  });
   const isCloudTrial = !aiBinding && isAgentUsingCloudTrialInference(agent.runtimeConfig);
   const stripAiEnv = Boolean(aiBinding) || isCloudTrial;
   const { resolvedConfig, configuredTaskEnvironment, secretKeys, secretManifest } =

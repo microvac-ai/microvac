@@ -1,5 +1,5 @@
 import { isValidElement, useState, type ReactNode } from "react";
-import { Check, Eye, EyeOff, LayoutList, SlidersHorizontal, RotateCcw, Search, Compass, ListChecks, LayoutGrid, MessagesSquare, FolderOpen, Repeat, Package, Layers, Target, GitBranch, Users, Boxes, Unplug, History } from "lucide-react";
+import { Check, Eye, EyeOff, LayoutList, SlidersHorizontal, RotateCcw, Search, Compass, House, ListChecks, LayoutGrid, MessagesSquare, FolderOpen, Repeat, Package, Layers, Target, GitBranch, Users, Boxes, Unplug, History } from "lucide-react";
 import { SidebarNavItem } from "@/components/SidebarNavItem";
 import { SidebarStarredProjects } from "@/components/SidebarStarredProjects";
 import { usePrimaryNavOrder } from "@/hooks/usePrimaryNavOrder";
@@ -12,11 +12,13 @@ import { mergeVisibleOrder } from "@/components/CoordinatorSidebar";
 import { cn } from "@/lib/utils";
 import { PageCount, PageNavEntry, usePageOccupant } from "@/microvac/pages/PageSlot";
 
-export const CLASSIC_NAV_ORDER = ["search", "dashboard", "chat", "tasks", "inbox", "decisions", "blocked", "sales", "archify", "floorplan", "status", "conference", "projects", "routines", "artifacts", "cases", "goals", "workspaces", "agents", "skills", "apps", "activity"] as const;
+export const CLASSIC_NAV_ORDER = ["search", "home", "dashboard", "responsibilities", "chat", "tasks", "inbox", "decisions", "blocked", "sales", "archify", "floorplan", "status", "conference", "projects", "routines", "artifacts", "cases", "goals", "workspaces", "agents", "skills", "apps", "activity"] as const;
 export type ClassicNavId = typeof CLASSIC_NAV_ORDER[number];
 
 const labels: Record<ClassicNavId, () => string> = {
   search: () => T("components.Sidebar.search"),
+  home: () => T("components.MobileBottomNav.home"),
+  responsibilities: () => T("components.responsibilities.DashboardOutline.responsibilities"),
   dashboard: () => T("components.Sidebar.dashboard"), chat: () => T("components.Sidebar.chat"),
   tasks: () => T("components.Sidebar.tasks"), inbox: () => T("components.Sidebar.inbox"),
   decisions: () => T("components.Sidebar.decisions"), blocked: () => T("components.CoordinatorSidebar.blocked"),
@@ -48,13 +50,11 @@ interface ClassicSidebarNavigationProps {
 }
 
 export function ClassicSidebarNavigation(p: ClassicSidebarNavigationProps) {
-  // The classic Dashboard is a page plugin (MON-1634), disabled by default: its
-  // entry only shows while a plugin occupies the `dashboard` slot (the
-  // Responsibilities home has its own entry and does not depend on it).
-  const dashboardPlugin = usePageOccupant("dashboard");
   return <ClassicNavGroup userId={p.userId} entries={{
     search: <SidebarNavItem to="/search" label={T("components.Sidebar.search")} icon={Search} />,
-    dashboard: p.responsibilitiesHome ? <SidebarNavItem to="/responsibilities" label={T("components.Sidebar.dashboard")} icon={Compass} /> : (dashboardPlugin ? p.dashboardItem : null),
+    home: <SidebarNavItem to="/home" label={T("components.MobileBottomNav.home")} icon={House} />,
+    dashboard: p.dashboardItem,
+    responsibilities: p.responsibilitiesHome ? <SidebarNavItem to="/responsibilities" label={T("components.responsibilities.DashboardOutline.responsibilities")} icon={Compass} /> : null,
     chat: p.agentChatEnabled ? p.chatItem : null, tasks: p.tasksItem, inbox: p.inboxItem,
     decisions: p.showDecisions ? <PageCount slot="decisions" fallback={p.attentionCount} companyId={p.companyId} allCompanies={p.allCompanies}>{count => <SidebarNavItem to="/decisions" label={T("components.Sidebar.decisions")} icon={ListChecks} badge={count} badgeLabel="decisions" />}</PageCount> : null,
     blocked: <PageNavEntry slot="blocked" companyId={p.companyId} allCompanies={p.allCompanies}>{(entry, count) => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} badgeTone="danger" />}</PageNavEntry>,

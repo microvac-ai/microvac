@@ -124,7 +124,7 @@ it("applies saved user order and restores hidden plugin links from settings", as
   host.remove();
 });
 
-it("shows the Dashboard sidebar entry only while a plugin occupies the dashboard slot (MON-1634)", async () => {
+it("shows separate Home and Dashboard entries regardless of the dashboard plugin", async () => {
   Object.defineProperty(window, "matchMedia", {
     configurable: true, writable: true,
     value: vi.fn().mockImplementation((query: string) => ({
@@ -146,11 +146,12 @@ it("shows the Dashboard sidebar entry only while a plugin occupies the dashboard
     conferenceRoomChatEnabled: false, showCases: false, showGoalsLink: false, showWorkspacesLink: false,
   };
   await act(async () => root.render(<MemoryRouter><SidebarProvider><nav><ClassicSidebarNavigation {...props} /></nav></SidebarProvider></MemoryRouter>));
-  expect(host.querySelector("nav a[href='/dashboard']")).toBeNull();
+  expect(host.querySelector("nav a[href='/C1/home']")?.textContent).toBe("Home");
+  expect(host.querySelector("nav a[href='/dashboard']")).not.toBeNull();
   await act(async () => void ctx.pages.provide("dashboard", { id: "dashboard-classic", component: Page, navigation: { label: "Dashboard", to: "/dashboard", icon: Icon } }));
   expect(host.querySelector("nav a[href='/dashboard']")).not.toBeNull();
   await act(async () => void (await registry.dispose()));
-  expect(host.querySelector("nav a[href='/dashboard']")).toBeNull();
+  expect(host.querySelector("nav a[href='/dashboard']")).not.toBeNull();
   await act(async () => root.unmount());
   host.remove();
 });

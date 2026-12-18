@@ -33,7 +33,6 @@ import {
   PROVIDER_QUOTA_MONITOR_SERVICE_NAME,
   EXECUTION_RECONCILIATION_CAUSES,
   isUuidLike,
-  WATCH_PLAN_MONITOR_KIND,
 } from "@paperclipai/shared";
 import {
   and,
@@ -87,18 +86,9 @@ import {
 import { createPrCiMonitorHook, type PrCiMonitorHook } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
 import { resolvePrCiCredential, defaultPrCiCredentialSources } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
 import { attachProbeMonitorsDatabase } from "../../microvac/probe-monitors/port.js";
-import { getMonitorKindDefinition, registerMonitorKind } from "../../microvac/monitor-registry.js";
+import { getMonitorKindDefinition } from "../../microvac/monitor-registry.js";
 import { registerBuiltinMonitorKinds } from "../../microvac/monitor-registry-builtins.js";
-import { createWatchPlanMonitorHook } from "../../microvac/watch-plan/scheduler-hook.js";
-import {
-  createPrCiCheckDecider,
-  createPrMergeCheckDecider,
-  createWorkflowOnShaCheckDecider,
-  createNpmVersionCheckDecider,
-  createHttpContentMatchCheckDecider,
-  createExternalServiceCheckDecider,
-} from "../../microvac/watch-plan/check-deciders.js";
-import { createPausedPlanHeadPoller } from "../../microvac/watch-plan/paused-plan-poll.js";
+import { attachWatchPlanEngineFromDb } from "../../microvac/watch-plan/port.js";
 
 type HeartbeatQueue = ReturnType<typeof createHeartbeatQueue>;
 type RunPreparation = ReturnType<typeof createHeartbeatRunPreparation>;
@@ -197,37 +187,16 @@ export function createHeartbeatScheduling(
   // `monitor-pr` arm (MON-1815, `../../microvac/watch-plan/default-template.ts`)
   // are both in place; the CLI also arms an ad-hoc check list directly
   // (`microvac issue monitor-plan`, MON-1787).
+  //
+  // MON-1834 (watch-plan plugin, further tranche): the engine's own
+  // construction (check deciders, paused-plan poller) now lives behind
+  // `watch-plan/port.ts`'s `attachWatchPlanEngineFromDb` — this file only
+  // supplies the PR CI credential resolver, same as before (no behavior
+  // change). MON-1880 already moved the `watch_plan` registration itself
+  // onto the port's own start/stop lifecycle.
   const watchPlanCredential = (companyId: string, issueId: string) =>
     resolvePrCiCredential(companyId, issueId, defaultPrCiCredentialSources(db));
-  const watchPlanMonitor = createWatchPlanMonitorHook(db, {
-    checkDeciders: {
-      pr_ci: createPrCiCheckDecider({ resolveCredential: watchPlanCredential }),
-      pr_merge: createPrMergeCheckDecider({ resolveCredential: watchPlanCredential }),
-      workflow_on_sha: createWorkflowOnShaCheckDecider({ resolveCredential: watchPlanCredential }),
-      npm_version: createNpmVersionCheckDecider({ resolveCredential: watchPlanCredential }),
-      http_content_match: createHttpContentMatchCheckDecider(),
-      external_service: createExternalServiceCheckDecider(),
-    },
-    // MON-1785/MON-1787: keeps a paused plan polling its PR so a new commit
-    // restarts it, or an external merge/close wakes the assignee again,
-    // without a human re-arming it; this is also what keeps a paused plan
-    // counted as a live wake path by the disposition guard
-    // (`monitorKindCountsAsWakePath`, `services/recovery/issue-graph-liveness.ts`):
-    // without a rearmed `monitorNextCheckAt`, a paused plan would look
-    // indistinguishable from a dead monitor.
-    pollPausedPlanHead: createPausedPlanHeadPoller({ resolveCredential: watchPlanCredential }),
-  });
-  registerMonitorKind({
-    kind: WATCH_PLAN_MONITOR_KIND,
-    evaluate: (claimed, input) =>
-      watchPlanMonitor.evaluate(claimed, {
-        ...input,
-        monitor: input.monitor as Parameters<typeof watchPlanMonitor.evaluate>[1]["monitor"],
-      }),
-    pendingSkipReason: "watch_plan_pending",
-    mergedSkipReason: "watch_plan_passed",
-    redactExternalRef: (value) => value,
-  });
+  const detachWatchPlanEngine = attachWatchPlanEngineFromDb(db, watchPlanCredential);
 
   const issueMonitorDispatchColumns = {
     id: issues.id,
@@ -1661,5 +1630,14 @@ export function createHeartbeatScheduling(
     nextExpiredSecondaryRunCessionAt,
     recoverActiveSessionGoals,
     recoverPendingSessionGoalActions,
+    /**
+     * Withdraws this instance's watch-plan engine definition from the
+     * `watch_plan` monitor-registry registration (MON-1880). Not called in
+     * production — the legacy server runs one scheduling instance for the
+     * process's lifetime — but a test that creates more than one
+     * `createHeartbeatScheduling` must call this between them so a stale
+     * definition never outlives the `db` it closed over.
+     */
+    stopWatchPlanEngine: detachWatchPlanEngine,
   };
 }

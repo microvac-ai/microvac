@@ -6,7 +6,7 @@ import { forbidden } from "../../errors.js";
 import { validate } from "../../middleware/validate.js";
 import { assertCompanyAccess, assertInstanceAdmin, getActorInfo } from "../../routes/authz.js";
 import type { ConfigService } from "../config/service.js";
-import { activeDaneel } from "./plugin.js";
+import { activeDaneel } from "./port.js";
 import { DaneelService, databaseDaneelAgents } from "./service.js";
 
 /**

@@ -45,6 +45,7 @@ const taskPinKey = (companyId: string, id: string) => `task:${companyId}:${id}`;
 
 export const moreDestinations = [
   { get label() { return T("components.CoordinatorSidebar.search"); }, to: "/search", icon: Search },
+  { get label() { return T("components.MobileBottomNav.home"); }, to: "/home", icon: LayoutDashboard },
   { get label() { return T("components.CoordinatorSidebar.dashboard"); }, to: "/dashboard", icon: LayoutDashboard },
   { get label() { return T("components.CoordinatorSidebar.projects"); }, to: "/projects", icon: Folder },
   { get label() { return T("components.CoordinatorSidebar.routines"); }, to: "/routines", icon: Repeat },
@@ -63,7 +64,7 @@ export const moreDestinations = [
 export const PRIMARY_NAV_ORDER = ["dashboard", "chat", "tasks", "inbox", "blocked"] as const;
 export type PrimaryNavId = (typeof PRIMARY_NAV_ORDER)[number];
 export const PRIMARY_NAV_LABELS: Record<PrimaryNavId, string> = {
-  get dashboard() { return T("components.CoordinatorSidebar.dashboard"); },
+  get dashboard() { return T("components.responsibilities.DashboardOutline.responsibilities"); },
   get chat() { return T("components.CoordinatorSidebar.chat"); },
   get tasks() { return T("components.CoordinatorSidebar.tasks"); },
   get inbox() { return T("components.CoordinatorSidebar.inbox"); },
@@ -204,15 +205,11 @@ export function CoordinatorSidebar({ children }: { children?: ReactNode }) {
     queryKey: queryKeys.instance.experimentalSettings,
     queryFn: () => instanceSettingsApi.getExperimental(),
   });
-  // Responsibilities (experimental) is home, named Dashboard, and leads Chat,
-  // Tasks and Inbox. The classic dashboard leaves More: one Dashboard at a time.
+  // Responsibilities is an optional primary destination.
   const { enabled: responsibilitiesHome } = useResponsibilitiesEnabled();
-  const destinations = useMemo(() => {
-    const base = responsibilitiesHome
-      ? moreDestinations.filter((item) => item.to !== "/dashboard")
-      : moreDestinations;
-    return experimental?.enableCases ? [...base, { label: T("components.CoordinatorSidebar.cases"), to: "/cases", icon: Boxes }] : base;
-  }, [experimental?.enableCases, responsibilitiesHome]);
+  const destinations = useMemo(() => experimental?.enableCases
+    ? [...moreDestinations, { label: T("components.CoordinatorSidebar.cases"), to: "/cases", icon: Boxes }]
+    : moreDestinations, [experimental?.enableCases]);
   const visiblePrimaryIds = useMemo(
     () => getVisiblePrimaryNavIds(primaryNavOrder.order, hiddenNavigation.hidden, responsibilitiesHome),
     [primaryNavOrder.order, hiddenNavigation.hidden, responsibilitiesHome],
@@ -272,7 +269,7 @@ export function CoordinatorSidebar({ children }: { children?: ReactNode }) {
               const onHide = () => hiddenNavigation.toggle(id);
               const canCustomize = primaryNavOrder.canCustomize;
               if (id === "dashboard") return <PrimaryNavRow key="dashboard" id={id} label={label} canCustomize={canCustomize} onHide={onHide}>
-                <SidebarNavItem className="design-sidebar-item design-sidebar-pinned-item" to="/responsibilities" label={T("components.CoordinatorSidebar.dashboard")} icon={Compass} />
+                <SidebarNavItem className="design-sidebar-item design-sidebar-pinned-item" to="/responsibilities" label={T("components.responsibilities.DashboardOutline.responsibilities")} icon={Compass} />
               </PrimaryNavRow>;
               if (id === "chat") return <PrimaryNavRow key="chat" id={id} label={label} canCustomize={canCustomize} onHide={onHide}>
                 <SidebarNavItem className="design-sidebar-item design-sidebar-pinned-item" to="/chats" label={T("components.CoordinatorSidebar.chat")} icon={MessageCircle} badge={unreadChatCount} badgeLabel={T("components.CoordinatorSidebar.unreadChats")} />

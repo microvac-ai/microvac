@@ -1,5 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { registerMonitorKind as registerSharedMonitorKind, __unregisterMonitorKindForTests } from "@paperclipai/shared";
+import {
+  registerMonitorKind as registerSharedMonitorKind,
+  __unregisterMonitorKindForTests,
+  HTTP_CONTENT_MATCH_MONITOR_KIND,
+} from "@paperclipai/shared";
 import { normalizeIssueExecutionPolicy, redactIssueMonitorExternalRef } from "../../services/issue-execution-policy.js";
 import { registerMonitorKind, unregisterMonitorKind } from "../monitor-registry.js";
 import { displayableProbeMonitorExternalRef, normalizeProbeMonitorExternalRef, normalizeProbeMonitorMatch } from "./policy.js";
@@ -30,7 +34,7 @@ describe("probe monitor policy", () => {
     registerSharedMonitorKind("external_service");
   });
   afterEach(() => {
-    __unregisterMonitorKindForTests("http_content_match");
+    __unregisterMonitorKindForTests(HTTP_CONTENT_MATCH_MONITOR_KIND);
     __unregisterMonitorKindForTests("external_service");
   });
 

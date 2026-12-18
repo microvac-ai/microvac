@@ -3671,6 +3671,10 @@ registry.registerPath({
   path: "/api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}",
   tags: ["summaries"],
   summary: "Write a summary revision (Summarizer built-in agent only)",
+  description: "Requires the Summarizer agent's credentials from the run of the linked generation task. "
+    + "In local_trusted mode, a credential-less local operator process (a Hermes gateway terminal) may write "
+    + "on behalf of that run only while the task named by generationIssueId is assigned to the Summarizer "
+    + "and its checked-out run is still running; the activity log records the delegation.",
   request: {
     params: summarySlotParams,
     body: jsonBody(writeSummarySlotSchema),

@@ -1281,7 +1281,7 @@ describe("issue execution policy routes", () => {
         assigneeAgentId: "33333333-3333-4333-8333-333333333333",
         executionPolicy: {
           monitor: {
-            nextCheckAt: "2026-04-11T12:30:00.000Z",
+            nextCheckAt: "2099-04-11T12:30:00.000Z",
             scheduledBy: "assignee",
           },
         },
@@ -1342,6 +1342,177 @@ describe("issue execution policy routes", () => {
     expect(mockIssueService.createChild).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { assignee: "22222222-2222-4222-8222-222222222222", status: 403 },
+    { assignee: "33333333-3333-4333-8333-333333333333", status: 422 },
+  ])("rejects an agent's generic CI child monitor without writing (status $status)", async ({ assignee, status }) => {
+    mockAccessService.hasPermission.mockResolvedValue(true);
+    mockIssueService.getById.mockResolvedValue({
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      companyId: "company-1",
+      status: "in_progress",
+      assigneeAgentId: "33333333-3333-4333-8333-333333333333",
+      assigneeUserId: null,
+      createdByUserId: "local-board",
+      identifier: "PAP-1001",
+      title: "Parent issue",
+      executionPolicy: null,
+      executionState: null,
+    });
+    const res = await request(await createApp({
+      type: "agent",
+      agentId: "33333333-3333-4333-8333-333333333333",
+      companyId: "company-1",
+      runId: "run-1",
+    }))
+      .post("/api/issues/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/children")
+      .send({
+        title: "Child monitor",
+        status: "in_review",
+        assigneeAgentId: assignee,
+        executionPolicy: { monitor: {
+          serviceName: "github-ci",
+          notes: "gh pr view 12",
+          nextCheckAt: "2099-04-11T12:30:00.000Z",
+        } },
+      });
+    expect(res.status, JSON.stringify(res.body)).toBe(status);
+    if (status === 422) expect(res.body.error).toContain("github_pr_checks");
+    expect(mockIssueService.createChild).not.toHaveBeenCalled();
+  });
+
+  it("propagates both refusals through an experimentally composed child-route validator", async () => {
+    vi.resetModules();
+    const actual = await import("../microvac/pr-ci-monitor/agent-ci-guard.js");
+    const { unprocessable } = await import("../errors.js");
+    const { mkdtemp, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { GlobalPolicyStore, mountGlobalPolicies } = await import("../microvac/global-policies/store.js");
+    const { MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID } = await import("@paperclipai/shared");
+    const directory = await mkdtemp(join(tmpdir(), "composed-monitor-policy-"));
+    const store = new GlobalPolicyStore(join(directory, "policies.json"));
+    let unmount = () => {};
+    const extra = vi.fn(() => { throw unprocessable("Second validator refused"); });
+    const compose = (validators: Array<typeof actual.assertAgentCiWaitUsesScriptMonitor>) => {
+      if (!validators.includes(actual.assertAgentCiWaitUsesScriptMonitor)) throw new Error("Required CI validator missing");
+      return (actor: Parameters<typeof actual.assertAgentCiWaitUsesScriptMonitor>[0], monitor: unknown) => {
+        for (const validate of validators) validate(actor, monitor);
+      };
+    };
+    expect(() => compose([extra])).toThrow("Required CI validator missing");
+    const composed = compose([actual.assertAgentCiWaitUsesScriptMonitor, extra]);
+    vi.doMock("../microvac/pr-ci-monitor/agent-ci-guard.js", () => ({ ...actual, assertAgentCiWaitUsesScriptMonitor: composed }));
+    mockAccessService.hasPermission.mockResolvedValue(true);
+    mockIssueService.getById.mockResolvedValue({
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", companyId: "company-1", status: "in_progress",
+      assigneeAgentId: "33333333-3333-4333-8333-333333333333", assigneeUserId: null,
+      createdByUserId: "local-board", identifier: "PAP-1001", title: "Parent issue",
+      executionPolicy: null, executionState: null,
+    });
+    try {
+      const app = await createApp({ type: "agent", agentId: "33333333-3333-4333-8333-333333333333", companyId: "company-1", runId: "run-1" });
+      const send = (assigneeAgentId: string, serviceName: string, notes: string) => request(app)
+        .post("/api/issues/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/children")
+        .send({ title: "Child monitor", status: "in_review", assigneeAgentId,
+          executionPolicy: { monitor: { serviceName, notes, nextCheckAt: "2099-04-11T12:30:00.000Z" } } });
+      const unauthorized = await send("22222222-2222-4222-8222-222222222222", "github-ci", "gh pr view 12");
+      expect(unauthorized.status).toBe(403);
+      expect(extra).not.toHaveBeenCalled();
+      const ci = await send("33333333-3333-4333-8333-333333333333", "github-ci", "gh pr view 12");
+      expect(ci.status).toBe(422);
+      expect(ci.body.error).toContain("github_pr_checks");
+      expect(extra).not.toHaveBeenCalled();
+      const other = await send("33333333-3333-4333-8333-333333333333", "ordinary-service", "ordinary check");
+      expect(other.status).toBe(422);
+      expect(other.body.error).toBe("Second validator refused");
+      expect(extra).toHaveBeenCalledOnce();
+      unmount = mountGlobalPolicies(store);
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: false, actor: { type: "user", id: "admin" } });
+      const disabled = await send("33333333-3333-4333-8333-333333333333", "github-ci", "gh pr view 12");
+      expect(disabled.status).toBe(422);
+      expect(disabled.body.error).toBe("Second validator refused");
+      expect(extra).toHaveBeenCalledTimes(2);
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: true, actor: { type: "user", id: "admin" } });
+      const enabled = await send("33333333-3333-4333-8333-333333333333", "github-ci", "gh pr view 12");
+      expect(enabled.status).toBe(422);
+      expect(enabled.body.error).toContain("github_pr_checks");
+      expect(extra).toHaveBeenCalledTimes(2);
+      expect(mockIssueService.createChild).not.toHaveBeenCalled();
+    } finally {
+      unmount();
+      await rm(directory, { recursive: true, force: true });
+      vi.doUnmock("../microvac/pr-ci-monitor/agent-ci-guard.js");
+      vi.resetModules();
+    }
+  });
+
+  it("reads CI policy changes after constructing the child route", async () => {
+    const { mkdtemp, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { GlobalPolicyStore, mountGlobalPolicies } = await import("../microvac/global-policies/store.js");
+    const { prepareIssueMonitorUpdate } = await import("../services/issue-monitors.js");
+    const { MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, registerMonitorKind, isKnownMonitorKind, __unregisterMonitorKindForTests } = await import("@paperclipai/shared");
+    const kindWasRegistered = isKnownMonitorKind("external_service", []);
+    const directory = await mkdtemp(join(tmpdir(), "monitor-http-policy-"));
+    const store = new GlobalPolicyStore(join(directory, "policies.json"));
+    mockAccessService.hasPermission.mockResolvedValue(true);
+    mockIssueService.getById.mockResolvedValue({
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", companyId: "company-1", status: "in_progress",
+      assigneeAgentId: "33333333-3333-4333-8333-333333333333", assigneeUserId: null,
+      createdByUserId: "local-board", identifier: "PAP-1001", title: "Parent issue",
+      executionPolicy: null, executionState: null,
+    });
+    const app = await createApp({ type: "agent", agentId: "33333333-3333-4333-8333-333333333333", companyId: "company-1", runId: "run-1" });
+    const send = (assigneeAgentId = "33333333-3333-4333-8333-333333333333") => request(app).post("/api/issues/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/children").send({
+      title: "Child monitor", status: "in_review", assigneeAgentId,
+      executionPolicy: { monitor: { serviceName: "github-ci", notes: "gh pr view 12", nextCheckAt: "2099-04-11T12:30:00.000Z" } },
+    });
+    const serviceIssue = { status: "in_progress", assigneeAgentId: "33333333-3333-4333-8333-333333333333", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
+    const serviceActor = { type: "agent", agentId: "33333333-3333-4333-8333-333333333333" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+    const serviceMonitor = { serviceName: "github-ci", notes: "gh pr view 12", nextCheckAt: "2099-04-11T12:30:00.000Z" } as Parameters<typeof prepareIssueMonitorUpdate>[1];
+    const prepare = () => prepareIssueMonitorUpdate(serviceIssue, serviceMonitor, serviceActor, new Date("2026-01-01T00:00:00.000Z"));
+    let unmount = () => {};
+    try {
+      registerMonitorKind("external_service");
+      const unauthorized = () => send("22222222-2222-4222-8222-222222222222");
+      expect((await unauthorized()).status).toBe(403);
+      expect((await send()).status).toBe(422);
+      expect(prepare).toThrow(/github_pr_checks/);
+      expect(mockIssueService.createChild).not.toHaveBeenCalled();
+      unmount = mountGlobalPolicies(store);
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: false, actor: { type: "user", id: "admin" } });
+      expect((await unauthorized()).status).toBe(403);
+      expect(mockIssueService.createChild).not.toHaveBeenCalled();
+      expect((await send()).status).toBe(201);
+      expect(mockIssueService.createChild).toHaveBeenCalledTimes(1);
+      expect(prepare()).toMatchObject({ executionPolicy: { monitor: {
+        serviceName: "github-ci", notes: "gh pr view 12", nextCheckAt: "2099-04-11T12:30:00.000Z", scheduledBy: "assignee", maxAttempts: 4,
+      } } });
+      // Shared composition (composeIssueMonitorPolicy): the child route now applies
+      // the same agent external-monitor limits as prepareIssueMonitorUpdate, so
+      // maxAttempts is no longer left null here while the service defaults it to 4.
+      expect(mockIssueService.createChild.mock.calls[0]?.[1]).toMatchObject({
+        executionPolicy: { monitor: {
+          serviceName: "github-ci",
+          notes: "gh pr view 12",
+          nextCheckAt: "2099-04-11T12:30:00.000Z",
+          scheduledBy: "assignee",
+          maxAttempts: 4,
+        } },
+      });
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: true, actor: { type: "user", id: "admin" } });
+      expect((await send()).status).toBe(422);
+      expect(prepare).toThrow(/github_pr_checks/);
+      expect(mockIssueService.createChild).toHaveBeenCalledTimes(1);
+    } finally {
+      unmount();
+      if (!kindWasRegistered) __unregisterMonitorKindForTests("external_service");
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("normalizes spoofed child monitor scheduledBy to the assignee actor", async () => {
     mockAccessService.hasPermission.mockResolvedValue(true);
     mockIssueService.getById.mockResolvedValue({
@@ -1370,7 +1541,7 @@ describe("issue execution policy routes", () => {
         assigneeAgentId: "33333333-3333-4333-8333-333333333333",
         executionPolicy: {
           monitor: {
-            nextCheckAt: "2026-04-11T12:30:00.000Z",
+            nextCheckAt: "2099-04-11T12:30:00.000Z",
             scheduledBy: "board",
             externalRef: "https://example.test/deploy?token=secret",
           },

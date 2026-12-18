@@ -6,7 +6,7 @@ import { agentInstructionsService, agentService, logActivity } from "../../servi
 import { createAgentLifecycle } from "../../services/agent-lifecycle.js";
 import { activePluginSettings } from "../settings/plugin-settings.js";
 import type { ConfigService } from "../config/service.js";
-import type { ActiveDaneel } from "./plugin.js";
+import type { ActiveDaneel } from "./port.js";
 import { DANEEL_CAPABILITIES, DANEEL_DISPLAY_NAME, DANEEL_SKILL } from "./skill.js";
 
 /**

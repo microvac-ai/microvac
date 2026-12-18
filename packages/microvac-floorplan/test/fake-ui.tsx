@@ -9,6 +9,7 @@ type Handler = (path: string, body?: unknown) => unknown;
 export const fake = {
   calls: [] as unknown[][],
   toasts: [] as { title: string; body?: string; tone?: string }[],
+  breadcrumbs: [] as { label: string; href?: string }[],
   get: (() => undefined) as Handler,
   post: (() => ({})) as Handler,
   put: (() => ({})) as Handler,
@@ -17,6 +18,7 @@ export const fake = {
     this.pathname = "/MON/floorplan";
     this.calls = [];
     this.toasts = [];
+    this.breadcrumbs = [];
     this.get = () => undefined;
     this.post = () => ({});
     this.put = () => ({});
@@ -64,6 +66,9 @@ export function useQueryClient() {
 }
 export function useSelectedCompany() {
   return { companyId: "c1", company: { issuePrefix: "MON" } };
+}
+export function useBreadcrumbs(crumbs: readonly { label: string; href?: string }[]) {
+  fake.breadcrumbs = crumbs.map((crumb) => ({ ...crumb }));
 }
 export function useToast() {
   return (input: { title: string; body?: string; tone?: string }) => void fake.toasts.push(input);

@@ -1,9 +1,10 @@
-import { createElement, lazy } from "react";
+import { createElement, lazy, useEffect } from "react";
 import * as ReactQuery from "@tanstack/react-query";
 import * as Router from "@/lib/router";
 import { api, ApiError } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { MarkdownBody } from "@/components/MarkdownBody";
+import { invalidateInteractionRecordViews } from "@/lib/attention-record-views";
 import { CompanyPatternIcon } from "@/components/CompanyPatternIcon";
 import {
   DropdownMenu,
@@ -22,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useOptionalCompany } from "@/context/CompanyContext";
 import { useOptionalToastActions } from "@/context/ToastContext";
+import { useOptionalBreadcrumbs } from "@/context/BreadcrumbContext";
 import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
 import { queryKeys } from "@/lib/queryKeys";
 import { cn, relativeTime } from "@/lib/utils";
@@ -94,6 +96,27 @@ function useAgentRunWatch(
   return useAgentRunWatchCore(issueId, companyId, options?.enabled !== false);
 }
 
+/** One entry of the board's top bar trail; `href` is a board path (`/floorplan`), company prefix added by the host. */
+interface PluginBreadcrumb {
+  label: string;
+  href?: string;
+}
+
+/**
+ * Sets the board's top bar trail for a plugin page (1.12, MON-1914), so a
+ * full-screen page needs no bar of its own for its title and way back. Does
+ * nothing outside a breadcrumb provider.
+ */
+function useBreadcrumbs(crumbs: readonly PluginBreadcrumb[]) {
+  const context = useOptionalBreadcrumbs();
+  const setBreadcrumbs = context?.setBreadcrumbs;
+  const key = JSON.stringify(crumbs.map(({ label, href }) => [label, href ?? null]));
+  useEffect(() => {
+    if (!setBreadcrumbs) return;
+    setBreadcrumbs((JSON.parse(key) as [string, string | null][]).map(([label, href]) => (href ? { label, href } : { label })));
+  }, [setBreadcrumbs, key]);
+}
+
 /** Shows a toast when the page has a toast provider; does nothing otherwise. */
 function useToast() {
   const bridge = useHostBridge();
@@ -145,6 +168,8 @@ export const microvacUi = Object.freeze({
   api,
   ApiError,
   queryKeys,
+  /** Invalidates every host view of a record after a direct write (1.11, ADR 0019 / MON-1853). */
+  invalidateInteractionRecordViews,
   useQuery: ReactQuery.useQuery,
   useQueries: ReactQuery.useQueries,
   useMutation: ReactQuery.useMutation,
@@ -152,6 +177,8 @@ export const microvacUi = Object.freeze({
   useSelectedCompany,
   useViewerId,
   useToast,
+  /** Sets the board's top bar trail (since 1.12.0, MON-1914). */
+  useBreadcrumbs,
   /** Watches an issue's live agent run output (since 1.7.0, ADR 0023 / MON-1233). */
   useAgentRunWatch,
   /** Tasks: list (with block reasons), update, create, retry the last run (1.2). */
@@ -210,6 +237,9 @@ export const microvacUi = Object.freeze({
   /**
    * Plugin cards (since 1.3.0, ADR 0015): the card body registry
    * (`register`, `lookup`, `useRenderer`), the answer call and the host frame.
+   * Since 1.11.0 (ADR 0019 / MON-1853), also `registerKind`/`lookupKind`/
+   * `useKindRenderer`, keyed by `interaction.kind` for a first-class kind a
+   * plugin owns outside the generic `plugin_card` shape.
    */
   cards,
 

@@ -42,7 +42,7 @@ export type {
   SuggestTasksResultCreatedTask,
 } from "@paperclipai/shared";
 import { pluginCardSummary } from "@/microvac/plugin-cards/PluginCardBody";
-import { secretRequestSummary } from "@/microvac/secret-requests/SecretRequestCard";
+import { secretRequestSummary } from "@/microvac/plugin-cards/secretRequestSummary";
 import type {
   AskUserQuestionsAnswer,
   AskUserQuestionsInteraction,

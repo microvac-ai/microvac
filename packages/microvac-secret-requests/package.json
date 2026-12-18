@@ -1,0 +1,51 @@
+{
+  "name": "@microvac/plugin-secret-requests",
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "Microvac plugin: masked secret requests from cards, their route, the scoped env bindings they add to agent runs (ADR 0019, MON-1842), and the secret request / vault unlock interaction cards (ADR 0019, ADR 0023, MON-1853).",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/host.d.ts",
+      "default": "./src/index.js"
+    },
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "lib"
+  ],
+  "microvac": {
+    "ui": "^1.11.0"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [],
+      "external": [
+        "@microvac/ui"
+      ],
+      "immediately": true,
+      "minify": true
+    }
+  },
+  "scripts": {
+    "build:client": "node ../../scripts/microvac/build-client-plugin.mjs .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@paperclipai/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@tanstack/react-query": "^5.90.21",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.5",
+    "jsdom": "^30.0.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "typescript": "^7.0.2"
+  }
+}

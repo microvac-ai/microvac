@@ -260,6 +260,11 @@
     "publishFromCi": true
   },
   {
+    "dir": "packages/microvac-secret-requests",
+    "name": "@microvac/plugin-secret-requests",
+    "publishFromCi": true
+  },
+  {
     "dir": "packages/microvac-home-overview",
     "name": "@microvac/plugin-home-overview",
     "publishFromCi": true
@@ -272,6 +277,11 @@
   {
     "dir": "packages/microvac-pr-ci-monitor",
     "name": "@microvac/plugin-pr-ci-monitor",
+    "publishFromCi": true
+  },
+  {
+    "dir": "packages/microvac-daneel",
+    "name": "@microvac/plugin-daneel",
     "publishFromCi": true
   }
 ]
