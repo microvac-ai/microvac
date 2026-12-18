@@ -196,7 +196,17 @@ export function composeIssueMonitorPolicy<
   let composedMonitor: T | null = monitor
     ? { ...structuredClone(monitor), nextCheckAt: capturedNextCheckAt! }
     : null;
-  const composedActor = structuredClone(actor);
+  // `actor` (typically `req.actor`) may carry an in-place memoization cache
+  // of in-flight authorization promises (see
+  // `__responsibleUserSnapshotMemo` in authorization.ts), attached by an
+  // earlier authorization call sharing the same actor reference within this
+  // request. That cache is a non-cloneable Promise map and is request-scoped
+  // bookkeeping, not actor identity: strip it before structuredClone, the
+  // same way authorization.ts does when it hands the actor to another
+  // context (`{ ...actor, __responsibleUserSnapshotMemo: undefined }`).
+  const { __responsibleUserSnapshotMemo: _discardedMemo, ...actorForClone } =
+    actor as AuthorizationActor & { __responsibleUserSnapshotMemo?: unknown };
+  const composedActor = structuredClone(actorForClone) as AuthorizationActor;
   assertAgentCiWaitUsesScriptMonitor(composedActor, composedMonitor);
   if (composedMonitor && composedActor.type === "agent" &&
       composedMonitor.serviceName !== PROVIDER_QUOTA_MONITOR_SERVICE_NAME &&
