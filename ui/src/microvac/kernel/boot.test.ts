@@ -97,11 +97,18 @@ describe("bootBrowserKernel", () => {
     expect(applyHook("issue/default-assignee", "agent:a", { recent: "agent:a", primary: "" })).toBe("agent:a");
   });
 
-  it("rejects with the names of the client plugins that did not activate, and why", async () => {
+  it("keeps the kernel available when a client plugin fails, and reports why", async () => {
     const failing = { apply: () => { throw new Error("boom"); } };
-    const { win } = fakeWindow(["broken"], { broken: failing });
-    await expect(bootBrowserKernel({ win, container: {} as HTMLElement })).rejects.toThrow(/broken: apply failed: boom/);
+    const working = { name: "working", inject: ["hooks"], apply(ctx: Context) {
+      ctx.hooks.register("issue/default-assignee", () => "agent:working");
+    } };
+    const { win } = fakeWindow(["working", "broken"], { working, broken: failing });
+    const kernel = await bootBrowserKernel({ win, container: {} as HTMLElement });
+    expect(kernel).toBeDefined();
     expect(clientPluginFailure("broken")).toBe("apply failed: boom");
+    expect(applyHook("issue/default-assignee", "agent:a", { recent: "agent:a", primary: "" })).toBe("agent:working");
+    await kernel!.dispose();
+    expect(applyHook("issue/default-assignee", "agent:a", { recent: "agent:a", primary: "" })).toBe("agent:a");
   });
 
   it("gives client plugins the page slots, and empties a slot when its plugin leaves", async () => {
@@ -129,8 +136,9 @@ describe("bootBrowserKernel", () => {
       refusal = error;
     }
     const { win } = fakeWindow(["future"], { future: refusal });
-    await expect(bootBrowserKernel({ win, container: {} as HTMLElement })).rejects.toThrow(/future/);
+    const kernel = await bootBrowserKernel({ win, container: {} as HTMLElement });
     expect(clientPluginFailure("future")).toMatch(/import failed \(future needs Microvac UI \^99\.0\.0; this page provides /);
+    await kernel!.dispose();
   });
 
   it("puts Paperclip's slots in the root slot before mounting the renderer", async () => {

@@ -90,8 +90,8 @@ function inactiveEntries(ctx: Context, modules: ClientModuleSystem): { name: str
 
 /**
  * Boots the browser kernel. Resolves undefined when the page was not served
- * by a server kernel (no bootstrap facade); rejects, naming them, when a
- * served client plugin does not activate.
+ * by a server kernel (no bootstrap facade). Reports inactive client plugins
+ * without discarding the other active entries.
  */
 export async function bootBrowserKernel(options: BootBrowserKernelOptions): Promise<BrowserKernel | undefined> {
   const facade = options.win.__ModuleLoader__;
@@ -134,7 +134,7 @@ export async function bootBrowserKernel(options: BootBrowserKernelOptions): Prom
     const failures = inactiveEntries(ctx, modules);
     recordClientPluginFailures(failures);
     if (failures.length > 0) {
-      throw new Error(`microvac: client plugins did not activate\n${failures.map(({ name, reason }) => `${name}: ${reason}`).join("\n")}`);
+      console.error(`microvac: client plugins did not activate\n${failures.map(({ name, reason }) => `${name}: ${reason}`).join("\n")}`);
     }
     await ctx.inject(["uiRenderer"], (scope) => {
       scope.effect(() => (scope.get("uiRenderer") as UiRenderer).mount(options.container), "microvac: slot renderer mount");
