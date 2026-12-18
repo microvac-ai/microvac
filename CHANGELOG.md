@@ -1,3 +1,15 @@
+# [0.2.0-rc.126](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.125...microvac-v0.2.0-rc.126) (2026-12-18)
+
+
+### Bug Fixes
+
+* **publications:** close direct entry.ctx.registry.plugin() replay (MON-1996) ([a7e5431](https://github.com/microvac-ai/microvac/commit/a7e54318351d0761b3c4f5741f3ae939c1830d90))
+* **publications:** distinguish reload-in-flight from disabled entry (MON-2004) ([898c39a](https://github.com/microvac-ai/microvac/commit/898c39a156994b992b0c9e4df76f7b298d1dd05f))
+* **publications:** tie activation to the owner fiber's own boot ([1ef63fb](https://github.com/microvac-ai/microvac/commit/1ef63fb22c12bc66d243f251beef609a6feb40db))
+* **publications:** verify caller identity against the loader's own tree ([f0dda0b](https://github.com/microvac-ai/microvac/commit/f0dda0b7689256c68ffb1fe743d77bac6bee4212))
+* **publications:** verify entry's fiber-parent, not just tree membership ([bb4192d](https://github.com/microvac-ai/microvac/commit/bb4192d96715a7890b7acf8b3138c47e380381ae))
+* **publications:** verify publicationsPort caller through the Cordis loader ([f143462](https://github.com/microvac-ai/microvac/commit/f143462241966f437bc6aca9f92753526e6225c7))
+
 # [0.2.0-rc.125](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.124...microvac-v0.2.0-rc.125) (2026-12-18)
 
 
