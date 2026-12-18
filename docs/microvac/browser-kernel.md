@@ -28,7 +28,7 @@ The module system hands the page document-relative references (`plugins/…`). T
 The `slots` service of `dsh-client-ui-slots` is the only slot registry. `PaperclipSlotsPlugin` (`paperclip-slots.tsx`):
 
 - occupies the `root` slot and declares one `list` slot per Paperclip slot type, keyed `paperclip.<type>` (for example `paperclip.sidebar`), plus Microvac's own slots (`microvac.plugin-settings`, `microvac.task-mode-tab`, `microvac.agent-settings`);
-- is plugged before the loader, so it declares those slots as soon as the `slots` entry provides its service, before any client plugin registers into one. Registering into an undeclared slot throws, which fails the plugin and the whole browser kernel;
+- is plugged before the loader, so it declares those slots as soon as the `slots` entry provides its service, before any client plugin registers into one. Registering into an undeclared slot fails that plugin; other active entries remain running;
 - installs a `session` scope adapter that always yields the absent binding. The renderer renders `root` inside the `session-maybe` scope, and Paperclip pages keep their own state, so the browser kernel has no session.
 
 An entry in a `list` slot needs an `id` (`ctx.slots.register({ name, id }, component)`); use the plugin name.
