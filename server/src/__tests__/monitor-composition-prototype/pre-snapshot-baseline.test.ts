@@ -28,6 +28,25 @@ describe("actual pre-snapshot monitor service baseline", () => {
     expect(structuredClone(inherited).nextCheckAt).toBeUndefined();
   });
 
+  it("shows eager snapshotting reverses timeout and unrelated getter errors at the real service boundary", () => {
+    const board = { type: "board" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+    const timeoutError = new Error("timeout getter");
+    const extraError = new Error("extra getter");
+    const makeInput = () => {
+      const { timeoutAt: _timeoutAt, ...rest } = monitor;
+      return {
+        ...rest,
+        get extra() { throw extraError; },
+        get timeoutAt(): string | null { throw timeoutError; },
+      };
+    };
+    const direct = makeInput();
+    expect(() => prepareIssueMonitorUpdate(issue, direct, board, now)).toThrow(timeoutError);
+    const copied = makeInput();
+    expect(Date.parse(copied.nextCheckAt)).toBeGreaterThan(now.getTime());
+    expect(() => structuredClone(copied)).toThrow(extraError);
+  });
+
   it("accepts a future-then-expired getter without a second date check", () => {
     let reads = 0;
     const input = { ...monitor, get nextCheckAt() { return ++reads === 1 ? future : expired; } };
