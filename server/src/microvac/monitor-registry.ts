@@ -112,7 +112,18 @@ export function monitorKindCountsAsWakePath(kind: string | null | undefined): bo
   return registry.get(kind)?.countsAsWakePath ?? true;
 }
 
-/** Test-only: remove a registered kind so suites do not leak state across files. */
-export function __unregisterMonitorKindForTests(kind: string): void {
+/**
+ * Removes a registered kind from the core dispatch registry (MON-1846): a
+ * disableable plugin calls this when it stops, so the scheduler no longer
+ * evaluates its kind(s). This does not touch `executionPolicy.monitor.kind`
+ * validation (`@paperclipai/shared`'s registry is append-only by design) and
+ * does not clear an already-armed monitor row: it only stops dispatch from
+ * finding a definition for it, which `assertMonitorKindAvailable`
+ * (`services/issue-monitors.ts`) uses to refuse arming a new one.
+ */
+export function unregisterMonitorKind(kind: string): void {
   registry.delete(kind);
 }
+
+/** @deprecated use `unregisterMonitorKind`; kept so existing suites do not need to change. */
+export const __unregisterMonitorKindForTests = unregisterMonitorKind;

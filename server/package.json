@@ -86,6 +86,7 @@
     "@microvac/plugin-wayfinder": "workspace:*",
     "@microvac/plugin-sales": "workspace:*",
     "@microvac/plugin-bitwarden": "workspace:*",
+    "@microvac/plugin-probe-monitors": "workspace:*",
     "@microvac/plugin-archify": "workspace:*",
     "@microvac/plugin-dashboard-classic": "workspace:*",
     "@microvac/plugin-floorplan": "workspace:*",

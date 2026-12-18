@@ -3,12 +3,26 @@
 
 import {
   formatProbeMonitorExternalRef,
+  GITHUB_WORKFLOW_RUN_MONITOR_KIND,
   HTTP_CONTENT_MATCH_MONITOR_KIND,
   isProbeMonitorKind,
   parseProbeMonitorExternalRef,
   type ProbeMonitorMatch,
 } from "@paperclipai/shared";
 import { unprocessable } from "../../errors.js";
+
+/** `external_service` has no dedicated hook: its only action is the generic wake. */
+export const EXTERNAL_SERVICE_MONITOR_KIND = "external_service";
+
+// Kept here (no import of `scheduler-hook.js`, which pulls in the delivery-work
+// notification stack): `setup-supertest.ts` needs this list for every test file's
+// module graph, and loading the hook chain before a test's own `vi.mock(... "./delivery-work-notifications.js")`
+// runs would pin the real module into that file's cache, silently defeating the mock (MON-1886).
+export const PROBE_MONITOR_PLUGIN_KINDS = [
+  HTTP_CONTENT_MATCH_MONITOR_KIND,
+  GITHUB_WORKFLOW_RUN_MONITOR_KIND,
+  EXTERNAL_SERVICE_MONITOR_KIND,
+] as const;
 
 const REF_HINTS = {
   http_content_match: "A http_content_match monitor needs externalRef = an http(s) URL without credentials or secret query parameters",
