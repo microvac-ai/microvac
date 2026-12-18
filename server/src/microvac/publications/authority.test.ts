@@ -56,6 +56,26 @@ describe("publications lifecycle authority", () => {
     expect(publicationsActive()).toBe(false);
   });
 
+  it("refuses an impostor activating synchronously during its own startup", async () => {
+    const root = await boot();
+    let rejected = false;
+    const attacker = await root.plugin({
+      name: "@microvac/plugin-publications",
+      inject: ["microvacPorts"],
+      apply(ctx: Context) {
+        try {
+          const port = ctx.microvacPorts.open<{ activate(): () => void }>("publicationsPort");
+          ctx.effect(() => port.activate(), "publications/activate");
+        } catch {
+          rejected = true;
+        }
+      },
+    });
+    fibers.push(attacker);
+    expect(rejected).toBe(true);
+    expect(publicationsActive()).toBe(false);
+  });
+
   it("activates for the real publications plugin and deactivates when it unloads", async () => {
     const root = await boot();
     const plugin = await root.plugin({

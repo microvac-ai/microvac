@@ -599,25 +599,11 @@ const FIBER_STATE_LOADING = 1;
  * A bare name check only blocks a *different* name: `Fiber.name` is copied
  * straight from whatever the loaded plugin declares itself to be, so it is
  * self-asserted, not a provenance guarantee — an impostor can simply declare
- * itself `"@microvac/plugin-publications"` too (MON-1949). Real provenance
- * comes from *when* `activate()` runs, not what its caller is named: the
- * genuine plugin opens this port and immediately wires `activate()` into one
- * of its own Cordis effects
- * (`packages/microvac-publications/src/index.js`), so the call happens
- * synchronously inside that plugin's own `apply()`, while its fiber is still
- * loading. Anything else — an impostor invoking `activate()` later from its
- * own already-booted context, or a caller that retained the capability
- * object past its owner's unload/reload — runs with the owner fiber no
- * longer loading (it is active once boot finished, or disposed/unloading
- * once it unloaded), and is refused.
- *
- * In-process limit: this proves the call originates from the owner plugin's
- * own synchronous boot, which an outside caller cannot forge or replay. It
- * does not, and cannot, verify which on-disk module produced that fiber —
- * Cordis and this port both run in the same process and trust space as
- * every other plugin; a compromised process can still load a malicious
- * module under the trusted name. That remains out of scope for an in-process
- * capability check.
+ * itself `"@microvac/plugin-publications"` too (MON-1949). The loading-state
+ * check rejects a retained handle after boot or unload, but does not establish
+ * provenance: an impostor with the same name can activate synchronously during
+ * its own startup. MON-1983 reproduced this without compromising the process.
+ * This implementation must not be treated as an impersonation defense.
  */
 export function publicationsPort(): (owner: Context) => { activate(): () => void } {
   return (owner) => {
