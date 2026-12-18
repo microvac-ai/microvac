@@ -27,8 +27,8 @@ export function applyAgentExternalMonitorLimits<T extends { kind?: string | null
 import type { issues } from "@paperclipai/db";
 import { z } from "zod";
 import { forbidden, unprocessable } from "../errors.js";
-import { assertAgentCiWaitUsesScriptMonitor } from "../microvac/pr-ci-monitor/agent-ci-guard.js";
 import { getMonitorKindDefinition } from "../microvac/monitor-registry.js";
+import { runIssueMonitorPolicyGuards } from "../microvac/issue-monitor-policy-guard.js";
 import type { accessService } from "./access.js";
 import { authorizationDeniedDetails, type AuthorizationActor } from "./authorization.js";
 import { applyIssueMonitorPolicyTransition, normalizeIssueExecutionPolicy, parseIssueExecutionState, redactIssueMonitorExternalRef, setIssueExecutionPolicyMonitorScheduledBy } from "./issue-execution-policy.js";
@@ -223,7 +223,7 @@ export function composeIssueMonitorPolicy<
   const { __responsibleUserSnapshotMemo: _discardedMemo, ...actorForClone } =
     actor as AuthorizationActor & { __responsibleUserSnapshotMemo?: unknown };
   const composedActor = structuredClone(actorForClone) as AuthorizationActor;
-  assertAgentCiWaitUsesScriptMonitor(composedActor, composedMonitor);
+  runIssueMonitorPolicyGuards(composedActor, composedMonitor);
   if (composedMonitor && composedActor.type === "agent" &&
       composedMonitor.serviceName !== PROVIDER_QUOTA_MONITOR_SERVICE_NAME &&
       (composedMonitor.kind == null || composedMonitor.kind === "external_service")) {

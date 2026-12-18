@@ -335,7 +335,13 @@ describe("experimental composition mutation boundary", () => {
     }
   });
 
-  it("documents that a later validator can change an already checked monitor", async () => {
+  // MON-1893: the generic registry now clones `actor`/`monitor` before
+  // calling each guard (see `issue-monitor-policy-guard.ts`), so a later
+  // validator's mutation never leaks into an earlier one's already-checked
+  // view, nor into the stored result — this replaces the direct-call
+  // architecture's weaker guarantee (a raw, unlcloned pass-through) that an
+  // older version of this test documented.
+  it("isolates a later validator's mutation from an earlier already-checked view", async () => {
     vi.resetModules();
     const actual = await import("../microvac/pr-ci-monitor/agent-ci-guard.js");
     const mutate = (_actor: unknown, value: unknown) => {
@@ -356,7 +362,7 @@ describe("experimental composition mutation boundary", () => {
       const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepare>[0];
       const actor = { type: "agent", agentId: "a" } as Parameters<typeof prepare>[2];
       const monitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", kind: "external_service", serviceName: "ordinary-service", notes: "ordinary check", externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
-      expect(prepare(issue, monitor, actor, now).executionPolicy).toMatchObject({ monitor: { serviceName: "github-ci", notes: "gh pr view 12" } });
+      expect(prepare(issue, monitor, actor, now).executionPolicy).toMatchObject({ monitor: { serviceName: "ordinary-service", notes: "ordinary check" } });
     } finally {
       vi.doUnmock("../microvac/pr-ci-monitor/agent-ci-guard.js");
       vi.resetModules();
