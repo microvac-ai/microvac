@@ -1,4 +1,5 @@
 import { Context, Service } from "@deepseek-ai/cordis";
+import type { ClientModuleRegistry } from "@deepseek-ai/dsh-client-modules";
 
 /**
  * Web carrier: the kernel's `webServer` service. Client plugins (through
@@ -63,9 +64,17 @@ let activeCarrier: WebCarrier | null = null;
 
 export class WebCarrier extends Service {
   private readonly routes: WebRoute[] = [];
+  private registry: ClientModuleRegistry | undefined;
 
   constructor(ctx: Context) {
     super(ctx, "webServer");
+    ctx.inject(["clientModules"], (scope) => {
+      const registry = scope.clientModules;
+      this.registry = registry;
+      scope.effect(() => () => {
+        if (this.registry === registry) this.registry = undefined;
+      }, "microvac/client-graph-registry");
+    });
     ctx.effect(() => {
       activeCarrier = this;
       return () => {
@@ -96,12 +105,22 @@ export class WebCarrier extends Service {
     return response.status === 404 ? undefined : response;
   }
 
+  /** Subscribe to changes only while the registry is available. */
+  subscribeGraphChanges(listener: () => void): (() => void) | undefined {
+    return this.registry?.onGraphChanged(listener);
+  }
+
   /** Rows the running plugins contribute to the HTML shell, in contribution order. */
   injections(peer: IndexInjectionPeer = SHELL_PEER): IndexInjection[] {
     const table: IndexInjection[] = [];
     this.ctx.emit("webserver/index-inject", table, peer);
     return table;
   }
+}
+
+/** Subscribe to payload-free graph invalidations; unavailable until the registry is running. */
+export function subscribeClientGraphChanges(listener: () => void): (() => void) | undefined {
+  return activeCarrier?.subscribeGraphChanges(listener);
 }
 
 /** Reads the same serialized graph the shell gives this actor; no kernel returns undefined. */
