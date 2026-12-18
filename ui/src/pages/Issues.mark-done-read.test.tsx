@@ -53,5 +53,7 @@ it.each(["mine", "unread", "recent"])("marks only unread done tasks in the combi
     await act(async () => button.click());
     await vi.waitFor(() => expect(calls).toContain("/api/issues/done-unread/read"));
     expect(calls.filter((path) => path.endsWith("/read"))).toEqual(["/api/issues/done-unread/read"]);
+    // Let Inbox's 300 ms fade-out timer fire before teardown removes `window`.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
   } finally { await act(async () => root.unmount()); client.clear(); }
 });
