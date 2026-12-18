@@ -8,6 +8,7 @@ import { PaperclipSlotsPlugin } from "./paperclip-slots";
 import { fromSiteRoot, loadBundleFromSiteRoot } from "./site-root";
 import { markKernelSettled, markKernelStarting } from "./readiness";
 import { platformModules, type PlatformModule } from "./static-modules";
+import { wireCrossTabPluginSync, type CrossTabSyncWindow } from "./cross-tab-sync";
 
 /**
  * Browser kernel: a Cordis context in the page whose plugins are the client
@@ -27,7 +28,11 @@ interface ClientModuleSystem {
   prefetch(id: string): Promise<void>;
   importError(id: string): Error | undefined;
   dispose(): Promise<void>;
-  readonly entries: { start(loader: unknown, manifest: unknown): Promise<void> };
+  readonly entries: {
+    start(loader: unknown, manifest: unknown): Promise<void>;
+    /** Applies a freshly fetched Host graph (module URLs, revisions, dependencies, config), unlike the ids-only `reconcile`. */
+    sync(graph: unknown): Promise<void>;
+  };
 }
 
 interface ClientModuleLoaderFacade {
@@ -52,6 +57,24 @@ interface UiRenderer {
 export interface BrowserKernel {
   ctx: Context;
   dispose(): Promise<void>;
+  /**
+   * Reconciles running client plugins against a freshly served manifest:
+   * starts an entry newly present (activation initially absent included),
+   * stops an entry no longer present, and leaves every other entry running.
+   * Never disposes the kernel or reloads the page.
+   *
+   * Limited to ids: it can only start an id this tab's module system was
+   * already served (see `syncGraph` for a freshly fetched Host graph).
+   */
+  reconcile(manifest: { plugins: readonly { id: string }[] }): Promise<void>;
+  /**
+   * Applies a freshly fetched Host graph (module URLs, revisions, dependencies,
+   * config) through the module system's own `ClientEntries.sync`, so an id
+   * truly new to this tab can actually start, unlike ids-only `reconcile`.
+   * A graph of another release is not applied; `sync` reports it instead of
+   * throwing. Never disposes the kernel or reloads the page.
+   */
+  syncGraph(graph: unknown): Promise<void>;
 }
 
 export interface BootBrowserKernelOptions {
@@ -90,8 +113,8 @@ function inactiveEntries(ctx: Context, modules: ClientModuleSystem): { name: str
 
 /**
  * Boots the browser kernel. Resolves undefined when the page was not served
- * by a server kernel (no bootstrap facade); rejects, naming them, when a
- * served client plugin does not activate.
+ * by a server kernel (no bootstrap facade). Reports inactive client plugins
+ * without discarding the other active entries.
  */
 export async function bootBrowserKernel(options: BootBrowserKernelOptions): Promise<BrowserKernel | undefined> {
   const facade = options.win.__ModuleLoader__;
@@ -134,12 +157,39 @@ export async function bootBrowserKernel(options: BootBrowserKernelOptions): Prom
     const failures = inactiveEntries(ctx, modules);
     recordClientPluginFailures(failures);
     if (failures.length > 0) {
-      throw new Error(`microvac: client plugins did not activate\n${failures.map(({ name, reason }) => `${name}: ${reason}`).join("\n")}`);
+      console.error(`microvac: client plugins did not activate\n${failures.map(({ name, reason }) => `${name}: ${reason}`).join("\n")}`);
     }
     await ctx.inject(["uiRenderer"], (scope) => {
       scope.effect(() => (scope.get("uiRenderer") as UiRenderer).mount(options.container), "microvac: slot renderer mount");
     });
-    return { ctx, dispose };
+    const reportFailures = () => {
+      const failures = inactiveEntries(ctx, modules);
+      recordClientPluginFailures(failures);
+      if (failures.length > 0) {
+        console.error(`microvac: client plugins did not activate\n${failures.map(({ name, reason }) => `${name}: ${reason}`).join("\n")}`);
+      }
+    };
+    const reconcile = async (manifest: { plugins: readonly { id: string }[] }): Promise<void> => {
+      const nextIds = new Set(manifest.plugins.map((row) => row.id));
+      const currentEntries = [...ctx.loader.entries()];
+      const currentIds = new Set(currentEntries.map((entry) => entry.options.name));
+      // Stop an entry no longer served before starting new ones, so a plugin
+      // renamed in place (removed id, added id) never runs both at once.
+      for (const entry of currentEntries) {
+        if (!nextIds.has(entry.options.name)) ctx.loader.remove(entry.id);
+      }
+      for (const id of nextIds) {
+        if (!currentIds.has(id)) await ctx.loader.create({ name: id });
+      }
+      await ctx.loader.await();
+      reportFailures();
+    };
+    const syncGraph = async (graph: unknown): Promise<void> => {
+      await modules.entries.sync(graph);
+      await ctx.loader.await();
+      reportFailures();
+    };
+    return { ctx, dispose, reconcile, syncGraph };
   } catch (error) {
     await dispose().catch(() => {});
     throw error;
@@ -159,7 +209,20 @@ export function startBrowserKernel(): Promise<BrowserKernel | undefined> {
     const container = document.createElement("div");
     container.id = "microvac-kernel";
     document.body.append(container);
-    return bootBrowserKernel({ win: window as BrowserKernelWindow, container });
+    const kernel = await bootBrowserKernel({ win: window as BrowserKernelWindow, container });
+    if (kernel !== undefined) {
+      // Payload-free cross-tab lifecycle sync (docs/microvac/browser-kernel.md,
+      // "Cross-tab plugin lifecycle sync"): tell sibling tabs this tab just
+      // applied today's graph, and apply theirs when they signal back.
+      const sync = wireCrossTabPluginSync(kernel, window as unknown as CrossTabSyncWindow);
+      sync.notifyChanged();
+      const originalDispose = kernel.dispose;
+      kernel.dispose = async () => {
+        sync.dispose();
+        await originalDispose();
+      };
+    }
+    return kernel;
   })()
     .catch((error: unknown) => {
       console.error(error);

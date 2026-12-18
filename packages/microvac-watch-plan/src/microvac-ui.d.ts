@@ -22,7 +22,8 @@ export declare function useQuery<T>(options: {
   queryKey: readonly unknown[];
   queryFn: () => Promise<T>;
   enabled?: boolean;
-  refetchInterval?: number | false;
+  refetchInterval?: number | false | ((query: { state: { error: unknown; data?: T } }) => number | false);
+  retry?: boolean;
   refetchOnWindowFocus?: boolean;
 }): { data?: T; error: unknown; isPending: boolean; refetch(): Promise<unknown> };
 

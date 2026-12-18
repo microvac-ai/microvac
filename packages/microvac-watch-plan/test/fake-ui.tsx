@@ -46,7 +46,9 @@ export const i18n = {
 
 /** The test configures this before mounting a component that calls the hook. */
 export let fakeQueryData: unknown = undefined;
-export const queryCalls: Array<{ queryKey: readonly unknown[]; enabled?: boolean; refetchInterval?: number | false }> = [];
+let fakeQueryError: unknown = null;
+export function __setFakeQueryError(error: unknown): void { fakeQueryError = error; }
+export const queryCalls: Array<{ queryKey: readonly unknown[]; enabled?: boolean; refetchInterval?: number | false | ((query: { state: { error: unknown } }) => number | false) }> = [];
 export const apiGetCalls: string[] = [];
 export let fakeApiGetResult: unknown = { plan: null };
 
@@ -58,6 +60,7 @@ export function __setFakeApiGetResult(next: unknown): void {
 }
 export function __resetWatchPlanFake(): void {
   fakeQueryData = undefined;
+  fakeQueryError = null;
   queryCalls.length = 0;
   apiGetCalls.length = 0;
   fakeApiGetResult = { plan: null };
@@ -74,9 +77,9 @@ export function useQuery<T>(options: {
   queryKey: readonly unknown[];
   queryFn: () => Promise<T>;
   enabled?: boolean;
-  refetchInterval?: number | false;
+  refetchInterval?: number | false | ((query: { state: { error: unknown } }) => number | false);
 }): { data?: T; error: unknown; isPending: boolean; refetch(): Promise<unknown> } {
   queryCalls.push({ queryKey: options.queryKey, enabled: options.enabled, refetchInterval: options.refetchInterval });
   if (options.enabled === false) return { data: undefined, error: null, isPending: false, refetch: () => Promise.resolve() };
-  return { data: fakeQueryData as T, error: null, isPending: fakeQueryData === undefined, refetch: () => Promise.resolve() };
+  return { data: fakeQueryData as T, error: fakeQueryError, isPending: fakeQueryData === undefined, refetch: () => Promise.resolve() };
 }

@@ -5,8 +5,10 @@
     "rootDir": "../..",
     "allowJs": true,
     "checkJs": true,
-    "lib": ["ES2023"],
-    "types": ["node"]
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "paths": { "@microvac/ui": ["./src/microvac-ui.d.ts"] }
   },
   "include": ["src"]
 }
