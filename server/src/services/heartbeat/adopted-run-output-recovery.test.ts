@@ -7,8 +7,7 @@ import { MAX_EXCERPT_BYTES } from "../../adapters/utils.js";
 import {
   ADOPTED_RUN_REPLY_TRUNCATION_NOTE,
   adoptedRunChildEnv,
-  extractAdoptedRunReply,
-  extractAdoptedRunSessionId,
+  extractAdoptedRunOutput,
   readRecoveredAdoptedRunOutcome,
   resolveRunSpoolDir,
 } from "./adopted-run-output-recovery.js";
@@ -96,43 +95,36 @@ describe("readRecoveredAdoptedRunOutcome", () => {
   });
 });
 
-describe("extractAdoptedRunReply", () => {
-  it("drops wrapper and tool lines like the Hermes adapter", () => {
-    const stdout = [
-      "[hermes] [run-slot] Profil Hermes libéré après 0 min 3 s d'attente.",
-      "[tool] │ + added line",
-      "The fix is merged.",
-      "",
-      "session_id: 20261204_abc",
-      "",
-    ].join("\n");
-    expect(extractAdoptedRunReply(stdout)).toBe("The fix is merged.");
+describe("extractAdoptedRunOutput", () => {
+  const adapter = (reply: string | null, sessionId: string | null = null) => ({
+    parseRunOutput: () => ({ reply, sessionId }),
+  });
+
+  it("returns the adapter's reply and session id", () => {
+    expect(extractAdoptedRunOutput("raw", adapter(" The fix is merged. ", " 20261204_abc ")))
+      .toEqual({ reply: "The fix is merged.", sessionId: "20261204_abc" });
+  });
+
+  it("hands the raw spooled stdout to the adapter's parser", () => {
+    let seen: string | undefined;
+    extractAdoptedRunOutput("raw stdout", { parseRunOutput: (stdout) => { seen = stdout; return { reply: null, sessionId: null }; } });
+    expect(seen).toBe("raw stdout");
   });
 
   it.each([
-    ["empty output", ""],
-    ["whitespace only", " \n\t\n"],
-    ["only wrapper noise", "[hermes] [run-slot] waiting\n[tool] │ diff\nsession_id: abc\n"],
-  ])("returns null for %s", (_label, stdout) => {
-    expect(extractAdoptedRunReply(stdout)).toBeNull();
+    ["the adapter is gone (its plugin is off)", null],
+    ["the adapter cannot parse raw output", {}],
+    ["the adapter finds no reply", adapter(null, "abc")],
+    ["the reply is whitespace only", adapter(" \n\t")],
+  ])("returns null when %s", (_label, runAdapter) => {
+    expect(extractAdoptedRunOutput("The fix is merged.\n", runAdapter)).toBeNull();
   });
 
   it("keeps the end of an oversized reply behind a truncation note", () => {
     const reply = `${"a".repeat(MAX_EXCERPT_BYTES)}\nFinal answer.`;
-    const extracted = extractAdoptedRunReply(reply)!;
+    const extracted = extractAdoptedRunOutput(reply, adapter(reply))!.reply;
     expect(extracted.startsWith(ADOPTED_RUN_REPLY_TRUNCATION_NOTE)).toBe(true);
     expect(extracted.endsWith("Final answer.")).toBe(true);
     expect(Buffer.byteLength(extracted.slice(ADOPTED_RUN_REPLY_TRUNCATION_NOTE.length))).toBeLessThanOrEqual(MAX_EXCERPT_BYTES);
-  });
-});
-
-describe("extractAdoptedRunSessionId", () => {
-  it("reads the Hermes session_id line, so a later turn can resume it", () => {
-    const stdout = "The fix is merged.\n\nsession_id: 20261204_abc\n";
-    expect(extractAdoptedRunSessionId(stdout)).toBe("20261204_abc");
-  });
-
-  it("returns null without a session_id line", () => {
-    expect(extractAdoptedRunSessionId("The fix is merged.\n")).toBeNull();
   });
 });

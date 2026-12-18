@@ -6,6 +6,7 @@
 // `import ... from ".../microvac/pr-ci-monitor/..."` (or `probe-monitors/...`)
 // in this file, the same shape as the issue's acceptance grep
 // (`git grep -nE "microvac/(pr-ci-monitor|probe-monitors)" -- server/src/services/heartbeat server/src/routes`).
+// The import check itself covers every core file in `core-no-plugin-imports.test.ts`.
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -17,20 +18,7 @@ const schedulingSource = readFileSync(
   "utf8",
 );
 
-// Only count real import/require statements, not doc-comment mentions such as
-// "docs/microvac/pr-ci-monitor.md" (those stay, and should).
-const importLines = schedulingSource
-  .split("\n")
-  .filter((line) => /^\s*import\b/.test(line));
-
 describe("heartbeat/scheduling.ts has no direct plugin import (MON-1837 couture)", () => {
-  it("never imports pr-ci-monitor or probe-monitors by relative path", () => {
-    const offendingImport = importLines.find((line) =>
-      /microvac\/(pr-ci-monitor|probe-monitors)/.test(line),
-    );
-    expect(offendingImport).toBeUndefined();
-  });
-
   it("couples to monitor kinds through the generic core extension point instead", () => {
     expect(schedulingSource).toMatch(/from\s+"\.\.\/\.\.\/microvac\/monitor-registry\.js"/);
     expect(schedulingSource).toMatch(/\battachMonitorDatabase\(db\)/);

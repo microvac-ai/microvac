@@ -63,7 +63,7 @@ import { randomUUID } from "node:crypto";
 import os from "node:os";
 import { sweepOrphanedRunScratch, type RunScratchSweepRunState } from "../run-scratch.js";
 import { isHeartbeatRunTerminalStatus } from "./run-lifecycle.js";
-import { adoptedRunChildEnv, extractAdoptedRunReply, extractAdoptedRunSessionId, readRecoveredAdoptedRunOutcome, resolveRunSpoolDir } from "./adopted-run-output-recovery.js";
+import { adoptedRunChildEnv, extractAdoptedRunOutput, readRecoveredAdoptedRunOutcome, resolveRunSpoolDir } from "./adopted-run-output-recovery.js";
 import { appendExcerpt } from "./run-log.js";
 import { resolveChatRunPresentationAuthorizationReason } from "../chat-run-publications.js";
 import type { issueService } from "../issues.js";
@@ -108,6 +108,7 @@ import {
 } from "../native-runtime/index.js";
 import { settleUnstartedNativeSessionResume } from "../native-runtime/native-failed-run-owner-release.js";
 import { runningProcesses } from "../../adapters/index.js";
+import { findActiveServerAdapter } from "../../adapters/registry.js";
 import { parseObject } from "../../adapters/utils.js";
 import {
   isNativeRunnerOwnershipHeld,
@@ -2571,9 +2572,9 @@ export function createHeartbeatRecovery(db: Db, dependencies: HeartbeatRecoveryD
     const outcome = await readRecoveredAdoptedRunOutcome(run.id,
       resolveRunSpoolDir(adoptedRunChildEnv(runtimeEnv, input.adapterConfig)));
     if (!outcome) return null;
-    const reply = extractAdoptedRunReply(outcome.stdout);
-    if (!reply) return null;
-    const sessionId = extractAdoptedRunSessionId(outcome.stdout);
+    const output = extractAdoptedRunOutput(outcome.stdout, findActiveServerAdapter(input.adapterType));
+    if (!output) return null;
+    const { reply, sessionId } = output;
     const status = outcome.exitCode === 0 ? "succeeded" : "failed";
     const errorCode = status === "failed" ? ADOPTED_PROCESS_EXITED_NONZERO_ERROR_CODE : null;
     const errorMessage = status === "failed"

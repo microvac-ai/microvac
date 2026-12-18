@@ -22,6 +22,7 @@ import { NATIVE_OWNERSHIP_UNVERIFIED_ERROR_CODE } from "../native-runtime/native
 import { claimNativeRestartRecoveries, currentNativeControllerIdentity, NATIVE_RESTART_RECOVERY_FAILED } from "../native-runtime/native-restart-recovery.js";
 import { renewNativeExecutionLeasesNow, startNativeSessionExecutionLeaseRenewal } from "../native-runtime/native-execution-lease.js";
 import { createRunLogWriterAuthority } from "./run-log-authority.js";
+import { provideHermesAdapters } from "../../__tests__/helpers/hermes-adapters.js";
 import { allowLegacyShutdownWorkspaceCleanup, beginLegacyShutdownWorkspaceSettlement, finishLegacyShutdownWorkspaceSettlement, maintainLegacyShutdownWorkspaceSettlement, legacyShutdownWorkspaceResourceProtected, sweepLegacyShutdownWorkspaceSettlements } from "../legacy-shutdown-workspace-settlement.js";
 import { adapterExecutionControls, createAdapterExecutionControl } from "../adapter-execution-control.js";
 import { currentControllerProcessStamp, currentProcessSpaceHash, currentProcessStartedAtMs } from "../controller-process-identity.js";
@@ -463,6 +464,11 @@ describePostgres("heartbeat recovery module ownership", () => {
       resultJson: { hotRestart: { adopted: true, adoptedAt: new Date().toISOString(), processPid: child.pid } },
     }).where(eq(heartbeatRuns.id, run.id));
     const spoolDir = await mkdtemp(path.join(os.tmpdir(), "adopted-run-spool-"));
+    let removeHermesAdapters: (() => void) | null = provideHermesAdapters();
+    const turnHermesPluginOff = () => {
+      removeHermesAdapters?.();
+      removeHermesAdapters = null;
+    };
     const [agent] = await db.select().from(agents).where(eq(agents.id, run.agentId));
     const deps = {
       ...callbacks(db),
@@ -483,12 +489,13 @@ describePostgres("heartbeat recovery module ownership", () => {
     const spool = (stream: "stdout" | "stderr", content: string) =>
       writeFile(path.join(spoolDir, `${run.id}.${stream}.log`), content);
     return {
-      run, deps, sentinel, spool,
+      run, deps, sentinel, spool, turnHermesPluginOff,
       recover: () => createHeartbeatRecovery(db, deps).recoverActiveExecutions({ companyId: run.companyId, runId: run.id },
         { staleThresholdMs: 0 }),
       current: async () => (await db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, run.id)))[0],
       comments: () => db.select().from(issueComments).where(eq(issueComments.issueId, run.issueId!)),
       async cleanup() {
+        turnHermesPluginOff();
         await rm(spoolDir, { recursive: true, force: true });
         await db.delete(issueComments).where(eq(issueComments.issueId, run.issueId!));
         await db.delete(activityLog).where(eq(activityLog.companyId, run.companyId));
@@ -663,6 +670,11 @@ describePostgres("heartbeat recovery module ownership", () => {
     ["another run's sentinel", async (f: Awaited<ReturnType<typeof adoptedDeadRunFixture>>) => {
       await f.sentinel({ runId: randomUUID(), exitCode: 0, finishedAt: "2026-12-04T10:00:00+00:00" });
       await f.spool("stdout", "The fix is merged.\n");
+    }],
+    ["the Hermes plugin off", async (f: Awaited<ReturnType<typeof adoptedDeadRunFixture>>) => {
+      await f.sentinel({ runId: f.run.id, exitCode: 0, finishedAt: "2026-12-04T10:00:00+00:00" });
+      await f.spool("stdout", "The fix is merged.\n");
+      f.turnHermesPluginOff();
     }],
   ])("keeps the process_lost retry for an adopted run with %s", async (_label, arrange) => {
     const f = await adoptedDeadRunFixture();

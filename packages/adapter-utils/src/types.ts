@@ -609,6 +609,12 @@ export interface ServerAdapterModule {
    * and provisioned in fresh remote environments such as sandboxes.
    */
   getRuntimeCommandSpec?: (config: Record<string, unknown>) => AdapterRuntimeCommandSpec | null;
+  /**
+   * Optional: read the agent reply and session id from a run's raw stdout that
+   * the host captured without this adapter, such as the spool of a run a hot
+   * restart adopted. Without it the host cannot settle such a run from its output.
+   */
+  parseRunOutput?: (stdout: string) => { reply: string | null; sessionId: string | null };
 
   /**
    * Optional: declare the interactive sandbox login capability. The server uses
