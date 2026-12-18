@@ -1,3 +1,10 @@
+# [0.2.0-rc.127](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.126...microvac-v0.2.0-rc.127) (2026-12-18)
+
+
+### Bug Fixes
+
+* **publications:** document true _initTask window, pin internal field ([#467](https://github.com/microvac-ai/microvac/issues/467)) ([7aa22f6](https://github.com/microvac-ai/microvac/commit/7aa22f6755467cf3e26dbb9d3f26069e18f09ad3))
+
 # [0.2.0-rc.126](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.125...microvac-v0.2.0-rc.126) (2026-12-18)
 
 
