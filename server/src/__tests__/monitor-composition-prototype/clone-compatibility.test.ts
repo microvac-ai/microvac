@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { prepareIssueMonitorUpdate } from "../../services/issue-monitors.js";
+import { assertAgentCiWaitUsesScriptMonitor } from "../../microvac/pr-ci-monitor/agent-ci-guard.js";
 
 const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
 const actor = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
@@ -7,6 +8,12 @@ const now = new Date("2026-01-01T00:00:00.000Z");
 const monitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", notes: "check", kind: null, serviceName: null, externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
 
 describe("real monitor service clone compatibility", () => {
+  it("characterizes an inherited actor type lost before the CI guard", () => {
+    const inheritedActor = Object.assign(Object.create({ type: "agent" }), { agentId: "a" });
+    const ciMonitor = { ...monitor, notes: "CI" };
+    expect(() => assertAgentCiWaitUsesScriptMonitor(inheritedActor, ciMonitor, true)).toThrow();
+    expect(() => assertAgentCiWaitUsesScriptMonitor(structuredClone(inheritedActor), ciMonitor, true)).not.toThrow();
+  });
   it("rechecks a changed nextCheckAt getter after the initial future check", () => {
     let reads = 0;
     const changing = {
