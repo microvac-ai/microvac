@@ -3,16 +3,21 @@
  * Microvac plugin: watch plan (ADR 0037, MON-1834). A trusted, in-process,
  * bundled plugin — off by default, on for Antoine's instance.
  *
- * Scaffold tranche (MON-1834 part 1 of a sequenced migration; see the
- * issue's plan comment for the following tranches): this host face only
- * marks the plugin active, opening `watchPlanPort` through the kernel's
- * `microvacPorts` registry (MON-1837: the port starts and stops with this
- * plugin), so Settings > Plugins can list and toggle it. The engine, its
- * routes and the `watch_plan` monitor-registry registration still live in
- * the core (`server/src/microvac/watch-plan/*`) and move here in the next
- * tranches. Default-template substitution follows this toggle: when off,
- * `monitor-pr` remains a simple PR CI monitor. Existing plans and routes still
- * run from core until their lifecycle is moved behind the plugin.
+ * This host face opens `watchPlanPort` through the kernel's `microvacPorts`
+ * registry (MON-1837: the port starts and stops with this plugin), so
+ * Settings > Plugins can list and toggle it. The engine
+ * (`server/src/microvac/watch-plan/*`: engine, scheduler-hook, check
+ * deciders, templates, paused-plan poller), its routes (per-project
+ * templates, per-issue `/issues/:id/watch-plan`, template proposals — all
+ * gated 404 while stopped, MON-1902) and the `watch_plan` monitor-registry
+ * registration (MON-1880) run behind this same port
+ * (`server/src/microvac/watch-plan/port.ts`); `services/heartbeat/
+ * scheduling.ts` and `routes/issues.ts` only ever import that port, never
+ * the engine directly. Default-template substitution follows this toggle:
+ * when off, `monitor-pr` remains a simple PR CI monitor and existing plans
+ * degrade to a plain monitor wake with no data loss. The watch-plan
+ * checklist (`@microvac/plugin-watch-plan-checklist`) couples its own
+ * lifecycle to this plugin's active state (MON-1933).
  *
  *     # microvac.yml
  *     - id: watch-plan
