@@ -112,12 +112,17 @@ describe("assertAgentCiWaitUsesScriptMonitor and the global policy state", () =>
   //
   // MON-1904 (#436) introduced `composeIssueMonitorPolicy` in
   // issue-monitors.ts as the single call site shared by the top-level
-  // `POST /issues` create route and the single-child-issue create route: both
-  // now read the guard through that function instead of calling it directly,
-  // so a direct per-file text count would read 3, not 5, even though
-  // coverage is unchanged (MON-1997). This counts each of the 5 logical
-  // write paths once, whichever of the two mechanisms it uses, so it keeps
-  // failing if a path starts bypassing both.
+  // `POST /issues` create route and the single-child-issue create route.
+  // MON-1897 (#458) finished the migration: the decompose/bulk-children and
+  // PATCH monitor routes also moved behind `composeIssueMonitorPolicy`
+  // instead of calling the guard directly, and `prepareIssueMonitorUpdate`
+  // (the set_task_monitor path) composes through it too. So the guard now
+  // has exactly one direct call site left — inside `composeIssueMonitorPolicy`
+  // itself — and every one of the 5 logical write paths (top-level create,
+  // single child issue create, decompose/bulk children, PATCH,
+  // set_task_monitor) reaches it only through that shared function. This
+  // counts each of the 5 logical write paths once, whichever of the two
+  // mechanisms it uses, so it keeps failing if a path starts bypassing both.
   it("is called by the five monitor write paths without an explicit policy state", async () => {
     const serverSrc = fileURLToPath(new URL("../..", import.meta.url));
     const directCalls: string[] = [];
@@ -127,13 +132,14 @@ describe("assertAgentCiWaitUsesScriptMonitor and the global policy state", () =>
     }
     const issuesSource = await readFile(path.join(serverSrc, "routes/issues.ts"), "utf8");
     const composedCreatePaths = issuesSource.match(/composeIssueMonitorPolicy\(/g) ?? [];
-    // 2 direct calls (bulk children, PATCH) + 1 direct call inside
-    // composeIssueMonitorPolicy (set_task_monitor / shared composition) + 2
-    // routes (top-level create, single child issue create) that now reach
-    // the guard through composeIssueMonitorPolicy instead of calling it
-    // directly = 5 logical write paths.
-    expect(directCalls).toHaveLength(3);
-    expect(composedCreatePaths).toHaveLength(2);
+    // 1 direct call inside composeIssueMonitorPolicy itself (shared by all 5
+    // write paths) + 4 routes in issues.ts (top-level create, single child
+    // issue create, decompose/bulk children, PATCH) that reach the guard
+    // through composeIssueMonitorPolicy, plus the set_task_monitor path
+    // (prepareIssueMonitorUpdate in issue-monitors.ts, not matched by this
+    // issues.ts-scoped regex) = 5 logical write paths, 1 direct call site.
+    expect(directCalls).toHaveLength(1);
+    expect(composedCreatePaths).toHaveLength(4);
     for (const call of directCalls) {
       const args = call.slice(call.indexOf("(") + 1, call.lastIndexOf(")")).split(",");
       expect(args, call).toHaveLength(2);
