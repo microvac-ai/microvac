@@ -52,6 +52,58 @@ describe("prepareIssueMonitorUpdate CI guard (MON-1568)", () => {
   });
 });
 
+describe("prepareIssueMonitorUpdate single-capture of nextCheckAt (MON-1961/MON-1963)", () => {
+  const issue = { status: "in_progress", assigneeAgentId: "a", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
+  const actor = { type: "board" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+  const baseMonitor = { nextCheckAt: "2026-01-01T02:00:00.000Z", notes: "check", kind: null, serviceName: null, externalRef: null, timeoutAt: null, maxAttempts: null, recoveryPolicy: null };
+
+  it("a future-then-past nextCheckAt getter cannot sneak an expired date through after validation", () => {
+    // Against the pre-fix function (two reads of monitor.nextCheckAt, one
+    // before and one after structuredClone) a getter that answers differently
+    // on its second call made the *validated* value and the *persisted*
+    // value diverge; reverting the fix in issue-monitors.ts turns this red.
+    let reads = 0;
+    const flipping = {
+      ...baseMonitor,
+      get nextCheckAt() {
+        reads++;
+        return reads === 1 ? "2026-01-01T02:00:00.000Z" : "2025-01-01T00:00:00.000Z";
+      },
+    };
+    const result = prepareIssueMonitorUpdate(issue, flipping, actor, now);
+    expect(result.executionPolicy).toMatchObject({ monitor: { nextCheckAt: "2026-01-01T02:00:00.000Z" } });
+    expect(reads).toBeGreaterThanOrEqual(1);
+  });
+
+  it("rejects an expired captured date before evaluating any other monitor getter (error ordering)", () => {
+    const touched: string[] = [];
+    const expired = new Proxy({ ...baseMonitor, nextCheckAt: "2025-01-01T00:00:00.000Z" }, {
+      get(target, key, receiver) {
+        touched.push(String(key));
+        return Reflect.get(target, key, receiver);
+      },
+    }) as unknown as Parameters<typeof prepareIssueMonitorUpdate>[1];
+    expect(() => prepareIssueMonitorUpdate(issue, expired, actor, now))
+      .toThrow("Monitor nextCheckAt must be in the future");
+    expect(touched).toEqual(["nextCheckAt"]);
+  });
+
+  it("does not regress the ordinary, non-adversarial monitor path", () => {
+    const result = prepareIssueMonitorUpdate(issue, { ...baseMonitor }, actor, now);
+    expect(result.executionPolicy).toMatchObject({ monitor: { nextCheckAt: baseMonitor.nextCheckAt, notes: baseMonitor.notes } });
+  });
+
+  it("still rejects a monitor carrying an extra function, same as the pre-snapshot service", () => {
+    expect(() => prepareIssueMonitorUpdate(issue, { ...baseMonitor, extra: () => {} } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[1], actor, now))
+      .toThrow(expect.objectContaining({ name: "DataCloneError" }));
+  });
+
+  it("still rejects a Proxy-wrapped monitor, same as the pre-snapshot service", () => {
+    expect(() => prepareIssueMonitorUpdate(issue, new Proxy({ ...baseMonitor }, {}), actor, now))
+      .toThrow(expect.objectContaining({ name: "DataCloneError" }));
+  });
+});
+
 describe("service CI guard and dynamic policy", () => {
   it("reads the mounted policy on each service call", async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), "monitor-service-policy-"));
