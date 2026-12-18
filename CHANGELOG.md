@@ -1,3 +1,10 @@
+# [0.2.0-rc.128](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.127...microvac-v0.2.0-rc.128) (2026-12-18)
+
+
+### Bug Fixes
+
+* **publications:** post-commit activity publish + close MON-1944 contract decision ([6ca3495](https://github.com/microvac-ai/microvac/commit/6ca349533171ec0297668946ea99037ecd203bc1))
+
 # [0.2.0-rc.127](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.126...microvac-v0.2.0-rc.127) (2026-12-18)
 
 
