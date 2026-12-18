@@ -1,3 +1,26 @@
+# [0.2.0-rc.124](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.123...microvac-v0.2.0-rc.124) (2026-12-18)
+
+
+### Bug Fixes
+
+* preserve healthy client plugins on activation failure ([3274e3c](https://github.com/microvac-ai/microvac/commit/3274e3ca9bd95d524f6eab4b4faa387cf31bcb0b))
+* preserve healthy client plugins on activation failure ([6af3cd7](https://github.com/microvac-ai/microvac/commit/6af3cd7c3afdde3686fd97325f5bd563190a38e3))
+* restore managed dependency lockfile ([30479a1](https://github.com/microvac-ai/microvac/commit/30479a14ac1e64f619a13e108897d785978bb41d))
+* restore managed dependency lockfile ([adc8e0f](https://github.com/microvac-ai/microvac/commit/adc8e0fd9f3e77587515325fe4bc4c0798b08267))
+* resync reporting lock policy after lockfile drift ([48cc352](https://github.com/microvac-ai/microvac/commit/48cc352c47e76b2aa276389aa3dbca8beeea101e)), closes [#454](https://github.com/microvac-ai/microvac/issues/454)
+* sync ci-tests lane mirror with watch-plan vitest project ([5df33c1](https://github.com/microvac-ai/microvac/commit/5df33c193a4ba3f0b02dbc0c3ffcd5760accf120))
+* synchronize SDK input registry with reviewed lock ([ad3396b](https://github.com/microvac-ai/microvac/commit/ad3396b33c7b12f85d9928cedf7e73b1bd1b2604))
+* synchronize SDK input registry with reviewed lock ([9314a37](https://github.com/microvac-ai/microvac/commit/9314a37af26a196fddf12c67ebfa7c656b09913b))
+* **watch-plan:** stop polling once a plan is absent or finished ([f0f6c47](https://github.com/microvac-ai/microvac/commit/f0f6c4773de675f256d0a623f8ee8e0df8bacf9d))
+
+
+### Features
+
+* **browser-kernel:** reconcile client plugins against a new manifest ([e6c9042](https://github.com/microvac-ai/microvac/commit/e6c9042711f25193ef07e5ef0441e4eac3c2eb48))
+* **browser-kernel:** wire cross-tab plugin lifecycle sync ([9a145d1](https://github.com/microvac-ai/microvac/commit/9a145d16bf09d96104ce27d5e67682c115e48b25)), closes [#453](https://github.com/microvac-ai/microvac/issues/453)
+* expose client graph invalidation in process ([6e2f9d5](https://github.com/microvac-ai/microvac/commit/6e2f9d5f3c5ca61250037576d4c2b3f2014e5952))
+* read client boot graph for shell actor ([0a7a876](https://github.com/microvac-ai/microvac/commit/0a7a876d25df988f62b9eb60b46d6a80ef3f80d3))
+
 # [0.2.0-rc.123](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.122...microvac-v0.2.0-rc.123) (2026-12-18)
 
 
