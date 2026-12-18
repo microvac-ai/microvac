@@ -160,19 +160,33 @@ export const setTaskMonitorSchema = z.object({
   }).nullable(),
 }).strict();
 
-/** Caller holds the issue lock; merge only monitor state, never review policy. */
+/** Caller holds the issue lock; merge only monitor state, never review policy.
+ *
+ * `nextCheckAt` is read exactly once, into `capturedNextCheckAt`, before any
+ * other field on `monitor` is touched. The expiry rejection below is decided
+ * from that single captured value, never from a second read of
+ * `monitor.nextCheckAt` — so a `monitor` whose `nextCheckAt` is implemented as
+ * a getter (dynamic, or mutated between calls) cannot pass validation on one
+ * value and have a different value persisted (MON-1961/MON-1963). The
+ * captured value is also pinned back onto the clone used for persistence, so
+ * `structuredClone` (which evaluates every getter while cloning) cannot
+ * reintroduce a second, differing read of `nextCheckAt` after validation.
+ * Other fields on `monitor` are still evaluated once by `structuredClone`,
+ * after the expiry check has already decided whether to reject (never
+ * before it), and in the same order as before this fix so the CI guard below
+ * keeps seeing the cloned, settled values it already relied on. */
 export function prepareIssueMonitorUpdate(
   issue: typeof issues.$inferSelect,
   monitor: z.infer<typeof setTaskMonitorSchema>["monitor"],
   actor: AuthorizationActor,
   now = new Date(),
 ) {
-  if (monitor && Date.parse(monitor.nextCheckAt) <= now.getTime()) {
+  const capturedNextCheckAt = monitor?.nextCheckAt;
+  if (monitor && Date.parse(capturedNextCheckAt!) <= now.getTime()) {
     throw unprocessable("Monitor nextCheckAt must be in the future");
   }
-  monitor = structuredClone(monitor);
-  if (monitor && Date.parse(monitor.nextCheckAt) <= now.getTime()) {
-    throw unprocessable("Monitor nextCheckAt must be in the future");
+  if (monitor) {
+    monitor = { ...structuredClone(monitor), nextCheckAt: capturedNextCheckAt! };
   }
   actor = structuredClone(actor);
   assertAgentCiWaitUsesScriptMonitor(actor, monitor);

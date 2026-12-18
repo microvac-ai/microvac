@@ -14,17 +14,22 @@ describe("real monitor service clone compatibility", () => {
     expect(() => assertAgentCiWaitUsesScriptMonitor(inheritedActor, ciMonitor, true)).toThrow();
     expect(() => assertAgentCiWaitUsesScriptMonitor(structuredClone(inheritedActor), ciMonitor, true)).not.toThrow();
   });
-  it("rechecks a changed nextCheckAt getter after the initial future check", () => {
+  it("MON-1963 fix: captures nextCheckAt once, so a later getter read of a past date is never consumed", () => {
+    // Before the MON-1963 fix this threw: the function re-read monitor.nextCheckAt
+    // after structuredClone, so a getter that answered "future" for validation and
+    // "past" afterwards was rejected even though the validated (first) value was
+    // the only one that should matter. The single captured value is now both what
+    // is validated and what is persisted.
     let reads = 0;
     const changing = {
       ...monitor,
       get nextCheckAt() {
-        return ++reads === 1 ? "2026-01-01T02:00:00.000Z" : "2025-01-01T00:00:00.000Z";
+        reads++;
+        return reads === 1 ? "2026-01-01T02:00:00.000Z" : "2025-01-01T00:00:00.000Z";
       },
     };
-    expect(() => prepareIssueMonitorUpdate(issue, changing, actor, now))
-      .toThrow("Monitor nextCheckAt must be in the future");
-    expect(reads).toBe(2);
+    const result = prepareIssueMonitorUpdate(issue, changing, actor, now);
+    expect(result.executionPolicy).toMatchObject({ monitor: { nextCheckAt: "2026-01-01T02:00:00.000Z" } });
   });
 
   it("rejects an expired date without evaluating unrelated getters", () => {
@@ -50,10 +55,22 @@ describe("real monitor service clone compatibility", () => {
       .toThrow(expect.objectContaining({ name: "DataCloneError" }));
   });
 
-  it("rejects an inherited nextCheckAt after the clone drops it", () => {
+  it("MON-1963 fix: an inherited nextCheckAt is still captured and persisted even though structuredClone drops it", () => {
+    // Capture reads nextCheckAt once through the ordinary property-access chain
+    // (own or inherited) before cloning, then pins that value back onto the
+    // clone — so this specific field survives even though structuredClone still
+    // drops every other inherited field (documented limitation below).
     const inherited = Object.assign(Object.create({ nextCheckAt: monitor.nextCheckAt }), { ...monitor });
     delete inherited.nextCheckAt;
-    expect(() => prepareIssueMonitorUpdate(issue, inherited, actor, now)).toThrow("Invalid execution policy");
+    const result = prepareIssueMonitorUpdate(issue, inherited, actor, now);
+    expect(result.executionPolicy).toMatchObject({ monitor: { nextCheckAt: monitor.nextCheckAt } });
+  });
+
+  it("documents that an inherited field other than nextCheckAt is still dropped by structuredClone", () => {
+    const inherited = Object.assign(Object.create({ notes: "inherited note" }), { ...monitor });
+    delete inherited.notes;
+    const result = prepareIssueMonitorUpdate(issue, inherited, actor, now);
+    expect((result.executionPolicy as { monitor?: { notes?: string | null } } | null)?.monitor?.notes ?? null).toBeNull();
   });
 });
 
