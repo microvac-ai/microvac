@@ -25,6 +25,7 @@ import { SALES_STORE_FILENAME, SalesStateStore, salesPort } from "../sales/port.
 import { probeMonitorsPort } from "../probe-monitors/port.js";
 import { prCiMonitorPort } from "../pr-ci-monitor/registration-port.js";
 import { secretRequestPort } from "../secret-requests/port.js";
+import { publicationsPort } from "../publications/port.js";
 import { microvacPortsPlugin } from "./ports.js";
 import { watchPlanPort } from "../watch-plan/port.js";
 import { MICROVAC_MARKETPLACE_PLUGIN_NAME } from "@paperclipai/shared";
@@ -137,8 +138,7 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     // Secret providers from trusted plugins (ADR 0023), Bitwarden first.
     root.plugin(SecretProviderHost);
     // Ports the bundled plugins open in their own context (MON-1837): task
-    // routing (ADR 0016), sales (ADR 0022) and Daneel (ADR 0013, MON-1839)
-    // start and stop with their plugin.
+    // routing, sales, publications and Daneel start and stop with their plugin.
     const taskRoutingStore = new TaskRoutingSettingsStore(path.join(path.dirname(options.configPath), TASK_ROUTING_STORE_FILENAME));
     root.effect(() => mountTaskRoutingStore(taskRoutingStore), "microvac/task-routing-store");
     const salesStore = new SalesStateStore(path.join(path.dirname(options.configPath), SALES_STORE_FILENAME));
@@ -147,6 +147,7 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
       microvacPortsPlugin({
         taskRoutingPort: taskRoutingPort(taskRoutingStore),
         salesPort: salesPort(salesStore),
+        publicationsPort: publicationsPort(),
         probeMonitorsPort: probeMonitorsPort(),
         prCiMonitorPort: prCiMonitorPort(),
         secretRequestPort: secretRequestPort(),
