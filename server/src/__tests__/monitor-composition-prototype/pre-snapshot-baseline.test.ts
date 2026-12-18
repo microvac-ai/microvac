@@ -47,6 +47,34 @@ describe("actual pre-snapshot monitor service baseline", () => {
     expect(() => structuredClone(copied)).toThrow(extraError);
   });
 
+  it("cannot intercept a timeout getter closing over the original monitor with a wrapper", () => {
+    const board = { type: "board" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+    const failure = new Error("timeout getter");
+    let sourceReads = 0;
+    let wrappedReads = 0;
+    const source = {
+      ...monitor,
+      get nextCheckAt() { sourceReads++; return future; },
+      get timeoutAt(): string | null {
+        void source.nextCheckAt;
+        throw failure;
+      },
+    };
+    const captured = source.nextCheckAt;
+    const wrapped = new Proxy(source, {
+      get(target, key, receiver) {
+        if (key === "nextCheckAt") {
+          wrappedReads++;
+          return captured;
+        }
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    expect(() => prepareIssueMonitorUpdate(issue, wrapped, board, now)).toThrow(failure);
+    expect(wrappedReads).toBe(1);
+    expect(sourceReads).toBe(2);
+  });
+
   it("accepts a future-then-expired getter without a second date check", () => {
     let reads = 0;
     const input = { ...monitor, get nextCheckAt() { return ++reads === 1 ? future : expired; } };
