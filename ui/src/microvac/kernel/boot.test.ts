@@ -141,6 +141,50 @@ describe("bootBrowserKernel", () => {
     await kernel!.dispose();
   });
 
+  it("reconciles: starts a newly served plugin and stops one no longer served, without disposing the kernel", async () => {
+    const started: string[] = [];
+    const stopped: string[] = [];
+    function trackingPlugin(name: string) {
+      return {
+        name,
+        inject: ["hooks"],
+        apply(ctx: Context) {
+          started.push(name);
+          ctx.hooks.register("issue/default-assignee", () => `agent:${name}`);
+          ctx.effect(() => () => stopped.push(name));
+        },
+      };
+    }
+    const { win } = fakeWindow(["a", "b"], { a: trackingPlugin("a"), b: trackingPlugin("b"), c: trackingPlugin("c") });
+    const kernel = await bootBrowserKernel({ win, container: {} as HTMLElement });
+    expect(started).toEqual(["a", "b"]);
+
+    await kernel!.reconcile({ plugins: [{ id: "b" }, { id: "c" }] });
+
+    expect(stopped).toEqual(["a"]);
+    expect(started).toEqual(["a", "b", "c"]);
+    expect(clientPluginFailure("a")).toBeUndefined();
+    expect(clientPluginFailure("c")).toBeUndefined();
+
+    // Reconciling again with the same set changes nothing (idempotent, no restart).
+    started.length = 0;
+    stopped.length = 0;
+    await kernel!.reconcile({ plugins: [{ id: "b" }, { id: "c" }] });
+    expect(started).toEqual([]);
+    expect(stopped).toEqual([]);
+
+    await kernel!.dispose();
+  });
+
+  it("reconciles a plugin that fails to start and reports it, keeping the kernel usable", async () => {
+    const { win } = fakeWindow(["a"], { a: { name: "a", apply() {} }, broken: new Error("boom") });
+    const kernel = await bootBrowserKernel({ win, container: {} as HTMLElement });
+    await kernel!.reconcile({ plugins: [{ id: "broken" }] });
+    expect(clientPluginFailure("a")).toBeUndefined();
+    expect(clientPluginFailure("broken")).toMatch(/import failed \(boom\)/);
+    await kernel!.dispose();
+  });
+
   it("puts Paperclip's slots in the root slot before mounting the renderer", async () => {
     class FakeSlots extends Service {
       names: string[] = [];

@@ -52,6 +52,13 @@ interface UiRenderer {
 export interface BrowserKernel {
   ctx: Context;
   dispose(): Promise<void>;
+  /**
+   * Reconciles running client plugins against a freshly served manifest:
+   * starts an entry newly present (activation initially absent included),
+   * stops an entry no longer present, and leaves every other entry running.
+   * Never disposes the kernel or reloads the page.
+   */
+  reconcile(manifest: { plugins: readonly { id: string }[] }): Promise<void>;
 }
 
 export interface BootBrowserKernelOptions {
@@ -139,7 +146,26 @@ export async function bootBrowserKernel(options: BootBrowserKernelOptions): Prom
     await ctx.inject(["uiRenderer"], (scope) => {
       scope.effect(() => (scope.get("uiRenderer") as UiRenderer).mount(options.container), "microvac: slot renderer mount");
     });
-    return { ctx, dispose };
+    const reconcile = async (manifest: { plugins: readonly { id: string }[] }): Promise<void> => {
+      const nextIds = new Set(manifest.plugins.map((row) => row.id));
+      const currentEntries = [...ctx.loader.entries()];
+      const currentIds = new Set(currentEntries.map((entry) => entry.options.name));
+      // Stop an entry no longer served before starting new ones, so a plugin
+      // renamed in place (removed id, added id) never runs both at once.
+      for (const entry of currentEntries) {
+        if (!nextIds.has(entry.options.name)) ctx.loader.remove(entry.id);
+      }
+      for (const id of nextIds) {
+        if (!currentIds.has(id)) await ctx.loader.create({ name: id });
+      }
+      await ctx.loader.await();
+      const failures = inactiveEntries(ctx, modules);
+      recordClientPluginFailures(failures);
+      if (failures.length > 0) {
+        console.error(`microvac: client plugins did not activate\n${failures.map(({ name, reason }) => `${name}: ${reason}`).join("\n")}`);
+      }
+    };
+    return { ctx, dispose, reconcile };
   } catch (error) {
     await dispose().catch(() => {});
     throw error;
