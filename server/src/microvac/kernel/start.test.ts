@@ -66,6 +66,7 @@ describe("startMicrovacServer", () => {
       ["daneel", "running"],
       ["task-routing", "running"],
       ["probe-monitors", "running"],
+      ["pr-ci-monitor", "stopped"],
       ["secret-requests", "running"],
       ["home-overview", "running"],
     ]);
