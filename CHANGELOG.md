@@ -1,3 +1,17 @@
+# [0.2.0-rc.125](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.124...microvac-v0.2.0-rc.125) (2026-12-18)
+
+
+### Bug Fixes
+
+* **microvac:** drop core OpenAPI publications spec (plugin-owned, MON-1838) ([c44e83b](https://github.com/microvac-ai/microvac/commit/c44e83b8bcf037bcb036520f6222b4ff92c11ada)), closes [#414](https://github.com/microvac-ai/microvac/issues/414)
+* **publications:** protect active plugin from stale cleanup ([f57355a](https://github.com/microvac-ai/microvac/commit/f57355ae93a22547de3808636bd9e65cb5c3eb47))
+* **publications:** refuse non-publications callers of publicationsPort ([e963ce7](https://github.com/microvac-ai/microvac/commit/e963ce7d99b5fbbd3a4b2be144f4290ec1578545))
+
+
+### Features
+
+* **microvac:** port Publications backend behind @microvac/plugin-publications (MON-1838) ([404b519](https://github.com/microvac-ai/microvac/commit/404b519a35791113be91c2af250fb318aa2fc120))
+
 # [0.2.0-rc.124](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.123...microvac-v0.2.0-rc.124) (2026-12-18)
 
 
