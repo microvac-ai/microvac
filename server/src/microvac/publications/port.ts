@@ -576,12 +576,48 @@ export function activatePublications(): () => void {
 const TRUSTED_PLUGIN_NAME = "@microvac/plugin-publications";
 
 /**
+ * `Fiber.state` numeric value for `FiberState.LOADING` — "the plugin
+ * callback is running" (MON-1949, `@deepseek-ai/cordis` `fiber.d.ts`).
+ * `FiberState` is declared `const enum`, and this repo's `isolatedModules`
+ * forbids importing a const enum as a value from another module, so the
+ * number is inlined here instead of the symbolic name. It is pinned to the
+ * exact `@deepseek-ai/cordis` version in `server/package.json`; bumping that
+ * dependency must re-check `FiberState`'s declared order
+ * (`PENDING=0, LOADING=1, ACTIVE=2, FAILED=3, DISPOSED=4, UNLOADING=5`)
+ * before trusting this constant again.
+ */
+const FIBER_STATE_LOADING = 1;
+
+/**
  * The `publicationsPort` factory `microvacPorts` declares (MON-1837). Any
  * plugin that injects `microvacPorts` can call `open("publicationsPort")`;
  * without an identity check here, that plugin would get the same
  * `activate()` capability as the real Publications plugin and could forge
  * activation or a stale deactivation for it (MON-1945). Refuse every caller
  * except the one plugin this port exists for.
+ *
+ * A bare name check only blocks a *different* name: `Fiber.name` is copied
+ * straight from whatever the loaded plugin declares itself to be, so it is
+ * self-asserted, not a provenance guarantee — an impostor can simply declare
+ * itself `"@microvac/plugin-publications"` too (MON-1949). Real provenance
+ * comes from *when* `activate()` runs, not what its caller is named: the
+ * genuine plugin opens this port and immediately wires `activate()` into one
+ * of its own Cordis effects
+ * (`packages/microvac-publications/src/index.js`), so the call happens
+ * synchronously inside that plugin's own `apply()`, while its fiber is still
+ * loading. Anything else — an impostor invoking `activate()` later from its
+ * own already-booted context, or a caller that retained the capability
+ * object past its owner's unload/reload — runs with the owner fiber no
+ * longer loading (it is active once boot finished, or disposed/unloading
+ * once it unloaded), and is refused.
+ *
+ * In-process limit: this proves the call originates from the owner plugin's
+ * own synchronous boot, which an outside caller cannot forge or replay. It
+ * does not, and cannot, verify which on-disk module produced that fiber —
+ * Cordis and this port both run in the same process and trust space as
+ * every other plugin; a compromised process can still load a malicious
+ * module under the trusted name. That remains out of scope for an in-process
+ * capability check.
  */
 export function publicationsPort(): (owner: Context) => { activate(): () => void } {
   return (owner) => {
@@ -590,6 +626,15 @@ export function publicationsPort(): (owner: Context) => { activate(): () => void
         `Microvac port "publicationsPort" refused caller "${owner.fiber.name}": only "${TRUSTED_PLUGIN_NAME}" may open it`,
       );
     }
-    return { activate: activatePublications };
+    return {
+      activate(): () => void {
+        if (owner.fiber.state !== FIBER_STATE_LOADING) {
+          throw new Error(
+            `Microvac port "publicationsPort" refused activation outside "${TRUSTED_PLUGIN_NAME}"'s own startup: its fiber is not loading`,
+          );
+        }
+        return activatePublications();
+      },
+    };
   };
 }
