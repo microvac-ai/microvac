@@ -9,8 +9,8 @@ const board = { type: "board" } as Parameters<typeof prepareIssueMonitorUpdate>[
 const agent = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
 type Input = NonNullable<Parameters<typeof prepareIssueMonitorUpdate>[1]>;
 
-function run(fn: typeof prepareIssueMonitorUpdate, input: Input | null, actor = board) {
-  try { return { value: fn(issue, input, actor, now) }; }
+function run(fn: typeof prepareIssueMonitorUpdate, input: Partial<Input> | null, actor = board) {
+  try { return { value: fn(issue, input as Input | null, actor, now) }; }
   catch (error) { return { error: { name: (error as Error).name, message: (error as Error).message } }; }
 }
 
