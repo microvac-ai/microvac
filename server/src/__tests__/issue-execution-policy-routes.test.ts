@@ -1281,7 +1281,7 @@ describe("issue execution policy routes", () => {
         assigneeAgentId: "33333333-3333-4333-8333-333333333333",
         executionPolicy: {
           monitor: {
-            nextCheckAt: "2026-04-11T12:30:00.000Z",
+            nextCheckAt: "2099-04-11T12:30:00.000Z",
             scheduledBy: "assignee",
           },
         },
@@ -1452,6 +1452,7 @@ describe("issue execution policy routes", () => {
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
     const { GlobalPolicyStore, mountGlobalPolicies } = await import("../microvac/global-policies/store.js");
+    const { prepareIssueMonitorUpdate } = await import("../services/issue-monitors.js");
     const { MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, registerMonitorKind, isKnownMonitorKind, __unregisterMonitorKindForTests } = await import("@paperclipai/shared");
     const kindWasRegistered = isKnownMonitorKind("external_service", []);
     const directory = await mkdtemp(join(tmpdir(), "monitor-http-policy-"));
@@ -1468,12 +1469,17 @@ describe("issue execution policy routes", () => {
       title: "Child monitor", status: "in_review", assigneeAgentId,
       executionPolicy: { monitor: { serviceName: "github-ci", notes: "gh pr view 12", nextCheckAt: "2099-04-11T12:30:00.000Z" } },
     });
+    const serviceIssue = { status: "in_progress", assigneeAgentId: "33333333-3333-4333-8333-333333333333", assigneeUserId: null, executionPolicy: null, executionState: null, monitorAttemptCount: 0 } as unknown as Parameters<typeof prepareIssueMonitorUpdate>[0];
+    const serviceActor = { type: "agent", agentId: "33333333-3333-4333-8333-333333333333" } as Parameters<typeof prepareIssueMonitorUpdate>[2];
+    const serviceMonitor = { serviceName: "github-ci", notes: "gh pr view 12", nextCheckAt: "2099-04-11T12:30:00.000Z" } as Parameters<typeof prepareIssueMonitorUpdate>[1];
+    const prepare = () => prepareIssueMonitorUpdate(serviceIssue, serviceMonitor, serviceActor, new Date("2026-01-01T00:00:00.000Z"));
     let unmount = () => {};
     try {
       registerMonitorKind("external_service");
       const unauthorized = () => send("22222222-2222-4222-8222-222222222222");
       expect((await unauthorized()).status).toBe(403);
       expect((await send()).status).toBe(422);
+      expect(prepare).toThrow(/github_pr_checks/);
       expect(mockIssueService.createChild).not.toHaveBeenCalled();
       unmount = mountGlobalPolicies(store);
       await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: false, actor: { type: "user", id: "admin" } });
@@ -1481,8 +1487,24 @@ describe("issue execution policy routes", () => {
       expect(mockIssueService.createChild).not.toHaveBeenCalled();
       expect((await send()).status).toBe(201);
       expect(mockIssueService.createChild).toHaveBeenCalledTimes(1);
+      expect(prepare()).toMatchObject({ executionPolicy: { monitor: {
+        serviceName: "github-ci", notes: "gh pr view 12", nextCheckAt: "2099-04-11T12:30:00.000Z", scheduledBy: "assignee", maxAttempts: 4,
+      } } });
+      // Shared composition (composeIssueMonitorPolicy): the child route now applies
+      // the same agent external-monitor limits as prepareIssueMonitorUpdate, so
+      // maxAttempts is no longer left null here while the service defaults it to 4.
+      expect(mockIssueService.createChild.mock.calls[0]?.[1]).toMatchObject({
+        executionPolicy: { monitor: {
+          serviceName: "github-ci",
+          notes: "gh pr view 12",
+          nextCheckAt: "2099-04-11T12:30:00.000Z",
+          scheduledBy: "assignee",
+          maxAttempts: 4,
+        } },
+      });
       await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: true, actor: { type: "user", id: "admin" } });
       expect((await send()).status).toBe(422);
+      expect(prepare).toThrow(/github_pr_checks/);
       expect(mockIssueService.createChild).toHaveBeenCalledTimes(1);
     } finally {
       unmount();
@@ -1519,7 +1541,7 @@ describe("issue execution policy routes", () => {
         assigneeAgentId: "33333333-3333-4333-8333-333333333333",
         executionPolicy: {
           monitor: {
-            nextCheckAt: "2026-04-11T12:30:00.000Z",
+            nextCheckAt: "2099-04-11T12:30:00.000Z",
             scheduledBy: "board",
             externalRef: "https://example.test/deploy?token=secret",
           },
