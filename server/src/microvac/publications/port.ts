@@ -690,13 +690,31 @@ function loaderEntry(owner: Context): { entry: Entry; fiber: Fiber } | undefined
  * disposed (`fiber.ts`), unaffected by which wrapper read it through, so it
  * is the identity check that survives the proxying: two reads of the one
  * real fiber always agree on `uid`, and a second, independently created
- * fiber never does. The check is skipped while `entry.fiber` is unset (the
- * entry's own first boot, MON-1949/MON-1983's window) or already disposed
- * (`uid === null`, a reload in flight: `loader-lifecycle.test.ts`'s
- * disable/enable cycle disposes the old fiber before `Entry._init()` runs
- * again and does not reassign `entry.fiber` until that call returns) — both
- * are the one legitimate call in progress, recognizable because no *other*,
- * still-live fiber already holds that identity.
+ * fiber never does. The check was skipped (previous revision) while
+ * `entry.fiber` was unset or its `uid` was already `null`, meant to cover
+ * only the one legitimate call in progress — the entry's own first boot, or
+ * a reload's brief window between the old fiber's disposal and `Entry
+ * ._init()` reassigning `entry.fiber` to the new one.
+ *
+ * That `uid === null` test does not actually bound the window to the
+ * reload itself (MON-2004 NO-GO): `update()` disables an entry by disposing
+ * its fiber and returning (`entry.ts`, `if (this.disabled) { await this
+ * .fiber?.dispose(); return }`) without ever reassigning `entry.fiber` —
+ * that disposed fiber, `uid === null`, stays `entry.fiber` for as long as
+ * the entry *remains* disabled, not only for the instant of the transition.
+ * Disabling a publications plugin and leaving it off is ordinary operation,
+ * not a race to win, so the identity check stayed skipped for that entire
+ * duration and MON-1996's direct `realEntry.ctx.registry.plugin(attacker)`
+ * replay worked again against a disabled entry.
+ *
+ * `Entry._initTask` draws the correct line instead: `init()` assigns it
+ * (`this._initTask ??= this._init()`) synchronously, before `_init()`'s
+ * body ever yields, and clears it only in `init()`'s `finally`, once that
+ * one call to `_init()` has fully returned — covering its entire synchronous
+ * `apply()` (first boot, with `entry.fiber` still unset, or a reload, with
+ * `entry.fiber` still pointing at the previous disposed fiber). Outside that
+ * window the entry is at rest, booted or disabled, and the only trusted
+ * fiber is the live one `entry.fiber` already names.
  */
 function verifiedEntryName(owner: Context): string | undefined {
   const found = loaderEntry(owner);
@@ -718,7 +736,13 @@ function verifiedEntryName(owner: Context): string | undefined {
   }
   if (resolved !== entry) return undefined;
   if (fiber.parent !== entry.ctx) return undefined;
-  if (entry.fiber && entry.fiber.uid !== null && fiber.uid !== entry.fiber.uid) return undefined;
+  // Only skip the fiber-identity check while this entry's own `_init()` call
+  // is genuinely in flight (see doc above) — not merely because the entry is
+  // currently disabled and at rest, which also leaves `entry.fiber.uid`
+  // `null` (MON-2004).
+  if (entry._initTask === undefined) {
+    if (!entry.fiber || entry.fiber.uid === null || fiber.uid !== entry.fiber.uid) return undefined;
+  }
   return entry.options.name;
 }
 

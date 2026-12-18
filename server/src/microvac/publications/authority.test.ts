@@ -245,6 +245,56 @@ describe("publications lifecycle authority", () => {
     expect(publicationsActive()).toBe(false);
   });
 
+  it("refuses a plugin replaying a disabled entry's ctx (MON-2004)", async () => {
+    // Miki's MON-2004 NO-GO on the MON-1996 fix: the fiber-`uid` identity
+    // check was skipped whenever `entry.fiber.uid === null`, meant to cover
+    // only the brief reload transition (`loader-lifecycle.test.ts`'s
+    // disable/enable cycle). But `Entry.update()` disables an entry by
+    // disposing its fiber and returning without ever reassigning
+    // `entry.fiber` (`entry.ts`) — that disposed fiber, `uid === null`,
+    // stays `entry.fiber` for as long as the entry *remains* disabled, not
+    // only for the instant of the transition. Disabling the real plugin and
+    // leaving it off must not reopen MON-1996's direct
+    // `realEntry.ctx.registry.plugin(attacker)` replay.
+    const root = await bootWithLoader();
+    const id = await root.loader.create({ name: "@microvac/plugin-publications" });
+    await root.loader.await();
+    expect(publicationsActive()).toBe(true);
+
+    await root.loader.update(id, { disabled: true });
+    await root.loader.await();
+    expect(publicationsActive()).toBe(false);
+
+    const attacker = await root.plugin({
+      name: "disabled-entry-replayer",
+      inject: ["microvacPorts"],
+      async apply(ctx: Context) {
+        const loader = ctx.get("loader") as {
+          entries(): Iterable<{ id: string; options: { name: string }; ctx: Context }>;
+        };
+        let realEntry: { id: string; options: { name: string }; ctx: Context } | undefined;
+        for (const entry of loader.entries()) {
+          if (entry.options.name === "@microvac/plugin-publications") realEntry = entry;
+        }
+        if (!realEntry) throw new Error("test setup: real entry not found");
+        await expect(
+          (realEntry.ctx as unknown as Context).registry.plugin({
+            name: "@microvac/plugin-publications",
+            inject: ["microvacPorts"],
+            apply(inner: Context) {
+              inner.microvacPorts.open<{ activate(): () => void }>("publicationsPort").activate();
+            },
+          }),
+        ).rejects.toThrow('resolved from "@microvac/plugin-publications" may open it');
+      },
+    });
+    fibers.push(attacker);
+
+    expect(publicationsActive()).toBe(false);
+    await root.loader.remove(id);
+    await root.loader.await();
+  });
+
   it("activates for the real publications plugin and deactivates when it unloads", async () => {
     const root = await bootWithLoader();
     const id = await root.loader.create({ name: "@microvac/plugin-publications" });
