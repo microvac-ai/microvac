@@ -1,14 +1,27 @@
 import { Context } from "@deepseek-ai/cordis";
+import Loader from "@deepseek-ai/cordis-plugin-loader";
 import { afterEach, describe, expect, it } from "vitest";
 import { microvacPortsPlugin } from "../kernel/ports.js";
 import { publicationsActive, publicationsPort } from "./port.js";
 
 /**
- * MON-1945: `publicationsPort` must answer only to the one plugin it exists
- * for (`@microvac/plugin-publications`), never to another plugin that also
- * injects `microvacPorts`. These tests exercise the trust boundary through
- * the real `microvacPortsPlugin` wiring, not just the bare activation toggle
- * already covered by `activation.test.ts`.
+ * MON-1945/MON-1983/MON-1984: `publicationsPort` must answer only to the one
+ * plugin it exists for (`@microvac/plugin-publications`), authenticated by
+ * which module specifier the Cordis loader actually imported to create the
+ * caller's fiber — never by the plugin's own self-declared `name`, which any
+ * module can set regardless of how or whether it was loaded (MON-1949,
+ * MON-1983: an impostor using the trusted name was able to activate
+ * synchronously during its own startup, before the loading-state check could
+ * tell it apart from the real plugin booting).
+ *
+ * The "real plugin" scenarios below install it through the real Cordis
+ * `Loader` (as production does, from `microvac.yml`/`bundled-plugins.ts`),
+ * exactly like `loader-lifecycle.test.ts`: that is what makes the loader
+ * actually record the specifier, so these tests exercise the genuine trust
+ * boundary instead of only the bare activation toggle already covered by
+ * `activation.test.ts`. Every impostor scenario below installs its plugin
+ * directly (`ctx.plugin()`), bypassing the loader — which is exactly the gap
+ * the identity check must close, loader-imported or not.
  */
 describe("publications lifecycle authority", () => {
   const fibers: { dispose(): Promise<unknown> }[] = [];
@@ -23,6 +36,13 @@ describe("publications lifecycle authority", () => {
     return root;
   }
 
+  /** `boot()` plus a real Cordis `Loader`, for scenarios that must go through it. */
+  async function bootWithLoader() {
+    const root = await boot();
+    fibers.push(await root.plugin(Loader, { baseUrl: new URL("../../../", import.meta.url).href }));
+    return root;
+  }
+
   it("refuses an unrelated plugin opening the publications port", async () => {
     const root = await boot();
     let attack!: () => unknown;
@@ -34,7 +54,7 @@ describe("publications lifecycle authority", () => {
       },
     });
     fibers.push(attacker);
-    expect(attack).toThrow('only "@microvac/plugin-publications" may open it');
+    expect(attack).toThrow('resolved from "@microvac/plugin-publications" may open it');
     expect(publicationsActive()).toBe(false);
   });
 
@@ -76,39 +96,46 @@ describe("publications lifecycle authority", () => {
     expect(publicationsActive()).toBe(false);
   });
 
-  it("activates for the real publications plugin and deactivates when it unloads", async () => {
-    const root = await boot();
-    const plugin = await root.plugin({
-      name: "@microvac/plugin-publications",
-      inject: ["microvacPorts"],
-      apply(ctx: Context) {
-        const publications = ctx.microvacPorts.open<{ activate(): () => void }>("publicationsPort");
-        ctx.effect(() => publications.activate(), "publications/activate");
-      },
+  it("refuses a plugin the loader imported from a different specifier, even naming itself correctly", async () => {
+    const root = await bootWithLoader();
+    const id = await root.loader.create({
+      name: "./src/microvac/publications/test-fixtures/impostor-same-name.mjs",
     });
-    fibers.push(plugin);
+    await root.loader.await();
+    // The fixture declares `name: "@microvac/plugin-publications"` and tries
+    // to activate during its own startup; the loader entry it was actually
+    // imported from is a different specifier, so the port must still refuse.
+    expect(publicationsActive()).toBe(false);
+    await root.loader.remove(id);
+    await root.loader.await();
+  });
+
+  it("activates for the real publications plugin and deactivates when it unloads", async () => {
+    const root = await bootWithLoader();
+    const id = await root.loader.create({ name: "@microvac/plugin-publications" });
+    await root.loader.await();
     expect(publicationsActive()).toBe(true);
-    await plugin.dispose();
+    await root.loader.remove(id);
+    await root.loader.await();
     expect(publicationsActive()).toBe(false);
   });
 
   it("ignores a stale deactivation from a superseded reload", async () => {
-    const root = await boot();
-    const makeRealPlugin = () =>
-      root.plugin({
-        name: "@microvac/plugin-publications",
-        inject: ["microvacPorts"],
-        apply(ctx: Context) {
-          const publications = ctx.microvacPorts.open<{ activate(): () => void }>("publicationsPort");
-          ctx.effect(() => publications.activate(), "publications/activate");
-        },
-      });
-    const first = await makeRealPlugin();
-    const second = await makeRealPlugin();
+    const root = await bootWithLoader();
+    // Two loader entries for the same trusted specifier, simulating an old
+    // fiber that outlives its replacement during a reload: both pass the
+    // identity check, so this exercises `activatePublications()`'s own
+    // stale-symbol guard through the real port-opening pipeline, not just
+    // the bare toggle already covered by `activation.test.ts`.
+    const first = await root.loader.create({ name: "@microvac/plugin-publications" });
+    const second = await root.loader.create({ name: "@microvac/plugin-publications" });
+    await root.loader.await();
     expect(publicationsActive()).toBe(true);
-    await first.dispose();
+    await root.loader.remove(first);
+    await root.loader.await();
     expect(publicationsActive()).toBe(true);
-    await second.dispose();
+    await root.loader.remove(second);
+    await root.loader.await();
     expect(publicationsActive()).toBe(false);
   });
 });

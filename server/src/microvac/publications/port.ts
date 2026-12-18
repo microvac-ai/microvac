@@ -1,4 +1,7 @@
 import type { Context } from "@deepseek-ai/cordis";
+// Module augmentation side effect only: declares `Fiber.entry`, written by the
+// loader's own `internal/plugin` listener (see `loaderEntryName` below).
+import type {} from "@deepseek-ai/cordis-plugin-loader";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import { publications } from "@paperclipai/db";
@@ -567,13 +570,47 @@ export function activatePublications(): () => void {
 }
 
 /**
- * Display name of the one plugin trusted to open `publicationsPort` (MON-1945).
- * `ctx.plugin()` copies this from the loaded module's exported `name`
- * (`packages/microvac-publications/src/index.js`), so `owner.fiber.name`
- * reports it for whichever plugin is the caller when the factory below runs
- * in the caller's own context (see `MicrovacPorts.open`, MON-1837).
+ * Module specifier the Cordis loader must have imported to create the caller's
+ * fiber for it to be trusted with `publicationsPort` (MON-1945, MON-1983,
+ * MON-1984). This is `packages/microvac-publications`'s package name, the
+ * same specifier `BUNDLED_PLUGINS`/`microvac.yml` use (`bundled-plugins.ts`,
+ * `kernel/start.ts`), resolved through `resolveBundledPlugins()` to the real
+ * `packages/microvac-publications/src/index.js`.
  */
 const TRUSTED_PLUGIN_NAME = "@microvac/plugin-publications";
+
+/**
+ * The Cordis loader entry that caused `owner`'s fiber (or the nearest
+ * ancestor fiber with one) to exist, if any — mirrors
+ * `Loader.locate()` (`@deepseek-ai/cordis-plugin-loader` `index.ts`).
+ *
+ * `Fiber.entry` is written exactly once, by the loader's own
+ * `internal/plugin` listener, from `fiber.parent[Entry.key]` — a marker only
+ * `Entry`'s constructor ever sets, on the context it extends right before
+ * importing `entry.options.name` and applying the result
+ * (`Entry._init`, `config/entry.ts`). A plugin's own exported `name` (what
+ * `owner.fiber.name` reports) never reaches this value: it is the specifier
+ * the loader actually resolved and imported to produce this fiber, not
+ * whatever the loaded module declares itself to be — unlike `fiber.name`,
+ * the plugin itself cannot set it (MON-1949, MON-1983).
+ *
+ * A fiber created without the loader (a direct `ctx.plugin()` call, as every
+ * non-loader caller in this port's tests is) has no entry anywhere in its
+ * fiber chain and resolves to `undefined`: the in-process guarantee this
+ * closes is that only a plugin the kernel's own Cordis loader imported from
+ * the trusted specifier can activate or deactivate publications — not a
+ * cryptographic guarantee of what `resolveBundledPlugins()` resolved that
+ * specifier to on disk (documented, accepted limit, MON-1983).
+ */
+function loaderEntryName(owner: Context): string | undefined {
+  let fiber = owner.fiber;
+  for (;;) {
+    if (fiber.entry) return fiber.entry.options.name;
+    const parentFiber = fiber.parent.fiber;
+    if (parentFiber === fiber) return undefined;
+    fiber = parentFiber;
+  }
+}
 
 /**
  * `Fiber.state` numeric value for `FiberState.LOADING` — "the plugin
@@ -596,20 +633,24 @@ const FIBER_STATE_LOADING = 1;
  * activation or a stale deactivation for it (MON-1945). Refuse every caller
  * except the one plugin this port exists for.
  *
- * A bare name check only blocks a *different* name: `Fiber.name` is copied
- * straight from whatever the loaded plugin declares itself to be, so it is
- * self-asserted, not a provenance guarantee — an impostor can simply declare
- * itself `"@microvac/plugin-publications"` too (MON-1949). The loading-state
- * check rejects a retained handle after boot or unload, but does not establish
- * provenance: an impostor with the same name can activate synchronously during
- * its own startup. MON-1983 reproduced this without compromising the process.
- * This implementation must not be treated as an impersonation defense.
+ * The identity check below is `loaderEntryName()`, not `owner.fiber.name`:
+ * `Fiber.name` is copied straight from whatever the loaded plugin declares
+ * itself to be, so it is self-asserted, not a provenance guarantee — an
+ * impostor can simply declare itself `"@microvac/plugin-publications"` too
+ * (MON-1949), including synchronously during its own startup, before the
+ * loading-state check below can tell it apart from the real plugin booting
+ * (MON-1983 reproduced this bypass). `loaderEntryName()` instead reads the
+ * specifier the kernel's own Cordis loader actually imported to create the
+ * caller's fiber, which the loaded module has no way to set for itself.
  */
 export function publicationsPort(): (owner: Context) => { activate(): () => void } {
   return (owner) => {
-    if (owner.fiber.name !== TRUSTED_PLUGIN_NAME) {
+    const entryName = loaderEntryName(owner);
+    if (entryName !== TRUSTED_PLUGIN_NAME) {
       throw new Error(
-        `Microvac port "publicationsPort" refused caller "${owner.fiber.name}": only "${TRUSTED_PLUGIN_NAME}" may open it`,
+        `Microvac port "publicationsPort" refused caller "${owner.fiber.name}" ` +
+          `(Cordis loader entry "${entryName ?? "none"}"): only a plugin the loader ` +
+          `resolved from "${TRUSTED_PLUGIN_NAME}" may open it`,
       );
     }
     return {
