@@ -1,3 +1,19 @@
+# [0.2.0-rc.123](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.122...microvac-v0.2.0-rc.123) (2026-12-18)
+
+
+### Bug Fixes
+
+* **ci:** register plugin-probe-monitors in release manifest, update start.test default-plugins count ([be5e5ec](https://github.com/microvac-ai/microvac/commit/be5e5ec44f753c4b9dfd33bc7762a3150d731cf3))
+* **microvac:** arm probe-monitors port in liveness escalation test (MON-1846) ([52041f6](https://github.com/microvac-ai/microvac/commit/52041f688e112caad0436adef533c1fd8ab50cfb)), closes [#409](https://github.com/microvac-ai/microvac/issues/409)
+* **microvac:** stop probe-monitors test setup from pinning delivery-work-notifications (MON-1886) ([25a1766](https://github.com/microvac-ai/microvac/commit/25a17666765df5e03ed1a43da016c05706a34c38))
+* **MON-1992:** correct pnpm-lock.yaml blob pin in source-sdk manifest ([7536124](https://github.com/microvac-ai/microvac/commit/753612458463e1ae8b9316e5a9555bfb442b3957))
+* **test:** restore isolated probe monitor registration (MON-1846) ([2e85f07](https://github.com/microvac-ai/microvac/commit/2e85f077ae6d95cc58e0b1b67d4d5a2051a176aa))
+
+
+### Features
+
+* **microvac:** extract @microvac/plugin-probe-monitors (ADR 0032, MON-1846) ([0a33922](https://github.com/microvac-ai/microvac/commit/0a3392288511d116838160ff371b4305ef98cccd))
+
 # [0.2.0-rc.122](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.121...microvac-v0.2.0-rc.122) (2026-12-17)
 
 
