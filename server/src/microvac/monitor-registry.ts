@@ -10,6 +10,7 @@
 // (`services/recovery/issue-graph-liveness.ts`).
 
 import type { SQL } from "drizzle-orm";
+import type { Db } from "@paperclipai/db";
 import {
   registerMonitorKind as openMonitorKindValidation,
   closeMonitorKindValidation,
@@ -127,3 +128,82 @@ export function unregisterMonitorKind(kind: string): void {
 
 /** @deprecated use `unregisterMonitorKind`; kept so existing suites do not need to change. */
 export const __unregisterMonitorKindForTests = unregisterMonitorKind;
+
+// --- Generic database attach point (MON-1837 tranche of MON-1837/ADR 0037) ---
+//
+// `heartbeat/scheduling.ts` calls `attachMonitorDatabase(db)` once, at
+// construction, with the server's database. It does not import
+// `pr-ci-monitor` or `probe-monitors` to do it: each kind's own module (a
+// trusted, in-process Microvac port — `pr-ci-monitor/registration-port.ts`,
+// `probe-monitors/port.ts`) subscribes through `onMonitorDatabaseAttached`
+// and builds its own `MonitorKindDefinition` from the database itself. This
+// is the same "attach, don't call" shape `watch-plan/port.ts`'s
+// `attachWatchPlanEngine` already uses for its own definition.
+
+let attachedMonitorDb: Db | null = null;
+let monitorDbListeners: ((db: Db) => void)[] = [];
+
+/** Called once by `heartbeat/scheduling.ts` with the server's database. */
+export function attachMonitorDatabase(db: Db): void {
+  attachedMonitorDb = db;
+  for (const listener of monitorDbListeners) listener(db);
+}
+
+/**
+ * Subscribes to the monitor database: calls `listener` immediately if it is
+ * already attached, and again on every later `attachMonitorDatabase` call
+ * (a scheduling teardown/reconstruction in tests). Returns an unsubscribe
+ * function.
+ */
+export function onMonitorDatabaseAttached(listener: (db: Db) => void): () => void {
+  if (attachedMonitorDb) listener(attachedMonitorDb);
+  monitorDbListeners.push(listener);
+  return () => {
+    monitorDbListeners = monitorDbListeners.filter((candidate) => candidate !== listener);
+  };
+}
+
+/** Test-only: resets database attachment state between suites. */
+export function __resetMonitorDatabaseForTests(): void {
+  attachedMonitorDb = null;
+  monitorDbListeners = [];
+}
+
+// --- Generic credential resolver registry ---
+//
+// A kind's definition sometimes needs to hand its own credential resolver to
+// another core caller that must not import that kind's module directly: the
+// watch-plan engine's `pr_ci`/`pr_merge`/`workflow_on_sha`/`npm_version`
+// check deciders reuse the PR CI monitor's GitHub credential resolver
+// (MON-1833, in progress), and `heartbeat/scheduling.ts` wires it to
+// `attachWatchPlanEngineFromDb` without importing `pr-ci-monitor` (MON-1837).
+// The owning port attaches its resolver under a well-known key; a caller
+// looks it up generically, by key, instead of by module path.
+
+export const PR_CI_CREDENTIAL_RESOLVER_KEY = "pr_ci";
+
+type MonitorCredentialResolver = (companyId: string, issueId: string) => Promise<unknown>;
+
+const credentialResolvers = new Map<string, MonitorCredentialResolver>();
+
+/** Registers (or replaces) the credential resolver stored under `key`. */
+export function attachMonitorCredentialResolver<T>(
+  key: string,
+  resolver: (companyId: string, issueId: string) => Promise<T | null>,
+): void {
+  credentialResolvers.set(key, resolver as MonitorCredentialResolver);
+}
+
+/** Looks up the credential resolver attached under `key`, if any. */
+export function getMonitorCredentialResolver<T>(
+  key: string,
+): ((companyId: string, issueId: string) => Promise<T | null>) | undefined {
+  return credentialResolvers.get(key) as
+    | ((companyId: string, issueId: string) => Promise<T | null>)
+    | undefined;
+}
+
+/** Test-only: resets the credential resolver registry between suites. */
+export function __resetMonitorCredentialResolversForTests(): void {
+  credentialResolvers.clear();
+}
