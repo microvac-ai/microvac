@@ -3816,6 +3816,50 @@ describe("agent issue mutation checkout ownership", () => {
       );
     });
 
+    it("rejects a child's generic CI monitor on accepted-plan decomposition (MON-1897)", async () => {
+      mockAgentService.resolveByReference.mockImplementation(async (_companyId: string, reference: string) => ({
+        ambiguous: false,
+        agent: reference === ownerAgentId ? makeAgent(ownerAgentId) : null,
+      }));
+      mockAccessService.decide.mockImplementation(async (input: { action: string }) => ({
+        allowed:
+          input.action === "tasks:assign" ||
+          input.action === "issue:comment" ||
+          input.action === "issue:read" ||
+          input.action === "issue:mutate" ||
+          input.action === "company_scope:read" ||
+          input.action === "project:read" ||
+          input.action === "runtime:manage",
+        action: input.action,
+        reason: "allow_explicit_grant",
+        explanation: "Allowed by test default.",
+      }));
+      const app = await createApp(ownerActor());
+      const res = await request(app)
+        .post(`/api/issues/${issueId}/accepted-plan-decompositions`)
+        .send({
+          acceptedPlanRevisionId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          children: [
+            {
+              title: "Implement backend",
+              assigneeAgentId: ownerAgentId,
+              executionPolicy: {
+                monitor: {
+                  serviceName: "github-ci",
+                  notes: "gh pr view 42",
+                  nextCheckAt: "2099-04-11T12:30:00.000Z",
+                },
+              },
+            },
+          ],
+        });
+
+      expect(res.status, JSON.stringify(res.body)).toBe(422);
+      expect(res.body.error).toContain("github_pr_checks");
+      expect(mockIssueService.decomposeAcceptedPlan).not.toHaveBeenCalled();
+    });
+
+
     it("lets a watchdog run reassign a watched issue to an active same-company agent", async () => {
       denyBaseBoundary();
       mockIssueService.getById.mockResolvedValue(makeIssue({ assigneeAgentId: ownerAgentId }));
