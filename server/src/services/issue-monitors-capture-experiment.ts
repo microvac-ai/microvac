@@ -14,7 +14,16 @@ export const prepareCaptureExperiment: typeof prepareIssueMonitorUpdate = (issue
   if (monitor && (typeof monitor === "object" || typeof monitor === "function")) {
     monitor = new Proxy(monitor, {
       get(target, key) {
-        return key === "nextCheckAt" ? captured : Reflect.get(target, key, target);
+        if (key === "nextCheckAt") {
+          const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+          if (descriptor && !descriptor.configurable &&
+              (("value" in descriptor && !descriptor.writable && !Object.is(descriptor.value, captured)) ||
+               (!("value" in descriptor) && descriptor.get === undefined && captured !== undefined))) {
+            throw unprocessable("Monitor nextCheckAt changed incompatibly after capture");
+          }
+          return captured;
+        }
+        return Reflect.get(target, key, target);
       },
     });
   }

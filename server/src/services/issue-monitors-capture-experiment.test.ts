@@ -15,7 +15,7 @@ const agent = { type: "agent", agentId: "a" } as Parameters<typeof prepareIssueM
 type Input = NonNullable<Parameters<typeof prepareIssueMonitorUpdate>[1]>;
 function run(fn: typeof prepareIssueMonitorUpdate, input: unknown, actor = board) {
   try { return { value: fn(issue, input as Input, actor, now) }; }
-  catch (error) { return { error: { name: (error as Error).name, message: (error as Error).message } }; }
+  catch (error) { return { error: { name: (error as Error).name, message: (error as Error).message, status: (error as { status?: number }).status } }; }
 }
 
 describe("capture candidate compared with pre-snapshot service", () => {
@@ -123,6 +123,42 @@ describe("capture candidate compared with pre-snapshot service", () => {
       expect(reference.value?.executionPolicy).toMatchObject({ monitor: { nextCheckAt: "2026-01-01T05:00:00.000Z" } });
       if (actor.type === "board") expect(candidate.error?.message).toBe("Invalid execution policy");
       else expect(candidate.value?.executionPolicy).toMatchObject({ monitor: { nextCheckAt: "2026-01-01T01:00:00.000Z" } });
+    }
+  });
+  it("rejects a date frozen to a different value by the original actor", () => {
+    function make(type: "board" | "agent") {
+      const input = { nextCheckAt: future, notes: "test" };
+      const actor = { get type() {
+        Object.defineProperty(input, "nextCheckAt", { value: "2026-01-01T05:00:00.000Z", writable: false, configurable: false });
+        return type;
+      }, agentId: "a" } as typeof agent;
+      return { input, actor };
+    }
+    for (const type of ["board", "agent"] as const) {
+      const reference = make(type), candidate = make(type);
+      expect(run(prepareIssueMonitorUpdate, reference.input, reference.actor).value?.executionPolicy).toMatchObject({ monitor: { nextCheckAt: "2026-01-01T05:00:00.000Z" } });
+      expect(run(prepareCaptureExperiment, candidate.input, candidate.actor).error).toMatchObject({ status: 422, message: "Monitor nextCheckAt changed incompatibly after capture" });
+    }
+  });
+  it("rejects a date frozen by the enabled CI guard", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "capture-frozen-guard-"));
+    const store = new GlobalPolicyStore(path.join(directory, "policies.json"));
+    const unmount = mountGlobalPolicies(store);
+    function make() {
+      const input = { nextCheckAt: future, kind: "external_service", serviceName: "ordinary", get notes() {
+        Object.defineProperty(input, "nextCheckAt", { value: "2026-01-01T05:00:00.000Z", writable: false, configurable: false });
+        return "ordinary";
+      } };
+      return input;
+    }
+    try {
+      registerMonitorKind("external_service");
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: true, actor: { type: "user", id: "admin" } });
+      expect(run(prepareIssueMonitorUpdate, make(), agent).value?.executionPolicy).toMatchObject({ monitor: { nextCheckAt: "2026-01-01T05:00:00.000Z" } });
+      expect(run(prepareCaptureExperiment, make(), agent).error).toMatchObject({ status: 422, message: "Monitor nextCheckAt changed incompatibly after capture" });
+    } finally {
+      unmount();
+      await rm(directory, { recursive: true, force: true });
     }
   });
   it("matches for a non-writable non-configurable date", () => {
