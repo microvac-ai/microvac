@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { parseHermesOutput } from "@paperclipai/hermes-paperclip-adapter/server";
+import type { ServerAdapterModule } from "@paperclipai/adapter-utils";
 import { appendExcerpt } from "./run-log.js";
 
 /**
@@ -85,24 +85,23 @@ export async function readRecoveredAdoptedRunOutcome(
 }
 
 /**
- * The agent reply to post as the run's issue comment, or null when the spooled
- * stdout holds none. Uses the Hermes adapter's own parser, so `[tool] `,
- * `[hermes] ` and `session_id:` lines stay in the run log but never reach the
- * comment. An oversized reply keeps its end, capped like a run's output excerpt.
+ * The agent reply to post as the run's issue comment and the session id to
+ * persist, read by the run's adapter (`parseRunOutput`) so its noise lines stay
+ * in the run log but never reach the comment, and a later turn resumes the
+ * right session. Null when the adapter is gone (its plugin is off), cannot
+ * parse raw output, or the spool holds no reply. An oversized reply keeps its
+ * end, capped like a run's output excerpt.
  */
-export function extractAdoptedRunReply(stdout: string): string | null {
-  const reply = parseHermesOutput(stdout, "").response?.trim();
+export function extractAdoptedRunOutput(
+  stdout: string,
+  adapter: Pick<ServerAdapterModule, "parseRunOutput"> | null,
+): { reply: string; sessionId: string | null } | null {
+  const parsed = adapter?.parseRunOutput?.(stdout);
+  const reply = parsed?.reply?.trim();
   if (!reply) return null;
   const bounded = appendExcerpt("", reply);
-  return bounded === reply ? reply : `${ADOPTED_RUN_REPLY_TRUNCATION_NOTE}${bounded}`;
-}
-
-/**
- * The Hermes `session_id:` the spooled stdout carries, or null when absent.
- * Reused so a recovered adopted run's `resultJson.session_id` matches the
- * shape a normal (non-adopted) `hermes_local` completion persists, and a
- * later turn on the same issue can resume the right conversation session.
- */
-export function extractAdoptedRunSessionId(stdout: string): string | null {
-  return parseHermesOutput(stdout, "").sessionId?.trim() || null;
+  return {
+    reply: bounded === reply ? reply : `${ADOPTED_RUN_REPLY_TRUNCATION_NOTE}${bounded}`,
+    sessionId: parsed?.sessionId?.trim() || null,
+  };
 }
