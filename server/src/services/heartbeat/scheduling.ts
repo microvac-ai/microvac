@@ -85,9 +85,10 @@ import {
 } from "./issue-monitor-deferral.js";
 import { createPrCiMonitorHook, type PrCiMonitorHook } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
 import { resolvePrCiCredential, defaultPrCiCredentialSources } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
+import { attachPrCiMonitorDefinition } from "../../microvac/pr-ci-monitor/registration-port.js";
 import { attachProbeMonitorsDatabase } from "../../microvac/probe-monitors/port.js";
 import { getMonitorKindDefinition } from "../../microvac/monitor-registry.js";
-import { registerBuiltinMonitorKinds } from "../../microvac/monitor-registry-builtins.js";
+import { buildPrCiMonitorKindDefinition } from "../../microvac/monitor-registry-builtins.js";
 import { attachWatchPlanEngineFromDb } from "../../microvac/watch-plan/port.js";
 
 type HeartbeatQueue = ReturnType<typeof createHeartbeatQueue>;
@@ -173,7 +174,12 @@ export function createHeartbeatScheduling(
     cancelRunInternal,
   } = dependencies;
   const prCiMonitor = dependencies.prCiMonitor ?? createPrCiMonitorHook(db);
-  registerBuiltinMonitorKinds({ prCiMonitor });
+  // github_pr_checks registers in the core dispatch registry only while
+  // `@microvac/plugin-pr-ci-monitor` runs (MON-1852, ADR 0017, suite of
+  // MON-1845/MON-1851), the same mechanism MON-1846 (ADR 0032) gave the
+  // three probe monitor kinds just below: this hands the port the built
+  // definition, it does not register anything by itself.
+  attachPrCiMonitorDefinition(buildPrCiMonitorKindDefinition({ prCiMonitor }));
   // The three probe monitor kinds (http_content_match, github_workflow_run,
   // external_service) register themselves only while `@microvac/plugin-probe-monitors`
   // runs (MON-1846, ADR 0032): this just hands the port a database reference.
