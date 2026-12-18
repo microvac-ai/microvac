@@ -29,7 +29,12 @@ function fakeWindow(rows: string[], plugins: Record<string, unknown>) {
     manifest,
     staticModules: options.staticModules,
     prefetch: vi.fn(async () => {}),
-    importError: (name: string) => (plugins[name] instanceof Error ? plugins[name] : undefined),
+    importError: (name: string) =>
+      plugins[name] instanceof Error
+        ? plugins[name]
+        : name in plugins
+          ? undefined
+          : new Error(`${name} is not a row in the boot graph`),
     dispose: vi.fn(async () => {}),
     entries: {
       async start(loader: { create(options: { name: string }): Promise<unknown> }) {
@@ -38,6 +43,10 @@ function fakeWindow(rows: string[], plugins: Record<string, unknown>) {
     },
     async import(name: string) {
       if (plugins[name] instanceof Error) throw plugins[name];
+      // A real `ClientModuleSystem.import` only resolves a graph row the Host
+      // actually served this page; an id this fake was never given is not a
+      // row in the boot graph, same as production (dsh-client-modules).
+      if (!(name in plugins)) throw new Error(`${name} is not a row in the boot graph`);
       return plugins[name];
     },
   }));
@@ -173,6 +182,22 @@ describe("bootBrowserKernel", () => {
     expect(started).toEqual([]);
     expect(stopped).toEqual([]);
 
+    await kernel!.dispose();
+  });
+
+  it("reconciling to an id this tab's boot graph never served reports a failure, not a silent success", async () => {
+    // A cross-tab signal that carries only ids (no graph rows: module URLs,
+    // revisions, dependencies) cannot make this tab's module system materialize
+    // a package it was never served, exactly like an unknown id in the real
+    // `ClientModuleSystem.import` ("not a row in the boot graph"). `reconcile`
+    // must surface that as a reported failure, the same as any other entry
+    // that fails to activate, never as a silent success for an inert plugin.
+    // See docs/microvac/browser-kernel.md "Cross-tab plugin lifecycle sync".
+    const { win } = fakeWindow(["a"], { a: { name: "a", apply() {} } });
+    const kernel = await bootBrowserKernel({ win, container: {} as HTMLElement });
+    await kernel!.reconcile({ plugins: [{ id: "a" }, { id: "never-served" }] });
+    expect(clientPluginFailure("a")).toBeUndefined();
+    expect(clientPluginFailure("never-served")).toMatch(/import failed \(never-served is not a row in the boot graph\)/);
     await kernel!.dispose();
   });
 
