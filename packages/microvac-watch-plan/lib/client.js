@@ -1,7 +1,7 @@
 window.__ModuleLoader__.load({
-  id: "@microvac/plugin-watch-plan-checklist",
+  id: "@microvac/plugin-watch-plan",
   factory: (require) => {
-    require("@microvac/ui").requireVersion("^1.9.0", "@microvac/plugin-watch-plan-checklist");
+    require("@microvac/ui").requireVersion("^1.9.0", "@microvac/plugin-watch-plan");
 const module = { exports: {} };
     const exports = module.exports;
 "use strict";
@@ -43,6 +43,7 @@ var NAMESPACE = "watch-plan-checklist";
 var messages = {
   en: {
     title: "Watch plan",
+    loadError: "Unable to load watch plan. Please try again.",
     status: {
       pending: "Pending",
       passed: "Passed",
@@ -63,6 +64,7 @@ var messages = {
   },
   fr: {
     title: "Plan de surveillance",
+    loadError: "Impossible de charger le plan de surveillance. R\xE9essayez.",
     status: {
       pending: "En attente",
       passed: "R\xE9ussi",
@@ -91,16 +93,24 @@ function useT() {
 
 // src/client.tsx
 var import_jsx_runtime = require("react/jsx-runtime");
-var name = "@microvac/plugin-watch-plan-checklist";
+var name = "@microvac/plugin-watch-plan";
 var inject = ["slots"];
 var TASK_DETAIL_VIEW_SLOT = "paperclip.taskDetailView";
 var POLL_INTERVAL_MS = 15e3;
+function isNotFound(error) {
+  return typeof error === "object" && error !== null && "status" in error && error.status === 404;
+}
+function isLivePlan(plan) {
+  return plan?.status === "running" || plan?.status === "paused";
+}
 function useWatchPlan(issueId) {
   return (0, import_ui2.useQuery)({
     queryKey: ["microvac-watch-plan-checklist", issueId ?? ""],
     queryFn: () => import_ui2.api.get(`/issues/${encodeURIComponent(issueId)}/watch-plan`),
     enabled: issueId !== null,
-    refetchInterval: POLL_INTERVAL_MS
+    refetchInterval: (query) => isNotFound(query.state.error) || !isLivePlan(query.state.data?.plan) ? false : POLL_INTERVAL_MS,
+    refetchOnWindowFocus: false,
+    retry: false
   });
 }
 function formattedDate(value) {
@@ -142,7 +152,9 @@ function WatchPlanChecklistOccupant(props) {
   const issueId = context?.entityType === "issue" ? context.entityId ?? null : null;
   const query = useWatchPlan(issueId);
   const plan = query.data?.plan ?? null;
-  if (!issueId || !plan) return null;
+  if (!issueId || isNotFound(query.error)) return null;
+  if (query.error) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { role: "alert", className: "text-xs text-destructive", children: t2("loadError") });
+  if (!plan) return null;
   return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChecklistBody, { plan, t: t2 });
 }
 function apply(ctx) {

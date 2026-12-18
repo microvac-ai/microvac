@@ -10,7 +10,7 @@ import { listBlockReasonIds } from "../block-reasons/registry.js";
 import { activePluginSettings } from "../settings/plugin-settings.js";
 import type { LegacyServerDeps, ShutdownSignal } from "./legacy-paperclip.js";
 import { BUILTIN_CLIENT_PLUGINS, startMicrovacServer, type MicrovacServerOptions } from "./start.js";
-import { injectKernelHtml, shellPeer, webCarrierFetch } from "./web-carrier.js";
+import { clientGraphForActor, injectKernelHtml, shellPeer, subscribeClientGraphChanges, webCarrierFetch } from "./web-carrier.js";
 
 declare module "./hooks.js" {
   interface HookPoints {
@@ -65,6 +65,7 @@ describe("startMicrovacServer", () => {
       ["push-notifications", "running"],
       ["daneel", "running"],
       ["task-routing", "running"],
+      ["probe-monitors", "running"],
       ["secret-requests", "running"],
       ["home-overview", "running"],
     ]);
@@ -91,7 +92,45 @@ describe("startMicrovacServer", () => {
     expect(ownerPage).toContain("plugins/??@microvac/plugin-issue-defaults/client.js");
     expect(policyIn(ownerPage)).toBe("last-used");
     expect(policyIn(injectKernelHtml(shell, shellPeer({ type: "none" })))).toBe("unassigned");
+    const ownerGraph = clientGraphForActor({ type: "board" });
+    expect(JSON.stringify(ownerGraph)).toContain('"policy":"last-used"');
+    expect(JSON.stringify(clientGraphForActor({ type: "none" }))).toContain('"policy":"unassigned"');
+    expect(ownerGraph).not.toBe(clientGraphForActor({ type: "board" }));
+    await activePluginSettings()!.update("issue-defaults", { policy: "unassigned" });
+    expect(JSON.stringify(clientGraphForActor({ type: "board" }))).toContain('"policy":"unassigned"');
     await started.shutdown("SIGTERM");
+    expect(clientGraphForActor({ type: "board" })).toBeUndefined();
+  });
+
+  it("notifies without data after a client graph config change and stops on unsubscribe", async () => {
+    writeFileSync(configPath, ["- id: issue-defaults", "  name: \"@microvac/plugin-issue-defaults\"", "  config:", "    policy: last-used", ""].join("\n"));
+    const started = await startMicrovacServer(options);
+    const received = vi.fn();
+    const unsubscribe = subscribeClientGraphChanges(received);
+    expect(unsubscribe).toBeTypeOf("function");
+    await activePluginSettings()!.update("issue-defaults", { policy: "unassigned" });
+    expect(received).toHaveBeenCalled();
+    expect(received.mock.calls.every((args) => args.length === 0)).toBe(true);
+    expect(JSON.stringify(clientGraphForActor({ type: "board" }))).toContain('"policy":"unassigned"');
+    unsubscribe!();
+    received.mockClear();
+    await activePluginSettings()!.update("issue-defaults", { policy: "last-used" });
+    expect(received).not.toHaveBeenCalled();
+    await started.shutdown();
+    expect(subscribeClientGraphChanges(received)).toBeUndefined();
+  });
+
+  it("notifies after an external config file edit has updated the client graph", async () => {
+    const config = (policy: string) => ["- id: issue-defaults", "  name: \"@microvac/plugin-issue-defaults\"", "  config:", `    policy: ${policy}`, ""].join("\n");
+    writeFileSync(configPath, config("last-used"));
+    const started = await startMicrovacServer(options);
+    const graphs: unknown[] = [];
+    const unsubscribe = subscribeClientGraphChanges(() => graphs.push(clientGraphForActor({ type: "board" })));
+    expect(unsubscribe).toBeTypeOf("function");
+    writeFileSync(configPath, config("unassigned"));
+    await vi.waitFor(() => expect(JSON.stringify(graphs)).toContain('"policy":"unassigned"'));
+    unsubscribe!();
+    await started.shutdown();
   });
 
   it("serves the bottom-bar client face with the instance layout", async () => {

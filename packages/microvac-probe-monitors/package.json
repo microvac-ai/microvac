@@ -1,0 +1,24 @@
+{
+  "name": "@microvac/plugin-probe-monitors",
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "Microvac plugin: probe monitors (http_content_match, github_workflow_run, external_service), ADR 0032.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/host.d.ts",
+      "default": "./src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}

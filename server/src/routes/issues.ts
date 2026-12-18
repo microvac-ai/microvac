@@ -39,8 +39,7 @@ import { substituteDefaultWatchPlanTemplate, registerWatchPlanIssueRoutes } from
 import { enqueueFastResponse } from "../services/fast-responses.js";
 import { hasRequiredWorkspaceRecovery, LEGACY_WORKSPACE_RECOVERY_SCHEMA } from "../services/workspace-restore-recovery-state.js";
 import { hasUnverifiedNativeWorkspaceFinalizationOwner } from "../services/native-runtime/native-workspace-finalization-recovery-state.js";
-import { monitorPoliciesEqual, applyActorMonitorScheduledBy, assertCanManageIssueMonitor, summarizeIssueMonitor } from "../services/issue-monitors.js";
-import { assertAgentCiWaitUsesScriptMonitor } from "../microvac/pr-ci-monitor/agent-ci-guard.js";
+import { monitorPoliciesEqual, applyActorMonitorScheduledBy, assertCanManageIssueMonitor, composeIssueMonitorPolicy, summarizeIssueMonitor } from "../services/issue-monitors.js";
 import type { IssuePrivacyConstraints, WithdrawIssueThreadInteraction } from "@paperclipai/shared";
 import { canActorReadHeartbeatRun } from "../services/heartbeat-run-privacy.js";
 import {
@@ -13544,7 +13543,7 @@ export function issueRoutes(
         createBody.executionWorkspaceSettings?.environmentId,
       );
 
-      const executionPolicy = applyActorMonitorScheduledBy(
+      const executionPolicyBeforeMonitorComposition = applyActorMonitorScheduledBy(
         await resolveCreatedIssueExecutionPolicy(
           req,
           companyId,
@@ -13558,9 +13557,20 @@ export function issueRoutes(
         req,
         companyId,
         createBody.assigneeAgentId ?? null,
-        Boolean(executionPolicy?.monitor),
+        Boolean(executionPolicyBeforeMonitorComposition?.monitor),
       );
-      assertAgentCiWaitUsesScriptMonitor(req.actor, createBody.executionPolicy?.monitor);
+      // Shared with prepareIssueMonitorUpdate (server/src/services/issue-monitors.ts):
+      // same CI-guard decision, clone compatibility and agent external-monitor
+      // limits applied to the same consumed snapshot, so this entry point and the
+      // PATCH monitor entry point cannot diverge (e.g. a route-only maxAttempts
+      // default or a past nextCheckAt the service would have rejected).
+      const { monitor: composedMonitor } = composeIssueMonitorPolicy(
+        executionPolicyBeforeMonitorComposition?.monitor ?? null,
+        req.actor,
+      );
+      const executionPolicy = composedMonitor
+        ? { ...executionPolicyBeforeMonitorComposition!, monitor: composedMonitor }
+        : executionPolicyBeforeMonitorComposition;
       // Microvac ADR 0030: « Reactivate the project » on a person's create
       // resumes a manually paused project first, so the new task's wake runs.
       if (reactivateProjectRequested === true && actor.actorType === "user" && createAssignmentScope.projectId) {
@@ -13957,7 +13967,7 @@ export function issueRoutes(
       const currentSerializedChild = serializationContext
         ? await findCurrentSerializedWatchdogChild(parent)
         : null;
-      const executionPolicy = applyActorMonitorScheduledBy(
+      const executionPolicyBeforeMonitorComposition = applyActorMonitorScheduledBy(
         await resolveCreatedIssueExecutionPolicy(
           req,
           parent.companyId,
@@ -13971,9 +13981,20 @@ export function issueRoutes(
         req,
         parent.companyId,
         createBody.assigneeAgentId ?? null,
-        Boolean(executionPolicy?.monitor),
+        Boolean(executionPolicyBeforeMonitorComposition?.monitor),
       );
-      assertAgentCiWaitUsesScriptMonitor(req.actor, createBody.executionPolicy?.monitor);
+      // Shared with prepareIssueMonitorUpdate (server/src/services/issue-monitors.ts):
+      // same CI-guard decision, clone compatibility and agent external-monitor
+      // limits applied to the same consumed snapshot, so the child route and the
+      // PATCH monitor entry point cannot diverge (e.g. a route-only maxAttempts
+      // default or a past nextCheckAt the service would have rejected).
+      const { monitor: composedChildMonitor } = composeIssueMonitorPolicy(
+        executionPolicyBeforeMonitorComposition?.monitor ?? null,
+        req.actor,
+      );
+      const executionPolicy = composedChildMonitor
+        ? { ...executionPolicyBeforeMonitorComposition!, monitor: composedChildMonitor }
+        : executionPolicyBeforeMonitorComposition;
       const issueId = randomUUID();
       const sourceTrust = await sourceTrustForActorWrite(
         {
@@ -14199,7 +14220,7 @@ export function issueRoutes(
       const actor = getActorInfo(req);
       const normalizedChildren = [];
       for (const child of requestedChildren) {
-        const executionPolicy = applyActorMonitorScheduledBy(
+        const executionPolicyBeforeMonitorComposition = applyActorMonitorScheduledBy(
           normalizeIssueExecutionPolicy(child.executionPolicy),
           actor.actorType,
         );
@@ -14208,9 +14229,21 @@ export function issueRoutes(
           req,
           sourceIssue.companyId,
           child.assigneeAgentId ?? null,
-          Boolean(executionPolicy?.monitor),
+          Boolean(executionPolicyBeforeMonitorComposition?.monitor),
         );
-        assertAgentCiWaitUsesScriptMonitor(req.actor, child.executionPolicy?.monitor);
+        // Shared with the create, child-create and PATCH routes and
+        // prepareIssueMonitorUpdate (server/src/services/issue-monitors.ts):
+        // same CI-guard decision, single nextCheckAt capture, clone
+        // compatibility and agent external-monitor limits applied to the
+        // same consumed snapshot, so this decomposition entry point cannot
+        // diverge from the others (MON-1897).
+        const { monitor: composedDecomposedMonitor } = composeIssueMonitorPolicy(
+          executionPolicyBeforeMonitorComposition?.monitor ?? null,
+          req.actor,
+        );
+        const executionPolicy = composedDecomposedMonitor
+          ? { ...executionPolicyBeforeMonitorComposition!, monitor: composedDecomposedMonitor }
+          : executionPolicyBeforeMonitorComposition;
         const childIssueId = randomUUID();
         const sourceTrust = await sourceTrustForActorWrite(
           {
@@ -15557,15 +15590,31 @@ export function issueRoutes(
         existing.assigneeAgentId,
         req.body.executionPolicy !== undefined && monitorChanged,
       );
+      // Shared with the create, child-create and decomposition routes and
+      // prepareIssueMonitorUpdate (server/src/services/issue-monitors.ts):
+      // same CI-guard decision, single nextCheckAt capture, clone
+      // compatibility and agent external-monitor limits applied to the same
+      // consumed snapshot, so this PATCH entry point cannot diverge from the
+      // others (MON-1897). Runs on the policy produced by the template
+      // substitution above, not the raw request body, so the guard and
+      // normalization see exactly what is about to be persisted.
+      let composedNextExecutionPolicy = nextExecutionPolicy;
       if (req.body.executionPolicy !== undefined && monitorChanged) {
-        assertAgentCiWaitUsesScriptMonitor(req.actor, req.body.executionPolicy?.monitor);
+        const { monitor: composedMonitor } = composeIssueMonitorPolicy(
+          nextExecutionPolicy?.monitor ?? null,
+          req.actor,
+        );
+        composedNextExecutionPolicy = composedMonitor
+          ? { ...(nextExecutionPolicy as NormalizedExecutionPolicy), monitor: composedMonitor }
+          : nextExecutionPolicy;
+        updateFields.executionPolicy = composedNextExecutionPolicy;
       }
 
       const transition: ReturnType<typeof applyIssueExecutionPolicyTransition> = expectedStatusVersion !== undefined
         ? { patch: {} }
         : applyIssueExecutionPolicyTransition({
         issue: existing,
-        policy: nextExecutionPolicy,
+        policy: composedNextExecutionPolicy,
         previousPolicy: previousExecutionPolicy,
         requestedStatus:
           typeof updateFields.status === "string"

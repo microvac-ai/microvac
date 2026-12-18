@@ -22,6 +22,7 @@ import { PUSH_STORE_FILENAME } from "../push/store.js";
 import { taskRoutingPort } from "../task-routing/port.js";
 import { mountTaskRoutingStore, TASK_ROUTING_STORE_FILENAME, TaskRoutingSettingsStore } from "../task-routing/settings-store.js";
 import { SALES_STORE_FILENAME, SalesStateStore, salesPort } from "../sales/port.js";
+import { probeMonitorsPort } from "../probe-monitors/port.js";
 import { secretRequestPort } from "../secret-requests/port.js";
 import { publicationsPort } from "../publications/port.js";
 import { microvacPortsPlugin } from "./ports.js";
@@ -60,6 +61,7 @@ export const DEFAULT_ENTRIES: unknown[] = [
   { id: "push-notifications", name: `cordis:${PUSH_PLUGIN_NAME}` },
   { id: "daneel", name: "@microvac/plugin-daneel" },
   { id: "task-routing", name: "@microvac/plugin-task-routing" },
+  { id: "probe-monitors", name: "@microvac/plugin-probe-monitors" },
   { id: "secret-requests", name: "@microvac/plugin-secret-requests" },
   { id: "home-overview", name: "@microvac/plugin-home-overview" },
 ];
@@ -144,6 +146,7 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
         taskRoutingPort: taskRoutingPort(taskRoutingStore),
         salesPort: salesPort(salesStore),
         publicationsPort: publicationsPort(),
+        probeMonitorsPort: probeMonitorsPort(),
         secretRequestPort: secretRequestPort(),
         watchPlanPort: watchPlanPort(),
         daneelPort: daneelPort(daneelRegistryFile),

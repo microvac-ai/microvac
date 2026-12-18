@@ -1,3 +1,52 @@
+# [0.2.0-rc.124](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.123...microvac-v0.2.0-rc.124) (2026-12-18)
+
+
+### Bug Fixes
+
+* preserve healthy client plugins on activation failure ([3274e3c](https://github.com/microvac-ai/microvac/commit/3274e3ca9bd95d524f6eab4b4faa387cf31bcb0b))
+* preserve healthy client plugins on activation failure ([6af3cd7](https://github.com/microvac-ai/microvac/commit/6af3cd7c3afdde3686fd97325f5bd563190a38e3))
+* restore managed dependency lockfile ([30479a1](https://github.com/microvac-ai/microvac/commit/30479a14ac1e64f619a13e108897d785978bb41d))
+* restore managed dependency lockfile ([adc8e0f](https://github.com/microvac-ai/microvac/commit/adc8e0fd9f3e77587515325fe4bc4c0798b08267))
+* resync reporting lock policy after lockfile drift ([48cc352](https://github.com/microvac-ai/microvac/commit/48cc352c47e76b2aa276389aa3dbca8beeea101e)), closes [#454](https://github.com/microvac-ai/microvac/issues/454)
+* sync ci-tests lane mirror with watch-plan vitest project ([5df33c1](https://github.com/microvac-ai/microvac/commit/5df33c193a4ba3f0b02dbc0c3ffcd5760accf120))
+* synchronize SDK input registry with reviewed lock ([ad3396b](https://github.com/microvac-ai/microvac/commit/ad3396b33c7b12f85d9928cedf7e73b1bd1b2604))
+* synchronize SDK input registry with reviewed lock ([9314a37](https://github.com/microvac-ai/microvac/commit/9314a37af26a196fddf12c67ebfa7c656b09913b))
+* **watch-plan:** stop polling once a plan is absent or finished ([f0f6c47](https://github.com/microvac-ai/microvac/commit/f0f6c4773de675f256d0a623f8ee8e0df8bacf9d))
+
+
+### Features
+
+* **browser-kernel:** reconcile client plugins against a new manifest ([e6c9042](https://github.com/microvac-ai/microvac/commit/e6c9042711f25193ef07e5ef0441e4eac3c2eb48))
+* **browser-kernel:** wire cross-tab plugin lifecycle sync ([9a145d1](https://github.com/microvac-ai/microvac/commit/9a145d16bf09d96104ce27d5e67682c115e48b25)), closes [#453](https://github.com/microvac-ai/microvac/issues/453)
+* expose client graph invalidation in process ([6e2f9d5](https://github.com/microvac-ai/microvac/commit/6e2f9d5f3c5ca61250037576d4c2b3f2014e5952))
+* read client boot graph for shell actor ([0a7a876](https://github.com/microvac-ai/microvac/commit/0a7a876d25df988f62b9eb60b46d6a80ef3f80d3))
+
+# [0.2.0-rc.123](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.122...microvac-v0.2.0-rc.123) (2026-12-18)
+
+
+### Bug Fixes
+
+* **ci:** register plugin-probe-monitors in release manifest, update start.test default-plugins count ([be5e5ec](https://github.com/microvac-ai/microvac/commit/be5e5ec44f753c4b9dfd33bc7762a3150d731cf3))
+* **microvac:** arm probe-monitors port in liveness escalation test (MON-1846) ([52041f6](https://github.com/microvac-ai/microvac/commit/52041f688e112caad0436adef533c1fd8ab50cfb)), closes [#409](https://github.com/microvac-ai/microvac/issues/409)
+* **microvac:** stop probe-monitors test setup from pinning delivery-work-notifications (MON-1886) ([25a1766](https://github.com/microvac-ai/microvac/commit/25a17666765df5e03ed1a43da016c05706a34c38))
+* **MON-1992:** correct pnpm-lock.yaml blob pin in source-sdk manifest ([7536124](https://github.com/microvac-ai/microvac/commit/753612458463e1ae8b9316e5a9555bfb442b3957))
+* **test:** restore isolated probe monitor registration (MON-1846) ([2e85f07](https://github.com/microvac-ai/microvac/commit/2e85f077ae6d95cc58e0b1b67d4d5a2051a176aa))
+
+
+### Features
+
+* **microvac:** extract @microvac/plugin-probe-monitors (ADR 0032, MON-1846) ([0a33922](https://github.com/microvac-ai/microvac/commit/0a3392288511d116838160ff371b4305ef98cccd))
+
+# [0.2.0-rc.122](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.121...microvac-v0.2.0-rc.122) (2026-12-17)
+
+
+### Bug Fixes
+
+* check monitor-manage authorization before watch plan substitution ([e4908b0](https://github.com/microvac-ai/microvac/commit/e4908b0a8e56a1115afd13c57dc32b2f074a2544))
+* gate watch-plan substitution on authorization even when policy is replayed verbatim ([80682f8](https://github.com/microvac-ai/microvac/commit/80682f8b03ca8123a4c81fa355f51073ee23ea44)), closes [#435](https://github.com/microvac-ai/microvac/issues/435)
+* guard issue watch plan routes by lifecycle ([0d1354c](https://github.com/microvac-ai/microvac/commit/0d1354c35029a4e9113df58dfe53e5215deb7a34))
+* guard watch plan template routes by plugin lifecycle ([dc8e74e](https://github.com/microvac-ai/microvac/commit/dc8e74e8f46cbe30d8f308019c2071c49920fe0e))
+
 # [0.2.0-rc.121](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.120...microvac-v0.2.0-rc.121) (2026-12-17)
 
 

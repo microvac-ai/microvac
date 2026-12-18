@@ -1,6 +1,6 @@
 {
-  "inputSha256": "69ebafb5297eb1ef699aebd65d2e4368fe536670136c08494d20140a8e518256",
-  "outputSha256": "69ebafb5297eb1ef699aebd65d2e4368fe536670136c08494d20140a8e518256",
+  "inputSha256": "c983de7d47384a25d8ff5f3b2e330b5dcc2245e7cbcf610b9e8d8c8a7f112138",
+  "outputSha256": "c983de7d47384a25d8ff5f3b2e330b5dcc2245e7cbcf610b9e8d8c8a7f112138",
   "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "basis": "MON-1853: rebase onto origin/rc after MON-1842 (server-side host plugin) and this branch (client-side card bundle) both added packages/microvac-secret-requests. Merged the two into one host+client plugin package and regenerated pnpm-lock.yaml with `pnpm install --lockfile-only`; the only workspace change is the merged microvac-secret-requests importer (dependencies/devDependencies already declared in its package.json), no external dependency resolution changed. This fork's CI (.github/workflows/quality-release.yml) does not run the upstream lockfile-refresh bot doc/RELEASE-AUTOMATION-SETUP.md describes, so no correction patch is needed: input equals output."
+  "basis": "Merged origin/rc (PR #409, MON-1846 probe-monitors) into this MON-1933 branch to resolve a not-mergeable PR #440. pnpm-lock.yaml auto-merged cleanly (no importer conflict); `pnpm install --lockfile-only --frozen-lockfile` reports no drift against the merged lockfile. No correction patch is needed: input equals output."
 }

@@ -13,7 +13,7 @@ import { api, Badge, cn, useQuery } from "@microvac/ui";
 import { useT } from "./i18n.js";
 import type { GetWatchPlanResponse, WatchPlanView, WatchPlanViewCheck } from "./types.js";
 
-export const name = "@microvac/plugin-watch-plan-checklist";
+export const name = "@microvac/plugin-watch-plan";
 export const inject = ["slots"];
 
 /** `paperclipSlotKey("taskDetailView")` in `ui/src/microvac/kernel/paperclip-slots.tsx`. */
@@ -37,12 +37,24 @@ interface WatchPlanChecklistClientContext {
 /** While the plan is still walking its checks, poll for the next status (no live channel for watch plans). */
 const POLL_INTERVAL_MS = 15_000;
 
+function isNotFound(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "status" in error && error.status === 404;
+}
+
+/** Only an actively progressing plan still changes server-side; an absent or finished one never will again. */
+function isLivePlan(plan: WatchPlanView | null | undefined): boolean {
+  return plan?.status === "running" || plan?.status === "paused";
+}
+
 function useWatchPlan(issueId: string | null) {
   return useQuery<GetWatchPlanResponse>({
     queryKey: ["microvac-watch-plan-checklist", issueId ?? ""],
     queryFn: () => api.get<GetWatchPlanResponse>(`/issues/${encodeURIComponent(issueId!)}/watch-plan`),
     enabled: issueId !== null,
-    refetchInterval: POLL_INTERVAL_MS,
+    refetchInterval: (query) =>
+      isNotFound(query.state.error) || !isLivePlan(query.state.data?.plan) ? false : POLL_INTERVAL_MS,
+    refetchOnWindowFocus: false,
+    retry: false,
   });
 }
 
@@ -103,7 +115,9 @@ export function WatchPlanChecklistOccupant(props: SlotOwner) {
   const query = useWatchPlan(issueId);
   const plan = query.data?.plan ?? null;
 
-  if (!issueId || !plan) return null;
+  if (!issueId || isNotFound(query.error)) return null;
+  if (query.error) return <p role="alert" className="text-xs text-destructive">{t("loadError")}</p>;
+  if (!plan) return null;
   return <ChecklistBody plan={plan} t={t} />;
 }
 

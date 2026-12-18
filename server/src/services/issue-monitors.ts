@@ -27,7 +27,8 @@ export function applyAgentExternalMonitorLimits<T extends { kind?: string | null
 import type { issues } from "@paperclipai/db";
 import { z } from "zod";
 import { forbidden, unprocessable } from "../errors.js";
-import { assertAgentCiWaitUsesScriptMonitor } from "../microvac/pr-ci-monitor/agent-ci-guard.js";
+import { getMonitorKindDefinition } from "../microvac/monitor-registry.js";
+import { runIssueMonitorPolicyGuards } from "../microvac/issue-monitor-policy-guard.js";
 import type { accessService } from "./access.js";
 import { authorizationDeniedDetails, type AuthorizationActor } from "./authorization.js";
 import { applyIssueMonitorPolicyTransition, normalizeIssueExecutionPolicy, parseIssueExecutionState, redactIssueMonitorExternalRef, setIssueExecutionPolicyMonitorScheduledBy } from "./issue-execution-policy.js";
@@ -52,6 +53,21 @@ export function applyActorMonitorScheduledBy(
     policy,
     actorType === "user" ? "board" : "assignee",
   );
+}
+
+/**
+ * Refuses arming a monitor kind the core dispatch registry does not currently
+ * have a definition for (MON-1846, ADR 0032): its plugin is disabled, or was
+ * never registered. Call this before `prepareIssueMonitorUpdate` on every new
+ * arm attempt; an already-armed monitor row is untouched by this check, it
+ * only blocks setting a *new* one (`services/native-runtime/paperclip-runner-tool-authority.ts`,
+ * `set_task_monitor`).
+ */
+export function assertMonitorKindAvailable(kind: string | null | undefined): void {
+  if (!kind) return;
+  if (!getMonitorKindDefinition(kind)) {
+    throw unprocessable(`Monitor kind "${kind}" is not available right now (its plugin may be disabled)`);
+  }
 }
 
 type SelfWakeMonitor = { recoveryPolicy?: string | null; serviceName?: string | null; scheduledBy?: string | null };
@@ -160,6 +176,65 @@ export const setTaskMonitorSchema = z.object({
   }).nullable(),
 }).strict();
 
+/**
+ * Shared composition for the child-creation HTTP route and
+ * `prepareIssueMonitorUpdate`: a single snapshot-then-validate sequence so
+ * both entry points apply the exact same CI-guard decision, clone
+ * compatibility and agent external-monitor limits to the same consumed
+ * values, rather than each reimplementing it.
+ *
+ * `nextCheckAt` is read exactly once, into `capturedNextCheckAt`, before any
+ * other field on `monitor` is touched. The expiry rejection is decided from
+ * that single captured value, never from a second read of
+ * `monitor.nextCheckAt` — so a `monitor` whose `nextCheckAt` is implemented as
+ * a getter (dynamic, or mutated between calls) cannot pass validation on one
+ * value and have a different value persisted (MON-1961/MON-1963). The
+ * captured value is pinned back onto the clone, so `structuredClone` (which
+ * evaluates every getter while cloning) cannot reintroduce a second,
+ * differing read of `nextCheckAt` after validation. Order matters and must
+ * not change: the captured-nextCheckAt expiry check, then the real dynamic CI
+ * guard, then agent limits, then the timeoutAt/nextCheckAt invariant. Returns
+ * the cloned actor too: downstream code must consume it, not the original, so
+ * a changing getter cannot diverge between the decision made here and any
+ * later use of the same values.
+ */
+export function composeIssueMonitorPolicy<
+  T extends { kind?: string | null; serviceName?: string | null; nextCheckAt: string; timeoutAt?: string | null; maxAttempts?: number | null },
+>(
+  monitor: T | null | undefined,
+  actor: AuthorizationActor,
+  now = new Date(),
+): { monitor: T | null; actor: AuthorizationActor } {
+  const capturedNextCheckAt = monitor?.nextCheckAt;
+  if (monitor && Date.parse(capturedNextCheckAt!) <= now.getTime()) {
+    throw unprocessable("Monitor nextCheckAt must be in the future");
+  }
+  let composedMonitor: T | null = monitor
+    ? { ...structuredClone(monitor), nextCheckAt: capturedNextCheckAt! }
+    : null;
+  // `actor` (typically `req.actor`) may carry an in-place memoization cache
+  // of in-flight authorization promises (see
+  // `__responsibleUserSnapshotMemo` in authorization.ts), attached by an
+  // earlier authorization call sharing the same actor reference within this
+  // request. That cache is a non-cloneable Promise map and is request-scoped
+  // bookkeeping, not actor identity: strip it before structuredClone, the
+  // same way authorization.ts does when it hands the actor to another
+  // context (`{ ...actor, __responsibleUserSnapshotMemo: undefined }`).
+  const { __responsibleUserSnapshotMemo: _discardedMemo, ...actorForClone } =
+    actor as AuthorizationActor & { __responsibleUserSnapshotMemo?: unknown };
+  const composedActor = structuredClone(actorForClone) as AuthorizationActor;
+  runIssueMonitorPolicyGuards(composedActor, composedMonitor);
+  if (composedMonitor && composedActor.type === "agent" &&
+      composedMonitor.serviceName !== PROVIDER_QUOTA_MONITOR_SERVICE_NAME &&
+      (composedMonitor.kind == null || composedMonitor.kind === "external_service")) {
+    composedMonitor = applyAgentExternalMonitorLimits(composedMonitor, now);
+  }
+  if (composedMonitor?.timeoutAt && Date.parse(composedMonitor.timeoutAt) <= Date.parse(composedMonitor.nextCheckAt)) {
+    throw unprocessable("Monitor timeoutAt must be later than nextCheckAt");
+  }
+  return { monitor: composedMonitor, actor: composedActor };
+}
+
 /** Caller holds the issue lock; merge only monitor state, never review policy. */
 export function prepareIssueMonitorUpdate(
   issue: typeof issues.$inferSelect,
@@ -167,18 +242,9 @@ export function prepareIssueMonitorUpdate(
   actor: AuthorizationActor,
   now = new Date(),
 ) {
-  if (monitor && Date.parse(monitor.nextCheckAt) <= now.getTime()) {
-    throw unprocessable("Monitor nextCheckAt must be in the future");
-  }
-  assertAgentCiWaitUsesScriptMonitor(actor, monitor);
-  if (monitor && actor.type === "agent" &&
-      monitor.serviceName !== PROVIDER_QUOTA_MONITOR_SERVICE_NAME &&
-      (monitor.kind == null || monitor.kind === "external_service")) {
-    monitor = applyAgentExternalMonitorLimits(monitor, now);
-  }
-  if (monitor?.timeoutAt && Date.parse(monitor.timeoutAt) <= Date.parse(monitor.nextCheckAt)) {
-    throw unprocessable("Monitor timeoutAt must be later than nextCheckAt");
-  }
+  const composed = composeIssueMonitorPolicy(monitor, actor, now);
+  monitor = composed.monitor;
+  actor = composed.actor;
   const previousPolicy = normalizeIssueExecutionPolicy(issue.executionPolicy);
   const policy = applyActorMonitorScheduledBy(normalizeIssueExecutionPolicy({
     ...previousPolicy, monitor,
