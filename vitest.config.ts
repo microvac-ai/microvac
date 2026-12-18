@@ -41,6 +41,7 @@ export default defineConfig({
       "packages/microvac-wayfinder",
       "packages/microvac-sales",
       "packages/microvac-pr-ci-monitor",
+      "packages/microvac-watch-plan",
       "packages/microvac-bitwarden",
       "packages/microvac-secret-requests",
       "server",

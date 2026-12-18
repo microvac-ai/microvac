@@ -5,6 +5,14 @@
 // needs a `.d.ts`, so this file restates the exported shapes by hand. Keep it
 // in sync with `src/decide.js`, `src/github.js`, `src/policy.js`.
 
+// Host face (MON-1852, ADR 0017): see `src/index.js` for the full contract.
+export declare const name: "@microvac/plugin-pr-ci-monitor";
+export declare const inject: readonly ["microvacPorts"];
+export declare function apply(ctx: {
+  microvacPorts: { open<T>(name: string): T };
+  effect(start: () => () => void, label?: string): unknown;
+}): void;
+
 export declare const AGENT_CI_MONITOR_REFUSAL: string;
 export declare function isGenericCiWaitMonitor(monitor: unknown): boolean;
 export declare function shouldRefuseAgentCiWait(actor: { type?: string | null } | null | undefined, monitor: unknown, policyEnabled: boolean): boolean;

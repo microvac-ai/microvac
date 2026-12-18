@@ -109,18 +109,53 @@ describe("assertAgentCiWaitUsesScriptMonitor and the global policy state", () =>
 
   // The five write paths (issue create, internal create, child issue, PATCH,
   // set_task_monitor) must all read the same state: none may pass its own.
-  it("is called by the five monitor write paths without an explicit policy state", async () => {
+  //
+  // MON-1904 (#436) introduced `composeIssueMonitorPolicy` in
+  // issue-monitors.ts as the single call site shared by the top-level
+  // `POST /issues` create route and the single-child-issue create route.
+  // MON-1897 (#458) moved the decompose/bulk-children and PATCH monitor
+  // routes behind `composeIssueMonitorPolicy` too, leaving exactly one
+  // direct call to this guard, inside `composeIssueMonitorPolicy` itself.
+  // MON-1893 replaced that last direct call with the generic
+  // `issue-monitor-policy-guard.ts` registry: `services/issue-monitors.ts`
+  // and `routes/issues.ts` (the heartbeat/routes consumers) no longer
+  // reference this guard by name at all — they only call the generic
+  // `runIssueMonitorPolicyGuards`, which loops over whatever is registered.
+  // This guard registers itself, unconditionally, as this registry's one
+  // module-load side effect (see that file), so the structural proof moves
+  // to: neither consumer file names the guard; the registry both imports and
+  // registers it; `composeIssueMonitorPolicy` calls the generic runner
+  // exactly once; and every one of the 5 logical write paths (top-level
+  // create, single child issue create, decompose/bulk children, PATCH,
+  // set_task_monitor) still reaches it only through that shared function.
+  it("is called by the five monitor write paths without an explicit policy state, through the generic guard registry", async () => {
     const serverSrc = fileURLToPath(new URL("../..", import.meta.url));
-    const calls: string[] = [];
     for (const file of ["routes/issues.ts", "services/issue-monitors.ts"]) {
       const source = await readFile(path.join(serverSrc, file), "utf8");
-      calls.push(...(source.match(/assertAgentCiWaitUsesScriptMonitor\([^;]*\);/g) ?? []));
+      expect(source, file).not.toMatch(/assertAgentCiWaitUsesScriptMonitor/);
     }
-    expect(calls).toHaveLength(5);
-    for (const call of calls) {
-      const args = call.slice(call.indexOf("(") + 1, call.lastIndexOf(")")).split(",");
-      expect(args, call).toHaveLength(2);
-    }
+    const registrySource = await readFile(
+      path.join(serverSrc, "microvac/issue-monitor-policy-guard.ts"),
+      "utf8",
+    );
+    // Imported once and registered once by reference (not invoked with its
+    // own argument list here — the generic runner below calls it).
+    const registryReferences = registrySource.match(/assertAgentCiWaitUsesScriptMonitor\b/g) ?? [];
+    expect(registryReferences.length).toBeGreaterThanOrEqual(2);
+    expect(registrySource).toMatch(/registerIssueMonitorPolicyGuard\([^,]+,\s*assertAgentCiWaitUsesScriptMonitor\)/);
+
+    const issueMonitorsSource = await readFile(path.join(serverSrc, "services/issue-monitors.ts"), "utf8");
+    const runGuardCalls = issueMonitorsSource.match(/runIssueMonitorPolicyGuards\(/g) ?? [];
+    expect(runGuardCalls).toHaveLength(1);
+
+    const issuesSource = await readFile(path.join(serverSrc, "routes/issues.ts"), "utf8");
+    const composedCreatePaths = issuesSource.match(/composeIssueMonitorPolicy\(/g) ?? [];
+    // 4 routes in issues.ts (top-level create, single child issue create,
+    // decompose/bulk children, PATCH) that reach the guard through
+    // composeIssueMonitorPolicy, plus the set_task_monitor path
+    // (prepareIssueMonitorUpdate in issue-monitors.ts, not matched by this
+    // issues.ts-scoped regex) = 5 logical write paths.
+    expect(composedCreatePaths).toHaveLength(4);
   });
 
   // MON-1903/MON-1904: "disabled" and "physically absent" are two distinct

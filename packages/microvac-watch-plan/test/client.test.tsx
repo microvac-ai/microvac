@@ -3,7 +3,7 @@ import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { WatchPlanChecklistOccupant } from "../src/client.js";
-import { __resetWatchPlanFake, __setFakeQueryData, queryCalls } from "./fake-ui.js";
+import { __resetWatchPlanFake, __setFakeQueryData, __setFakeQueryError, queryCalls } from "./fake-ui.js";
 import type { GetWatchPlanResponse } from "../src/types.js";
 
 let container: HTMLDivElement;
@@ -39,10 +39,36 @@ describe("WatchPlanChecklistOccupant", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  it("queries the issue's watch plan on an interval", () => {
+  it("hides cached data after the plugin route returns 404", () => {
+    __setFakeQueryData({ plan: { status: "running", checks: [], currentCheckIndex: 0 } });
+    __setFakeQueryError({ status: 404 });
+    mount({ entityType: "issue", entityId: "issue-1" });
+    expect(container.innerHTML).toBe("");
+    const interval = queryCalls.at(-1)?.refetchInterval;
+    expect(typeof interval).toBe("function");
+    expect((interval as Function)({ state: { error: { status: 404 } } })).toBe(false);
+  });
+
+  it("shows a failure instead of silently hiding a network error", () => {
+    __setFakeQueryError({ status: 500 });
+    mount({ entityType: "issue", entityId: "issue-1" });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Unable to load watch plan");
+  });
+
+  it("polls only a running or paused plan, not an absent or completed plan", () => {
     __setFakeQueryData({ plan: null } satisfies GetWatchPlanResponse);
     mount({ entityType: "issue", entityId: "issue-1" });
-    expect(queryCalls.at(-1)).toEqual({ queryKey: ["microvac-watch-plan-checklist", "issue-1"], enabled: true, refetchInterval: 15_000 });
+    const query = queryCalls.at(-1)!;
+    expect(query.queryKey).toEqual(["microvac-watch-plan-checklist", "issue-1"]);
+    expect(query.enabled).toBe(true);
+    expect(typeof query.refetchInterval).toBe("function");
+    if (typeof query.refetchInterval === "function") {
+      const interval = query.refetchInterval as Function;
+      expect(interval({ state: { error: null, data: { plan: null } } })).toBe(false);
+      expect(interval({ state: { error: null, data: { plan: { status: "passed" } } } })).toBe(false);
+      expect(interval({ state: { error: null, data: { plan: { status: "running" } } } })).toBe(15_000);
+      expect(interval({ state: { error: null, data: { plan: { status: "paused" } } } })).toBe(15_000);
+    }
   });
 
   it("lists each check with its status, highlighting the current one", () => {

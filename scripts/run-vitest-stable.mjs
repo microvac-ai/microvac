@@ -56,6 +56,7 @@ const nonServerProjects = [
   "@microvac/plugin-wayfinder",
   "@microvac/plugin-sales",
   "@microvac/plugin-pr-ci-monitor",
+  "@microvac/plugin-watch-plan",
   "@microvac/plugin-bitwarden",
   "@microvac/plugin-bottom-bar",
   "@microvac/plugin-decisions-classic",

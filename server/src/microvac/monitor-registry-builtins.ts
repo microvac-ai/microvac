@@ -1,27 +1,33 @@
-// Registers the four monitor kinds that shipped before the registry existed
-// (ADR 0037, MON-1767), through the same `evaluate` contract a trusted plugin
-// uses. No behavior change: each `evaluate` call delegates to the existing
-// `PrCiMonitorHook` / `ProbeMonitorHook`, built from the same deps as before.
+// Builds the `github_pr_checks` `MonitorKindDefinition`, through the same
+// `evaluate` contract a trusted plugin uses. No behavior change for it:
+// `evaluate` delegates to the existing `PrCiMonitorHook`, built from the same
+// deps as before.
+//
+// Registration itself is plugin-gated since MON-1852 (ADR 0017, suite
+// MON-1845/MON-1851): `services/heartbeat/scheduling.ts` hands this
+// definition to `attachPrCiMonitorDefinition`
+// (`./pr-ci-monitor/registration-port.ts`, opened as `prCiMonitorPort`)
+// instead of calling `registerMonitorKind` directly, so the kind dispatches
+// only while `@microvac/plugin-pr-ci-monitor` runs — the same mechanism
+// MON-1846 (ADR 0032) gave the three probe monitor kinds
+// (`./probe-monitors/port.ts`, opened as `probeMonitorsPort`): see
+// `docs/microvac/pr-ci-monitor.md#plugin-gating` and
+// `docs/microvac/probe-monitors.md`.
+//
+// `registerBuiltinMonitorKinds` below still registers the definition
+// directly: suites that simulate an always-on plugin without booting the
+// Cordis kernel (`server/src/__tests__/setup-supertest.ts`) keep calling it.
 
-import {
-  GITHUB_PR_CHECKS_MONITOR_KIND,
-  GITHUB_WORKFLOW_RUN_MONITOR_KIND,
-  HTTP_CONTENT_MATCH_MONITOR_KIND,
-} from "@paperclipai/shared";
+import { GITHUB_PR_CHECKS_MONITOR_KIND } from "@paperclipai/shared";
 import { isDisplayablePrCiMonitorExternalRef } from "@microvac/plugin-pr-ci-monitor";
-import { displayableProbeMonitorExternalRef } from "./probe-monitors/policy.js";
 import type { PrCiMonitorHook } from "./pr-ci-monitor/scheduler-hook.js";
-import type { ProbeMonitorHook } from "./probe-monitors/scheduler-hook.js";
 import { registerMonitorKind, type MonitorKindDefinition } from "./monitor-registry.js";
 
-/** `external_service` has no dedicated hook: its only action is the generic wake. */
-const EXTERNAL_SERVICE_KIND = "external_service";
-
-export function registerBuiltinMonitorKinds(hooks: {
+/** Pure builder, reused by `registerBuiltinMonitorKinds` (tests) and the plugin-gated port (production). */
+export function buildPrCiMonitorKindDefinition(hooks: {
   prCiMonitor: Pick<PrCiMonitorHook, "evaluate">;
-  probeMonitor: Pick<ProbeMonitorHook, "evaluate">;
-}): void {
-  const prCiDefinition: MonitorKindDefinition = {
+}): MonitorKindDefinition {
+  return {
     kind: GITHUB_PR_CHECKS_MONITOR_KIND,
     evaluate: (claimed, input) =>
       hooks.prCiMonitor.evaluate(claimed, {
@@ -32,26 +38,11 @@ export function registerBuiltinMonitorKinds(hooks: {
     mergedSkipReason: "pr_ci_merged",
     redactExternalRef: (value) => (isDisplayablePrCiMonitorExternalRef(value) ? value : null),
   };
-  registerMonitorKind(prCiDefinition);
+}
 
-  const probeDefinition = (kind: string): MonitorKindDefinition => ({
-    kind,
-    evaluate: (claimed, input) =>
-      hooks.probeMonitor.evaluate(claimed, {
-        ...input,
-        monitor: input.monitor as Parameters<ProbeMonitorHook["evaluate"]>[1]["monitor"],
-      }),
-    pendingSkipReason: "probe_pending",
-    redactExternalRef: (value, k) => displayableProbeMonitorExternalRef(k, value),
-  });
-  registerMonitorKind(probeDefinition(HTTP_CONTENT_MATCH_MONITOR_KIND));
-  registerMonitorKind(probeDefinition(GITHUB_WORKFLOW_RUN_MONITOR_KIND));
-
-  registerMonitorKind({
-    kind: EXTERNAL_SERVICE_KIND,
-    // `dispatchClaimedIssueMonitor` wakes an `external_service` monitor directly;
-    // it never asks a hook to evaluate it (no automated check exists for it).
-    evaluate: async () => null,
-    pendingSkipReason: "external_service_pending",
-  });
+/** @deprecated production now attaches through `prCiMonitorPort`; kept for suites that register unconditionally. */
+export function registerBuiltinMonitorKinds(hooks: {
+  prCiMonitor: Pick<PrCiMonitorHook, "evaluate">;
+}): void {
+  registerMonitorKind(buildPrCiMonitorKindDefinition(hooks));
 }

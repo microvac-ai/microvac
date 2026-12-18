@@ -3,6 +3,7 @@ export const NAMESPACE = "watch-plan-checklist";
 export const messages = {
   en: {
     title: "Watch plan",
+    loadError: "Unable to load watch plan. Please try again.",
     status: {
       pending: "Pending",
       passed: "Passed",
@@ -23,6 +24,7 @@ export const messages = {
   },
   fr: {
     title: "Plan de surveillance",
+    loadError: "Impossible de charger le plan de surveillance. Réessayez.",
     status: {
       pending: "En attente",
       passed: "Réussi",

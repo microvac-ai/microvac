@@ -3,6 +3,20 @@
 - Status: accepted
 - Date: 2026-12-04
 
+**Status note (MON-1852, 2026-12-18):** Microvac did not build the
+`issue_pr_ci_watches` table and `registerPrCiWatchWork` worker this record
+describes. The shipped design is the `github_pr_checks` monitor kind in the
+core monitor-registry (`server/src/microvac/monitor-registry.ts`,
+`docs/microvac/monitor-registry.md`), dispatched by
+`server/src/microvac/pr-ci-monitor/` and exposed as `microvac issue
+monitor-pr` (`docs/microvac/pr-ci-monitor.md`) — same freed-run-slot goal and
+same "agent never waits on CI inside a run" rule this record argues for, a
+different mechanism. Since MON-1852, that kind's *registration* is
+plugin-gated behind `@microvac/plugin-pr-ci-monitor`
+(`docs/microvac/pr-ci-monitor.md#plugin-gating`), the same switch ADR 0032 /
+MON-1846 gave the probe monitor kinds. Kept for its context and rationale;
+do not treat its mechanism section below as current behavior.
+
 ## Context
 
 An agent that pushes a PR and waits for CI today keeps its run open (`gh pr checks --watch`

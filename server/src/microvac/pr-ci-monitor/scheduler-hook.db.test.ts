@@ -19,6 +19,7 @@ import { getEmbeddedPostgresTestSupport, startEmbeddedPostgresTestDatabase } fro
 import { heartbeatService } from "../../services/heartbeat.js";
 import { parseIssueExecutionState } from "../../services/issue-execution-policy.js";
 import type { PrCiCredential } from "@microvac/plugin-pr-ci-monitor";
+import { prCiMonitorPort, __resetPrCiMonitorPortForTests } from "./registration-port.js";
 
 // A fake GitHub and credential behind the real scheduler hook.
 const fake = vi.hoisted(() => ({
@@ -76,10 +77,16 @@ const describeDb = support.supported ? describe : describe.skip;
 describeDb("PR CI monitor scheduling", () => {
   let db!: ReturnType<typeof createDb>;
   let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
+  let unregisterPrCiMonitor: (() => void) | null = null;
 
   beforeAll(async () => {
     tempDb = await startEmbeddedPostgresTestDatabase("paperclip-pr-ci-monitor-");
     db = createDb(tempDb.connectionString);
+    // github_pr_checks only dispatches while the pr-ci-monitor plugin runs
+    // (MON-1852); arm its port the way kernel/start.ts does. Production
+    // code (`services/heartbeat/scheduling.ts`) attaches the built
+    // definition on every `heartbeatService(db)` call, this just arms it.
+    unregisterPrCiMonitor = prCiMonitorPort()().register();
   }, 30_000);
 
   afterEach(async () => {
@@ -109,6 +116,8 @@ describeDb("PR CI monitor scheduling", () => {
   });
 
   afterAll(async () => {
+    unregisterPrCiMonitor?.();
+    __resetPrCiMonitorPortForTests();
     await tempDb?.cleanup();
   });
 

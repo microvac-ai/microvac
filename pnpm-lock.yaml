@@ -810,6 +810,15 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/microvac-probe-monitors:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/microvac-publications:
     dependencies:
       '@deepseek-ai/schemastery':
@@ -923,9 +932,27 @@ importers:
 
   packages/microvac-watch-plan:
     devDependencies:
+      '@types/jsdom':
+        specifier: ^30.0.0
+        version: 30.0.0
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.5
+        version: 19.2.5(@types/react@19.2.18)
+      jsdom:
+        specifier: ^30.0.1
+        version: 30.0.1(@noble/hashes@2.4.0)
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -1509,6 +1536,9 @@ importers:
       '@microvac/plugin-pr-ci-monitor':
         specifier: workspace:*
         version: link:../packages/microvac-pr-ci-monitor
+      '@microvac/plugin-probe-monitors':
+        specifier: workspace:*
+        version: link:../packages/microvac-probe-monitors
       '@microvac/plugin-publications':
         specifier: workspace:*
         version: link:../packages/microvac-publications
