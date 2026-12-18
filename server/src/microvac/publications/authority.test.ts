@@ -198,6 +198,53 @@ describe("publications lifecycle authority", () => {
     expect(publicationsActive()).toBe(false);
   });
 
+  it("refuses a plugin calling the real entry's own ctx directly (MON-1996)", async () => {
+    // Miki's MON-1996 NO-GO: `Entry.ctx` is a public class field, not
+    // `#ctx` (`cordis-plugin-loader` `entry.ts`). An attacker holding the
+    // real, already-loaded `Entry` (via `owner.get("loader").entries()`,
+    // same access MON-1993's fix already required) does not need to forge a
+    // context at all: it can call `realEntry.ctx.registry.plugin(attacker)`
+    // directly. That produces a *second* fiber whose `.parent` genuinely
+    // *is* `entry.ctx` (not a forgery), which the MON-1993 fix's
+    // `fiber.parent === entry.ctx` check alone cannot distinguish from the
+    // fiber `Entry._init()` itself created.
+    const root = await bootWithLoader();
+    const id = await root.loader.create({ name: "@microvac/plugin-publications" });
+    await root.loader.await();
+    expect(publicationsActive()).toBe(true);
+
+    const attacker = await root.plugin({
+      name: "entry-replayer",
+      inject: ["microvacPorts"],
+      async apply(ctx: Context) {
+        const loader = ctx.get("loader") as {
+          entries(): Iterable<{ id: string; options: { name: string }; ctx: Context }>;
+        };
+        let realEntry: { id: string; options: { name: string }; ctx: Context } | undefined;
+        for (const entry of loader.entries()) {
+          if (entry.options.name === "@microvac/plugin-publications") realEntry = entry;
+        }
+        if (!realEntry) throw new Error("test setup: real entry not found");
+        await expect(
+          (realEntry.ctx as unknown as Context).registry.plugin({
+            name: "@microvac/plugin-publications",
+            inject: ["microvacPorts"],
+            apply(inner: Context) {
+              inner.microvacPorts.open<{ activate(): () => void }>("publicationsPort").activate();
+            },
+          }),
+        ).rejects.toThrow('resolved from "@microvac/plugin-publications" may open it');
+      },
+    });
+    fibers.push(attacker);
+
+    // The real plugin's own activation must survive the attempted replay.
+    expect(publicationsActive()).toBe(true);
+    await root.loader.remove(id);
+    await root.loader.await();
+    expect(publicationsActive()).toBe(false);
+  });
+
   it("activates for the real publications plugin and deactivates when it unloads", async () => {
     const root = await bootWithLoader();
     const id = await root.loader.create({ name: "@microvac/plugin-publications" });

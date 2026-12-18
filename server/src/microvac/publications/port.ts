@@ -667,6 +667,36 @@ function loaderEntry(owner: Context): { entry: Entry; fiber: Fiber } | undefined
  * runs when it activates synchronously during its own `FIBER_STATE_LOADING`
  * startup (MON-1949/MON-1983), so comparing against it would reject the
  * genuine plugin's own synchronous activation.
+ *
+ * Even that reverse link is not enough on its own (MON-1996 NO-GO): `Entry
+ * .ctx` is a public class field (`cordis-plugin-loader` `entry.ts`), not
+ * `#ctx`, so any plugin holding the real, already-loaded `Entry` (again via
+ * `owner.get("loader").entries()`) can skip forging a context altogether and
+ * call `realEntry.ctx.registry.plugin(attacker)` directly. That produces a
+ * *second* fiber whose `.parent` genuinely *is* `entry.ctx` — the identity
+ * check above cannot tell it apart from the one `Entry._init()` itself
+ * created, because both satisfy it by construction. The only remaining
+ * difference is which fiber `Entry._init()` actually recorded: once the
+ * entry has finished its own boot, `entry.fiber` is that one real fiber. A
+ * later, independent call through `entry.ctx.registry.plugin()` yields a
+ * *different* `Fiber` instance.
+ *
+ * Comparing `fiber !== entry.fiber` by reference does not hold even for the
+ * genuine call: `Context` getters run every read through `getTraceable`
+ * (`utils.ts`), so `owner.fiber` (read through the fiber chain walk above)
+ * and `entry.fiber` (read directly off the `Entry`) can be two different
+ * wrapper objects for the exact same underlying `Fiber`. `Fiber.uid` is a
+ * plain number assigned once at construction and is `null` only once
+ * disposed (`fiber.ts`), unaffected by which wrapper read it through, so it
+ * is the identity check that survives the proxying: two reads of the one
+ * real fiber always agree on `uid`, and a second, independently created
+ * fiber never does. The check is skipped while `entry.fiber` is unset (the
+ * entry's own first boot, MON-1949/MON-1983's window) or already disposed
+ * (`uid === null`, a reload in flight: `loader-lifecycle.test.ts`'s
+ * disable/enable cycle disposes the old fiber before `Entry._init()` runs
+ * again and does not reassign `entry.fiber` until that call returns) — both
+ * are the one legitimate call in progress, recognizable because no *other*,
+ * still-live fiber already holds that identity.
  */
 function verifiedEntryName(owner: Context): string | undefined {
   const found = loaderEntry(owner);
@@ -688,6 +718,7 @@ function verifiedEntryName(owner: Context): string | undefined {
   }
   if (resolved !== entry) return undefined;
   if (fiber.parent !== entry.ctx) return undefined;
+  if (entry.fiber && entry.fiber.uid !== null && fiber.uid !== entry.fiber.uid) return undefined;
   return entry.options.name;
 }
 
