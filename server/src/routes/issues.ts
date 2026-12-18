@@ -14221,7 +14221,7 @@ export function issueRoutes(
       const actor = getActorInfo(req);
       const normalizedChildren = [];
       for (const child of requestedChildren) {
-        const executionPolicy = applyActorMonitorScheduledBy(
+        const executionPolicyBeforeMonitorComposition = applyActorMonitorScheduledBy(
           normalizeIssueExecutionPolicy(child.executionPolicy),
           actor.actorType,
         );
@@ -14230,9 +14230,21 @@ export function issueRoutes(
           req,
           sourceIssue.companyId,
           child.assigneeAgentId ?? null,
-          Boolean(executionPolicy?.monitor),
+          Boolean(executionPolicyBeforeMonitorComposition?.monitor),
         );
-        assertAgentCiWaitUsesScriptMonitor(req.actor, child.executionPolicy?.monitor);
+        // Shared with the create, child-create and PATCH routes and
+        // prepareIssueMonitorUpdate (server/src/services/issue-monitors.ts):
+        // same CI-guard decision, single nextCheckAt capture, clone
+        // compatibility and agent external-monitor limits applied to the
+        // same consumed snapshot, so this decomposition entry point cannot
+        // diverge from the others (MON-1897).
+        const { monitor: composedDecomposedMonitor } = composeIssueMonitorPolicy(
+          executionPolicyBeforeMonitorComposition?.monitor ?? null,
+          req.actor,
+        );
+        const executionPolicy = composedDecomposedMonitor
+          ? { ...executionPolicyBeforeMonitorComposition!, monitor: composedDecomposedMonitor }
+          : executionPolicyBeforeMonitorComposition;
         const childIssueId = randomUUID();
         const sourceTrust = await sourceTrustForActorWrite(
           {
@@ -15579,15 +15591,31 @@ export function issueRoutes(
         existing.assigneeAgentId,
         req.body.executionPolicy !== undefined && monitorChanged,
       );
+      // Shared with the create, child-create and decomposition routes and
+      // prepareIssueMonitorUpdate (server/src/services/issue-monitors.ts):
+      // same CI-guard decision, single nextCheckAt capture, clone
+      // compatibility and agent external-monitor limits applied to the same
+      // consumed snapshot, so this PATCH entry point cannot diverge from the
+      // others (MON-1897). Runs on the policy produced by the template
+      // substitution above, not the raw request body, so the guard and
+      // normalization see exactly what is about to be persisted.
+      let composedNextExecutionPolicy = nextExecutionPolicy;
       if (req.body.executionPolicy !== undefined && monitorChanged) {
-        assertAgentCiWaitUsesScriptMonitor(req.actor, req.body.executionPolicy?.monitor);
+        const { monitor: composedMonitor } = composeIssueMonitorPolicy(
+          nextExecutionPolicy?.monitor ?? null,
+          req.actor,
+        );
+        composedNextExecutionPolicy = composedMonitor
+          ? { ...(nextExecutionPolicy as NormalizedExecutionPolicy), monitor: composedMonitor }
+          : nextExecutionPolicy;
+        updateFields.executionPolicy = composedNextExecutionPolicy;
       }
 
       const transition: ReturnType<typeof applyIssueExecutionPolicyTransition> = expectedStatusVersion !== undefined
         ? { patch: {} }
         : applyIssueExecutionPolicyTransition({
         issue: existing,
-        policy: nextExecutionPolicy,
+        policy: composedNextExecutionPolicy,
         previousPolicy: previousExecutionPolicy,
         requestedStatus:
           typeof updateFields.status === "string"
