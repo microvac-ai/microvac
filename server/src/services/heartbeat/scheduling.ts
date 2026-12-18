@@ -83,12 +83,13 @@ import {
   nextIssueMonitorWhereCondition,
   resolveScheduledMonitorDeferralUpdate,
 } from "./issue-monitor-deferral.js";
-import { createPrCiMonitorHook, type PrCiMonitorHook } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
-import { resolvePrCiCredential, defaultPrCiCredentialSources } from "../../microvac/pr-ci-monitor/scheduler-hook.js";
-import { attachPrCiMonitorDefinition } from "../../microvac/pr-ci-monitor/registration-port.js";
-import { attachProbeMonitorsDatabase } from "../../microvac/probe-monitors/port.js";
-import { getMonitorKindDefinition } from "../../microvac/monitor-registry.js";
-import { buildPrCiMonitorKindDefinition } from "../../microvac/monitor-registry-builtins.js";
+import type { PrCiCredential } from "@microvac/plugin-pr-ci-monitor";
+import {
+  attachMonitorDatabase,
+  getMonitorKindDefinition,
+  getMonitorCredentialResolver,
+  PR_CI_CREDENTIAL_RESOLVER_KEY,
+} from "../../microvac/monitor-registry.js";
 import { attachWatchPlanEngineFromDb } from "../../microvac/watch-plan/port.js";
 
 type HeartbeatQueue = ReturnType<typeof createHeartbeatQueue>;
@@ -103,8 +104,6 @@ export interface HeartbeatSchedulingDependencies
   getSchedulingSuppression: (fresh?: boolean) => Promise<{ suppressed: boolean }>;
   /** Idempotent stop request for an expired secondary-run cession (MON-1579/1583); pass the existing `cancelRunInternal`. */
   cancelRunInternal: (runId: string, reason?: string) => Promise<unknown>;
-  /** Microvac PR CI monitor; tests inject a fake GitHub. */
-  prCiMonitor?: PrCiMonitorHook;
 }
 
 function readNonEmptyString(value: unknown): string | null {
@@ -173,17 +172,15 @@ export function createHeartbeatScheduling(
     claimDueTimerHeartbeat,
     cancelRunInternal,
   } = dependencies;
-  const prCiMonitor = dependencies.prCiMonitor ?? createPrCiMonitorHook(db);
-  // github_pr_checks registers in the core dispatch registry only while
-  // `@microvac/plugin-pr-ci-monitor` runs (MON-1852, ADR 0017, suite of
-  // MON-1845/MON-1851), the same mechanism MON-1846 (ADR 0032) gave the
-  // three probe monitor kinds just below: this hands the port the built
-  // definition, it does not register anything by itself.
-  attachPrCiMonitorDefinition(buildPrCiMonitorKindDefinition({ prCiMonitor }));
-  // The three probe monitor kinds (http_content_match, github_workflow_run,
-  // external_service) register themselves only while `@microvac/plugin-probe-monitors`
-  // runs (MON-1846, ADR 0032): this just hands the port a database reference.
-  attachProbeMonitorsDatabase(db);
+  // Microvac monitor kinds (github_pr_checks, http_content_match,
+  // github_workflow_run, external_service) register themselves in the core
+  // dispatch registry only while their own plugin runs (MON-1852/MON-1846,
+  // ADR 0017/0032, suite of MON-1845/MON-1851/MON-1841): this hands every
+  // kind's port the database reference it builds its own
+  // `MonitorKindDefinition` from, through one generic extension point
+  // (MON-1837), instead of importing `pr-ci-monitor`/`probe-monitors`
+  // directly from this file.
+  attachMonitorDatabase(db);
 
   // Watch plan (ADR 0037, MON-1768, MON-1785, MON-1786, MON-1787): registers
   // `watch_plan` through the same core registry, reusing the PR CI monitor's
@@ -200,8 +197,9 @@ export function createHeartbeatScheduling(
   // supplies the PR CI credential resolver, same as before (no behavior
   // change). MON-1880 already moved the `watch_plan` registration itself
   // onto the port's own start/stop lifecycle.
-  const watchPlanCredential = (companyId: string, issueId: string) =>
-    resolvePrCiCredential(companyId, issueId, defaultPrCiCredentialSources(db));
+  const watchPlanCredential = (companyId: string, issueId: string): Promise<PrCiCredential | null> =>
+    getMonitorCredentialResolver<PrCiCredential>(PR_CI_CREDENTIAL_RESOLVER_KEY)?.(companyId, issueId) ??
+    Promise.resolve(null);
   const detachWatchPlanEngine = attachWatchPlanEngineFromDb(db, watchPlanCredential);
 
   const issueMonitorDispatchColumns = {

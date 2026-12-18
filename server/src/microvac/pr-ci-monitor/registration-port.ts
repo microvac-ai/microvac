@@ -17,7 +17,16 @@
 // `docs/microvac/pr-ci-monitor.md#plugin-gating`.
 
 import { GITHUB_PR_CHECKS_MONITOR_KIND } from "@paperclipai/shared";
-import { registerMonitorKind, unregisterMonitorKind, type MonitorKindDefinition } from "../monitor-registry.js";
+import {
+  registerMonitorKind,
+  unregisterMonitorKind,
+  onMonitorDatabaseAttached,
+  attachMonitorCredentialResolver,
+  PR_CI_CREDENTIAL_RESOLVER_KEY,
+  type MonitorKindDefinition,
+} from "../monitor-registry.js";
+import { buildPrCiMonitorKindDefinition } from "../monitor-registry-builtins.js";
+import { createPrCiMonitorHook, resolvePrCiCredential, defaultPrCiCredentialSources } from "./scheduler-hook.js";
 
 let attachedDefinition: MonitorKindDefinition | null = null;
 let attachListeners: (() => void)[] = [];
@@ -32,6 +41,19 @@ export function attachPrCiMonitorDefinition(definition: MonitorKindDefinition): 
   attachedDefinition = definition;
   for (const listener of attachListeners) listener();
 }
+
+// MON-1837: builds this kind's own `MonitorKindDefinition`, and the
+// watch-plan engine's `pr_ci` credential resolver (MON-1833), from the
+// database itself, the instant `heartbeat/scheduling.ts` calls the core's
+// generic `attachMonitorDatabase(db)` — no direct import of this module (or
+// `./scheduler-hook.js`) from `scheduling.ts` anymore. Same hook and
+// credential sources as before this ticket; no behavior change.
+onMonitorDatabaseAttached((db) => {
+  attachPrCiMonitorDefinition(buildPrCiMonitorKindDefinition({ prCiMonitor: createPrCiMonitorHook(db) }));
+  attachMonitorCredentialResolver(PR_CI_CREDENTIAL_RESOLVER_KEY, (companyId, issueId) =>
+    resolvePrCiCredential(companyId, issueId, defaultPrCiCredentialSources(db)),
+  );
+});
 
 /**
  * The `prCiMonitorPort` the plugin opens in its own context: it lives while

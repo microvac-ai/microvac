@@ -19,7 +19,7 @@
 import type { Context } from "@deepseek-ai/cordis";
 import type { Db } from "@paperclipai/db";
 import { GITHUB_WORKFLOW_RUN_MONITOR_KIND, HTTP_CONTENT_MATCH_MONITOR_KIND } from "@paperclipai/shared";
-import { registerMonitorKind, unregisterMonitorKind, type MonitorKindDefinition } from "../monitor-registry.js";
+import { registerMonitorKind, unregisterMonitorKind, onMonitorDatabaseAttached, type MonitorKindDefinition } from "../monitor-registry.js";
 import { displayableProbeMonitorExternalRef, EXTERNAL_SERVICE_MONITOR_KIND, PROBE_MONITOR_PLUGIN_KINDS } from "./policy.js";
 import { createProbeMonitorHook, type ProbeMonitorHook } from "./scheduler-hook.js";
 
@@ -61,6 +61,12 @@ export function attachProbeMonitorsDatabase(db: Db): void {
   attachedDb = db;
   for (const listener of attachListeners) listener();
 }
+
+// MON-1837: subscribes this port to the core's generic database attach
+// point (`monitor-registry.ts`'s `attachMonitorDatabase`), so
+// `heartbeat/scheduling.ts` no longer imports this module directly to hand
+// it the database — same wiring as before, reached generically.
+onMonitorDatabaseAttached(attachProbeMonitorsDatabase);
 
 /**
  * The `probeMonitorsPort` the plugin opens in its own context: it lives while
