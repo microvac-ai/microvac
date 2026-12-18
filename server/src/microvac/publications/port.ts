@@ -707,14 +707,28 @@ function loaderEntry(owner: Context): { entry: Entry; fiber: Fiber } | undefined
  * duration and MON-1996's direct `realEntry.ctx.registry.plugin(attacker)`
  * replay worked again against a disabled entry.
  *
- * `Entry._initTask` draws the correct line instead: `init()` assigns it
- * (`this._initTask ??= this._init()`) synchronously, before `_init()`'s
- * body ever yields, and clears it only in `init()`'s `finally`, once that
- * one call to `_init()` has fully returned — covering its entire synchronous
- * `apply()` (first boot, with `entry.fiber` still unset, or a reload, with
- * `entry.fiber` still pointing at the previous disposed fiber). Outside that
- * window the entry is at rest, booted or disabled, and the only trusted
- * fiber is the live one `entry.fiber` already names.
+ * `Entry._initTask` draws a correct, but wider than it may look, line
+ * instead: `init()` assigns it (`this._initTask ??= this._init()`)
+ * synchronously, before `_init()`'s body ever yields, and clears it only in
+ * `init()`'s `finally`, once that one call to `_init()` has fully returned.
+ * That is NOT only the instant of the synchronous `ctx.registry.plugin()`
+ * call: `_init()` (`cordis-plugin-loader` `entry.ts`) first `await`s the
+ * module import, then `await`s `_patchContext([])` — a `waterfall` that
+ * lets third-party listeners run arbitrary async code — and only then calls
+ * `ctx.registry.plugin()` synchronously. `_initTask` stays defined across
+ * that whole async stretch (first boot, with `entry.fiber` still unset, or
+ * a reload, with `entry.fiber` still pointing at the previous disposed
+ * fiber), so the `entry._initTask === undefined` branch below is skipped —
+ * and with it the fiber-identity check — for that entire import+patchContext
+ * window, not merely for the plugin's own synchronous `apply()` (MON-2014,
+ * reserve from the MON-2005 review: not a regression, `verifiedEntryName`
+ * already skipped the check whenever `entry.fiber` was unset or disposed;
+ * this only widens *when* that can happen to include import/patchContext on
+ * top of `apply()`, still bounded to one entry's own boot or reload, and
+ * still requires the attacker to already hold that entry's real `ctx`, as
+ * MON-1996/MON-1993 above do). Outside that window the entry is at rest,
+ * booted or disabled, and the only trusted fiber is the live one
+ * `entry.fiber` already names.
  */
 function verifiedEntryName(owner: Context): string | undefined {
   const found = loaderEntry(owner);
@@ -736,10 +750,18 @@ function verifiedEntryName(owner: Context): string | undefined {
   }
   if (resolved !== entry) return undefined;
   if (fiber.parent !== entry.ctx) return undefined;
+  // `entry._initTask` (`_` field, `@deepseek-ai/cordis-plugin-loader`
+  // `entry.ts`) is internal, undocumented API, pinned here like
+  // `FIBER_STATE_LOADING` below: bumping `@deepseek-ai/cordis-plugin-loader`
+  // in `server/package.json` must re-check that `Entry` still has this
+  // exact field, assigned synchronously in `init()` and cleared only in its
+  // `finally`, before trusting it again.
   // Only skip the fiber-identity check while this entry's own `_init()` call
   // is genuinely in flight (see doc above) — not merely because the entry is
   // currently disabled and at rest, which also leaves `entry.fiber.uid`
-  // `null` (MON-2004).
+  // `null` (MON-2004). "In flight" spans the async import + `_patchContext`
+  // waterfall ahead of the synchronous `apply()`, not only that last step
+  // (MON-2014, documented residual, not a new gap).
   if (entry._initTask === undefined) {
     if (!entry.fiber || entry.fiber.uid === null || fiber.uid !== entry.fiber.uid) return undefined;
   }
