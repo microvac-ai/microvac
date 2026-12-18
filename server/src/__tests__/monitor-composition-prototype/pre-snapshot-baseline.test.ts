@@ -32,7 +32,7 @@ describe("actual pre-snapshot monitor service baseline", () => {
     let reads = 0;
     const input = { ...monitor, get nextCheckAt() { return ++reads === 1 ? future : expired; } };
     const result = run(input);
-    expect(result.executionPolicy?.monitor?.nextCheckAt).toBe("2026-01-01T01:00:00.000Z");
+    expect(result.executionPolicy).toMatchObject({ monitor: { nextCheckAt: "2026-01-01T01:00:00.000Z" } });
     expect(reads).toBeGreaterThan(1);
   });
 });
