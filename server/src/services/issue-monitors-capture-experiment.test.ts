@@ -87,6 +87,43 @@ describe("capture candidate compared with pre-snapshot service", () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+  it("characterizes a dynamic CI service name with the policy enabled", async () => {
+    const directory = await mkdtemp(path.join(process.env.TMPDIR!, "capture-dynamic-policy-"));
+    const store = new GlobalPolicyStore(path.join(directory, "policies.json"));
+    const unmount = mountGlobalPolicies(store);
+    function make() {
+      let reads = 0;
+      return { nextCheckAt: future, kind: "external_service", get serviceName() { return ++reads === 1 ? "ordinary" : "github-ci"; }, notes: "wait" };
+    }
+    try {
+      registerMonitorKind("external_service");
+      await store.switch(MICROVAC_CI_SCRIPT_MONITOR_POLICY_ID, { enabled: true, actor: { type: "user", id: "admin" } });
+      for (const actor of [board, agent]) {
+        const reference = run(prepareIssueMonitorUpdate, make(), actor);
+        const candidate = run(prepareCaptureExperiment, make(), actor);
+        expect(candidate).toEqual(reference);
+        expect(candidate.value?.executionPolicy).toMatchObject({ monitor: { serviceName: actor.type === "agent" ? "github-ci" : "ordinary" } });
+      }
+    } finally {
+      unmount();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+  it("exposes coercion differences for an out-of-contract date object", () => {
+    function make() {
+      let propertyReads = 0;
+      let coercions = 0;
+      const date = { toString() { return ++coercions === 1 ? future : "2025-01-01T00:00:00.000Z"; } };
+      return { get nextCheckAt() { return ++propertyReads === 1 ? date : "2026-01-01T05:00:00.000Z"; }, notes: "test" };
+    }
+    for (const actor of [board, agent]) {
+      const reference = run(prepareIssueMonitorUpdate, make(), actor);
+      const candidate = run(prepareCaptureExperiment, make(), actor);
+      expect(reference.value?.executionPolicy).toMatchObject({ monitor: { nextCheckAt: "2026-01-01T05:00:00.000Z" } });
+      if (actor.type === "board") expect(candidate.error?.message).toBe("Invalid execution policy");
+      else expect(candidate.value?.executionPolicy).toMatchObject({ monitor: { nextCheckAt: "2026-01-01T01:00:00.000Z" } });
+    }
+  });
   it("matches for a non-writable non-configurable date", () => {
     function make() {
       const input = { nextCheckAt: future, notes: "test" };
