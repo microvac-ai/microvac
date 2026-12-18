@@ -4,6 +4,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import {
   MICROVAC_AGENT_SETTINGS_SLOT,
   MICROVAC_PLUGIN_SETTINGS_SLOT,
+  MICROVAC_SECRET_DETAIL_SLOT,
   MICROVAC_TASK_MODE_TAB_SLOT,
   PLUGIN_UI_SLOT_TYPES,
   type PluginUiSlotType,
@@ -22,7 +23,12 @@ import { HostBridgeProvider, useCaptureHostBridge, type HostBridge } from "./hos
  */
 
 /** Slots Microvac screens host, besides Paperclip's slot types. */
-export const MICROVAC_SLOTS: readonly string[] = [MICROVAC_PLUGIN_SETTINGS_SLOT, MICROVAC_TASK_MODE_TAB_SLOT, MICROVAC_AGENT_SETTINGS_SLOT];
+export const MICROVAC_SLOTS: readonly string[] = [
+  MICROVAC_PLUGIN_SETTINGS_SLOT,
+  MICROVAC_TASK_MODE_TAB_SLOT,
+  MICROVAC_AGENT_SETTINGS_SLOT,
+  MICROVAC_SECRET_DETAIL_SLOT,
+];
 
 /** The `dsh-client-ui-slots` key of a Paperclip slot type. */
 export function paperclipSlotKey(slotType: PluginUiSlotType): string {

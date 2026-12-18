@@ -12,7 +12,6 @@ import { api } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n";
-import { apiErrorText } from "../secret-requests/SecretScope";
 
 /**
  * The panel a plugin-provided vault describes (ADR 0023). The core draws it
@@ -189,7 +188,7 @@ export function PluginVaultActions({
       await queryClient.invalidateQueries({ queryKey: ["secret-provider-health", config.companyId] });
       onDone();
     } catch (cause) {
-      setError(apiErrorText(cause, t("microvac.vaultPanel.failed")));
+      setError(cause instanceof Error ? cause.message : t("microvac.vaultPanel.failed"));
     } finally {
       setSending(false);
     }

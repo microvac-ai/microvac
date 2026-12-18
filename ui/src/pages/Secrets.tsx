@@ -79,7 +79,7 @@ import {
 import { ApiError } from "../api/client";
 import { accessApi, type CompanyUserDirectoryEntry } from "../api/access";
 import { agentsApi } from "../api/agents";
-import { SecretScopeSection } from "@/microvac/secret-requests/SecretScope";
+import { SecretDetailSlot } from "@/microvac/secrets/SecretDetailSlot";
 import { envKeyFromSecretName } from "../components/environment-variables-editor/model";
 import {
   AGENT_ACCESS_CONFIG_PATH_PREFIX,
@@ -2656,8 +2656,8 @@ export function Secrets() {
                   companyId={selectedCompanyId}
                   reference={selectedSecretAccessReference!}
                 />
-                {/* Microvac (ADR 0019): who receives the secret. */}
-                <SecretScopeSection companyId={selectedCompanyId} secretId={selectedSecret.id} />
+                {/* Microvac: plugin sections, such as who receives the secret (ADR 0019). */}
+                <SecretDetailSlot companyId={selectedCompanyId} secretId={selectedSecret.id} />
                 {otherSecretUses.length > 0 ? (
                   <DetailSection title={T("pages.Secrets.alsoSetIn")}>
                     <SecretUsageTab loading={false} bindings={otherSecretUses} />

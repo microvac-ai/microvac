@@ -1,18 +1,13 @@
-import { useMemo } from "react";
-import { Button, Checkbox, api, ApiError, queryKeys, useQuery } from "@microvac/ui";
+import { useMemo, useState } from "react";
+import { Button, Checkbox, api, ApiError, queryKeys, useMutation, useQuery, useQueryClient } from "@microvac/ui";
 import type { SecretAgentScope, SecretRequestScope, SecretRequestScopeKind, Agent } from "@paperclipai/shared";
 import { useT } from "./i18n.js";
 
 /**
  * Who receives a secret (ADR 0019): the requesting agent, every agent of the
- * company (later hires included) or a chosen list.
- *
- * This is a plugin-local copy of the picker the host's Secrets page also
- * draws (`ui/src/microvac/secret-requests/SecretScope.tsx`, which stays in
- * core because it also owns `SecretScopeSection`, a host page section with
- * no dependency on this plugin). Both copies read and write the same
- * `secretScopesKey(companyId)` query key, so a write from either refreshes
- * the other's cached view.
+ * company (later hires included) or a chosen list. The request card uses the
+ * picker; the Secrets page shows `SecretScopeSection` through its
+ * `microvac.secret-detail` slot (MON-1837), so it goes away with the plugin.
  */
 
 export function scopeLabel(kind: SecretRequestScopeKind, t: ReturnType<typeof useT>): string {
@@ -37,15 +32,16 @@ export function ScopePicker({
   companyId,
   value,
   onChange,
+  kinds = ["requester", "all", "agents"],
   disabled,
 }: {
   companyId: string;
   value: SecretRequestScope;
   onChange: (scope: SecretRequestScope) => void;
+  kinds?: SecretRequestScopeKind[];
   disabled?: boolean;
 }) {
   const t = useT();
-  const kinds: SecretRequestScopeKind[] = ["requester", "all", "agents"];
   const agentsQuery = useQuery({
     queryKey: queryKeys.agents.list(companyId),
     queryFn: () => api.get<Agent[]>(`/companies/${companyId}/agents`),
@@ -98,5 +94,68 @@ export function ScopePicker({
         </div>
       ) : null}
     </fieldset>
+  );
+}
+
+/** Secrets page: the scope of one company secret, editable. */
+export function SecretScopeSection({ companyId, secretId }: { companyId: string; secretId: string }) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const scopesQuery = useQuery({
+    queryKey: secretScopesKey(companyId),
+    queryFn: () => api.get<SecretAgentScope[]>(`/microvac/companies/${companyId}/secret-scopes`),
+  });
+  const current = scopesQuery.data?.find((row) => row.secretId === secretId) ?? null;
+  const [draft, setDraft] = useState<SecretRequestScope | null>(null);
+  const save = useMutation({
+    mutationFn: (scope: SecretRequestScope) =>
+      api.put<SecretAgentScope & { conflictAgentIds: string[] }>(`/microvac/companies/${companyId}/secret-scopes/${secretId}`, { scope }),
+    onSuccess: async () => {
+      setDraft(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: secretScopesKey(companyId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.agents.list(companyId) }),
+      ]);
+    },
+  });
+
+  if (scopesQuery.isLoading) return null;
+  if (scopesQuery.error) {
+    return <p className="text-sm text-destructive">{apiErrorText(scopesQuery.error, t("scope.loadError"))}</p>;
+  }
+  const saved: SecretRequestScope | null = current?.scope === "agents"
+    ? { kind: "agents", agentIds: current.agentIds }
+    : current?.scope ? { kind: current.scope } as SecretRequestScope : null;
+  const value = draft ?? saved ?? { kind: "agents", agentIds: current?.agentIds ?? [] };
+  const kinds: SecretRequestScopeKind[] = current?.scope === "requester" ? ["requester", "all", "agents"] : ["all", "agents"];
+  const invalid = value.kind === "agents" && value.agentIds.length === 0;
+  const conflicts = save.data?.conflictAgentIds.length ?? 0;
+
+  return (
+    <section className="grid gap-3" data-slot="secret-scope">
+      <div className="grid gap-1">
+        <h3 className="text-sm font-medium text-foreground">{t("scope.title")}</h3>
+        <p className="text-xs text-muted-foreground">
+          {saved ? scopeLabel(saved.kind, t) : t("scope.unmanaged")}
+          {current?.envKey ? ` · ${current.envKey}` : ""}
+        </p>
+        {saved ? <p className="text-xs text-muted-foreground">{t("scope.hint")}</p> : null}
+      </div>
+      <ScopePicker companyId={companyId} value={value} onChange={setDraft} kinds={kinds} disabled={save.isPending} />
+      {save.error ? <p className="text-sm text-destructive">{apiErrorText(save.error, t("scope.saveError"))}</p> : null}
+      {conflicts > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {t(conflicts === 1 ? "scope.conflictsOne" : "scope.conflictsOther", { count: conflicts })}
+        </p>
+      ) : null}
+      {draft ? (
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(null)}>{t("cancel")}</Button>
+          <Button type="button" size="sm" disabled={invalid || save.isPending} onClick={() => save.mutate(value)}>
+            {save.isPending ? t("saving") : t("scope.save")}
+          </Button>
+        </div>
+      ) : null}
+    </section>
   );
 }

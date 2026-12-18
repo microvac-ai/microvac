@@ -4,19 +4,29 @@ import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { describe, expect, it } from "vitest";
 import { buildClientPlugin } from "../../../scripts/microvac/build-client-plugin.mjs";
-import { apply } from "../src/client.js";
+import { apply, SECRET_DETAIL_SLOT, SecretDetailOccupant } from "../src/client.js";
 import { SecretRequestCardBody } from "../src/SecretRequestCard.js";
 import { registeredKinds } from "./fake-ui.js";
 
 const packageDir = new URL("..", import.meta.url).pathname;
 
 describe("secret-requests client face", () => {
-  it("registers its renderer for request_secret and disposes cleanly", () => {
+  it("registers its card renderer and its Secrets page section, and disposes both cleanly", () => {
     const disposers: (() => void)[] = [];
-    apply({ effect: (execute: () => () => void) => disposers.push(execute()) });
+    const occupants: unknown[][] = [];
+    const slots = {
+      register(options: { name: string; id: string }, component: unknown) {
+        const row = [options.name, options.id, component];
+        occupants.push(row);
+        return () => void occupants.splice(occupants.indexOf(row), 1);
+      },
+    };
+    apply({ slots, effect: (execute: () => () => void) => disposers.push(execute()) });
     expect(registeredKinds).toEqual([["request_secret", SecretRequestCardBody]]);
+    expect(occupants).toEqual([[SECRET_DETAIL_SLOT, "@microvac/plugin-secret-requests/client", SecretDetailOccupant]]);
     disposers.forEach((dispose) => dispose());
     expect(registeredKinds).toEqual([]);
+    expect(occupants).toEqual([]);
   });
 
   it("is the build of src/client.tsx (run `pnpm --filter @microvac/plugin-secret-requests build:client`)", async () => {
@@ -38,6 +48,7 @@ describe("secret-requests client face", () => {
         queryKeys: { agents: { list: () => [] } },
         useQuery: () => ({ data: undefined, error: null, isLoading: false }),
         useQueryClient: () => ({ invalidateQueries: () => Promise.resolve() }),
+        useMutation: () => ({ mutate: () => {}, data: undefined, error: null, isPending: false }),
         invalidateInteractionRecordViews: () => {},
         Button: "button",
         Input: "input",
@@ -56,6 +67,6 @@ describe("secret-requests client face", () => {
     expect(rows.map((row) => row.id)).toEqual(["@microvac/plugin-secret-requests"]);
     expect([...required].sort()).toEqual(["@microvac/ui", "react", "react/jsx-runtime"]);
     expect(range).toBe("^1.11.0");
-    expect([...face.inject]).toEqual([]);
+    expect([...face.inject]).toEqual(["slots"]);
   });
 });

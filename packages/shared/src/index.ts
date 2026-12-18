@@ -3235,6 +3235,7 @@ export * from "./cloud-inference.js";
 export * from "./upstream-failure-codes.js";
 export * from "./microvac/plugin-settings.js";
 export * from "./microvac/agent-settings.js";
+export * from "./microvac/secret-detail.js";
 export * from "./microvac/block-reasons.js";
 export * from "./microvac/push.js";
 export * from "./microvac/trust.js";

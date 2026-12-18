@@ -22,7 +22,9 @@
   "dsh": {
     "client": {
       "platform": "web",
-      "inject": [],
+      "inject": [
+        "slots"
+      ],
       "external": [
         "@microvac/ui"
       ],
