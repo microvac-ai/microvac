@@ -4,7 +4,7 @@
  * `packages/microvac-openui-cards/test/fake-ui.tsx`.
  */
 import { createElement, type ReactNode } from "react";
-import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 type AnyProps = Record<string, any> & { children?: ReactNode };
 
@@ -21,7 +21,7 @@ export class ApiError extends Error {
   }
 }
 export const queryKeys = { agents: { list: (companyId: string) => ["agents", companyId] as const } };
-export { useQuery, useQueryClient };
+export { useMutation, useQuery, useQueryClient };
 export function invalidateInteractionRecordViews(_client: QueryClient, _companyId: string, _interaction: unknown) {}
 
 export const Button = ({ children, variant, size, asChild, ...rest }: AnyProps) =>

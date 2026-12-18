@@ -24,6 +24,12 @@ declare module "@microvac/ui" {
     error: unknown;
     isLoading: boolean;
   };
+  export function useMutation<T, V>(options: { mutationFn: (variables: V) => Promise<T>; onSuccess?: (data: T) => unknown }): {
+    mutate(variables: V): void;
+    data: T | undefined;
+    error: unknown;
+    isPending: boolean;
+  };
   export function useQueryClient(): QueryClient;
   export function invalidateInteractionRecordViews(client: QueryClient, companyId: string, interaction: unknown): void;
 
