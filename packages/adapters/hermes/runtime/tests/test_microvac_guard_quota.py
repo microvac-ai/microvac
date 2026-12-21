@@ -124,6 +124,68 @@ class SnapshotContractTest(unittest.TestCase):
         self.assertEqual((account["error"], account["windows"]), ("no usage reported", []))
 
 
+class SharedAccountCacheTest(unittest.TestCase):
+    """Les profils d'une machine partagent les mêmes comptes (un abonnement Claude derrière quinze
+    profils) : l'endpoint d'usage limite par compte, donc une lecture vaut pour tous un moment."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.clock = [1_000.0]
+        self.cache = mg_quota.AccountCache(Path(self.tmp.name), clock=lambda: self.clock[0])
+        self.calls = []
+
+    def snap(self, fetch):
+        def counted(credential):
+            self.calls.append(credential.api_key)
+            return fetch(credential)
+        return mg_quota.build_snapshot([mg_quota.Credential("openai-codex", "sk-secret-123")], counted, now=NOW,
+                                       identify=lambda c: "codex:acct:user", cache=self.cache)
+
+    def test_une_lecture_recente_du_compte_evite_l_appel(self):
+        first = self.snap(lambda c: (CODEX, None, "codex:acct:user"))
+        self.clock[0] += mg_quota.SHARED_FRESH_SEC - 1
+        second = self.snap(lambda c: (_ for _ in ()).throw(AssertionError("appel réseau")))
+        self.assertEqual(self.calls, ["sk-secret-123"])
+        self.assertEqual(second["accounts"], first["accounts"])
+
+    def test_au_dela_de_la_fraicheur_on_relit(self):
+        self.snap(lambda c: (CODEX, None, "codex:acct:user"))
+        self.clock[0] += mg_quota.SHARED_FRESH_SEC + 1
+        self.snap(lambda c: (CODEX, None, "codex:acct:user"))
+        self.assertEqual(self.calls, ["sk-secret-123", "sk-secret-123"])
+
+    def test_limite_de_debit_repli_sur_la_derniere_lecture_bornee(self):
+        limited = Snapshot("openai-codex", unavailable_reason="Rate limited; retry after in 3m")
+        first = self.snap(lambda c: (CODEX, None, "codex:acct:user"))
+        self.clock[0] += mg_quota.SHARED_FALLBACK_SEC - 1
+        fallback = self.snap(lambda c: (limited, None, "codex:acct:user"))
+        self.assertEqual(fallback["accounts"], first["accounts"])
+        self.clock[0] += 2
+        [stale] = self.snap(lambda c: (limited, None, "codex:acct:user"))["accounts"]
+        self.assertEqual((stale["error"], stale["windows"]), ("Rate limited; retry after in 3m", []))
+
+    def test_une_erreur_n_ecrase_pas_la_derniere_lecture(self):
+        self.snap(lambda c: (CODEX, None, "codex:acct:user"))
+        self.clock[0] += mg_quota.SHARED_FRESH_SEC + 1
+        self.snap(lambda c: (None, "HTTPStatusError: HTTP 500", "codex:acct:user"))
+        self.clock[0] += 1
+        [account] = self.snap(lambda c: (Snapshot("openai-codex", unavailable_reason="Rate limited"), None, "codex:acct:user"))["accounts"]
+        self.assertEqual(account["windows"][0]["usedPercent"], 42.5)
+
+    def test_cache_illisible_sans_effet(self):
+        Path(self.tmp.name, "garbage.json").write_text("{")
+        self.cache = mg_quota.AccountCache(Path(self.tmp.name, "absent", "x"), clock=lambda: self.clock[0])
+        [account] = self.snap(lambda c: (CODEX, None, "codex:acct:user"))["accounts"]
+        self.assertIsNone(account["error"])
+
+    def test_pas_de_jeton_dans_le_cache(self):
+        self.snap(lambda c: (CODEX, None, "codex:acct:user"))
+        content = "".join(p.read_text() for p in Path(self.tmp.name).rglob("*.json"))
+        self.assertIn("codex:acct:user", content)
+        self.assertNotIn("sk-secret-123", content)
+
+
 class FakeApi:
     def __init__(self, credentials, snapshots):
         self._credentials = credentials

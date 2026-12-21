@@ -23,12 +23,14 @@ ne relèvent rien. Toute erreur est avalée : le relevé ne casse jamais un run.
 from __future__ import annotations
 
 import contextvars
+import hashlib
 import inspect
 import json
 import os
 import re
 import sys
 import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -150,18 +152,83 @@ def account_entry(provider: str, snapshot: Any, error: Optional[str], identity: 
     }
 
 
+# Lecture partagée entre profils. Les profils d'une machine partagent leurs comptes (un abonnement
+# Claude derrière quinze profils) et l'endpoint d'usage limite par compte : le serveur relève
+# chaque profil toutes les 5 minutes, et chaque tour de run relève au début et à la fin. Sans
+# partage, Anthropic répond « Rate limited » et les runs n'ont plus de part Claude. Une lecture
+# réussie d'un compte vaut donc pour tous les profils pendant SHARED_FRESH_SEC (aucun appel), et
+# sert de repli, jusqu'à SHARED_FALLBACK_SEC, quand le compte répond par une erreur. Le cache ne
+# contient que l'entrée du contrat (identité, fenêtres), jamais de jeton.
+SHARED_FRESH_SEC = 60.0
+SHARED_FALLBACK_SEC = 300.0
+SHARED_CACHE_DIR = Path.home() / ".cache" / "microvac-guard" / "quota"
+
+
+class AccountCache:
+    """Dernière lecture réussie par compte (fournisseur, identité), un fichier par compte."""
+
+    def __init__(self, directory: Path = SHARED_CACHE_DIR, clock: Callable[[], float] = time.time) -> None:
+        self.directory = directory
+        self.clock = clock
+
+    def _path(self, provider: str, identity: str) -> Path:
+        digest = hashlib.sha256(f"{provider}\0{identity}".encode()).hexdigest()[:32]
+        return self.directory / f"{digest}.json"
+
+    def get(self, provider: str, identity: str, max_age: float) -> Optional[dict]:
+        try:
+            record = json.loads(self._path(provider, identity).read_text(encoding="utf-8"))
+            entry = record["entry"]
+            if (entry.get("provider"), entry.get("identity")) != (provider, identity):
+                return None
+            age = self.clock() - float(record["at"])
+            return entry if 0 <= age <= max_age else None
+        except Exception:  # noqa: BLE001 — cache absent ou illisible : lecture directe
+            return None
+
+    def put(self, entry: dict) -> None:
+        try:
+            self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+            path = self._path(entry["provider"], entry["identity"])
+            tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump({"at": self.clock(), "entry": entry}, fh, ensure_ascii=False)
+            os.replace(tmp, path)
+        except Exception:  # noqa: BLE001 — cache en lecture seule : sans effet sur le relevé
+            pass
+
+
 def build_snapshot(credentials: Iterable[Credential],
                    fetch: Callable[[Credential], tuple[Any, Optional[str], Optional[str]]],
-                   now: Optional[datetime] = None) -> dict:
-    """Instantané du contrat. `fetch(credential)` → (snapshot | None, erreur | None, identité de repli)."""
+                   now: Optional[datetime] = None,
+                   identify: Optional[Callable[[Credential], Optional[str]]] = None,
+                   cache: Optional[AccountCache] = None) -> dict:
+    """Instantané du contrat. `fetch(credential)` → (snapshot | None, erreur | None, identité de repli).
+
+    Avec `identify` et `cache`, un compte lu récemment par un autre profil n'est pas relu, et un
+    compte en erreur reprend sa dernière lecture réussie si elle reste récente."""
     accounts: list[dict] = []
     seen: set[tuple[str, str]] = set()
     for credential in credentials:
-        try:
-            snapshot, error, identity = fetch(credential)
-        except Exception as exc:  # noqa: BLE001 — un compte en échec n'empêche pas les autres
-            snapshot, error, identity = None, type(exc).__name__, None
-        entry = account_entry(credential.provider, snapshot, error, identity)
+        known = None
+        if identify is not None and cache is not None:
+            try:
+                known = identify(credential)
+            except Exception:  # noqa: BLE001
+                known = None
+        entry = cache.get(credential.provider, known, SHARED_FRESH_SEC) if cache is not None and known else None
+        if entry is None:
+            try:
+                snapshot, error, identity = fetch(credential)
+            except Exception as exc:  # noqa: BLE001 — un compte en échec n'empêche pas les autres
+                snapshot, error, identity = None, type(exc).__name__, None
+            entry = account_entry(credential.provider, snapshot, error, identity)
+            if cache is not None and entry["identity"]:
+                if not entry["error"] and entry["windows"]:
+                    cache.put(entry)
+                else:
+                    entry = cache.get(entry["provider"], entry["identity"], SHARED_FALLBACK_SEC) or entry
         if entry["identity"]:
             key = (entry["provider"], entry["identity"])
             if key in seen:
@@ -308,9 +375,11 @@ class HermesUsage:
         return snapshot, error, identity
 
 
-def read_snapshot(api: Optional[HermesUsage] = None) -> dict:
+def read_snapshot(api: Optional[HermesUsage] = None, cache: Optional[AccountCache] = None) -> dict:
     api = api or HermesUsage()
-    return build_snapshot(api.credentials(), api.fetch)
+    identify = getattr(api, "_identity", None)
+    return build_snapshot(api.credentials(), api.fetch, identify=identify,
+                          cache=(cache or AccountCache()) if identify else None)
 
 
 # ---------------------------------------------------------------------------
