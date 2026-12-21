@@ -27,7 +27,7 @@ import {
 import { notifyChatRunMilestones } from "./chat-run-milestone-notifications.js";
 import { sanitizeQuarantinedCommentForHigherTrust } from "./source-trust.js";
 import { evaluateAgentInvokabilityFromDb } from "./agent-invokability.js";
-import { createHeartbeatTimerPolicy, parseHeartbeatPolicy } from "./heartbeat/timer-policy.js";
+import { createHeartbeatTimerPolicy, heartbeatDailyCapLabel, parseHeartbeatPolicy } from "./heartbeat/timer-policy.js";
 import { isAgentAwaitingSetup } from "../modules/agent-lifecycle/index.js";
 import { HttpError } from "../errors.js";
 import { ONBOARDING_CHAT_GREETING_REASON } from "./onboarding-chat-prompt.js";
@@ -633,11 +633,11 @@ export async function conversationDeliveryHold(
 ): Promise<ConversationDeliveryHold | null> {
   const cap = await createHeartbeatTimerPolicy(db).getHeartbeatDailyCapBlock(agent, parseHeartbeatPolicy(agent), { now });
   if (!cap) return null;
-  const limit = cap.reason === "heartbeat.daily_cost_limit" ? "daily cost limit" : "daily run limit";
+  const limit = heartbeatDailyCapLabel(cap.reason);
   return {
     reason: cap.reason,
     retryAt: Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1),
-    message: `${agent.name} reached its ${limit}. Your message is saved and sends automatically when the limit resets at 00:00 UTC.`,
+    message: `${agent.name} reached ${limit}. Your message is saved and sends automatically when the limit resets at 00:00 UTC.`,
   };
 }
 

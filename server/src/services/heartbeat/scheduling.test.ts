@@ -36,7 +36,7 @@ const dueAt = new Date(now.getTime() - 60_000);
 const admitted = { id: "admitted-run" } as Run;
 const timerPolicy = {
   enabled: false, intervalSec: 60, wakeOnDemand: true, maxConcurrentRuns: 1, maxSecondaryRuns: 0,
-  maxInProgressIssues: 2, skipTimerWhenNoActionableWork: false, maxDailyRuns: null, maxDailyCostCents: null,
+  maxInProgressIssues: 2, skipTimerWhenNoActionableWork: false, maxDailyRuns: null, maxDailyCostCents: null, maxDailyTokens: null,
 };
 
 function callbacks(db: Db) {

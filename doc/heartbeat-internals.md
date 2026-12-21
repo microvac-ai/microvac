@@ -658,6 +658,37 @@ fields before disabling a connection. Verify workspace ownership, active runs,
 Git state, and runtime-service readiness before closing a workspace. A missing
 URL or old workspace timestamp alone does not prove that a row is disposable.
 
+## Daily caps
+
+Daily caps are checked before every run starts, whatever woke it (timer,
+routine, comment, recovery), by `getHeartbeatDailyCapBlock` in
+`server/src/services/heartbeat/timer-policy.ts`. Counters reset at 00:00 UTC.
+A capped wake is cancelled or deferred with the cap's reason, and the timer
+waits for the reset instead of firing.
+
+| Cap | Where | Counts | Reason |
+| --- | --- | --- | --- |
+| `maxDailyRuns` | agent `runtimeConfig.heartbeat` | runs started today | `heartbeat.daily_run_limit` |
+| `maxDailyCostCents` | agent `runtimeConfig.heartbeat` | billed cents | `heartbeat.daily_cost_limit` |
+| `maxDailyTokens` | agent `runtimeConfig.heartbeat` | uncached input + output tokens | `heartbeat.daily_token_limit` |
+| `MICROVAC_MAX_DAILY_TOKENS` | server environment | uncached input + output tokens of every agent | `heartbeat.instance_daily_token_limit` |
+
+Subscription adapters record a 0 cost (`subscription_included`), so the cost
+cap never stops them; the token caps do. Cache reads are excluded because they
+dominate long sessions while weighing little in provider quotas. Tokens come
+from `cost_events`, written when a run finishes, so the run that crosses a cap
+completes and only the next one is refused. Bound a single run with the
+adapter's turn limit and timeout. Concurrent runs can each cross the instance
+cap the same way, so keep `MICROVAC_MAX_CONCURRENT_RUNS` low alongside it.
+
+The instance total sums every company's usage (an exception listed in
+`rules/company-scope-exceptions.mdc`), so a capped run, wake receipt or
+diagnostic reports the limit as both `observed` and `limit`. The attention
+inbox shows one card per company for it, pointing at the environment variable.
+
+An unset agent field means no cap, and 0
+refuses every run; `MICROVAC_MAX_DAILY_TOKENS` unset or 0 means no cap.
+
 ## Budget accounting performance
 
 Budget admission and settlement share the company accounting lock. They evaluate
