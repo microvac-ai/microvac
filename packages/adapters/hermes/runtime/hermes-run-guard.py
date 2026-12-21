@@ -64,7 +64,11 @@ rest. The guard:
    - completion: an atomic ``orphaned-output/<runId>.exit.json`` sentinel records
      the child exit code and UTC completion time, even when output was not spooled;
    - secondary preemption: the wrapper reads its run's persisted yield request and
-     relays it in a private per-session companion file for paperclip-guard.
+     relays it in a private per-session companion file for microvac-guard;
+   - quota readings (ADR Microvac 0041): when the turn runs in the gateway, the
+     ``microvac-guard`` run hook cannot reach this run's stderr and appends its
+     readings to ``paperclip-runs/<session>.quota.jsonl``; the wrapper relays
+     each one as a ``MICROVAC_QUOTA <json>`` stderr line when the child exits.
 6. No Hermes turn outlives its run on a workspace (MON-1617). Killing the
    ``hermes chat`` client (Microvac shutdown, cancellation, timeout) only closes
    its websocket: the gateway ran the turn to its end and kept writing in the
@@ -492,6 +496,9 @@ def warn_if_launch_context_missing(task_id: str | None) -> None:
 # (their HERMES_SESSION_ID is their own). The per-session file is deleted when the run ends.
 RUN_CONTEXT_FILE = "paperclip-run.env"
 RUN_CONTEXT_DIR = "paperclip-runs"
+QUOTA_SUFFIX = ".quota.jsonl"
+QUOTA_LINE_PREFIX = b"MICROVAC_QUOTA "
+QUOTA_PHASES = ("start", "end")
 RESOLVE_COMMAND = "__resolve-run-context"
 SESSION_ANNOUNCE = re.compile(rb"^Session:[ \t]*([A-Za-z0-9_.:-]+)[ \t]*$", re.M)
 SESSION_ID_SAFE = re.compile(r"[A-Za-z0-9_.:-]{1,200}\Z")
@@ -645,9 +652,36 @@ class RunContext:
             for path in self.written:
                 _write_private(path.with_suffix(".yield.json"), json.dumps(self.yield_request))
 
+    def relay_quota(self, write=None) -> int:
+        """Relays the gateway hook's quota readings as ``MICROVAC_QUOTA`` stderr lines."""
+        write = write or (lambda data: _write_out(sys.stderr, data))
+        relayed = 0
+        with self.lock:
+            paths = list(self.written)
+        for path in paths:
+            readings = path.with_suffix(QUOTA_SUFFIX)
+            try:
+                lines = readings.read_text(encoding="utf-8").splitlines()
+            except OSError:
+                continue
+            for line in lines:
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(record, dict) or record.get("phase") not in QUOTA_PHASES \
+                        or not isinstance(record.get("snapshot"), dict):
+                    continue
+                compact = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
+                write(QUOTA_LINE_PREFIX + compact.encode("utf-8") + b"\n")
+                relayed += 1
+            readings.unlink(missing_ok=True)
+        return relayed
+
     def close(self) -> None:
         with self.lock:
             for path in self.written:
+                path.with_suffix(QUOTA_SUFFIX).unlink(missing_ok=True)
                 path.with_suffix(".yield.json").unlink(missing_ok=True)
                 path.unlink(missing_ok=True)
             self.pending.unlink(missing_ok=True)
@@ -1149,6 +1183,11 @@ def main(argv: list[str]) -> int:
             yield_thread.join()
         turn.finish(child_exit_code == 0 and not _terminating)
         _close(workspace_lock)
+        if context_file is not None:
+            try:
+                context_file.relay_quota()
+            except OSError:
+                pass
         clear_run_context(context_file)
         if profile_lock is not None:
             profile_lock.release()

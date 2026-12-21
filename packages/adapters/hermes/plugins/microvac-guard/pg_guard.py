@@ -11,7 +11,7 @@ Paperclip, voir `pg_skills` ; dans tout run sans humain pour répondre (`headles
 active de CI ou de publication (`pg_wait`) ; dans un run Paperclip, vidage de plus de 200
 lignes d'un fichier par le terminal (`pg_dump`) ; passé l'échéance douce, nouvelle délégation
 et outils des sous-agents (`pg_deadline.cutoff`).
-Refus journalisés dans `$HERMES_HOME/logs/paperclip-guard.jsonl`.
+Refus journalisés dans `$HERMES_HOME/logs/microvac-guard.jsonl`.
 """
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ def _redact(text: str, env: dict) -> str:
 
 def log_refusal(code: str, command: str, env: dict) -> None:
     home = Path(env.get("HERMES_HOME") or Path.home() / ".hermes")
-    path = home / "logs" / "paperclip-guard.jsonl"
+    path = home / "logs" / "microvac-guard.jsonl"
     entry = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "task": env.get("PAPERCLIP_TASK_ID"), "run": env.get("PAPERCLIP_RUN_ID"),
              "motif": code, "commande": _redact(command, env)[:300]}

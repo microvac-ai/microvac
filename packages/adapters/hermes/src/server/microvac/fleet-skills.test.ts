@@ -11,11 +11,12 @@ import {
   FLEET_SKILLS_ROOT,
   ensureFleetLinks,
   ensureOwnedLink,
+  ensurePluginsEnabled,
   isOtherInstallOfSameSkill,
   releaseOtherInstallSkillLink,
 } from "./fleet-skills.js";
 
-// ADR 0038: fleet skills and the paperclip-guard plugin ship with the adapter,
+// ADR 0038: fleet skills and the microvac-guard plugin ship with the adapter,
 // and a link to another install of the same packaged skill is replaced
 // instead of failing the run as "occupied by another installation".
 
@@ -145,6 +146,132 @@ describe("ensureFleetLinks", () => {
     expect(await ensureFleetLinks({ fleetSkills: false }, path.join(home, ".hermes"))).toEqual([]);
     expect(await fs.readdir(home)).toEqual([]);
   });
+
+  // ADR 0041: the guard plugin was renamed paperclip-guard -> microvac-guard.
+  test("drops the paperclip-guard link it owns and enables microvac-guard", async () => {
+    const hermesHome = path.join(home, ".hermes");
+    const legacy = path.join(hermesHome, "plugins", "paperclip-guard");
+    await fs.mkdir(path.dirname(legacy), { recursive: true });
+    await fs.symlink(path.join(home, "old-install", "paperclip-guard"), legacy);
+    await fs.writeFile(path.join(hermesHome, "config.yaml"), "plugins:\n  enabled:\n    - paperclip-guard\n");
+
+    const report = await ensureFleetLinks({}, hermesHome);
+
+    expect(await fs.lstat(legacy).catch(() => null)).toBeNull();
+    expect(report).toContainEqual({ name: "paperclip-guard", kind: "legacy-plugin", result: "removed" });
+    expect(report).toContainEqual({ name: "config.yaml", kind: "plugins-enabled", result: "updated" });
+    expect(await fs.readFile(path.join(hermesHome, "config.yaml"), "utf8")).toBe("plugins:\n  enabled:\n    - microvac-guard\n");
+  });
+
+  test("keeps a real paperclip-guard directory: it is the operator's", async () => {
+    const hermesHome = path.join(home, ".hermes");
+    const legacy = path.join(hermesHome, "plugins", "paperclip-guard");
+    await fs.mkdir(legacy, { recursive: true });
+
+    const report = await ensureFleetLinks({}, hermesHome);
+
+    expect((await fs.lstat(legacy)).isDirectory()).toBe(true);
+    expect(report.some((entry) => entry.kind === "legacy-plugin")).toBe(false);
+  });
+
+  test("an unparsable config.yaml never fails the run and is left untouched", async () => {
+    const hermesHome = path.join(home, ".hermes");
+    await fs.mkdir(hermesHome, { recursive: true });
+    const broken = "plugins: [unclosed\n";
+    await fs.writeFile(path.join(hermesHome, "config.yaml"), broken);
+
+    const report = await ensureFleetLinks({}, hermesHome);
+
+    expect(report).toContainEqual({ name: "config.yaml", kind: "plugins-enabled", result: "skipped-invalid" });
+    expect(await fs.readFile(path.join(hermesHome, "config.yaml"), "utf8")).toBe(broken);
+  });
+});
+
+describe("ensurePluginsEnabled", () => {
+  async function config(text: string | null): Promise<string> {
+    const hermesHome = path.join(home, ".hermes");
+    await fs.mkdir(hermesHome, { recursive: true });
+    if (text !== null) await fs.writeFile(path.join(hermesHome, "config.yaml"), text);
+    return hermesHome;
+  }
+
+  async function read(hermesHome: string): Promise<string> {
+    return fs.readFile(path.join(hermesHome, "config.yaml"), "utf8");
+  }
+
+  test("replaces the former name in place and keeps comments and other keys", async () => {
+    const hermesHome = await config([
+      "# profile of Takumi",
+      "model:",
+      "  default: gpt-5.5 # pinned",
+      "plugins:",
+      "  enabled:",
+      "    - honcho",
+      "    - paperclip-guard # guard",
+      "    - other",
+      "  disabled:",
+      "    - noisy",
+      "",
+    ].join("\n"));
+
+    expect(await ensurePluginsEnabled(hermesHome)).toBe("updated");
+    expect(await read(hermesHome)).toBe([
+      "# profile of Takumi",
+      "model:",
+      "  default: gpt-5.5 # pinned",
+      "plugins:",
+      "  enabled:",
+      "    - honcho",
+      "    - microvac-guard # guard",
+      "    - other",
+      "  disabled:",
+      "    - noisy",
+      "",
+    ].join("\n"));
+    expect(await ensurePluginsEnabled(hermesHome)).toBe("unchanged");
+  });
+
+  test("drops paperclip-guard when microvac-guard is already listed", async () => {
+    const hermesHome = await config("plugins:\n  enabled: [microvac-guard, paperclip-guard]\n");
+    expect(await ensurePluginsEnabled(hermesHome)).toBe("updated");
+    expect(await read(hermesHome)).toBe("plugins:\n  enabled: [ microvac-guard ]\n");
+  });
+
+  test("appends microvac-guard to an existing list", async () => {
+    const hermesHome = await config("plugins:\n  enabled:\n    - honcho\n");
+    expect(await ensurePluginsEnabled(hermesHome)).toBe("updated");
+    expect(await read(hermesHome)).toBe("plugins:\n  enabled:\n    - honcho\n    - microvac-guard\n");
+  });
+
+  test("creates the plugins.enabled list when absent", async () => {
+    const withoutPlugins = await config("model:\n  default: x\n");
+    expect(await ensurePluginsEnabled(withoutPlugins)).toBe("updated");
+    expect(await read(withoutPlugins)).toBe("model:\n  default: x\nplugins:\n  enabled:\n    - microvac-guard\n");
+
+    await fs.writeFile(path.join(withoutPlugins, "config.yaml"), "plugins:\n  disabled: [a]\n");
+    expect(await ensurePluginsEnabled(withoutPlugins)).toBe("updated");
+    expect(await read(withoutPlugins)).toBe("plugins:\n  disabled: [ a ]\n  enabled:\n    - microvac-guard\n");
+  });
+
+  test("creates config.yaml when the profile has none", async () => {
+    const hermesHome = await config(null);
+    expect(await ensurePluginsEnabled(hermesHome)).toBe("created");
+    expect(await read(hermesHome)).toBe("plugins:\n  enabled:\n    - microvac-guard\n");
+  });
+
+  test("leaves a config it cannot edit untouched", async () => {
+    for (const text of ["- a list\n", "plugins: oops\n", "plugins:\n  enabled: microvac-guard\n", "a: [\n"]) {
+      const hermesHome = await config(text);
+      expect(await ensurePluginsEnabled(hermesHome)).toBe("skipped-invalid");
+      expect(await read(hermesHome)).toBe(text);
+    }
+  });
+
+  test("an unreadable config.yaml is skipped", async () => {
+    const hermesHome = await config(null);
+    await fs.mkdir(path.join(hermesHome, "config.yaml"));
+    expect(await ensurePluginsEnabled(hermesHome)).toBe("skipped-unreadable");
+  });
 });
 
 describe("skill sync", () => {
@@ -190,6 +317,6 @@ describe("skill sync", () => {
     for (const name of FLEET_SKILL_NAMES) {
       expect((await fs.lstat(path.join(home, ".hermes", "skills", name))).isSymbolicLink()).toBe(true);
     }
-    expect((await fs.lstat(path.join(home, ".hermes", "plugins", "paperclip-guard"))).isSymbolicLink()).toBe(true);
+    expect((await fs.lstat(path.join(home, ".hermes", "plugins", "microvac-guard"))).isSymbolicLink()).toBe(true);
   });
 });

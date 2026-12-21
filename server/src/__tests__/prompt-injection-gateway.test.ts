@@ -24,9 +24,9 @@ import { appendHeartbeatRunEvent } from "../services/heartbeat-run-events.js";
 import { grantLegacyPluginTools } from "./helpers/legacy-plugin-tools.js";
 let db: ReturnType<typeof createDb>, database: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>>, home: string;
 beforeAll(async () => {
-  home = await realpath(await mkdtemp(path.join(os.tmpdir(), "paperclip-guard-gateway-")));
+  home = await realpath(await mkdtemp(path.join(os.tmpdir(), "microvac-guard-gateway-")));
   vi.stubEnv("PAPERCLIP_HOME", home);
-  database = await startEmbeddedPostgresTestDatabase("paperclip-guard-gateway-db-"); db = createDb(database.connectionString);
+  database = await startEmbeddedPostgresTestDatabase("microvac-guard-gateway-db-"); db = createDb(database.connectionString);
 }, 90000);
 afterAll(async () => { await database?.cleanup(); vi.unstubAllEnvs(); if (home) await rm(home, { recursive: true, force: true }); });
 async function createRunFixture(db: ReturnType<typeof createDb>) {

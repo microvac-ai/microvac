@@ -137,6 +137,40 @@ queued task's parent chain by the `(company_id, id)` unique index and stopping
 at the first person-created task (at most 32 levels). It runs only when the
 agent has more than one queued run.
 
+## Quota readings for Hermes agents
+
+A `quota_percent` budget (ADR 0031) on a `hermes_local` agent reads the quota
+Hermes itself reports (ADR 0041), not an AI connection: such an agent has
+none. The code is in `server/src/microvac/hermes-quota/`; `adapter.ts` is the
+only import of the Hermes adapter's quota surface.
+
+- `hermes_quota_readings` keeps one current row per company, Hermes profile
+  (the run's resolved `HERMES_HOME`), provider, account identity and window.
+  A failed read writes nothing, so a row goes stale on its own. An older
+  snapshot never overwrites a newer row.
+- The poll (`pollHermesQuotaReadings`, queue `hermes-quota-poll`) runs
+  `hermes microvac quota --json` once per profile every 5 minutes
+  (`MICROVAC_HERMES_QUOTA_POLL_INTERVAL_MS`) and copies the snapshot to every
+  company with a concerned agent on that profile. It sleeps while no
+  non-terminated `hermes_local` agent has an effective `quota_percent` policy.
+  A policy write wakes it, and so does an admission that holds a Hermes agent
+  for a missing or stale reading.
+- At the end of a run, `run-completion.ts` calls `recordHermesRunQuota`: the
+  `resultJson.microvacQuota` start/end snapshots become `run_quota_shares`
+  rows (one per account window, unique per run), and the end snapshot is
+  upserted as a `run` reading. This is best effort: a lost write is not
+  recovered, because the share is an attribution signal, not a ledger.
+- Admission (`quota-budget-admission.ts`) matches the agent's profile and
+  provider. Provider names are Hermes's own (`openai-codex`, `anthropic`, ...),
+  the same names as `adapterConfig.provider`. Without an explicit provider,
+  admission uses the provider the adapter infers from the model. If that is
+  still unknown (`auto`), every account of the profile counts and the
+  strictest fresh reading decides. Window keys `5h` and `7d` map to the policy
+  windows `quota_5h` and `quota_weekly`; any other key maps by window length
+  or is not checked. A reading older than 15 minutes
+  (`MICROVAC_HERMES_QUOTA_READING_STALE_MS`) counts as missing, and the run is
+  held.
+
 ## Run history authorization reads
 
 Run history reuses the authorization service's batch read API for distinct task

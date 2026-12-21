@@ -1,0 +1,313 @@
+"""Relevé du quota d'abonnement par `microvac-guard` (ADR Microvac 0041), sans réseau ni Hermes."""
+from __future__ import annotations
+
+import importlib.util
+import io
+import json
+import os
+import sys
+import tempfile
+import types
+import unittest
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Optional
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+PLUGIN = ROOT / "plugins" / "microvac-guard"
+sys.path.insert(0, str(PLUGIN))
+
+import mg_quota  # noqa: E402  # type: ignore[import-not-found]
+import pg_deadline  # noqa: E402  # type: ignore[import-not-found]
+
+
+@dataclass(frozen=True)
+class Window:
+    label: str
+    used_percent: Optional[float] = None
+    reset_at: Optional[datetime] = None
+    scope: str = "account"
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    provider: str
+    windows: tuple = ()
+    plan: Optional[str] = None
+    identity: Optional[str] = None
+    unavailable_reason: Optional[str] = None
+    raw: Optional[dict] = None
+    fetched_at: datetime = field(default_factory=lambda: datetime(2026, 12, 21, 10, tzinfo=timezone.utc))
+
+
+RESET = datetime(2026, 12, 21, 13, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 21, 10, 0, 0, 123456, tzinfo=timezone.utc)
+
+CODEX = Snapshot(
+    provider="openai-codex", plan="Plus", identity="codex:acct:user",
+    windows=(Window("Session", 42.5, RESET), Window("Weekly", 61, datetime(2026, 12, 25, tzinfo=timezone.utc))),
+    raw={"rate_limit": {"primary_window": {"limit_window_seconds": 18000},
+                        "secondary_window": {"limit_window_seconds": 604800}}},
+)
+
+
+class SnapshotContractTest(unittest.TestCase):
+    def test_codex_au_format_du_contrat(self):
+        snapshot = mg_quota.build_snapshot(
+            [mg_quota.Credential("openai-codex", "tok")], lambda c: (CODEX, None, "fp:x"), now=NOW)
+        self.assertEqual(snapshot, {
+            "version": 1,
+            "fetchedAt": "2026-12-21T10:00:00Z",
+            "accounts": [{
+                "provider": "openai-codex", "identity": "codex:acct:user", "plan": "Plus", "error": None,
+                "windows": [
+                    {"key": "5h", "label": "Session", "windowSec": 18000, "usedPercent": 42.5,
+                     "resetsAt": "2026-12-21T13:00:00Z"},
+                    {"key": "7d", "label": "Weekly", "windowSec": 604800, "usedPercent": 61.0,
+                     "resetsAt": "2026-12-25T00:00:00Z"},
+                ],
+            }],
+        })
+
+    def test_cles_des_fenetres(self):
+        self.assertEqual(mg_quota.window_key(18000, "x"), "5h")
+        self.assertEqual(mg_quota.window_key(604800, "x"), "7d")
+        self.assertEqual(mg_quota.window_key(86400, "Daily"), "86400s")
+        self.assertEqual(mg_quota.window_key(None, "API key quota"), "api key quota")
+
+    def test_codex_hebdo_seul_garde_sa_duree(self):
+        weekly_only = Snapshot(provider="openai-codex", windows=(Window("Weekly", 10),),
+                               raw={"rate_limit": {"primary_window": {"limit_window_seconds": 604800}}})
+        [window] = mg_quota.snapshot_windows(weekly_only)
+        self.assertEqual((window["key"], window["windowSec"], window["resetsAt"]), ("7d", 604800, None))
+
+    def test_anthropic_fenetres_de_modele_ecartees(self):
+        snap = Snapshot(provider="anthropic", windows=(
+            Window("Current session", 12), Window("Current week", 30),
+            Window("Opus week", 80, scope="model"), Window("Sonnet week", None)))
+        self.assertEqual([w["key"] for w in mg_quota.snapshot_windows(snap)], ["5h", "7d"])
+
+    def test_compte_en_echec_sans_fenetre_et_les_autres_lus(self):
+        def fetch(credential):
+            if credential.api_key == "bad":
+                return None, "HTTPStatusError: HTTP 401 Unauthorized", "fp:bad"
+            if credential.api_key == "boom":
+                raise RuntimeError("secret token sk-123 in message")
+            if credential.api_key == "limited":
+                return Snapshot("openrouter", unavailable_reason="Rate limited; retry after 10:00",
+                                windows=(Window("API key quota", 5),)), None, None
+            return CODEX, None, None
+
+        snapshot = mg_quota.build_snapshot([
+            mg_quota.Credential("openai-codex", "bad"),
+            mg_quota.Credential("anthropic", "boom"),
+            mg_quota.Credential("openrouter", "limited"),
+            mg_quota.Credential("openai-codex", "good"),
+            mg_quota.Credential("openai-codex", "good-same-account"),
+        ], fetch, now=NOW)
+        accounts = snapshot["accounts"]
+        self.assertEqual([(a["provider"], a["identity"], a["error"]) for a in accounts], [
+            ("openai-codex", "fp:bad", "HTTPStatusError: HTTP 401 Unauthorized"),
+            ("anthropic", None, "RuntimeError"),
+            ("openrouter", None, "Rate limited; retry after 10:00"),
+            ("openai-codex", "codex:acct:user", None),
+        ])
+        self.assertTrue(all(a["windows"] == [] for a in accounts[:3]))
+        self.assertNotIn("sk-123", json.dumps(snapshot))
+
+    def test_aucune_lecture_sans_erreur_nommee(self):
+        [account] = mg_quota.build_snapshot(
+            [mg_quota.Credential("openai-codex", "t")], lambda c: (None, None, None), now=NOW)["accounts"]
+        self.assertEqual((account["error"], account["windows"]), ("no usage reported", []))
+
+
+class FakeApi:
+    def __init__(self, credentials, snapshots):
+        self._credentials = credentials
+        self._snapshots = snapshots
+
+    def credentials(self):
+        return self._credentials
+
+    def fetch(self, credential):
+        return self._snapshots[credential.api_key], None, None
+
+
+class CliTest(unittest.TestCase):
+    def test_json_sur_stdout_et_code_0(self):
+        out, err = io.StringIO(), io.StringIO()
+        api = FakeApi([mg_quota.Credential("openai-codex", "t")], {"t": CODEX})
+        code = mg_quota.handle_cli(SimpleNamespace(microvac_command="quota", json=True), lambda: api, out, err)
+        self.assertEqual(code, 0)
+        payload = json.loads(out.getvalue())
+        self.assertEqual(payload["version"], 1)
+        self.assertEqual(payload["accounts"][0]["windows"][0]["key"], "5h")
+        self.assertEqual(err.getvalue(), "")
+
+    def test_hermes_trop_ancien_code_non_nul_et_stdout_vide(self):
+        out, err = io.StringIO(), io.StringIO()
+
+        def too_old():
+            raise mg_quota.HermesTooOld("agent.account_usage.fetch_account_usage introuvable")
+
+        code = mg_quota.handle_cli(SimpleNamespace(microvac_command="quota", json=True), too_old, out, err)
+        self.assertNotEqual(code, 0)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("Hermes trop ancien", err.getvalue())
+
+    def test_sous_commande_absente(self):
+        out, err = io.StringIO(), io.StringIO()
+        self.assertEqual(mg_quota.handle_cli(SimpleNamespace(microvac_command=None), FakeApi, out, err), 2)
+        self.assertEqual(out.getvalue(), "")
+
+    def test_argparse(self):
+        import argparse
+        parser = argparse.ArgumentParser()
+        mg_quota.setup_cli(parser)
+        args = parser.parse_args(["quota", "--json"])
+        self.assertEqual((args.microvac_command, args.json, args.func), ("quota", True, mg_quota.handle_cli))
+
+
+class HermesUsageTest(unittest.TestCase):
+    def _modules(self, fetch):
+        agent = types.ModuleType("agent")
+        usage = types.ModuleType("agent.account_usage")
+        usage.fetch_account_usage = fetch
+        usage.describe_fetch_error = lambda exc: f"{type(exc).__name__}: described"
+        agent.account_usage = usage
+        return {"agent": agent, "agent.account_usage": usage}
+
+    def test_sans_hermes_trop_ancien(self):
+        with mock.patch.dict(sys.modules, {"agent": None, "agent.account_usage": None}):
+            with self.assertRaises(mg_quota.HermesTooOld):
+                mg_quota.HermesUsage()
+
+    def test_sans_lecture_seule_trop_ancien(self):
+        def fetch_account_usage(provider, *, base_url=None, api_key=None):
+            raise AssertionError("never called")
+
+        with mock.patch.dict(sys.modules, self._modules(fetch_account_usage)):
+            with self.assertRaises(mg_quota.HermesTooOld):
+                mg_quota.HermesUsage()
+
+    def test_lecture_seule_avec_la_cle_explicite(self):
+        calls = []
+
+        def fetch_account_usage(provider, *, base_url=None, api_key=None, read_only=False,
+                                identity_id=None, on_error=None):
+            calls.append((provider, base_url, api_key, read_only))
+            if api_key == "bad":
+                on_error(RuntimeError("401"))
+                return None
+            return CODEX
+
+        with mock.patch.dict(sys.modules, self._modules(fetch_account_usage)):
+            api = mg_quota.HermesUsage()
+            good = api.fetch(mg_quota.Credential("openai-codex", "tok", "https://chatgpt.com/backend-api/codex"))
+            bad = api.fetch(mg_quota.Credential("openai-codex", "bad"))
+        self.assertIs(good[0], CODEX)
+        self.assertEqual(bad[:2], (None, "RuntimeError: described"))
+        self.assertEqual(calls, [
+            ("openai-codex", "https://chatgpt.com/backend-api/codex", "tok", True),
+            ("openai-codex", None, "bad", True),
+        ])
+
+
+class RunHookTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        patcher = mock.patch.dict(os.environ, {"HERMES_HOME": str(self.home)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for key in [k for k in os.environ if k.startswith("PAPERCLIP_")]:
+            patch = mock.patch.dict(os.environ)
+            patch.start()
+            self.addCleanup(patch.stop)
+            os.environ.pop(key, None)
+
+    def _context(self, session):
+        directory = self.home / pg_deadline.RUN_CONTEXT_DIR
+        directory.mkdir(exist_ok=True)
+        (directory / f"{session}.env").write_text("export PAPERCLIP_RUN_ID=r\n")
+
+    def test_hors_run_rien(self):
+        self.assertIsNone(mg_quota.run_target("local-a", environ={}))
+
+    def test_run_cli_classique_sur_stderr(self):
+        target = mg_quota.run_target("local-a", environ={"PAPERCLIP_RUN_ID": "run-1"})
+        self.assertEqual(target, mg_quota.RunTarget(stderr=True, file=None))
+        err = io.StringIO()
+        mg_quota.publish("start", {"version": 1}, target, err=err)
+        line = err.getvalue()
+        self.assertTrue(line.startswith("MICROVAC_QUOTA "))
+        self.assertEqual(json.loads(line[len("MICROVAC_QUOTA "):]), {"phase": "start", "snapshot": {"version": 1}})
+
+    def test_run_du_gateway_dans_le_fichier_compagnon(self):
+        self._context("local-root")
+        target = mg_quota.run_target("local-root", environ={})
+        expected = self.home / "paperclip-runs" / "local-root.quota.jsonl"
+        self.assertEqual(target, mg_quota.RunTarget(stderr=False, file=expected))
+        mg_quota.publish("start", {"version": 1}, target)
+        mg_quota.publish("end", {"version": 1}, target)
+        phases = [json.loads(line)["phase"] for line in expected.read_text().splitlines()]
+        self.assertEqual(phases, ["start", "end"])
+
+    def test_sous_agent_ne_releve_rien(self):
+        self._context("local-root")
+        with mock.patch.object(pg_deadline, "_parent", lambda home, sid: "local-root" if sid == "local-child" else None):
+            self.assertIsNone(mg_quota.run_target("local-child", environ={}))
+            self.assertIsNone(mg_quota.run_target("local-child", environ={"PAPERCLIP_RUN_ID": "run-1"}))
+
+    def test_fin_attendue_debut_en_fond_et_erreurs_avalees(self):
+        published = []
+        target = mg_quota.RunTarget(stderr=True, file=None)
+        with mock.patch.object(mg_quota, "run_target", lambda sid: target), \
+                mock.patch.object(mg_quota, "publish", lambda phase, snap, tgt: published.append((phase, snap))):
+            mg_quota.record_phase("end", "local-a", wait=True, reader=lambda: {"version": 1})
+            self.assertEqual(published, [("end", {"version": 1})])
+
+            def broken():
+                raise mg_quota.HermesTooOld("old")
+
+            mg_quota.record_phase("end", "local-a", wait=True, reader=broken)
+            self.assertEqual(len(published), 1)
+
+    def test_hooks_hors_run_sans_effet(self):
+        with mock.patch.object(mg_quota, "run_target", lambda sid: None), \
+                mock.patch.object(mg_quota, "read_snapshot", side_effect=AssertionError("no fetch")):
+            self.assertIsNone(mg_quota.on_pre_llm_call(session_id="local-a", is_first_turn=True))
+            self.assertIsNone(mg_quota.on_session_end(session_id="local-a", completed=True))
+
+    def test_run_target_qui_casse_est_avale(self):
+        with mock.patch.object(mg_quota, "run_target", side_effect=RuntimeError("boom")):
+            mg_quota.record_phase("start", "local-a", wait=True)
+
+
+class RegisterTest(unittest.TestCase):
+    def test_enregistre_hooks_et_commande(self):
+        spec = importlib.util.spec_from_file_location(
+            "microvac_guard_quota_pkg", PLUGIN / "__init__.py", submodule_search_locations=[str(PLUGIN)])
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["microvac_guard_quota_pkg"] = module
+        spec.loader.exec_module(module)
+        hooks, commands = {}, {}
+        ctx = SimpleNamespace(
+            register_hook=lambda name, fn: hooks.__setitem__(name, fn),
+            register_cli_command=lambda **kw: commands.__setitem__(kw["name"], kw),
+        )
+        module.register(ctx)
+        self.assertEqual(set(hooks), {"pre_tool_call", "transform_tool_result", "pre_llm_call", "on_session_end"})
+        self.assertEqual(set(commands), {"microvac"})
+        self.assertTrue(callable(commands["microvac"]["setup_fn"]))
+        manifest = (PLUGIN / "plugin.yaml").read_text(encoding="utf-8")
+        for hook in hooks:
+            self.assertIn(f"  - {hook}", manifest)
+
+
+if __name__ == "__main__":
+    unittest.main()

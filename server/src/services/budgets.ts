@@ -965,6 +965,8 @@ export function budgetServiceInTransaction(db: Db, publications: ActivityPublica
         // MON-1719: the quota collector is dormant without an active
         // quota_percent policy; wake it so a new reading arrives promptly.
         await notifyDeliveryWork(db, DELIVERY_QUEUES.aiAccountQuotaCollection);
+        // ADR 0041: the Hermes quota poll sleeps on the same condition.
+        await notifyDeliveryWork(db, DELIVERY_QUEUES.hermesQuotaPoll);
       } else if (row.isActive && amount > 0) {
         const observed = await computeObservedSpend(db, row);
         if (!hardStopReached(row, observed)) {

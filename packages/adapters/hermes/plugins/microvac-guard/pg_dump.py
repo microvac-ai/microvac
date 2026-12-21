@@ -24,7 +24,7 @@ CHUNK = 1 << 20
 MAX_BYTES_SCANNED = 64 << 20
 
 MESSAGE = (
-    "paperclip-guard : vidage de fichier au terminal refusé ({what}). Cette sortie serait renvoyée "
+    "microvac-guard : vidage de fichier au terminal refusé ({what}). Cette sortie serait renvoyée "
     "à chaque appel suivant et gonflerait le contexte du run. Lis le fichier avec `read_file` et "
     "`offset`/`limit` (tranches de 200 lignes au plus), ou trouve la zone utile avec `search_files` ; "
     "`wc -l` donne sa taille."
