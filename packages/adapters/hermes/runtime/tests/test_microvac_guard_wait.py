@@ -5,7 +5,7 @@ import sys
 import unittest
 from pathlib import Path
 
-PLUGIN = Path(__file__).resolve().parents[2] / "plugins" / "paperclip-guard"
+PLUGIN = Path(__file__).resolve().parents[2] / "plugins" / "microvac-guard"
 sys.path.insert(0, str(PLUGIN))
 
 import pg_guard  # noqa: E402  # type: ignore[import-not-found]

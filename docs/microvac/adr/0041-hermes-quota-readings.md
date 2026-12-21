@@ -48,10 +48,11 @@ The command and the run hook print the same snapshot object:
 }
 ```
 
+- `windowSec` and `resetsAt` are `null` when Hermes does not report them. Model-scoped windows (for example Anthropic's per-model weekly limit) are left out, so they never take the `7d` key.
 - `identity` is the account principal Hermes reports, or `null` when it reports none. `error` is a short reason when that account could not be read; its `windows` is then empty.
 - `key` is `5h` or `7d` when `windowSec` is 18000 or 604800, else `<windowSec>s`, else the lowercased label. It matches the window keys of `quota_percent` policies.
 - `hermes microvac quota --json` prints the snapshot on stdout and exits 0, even when some accounts carry an `error`. Any other exit or unparsable output means no reading.
-- The run hook prints one line per phase on stderr: `MICROVAC_QUOTA ` followed by `{"phase":"start"|"end","snapshot":<snapshot>}`. The adapter keeps the first `start` and the last `end` and returns them as `resultJson.microvacQuota = { start, end }` (either may be absent).
+- The run hook reads at the first `pre_llm_call` of the run (`on_session_start` does not fire on a `--resume`d session) and at `on_session_end`. It prints one line per phase on stderr: `MICROVAC_QUOTA ` followed by `{"phase":"start"|"end","snapshot":<snapshot>}`. When the hooks run inside the Hermes gateway, whose stderr never reaches the adapter, the hook appends the same lines to `paperclip-runs/<session>.quota.jsonl` and the run guard (`runtime/hermes-run-guard.py`) relays them on its own stderr at the end of the run. A custom `hermesCommand` that bypasses the run guard gets no per-run reading in gateway mode. The adapter keeps the first `start` and the last `end` and returns them as `resultJson.microvacQuota = { start, end }` (either may be absent).
 - The profile key is the run's resolved `HERMES_HOME` (`runHermesHome(config)` in the Hermes adapter).
 
 ## Alternatives rejected

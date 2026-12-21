@@ -39,12 +39,12 @@ HARD = (
     "maintenant : commit WIP + push, commentaire de point d'étape sur l'issue, suite posée. Rien d'autre."
 )
 CHILD_CUTOFF = (
-    "paperclip-guard : échéance du run Paperclip parent atteinte (kill à 1 h). Sous-agent : n'appelle "
+    "microvac-guard : échéance du run Paperclip parent atteinte (kill à 1 h). Sous-agent : n'appelle "
     "plus aucun outil. Rends maintenant ton résumé final : fait, fichiers modifiés (non commités), "
     "tests passés ou non, reste à faire. Le parent doit pouvoir committer, pousser et poser la suite."
 )
 PARENT_CUTOFF = (
-    "paperclip-guard : délégation refusée, le run Paperclip atteint son échéance (kill à 1 h) et un "
+    "microvac-guard : délégation refusée, le run Paperclip atteint son échéance (kill à 1 h) et un "
     "sous-agent te bloquerait jusqu'au kill. Commite et pousse, fais le point sur l'issue et pose la "
     "suite (sous-issues pour le reste)."
 )

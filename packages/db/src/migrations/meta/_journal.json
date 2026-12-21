@@ -3767,6 +3767,13 @@
       "when": 1797408793885,
       "tag": "0539_spicy_microchip",
       "breakpoints": true
+    },
+    {
+      "idx": 540,
+      "version": "7",
+      "when": 1797855589429,
+      "tag": "0540_supreme_silverclaw",
+      "breakpoints": true
     }
   ]
 }

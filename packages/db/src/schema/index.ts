@@ -39,6 +39,7 @@ export { joinRequests } from "./join_requests.js";
 export { budgetPolicies } from "./budget_policies.js";
 export { budgetIncidents } from "./budget_incidents.js";
 export { aiAccountQuotaReadings } from "./ai_account_quota_readings.js";
+export { hermesQuotaReadings, runQuotaShares } from "./hermes_quota_readings.js";
 export { budgetResumeClaims } from "./budget_resume_claims.js";
 export { agentConfigRevisions } from "./agent_config_revisions.js";
 export { agentApiKeys } from "./agent_api_keys.js";

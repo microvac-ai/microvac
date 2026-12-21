@@ -64,7 +64,7 @@ SYSTEM_PROMPT = (
 VERDICTS = {"APPROVE": "approve", "DENY": "deny", "ESCALATE": "escalate"}
 
 DENY_MESSAGE = (
-    "paperclip-guard : commande BLOQUÉE par le gardien smart ({description}). Elle a été jugée "
+    "microvac-guard : commande BLOQUÉE par le gardien smart ({description}). Elle a été jugée "
     "dangereuse (exfiltration, persistance ou destruction possibles). Ne réessaie pas et ne "
     "contourne pas (autre outil, autre formulation). Si l'action est légitime, explique-la "
     "dans un commentaire de l'issue et demande la validation d'Antoine."

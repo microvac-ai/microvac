@@ -514,6 +514,36 @@ def test_session_relay_only_for_requested_secondary(tmp_path):
     assert not target.exists()
 
 
+def test_quota_readings_of_the_gateway_hook_are_relayed_on_stderr(tmp_path):
+    """ADR Microvac 0041 : le hook du gateway écrit `<session>.quota.jsonl`, le garde le relaie."""
+    import importlib.util
+    import json
+
+    spec = importlib.util.spec_from_file_location("relay_quota", WRAPPER)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    context = module.write_run_context(str(tmp_path), env={}, parent_env=None)
+    context.on_session("local-test")
+    readings = tmp_path / "paperclip-runs" / "local-test.quota.jsonl"
+    snapshot = {"version": 1, "fetchedAt": "2026-12-21T10:00:00Z", "accounts": []}
+    readings.write_text(
+        json.dumps({"phase": "start", "snapshot": snapshot}) + "\n"
+        + "not json\n"
+        + json.dumps({"phase": "middle", "snapshot": snapshot}) + "\n"
+        + json.dumps({"phase": "end", "snapshot": snapshot}) + "\n"
+    )
+    written = []
+    assert context.relay_quota(written.append) == 2
+    lines = b"".join(written).decode().splitlines()
+    assert [line.split(" ", 1)[0] for line in lines] == ["MICROVAC_QUOTA", "MICROVAC_QUOTA"]
+    assert [json.loads(line.split(" ", 1)[1])["phase"] for line in lines] == ["start", "end"]
+    assert not readings.exists()
+    readings.write_text(json.dumps({"phase": "end", "snapshot": snapshot}) + "\n")
+    context.close()
+    assert not readings.exists()
+
+
 def test_yield_watcher_relays_api_response(tmp_path, monkeypatch):
     import importlib.util
     import threading

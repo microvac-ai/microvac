@@ -1,4 +1,4 @@
-"""Tests du plugin Hermes `paperclip-guard` réduit à la garde des skills partagés (ADR 0021).
+"""Tests du plugin Hermes `microvac-guard` réduit à la garde des skills partagés (ADR 0021).
 
 L'outil `paperclip_ask` et les blocages Paperclip du hook (interactions directes, statuts,
 plafond de runs, réassignation) sont retirés : ces tests vérifient qu'ils ne reviennent pas
@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "plugins" / "paperclip-guard"
+PLUGIN = ROOT / "plugins" / "microvac-guard"
 sys.path.insert(0, str(PLUGIN))
 
 import pg_guard  # noqa: E402  # type: ignore[import-not-found]
@@ -35,11 +35,11 @@ def env_for(home: str, **extra) -> dict[str, str]:
 
 
 def load_plugin():
-    spec = importlib.util.spec_from_file_location("paperclip_guard_pkg", PLUGIN / "__init__.py",
+    spec = importlib.util.spec_from_file_location("microvac_guard_pkg", PLUGIN / "__init__.py",
                                                   submodule_search_locations=[str(PLUGIN)])
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    sys.modules["paperclip_guard_pkg"] = module
+    sys.modules["microvac_guard_pkg"] = module
     spec.loader.exec_module(module)
     return module
 
@@ -56,7 +56,7 @@ class GuardBase(unittest.TestCase):
         self.assertIn(fragment, result["message"])
 
     def log_entries(self):
-        path = Path(self.tmp.name) / "logs" / "paperclip-guard.jsonl"
+        path = Path(self.tmp.name) / "logs" / "microvac-guard.jsonl"
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
 
@@ -73,16 +73,17 @@ class PluginRegistrationTest(unittest.TestCase):
 
         load_plugin().register(Ctx())
         self.assertNotIn("tools", seen, "aucun outil : paperclip_ask est retiré (ADR 0021)")
-        self.assertEqual(set(seen["hooks"]), {"pre_tool_call", "transform_tool_result"})
+        # pre_llm_call / on_session_end : relevé du quota (ADR Microvac 0041), passifs hors run.
+        self.assertEqual(set(seen["hooks"]), {"pre_tool_call", "transform_tool_result", "pre_llm_call", "on_session_end"})
         os.environ.pop("PAPERCLIP_TASK_ID", None)
         self.assertIsNone(seen["hooks"]["pre_tool_call"](tool_name="terminal", args={"command": "ls"}))
 
     def test_manifeste_sans_outil(self):
         manifest = (PLUGIN / "plugin.yaml").read_text(encoding="utf-8")
-        self.assertIn("name: paperclip-guard", manifest)
+        self.assertIn("name: microvac-guard", manifest)
         self.assertNotIn("provides_tools", manifest)
         self.assertNotIn("paperclip_ask", manifest)
-        self.assertEqual(sorted(p.name for p in PLUGIN.glob("*.py")), ["__init__.py", "pg_deadline.py", "pg_dump.py", "pg_guard.py", "pg_instructions.py", "pg_skills.py", "pg_smart.py", "pg_wait.py"])
+        self.assertEqual(sorted(p.name for p in PLUGIN.glob("*.py")), ["__init__.py", "mg_quota.py", "pg_deadline.py", "pg_dump.py", "pg_guard.py", "pg_instructions.py", "pg_skills.py", "pg_smart.py", "pg_wait.py"])
 
 
 class NativeInteractionsAllowedTest(GuardBase):

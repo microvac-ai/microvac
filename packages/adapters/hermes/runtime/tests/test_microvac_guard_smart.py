@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "plugins" / "paperclip-guard"
+PLUGIN = ROOT / "plugins" / "microvac-guard"
 sys.path.insert(0, str(PLUGIN))
 
 import pg_smart  # noqa: E402  # type: ignore[import-not-found]
@@ -53,7 +53,7 @@ class SmartBase(unittest.TestCase):
         return result, guardian
 
     def log_entries(self):
-        path = Path(self.tmp.name) / "logs" / "paperclip-guard.jsonl"
+        path = Path(self.tmp.name) / "logs" / "microvac-guard.jsonl"
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
 

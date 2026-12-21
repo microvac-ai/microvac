@@ -11,6 +11,14 @@ import {
   type QuotaWindowKind,
 } from "../ai-connection-quota-collector.js";
 import type { ProviderLimitWaitDependencies } from "./provider-limit-wait.js";
+import { DELIVERY_QUEUES, notifyDeliveryWork } from "../delivery-work-notifications.js";
+import type { HermesQuotaAdapter } from "../../microvac/hermes-quota/adapter.js";
+import {
+  HERMES_LOCAL_ADAPTER_TYPE,
+  hermesAgentQuotaReadings,
+  hermesQuotaPollIntervalMs,
+  hermesQuotaReadingStaleMs,
+} from "../../microvac/hermes-quota/readings.js";
 
 /**
  * Quota-budget admission (MON-1660, part 3/4 of MON-1618, ADR 0031).
@@ -24,6 +32,12 @@ import type { ProviderLimitWaitDependencies } from "./provider-limit-wait.js";
  * reset, through the same deferral path as `provider-limit-wait.ts`. A
  * missing or stale reading holds the run fail-closed, with no reset to wait
  * for, so the recheck is bounded by the collector's own interval instead.
+ *
+ * A `hermes_local` agent has no AI connection: its readings come from Hermes
+ * itself (`microvac/hermes-quota/readings.ts`, ADR 0041), matched by the
+ * agent's Hermes profile and provider, and go stale after 15 minutes instead
+ * of the collector's 10. A missing or stale Hermes reading also wakes the
+ * Hermes quota poll, which sleeps while it has no concerned agent.
  *
  * Router-mode agents (`runtimeConfig.aiConnection.mode === "router"`) are
  * exempt here: the ADR requires the pool to skip over-threshold members and
@@ -138,13 +152,16 @@ export function quotaBudgetVerdict(input: {
 export type QuotaBudgetWaitDependencies = Pick<
   ProviderLimitWaitDependencies,
   "setRunStatusIfRunning" | "setWakeupStatus" | "appendRunEvent" | "scheduleBoundedRetryForRun" | "releaseIssueExecutionAndPromote" | "finalizeAgentStatus"
->;
+> & {
+  /** Test seam for the Hermes quota binding (ADR 0041); defaults to the Hermes adapter. */
+  hermesQuota?: HermesQuotaAdapter;
+};
 
 /** Holds new work while the agent's quota budget is at its threshold or unreadable. */
 export function createQuotaBudgetWait(db: Db, deps: QuotaBudgetWaitDependencies) {
   const {
     setRunStatusIfRunning, setWakeupStatus, appendRunEvent, scheduleBoundedRetryForRun,
-    releaseIssueExecutionAndPromote, finalizeAgentStatus,
+    releaseIssueExecutionAndPromote, finalizeAgentStatus, hermesQuota,
   } = deps;
 
   /**
@@ -167,17 +184,29 @@ export function createQuotaBudgetWait(db: Db, deps: QuotaBudgetWaitDependencies)
     const now = new Date();
     const thresholds = await effectiveQuotaThresholds(db, run.companyId, agent.id);
     if (thresholds.size === 0) return false;
-    const readings = await agentQuotaReadings(db, agent.id);
-    const verdict = quotaBudgetVerdict({ thresholds, readings, now });
+    const hermes = agent.adapterType === HERMES_LOCAL_ADAPTER_TYPE;
+    const staleMs = hermes ? hermesQuotaReadingStaleMs() : undefined;
+    const readings = hermes
+      ? await hermesAgentQuotaReadings(db, agent, now, { adapter: hermesQuota, staleMs })
+      : await agentQuotaReadings(db, agent.id);
+    const verdict = quotaBudgetVerdict({ thresholds, readings, now, staleMs });
     if (verdict.admissible) return false;
+    if (hermes && verdict.reason !== "quota_budget_at_threshold") {
+      // The poll may be asleep (e.g. this agent became concerned after its
+      // last pass): a held run is a real consumer of a reading, so wake it.
+      await db.transaction((tx) => notifyDeliveryWork(tx, DELIVERY_QUEUES.hermesQuotaPoll))
+        .catch((err: unknown) => logger.warn({ err, runId: run.id }, "failed to wake the Hermes quota poll"));
+    }
 
     const retryAt = verdict.reason === "quota_budget_at_threshold"
       ? verdict.resetsAt
-      : new Date(now.getTime() + Math.max(1000, quotaCollectorIntervalMs()));
+      : new Date(now.getTime() + Math.max(1000, hermes ? hermesQuotaPollIntervalMs() : quotaCollectorIntervalMs()));
     const message = verdict.reason === "quota_budget_at_threshold"
       ? `This agent's quota budget is at or over its threshold for its ${verdict.windowKind} window. Paperclip will try again after ${retryAt.toISOString()}; the run in progress, if any, keeps running.`
       : verdict.reason === "quota_budget_stale"
       ? `This agent's quota budget reading is too old to trust (ADR 0031: fail-closed). Work is held until a fresh reading arrives.`
+      : hermes
+      ? `This agent's quota budget has no reading from Hermes for its provider account (ADR 0031: fail-closed). Hermes must load the microvac-guard plugin and support \`hermes microvac quota\` (ADR 0041). Work is held until a reading arrives.`
       : `This agent's quota budget has no reading yet (ADR 0031: fail-closed). Work is held until a reading arrives.`;
 
     const cancelled = await setRunStatusIfRunning(run.id, "cancelled", {

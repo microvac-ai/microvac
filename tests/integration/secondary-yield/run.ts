@@ -17,7 +17,7 @@ const revision = "559e2fc32844bdaa04972839fd04fcfd07578862";
 const extract = (path: string) => execFileSync("git", ["-C", companyOs, "show", `${revision}:${path}`]);
 const wrapper = join(root, "wrapper.py"), hook = join(root, "pg_deadline.py");
 await writeFile(wrapper, extract("tools/paperclip-run-slot.py"));
-await writeFile(hook, extract("plugins/paperclip-guard/pg_deadline.py"));
+await writeFile(hook, extract("plugins/microvac-guard/pg_deadline.py"));
 // The continuation's adapter command: it records that the continuation really executed.
 const continuationCommand = join(root, "continuation.py");
 await writeFile(continuationCommand, "#!/usr/bin/env python3\nimport os\nopen(os.environ['CONTINUATION_MARKER'], 'a').write(os.environ['PAPERCLIP_RUN_ID'] + '\\n')\n");

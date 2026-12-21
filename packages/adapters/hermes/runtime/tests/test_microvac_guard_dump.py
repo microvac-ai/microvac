@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-PLUGIN = Path(__file__).resolve().parents[2] / "plugins" / "paperclip-guard"
+PLUGIN = Path(__file__).resolve().parents[2] / "plugins" / "microvac-guard"
 sys.path.insert(0, str(PLUGIN))
 
 import pg_dump  # noqa: E402  # type: ignore[import-not-found]
@@ -139,7 +139,7 @@ class DumpTest(unittest.TestCase):
                 blocked = pg_guard.evaluate("terminal", args, env={key: "x", **home})
                 self.assertEqual(blocked["action"], "block")
         self.assertIsNone(pg_guard.evaluate("terminal", args, env=home))
-        log = (self.dir / "home" / "logs" / "paperclip-guard.jsonl").read_text()
+        log = (self.dir / "home" / "logs" / "microvac-guard.jsonl").read_text()
         self.assertIn(pg_dump.MOTIF, log)
 
 

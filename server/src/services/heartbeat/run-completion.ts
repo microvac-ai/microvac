@@ -46,6 +46,7 @@ import { isOwnedAiConnectionSelectionRejection } from "../ai-connection-configur
 import { REVIEWED_CHAT_BINDING_NOT_READY, ReviewedChatBindingNotReadyError, reviewedChatBindingDenialResultJson } from "../reviewed-chat-binding-diagnostics.js";
 import { reportRunFailure } from "../run-failure-report.js";
 import { accountRunCost } from "../run-cost-accounting.js";
+import { HERMES_LOCAL_ADAPTER_TYPE, recordHermesRunQuota } from "../../microvac/hermes-quota/readings.js";
 import { forgetSessionsOfDeletedRun } from "../tool-access/connections/run-session-reset.js";
 import { forgetHandoffAfterDeletedRuns } from "../tool-access/connections/run-copies.js";
 import { isConversation, settleConversationTurn } from "../agent-conversations.js";
@@ -823,6 +824,14 @@ export function createHeartbeatRunCompletion(db: Db, dependencies: HeartbeatRunC
       await measureRunPhase("completion.cost", () => accountRunCost(db, persistedRun!.id, budgetHooks)).catch((err) => {
         logger.error({ err, runId: run.id }, "Run accounting queued for recovery");
       });
+      // ADR 0041: the quota Hermes read around the run. Best effort; never
+      // blocks finalization.
+      if (agent.adapterType === HERMES_LOCAL_ADAPTER_TYPE) {
+        const quotaRun = persistedRun;
+        await recordHermesRunQuota(db, quotaRun, agent).catch((err: unknown) => {
+          logger.warn({ err, runId: run.id }, "failed to record the run's Hermes quota readings");
+        });
+      }
       persistedRun =
         (await measureRunPhase("completion.liveness", () => classifyAndPersistRunLiveness(
           persistedRun!,
