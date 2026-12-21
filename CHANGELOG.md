@@ -1,3 +1,11 @@
+# [0.2.0-rc.130](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.129...microvac-v0.2.0-rc.130) (2026-12-21)
+
+
+### Bug Fixes
+
+* **hermes:** keep the turn's profile scope in the quota hook thread ([219cfe3](https://github.com/microvac-ai/microvac/commit/219cfe3baf57f93cc4b83f9435d3ada9d8787441))
+* **server:** poll each Hermes provider account once per pass ([e670416](https://github.com/microvac-ai/microvac/commit/e67041670abfdf6571192b872a41d2b48c30f08d))
+
 # [0.2.0-rc.129](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.128...microvac-v0.2.0-rc.129) (2026-12-21)
 
 
