@@ -1488,6 +1488,8 @@ const ISSUE_WAKE_DIAGNOSTIC_KNOWN_REASONS = new Set([
   "heartbeat.disabled",
   "heartbeat.daily_run_limit",
   "heartbeat.daily_cost_limit",
+  "heartbeat.daily_token_limit",
+  "heartbeat.instance_daily_token_limit",
   "heartbeat.timer.no_actionable_work",
   "heartbeat.wakeOnDemand.disabled",
   "agent_wip_limit",

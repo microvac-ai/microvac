@@ -85,7 +85,7 @@ import { assertInteractionRoutingRecipientAllowed } from "./issue-thread-interac
 import { resolvableApprovalStatuses } from "../lib/approval-records.js";
 import { activeIssueInteractionCondition, deferrableInteractionCondition } from "./issue-question-context.js";
 import { evaluateAgentInvokability, type AgentOrgRow } from "./agent-invokability.js";
-import { listAgentsAtDailyCapWithPendingWork } from "./heartbeat/timer-policy.js";
+import { heartbeatDailyCapLabel, listAgentsAtDailyCapWithPendingWork } from "./heartbeat/timer-policy.js";
 import { canonicalizeStoredResolverPolicy } from "./issue-thread-interaction-resolution.js";
 import { decisionQueueService } from "./decision-queues.js";
 import {
@@ -2714,14 +2714,14 @@ export function attentionService(db: Db, serviceOptions: AttentionServiceOptions
             href: `/${prefix}/agents/${capped.agentId}`,
             metadata: { reason: capped.reason, observed: capped.observed, limit: capped.limit, pendingIssueCount: capped.pendingIssueCount },
           },
-          whyNow: `Agent reached its ${capped.reason === "heartbeat.daily_run_limit" ? "daily run limit" : "daily cost limit"} `
+          whyNow: `Agent reached ${heartbeatDailyCapLabel(capped.reason)} `
             + `(${capped.observed}/${capped.limit}) with ${capped.pendingIssueCount} ticket(s) waiting, resuming at ${toIso(capped.resumesAt)}.`,
           // PAP-749 Rule 7: the fix happens on the agent's configuration page.
           decisionVerbs: decisionVerbs(
             { id: "increase_limit", label: "Increase limit", description: "Open the agent's heartbeat configuration to raise the daily cap." },
           ),
           inlineResolvable: false,
-          entryRule: "Agent hit heartbeat.daily_run_limit or heartbeat.daily_cost_limit with pending todo/in_progress work assigned to it.",
+          entryRule: "Agent hit a heartbeat daily cap (run, cost, token or instance token limit) with pending todo/in_progress work assigned to it.",
           exitRule: "The UTC day resets, the limit is raised past the observed total, or the agent no longer has pending work.",
           dedupKey,
           severity: "high",

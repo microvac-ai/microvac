@@ -85,7 +85,7 @@ export function heartbeatTimerPolicyIsWellFormed(agent: typeof agents.$inferSele
     if (heartbeat[key] !== undefined && typeof heartbeat[key] !== "boolean") return false;
   }
   for (const key of ["intervalSec", "maxConcurrentRuns", "maxSecondaryRuns", "maxInProgressIssues", "maxDailyRuns", "dailyRunLimit", "dailyRunCap", "maxRunsPerDay",
-    "maxDailyCostCents", "dailyCostCentsLimit", "dailySpendCentsLimit", "dailyBudgetCents"]) {
+    "maxDailyCostCents", "dailyCostCentsLimit", "dailySpendCentsLimit", "dailyBudgetCents", "maxDailyTokens"]) {
     const v = heartbeat[key];
     if (v !== undefined && v !== null && v !== "" && (typeof v !== "number" || !Number.isFinite(v) || v < 0)) return false;
   }
@@ -127,8 +127,30 @@ export function parseHeartbeatPolicy(agent: typeof agents.$inferSelect) {
         heartbeat.dailySpendCentsLimit ??
         heartbeat.dailyBudgetCents,
     ),
+    // Uncached input + output tokens the agent may spend per UTC day. Unlike
+    // maxDailyCostCents it also bounds subscription-billed adapters, which
+    // record a 0 cost (`subscription_included`) but still report tokens.
+    maxDailyTokens: normalizeOptionalNonNegativeInteger(heartbeat.maxDailyTokens),
   };
 }
+
+/**
+ * Instance-wide daily token ceiling (env `MICROVAC_MAX_DAILY_TOKENS`, unset or
+ * 0 = no cap): uncached input + output tokens recorded in `cost_events` by
+ * every agent of every company since midnight UTC. Read per call so an
+ * operator can change it without a restart of the queue.
+ */
+export function instanceDailyTokenLimit(env: NodeJS.ProcessEnv = process.env): number | null {
+  const raw = env.MICROVAC_MAX_DAILY_TOKENS?.trim();
+  if (!raw) return null;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  return Math.floor(parsed);
+}
+
+/** The tokens the daily token caps count: uncached input + output (cache reads excluded). */
+const dailyTokenSumSql = () =>
+  sql<string>`coalesce(sum(${costEvents.inputTokens}::bigint + ${costEvents.outputTokens}::bigint), 0)::text`;
 
 function normalizeOptionalNonNegativeInteger(value: unknown) {
   if (value === null || value === undefined || value === "") return null;
@@ -181,13 +203,21 @@ function actionableConditions(scope: SQL) {
   return and(scope, isNull(issues.assigneeUserId), sql`(${issues.hiddenAt} is null or ${issues.dispatchWhileHidden})`,
     inArray(issues.status, [...TIMER_ACTIONABLE_ISSUE_STATUSES]), isNull(issues.conversationAgentId), nonIdleSlackIssueCondition());
 }
-export function heartbeatDailyCapFromTotals(policy: TimerPolicy, totals: { runs?: number; cost?: string },
-  checks: { checkRunCap?: boolean; checkCostCap?: boolean } = {}): DailyCap {
+export function heartbeatDailyCapFromTotals(policy: TimerPolicy,
+  totals: { runs?: number; cost?: string; tokens?: number; instanceTokens?: number },
+  checks: { checkRunCap?: boolean; checkCostCap?: boolean; checkTokenCap?: boolean; instanceTokenLimit?: number | null } = {}): DailyCap {
   if (checks.checkRunCap !== false && policy.maxDailyRuns !== null && (totals.runs ?? 0) >= policy.maxDailyRuns)
     return { reason: "heartbeat.daily_run_limit", observed: totals.runs ?? 0, limit: policy.maxDailyRuns };
   if (checks.checkCostCap !== false && policy.maxDailyCostCents !== null
     && compareCents(totals.cost ?? "0", policy.maxDailyCostCents) >= 0)
     return { reason: "heartbeat.daily_cost_limit", observed: Number(totals.cost ?? "0"), limit: policy.maxDailyCostCents };
+  if (checks.checkTokenCap !== false) {
+    if (policy.maxDailyTokens !== null && (totals.tokens ?? 0) >= policy.maxDailyTokens)
+      return { reason: "heartbeat.daily_token_limit", observed: totals.tokens ?? 0, limit: policy.maxDailyTokens };
+    const instanceLimit = checks.instanceTokenLimit ?? null;
+    if (instanceLimit !== null && (totals.instanceTokens ?? 0) >= instanceLimit)
+      return { reason: "heartbeat.instance_daily_token_limit", observed: totals.instanceTokens ?? 0, limit: instanceLimit };
+  }
   return null;
 }
 type WipLimitBlock = { reason: "agent_wip_limit"; observed: number; limit: number } | null;
@@ -237,12 +267,47 @@ export interface AgentDailyCapAlert {
   agentId: string;
   companyId: string;
   agentName: string;
-  reason: "heartbeat.daily_run_limit" | "heartbeat.daily_cost_limit";
+  reason: HeartbeatDailyCapReason;
   observed: number;
   limit: number;
   pendingIssueCount: number;
   /** Midnight UTC, when the daily counter resets and the alert clears itself. */
   resumesAt: Date;
+}
+
+export type HeartbeatDailyCapReason =
+  | "heartbeat.daily_run_limit"
+  | "heartbeat.daily_cost_limit"
+  | "heartbeat.daily_token_limit"
+  | "heartbeat.instance_daily_token_limit";
+
+/** Human wording of a daily cap, completing "<agent> reached …". */
+export function heartbeatDailyCapLabel(reason: string): string {
+  switch (reason) {
+    case "heartbeat.daily_run_limit": return "its daily run limit";
+    case "heartbeat.daily_cost_limit": return "its daily cost limit";
+    case "heartbeat.daily_token_limit": return "its daily token limit";
+    case "heartbeat.instance_daily_token_limit": return "this instance's daily token limit";
+    default: return "a daily limit";
+  }
+}
+
+async function readInstanceDailyTokens(client: Pick<Db, "select">, now: Date): Promise<number> {
+  const { start, end } = currentUtcDayWindow(now);
+  const [row] = await client.select({ total: dailyTokenSumSql() }).from(costEvents)
+    .where(and(gte(costEvents.occurredAt, start), lt(costEvents.occurredAt, end)));
+  return Number(row?.total ?? 0);
+}
+
+async function readAgentDailyTokens(client: Pick<Db, "select">, agentIds: string[], now: Date) {
+  const tokens = new Map<string, number>();
+  if (agentIds.length === 0) return tokens;
+  const rows = await client.select({ agentId: costEvents.agentId, total: dailyTokenSumSql() })
+    .from(costEvents)
+    .where(dailyCostConditions(inArray(costEvents.agentId, agentIds), now))
+    .groupBy(costEvents.agentId);
+  for (const row of rows) if (row.agentId) tokens.set(row.agentId, Number(row.total ?? 0));
+  return tokens;
 }
 
 /**
@@ -259,11 +324,16 @@ export async function listAgentsAtDailyCapWithPendingWork(
 ): Promise<AgentDailyCapAlert[]> {
   const companyAgents = await db.select().from(agents).where(eq(agents.companyId, companyId));
   const policies = new Map(companyAgents.map(agent => [agent.id, parseHeartbeatPolicy(agent)]));
+  const instanceTokenLimit = instanceDailyTokenLimit();
   const capCandidates = companyAgents.filter(agent => {
     const policy = policies.get(agent.id)!;
-    return policy.maxDailyRuns !== null || policy.maxDailyCostCents !== null;
+    return policy.maxDailyRuns !== null || policy.maxDailyCostCents !== null || policy.maxDailyTokens !== null
+      || instanceTokenLimit !== null;
   });
   if (capCandidates.length === 0) return [];
+  const tokens = await readAgentDailyTokens(db,
+    capCandidates.filter(agent => policies.get(agent.id)!.maxDailyTokens !== null).map(agent => agent.id), now);
+  const instanceTokens = instanceTokenLimit !== null ? await readInstanceDailyTokens(db, now) : 0;
 
   const runIds = capCandidates.filter(agent => policies.get(agent.id)!.maxDailyRuns !== null).map(agent => agent.id);
   const costIds = capCandidates.filter(agent => policies.get(agent.id)!.maxDailyCostCents !== null).map(agent => agent.id);
@@ -289,7 +359,9 @@ export async function listAgentsAtDailyCapWithPendingWork(
   const capped: AgentDailyCapAlert[] = [];
   for (const agent of capCandidates) {
     const policy = policies.get(agent.id)!;
-    const cap = heartbeatDailyCapFromTotals(policy, { runs: runs.get(agent.id), cost: costs.get(agent.id) });
+    const cap = heartbeatDailyCapFromTotals(policy,
+      { runs: runs.get(agent.id), cost: costs.get(agent.id), tokens: tokens.get(agent.id), instanceTokens },
+      { instanceTokenLimit });
     if (!cap) continue;
     capped.push({
       agentId: agent.id,
@@ -324,7 +396,7 @@ export async function listAgentsAtDailyCapWithPendingWork(
 export function projectTimerHeartbeatSchedule(agent: TimerAgent, now: Date,
   input: { actionable: boolean | null; cap: DailyCap }) {
   const policy = parseHeartbeatPolicy(agent);
-  if (!policy.enabled || policy.intervalSec <= 0 || policy.maxDailyRuns === 0 || policy.maxDailyCostCents === 0)
+  if (!policy.enabled || policy.intervalSec <= 0 || policy.maxDailyRuns === 0 || policy.maxDailyCostCents === 0 || policy.maxDailyTokens === 0)
     return { deadline: null, policy, actionable: null, cap: null };
   if (input.actionable === false) return { deadline: null, policy, actionable: false, cap: null };
   const dueAt = new Date(agent.lastHeartbeatAt ?? agent.createdAt).getTime() + policy.intervalSec * 1000;
@@ -334,7 +406,7 @@ export function projectTimerHeartbeatSchedule(agent: TimerAgent, now: Date,
 
 export function createHeartbeatTimerPolicy(db: Pick<Db, "select">) {
   async function getHeartbeatDailyCapBlock(agent: TimerAgent, policy: TimerPolicy,
-    options: { checkRunCap?: boolean; checkCostCap?: boolean; excludeRunId?: string | null; now?: Date } = {},
+    options: { checkRunCap?: boolean; checkCostCap?: boolean; checkTokenCap?: boolean; excludeRunId?: string | null; now?: Date } = {},
     client: Pick<Db, "select"> = db): Promise<DailyCap> {
     const now = options.now ?? new Date();
     if (options.checkRunCap !== false && policy.maxDailyRuns !== null) {
@@ -347,7 +419,18 @@ export function createHeartbeatTimerPolicy(db: Pick<Db, "select">) {
     if (options.checkCostCap !== false && policy.maxDailyCostCents !== null) {
       const [row] = await client.select({ total: sql<string>`coalesce(sum(${costEvents.costCents}), 0)::text` }).from(costEvents)
         .where(dailyCostConditions(and(eq(costEvents.companyId, agent.companyId), eq(costEvents.agentId, agent.id))!, now));
-      return heartbeatDailyCapFromTotals(policy, { cost: String(row?.total ?? 0) }, { checkRunCap: false });
+      const cap = heartbeatDailyCapFromTotals(policy, { cost: String(row?.total ?? 0) }, { checkRunCap: false, checkTokenCap: false });
+      if (cap) return cap;
+    }
+    if (options.checkTokenCap !== false) {
+      const instanceTokenLimit = instanceDailyTokenLimit();
+      if (policy.maxDailyTokens === null && instanceTokenLimit === null) return null;
+      const tokens = policy.maxDailyTokens !== null
+        ? (await readAgentDailyTokens(client, [agent.id], now)).get(agent.id) ?? 0
+        : 0;
+      const instanceTokens = instanceTokenLimit !== null ? await readInstanceDailyTokens(client, now) : 0;
+      return heartbeatDailyCapFromTotals(policy, { tokens, instanceTokens },
+        { checkRunCap: false, checkCostCap: false, instanceTokenLimit });
     }
     return null;
   }
@@ -378,7 +461,7 @@ export function createHeartbeatTimerPolicy(db: Pick<Db, "select">) {
   }
   async function readTimerHeartbeatSchedule(agent: TimerAgent, now = new Date()) {
     const policy = parseHeartbeatPolicy(agent);
-    if (!policy.enabled || policy.intervalSec <= 0 || policy.maxDailyRuns === 0 || policy.maxDailyCostCents === 0)
+    if (!policy.enabled || policy.intervalSec <= 0 || policy.maxDailyRuns === 0 || policy.maxDailyCostCents === 0 || policy.maxDailyTokens === 0)
       return projectTimerHeartbeatSchedule(agent, now, { actionable: null, cap: null });
     const actionable = policy.skipTimerWhenNoActionableWork ? await hasActionableTimerWork(agent) : null;
     const cap = actionable === false ? null : await getHeartbeatDailyCapBlock(agent, policy, { now });
@@ -390,12 +473,16 @@ export function createHeartbeatTimerPolicy(db: Pick<Db, "select">) {
     if (allowed.size !== candidates.length) return;
     const eligible = candidates.filter(agent => {
       const p = parseHeartbeatPolicy(agent);
-      return p.enabled && p.intervalSec > 0 && p.maxDailyRuns !== 0 && p.maxDailyCostCents !== 0;
+      return p.enabled && p.intervalSec > 0 && p.maxDailyRuns !== 0 && p.maxDailyCostCents !== 0 && p.maxDailyTokens !== 0;
     });
     const runIds = eligible.filter(a => parseHeartbeatPolicy(a).maxDailyRuns !== null).map(a => a.id);
     const costIds = eligible.filter(a => parseHeartbeatPolicy(a).maxDailyCostCents !== null).map(a => a.id);
     const actionableIds = eligible.filter(a => parseHeartbeatPolicy(a).skipTimerWhenNoActionableWork).map(a => a.id);
+    const tokenIds = eligible.filter(a => parseHeartbeatPolicy(a).maxDailyTokens !== null).map(a => a.id);
+    const instanceTokenLimit = instanceDailyTokenLimit();
     const runs = new Map<string, number>(), costs = new Map<string, string>(), actionable = new Set<string>();
+    const tokens = new Map<string, number>();
+    let instanceTokens = 0;
     const state: unknown[] = [];
     if (runIds.length) {
       checkBudget();
@@ -428,6 +515,28 @@ export function createHeartbeatTimerPolicy(db: Pick<Db, "select">) {
       }
       state.push(rows);
     }
+    if (tokenIds.length) {
+      checkBudget();
+      const rows = await db.select({ companyId: costEvents.companyId, agentId: costEvents.agentId, total: dailyTokenSumSql() })
+        .from(costEvents)
+        .where(dailyCostConditions(inArray(costEvents.agentId, tokenIds), now))
+        .groupBy(costEvents.companyId, costEvents.agentId).orderBy(costEvents.companyId, costEvents.agentId).limit(10_001);
+      if (rows.length > 10_000) return;
+      for (const row of rows) {
+        checkBudget();
+        if (!row.agentId) return;
+        const key = timerKey(row.companyId, row.agentId);
+        const total = Number(row.total);
+        if (!allowed.has(key) || tokens.has(key) || !Number.isSafeInteger(total) || total < 0) return;
+        tokens.set(key, total);
+      }
+      state.push(rows);
+    }
+    if (instanceTokenLimit !== null && eligible.length) {
+      checkBudget();
+      instanceTokens = await readInstanceDailyTokens(db, now);
+      state.push([{ instanceTokens }]);
+    }
     if (actionableIds.length) {
       checkBudget();
       const rows = await db.select({ companyId: issues.companyId, agentId: issues.assigneeAgentId }).from(issues)
@@ -449,7 +558,9 @@ export function createHeartbeatTimerPolicy(db: Pick<Db, "select">) {
       const policy = parseHeartbeatPolicy(agent), key = timerKey(agent.companyId, agent.id);
       schedules.set(agent.id, projectTimerHeartbeatSchedule(agent, now, {
         actionable: policy.skipTimerWhenNoActionableWork ? actionable.has(key) : null,
-        cap: heartbeatDailyCapFromTotals(policy, { runs: runs.get(key), cost: costs.get(key) }),
+        cap: heartbeatDailyCapFromTotals(policy,
+          { runs: runs.get(key), cost: costs.get(key), tokens: tokens.get(key), instanceTokens },
+          { instanceTokenLimit }),
       }));
     }
     return { schedules, state };

@@ -27,7 +27,8 @@ export interface DashboardRunActivityDay {
 export interface DashboardAgentAtDailyCap {
   agentId: string;
   agentName: string;
-  reason: "heartbeat.daily_run_limit" | "heartbeat.daily_cost_limit";
+  reason: "heartbeat.daily_run_limit" | "heartbeat.daily_cost_limit"
+    | "heartbeat.daily_token_limit" | "heartbeat.instance_daily_token_limit";
   observed: number;
   limit: number;
   pendingIssueCount: number;
