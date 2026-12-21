@@ -1,3 +1,16 @@
+# [0.2.0-rc.129](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.128...microvac-v0.2.0-rc.129) (2026-12-21)
+
+
+### Bug Fixes
+
+* **heartbeat:** keep the instance token total private and indexed ([8332d79](https://github.com/microvac-ai/microvac/commit/8332d793fd3f2d6867074721522cd900e92d008f))
+
+
+### Features
+
+* **heartbeat:** daily token caps per agent and per instance ([5b140e1](https://github.com/microvac-ai/microvac/commit/5b140e1593ddbe81e1165e8646a6c6340bcca7a7))
+* **hermes:** read the provider quota from Hermes itself (ADR 0041) ([2217949](https://github.com/microvac-ai/microvac/commit/22179491d28d43eba8f4d2c309e09efe107b21e0))
+
 # [0.2.0-rc.128](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.127...microvac-v0.2.0-rc.128) (2026-12-18)
 
 
