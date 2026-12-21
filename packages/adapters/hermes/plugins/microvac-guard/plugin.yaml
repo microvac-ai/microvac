@@ -1,5 +1,5 @@
 name: microvac-guard
-version: 0.6.0
+version: 0.6.1
 description: "Microvac — garde des runs Paperclip pour Hermes (ex-paperclip-guard). Garde des skills partagés (hook pre_tool_call) : un agent n'écrit pas dans un skill partagé (lien), il propose la modification à Rei. Aucun outil : les cartes passent par l'API native de Paperclip (ADR 0021). Échéance douce du run (hook transform_tool_result) : consigne de clôture à 45 puis 55 min avant le kill à 1 h, run reconnu par son contexte de session. Refus des vidages de fichier de plus de 200 lignes par le terminal (cat, head, tail, sed -n) : read_file ou search_files. Quota des abonnements (ADR Microvac 0041) : commande `hermes microvac quota --json` en lecture seule, et relevé au début (pre_llm_call) et à la fin (on_session_end) de chaque tour d'un run. Passif hors run Paperclip."
 author: Microvac
 kind: backend

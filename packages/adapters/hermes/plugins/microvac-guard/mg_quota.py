@@ -22,6 +22,7 @@ ne relèvent rien. Toute erreur est avalée : le relevé ne casse jamais un run.
 """
 from __future__ import annotations
 
+import contextvars
 import inspect
 import json
 import os
@@ -414,7 +415,11 @@ def record_phase(phase: str, session_id: str, *, wait: bool,
         except Exception:  # noqa: BLE001 — Hermes trop ancien, réseau, disque : jamais d'effet sur le run
             pass
 
-    thread = threading.Thread(target=work, name=f"microvac-quota-{phase}", daemon=True)
+    # Le thread reprend le contexte du tour : dans le gateway, le profil et ses secrets sont des
+    # ContextVar (`hermes_scope`) qu'un thread nu perd ; il ne lirait alors que les identifiants
+    # du processus gateway (OpenRouter seul en pratique), sans Anthropic ni Codex.
+    context = contextvars.copy_context()
+    thread = threading.Thread(target=context.run, args=(work,), name=f"microvac-quota-{phase}", daemon=True)
     thread.start()
     if wait:
         thread.join(deadline_sec)

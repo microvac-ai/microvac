@@ -151,6 +151,46 @@ describe("Hermes quota poll (ADR 0041)", () => {
     expect(rowsA.find((r) => r.windowKey === "5h")).toMatchObject({ usedPercent: 50, fetchedAt: later });
   });
 
+  it("reads a shared account once per pass and copies it to the other profiles, rotating the read profile", async () => {
+    const companyId = await makeCompany();
+    const homes = [0, 1, 2].map(() => `/profiles/${randomUUID()}`);
+    for (const hermesHome of homes) await makeAgent(companyId, "hermes_local", { hermesHome, model: "claude-sonnet-5" });
+    await makePolicy(companyId, "company", companyId, "quota_5h", 70);
+    const accounts = (anthropic: number, error: string | null = null) => [
+      { provider: "anthropic", identity: "fp:shared", error, windows: error ? [] : [{ key: "5h", windowSec: 18_000, usedPercent: anthropic }] },
+      { provider: "openai-codex", identity: "codex:shared", windows: [{ key: "5h", windowSec: 18_000, usedPercent: 5 }] },
+    ];
+    const lastDirectReadAt = new Map<string, number>();
+    const read = (anthropic: number, error: string | null = null) =>
+      fakeAdapter((profile) => homes.includes(profile.hermesHome) ? snapshot({ fetchedAt: new Date(), accounts: accounts(anthropic, error) }) : null);
+    const readHomes = (calls: Array<[{ hermesHome: string }]>) => calls.map(([p]) => p.hermesHome).filter((h) => homes.includes(h));
+
+    // Unknown profiles are all read directly once: nothing tells yet which account they use.
+    const first = read(10);
+    await pollHermesQuotaReadings(db, first.adapter, new Date(), { lastDirectReadAt });
+    expect(readHomes(first.readSnapshot.mock.calls).sort()).toEqual([...homes].sort());
+
+    // Then one read per account per pass; the other profiles get a copy of it.
+    const second = read(20);
+    await pollHermesQuotaReadings(db, second.adapter, new Date(), { lastDirectReadAt });
+    const secondRead = readHomes(second.readSnapshot.mock.calls);
+    expect(secondRead).toHaveLength(1);
+    const rows = await db.select().from(hermesQuotaReadings).where(and(eq(hermesQuotaReadings.companyId, companyId), eq(hermesQuotaReadings.provider, "anthropic")));
+    expect(rows).toHaveLength(3);
+    expect(rows.map((r) => r.usedPercent)).toEqual([20, 20, 20]);
+
+    // A rate-limited account is not retried on the other profiles in the same pass.
+    const third = read(0, "Rate limited; retry after in 3m");
+    await pollHermesQuotaReadings(db, third.adapter, new Date(), { lastDirectReadAt });
+    const thirdRead = readHomes(third.readSnapshot.mock.calls);
+    expect(thirdRead).toHaveLength(1);
+    // The profile read is the one read least recently, so every profile is read in turn.
+    expect(thirdRead[0]).not.toBe(secondRead[0]);
+    const fourth = read(30);
+    await pollHermesQuotaReadings(db, fourth.adapter, new Date(), { lastDirectReadAt });
+    expect(new Set([secondRead[0], thirdRead[0], ...readHomes(fourth.readSnapshot.mock.calls)]).size).toBe(3);
+  });
+
   it("never lets an older snapshot overwrite a newer reading", async () => {
     const companyId = await makeCompany();
     const hermesHome = `/profiles/${randomUUID()}`;

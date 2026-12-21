@@ -277,6 +277,24 @@ class RunHookTest(unittest.TestCase):
             mg_quota.record_phase("end", "local-a", wait=True, reader=broken)
             self.assertEqual(len(published), 1)
 
+    def test_le_releve_en_fond_garde_le_profil_du_tour(self):
+        """Dans le gateway, le profil et ses secrets sont des ContextVar (`hermes_scope`) :
+        un thread nu les perd et ne voit que les identifiants du processus gateway."""
+        import contextvars
+
+        profile = contextvars.ContextVar("profile", default="gateway")
+        seen = []
+        target = mg_quota.RunTarget(stderr=True, file=None)
+        token = profile.set("web-researcher")
+        try:
+            with mock.patch.object(mg_quota, "run_target", lambda sid: target), \
+                    mock.patch.object(mg_quota, "publish", lambda phase, snap, tgt: None):
+                mg_quota.record_phase("start", "local-a", wait=True,
+                                      reader=lambda: seen.append(profile.get()) or {"version": 1})
+        finally:
+            profile.reset(token)
+        self.assertEqual(seen, ["web-researcher"])
+
     def test_hooks_hors_run_sans_effet(self):
         with mock.patch.object(mg_quota, "run_target", lambda sid: None), \
                 mock.patch.object(mg_quota, "read_snapshot", side_effect=AssertionError("no fetch")):
