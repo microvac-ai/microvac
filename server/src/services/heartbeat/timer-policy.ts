@@ -1,4 +1,4 @@
-import { agents, heartbeatRuns, costEvents, issues, type Db } from "@paperclipai/db";
+import { agents, companies, heartbeatRuns, costEvents, issues, type Db } from "@paperclipai/db";
 import { AGENT_DEFAULT_MAX_CONCURRENT_RUNS, compareCents } from "@paperclipai/shared";
 import { and, eq, gte, lt, notInArray, sql, isNull, inArray, type SQL } from "drizzle-orm";
 import { asBoolean, asNumber, parseObject } from "../../adapters/utils.js";
@@ -216,7 +216,10 @@ export function heartbeatDailyCapFromTotals(policy: TimerPolicy,
       return { reason: "heartbeat.daily_token_limit", observed: totals.tokens ?? 0, limit: policy.maxDailyTokens };
     const instanceLimit = checks.instanceTokenLimit ?? null;
     if (instanceLimit !== null && (totals.instanceTokens ?? 0) >= instanceLimit)
-      return { reason: "heartbeat.instance_daily_token_limit", observed: totals.instanceTokens ?? 0, limit: instanceLimit };
+      // `observed` reports the limit, never the total: the total sums other
+      // companies' usage, and this result reaches company-scoped surfaces
+      // (run cancellations, wake receipts, attention, diagnostics).
+      return { reason: "heartbeat.instance_daily_token_limit", observed: instanceLimit, limit: instanceLimit };
   }
   return null;
 }
@@ -292,19 +295,28 @@ export function heartbeatDailyCapLabel(reason: string): string {
   }
 }
 
+/**
+ * Today's tokens across every company: the one instance-wide read of this
+ * module (listed in rules/company-scope-exceptions.mdc). The total never
+ * leaves this module: a company only learns that the instance cap is reached
+ * (`heartbeatDailyCapFromTotals` reports the limit, not the total). Scoping the sum
+ * by company lets `cost_events_company_occurred_idx` serve it instead of a
+ * table scan.
+ */
 async function readInstanceDailyTokens(client: Pick<Db, "select">, now: Date): Promise<number> {
-  const { start, end } = currentUtcDayWindow(now);
+  const companyIds = (await client.select({ id: companies.id }).from(companies)).map(row => row.id);
+  if (companyIds.length === 0) return 0;
   const [row] = await client.select({ total: dailyTokenSumSql() }).from(costEvents)
-    .where(and(gte(costEvents.occurredAt, start), lt(costEvents.occurredAt, end)));
+    .where(dailyCostConditions(inArray(costEvents.companyId, companyIds), now));
   return Number(row?.total ?? 0);
 }
 
-async function readAgentDailyTokens(client: Pick<Db, "select">, agentIds: string[], now: Date) {
+async function readAgentDailyTokens(client: Pick<Db, "select">, companyId: string, agentIds: string[], now: Date) {
   const tokens = new Map<string, number>();
   if (agentIds.length === 0) return tokens;
   const rows = await client.select({ agentId: costEvents.agentId, total: dailyTokenSumSql() })
     .from(costEvents)
-    .where(dailyCostConditions(inArray(costEvents.agentId, agentIds), now))
+    .where(dailyCostConditions(and(eq(costEvents.companyId, companyId), inArray(costEvents.agentId, agentIds))!, now))
     .groupBy(costEvents.agentId);
   for (const row of rows) if (row.agentId) tokens.set(row.agentId, Number(row.total ?? 0));
   return tokens;
@@ -331,7 +343,7 @@ export async function listAgentsAtDailyCapWithPendingWork(
       || instanceTokenLimit !== null;
   });
   if (capCandidates.length === 0) return [];
-  const tokens = await readAgentDailyTokens(db,
+  const tokens = await readAgentDailyTokens(db, companyId,
     capCandidates.filter(agent => policies.get(agent.id)!.maxDailyTokens !== null).map(agent => agent.id), now);
   const instanceTokens = instanceTokenLimit !== null ? await readInstanceDailyTokens(db, now) : 0;
 
@@ -426,7 +438,7 @@ export function createHeartbeatTimerPolicy(db: Pick<Db, "select">) {
       const instanceTokenLimit = instanceDailyTokenLimit();
       if (policy.maxDailyTokens === null && instanceTokenLimit === null) return null;
       const tokens = policy.maxDailyTokens !== null
-        ? (await readAgentDailyTokens(client, [agent.id], now)).get(agent.id) ?? 0
+        ? (await readAgentDailyTokens(client, agent.companyId, [agent.id], now)).get(agent.id) ?? 0
         : 0;
       const instanceTokens = instanceTokenLimit !== null ? await readInstanceDailyTokens(client, now) : 0;
       return heartbeatDailyCapFromTotals(policy, { tokens, instanceTokens },
@@ -519,7 +531,10 @@ export function createHeartbeatTimerPolicy(db: Pick<Db, "select">) {
       checkBudget();
       const rows = await db.select({ companyId: costEvents.companyId, agentId: costEvents.agentId, total: dailyTokenSumSql() })
         .from(costEvents)
-        .where(dailyCostConditions(inArray(costEvents.agentId, tokenIds), now))
+        .where(dailyCostConditions(and(
+          inArray(costEvents.companyId, [...new Set(eligible.filter(a => tokenIds.includes(a.id)).map(a => a.companyId))]),
+          inArray(costEvents.agentId, tokenIds),
+        )!, now))
         .groupBy(costEvents.companyId, costEvents.agentId).orderBy(costEvents.companyId, costEvents.agentId).limit(10_001);
       if (rows.length > 10_000) return;
       for (const row of rows) {

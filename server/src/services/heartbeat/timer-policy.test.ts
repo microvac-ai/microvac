@@ -32,7 +32,7 @@ describe("daily token caps (pure)", () => {
 
   it("blocks every agent once the instance total reaches the instance cap", () => {
     const policy = policyWith({});
-    expect(heartbeatDailyCapFromTotals(policy, { instanceTokens: 5000 }, { instanceTokenLimit: 5000 }))
+    expect(heartbeatDailyCapFromTotals(policy, { instanceTokens: 7000 }, { instanceTokenLimit: 5000 }))
       .toEqual({ reason: "heartbeat.instance_daily_token_limit", observed: 5000, limit: 5000 });
     expect(heartbeatDailyCapFromTotals(policy, { instanceTokens: 5000 }, { instanceTokenLimit: null })).toBeNull();
   });
@@ -188,7 +188,8 @@ describe.skipIf(!support.supported)("listAgentsAtDailyCapWithPendingWork", () =>
         expect(await createHeartbeatTimerPolicy(db).getHeartbeatDailyCapBlock(agent, parseHeartbeatPolicy(agent))).toBeNull();
         process.env.MICROVAC_MAX_DAILY_TOKENS = "2000";
         expect(await createHeartbeatTimerPolicy(db).getHeartbeatDailyCapBlock(agent, parseHeartbeatPolicy(agent)))
-          .toEqual({ reason: "heartbeat.instance_daily_token_limit", observed: 2100, limit: 2000 });
+          // The instance total (2100) sums other companies' usage: only the limit is reported.
+          .toEqual({ reason: "heartbeat.instance_daily_token_limit", observed: 2000, limit: 2000 });
       } finally {
         if (previous === undefined) delete process.env.MICROVAC_MAX_DAILY_TOKENS;
         else process.env.MICROVAC_MAX_DAILY_TOKENS = previous;

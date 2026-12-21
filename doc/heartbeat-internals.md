@@ -678,7 +678,15 @@ cap never stops them; the token caps do. Cache reads are excluded because they
 dominate long sessions while weighing little in provider quotas. Tokens come
 from `cost_events`, written when a run finishes, so the run that crosses a cap
 completes and only the next one is refused. Bound a single run with the
-adapter's turn limit and timeout. An unset agent field means no cap, and 0
+adapter's turn limit and timeout. Concurrent runs can each cross the instance
+cap the same way, so keep `MICROVAC_MAX_CONCURRENT_RUNS` low alongside it.
+
+The instance total sums every company's usage (an exception listed in
+`rules/company-scope-exceptions.mdc`), so a capped run, wake receipt or
+diagnostic reports the limit as both `observed` and `limit`. The attention
+inbox shows one card per company for it, pointing at the environment variable.
+
+An unset agent field means no cap, and 0
 refuses every run; `MICROVAC_MAX_DAILY_TOKENS` unset or 0 means no cap.
 
 ## Budget accounting performance

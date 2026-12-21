@@ -2699,8 +2699,22 @@ export function attentionService(db: Db, serviceOptions: AttentionServiceOptions
       // UTC day so the same card survives repeat snapshot builds and clears
       // itself at the next UTC day or once the limit is raised.
       const dayStart = new Date(Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate()));
-      for (const capped of await listAgentsAtDailyCapWithPendingWork(db, companyId, new Date(now))) {
-        const dedupKey = `agent_daily_cap:${capped.agentId}:${dayStart.toISOString().slice(0, 10)}`;
+      const allCapped = await listAgentsAtDailyCapWithPendingWork(db, companyId, new Date(now));
+      // The instance token cap stops every agent at once and is raised in the
+      // server environment, not on an agent: one card for the company, not one
+      // per agent pointing at the wrong setting.
+      const instanceCapped = allCapped.filter(capped => capped.reason === "heartbeat.instance_daily_token_limit");
+      const cards = allCapped.filter(capped => capped.reason !== "heartbeat.instance_daily_token_limit");
+      if (instanceCapped.length > 0) cards.push({
+        ...instanceCapped[0],
+        agentName: instanceCapped.length === 1 ? instanceCapped[0].agentName : `${instanceCapped.length} agents`,
+        pendingIssueCount: instanceCapped.reduce((total, capped) => total + capped.pendingIssueCount, 0),
+      });
+      for (const capped of cards) {
+        const instanceCap = capped.reason === "heartbeat.instance_daily_token_limit";
+        const dedupKey = instanceCap
+          ? `instance_daily_token_cap:${companyId}:${dayStart.toISOString().slice(0, 10)}`
+          : `agent_daily_cap:${capped.agentId}:${dayStart.toISOString().slice(0, 10)}`;
         add(createItem({
           companyId,
           sourceKind: "agent_daily_cap_alert",
@@ -2714,11 +2728,16 @@ export function attentionService(db: Db, serviceOptions: AttentionServiceOptions
             href: `/${prefix}/agents/${capped.agentId}`,
             metadata: { reason: capped.reason, observed: capped.observed, limit: capped.limit, pendingIssueCount: capped.pendingIssueCount },
           },
-          whyNow: `Agent reached ${heartbeatDailyCapLabel(capped.reason)} `
-            + `(${capped.observed}/${capped.limit}) with ${capped.pendingIssueCount} ticket(s) waiting, resuming at ${toIso(capped.resumesAt)}.`,
-          // PAP-749 Rule 7: the fix happens on the agent's configuration page.
-          decisionVerbs: decisionVerbs(
-            { id: "increase_limit", label: "Increase limit", description: "Open the agent's heartbeat configuration to raise the daily cap." },
+          whyNow: instanceCap
+            ? `This instance reached its daily token limit (${capped.limit}): ${capped.agentName} with `
+              + `${capped.pendingIssueCount} ticket(s) waiting, resuming at ${toIso(capped.resumesAt)}.`
+            : `Agent reached ${heartbeatDailyCapLabel(capped.reason)} `
+              + `(${capped.observed}/${capped.limit}) with ${capped.pendingIssueCount} ticket(s) waiting, resuming at ${toIso(capped.resumesAt)}.`,
+          // PAP-749 Rule 7: the fix happens on the agent's configuration page,
+          // or for the instance cap in the server environment.
+          decisionVerbs: decisionVerbs(instanceCap
+            ? { id: "increase_limit", label: "Increase limit", description: "Raise MICROVAC_MAX_DAILY_TOKENS in the server environment, or wait for the 00:00 UTC reset." }
+            : { id: "increase_limit", label: "Increase limit", description: "Open the agent's heartbeat configuration to raise the daily cap." },
           ),
           inlineResolvable: false,
           entryRule: "Agent hit a heartbeat daily cap (run, cost, token or instance token limit) with pending todo/in_progress work assigned to it.",
