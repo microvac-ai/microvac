@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { type Db, agents, budgetPolicies, hermesQuotaReadings, runQuotaShares } from "@paperclipai/db";
 import { logger } from "../../middleware/logger.js";
 import { windowKindForDuration, type QuotaWindowKind } from "../../services/ai-connection-quota-collector.js";
@@ -13,8 +13,9 @@ import { hermesQuotaAdapter, type HermesQuotaAdapter, type HermesQuotaSnapshot }
  *
  * - the poll (`pollHermesQuotaReadings`), every 5 minutes while some
  *   `hermes_local` agent has an effective `quota_percent` policy, runs
- *   `hermes microvac quota --json` once per profile and copies the snapshot to
- *   every company with a concerned agent on that profile;
+ *   `hermes microvac quota --json` once per provider account (profiles sharing
+ *   an account get a copy) and writes it for every company with a concerned
+ *   agent on that profile;
  * - the end of each run (`recordHermesRunQuota`) saves the start/end readings
  *   the guard plugin printed as `run_quota_shares`, and upserts the end one.
  *
@@ -184,12 +185,38 @@ export async function nextHermesQuotaPollAt(db: Db, now: number = Date.now()): P
 
 export type HermesQuotaPollResult = { profiles: number; read: number; failed: number; written: number };
 
-/** One poll pass: reads each concerned profile once and upserts it for every company using it. */
+/** When each profile was last read directly, for the rotation. Process memory: a restart only resets the order. */
+const defaultLastDirectReadAt = new Map<string, number>();
+
+function accountKey(provider: string, identity: string | null): string | null {
+  return identity ? `${provider}\u0000${identity}` : null;
+}
+
+/**
+ * One poll pass. Profiles usually share provider accounts (one Claude
+ * subscription behind fifteen Hermes profiles), and the providers' usage
+ * endpoints rate-limit per account: reading every profile every 5 minutes got
+ * Anthropic answering "Rate limited", which left half the profiles stale and
+ * held their agents (fail-closed). So each account is read once per pass:
+ *
+ * - profiles are visited least recently read first, so the direct read
+ *   rotates and every profile is read in turn (a changed login shows up);
+ * - a profile is read when one of its known accounts (from its earlier rows)
+ *   has not been read yet in this pass, or when it has no known account;
+ * - otherwise it gets a copy of this pass's windows for its accounts, with the
+ *   fetch time of the read they come from. An account that answered with an
+ *   error counts as read: it is not retried on the next profile.
+ *
+ * Accounts without an identity cannot be matched across profiles; a profile
+ * with one is always read.
+ */
 export async function pollHermesQuotaReadings(
   db: Db,
   adapter: HermesQuotaAdapter = hermesQuotaAdapter,
   now: Date = new Date(),
+  options: { lastDirectReadAt?: Map<string, number> } = {},
 ): Promise<HermesQuotaPollResult> {
+  const lastDirectReadAt = options.lastDirectReadAt ?? defaultLastDirectReadAt;
   const concerned = await db
     .select({ companyId: agents.companyId, adapterConfig: agents.adapterConfig })
     .from(agents)
@@ -203,26 +230,76 @@ export async function pollHermesQuotaReadings(
     entry.companyIds.add(agent.companyId);
     profiles.set(key, entry);
   }
+
+  const knownAccounts = new Map<string, { keys: Set<string>; unmatched: boolean }>();
+  const homes = [...new Set([...profiles.values()].map((p) => p.hermesHome))];
+  if (homes.length > 0) {
+    const known = await db
+      .selectDistinct({ hermesHome: hermesQuotaReadings.hermesHome, provider: hermesQuotaReadings.provider, identity: hermesQuotaReadings.identity })
+      .from(hermesQuotaReadings)
+      .where(inArray(hermesQuotaReadings.hermesHome, homes));
+    for (const row of known) {
+      const entry = knownAccounts.get(row.hermesHome) ?? { keys: new Set<string>(), unmatched: false };
+      const key = accountKey(row.provider, row.identity);
+      if (key) entry.keys.add(key);
+      else entry.unmatched = true;
+      knownAccounts.set(row.hermesHome, entry);
+    }
+  }
+
+  const ordered = [...profiles.values()].sort(
+    (a, b) => (lastDirectReadAt.get(a.hermesHome) ?? 0) - (lastDirectReadAt.get(b.hermesHome) ?? 0),
+  );
+  /** Accounts read in this pass: the snapshot account and its fetch time. */
+  const readThisPass = new Map<string, { account: HermesQuotaSnapshot["accounts"][number]; fetchedAt: string }>();
   const result: HermesQuotaPollResult = { profiles: profiles.size, read: 0, failed: 0, written: 0 };
-  for (const profile of profiles.values()) {
+
+  const write = async (companyIds: Set<string>, hermesHome: string, snapshot: HermesQuotaSnapshot) => {
+    for (const companyId of companyIds) {
+      try {
+        result.written += await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, snapshot, source: "poll", now });
+      } catch (error) {
+        logger.warn({ err: error, companyId, hermesHome }, "hermes quota poll write failed");
+      }
+    }
+  };
+
+  for (const profile of ordered) {
+    const known = knownAccounts.get(profile.hermesHome);
+    const covered = known && !known.unmatched && known.keys.size > 0 && [...known.keys].every((key) => readThisPass.has(key));
+    if (covered) {
+      // Copied windows keep the time of the read they come from, one snapshot per fetch.
+      const byFetch = new Map<string, HermesQuotaSnapshot["accounts"]>();
+      for (const key of known.keys) {
+        const shared = readThisPass.get(key)!;
+        if (shared.account.error) continue;
+        byFetch.set(shared.fetchedAt, [...(byFetch.get(shared.fetchedAt) ?? []), shared.account]);
+      }
+      for (const [fetchedAt, accounts] of byFetch) {
+        await write(profile.companyIds, profile.hermesHome, { version: 1, fetchedAt, accounts });
+      }
+      continue;
+    }
+
     let snapshot: HermesQuotaSnapshot | null = null;
     try {
       snapshot = await adapter.readSnapshot({ hermesHome: profile.hermesHome, hermesCommand: profile.hermesCommand });
     } catch (error) {
       logger.warn({ err: error, hermesHome: profile.hermesHome }, "hermes quota poll read threw");
     }
+    lastDirectReadAt.set(profile.hermesHome, now.getTime());
     if (!snapshot) {
       result.failed += 1;
       continue;
     }
     result.read += 1;
-    for (const companyId of profile.companyIds) {
-      try {
-        result.written += await upsertHermesQuotaSnapshot(db, { companyId, hermesHome: profile.hermesHome, snapshot, source: "poll", now });
-      } catch (error) {
-        logger.warn({ err: error, companyId, hermesHome: profile.hermesHome }, "hermes quota poll write failed");
-      }
+    for (const account of snapshot.accounts ?? []) {
+      const key = account && typeof account.provider === "string"
+        ? accountKey(account.provider, typeof account.identity === "string" && account.identity ? account.identity : null)
+        : null;
+      if (key && !readThisPass.has(key)) readThisPass.set(key, { account, fetchedAt: snapshot.fetchedAt });
     }
+    await write(profile.companyIds, profile.hermesHome, snapshot);
   }
   return result;
 }
