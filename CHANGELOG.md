@@ -1,3 +1,10 @@
+# [0.2.0-rc.131](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.130...microvac-v0.2.0-rc.131) (2026-12-21)
+
+
+### Bug Fixes
+
+* **hermes:** share each account's quota reading across profiles ([4b5d885](https://github.com/microvac-ai/microvac/commit/4b5d885625fb5f273acb28608dfe62b507f1f868))
+
 # [0.2.0-rc.130](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.129...microvac-v0.2.0-rc.130) (2026-12-21)
 
 
