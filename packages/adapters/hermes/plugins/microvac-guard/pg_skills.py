@@ -77,7 +77,7 @@ def _operations(args: dict) -> list[dict]:
 
 
 def _message(name: str, target: Path) -> str:
-    return (f"paperclip-guard : le skill « {name} » est partagé (lien vers {target}) ; le modifier ici "
+    return (f"microvac-guard : le skill « {name} » est partagé (lien vers {target}) ; le modifier ici "
             "changerait toute la flotte sans revue. Consigne ta leçon dans un skill de ton profil "
             "(`skill_manage` create, nom distinct), ou crée une sous-issue à Rei — Agent Ops avec la "
             "modification proposée (fichier, ancien → nouveau texte, pourquoi) : Rei la porte par PR.")

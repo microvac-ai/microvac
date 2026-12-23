@@ -137,6 +137,40 @@ queued task's parent chain by the `(company_id, id)` unique index and stopping
 at the first person-created task (at most 32 levels). It runs only when the
 agent has more than one queued run.
 
+## Quota readings for Hermes agents
+
+A `quota_percent` budget (ADR 0031) on a `hermes_local` agent reads the quota
+Hermes itself reports (ADR 0041), not an AI connection: such an agent has
+none. The code is in `server/src/microvac/hermes-quota/`; `adapter.ts` is the
+only import of the Hermes adapter's quota surface.
+
+- `hermes_quota_readings` keeps one current row per company, Hermes profile
+  (the run's resolved `HERMES_HOME`), provider, account identity and window.
+  A failed read writes nothing, so a row goes stale on its own. An older
+  snapshot never overwrites a newer row.
+- The poll (`pollHermesQuotaReadings`, queue `hermes-quota-poll`) runs
+  `hermes microvac quota --json` once per profile every 5 minutes
+  (`MICROVAC_HERMES_QUOTA_POLL_INTERVAL_MS`) and copies the snapshot to every
+  company with a concerned agent on that profile. It sleeps while no
+  non-terminated `hermes_local` agent has an effective `quota_percent` policy.
+  A policy write wakes it, and so does an admission that holds a Hermes agent
+  for a missing or stale reading.
+- At the end of a run, `run-completion.ts` calls `recordHermesRunQuota`: the
+  `resultJson.microvacQuota` start/end snapshots become `run_quota_shares`
+  rows (one per account window, unique per run), and the end snapshot is
+  upserted as a `run` reading. This is best effort: a lost write is not
+  recovered, because the share is an attribution signal, not a ledger.
+- Admission (`quota-budget-admission.ts`) matches the agent's profile and
+  provider. Provider names are Hermes's own (`openai-codex`, `anthropic`, ...),
+  the same names as `adapterConfig.provider`. Without an explicit provider,
+  admission uses the provider the adapter infers from the model. If that is
+  still unknown (`auto`), every account of the profile counts and the
+  strictest fresh reading decides. Window keys `5h` and `7d` map to the policy
+  windows `quota_5h` and `quota_weekly`; any other key maps by window length
+  or is not checked. A reading older than 15 minutes
+  (`MICROVAC_HERMES_QUOTA_READING_STALE_MS`) counts as missing, and the run is
+  held.
+
 ## Run history authorization reads
 
 Run history reuses the authorization service's batch read API for distinct task
@@ -657,6 +691,37 @@ from stored configuration problems. Verify connection transport and endpoint
 fields before disabling a connection. Verify workspace ownership, active runs,
 Git state, and runtime-service readiness before closing a workspace. A missing
 URL or old workspace timestamp alone does not prove that a row is disposable.
+
+## Daily caps
+
+Daily caps are checked before every run starts, whatever woke it (timer,
+routine, comment, recovery), by `getHeartbeatDailyCapBlock` in
+`server/src/services/heartbeat/timer-policy.ts`. Counters reset at 00:00 UTC.
+A capped wake is cancelled or deferred with the cap's reason, and the timer
+waits for the reset instead of firing.
+
+| Cap | Where | Counts | Reason |
+| --- | --- | --- | --- |
+| `maxDailyRuns` | agent `runtimeConfig.heartbeat` | runs started today | `heartbeat.daily_run_limit` |
+| `maxDailyCostCents` | agent `runtimeConfig.heartbeat` | billed cents | `heartbeat.daily_cost_limit` |
+| `maxDailyTokens` | agent `runtimeConfig.heartbeat` | uncached input + output tokens | `heartbeat.daily_token_limit` |
+| `MICROVAC_MAX_DAILY_TOKENS` | server environment | uncached input + output tokens of every agent | `heartbeat.instance_daily_token_limit` |
+
+Subscription adapters record a 0 cost (`subscription_included`), so the cost
+cap never stops them; the token caps do. Cache reads are excluded because they
+dominate long sessions while weighing little in provider quotas. Tokens come
+from `cost_events`, written when a run finishes, so the run that crosses a cap
+completes and only the next one is refused. Bound a single run with the
+adapter's turn limit and timeout. Concurrent runs can each cross the instance
+cap the same way, so keep `MICROVAC_MAX_CONCURRENT_RUNS` low alongside it.
+
+The instance total sums every company's usage (an exception listed in
+`rules/company-scope-exceptions.mdc`), so a capped run, wake receipt or
+diagnostic reports the limit as both `observed` and `limit`. The attention
+inbox shows one card per company for it, pointing at the environment variable.
+
+An unset agent field means no cap, and 0
+refuses every run; `MICROVAC_MAX_DAILY_TOKENS` unset or 0 means no cap.
 
 ## Budget accounting performance
 

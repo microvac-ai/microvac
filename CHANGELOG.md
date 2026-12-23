@@ -1,3 +1,38 @@
+# [0.2.0-rc.131](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.130...microvac-v0.2.0-rc.131) (2026-12-21)
+
+
+### Bug Fixes
+
+* **hermes:** share each account's quota reading across profiles ([4b5d885](https://github.com/microvac-ai/microvac/commit/4b5d885625fb5f273acb28608dfe62b507f1f868))
+
+# [0.2.0-rc.130](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.129...microvac-v0.2.0-rc.130) (2026-12-21)
+
+
+### Bug Fixes
+
+* **hermes:** keep the turn's profile scope in the quota hook thread ([219cfe3](https://github.com/microvac-ai/microvac/commit/219cfe3baf57f93cc4b83f9435d3ada9d8787441))
+* **server:** poll each Hermes provider account once per pass ([e670416](https://github.com/microvac-ai/microvac/commit/e67041670abfdf6571192b872a41d2b48c30f08d))
+
+# [0.2.0-rc.129](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.128...microvac-v0.2.0-rc.129) (2026-12-21)
+
+
+### Bug Fixes
+
+* **heartbeat:** keep the instance token total private and indexed ([8332d79](https://github.com/microvac-ai/microvac/commit/8332d793fd3f2d6867074721522cd900e92d008f))
+
+
+### Features
+
+* **heartbeat:** daily token caps per agent and per instance ([5b140e1](https://github.com/microvac-ai/microvac/commit/5b140e1593ddbe81e1165e8646a6c6340bcca7a7))
+* **hermes:** read the provider quota from Hermes itself (ADR 0041) ([2217949](https://github.com/microvac-ai/microvac/commit/22179491d28d43eba8f4d2c309e09efe107b21e0))
+
+# [0.2.0-rc.128](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.127...microvac-v0.2.0-rc.128) (2026-12-18)
+
+
+### Bug Fixes
+
+* **publications:** post-commit activity publish + close MON-1944 contract decision ([6ca3495](https://github.com/microvac-ai/microvac/commit/6ca349533171ec0297668946ea99037ecd203bc1))
+
 # [0.2.0-rc.127](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.126...microvac-v0.2.0-rc.127) (2026-12-18)
 
 

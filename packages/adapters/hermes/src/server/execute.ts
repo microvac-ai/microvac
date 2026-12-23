@@ -70,6 +70,13 @@ import { HERMES_EXECUTION_CONTRACT, renderHermesWorkRules, renderWakeExecutionRu
 import { fleetSkillsEnabled } from "./microvac/fleet-skills.js";
 import { hermesReasoningArgs } from "./microvac/reasoning.js";
 import { planRunModel, runHermesHome, verifyRunModel } from "./microvac/run-model.js";
+import {
+  collectMicrovacQuota,
+  createMicrovacQuotaLogFilter,
+  extractMicrovacQuota,
+  stripMicrovacQuotaLines,
+  type HermesRunQuota,
+} from "./microvac/quota.js";
 import { reconcileHermesPaperclipSkills } from "./skills.js";
 
 // ---------------------------------------------------------------------------
@@ -344,8 +351,10 @@ function splitStreamJson(stdout: string): { events: HermesStreamEvent[]; text: s
   return { events, text: textLines.join("\n") };
 }
 
-export function parseHermesOutput(rawStdout: string, stderr: string): ParsedOutput {
+export function parseHermesOutput(rawStdout: string, rawStderr: string): ParsedOutput {
   const { events, text: stdout } = splitStreamJson(rawStdout);
+  // Quota readings (ADR 0041) are data: never error lines, session ids or cost.
+  const stderr = stripMicrovacQuotaLines(rawStderr);
   const resultEvent = [...events].reverse().find(
     (event): event is HermesStreamResultEvent => event.type === "result",
   );
@@ -731,8 +740,14 @@ export async function execute(
   // Hermes writes non-error noise to stderr (MCP init, INFO logs, etc).
   // Paperclip renders all stderr as red/error in the UI.
   // Wrap onLog to reclassify benign stderr lines as stdout.
-  const wrappedOnLog = async (stream: "stdout" | "stderr", chunk: string) => {
+  // Quota readings of the microvac-guard run hook (ADR 0041) are kept out of the
+  // run log and saved on the run result instead.
+  const quotaFilter = createMicrovacQuotaLogFilter();
+  const wrappedOnLog = async (stream: "stdout" | "stderr", rawChunk: string) => {
+    let chunk = rawChunk;
     if (stream === "stderr") {
+      chunk = quotaFilter.push(rawChunk);
+      if (!chunk) return;
       const trimmed = chunk.trimEnd();
       // Benign patterns that should NOT appear as errors:
       // - Structured log lines: [timestamp] INFO/DEBUG/WARN: ...
@@ -764,6 +779,8 @@ export async function execute(
       onSpawn: ctx.onSpawn,
     });
   } finally {
+    const rest = quotaFilter.flush();
+    if (rest) await ctx.onLog("stderr", rest).catch(() => {});
     if (promptFilePath) {
       try {
         await fs.rm(path.dirname(promptFilePath), { recursive: true, force: true });
@@ -775,6 +792,13 @@ export async function execute(
 
   // ── Parse output ───────────────────────────────────────────────────────
   const parsed = parseHermesOutput(result.stdout || "", result.stderr || "");
+  const streamedQuota = collectMicrovacQuota(quotaFilter.lines());
+  const capturedQuota = extractMicrovacQuota(result.stderr || "");
+  const microvacQuota: HermesRunQuota = {};
+  const quotaStart = streamedQuota.start ?? capturedQuota.start;
+  const quotaEnd = streamedQuota.end ?? capturedQuota.end;
+  if (quotaStart) microvacQuota.start = quotaStart;
+  if (quotaEnd) microvacQuota.end = quotaEnd;
 
   await ctx.onLog(
     "stdout",
@@ -840,6 +864,7 @@ export async function execute(
     session_id: parsed.sessionId || null,
     usage: parsed.usage || null,
     cost_usd: parsed.costUsd ?? null,
+    ...(microvacQuota.start || microvacQuota.end ? { microvacQuota } : {}),
   };
 
   // Store session ID for next run

@@ -25,7 +25,8 @@ import {
   type PublicationValidationPhase,
 } from "@paperclipai/shared";
 import { badRequest, conflict, forbidden, notFound, unprocessable } from "../../errors.js";
-import { logActivity } from "../../services/activity-log.js";
+import { logActivity, publishActivity, type ActivityPublication } from "../../services/activity-log.js";
+import { logger } from "../../middleware/logger.js";
 
 /**
  * Publications V1 service (MON-1676, plan of MON-1545), the server side of
@@ -135,10 +136,24 @@ function transitionError(err: unknown): never {
   throw err;
 }
 
+/**
+ * Logs the activity row and its audit action inside the caller's open
+ * transaction (locked row + version check + status write + audit all
+ * commit or roll back together), but only *buffers* the live-event /
+ * plugin-event publication in `postCommitPublications` instead of firing
+ * it immediately: `logActivity`'s default (no buffer) calls
+ * `publishActivity` synchronously from inside the DB transaction, so a
+ * subscriber could observe a publication status change that a later
+ * statement in the same transaction still rolls back (cycle-3 review
+ * finding, docs/microvac/publications-transaction-port.md). Every
+ * transactional mutation below passes its own array here and flushes it
+ * with `publishPostCommit` only after `db.transaction` has resolved.
+ */
 async function recordActivity(
   db: Db,
   actor: PublicationMutationActor,
   input: { companyId: string; action: string; entityId: string; details?: Record<string, unknown> },
+  postCommitPublications: ActivityPublication[],
 ) {
   await logActivity(db, {
     companyId: input.companyId,
@@ -152,7 +167,25 @@ async function recordActivity(
     entityType: "publication",
     entityId: input.entityId,
     details: input.details ?? null,
-  });
+  }, postCommitPublications);
+}
+
+/**
+ * Flushes a transaction's buffered publications once its `db.transaction`
+ * call has already resolved (the row, version and audit entry are durably
+ * committed at this point). A publish failure here must never be reported
+ * as a mutation failure or retried into a second attempt against the
+ * already-committed row — it is logged and swallowed, exactly like the
+ * `github-connection-events.ts` post-commit flush this mirrors.
+ */
+function publishPostCommit(postCommitPublications: ActivityPublication[]) {
+  for (const publication of postCommitPublications) {
+    try {
+      publishActivity(publication);
+    } catch (err) {
+      logger.warn({ err }, "publications: post-commit activity publish failed");
+    }
+  }
 }
 
 export type BulkDecision =
@@ -178,7 +211,8 @@ export function publicationsService(db: Db) {
   }): Promise<Publication> {
     if (!isPublicationType(input.type)) throw badRequest(`Unknown publication type "${input.type}"`);
     const state = createPublication(input.type);
-    return db.transaction(async (tx) => {
+    const postCommitPublications: ActivityPublication[] = [];
+    const created = await db.transaction(async (tx) => {
       const txDb = tx as unknown as Db;
       const [row] = await txDb.insert(publications).values({
         companyId: input.companyId,
@@ -196,9 +230,11 @@ export function publicationsService(db: Db) {
         action: "publication.created",
         entityId: row.id,
         details: { type: state.type },
-      });
+      }, postCommitPublications);
       return toPublication(row);
     });
+    publishPostCommit(postCommitPublications);
+    return created;
   }
 
   /** Single guarded transition, locked and version-checked in one transaction. */
@@ -211,7 +247,8 @@ export function publicationsService(db: Db) {
     apply: (state: PublicationState) => PublicationState;
     details?: Record<string, unknown>;
   }): Promise<Publication> {
-    return db.transaction(async (tx) => {
+    const postCommitPublications: ActivityPublication[] = [];
+    const updatedPublication = await db.transaction(async (tx) => {
       const txDb = tx as unknown as Db;
       const [row] = await txDb.select().from(publications)
         .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId)))
@@ -244,9 +281,11 @@ export function publicationsService(db: Db) {
         action: input.action,
         entityId: input.id,
         details: { ...input.details, fromStatus: row.status, toStatus: next.status },
-      });
+      }, postCommitPublications);
       return toPublication(updated);
     });
+    publishPostCommit(postCommitPublications);
+    return updatedPublication;
   }
 
   async function startPublicationValidation(input: {
@@ -288,7 +327,8 @@ export function publicationsService(db: Db) {
     const outcome = input.outcome as PublicationOutcome;
     if (!["published", "to_verify", "failed"].includes(outcome)) throw badRequest(`Unknown outcome "${input.outcome}"`);
     const link = input.link ?? null;
-    return db.transaction(async (tx) => {
+    const postCommitPublications: ActivityPublication[] = [];
+    const updatedPublication = await db.transaction(async (tx) => {
       const txDb = tx as unknown as Db;
       const [row] = await txDb.select().from(publications)
         .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId)))
@@ -322,9 +362,11 @@ export function publicationsService(db: Db) {
         action: "publication.outcome_recorded",
         entityId: input.id,
         details: { outcome, link, fromStatus: row.status, toStatus: next.status },
-      });
+      }, postCommitPublications);
       return toPublication(updated);
     });
+    publishPostCommit(postCommitPublications);
+    return updatedPublication;
   }
 
   /**
@@ -337,7 +379,8 @@ export function publicationsService(db: Db) {
   async function setScheduledDate(input: {
     companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; scheduledAt: Date;
   }): Promise<Publication> {
-    return db.transaction(async (tx) => {
+    const postCommitPublications: ActivityPublication[] = [];
+    const updatedPublication = await db.transaction(async (tx) => {
       const txDb = tx as unknown as Db;
       const [row] = await txDb.select().from(publications)
         .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId)))
@@ -368,9 +411,11 @@ export function publicationsService(db: Db) {
         action: "publication.scheduled_date_set",
         entityId: input.id,
         details: { scheduledAt: input.scheduledAt.toISOString() },
-      });
+      }, postCommitPublications);
       return toPublication(updated);
     });
+    publishPostCommit(postCommitPublications);
+    return updatedPublication;
   }
 
   /** Rows shared by `listDue` and `listAllDue`: every "scheduled" publication,
@@ -418,7 +463,8 @@ export function publicationsService(db: Db) {
   async function updatePublicationContent(input: {
     companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; content: Record<string, unknown>;
   }): Promise<Publication> {
-    return db.transaction(async (tx) => {
+    const postCommitPublications: ActivityPublication[] = [];
+    const updatedPublication = await db.transaction(async (tx) => {
       const txDb = tx as unknown as Db;
       const [row] = await txDb.select().from(publications)
         .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId)))
@@ -452,9 +498,11 @@ export function publicationsService(db: Db) {
         action: "publication.content_updated",
         entityId: input.id,
         details: { fromStatus: row.status, toStatus: next.status },
-      });
+      }, postCommitPublications);
       return toPublication(updated);
     });
+    publishPostCommit(postCommitPublications);
+    return updatedPublication;
   }
 
   async function requestPublicationRework(input: {

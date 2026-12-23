@@ -38,7 +38,7 @@ def protected_reason(path: str, task_id: str = "") -> str | None:
 
 
 def _message(target: str) -> str:
-    return (f"paperclip-guard : « {target} » est un fichier d'instructions d'agent protégé par Hermes. "
+    return (f"microvac-guard : « {target} » est un fichier d'instructions d'agent protégé par Hermes. "
             "Son écriture exige une approbation humaine qu'un run Paperclip ne peut pas recevoir : "
             "elle est refusée ici. Ne la retente pas, ni par terminal ni par execute_code. Crée une "
             "sous-issue au board (Antoine) avec le diff exact (fichier, ancien → nouveau texte, "

@@ -353,9 +353,28 @@ billing, model behavior, or measured token savings.
 
 Fleet skills and plugin (Microvac ADR 0038): each run links the packaged
 `skills/{paperclip-hot-path,paperclip-question-cards,paperclip-deliverables,paperclip-run-diagnostics,wayfinder-paperclip}`
-into `$HERMES_HOME/skills/` and `plugins/paperclip-guard` into `$HERMES_HOME/plugins/`
+into `$HERMES_HOME/skills/` and `plugins/microvac-guard` into `$HERMES_HOME/plugins/`
 (`fleetSkills: false` turns it off). A skill link left by another install of the
 same packaged skill is replaced instead of failing the run.
+
+The plugin was renamed `paperclip-guard` → `microvac-guard` (Microvac ADR 0041).
+Each run removes a `$HERMES_HOME/plugins/paperclip-guard` symlink (a real
+directory is left alone) and makes `$HERMES_HOME/config.yaml` list
+`microvac-guard` in `plugins.enabled`, replacing `paperclip-guard` in place and
+keeping comments and other keys. A `config.yaml` that cannot be read or parsed
+is left untouched and logged; the run goes on.
+
+Quota readings (Microvac ADR 0041): the plugin adds `hermes microvac quota --json`,
+which prints the subscription quota of every provider credential of the profile
+through Hermes's `fetch_account_usage(..., read_only=True)` (no token refresh, no
+model call). Its run hook takes one reading when a turn starts (`pre_llm_call`)
+and one when it ends (`on_session_end`) and prints each as a
+`MICROVAC_QUOTA {"phase":"start"|"end","snapshot":…}` stderr line; when the turn
+runs in the Hermes gateway, the run guard relays them from
+`$HERMES_HOME/paperclip-runs/<session>.quota.jsonl`. The adapter keeps these lines
+out of the run log and error detection, and saves the first `start` and the last
+`end` as `resultJson.microvacQuota`. The server reads the same snapshot with
+`readHermesQuotaSnapshot` (exported from `@paperclipai/hermes-paperclip-adapter/server`).
 
 The adapter scans two skill sources and merges them:
 

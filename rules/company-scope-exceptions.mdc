@@ -1,6 +1,6 @@
 ---
-description: The known instance-wide data is announcement dismissals, the announcement publication-ID registry, personal workspace presentation preferences, the per-user sidebar company order, the instance-admin server metrics snapshot, Microvac push subscriptions with their VAPID key pair, the Microvac core update state, the Microvac global policies, and the Microvac all-companies reads; these grant no authority, and a new exception must be added to this list.
-globs: "packages/db/src/schema/announcement_dismissals.ts,packages/shared/src/announcements.ts,server/src/routes/announcements.ts,server/src/services/announcements.ts,server/src/services/announcement-feed.ts,packages/db/src/schema/user_workspace_preferences.ts,packages/shared/src/workspace-preferences.ts,server/src/routes/workspace-preferences.ts,server/src/services/workspace-preferences.ts,packages/db/src/schema/user_sidebar_preferences.ts,packages/shared/src/types/sidebar-preferences.ts,server/src/routes/sidebar-preferences.ts,server/src/services/sidebar-preferences.ts,server/src/routes/instance-server-metrics.ts,server/src/services/server-metrics.ts,server/src/microvac/push/store.ts,server/src/microvac/push/routes.ts,server/src/microvac/push/notifier.ts,server/src/microvac/updates/**,server/src/microvac/global-policies/**,packages/shared/src/microvac/global-policies.ts,server/src/microvac/all-companies/**"
+description: The known instance-wide data is announcement dismissals, the announcement publication-ID registry, personal workspace presentation preferences, the per-user sidebar company order, the instance-admin server metrics snapshot, Microvac push subscriptions with their VAPID key pair, the Microvac core update state, the Microvac global policies, the Microvac all-companies reads, and the instance daily token total; these grant no authority, and a new exception must be added to this list.
+globs: "packages/db/src/schema/announcement_dismissals.ts,packages/shared/src/announcements.ts,server/src/routes/announcements.ts,server/src/services/announcements.ts,server/src/services/announcement-feed.ts,packages/db/src/schema/user_workspace_preferences.ts,packages/shared/src/workspace-preferences.ts,server/src/routes/workspace-preferences.ts,server/src/services/workspace-preferences.ts,packages/db/src/schema/user_sidebar_preferences.ts,packages/shared/src/types/sidebar-preferences.ts,server/src/routes/sidebar-preferences.ts,server/src/services/sidebar-preferences.ts,server/src/routes/instance-server-metrics.ts,server/src/services/server-metrics.ts,server/src/microvac/push/store.ts,server/src/microvac/push/routes.ts,server/src/microvac/push/notifier.ts,server/src/microvac/updates/**,server/src/microvac/global-policies/**,packages/shared/src/microvac/global-policies.ts,server/src/microvac/all-companies/**,server/src/services/heartbeat/timer-policy.ts"
 alwaysApply: false
 ---
 
@@ -66,6 +66,15 @@ company scope here.
   Archived companies and companies without the person's membership are left
   out, and each company is read through its own upstream route as the same
   person, so that route's company check and filters still apply.
+- **The instance daily token total** (`readInstanceDailyTokens` in
+  `server/src/services/heartbeat/timer-policy.ts`) sums today's uncached input +
+  output tokens in `cost_events` across every company, because
+  `MICROVAC_MAX_DAILY_TOKENS` caps what one instance spends on the provider
+  subscriptions it shares, and a per-company sum cannot enforce that. It is read
+  only to refuse new runs; it stores and writes nothing. The total never leaves
+  that module: a capped run, wake receipt, attention card or diagnostic reports
+  the limit as both `observed` and `limit`, so no company learns another's usage.
+  It can only restrict runs; it grants nothing.
 
 ## Requirements
 

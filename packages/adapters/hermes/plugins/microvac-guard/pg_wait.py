@@ -27,7 +27,7 @@ HEREDOC_RE = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*\n).*?^[ \t]*\2[ \t]*$
 QUOTED_RE = re.compile(r"(-c\s*)?('[^']*'|\"(?:[^\"\\]|\\.)*\")")
 
 MESSAGE = (
-    "paperclip-guard : attente active refusée dans un run Paperclip ({what}). Le run est tué à 1 h "
+    "microvac-guard : attente active refusée dans un run Paperclip ({what}). Le run est tué à 1 h "
     "et l'attente consomme ce budget. Pour une PR : `microvac issue monitor-pr <issue> --pr <url> "
     "--max-attempts <count+N>` ; pour un run GitHub Actions : moniteur `github_workflow_run` ; pour "
     "une autre condition externe (publication npm…) : `executionPolicy.monitor` `external_service` "

@@ -56,6 +56,8 @@ export const ADMISSION_GATE_CANCELLATION_ERROR_CODES = new Set([
   "agent_wip_limit",
   "heartbeat.daily_run_limit",
   "heartbeat.daily_cost_limit",
+  "heartbeat.daily_token_limit",
+  "heartbeat.instance_daily_token_limit",
 ]);
 
 function isAdmissionGateCancellation(run: Pick<DependencyWakeRunSample, "status" | "errorCode">): boolean {

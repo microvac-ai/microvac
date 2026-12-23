@@ -53,7 +53,7 @@ Quand ne pas l'utiliser :
 
 ## Exit 3 « Input required; detached without cancelling »
 
-- Cause : une porte d'approbation Hermes, le plus souvent `security.protected_instruction_files` (AGENTS.md, CLAUDE.md, SOUL.md, .cursorrules, .hermes/) ; elle s'applique même en `--yolo`. Le client `chat -q` se détache, le run échoue et l'agent retente. `paperclip-guard` (`pg_instructions`) la refuse en amont depuis MON-1529. Pour reproduire : `hermes chat --query-file p.txt -Q --format stream-json -t file --source tool --yolo </dev/null`.
+- Cause : une porte d'approbation Hermes, le plus souvent `security.protected_instruction_files` (AGENTS.md, CLAUDE.md, SOUL.md, .cursorrules, .hermes/) ; elle s'applique même en `--yolo`. Le client `chat -q` se détache, le run échoue et l'agent retente. `microvac-guard` (`pg_instructions`) la refuse en amont depuis MON-1529. Pour reproduire : `hermes chat --query-file p.txt -Q --format stream-json -t file --source tool --yolo </dev/null`.
 - Piège : dans un hook de plugin, sous le gateway, `PAPERCLIP_TASK_ID` est invisible (ni `os.environ`, ni `bound_client_env`, ni le scope de secrets), car il n'atteint que les sous-processus des outils. Pour détecter un run headless, utilise `approval.context._no_user_can_answer()`. Après modification d'un plugin, recharge-le à chaud avec `gateway.control_socket.reload_gateway_plugins(Path('~/.hermes'), profile_home=<profil>)` pour chaque profil.
 
 ## Cause `spawn E2BIG` (adapter_failed)
@@ -113,7 +113,7 @@ Le gateway hôte parque un serveur MCP OAuth en échec (`OAuthNonInteractiveErro
 
 ## `timed_out` (kill à `timeoutSec`, 1 h)
 
-Le journal Paperclip ne suffit pas : un run sous `delegate_task` reste muet jusqu'au kill. Relève le `session_id: local-…` en fin de journal, puis lis `profils/<p>/state.db` en lecture seule (`messages` de la session ; `sessions` où `parent_session_id` = cette session pour les sous-agents, avec `duration_seconds` dans le résultat `delegate_task`). Deux causes vues sur MON-1609 : l'attente active de CI ou de publication (`gh run watch`, `sleep N; gh run view`, boucle `npm view`) et un sous-agent synchrone plus long que le budget restant. Hermes ne borne que l'inactivité d'un enfant (`child_timeout`). `paperclip-guard` refuse les deux depuis MON-1609 (`pg_wait`, `pg_deadline.cutoff`). Un `sqlite3` CLI est absent : passe par `python3 -c 'import sqlite3'`.
+Le journal Paperclip ne suffit pas : un run sous `delegate_task` reste muet jusqu'au kill. Relève le `session_id: local-…` en fin de journal, puis lis `profils/<p>/state.db` en lecture seule (`messages` de la session ; `sessions` où `parent_session_id` = cette session pour les sous-agents, avec `duration_seconds` dans le résultat `delegate_task`). Deux causes vues sur MON-1609 : l'attente active de CI ou de publication (`gh run watch`, `sleep N; gh run view`, boucle `npm view`) et un sous-agent synchrone plus long que le budget restant. Hermes ne borne que l'inactivité d'un enfant (`child_timeout`). `microvac-guard` refuse les deux depuis MON-1609 (`pg_wait`, `pg_deadline.cutoff`). Un `sqlite3` CLI est absent : passe par `python3 -c 'import sqlite3'`.
 
 ## Vérification
 

@@ -102,6 +102,8 @@ export const DELIVERY_QUEUES = {
   budgetEnforcement: "budget-enforcement",
   // MON-1659: periodic AI-account quota-usage collector.
   aiAccountQuotaCollection: "ai-account-quota-collection",
+  // ADR 0041: 5-minute poll of the quota Hermes itself reports, per profile.
+  hermesQuotaPoll: "hermes-quota-poll",
   accounting: "cost-accounting",
   taskDrainExpiry: "task-drain-expiry",
   controllerInstanceLease: "controller-instance-lease",

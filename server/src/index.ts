@@ -207,6 +207,7 @@ import {
 import { createProductionSetupTokenReaper } from "./services/setup-token-reaper.js";
 import { localAiLoginService } from "./services/local-ai-login.js";
 import { collectQuotaReadings, nextQuotaCollectionAt } from "./services/ai-connection-quota-collector.js";
+import { nextHermesQuotaPollAt, pollHermesQuotaReadings } from "./microvac/hermes-quota/readings.js";
 import { registerGitHubBotCloudSetupPoller } from "./services/chat-github-cloud-ingress.js";
 import { resolveWorktreeRunExecutionActivationState } from "./services/instance-settings.js";
 import {
@@ -1528,6 +1529,15 @@ async function startServerWithDatabaseTeardown(
       queue: DELIVERY_QUEUES.aiAccountQuotaCollection,
       run: () => collectQuotaReadings(db),
       next: () => nextQuotaCollectionAt(db),
+    },
+    // ADR 0041: the Hermes quota poll, once per Hermes profile every 5
+    // minutes while a hermes_local agent has an effective quota_percent
+    // policy, dormant otherwise. Woken by a policy write and by a quota
+    // budget hold that finds a Hermes reading missing or stale.
+    {
+      queue: DELIVERY_QUEUES.hermesQuotaPoll,
+      run: () => pollHermesQuotaReadings(db),
+      next: () => nextHermesQuotaPollAt(db),
     },
   ], () => !heartbeatSchedulerStopped);
   // A retained native session close holds task input in process memory. When
