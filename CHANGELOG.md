@@ -1,3 +1,12 @@
+# [0.2.0-rc.132](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.131...microvac-v0.2.0-rc.132) (2026-12-23)
+
+
+### Bug Fixes
+
+* **microvac:** stop rejecting stored monitors with a disabled plugin's kind ([37bdb88](https://github.com/microvac-ai/microvac/commit/37bdb88ca0bb2c06cfd052bb9b2d031de55c673f))
+* **ui:** avoid dynamic RegExp in native-select test (semgrep ReDoS) ([5497a5c](https://github.com/microvac-ai/microvac/commit/5497a5c34e021bbc642b920766eda08256473a40))
+* **ui:** keep native select options readable in dark theme (MON-1824) ([0842f9a](https://github.com/microvac-ai/microvac/commit/0842f9aec54516062e7d2644c91c71181cd0dcbf))
+
 # [0.2.0-rc.131](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.130...microvac-v0.2.0-rc.131) (2026-12-21)
 
 
