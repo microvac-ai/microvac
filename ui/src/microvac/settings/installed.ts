@@ -14,8 +14,9 @@ import { t } from "@/i18n";
 /**
  * One row of Settings > Plugins > Installed (ADR 0011): every kind of plugin
  * the instance runs, in one compact list with its trust level. `hermes-adapter`
- * is a built-in (same label, same trust level) with its own on/off switch and
- * endpoints (ADR 0008 / ADR 0011), instead of the read-only kernel built-ins.
+ * is a bundled Microvac plugin (MON-1837): it carries the Microvac plugin label
+ * and its own on/off switch and endpoints (ADR 0008 / ADR 0011), unlike the
+ * read-only kernel built-ins.
  */
 export type InstalledKind = "microvac" | "builtin" | "hermes-adapter" | "isolated" | "adapter";
 
@@ -56,7 +57,7 @@ export function kindLabel(kind: InstalledKind): string {
   switch (kind) {
     case "microvac": return t("microvac.plugins.kind.microvac");
     case "builtin": return t("microvac.plugins.kind.builtin");
-    case "hermes-adapter": return t("microvac.plugins.kind.builtin");
+    case "hermes-adapter": return t("microvac.plugins.kind.microvac");
     case "isolated": return t("microvac.plugins.kind.isolated");
     case "adapter": return t("microvac.plugins.kind.adapter");
   }
