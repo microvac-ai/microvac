@@ -31,7 +31,7 @@ import { getMonitorKindDefinition } from "../microvac/monitor-registry.js";
 import { runIssueMonitorPolicyGuards } from "../microvac/issue-monitor-policy-guard.js";
 import type { accessService } from "./access.js";
 import { authorizationDeniedDetails, type AuthorizationActor } from "./authorization.js";
-import { applyIssueMonitorPolicyTransition, normalizeIssueExecutionPolicy, parseIssueExecutionState, redactIssueMonitorExternalRef, setIssueExecutionPolicyMonitorScheduledBy } from "./issue-execution-policy.js";
+import { applyIssueMonitorPolicyTransition, normalizeIssueExecutionPolicy, normalizeStoredIssueExecutionPolicy, parseIssueExecutionState, redactIssueMonitorExternalRef, setIssueExecutionPolicyMonitorScheduledBy } from "./issue-execution-policy.js";
 
 type NormalizedExecutionPolicy = ReturnType<typeof normalizeIssueExecutionPolicy>;
 
@@ -257,7 +257,7 @@ export function prepareIssueMonitorUpdate(
   const composed = composeIssueMonitorPolicy(monitor, actor, now);
   monitor = composed.monitor;
   actor = composed.actor;
-  const previousPolicy = normalizeIssueExecutionPolicy(issue.executionPolicy);
+  const previousPolicy = normalizeStoredIssueExecutionPolicy(issue.executionPolicy);
   const policy = applyActorMonitorScheduledBy(normalizeIssueExecutionPolicy({
     ...previousPolicy, monitor,
   }), actor.type === "board" ? "user" : "agent");
@@ -282,7 +282,7 @@ export function scheduledIssueMonitorWait(
 ): string | null {
   if (issue.assigneeAgentId !== agentId || issue.assigneeUserId ||
       !["in_progress", "in_review"].includes(issue.status) || !issue.monitorNextCheckAt) return null;
-  const monitor = normalizeIssueExecutionPolicy(issue.executionPolicy)?.monitor;
+  const monitor = normalizeStoredIssueExecutionPolicy(issue.executionPolicy)?.monitor;
   if (!monitor || monitor.serviceName === PROVIDER_QUOTA_MONITOR_SERVICE_NAME ||
       Date.parse(monitor.nextCheckAt) !== issue.monitorNextCheckAt.getTime()) return null;
   return issue.monitorNextCheckAt.toISOString();
@@ -296,7 +296,7 @@ export function eligibleIssueMonitorWait(
 ): string | null {
   const nextCheckAt = scheduledIssueMonitorWait(issue, agentId);
   if (!nextCheckAt) return null;
-  const monitor = normalizeIssueExecutionPolicy(issue.executionPolicy)!.monitor!;
+  const monitor = normalizeStoredIssueExecutionPolicy(issue.executionPolicy)!.monitor!;
   if ((monitor.timeoutAt && Date.parse(monitor.timeoutAt) <= now.getTime()) ||
       (monitor.maxAttempts != null && issue.monitorAttemptCount >= monitor.maxAttempts)) return null;
   return nextCheckAt;

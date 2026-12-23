@@ -23,7 +23,7 @@ import { logActivity, publishActivity, type ActivityPublication } from "../../se
 import {
   buildIssueMonitorClearedPatch,
   completionReviewStageEntry,
-  normalizeIssueExecutionPolicy,
+  normalizeStoredIssueExecutionPolicy,
 } from "../../services/issue-execution-policy.js";
 import { requiredQualityReview } from "../../services/required-quality-review.js";
 import { logger } from "../../middleware/logger.js";
@@ -154,7 +154,7 @@ export function createWatchPlanMonitorHook(db: Db, deps: WatchPlanMonitorHookDep
     const closed = await db.transaction(async (tx) => {
       await notifyStatusCardIssueChange(tx, claimed.companyId);
       await notifyDeliveryWork(tx, DELIVERY_QUEUES.issueMonitors);
-      const policy = normalizeIssueExecutionPolicy(row.executionPolicy ?? null);
+      const policy = normalizeStoredIssueExecutionPolicy(row.executionPolicy ?? null);
       const cleared = await tx.update(issues).set({
         ...buildIssueMonitorClearedPatch({ issue: row, policy, clearReason: "done", clearedAt: now }),
         updatedAt: new Date(),

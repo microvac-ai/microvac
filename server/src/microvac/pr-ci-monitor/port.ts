@@ -15,7 +15,7 @@ import { logActivity, publishActivity, type ActivityPublication } from "../../se
 import {
   buildIssueMonitorClearedPatch,
   completionReviewStageEntry,
-  normalizeIssueExecutionPolicy,
+  normalizeStoredIssueExecutionPolicy,
 } from "../../services/issue-execution-policy.js";
 import { requiredQualityReview } from "../../services/required-quality-review.js";
 import type { IssuePostCommitAction } from "../../services/issues.js";
@@ -186,7 +186,7 @@ export function databasePrCiMonitorPort(db: Db): PrCiMonitorPort {
       const closed = await db.transaction(async (tx) => {
         await notifyStatusCardIssueChange(tx, claimed.companyId);
         await notifyDeliveryWork(tx, DELIVERY_QUEUES.issueMonitors);
-        const policy = normalizeIssueExecutionPolicy(row.executionPolicy ?? null);
+        const policy = normalizeStoredIssueExecutionPolicy(row.executionPolicy ?? null);
         const cleared = await tx.update(issues).set({
           ...buildIssueMonitorClearedPatch({ issue: row, policy, clearReason: "done", clearedAt: input.now }),
           updatedAt: new Date(),

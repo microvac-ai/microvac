@@ -454,6 +454,7 @@ export {
   updateIssueSchema,
   stalledReviewDecisionSchema,
   issueExecutionPolicySchema,
+  issueExecutionPolicyStoredSchema,
   requiredQualityReviewSchema,
   issueExecutionMonitorPolicySchema,
   issueExecutionMonitorMatchSchema,
