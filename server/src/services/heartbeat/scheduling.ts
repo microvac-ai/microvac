@@ -83,7 +83,6 @@ import {
   nextIssueMonitorWhereCondition,
   resolveScheduledMonitorDeferralUpdate,
 } from "./issue-monitor-deferral.js";
-import type { PrCiCredential } from "@microvac/plugin-pr-ci-monitor";
 import {
   attachMonitorDatabase,
   getMonitorKindDefinition,
@@ -197,9 +196,10 @@ export function createHeartbeatScheduling(
   // supplies the PR CI credential resolver, same as before (no behavior
   // change). MON-1880 already moved the `watch_plan` registration itself
   // onto the port's own start/stop lifecycle.
-  const watchPlanCredential = (companyId: string, issueId: string): Promise<PrCiCredential | null> =>
-    getMonitorCredentialResolver<PrCiCredential>(PR_CI_CREDENTIAL_RESOLVER_KEY)?.(companyId, issueId) ??
-    Promise.resolve(null);
+  type WatchPlanCredentialResolver = Parameters<typeof attachWatchPlanEngineFromDb>[1];
+  const watchPlanCredential: WatchPlanCredentialResolver = (companyId, issueId) =>
+    getMonitorCredentialResolver<Awaited<ReturnType<WatchPlanCredentialResolver>>>(PR_CI_CREDENTIAL_RESOLVER_KEY)
+      ?.(companyId, issueId) ?? Promise.resolve(null);
   const detachWatchPlanEngine = attachWatchPlanEngineFromDb(db, watchPlanCredential);
 
   const issueMonitorDispatchColumns = {

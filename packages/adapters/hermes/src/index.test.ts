@@ -157,3 +157,18 @@ test("Hermes rejects a live symlink owned by another operational skill", async (
     await fs.rm(home, { recursive: true, force: true });
   }
 });
+
+test("hermes_local parses a run's raw stdout without the wrapper, tool and session lines", () => {
+  const { parseRunOutput } = createServerAdapter();
+  const stdout = [
+    "[hermes] [run-slot] Profil Hermes libéré après 0 min 3 s d'attente.",
+    "[tool] │ + added line",
+    "The fix is merged.",
+    "",
+    "session_id: 20261204_abc",
+    "",
+  ].join("\n");
+
+  expect(parseRunOutput?.(stdout)).toEqual({ reply: "The fix is merged.", sessionId: "20261204_abc" });
+  expect(parseRunOutput?.("[hermes] [run-slot] waiting\n[tool] │ diff\n \n")).toEqual({ reply: null, sessionId: null });
+});

@@ -25,7 +25,7 @@ import {
   detectModel,
   getConfigSchema,
 } from "./server/index.js";
-import { resolveHermesCommand } from "./server/execute.js";
+import { parseHermesOutput, resolveHermesCommand } from "./server/execute.js";
 import { hermesRunSettings } from "./shared/run-settings.js";
 import { listHermesModels } from "./server/microvac/hermes-profile-models.js";
 import { hermesInstallRoot } from "./server/microvac/run-model.js";
@@ -177,6 +177,12 @@ task-bridge surfaces.
 - \`{{projectName}}\` — Project name (if scoped to a project)
 `;
 
+/** The reply and session id in raw Hermes stdout, without the `[tool] `, `[hermes] ` and `session_id:` lines. */
+export function parseRunOutput(stdout: string): { reply: string | null; sessionId: string | null } {
+  const parsed = parseHermesOutput(stdout, "");
+  return { reply: parsed.response?.trim() || null, sessionId: parsed.sessionId?.trim() || null };
+}
+
 /**
  * External adapter plugin entrypoint expected by Paperclip's adapter manager.
  */
@@ -197,6 +203,7 @@ export function createServerAdapter(): ServerAdapterModule {
     instructionsPathKey: "instructionsFilePath",
     requiresMaterializedRuntimeSkills: false,
     getRuntimeCommandSpec,
+    parseRunOutput,
     agentConfigurationDoc,
     detectModel,
     getConfigSchema,
