@@ -55,7 +55,7 @@ describe("installedRows", () => {
     ]);
   });
 
-  it("lists the Hermes adapter as a toggleable built-in, with no detail link", () => {
+  it("lists the Hermes adapter as a toggleable Microvac plugin, not a built-in, with no detail link", () => {
     const hermesAdapter = {
       id: "hermes-adapter",
       name: "@paperclipai/hermes-paperclip-adapter",
@@ -85,7 +85,7 @@ describe("installedRows", () => {
       disabled: false,
       toggleId: "hermes-adapter",
     }]);
-    expect(kindLabel(rows[0].kind)).toBe(kindLabel("builtin"));
+    expect(kindLabel(rows[0].kind)).toBe(kindLabel("microvac"));
   });
 
   it("shows the Hermes adapter as disabled, without erroring, when switched off", () => {
