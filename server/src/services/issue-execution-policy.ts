@@ -10,7 +10,7 @@ import type {
   IssueExecutionState,
   IssueMonitorScheduledBy,
 } from "@paperclipai/shared";
-import { issueExecutionPolicySchema, issueExecutionStateSchema } from "@paperclipai/shared";
+import { issueExecutionPolicySchema, issueExecutionPolicyStoredSchema, issueExecutionStateSchema } from "@paperclipai/shared";
 import { unprocessable } from "../errors.js";
 import { isDisplayablePrCiMonitorExternalRef, normalizePrCiMergeOnGreen, normalizePrCiMonitorExternalRef } from "@microvac/plugin-pr-ci-monitor";
 import { displayableProbeMonitorExternalRef, normalizeProbeMonitorExternalRef, normalizeProbeMonitorMatch } from "../microvac/probe-monitors/policy.js";
@@ -373,8 +373,29 @@ export function setIssueExecutionPolicyMonitorScheduledBy(
 }
 
 export function normalizeIssueExecutionPolicy(input: unknown): IssueExecutionPolicy | null {
+  return normalizeParsedIssueExecutionPolicy(input, issueExecutionPolicySchema);
+}
+
+/**
+ * Microvac (MON-2025): re-parses an executionPolicy already persisted on an
+ * issue (read from `existing.executionPolicy`/`issue.executionPolicy`, never
+ * from a request body) without re-checking the monitor kind against the live
+ * registry. Use this everywhere a route reads back STORED data for
+ * comparison, logging or summarizing; keep `normalizeIssueExecutionPolicy`
+ * for a fresh, user-requested policy, which must keep rejecting a kind whose
+ * plugin is off. See `issueExecutionMonitorKindStoredSchema`
+ * (`@paperclipai/shared`) and `docs/microvac/monitor-registry.md`.
+ */
+export function normalizeStoredIssueExecutionPolicy(input: unknown): IssueExecutionPolicy | null {
+  return normalizeParsedIssueExecutionPolicy(input, issueExecutionPolicyStoredSchema);
+}
+
+function normalizeParsedIssueExecutionPolicy(
+  input: unknown,
+  schema: typeof issueExecutionPolicySchema | typeof issueExecutionPolicyStoredSchema,
+): IssueExecutionPolicy | null {
   if (input == null) return null;
-  const parsed = issueExecutionPolicySchema.safeParse(input);
+  const parsed = schema.safeParse(input);
   if (!parsed.success) {
     throw unprocessable("Invalid execution policy", parsed.error.flatten());
   }
@@ -1108,7 +1129,7 @@ function applyIssueExecutionStageTransition(input: TransitionInput): TransitionR
 
 function applyMonitorTransition(input: TransitionInput, stagePatch: Record<string, unknown>) {
   const patch: Record<string, unknown> = {};
-  const previousPolicy = input.previousPolicy ?? normalizeIssueExecutionPolicy(input.issue.executionPolicy ?? null);
+  const previousPolicy = input.previousPolicy ?? normalizeStoredIssueExecutionPolicy(input.issue.executionPolicy ?? null);
   const existingState = parseIssueExecutionState(input.issue.executionState);
   const currentMonitorState = derivePersistedMonitorState({
     issue: input.issue,
@@ -1317,7 +1338,7 @@ export type CompletionReviewStageEntry =
 export function completionReviewStageEntry(issue: IssueLike, actorAgentId: string): CompletionReviewStageEntry {
   let patch: Record<string, unknown>;
   try {
-    const policy = normalizeIssueExecutionPolicy(issue.executionPolicy ?? null);
+    const policy = normalizeStoredIssueExecutionPolicy(issue.executionPolicy ?? null);
     if (!policy) return { kind: "none" };
     ({ patch } = applyIssueExecutionPolicyTransition({
       issue, policy, previousPolicy: policy, requestedStatus: "done",

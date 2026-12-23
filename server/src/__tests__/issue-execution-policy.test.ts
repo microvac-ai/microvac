@@ -1,7 +1,48 @@
 import { describe, expect, it } from "vitest";
-import { applyIssueExecutionPolicyTransition, normalizeIssueExecutionPolicy, parseIssueExecutionState, stripMonitorFromExecutionPolicy } from "../services/issue-execution-policy.ts";
+import { applyIssueExecutionPolicyTransition, normalizeIssueExecutionPolicy, normalizeStoredIssueExecutionPolicy, parseIssueExecutionState, stripMonitorFromExecutionPolicy } from "../services/issue-execution-policy.ts";
 import type { IssueExecutionPolicy, IssueExecutionState } from "@paperclipai/shared";
 import { buildExecutionPolicy } from "../../../ui/src/lib/issue-execution-policy.ts";
+
+// MON-2025: a monitor kind is only registered while its owning plugin runs
+// (docs/microvac/monitor-registry.md). A monitor armed while that plugin was
+// on keeps its row once the plugin goes off; re-parsing it must not throw.
+describe("normalizeStoredIssueExecutionPolicy", () => {
+  it("accepts a stored monitor whose kind is not currently registered", () => {
+    const stored = {
+      stages: [],
+      monitor: {
+        nextCheckAt: "2099-01-01T00:00:00.000Z",
+        kind: "a_plugin_kind_whose_plugin_is_now_off",
+        serviceName: "some-external-service",
+      },
+    };
+    expect(() => normalizeStoredIssueExecutionPolicy(stored)).not.toThrow();
+    expect(normalizeStoredIssueExecutionPolicy(stored)?.monitor?.kind).toBe(
+      "a_plugin_kind_whose_plugin_is_now_off",
+    );
+  });
+
+  it("still rejects a request-time policy with an unknown monitor kind", () => {
+    expect(() =>
+      normalizeIssueExecutionPolicy({
+        stages: [],
+        monitor: {
+          nextCheckAt: "2099-01-01T00:00:00.000Z",
+          kind: "a_plugin_kind_whose_plugin_is_now_off",
+        },
+      }),
+    ).toThrow(/Unknown monitor kind|Invalid execution policy/);
+  });
+
+  it("still rejects a genuinely malformed stored policy", () => {
+    expect(() =>
+      normalizeStoredIssueExecutionPolicy({
+        stages: [],
+        monitor: { nextCheckAt: "not-a-date" },
+      }),
+    ).toThrow();
+  });
+});
 
 const coderAgentId = "11111111-1111-4111-8111-111111111111";
 const qaAgentId = "22222222-2222-4222-8222-222222222222";

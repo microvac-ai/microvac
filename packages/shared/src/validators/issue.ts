@@ -447,6 +447,22 @@ const issueExecutionMonitorKindSchema = z
   });
 
 /**
+ * Microvac (MON-2025): re-parsing an executionPolicy already persisted on an
+ * issue (to compare against a request, log it, or summarize it) must not
+ * fail merely because the monitor's owning plugin is currently off. Per
+ * `docs/microvac/monitor-registry.md`, "an already-armed monitor keeps its
+ * row and simply stops progressing" — a disabled plugin is a transient
+ * dispatch-availability fact, not proof the stored data is invalid. Only a
+ * NEW/incoming kind (a fresh arm request) is checked against the live
+ * registry, via `issueExecutionMonitorKindSchema` above. Without this split,
+ * any PATCH (even one not touching the monitor, e.g. closing the issue or
+ * adding a comment) re-validates the stored kind and throws a 422 the moment
+ * its plugin is off, making the issue unrecoverable until the plugin comes
+ * back (MON-2015).
+ */
+const issueExecutionMonitorKindStoredSchema = z.string().trim().min(1).max(60);
+
+/**
  * Microvac: the match spec of an `http_content_match` probe monitor
  * (docs/microvac/probe-monitors.md). The server requires it for that kind and
  * refuses it for every other kind.
@@ -461,53 +477,66 @@ export const issueExecutionMonitorMatchSchema = z.object({
   if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem, path: ["pattern"] });
 });
 
-export const issueExecutionMonitorPolicySchema = z.object({
-  nextCheckAt: z.string().datetime(),
-  notes: z.string().max(500).optional().nullable().default(null),
-  scheduledBy: z
-    .enum(ISSUE_MONITOR_SCHEDULED_BY)
-    .optional()
-    .default("assignee"),
-  kind: issueExecutionMonitorKindSchema
-    .optional()
-    .nullable()
-    .default(null),
-  serviceName: z
-    .string()
-    .trim()
-    .min(1)
-    .max(120)
-    .optional()
-    .nullable()
-    .default(null),
-  externalRef: z
-    .string()
-    .trim()
-    .min(1)
-    .max(500)
-    .optional()
-    .nullable()
-    .default(null),
-  timeoutAt: z.string().datetime().optional().nullable().default(null),
-  maxAttempts: z
-    .number()
-    .int()
-    .positive()
-    .max(100)
-    .optional()
-    .nullable()
-    .default(null),
-  recoveryPolicy: z
-    .enum(ISSUE_EXECUTION_MONITOR_RECOVERY_POLICIES)
-    .optional()
-    .nullable()
-    .default(null),
-  // Microvac: no default, so monitors of other kinds keep their exact shape.
-  match: issueExecutionMonitorMatchSchema.optional().nullable(),
-  // Microvac (MON-1665): a `github_pr_checks` monitor may ask the server to merge
-  // the pull request once CI passed (docs/microvac/pr-ci-monitor.md). No default.
-  mergeOnGreen: z.boolean().optional().nullable(),
-});
+/**
+ * Microvac (MON-2025): factored so a request-time schema (kind checked
+ * against the live monitor registry) and a stored-data schema (kind accepted
+ * as-is, see `issueExecutionMonitorKindStoredSchema` above) share every other
+ * field instead of drifting apart.
+ */
+function buildIssueExecutionMonitorPolicySchema(kindSchema: typeof issueExecutionMonitorKindSchema | typeof issueExecutionMonitorKindStoredSchema) {
+  return z.object({
+    nextCheckAt: z.string().datetime(),
+    notes: z.string().max(500).optional().nullable().default(null),
+    scheduledBy: z
+      .enum(ISSUE_MONITOR_SCHEDULED_BY)
+      .optional()
+      .default("assignee"),
+    kind: kindSchema
+      .optional()
+      .nullable()
+      .default(null),
+    serviceName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .optional()
+      .nullable()
+      .default(null),
+    externalRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .optional()
+      .nullable()
+      .default(null),
+    timeoutAt: z.string().datetime().optional().nullable().default(null),
+    maxAttempts: z
+      .number()
+      .int()
+      .positive()
+      .max(100)
+      .optional()
+      .nullable()
+      .default(null),
+    recoveryPolicy: z
+      .enum(ISSUE_EXECUTION_MONITOR_RECOVERY_POLICIES)
+      .optional()
+      .nullable()
+      .default(null),
+    // Microvac: no default, so monitors of other kinds keep their exact shape.
+    match: issueExecutionMonitorMatchSchema.optional().nullable(),
+    // Microvac (MON-1665): a `github_pr_checks` monitor may ask the server to merge
+    // the pull request once CI passed (docs/microvac/pr-ci-monitor.md). No default.
+    mergeOnGreen: z.boolean().optional().nullable(),
+  });
+}
+
+export const issueExecutionMonitorPolicySchema = buildIssueExecutionMonitorPolicySchema(issueExecutionMonitorKindSchema);
+
+/** Microvac (MON-2025): see `issueExecutionMonitorKindStoredSchema`. */
+export const issueExecutionMonitorPolicyStoredSchema = buildIssueExecutionMonitorPolicySchema(issueExecutionMonitorKindStoredSchema);
 
 export const requiredQualityReviewSchema = z.object({
   version: z.literal(1),
@@ -538,6 +567,31 @@ export const issueExecutionPolicySchema = z.object({
     .default(null),
 });
 
+/**
+ * Microvac (MON-2025): same shape as `issueExecutionPolicySchema`, but its
+ * `monitor.kind` is not checked against the live monitor registry. Use this
+ * to re-parse an executionPolicy already persisted on an issue (comparison,
+ * logging, summarizing) — never to validate a fresh request, which must keep
+ * rejecting an unavailable kind through `issueExecutionPolicySchema`.
+ */
+export const issueExecutionPolicyStoredSchema = z.object({
+  requiredQualityReview: requiredQualityReviewSchema.optional(),
+  mode: z.enum(ISSUE_EXECUTION_POLICY_MODES).optional().default("normal"),
+  commentRequired: z.boolean().optional().default(true),
+  stages: z.array(issueExecutionStageSchema).default([]),
+  monitor: issueExecutionMonitorPolicyStoredSchema.optional().nullable(),
+  reviewPreset: lowTrustReviewPresetPolicySchema.optional(),
+  authorizationPolicy: trustAuthorizationPolicySchema.optional(),
+  maxReviewRounds: z
+    .number()
+    .int()
+    .positive()
+    .max(50)
+    .optional()
+    .nullable()
+    .default(null),
+});
+
 export const issueExecutionMonitorStateSchema = z.object({
   status: z.enum(ISSUE_EXECUTION_MONITOR_STATE_STATUSES),
   nextCheckAt: z.string().datetime().nullable(),
@@ -545,7 +599,13 @@ export const issueExecutionMonitorStateSchema = z.object({
   attemptCount: z.number().int().nonnegative().default(0),
   notes: z.string().max(500).nullable(),
   scheduledBy: z.enum(ISSUE_MONITOR_SCHEDULED_BY).nullable(),
-  kind: issueExecutionMonitorKindSchema
+  // Microvac (MON-2025): `executionState` is always server-derived, persisted
+  // data (no route accepts it directly from a request body), so its kind
+  // uses the lenient, stored-data schema — same reasoning as
+  // `issueExecutionMonitorKindStoredSchema` above. A strict check here would
+  // silently drop the whole execution state (`parseIssueExecutionState`
+  // returns null on a schema failure) the moment the kind's plugin is off.
+  kind: issueExecutionMonitorKindStoredSchema
     .nullable()
     .optional()
     .default(null),
