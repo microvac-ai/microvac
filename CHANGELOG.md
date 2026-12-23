@@ -1,3 +1,10 @@
+# [0.2.0-rc.133](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.132...microvac-v0.2.0-rc.133) (2026-12-23)
+
+
+### Bug Fixes
+
+* **ui:** label the Hermes adapter row as a Microvac plugin, not a built-in (MON-1837) ([bb3bac1](https://github.com/microvac-ai/microvac/commit/bb3bac1416326889b53cb6e2b38be62e6bc24594))
+
 # [0.2.0-rc.132](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.131...microvac-v0.2.0-rc.132) (2026-12-23)
 
 
