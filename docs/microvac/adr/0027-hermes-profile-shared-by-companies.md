@@ -18,4 +18,5 @@ The code lives in `packages/adapters/hermes/src/server/microvac/shared-profile-s
 
 - One profile runs for several companies; the link follows the company of the last run.
 - Two runs of the same profile for two companies at the same moment see the copy of the company that linked last. Bundled skills are identical between companies, so only a company skill with the same name in both companies could differ. Keep company skills with distinct names across companies that share profiles.
+- Reconciliation retries a transient link race up to three times. It does not lock the profile or guarantee that the link stays unchanged after verification. A persistent conflict still fails the run.
 - Upstream changes to `reconcileHermesPaperclipSkills` keep one extra call to merge.

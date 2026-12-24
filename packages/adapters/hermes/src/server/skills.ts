@@ -245,17 +245,26 @@ export async function reconcileHermesPaperclipSkills(
   for (const entry of availableEntries) {
     if (!desiredSet.has(entry.key) || isPaperclipSkillSourceMissing(entry)) continue;
     const target = path.join(skillsHome, entry.runtimeName);
-    await releaseOtherCompanySkillLink(entry.source, target);
-    await releaseOtherInstallSkillLink(entry.source, target);
-    await ensurePaperclipSkillSymlink(entry.source, target);
-    const linkedSource = await fs.readlink(target).catch(() => null);
-    const resolvedSource = linkedSource
-      ? path.resolve(path.dirname(target), linkedSource)
-      : null;
-    if (resolvedSource !== path.resolve(entry.source)) {
-      throw new Error(
-        `Cannot reconcile Hermes skill "${entry.key}" because ${target} is occupied by another installation.`,
-      );
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        await releaseOtherCompanySkillLink(entry.source, target);
+        await releaseOtherInstallSkillLink(entry.source, target);
+        await ensurePaperclipSkillSymlink(entry.source, target);
+        const linkedSource = await fs.readlink(target).catch(() => null);
+        const resolvedSource = linkedSource
+          ? path.resolve(path.dirname(target), linkedSource)
+          : null;
+        if (resolvedSource === path.resolve(entry.source)) break;
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code !== "ENOENT" && code !== "EEXIST") throw error;
+      }
+      if (attempt === 2) {
+        throw new Error(
+          `Cannot reconcile Hermes skill "${entry.key}" because ${target} is occupied by another installation.`,
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10 * (attempt + 1)));
     }
   }
 
