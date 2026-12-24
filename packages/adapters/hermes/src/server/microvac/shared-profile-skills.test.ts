@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { createServerAdapter } from "../../index.js";
 
@@ -58,6 +58,55 @@ test("a profile shared by two companies links the skill of the company that runs
 
   await sync(MON, monSource);
   expect(await fs.realpath(target())).toBe(await fs.realpath(monSource));
+});
+
+test("a concurrent company relink between creation and verification is retried", async () => {
+  const monSource = await companySkill(MON, "# MON\n");
+  const nefSource = await companySkill(NEF, "# NEF\n");
+  const symlink = fs.symlink.bind(fs);
+  let interfered = false;
+  const spy = vi.spyOn(fs, "symlink").mockImplementation(async (source, destination, type) => {
+    await symlink(source, destination, type);
+    if (!interfered && source === monSource && destination === target()) {
+      interfered = true;
+      await sync(NEF, nefSource);
+    }
+  });
+  try {
+    await expect(sync(MON, monSource)).resolves.toBeDefined();
+    expect(interfered).toBe(true);
+    expect(await fs.realpath(target())).toBe(await fs.realpath(monSource));
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test("a competing link created before symlink retries after EEXIST", async () => {
+  const monSource = await companySkill(MON, "# MON\n");
+  const nefSource = await companySkill(NEF, "# NEF\n");
+  const symlink = fs.symlink.bind(fs);
+  let interfered = false;
+  const spy = vi.spyOn(fs, "symlink").mockImplementation(async (source, destination, type) => {
+    if (!interfered && source === monSource && destination === target()) {
+      interfered = true;
+      await symlink(nefSource, destination, type);
+    }
+    await symlink(source, destination, type);
+  });
+  try {
+    await expect(sync(MON, monSource)).resolves.toBeDefined();
+    expect(interfered).toBe(true);
+    expect(await fs.realpath(target())).toBe(await fs.realpath(monSource));
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test("a real directory remains an occupied conflict", async () => {
+  const source = await companySkill(MON, "# MON\n");
+  await fs.mkdir(target(), { recursive: true });
+  await expect(sync(MON, source)).rejects.toThrow("occupied by another installation");
+  expect((await fs.lstat(target())).isDirectory()).toBe(true);
 });
 
 test("a link into another instance's company skills stays a conflict", async () => {
