@@ -1,3 +1,10 @@
+# [0.2.0-rc.134](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.133...microvac-v0.2.0-rc.134) (2026-12-24)
+
+
+### Bug Fixes
+
+* **hermes:** retry shared profile skill link races ([6d410e0](https://github.com/microvac-ai/microvac/commit/6d410e05ac7f890606aad1d3759049fb640d4ea1))
+
 # [0.2.0-rc.133](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.132...microvac-v0.2.0-rc.133) (2026-12-23)
 
 
