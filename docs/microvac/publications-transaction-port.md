@@ -54,6 +54,17 @@ Revue adversariale en contexte vierge : route `deep`, fournisseur Anthropic, Cla
 
 Arrêt à trois cycles : constats substantiels non résolus. Décomposer d'abord l'autorité de cycle de vie en tranche autonome testée ; reprendre ensuite la conception de la transition sur cette base. Aucune opération verticale, revue de sécurité du diff ni validation red-green ne sont déclarées réalisées ici.
 
+## MON-2082 — preuves et limites
+
+| Question | Preuve | Limite |
+| --- | --- | --- |
+| Identité après échec d'import | `loader-lifecycle.test.ts` : Loader réel, échec d'import injecté après désactivation ; l'Entry conserve le namespace précédent, la fibre précédente est disposée, la reprise réutilise le namespace et crée une nouvelle fibre. | Ne couvre pas un échec d'activation, ni plusieurs copies/versionnements de modules. L'import est délibérément fauté au point d'entrée du Loader. |
+| Annulation après écritures | `routes.test.ts` : HTTP réel vers Express et PostgreSQL embarqué, garde partagé réel ; un trigger de contrainte différé constate la ligne `media_review`, version 2 et sa ligne d'audit, puis lève une erreur au commit. HTTP 500, état et audit antérieurs conservés, aucune diffusion post-commit. | Authentification injectée dans le harnais HTTP, pas de serveur installé ni de panne réelle de stockage ; le trigger est une faute de test. |
+| Conflit et acteur interdit | `routes.test.ts` couvre version obsolète, concurrence et refus d'autorisation d'envoi par un agent sur PostgreSQL. | Les refus précèdent l'écriture : ils ne démontrent pas le rollback après écriture. |
+| Autorité et machine métier | Le résidu MON-2014 pendant import/patch-context est reproduit ; le garde reste dans le serveur. | Aucune validation du candidat desk rejeté, ni preuve de délégation métier au plugin. |
+
+Commande : `pnpm exec vitest run server/src/microvac/publications/loader-lifecycle.test.ts server/src/microvac/publications/routes.test.ts server/src/microvac/publications/transaction-rollback.test.ts --reporter=default` : 35 tests passés (6 Loader, 26 HTTP, 3 service), PostgreSQL embarqué. Le test de rollback crée un trigger dans la base de test et le retire ; une URL externe doit désigner une base dédiée se terminant par `_test`, jamais une base de production.
+
 ## MON-1944 — décision finale, sans 4e cycle
 
 MON-1945 (fusionné, PR #444 + #446, revue sécurité Miki favorable MON-2005) a fermé le constat « activation falsifiable » : `publicationsPort()` (`server/src/microvac/publications/port.ts`) ne rend `activate()` qu'à la fibre que le `Loader` Cordis du kernel a lui-même créée pour `@microvac/plugin-publications`, vérifiée par identité d'objet contre l'`EntryTree` du loader — pas par un nom auto-déclaré. C'est la seule capacité que le plugin reçoit du port ; elle n'inclut aucune mutation.

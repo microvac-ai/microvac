@@ -17,15 +17,9 @@ import * as activityLogging from "../../services/activity-log.js";
 import { activatePublications, publicationsService, type PublicationMutationActor } from "./port.js";
 
 /**
- * MON-2081 (spike follow-up of MON-2080): proves the HTTP/PostgreSQL
- * transaction's rollback and error paths without mocking the state-machine
- * guard (`@paperclipai/shared`'s `startValidation`/`approvePhase`/etc.). Each
- * test drives `publicationsService` against a real embedded/external
- * Postgres and lets the real guard reject an out-of-order transition, then
- * asserts the row, its version and the activity/audit log are untouched —
- * the whole `db.transaction` (guard check + row update + `recordActivity`)
- * rolled back together, and no post-commit publication was flushed for the
- * rejected attempt.
+ * MON-2081: service-level PostgreSQL error-path checks using the real
+ * state-machine guard. These rejections occur before writes and do not prove
+ * rollback after a row and audit were written; see routes.test.ts for that.
  */
 const external = resolveExternalTestDatabaseUrl("PAPERCLIP_PUBLICATIONS_TEST_DATABASE_URL");
 const embeddedPostgresSupport = external ? { supported: true, reason: undefined } : await getEmbeddedPostgresTestSupport();
@@ -98,7 +92,7 @@ describeEmbeddedPostgres("publications transaction rollback and error cases", ()
     };
   }
 
-  it("rolls back row, version and audit log together when the real guard rejects an out-of-order transition", async () => {
+  it("rejects an out-of-order transition before writing the row or audit", async () => {
     const { companyId, agentId } = await seedCompany();
     const service = publicationsService(db);
     const actor = actorFor(agentId);

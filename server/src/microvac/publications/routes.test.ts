@@ -4,8 +4,9 @@ import { Context } from "@deepseek-ai/cordis";
 import Loader from "@deepseek-ai/cordis-plugin-loader";
 import express from "express";
 import request from "supertest";
-import { eq } from "drizzle-orm";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import * as activityLogging from "../../services/activity-log.js";
 import {
   activityLog,
   agents,
@@ -83,7 +84,7 @@ describeEmbeddedPostgres("publications routes", () => {
     return { companyId, agentId };
   }
 
-  function app(actor: Record<string, unknown>) {
+  function app(actor: Record<string, unknown>, errors?: unknown[]) {
     const testApp = express();
     testApp.use(express.json());
     testApp.use((req, _res, next) => {
@@ -91,6 +92,10 @@ describeEmbeddedPostgres("publications routes", () => {
       next();
     });
     testApp.use("/api", publicationsRoutes(db));
+    if (errors) testApp.use((err: unknown, _req: express.Request, _res: express.Response, next: express.NextFunction) => {
+      errors.push(err);
+      next(err);
+    });
     testApp.use(errorHandler);
     return testApp;
   }
@@ -151,6 +156,49 @@ describeEmbeddedPostgres("publications routes", () => {
       await request(api).get(`${base}/${first.id}`).expect(200);
     } finally {
       await root.fiber.dispose();
+    }
+  });
+
+  it("rolls back a written transition and audit when PostgreSQL rejects commit over HTTP", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const errors: unknown[] = [];
+    const api = app(agentActor(companyId, agentId), errors);
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(api).post(base).send({ type: "linkedin_text_media" }).expect(201)).body;
+    const before = await db.select().from(activityLog).where(eq(activityLog.companyId, companyId));
+    const publishSpy = vi.spyOn(activityLogging, "publishActivity");
+    await db.execute(sql`
+      CREATE FUNCTION publications_test_fail_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.action = 'publication.validation_started' THEN
+          IF NOT EXISTS (SELECT 1 FROM publications WHERE id::text = NEW.entity_id AND status = 'media_review' AND version = 2)
+             OR NOT EXISTS (SELECT 1 FROM activity_log WHERE id = NEW.id) THEN
+            RAISE EXCEPTION 'test precondition: writes missing';
+          END IF;
+          RAISE EXCEPTION 'test rollback after both writes';
+        END IF;
+        RETURN NEW;
+      END $$
+    `);
+    try {
+      await db.execute(sql`
+        CREATE CONSTRAINT TRIGGER publications_test_fail_commit
+        AFTER INSERT ON activity_log DEFERRABLE INITIALLY DEFERRED
+        FOR EACH ROW EXECUTE FUNCTION publications_test_fail_commit()
+      `);
+      await request(api).post(`${base}/${created.id}/start-validation`)
+        .send({ expectedVersion: created.version }).expect(500);
+      expect(errors).toHaveLength(1);
+      expect(String(errors[0])).toContain("test rollback after both writes");
+      const after = (await request(api).get(`${base}/${created.id}`).expect(200)).body;
+      expect(after.status).toBe("draft");
+      expect(after.version).toBe(created.version);
+      expect(await db.select().from(activityLog).where(eq(activityLog.companyId, companyId))).toEqual(before);
+      expect(publishSpy).not.toHaveBeenCalled();
+    } finally {
+      publishSpy.mockRestore();
+      await db.execute(sql`DROP TRIGGER IF EXISTS publications_test_fail_commit ON activity_log`);
+      await db.execute(sql`DROP FUNCTION publications_test_fail_commit()`);
     }
   });
 

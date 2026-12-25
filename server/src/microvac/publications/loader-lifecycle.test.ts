@@ -146,6 +146,39 @@ describe("publications loader lifecycle", () => {
     }
   });
 
+  it("retains the old namespace after a failed reload import, then creates a new fiber on retry", async () => {
+    const root = new Context();
+    try {
+      await root.plugin(microvacPortsPlugin({ publicationsPort: publicationsPort() }));
+      await root.plugin(Loader, { baseUrl: new URL("../../../", import.meta.url).href });
+      const tree = root.loader;
+      const id = await tree.create({ name: "@microvac/plugin-publications" });
+      await tree.await();
+      const entry = tree.resolve(id);
+      const namespace = entry.moduleNamespace;
+      const fiber = entry.fiber!;
+      const originalImport = tree.import.bind(tree);
+      await tree.update(id, { disabled: true });
+      await tree.await();
+      tree.import = async () => { throw new Error("injected import failure"); };
+      await tree.update(id, { disabled: false });
+      await tree.await();
+      expect(publicationsActive()).toBe(false);
+      expect(fiber.uid).toBeNull();
+      expect(entry.moduleNamespace).toBe(namespace);
+      tree.import = originalImport;
+      await tree.update(id, { disabled: true });
+      await tree.update(id, { disabled: false });
+      await tree.await();
+      expect(entry.moduleNamespace).toBe(namespace);
+      expect(entry.fiber).not.toBe(fiber);
+      expect(entry.fiber?.entry).toBe(entry);
+      expect(publicationsActive()).toBe(true);
+    } finally {
+      await root.fiber.dispose();
+    }
+  });
+
   it("loads the bundled plugin, unloads it, and reloads it", async () => {
     const root = new Context();
     try {
