@@ -1,5 +1,7 @@
 import { resolveExternalTestDatabaseUrl } from "../../__tests__/helpers/external-test-database.js";
 import { randomUUID } from "node:crypto";
+import { Context } from "@deepseek-ai/cordis";
+import Loader from "@deepseek-ai/cordis-plugin-loader";
 import express from "express";
 import request from "supertest";
 import { eq } from "drizzle-orm";
@@ -17,7 +19,8 @@ import {
   startEmbeddedPostgresTestDatabase,
 } from "../../__tests__/helpers/embedded-postgres.js";
 import { errorHandler } from "../../middleware/index.js";
-import { activatePublications } from "./port.js";
+import { microvacPortsPlugin } from "../kernel/ports.js";
+import { activatePublications, publicationsPort } from "./port.js";
 import { publicationsRoutes } from "./routes.js";
 
 const external = resolveExternalTestDatabaseUrl("PAPERCLIP_PUBLICATIONS_TEST_DATABASE_URL");
@@ -116,6 +119,39 @@ describeEmbeddedPostgres("publications routes", () => {
       .post(`/api/companies/${companyId}/publications`)
       .send({ type: "linkedin_text" })
       .expect(404);
+  });
+
+  it("loads the real plugin for HTTP validation and draft rework against PostgreSQL", async () => {
+    deactivate?.();
+    deactivate = null;
+    const root = new Context();
+    try {
+      await root.plugin(microvacPortsPlugin({ publicationsPort: publicationsPort() }));
+      await root.plugin(Loader, { baseUrl: new URL("../../../", import.meta.url).href });
+      const id = await root.loader.create({ name: "@microvac/plugin-publications" });
+      await root.loader.await();
+      const { companyId, agentId } = await seedCompany();
+      const api = app(agentActor(companyId, agentId));
+      const base = `/api/companies/${companyId}/publications`;
+      const first = (await request(api).post(base).send({ type: "linkedin_text_media" }).expect(201)).body;
+      const started = (await request(api).post(`${base}/${first.id}/start-validation`)
+        .send({ expectedVersion: first.version }).expect(200)).body;
+      expect(started.status).toBe("media_review");
+      await request(api).post(`${base}/${first.id}/start-validation`)
+        .send({ expectedVersion: started.version }).expect(422);
+      const second = (await request(api).post(base).send({ type: "linkedin_text_media" }).expect(201)).body;
+      const reworked = (await request(api).post(`${base}/${second.id}/request-rework`)
+        .send({ expectedVersion: second.version, affectedPhases: ["editorial_review"] }).expect(200)).body;
+      expect(reworked.status).toBe("media_review");
+      await root.loader.update(id, { disabled: true });
+      await root.loader.await();
+      await request(api).get(`${base}/${first.id}`).expect(404);
+      await root.loader.update(id, { disabled: false });
+      await root.loader.await();
+      await request(api).get(`${base}/${first.id}`).expect(200);
+    } finally {
+      await root.fiber.dispose();
+    }
   });
 
   it("creates a draft linkedin_text_media publication with server-derived state", async () => {
