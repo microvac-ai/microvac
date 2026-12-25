@@ -1,7 +1,4 @@
-import type { Context, Fiber } from "@deepseek-ai/cordis";
-// `Entry` type only; module augmentation side effect declares `Fiber.entry`
-// and `Context.loader`, both read by `verifiedEntryName` below.
-import type { Entry } from "@deepseek-ai/cordis-plugin-loader";
+import type { Context } from "@deepseek-ai/cordis";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import { publications } from "@paperclipai/db";
@@ -618,202 +615,56 @@ export function activatePublications(): () => void {
 }
 
 /**
- * Module specifier the Cordis loader must have imported to create the caller's
- * fiber for it to be trusted with `publicationsPort` (MON-1945, MON-1983,
- * MON-1984). This is `packages/microvac-publications`'s package name, the
- * same specifier `BUNDLED_PLUGINS`/`microvac.yml` use (`bundled-plugins.ts`,
- * `kernel/start.ts`), resolved through `resolveBundledPlugins()` to the real
- * `packages/microvac-publications/src/index.js`.
+ * The module specifier that resolves to `@microvac/plugin-publications`'s
+ * own `apply` callback (MON-1945, MON-1983, MON-1984, MON-2014). Only the
+ * exact function the Cordis `RegistryService` set as `fiber.runtime.callback`
+ * for a trusted fiber may be trusted, never `fiber.name` (self-asserted,
+ * forgeable, MON-1949/MON-1983) nor any `Loader`/`EntryTree` bookkeeping
+ * (`entry.ctx`/`entry.fiber`/`Entry.key`, all forgeable or replayable from
+ * inside the same process, MON-1988/MON-1993/MON-1996/MON-2004/MON-2014:
+ * every one of those lets an attacker's fiber inherit an `Entry`'s identity
+ * during or after the trusted entry's own boot, without ever touching the
+ * one thing it cannot fake — which plugin object was actually passed to
+ * `registry.plugin()`).
  */
 const TRUSTED_PLUGIN_NAME = "@microvac/plugin-publications";
 
 /**
- * The Cordis loader entry that caused `owner`'s fiber (or the nearest
- * ancestor fiber with one) to exist, if any — mirrors
- * `Loader.locate()` (`@deepseek-ai/cordis-plugin-loader` `index.ts`), but
- * returns the `Entry` object itself rather than only its id, since
- * `verifiedEntryName` below needs the object to run its identity check.
+ * Resolves `TRUSTED_PLUGIN_NAME`'s own `apply` callback through the kernel's
+ * own Cordis `loader`, so `publicationsPort` can compare it against
+ * `fiber.runtime.callback` later. This must go through `loader.import()`
+ * itself — never a static `import` declaration or a bare dynamic `import()`
+ * expression in this module — because this codebase's test runner (Vitest,
+ * confirmed empirically while building this fix) keeps a statically or
+ * dynamically imported module in a *different* module graph from the one
+ * `Loader`'s own `tree.import()` resolves into: the two would never compare
+ * equal even for the genuine plugin, which would make the real plugin's own
+ * activation fail closed. `loader.import()` is the loader's own resolution
+ * path — calling it ourselves returns, by construction, the exact object
+ * identity the genuine plugin's fiber will carry, matching whether
+ * `kernel/start.ts` calls it in production or a test calls it directly
+ * against a real `Loader` instance.
  *
- * `Fiber.entry` is written exactly once, by the loader's own
- * `internal/plugin` listener: `if (fiber.parent[Entry.key] && !fiber.entry)
- * fiber.entry = fiber.parent[Entry.key]`. `Entry.key` is
- * `Symbol.for("cordis.entry")` (`config/entry.ts`) — a *global* symbol
- * registry key, not a module-private one. Any plugin running in the same
- * process can read the same symbol and set it on a context it controls
- * (`ctx.extend({ [Symbol.for("cordis.entry")]: { options: { name: "..." } }
- * }).plugin(child)`), handing its child fiber a forged object this listener
- * accepts as `fiber.entry` without ever involving the real `Loader` (MON-1988
- * verdict, reproduced in `authority.test.ts`). Reading `entry.options.name`
- * off that object, as the previous revision did, therefore trusts a value
- * the attacker placed there itself — the walk found *an* entry-shaped
- * object, not proof the loader's own `EntryTree` created it.
+ * Residual, not closed here (MON-2083, module-version limit the ticket asks
+ * to surface rather than paper over): this assumes `loader.import()` always
+ * resolves `TRUSTED_PLUGIN_NAME` to the one file
+ * `packages/microvac-publications/src/index.js` publishes under that
+ * specifier. A node_modules layout with a second, divergent copy under the
+ * same specifier (a version-pinning scheme the bundled-plugin resolve hook
+ * does not implement today) is not reproduced by any test here; it would
+ * fail closed (the genuine plugin refused), never open (a forged plugin
+ * accepted), since the two resolutions would then simply disagree.
  */
-function loaderEntry(owner: Context): { entry: Entry; fiber: Fiber } | undefined {
-  let fiber = owner.fiber;
-  for (;;) {
-    if (fiber.entry) return { entry: fiber.entry, fiber };
-    const parentFiber = fiber.parent.fiber;
-    if (parentFiber === fiber) return undefined;
-    fiber = parentFiber;
+export async function resolveTrustedPublicationsApply(loader: {
+  import(name: string): Promise<unknown>;
+  unwrapExports(exports: unknown): unknown;
+}): Promise<unknown> {
+  const moduleNamespace = await loader.import(TRUSTED_PLUGIN_NAME);
+  const plugin = loader.unwrapExports(moduleNamespace) as { apply?: unknown };
+  if (typeof plugin?.apply !== "function") {
+    throw new Error(`Microvac port "publicationsPort" could not resolve "${TRUSTED_PLUGIN_NAME}"'s own "apply" callback`);
   }
-}
-
-/**
- * The module specifier the kernel's own Cordis `Loader` actually imported to
- * produce `owner`'s fiber, verified against the loader's own `EntryTree` by
- * object identity — not merely trusting whatever `Entry`-shaped object the
- * fiber chain walk in `loaderEntry` turns up (MON-1988: that object is
- * forgeable via the global `Symbol.for("cordis.entry")` key, independently of
- * `options.name`).
- *
- * `Context.loader` is the one `Loader` instance for the whole tree
- * (`ctx.reflect.provide("loader", this, ...)` in the loader's constructor);
- * `loader.resolve(id)` looks an entry up *in the tree the loader itself
- * maintains* and returns the tree's own `Entry` object for that id, never a
- * caller-supplied one. A forged object can declare any `id` and any
- * `options.name` it likes, but it cannot make `loader.resolve()` hand back a
- * reference to itself: `resolve()` always returns the tree's real entry (or
- * throws/returns undefined), so `resolved === entry` only holds when `entry`
- * *is* that real, loader-owned object. This closes the forgery the identity
- * check previously missed: the previous `loaderEntryName` reads `fiber.entry`
- * off the chain walk and trusts its `.options.name` directly, which is
- * exactly the field MON-1988's reproduction (`ctx.extend({ [Symbol.for(
- * "cordis.entry")]: { options: { name: TRUSTED_PLUGIN_NAME } } })`) forges.
- *
- * Still an in-process guarantee, not a cryptographic one: it proves the
- * caller's fiber is the one the kernel's own `Loader` created for the trusted
- * specifier, not what `resolveBundledPlugins()` resolved that specifier to on
- * disk (documented, accepted limit, MON-1983/MON-1988).
- *
- * Tree membership alone is not enough (MON-1993 NO-GO): `Loader`/`EntryTree`
- * expose `entries()` publicly, and `owner.get("loader")` — already required
- * above to resolve by id — hands any plugin that same instance. An attacker
- * does not need to forge an `Entry`; it can fetch the *real*, loader-owned
- * `Entry` of the trusted plugin and replay it on its own fiber
- * (`ctx.extend({ [Entry.key]: realEntry }).plugin(attacker)`). The loader's
- * `internal/plugin` listener then sets *the attacker's own* fresh fiber's
- * `.entry` to `realEntry` (`fiber.entry = fiber.parent[Entry.key]`), and
- * `loader.resolve(realEntry.id) === realEntry` still holds — the identity
- * check above only proves the `Entry` object is the tree's own, not that
- * *this* fiber is the one the loader created for it.
- *
- * Closing it needs the reverse link, checked on the exact fiber `loaderEntry`
- * found `.entry` set on (not necessarily `owner.fiber` itself, when a nested
- * effect of the trusted plugin opens the port — the chain walk already
- * handles that): a fresh fiber's `.parent` is the `Context` passed into
- * `Registry.plugin()` (`new Fiber(this.ctx, ...)`, `registry.ts`), and for
- * the entry that *this specific fiber* belongs to, that is `entry.ctx` itself
- * — the very context `Entry._init()` calls `.registry.plugin()` on
- * (`this.fiber = this.ctx.registry.plugin(plugin, ...)`). `entry.ctx` cannot
- * be reached by reference from outside the loader: an attacker's
- * `ctx.extend({ [Entry.key]: realEntry })` produces a *new* context carrying
- * the same `Entry.key` value but never equal, by reference, to `realEntry
- * .ctx` — so `fiber.parent === entry.ctx` holds only for the fiber the
- * loader itself created for that entry. This check intentionally does not
- * use `Entry.fiber`: that field is assigned only *after*
- * `ctx.registry.plugin()` returns, which is after the plugin's own apply
- * runs when it activates synchronously during its own `FIBER_STATE_LOADING`
- * startup (MON-1949/MON-1983), so comparing against it would reject the
- * genuine plugin's own synchronous activation.
- *
- * Even that reverse link is not enough on its own (MON-1996 NO-GO): `Entry
- * .ctx` is a public class field (`cordis-plugin-loader` `entry.ts`), not
- * `#ctx`, so any plugin holding the real, already-loaded `Entry` (again via
- * `owner.get("loader").entries()`) can skip forging a context altogether and
- * call `realEntry.ctx.registry.plugin(attacker)` directly. That produces a
- * *second* fiber whose `.parent` genuinely *is* `entry.ctx` — the identity
- * check above cannot tell it apart from the one `Entry._init()` itself
- * created, because both satisfy it by construction. The only remaining
- * difference is which fiber `Entry._init()` actually recorded: once the
- * entry has finished its own boot, `entry.fiber` is that one real fiber. A
- * later, independent call through `entry.ctx.registry.plugin()` yields a
- * *different* `Fiber` instance.
- *
- * Comparing `fiber !== entry.fiber` by reference does not hold even for the
- * genuine call: `Context` getters run every read through `getTraceable`
- * (`utils.ts`), so `owner.fiber` (read through the fiber chain walk above)
- * and `entry.fiber` (read directly off the `Entry`) can be two different
- * wrapper objects for the exact same underlying `Fiber`. `Fiber.uid` is a
- * plain number assigned once at construction and is `null` only once
- * disposed (`fiber.ts`), unaffected by which wrapper read it through, so it
- * is the identity check that survives the proxying: two reads of the one
- * real fiber always agree on `uid`, and a second, independently created
- * fiber never does. The check was skipped (previous revision) while
- * `entry.fiber` was unset or its `uid` was already `null`, meant to cover
- * only the one legitimate call in progress — the entry's own first boot, or
- * a reload's brief window between the old fiber's disposal and `Entry
- * ._init()` reassigning `entry.fiber` to the new one.
- *
- * That `uid === null` test does not actually bound the window to the
- * reload itself (MON-2004 NO-GO): `update()` disables an entry by disposing
- * its fiber and returning (`entry.ts`, `if (this.disabled) { await this
- * .fiber?.dispose(); return }`) without ever reassigning `entry.fiber` —
- * that disposed fiber, `uid === null`, stays `entry.fiber` for as long as
- * the entry *remains* disabled, not only for the instant of the transition.
- * Disabling a publications plugin and leaving it off is ordinary operation,
- * not a race to win, so the identity check stayed skipped for that entire
- * duration and MON-1996's direct `realEntry.ctx.registry.plugin(attacker)`
- * replay worked again against a disabled entry.
- *
- * `Entry._initTask` draws a correct, but wider than it may look, line
- * instead: `init()` assigns it (`this._initTask ??= this._init()`)
- * synchronously, before `_init()`'s body ever yields, and clears it only in
- * `init()`'s `finally`, once that one call to `_init()` has fully returned.
- * That is NOT only the instant of the synchronous `ctx.registry.plugin()`
- * call: `_init()` (`cordis-plugin-loader` `entry.ts`) first `await`s the
- * module import, then `await`s `_patchContext([])` — a `waterfall` that
- * lets third-party listeners run arbitrary async code — and only then calls
- * `ctx.registry.plugin()` synchronously. `_initTask` stays defined across
- * that whole async stretch (first boot, with `entry.fiber` still unset, or
- * a reload, with `entry.fiber` still pointing at the previous disposed
- * fiber), so the `entry._initTask === undefined` branch below is skipped —
- * and with it the fiber-identity check — for that entire import+patchContext
- * window, not merely for the plugin's own synchronous `apply()` (MON-2014,
- * reserve from the MON-2005 review: not a regression, `verifiedEntryName`
- * already skipped the check whenever `entry.fiber` was unset or disposed;
- * this only widens *when* that can happen to include import/patchContext on
- * top of `apply()`, still bounded to one entry's own boot or reload, and
- * still requires the attacker to already hold that entry's real `ctx`, as
- * MON-1996/MON-1993 above do). Outside that window the entry is at rest,
- * booted or disabled, and the only trusted fiber is the live one
- * `entry.fiber` already names.
- */
-function verifiedEntryName(owner: Context): string | undefined {
-  const found = loaderEntry(owner);
-  if (!found) return undefined;
-  const { entry, fiber } = found;
-  // `owner.loader` throws "cannot get property \"loader\" without inject"
-  // unless the caller declared `inject: ["loader"]` — which neither the
-  // trusted plugin nor an impostor is required to do. `ctx.get(name)` reads
-  // the same reflect store without that requirement, returning `undefined`
-  // when the service is absent instead of throwing (same pattern as every
-  // optional-service read elsewhere in this codebase).
-  const loader = owner.get("loader");
-  if (!loader) return undefined;
-  let resolved: Entry | undefined;
-  try {
-    resolved = loader.resolve(entry.id);
-  } catch {
-    return undefined;
-  }
-  if (resolved !== entry) return undefined;
-  if (fiber.parent !== entry.ctx) return undefined;
-  // `entry._initTask` (`_` field, `@deepseek-ai/cordis-plugin-loader`
-  // `entry.ts`) is internal, undocumented API, pinned here like
-  // `FIBER_STATE_LOADING` below: bumping `@deepseek-ai/cordis-plugin-loader`
-  // in `server/package.json` must re-check that `Entry` still has this
-  // exact field, assigned synchronously in `init()` and cleared only in its
-  // `finally`, before trusting it again.
-  // Only skip the fiber-identity check while this entry's own `_init()` call
-  // is genuinely in flight (see doc above) — not merely because the entry is
-  // currently disabled and at rest, which also leaves `entry.fiber.uid`
-  // `null` (MON-2004). "In flight" spans the async import + `_patchContext`
-  // waterfall ahead of the synchronous `apply()`, not only that last step
-  // (MON-2014, documented residual, not a new gap).
-  if (entry._initTask === undefined) {
-    if (!entry.fiber || entry.fiber.uid === null || fiber.uid !== entry.fiber.uid) return undefined;
-  }
-  return entry.options.name;
+  return plugin.apply;
 }
 
 /**
@@ -837,28 +688,30 @@ const FIBER_STATE_LOADING = 1;
  * activation or a stale deactivation for it (MON-1945). Refuse every caller
  * except the one plugin this port exists for.
  *
- * The identity check below is `verifiedEntryName()`, not `owner.fiber.name`
- * nor a bare fiber-chain walk: `Fiber.name` is copied straight from whatever
- * the loaded plugin declares itself to be, so it is self-asserted, not a
- * provenance guarantee — an impostor can simply declare itself
+ * `trustedApply` is resolved once at kernel start by
+ * `resolveTrustedPublicationsApply()` and passed in here; the identity check
+ * compares `owner.fiber.runtime?.callback` against it, not `owner.fiber.name`
+ * nor any Cordis `Loader` bookkeeping: `Fiber.name` is copied straight from
+ * whatever the loaded plugin declares itself to be, so it is self-asserted,
+ * not a provenance guarantee — an impostor can simply declare itself
  * `"@microvac/plugin-publications"` too (MON-1949), including synchronously
- * during its own startup, before the loading-state check below can tell it
- * apart from the real plugin booting (MON-1983 reproduced this bypass).
- * `verifiedEntryName()` reads the specifier the kernel's own Cordis loader
- * actually imported to create the caller's fiber, confirmed by object
- * identity against the loader's own `EntryTree` — not only "some object
- * shaped like an entry reachable from this fiber", which is forgeable
- * through the global `Symbol.for("cordis.entry")` key the loader's
- * `internal/plugin` listener reads without otherwise validating (MON-1988).
+ * during its own startup (MON-1983), or have the `Loader` import it from a
+ * different specifier under the same declared name (`authority.test.ts`,
+ * "refuses a plugin the loader imported from a different specifier"). An
+ * impostor can likewise forge or replay the loader's own `Entry` object
+ * (MON-1988, MON-1993, MON-1996, MON-2004) or exploit the async window
+ * between an entry's module import and its synchronous `registry.plugin()`
+ * call (MON-2014) — none of that forges `Fiber.runtime.callback`, which is
+ * set once, synchronously, from the exact function reference passed to
+ * `registry.plugin()`, and an impostor's own plugin object always carries
+ * its own, different `apply` function, loader bookkeeping aside.
  */
-export function publicationsPort(): (owner: Context) => { activate(): () => void } {
+export function publicationsPort(trustedApply: unknown): (owner: Context) => { activate(): () => void } {
   return (owner) => {
-    const entryName = verifiedEntryName(owner);
-    if (entryName !== TRUSTED_PLUGIN_NAME) {
+    if (owner.fiber.runtime?.callback !== trustedApply) {
       throw new Error(
-        `Microvac port "publicationsPort" refused caller "${owner.fiber.name}" ` +
-          `(Cordis loader entry "${entryName ?? "none"}"): only a plugin the loader ` +
-          `resolved from "${TRUSTED_PLUGIN_NAME}" may open it`,
+        `Microvac port "publicationsPort" refused caller "${owner.fiber.name}": only the loaded ` +
+          `"${TRUSTED_PLUGIN_NAME}" module's own "apply" callback may open it`,
       );
     }
     return {
