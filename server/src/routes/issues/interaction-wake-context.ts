@@ -64,22 +64,14 @@ export function readToolActionContinuationContext(interaction: {
   payload?: unknown;
   result?: unknown;
 }) {
-  const payload = readObject(interaction.payload);
-  const toolActionPayload = readObject(payload.toolAction);
+  const toolActionPayload = readObject(readObject(interaction.payload).toolAction);
   const toolName = readNonEmptyString(toolActionPayload.toolName);
   const actionRequestId = readNonEmptyString(toolActionPayload.actionRequestId);
   if (!toolName || !actionRequestId) return null;
-
   const result = readObject(interaction.result);
-  const toolActionResult = readObject(result.toolAction);
-  const declineReason =
-    interaction.status === "rejected"
-      ? readNonEmptyString(result.reason)
-      : null;
-  const error = readNonEmptyString(toolActionResult.errorMessage);
-  const resultSummary = readNonEmptyString(toolActionResult.resultSummary);
 
   if (interaction.status === "rejected") {
+    const declineReason = readNonEmptyString(result.reason);
     return {
       toolName,
       actionRequestId,
@@ -91,53 +83,46 @@ export function readToolActionContinuationContext(interaction: {
   }
 
   if (interaction.status !== "accepted") return null;
-  const executionStatus = readToolActionExecutionStatus(
-    toolActionResult.status,
-  );
+  const execution = readObject(result.toolAction);
+  const executionStatus = readToolActionExecutionStatus(execution.status);
   if (!executionStatus) return null;
-
-  if (executionStatus === "executed") {
-    return {
-      toolName,
-      actionRequestId,
-      decision: "accepted",
-      executionStatus,
-      ...(resultSummary ? { resultSummary } : {}),
-      instructions: `the approved ${toolName} action already ran — do not call the tool again; continue with this result.`,
-    };
-  }
-
-  if (executionStatus === "failed") {
-    const failureMessage = error ?? "an unknown error";
-    return {
-      toolName,
-      actionRequestId,
-      decision: "accepted",
-      executionStatus,
-      ...(error ? { error } : {}),
-      instructions: `the approved action ran and failed with ${failureMessage}; adjust your approach — a fresh call will open a new approval.`,
-    };
-  }
-
-  if (executionStatus === "expired") {
-    const expirationMessage = error ? `: ${error}` : "";
-    return {
-      toolName,
-      actionRequestId,
-      decision: "accepted",
-      executionStatus,
-      ...(error ? { error } : {}),
-      instructions: `the approved ${toolName} action expired before execution${expirationMessage}; if the task still requires it, call the tool again to request a fresh approval.`,
-    };
-  }
-
   return {
     toolName,
     actionRequestId,
     decision: "accepted",
     executionStatus,
-    instructions: `the approved ${toolName} action is ${executionStatus}; do not call the tool again while this approval is being processed.`,
+    ...describeToolActionExecution(toolName, executionStatus, execution),
   };
+}
+
+function describeToolActionExecution(
+  toolName: string,
+  status: NonNullable<ReturnType<typeof readToolActionExecutionStatus>>,
+  execution: Record<string, unknown>,
+) {
+  const error = readNonEmptyString(execution.errorMessage);
+  const resultSummary = readNonEmptyString(execution.resultSummary);
+  switch (status) {
+    case "executed":
+      return {
+        ...(resultSummary ? { resultSummary } : {}),
+        instructions: `the approved ${toolName} action already ran — do not call the tool again; continue with this result.`,
+      };
+    case "failed":
+      return {
+        ...(error ? { error } : {}),
+        instructions: `the approved action ran and failed with ${error ?? "an unknown error"}; adjust your approach — a fresh call will open a new approval.`,
+      };
+    case "expired":
+      return {
+        ...(error ? { error } : {}),
+        instructions: `the approved ${toolName} action expired before execution${error ? `: ${error}` : ""}; if the task still requires it, call the tool again to request a fresh approval.`,
+      };
+    default:
+      return {
+        instructions: `the approved ${toolName} action is ${status}; do not call the tool again while this approval is being processed.`,
+      };
+  }
 }
 
 export function readSecretProposalContinuationContext(interaction: {

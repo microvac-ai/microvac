@@ -28,8 +28,7 @@ export function buildRequestItemVerdictsWakeIdempotencyKey(args: {
   return `request_item_verdicts:${args.issueId}:${args.interactionId}:${bucket}`;
 }
 
-// Microvac (ADR 0019): exported for the secret request routes.
-export async function queueResolvedInteractionContinuationWakeup(input: {
+type ContinuationWakeInput = {
   db: Db;
   heartbeat: ReturnType<typeof heartbeatService>;
   issue: {
@@ -54,122 +53,172 @@ export async function queueResolvedInteractionContinuationWakeup(input: {
   workspaceRefreshReason?: string | null;
   newlyResolvedItemIds?: string[];
   idempotencyKey?: string | null;
-}) {
-  if (!input.issue.assigneeAgentId || isClosedIssueStatus(input.issue.status))
-    return;
+};
+type WakeIssue = ContinuationWakeInput["issue"];
+type WakeInteraction = ContinuationWakeInput["interaction"];
 
-  const reviewPathLost =
-    input.issue.status === "in_review" &&
-    (await issueService(input.db)
-      .listReviewAttention(input.issue.companyId, [input.issue])
-      .then((attention) => attention.get(input.issue.id)?.state === "stalled")
-      .catch((err) => {
-        logger.warn(
-          { err, issueId: input.issue.id, interactionId: input.interaction.id },
-          "failed to classify review path after issue interaction resolution",
-        );
-        return false;
-      }));
-  const continuationPolicyAllowsWake =
-    input.interaction.continuationPolicy === "wake_assignee" ||
-    (input.interaction.continuationPolicy === "wake_assignee_on_accept" &&
-      // Question interactions resolve as `answered`, not `accepted`. An
-      // authoritative answer is the positive resolution that this policy is
-      // waiting for, just as acceptance is for confirmation interactions.
-      (input.interaction.status === "accepted" ||
-        input.interaction.status === "answered"));
-  const rejectedPlanNeedsRevision =
-    input.interaction.status === "rejected" &&
-    input.interaction.kind === "request_confirmation" &&
-    readPlanConfirmationTargetForIssue(
-      input.interaction.payload,
-      input.issue.id,
-    ) !== null;
-  // A plan confirmation presents rejection as "Request changes". That action
-  // is incomplete unless the plan author receives the requested revisions,
-  // even when an adapter/model selected the accept-only continuation policy.
-  // Keep this as a resolution-time invariant so existing pending interactions
-  // and future providers receive the same behavior.
-  if (
-    !continuationPolicyAllowsWake &&
-    !rejectedPlanNeedsRevision &&
-    !reviewPathLost
-  )
-    return;
-  if (input.interaction.status === "expired" && !reviewPathLost) return;
-  // A normal interaction continuation is itself the durable recovery path.
-  // Do not contaminate that wake with the fallback "review path lost"
-  // instruction merely because the just-consumed interaction now appears
-  // stalled before its continuation has had a chance to run.
-  const reviewPathContext =
-    reviewPathLost &&
-    !continuationPolicyAllowsWake &&
-    !rejectedPlanNeedsRevision
-      ? {
+// Microvac (ADR 0019): exported for the secret request routes.
+export async function queueResolvedInteractionContinuationWakeup(input: ContinuationWakeInput) {
+  const { db, issue, interaction, actor } = input;
+  const agentId = issue.assigneeAgentId;
+  if (!agentId || isClosedIssueStatus(issue.status)) return;
+
+  const reviewPathLost = await isReviewPathLost(db, issue, interaction.id);
+  const continues =
+    continuationPolicyAllowsWake(interaction) || rejectedPlanNeedsRevision(interaction, issue.id);
+  if (!continues && !reviewPathLost) return;
+  if (interaction.status === "expired" && !reviewPathLost) return;
+
+  const shared = {
+    ...interactionWakeContext(input),
+    // A normal interaction continuation is itself the durable recovery path.
+    // Do not contaminate that wake with the fallback "review path lost"
+    // instruction merely because the just-consumed interaction now appears
+    // stalled before its continuation has had a chance to run.
+    ...(continues
+      ? {}
+      : {
           reviewPathLost: true,
-          reviewPathConsumedRef: input.interaction.id,
+          reviewPathConsumedRef: interaction.id,
           reviewPathInstruction: REVIEW_PATH_RECOVERY_INSTRUCTION,
-        }
-      : null;
+        }),
+  };
+  const workspaceRefreshReason = readNonEmptyString(input.workspaceRefreshReason);
+  const hasExternalPrompt = await hasExternalPromptBinding(db, issue, interaction.id);
+  await input.heartbeat
+    .wakeup(agentId, {
+      source: "automation",
+      triggerDetail: "system",
+      reason: "issue_commented",
+      payload: { ...shared, mutation: "interaction" },
+      idempotencyKey: input.idempotencyKey ?? `interaction:${interaction.id}:${interaction.status}`,
+      allowRunCoalescing: !hasExternalPrompt,
+      requestedByActorType: actor.actorType,
+      requestedByActorId: actor.actorId,
+      contextSnapshot: {
+        ...shared,
+        taskId: issue.id,
+        wakeReason: "issue_commented",
+        source: input.source,
+        ...(input.forceFreshSession === true ? { forceFreshSession: true } : {}),
+        ...(workspaceRefreshReason ? { workspaceRefreshReason } : {}),
+      },
+    })
+    .catch((err) =>
+      logger.warn(
+        { err, issueId: issue.id, interactionId: interaction.id, agentId },
+        "failed to wake assignee on issue interaction resolution",
+      ),
+    );
+}
 
-  const forceFreshSession = input.forceFreshSession === true;
-  const workspaceRefreshReason = readNonEmptyString(
-    input.workspaceRefreshReason,
+async function isReviewPathLost(db: Db, issue: WakeIssue, interactionId: string) {
+  if (issue.status !== "in_review") return false;
+  return issueService(db)
+    .listReviewAttention(issue.companyId, [issue])
+    .then((attention) => attention.get(issue.id)?.state === "stalled")
+    .catch((err) => {
+      logger.warn(
+        { err, issueId: issue.id, interactionId },
+        "failed to classify review path after issue interaction resolution",
+      );
+      return false;
+    });
+}
+
+function continuationPolicyAllowsWake({ continuationPolicy, status }: WakeInteraction) {
+  if (continuationPolicy === "wake_assignee") return true;
+  // Question interactions resolve as `answered`, not `accepted`. An
+  // authoritative answer is the positive resolution that this policy is
+  // waiting for, just as acceptance is for confirmation interactions.
+  return continuationPolicy === "wake_assignee_on_accept" && (status === "accepted" || status === "answered");
+}
+
+/**
+ * A plan confirmation presents rejection as "Request changes". That action
+ * is incomplete unless the plan author receives the requested revisions,
+ * even when an adapter/model selected the accept-only continuation policy.
+ * Keep this as a resolution-time invariant so existing pending interactions
+ * and future providers receive the same behavior.
+ */
+function rejectedPlanNeedsRevision(interaction: WakeInteraction, issueId: string) {
+  return (
+    interaction.status === "rejected" &&
+    interaction.kind === "request_confirmation" &&
+    readPlanConfirmationTargetForIssue(interaction.payload, issueId) !== null
   );
-  const planTarget = readPlanConfirmationTargetForIssue(
-    input.interaction.payload,
-    input.issue.id,
-  );
-  const interactionResult = readConfirmationResultForWake(
-    input.interaction.result,
-  );
+}
+
+/** What the agent must know about the resolved interaction. */
+function interactionWakeContext({ issue, interaction, newlyResolvedItemIds = [] }: ContinuationWakeInput) {
+  const planReviewInteraction = readPlanReview(interaction, issue.id);
   const nativeCompletionReview = readNativeCompletionReviewForWake({
-    payload: input.interaction.payload,
-    result: input.interaction.result,
-    status: input.interaction.status,
+    payload: interaction.payload,
+    result: interaction.result,
+    status: interaction.status,
   });
-  const checkboxSelection = readCheckboxSelectionForWake(input.interaction);
-  const toolAction = readToolActionContinuationContext(input.interaction);
-  const secretProposal = readSecretProposalContinuationContext(
-    input.interaction,
-  );
-  const newlyResolvedItemIds =
-    input.newlyResolvedItemIds?.filter((value) => value.length > 0) ?? [];
-  const itemVerdicts =
-    newlyResolvedItemIds.length > 0
+  const checkboxSelection = readCheckboxSelectionForWake(interaction);
+  const toolAction = readToolActionContinuationContext(interaction);
+  const secretProposal = readSecretProposalContinuationContext(interaction);
+  const rejectionReason =
+    planReviewInteraction || nativeCompletionReview ? null : readConfirmationRejectionReason(interaction);
+  return {
+    issueId: issue.id,
+    interactionId: interaction.id,
+    interactionKind: interaction.kind,
+    interactionStatus: interaction.status,
+    sourceCommentId: interaction.sourceCommentId ?? null,
+    sourceRunId: interaction.sourceRunId ?? null,
+    ...(planReviewInteraction ? { planReviewInteraction } : {}),
+    ...(nativeCompletionReview ? { nativeCompletionReview } : {}),
+    ...(checkboxSelection ? { checkboxSelection } : {}),
+    ...(toolAction ? { toolAction } : {}),
+    ...(secretProposal ? { secretProposal } : {}),
+    ...itemVerdictsContext(newlyResolvedItemIds.filter((value) => value.length > 0)),
+    ...(rejectionReason
       ? {
-          newlyResolvedItemIds,
-          coalesceWindowMs: REQUEST_ITEM_VERDICTS_WAKE_COALESCE_WINDOW_MS,
+          paperclipAgentMessage: {
+            text: rejectionReason,
+            source: "interaction_rejection",
+            sessionId: interaction.id,
+          },
         }
-      : null;
-  const planReviewInteraction =
-    planTarget && input.interaction.kind === "request_confirmation"
-      ? {
-          id: input.interaction.id,
-          kind: input.interaction.kind,
-          status: input.interaction.status,
-          target: planTarget,
-          acceptedTargetRevision:
-            input.interaction.status === "accepted" ? planTarget : null,
-          result: interactionResult,
-        }
-      : null;
-  const genericRejectionReason =
-    !planReviewInteraction &&
-    !nativeCompletionReview &&
-    input.interaction.status === "rejected" &&
-    (input.interaction.kind === "request_confirmation" ||
-      input.interaction.kind === "request_checkbox_confirmation")
-      ? readNonEmptyString(readObject(input.interaction.result).reason)
-      : null;
-  const rejectionAgentMessage = genericRejectionReason
-    ? {
-        text: genericRejectionReason,
-        source: "interaction_rejection",
-        sessionId: input.interaction.id,
-      }
-    : null;
-  const externalPromptPublications = await input.db
+      : {}),
+  };
+}
+
+function itemVerdictsContext(newlyResolvedItemIds: string[]) {
+  if (newlyResolvedItemIds.length === 0) return {};
+  return {
+    itemVerdicts: {
+      newlyResolvedItemIds,
+      coalesceWindowMs: REQUEST_ITEM_VERDICTS_WAKE_COALESCE_WINDOW_MS,
+    },
+    newlyResolvedItemIds,
+  };
+}
+
+function readPlanReview(interaction: WakeInteraction, issueId: string) {
+  const target = readPlanConfirmationTargetForIssue(interaction.payload, issueId);
+  if (!target || interaction.kind !== "request_confirmation") return null;
+  return {
+    id: interaction.id,
+    kind: interaction.kind,
+    status: interaction.status,
+    target,
+    acceptedTargetRevision: interaction.status === "accepted" ? target : null,
+    result: readConfirmationResultForWake(interaction.result),
+  };
+}
+
+function readConfirmationRejectionReason({ kind, status, result }: WakeInteraction) {
+  const isConfirmation = kind === "request_confirmation" || kind === "request_checkbox_confirmation";
+  return isConfirmation && status === "rejected" ? readNonEmptyString(readObject(result).reason) : null;
+}
+
+/** True when the prompt was also published in an external chat. */
+async function hasExternalPromptBinding(db: Db, issue: WakeIssue, interactionId: string) {
+  const publications = await db
     .select({
       endpointId: chatPublications.endpointId,
       idempotencyKey: chatPublications.idempotencyKey,
@@ -178,82 +227,12 @@ export async function queueResolvedInteractionContinuationWakeup(input: {
     .from(chatPublications)
     .where(
       and(
-        eq(chatPublications.companyId, input.issue.companyId),
-        eq(chatPublications.issueId, input.issue.id),
-        eq(
-          sql<string>`${chatPublications.payload}->>'interactionId'`,
-          input.interaction.id,
-        ),
+        eq(chatPublications.companyId, issue.companyId),
+        eq(chatPublications.issueId, issue.id),
+        eq(sql<string>`${chatPublications.payload}->>'interactionId'`, interactionId),
       ),
     );
-  const hasExternalPromptBinding = externalPromptPublications.some(
-    (publication) =>
-      publication.idempotencyKey ===
-      `interaction:${input.interaction.id}:${publication.endpointId}`,
+  return publications.some(
+    (publication) => publication.idempotencyKey === `interaction:${interactionId}:${publication.endpointId}`,
   );
-  await input.heartbeat
-    .wakeup(input.issue.assigneeAgentId, {
-      source: "automation",
-      triggerDetail: "system",
-      reason: "issue_commented",
-      payload: {
-        issueId: input.issue.id,
-        interactionId: input.interaction.id,
-        interactionKind: input.interaction.kind,
-        interactionStatus: input.interaction.status,
-        sourceCommentId: input.interaction.sourceCommentId ?? null,
-        sourceRunId: input.interaction.sourceRunId ?? null,
-        ...(planReviewInteraction ? { planReviewInteraction } : {}),
-        ...(nativeCompletionReview ? { nativeCompletionReview } : {}),
-        ...(checkboxSelection ? { checkboxSelection } : {}),
-        ...(toolAction ? { toolAction } : {}),
-        ...(secretProposal ? { secretProposal } : {}),
-        ...(itemVerdicts ? { itemVerdicts, newlyResolvedItemIds } : {}),
-        ...(rejectionAgentMessage
-          ? { paperclipAgentMessage: rejectionAgentMessage }
-          : {}),
-        ...(reviewPathContext ?? {}),
-        mutation: "interaction",
-      },
-      idempotencyKey:
-        input.idempotencyKey ??
-        `interaction:${input.interaction.id}:${input.interaction.status}`,
-      allowRunCoalescing: !hasExternalPromptBinding,
-      requestedByActorType: input.actor.actorType,
-      requestedByActorId: input.actor.actorId,
-      contextSnapshot: {
-        issueId: input.issue.id,
-        taskId: input.issue.id,
-        interactionId: input.interaction.id,
-        interactionKind: input.interaction.kind,
-        interactionStatus: input.interaction.status,
-        sourceCommentId: input.interaction.sourceCommentId ?? null,
-        sourceRunId: input.interaction.sourceRunId ?? null,
-        ...(planReviewInteraction ? { planReviewInteraction } : {}),
-        ...(nativeCompletionReview ? { nativeCompletionReview } : {}),
-        ...(checkboxSelection ? { checkboxSelection } : {}),
-        ...(toolAction ? { toolAction } : {}),
-        ...(secretProposal ? { secretProposal } : {}),
-        ...(itemVerdicts ? { itemVerdicts, newlyResolvedItemIds } : {}),
-        ...(rejectionAgentMessage
-          ? { paperclipAgentMessage: rejectionAgentMessage }
-          : {}),
-        ...(reviewPathContext ?? {}),
-        wakeReason: "issue_commented",
-        source: input.source,
-        ...(forceFreshSession ? { forceFreshSession: true } : {}),
-        ...(workspaceRefreshReason ? { workspaceRefreshReason } : {}),
-      },
-    })
-    .catch((err) =>
-      logger.warn(
-        {
-          err,
-          issueId: input.issue.id,
-          interactionId: input.interaction.id,
-          agentId: input.issue.assigneeAgentId,
-        },
-        "failed to wake assignee on issue interaction resolution",
-      ),
-    );
 }

@@ -1,11 +1,17 @@
 import type { Db } from "@paperclipai/db";
 import type { WithdrawIssueThreadInteraction } from "@paperclipai/shared";
-import { logger } from "../../middleware/logger.js";
-import { type AttentionHandledFor, attentionHandledDetails, attentionHandledFor } from "../../services/attention-receipts.js";
-import { type heartbeatService, issueThreadInteractionService, logActivity } from "../../services/index.js";
-import { requestNativeQuestionRunCancellation } from "../../services/native-runtime/native-question-bridge.js";
+import { type AttentionHandledFor, attentionHandledDetails } from "../../services/attention-receipts.js";
+import { type heartbeatService, issueThreadInteractionService } from "../../services/index.js";
 import type { getActorInfo } from "../authz.js";
+import {
+  actorUserId,
+  interactionDetails,
+  interactionHandledFor,
+  interactionResultReason,
+} from "./interaction-details.js";
 import { queueResolvedInteractionContinuationWakeup } from "./interaction-wakeup.js";
+import { logIssueActivity } from "./issue-activity.js";
+import { nativeQuestionCancellation } from "./native-question-cancellation.js";
 
 /**
  * Withdraw a pending interaction and tell the agent: cancel a native question
@@ -37,79 +43,33 @@ export async function withdrawIssueThreadInteractionAndNotify(input: {
   const { db, heartbeat, issue, actor } = input;
   const handledFor = input.handledFor !== undefined
     ? input.handledFor
-    : await attentionHandledFor(
-      db,
-      issue.companyId,
-      { sourceKind: "issue_thread_interaction", sourceId: input.interactionId },
-      actor.actorType === "user" ? actor.actorId : null,
-    );
-  let nativeRunId: string | null = null;
+    : await interactionHandledFor(db, issue, input.interactionId, actor);
+  const nativeRun = nativeQuestionCancellation("interaction_withdrawn");
   const interaction = await issueThreadInteractionService(db).withdrawInteraction(
     issue,
     input.interactionId,
     input.body,
-    {
-      agentId: actor.agentId,
-      runId: actor.runId,
-      userId: actor.actorType === "user" ? actor.actorId : null,
-    },
+    { agentId: actor.agentId, runId: actor.runId, userId: actorUserId(actor) },
     {
       allowClosedIssueForHuman: input.allowClosedIssueForHuman,
-      afterResolveInTransaction: async (tx, resolved) => {
-        if (resolved.kind !== "ask_user_questions") return;
-        nativeRunId = await requestNativeQuestionRunCancellation(
-          tx,
-          resolved,
-          {
-            kind: "interaction_withdrawn",
-            interactionId: resolved.id,
-          },
-        );
-      },
+      afterResolveInTransaction: nativeRun.request,
     },
   );
-  if (nativeRunId) {
-    try {
-      await heartbeat.cancelRun(
-        nativeRunId,
-        "Question withdrawn while waiting for operator input",
-        {
-          resultJson: {
-            withdrawnInteractionId: interaction.id,
-            withdrawnByActorType: actor.actorType,
-            withdrawnByActorId: actor.actorId,
-          },
-        },
-      );
-    } catch (err) {
-      logger.warn(
-        { err, runId: nativeRunId, interactionId: interaction.id },
-        "native question withdrawal cancellation deferred to recovery sweep",
-      );
-    }
-  }
-  await logActivity(db, {
-    companyId: issue.companyId,
-    actorType: actor.actorType,
-    actorId: actor.actorId,
-    agentId: actor.agentId,
-    runId: actor.runId,
-    agentApiKeyId: actor.agentApiKeyId,
-    action: "issue.thread_interaction_withdrawn",
-    entityType: "issue",
-    entityId: issue.id,
-    details: {
-      interactionId: interaction.id,
-      interactionKind: interaction.kind,
-      interactionStatus: interaction.status,
-      reason:
-        interaction.result && "reason" in interaction.result
-          ? (interaction.result.reason ?? null)
-          : null,
-      ...attentionHandledDetails(handledFor, "withdrawn", {
-        reason: interaction.result && "reason" in interaction.result ? interaction.result.reason : null,
-      }),
+  await nativeRun.cancel(heartbeat, {
+    interactionId: interaction.id,
+    reason: "Question withdrawn while waiting for operator input",
+    resultJson: {
+      withdrawnInteractionId: interaction.id,
+      withdrawnByActorType: actor.actorType,
+      withdrawnByActorId: actor.actorId,
     },
+    deferredMessage: "native question withdrawal cancellation deferred to recovery sweep",
+  });
+  const reason = interactionResultReason(interaction);
+  await logIssueActivity(db, issue, actor, "issue.thread_interaction_withdrawn", {
+    ...interactionDetails(interaction),
+    reason,
+    ...attentionHandledDetails(handledFor, "withdrawn", { reason }),
   });
 
   if (actor.agentId !== issue.assigneeAgentId) {
