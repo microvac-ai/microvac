@@ -1,29 +1,31 @@
 import type {
-  PublicationOutcome,
-  PublicationPhaseApprovals,
-  PublicationStatus,
-  PublicationType,
-  PublicationValidationPhase,
+  ContentStageApprovals,
+  ContentStageOutcome,
+  ContentStagePublicationType,
+  ContentStageStatus,
+  PublicationStageId,
+  PublicationVerdictDecision,
 } from "@paperclipai/shared";
 import { api } from "./client";
 
 // -----------------------------------------------------------------------------
-// Publications V1 API client (MON-1718, plan of MON-1545). Mirrors
-// server/src/routes/publications.ts / server/src/services/publications.ts.
-// `status`, `phaseApprovals` and `version` are always server-derived: this
-// client only ever sends `type`, `content` and `expectedVersion`.
+// Publications API client (MON-2105, cutover to the ADR 0042 content-stage
+// model, replacing the Publications V1 client). Mirrors
+// server/src/microvac/publications/routes.ts / port.ts. `status`,
+// `stageApprovals` and `version` are always server-derived: this client only
+// ever sends `type`, `content`, `comment`, `scheduledAt` and `expectedVersion`.
 // -----------------------------------------------------------------------------
 
 export interface Publication {
   id: string;
   companyId: string;
-  type: PublicationType;
-  status: PublicationStatus;
-  phaseApprovals: PublicationPhaseApprovals;
+  type: ContentStagePublicationType;
+  status: ContentStageStatus;
+  stageApprovals: ContentStageApprovals;
   content: Record<string, unknown>;
-  /** Send date proposed by the agent, modifiable by the user (MON-1650). Set once send is authorized. */
+  /** Send date, set atomically with planning the send (ADR 0042 `/plan`); modifiable after through `/schedule`. */
   scheduledAt: string | null;
-  /** Verifiable proof link recorded with a "published" outcome (MON-1650); null while still "to_verify". */
+  /** Verifiable proof link recorded with a "published" outcome; null while still "to_verify". */
   outcomeLink: string | null;
   version: number;
   createdByAgentId: string | null;
@@ -33,63 +35,95 @@ export interface Publication {
   updatedAt: string;
 }
 
+/** One row of the append-only verdict log (ADR 0042 "Verdicts", MON-2103): the page's record of what changed since the last comment. */
+export interface PublicationVerdict {
+  id: string;
+  companyId: string;
+  publicationId: string;
+  stage: PublicationStageId;
+  publicationVersion: number;
+  decision: PublicationVerdictDecision;
+  comment: string | null;
+  contentSnapshot: Record<string, unknown>;
+  actorType: "user" | "agent";
+  actorUserId: string | null;
+  actorAgentId: string | null;
+  runId: string | null;
+  createdAt: string;
+}
+
 export type PublicationItemResult<T> =
   | { ok: true; id: string; publication: T }
   | { ok: false; id: string; error: string; code: string };
 
-export type BulkPublicationDecision =
-  | { id: string; expectedVersion: number; decision: "approve"; phase: PublicationValidationPhase }
-  | { id: string; expectedVersion: number; decision: "rework"; affectedPhases: PublicationValidationPhase[] };
+export type BulkPublicationDecision = {
+  id: string;
+  expectedVersion: number;
+  decision: PublicationVerdictDecision;
+  comment?: string;
+};
 
 export interface CreatePublicationInput {
-  type: PublicationType;
+  type: ContentStagePublicationType;
   content?: Record<string, unknown>;
 }
 
 export const publicationsApi = {
   list: (companyId: string) => api.get<Publication[]>(`/companies/${companyId}/publications`),
   get: (companyId: string, id: string) => api.get<Publication>(`/companies/${companyId}/publications/${id}`),
+  listVerdicts: (companyId: string, id: string) =>
+    api.get<PublicationVerdict[]>(`/companies/${companyId}/publications/${id}/verdicts`),
   create: (companyId: string, input: CreatePublicationInput) =>
     api.post<Publication>(`/companies/${companyId}/publications`, input),
   bulkCreate: (companyId: string, items: CreatePublicationInput[]) =>
     api.post<{ results: PublicationItemResult<Publication>[] }>(`/companies/${companyId}/publications/bulk`, { items }),
   startValidation: (companyId: string, id: string, expectedVersion: number) =>
     api.post<Publication>(`/companies/${companyId}/publications/${id}/start-validation`, { expectedVersion }),
-  approvePhase: (companyId: string, id: string, expectedVersion: number, phase: PublicationValidationPhase) =>
-    api.post<Publication>(`/companies/${companyId}/publications/${id}/approve-phase`, { expectedVersion, phase }),
-  requestRework: (
-    companyId: string,
-    id: string,
-    expectedVersion: number,
-    affectedPhases: PublicationValidationPhase[],
-  ) =>
-    api.post<Publication>(`/companies/${companyId}/publications/${id}/request-rework`, { expectedVersion, affectedPhases }),
+  /** Approve the stage currently under review (ADR 0042). Comment optional. */
+  approve: (companyId: string, id: string, expectedVersion: number, comment?: string) =>
+    api.post<Publication>(`/companies/${companyId}/publications/${id}/approve`, { expectedVersion, comment }),
+  /** Send the stage currently under review back for rework. Server refuses a blank comment. */
+  rework: (companyId: string, id: string, expectedVersion: number, comment: string) =>
+    api.post<Publication>(`/companies/${companyId}/publications/${id}/rework`, { expectedVersion, comment }),
+  /** Refuse the content for good. Server refuses a blank comment. */
+  reject: (companyId: string, id: string, expectedVersion: number, comment: string) =>
+    api.post<Publication>(`/companies/${companyId}/publications/${id}/reject`, { expectedVersion, comment }),
+  /** Reopen a rejected content for a new round of production. Comment optional. */
+  reopen: (companyId: string, id: string, expectedVersion: number, comment?: string) =>
+    api.post<Publication>(`/companies/${companyId}/publications/${id}/reopen`, { expectedVersion, comment }),
   updateContent: (companyId: string, id: string, expectedVersion: number, content: Record<string, unknown>) =>
     api.patch<Publication>(`/companies/${companyId}/publications/${id}/content`, { expectedVersion, content }),
-  authorizeSend: (companyId: string, id: string, expectedVersion: number) =>
-    api.post<Publication>(`/companies/${companyId}/publications/${id}/authorize-send`, { expectedVersion }),
-  recordOutcome: (companyId: string, id: string, expectedVersion: number, outcome: PublicationOutcome) =>
-    api.post<Publication>(`/companies/${companyId}/publications/${id}/record-outcome`, { expectedVersion, outcome }),
+  /** Plans the send: the one human action that authorizes sending and stores its date, atomically (ADR 0042). */
+  plan: (companyId: string, id: string, expectedVersion: number, scheduledAt: string) =>
+    api.post<Publication>(`/companies/${companyId}/publications/${id}/plan`, { expectedVersion, scheduledAt }),
+  recordOutcome: (companyId: string, id: string, expectedVersion: number, outcome: ContentStageOutcome, link?: string) =>
+    api.post<Publication>(`/companies/${companyId}/publications/${id}/record-outcome`, { expectedVersion, outcome, link }),
   bulkDecide: (companyId: string, decisions: BulkPublicationDecision[]) =>
     api.post<{ results: PublicationItemResult<Publication>[] }>(`/companies/${companyId}/publications/decisions`, { decisions }),
-  /** Fil/calendrier (MON-1650): proposes or changes the send date; server rejects it off "scheduled". */
+  /** Fil/calendrier (MON-1650): reschedules an already-planned send date; server rejects it off "scheduled". */
   schedule: (companyId: string, id: string, expectedVersion: number, scheduledAt: string) =>
     api.patch<Publication>(`/companies/${companyId}/publications/${id}/schedule`, { expectedVersion, scheduledAt }),
 };
 
-/** Best-effort media URL read from a publication's opaque `content` (UI convention: `content.mediaUrl`). */
+/** Best-effort media URL read from a publication's opaque `content` (ADR 0042 convention: the `media` stage field). */
 export function publicationMediaUrl(content: Record<string, unknown>): string | null {
-  const value = content.mediaUrl;
+  const value = content.media;
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-/** Plain text body read from a publication's opaque `content` (UI convention: `content.text`). */
+/** Plain text body read from a publication's opaque `content` (ADR 0042 convention: the `text` stage field). */
 export function publicationText(content: Record<string, unknown>): string {
   const value = content.text;
   return typeof value === "string" ? value : "";
 }
 
-/** Publications shown in the fil/calendrier (MON-1789): validated and dated, oldest date first. */
+/** Storyboard panels read from a publication's opaque `content` (ADR 0042 convention: the `storyboard` stage field, `short_video`). */
+export function publicationStoryboard(content: Record<string, unknown>): string[] {
+  const value = content.storyboard;
+  return Array.isArray(value) ? value.filter((panel): panel is string => typeof panel === "string") : [];
+}
+
+/** Publications shown in the fil/calendrier (MON-1650, MON-1789): validated and dated, oldest date first. */
 export function scheduledPublications(publications: readonly Publication[]): Publication[] {
   return publications
     .filter((item): item is Publication & { scheduledAt: string } => item.scheduledAt !== null)
@@ -100,7 +134,7 @@ export function scheduledPublications(publications: readonly Publication[]): Pub
  * "publiée" is only true once a verifiable link is on record (ticket
  * acceptance criterion); otherwise show "à vérifier" even if `status` already
  * reads "published" (defensive — `recordOutcome` should never allow that
- * combination, see packages/shared/src/microvac/publications.ts).
+ * combination, see packages/shared/src/microvac/publication-content-stages.ts).
  */
 export function isPublicationProvenPublished(publication: Pick<Publication, "status" | "outcomeLink">): boolean {
   return publication.status === "published" && !!publication.outcomeLink;
