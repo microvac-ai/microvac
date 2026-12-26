@@ -40,4 +40,5 @@ Rules for a plugin:
 - Each plugin must work with only a part of the companies.
 - Rule 1 is built for the plugins that use `corePort`: their routes and pages stop for a company that switched them off. The other plugins are still on or off for the whole instance.
 - Rule 7 is built for requests only. A plugin with background work must also check the choice of each company.
-- Rules 2, 3 and 6 are not built yet. This ADR is the target, not a description of the current code.
+- Rule 2 is built for the state file of a plugin that uses `corePort`. A plugin with its own tables must also delete its rows.
+- Rules 3 and 6 are not built yet. This ADR is the target, not a description of the current code.

@@ -81,7 +81,7 @@ function createApp(actor: unknown, options: { running?: boolean } = {}) {
   if (options.running !== false) {
     // The plugin's own host face builds its desk over the port and serves its routes.
     salesPlugin.apply({
-      microvacPorts: { open: () => ({ connect: () => fakePort(store), serve: (routes: never) => servePluginRoutes("sales", routes) }) },
+      microvacPorts: { open: () => ({ connect: () => fakePort(store), serve: (routes: never) => servePluginRoutes("sales", routes, store as never) }) },
       effect: (start: () => () => void) => void (stopServing = start()),
     });
   }

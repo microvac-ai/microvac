@@ -2,13 +2,14 @@ import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import type { Db } from "@paperclipai/db";
 import { pluginDisplayName, type MicrovacCompanyPlugin } from "@paperclipai/shared";
-import { HttpError, notFound } from "../../errors.js";
+import { conflict, HttpError, notFound } from "../../errors.js";
 import { validate } from "../../middleware/validate.js";
 import { assertBoard, assertBoardOrAgent, assertCompanyAccess, getActorInfo } from "../../routes/authz.js";
 import { logActivity } from "../../services/activity-log.js";
 import type { StorageService } from "../../storage/types.js";
 import { activeCompanyPlugins } from "./company-plugins.js";
 import { attachCoreDatabase } from "./core-port.js";
+import type { PluginStateStore } from "./plugin-state.js";
 
 /**
  * HTTP side of the core port (ADR 0044). A plugin lists its routes; the core
@@ -38,7 +39,15 @@ export interface PluginRoute {
   run(request: PluginRequest): Promise<unknown>;
 }
 
-const served = new Map<string, { router: Router }>();
+interface ServedPlugin {
+  router: Router;
+  /** The plugin's data, one state for each company. */
+  store: PluginStateStore;
+  /** Requests in progress, by company. */
+  running: Map<string, number>;
+}
+
+const served = new Map<string, ServedPlugin>();
 let database: Db | null = null;
 
 /** A plugin error with an HTTP `status` and a `code` keeps both in the answer. */
@@ -81,20 +90,24 @@ function pluginRequest(pluginId: string, companyId: string, req: Request): Plugi
 }
 
 /** Serves `routes` for `pluginId` until the returned function runs (the plugin's effect). */
-export function servePluginRoutes(pluginId: string, routes: readonly PluginRoute[]): () => void {
+export function servePluginRoutes(pluginId: string, routes: readonly PluginRoute[], store: PluginStateStore): () => void {
   const router = Router({ mergeParams: true });
+  const running = new Map<string, number>();
   for (const route of routes) {
     router[route.method](route.path, async (req: Request, res: Response) => {
       const companyId = req.params.companyId as string;
       checkAccess(req, companyId, route.access);
+      running.set(companyId, (running.get(companyId) ?? 0) + 1);
       try {
         res.json(await route.run(pluginRequest(pluginId, companyId, req)));
       } catch (error) {
         throw asHttpError(error);
+      } finally {
+        running.set(companyId, (running.get(companyId) ?? 1) - 1);
       }
     });
   }
-  const entry = { router };
+  const entry: ServedPlugin = { router, store, running };
   served.set(pluginId, entry);
   return () => {
     if (served.get(pluginId) === entry) served.delete(pluginId);
@@ -104,9 +117,28 @@ export function servePluginRoutes(pluginId: string, routes: readonly PluginRoute
 /** The running plugins a company can switch off for itself: the ones the core serves. */
 async function companyPlugins(companyId: string): Promise<MicrovacCompanyPlugin[]> {
   const off = (await activeCompanyPlugins()?.off(companyId)) ?? [];
-  return [...served.keys()].sort().map((id) => {
-    const name = `@microvac/plugin-${id}`;
-    return { id, name, displayName: pluginDisplayName(name), enabled: !off.includes(id) };
+  const plugins = [...served].sort(([a], [b]) => a.localeCompare(b));
+  return Promise.all(
+    plugins.map(async ([id, { store }]) => {
+      const name = `@microvac/plugin-${id}`;
+      const hasData = (await store.read(companyId)) !== null;
+      return { id, name, displayName: pluginDisplayName(name), enabled: !off.includes(id), hasData };
+    }),
+  );
+}
+
+async function logPluginChange(db: Db, req: Request, companyId: string, pluginId: string, change: string): Promise<void> {
+  const actor = getActorInfo(req);
+  await logActivity(db, {
+    companyId,
+    actorType: actor.actorType,
+    actorId: actor.actorId,
+    agentId: actor.agentId,
+    runId: actor.runId,
+    action: `microvac.plugin.${change}`,
+    entityType: "microvac_plugin",
+    entityId: pluginId,
+    details: { pluginName: `@microvac/plugin-${pluginId}` },
   });
 }
 
@@ -128,18 +160,22 @@ function companyPluginRoutes(db: Db): Router {
     if (!choices || !served.has(pluginId)) throw notFound("Plugin not found");
     const { enabled } = req.body as z.infer<typeof switchSchema>;
     await choices.setEnabled(companyId, pluginId, enabled);
-    const actor = getActorInfo(req);
-    await logActivity(db, {
-      companyId,
-      actorType: actor.actorType,
-      actorId: actor.actorId,
-      agentId: actor.agentId,
-      runId: actor.runId,
-      action: enabled ? "microvac.plugin.company_enabled" : "microvac.plugin.company_disabled",
-      entityType: "microvac_plugin",
-      entityId: pluginId,
-      details: { pluginName: `@microvac/plugin-${pluginId}` },
-    });
+    await logPluginChange(db, req, companyId, pluginId, enabled ? "company_enabled" : "company_disabled");
+    res.json(await companyPlugins(companyId));
+  });
+  router.delete("/companies/:companyId/microvac-plugins/:pluginId/data", async (req, res) => {
+    const companyId = req.params.companyId as string;
+    const pluginId = req.params.pluginId as string;
+    assertCompanyAccess(req, companyId);
+    assertBoard(req);
+    const off = await activeCompanyPlugins()?.off(companyId);
+    const entry = served.get(pluginId);
+    if (!off || !entry) throw notFound("Plugin not found");
+    if (!off.includes(pluginId)) throw conflict("Switch the plugin off before you delete its data");
+    // A request that started before the switch could write the data again.
+    if (entry.running.get(companyId)) throw conflict("The plugin still finishes a request. Try again in a moment");
+    await entry.store.remove(companyId);
+    await logPluginChange(db, req, companyId, pluginId, "company_data_deleted");
     res.json(await companyPlugins(companyId));
   });
   return router;

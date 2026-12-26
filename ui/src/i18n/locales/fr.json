@@ -598,7 +598,10 @@
     },
     "companyPlugins": {
       "title": "Plugins de {{company}}",
-      "description": "Éteignez un plugin pour cette company seulement. Ses données sont gardées et reviennent quand vous le rallumez."
+      "description": "Éteignez un plugin pour cette company seulement. Ses données sont gardées et reviennent quand vous le rallumez.",
+      "deleteData": "Effacer les données",
+      "confirmTitle": "Effacer les données de {{name}} pour {{company}} ?",
+      "confirmBody": "Les réglages et l'historique du plugin sont effacés pour cette company. Les secrets du coffre et les autres companies ne changent pas. Cette action est irréversible."
     }
   }
 }

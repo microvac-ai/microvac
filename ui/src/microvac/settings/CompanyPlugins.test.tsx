@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), setEnabled: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), setEnabled: vi.fn(), deleteData: vi.fn() }));
 vi.mock("@/api/microvacPlugins", () => ({ companyPluginsApi: api }));
 vi.mock("@/context/CompanyContext", () => ({
   useCompany: () => ({ selectedCompanyId: "c1", selectedCompany: { id: "c1", name: "Acme" } }),
@@ -16,7 +16,7 @@ import { CompanyPluginsSection, CompanyPluginsSync } from "./CompanyPlugins";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const sales = { id: "sales", name: "@microvac/plugin-sales", displayName: "Sales", enabled: true };
+const sales = { id: "sales", name: "@microvac/plugin-sales", displayName: "Sales", enabled: true, hasData: true };
 let root: Root;
 let container: HTMLElement;
 
@@ -58,4 +58,20 @@ it("shows why a switch was refused and leaves it on", async () => {
   await click();
   await vi.waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toBe("Board access required"));
   expect(container.querySelector('[role="switch"]')!.getAttribute("aria-checked")).toBe("true");
+});
+
+it("deletes the data of a plugin that is off, after a confirmation", async () => {
+  const button = (scope: ParentNode, text: string) => [...scope.querySelectorAll("button")].find((item) => item.textContent === text);
+  expect(button(container, "Delete data")).toBeUndefined();
+  api.setEnabled.mockResolvedValue([{ ...sales, enabled: false }]);
+  api.deleteData.mockResolvedValue([{ ...sales, enabled: false, hasData: false }]);
+  await click();
+  await vi.waitFor(() => expect(button(container, "Delete data")).toBeDefined());
+  await act(async () => button(container, "Delete data")!.click());
+  const dialog = document.querySelector('[role="alertdialog"]')!;
+  expect(dialog.textContent).toContain("Acme");
+  expect(api.deleteData).not.toHaveBeenCalled();
+  await act(async () => button(dialog, "Delete data")!.click());
+  expect(api.deleteData).toHaveBeenCalledWith("c1", "sales");
+  await vi.waitFor(() => expect(button(container, "Delete data")).toBeUndefined());
 });
