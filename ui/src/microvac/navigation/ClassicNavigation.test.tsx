@@ -172,3 +172,32 @@ it("mounts starred projects under the Projects nav row (MON-1828)", async () => 
   await act(async () => root.unmount());
   host.remove();
 });
+
+it("lists the Publications page in the classic sidebar only while its plugin provides it", async () => {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true, writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false, media: query, onchange: null,
+      addListener: vi.fn(), removeListener: vi.fn(),
+      addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
+    })),
+  });
+  const ctx = new Context();
+  const registry = await ctx.plugin(PageRegistry);
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const props = {
+    userId: "alice", companyId: "c1", allCompanies: false, responsibilitiesHome: false,
+    dashboardItem: null, chatItem: null, tasksItem: null, inboxItem: null,
+    agentChatEnabled: false, showDecisions: false, attentionCount: 0, showStatusCards: false,
+    conferenceRoomChatEnabled: false, showCases: false, showGoalsLink: false, showWorkspacesLink: false,
+  };
+  await act(async () => root.render(<MemoryRouter><SidebarProvider><nav><ClassicSidebarNavigation {...props} /></nav></SidebarProvider></MemoryRouter>));
+  expect(host.querySelector("nav a[href$='/publications']")).toBeNull();
+  await act(async () => void ctx.pages.provide("publications", { id: "publications", component: () => null, navigation: { label: "Publications", to: "/publications", icon: () => null } }));
+  expect(host.querySelector("nav a[href$='/publications']")?.textContent).toBe("Publications");
+  await act(async () => void (await registry.dispose()));
+  expect(host.querySelector("nav a[href$='/publications']")).toBeNull();
+  await act(async () => root.unmount());
+  host.remove();
+});

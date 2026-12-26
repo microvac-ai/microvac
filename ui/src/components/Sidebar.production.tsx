@@ -183,6 +183,9 @@ export function Sidebar() {
           <PageNavEntry slot="floorplan" companyId={selectedCompanyId}>
             {(entry) => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}
           </PageNavEntry>
+          <PageNavEntry slot="publications" companyId={selectedCompanyId}>
+            {(entry) => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}
+          </PageNavEntry>
           {showStatusCards ? (
             <SidebarNavItem to="/status" label={T("components.SidebarProduction.status")} icon={LayoutGrid} textBadge="beta" />
           ) : null}
