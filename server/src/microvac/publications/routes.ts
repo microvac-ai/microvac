@@ -5,27 +5,34 @@ import { validate } from "../../middleware/validate.js";
 import { assertCompanyAccess, getActorInfo } from "../../routes/authz.js";
 import { publicationsActive, publicationsService, type PublicationMutationActor } from "./port.js";
 import {
-  approvePublicationPhaseSchema,
   bulkCreatePublicationsSchema,
   bulkDecidePublicationsSchema,
   createPublicationSchema,
   expectedVersionBodySchema,
+  planPublicationSendSchema,
   recordPublicationOutcomeSchema,
-  requestPublicationReworkSchema,
+  recordPublicationVerdictSchema,
   setScheduledDateSchema,
   updatePublicationContentSchema,
 } from "./schemas.js";
 
 /**
- * Publications V1 REST routes (MON-1676, plan of MON-1545; gated behind the
- * `publications` plugin since MON-1838). Company-scoped under
+ * Publications REST routes (MON-1676, plan of MON-1545; cut over to the ADR
+ * 0042 content-stage model in MON-2104; gated behind the `publications`
+ * plugin since MON-1838). Company-scoped under
  * /companies/:companyId/publications, following the mutation pattern of
  * decision-queues.ts / decision-retention.ts: `assertCompanyAccess` gates
  * every route (including the viewer-is-read-only check on non-safe methods),
- * and every state-changing field is derived server-side by publicationsService
- * from packages/shared/src/microvac/publications.ts — never accepted from the
- * client. Every route answers 404 while the plugin is not running
- * (`publicationsActive()`), the same gate the sales routes apply.
+ * and every state-changing field is derived server-side by
+ * publicationsService from
+ * packages/shared/src/microvac/publication-content-stages.ts — never
+ * accepted from the client. Every route answers 404 while the plugin is not
+ * running (`publicationsActive()`), the same gate the sales routes apply.
+ *
+ * Verdicts (approve/rework/reject/reopen) and planning a send
+ * (`/plan`) are reserved to a human (board) actor: both checked here, before
+ * the service call, and again in the service (port.ts) so no other call
+ * path — including bulk-decide — can bypass it.
  */
 function mutationActor(req: Parameters<typeof getActorInfo>[0]): PublicationMutationActor {
   const actor = getActorInfo(req);
@@ -106,32 +113,33 @@ export function publicationsRoutes(db: Db) {
     }));
   });
 
-  router.post("/companies/:companyId/publications/:id/approve-phase", validate(approvePublicationPhaseSchema), async (req, res) => {
-    const companyId = req.params.companyId as string;
-    assertCompanyAccess(req, companyId);
-    res.json(await svc.approvePhase({
-      companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion, phase: req.body.phase, actor: mutationActor(req),
-    }));
-  });
+  // Verdicts (ADR 0042): approve/rework/reject/reopen replace Publications
+  // V1's approve-phase/request-rework. Reserved to a human actor — same
+  // guard the old authorize-send route applied. A comment is required for
+  // rework/reject (refused by the service otherwise), optional for approve
+  // and reopen.
+  function registerVerdictRoute(decision: "approve" | "rework" | "reject" | "reopen") {
+    router.post(`/companies/:companyId/publications/:id/${decision}`, validate(recordPublicationVerdictSchema), async (req, res) => {
+      const companyId = req.params.companyId as string;
+      assertCompanyAccess(req, companyId);
+      const actor = mutationActor(req);
+      if (!actor.isHuman) {
+        throw forbidden("Publication verdicts are reserved to a human actor, distinct from an agent's own work", { code: "publication_verdict_requires_human" });
+      }
+      res.json(await svc[decision]({
+        companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion, comment: req.body.comment ?? null, actor,
+      }));
+    });
+  }
+  registerVerdictRoute("approve");
+  registerVerdictRoute("rework");
+  registerVerdictRoute("reject");
+  registerVerdictRoute("reopen");
 
-  router.post("/companies/:companyId/publications/:id/request-rework", validate(requestPublicationReworkSchema), async (req, res) => {
-    const companyId = req.params.companyId as string;
-    assertCompanyAccess(req, companyId);
-    res.json(await svc.requestRework({
-      companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion, affectedPhases: req.body.affectedPhases, actor: mutationActor(req),
-    }));
-  });
-
-  router.post("/companies/:companyId/publications/:id/mark-content-changed", validate(expectedVersionBodySchema), async (req, res) => {
-    const companyId = req.params.companyId as string;
-    assertCompanyAccess(req, companyId);
-    res.json(await svc.markContentChanged({
-      companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion, actor: mutationActor(req),
-    }));
-  });
-
-  // Direct-edit retouche mode (plan decision 5): replaces content; status
-  // follows the same markContentChanged guard mark-content-changed uses.
+  // Direct-edit retouche mode: merges content (never drops a field the write
+  // does not name); writing the field of the current stage keeps earlier
+  // approvals, writing the field of an already-approved stage resets that
+  // stage and the later ones (ADR 0042, applyStagedContentWrite).
   router.patch("/companies/:companyId/publications/:id/content", validate(updatePublicationContentSchema), async (req, res) => {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);
@@ -140,15 +148,16 @@ export function publicationsRoutes(db: Db) {
     }));
   });
 
-  // Reserved to a human (board) actor: ticket requirement, enforced in the
-  // service (not just here) so no other call path can bypass it.
-  router.post("/companies/:companyId/publications/:id/authorize-send", validate(expectedVersionBodySchema), async (req, res) => {
+  // Plans the send (ADR 0042): the one human action that authorizes sending
+  // and stores its date, atomically — replaces Publications V1's two-step
+  // authorize-send then schedule. Reserved to a human (board) actor.
+  router.post("/companies/:companyId/publications/:id/plan", validate(planPublicationSendSchema), async (req, res) => {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);
     const actor = mutationActor(req);
-    if (!actor.isHuman) throw forbidden("Send authorization is reserved to a human actor", { code: "publication_send_authorization_requires_human" });
-    res.json(await svc.authorizeSend({
-      companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion, actor,
+    if (!actor.isHuman) throw forbidden("Planning a send is reserved to a human actor, distinct from stage review", { code: "publication_plan_requires_human" });
+    res.json(await svc.plan({
+      companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion, scheduledAt: new Date(req.body.scheduledAt), actor,
     }));
   });
 
@@ -160,8 +169,10 @@ export function publicationsRoutes(db: Db) {
     }));
   });
 
-  // Fil/calendrier (MON-1650): date de programmation proposée par l'agent,
-  // modifiable par tout acteur tant que l'envoi est déjà autorisé.
+  // Fil/calendrier (MON-1650): reschedules an already-planned send date.
+  // Open to any actor (agent or human); planning the *first* date is
+  // reserved to a human (`/plan`, above). Only valid once the send is
+  // already planned (`status === "scheduled"`).
   router.patch("/companies/:companyId/publications/:id/schedule", validate(setScheduledDateSchema), async (req, res) => {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);
@@ -173,7 +184,9 @@ export function publicationsRoutes(db: Db) {
   router.post("/companies/:companyId/publications/decisions", validate(bulkDecidePublicationsSchema), async (req, res) => {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);
-    const results = await svc.bulkDecide({ companyId, decisions: req.body.decisions, actor: mutationActor(req) });
+    const actor = mutationActor(req);
+    if (!actor.isHuman) throw forbidden("Publication verdicts are reserved to a human actor, distinct from an agent's own work", { code: "publication_verdict_requires_human" });
+    const results = await svc.bulkDecide({ companyId, decisions: req.body.decisions, actor });
     res.status(207).json({ results });
   });
 
