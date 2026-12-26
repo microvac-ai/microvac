@@ -500,7 +500,7 @@ export function publicationsService(db: Db) {
 
   /**
    * Direct-edit retouche mode (plan decision 5, acceptance criterion "retouche
-   * directe"): replaces the stored content and, per plan decision 11, applies
+   * directe"): merges the stored content and, per plan decision 11, applies
    * the same `markContentChanged` guard mark-content-changed does (draft
    * content edits do not move status; content changed after any phase was
    * already approved resets every approval and sends the publication back to
@@ -527,7 +527,7 @@ export function publicationsService(db: Db) {
         transitionError(err);
       }
       const [updated] = await txDb.update(publications).set({
-        content: input.content,
+        content: { ...row.content, ...input.content },
         status: next.status,
         phaseApprovals: next.phaseApprovals,
         version: row.version + 1,

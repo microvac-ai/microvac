@@ -130,7 +130,7 @@ export function publicationsRoutes(db: Db) {
     }));
   });
 
-  // Direct-edit retouche mode (plan decision 5): replaces content; status
+  // Direct-edit retouche mode: merges content; status
   // follows the same markContentChanged guard mark-content-changed uses.
   router.patch("/companies/:companyId/publications/:id/content", validate(updatePublicationContentSchema), async (req, res) => {
     const companyId = req.params.companyId as string;
