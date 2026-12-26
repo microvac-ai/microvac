@@ -1,3 +1,20 @@
+# [0.2.0-rc.143](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.142...microvac-v0.2.0-rc.143) (2026-12-26)
+
+
+### Bug Fixes
+
+* **publications:** keep the real content.mediaUrl key from V1 ([3ddf2ac](https://github.com/microvac-ai/microvac/commit/3ddf2ac1c21a8f4a6e09c0384359b83cc8281be8))
+* **publications:** preserve fields during content edits ([519abb3](https://github.com/microvac-ai/microvac/commit/519abb38fdaab086319c5723a5890d2374cc8a91))
+* **publications:** read/write media in content.media, the server-controlled key ([b8c73f4](https://github.com/microvac-ai/microvac/commit/b8c73f4c7d0b03f4314977f83832631aad431600))
+* **publications:** show the send date and plain type names on the page ([715074d](https://github.com/microvac-ai/microvac/commit/715074d802fb48a4004c8fdf00eee1819e03062d))
+* **publications:** write dates in the app language and name types in every view ([37ae33e](https://github.com/microvac-ai/microvac/commit/37ae33e59a6884a81b4358c0f9cfb46da9f8be4d))
+
+
+### Features
+
+* **publications:** ADR 0042 content-stage cutover (MON-2104) ([db72b31](https://github.com/microvac-ai/microvac/commit/db72b31ecc58ca0fa227f094c3cae19fa9a5c89f))
+* **publications:** cut UI over to ADR 0042 content-stage model ([b60c3b6](https://github.com/microvac-ai/microvac/commit/b60c3b6a9cc2134a4a258ac547d6f227df6098cc))
+
 # [0.2.0-rc.142](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.141...microvac-v0.2.0-rc.142) (2026-12-26)
 
 
