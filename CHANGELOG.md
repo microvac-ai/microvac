@@ -1,3 +1,18 @@
+# [0.2.0-rc.138](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.137...microvac-v0.2.0-rc.138) (2026-12-26)
+
+
+### Bug Fixes
+
+* **publications:** defer the content-stage conversion until the service supports it ([982ee61](https://github.com/microvac-ai/microvac/commit/982ee61723b9b5670e4fe7a6aa22c74ab2864dac))
+
+# [0.2.0-rc.137](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.136...microvac-v0.2.0-rc.137) (2026-12-26)
+
+
+### Features
+
+* **publications:** verdicts table + ADR 0042 content-stage migration (MON-2103) ([#486](https://github.com/microvac-ai/microvac/issues/486)) ([8c47365](https://github.com/microvac-ai/microvac/commit/8c47365cd73e4f1811e9bfbb2d332601b1275f2a))
+* **quality:** block new complexity, length and location problems ([#487](https://github.com/microvac-ai/microvac/issues/487)) ([ffe0c5a](https://github.com/microvac-ai/microvac/commit/ffe0c5a864bd8ce315b1839b7d50ed0ff42ef672))
+
 # [0.2.0-rc.136](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.135...microvac-v0.2.0-rc.136) (2026-12-26)
 
 

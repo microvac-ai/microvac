@@ -60,10 +60,43 @@ test("dependency-cruiser enforces the module boundaries", () => {
   assert.deepEqual(found.sort(), expected.sort());
 });
 
+test("dependency-cruiser reports the plugin boundaries in analysis", () => {
+  const dir = mkdtempSync(join(tmpdir(), "microvac-plugins-"));
+  try {
+    const cases = [
+      ["packages/microvac-a/src/a.ts", "drizzle-orm", "plugin-no-core-internals"],
+      ["packages/microvac-a/src/b.ts", "@paperclipai/db", "plugin-no-core-internals"],
+      ["packages/microvac-a/src/c.ts", "../../../server/src/services/example.js", "plugin-no-core-internals"],
+      ["packages/microvac-a/src/d.ts", "../../microvac-b/src/index.js", "plugin-no-undeclared-plugin"],
+      ["packages/microvac-a/src/e.ts", "./rules.js", null],
+      ["packages/microvac-a/src/f.ts", "@paperclipai/shared", null],
+      ["server/src/services/a.ts", "@microvac/plugin-a", "core-no-plugin"],
+      ["server/src/microvac/kernel/a.ts", "@microvac/plugin-a", null],
+      ["server/src/app.ts", "./microvac/sales/routes.js", "plugin-code-in-server"],
+      ["server/src/microvac/sales/b.ts", "./routes.js", null],
+    ];
+    const write = (path, text) => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    };
+    for (const path of ["server/src/services/example.ts", "server/src/microvac/sales/routes.ts", "packages/microvac-a/src/rules.ts", "packages/microvac-b/src/index.ts"])
+      write(path, "export const x = 1;\n");
+    for (const [file, target] of cases) write(file, `import { x } from "${target}";\nexport const y = x;\n`);
+    const run = spawnSync(join(here, "node_modules/.bin/depcruise"),
+      ["--config", join(here, "dependency-cruiser.analysis.cjs"), "--output-type", "json", "server/src", "packages/microvac-a", "packages/microvac-b"],
+      { cwd: dir, encoding: "utf8" });
+    assert.ok(run.stdout, run.stderr);
+    const found = JSON.parse(run.stdout).summary.violations.map((v) => [v.from, v.rule.name]);
+    assert.deepEqual(found.sort(), cases.filter(([, , rule]) => rule).map(([file, , rule]) => [file, rule]).sort());
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const eslint = new ESLint({ cwd: join(here, "../.."), overrideConfigFile: join(here, "eslint.config.mjs"), allowInlineConfig: false });
 async function lifecycleErrors(body, filePath = "server/src/services/example.ts", name = "agents") {
   const [result] = await eslint.lintText(`import { ${name} } from "@paperclipai/db";\n${body}\n`, { filePath });
-  return result.messages.filter((m) => m.severity === 2).length;
+  return result.messages.filter((m) => m.severity === 2 && m.ruleId === "no-restricted-syntax").length;
 }
 
 test("only agent-lifecycle creates, deletes or reconfigures an agent", async () => {
@@ -97,3 +130,34 @@ test("the offline seed copy can disable timers only", async () => {
   assert.equal(await lifecycleErrors("db.update(agents).set({ runtimeConfig })", file), 0);
   assert.equal(await lifecycleErrors('db.update(agents).set({ lifecycleState: "ready" })', file), 1);
 });
+
+// The frozen problems are counted per file: a new file has none, so its first problem fails.
+const lines = (count) => Array.from({ length: count }, (_, i) => `  use(${i});`).join("\n");
+const branches = (count) => Array.from({ length: count }, (_, i) => `  if (x === ${i}) use(${i});`).join("\n");
+for (const { rule, bad, good } of [
+  {
+    rule: "sonarjs/cognitive-complexity",
+    bad: { code: `export function f(x) {\n${branches(16)}\n}` },
+    good: { code: `export function f(x) {\n${branches(15)}\n}` },
+  },
+  {
+    rule: "max-lines-per-function",
+    bad: { code: `export function f() {\n${lines(99)}\n}` },
+    good: { code: `export function f() {\n${lines(98)}\n}` },
+  },
+  { rule: "max-lines", bad: { code: lines(501) }, good: { code: lines(500) } },
+  {
+    rule: "check-file/filename-blocklist",
+    bad: { code: "export const x = 1;", filePath: "server/src/services/new-example.ts" },
+    good: { code: "export const x = 1;", filePath: "server/src/modules/example/index.ts" },
+  },
+]) {
+  test(`${rule} blocks a new problem`, async () => {
+    const errors = async ({ code, filePath = "server/src/modules/example/new-example.ts" }) => {
+      const [result] = await eslint.lintText(`${code}\n`, { filePath });
+      return result.messages.filter((m) => m.severity === 2).map((m) => m.ruleId);
+    };
+    assert.deepEqual(await errors(bad), [rule]);
+    assert.deepEqual(await errors(good), []);
+  });
+}

@@ -138,6 +138,11 @@ own: ask Antoine first with a `request_confirmation` decision card on the task (
 question in the chat), and wait for his answer. See "Exceptions" in
 [`tools/quality/README.md`](tools/quality/README.md).
 
+A new feature outside the core (tasks, agents, runs, sign-in, permissions, decisions,
+secrets, projects) is a plugin in `packages/microvac-<name>/`. All its code lives there,
+and it uses core data only through the ports of the kernel. See
+[ADR 0044](docs/microvac/adr/0044-core-and-switchable-plugins.md).
+
 Follow these rules:
 
 - **Exit 2 means the change needs broader verification.** Run focused checks and

@@ -15,7 +15,11 @@ export interface ContentStageMigrationBackfillResult {
  * (`migrateV1PublicationToContentStage`); this selects the rows that still
  * carry the old shape and rewrites each one, following the same
  * `backfillLegacyToolOAuthTokens`/`backfillPrincipalAccessCompatibility`
- * pattern (a startup pass, not a SQL migration — see `server/src/index.ts`).
+ * pattern (a startup pass, not a SQL migration).
+ *
+ * Not called at startup yet: the Publications V1 service cannot approve or
+ * authorize a converted row. MON-2104 wires it into `server/src/index.ts` in
+ * the release that moves the service and the page to content stages.
  *
  * Candidate selection must not re-touch an already-migrated row. The new
  * model's stage keys ("text"/"media"/"storyboard") never collide with V1's

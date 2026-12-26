@@ -22,10 +22,11 @@
   "scripts": {
     "check": "pnpm check:architecture && pnpm check:code && pnpm test",
     "check:architecture": "cd ../.. && tools/quality/node_modules/.bin/depcruise --config tools/quality/dependency-cruiser.cjs --output-type err-long server/src",
-    "check:code": "cd ../.. && NODE_OPTIONS=--max-old-space-size=6000 tools/quality/node_modules/.bin/eslint -c tools/quality/eslint.config.mjs --no-inline-config --concurrency 4 server/src server/scripts cli/src packages/db/src ui/src --quiet",
+    "check:code": "cd ../.. && NODE_OPTIONS=--max-old-space-size=6000 tools/quality/node_modules/.bin/eslint -c tools/quality/eslint.config.mjs --no-inline-config --concurrency 4 server/src server/scripts cli/src packages/db/src ui/src --quiet --suppressions-location tools/quality/eslint-suppressions.json",
+    "prune": "cd ../.. && NODE_OPTIONS=--max-old-space-size=6000 tools/quality/node_modules/.bin/eslint -c tools/quality/eslint.config.mjs --no-inline-config --concurrency 4 server/src server/scripts cli/src packages/db/src ui/src --quiet --suppressions-location tools/quality/eslint-suppressions.json --prune-suppressions",
     "test": "node --test quality.test.mjs",
     "analysis": "pnpm analysis:architecture; pnpm analysis:code; pnpm analysis:duplication",
-    "analysis:architecture": "cd ../.. && tools/quality/node_modules/.bin/depcruise --config tools/quality/dependency-cruiser.analysis.cjs --output-type err server/src",
+    "analysis:architecture": "cd ../.. && tools/quality/node_modules/.bin/depcruise --config tools/quality/dependency-cruiser.analysis.cjs --output-type err server/src packages/microvac-*",
     "analysis:code": "cd ../.. && NODE_OPTIONS=--max-old-space-size=6000 tools/quality/node_modules/.bin/eslint -c tools/quality/eslint.config.mjs --no-inline-config --concurrency 4 server/src server/scripts cli/src packages/db/src ui/src",
     "analysis:duplication": "cd ../.. && tools/quality/node_modules/.bin/jscpd --config tools/quality/jscpd.json server/src ui/src"
   }
