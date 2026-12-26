@@ -1,3 +1,10 @@
+# [0.2.0-rc.142](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.141...microvac-v0.2.0-rc.142) (2026-12-26)
+
+
+### Bug Fixes
+
+* **budgets:** do not warn when unpriced usage already stops the work ([22ce445](https://github.com/microvac-ai/microvac/commit/22ce445e14de2c5abdbc5837b0bf0b279cb4aaee))
+
 # [0.2.0-rc.141](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.140...microvac-v0.2.0-rc.141) (2026-12-26)
 
 
