@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-26
 - Amends: ADR 0001 (what stays in the core), ADR 0043 (where the code of a plugin lives)
+- Amended by: ADR 0045 (the structure inside a feature)
 
 ## Context
 
