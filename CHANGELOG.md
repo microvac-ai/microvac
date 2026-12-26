@@ -1,3 +1,10 @@
+# [0.2.0-rc.138](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.137...microvac-v0.2.0-rc.138) (2026-12-26)
+
+
+### Bug Fixes
+
+* **publications:** defer the content-stage conversion until the service supports it ([982ee61](https://github.com/microvac-ai/microvac/commit/982ee61723b9b5670e4fe7a6aa22c74ab2864dac))
+
 # [0.2.0-rc.137](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.136...microvac-v0.2.0-rc.137) (2026-12-26)
 
 
