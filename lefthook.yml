@@ -1,0 +1,6 @@
+# Runs the same command as CI before a push. Install once per clone: pnpm check:hook
+no_auto_install: true
+pre-push:
+  jobs:
+    - name: quality
+      run: pnpm check

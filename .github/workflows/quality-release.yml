@@ -1,6 +1,5 @@
 name: quality-release
-# Microvac delivery pipeline. The upstream Paperclip workflows are removed from this fork:
-# they target Paperclip's own runners and release infrastructure (see UPSTREAM.md).
+# Microvac delivery pipeline.
 # Policy: no CI artifacts (no Playwright reports, traces or screenshots); semgrep always runs.
 on:
   pull_request: {branches: [rc, main]}
@@ -38,6 +37,39 @@ jobs:
       # Only findings introduced by the change fail the build: the inherited
       # Paperclip code base is not re-audited on every PR.
       - run: semgrep scan --config p/default --error --baseline-commit "$BASE_SHA"
+  # Architecture and code rules: the same `pnpm check` as before a push (tools/quality/README.md).
+  quality-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: "quality-release-gates-${{ github.ref }}"
+      cancel-in-progress: true
+    outputs:
+      rules-changed: ${{ steps.rules.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: {node-version: 24}
+      # A change to a rule or an exception waits for a human (job quality-exception).
+      # The first PR adds these files: nothing to compare yet.
+      - name: Detect a change to the rules
+        id: rules
+        if: github.event_name == 'pull_request'
+        run: |
+          files="tools/quality/exceptions.json tools/quality/eslint.config.mjs tools/quality/dependency-cruiser.cjs"
+          if git cat-file -e "$BASE_SHA:tools/quality/exceptions.json" 2>/dev/null \
+            && ! git diff --quiet "$BASE_SHA...HEAD" -- $files; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - run: corepack enable && pnpm check
+  quality-exception:
+    needs: [quality-gates]
+    if: needs.quality-gates.outputs.rules-changed == 'true'
+    runs-on: ubuntu-latest
+    environment: quality-exception
+    steps:
+      - run: echo "The rule change is approved."
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -66,7 +98,7 @@ jobs:
     # the test pipeline changes). Files are balanced across the 16 shards by
     # recorded duration and run through the upstream lanes with parallel workers
     # (scripts/run-vitest-stable.mjs). Shards that run native Runner suites
-    # restore the Rust build from the Actions cache. 16 shards + semgrep + quality = 18 jobs,
+    # restore the Rust build from the Actions cache. 16 shards + semgrep + quality + quality-gates = 19 jobs,
     # under the 20 concurrent jobs of the GitHub free plan.
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -142,7 +174,7 @@ jobs:
           path: ${{ env.RUNNER_TARGET }}
           key: ${{ steps.runner-cache.outputs.cache-primary-key }}
   release:
-    needs: [semgrep, quality, tests]
+    needs: [semgrep, quality, quality-gates, tests]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 90

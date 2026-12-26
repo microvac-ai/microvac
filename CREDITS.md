@@ -16,7 +16,7 @@ Code added by Microvac is released under the same MIT License (`Copyright (c) 20
 - Task creation defaults, per-task model and reasoning effort, and explicit block reasons.
 - Long term: a plugin-first core built on [Cordis](https://github.com/cordiverse/cordis).
 
-The internal package names, environment variables (`PAPERCLIP_*`) and data directories are deliberately kept identical to Paperclip so that upstream fixes keep merging cleanly. See [`UPSTREAM.md`](UPSTREAM.md).
+The internal package names, environment variables (`PAPERCLIP_*`) and data directories still carry the Paperclip name. See [`UPSTREAM.md`](UPSTREAM.md).
 
 ## Third-party notices
 
