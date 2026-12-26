@@ -1,0 +1,14 @@
+{
+  "name": "@microvac/proof-tools",
+  "private": true,
+  "type": "module",
+  "description": "Formal proofs of the business rules (ADR 0045). Installed apart from the workspace.",
+  "packageManager": "pnpm@9.15.4",
+  "devDependencies": {
+    "lemmascript": "0.6.24"
+  },
+  "scripts": {
+    "check": "node prove.mjs",
+    "test": "node --test prove.test.mjs"
+  }
+}
