@@ -13,7 +13,7 @@ function publication(overrides: Partial<Publication>): Publication {
     companyId: "company-1",
     type: "linkedin_text",
     status: "scheduled",
-    phaseApprovals: {},
+    stageApprovals: {},
     content: { text: "Hello world" },
     scheduledAt: null,
     outcomeLink: null,
@@ -70,6 +70,8 @@ describe("PublicationsTimeline", () => {
     expect(container.querySelectorAll('[data-testid="publications-timeline-row"]')).toHaveLength(1);
     expect(container.textContent).toContain("Hello world");
     expect(container.textContent).not.toContain("Not dated yet");
+    expect(container.textContent).toContain("LinkedIn text");
+    expect(container.textContent).not.toContain("linkedin_text");
 
     await act(async () => root.unmount());
   });

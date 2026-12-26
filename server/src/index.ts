@@ -225,6 +225,7 @@ import { startMicrovacCoreUpdates } from "./microvac/updates/start.js";
 import { registerSecretRequestExpiryWork } from "./microvac/secret-requests/expiry.js";
 import { registerProjectSnoozeResumeWork } from "./microvac/project-pause/expiry.js";
 import { registerPublicationsDueWakeScan } from "./microvac/publications/due-wake-scan.js";
+import { backfillPublicationsToContentStages } from "./microvac/publications/content-stage-migration-backfill.js";
 import { createStorageServiceFromConfig } from "./storage/index.js";
 import { abortInFlightMultipartUploads } from "./storage/s3-multipart.js";
 import { printStartupBanner } from "./startup-banner.js";
@@ -883,6 +884,10 @@ async function startServerWithDatabaseTeardown(
   const toolOAuthBackfill = await backfillLegacyToolOAuthTokens(db as any);
   if (toolOAuthBackfill.sanitizedConnections > 0 || toolOAuthBackfill.migratedConnections > 0) {
     logger.info(toolOAuthBackfill, "Backfilled legacy tool OAuth credentials into company secrets");
+  }
+  const publicationsContentStageBackfill = await backfillPublicationsToContentStages(db as any);
+  if (publicationsContentStageBackfill.migrated > 0) {
+    logger.info(publicationsContentStageBackfill, "Backfilled publications to the ADR 0042 content-stage model");
   }
   const confirmationSweep = await issueThreadInteractionService(db as any)
     .sweepSupersededPendingRequestConfirmations();
