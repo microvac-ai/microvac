@@ -14,6 +14,7 @@ import {
   companies,
   createDb,
   publications,
+  publicationVerdicts,
 } from "@paperclipai/db";
 import {
   getEmbeddedPostgresTestSupport,
@@ -23,6 +24,7 @@ import { errorHandler } from "../../middleware/index.js";
 import { microvacPortsPlugin } from "../kernel/ports.js";
 import { activatePublications, publicationsPort } from "./port.js";
 import { publicationsRoutes } from "./routes.js";
+import { backfillPublicationsToContentStages } from "./content-stage-migration-backfill.js";
 
 const external = resolveExternalTestDatabaseUrl("PAPERCLIP_PUBLICATIONS_TEST_DATABASE_URL");
 const embeddedPostgresSupport = external ? { supported: true, reason: undefined } : await getEmbeddedPostgresTestSupport();
@@ -56,6 +58,7 @@ describeEmbeddedPostgres("publications routes", () => {
     deactivate?.();
     deactivate = null;
     await db.delete(activityLog);
+    await db.delete(publicationVerdicts);
     await db.delete(publications);
     await db.delete(agents);
     await db.delete(companies);
@@ -682,5 +685,193 @@ describeEmbeddedPostgres("publications routes", () => {
     const [row] = await db.select().from(publications).where(eq(publications.id, created.id));
     expect(row?.status).toBe("scheduled");
     expect(row?.scheduledAt?.toISOString()).toBe("2020-01-01T00:00:00.000Z");
+  });
+
+  describe("GET .../verdicts (ADR 0042 \"Verdicts\", MON-2103)", () => {
+    it("answers 404 for an unknown publication", async () => {
+      const { companyId, agentId } = await seedCompany();
+      await request(app(agentActor(companyId, agentId)))
+        .get(`/api/companies/${companyId}/publications/${randomUUID()}/verdicts`)
+        .expect(404);
+    });
+
+    it("rejects a cross-company read", async () => {
+      const { companyId, agentId } = await seedCompany("Owner Co");
+      const { companyId: otherCompanyId, agentId: otherAgentId } = await seedCompany("Other Co");
+      const created = (await request(app(agentActor(companyId, agentId)))
+        .post(`/api/companies/${companyId}/publications`)
+        .send({ type: "linkedin_text" }).expect(201)).body;
+
+      await request(app(agentActor(otherCompanyId, otherAgentId)))
+        .get(`/api/companies/${companyId}/publications/${created.id}/verdicts`)
+        .expect(403);
+    });
+
+    it("answers an empty list before any verdict is recorded", async () => {
+      const { companyId, agentId } = await seedCompany();
+      const created = (await request(app(agentActor(companyId, agentId)))
+        .post(`/api/companies/${companyId}/publications`)
+        .send({ type: "linkedin_text" }).expect(201)).body;
+
+      const res = await request(app(agentActor(companyId, agentId)))
+        .get(`/api/companies/${companyId}/publications/${created.id}/verdicts`)
+        .expect(200);
+      expect(res.body).toEqual([]);
+    });
+
+    it("relays the append-only log, oldest first, scoped to the publication's own company", async () => {
+      const { companyId, agentId } = await seedCompany("Owner Co");
+      const { companyId: otherCompanyId, agentId: otherAgentId } = await seedCompany("Other Co");
+      const created = (await request(app(agentActor(companyId, agentId)))
+        .post(`/api/companies/${companyId}/publications`)
+        .send({ type: "linkedin_text_media" }).expect(201)).body;
+      const otherPublication = (await request(app(agentActor(otherCompanyId, otherAgentId)))
+        .post(`/api/companies/${otherCompanyId}/publications`)
+        .send({ type: "linkedin_text" })
+        .expect(201)).body;
+
+      const base = {
+        companyId,
+        publicationId: created.id,
+        publicationVersion: 1,
+        contentSnapshot: { text: "v1" },
+        actorType: "user" as const,
+        actorUserId: "board-user",
+      };
+      await db.insert(publicationVerdicts).values({ ...base, stage: "media", decision: "reject", comment: "blurry" });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await db.insert(publicationVerdicts).values({
+        ...base,
+        stage: "media",
+        decision: "approve",
+        comment: null,
+        publicationVersion: 2,
+      });
+      // Noise: a verdict against a different publication/company must never leak in.
+      await db.insert(publicationVerdicts).values({
+        companyId: otherCompanyId,
+        publicationId: otherPublication.id,
+        stage: "text",
+        publicationVersion: 1,
+        decision: "approve",
+        contentSnapshot: {},
+        actorType: "user",
+        actorUserId: "other-user",
+      });
+
+      const res = await request(app(agentActor(companyId, agentId)))
+        .get(`/api/companies/${companyId}/publications/${created.id}/verdicts`)
+        .expect(200);
+      expect(res.body).toHaveLength(2);
+      expect(res.body[0]).toMatchObject({ stage: "media", decision: "reject", comment: "blurry", publicationVersion: 1 });
+      expect(res.body[1]).toMatchObject({ stage: "media", decision: "approve", comment: null, publicationVersion: 2 });
+      expect(res.body.every((v: { publicationId: string }) => v.publicationId === created.id)).toBe(true);
+    });
+  });
+
+  describe("backfillPublicationsToContentStages (ADR 0042 migration, MON-2103)", () => {
+    async function rawPublication(
+      companyId: string,
+      createdByAgentId: string,
+      overrides: Partial<typeof publications.$inferInsert> = {},
+    ) {
+      const [row] = await db
+        .insert(publications)
+        .values({
+          companyId,
+          createdByAgentId,
+          type: "linkedin_text",
+          status: "draft",
+          version: 1,
+          content: {},
+          phaseApprovals: {},
+          ...overrides,
+        })
+        .returning();
+      return row!;
+    }
+
+    it("migrates every V1 status/phaseApprovals combination for both publication types, across two companies, without cross-company leakage", async () => {
+      const { companyId: companyA, agentId: agentA } = await seedCompany("Alpha Co");
+      const { companyId: companyB, agentId: agentB } = await seedCompany("Beta Co");
+
+      const aDraft = await rawPublication(companyA, agentA, { status: "draft", phaseApprovals: {} });
+      const aTextOnlyUnderReview = await rawPublication(companyA, agentA, {
+        type: "linkedin_text",
+        status: "editorial_review",
+        phaseApprovals: {},
+      });
+      const aMediaFirstNothingApproved = await rawPublication(companyA, agentA, {
+        type: "linkedin_text_media",
+        status: "media_review",
+        phaseApprovals: {},
+      });
+      const aMediaApprovedAwaitingText = await rawPublication(companyA, agentA, {
+        type: "linkedin_text_media",
+        status: "editorial_review",
+        phaseApprovals: { media_review: true },
+      });
+      const aSendAuthorization = await rawPublication(companyA, agentA, {
+        type: "linkedin_text_media",
+        status: "send_authorization",
+        phaseApprovals: { media_review: true, editorial_review: true },
+      });
+
+      const bTextApprovedUnderMediaReview = await rawPublication(companyB, agentB, {
+        type: "linkedin_text_media",
+        status: "media_review",
+        phaseApprovals: { editorial_review: true },
+      });
+      const bPublished = await rawPublication(companyB, agentB, {
+        type: "linkedin_text",
+        status: "published",
+        phaseApprovals: { editorial_review: true },
+      });
+
+      const result = await backfillPublicationsToContentStages(db);
+      expect(result.migrated).toBeGreaterThanOrEqual(6);
+
+      const reread = async (id: string) => (await db.select().from(publications).where(eq(publications.id, id)))[0]!;
+
+      // draft: untouched (both models agree).
+      expect(await reread(aDraft.id)).toMatchObject({ status: "draft", phaseApprovals: {} });
+      // linkedin_text's only phase: editorial_review -> text_review.
+      expect(await reread(aTextOnlyUnderReview.id)).toMatchObject({ status: "text_review", phaseApprovals: {} });
+      // linkedin_text_media at V1's first phase (media_review), nothing approved
+      // -> ADR 0042 reverses the order: text_review, not media_review.
+      expect(await reread(aMediaFirstNothingApproved.id)).toMatchObject({ status: "text_review", phaseApprovals: {} });
+      // media already approved, waiting on V1's editorial_review -> still text_review
+      // (new order), keeping the media approval.
+      expect(await reread(aMediaApprovedAwaitingText.id)).toMatchObject({
+        status: "text_review",
+        phaseApprovals: { media: true },
+      });
+      // send_authorization: unchanged, every phase mapped to approved.
+      expect(await reread(aSendAuthorization.id)).toMatchObject({
+        status: "send_authorization",
+        phaseApprovals: { text: true, media: true },
+      });
+      // Company B, unaffected by company A's rows above:
+      // text approved, waiting on V1's media_review -> new model's media_review too (order unchanged for this case).
+      expect(await reread(bTextApprovedUnderMediaReview.id)).toMatchObject({
+        status: "media_review",
+        phaseApprovals: { text: true },
+      });
+      expect(await reread(bPublished.id)).toMatchObject({ status: "published", phaseApprovals: { text: true } });
+
+      // Company isolation: every row kept its own companyId.
+      expect((await reread(bTextApprovedUnderMediaReview.id)).companyId).toBe(companyB);
+      expect((await reread(aSendAuthorization.id)).companyId).toBe(companyA);
+
+      // Idempotent: a second pass finds nothing left to migrate, and does not
+      // re-touch the ambiguous "media_review" collision case (new model's
+      // media_review vs V1's media_review) from company B.
+      const second = await backfillPublicationsToContentStages(db);
+      expect(second.migrated).toBe(0);
+      expect(await reread(bTextApprovedUnderMediaReview.id)).toMatchObject({
+        status: "media_review",
+        phaseApprovals: { text: true },
+      });
+    });
   });
 });

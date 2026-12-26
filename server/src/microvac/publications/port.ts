@@ -4,7 +4,7 @@ import type { Context, Fiber } from "@deepseek-ai/cordis";
 import type { Entry } from "@deepseek-ai/cordis-plugin-loader";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
-import { publications } from "@paperclipai/db";
+import { publications, publicationVerdicts } from "@paperclipai/db";
 import {
   approvePhase,
   authorizeSend,
@@ -19,10 +19,12 @@ import {
   startValidation,
   type PublicationOutcome,
   type PublicationPhaseApprovals,
+  type PublicationStageId,
   type PublicationState,
   type PublicationStatus,
   type PublicationType,
   type PublicationValidationPhase,
+  type PublicationVerdictDecision,
 } from "@paperclipai/shared";
 import { badRequest, conflict, forbidden, notFound, unprocessable } from "../../errors.js";
 import { logActivity, publishActivity, type ActivityPublication } from "../../services/activity-log.js";
@@ -105,6 +107,41 @@ export interface Publication {
 export type PublicationItemResult<T> =
   | { ok: true; id: string; publication: T }
   | { ok: false; id: string; error: string; code: string };
+
+/** One row of the append-only `publication_verdicts` log (ADR 0042 "Verdicts", MON-2103). */
+export interface PublicationVerdict {
+  id: string;
+  companyId: string;
+  publicationId: string;
+  stage: PublicationStageId;
+  publicationVersion: number;
+  decision: PublicationVerdictDecision;
+  comment: string | null;
+  contentSnapshot: Record<string, unknown>;
+  actorType: "user" | "agent";
+  actorUserId: string | null;
+  actorAgentId: string | null;
+  runId: string | null;
+  createdAt: Date;
+}
+
+function toVerdict(row: typeof publicationVerdicts.$inferSelect): PublicationVerdict {
+  return {
+    id: row.id,
+    companyId: row.companyId,
+    publicationId: row.publicationId,
+    stage: row.stage,
+    publicationVersion: row.publicationVersion,
+    decision: row.decision,
+    comment: row.comment ?? null,
+    contentSnapshot: row.contentSnapshot ?? {},
+    actorType: row.actorType,
+    actorUserId: row.actorUserId ?? null,
+    actorAgentId: row.actorAgentId ?? null,
+    runId: row.runId ?? null,
+    createdAt: row.createdAt,
+  };
+}
 
 function toPublication(row: typeof publications.$inferSelect): Publication {
   return {
@@ -201,6 +238,16 @@ export function publicationsService(db: Db) {
   async function list(companyId: string): Promise<Publication[]> {
     const rows = await db.select().from(publications).where(eq(publications.companyId, companyId));
     return rows.map(toPublication);
+  }
+
+  /** Reads the append-only verdict log for one publication, oldest first (ADR 0042 "Verdicts", MON-2103). */
+  async function listVerdicts(companyId: string, publicationId: string): Promise<PublicationVerdict[]> {
+    const rows = await db
+      .select()
+      .from(publicationVerdicts)
+      .where(and(eq(publicationVerdicts.companyId, companyId), eq(publicationVerdicts.publicationId, publicationId)))
+      .orderBy(publicationVerdicts.createdAt);
+    return rows.map(toVerdict);
   }
 
   async function create(input: {
@@ -578,6 +625,7 @@ export function publicationsService(db: Db) {
   return {
     get,
     list,
+    listVerdicts,
     create,
     startValidation: startPublicationValidation,
     approvePhase: approvePublicationPhase,
