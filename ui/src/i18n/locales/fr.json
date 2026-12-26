@@ -595,6 +595,10 @@
       "affectedAgent": "{{name}} ({{company}})",
       "noAffected": "No agent is currently configured for it.",
       "disable": "Disable"
+    },
+    "companyPlugins": {
+      "title": "Plugins de {{company}}",
+      "description": "Éteignez un plugin pour cette company seulement. Ses données sont gardées et reviennent quand vous le rallumez."
     }
   }
 }

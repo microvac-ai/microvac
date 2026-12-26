@@ -4,6 +4,7 @@ import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { useExperimentalSettings } from "@/hooks/useExperimentalSettings";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { SettingToggleCard } from "@/components/SettingToggleCard";
+import { CompanyPluginsSection } from "@/microvac/settings/CompanyPlugins";
 import { t as T } from "@/i18n";
 
 // PAP-11233: keep Conference Room code intact, but hide the user-facing opt-in for now.
@@ -208,6 +209,8 @@ export function CompanyFeaturesSettings() {
           ariaLabel={T("pages.InstanceExperimentalSettings.toggleTaskPlanDecomposition")}
         />
       </section>
+
+      <CompanyPluginsSection />
     </div>
   );
 }

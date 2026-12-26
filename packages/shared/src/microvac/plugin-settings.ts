@@ -163,3 +163,12 @@ export interface MicrovacAvailableBundledPlugin {
 export interface EnableMicrovacBundledPlugin {
   name: string;
 }
+
+/** A running plugin as one company sees it: on, or switched off for that company only (ADR 0044). */
+export interface MicrovacCompanyPlugin {
+  id: string;
+  /** Package name, e.g. `@microvac/plugin-sales`. */
+  name: string;
+  displayName: string;
+  enabled: boolean;
+}

@@ -38,4 +38,6 @@ Rules for a plugin:
 
 - The kernel needs ports for what plugins use today by direct import. A port is a contract: a change to it is a change for every plugin.
 - Each plugin must work with only a part of the companies.
-- Rules 1, 2, 3, 6 and 7 are not built yet. This ADR is the target, not a description of the current code.
+- Rule 1 is built for the plugins that use `corePort`: their routes and pages stop for a company that switched them off. The other plugins are still on or off for the whole instance.
+- Rule 7 is built for requests only. A plugin with background work must also check the choice of each company.
+- Rules 2, 3 and 6 are not built yet. This ADR is the target, not a description of the current code.
