@@ -2,7 +2,6 @@ import { z } from "zod";
 
 export const publicationTypeSchema = z.string().trim().min(1).max(80);
 export const publicationContentSchema = z.record(z.string(), z.unknown());
-export const publicationValidationPhaseSchema = z.string().trim().min(1).max(80);
 
 export const createPublicationSchema = z
   .object({
@@ -19,17 +18,19 @@ export const bulkCreatePublicationsSchema = z
 
 export const expectedVersionSchema = z.number().int().min(1);
 
-export const approvePublicationPhaseSchema = z
+export const expectedVersionBodySchema = z
   .object({
     expectedVersion: expectedVersionSchema,
-    phase: publicationValidationPhaseSchema,
   })
   .strict();
 
-export const requestPublicationReworkSchema = z
+/** A comment on a verdict (ADR 0042 "Verdicts"): required for rework/reject, optional for approve/reopen — enforced in the service (port.ts), not here, since the rule depends on which decision this body belongs to. */
+export const publicationVerdictCommentSchema = z.string().trim().min(1).max(5000);
+
+export const recordPublicationVerdictSchema = z
   .object({
     expectedVersion: expectedVersionSchema,
-    affectedPhases: z.array(publicationValidationPhaseSchema).min(1).max(20),
+    comment: publicationVerdictCommentSchema.optional(),
   })
   .strict();
 
@@ -38,25 +39,31 @@ export const bulkPublicationDecisionSchema = z.discriminatedUnion("decision", [
     id: z.string().guid(),
     expectedVersion: expectedVersionSchema,
     decision: z.literal("approve"),
-    phase: publicationValidationPhaseSchema,
+    comment: publicationVerdictCommentSchema.optional(),
   }).strict(),
   z.object({
     id: z.string().guid(),
     expectedVersion: expectedVersionSchema,
     decision: z.literal("rework"),
-    affectedPhases: z.array(publicationValidationPhaseSchema).min(1).max(20),
+    comment: publicationVerdictCommentSchema.optional(),
+  }).strict(),
+  z.object({
+    id: z.string().guid(),
+    expectedVersion: expectedVersionSchema,
+    decision: z.literal("reject"),
+    comment: publicationVerdictCommentSchema.optional(),
+  }).strict(),
+  z.object({
+    id: z.string().guid(),
+    expectedVersion: expectedVersionSchema,
+    decision: z.literal("reopen"),
+    comment: publicationVerdictCommentSchema.optional(),
   }).strict(),
 ]);
 
 export const bulkDecidePublicationsSchema = z
   .object({
     decisions: z.array(bulkPublicationDecisionSchema).min(1).max(100),
-  })
-  .strict();
-
-export const expectedVersionBodySchema = z
-  .object({
-    expectedVersion: expectedVersionSchema,
   })
   .strict();
 
@@ -68,6 +75,15 @@ export const recordPublicationOutcomeSchema = z
   })
   .strict();
 
+/** Body of the human-reserved `/plan` route (ADR 0042: authorizes the send and stores its date, atomically). */
+export const planPublicationSendSchema = z
+  .object({
+    expectedVersion: expectedVersionSchema,
+    scheduledAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+/** Body of the `/schedule` reschedule route: moving an already-planned date, open to any actor. */
 export const setScheduledDateSchema = z
   .object({
     expectedVersion: expectedVersionSchema,

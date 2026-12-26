@@ -25,7 +25,7 @@ import { publicationsRoutes } from "./routes.js";
 
 /**
  * MON-1677: verifies the `local_trusted` deployment-mode semantics that
- * `authorize-send`'s human check (`req.actor.type === "board"`,
+ * `plan`'s human check (`req.actor.type === "board"`,
  * server/src/microvac/publications/port.ts `isHuman`) relies on, end to end
  * through real HTTP requests from separate OS processes — not a hand-built
  * `req.actor` fixture (see routes.test.ts for the fixture-level coverage of
@@ -37,7 +37,7 @@ import { publicationsRoutes } from "./routes.js";
  * process as NOT an agent run (server/src/middleware/local-agent-process-
  * boundary.ts, exhaustively covered by its own process-spawning test suite in
  * local-agent-process-boundary.test.ts). This test closes the loop: an
- * agent-run process calling `authorize-send` directly over HTTP, bypassing
+ * agent-run process calling `plan` directly over HTTP, bypassing
  * its own agent key, is downgraded to `{ type: "none" }` and rejected, never
  * elevated to "human" merely because it reached the local port without
  * credentials.
@@ -54,7 +54,7 @@ if (!embeddedPostgresSupport.supported || !processSpawningSupported) {
   );
 }
 
-describeSupported("authorize-send honors the local_trusted agent-process boundary", () => {
+describeSupported("plan honors the local_trusted agent-process boundary", () => {
   let db!: ReturnType<typeof createDb>;
   let tempDb: Awaited<ReturnType<typeof startEmbeddedPostgresTestDatabase>> | null = null;
   let server: Server;
@@ -144,7 +144,7 @@ describeSupported("authorize-send honors the local_trusted agent-process boundar
     // process, mirroring a human using the local web app with no credentials.
     const created = (await postFromProcess(
       `/companies/${companyId}/publications`,
-      { type: "linkedin_text" },
+      { type: "linkedin_text", content: { text: "Ready to ship" } },
       operatorEnvironment(),
     )) as { status: number; body: { id: string; version: number } };
     expect(created.status).toBe(201);
@@ -158,20 +158,20 @@ describeSupported("authorize-send honors the local_trusted agent-process boundar
     expect(started.status).toBe(200);
 
     const approved = (await postFromProcess(
-      `/companies/${companyId}/publications/${publicationId}/approve-phase`,
-      { expectedVersion: started.body.version, phase: "editorial_review" },
+      `/companies/${companyId}/publications/${publicationId}/approve`,
+      { expectedVersion: started.body.version },
       operatorEnvironment(),
     )) as { status: number; body: { version: number; status: string } };
     expect(approved.status).toBe(200);
     expect(approved.body.status).toBe("send_authorization");
 
-    // An agent-run process (PAPERCLIP_RUN_ID set) calling authorize-send
+    // An agent-run process (PAPERCLIP_RUN_ID set) calling plan
     // directly over HTTP without its agent key is downgraded to { type:
     // "none" } by the process boundary, never implicitly elevated to board
     // merely for lacking a bearer token on a local_trusted instance.
     const deniedToAgentRun = await postFromProcess(
-      `/companies/${companyId}/publications/${publicationId}/authorize-send`,
-      { expectedVersion: approved.body.version },
+      `/companies/${companyId}/publications/${publicationId}/plan`,
+      { expectedVersion: approved.body.version, scheduledAt: "2027-01-10T09:00:00.000Z" },
       agentRunEnvironment(),
     );
     expect(deniedToAgentRun.status).toBe(401);
@@ -181,11 +181,11 @@ describeSupported("authorize-send honors the local_trusted agent-process boundar
     expect(row?.version).toBe(approved.body.version);
 
     // The operator process (no run id, the same process class a human's
-    // browser session resolves to) is granted board access and may authorize
+    // browser session resolves to) is granted board access and may plan
     // the send.
     const authorizedByOperator = (await postFromProcess(
-      `/companies/${companyId}/publications/${publicationId}/authorize-send`,
-      { expectedVersion: approved.body.version },
+      `/companies/${companyId}/publications/${publicationId}/plan`,
+      { expectedVersion: approved.body.version, scheduledAt: "2027-01-10T09:00:00.000Z" },
       operatorEnvironment(),
     )) as { status: number; body: { status: string } };
     expect(authorizedByOperator.status).toBe(200);

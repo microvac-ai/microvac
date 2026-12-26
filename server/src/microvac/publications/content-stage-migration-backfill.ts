@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import { publications } from "@paperclipai/db";
-import { migrateV1PublicationToContentStage, type ContentStagePublicationType } from "@paperclipai/shared";
+import { migrateV1PublicationToContentStage } from "@paperclipai/shared";
 
 export interface ContentStageMigrationBackfillResult {
   scanned: number;
@@ -17,9 +17,9 @@ export interface ContentStageMigrationBackfillResult {
  * `backfillLegacyToolOAuthTokens`/`backfillPrincipalAccessCompatibility`
  * pattern (a startup pass, not a SQL migration).
  *
- * Not called at startup yet: the Publications V1 service cannot approve or
- * authorize a converted row. MON-2104 wires it into `server/src/index.ts` in
- * the release that moves the service and the page to content stages.
+ * Called at startup from `server/src/index.ts` (MON-2104): the service and
+ * routes now speak the content-stage model exclusively, so every row must be
+ * converted before anything reads or mutates it.
  *
  * Candidate selection must not re-touch an already-migrated row. The new
  * model's stage keys ("text"/"media"/"storyboard") never collide with V1's
@@ -44,28 +44,27 @@ export async function backfillPublicationsToContentStages(db: Db): Promise<Conte
     .select()
     .from(publications)
     .where(sql`
-      (${publications.phaseApprovals} ?| array['editorial_review', 'media_review'])
+      (${publications.stageApprovals} ?| array['editorial_review', 'media_review'])
       OR (
         ${publications.status} IN ('media_review', 'editorial_review')
-        AND NOT (${publications.phaseApprovals} ?| array['text', 'media', 'storyboard'])
+        AND NOT (${publications.stageApprovals} ?| array['text', 'media', 'storyboard'])
       )
     `);
 
   for (const row of candidates) {
     const next = migrateV1PublicationToContentStage({
-      type: row.type as ContentStagePublicationType,
+      type: row.type,
       status: row.status,
-      phaseApprovals: row.phaseApprovals ?? {},
+      // The physical JSONB still holds the pre-migration (V1) shape for an
+      // unconverted row even though the column's forward-looking TS type is
+      // the new one: this cast documents that gap, it does not create it.
+      phaseApprovals: (row.stageApprovals ?? {}) as unknown as Partial<Record<"editorial_review" | "media_review", boolean>>,
     });
     await db
       .update(publications)
       .set({
-        // Deliberately writes values outside the current `PublicationStatus`/
-        // `PublicationPhaseApprovals` unions — MON-2104 retypes this column
-        // once the service itself cuts over to the content-stage model; this
-        // backfill is the one place allowed to write the new shape early.
-        status: next.status as unknown as typeof publications.$inferInsert.status,
-        phaseApprovals: next.stageApprovals as unknown as typeof publications.$inferInsert.phaseApprovals,
+        status: next.status,
+        stageApprovals: next.stageApprovals,
         updatedAt: new Date(),
       })
       .where(eq(publications.id, row.id));
