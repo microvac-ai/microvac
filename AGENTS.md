@@ -133,8 +133,10 @@ Then run the architecture and code rules. CI runs the same command:
 pnpm check
 ```
 
-Correct the code when a rule fails. Never weaken a rule to pass: see "Exceptions"
-in [`tools/quality/README.md`](tools/quality/README.md).
+Correct the code when a rule fails. Never add an exception or weaken a rule on your
+own: ask Antoine first with a `request_confirmation` decision card on the task (or a
+question in the chat), and wait for his answer. See "Exceptions" in
+[`tools/quality/README.md`](tools/quality/README.md).
 
 Follow these rules:
 

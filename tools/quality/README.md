@@ -25,7 +25,14 @@ Every message says why the rule exists and how to correct the code.
 
 ## Exceptions
 
-Correct the code first. If the rule is wrong for a file, add an entry to `exceptions.json`:
+Correct the code first. If the rule is wrong for a file, ask Antoine **before** you change a rule or an exception:
+
+1. Ask in the discussion where you do the work. On a Microvac task, post a `request_confirmation` decision card. In a chat, ask the question there.
+2. Give the rule, the file, the reason, and what the correction of the code would cost.
+3. Wait for the answer. No answer is not an approval. If the answer is no, correct the code.
+4. After a yes, make the change and put the link to the decision in the PR.
+
+An exception is an entry in `exceptions.json`:
 
 ```json
 [{ "rule": "max-lines", "files": ["server/src/example.ts"], "reason": "Why the rule is wrong here" }]
