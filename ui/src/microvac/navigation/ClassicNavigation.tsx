@@ -12,7 +12,7 @@ import { mergeVisibleOrder } from "@/components/CoordinatorSidebar";
 import { cn } from "@/lib/utils";
 import { PageCount, PageNavEntry, usePageOccupant } from "@/microvac/pages/PageSlot";
 
-export const CLASSIC_NAV_ORDER = ["search", "home", "dashboard", "responsibilities", "chat", "tasks", "inbox", "decisions", "blocked", "sales", "archify", "floorplan", "status", "conference", "projects", "routines", "artifacts", "cases", "goals", "workspaces", "agents", "skills", "apps", "activity"] as const;
+export const CLASSIC_NAV_ORDER = ["search", "home", "dashboard", "responsibilities", "chat", "tasks", "inbox", "decisions", "blocked", "sales", "archify", "floorplan", "publications", "status", "conference", "projects", "routines", "artifacts", "cases", "goals", "workspaces", "agents", "skills", "apps", "activity"] as const;
 export type ClassicNavId = typeof CLASSIC_NAV_ORDER[number];
 
 const labels: Record<ClassicNavId, () => string> = {
@@ -22,7 +22,7 @@ const labels: Record<ClassicNavId, () => string> = {
   dashboard: () => T("components.Sidebar.dashboard"), chat: () => T("components.Sidebar.chat"),
   tasks: () => T("components.Sidebar.tasks"), inbox: () => T("components.Sidebar.inbox"),
   decisions: () => T("components.Sidebar.decisions"), blocked: () => T("components.CoordinatorSidebar.blocked"),
-  sales: () => T("components.SidebarOrderSettings.sales"), archify: () => "Archify", floorplan: () => "Floorplan", status: () => T("components.Sidebar.status"),
+  sales: () => T("components.SidebarOrderSettings.sales"), archify: () => "Archify", floorplan: () => "Floorplan", publications: () => "Publications", status: () => T("components.Sidebar.status"),
   conference: () => T("components.Sidebar.conferenceRoom"), projects: () => T("components.Sidebar.projects"),
   routines: () => T("components.Sidebar.routines"), artifacts: () => T("components.Sidebar.artifacts"),
   cases: () => T("components.Sidebar.cases"), goals: () => T("components.Sidebar.goals"),
@@ -61,6 +61,7 @@ export function ClassicSidebarNavigation(p: ClassicSidebarNavigationProps) {
     sales: <PageNavEntry slot="sales" companyId={p.companyId}>{entry => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}</PageNavEntry>,
     archify: <PageNavEntry slot="archify" companyId={p.companyId}>{entry => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}</PageNavEntry>,
     floorplan: <PageNavEntry slot="floorplan" companyId={p.companyId}>{entry => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}</PageNavEntry>,
+    publications: <PageNavEntry slot="publications" companyId={p.companyId}>{entry => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}</PageNavEntry>,
     status: p.showStatusCards ? <SidebarNavItem to="/status" label={T("components.Sidebar.status")} icon={LayoutGrid} textBadge="beta" /> : null,
     conference: p.conferenceRoomChatEnabled ? <SidebarNavItem to="/board-chat" label={T("components.Sidebar.conferenceRoom")} icon={MessagesSquare} /> : null,
     projects: <>
@@ -86,6 +87,7 @@ export function ClassicNavGroup({ userId, entries }: { userId: string | null | u
   const sales = usePageOccupant("sales");
   const archify = usePageOccupant("archify");
   const floorplan = usePageOccupant("floorplan");
+  const publications = usePageOccupant("publications");
   const visible = order.order.filter(id => {
     const entry = entries[id as ClassicNavId];
     if (entry == null || hidden.hidden.has(id)) return false;
@@ -94,6 +96,7 @@ export function ClassicNavGroup({ userId, entries }: { userId: string | null | u
       if (id === "sales") return !!sales?.navigation;
       if (id === "archify") return !!archify?.navigation;
       if (id === "floorplan") return !!floorplan?.navigation;
+      if (id === "publications") return !!publications?.navigation;
     }
     return true;
   });
