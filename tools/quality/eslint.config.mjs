@@ -63,16 +63,16 @@ export default [
   {
     files: ["server/src/**/*.ts", "ui/src/**/*.{ts,tsx}"],
     rules: {
-      "sonarjs/cognitive-complexity": ["warn", 15],
-      "max-lines-per-function": ["warn", { max: 100, skipBlankLines: true, skipComments: true }],
-      "max-lines": ["warn", { max: 500, skipBlankLines: true, skipComments: true }],
+      "sonarjs/cognitive-complexity": ["error", 15],
+      "max-lines-per-function": ["error", { max: 100, skipBlankLines: true, skipComments: true }],
+      "max-lines": ["error", { max: 500, skipBlankLines: true, skipComments: true }],
     },
   },
   {
     files: ["server/src/services/*.ts"],
     rules: {
       "check-file/filename-blocklist": [
-        "warn",
+        "error",
         { "**/server/src/services/*.ts": "" },
         {
           errorMessage:

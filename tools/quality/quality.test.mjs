@@ -63,7 +63,7 @@ test("dependency-cruiser enforces the module boundaries", () => {
 const eslint = new ESLint({ cwd: join(here, "../.."), overrideConfigFile: join(here, "eslint.config.mjs"), allowInlineConfig: false });
 async function lifecycleErrors(body, filePath = "server/src/services/example.ts", name = "agents") {
   const [result] = await eslint.lintText(`import { ${name} } from "@paperclipai/db";\n${body}\n`, { filePath });
-  return result.messages.filter((m) => m.severity === 2).length;
+  return result.messages.filter((m) => m.severity === 2 && m.ruleId === "no-restricted-syntax").length;
 }
 
 test("only agent-lifecycle creates, deletes or reconfigures an agent", async () => {
@@ -97,3 +97,34 @@ test("the offline seed copy can disable timers only", async () => {
   assert.equal(await lifecycleErrors("db.update(agents).set({ runtimeConfig })", file), 0);
   assert.equal(await lifecycleErrors('db.update(agents).set({ lifecycleState: "ready" })', file), 1);
 });
+
+// The frozen problems are counted per file: a new file has none, so its first problem fails.
+const lines = (count) => Array.from({ length: count }, (_, i) => `  use(${i});`).join("\n");
+const branches = (count) => Array.from({ length: count }, (_, i) => `  if (x === ${i}) use(${i});`).join("\n");
+for (const { rule, bad, good } of [
+  {
+    rule: "sonarjs/cognitive-complexity",
+    bad: { code: `export function f(x) {\n${branches(16)}\n}` },
+    good: { code: `export function f(x) {\n${branches(15)}\n}` },
+  },
+  {
+    rule: "max-lines-per-function",
+    bad: { code: `export function f() {\n${lines(99)}\n}` },
+    good: { code: `export function f() {\n${lines(98)}\n}` },
+  },
+  { rule: "max-lines", bad: { code: lines(501) }, good: { code: lines(500) } },
+  {
+    rule: "check-file/filename-blocklist",
+    bad: { code: "export const x = 1;", filePath: "server/src/services/new-example.ts" },
+    good: { code: "export const x = 1;", filePath: "server/src/modules/example/index.ts" },
+  },
+]) {
+  test(`${rule} blocks a new problem`, async () => {
+    const errors = async ({ code, filePath = "server/src/modules/example/new-example.ts" }) => {
+      const [result] = await eslint.lintText(`${code}\n`, { filePath });
+      return result.messages.filter((m) => m.severity === 2).map((m) => m.ruleId);
+    };
+    assert.deepEqual(await errors(bad), [rule]);
+    assert.deepEqual(await errors(good), []);
+  });
+}
