@@ -1,6 +1,6 @@
 # Relation to Paperclip
 
-Microvac started as a fork of Paperclip. It no longer merges Paperclip changes ([ADR 0042](docs/microvac/adr/0042-independent-from-paperclip-quality-gates.md)). A useful fix, for example a security fix, is ported by hand in a normal PR.
+Microvac started as a fork of Paperclip. It no longer merges Paperclip changes ([ADR 0043](docs/microvac/adr/0043-independent-from-paperclip-quality-gates.md)). A useful fix, for example a security fix, is ported by hand in a normal PR.
 
 Internal names stay as they are: `@paperclipai/*` imports, `PAPERCLIP_*` variables, the `~/.paperclip` data directory and the database names. UI text is rebranded at build time by `ui/src/microvac/brand/vite-brand-plugin.ts`. Never renumber or edit a released database migration.
 
