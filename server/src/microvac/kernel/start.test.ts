@@ -1,6 +1,8 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import express from "express";
+import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Context } from "@deepseek-ai/cordis";
 import { findServerAdapter } from "../../adapters/index.js";
@@ -9,6 +11,7 @@ import "../plugin-cards/validation.js";
 import { listBlockReasonIds } from "../block-reasons/registry.js";
 import { activePluginSettings } from "../settings/plugin-settings.js";
 import type { LegacyServerDeps, ShutdownSignal } from "./legacy-paperclip.js";
+import { pluginRoutes } from "./plugin-routes.js";
 import { BUILTIN_CLIENT_PLUGINS, startMicrovacServer, type MicrovacServerOptions } from "./start.js";
 import { clientGraphForActor, injectKernelHtml, shellPeer, subscribeClientGraphChanges, webCarrierFetch } from "./web-carrier.js";
 
@@ -158,6 +161,28 @@ describe("startMicrovacServer", () => {
     expect(findServerAdapter("hermes_gateway")?.runtimeToolDelivery).toBe("invocation_context");
     await started.shutdown("SIGTERM");
     expect(findServerAdapter("hermes_local")).toBeNull();
+  });
+
+  it("serves the routes of a plugin that uses the core port, until it is switched off", async () => {
+    writeFileSync(configPath, ["- id: sales", "  name: \"@microvac/plugin-sales\"", ""].join("\n"));
+    writeFileSync(path.join(dir, "microvac-sales.json"), JSON.stringify({ companies: { c1: { products: [] } } }));
+    const app = express();
+    app.use((req, _res, next) => {
+      req.actor = { type: "agent", agentId: "a1", companyId: "c1", source: "agent_key" } as never;
+      next();
+    });
+    // The vault is empty: the page reads the state file and shows no secret.
+    const query = { from: () => query, where: () => query, limit: () => query, then: (done: (rows: unknown[]) => unknown) => Promise.resolve([]).then(done) };
+    app.use("/api", pluginRoutes({ select: () => query } as never));
+    const started = await startMicrovacServer(options);
+    const page = await request(app).get("/api/companies/c1/sales");
+    expect(page.status).toBe(200);
+    expect(page.body).toMatchObject({ products: [], sales: { state: "unconfigured" } });
+    await activePluginSettings()!.setDisabled("sales", true);
+    expect((await request(app).get("/api/companies/c1/sales")).status).toBe(404);
+    await activePluginSettings()!.setDisabled("sales", false);
+    expect((await request(app).get("/api/companies/c1/sales")).body).toMatchObject({ products: [] });
+    await started.shutdown("SIGTERM");
   });
 
   it("shuts the legacy server down before the isolated plugin host", async () => {

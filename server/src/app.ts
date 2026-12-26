@@ -231,7 +231,7 @@ import { microvacConfigRoutes } from "./microvac/config/routes.js";
 import { microvacUpdatesRoutes } from "./microvac/updates/routes.js";
 import { microvacGlobalPolicyRoutes } from "./microvac/global-policies/routes.js";
 import { microvacTaskRoutingRoutes } from "./microvac/task-routing/routes.js";
-import { microvacSalesRoutes } from "./microvac/sales/routes.js";
+import { pluginRoutes as microvacPluginRoutes } from "./microvac/kernel/plugin-routes.js";
 import { microvacTaskModeRoutes } from "./microvac/task-modes/routes.js";
 import { microvacSecretRequestRoutes } from "./microvac/secret-requests/routes.js";
 import { microvacProjectPauseRoutes } from "./microvac/project-pause/routes.js";
@@ -996,7 +996,7 @@ export async function createApp(
   api.use(microvacUpdatesRoutes(db));
   api.use(microvacGlobalPolicyRoutes(db));
   api.use(microvacTaskRoutingRoutes(db));
-  api.use(microvacSalesRoutes(db, { storage: opts.storageService }));
+  api.use(microvacPluginRoutes(db, { storage: opts.storageService }));
   api.use(microvacTaskModeRoutes());
   api.use(microvacSecretRequestRoutes(db, { pluginWorkerManager: workerManager }));
   api.use(microvacProjectPauseRoutes(db, { pluginWorkerManager: workerManager }));

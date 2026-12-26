@@ -5,7 +5,7 @@ const { options } = require("./dependency-cruiser.cjs");
 const PLUGIN = "^packages/microvac-";
 /** Plugins that still keep code in the server (ADR 0044). Remove a name when its code has moved. */
 const PLUGINS_IN_SERVER =
-  "^server/src/microvac/(bottom-bar|daneel|pr-ci-monitor|probe-monitors|publications|sales|secret-requests|task-routing|watch-plan)/";
+  "^server/src/microvac/(bottom-bar|daneel|pr-ci-monitor|probe-monitors|publications|secret-requests|task-routing|watch-plan)/";
 
 /** @type {import("dependency-cruiser").IConfiguration} */
 module.exports = {

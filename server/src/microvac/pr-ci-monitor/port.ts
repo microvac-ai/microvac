@@ -1,5 +1,5 @@
-// The server side of the pr-ci-monitor's database and service access (the
-// `SalesPort` pattern, `server/src/microvac/sales/port.ts`): `scheduler-hook.ts`
+// The server side of the pr-ci-monitor's database and service access:
+// `scheduler-hook.ts`
 // takes this port injected instead of importing these services directly
 // (MON-1845/MON-1850 extraction prep, no behavior change).
 
@@ -94,7 +94,7 @@ function defaultCredentialSources(db: Db): PrCiCredentialSources {
   };
 }
 
-/** The port over the attached database and the services it reaches (`databaseSalesPort`'s pattern). */
+/** The port over the attached database and the services it reaches. */
 export function databasePrCiMonitorPort(db: Db): PrCiMonitorPort {
   return {
     credentialSources: () => defaultCredentialSources(db),

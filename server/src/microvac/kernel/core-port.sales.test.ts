@@ -10,8 +10,9 @@ const logActivity = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("../../services/activity-log.js", () => ({ logActivity, publishActivity: vi.fn() }));
 
 import { errorHandler } from "../../middleware/index.js";
-import { serveSalesDesk, SalesStateStore, type SalesPort } from "./port.js";
-import { microvacSalesRoutes } from "./routes.js";
+import type { CorePort } from "./core-port.js";
+import { pluginRoutes, servePluginRoutes } from "./plugin-routes.js";
+import { PluginStateStore } from "./plugin-state.js";
 
 const board = (userId: string, companyIds = ["c1"]) => ({
   type: "board",
@@ -48,11 +49,11 @@ function storeFile() {
 }
 
 /** A port over a real state file, with an in-memory vault and cards and a fetch that fails the test. */
-function fakePort(store: SalesStateStore): SalesPort {
+function fakePort(store: PluginStateStore): CorePort {
   let ids = 0;
   return {
     read: (companyId) => store.read(companyId),
-    update: (companyId, change) => store.update(companyId, (state) => change(state as never) as Record<string, unknown>),
+    update: (companyId, change) => store.update(companyId, change),
     secret: async () => null,
     hasSecret: async () => false,
     async createConfirmation() {
@@ -60,7 +61,7 @@ function fakePort(store: SalesStateStore): SalesPort {
       cards.set(id, { status: "pending", outcome: null });
       return { id };
     },
-    card: async (id) => cards.get(id) ?? null,
+    card: async (_companyId, id) => cards.get(id) ?? null,
     issueExists: async (companyId, issueId) => companyId === "c1" && issueId === ISSUE,
     comment: async () => undefined,
     notify: async () => undefined,
@@ -76,11 +77,11 @@ function fakePort(store: SalesStateStore): SalesPort {
 }
 
 function createApp(actor: unknown, options: { running?: boolean } = {}) {
-  const store = new SalesStateStore(storeFile());
+  const store = new PluginStateStore(storeFile());
   if (options.running !== false) {
-    // The plugin's own host face builds its desk over the port and serves it.
+    // The plugin's own host face builds its desk over the port and serves its routes.
     salesPlugin.apply({
-      microvacPorts: { open: () => ({ port: fakePort(store) as never, serve: (desk: never) => serveSalesDesk(desk) }) },
+      microvacPorts: { open: () => ({ connect: () => fakePort(store), serve: (routes: never) => servePluginRoutes("sales", routes) }) },
       effect: (start: () => () => void) => void (stopServing = start()),
     });
   }
@@ -90,7 +91,7 @@ function createApp(actor: unknown, options: { running?: boolean } = {}) {
     req.actor = actor as never;
     next();
   });
-  app.use("/api", microvacSalesRoutes({} as never));
+  app.use("/api", pluginRoutes({} as never));
   app.use(errorHandler);
   return { app, store };
 }
@@ -202,18 +203,18 @@ describe("sales routes", () => {
   });
 });
 
-describe("SalesStateStore", () => {
+describe("PluginStateStore", () => {
   it("keeps each company's state in a private file", async () => {
     const filename = storeFile();
-    const store = new SalesStateStore(filename);
+    const store = new PluginStateStore(filename);
     await store.update("c1", () => ({ mandates: [] }));
     expect(statSync(filename).mode & 0o777).toBe(0o600);
-    expect(await new SalesStateStore(filename).read("c1")).toEqual({ mandates: [] });
+    expect(await new PluginStateStore(filename).read("c1")).toEqual({ mandates: [] });
     expect(await store.read("c2")).toBeNull();
   });
 
   it("writes nothing when a change throws", async () => {
-    const store = new SalesStateStore(storeFile());
+    const store = new PluginStateStore(storeFile());
     await store.update("c1", () => ({ n: 1 }));
     await expect(
       store.update("c1", () => {
