@@ -35,7 +35,7 @@ import {
   publicationsApi,
   type Publication,
 } from "@/api/publications";
-import { PublicationsCalendar, PublicationsTimeline, fromDatetimeLocalValue, toDatetimeLocalValue } from "./PublicationsSchedule";
+import { PublicationsCalendar, PublicationsTimeline, formatScheduledAt, fromDatetimeLocalValue, toDatetimeLocalValue } from "./PublicationsSchedule";
 
 // MON-2105 (ADR 0042): cutover of the Publications page from the V1
 // media_review/editorial_review phase model to the content-stage model
@@ -75,6 +75,16 @@ export function statusBadgeVariant(status: ContentStageStatus): "outline" | "sec
   if (status === "published") return "default";
   if (status === "draft") return "outline";
   return "secondary";
+}
+
+function typeLabel(type: ContentStagePublicationType): string {
+  switch (type) {
+    case "linkedin_text": return T("pages.Publications.typeLinkedinText");
+    case "linkedin_text_media": return T("pages.Publications.typeLinkedinTextMedia");
+    case "bluesky_text": return T("pages.Publications.typeBlueskyText");
+    case "short_video": return T("pages.Publications.typeShortVideo");
+    default: return type;
+  }
 }
 
 function stageLabel(stage: PublicationStageId): string {
@@ -216,7 +226,7 @@ function PublicationListRow({
       />
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="outline">{publication.type}</Badge>
+          <Badge variant="outline">{typeLabel(publication.type)}</Badge>
           <Badge variant={statusBadgeVariant(publication.status)}>{statusLabel(publication.status)}</Badge>
           {mediaUrl ? <FileText aria-hidden="true" className="size-3.5 text-muted-foreground" /> : null}
         </div>
@@ -321,7 +331,7 @@ function CreatePublicationForm({ busy, onSubmit, onCancel }: {
 }) {
   const [type, setType] = useState<ContentStagePublicationType>(CONTENT_STAGE_PUBLICATION_TYPES[0]);
   const [fields, setFields] = useState<Record<string, string>>(() => fieldsFromContent(CONTENT_STAGE_PUBLICATION_TYPES[0], {}));
-  const typeOptions: SelectPopoverOption[] = CONTENT_STAGE_PUBLICATION_TYPES.map((value) => ({ value, label: value }));
+  const typeOptions: SelectPopoverOption[] = CONTENT_STAGE_PUBLICATION_TYPES.map((value) => ({ value, label: typeLabel(value) }));
   return (
     <div className="space-y-2 rounded-md border border-border p-3">
       <p className="text-sm font-medium text-foreground">{T("pages.Publications.newPublication")}</p>
@@ -496,7 +506,7 @@ export function Publications() {
   ];
   const typeOptions: SelectPopoverOption[] = [
     { value: ALL, label: T("pages.Publications.allTypes") },
-    ...CONTENT_STAGE_PUBLICATION_TYPES.map((value) => ({ value, label: value })),
+    ...CONTENT_STAGE_PUBLICATION_TYPES.map((value) => ({ value, label: typeLabel(value) })),
   ];
 
   if (!selectedCompanyId) {
@@ -597,9 +607,14 @@ export function Publications() {
                   ) : (
                     <div className="space-y-4">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline">{selected.type}</Badge>
+                        <Badge variant="outline">{typeLabel(selected.type)}</Badge>
                         <Badge variant={statusBadgeVariant(selected.status)}>{statusLabel(selected.status)}</Badge>
                         <span className="text-xs text-muted-foreground">{T("pages.Publications.versionValue", { value: selected.version })}</span>
+                        {selected.status === "scheduled" && selected.scheduledAt ? (
+                          <span className="text-xs font-medium text-foreground" data-testid="publication-send-date">
+                            {T("pages.Publications.sendDateValue", { value: formatScheduledAt(selected.scheduledAt) })}
+                          </span>
+                        ) : null}
                       </div>
 
                       <PublicationMediaPreview content={selected.content} />

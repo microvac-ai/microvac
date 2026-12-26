@@ -36,7 +36,7 @@ export function fromDatetimeLocalValue(value: string): string {
   return new Date(value).toISOString();
 }
 
-function formatScheduledAt(iso: string): string {
+export function formatScheduledAt(iso: string): string {
   return new Date(iso).toLocaleString();
 }
 

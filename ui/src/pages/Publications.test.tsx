@@ -275,6 +275,36 @@ describe("Publications", () => {
     await act(async () => root.unmount());
   });
 
+  it("names the publication type in plain words, in the list and in the details", async () => {
+    listMock.mockResolvedValue([publication({ type: "linkedin_text", status: "text_review", content: { text: "Hello world" } })]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = await renderPage(client);
+
+    await selectFirstRow();
+
+    expect(container.textContent).not.toContain("linkedin_text");
+    expect(container.textContent?.match(/LinkedIn text/g)).toHaveLength(2);
+
+    await act(async () => root.unmount());
+  });
+
+  it("shows the send date of a scheduled publication, and hides it once an edit sent it back to production", async () => {
+    const scheduledAt = "2027-01-05T09:00:00.000Z";
+    listMock.mockResolvedValue([publication({ status: "scheduled", scheduledAt })]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = await renderPage(client);
+
+    await selectFirstRow();
+    expect(container.querySelector('[data-testid="publication-send-date"]')?.textContent).toContain(new Date(scheduledAt).toLocaleString());
+
+    listMock.mockResolvedValue([publication({ status: "in_production", scheduledAt })]);
+    await act(async () => { await client.invalidateQueries(); });
+    await flushReact();
+    expect(container.querySelector('[data-testid="publication-send-date"]')).toBeNull();
+
+    await act(async () => root.unmount());
+  });
+
   it("plans the send, with its date, for a publication awaiting authorization", async () => {
     listMock.mockResolvedValue([publication({ status: "send_authorization" })]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
