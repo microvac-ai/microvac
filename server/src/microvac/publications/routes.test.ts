@@ -219,6 +219,20 @@ describeEmbeddedPostgres("publications routes", () => {
     expect(activity?.action).toBe("publication.created");
   });
 
+  it("merges a content edit without dropping unrelated fields", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const api = app(agentActor(companyId, agentId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(api).post(base).send({
+      type: "linkedin_text", content: { text: "original", lotKey: "lot-1", postId: "post-1", sourceIssue: "MON-1" },
+    }).expect(201)).body;
+    const updated = (await request(api).patch(`${base}/${created.id}/content`).send({
+      expectedVersion: created.version, content: { text: "révisé" },
+    }).expect(200)).body;
+    expect(updated.content).toEqual({ text: "révisé", lotKey: "lot-1", postId: "post-1", sourceIssue: "MON-1" });
+    expect((await request(api).get(`${base}/${created.id}`).expect(200)).body.content).toEqual(updated.content);
+  });
+
   it("rejects an unknown publication type", async () => {
     const { companyId, agentId } = await seedCompany();
     await request(app(agentActor(companyId, agentId)))
