@@ -98,7 +98,7 @@ preflight", "Start Dev", "Quick Health Checks", and "Database in Dev" in
    - Activity logging for mutating actions
 
 4. **Keep behavior with its owning module.**
-   Provider protocols, payload parsing, and feature-specific sequencing belong to the module that owns them. Shared code uses narrow, normalized contracts. Explain any substantive change outside the owning module. See [`rules/module-boundaries.mdc`](rules/module-boundaries.mdc).
+   Provider protocols, payload parsing, and feature-specific sequencing belong to the module that owns them. Shared code uses narrow, normalized contracts. Explain any substantive change outside the owning module. See [`rules/module-boundaries.mdc`](rules/module-boundaries.mdc). Put new server code in `server/src/modules/<feature>/`, not at the root of `server/src/services/`.
 
 5. **Keep deployment policy out of Core.**
    Do not hardcode Cloud allowlists, provider choices, or deployment-specific
@@ -126,6 +126,15 @@ merge base with local `origin/rc` (or `rc`, then `origin/master`), and it reuses
 whose inputs are unchanged. Use `--base <ref>` for another base, `--explain` to
 inspect the selection, and `--no-cache` for fresh execution. See "Incremental
 local verification" in `doc/DEVELOPING.md` for how reuse and invalidation work.
+
+Then run the architecture and code rules. CI runs the same command:
+
+```sh
+pnpm check
+```
+
+Correct the code when a rule fails. Never weaken a rule to pass: see "Exceptions"
+in [`tools/quality/README.md`](tools/quality/README.md).
 
 Follow these rules:
 

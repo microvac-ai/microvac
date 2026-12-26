@@ -19,6 +19,7 @@ Skill de référence : `constraint-driven-development` (Company OS). Relevé ini
 | Dimension | Seuil | Commande | Raison | Exécuté à |
 |---|---|---|---|---|
 | Sécurité du code | 0 constat ERROR | `semgrep scan --config p/default --error` | le reste est trié en revue | CI |
+| Architecture et règles de code | 0 constat bloquant | `pnpm check` | voir `tools/quality/README.md` | pre-push, CI |
 | Secrets | 0 constat | `gitleaks dir . --redact --no-banner` | une fuite ne se rattrape pas | CI |
 | Dépendances | 0 vulnérabilité high ou plus | `osv-scanner scan source -r .` | en dessous, surtout du bruit | CI |
 

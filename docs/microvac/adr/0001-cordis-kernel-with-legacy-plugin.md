@@ -1,6 +1,6 @@
 # 1. Cordis kernel with Paperclip as a legacy plugin
 
-- Status: accepted
+- Status: accepted, amended by ADR 0042 (no more upstream merges)
 - Date: 2026-12-01
 
 ## Context

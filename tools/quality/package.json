@@ -1,0 +1,32 @@
+{
+  "name": "@microvac/quality-tools",
+  "private": true,
+  "type": "module",
+  "description": "Quality gates. Installed apart from the workspace because typescript-eslint does not support TypeScript 7 yet.",
+  "packageManager": "pnpm@9.15.4",
+  "devDependencies": {
+    "dependency-cruiser": "18.9.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-check-file": "3.3.2",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "jscpd": "5.4.4",
+    "lefthook": "2.3.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0"
+  },
+  "pnpm": {
+    "neverBuiltDependencies": [
+      "lefthook"
+    ]
+  },
+  "scripts": {
+    "check": "pnpm check:architecture && pnpm check:code && pnpm test",
+    "check:architecture": "cd ../.. && tools/quality/node_modules/.bin/depcruise --config tools/quality/dependency-cruiser.cjs --output-type err-long server/src",
+    "check:code": "cd ../.. && NODE_OPTIONS=--max-old-space-size=6000 tools/quality/node_modules/.bin/eslint -c tools/quality/eslint.config.mjs --no-inline-config --concurrency 4 server/src server/scripts cli/src packages/db/src ui/src --quiet",
+    "test": "node --test quality.test.mjs",
+    "analysis": "pnpm analysis:architecture; pnpm analysis:code; pnpm analysis:duplication",
+    "analysis:architecture": "cd ../.. && tools/quality/node_modules/.bin/depcruise --config tools/quality/dependency-cruiser.analysis.cjs --output-type err server/src",
+    "analysis:code": "cd ../.. && NODE_OPTIONS=--max-old-space-size=6000 tools/quality/node_modules/.bin/eslint -c tools/quality/eslint.config.mjs --no-inline-config --concurrency 4 server/src server/scripts cli/src packages/db/src ui/src",
+    "analysis:duplication": "cd ../.. && tools/quality/node_modules/.bin/jscpd --config tools/quality/jscpd.json server/src ui/src"
+  }
+}
