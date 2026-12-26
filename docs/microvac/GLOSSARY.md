@@ -4,6 +4,8 @@ Canonical terms for the Microvac fork. Microvac-specific docs live under `docs/m
 
 | Term | Meaning | Not to be confused with |
 | --- | --- | --- |
+| **Core** | What is always on: tasks, agents, runs, sign-in, permissions, decisions, secrets and projects. Everything else is a plugin, or will become one (ADR 0044). | Kernel (what starts the core and the plugins). |
+| **Port** | The official door between a plugin and the core: a plugin opens it through `microvacPorts` to read or change core data. | Hook point (the core asks the plugins). |
 | **Kernel** | The `@deepseek-ai/cordis` context that boots Microvac. It owns startup, loads every Microvac plugin listed in `microvac.yml`, and orders them through `inject`. One kernel runs on the server, one in the browser. | The Paperclip server process (now a plugin of the kernel). |
 | **Microvac plugin** | A trusted, in-process extension loaded by the kernel. It has the full rights of the server (database, secrets, files). Core modules, adapters and the three Microvac changes are Microvac plugins. Built on the Cordis framework: code and ADRs 0001–0008 say "Cordis plugin". The UI does not show the type: it lists every plugin on Settings > Plugins with its trust level. | Isolated plugin; Connector. |
 | **Trust level** | Where an installable package comes from, shown before every install: internal, official Microvac, official DSH, official Paperclip, Microvac community, DSH community, Paperclip community, custom. Community and custom need an explicit acknowledgement. | Plugin type (Microvac, isolated, adapter), which the UI hides. |

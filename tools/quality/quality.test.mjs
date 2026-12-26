@@ -60,6 +60,39 @@ test("dependency-cruiser enforces the module boundaries", () => {
   assert.deepEqual(found.sort(), expected.sort());
 });
 
+test("dependency-cruiser reports the plugin boundaries in analysis", () => {
+  const dir = mkdtempSync(join(tmpdir(), "microvac-plugins-"));
+  try {
+    const cases = [
+      ["packages/microvac-a/src/a.ts", "drizzle-orm", "plugin-no-core-internals"],
+      ["packages/microvac-a/src/b.ts", "@paperclipai/db", "plugin-no-core-internals"],
+      ["packages/microvac-a/src/c.ts", "../../../server/src/services/example.js", "plugin-no-core-internals"],
+      ["packages/microvac-a/src/d.ts", "../../microvac-b/src/index.js", "plugin-no-undeclared-plugin"],
+      ["packages/microvac-a/src/e.ts", "./rules.js", null],
+      ["packages/microvac-a/src/f.ts", "@paperclipai/shared", null],
+      ["server/src/services/a.ts", "@microvac/plugin-a", "core-no-plugin"],
+      ["server/src/microvac/kernel/a.ts", "@microvac/plugin-a", null],
+      ["server/src/app.ts", "./microvac/sales/routes.js", "plugin-code-in-server"],
+      ["server/src/microvac/sales/b.ts", "./routes.js", null],
+    ];
+    const write = (path, text) => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    };
+    for (const path of ["server/src/services/example.ts", "server/src/microvac/sales/routes.ts", "packages/microvac-a/src/rules.ts", "packages/microvac-b/src/index.ts"])
+      write(path, "export const x = 1;\n");
+    for (const [file, target] of cases) write(file, `import { x } from "${target}";\nexport const y = x;\n`);
+    const run = spawnSync(join(here, "node_modules/.bin/depcruise"),
+      ["--config", join(here, "dependency-cruiser.analysis.cjs"), "--output-type", "json", "server/src", "packages/microvac-a", "packages/microvac-b"],
+      { cwd: dir, encoding: "utf8" });
+    assert.ok(run.stdout, run.stderr);
+    const found = JSON.parse(run.stdout).summary.violations.map((v) => [v.from, v.rule.name]);
+    assert.deepEqual(found.sort(), cases.filter(([, , rule]) => rule).map(([file, , rule]) => [file, rule]).sort());
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const eslint = new ESLint({ cwd: join(here, "../.."), overrideConfigFile: join(here, "eslint.config.mjs"), allowInlineConfig: false });
 async function lifecycleErrors(body, filePath = "server/src/services/example.ts", name = "agents") {
   const [result] = await eslint.lintText(`import { ${name} } from "@paperclipai/db";\n${body}\n`, { filePath });
