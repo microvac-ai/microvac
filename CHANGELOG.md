@@ -1,3 +1,11 @@
+# [0.2.0-rc.135](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.134...microvac-v0.2.0-rc.135) (2026-12-26)
+
+
+### Bug Fixes
+
+* **ui:** keep a lazy plugin page on its route while it loads ([7eeb8ab](https://github.com/microvac-ai/microvac/commit/7eeb8ab1fd0793724066bfa78fcc6e364de7627a))
+* **ui:** list the Publications page in the classic sidebar ([04e5ff2](https://github.com/microvac-ai/microvac/commit/04e5ff261c6c8b1b58d33555f4a9c7af0b076981))
+
 # [0.2.0-rc.134](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.133...microvac-v0.2.0-rc.134) (2026-12-24)
 
 
