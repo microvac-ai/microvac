@@ -79,6 +79,29 @@ describe("resolveCanonicalWorktreeSeedSource", () => {
     });
   });
 
+  it("takes the directory name when an instance-root .env predates the binding", () => {
+    const baseCwd = makePlainCheckout();
+    const source = makeInstanceRoot("default");
+    // A pre-existing instance-root .env that only ever held generated secrets,
+    // written before PAPERCLIP_INSTANCE_ID became a required binding (MON-2111).
+    fs.writeFileSync(
+      path.join(path.dirname(source.configPath), ".env"),
+      "PAPERCLIP_AGENT_JWT_SECRET=deadbeef\n",
+    );
+    const target = makeInstance("paperclip-seed-stale-env-target-", "target-instance");
+
+    const resolved = resolveCanonicalWorktreeSeedSource({
+      registeredBaseWorkspaceCwd: baseCwd,
+      explicitSourceConfigPath: source.configPath,
+      targetConfigPath: target.configPath,
+      expectedTargetInstanceId: target.instanceId,
+      manifestSource: { configPath: source.configPath, instanceId: source.instanceId },
+      manifestTargetInstanceId: target.instanceId,
+    });
+
+    expect(resolved.instanceId).toBe("default");
+  });
+
   it("rejects a dangling config symlink instead of falling back to the named source", () => {
     const baseCwd = makePlainCheckout();
     fs.mkdirSync(path.join(baseCwd, ".paperclip"), { recursive: true });
