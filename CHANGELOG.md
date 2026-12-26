@@ -1,3 +1,10 @@
+# [0.2.0-rc.140](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.139...microvac-v0.2.0-rc.140) (2026-12-26)
+
+
+### Features
+
+* **plugins:** delete the data of a plugin that is off for a company ([7a71140](https://github.com/microvac-ai/microvac/commit/7a7114044258ccbdc8530748e97fd29a41e5793b))
+
 # [0.2.0-rc.139](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.138...microvac-v0.2.0-rc.139) (2026-12-26)
 
 
