@@ -16,6 +16,7 @@ vi.mock("../../services/issues.js", () => ({ issueService: () => ({ addComment }
 vi.mock("../../services/secrets.js", () => ({ secretService: () => secrets }));
 
 import { errorHandler } from "../../middleware/index.js";
+import { CompanyPlugins, COMPANY_PLUGINS_FILENAME, mountCompanyPlugins } from "./company-plugins.js";
 import { corePort, pluginIdOf, type CorePort, type CorePortHandle } from "./core-port.js";
 import { pluginRoutes, type PluginRoute } from "./plugin-routes.js";
 import { microvacPortsPlugin } from "./ports.js";
@@ -34,14 +35,19 @@ afterEach(async () => {
 });
 
 /** Runs a plugin that opens the core port, on a database where no issue exists. */
-async function boot(name: string, routes: PluginRoute[] = []) {
+const agent = { type: "agent", agentId: "a1", companyId: "c1", source: "agent_key" };
+const board = { type: "board", userId: "u1", source: "local_implicit" };
+
+async function boot(name: string, routes: PluginRoute[] = [], actor: () => object = () => agent) {
   const root = new Context();
+  root.effect(() => mountCompanyPlugins(new CompanyPlugins(directory)), "test/company-plugins");
+  fibers.push(root.fiber);
   fibers.push(await root.plugin(microvacPortsPlugin({ corePort: corePort(directory) })));
   const db = { select: () => ({ from: () => ({ where: async () => [] }) }) };
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
-    req.actor = { type: "agent", agentId: "a1", companyId: "c1", source: "agent_key" } as never;
+    req.actor = actor() as never;
     next();
   });
   app.use("/api", pluginRoutes(db as never));
@@ -132,5 +138,56 @@ describe("plugin routes", () => {
     const response = await request(app).get("/api/companies/c1/demo");
     expect(response.status).toBe(409);
     expect(response.body.error).toBe("quota reached");
+  });
+});
+
+describe("a plugin switched off for one company", () => {
+  const hello = [route("/", "company", async ({ companyId }) => ({ companyId }))];
+
+  it("stops for that company only, keeps its data, and comes back", async () => {
+    const { app, port } = await boot("@microvac/plugin-demo", hello, () => board);
+    await port.update("c1", () => ({ n: 1 }));
+    const switched = await request(app).put("/api/companies/c1/microvac-plugins/demo").send({ enabled: false });
+    expect(switched.body).toEqual([{ id: "demo", name: "@microvac/plugin-demo", displayName: expect.any(String), enabled: false }]);
+    const refused = await request(app).get("/api/companies/c1/demo");
+    expect(refused.status).toBe(404);
+    expect(refused.body.error).toBe("This plugin is off for this company");
+    expect((await request(app).get("/api/companies/c2/demo")).body).toEqual({ companyId: "c2" });
+    expect(await port.read("c1")).toEqual({ n: 1 });
+    expect(JSON.parse(readFileSync(path.join(directory, COMPANY_PLUGINS_FILENAME), "utf8"))).toEqual({ companies: { c1: { off: ["demo"] } } });
+    await request(app).put("/api/companies/c1/microvac-plugins/demo").send({ enabled: true });
+    expect((await request(app).get("/api/companies/c1/demo")).body).toEqual({ companyId: "c1" });
+    expect(logActivity).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: "microvac.plugin.company_disabled", companyId: "c1", entityId: "demo" }));
+  });
+
+  it("lets a request in progress finish", async () => {
+    let release!: () => void;
+    let started!: () => void;
+    const running = new Promise<void>((resolve) => (started = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const { app } = await boot("@microvac/plugin-demo", [
+      route("/", "company", async () => {
+        started();
+        await gate;
+        return { done: true };
+      }),
+    ], () => board);
+    const pending = request(app).get("/api/companies/c1/demo").then((response) => response);
+    await running;
+    await request(app).put("/api/companies/c1/microvac-plugins/demo").send({ enabled: false });
+    release();
+    expect((await pending).body).toEqual({ done: true });
+  });
+
+  it("is a choice of the board, for a plugin that runs", async () => {
+    let actor: object = agent;
+    const { app } = await boot("@microvac/plugin-demo", hello, () => actor);
+    const put = (path: string, body: object) => request(app).put(`/api/companies/${path}`).send(body);
+    expect((await put("c1/microvac-plugins/demo", { enabled: false })).status).toBe(403);
+    expect((await request(app).get("/api/companies/c2/microvac-plugins")).status).toBe(403);
+    expect((await request(app).get("/api/companies/c1/microvac-plugins")).body).toMatchObject([{ id: "demo", enabled: true }]);
+    actor = board;
+    expect((await put("c1/microvac-plugins/unknown", { enabled: false })).status).toBe(404);
+    expect((await put("c1/microvac-plugins/demo", { enabled: "no" })).status).toBe(400);
   });
 });

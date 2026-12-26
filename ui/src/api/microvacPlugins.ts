@@ -4,6 +4,7 @@ import type {
   InstallMicrovacPlugin,
   MicrovacAvailableBundledPlugin,
   MicrovacBuiltInPlugin,
+  MicrovacCompanyPlugin,
   MicrovacMarketplaceSearch,
   MicrovacMarketplaceSource,
   MicrovacPluginUpdates,
@@ -15,6 +16,17 @@ import type {
   UpdateMicrovacPluginConfig,
 } from "@paperclipai/shared";
 import { api } from "./client";
+
+/** The plugins one company can switch off for itself (ADR 0044). */
+export const companyPluginsApi = {
+  list: (companyId: string) =>
+    api.get<MicrovacCompanyPlugin[]>(`/companies/${encodeURIComponent(companyId)}/microvac-plugins`),
+  setEnabled: (companyId: string, pluginId: string, enabled: boolean) =>
+    api.put<MicrovacCompanyPlugin[]>(
+      `/companies/${encodeURIComponent(companyId)}/microvac-plugins/${encodeURIComponent(pluginId)}`,
+      { enabled },
+    ),
+};
 
 /** Settings of the Cordis plugins in `microvac.yml` (instance admins only). */
 export const microvacPluginsApi = {

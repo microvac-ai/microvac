@@ -21,6 +21,7 @@ import { DANEEL_REGISTRY_FILENAME } from "../daneel/registry.js";
 import { PUSH_STORE_FILENAME } from "../push/store.js";
 import { taskRoutingPort } from "../task-routing/port.js";
 import { mountTaskRoutingStore, TASK_ROUTING_STORE_FILENAME, TaskRoutingSettingsStore } from "../task-routing/settings-store.js";
+import { CompanyPlugins, mountCompanyPlugins } from "./company-plugins.js";
 import { corePort } from "./core-port.js";
 import { probeMonitorsPort } from "../probe-monitors/port.js";
 import { prCiMonitorPort } from "../pr-ci-monitor/registration-port.js";
@@ -137,6 +138,9 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     root.plugin(AdapterHost);
     // Secret providers from trusted plugins (ADR 0023), Bitwarden first.
     root.plugin(SecretProviderHost);
+    // Which plugins each company switched off for itself (ADR 0044).
+    const companyPlugins = new CompanyPlugins(path.dirname(options.configPath));
+    root.effect(() => mountCompanyPlugins(companyPlugins), "microvac/company-plugins");
     // Ports the bundled plugins open in their own context (MON-1837): task
     // routing, publications and Daneel start and stop with their plugin.
     // `corePort` is the general one (ADR 0044): a new plugin uses only that.

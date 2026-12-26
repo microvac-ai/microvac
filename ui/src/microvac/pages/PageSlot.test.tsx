@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { markKernelSettled, markKernelStarting } from "../kernel/readiness";
 import { microvacUi } from "../ui-module";
 import { PageCount, PageNavEntry, PageSlot } from "./PageSlot";
-import { PageRegistry } from "./registry";
+import { PageRegistry, setSwitchedOffPlugins } from "./registry";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -24,6 +24,7 @@ afterEach(async () => {
   act(() => root?.unmount());
   root = undefined;
   for (const fiber of fibers.splice(0)) await act(async () => void (await fiber.dispose()));
+  setSwitchedOffPlugins([]);
   markKernelSettled();
   document.body.innerHTML = "";
   vi.restoreAllMocks();
@@ -217,5 +218,27 @@ describe("PageNavEntry", () => {
     expect(container.textContent).toBe("Blocked 5");
     await act(async () => void (await fiber.dispose()));
     expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("a plugin switched off for the selected company", () => {
+  it("loses its page and its entry, and gets them back", async () => {
+    const ctx = await kernel();
+    ctx.pages.provide("sales", {
+      id: "@microvac/plugin-sales",
+      component: () => createElement("p", null, "sales page"),
+      navigation: { label: "Sales", icon: () => null, to: "/sales" },
+    });
+    render(
+      createElement("div", null,
+        createElement(PageSlot, { slot: "sales", fallback: createElement(Upstream) }),
+        createElement(PageNavEntry, { slot: "sales", companyId: "c1", children: (entry) => createElement("a", null, entry.label) }),
+      ),
+    );
+    expect(container.textContent).toBe("sales pageSales");
+    act(() => setSwitchedOffPlugins(["@microvac/plugin-sales"]));
+    expect(container.textContent).toBe("upstream page");
+    act(() => setSwitchedOffPlugins([]));
+    expect(container.textContent).toBe("sales pageSales");
   });
 });

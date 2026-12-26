@@ -1,16 +1,20 @@
 import { Router, type Request, type Response } from "express";
+import { z } from "zod";
 import type { Db } from "@paperclipai/db";
-import { HttpError } from "../../errors.js";
+import { pluginDisplayName, type MicrovacCompanyPlugin } from "@paperclipai/shared";
+import { HttpError, notFound } from "../../errors.js";
+import { validate } from "../../middleware/validate.js";
 import { assertBoard, assertBoardOrAgent, assertCompanyAccess, getActorInfo } from "../../routes/authz.js";
 import { logActivity } from "../../services/activity-log.js";
 import type { StorageService } from "../../storage/types.js";
+import { activeCompanyPlugins } from "./company-plugins.js";
 import { attachCoreDatabase } from "./core-port.js";
 
 /**
  * HTTP side of the core port (ADR 0044). A plugin lists its routes; the core
  * serves them below `/companies/:companyId/<plugin id>` while the plugin runs.
- * The core checks the access before it calls the plugin, so a plugin cannot
- * forget it. The plugin validates its own body.
+ * The core checks the access, and that the company did not switch the plugin
+ * off, before it calls the plugin: a plugin cannot forget it. The plugin validates its own body.
  */
 
 export type PluginActor = { type: "agent"; agentId: string } | { type: "board"; userId: string };
@@ -97,15 +101,65 @@ export function servePluginRoutes(pluginId: string, routes: readonly PluginRoute
   };
 }
 
+/** The running plugins a company can switch off for itself: the ones the core serves. */
+async function companyPlugins(companyId: string): Promise<MicrovacCompanyPlugin[]> {
+  const off = (await activeCompanyPlugins()?.off(companyId)) ?? [];
+  return [...served.keys()].sort().map((id) => {
+    const name = `@microvac/plugin-${id}`;
+    return { id, name, displayName: pluginDisplayName(name), enabled: !off.includes(id) };
+  });
+}
+
+const switchSchema = z.object({ enabled: z.boolean() }).strict();
+
+function companyPluginRoutes(db: Db): Router {
+  const router = Router();
+  router.get("/companies/:companyId/microvac-plugins", async (req, res) => {
+    const companyId = req.params.companyId as string;
+    assertCompanyAccess(req, companyId);
+    res.json(await companyPlugins(companyId));
+  });
+  router.put("/companies/:companyId/microvac-plugins/:pluginId", validate(switchSchema), async (req, res) => {
+    const companyId = req.params.companyId as string;
+    const pluginId = req.params.pluginId as string;
+    assertCompanyAccess(req, companyId);
+    assertBoard(req);
+    const choices = activeCompanyPlugins();
+    if (!choices || !served.has(pluginId)) throw notFound("Plugin not found");
+    const { enabled } = req.body as z.infer<typeof switchSchema>;
+    await choices.setEnabled(companyId, pluginId, enabled);
+    const actor = getActorInfo(req);
+    await logActivity(db, {
+      companyId,
+      actorType: actor.actorType,
+      actorId: actor.actorId,
+      agentId: actor.agentId,
+      runId: actor.runId,
+      action: enabled ? "microvac.plugin.company_enabled" : "microvac.plugin.company_disabled",
+      entityType: "microvac_plugin",
+      entityId: pluginId,
+      details: { pluginName: `@microvac/plugin-${pluginId}` },
+    });
+    res.json(await companyPlugins(companyId));
+  });
+  return router;
+}
+
 /** Mounts the routes of the running plugins, and gives the core port its database and storage. */
 export function pluginRoutes(db: Db, options: { storage?: StorageService | null } = {}): Router {
   database = db;
   attachCoreDatabase(db, options.storage ?? null);
   const router = Router();
-  router.use("/companies/:companyId/:pluginId", (req, res, next) => {
-    const entry = served.get(req.params.pluginId as string);
-    if (entry) entry.router(req, res, next);
-    else next();
+  router.use(companyPluginRoutes(db));
+  router.use("/companies/:companyId/:pluginId", async (req, res, next) => {
+    const { companyId, pluginId } = req.params as { companyId: string; pluginId: string };
+    const entry = served.get(pluginId);
+    if (!entry) return next();
+    assertCompanyAccess(req, companyId);
+    const off = (await activeCompanyPlugins()?.off(companyId)) ?? [];
+    if (off.includes(pluginId)) throw new HttpError(404, "This plugin is off for this company", { code: "plugin_off" });
+    // A request that passed this check finishes, even when the plugin is switched off meanwhile.
+    entry.router(req, res, next);
   });
   return router;
 }
