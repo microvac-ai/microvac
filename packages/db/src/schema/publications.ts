@@ -2,6 +2,8 @@ import type {
   PublicationPhaseApprovals,
   PublicationStatus,
   PublicationType,
+  ContentStageApprovals,
+  ContentStageStatus,
 } from "@paperclipai/shared";
 import { sql } from "drizzle-orm";
 import { check, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
@@ -28,8 +30,8 @@ export const publications = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
     type: text("type").$type<PublicationType>().notNull(),
-    status: text("status").$type<PublicationStatus>().notNull().default("draft"),
-    phaseApprovals: jsonb("phase_approvals").$type<PublicationPhaseApprovals>().notNull().default({}),
+    status: text("status").$type<PublicationStatus | ContentStageStatus>().notNull().default("draft"),
+    phaseApprovals: jsonb("phase_approvals").$type<PublicationPhaseApprovals & ContentStageApprovals>().notNull().default({}),
     content: jsonb("content").$type<Record<string, unknown>>().notNull().default({}),
     /**
      * Send date, proposed by an agent and modifiable (MON-1650, plan of

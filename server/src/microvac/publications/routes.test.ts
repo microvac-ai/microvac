@@ -119,6 +119,37 @@ describeEmbeddedPostgres("publications routes", () => {
     };
   }
 
+  it("rejects submitting a publication with an empty stage field", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const api = app(agentActor(companyId, agentId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(api).post(base).send({ type: "linkedin_text", content: { text: "   " } }).expect(201)).body;
+    await request(api).post(`${base}/${created.id}/start-validation`)
+      .send({ expectedVersion: created.version }).expect(422);
+    const unchanged = (await request(api).get(`${base}/${created.id}`).expect(200)).body;
+    expect(unchanged.status).toBe("draft");
+    expect(unchanged.version).toBe(created.version);
+  });
+
+  it("submits text first with optimistic locking and blocks legacy rework bypass", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const api = app(agentActor(companyId, agentId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(api).post(base).send({ type: "linkedin_text_media", content: { text: "A draft" } }).expect(201)).body;
+    await request(api).post(`${base}/${created.id}/request-rework`)
+      .send({ expectedVersion: created.version, affectedPhases: ["editorial_review"] }).expect(422);
+    const replies = await Promise.all([1, 2].map(() => request(api).post(`${base}/${created.id}/start-validation`)
+      .send({ expectedVersion: created.version })));
+    expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409]);
+    const submitted = replies.find((reply) => reply.status === 200)!.body;
+    expect(submitted.status).toBe("text_review");
+    await request(api).post(`${base}/${created.id}/request-rework`)
+      .send({ expectedVersion: submitted.version, affectedPhases: ["editorial_review"] }).expect(422);
+    const unchanged = (await request(api).get(`${base}/${created.id}`).expect(200)).body;
+    expect(unchanged.status).toBe("text_review");
+    expect(unchanged.version).toBe(submitted.version);
+  });
+
   it("answers 404 while the publications plugin is not enabled (MON-1838)", async () => {
     deactivate?.();
     deactivate = null;
@@ -217,6 +248,20 @@ describeEmbeddedPostgres("publications routes", () => {
 
     const [activity] = await db.select().from(activityLog).where(eq(activityLog.companyId, companyId));
     expect(activity?.action).toBe("publication.created");
+  });
+
+  it("merges a content edit without dropping unrelated fields", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const api = app(agentActor(companyId, agentId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(api).post(base).send({
+      type: "linkedin_text", content: { text: "original", lotKey: "lot-1", postId: "post-1", sourceIssue: "MON-1" },
+    }).expect(201)).body;
+    const updated = (await request(api).patch(`${base}/${created.id}/content`).send({
+      expectedVersion: created.version, content: { text: "révisé" },
+    }).expect(200)).body;
+    expect(updated.content).toEqual({ text: "révisé", lotKey: "lot-1", postId: "post-1", sourceIssue: "MON-1" });
+    expect((await request(api).get(`${base}/${created.id}`).expect(200)).body.content).toEqual(updated.content);
   });
 
   it("rejects an unknown publication type", async () => {
