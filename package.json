@@ -51,6 +51,7 @@
     "check:no-git-push": "node scripts/check-no-git-push.mjs",
     "check": "pnpm --dir tools/quality install --ignore-workspace --frozen-lockfile --silent && pnpm --dir tools/quality run check",
     "check:analysis": "pnpm --dir tools/quality install --ignore-workspace --frozen-lockfile --silent && pnpm --dir tools/quality run analysis",
+    "check:proofs": "pnpm --dir tools/proofs install --ignore-workspace --frozen-lockfile --silent && pnpm --dir tools/proofs run check && pnpm --dir tools/proofs run test",
     "check:hook": "pnpm --dir tools/quality install --ignore-workspace --frozen-lockfile --silent && tools/quality/node_modules/.bin/lefthook install pre-push",
     "test:check-no-git-push": "node --test scripts/check-no-git-push.test.mjs",
     "test:install-sh-docker": "./scripts/test-install-sh-docker.sh",
