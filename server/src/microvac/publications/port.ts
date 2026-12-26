@@ -8,7 +8,11 @@ import { publications, publicationVerdicts } from "@paperclipai/db";
 import {
   approvePhase,
   authorizeSend,
-  createPublication,
+  createContentStagePublication,
+  submitForReview,
+  InvalidContentStageTransitionError,
+  type ContentStageStatus,
+  type ContentStageApprovals,
   InvalidPublicationTransitionError,
   isPublicationType,
   isPublicationValidationPhase,
@@ -16,7 +20,6 @@ import {
   proposeScheduledDate,
   recordOutcome,
   requestRework,
-  startValidation,
   type PublicationOutcome,
   type PublicationPhaseApprovals,
   type PublicationStageId,
@@ -91,8 +94,8 @@ export interface Publication {
   id: string;
   companyId: string;
   type: PublicationType;
-  status: PublicationStatus;
-  phaseApprovals: PublicationPhaseApprovals;
+  status: PublicationStatus | ContentStageStatus;
+  phaseApprovals: PublicationPhaseApprovals & ContentStageApprovals;
   content: Record<string, unknown>;
   scheduledAt: Date | null;
   outcomeLink: string | null;
@@ -163,11 +166,11 @@ function toPublication(row: typeof publications.$inferSelect): Publication {
 }
 
 function guardedState(row: typeof publications.$inferSelect): PublicationState {
-  return { type: row.type, status: row.status, phaseApprovals: row.phaseApprovals ?? {} };
+  return { type: row.type, status: row.status as PublicationStatus, phaseApprovals: row.phaseApprovals ?? {} };
 }
 
 function transitionError(err: unknown): never {
-  if (err instanceof InvalidPublicationTransitionError) {
+  if (err instanceof InvalidPublicationTransitionError || err instanceof InvalidContentStageTransitionError) {
     throw unprocessable(err.message, { code: "invalid_publication_transition" });
   }
   throw err;
@@ -257,15 +260,16 @@ export function publicationsService(db: Db) {
     actor: PublicationMutationActor;
   }): Promise<Publication> {
     if (!isPublicationType(input.type)) throw badRequest(`Unknown publication type "${input.type}"`);
-    const state = createPublication(input.type);
+    const type = input.type;
+    const state = createContentStagePublication(type);
     const postCommitPublications: ActivityPublication[] = [];
     const created = await db.transaction(async (tx) => {
       const txDb = tx as unknown as Db;
       const [row] = await txDb.insert(publications).values({
         companyId: input.companyId,
-        type: state.type,
+        type,
         status: state.status,
-        phaseApprovals: state.phaseApprovals,
+        phaseApprovals: state.stageApprovals,
         content: input.content ?? {},
         createdByAgentId: input.actor.agentId,
         createdByUserId: input.actor.userId,
@@ -291,7 +295,7 @@ export function publicationsService(db: Db) {
     expectedVersion: number;
     actor: PublicationMutationActor;
     action: string;
-    apply: (state: PublicationState) => PublicationState;
+    apply: (state: PublicationState, row: typeof publications.$inferSelect) => { status: PublicationStatus | ContentStageStatus; phaseApprovals: PublicationPhaseApprovals & ContentStageApprovals };
     details?: Record<string, unknown>;
   }): Promise<Publication> {
     const postCommitPublications: ActivityPublication[] = [];
@@ -304,9 +308,9 @@ export function publicationsService(db: Db) {
       if (row.version !== input.expectedVersion) {
         throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
       }
-      let next: PublicationState;
+      let next: ReturnType<typeof input.apply>;
       try {
-        next = input.apply(guardedState(row));
+        next = input.apply(guardedState(row), row);
       } catch (err) {
         transitionError(err);
       }
@@ -338,7 +342,11 @@ export function publicationsService(db: Db) {
   async function startPublicationValidation(input: {
     companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor;
   }) {
-    return transition({ ...input, action: "publication.validation_started", apply: startValidation });
+    return transition({ ...input, action: "publication.validation_started", apply: (_state, row) => {
+      if (row.status === "editorial_review") throw new InvalidContentStageTransitionError("Legacy publication must be migrated before submission");
+      const next = submitForReview({ type: row.type, status: row.status, stageApprovals: row.phaseApprovals }, row.content);
+      return { status: next.status, phaseApprovals: next.stageApprovals };
+    } });
   }
 
   async function approvePublicationPhase(input: {
@@ -561,7 +569,12 @@ export function publicationsService(db: Db) {
     return transition({
       ...input,
       action: "publication.rework_requested",
-      apply: (state) => requestRework(state, affectedPhases),
+      apply: (state, row) => {
+        if (row.status === "draft" || row.status === "text_review" || row.status === "storyboard_review" || row.status === "in_production" || row.status === "rejected" || Object.keys(row.phaseApprovals).some((key) => ["text", "media", "storyboard"].includes(key))) {
+          throw new InvalidContentStageTransitionError("Legacy rework is unavailable for content-stage publications");
+        }
+        return requestRework(state, affectedPhases);
+      },
       details: { affectedPhases },
     });
   }

@@ -131,6 +131,25 @@ describeEmbeddedPostgres("publications routes", () => {
     expect(unchanged.version).toBe(created.version);
   });
 
+  it("submits text first with optimistic locking and blocks legacy rework bypass", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const api = app(agentActor(companyId, agentId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(api).post(base).send({ type: "linkedin_text_media", content: { text: "A draft" } }).expect(201)).body;
+    await request(api).post(`${base}/${created.id}/request-rework`)
+      .send({ expectedVersion: created.version, affectedPhases: ["editorial_review"] }).expect(422);
+    const replies = await Promise.all([1, 2].map(() => request(api).post(`${base}/${created.id}/start-validation`)
+      .send({ expectedVersion: created.version })));
+    expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409]);
+    const submitted = replies.find((reply) => reply.status === 200)!.body;
+    expect(submitted.status).toBe("text_review");
+    await request(api).post(`${base}/${created.id}/request-rework`)
+      .send({ expectedVersion: submitted.version, affectedPhases: ["editorial_review"] }).expect(422);
+    const unchanged = (await request(api).get(`${base}/${created.id}`).expect(200)).body;
+    expect(unchanged.status).toBe("text_review");
+    expect(unchanged.version).toBe(submitted.version);
+  });
+
   it("answers 404 while the publications plugin is not enabled (MON-1838)", async () => {
     deactivate?.();
     deactivate = null;
