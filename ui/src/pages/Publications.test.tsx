@@ -82,7 +82,7 @@ function publication(overrides: Partial<Publication>): Publication {
     type: "linkedin_text_media",
     status: "media_review",
     stageApprovals: {},
-    content: { text: "Hello world", mediaUrl: "https://cdn.example.com/photo.png" },
+    content: { text: "Hello world", media: "https://cdn.example.com/photo.png" },
     scheduledAt: null,
     outcomeLink: null,
     version: 1,
@@ -164,7 +164,7 @@ describe("Publications", () => {
 
   it("lists publications and shows the selected one with an inline media preview", async () => {
     listMock.mockResolvedValue([
-      publication({ id: "pub-1", content: { text: "First post", mediaUrl: "https://cdn.example.com/a.png" } }),
+      publication({ id: "pub-1", content: { text: "First post", media: "https://cdn.example.com/a.png" } }),
       publication({ id: "pub-2", type: "linkedin_text", content: { text: "Second post" }, status: "draft" }),
     ]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

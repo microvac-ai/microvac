@@ -105,9 +105,15 @@ export const publicationsApi = {
     api.patch<Publication>(`/companies/${companyId}/publications/${id}/schedule`, { expectedVersion, scheduledAt }),
 };
 
-/** Best-effort media URL read from a publication's opaque `content` (UI convention carried over from V1: `content.mediaUrl`). */
+/**
+ * Best-effort media URL read from a publication's opaque `content`, under
+ * the `media` key the server actually controls at submission (ADR 0042
+ * stage field, `packages/shared/src/microvac/publication-content-stages.ts`).
+ * `content.mediaUrl` was the V1 UI convention; the server ignores it, so an
+ * image written there would be silently treated as absent.
+ */
 export function publicationMediaUrl(content: Record<string, unknown>): string | null {
-  const value = content.mediaUrl;
+  const value = content.media;
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
