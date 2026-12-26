@@ -2,26 +2,28 @@ import { Context } from "@deepseek-ai/cordis";
 import Loader from "@deepseek-ai/cordis-plugin-loader";
 import { afterEach, describe, expect, it } from "vitest";
 import { microvacPortsPlugin } from "../kernel/ports.js";
-import { publicationsActive, publicationsPort } from "./port.js";
+import { publicationsActive, publicationsPort, resolveTrustedPublicationsApply } from "./port.js";
 
 /**
  * MON-1945/MON-1983/MON-1984: `publicationsPort` must answer only to the one
  * plugin it exists for (`@microvac/plugin-publications`), authenticated by
- * which module specifier the Cordis loader actually imported to create the
- * caller's fiber — never by the plugin's own self-declared `name`, which any
- * module can set regardless of how or whether it was loaded (MON-1949,
- * MON-1983: an impostor using the trusted name was able to activate
- * synchronously during its own startup, before the loading-state check could
- * tell it apart from the real plugin booting).
+ * `fiber.runtime.callback` — the exact `apply` function the Cordis
+ * `RegistryService` recorded for the caller's fiber, resolved once through
+ * the real `Loader`'s own `import()` (MON-2083) — never by the plugin's own
+ * self-declared `name`, which any module can set regardless of how or
+ * whether it was loaded (MON-1949, MON-1983: an impostor using the trusted
+ * name was able to activate synchronously during its own startup, before
+ * the loading-state check could tell it apart from the real plugin
+ * booting), and never by `Loader`/`EntryTree` bookkeeping alone
+ * (`entry.ctx`/`entry.fiber`/`Entry.key`, all forgeable or replayable from
+ * inside the same process: MON-1988, MON-1993, MON-1996, MON-2004, MON-2014).
  *
- * The "real plugin" scenarios below install it through the real Cordis
- * `Loader` (as production does, from `microvac.yml`/`bundled-plugins.ts`),
- * exactly like `loader-lifecycle.test.ts`: that is what makes the loader
- * actually record the specifier, so these tests exercise the genuine trust
- * boundary instead of only the bare activation toggle already covered by
- * `activation.test.ts`. Every impostor scenario below installs its plugin
- * directly (`ctx.plugin()`), bypassing the loader — which is exactly the gap
- * the identity check must close, loader-imported or not.
+ * `boot()` below always installs a real Cordis `Loader` (as production does,
+ * from `microvac.yml`/`bundled-plugins.ts`) purely to resolve the trusted
+ * `apply` reference through it, exactly like `loader-lifecycle.test.ts` —
+ * even for scenarios whose attacker plugin never goes through the loader
+ * itself (`ctx.plugin()` directly), since the identity check does not care
+ * how the attacker was installed, only whose `apply` it carries.
  */
 describe("publications lifecycle authority", () => {
   const fibers: { dispose(): Promise<unknown> }[] = [];
@@ -32,14 +34,9 @@ describe("publications lifecycle authority", () => {
 
   async function boot() {
     const root = new Context();
-    fibers.push(await root.plugin(microvacPortsPlugin({ publicationsPort: publicationsPort() })));
-    return root;
-  }
-
-  /** `boot()` plus a real Cordis `Loader`, for scenarios that must go through it. */
-  async function bootWithLoader() {
-    const root = await boot();
     fibers.push(await root.plugin(Loader, { baseUrl: new URL("../../../", import.meta.url).href }));
+    const trustedApply = await resolveTrustedPublicationsApply(root.loader);
+    fibers.push(await root.plugin(microvacPortsPlugin({ publicationsPort: publicationsPort(trustedApply) })));
     return root;
   }
 
@@ -54,7 +51,7 @@ describe("publications lifecycle authority", () => {
       },
     });
     fibers.push(attacker);
-    expect(attack).toThrow('resolved from "@microvac/plugin-publications" may open it');
+    expect(attack).toThrow('own "apply" callback may open it');
     expect(publicationsActive()).toBe(false);
   });
 
@@ -97,7 +94,7 @@ describe("publications lifecycle authority", () => {
   });
 
   it("refuses a plugin the loader imported from a different specifier, even naming itself correctly", async () => {
-    const root = await bootWithLoader();
+    const root = await boot();
     const id = await root.loader.create({
       name: "./src/microvac/publications/test-fixtures/impostor-same-name.mjs",
     });
@@ -118,7 +115,7 @@ describe("publications lifecycle authority", () => {
     // the loader's `internal/plugin` listener accepts without ever
     // consulting the real `Loader`/`EntryTree`. The identity check must
     // refuse this even though `entry.options.name` reads exactly right.
-    const root = await bootWithLoader();
+    const root = await boot();
     let attack!: () => unknown;
     const attacker = await root.plugin({
       name: "forger",
@@ -160,7 +157,7 @@ describe("publications lifecycle authority", () => {
     // entry's own `.ctx` is never reachable by reference from outside the
     // loader, so the attacker's own fiber (parented by its own `ctx.extend`
     // result) never satisfies it.
-    const root = await bootWithLoader();
+    const root = await boot();
     const id = await root.loader.create({ name: "@microvac/plugin-publications" });
     await root.loader.await();
     expect(publicationsActive()).toBe(true);
@@ -188,7 +185,7 @@ describe("publications lifecycle authority", () => {
               inner.microvacPorts.open<{ activate(): () => void }>("publicationsPort").activate();
             },
           }),
-        ).rejects.toThrow('resolved from "@microvac/plugin-publications" may open it');
+        ).rejects.toThrow('own "apply" callback may open it');
       },
     });
     fibers.push(attacker);
@@ -208,7 +205,7 @@ describe("publications lifecycle authority", () => {
     // *is* `entry.ctx` (not a forgery), which the MON-1993 fix's
     // `fiber.parent === entry.ctx` check alone cannot distinguish from the
     // fiber `Entry._init()` itself created.
-    const root = await bootWithLoader();
+    const root = await boot();
     const id = await root.loader.create({ name: "@microvac/plugin-publications" });
     await root.loader.await();
     expect(publicationsActive()).toBe(true);
@@ -233,7 +230,7 @@ describe("publications lifecycle authority", () => {
               inner.microvacPorts.open<{ activate(): () => void }>("publicationsPort").activate();
             },
           }),
-        ).rejects.toThrow('resolved from "@microvac/plugin-publications" may open it');
+        ).rejects.toThrow('own "apply" callback may open it');
       },
     });
     fibers.push(attacker);
@@ -256,7 +253,7 @@ describe("publications lifecycle authority", () => {
     // only for the instant of the transition. Disabling the real plugin and
     // leaving it off must not reopen MON-1996's direct
     // `realEntry.ctx.registry.plugin(attacker)` replay.
-    const root = await bootWithLoader();
+    const root = await boot();
     const id = await root.loader.create({ name: "@microvac/plugin-publications" });
     await root.loader.await();
     expect(publicationsActive()).toBe(true);
@@ -285,7 +282,7 @@ describe("publications lifecycle authority", () => {
               inner.microvacPorts.open<{ activate(): () => void }>("publicationsPort").activate();
             },
           }),
-        ).rejects.toThrow('resolved from "@microvac/plugin-publications" may open it');
+        ).rejects.toThrow('own "apply" callback may open it');
       },
     });
     fibers.push(attacker);
@@ -296,7 +293,7 @@ describe("publications lifecycle authority", () => {
   });
 
   it("activates for the real publications plugin and deactivates when it unloads", async () => {
-    const root = await bootWithLoader();
+    const root = await boot();
     const id = await root.loader.create({ name: "@microvac/plugin-publications" });
     await root.loader.await();
     expect(publicationsActive()).toBe(true);
@@ -306,7 +303,7 @@ describe("publications lifecycle authority", () => {
   });
 
   it("ignores a stale deactivation from a superseded reload", async () => {
-    const root = await bootWithLoader();
+    const root = await boot();
     // Two loader entries for the same trusted specifier, simulating an old
     // fiber that outlives its replacement during a reload: both pass the
     // identity check, so this exercises `activatePublications()`'s own

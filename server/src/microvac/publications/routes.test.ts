@@ -21,7 +21,7 @@ import {
 } from "../../__tests__/helpers/embedded-postgres.js";
 import { errorHandler } from "../../middleware/index.js";
 import { microvacPortsPlugin } from "../kernel/ports.js";
-import { activatePublications, publicationsPort } from "./port.js";
+import { activatePublications, publicationsPort, resolveTrustedPublicationsApply } from "./port.js";
 import { publicationsRoutes } from "./routes.js";
 
 const external = resolveExternalTestDatabaseUrl("PAPERCLIP_PUBLICATIONS_TEST_DATABASE_URL");
@@ -131,8 +131,9 @@ describeEmbeddedPostgres("publications routes", () => {
     deactivate = null;
     const root = new Context();
     try {
-      await root.plugin(microvacPortsPlugin({ publicationsPort: publicationsPort() }));
       await root.plugin(Loader, { baseUrl: new URL("../../../", import.meta.url).href });
+      const trustedApply = await resolveTrustedPublicationsApply(root.loader);
+      await root.plugin(microvacPortsPlugin({ publicationsPort: publicationsPort(trustedApply) }));
       const id = await root.loader.create({ name: "@microvac/plugin-publications" });
       await root.loader.await();
       const { companyId, agentId } = await seedCompany();
