@@ -239,16 +239,6 @@
       "count": 1
     }
   },
-  "server/src/microvac/sales/port.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "server/src/microvac/sales/routes.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "server/src/microvac/secret-providers/migrate.ts": {
     "max-lines-per-function": {
       "count": 1

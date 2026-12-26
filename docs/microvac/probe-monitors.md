@@ -108,7 +108,7 @@ core and keeps running unconditionally — `server/src/microvac/watch-plan/*`
 *registration* in the dispatch registry is plugin-gated, through
 `server/src/microvac/probe-monitors/port.ts` (`probeMonitorsPort`, opened by
 the plugin in its own Cordis context, same mechanism as
-`taskRoutingPort`/`salesPort`, MON-1837).
+`taskRoutingPort`, MON-1837).
 
 Off: arming a new `http_content_match`, `github_workflow_run`, or
 `external_service` monitor is refused with a 422 (`Monitor kind "..." is not available right now`,
