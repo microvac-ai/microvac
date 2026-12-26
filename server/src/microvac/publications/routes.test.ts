@@ -119,6 +119,18 @@ describeEmbeddedPostgres("publications routes", () => {
     };
   }
 
+  it("rejects submitting a publication with an empty stage field", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const api = app(agentActor(companyId, agentId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(api).post(base).send({ type: "linkedin_text", content: { text: "   " } }).expect(201)).body;
+    await request(api).post(`${base}/${created.id}/start-validation`)
+      .send({ expectedVersion: created.version }).expect(422);
+    const unchanged = (await request(api).get(`${base}/${created.id}`).expect(200)).body;
+    expect(unchanged.status).toBe("draft");
+    expect(unchanged.version).toBe(created.version);
+  });
+
   it("answers 404 while the publications plugin is not enabled (MON-1838)", async () => {
     deactivate?.();
     deactivate = null;
