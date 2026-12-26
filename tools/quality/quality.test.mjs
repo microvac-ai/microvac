@@ -72,14 +72,14 @@ test("dependency-cruiser reports the plugin boundaries in analysis", () => {
       ["packages/microvac-a/src/f.ts", "@paperclipai/shared", null],
       ["server/src/services/a.ts", "@microvac/plugin-a", "core-no-plugin"],
       ["server/src/microvac/kernel/a.ts", "@microvac/plugin-a", null],
-      ["server/src/app.ts", "./microvac/sales/routes.js", "plugin-code-in-server"],
-      ["server/src/microvac/sales/b.ts", "./routes.js", null],
+      ["server/src/app.ts", "./microvac/publications/routes.js", "plugin-code-in-server"],
+      ["server/src/microvac/publications/b.ts", "./routes.js", null],
     ];
     const write = (path, text) => {
       mkdirSync(dirname(join(dir, path)), { recursive: true });
       writeFileSync(join(dir, path), text);
     };
-    for (const path of ["server/src/services/example.ts", "server/src/microvac/sales/routes.ts", "packages/microvac-a/src/rules.ts", "packages/microvac-b/src/index.ts"])
+    for (const path of ["server/src/services/example.ts", "server/src/microvac/publications/routes.ts", "packages/microvac-a/src/rules.ts", "packages/microvac-b/src/index.ts"])
       write(path, "export const x = 1;\n");
     for (const [file, target] of cases) write(file, `import { x } from "${target}";\nexport const y = x;\n`);
     const run = spawnSync(join(here, "node_modules/.bin/depcruise"),
