@@ -148,7 +148,7 @@ describe("a plugin switched off for one company", () => {
     const { app, port } = await boot("@microvac/plugin-demo", hello, () => board);
     await port.update("c1", () => ({ n: 1 }));
     const switched = await request(app).put("/api/companies/c1/microvac-plugins/demo").send({ enabled: false });
-    expect(switched.body).toEqual([{ id: "demo", name: "@microvac/plugin-demo", displayName: expect.any(String), enabled: false }]);
+    expect(switched.body).toEqual([{ id: "demo", name: "@microvac/plugin-demo", displayName: expect.any(String), enabled: false, hasData: true }]);
     const refused = await request(app).get("/api/companies/c1/demo");
     expect(refused.status).toBe(404);
     expect(refused.body.error).toBe("This plugin is off for this company");
@@ -175,8 +175,11 @@ describe("a plugin switched off for one company", () => {
     const pending = request(app).get("/api/companies/c1/demo").then((response) => response);
     await running;
     await request(app).put("/api/companies/c1/microvac-plugins/demo").send({ enabled: false });
+    // The request in progress could write the data again, so the deletion waits.
+    expect((await request(app).delete("/api/companies/c1/microvac-plugins/demo/data")).status).toBe(409);
     release();
     expect((await pending).body).toEqual({ done: true });
+    expect((await request(app).delete("/api/companies/c1/microvac-plugins/demo/data")).status).toBe(200);
   });
 
   it("is a choice of the board, for a plugin that runs", async () => {
@@ -189,5 +192,23 @@ describe("a plugin switched off for one company", () => {
     actor = board;
     expect((await put("c1/microvac-plugins/unknown", { enabled: false })).status).toBe(404);
     expect((await put("c1/microvac-plugins/demo", { enabled: "no" })).status).toBe(400);
+  });
+
+  it("deletes its data for that company only, once it is off", async () => {
+    let actor: object = board;
+    const { app, port } = await boot("@microvac/plugin-demo", hello, () => actor);
+    const remove = () => request(app).delete("/api/companies/c1/microvac-plugins/demo/data");
+    await port.update("c1", () => ({ n: 1 }));
+    await port.update("c2", () => ({ n: 2 }));
+    expect((await remove()).status).toBe(409);
+    await request(app).put("/api/companies/c1/microvac-plugins/demo").send({ enabled: false });
+    actor = agent;
+    expect((await remove()).status).toBe(403);
+    expect(await port.read("c1")).toEqual({ n: 1 });
+    actor = board;
+    expect((await remove()).body).toMatchObject([{ id: "demo", enabled: false, hasData: false }]);
+    expect(await port.read("c1")).toBeNull();
+    expect(JSON.parse(readFileSync(path.join(directory, "microvac-demo.json"), "utf8"))).toEqual({ companies: { c2: { n: 2 } } });
+    expect(logActivity).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: "microvac.plugin.company_data_deleted", companyId: "c1", entityId: "demo" }));
   });
 });

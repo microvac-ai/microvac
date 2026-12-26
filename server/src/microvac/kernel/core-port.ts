@@ -239,7 +239,7 @@ export function corePort(directory: string): (owner: Context) => CorePortHandle 
     stores.set(pluginId, store);
     return {
       connect: ({ secrets }) => createCorePort(pluginId, store, secrets),
-      serve: (routes) => servePluginRoutes(pluginId, routes),
+      serve: (routes) => servePluginRoutes(pluginId, routes, store),
     };
   };
 }

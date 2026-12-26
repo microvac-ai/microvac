@@ -18,20 +18,36 @@ export class PluginStateStore {
 
   /** Serialized read-modify-write, replaced atomically; a `change` that throws writes nothing. */
   update(companyId: string, change: (state: PluginState | null) => PluginState): Promise<PluginState> {
-    const run = this.queue.then(async () => {
-      const data = await this.load();
-      const next = change(data.companies[companyId] ?? null);
-      const written = { companies: { ...data.companies, [companyId]: next } };
-      await mkdir(path.dirname(this.filename), { recursive: true });
-      const temp = `${this.filename}.${process.pid}.tmp`;
-      await writeFile(temp, `${JSON.stringify(written, null, 2)}\n`, { mode: 0o600 });
-      await chmod(temp, 0o600);
-      await rename(temp, this.filename);
-      this.data = written;
+    return this.enqueue(async () => {
+      const { companies } = await this.load();
+      const next = change(companies[companyId] ?? null);
+      await this.write({ ...companies, [companyId]: next });
       return next;
     });
+  }
+
+  /** Deletes the state of one company; the other companies keep theirs. */
+  remove(companyId: string): Promise<void> {
+    return this.enqueue(async () => {
+      const { [companyId]: removed, ...others } = (await this.load()).companies;
+      if (removed) await this.write(others);
+    });
+  }
+
+  private enqueue<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(work);
     this.queue = run.catch(() => undefined);
     return run;
+  }
+
+  private async write(companies: Record<string, PluginState>): Promise<void> {
+    const written = { companies };
+    await mkdir(path.dirname(this.filename), { recursive: true });
+    const temp = `${this.filename}.${process.pid}.tmp`;
+    await writeFile(temp, `${JSON.stringify(written, null, 2)}\n`, { mode: 0o600 });
+    await chmod(temp, 0o600);
+    await rename(temp, this.filename);
+    this.data = written;
   }
 
   private async load() {

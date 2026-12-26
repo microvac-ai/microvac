@@ -171,4 +171,6 @@ export interface MicrovacCompanyPlugin {
   name: string;
   displayName: string;
   enabled: boolean;
+  /** Whether the plugin keeps data for this company. */
+  hasData: boolean;
 }

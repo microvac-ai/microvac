@@ -26,6 +26,10 @@ export const companyPluginsApi = {
       `/companies/${encodeURIComponent(companyId)}/microvac-plugins/${encodeURIComponent(pluginId)}`,
       { enabled },
     ),
+  deleteData: (companyId: string, pluginId: string) =>
+    api.delete<MicrovacCompanyPlugin[]>(
+      `/companies/${encodeURIComponent(companyId)}/microvac-plugins/${encodeURIComponent(pluginId)}/data`,
+    ),
 };
 
 /** Settings of the Cordis plugins in `microvac.yml` (instance admins only). */

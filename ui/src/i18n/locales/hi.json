@@ -598,7 +598,10 @@
     },
     "companyPlugins": {
       "title": "Plugins of {{company}}",
-      "description": "Switch a plugin off for this company only. Its data is kept and comes back when you switch it on again."
+      "description": "Switch a plugin off for this company only. Its data is kept and comes back when you switch it on again.",
+      "deleteData": "Delete data",
+      "confirmTitle": "Delete the {{name}} data of {{company}}?",
+      "confirmBody": "The settings and the history of the plugin are deleted for this company. The secrets in the vault and the other companies do not change. This cannot be undone."
     }
   }
 }
