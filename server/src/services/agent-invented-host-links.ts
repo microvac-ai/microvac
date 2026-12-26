@@ -23,6 +23,8 @@ export const BOARD_ROUTE_ROOTS = new Set([
   "archify",
   // Microvac: Floorplan report page of the floorplan plugin (ui/src/lib/company-routes.ts).
   "floorplan",
+  // Microvac: Publications page of the publications plugin (ui/src/lib/company-routes.ts).
+  "publications",
 ]);
 
 const URL_PATTERN = /https?:\/\/(?:\[[0-9A-Fa-f:.]+\](?::\d+)?|[^\s/?#()<>[\]"'`]+)[^\s()<>[\]"'`]*/gi;
