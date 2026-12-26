@@ -26,6 +26,8 @@ describe("decision-type-colors", () => {
     expect(decisionCardTypeForKind("ask_user_questions")).toBe("grill_question");
     expect(decisionCardTypeForKind("request_confirmation")).toBe("gate_confirmation");
     expect(decisionCardTypeForKind("request_item_verdicts")).toBe("artifact_validation");
+    // Ticking the items to publish validates them too: same colour as verdicts.
+    expect(decisionCardTypeForKind("request_checkbox_confirmation")).toBe("artifact_validation");
   });
 
   it("returns null for kinds this feature does not colour", () => {
