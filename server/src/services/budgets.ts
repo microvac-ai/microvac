@@ -1,7 +1,7 @@
 import { markBudgetCancelledWorkForResume } from "./budget-resume-continuation.js";
 import {
-  budgetStatusFromObserved, budgetWindow, hardStopReached, scopePauseBlock, shouldResolveSoftIncident,
-  softIncidentDue, unpricedUsageBlocks, warningReached,
+  admissionBlock, budgetStatusFromObserved, budgetWindow, hardStopReached, scopePauseBlock, shouldResolveSoftIncident,
+  softIncidentDue, unpricedUsageBlocks,
 } from "../modules/budgets/index.js";
 import { notifyMuseContactVerification } from "../modules/external-agents/index.js";
 import { promoteDeferredWorkIntents } from "./work-intent-outbox.js";
@@ -758,26 +758,16 @@ export function budgetServiceInTransaction(db: Db, publications: ActivityPublica
     const reservationIndexes = policies.map((policy, i) => policy.isActive && policy.hardStopEnabled && policy.metric === "billed_cents" && policy.amount > 0 ? i : -1).filter(i => i >= 0);
     const admission = (block: Awaited<ReturnType<typeof reconcileScope>>) => ({ block,
       policies: reservationIndexes.map(i => policies[i]), observations: reservationIndexes.map(i => observations[i]) });
-    for (const [index, { scopeType, scopeId }] of scopes.entries()) {
-      const scope = records[index];
-      const scoped = policies.map((policy, i) => ({ policy, observed: observations[i] }))
-        .filter(({ policy }) => policy.scopeType === scopeType && policy.scopeId === scopeId && policy.metric === "billed_cents");
-      const pause = scopePauseBlock(scopeType, scopeId, scope, scoped.length > 0);
-      if (pause) return admission(pause);
-      // Admission is independent of cleanup (SPEC 11.6, invariant 3): only a
-      // reached hard stop or an explicit pause refuses work. Unfinished
-      // accounting adds its bounded estimate to exposure, never a gate, and a
-      // budget-owned scope hold with no reached hard stop is stale: the budget
-      // worker releases it, admission does not wait for that.
-      for (const { policy, observed } of scoped) {
-        const title = scopeType === "company" ? "Company" : scopeType === "agent" ? "Agent" : "Project";
-        if (hardStopReached(policy, observed)) return admission({ scopeType, scopeId, scopeName: scope.name,
-          reason: unpricedUsageBlocks(policy, observed) ? `${title} cannot start work because recorded usage has no reliable price.`
-            : scopeType === "project" ? "Project cannot start work because its budget hard-stop is still exceeded."
-              : `${title} is paused because its budget hard-stop was reached.` });
-      }
-    }
-    return admission(null);
+    // Admission is independent of cleanup (SPEC 11.6, invariant 3): only a
+    // reached hard stop or an explicit pause refuses work. Unfinished
+    // accounting adds its bounded estimate to exposure, never a gate, and a
+    // budget-owned scope hold with no reached hard stop is stale: the budget
+    // worker releases it, admission does not wait for that.
+    return admission(admissionBlock(scopes.map(({ scopeType, scopeId }, index) => ({
+      scopeType, scopeId, scope: records[index],
+      policies: policies.map((policy, i) => ({ policy, observed: observations[i] }))
+        .filter(({ policy }) => policy.scopeType === scopeType && policy.scopeId === scopeId && policy.metric === "billed_cents"),
+    }))));
   }
 
   const evaluateAdmission = (...args: Parameters<typeof evaluateAdmissionInTransaction>) =>
@@ -916,20 +906,15 @@ export function budgetServiceInTransaction(db: Db, publications: ActivityPublica
         if (!hardStopReached(row, observed)) {
           await resumeScopeFromBudget(row);
           await resolveOpenIncidentsForPolicy(row.id, row.companyId, "approved", actorUserId ?? "budget_service", "hard");
-          if (row.notifyEnabled && warningReached(row, observed.totalExact)) {
+          if (softIncidentDue(row, observed)) {
             await createIncidentIfNeeded(row, "soft", observed);
           } else {
             await resolveOpenIncidentsForPolicy(row.id, row.companyId, null, null, "soft");
           }
         } else {
-          if (softIncidentDue(row, observed)) {
-            await createIncidentIfNeeded(row, "soft", observed);
-          }
-          if (hardStopReached(row, observed)) {
-            await resolveOpenSoftIncidents(row.id, row.companyId);
-            await createIncidentIfNeeded(row, "hard", observed);
-            await pauseAndCancelScopeForBudget(row);
-          }
+          await resolveOpenSoftIncidents(row.id, row.companyId);
+          await createIncidentIfNeeded(row, "hard", observed);
+          await pauseAndCancelScopeForBudget(row);
         }
       } else {
         await resumeScopeFromBudget(row);
