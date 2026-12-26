@@ -11,7 +11,7 @@ import type {
 import type { resolveActorSourceTrustForIssue } from "../../services/source-trust.js";
 import type { getActorInfo } from "../authz.js";
 
-type IssueRow = typeof issues.$inferSelect;
+export type IssueRow = typeof issues.$inferSelect;
 type Actor = ReturnType<typeof getActorInfo>;
 type IssueService = ReturnType<typeof issueService>;
 

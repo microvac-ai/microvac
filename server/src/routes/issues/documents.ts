@@ -1,43 +1,37 @@
-import type { Router } from "express";
+import type { Request, Response, Router } from "express";
 import { z } from "zod";
-import { issueDocumentKeySchema, restoreIssueDocumentRevisionSchema, upsertIssueDocumentSchema } from "@paperclipai/shared";
+import { restoreIssueDocumentRevisionSchema, upsertIssueDocumentSchema } from "@paperclipai/shared";
 import { badRequest, notFound } from "../../errors.js";
 import { validate } from "../../middleware/validate.js";
-import { issueThreadInteractionService, logActivity } from "../../services/index.js";
-import { getAccessibleResource, getActorInfo } from "../authz.js";
-import { annotationReactionViewer, shouldIncludeDocumentAnnotationComments, shouldIncludeDocumentAnnotations } from "./document-request.js";
-import { summarizeIssueReferenceActivityDetails, summarizeIssueRelationForActivity } from "./reference-activity.js";
+import { getActorInfo } from "../authz.js";
+import { issueDocumentAccess, parseDocumentKey } from "./document-access.js";
+import { issueDocumentEffects } from "./document-effects.js";
+import {
+  annotationReactionViewer,
+  shouldIncludeDocumentAnnotationComments,
+  shouldIncludeDocumentAnnotations,
+} from "./document-request.js";
 import type { IssueDocumentRouteDeps } from "./document-route-deps.js";
 
 export function registerIssueDocumentRoutes(router: Router, deps: IssueDocumentRouteDeps) {
-  const {
-    db,
-    svc,
-    getIssueById,
-    assertIssueReadAllowed,
-    assertAgentIssueMutationAllowed,
-    assertDeliverableMutationAllowedByRunContext,
-    sourceTrustForActorWrite,
-    recordAgentChildTaskRead,
-    documentsSvc,
-    documentAnnotationsSvc,
-    issueReferencesSvc,
-    externalObjectsSvc,
-    logExpiredRequestConfirmations,
-    queueExpiredInteractionReviewPathRecovery,
-    revalidateActiveSourceRecoveryAfterCommittedWrite,
-  } = deps;
+  registerReadRoutes(router, deps);
+  registerLockRoutes(router, deps);
+  router.put("/issues/:id/documents/:key", validate(upsertIssueDocumentSchema), upsertDocument(deps));
+  router.post(
+    "/issues/:id/documents/:key/revisions/:revisionId/restore",
+    validate(restoreIssueDocumentRevisionSchema),
+    restoreRevision(deps),
+  );
+  router.delete("/issues/:id/documents/:key", deleteDocument(deps));
+}
+
+function registerReadRoutes(router: Router, deps: IssueDocumentRouteDeps) {
+  const { db, documentsSvc, documentAnnotationsSvc, recordAgentChildTaskRead } = deps;
+  const access = issueDocumentAccess(deps);
 
   router.get("/issues/:id/documents", async (req, res) => {
-    const id = req.params.id as string;
-    const issue = await getAccessibleResource(
-      req,
-      res,
-      getIssueById(req, id),
-      "Issue not found",
-    );
+    const issue = await access.readableIssue(req, res);
     if (!issue) return;
-    if (!(await assertIssueReadAllowed(req, res, issue))) return;
     const docs = await documentsSvc.listIssueDocuments(issue.id, {
       includeSystem: req.query.includeSystem === "true",
     });
@@ -46,31 +40,10 @@ export function registerIssueDocumentRoutes(router: Router, deps: IssueDocumentR
   });
 
   router.get("/issues/:id/documents/:key", async (req, res) => {
-    const id = req.params.id as string;
-    const issue = await getAccessibleResource(
-      req,
-      res,
-      getIssueById(req, id),
-      "Issue not found",
-    );
-    if (!issue) return;
-    if (!(await assertIssueReadAllowed(req, res, issue))) return;
-    const keyParsed = issueDocumentKeySchema.safeParse(
-      String(req.params.key ?? "")
-        .trim()
-        .toLowerCase(),
-    );
-    if (!keyParsed.success) {
-      res.status(400).json({
-        error: "Invalid document key",
-        details: keyParsed.error.issues,
-      });
-      return;
-    }
-    const doc = await documentsSvc.getIssueDocumentByKey(
-      issue.id,
-      keyParsed.data,
-    );
+    const target = await access.readableDocument(req, res);
+    if (!target) return;
+    const { issue, key } = target;
+    const doc = await documentsSvc.getIssueDocumentByKey(issue.id, key);
     if (!doc) {
       res.status(404).json({ error: "Document not found" });
       return;
@@ -80,305 +53,18 @@ export function registerIssueDocumentRoutes(router: Router, deps: IssueDocumentR
       res.json(doc);
       return;
     }
-    const annotations =
-      await documentAnnotationsSvc.listThreadsForIssueDocument(
-        issue.id,
-        keyParsed.data,
-        {
-          status: "open",
-          includeComments: shouldIncludeDocumentAnnotationComments(req),
-          viewer: annotationReactionViewer(req),
-        },
-      );
+    const annotations = await documentAnnotationsSvc.listThreadsForIssueDocument(issue.id, key, {
+      status: "open",
+      includeComments: shouldIncludeDocumentAnnotationComments(req),
+      viewer: annotationReactionViewer(req),
+    });
     res.json({ ...doc, annotations });
   });
 
-  router.put(
-    "/issues/:id/documents/:key",
-    validate(upsertIssueDocumentSchema),
-    async (req, res) => {
-      const id = req.params.id as string;
-      const issue = await getAccessibleResource(
-        req,
-        res,
-        svc.getById(id),
-        "Issue not found",
-      );
-      if (!issue) return;
-      if (!(await assertAgentIssueMutationAllowed(req, res, issue))) return;
-      if (
-        !(await assertDeliverableMutationAllowedByRunContext(req, res, issue))
-      )
-        return;
-      const keyParsed = issueDocumentKeySchema.safeParse(
-        String(req.params.key ?? "")
-          .trim()
-          .toLowerCase(),
-      );
-      if (!keyParsed.success) {
-        res.status(400).json({
-          error: "Invalid document key",
-          details: keyParsed.error.issues,
-        });
-        return;
-      }
-
-      const actor = getActorInfo(req);
-      const sourceTrust = await sourceTrustForActorWrite(issue, actor);
-      const referenceSummaryBefore =
-        await issueReferencesSvc.listIssueReferenceSummary(issue.id);
-      const result = await documentsSvc.upsertIssueDocument({
-        issueId: issue.id,
-        key: keyParsed.data,
-        title: req.body.title ?? null,
-        format: req.body.format,
-        body: req.body.body,
-        changeSummary: req.body.changeSummary ?? null,
-        baseRevisionId: req.body.baseRevisionId ?? null,
-        createdByAgentId: actor.agentId ?? null,
-        createdByUserId: actor.actorType === "user" ? actor.actorId : null,
-        createdByRunId: actor.runId ?? null,
-        sourceTrust,
-        lockedDocumentStrategy:
-          req.actor.type === "agent" ? "create_new_document" : "conflict",
-      });
-      const doc = result.document;
-      const redirectedFromLockedDocument =
-        "redirectedFromLockedDocument" in result
-          ? result.redirectedFromLockedDocument
-          : null;
-      await issueReferencesSvc.syncDocument(doc.id);
-      await externalObjectsSvc.syncDocumentSafely(doc.id);
-      const referenceSummaryAfter =
-        await issueReferencesSvc.listIssueReferenceSummary(issue.id);
-      const referenceDiff = issueReferencesSvc.diffIssueReferenceSummary(
-        referenceSummaryBefore,
-        referenceSummaryAfter,
-      );
-      const remappedAnnotations = result.created
-        ? []
-        : await documentAnnotationsSvc.remapOpenThreadsForDocument({
-            issueId: issue.id,
-            key: doc.key,
-            documentId: doc.id,
-            nextRevisionId: doc.latestRevisionId,
-            nextRevisionNumber: doc.latestRevisionNumber,
-            nextBody: doc.body,
-          });
-
-      await logActivity(db, {
-        companyId: issue.companyId,
-        actorType: actor.actorType,
-        actorId: actor.actorId,
-        agentId: actor.agentId,
-        runId: actor.runId,
-        agentApiKeyId: actor.agentApiKeyId,
-        action: result.created
-          ? "issue.document_created"
-          : "issue.document_updated",
-        entityType: "issue",
-        entityId: issue.id,
-        details: {
-          key: doc.key,
-          documentId: doc.id,
-          title: doc.title,
-          format: doc.format,
-          revisionNumber: doc.latestRevisionNumber,
-          redirectedFromLockedDocument,
-          ...summarizeIssueReferenceActivityDetails({
-            addedReferencedIssues: referenceDiff.addedReferencedIssues.map(
-              summarizeIssueRelationForActivity,
-            ),
-            removedReferencedIssues: referenceDiff.removedReferencedIssues.map(
-              summarizeIssueRelationForActivity,
-            ),
-            currentReferencedIssues: referenceDiff.currentReferencedIssues.map(
-              summarizeIssueRelationForActivity,
-            ),
-          }),
-        },
-      });
-
-      for (const remap of remappedAnnotations) {
-        await logActivity(db, {
-          companyId: issue.companyId,
-          actorType: actor.actorType,
-          actorId: actor.actorId,
-          agentId: actor.agentId,
-          runId: actor.runId,
-          agentApiKeyId: actor.agentApiKeyId,
-          action: "issue.document_annotation_remapped",
-          entityType: "issue",
-          entityId: issue.id,
-          details: {
-            key: doc.key,
-            documentId: doc.id,
-            threadId: remap.thread.id,
-            revisionNumber: doc.latestRevisionNumber,
-            anchorState: remap.thread.anchorState,
-            anchorConfidence: remap.thread.anchorConfidence,
-            snapshotId: remap.snapshot.id,
-          },
-        });
-      }
-
-      if (!result.created) {
-        const expiredInteractions = await issueThreadInteractionService(
-          db,
-        ).expireStaleRequestConfirmationsForIssueDocument(
-          issue,
-          {
-            id: doc.id,
-            key: doc.key,
-            latestRevisionId: doc.latestRevisionId,
-            latestRevisionNumber: doc.latestRevisionNumber,
-          },
-          {
-            agentId: actor.agentId,
-            userId: actor.actorType === "user" ? actor.actorId : null,
-          },
-        );
-        await logExpiredRequestConfirmations({
-          issue,
-          interactions: expiredInteractions,
-          actor,
-          source: "issue.document_updated",
-        });
-        await queueExpiredInteractionReviewPathRecovery({
-          issue,
-          interactions: expiredInteractions,
-          actor,
-          source: "issue.document_updated",
-        });
-      }
-
-      await revalidateActiveSourceRecoveryAfterCommittedWrite({
-        issue,
-        trigger: "document",
-        actor,
-        documentChanged: true,
-      });
-
-      res.status(result.created ? 201 : 200).json(doc);
-    },
-  );
-
-  router.post("/issues/:id/documents/:key/lock", async (req, res) => {
-    const id = req.params.id as string;
-    const issue = await getAccessibleResource(
-      req,
-      res,
-      svc.getById(id),
-      "Issue not found",
-    );
-    if (!issue) return;
-    if (req.actor.type !== "board") {
-      res.status(403).json({ error: "Board authentication required" });
-      return;
-    }
-    const keyParsed = issueDocumentKeySchema.safeParse(
-      String(req.params.key ?? "")
-        .trim()
-        .toLowerCase(),
-    );
-    if (!keyParsed.success) {
-      res.status(400).json({
-        error: "Invalid document key",
-        details: keyParsed.error.issues,
-      });
-      return;
-    }
-
-    const actor = getActorInfo(req);
-    const result = await documentsSvc.lockIssueDocument({
-      issueId: issue.id,
-      key: keyParsed.data,
-      lockedByAgentId: actor.agentId ?? null,
-      lockedByUserId: actor.actorType === "user" ? actor.actorId : null,
-    });
-
-    if (result.changed) {
-      await logActivity(db, {
-        companyId: issue.companyId,
-        actorType: actor.actorType,
-        actorId: actor.actorId,
-        agentId: actor.agentId,
-        runId: actor.runId,
-        agentApiKeyId: actor.agentApiKeyId,
-        action: "issue.document_locked",
-        entityType: "issue",
-        entityId: issue.id,
-        details: {
-          key: result.document.key,
-          documentId: result.document.id,
-          title: result.document.title,
-          lockedAt: result.document.lockedAt,
-        },
-      });
-    }
-
-    res.json(result.document);
-  });
-
-  router.post("/issues/:id/documents/:key/unlock", async (req, res) => {
-    const id = req.params.id as string;
-    const issue = await getAccessibleResource(
-      req,
-      res,
-      svc.getById(id),
-      "Issue not found",
-    );
-    if (!issue) return;
-    if (req.actor.type !== "board") {
-      res.status(403).json({ error: "Board authentication required" });
-      return;
-    }
-    const keyParsed = issueDocumentKeySchema.safeParse(
-      String(req.params.key ?? "")
-        .trim()
-        .toLowerCase(),
-    );
-    if (!keyParsed.success) {
-      res.status(400).json({
-        error: "Invalid document key",
-        details: keyParsed.error.issues,
-      });
-      return;
-    }
-
-    const actor = getActorInfo(req);
-    const result = await documentsSvc.unlockIssueDocument(
-      issue.id,
-      keyParsed.data,
-    );
-
-    if (result.changed) {
-      await logActivity(db, {
-        companyId: issue.companyId,
-        actorType: actor.actorType,
-        actorId: actor.actorId,
-        agentId: actor.agentId,
-        runId: actor.runId,
-        agentApiKeyId: actor.agentApiKeyId,
-        action: "issue.document_unlocked",
-        entityType: "issue",
-        entityId: issue.id,
-        details: {
-          key: result.document.key,
-          documentId: result.document.id,
-          title: result.document.title,
-        },
-      });
-    }
-
-    res.json(result.document);
-  });
-
   router.get("/issues/:id/documents/:key/revisions/:revisionId", async (req, res) => {
-    const issue = await getAccessibleResource(req, res, getIssueById(req, req.params.id as string), "Issue not found");
+    const issue = await access.readableIssue(req, res);
     if (!issue) return;
-    if (!(await assertIssueReadAllowed(req, res, issue))) return;
-    const key = issueDocumentKeySchema.safeParse(String(req.params.key ?? "").trim().toLowerCase());
+    const key = parseDocumentKey(req);
     const revisionId = z.string().uuid().safeParse(req.params.revisionId);
     if (!key.success || !revisionId.success) throw badRequest("Invalid document revision reference");
     const revision = await documentsSvc.getIssueDocumentRevision(issue.id, key.data, revisionId.data);
@@ -387,291 +73,179 @@ export function registerIssueDocumentRoutes(router: Router, deps: IssueDocumentR
   });
 
   router.get("/issues/:id/documents/:key/revisions", async (req, res) => {
-    const id = req.params.id as string;
-    const issue = await getAccessibleResource(
-      req,
-      res,
-      getIssueById(req, id),
-      "Issue not found",
-    );
-    if (!issue) return;
-    if (!(await assertIssueReadAllowed(req, res, issue))) return;
-    const keyParsed = issueDocumentKeySchema.safeParse(
-      String(req.params.key ?? "")
-        .trim()
-        .toLowerCase(),
-    );
-    if (!keyParsed.success) {
-      res.status(400).json({
-        error: "Invalid document key",
-        details: keyParsed.error.issues,
+    const target = await access.readableDocument(req, res);
+    if (!target) return;
+    res.json(await documentsSvc.listIssueDocumentRevisions(target.issue.id, target.key));
+  });
+}
+
+function registerLockRoutes(router: Router, deps: IssueDocumentRouteDeps) {
+  const { documentsSvc } = deps;
+  const access = issueDocumentAccess(deps);
+  const effects = issueDocumentEffects(deps);
+
+  router.post("/issues/:id/documents/:key/lock", async (req, res) => {
+    const target = await access.boardDocument(req, res);
+    if (!target) return;
+    const { issue, key } = target;
+    const actor = getActorInfo(req);
+    const { changed, document } = await documentsSvc.lockIssueDocument({
+      issueId: issue.id,
+      key,
+      lockedByAgentId: actor.agentId ?? null,
+      lockedByUserId: actor.actorType === "user" ? actor.actorId : null,
+    });
+    if (changed) {
+      await effects.logIssueActivity(issue, actor, "issue.document_locked", {
+        key: document.key,
+        documentId: document.id,
+        title: document.title,
+        lockedAt: document.lockedAt,
       });
-      return;
     }
-    const revisions = await documentsSvc.listIssueDocumentRevisions(
-      issue.id,
-      keyParsed.data,
-    );
-    res.json(revisions);
+    res.json(document);
   });
 
-  router.post(
-    "/issues/:id/documents/:key/revisions/:revisionId/restore",
-    validate(restoreIssueDocumentRevisionSchema),
-    async (req, res) => {
-      const id = req.params.id as string;
-      const revisionId = req.params.revisionId as string;
-      const issue = await getAccessibleResource(
-        req,
-        res,
-        svc.getById(id),
-        "Issue not found",
-      );
-      if (!issue) return;
-      if (!(await assertAgentIssueMutationAllowed(req, res, issue))) return;
-      if (
-        !(await assertDeliverableMutationAllowedByRunContext(req, res, issue))
-      )
-        return;
-      const keyParsed = issueDocumentKeySchema.safeParse(
-        String(req.params.key ?? "")
-          .trim()
-          .toLowerCase(),
-      );
-      if (!keyParsed.success) {
-        res.status(400).json({
-          error: "Invalid document key",
-          details: keyParsed.error.issues,
-        });
-        return;
-      }
+  router.post("/issues/:id/documents/:key/unlock", async (req, res) => {
+    const target = await access.boardDocument(req, res);
+    if (!target) return;
+    const { issue, key } = target;
+    const actor = getActorInfo(req);
+    const { changed, document } = await documentsSvc.unlockIssueDocument(issue.id, key);
+    if (changed) {
+      await effects.logIssueActivity(issue, actor, "issue.document_unlocked", {
+        key: document.key,
+        documentId: document.id,
+        title: document.title,
+      });
+    }
+    res.json(document);
+  });
+}
 
-      const actor = getActorInfo(req);
-      const referenceSummaryBefore =
-        await issueReferencesSvc.listIssueReferenceSummary(issue.id);
-      const result = await documentsSvc.restoreIssueDocumentRevision({
+function upsertDocument(deps: IssueDocumentRouteDeps) {
+  const access = issueDocumentAccess(deps);
+  const effects = issueDocumentEffects(deps);
+
+  return async (req: Request, res: Response) => {
+    const target = await access.writableDocument(req, res);
+    if (!target) return;
+    const { issue, key } = target;
+    const actor = getActorInfo(req);
+    const sourceTrust = await deps.sourceTrustForActorWrite(issue, actor);
+    const referenceChanges = await effects.trackReferences(issue.id);
+    const result = await deps.documentsSvc.upsertIssueDocument({
+      issueId: issue.id,
+      key,
+      title: req.body.title ?? null,
+      format: req.body.format,
+      body: req.body.body,
+      changeSummary: req.body.changeSummary ?? null,
+      baseRevisionId: req.body.baseRevisionId ?? null,
+      createdByAgentId: actor.agentId ?? null,
+      createdByUserId: actor.actorType === "user" ? actor.actorId : null,
+      createdByRunId: actor.runId ?? null,
+      sourceTrust,
+      lockedDocumentStrategy: req.actor.type === "agent" ? "create_new_document" : "conflict",
+    });
+    const { created, document } = result;
+    await deps.issueReferencesSvc.syncDocument(document.id);
+    await deps.externalObjectsSvc.syncDocumentSafely(document.id);
+    const referenceDetails = await referenceChanges();
+    const remapped = created ? [] : await effects.remapAnnotations(issue, document);
+
+    await effects.logIssueActivity(issue, actor, created ? "issue.document_created" : "issue.document_updated", {
+      key: document.key,
+      documentId: document.id,
+      title: document.title,
+      format: document.format,
+      revisionNumber: document.latestRevisionNumber,
+      redirectedFromLockedDocument:
+        "redirectedFromLockedDocument" in result ? result.redirectedFromLockedDocument : null,
+      ...referenceDetails,
+    });
+    await effects.logRemappedAnnotations(issue, actor, document, remapped);
+    if (!created) await effects.expireStaleConfirmations(issue, actor, "issue.document_updated", document);
+    await effects.revalidateRecovery(issue, actor);
+
+    res.status(created ? 201 : 200).json(document);
+  };
+}
+
+function restoreRevision(deps: IssueDocumentRouteDeps) {
+  const access = issueDocumentAccess(deps);
+  const effects = issueDocumentEffects(deps);
+
+  return async (req: Request, res: Response) => {
+    const target = await access.writableDocument(req, res);
+    if (!target) return;
+    const { issue, key } = target;
+    const actor = getActorInfo(req);
+    const referenceChanges = await effects.trackReferences(issue.id);
+    const { document, restoredFromRevisionId, restoredFromRevisionNumber } =
+      await deps.documentsSvc.restoreIssueDocumentRevision({
         issueId: issue.id,
-        key: keyParsed.data,
-        revisionId,
+        key,
+        revisionId: req.params.revisionId as string,
         createdByAgentId: actor.agentId ?? null,
         createdByUserId: actor.actorType === "user" ? actor.actorId : null,
       });
-      await issueReferencesSvc.syncDocument(result.document.id);
-      const referenceSummaryAfter =
-        await issueReferencesSvc.listIssueReferenceSummary(issue.id);
-      await externalObjectsSvc.syncDocumentSafely(result.document.id);
-      const referenceDiff = issueReferencesSvc.diffIssueReferenceSummary(
-        referenceSummaryBefore,
-        referenceSummaryAfter,
-      );
-      const remappedAnnotations =
-        await documentAnnotationsSvc.remapOpenThreadsForDocument({
-          issueId: issue.id,
-          key: result.document.key,
-          documentId: result.document.id,
-          nextRevisionId: result.document.latestRevisionId,
-          nextRevisionNumber: result.document.latestRevisionNumber,
-          nextBody: result.document.body,
-        });
+    await deps.issueReferencesSvc.syncDocument(document.id);
+    const referenceDetails = await referenceChanges();
+    await deps.externalObjectsSvc.syncDocumentSafely(document.id);
+    const remapped = await effects.remapAnnotations(issue, document);
 
-      await logActivity(db, {
-        companyId: issue.companyId,
-        actorType: actor.actorType,
-        actorId: actor.actorId,
-        agentId: actor.agentId,
-        runId: actor.runId,
-        agentApiKeyId: actor.agentApiKeyId,
-        action: "issue.document_restored",
-        entityType: "issue",
-        entityId: issue.id,
-        details: {
-          key: result.document.key,
-          documentId: result.document.id,
-          title: result.document.title,
-          format: result.document.format,
-          revisionNumber: result.document.latestRevisionNumber,
-          restoredFromRevisionId: result.restoredFromRevisionId,
-          restoredFromRevisionNumber: result.restoredFromRevisionNumber,
-          ...summarizeIssueReferenceActivityDetails({
-            addedReferencedIssues: referenceDiff.addedReferencedIssues.map(
-              summarizeIssueRelationForActivity,
-            ),
-            removedReferencedIssues: referenceDiff.removedReferencedIssues.map(
-              summarizeIssueRelationForActivity,
-            ),
-            currentReferencedIssues: referenceDiff.currentReferencedIssues.map(
-              summarizeIssueRelationForActivity,
-            ),
-          }),
-        },
-      });
+    await effects.logIssueActivity(issue, actor, "issue.document_restored", {
+      key: document.key,
+      documentId: document.id,
+      title: document.title,
+      format: document.format,
+      revisionNumber: document.latestRevisionNumber,
+      restoredFromRevisionId,
+      restoredFromRevisionNumber,
+      ...referenceDetails,
+    });
+    await effects.logRemappedAnnotations(issue, actor, document, remapped);
+    await effects.expireStaleConfirmations(issue, actor, "issue.document_restored", document);
+    await effects.revalidateRecovery(issue, actor);
 
-      for (const remap of remappedAnnotations) {
-        await logActivity(db, {
-          companyId: issue.companyId,
-          actorType: actor.actorType,
-          actorId: actor.actorId,
-          agentId: actor.agentId,
-          runId: actor.runId,
-          agentApiKeyId: actor.agentApiKeyId,
-          action: "issue.document_annotation_remapped",
-          entityType: "issue",
-          entityId: issue.id,
-          details: {
-            key: result.document.key,
-            documentId: result.document.id,
-            threadId: remap.thread.id,
-            revisionNumber: result.document.latestRevisionNumber,
-            anchorState: remap.thread.anchorState,
-            anchorConfidence: remap.thread.anchorConfidence,
-            snapshotId: remap.snapshot.id,
-          },
-        });
-      }
+    res.json(document);
+  };
+}
 
-      const expiredInteractions = await issueThreadInteractionService(
-        db,
-      ).expireStaleRequestConfirmationsForIssueDocument(
-        issue,
-        {
-          id: result.document.id,
-          key: result.document.key,
-          latestRevisionId: result.document.latestRevisionId,
-          latestRevisionNumber: result.document.latestRevisionNumber,
-        },
-        {
-          agentId: actor.agentId,
-          userId: actor.actorType === "user" ? actor.actorId : null,
-        },
-      );
-      await logExpiredRequestConfirmations({
-        issue,
-        interactions: expiredInteractions,
-        actor,
-        source: "issue.document_restored",
-      });
-      await queueExpiredInteractionReviewPathRecovery({
-        issue,
-        interactions: expiredInteractions,
-        actor,
-        source: "issue.document_restored",
-      });
+function deleteDocument(deps: IssueDocumentRouteDeps) {
+  const access = issueDocumentAccess(deps);
+  const effects = issueDocumentEffects(deps);
 
-      await revalidateActiveSourceRecoveryAfterCommittedWrite({
-        issue,
-        trigger: "document",
-        actor,
-        documentChanged: true,
-      });
-
-      res.json(result.document);
-    },
-  );
-
-  router.delete("/issues/:id/documents/:key", async (req, res) => {
-    const id = req.params.id as string;
-    const issue = await getAccessibleResource(
-      req,
-      res,
-      svc.getById(id),
-      "Issue not found",
-    );
-    if (!issue) return;
-    if (req.actor.type !== "board") {
-      res.status(403).json({ error: "Board authentication required" });
-      return;
-    }
-    const keyParsed = issueDocumentKeySchema.safeParse(
-      String(req.params.key ?? "")
-        .trim()
-        .toLowerCase(),
-    );
-    if (!keyParsed.success) {
-      res.status(400).json({
-        error: "Invalid document key",
-        details: keyParsed.error.issues,
-      });
-      return;
-    }
-    const referenceSummaryBefore =
-      await issueReferencesSvc.listIssueReferenceSummary(issue.id);
-    const removed = await documentsSvc.deleteIssueDocument(
-      issue.id,
-      keyParsed.data,
-    );
+  return async (req: Request, res: Response) => {
+    const target = await access.boardDocument(req, res);
+    if (!target) return;
+    const { issue, key } = target;
+    const referenceChanges = await effects.trackReferences(issue.id);
+    const removed = await deps.documentsSvc.deleteIssueDocument(issue.id, key);
     if (!removed) {
       res.status(404).json({ error: "Document not found" });
       return;
     }
-    await issueReferencesSvc.deleteDocumentSource(removed.id);
-    const referenceSummaryAfter =
-      await issueReferencesSvc.listIssueReferenceSummary(issue.id);
-    if (removed) await externalObjectsSvc.syncDocumentSafely(removed.id);
-    const referenceDiff = issueReferencesSvc.diffIssueReferenceSummary(
-      referenceSummaryBefore,
-      referenceSummaryAfter,
-    );
+    await deps.issueReferencesSvc.deleteDocumentSource(removed.id);
+    const referenceDetails = await referenceChanges();
+    await deps.externalObjectsSvc.syncDocumentSafely(removed.id);
+
     const actor = getActorInfo(req);
-    await logActivity(db, {
-      companyId: issue.companyId,
-      actorType: actor.actorType,
-      actorId: actor.actorId,
-      agentId: actor.agentId,
-      runId: actor.runId,
-      agentApiKeyId: actor.agentApiKeyId,
-      action: "issue.document_deleted",
-      entityType: "issue",
-      entityId: issue.id,
-      details: {
-        key: removed.key,
-        documentId: removed.id,
-        title: removed.title,
-        ...summarizeIssueReferenceActivityDetails({
-          addedReferencedIssues: referenceDiff.addedReferencedIssues.map(
-            summarizeIssueRelationForActivity,
-          ),
-          removedReferencedIssues: referenceDiff.removedReferencedIssues.map(
-            summarizeIssueRelationForActivity,
-          ),
-          currentReferencedIssues: referenceDiff.currentReferencedIssues.map(
-            summarizeIssueRelationForActivity,
-          ),
-        }),
-      },
+    await effects.logIssueActivity(issue, actor, "issue.document_deleted", {
+      key: removed.key,
+      documentId: removed.id,
+      title: removed.title,
+      ...referenceDetails,
     });
-    const expiredInteractions = await issueThreadInteractionService(
-      db,
-    ).expireStaleRequestConfirmationsForIssueDocument(
-      issue,
-      {
-        id: removed.id,
-        key: removed.key,
-        latestRevisionId: null,
-        latestRevisionNumber: null,
-      },
-      {
-        agentId: actor.agentId,
-        userId: actor.actorType === "user" ? actor.actorId : null,
-      },
-    );
-    await logExpiredRequestConfirmations({
-      issue,
-      interactions: expiredInteractions,
-      actor,
-      source: "issue.document_deleted",
+    await effects.expireStaleConfirmations(issue, actor, "issue.document_deleted", {
+      id: removed.id,
+      key: removed.key,
+      latestRevisionId: null,
+      latestRevisionNumber: null,
     });
-    await queueExpiredInteractionReviewPathRecovery({
-      issue,
-      interactions: expiredInteractions,
-      actor,
-      source: "issue.document_deleted",
-    });
-    await revalidateActiveSourceRecoveryAfterCommittedWrite({
-      issue,
-      trigger: "document",
-      actor,
-      documentChanged: true,
-    });
+    await effects.revalidateRecovery(issue, actor);
+
     res.json({ ok: true });
-  });
+  };
 }

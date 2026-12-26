@@ -819,7 +819,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 39
+      "count": 35
     },
     "sonarjs/cognitive-complexity": {
       "count": 39
