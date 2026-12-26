@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "@/i18n";
 import { Publications } from "./Publications";
 import type { Publication, PublicationVerdict } from "@/api/publications";
 
@@ -295,7 +296,7 @@ describe("Publications", () => {
     const root = await renderPage(client);
 
     await selectFirstRow();
-    expect(container.querySelector('[data-testid="publication-send-date"]')?.textContent).toContain(new Date(scheduledAt).toLocaleString());
+    expect(container.querySelector('[data-testid="publication-send-date"]')?.textContent).toContain("January 5, 2027");
 
     listMock.mockResolvedValue([publication({ status: "in_production", scheduledAt })]);
     await act(async () => { await client.invalidateQueries(); });
@@ -303,6 +304,25 @@ describe("Publications", () => {
     expect(container.querySelector('[data-testid="publication-send-date"]')).toBeNull();
 
     await act(async () => root.unmount());
+  });
+
+  it("writes dates in the language of the app, not of the browser", async () => {
+    setLocale("fr");
+    try {
+      listMock.mockResolvedValue([publication({ status: "scheduled", scheduledAt: "2027-01-05T09:00:00.000Z" })]);
+      listVerdictsMock.mockResolvedValue([verdict({ decision: "approve", createdAt: "2026-12-04T12:00:00.000Z" })]);
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const root = await renderPage(client);
+
+      await selectFirstRow();
+
+      expect(container.querySelector('[data-testid="publication-send-date"]')?.textContent).toContain("5 janvier 2027");
+      expect(container.textContent).toContain("4 décembre 2026");
+
+      await act(async () => root.unmount());
+    } finally {
+      setLocale("en");
+    }
   });
 
   it("plans the send, with its date, for a publication awaiting authorization", async () => {

@@ -35,7 +35,7 @@ import {
   publicationsApi,
   type Publication,
 } from "@/api/publications";
-import { PublicationsCalendar, PublicationsTimeline, formatScheduledAt, fromDatetimeLocalValue, toDatetimeLocalValue } from "./PublicationsSchedule";
+import { PublicationsCalendar, PublicationsTimeline, formatPublicationDate, fromDatetimeLocalValue, toDatetimeLocalValue } from "./PublicationsSchedule";
 
 // MON-2105 (ADR 0042): cutover of the Publications page from the V1
 // media_review/editorial_review phase model to the content-stage model
@@ -77,7 +77,7 @@ export function statusBadgeVariant(status: ContentStageStatus): "outline" | "sec
   return "secondary";
 }
 
-function typeLabel(type: ContentStagePublicationType): string {
+export function typeLabel(type: ContentStagePublicationType): string {
   switch (type) {
     case "linkedin_text": return T("pages.Publications.typeLinkedinText");
     case "linkedin_text_media": return T("pages.Publications.typeLinkedinTextMedia");
@@ -612,7 +612,7 @@ export function Publications() {
                         <span className="text-xs text-muted-foreground">{T("pages.Publications.versionValue", { value: selected.version })}</span>
                         {selected.status === "scheduled" && selected.scheduledAt ? (
                           <span className="text-xs font-medium text-foreground" data-testid="publication-send-date">
-                            {T("pages.Publications.sendDateValue", { value: formatScheduledAt(selected.scheduledAt) })}
+                            {T("pages.Publications.sendDateValue", { value: formatPublicationDate(selected.scheduledAt) })}
                           </span>
                         ) : null}
                       </div>
@@ -703,7 +703,7 @@ export function Publications() {
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <Badge variant="outline">{stageLabel(verdict.stage)}</Badge>
                                   <span className="font-medium text-foreground">{verdictDecisionLabel(verdict.decision)}</span>
-                                  <span className="text-muted-foreground">{new Date(verdict.createdAt).toLocaleString()}</span>
+                                  <span className="text-muted-foreground">{formatPublicationDate(verdict.createdAt)}</span>
                                 </div>
                                 {verdict.comment ? <p className="mt-1 whitespace-pre-wrap text-foreground">{verdict.comment}</p> : null}
                               </li>

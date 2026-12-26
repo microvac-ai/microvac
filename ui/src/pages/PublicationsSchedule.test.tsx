@@ -70,6 +70,8 @@ describe("PublicationsTimeline", () => {
     expect(container.querySelectorAll('[data-testid="publications-timeline-row"]')).toHaveLength(1);
     expect(container.textContent).toContain("Hello world");
     expect(container.textContent).not.toContain("Not dated yet");
+    expect(container.textContent).toContain("LinkedIn text");
+    expect(container.textContent).not.toContain("linkedin_text");
 
     await act(async () => root.unmount());
   });
