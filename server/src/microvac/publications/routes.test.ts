@@ -119,6 +119,19 @@ describeEmbeddedPostgres("publications routes", () => {
     };
   }
 
+  it.each([
+    ["bluesky_text", { text: "A draft" }, "text_review"],
+    ["short_video", { storyboard: ["A scene"] }, "storyboard_review"],
+  ])("creates and submits %s through its first content stage", async (type, content, status) => {
+    const { companyId, agentId } = await seedCompany();
+    const api = app(agentActor(companyId, agentId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(api).post(base).send({ type, content }).expect(201)).body;
+    const submitted = (await request(api).post(`${base}/${created.id}/start-validation`)
+      .send({ expectedVersion: created.version }).expect(200)).body;
+    expect(submitted.status).toBe(status);
+  });
+
   it("rejects submitting a publication with an empty stage field", async () => {
     const { companyId, agentId } = await seedCompany();
     const api = app(agentActor(companyId, agentId));

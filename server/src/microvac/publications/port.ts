@@ -15,6 +15,7 @@ import {
   type ContentStageApprovals,
   InvalidPublicationTransitionError,
   isPublicationType,
+  isContentStagePublicationType,
   isPublicationValidationPhase,
   markContentChanged,
   proposeScheduledDate,
@@ -25,7 +26,7 @@ import {
   type PublicationStageId,
   type PublicationState,
   type PublicationStatus,
-  type PublicationType,
+  type ContentStagePublicationType,
   type PublicationValidationPhase,
   type PublicationVerdictDecision,
 } from "@paperclipai/shared";
@@ -93,7 +94,7 @@ export type PublicationMutationActor = {
 export interface Publication {
   id: string;
   companyId: string;
-  type: PublicationType;
+  type: ContentStagePublicationType;
   status: PublicationStatus | ContentStageStatus;
   phaseApprovals: PublicationPhaseApprovals & ContentStageApprovals;
   content: Record<string, unknown>;
@@ -166,6 +167,7 @@ function toPublication(row: typeof publications.$inferSelect): Publication {
 }
 
 function guardedState(row: typeof publications.$inferSelect): PublicationState {
+  if (!isPublicationType(row.type)) throw new InvalidPublicationTransitionError("Legacy operation is unavailable for this publication type");
   return { type: row.type, status: row.status as PublicationStatus, phaseApprovals: row.phaseApprovals ?? {} };
 }
 
@@ -259,7 +261,7 @@ export function publicationsService(db: Db) {
     content?: Record<string, unknown>;
     actor: PublicationMutationActor;
   }): Promise<Publication> {
-    if (!isPublicationType(input.type)) throw badRequest(`Unknown publication type "${input.type}"`);
+    if (!isContentStagePublicationType(input.type)) throw badRequest(`Unknown publication type "${input.type}"`);
     const type = input.type;
     const state = createContentStagePublication(type);
     const postCommitPublications: ActivityPublication[] = [];
@@ -295,7 +297,7 @@ export function publicationsService(db: Db) {
     expectedVersion: number;
     actor: PublicationMutationActor;
     action: string;
-    apply: (state: PublicationState, row: typeof publications.$inferSelect) => { status: PublicationStatus | ContentStageStatus; phaseApprovals: PublicationPhaseApprovals & ContentStageApprovals };
+    apply: (row: typeof publications.$inferSelect) => { status: PublicationStatus | ContentStageStatus; phaseApprovals: PublicationPhaseApprovals & ContentStageApprovals };
     details?: Record<string, unknown>;
   }): Promise<Publication> {
     const postCommitPublications: ActivityPublication[] = [];
@@ -310,7 +312,7 @@ export function publicationsService(db: Db) {
       }
       let next: ReturnType<typeof input.apply>;
       try {
-        next = input.apply(guardedState(row), row);
+        next = input.apply(row);
       } catch (err) {
         transitionError(err);
       }
@@ -342,7 +344,7 @@ export function publicationsService(db: Db) {
   async function startPublicationValidation(input: {
     companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor;
   }) {
-    return transition({ ...input, action: "publication.validation_started", apply: (_state, row) => {
+    return transition({ ...input, action: "publication.validation_started", apply: (row) => {
       if (row.status === "editorial_review") throw new InvalidContentStageTransitionError("Legacy publication must be migrated before submission");
       const next = submitForReview({ type: row.type, status: row.status, stageApprovals: row.phaseApprovals }, row.content);
       return { status: next.status, phaseApprovals: next.stageApprovals };
@@ -357,7 +359,7 @@ export function publicationsService(db: Db) {
     return transition({
       ...input,
       action: "publication.phase_approved",
-      apply: (state) => approvePhase(state, phase),
+      apply: (row) => approvePhase(guardedState(row), phase),
       details: { phase },
     });
   }
@@ -373,7 +375,7 @@ export function publicationsService(db: Db) {
     if (!input.actor.isHuman) {
       throw forbidden("Send authorization is reserved to a human actor, distinct from editorial validation", { code: "publication_send_authorization_requires_human" });
     }
-    return transition({ ...input, action: "publication.send_authorized", apply: authorizeSend });
+    return transition({ ...input, action: "publication.send_authorized", apply: (row) => authorizeSend(guardedState(row)) });
   }
 
   async function recordPublicationOutcome(input: {
@@ -503,7 +505,7 @@ export function publicationsService(db: Db) {
   async function markPublicationContentChanged(input: {
     companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor;
   }) {
-    return transition({ ...input, action: "publication.content_changed", apply: markContentChanged });
+    return transition({ ...input, action: "publication.content_changed", apply: (row) => markContentChanged(guardedState(row)) });
   }
 
   /**
@@ -569,11 +571,11 @@ export function publicationsService(db: Db) {
     return transition({
       ...input,
       action: "publication.rework_requested",
-      apply: (state, row) => {
+      apply: (row) => {
         if (row.status === "draft" || row.status === "text_review" || row.status === "storyboard_review" || row.status === "in_production" || row.status === "rejected" || Object.keys(row.phaseApprovals).some((key) => ["text", "media", "storyboard"].includes(key))) {
           throw new InvalidContentStageTransitionError("Legacy rework is unavailable for content-stage publications");
         }
-        return requestRework(state, affectedPhases);
+        return requestRework(guardedState(row), affectedPhases);
       },
       details: { affectedPhases },
     });

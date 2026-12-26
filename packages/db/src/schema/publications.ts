@@ -1,7 +1,7 @@
 import type {
   PublicationPhaseApprovals,
   PublicationStatus,
-  PublicationType,
+  ContentStagePublicationType,
   ContentStageApprovals,
   ContentStageStatus,
 } from "@paperclipai/shared";
@@ -29,7 +29,7 @@ export const publications = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
-    type: text("type").$type<PublicationType>().notNull(),
+    type: text("type").$type<ContentStagePublicationType>().notNull(),
     status: text("status").$type<PublicationStatus | ContentStageStatus>().notNull().default("draft"),
     phaseApprovals: jsonb("phase_approvals").$type<PublicationPhaseApprovals & ContentStageApprovals>().notNull().default({}),
     content: jsonb("content").$type<Record<string, unknown>>().notNull().default({}),
