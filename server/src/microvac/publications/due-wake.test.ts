@@ -8,7 +8,7 @@ function publication(overrides: Partial<Publication> = {}): Publication {
     companyId: "company-1",
     type: "linkedin_text",
     status: "scheduled",
-    phaseApprovals: {},
+    stageApprovals: {},
     content: {},
     scheduledAt: new Date("2026-01-01T00:00:00.000Z"),
     outcomeLink: null,
