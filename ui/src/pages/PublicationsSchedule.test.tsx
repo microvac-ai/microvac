@@ -13,7 +13,7 @@ function publication(overrides: Partial<Publication>): Publication {
     companyId: "company-1",
     type: "linkedin_text",
     status: "scheduled",
-    phaseApprovals: {},
+    stageApprovals: {},
     content: { text: "Hello world" },
     scheduledAt: null,
     outcomeLink: null,

@@ -1,7 +1,7 @@
 import type {
-  PublicationPhaseApprovals,
-  PublicationStatus,
-  PublicationType,
+  ContentStageApprovals,
+  ContentStagePublicationType,
+  ContentStageStatus,
 } from "@paperclipai/shared";
 import { sql } from "drizzle-orm";
 import { check, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
@@ -9,14 +9,18 @@ import { agents } from "./agents.js";
 import { companies } from "./companies.js";
 
 /**
- * Publications V1 persistence (MON-1655, plan of MON-1545, pure guards in
- * MON-1648 / packages/shared/src/microvac/publications.ts).
+ * Publications persistence (MON-1655, plan of MON-1545; cut over from V1 to
+ * the ADR 0042 content-stage model in MON-2104 — pure guards in
+ * packages/shared/src/microvac/publication-content-stages.ts).
  *
- * `status` and `phaseApprovals` are the guarded state: this table only ever
- * stores what the publications.ts guard functions returned, never a value
+ * `status` and `stageApprovals` are the guarded state: this table only ever
+ * stores what the content-stage guard functions returned, never a value
  * computed or supplied directly by an API client. `content` is the type's
  * editorial/media payload, opaque to this package (shape left to the
- * service/API tranche, MON-1676).
+ * service/API tranche, MON-1676). The `stageApprovals` column keeps its
+ * physical name `phase_approvals` (MON-2103's migration already shipped
+ * that column; only the TS-level name and the keys it stores changed, not
+ * the column itself).
  *
  * `version` is optimistic-locking metadata (pattern: pipeline_cases.ts):
  * every mutation must pass the version it read and bump it atomically in the
@@ -27,9 +31,9 @@ export const publications = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
-    type: text("type").$type<PublicationType>().notNull(),
-    status: text("status").$type<PublicationStatus>().notNull().default("draft"),
-    phaseApprovals: jsonb("phase_approvals").$type<PublicationPhaseApprovals>().notNull().default({}),
+    type: text("type").$type<ContentStagePublicationType>().notNull(),
+    status: text("status").$type<ContentStageStatus>().notNull().default("draft"),
+    stageApprovals: jsonb("phase_approvals").$type<ContentStageApprovals>().notNull().default({}),
     content: jsonb("content").$type<Record<string, unknown>>().notNull().default({}),
     /**
      * Send date, proposed by an agent and modifiable (MON-1650, plan of

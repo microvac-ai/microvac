@@ -190,7 +190,8 @@ export function reopenRejected(state: ContentStageState): ContentStageState {
   return { ...state, status: "in_production" };
 }
 
-function currentReviewStage(state: Pick<ContentStageState, "type" | "status">): PublicationStageId | null {
+/** The stage currently under review, or null when the publication is not at a `<stage>_review` status. Exported for the verdict writer (port.ts), which must know which stage a rework/reject/reopen verdict judged. */
+export function currentReviewStage(state: Pick<ContentStageState, "type" | "status">): PublicationStageId | null {
   return (stagesForType(state.type) as readonly PublicationStageId[]).find((stage) => state.status === reviewStatusForStage(stage)) ?? null;
 }
 

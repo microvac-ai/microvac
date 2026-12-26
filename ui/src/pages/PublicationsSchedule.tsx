@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { PublicationStatus } from "@paperclipai/shared";
+import type { ContentStageStatus } from "@paperclipai/shared";
 import { t as T } from "@/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,31 +19,31 @@ import { statusBadgeVariant, statusLabel } from "./Publications";
  * (MON-1789, plan of MON-1545, follow-up of MON-1650's backend). Both views
  * read the same `publications` list the parent page already fetched (ticket
  * acceptance criterion: fil and calendrier show the same publications), and
- * never redefine the pipeline guard in packages/shared/src/microvac/publications.ts
+ * never redefine the pipeline guard in packages/shared/src/microvac/publication-content-stages.ts
  * — `scheduledPublications`/`isMissedSchedule`/`isPublicationProvenPublished`
  * only read already-server-derived fields.
  */
 
 /** ISO datetime -> value an <input type="datetime-local"> accepts, in local time. */
-function toDatetimeLocalValue(iso: string): string {
+export function toDatetimeLocalValue(iso: string): string {
   const date = new Date(iso);
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
   return local.toISOString().slice(0, 16);
 }
 
 /** <input type="datetime-local"> value (interpreted as local time) -> ISO datetime for the API. */
-function fromDatetimeLocalValue(value: string): string {
+export function fromDatetimeLocalValue(value: string): string {
   return new Date(value).toISOString();
 }
 
-function formatScheduledAt(iso: string): string {
+export function formatScheduledAt(iso: string): string {
   return new Date(iso).toLocaleString();
 }
 
 /** Outcome badge for a dated publication: never "publiée" without a proof link (ticket acceptance criterion). */
 function ScheduleOutcomeBadge({ publication }: { publication: Publication }) {
   const missed = isMissedSchedule(publication);
-  const displayStatus: PublicationStatus =
+  const displayStatus: ContentStageStatus =
     publication.status === "published" && !isPublicationProvenPublished(publication) ? "to_verify" : publication.status;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
