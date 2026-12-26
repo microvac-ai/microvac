@@ -19,9 +19,24 @@ The tools are installed here, apart from the workspace, because typescript-eslin
 
 1. **Analysis.** Add the rule as `warn`, in `eslint.config.mjs` or `dependency-cruiser.analysis.cjs`. `pnpm check:analysis` lists the problems. Nobody is blocked.
 2. **Proposal.** Give the number of problems and of false alarms. Antoine decides.
-3. **Blocking.** Set the rule to `error`, or move it to `dependency-cruiser.cjs`. Freeze the old problems first: `eslint --suppress-rule <rule>` or `depcruise --baseline`. New problems then fail the check.
+3. **Blocking.** Set the rule to `error`, or move it to `dependency-cruiser.cjs`. Freeze the old problems first: `eslint --suppress-rule <rule>` (see "Frozen problems") or `depcruise --baseline`. New problems then fail the check.
 
 Every message says why the rule exists and how to correct the code.
+
+## Frozen problems
+
+`eslint-suppressions.json` holds the number of old problems for each file and each rule. ESLint writes this file. Do not add a problem to it.
+
+- **A check fails on a file with frozen problems.** ESLint shows all the problems of that file and rule, old and new. Correct the one that you added.
+- **You corrected a problem.** The check fails until the count is correct. Run `pnpm --dir tools/quality run prune` and commit the file. The counts only go down.
+- **You move or rename a file.** Move its entry to the new path in the same PR. Do not increase a count.
+- **You merge `rc` and get a conflict in this file.** Keep the lower count of each entry, then run the prune command.
+
+The count does not see a function that was already too long and that becomes longer. Do not make it worse.
+
+To see all the problems, frozen or not, run `pnpm check:analysis`.
+
+In a PR, CI compares the counts with the base (`suppressions-not-raised.jq`). If a count of a file or the total of a rule increases, the PR waits for the approval of Antoine, as for an exception. A PR that only decreases or moves counts does not wait.
 
 ## Exceptions
 

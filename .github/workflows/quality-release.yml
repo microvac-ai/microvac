@@ -57,10 +57,17 @@ jobs:
         id: rules
         if: github.event_name == 'pull_request'
         run: |
-          files="tools/quality/exceptions.json tools/quality/eslint.config.mjs tools/quality/dependency-cruiser.cjs"
+          files="tools/quality/exceptions.json tools/quality/eslint.config.mjs tools/quality/dependency-cruiser.cjs tools/quality/suppressions-not-raised.jq"
           if git cat-file -e "$BASE_SHA:tools/quality/exceptions.json" 2>/dev/null \
             && ! git diff --quiet "$BASE_SHA...HEAD" -- $files; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          # Cleanup PRs lower the frozen counts freely. Only a rise needs the approval.
+          frozen=tools/quality/eslint-suppressions.json
+          if git cat-file -e "$BASE_SHA:$frozen" 2>/dev/null; then
+            git show "$BASE_SHA:$frozen" > "$RUNNER_TEMP/frozen-base.json"
+            jq -e -n --slurpfile base "$RUNNER_TEMP/frozen-base.json" --slurpfile head "$frozen" \
+              -f tools/quality/suppressions-not-raised.jq || echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
       - run: corepack enable && pnpm check
   quality-exception:
