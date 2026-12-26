@@ -32,7 +32,7 @@ import { z } from "zod";
 import { badRequest, HttpError } from "../errors.js";
 import { assertBoard, assertCompanyAccess, getActorInfo } from "./authz.js";
 import { cancelApprovalAndNotify } from "./approvals.js";
-import { withdrawIssueThreadInteractionAndNotify } from "./issues.js";
+import { withdrawIssueThreadInteractionAndNotify } from "./issues/interaction-withdrawal.js";
 
 const ATTENTION_FEED_VIEWS: readonly AttentionFeedView[] = ["mine", "unassigned", "company", "archived", "all", "waiting"];
 

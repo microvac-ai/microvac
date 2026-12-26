@@ -1,9 +1,8 @@
-import { issueThreadInteractionService, logActivity } from "../../services/index.js";
-import type { getActorInfo } from "../authz.js";
+import { issueThreadInteractionService } from "../../services/index.js";
 import type { IssueDocumentRouteDeps, IssueRow } from "./document-route-deps.js";
+import { type RouteActor as Actor, logIssueActivity as writeIssueActivity } from "./issue-activity.js";
 import { summarizeIssueReferenceActivityDetails, summarizeIssueRelationForActivity } from "./reference-activity.js";
 
-type Actor = ReturnType<typeof getActorInfo>;
 type RemappedAnnotations = Awaited<
   ReturnType<IssueDocumentRouteDeps["documentAnnotationsSvc"]["remapOpenThreadsForDocument"]>
 >;
@@ -19,25 +18,8 @@ type RevisedDocument = {
 export function issueDocumentEffects(deps: IssueDocumentRouteDeps) {
   const { db } = deps;
 
-  async function logIssueActivity(
-    issue: IssueRow,
-    actor: Actor,
-    action: string,
-    details: Record<string, unknown>,
-  ) {
-    await logActivity(db, {
-      companyId: issue.companyId,
-      actorType: actor.actorType,
-      actorId: actor.actorId,
-      agentId: actor.agentId,
-      runId: actor.runId,
-      agentApiKeyId: actor.agentApiKeyId,
-      action,
-      entityType: "issue",
-      entityId: issue.id,
-      details,
-    });
-  }
+  const logIssueActivity = (issue: IssueRow, actor: Actor, action: string, details: Record<string, unknown>) =>
+    writeIssueActivity(db, issue, actor, action, details);
 
   /**
    * Call it before the write. Call the returned function after the write to get
