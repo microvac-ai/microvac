@@ -32,11 +32,21 @@ Every message says why the rule exists and how to correct the code.
 - **You move or rename a file.** Move its entry to the new path in the same PR. Do not increase a count.
 - **You merge `rc` and get a conflict in this file.** Keep the lower count of each entry, then run the prune command.
 
-The count does not see a function that was already too long and that becomes longer. Do not make it worse.
+The count does not see a function that was already too long and that becomes longer. Do not make it worse. `pnpm check:debt` shows it (see "Measure the debt").
 
 To see all the problems, frozen or not, run `pnpm check:analysis`.
 
 In a PR, CI compares the counts with the base (`suppressions-not-raised.jq`). If a count of a file or the total of a rule increases, the PR waits for the approval of Antoine, as for an exception. A PR that only decreases or moves counts does not wait.
+
+## Measure the debt
+
+`pnpm check:debt origin/rc` compares your files with `origin/rc`. Without a reference, it measures your files only. It blocks nobody.
+
+It gives the number of functions that are too long or too complex, and the number of lines in them. The number of functions almost does not change when a very large function becomes smaller. The number of lines does. Give both when you report a cleanup.
+
+- Blank lines and comments do not count, as in the rule.
+- A line in two nested functions counts once.
+- A function can be too long and too complex. Do not add the two numbers of lines.
 
 ## Exceptions
 

@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test, { after } from "node:test";
 import { ESLint } from "eslint";
+import { measureFile } from "./debt.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "microvac-quality-"));
@@ -161,3 +162,17 @@ for (const { rule, bad, good } of [
     assert.deepEqual(await errors(good), []);
   });
 }
+
+test("the debt counts the lines of the reported functions, once each", async () => {
+  const measure = async (code, filePath = "server/src/modules/example/new-example.ts") => {
+    const [result] = await eslint.lintText(code, { filePath });
+    return measureFile(code, filePath, result.messages);
+  };
+  const nested = `export function outer() {\n  // comment\n\n  const inner = () => {\n${lines(120)}\n  };\n  inner();\n}\n`;
+  assert.deepEqual(await measure(nested), { long: { count: 2, lines: 125 }, complex: { count: 0, lines: 0 }, code: 125 });
+
+  const method = `export class A {\n  run(x) {\n${branches(16)}\n  }\n  other() {\n    use(1);\n  }\n}\n`;
+  assert.deepEqual(await measure(method), { long: { count: 0, lines: 0 }, complex: { count: 1, lines: 18 }, code: 23 });
+
+  assert.deepEqual(await measure("export const x = 1;\n"), { long: { count: 0, lines: 0 }, complex: { count: 0, lines: 0 }, code: 1 });
+});
