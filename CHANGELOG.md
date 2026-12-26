@@ -1,3 +1,10 @@
+# [0.2.0-rc.139](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.138...microvac-v0.2.0-rc.139) (2026-12-26)
+
+
+### Features
+
+* **plugins:** let each company switch a plugin off for itself ([5d9093f](https://github.com/microvac-ai/microvac/commit/5d9093f9e238cea1a407d9848f8e6157650b243e))
+
 # [0.2.0-rc.138](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.137...microvac-v0.2.0-rc.138) (2026-12-26)
 
 
