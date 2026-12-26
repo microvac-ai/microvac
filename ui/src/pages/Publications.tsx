@@ -115,7 +115,7 @@ function contentFromFields(type: ContentStagePublicationType, fields: Record<str
     if (stage === "storyboard") {
       content.storyboard = raw.split("\n").map((line) => line.trim()).filter((line) => line !== "");
     } else if (stage === "media") {
-      if (raw.trim() !== "") content.media = raw.trim();
+      if (raw.trim() !== "") content.mediaUrl = raw.trim();
     } else {
       content.text = raw;
     }

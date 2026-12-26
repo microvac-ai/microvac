@@ -105,9 +105,9 @@ export const publicationsApi = {
     api.patch<Publication>(`/companies/${companyId}/publications/${id}/schedule`, { expectedVersion, scheduledAt }),
 };
 
-/** Best-effort media URL read from a publication's opaque `content` (ADR 0042 convention: the `media` stage field). */
+/** Best-effort media URL read from a publication's opaque `content` (UI convention carried over from V1: `content.mediaUrl`). */
 export function publicationMediaUrl(content: Record<string, unknown>): string | null {
-  const value = content.media;
+  const value = content.mediaUrl;
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
