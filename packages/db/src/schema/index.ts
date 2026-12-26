@@ -128,6 +128,7 @@ export {
 } from "./pipeline_cases.js";
 export { pipelineCaseEvents } from "./pipeline_case_events.js";
 export { publications } from "./publications.js";
+export { publicationVerdicts } from "./publication_verdicts.js";
 export { issueWorkProducts } from "./issue_work_products.js";
 export { labels } from "./labels.js";
 export { issueLabels } from "./issue_labels.js";

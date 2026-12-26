@@ -68,7 +68,8 @@ export type ContentStageReviewStatus = `${PublicationStageId}_review`;
 
 export type ContentStageStatus = ContentStagePipelineStatus | ContentStageReviewStatus;
 
-function reviewStatusForStage(stage: PublicationStageId): ContentStageReviewStatus {
+/** Exported for the V1 → ADR 0042 migration (MON-2103, `migrateV1PublicationToContentStage` below), not only used internally. */
+export function reviewStatusForStage(stage: PublicationStageId): ContentStageReviewStatus {
   return `${stage}_review`;
 }
 
@@ -251,4 +252,52 @@ export function applyStagedContentWrite(state: ContentStageState, changedFields:
 
   if (state.status === "rejected") return { ...state, stageApprovals };
   return { ...state, stageApprovals, status: "in_production" };
+}
+
+/**
+ * One verdict a human actor records against one stage of one publication
+ * (ADR 0042 "Verdicts", MON-2103's append-only `publication_verdicts` table).
+ * `reopen` only applies to a `rejected` publication; the other three apply
+ * to whichever stage is currently under review.
+ */
+export const PUBLICATION_VERDICT_DECISIONS = ["approve", "rework", "reject", "reopen"] as const;
+export type PublicationVerdictDecision = (typeof PUBLICATION_VERDICT_DECISIONS)[number];
+
+export function isPublicationVerdictDecision(value: unknown): value is PublicationVerdictDecision {
+  return typeof value === "string" && (PUBLICATION_VERDICT_DECISIONS as readonly string[]).includes(value);
+}
+
+/**
+ * Migrates one Publications V1 row (MON-1648) to its ADR 0042 content-stage
+ * equivalent (MON-2103's backfill). V1's `phaseApprovals`, keyed
+ * `media_review`/`editorial_review`, becomes `stageApprovals` keyed
+ * `media`/`text` — the same judged content, renamed (`editorial_review`
+ * judges the copy, i.e. the `text` stage; `media_review` judges the `media`
+ * stage).
+ *
+ * A status that is literally `media_review` or `editorial_review` is
+ * recomputed from the new stage order rather than reused as-is: ADR 0042
+ * reverses `linkedin_text_media`'s order (text review before media review,
+ * `stagesForType` above), so the gate actually still open can differ from
+ * the one V1 names. Every other V1 status (`draft`, `send_authorization`,
+ * `scheduled`, `published`, `to_verify`, `failed`) is a pipeline status both
+ * models share unchanged, so it carries over as-is; the approvals mapped
+ * above already come out right for it too, since V1 never reaches
+ * `send_authorization` or beyond without every one of its validation phases
+ * approved.
+ */
+export function migrateV1PublicationToContentStage(input: {
+  type: ContentStagePublicationType;
+  status: string;
+  phaseApprovals: Partial<Record<"media_review" | "editorial_review", boolean>>;
+}): { status: ContentStageStatus; stageApprovals: ContentStageApprovals } {
+  const stageApprovals: ContentStageApprovals = {};
+  if (input.phaseApprovals.editorial_review) stageApprovals.text = true;
+  if (input.phaseApprovals.media_review) stageApprovals.media = true;
+
+  if (input.status !== "media_review" && input.status !== "editorial_review") {
+    return { status: input.status as ContentStageStatus, stageApprovals };
+  }
+  const stage = nextUnapprovedStage({ type: input.type, stageApprovals });
+  return { status: stage ? reviewStatusForStage(stage) : "send_authorization", stageApprovals };
 }

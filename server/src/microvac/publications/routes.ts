@@ -73,6 +73,17 @@ export function publicationsRoutes(db: Db) {
     res.json(publication);
   });
 
+  // Read-only verdict log (ADR 0042 "Verdicts", MON-2103): MON-2104 is the
+  // writer (one row per approve/rework/reject/reopen), this route only
+  // relays it.
+  router.get("/companies/:companyId/publications/:id/verdicts", async (req, res) => {
+    const companyId = req.params.companyId as string;
+    assertCompanyAccess(req, companyId);
+    const publication = await svc.get(companyId, req.params.id as string);
+    if (!publication) throw notFound("Publication not found");
+    res.json(await svc.listVerdicts(companyId, req.params.id as string));
+  });
+
   router.post("/companies/:companyId/publications", validate(createPublicationSchema), async (req, res) => {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);

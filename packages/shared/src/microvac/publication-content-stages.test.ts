@@ -4,6 +4,7 @@ import {
   applyStagedContentWrite,
   approveStage,
   createContentStagePublication,
+  migrateV1PublicationToContentStage,
   nextUnapprovedStage,
   planSend,
   recordStageOutcome,
@@ -211,5 +212,68 @@ describe("content writes merge fields and only reset what they approve over (acc
     let pub = approveStage(submitForReview(createContentStagePublication("linkedin_text"), { text: "hi" }), "text");
     pub = recordStageOutcome(planSend(pub, new Date()), "published", "https://linkedin.com/posts/example");
     expect(() => applyStagedContentWrite(pub, ["text"])).toThrow(InvalidContentStageTransitionError);
+  });
+});
+
+describe("migrateV1PublicationToContentStage (MON-2103 backfill)", () => {
+  it("maps a draft (no approvals) to a draft, unchanged", () => {
+    expect(migrateV1PublicationToContentStage({ type: "linkedin_text", status: "draft", phaseApprovals: {} })).toEqual({
+      status: "draft",
+      stageApprovals: {},
+    });
+  });
+
+  it("maps linkedin_text at editorial_review (its only phase) to text_review", () => {
+    expect(migrateV1PublicationToContentStage({ type: "linkedin_text", status: "editorial_review", phaseApprovals: {} })).toEqual({
+      status: "text_review",
+      stageApprovals: {},
+    });
+  });
+
+  it("maps linkedin_text_media at media_review (V1's first phase, nothing approved) to text_review — ADR 0042 reverses the order", () => {
+    expect(migrateV1PublicationToContentStage({ type: "linkedin_text_media", status: "media_review", phaseApprovals: {} })).toEqual({
+      status: "text_review",
+      stageApprovals: {},
+    });
+  });
+
+  it("maps linkedin_text_media at editorial_review with media already approved to text_review, keeping the media approval", () => {
+    expect(
+      migrateV1PublicationToContentStage({
+        type: "linkedin_text_media",
+        status: "editorial_review",
+        phaseApprovals: { media_review: true },
+      }),
+    ).toEqual({ status: "text_review", stageApprovals: { media: true } });
+  });
+
+  it("maps linkedin_text_media at media_review with text already approved to media_review, keeping the text approval", () => {
+    expect(
+      migrateV1PublicationToContentStage({
+        type: "linkedin_text_media",
+        status: "media_review",
+        phaseApprovals: { editorial_review: true },
+      }),
+    ).toEqual({ status: "media_review", stageApprovals: { text: true } });
+  });
+
+  it("carries send_authorization over unchanged, with every phase mapped to approved", () => {
+    expect(
+      migrateV1PublicationToContentStage({
+        type: "linkedin_text_media",
+        status: "send_authorization",
+        phaseApprovals: { editorial_review: true, media_review: true },
+      }),
+    ).toEqual({ status: "send_authorization", stageApprovals: { text: true, media: true } });
+  });
+
+  it.each(["scheduled", "published", "to_verify", "failed"] as const)("carries %s over unchanged", (status) => {
+    expect(
+      migrateV1PublicationToContentStage({
+        type: "linkedin_text",
+        status,
+        phaseApprovals: { editorial_review: true },
+      }),
+    ).toEqual({ status, stageApprovals: { text: true } });
   });
 });

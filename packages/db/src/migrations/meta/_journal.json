@@ -3774,6 +3774,13 @@
       "when": 1797855589429,
       "tag": "0540_supreme_silverclaw",
       "breakpoints": true
+    },
+    {
+      "idx": 541,
+      "version": "7",
+      "when": 1798285295942,
+      "tag": "0541_rare_guardsmen",
+      "breakpoints": true
     }
   ]
 }
