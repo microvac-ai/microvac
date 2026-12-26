@@ -1,3 +1,10 @@
+# [0.2.0-rc.141](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.140...microvac-v0.2.0-rc.141) (2026-12-26)
+
+
+### Bug Fixes
+
+* **worktree-seed:** accept instance-root .env predating PAPERCLIP_INSTANCE_ID ([#498](https://github.com/microvac-ai/microvac/issues/498)) ([706b5f9](https://github.com/microvac-ai/microvac/commit/706b5f92ffd027f120c1ead333325cb1893dcddb))
+
 # [0.2.0-rc.140](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.139...microvac-v0.2.0-rc.140) (2026-12-26)
 
 
