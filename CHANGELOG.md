@@ -1,3 +1,17 @@
+# [0.2.0-rc.136](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.135...microvac-v0.2.0-rc.136) (2026-12-26)
+
+
+### Bug Fixes
+
+* **publications:** keep the company prefix in the Publications menu link ([2b09c73](https://github.com/microvac-ai/microvac/commit/2b09c730ce8b27a23fe5278cd24a31b4df794afa))
+* **server:** recognize links to the publications page ([14e2553](https://github.com/microvac-ai/microvac/commit/14e255358fab7dab2b4b699917679f764871cde1)), closes [#483](https://github.com/microvac-ai/microvac/issues/483)
+
+
+### Features
+
+* **quality:** enforce architecture and code rules with standard tools ([021105a](https://github.com/microvac-ai/microvac/commit/021105a8885ffbd7a7c41ff1a2fcf9186bf9ae38))
+* **shared:** content-stage review model for publications (ADR 0042) ([7203be3](https://github.com/microvac-ai/microvac/commit/7203be3bc881731725877b2752bd9cdd31b1a7aa))
+
 # [0.2.0-rc.135](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.134...microvac-v0.2.0-rc.135) (2026-12-26)
 
 
