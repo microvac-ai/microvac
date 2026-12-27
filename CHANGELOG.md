@@ -1,3 +1,15 @@
+# [0.2.0-rc.146](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.145...microvac-v0.2.0-rc.146) (2026-12-27)
+
+
+### Bug Fixes
+
+* keep manual publications out of due wake scans ([ea73efe](https://github.com/microvac-ai/microvac/commit/ea73efe104c34c9d3d7874741280e8c9c76803fe))
+
+
+### Features
+
+* **ui:** side-by-side lot review for Publications (MON-2096) ([4fddbf1](https://github.com/microvac-ai/microvac/commit/4fddbf1da62b0a8811ae6a7e05e3a21e9c72c160))
+
 # [0.2.0-rc.145](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.144...microvac-v0.2.0-rc.145) (2026-12-27)
 
 

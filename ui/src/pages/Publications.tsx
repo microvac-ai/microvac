@@ -33,9 +33,11 @@ import {
   publicationStoryboard,
   publicationText,
   publicationsApi,
+  type BulkPublicationDecision,
   type Publication,
 } from "@/api/publications";
 import { PublicationsCalendar, PublicationsTimeline, formatPublicationDate, fromDatetimeLocalValue, toDatetimeLocalValue } from "./PublicationsSchedule";
+import { PublicationsLotReview } from "./PublicationsLotReview";
 
 // MON-2105 (ADR 0042): cutover of the Publications page from the V1
 // media_review/editorial_review phase model to the content-stage model
@@ -87,7 +89,7 @@ export function typeLabel(type: ContentStagePublicationType): string {
   }
 }
 
-function stageLabel(stage: PublicationStageId): string {
+export function stageLabel(stage: PublicationStageId): string {
   switch (stage) {
     case "text": return T("pages.Publications.stageText");
     case "media": return T("pages.Publications.stageMedia");
@@ -96,7 +98,7 @@ function stageLabel(stage: PublicationStageId): string {
   }
 }
 
-function verdictDecisionLabel(decision: PublicationVerdictDecision): string {
+export function verdictDecisionLabel(decision: PublicationVerdictDecision): string {
   switch (decision) {
     case "approve": return T("pages.Publications.verdictApprove");
     case "rework": return T("pages.Publications.verdictRework");
@@ -107,7 +109,7 @@ function verdictDecisionLabel(decision: PublicationVerdictDecision): string {
 }
 
 /** The opaque `content` keys this page knows how to edit, by stage (ADR 0042: `text`, `media`, `storyboard`). */
-function fieldsFromContent(type: ContentStagePublicationType, content: Record<string, unknown>): Record<string, string> {
+export function fieldsFromContent(type: ContentStagePublicationType, content: Record<string, unknown>): Record<string, string> {
   const fields: Record<string, string> = {};
   for (const stage of stagesForType(type)) {
     if (stage === "storyboard") fields[stage] = publicationStoryboard(content).join("\n");
@@ -118,7 +120,7 @@ function fieldsFromContent(type: ContentStagePublicationType, content: Record<st
 }
 
 /** Only ever sends the stage fields this publication type has: the server merges the rest in untouched. */
-function contentFromFields(type: ContentStagePublicationType, fields: Record<string, string>): Record<string, unknown> {
+export function contentFromFields(type: ContentStagePublicationType, fields: Record<string, string>): Record<string, unknown> {
   const content: Record<string, unknown> = {};
   for (const stage of stagesForType(type)) {
     const raw = fields[stage] ?? "";
@@ -133,7 +135,7 @@ function contentFromFields(type: ContentStagePublicationType, fields: Record<str
   return content;
 }
 
-function StageContentInputs({
+export function StageContentInputs({
   type,
   values,
   onChange,
@@ -183,7 +185,7 @@ function StageContentInputs({
 }
 
 /** Plan decision 26: an inline preview, not a bare link. */
-function PublicationMediaPreview({ content }: { content: Record<string, unknown> }) {
+export function PublicationMediaPreview({ content }: { content: Record<string, unknown> }) {
   const url = publicationMediaUrl(content);
   if (!url) return null;
   return isVideoMediaUrl(url) ? (
@@ -363,7 +365,7 @@ export function Publications() {
 
   const [statusFilter, setStatusFilter] = useState<string>(ALL);
   const [typeFilter, setTypeFilter] = useState<string>(ALL);
-  const [view, setView] = useState<"list" | "timeline" | "calendar">("list");
+  const [view, setView] = useState<"review" | "list" | "timeline" | "calendar">("review");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [showCreate, setShowCreate] = useState(false);
@@ -494,6 +496,22 @@ export function Publications() {
     onError: mutationErrorHandler(T("pages.Publications.changeDate")),
   });
 
+  // MON-2096: the lot review board submits a mixed batch of decisions in one
+  // call (server endpoint already supports it, see `bulkDecide` above) and
+  // edits a single item's content in place — both independent of the
+  // single-item selection state this page otherwise uses.
+  async function submitLotDecisions(decisions: BulkPublicationDecision[]) {
+    const response = await publicationsApi.bulkDecide(selectedCompanyId!, decisions);
+    invalidateList();
+    return response;
+  }
+
+  async function updateLotItemContent(item: Publication, content: Record<string, unknown>) {
+    const updated = await publicationsApi.updateContent(selectedCompanyId!, item.id, item.version, content);
+    invalidateList();
+    return updated;
+  }
+
   const checkedRecords = records.filter((item) => checkedIds.has(item.id));
   const checkedApprovable = checkedRecords.filter((item) => currentReviewStage(item) !== null);
   const busy = createMutation.isPending || startValidationMutation.isPending || approveMutation.isPending
@@ -540,10 +558,21 @@ export function Publications() {
 
       <Tabs value={view} onValueChange={(value) => setView(value as typeof view)}>
         <TabsList>
+          <TabsTrigger value="review">{T("pages.Publications.viewReview")}</TabsTrigger>
           <TabsTrigger value="list">{T("pages.Publications.viewList")}</TabsTrigger>
           <TabsTrigger value="timeline">{T("pages.Publications.viewTimeline")}</TabsTrigger>
           <TabsTrigger value="calendar">{T("pages.Publications.viewCalendar")}</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="review">
+          <PublicationsLotReview
+            companyId={selectedCompanyId}
+            publications={listQuery.data ?? []}
+            busy={busy}
+            onSubmitDecisions={submitLotDecisions}
+            onUpdateContent={updateLotItemContent}
+          />
+        </TabsContent>
 
         <TabsContent value="list" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
