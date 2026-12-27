@@ -118,6 +118,22 @@ class SnapshotContractTest(unittest.TestCase):
         self.assertTrue(all(a["windows"] == [] for a in accounts[:3]))
         self.assertNotIn("sk-123", json.dumps(snapshot))
 
+    def test_un_compte_lisible_ne_disparait_pas_derriere_une_erreur_du_meme_compte(self):
+        credentials = [mg_quota.Credential("openai-codex", "bad"), mg_quota.Credential("openai-codex", "good")]
+
+        def fetch(credential):
+            if credential.api_key == "bad":
+                return None, "unavailable", "codex:acct:user"
+            return CODEX, None, "codex:acct:user"
+
+        [account] = mg_quota.build_snapshot(credentials, fetch, now=NOW)["accounts"]
+        self.assertIsNone(account["error"])
+        self.assertEqual(account["windows"][0]["usedPercent"], 42.5)
+
+        [account] = mg_quota.build_snapshot(list(reversed(credentials)), fetch, now=NOW)["accounts"]
+        self.assertIsNone(account["error"])
+        self.assertEqual(account["windows"][0]["usedPercent"], 42.5)
+
     def test_aucune_lecture_sans_erreur_nommee(self):
         [account] = mg_quota.build_snapshot(
             [mg_quota.Credential("openai-codex", "t")], lambda c: (None, None, None), now=NOW)["accounts"]

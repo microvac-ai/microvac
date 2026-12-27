@@ -209,7 +209,7 @@ def build_snapshot(credentials: Iterable[Credential],
     Avec `identify` et `cache`, un compte lu récemment par un autre profil n'est pas relu, et un
     compte en erreur reprend sa dernière lecture réussie si elle reste récente."""
     accounts: list[dict] = []
-    seen: set[tuple[str, str]] = set()
+    seen: dict[tuple[str, str], int] = {}
     for credential in credentials:
         known = None
         if identify is not None and cache is not None:
@@ -232,8 +232,11 @@ def build_snapshot(credentials: Iterable[Credential],
         if entry["identity"]:
             key = (entry["provider"], entry["identity"])
             if key in seen:
+                previous = seen[key]
+                if accounts[previous]["error"] and not entry["error"] and entry["windows"]:
+                    accounts[previous] = entry
                 continue
-            seen.add(key)
+            seen[key] = len(accounts)
         accounts.append(entry)
     return {
         "version": SNAPSHOT_VERSION,
