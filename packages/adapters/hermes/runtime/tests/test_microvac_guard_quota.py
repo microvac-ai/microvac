@@ -199,6 +199,32 @@ class FakeApi:
 
 
 class CliTest(unittest.TestCase):
+    def test_identity_probe_reads_current_credentials_without_fetching_quota(self):
+        out, err = io.StringIO(), io.StringIO()
+        credentials = [mg_quota.Credential("anthropic", "first"), mg_quota.Credential("anthropic", "second")]
+        api = FakeApi(credentials, {})
+        api._identity = lambda credential: {"first": "fp:one", "second": "fp:two"}[credential.api_key]
+        code = mg_quota.handle_cli(SimpleNamespace(microvac_command="quota", json=True, identities=True), lambda: api, out, err)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out.getvalue()), {"version": 1, "accounts": [
+            {"provider": "anthropic", "identity": "fp:one"},
+            {"provider": "anthropic", "identity": "fp:two"},
+        ]})
+        self.assertEqual(err.getvalue(), "")
+        self.assertNotIn("first", out.getvalue())
+
+    def test_identity_probe_preserves_unknown_and_fails_closed_on_exception(self):
+        out, err = io.StringIO(), io.StringIO()
+        api = FakeApi([mg_quota.Credential("anthropic", "t")], {})
+        api._identity = lambda credential: None
+        self.assertEqual(mg_quota.handle_cli(SimpleNamespace(microvac_command="quota", identities=True), lambda: api, out, err), 0)
+        self.assertEqual(json.loads(out.getvalue())["accounts"], [{"provider": "anthropic", "identity": None}])
+        out, err = io.StringIO(), io.StringIO()
+        api._identity = lambda credential: (_ for _ in ()).throw(ValueError("sensitive"))
+        self.assertNotEqual(mg_quota.handle_cli(SimpleNamespace(microvac_command="quota", identities=True), lambda: api, out, err), 0)
+        self.assertEqual(out.getvalue(), "")
+        self.assertNotIn("sensitive", err.getvalue())
+
     def test_json_sur_stdout_et_code_0(self):
         out, err = io.StringIO(), io.StringIO()
         api = FakeApi([mg_quota.Credential("openai-codex", "t")], {"t": CODEX})
@@ -231,6 +257,8 @@ class CliTest(unittest.TestCase):
         mg_quota.setup_cli(parser)
         args = parser.parse_args(["quota", "--json"])
         self.assertEqual((args.microvac_command, args.json, args.func), ("quota", True, mg_quota.handle_cli))
+        identity_args = parser.parse_args(["quota", "--json", "--identities"])
+        self.assertTrue(identity_args.identities)
 
 
 class HermesUsageTest(unittest.TestCase):

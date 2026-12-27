@@ -390,6 +390,7 @@ def setup_cli(subparser) -> None:
     subs = subparser.add_subparsers(dest="microvac_command")
     quota = subs.add_parser("quota", help="Quota des abonnements du profil (lecture seule, ADR Microvac 0041)")
     quota.add_argument("--json", action="store_true", help="Instantané JSON du contrat Microvac (seul format)")
+    quota.add_argument("--identities", action="store_true", help="Identités des identifiants actuels sans lecture du quota")
     subparser.set_defaults(func=handle_cli)
 
 
@@ -400,7 +401,14 @@ def handle_cli(args, api_factory: Callable[[], HermesUsage] = HermesUsage, out=N
         print("Usage : hermes microvac quota --json", file=err)
         return 2
     try:
-        snapshot = read_snapshot(api_factory())
+        api = api_factory()
+        if getattr(args, "identities", False):
+            snapshot = {"version": 1, "accounts": [
+                {"provider": credential.provider, "identity": api._identity(credential)}
+                for credential in api.credentials()
+            ]}
+        else:
+            snapshot = read_snapshot(api)
     except HermesTooOld as exc:
         print(f"microvac-guard : quota illisible, Hermes trop ancien ({exc}) ; mettre Hermes à jour.", file=err)
         return 3
