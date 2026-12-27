@@ -180,10 +180,8 @@ export function publicationsRoutes(db: Db, deps: { authorTaskWake?: PublicationA
     }));
   });
 
-  // Fil/calendrier (MON-1650): reschedules an already-planned send date.
-  // Open to any actor (agent or human); planning the *first* date is
-  // reserved to a human (`/plan`, above). Only valid once the send is
-  // already planned (`status === "scheduled"`).
+  // Agents may postpone a planned date; advances require human acceptance.
+  // Only valid once the send is already planned (`status === "scheduled"`).
   router.patch("/companies/:companyId/publications/:id/schedule", validate(setScheduledDateSchema), async (req, res) => {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);

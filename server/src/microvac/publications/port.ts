@@ -634,18 +634,14 @@ export function publicationsService(db: Db, deps: { authorTaskWake?: Publication
     return result;
   }
 
-  /**
-   * Reschedules an already-planned send date (ticket acceptance criterion:
-   * "date proposée par l'agent et modifiable"). Any actor (agent or human)
-   * may call this — planning the *first* date is reserved to a human
-   * (`plan`, above); moving an already-planned date is not. Only valid
-   * while `status === "scheduled"`. Never clears a past date on its own — a
-   * missed deadline is caught up by calling this again with a new date,
-   * never silently abandoned.
-   */
+  /** Reschedule a planned send; earlier agent dates remain requests (ADR 0042). */
   async function setScheduledDate(input: {
     companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; scheduledAt: Date;
   }): Promise<Publication> {
+    if (!input.actor.isHuman && (input.actor.actorType !== "agent" || !input.actor.agentId)) {
+      throw forbidden("Only an agent or human may reschedule a publication");
+    }
+    if (!Number.isFinite(input.scheduledAt.getTime())) throw badRequest("Invalid scheduled date");
     const postCommitPublications: ActivityPublication[] = [];
     const updatedPublication = await db.transaction(async (tx) => {
       const txDb = tx as unknown as Db;
@@ -659,8 +655,15 @@ export function publicationsService(db: Db, deps: { authorTaskWake?: Publication
       if (row.status !== "scheduled") {
         throw unprocessable(`Cannot reschedule: publication is at status "${row.status}", expected "scheduled"`, { code: "invalid_publication_transition" });
       }
+      const currentDate = row.scheduledAt ?? row.proposedAt;
+      if (!input.actor.isHuman && !currentDate) {
+        throw forbidden("An agent cannot set the first planned date", { code: "publication_plan_requires_human" });
+      }
+      const isAdvanceRequest = !input.actor.isHuman && input.scheduledAt.getTime() < currentDate!.getTime();
       const [updated] = await txDb.update(publications).set({
-        scheduledAt: input.scheduledAt,
+        ...(isAdvanceRequest
+          ? { requestedScheduledAt: input.scheduledAt }
+          : { scheduledAt: input.scheduledAt, ...(input.actor.isHuman ? { requestedScheduledAt: null } : {}) }),
         version: row.version + 1,
         updatedAt: new Date(),
       }).where(and(
@@ -673,9 +676,9 @@ export function publicationsService(db: Db, deps: { authorTaskWake?: Publication
       }
       await recordActivity(txDb, input.actor, {
         companyId: input.companyId,
-        action: "publication.scheduled_date_set",
+        action: isAdvanceRequest ? "publication.advance_requested" : "publication.scheduled_date_set",
         entityId: input.id,
-        details: { scheduledAt: input.scheduledAt.toISOString() },
+        details: isAdvanceRequest ? { requestedScheduledAt: input.scheduledAt.toISOString() } : { scheduledAt: input.scheduledAt.toISOString() },
       }, postCommitPublications);
       return toPublication(updated);
     });
