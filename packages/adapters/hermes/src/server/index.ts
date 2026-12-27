@@ -4,6 +4,7 @@
 
 export { execute, parseHermesOutput } from "./execute.js";
 export { testEnvironment } from "./test.js";
+export { ensureFleetLinks } from "./microvac/fleet-skills.js";
 export { detectModel, parseModelFromConfig, resolveProvider, inferProviderFromModel } from "./detect-model.js";
 export { getConfigSchema } from "./config-schema.js";
 export {

@@ -6,6 +6,7 @@
  */
 import {
   hermesQuotaProfileForAgent,
+  ensureFleetLinks,
   inferProviderFromModel,
   parseHermesQuotaSnapshot,
   readHermesQuotaSnapshot,
@@ -18,6 +19,7 @@ export type HermesQuotaProfile = { hermesHome: string; hermesCommand: string };
 
 export interface HermesQuotaAdapter {
   profileForAgent(adapterConfig: Record<string, unknown>): HermesQuotaProfile | null;
+  ensureProfile?(config: Record<string, unknown>, profile: HermesQuotaProfile): Promise<unknown>;
   readSnapshot(profile: HermesQuotaProfile): Promise<HermesQuotaSnapshot | null>;
   parseSnapshot(value: unknown): HermesQuotaSnapshot | null;
   inferProviderFromModel(model: string): string | undefined;
@@ -25,6 +27,7 @@ export interface HermesQuotaAdapter {
 
 export const hermesQuotaAdapter: HermesQuotaAdapter = {
   profileForAgent: (adapterConfig) => hermesQuotaProfileForAgent(adapterConfig),
+  ensureProfile: (config, profile) => ensureFleetLinks(config, profile.hermesHome),
   readSnapshot: (profile) => readHermesQuotaSnapshot({ hermesHome: profile.hermesHome, hermesCommand: profile.hermesCommand }),
   parseSnapshot: (value) => parseHermesQuotaSnapshot(value),
   inferProviderFromModel: (model) => inferProviderFromModel(model),

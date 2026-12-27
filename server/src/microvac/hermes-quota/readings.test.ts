@@ -22,6 +22,7 @@ import {
   hermesProviderForAgent,
   nextHermesQuotaPollAt,
   pollHermesQuotaReadings,
+  reconcileHermesFleetProfiles,
   quotaWindowKindForHermesWindow,
   recordHermesRunQuota,
   upsertHermesQuotaSnapshot,
@@ -191,6 +192,22 @@ describe("Hermes quota poll (ADR 0041)", () => {
     expect(new Set([secondRead[0], thirdRead[0], ...readHomes(fourth.readSnapshot.mock.calls)]).size).toBe(3);
   });
 
+  it("reconciles idle profiles without a quota policy and honors shared-profile opt-outs", async () => {
+    const companyId = await makeCompany();
+    const idle = `/profiles/${randomUUID()}`;
+    const shared = `/profiles/${randomUUID()}`;
+    await makeAgent(companyId, "hermes_local", { hermesHome: idle });
+    await makeAgent(companyId, "hermes_local", { hermesHome: shared });
+    await makeAgent(companyId, "hermes_local", { hermesHome: shared, fleetSkills: false });
+    const { adapter } = fakeAdapter();
+    const ensureProfile = vi.fn(async (_config: Record<string, unknown>, _profile: { hermesHome: string; hermesCommand: string }) => {});
+    adapter.ensureProfile = ensureProfile;
+    await reconcileHermesFleetProfiles(db, adapter);
+    const homes = ensureProfile.mock.calls.map((call) => (call[1] as { hermesHome: string }).hermesHome);
+    expect(homes).toContain(idle);
+    expect(homes).not.toContain(shared);
+  });
+
   it("repairs a broken plugin link before reading a profile", async () => {
     const fs = await import("node:fs/promises");
     const path = await import("node:path");
@@ -213,8 +230,8 @@ describe("Hermes quota poll (ADR 0041)", () => {
         expect((await fs.stat(link)).isDirectory()).toBe(true);
         return snapshot({ fetchedAt: new Date(), accounts: [] });
       });
-      const { ensureFleetLinks } = await import("../../../../packages/adapters/hermes/src/server/microvac/fleet-skills.js");
-      Object.assign(adapter, { ensureProfile: (config: Record<string, unknown>, profile: { hermesHome: string }) => ensureFleetLinks(config, profile.hermesHome) });
+      const { ensureFleetLinks } = await import("@paperclipai/hermes-paperclip-adapter/server");
+      Object.assign(adapter, { ensureProfile: (config: Record<string, unknown>, profile: { hermesHome: string }) => profile.hermesHome === home ? ensureFleetLinks(config, profile.hermesHome) : Promise.resolve([]) });
       await pollHermesQuotaReadings(db, adapter);
       expect((await fs.stat(link)).isDirectory()).toBe(true);
     } finally {

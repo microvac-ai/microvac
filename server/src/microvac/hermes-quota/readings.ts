@@ -185,6 +185,28 @@ export async function nextHermesQuotaPollAt(db: Db, now: number = Date.now()): P
 
 export type HermesQuotaPollResult = { profiles: number; read: number; failed: number; written: number };
 
+export async function reconcileHermesFleetProfiles(db: Db, adapter: HermesQuotaAdapter = hermesQuotaAdapter): Promise<void> {
+  if (!adapter.ensureProfile) return;
+  const rows = await db.select({ adapterConfig: agents.adapterConfig }).from(agents)
+    .where(and(eq(agents.adapterType, HERMES_LOCAL_ADAPTER_TYPE), ne(agents.status, "terminated")));
+  const profiles = new Map<string, { profile: NonNullable<ReturnType<HermesQuotaAdapter["profileForAgent"]>>; optedOut: boolean }>();
+  for (const row of rows) {
+    const config = (row.adapterConfig ?? {}) as Record<string, unknown>;
+    const profile = adapter.profileForAgent(config);
+    if (!profile) continue;
+    const previous = profiles.get(profile.hermesHome);
+    profiles.set(profile.hermesHome, { profile, optedOut: Boolean(previous?.optedOut || config.fleetSkills === false) });
+  }
+  for (const { profile, optedOut } of profiles.values()) {
+    if (optedOut) continue;
+    try {
+      await adapter.ensureProfile({}, profile);
+    } catch (error) {
+      logger.warn({ err: error, hermesHome: profile.hermesHome }, "hermes fleet profile reconciliation failed");
+    }
+  }
+}
+
 /** When each profile was last read directly, for the rotation. Process memory: a restart only resets the order. */
 const defaultLastDirectReadAt = new Map<string, number>();
 
@@ -216,6 +238,7 @@ export async function pollHermesQuotaReadings(
   now: Date = new Date(),
   options: { lastDirectReadAt?: Map<string, number> } = {},
 ): Promise<HermesQuotaPollResult> {
+  await reconcileHermesFleetProfiles(db, adapter);
   const lastDirectReadAt = options.lastDirectReadAt ?? defaultLastDirectReadAt;
   const concerned = await db
     .select({ companyId: agents.companyId, adapterConfig: agents.adapterConfig })
