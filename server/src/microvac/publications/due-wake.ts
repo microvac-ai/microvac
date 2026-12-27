@@ -31,6 +31,7 @@ export function buildPublicationDueWakeIssue(publication: Publication): {
   originKind: typeof PUBLICATION_DUE_ORIGIN_KIND;
   originId: string;
 } | null {
+  if (publication.type === "linkedin_text" || publication.type === "linkedin_text_media") return null;
   if (!publication.createdByAgentId) return null;
   if (publication.status !== "scheduled") return null;
   if (!publication.scheduledAt) return null;

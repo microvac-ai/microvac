@@ -6,7 +6,7 @@ function publication(overrides: Partial<Publication> = {}): Publication {
   return {
     id: "pub-1",
     companyId: "company-1",
-    type: "linkedin_text",
+    type: "bluesky_text",
     status: "scheduled",
     stageApprovals: {},
     content: {},
@@ -31,9 +31,13 @@ describe("buildPublicationDueWakeIssue (MON-1788)", () => {
     expect(issue?.originKind).toBe("publication_due");
     expect(issue?.originId).toBe("pub-1");
     expect(issue?.status).toBe("todo");
-    expect(issue?.title).toContain("linkedin_text");
+    expect(issue?.title).toContain("bluesky_text");
     expect(issue?.description).toContain("pub-1");
     expect(issue?.description).toContain("/publications/due");
+  });
+
+  it.each(["linkedin_text", "linkedin_text_media"])("does not wake an agent for manual channel %s", (type) => {
+    expect(buildPublicationDueWakeIssue(publication({ type }))).toBeNull();
   });
 
   it("returns null when the publication has no author agent to wake", () => {
