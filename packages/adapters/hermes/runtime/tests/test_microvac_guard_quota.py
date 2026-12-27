@@ -63,6 +63,7 @@ class SnapshotContractTest(unittest.TestCase):
             "fetchedAt": "2026-12-21T10:00:00Z",
             "accounts": [{
                 "provider": "openai-codex", "identity": "codex:acct:user", "plan": "Plus", "error": None,
+                "fetchedAt": "2026-12-21T10:00:00Z",
                 "windows": [
                     {"key": "5h", "label": "Session", "windowSec": 18000, "usedPercent": 42.5,
                      "resetsAt": "2026-12-21T13:00:00Z"},
@@ -147,7 +148,7 @@ class SharedAccountCacheTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.clock = [1_000.0]
+        self.clock = [NOW.replace(microsecond=0).timestamp()]
         self.cache = mg_quota.AccountCache(Path(self.tmp.name), clock=lambda: self.clock[0])
         self.calls = []
 
@@ -176,7 +177,20 @@ class SharedAccountCacheTest(unittest.TestCase):
             identify=lambda c: "codex:acct:user", cache=self.cache,
         )
         self.assertEqual(fallback["accounts"], first["accounts"])
-        self.assertEqual(fallback["fetchedAt"], first["fetchedAt"])
+        self.assertEqual(fallback["accounts"][0]["fetchedAt"], first["fetchedAt"])
+        self.assertNotEqual(fallback["fetchedAt"], first["fetchedAt"])
+
+    def test_ancienne_mesure_du_fournisseur_ne_rajeunie_pas(self):
+        self.clock[0] += 90
+        result = mg_quota.build_snapshot(
+            [mg_quota.Credential("openai-codex", "test-token")],
+            lambda c: (CODEX, None, "codex:acct:user"),
+            now=datetime.fromtimestamp(self.clock[0], tz=timezone.utc),
+            identify=lambda c: "codex:acct:user", cache=self.cache,
+        )
+        self.assertEqual(result["accounts"][0]["fetchedAt"], "2026-12-21T10:00:00Z")
+        self.assertEqual(result["fetchedAt"], "2026-12-21T10:01:30Z")
+        self.assertIsNone(self.cache.get("openai-codex", "codex:acct:user", mg_quota.SHARED_FRESH_SEC))
 
     def test_au_dela_de_la_fraicheur_on_relit(self):
         self.snap(lambda c: (CODEX, None, "codex:acct:user"))

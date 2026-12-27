@@ -181,7 +181,10 @@ class AccountCache:
             entry = record["entry"]
             if (entry.get("provider"), entry.get("identity")) != (provider, identity):
                 return None
-            age = self.clock() - float(record["at"])
+            measured = datetime.fromisoformat(entry["fetchedAt"].replace("Z", "+00:00"))
+            if measured.tzinfo is None:
+                return None
+            age = self.clock() - measured.timestamp()
             return entry if 0 <= age <= max_age else None
         except Exception:  # noqa: BLE001 — cache absent ou illisible : lecture directe
             return None
@@ -219,11 +222,16 @@ def build_snapshot(credentials: Iterable[Credential],
                 known = None
         entry = cache.get(credential.provider, known, SHARED_FRESH_SEC) if cache is not None and known else None
         if entry is None:
+            started = now or datetime.now(timezone.utc)
             try:
                 snapshot, error, identity = fetch(credential)
             except Exception as exc:  # noqa: BLE001 — un compte en échec n'empêche pas les autres
                 snapshot, error, identity = None, type(exc).__name__, None
             entry = account_entry(credential.provider, snapshot, error, identity)
+            measured = getattr(snapshot, "fetched_at", None)
+            if isinstance(measured, datetime) and measured.tzinfo is not None:
+                started = min(started.astimezone(timezone.utc), measured.astimezone(timezone.utc))
+            entry["fetchedAt"] = iso(started)
             if cache is not None and entry["identity"]:
                 if not entry["error"] and entry["windows"]:
                     cache.put(entry)
