@@ -1,3 +1,15 @@
+# [0.2.0-rc.147](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.146...microvac-v0.2.0-rc.147) (2026-12-27)
+
+
+### Bug Fixes
+
+* **publications:** complete lot review date fixture ([b3fdbdb](https://github.com/microvac-ai/microvac/commit/b3fdbdba354d7cbcd3686d2c15112dc9b1fded41))
+
+
+### Features
+
+* **publications:** add planning date fields ([0de4c7c](https://github.com/microvac-ai/microvac/commit/0de4c7cde7adc89cb8377a72064345aed9d0beb4))
+
 # [0.2.0-rc.146](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.145...microvac-v0.2.0-rc.146) (2026-12-27)
 
 
