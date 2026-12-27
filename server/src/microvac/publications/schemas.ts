@@ -83,7 +83,11 @@ export const planPublicationSendSchema = z
   })
   .strict();
 
-/** Body of the `/schedule` reschedule route: moving an already-planned date, open to any actor. */
+export const proposePublicationDateSchema = z.object({
+  expectedVersion: expectedVersionSchema,
+  proposedAt: z.string().datetime({ offset: true }),
+}).strict();
+
 export const setScheduledDateSchema = z
   .object({
     expectedVersion: expectedVersionSchema,
