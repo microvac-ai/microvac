@@ -133,6 +133,16 @@ describeEmbeddedPostgres("publications routes", () => {
     };
   }
 
+  it("returns empty proposed and requested dates for a new publication", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const api = app(agentActor(companyId, agentId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(api).post(base).send({ type: "linkedin_text" }).expect(201)).body;
+    const publication = (await request(api).get(`${base}/${created.id}`).expect(200)).body;
+    expect(publication.proposedAt).toBeNull();
+    expect(publication.requestedScheduledAt).toBeNull();
+  });
+
   it("answers 404 while the publications plugin is not enabled (MON-1838)", async () => {
     deactivate?.();
     deactivate = null;

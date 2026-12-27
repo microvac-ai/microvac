@@ -110,6 +110,8 @@ export interface Publication {
   stageApprovals: ContentStageApprovals;
   content: Record<string, unknown>;
   scheduledAt: Date | null;
+  proposedAt: Date | null;
+  requestedScheduledAt: Date | null;
   outcomeLink: string | null;
   version: number;
   createdByAgentId: string | null;
@@ -167,6 +169,8 @@ function toPublication(row: typeof publications.$inferSelect): Publication {
     stageApprovals: row.stageApprovals ?? {},
     content: row.content ?? {},
     scheduledAt: row.scheduledAt ?? null,
+    proposedAt: row.proposedAt ?? null,
+    requestedScheduledAt: row.requestedScheduledAt ?? null,
     outcomeLink: row.outcomeLink ?? null,
     version: row.version,
     createdByAgentId: row.createdByAgentId ?? null,

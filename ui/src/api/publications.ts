@@ -25,6 +25,8 @@ export interface Publication {
   content: Record<string, unknown>;
   /** Send date, set atomically with planning the send (ADR 0042 `/plan`); modifiable after through `/schedule`. */
   scheduledAt: string | null;
+  proposedAt: string | null;
+  requestedScheduledAt: string | null;
   /** Verifiable proof link recorded with a "published" outcome; null while still "to_verify". */
   outcomeLink: string | null;
   version: number;
