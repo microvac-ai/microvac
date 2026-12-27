@@ -191,13 +191,26 @@ class AccountCache:
 
     def put(self, entry: dict) -> None:
         try:
+            import fcntl
+
+            measured = datetime.fromisoformat(entry["fetchedAt"].replace("Z", "+00:00"))
+            if measured.tzinfo is None or measured.timestamp() > self.clock():
+                return
             self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             path = self._path(entry["provider"], entry["identity"])
-            tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                json.dump({"at": self.clock(), "entry": entry}, fh, ensure_ascii=False)
-            os.replace(tmp, path)
+            lock_fd = os.open(path.with_suffix(".lock"), os.O_WRONLY | os.O_CREAT, 0o600)
+            with os.fdopen(lock_fd, "w") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                previous = self.get(entry["provider"], entry["identity"], float("inf"))
+                if previous is not None:
+                    previous_time = datetime.fromisoformat(previous["fetchedAt"].replace("Z", "+00:00"))
+                    if previous_time >= measured:
+                        return
+                tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    json.dump({"at": self.clock(), "entry": entry}, fh, ensure_ascii=False)
+                os.replace(tmp, path)
         except Exception:  # noqa: BLE001 — cache en lecture seule : sans effet sur le relevé
             pass
 

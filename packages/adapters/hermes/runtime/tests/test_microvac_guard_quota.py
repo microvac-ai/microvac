@@ -216,6 +216,30 @@ class SharedAccountCacheTest(unittest.TestCase):
         [account] = self.snap(lambda c: (Snapshot("openai-codex", unavailable_reason="Rate limited"), None, "codex:acct:user"))["accounts"]
         self.assertEqual(account["windows"][0]["usedPercent"], 42.5)
 
+    def test_une_lecture_ancienne_ne_remplace_pas_la_plus_recente(self):
+        first = self.snap(lambda c: (CODEX, None, "codex:acct:user"))["accounts"][0]
+        newer = {**first, "fetchedAt": "2026-12-21T10:00:30Z"}
+        self.clock[0] += 30
+        self.cache.put(newer)
+        self.cache.put(first)
+        self.assertEqual(self.cache.get("openai-codex", "codex:acct:user", 300), newer)
+
+    def test_date_future_n_ecrase_pas_la_mesure_valide(self):
+        first = self.snap(lambda c: (CODEX, None, "codex:acct:user"))["accounts"][0]
+        self.cache.put({**first, "fetchedAt": "2026-12-21T11:00:00Z"})
+        self.assertEqual(self.cache.get("openai-codex", "codex:acct:user", 300), first)
+
+    def test_cache_verrouille_ne_bloque_pas_et_ne_remplace_pas_la_mesure(self):
+        import fcntl
+
+        first = self.snap(lambda c: (CODEX, None, "codex:acct:user"))["accounts"][0]
+        lock_path = self.cache._path("openai-codex", "codex:acct:user").with_suffix(".lock")
+        with lock_path.open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.clock[0] += 30
+            self.cache.put({**first, "fetchedAt": "2026-12-21T10:00:30Z"})
+        self.assertEqual(self.cache.get("openai-codex", "codex:acct:user", 300), first)
+
     def test_cache_illisible_sans_effet(self):
         Path(self.tmp.name, "garbage.json").write_text("{")
         self.cache = mg_quota.AccountCache(Path(self.tmp.name, "absent", "x"), clock=lambda: self.clock[0])
