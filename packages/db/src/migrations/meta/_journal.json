@@ -3781,6 +3781,13 @@
       "when": 1798285295942,
       "tag": "0541_rare_guardsmen",
       "breakpoints": true
+    },
+    {
+      "idx": 542,
+      "version": "7",
+      "when": 1798338259668,
+      "tag": "0542_peaceful_rage",
+      "breakpoints": true
     }
   ]
 }

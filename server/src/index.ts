@@ -225,6 +225,7 @@ import { startMicrovacCoreUpdates } from "./microvac/updates/start.js";
 import { registerSecretRequestExpiryWork } from "./microvac/secret-requests/expiry.js";
 import { registerProjectSnoozeResumeWork } from "./microvac/project-pause/expiry.js";
 import { registerPublicationsDueWakeScan } from "./microvac/publications/due-wake-scan.js";
+import { registerPublicationsAuthorTaskScan } from "./microvac/publications/author-task-scan.js";
 import { backfillPublicationsToContentStages } from "./microvac/publications/content-stage-migration-backfill.js";
 import { createStorageServiceFromConfig } from "./storage/index.js";
 import { abortInFlightMultipartUploads } from "./storage/s3-multipart.js";
@@ -2096,6 +2097,10 @@ async function startServerWithDatabaseTeardown(
         () => !isIdleTaskDrainActive() && !heartbeatSchedulerStopped && !isWarmStandby()).ready);
       // MON-1788/MON-1792: scheduled Publications V1 sends reaching their date get a real wake issue.
       await step("microvac_publications_due_wake", () => registerPublicationsDueWakeScan(deliveryWork, db as any,
+        () => !isIdleTaskDrainActive() && !heartbeatSchedulerStopped && !isWarmStandby()).ready);
+      // MON-2098 (ADR 0042 "Waking the author"): catch up a verdict's author
+      // task if a server stop happened between the verdict and its creation.
+      await step("microvac_publications_author_task", () => registerPublicationsAuthorTaskScan(deliveryWork, db as any,
         () => !isIdleTaskDrainActive() && !heartbeatSchedulerStopped && !isWarmStandby()).ready);
       await step("custom_image_setup_cleanup", () => registerCustomImageCleanupWork(deliveryWork, environmentCustomImages,
         () => !isIdleTaskDrainActive() && !isWarmStandby() && !heartbeatSchedulerStopped,

@@ -32,6 +32,7 @@ import {
 import { badRequest, conflict, forbidden, notFound, unprocessable } from "../../errors.js";
 import { logActivity, publishActivity, type ActivityPublication } from "../../services/activity-log.js";
 import { logger } from "../../middleware/logger.js";
+import { ensureAuthorTask, lotKeyOf, resolveEffectiveAuthor } from "./author-task.js";
 
 /**
  * Publications service (MON-1676, plan of MON-1545; cut over from
@@ -446,6 +447,23 @@ export function publicationsService(db: Db) {
         actorAgentId: input.actor.agentId,
         runId: input.actor.runId,
       });
+      // ADR 0042 "Waking the author" (MON-2098): a rework, a reopen, or an
+      // approve with a next stage to produce leaves the publication
+      // in_production — that is exactly when the author needs a task. A
+      // reject, or an approve with no next stage (send_authorization),
+      // creates none (acceptance criterion). Same transaction as the
+      // verdict: a verdict is never lost (ADR 0042).
+      if (next.status === "in_production") {
+        const content = (updated.content ?? {}) as Record<string, unknown>;
+        const lotKey = lotKeyOf(content);
+        if (lotKey) {
+          const authorAgentId = await resolveEffectiveAuthor(txDb, input.companyId, {
+            createdByAgentId: updated.createdByAgentId,
+            content,
+          });
+          await ensureAuthorTask(txDb, input.companyId, lotKey, authorAgentId);
+        }
+      }
       await recordActivity(txDb, input.actor, {
         companyId: input.companyId,
         action: `publication.verdict_${input.decision}`,
