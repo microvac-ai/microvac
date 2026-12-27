@@ -1,3 +1,16 @@
+# [0.2.0-rc.145](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.144...microvac-v0.2.0-rc.145) (2026-12-27)
+
+
+### Bug Fixes
+
+* **db:** accept MON-2098 author-task index as online-compatible ([b4b09de](https://github.com/microvac-ai/microvac/commit/b4b09dedc50cf15db2db1fb0f5e23d7788ec45ea))
+* **publications:** trigger a real wake for the author's task (MON-2099) ([b76a9e8](https://github.com/microvac-ai/microvac/commit/b76a9e83984b8166fe03768d375f455d244a68f1)), closes [#502](https://github.com/microvac-ai/microvac/issues/502)
+
+
+### Features
+
+* **publications:** one author task per verdict batch (MON-2098) ([8906cac](https://github.com/microvac-ai/microvac/commit/8906cac88f6320d41a9058bfa1e40a67b5562d20))
+
 # [0.2.0-rc.144](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.143...microvac-v0.2.0-rc.144) (2026-12-27)
 
 
