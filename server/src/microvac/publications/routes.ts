@@ -11,6 +11,7 @@ import {
   createPublicationSchema,
   expectedVersionBodySchema,
   planPublicationSendSchema,
+  proposePublicationDateSchema,
   recordPublicationOutcomeSchema,
   recordPublicationVerdictSchema,
   setScheduledDateSchema,
@@ -159,6 +160,15 @@ export function publicationsRoutes(db: Db, deps: { authorTaskWake?: PublicationA
     if (!actor.isHuman) throw forbidden("Planning a send is reserved to a human actor, distinct from stage review", { code: "publication_plan_requires_human" });
     res.json(await svc.plan({
       companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion, scheduledAt: new Date(req.body.scheduledAt), actor,
+    }));
+  });
+
+  router.post("/companies/:companyId/publications/:id/propose-date", validate(proposePublicationDateSchema), async (req, res) => {
+    const companyId = req.params.companyId as string;
+    assertCompanyAccess(req, companyId);
+    res.json(await svc.proposeDate({
+      companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion,
+      proposedAt: new Date(req.body.proposedAt), actor: mutationActor(req),
     }));
   });
 

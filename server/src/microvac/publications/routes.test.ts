@@ -133,6 +133,44 @@ describeEmbeddedPostgres("publications routes", () => {
     };
   }
 
+  it("lets only the author propose a date without authorizing a send", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(agent).post(base).send({ type: "linkedin_text" }).expect(201)).body;
+    const proposal = (await request(agent).post(`${base}/${created.id}/propose-date`)
+      .send({ expectedVersion: created.version, proposedAt: "2027-01-10T09:00:00.000Z" }).expect(200)).body;
+    expect(proposal).toMatchObject({ status: "draft", proposedAt: "2027-01-10T09:00:00.000Z", scheduledAt: null, version: created.version + 1 });
+    await request(app(boardActor(companyId))).post(`${base}/${created.id}/propose-date`)
+      .send({ expectedVersion: proposal.version, proposedAt: "2027-01-11T09:00:00.000Z" }).expect(403);
+  });
+
+  it("enforces author, tenant, status, date and optimistic concurrency for proposals", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const other = await seedCompany("Other Co");
+    const agent = app(agentActor(companyId, agentId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(agent).post(base).send({ type: "linkedin_text", content: { text: "hello" } }).expect(201)).body;
+    const path = `${base}/${created.id}/propose-date`;
+    const body = { expectedVersion: created.version, proposedAt: "2027-01-10T09:00:00Z" };
+    await request(app(agentActor(companyId, other.agentId))).post(path).send(body).expect(403);
+    await request(app(agentActor(other.companyId, other.agentId)))
+      .post(`/api/companies/${other.companyId}/publications/${created.id}/propose-date`).send(body).expect(404);
+    await request(agent).post(path).send({ ...body, proposedAt: "not-a-date" }).expect(400);
+    await request(agent).post(path).send({ ...body, proposedAt: "2027-02-30T09:00:00Z" }).expect(400);
+    await request(agent).post(path).send({ ...body, expectedVersion: created.version + 1 }).expect(409);
+    for (const status of ["scheduled", "published", "to_verify", "failed", "cancelled"]) {
+      await db.execute(sql`UPDATE publications SET status = ${status} WHERE id = ${created.id}`);
+      await request(agent).post(path).send(body).expect(403);
+    }
+    await db.execute(sql`UPDATE publications SET status = 'draft' WHERE id = ${created.id}`);
+    const responses = await Promise.all([request(agent).post(path).send(body), request(agent).post(path).send(body)]);
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    const updated = (await request(agent).get(`${base}/${created.id}`).expect(200)).body;
+    expect(updated).toMatchObject({ status: created.status, content: created.content, stageApprovals: created.stageApprovals, scheduledAt: null, requestedScheduledAt: null, outcomeLink: null });
+    expect(updated.proposedAt).toBe("2027-01-10T09:00:00.000Z");
+  });
+
   it("returns empty proposed and requested dates for a new publication", async () => {
     const { companyId, agentId } = await seedCompany();
     const api = app(agentActor(companyId, agentId));

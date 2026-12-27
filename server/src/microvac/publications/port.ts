@@ -597,6 +597,43 @@ export function publicationsService(db: Db, deps: { authorTaskWake?: Publication
     return updatedPublication;
   }
 
+  async function proposeDate(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; proposedAt: Date;
+  }): Promise<Publication> {
+    if (input.actor.isHuman || input.actor.actorType !== "agent" || !input.actor.agentId) {
+      throw forbidden("Only the author agent may propose a date", { code: "publication_proposal_requires_author" });
+    }
+    if (!Number.isFinite(input.proposedAt.getTime())) throw badRequest("Invalid proposed date");
+    const postCommitPublications: ActivityPublication[] = [];
+    const result = await db.transaction(async (tx) => {
+      const txDb = tx as unknown as Db;
+      const [row] = await txDb.select().from(publications)
+        .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId)))
+        .for("update");
+      if (!row) throw notFound("Publication not found");
+      if (row.createdByAgentId !== input.actor.agentId) {
+        throw forbidden("Only the author agent may propose a date", { code: "publication_proposal_requires_author" });
+      }
+      if (row.version !== input.expectedVersion) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      if (!["draft", "in_production", "rejected", "text_review", "media_review", "storyboard_review", "send_authorization"].includes(row.status)) {
+        throw forbidden("Cannot propose a date after planning", { code: "publication_proposal_invalid_status" });
+      }
+      const [updated] = await txDb.update(publications).set({
+        proposedAt: input.proposedAt, version: row.version + 1, updatedAt: new Date(),
+      }).where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId), eq(publications.version, input.expectedVersion))).returning();
+      if (!updated) throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      await recordActivity(txDb, input.actor, {
+        companyId: input.companyId, action: "publication.date_proposed", entityId: input.id,
+        details: { proposedAt: input.proposedAt.toISOString() },
+      }, postCommitPublications);
+      return toPublication(updated);
+    });
+    publishPostCommit(postCommitPublications);
+    return result;
+  }
+
   /**
    * Reschedules an already-planned send date (ticket acceptance criterion:
    * "date proposée par l'agent et modifiable"). Any actor (agent or human)
@@ -811,6 +848,7 @@ export function publicationsService(db: Db, deps: { authorTaskWake?: Publication
     plan: planPublicationSend,
     recordOutcome: recordPublicationOutcome,
     updateContent: updatePublicationContent,
+    proposeDate,
     setScheduledDate,
     listDue,
     listAllDue,
