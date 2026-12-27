@@ -8,6 +8,8 @@
 .item-verdict-action[data-verdict="approve"] { --verdict-accent: var(--status-task-done); }
 .item-verdict-action[data-verdict="reject"] { --verdict-accent: var(--status-task-blocked); }
 .item-verdict-action[data-verdict="defer"] { --verdict-accent: var(--status-task-todo); }
+/* MON-2096: Publications lot review reuses "rework" as its amber verdict (same token as "defer"). */
+.item-verdict-action[data-verdict="rework"] { --verdict-accent: var(--status-task-todo); }
 .item-verdict-action[data-verdict] {
   color: var(--foreground);
   background-color: color-mix(in srgb, var(--verdict-accent) 14%, var(--card));
