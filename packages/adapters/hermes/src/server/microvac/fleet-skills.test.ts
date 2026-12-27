@@ -130,6 +130,23 @@ describe("ensureOwnedLink", () => {
 });
 
 describe("ensureFleetLinks", () => {
+  test("concurrent repairs of the same profile succeed", async () => {
+    const hermesHome = path.join(home, ".hermes");
+    const source = path.join(FLEET_PLUGINS_ROOT, "microvac-guard");
+    const target = path.join(hermesHome, "plugins", "microvac-guard");
+    await Promise.all(Array.from({ length: 8 }, () => ensureOwnedLink(source, target)));
+    expect(await fs.readlink(target)).toBe(source);
+  });
+
+  test("concurrent repairs of the same fleet profile succeed", async () => {
+    const hermesHome = path.join(home, ".hermes");
+    const reports = await Promise.all(Array.from({ length: 8 }, () => ensureFleetLinks({}, hermesHome)));
+    expect(reports.flat().filter((entry) => entry.result === "skipped-unreadable")).toEqual([]);
+    expect(await fs.readlink(path.join(hermesHome, "plugins", "microvac-guard")))
+      .toBe(path.join(FLEET_PLUGINS_ROOT, "microvac-guard"));
+    expect(await fs.readFile(path.join(hermesHome, "config.yaml"), "utf8")).toContain("microvac-guard");
+  });
+
   test("links the packaged skills and plugins into the profile", async () => {
     const hermesHome = path.join(home, ".hermes");
     const report = await ensureFleetLinks({}, hermesHome);
