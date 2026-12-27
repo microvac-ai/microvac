@@ -1,3 +1,10 @@
+# [0.2.0-rc.148](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.147...microvac-v0.2.0-rc.148) (2026-12-27)
+
+
+### Features
+
+* **publications:** allow authors to propose dates ([d37f47a](https://github.com/microvac-ai/microvac/commit/d37f47aa50a1c8b38a91db569dfd29efe9bd271f))
+
 # [0.2.0-rc.147](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.146...microvac-v0.2.0-rc.147) (2026-12-27)
 
 
