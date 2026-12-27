@@ -978,7 +978,7 @@ export async function createApp(
   api.use(decisionTrainingRoutes(db));
   api.use(decisionRoutes(db, opts.decisionServiceOptions));
   api.use(decisionQueueRoutes(db));
-  api.use(publicationsRoutes(db));
+  api.use(publicationsRoutes(db, { authorTaskWake: { heartbeat: connectionIntentHeartbeat } }));
   api.use(userProfileRoutes(db));
   api.use(sidebarBadgeRoutes(db));
   api.use(sidebarPreferenceRoutes(db));

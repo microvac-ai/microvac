@@ -2101,7 +2101,8 @@ async function startServerWithDatabaseTeardown(
       // MON-2098 (ADR 0042 "Waking the author"): catch up a verdict's author
       // task if a server stop happened between the verdict and its creation.
       await step("microvac_publications_author_task", () => registerPublicationsAuthorTaskScan(deliveryWork, db as any,
-        () => !isIdleTaskDrainActive() && !heartbeatSchedulerStopped && !isWarmStandby()).ready);
+        () => !isIdleTaskDrainActive() && !heartbeatSchedulerStopped && !isWarmStandby(), 60_000,
+        { authorTaskWake: { heartbeat: accountingHeartbeat } }).ready);
       await step("custom_image_setup_cleanup", () => registerCustomImageCleanupWork(deliveryWork, environmentCustomImages,
         () => !isIdleTaskDrainActive() && !isWarmStandby() && !heartbeatSchedulerStopped,
         config.heartbeatSchedulerIntervalMs).ready);

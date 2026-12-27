@@ -2,6 +2,8 @@ import { and, desc, eq, isNull, notInArray } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import { issues, publications, publicationVerdicts } from "@paperclipai/db";
 import { PUBLICATION_AUTHOR_TASK_ORIGIN_KIND } from "@paperclipai/shared";
+import { queueCreatedIssueWakeup } from "../assignment-wake-hold.js";
+import type { IssueAssignmentWakeupDeps } from "../../services/issue-assignment-wakeup.js";
 import type { Publication } from "./port.js";
 
 function readStringField(content: Record<string, unknown>, key: string): string | undefined {
@@ -61,6 +63,7 @@ export interface AuthorTaskItem {
  * one.
  */
 export function buildAuthorTaskContent(
+  companyId: string,
   lotKey: string,
   items: AuthorTaskItem[],
 ): { title: string; description: string } {
@@ -68,6 +71,10 @@ export function buildAuthorTaskContent(
   const toProduce = items.filter((item) => item.decision === "approve");
   const lines: string[] = [
     `Des verdicts ont été rendus sur le lot \`${lotKey}\`.`,
+    "",
+    `Relis chaque contenu via GET /companies/${companyId}/publications/{id}, corrige son contenu via`,
+    `PATCH /companies/${companyId}/publications/{id}/content, puis soumets-le de nouveau via`,
+    `POST /companies/${companyId}/publications/{id}/start-validation pour le renvoyer en relecture.`,
     "",
   ];
   if (toRework.length > 0) {
@@ -128,6 +135,50 @@ async function loadPendingItems(
 }
 
 /**
+ * Dependency the caller must supply to actually wake the author (MON-2098 /
+ * MON-2099 review): the same `heartbeat` the rest of the codebase threads
+ * through `queueCreatedIssueWakeup`/`queueIssueAssignmentWakeup`.
+ */
+export interface PublicationAuthorTaskWakeDeps {
+  heartbeat: IssueAssignmentWakeupDeps;
+}
+
+/**
+ * Wakes the author once their task has just been created (MON-2099 review
+ * finding: writing `issues` rows alone never queues a real agent run — only
+ * the generic assigned-work sweep, a crash backstop, would eventually
+ * reclaim it). Never called for an update to an already-open task:
+ * `ensureAuthorTask` folds every verdict on the same still-open task into
+ * one row, so this fires exactly once per materialized task regardless of
+ * how many verdicts in the same lot land while it is open (acceptance
+ * criterion: no extra wake beyond the one task created). A null
+ * `authorAgentId` (left unassigned for routing) is a safe no-op —
+ * `queueCreatedIssueWakeup` short-circuits on no assignee, and task
+ * routing's own wakeup fires once it assigns someone.
+ */
+export function wakeAuthorTaskAssignee(
+  deps: PublicationAuthorTaskWakeDeps | undefined,
+  companyId: string,
+  issueId: string,
+  authorAgentId: string | null,
+): void {
+  if (!deps) return;
+  queueCreatedIssueWakeup({
+    heartbeat: deps.heartbeat,
+    issue: { id: issueId, assigneeAgentId: authorAgentId, status: "todo", companyId },
+    reason: "publication_author_task_created",
+    mutation: "create",
+    contextSource: "publications.author-task",
+  });
+}
+
+export interface EnsureAuthorTaskResult {
+  issueId: string;
+  /** False for an update that folded a new verdict into the still-open task: no extra wake is due for it. */
+  created: boolean;
+}
+
+/**
  * Upserts the one open task for (companyId, lotKey, author) (ADR 0042
  * "Waking the author", MON-2098 acceptance criteria): creates it the first
  * time a verdict in this lot needs the author's attention, and from then on
@@ -150,19 +201,21 @@ async function loadPendingItems(
  * this function's item list (acceptance criterion: no task for a refusal or
  * a no-next-step approval).
  *
- * Returns the issue id, or null if nothing in this lot/author needs a task
- * right now (every item already resubmitted, or none ever did).
+ * Returns the issue id and whether it was just created (the caller wakes
+ * the author only then — see `wakeAuthorTaskAssignee`), or null if nothing
+ * in this lot/author needs a task right now (every item already
+ * resubmitted, or none ever did).
  */
 export async function ensureAuthorTask(
   db: Db,
   companyId: string,
   lotKey: string,
   authorAgentId: string | null,
-): Promise<string | null> {
+): Promise<EnsureAuthorTaskResult | null> {
   const items = await loadPendingItems(db, companyId, lotKey, authorAgentId);
   if (items.length === 0) return null;
 
-  const { title, description } = buildAuthorTaskContent(lotKey, items);
+  const { title, description } = buildAuthorTaskContent(companyId, lotKey, items);
   const originId = buildAuthorTaskOriginId(lotKey, authorAgentId);
   const activeMatch = and(
     eq(issues.companyId, companyId),
@@ -175,7 +228,7 @@ export async function ensureAuthorTask(
   const [existing] = await db.select({ id: issues.id }).from(issues).where(activeMatch);
   if (existing) {
     await db.update(issues).set({ description, updatedAt: new Date() }).where(eq(issues.id, existing.id));
-    return existing.id;
+    return { issueId: existing.id, created: false };
   }
 
   const [inserted] = await db
@@ -191,17 +244,19 @@ export async function ensureAuthorTask(
     })
     .onConflictDoNothing()
     .returning({ id: issues.id });
-  if (inserted) return inserted.id;
+  if (inserted) return { issueId: inserted.id, created: true };
 
   // Race: another transaction (the periodic scan, or a concurrent verdict on
   // the same lot) created this lot/author's task between our SELECT and our
-  // INSERT. Fold our up-to-date description into it instead of duplicating.
+  // INSERT. Fold our up-to-date description into it instead of duplicating,
+  // and report it as an update: the other transaction's own insert already
+  // wakes the author once.
   const [raced] = await db.select({ id: issues.id }).from(issues).where(activeMatch);
   if (!raced) {
     throw new Error(`publications: failed to create or find the author task for lot "${lotKey}"`);
   }
   await db.update(issues).set({ description, updatedAt: new Date() }).where(eq(issues.id, raced.id));
-  return raced.id;
+  return { issueId: raced.id, created: false };
 }
 
 /**

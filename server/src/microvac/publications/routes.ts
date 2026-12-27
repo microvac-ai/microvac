@@ -4,6 +4,7 @@ import { forbidden, notFound } from "../../errors.js";
 import { validate } from "../../middleware/validate.js";
 import { assertCompanyAccess, getActorInfo } from "../../routes/authz.js";
 import { publicationsActive, publicationsService, type PublicationMutationActor } from "./port.js";
+import type { PublicationAuthorTaskWakeDeps } from "./author-task.js";
 import {
   bulkCreatePublicationsSchema,
   bulkDecidePublicationsSchema,
@@ -48,9 +49,9 @@ function mutationActor(req: Parameters<typeof getActorInfo>[0]): PublicationMuta
   };
 }
 
-export function publicationsRoutes(db: Db) {
+export function publicationsRoutes(db: Db, deps: { authorTaskWake?: PublicationAuthorTaskWakeDeps } = {}) {
   const router = Router();
-  const svc = publicationsService(db);
+  const svc = publicationsService(db, { authorTaskWake: deps.authorTaskWake });
 
   router.use("/companies/:companyId/publications", (_req, _res, next) => {
     if (!publicationsActive()) throw notFound("The publications plugin is not enabled");

@@ -3,7 +3,13 @@ import type { createDeliveryWorkCoordinator } from "../../services/delivery-work
 import { DELIVERY_QUEUES } from "../../services/delivery-work-notifications.js";
 import { registerScopedDeadlineWork } from "../../services/scoped-deadline-work.js";
 import { publicationsActive } from "./port.js";
-import { buildAuthorTaskOriginId, ensureAuthorTask, listPendingAuthorTaskGroups } from "./author-task.js";
+import {
+  buildAuthorTaskOriginId,
+  ensureAuthorTask,
+  listPendingAuthorTaskGroups,
+  wakeAuthorTaskAssignee,
+  type PublicationAuthorTaskWakeDeps,
+} from "./author-task.js";
 
 type Entry = { id: string; companyId: string; dueAt: number; lotKey: string; authorAgentId: string | null };
 
@@ -29,6 +35,7 @@ export function registerPublicationsAuthorTaskScan(
   db: Db,
   canRun: () => boolean,
   scanIntervalMs = 60_000,
+  deps: { authorTaskWake?: PublicationAuthorTaskWakeDeps } = {},
 ) {
   return registerScopedDeadlineWork<Entry, string>(coordinator, {
     queue: DELIVERY_QUEUES.microvacPublicationAuthorTask,
@@ -51,7 +58,12 @@ export function registerPublicationsAuthorTaskScan(
       // Re-derive from current state: a repeat pass that finds nothing
       // pending anymore (every item already resubmitted since `load()`
       // ran) is a safe no-op — `ensureAuthorTask` itself returns null then.
-      await ensureAuthorTask(db, entry.companyId, entry.lotKey, entry.authorAgentId);
+      const task = await ensureAuthorTask(db, entry.companyId, entry.lotKey, entry.authorAgentId);
+      // Only a crash-recovered task — one this scan itself just created —
+      // wakes the author: the live path (`recordVerdict`) already woke them
+      // when it created the task, and a repeat scan pass that only
+      // refreshes an already-open task's description must not wake again.
+      if (task?.created) wakeAuthorTaskAssignee(deps.authorTaskWake, entry.companyId, task.issueId, entry.authorAgentId);
       // One-shot: the next reconstruction pass re-discovers this lot/author
       // through listPendingAuthorTaskGroups if it is still pending.
       return null;

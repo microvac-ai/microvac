@@ -32,7 +32,13 @@ import {
 import { badRequest, conflict, forbidden, notFound, unprocessable } from "../../errors.js";
 import { logActivity, publishActivity, type ActivityPublication } from "../../services/activity-log.js";
 import { logger } from "../../middleware/logger.js";
-import { ensureAuthorTask, lotKeyOf, resolveEffectiveAuthor } from "./author-task.js";
+import {
+  ensureAuthorTask,
+  lotKeyOf,
+  resolveEffectiveAuthor,
+  wakeAuthorTaskAssignee,
+  type PublicationAuthorTaskWakeDeps,
+} from "./author-task.js";
 
 /**
  * Publications service (MON-1676, plan of MON-1545; cut over from
@@ -268,7 +274,7 @@ function resolveVerdict(state: ContentStageState, decision: PublicationVerdictDe
   }
 }
 
-export function publicationsService(db: Db) {
+export function publicationsService(db: Db, deps: { authorTaskWake?: PublicationAuthorTaskWakeDeps } = {}) {
   async function get(companyId: string, id: string): Promise<Publication | null> {
     const [row] = await db.select().from(publications).where(and(eq(publications.id, id), eq(publications.companyId, companyId)));
     return row ? toPublication(row) : null;
@@ -405,6 +411,7 @@ export function publicationsService(db: Db) {
       throw badRequest(`A comment is required to ${input.decision} a publication`, { code: "publication_verdict_comment_required" });
     }
     const postCommitPublications: ActivityPublication[] = [];
+    const authorTaskWakes: { issueId: string; authorAgentId: string | null }[] = [];
     const updatedPublication = await db.transaction(async (tx) => {
       const txDb = tx as unknown as Db;
       const [row] = await txDb.select().from(publications)
@@ -452,7 +459,10 @@ export function publicationsService(db: Db) {
       // in_production — that is exactly when the author needs a task. A
       // reject, or an approve with no next stage (send_authorization),
       // creates none (acceptance criterion). Same transaction as the
-      // verdict: a verdict is never lost (ADR 0042).
+      // verdict: a verdict is never lost (ADR 0042). The real wake itself
+      // (MON-2099 review) only fires once the transaction has actually
+      // committed (`authorTaskWakes`, flushed below), and only when this
+      // call created the task rather than folding into an already-open one.
       if (next.status === "in_production") {
         const content = (updated.content ?? {}) as Record<string, unknown>;
         const lotKey = lotKeyOf(content);
@@ -461,7 +471,8 @@ export function publicationsService(db: Db) {
             createdByAgentId: updated.createdByAgentId,
             content,
           });
-          await ensureAuthorTask(txDb, input.companyId, lotKey, authorAgentId);
+          const task = await ensureAuthorTask(txDb, input.companyId, lotKey, authorAgentId);
+          if (task?.created) authorTaskWakes.push({ issueId: task.issueId, authorAgentId });
         }
       }
       await recordActivity(txDb, input.actor, {
@@ -473,6 +484,9 @@ export function publicationsService(db: Db) {
       return toPublication(updated);
     });
     publishPostCommit(postCommitPublications);
+    for (const wake of authorTaskWakes) {
+      wakeAuthorTaskAssignee(deps.authorTaskWake, input.companyId, wake.issueId, wake.authorAgentId);
+    }
     return updatedPublication;
   }
 

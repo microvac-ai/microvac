@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activityLog,
   agents,
@@ -19,7 +19,7 @@ import { resolveExternalTestDatabaseUrl } from "../../__tests__/helpers/external
 import { createDeliveryWorkCoordinator } from "../../services/delivery-work-coordinator.js";
 import { activatePublications, publicationsService, type PublicationMutationActor } from "./port.js";
 import { registerPublicationsAuthorTaskScan } from "./author-task-scan.js";
-import { buildAuthorTaskContent } from "./author-task.js";
+import { buildAuthorTaskContent, type PublicationAuthorTaskWakeDeps } from "./author-task.js";
 
 const external = resolveExternalTestDatabaseUrl("PAPERCLIP_PUBLICATIONS_AUTHOR_TASK_TEST_DATABASE_URL");
 const embeddedPostgresSupport = external ? { supported: true, reason: undefined } : await getEmbeddedPostgresTestSupport();
@@ -33,7 +33,7 @@ if (!embeddedPostgresSupport.supported) {
 
 describe("buildAuthorTaskContent (pure)", () => {
   it("lists each item to rework with its comment, and each approved item whose next stage must be produced, separately", () => {
-    const { title, description } = buildAuthorTaskContent("lot-1", [
+    const { title, description } = buildAuthorTaskContent("company-1", "lot-1", [
       { publicationId: "pub-a", type: "linkedin_text_media", decision: "rework", comment: "Raccourcir l'intro" },
       { publicationId: "pub-b", type: "linkedin_text_media", decision: "approve", comment: null },
     ]);
@@ -44,6 +44,15 @@ describe("buildAuthorTaskContent (pure)", () => {
     // The two kinds are distinguished: a human reading the task must tell a
     // correction from a next-stage production apart (acceptance criterion).
     expect(description.indexOf("pub-a")).toBeLessThan(description.indexOf("pub-b"));
+  });
+
+  it("is self-sufficient: it names the read/correct/resubmit endpoints (MON-2099 review)", () => {
+    const { description } = buildAuthorTaskContent("company-1", "lot-1", [
+      { publicationId: "pub-a", type: "linkedin_text_media", decision: "rework", comment: "Raccourcir l'intro" },
+    ]);
+    expect(description).toContain("GET /companies/company-1/publications/{id}");
+    expect(description).toContain("PATCH /companies/company-1/publications/{id}/content");
+    expect(description).toContain("POST /companies/company-1/publications/{id}/start-validation");
   });
 });
 
@@ -129,6 +138,12 @@ describeEmbeddedPostgres("publications author task (MON-2098)", () => {
     };
   }
 
+  /** A spy `IssueAssignmentWakeupDeps`-shaped heartbeat to count real wakes (MON-2099 review). */
+  function fakeHeartbeat(): { heartbeat: PublicationAuthorTaskWakeDeps["heartbeat"] & { wakeup: ReturnType<typeof vi.fn> } } {
+    const wakeup = vi.fn().mockResolvedValue(undefined) as unknown as PublicationAuthorTaskWakeDeps["heartbeat"]["wakeup"] & ReturnType<typeof vi.fn>;
+    return { heartbeat: { wakeup } };
+  }
+
   function authorTasks(companyId: string) {
     return db.select().from(issues).where(and(
       eq(issues.companyId, companyId),
@@ -202,6 +217,40 @@ describeEmbeddedPostgres("publications author task (MON-2098)", () => {
     expect(afterSecondSend[0]?.description).toContain("Seconde série");
   });
 
+  it("wakes the author exactly once when the task is created, and not again for a second batch on the same still-open task (MON-2099 review)", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const wake = fakeHeartbeat();
+    const service = publicationsService(db, { authorTaskWake: wake });
+    const lotKey = "lot-wake-count-1";
+
+    const first = await createAndSubmit(companyId, agentId, lotKey);
+    await service.rework({ companyId, id: first.id, expectedVersion: first.version, actor: humanActor(), comment: "Première série" });
+    expect(wake.heartbeat.wakeup, "creating the task wakes the author once").toHaveBeenCalledTimes(1);
+    expect(wake.heartbeat.wakeup).toHaveBeenCalledWith(agentId, expect.anything());
+
+    const second = await createAndSubmit(companyId, agentId, lotKey);
+    await service.rework({ companyId, id: second.id, expectedVersion: second.version, actor: humanActor(), comment: "Seconde série" });
+    expect(wake.heartbeat.wakeup, "folding a second verdict into the still-open task wakes nobody again").toHaveBeenCalledTimes(1);
+  });
+
+  it("wakes the author exactly once for concurrent verdicts that materialize the same lot/author task (MON-2099 review)", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const wake = fakeHeartbeat();
+    const service = publicationsService(db, { authorTaskWake: wake });
+    const lotKey = "lot-wake-concurrent";
+
+    const first = await createAndSubmit(companyId, agentId, lotKey);
+    const second = await createAndSubmit(companyId, agentId, lotKey);
+
+    await Promise.all([
+      service.rework({ companyId, id: first.id, expectedVersion: first.version, actor: humanActor(), comment: "Concurrent A" }),
+      service.rework({ companyId, id: second.id, expectedVersion: second.version, actor: humanActor(), comment: "Concurrent B" }),
+    ]);
+
+    expect(await authorTasks(companyId)).toHaveLength(1);
+    expect(wake.heartbeat.wakeup, "only the transaction that actually created the row wakes the author").toHaveBeenCalledTimes(1);
+  });
+
   it("sends the resumed step back to review once the author resubmits it (acceptance criterion)", async () => {
     const { companyId, agentId } = await seedCompany();
     const service = publicationsService(db);
@@ -243,9 +292,10 @@ describeEmbeddedPostgres("publications author task (MON-2098)", () => {
 
     expect(await authorTasks(companyId), "nothing yet: the crash skipped task creation").toHaveLength(0);
 
+    const wake = fakeHeartbeat();
     async function runOneFullScan() {
       const coordinator = createDeliveryWorkCoordinator({ owner: db, canRun: () => true, onError: (error) => { throw error; } });
-      const worker = registerPublicationsAuthorTaskScan(coordinator, db, () => true, 10);
+      const worker = registerPublicationsAuthorTaskScan(coordinator, db, () => true, 10, { authorTaskWake: wake });
       await worker.ready;
       await coordinator.stop();
     }
@@ -255,8 +305,10 @@ describeEmbeddedPostgres("publications author task (MON-2098)", () => {
     expect(afterFirstScan, "the scan caught the verdict up").toHaveLength(1);
     expect(afterFirstScan[0]?.assigneeAgentId).toBe(agentId);
     expect(afterFirstScan[0]?.description).toContain("Manque une source");
+    expect(wake.heartbeat.wakeup, "a crash-recovered task still wakes the author for real (MON-2099 review)").toHaveBeenCalledTimes(1);
 
     await runOneFullScan();
     expect(await authorTasks(companyId), "a repeat scan does not duplicate it").toHaveLength(1);
+    expect(wake.heartbeat.wakeup, "a repeat scan pass over an already-open task wakes nobody again").toHaveBeenCalledTimes(1);
   });
 });
