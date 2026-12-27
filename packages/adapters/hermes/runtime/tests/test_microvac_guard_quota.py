@@ -149,6 +149,19 @@ class SharedAccountCacheTest(unittest.TestCase):
         self.assertEqual(self.calls, ["sk-secret-123"])
         self.assertEqual(second["accounts"], first["accounts"])
 
+    def test_reutilisation_du_cache_conserve_la_date_de_mesure(self):
+        self.clock[0] = NOW.timestamp()
+        first = self.snap(lambda c: (CODEX, None, "codex:acct:user"))
+        self.clock[0] += mg_quota.SHARED_FRESH_SEC + 1
+        fallback = mg_quota.build_snapshot(
+            [mg_quota.Credential("openai-codex", "test-token")],
+            lambda c: (None, "Rate limited", "codex:acct:user"),
+            now=datetime.fromtimestamp(self.clock[0], tz=timezone.utc),
+            identify=lambda c: "codex:acct:user", cache=self.cache,
+        )
+        self.assertEqual(fallback["accounts"], first["accounts"])
+        self.assertEqual(fallback["fetchedAt"], first["fetchedAt"])
+
     def test_au_dela_de_la_fraicheur_on_relit(self):
         self.snap(lambda c: (CODEX, None, "codex:acct:user"))
         self.clock[0] += mg_quota.SHARED_FRESH_SEC + 1
