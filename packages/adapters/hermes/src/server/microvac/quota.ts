@@ -25,6 +25,8 @@ export interface HermesQuotaAccount {
   plan: string | null;
   /** Short reason when the account could not be read; `windows` is then empty. */
   error: string | null;
+  /** Measurement time for this account, when different from the snapshot time. */
+  fetchedAt?: string;
   windows: HermesQuotaWindow[];
 }
 
@@ -78,8 +80,10 @@ function parseAccount(value: unknown): HermesQuotaAccount | null {
   const error = nullableString(account.error);
   if (identity === undefined || plan === undefined || error === undefined) return null;
   if (!Array.isArray(account.windows)) return null;
+  if (account.fetchedAt !== undefined && !isTimestamp(account.fetchedAt)) return null;
   const windows = error ? [] : account.windows.map(parseWindow).filter((w): w is HermesQuotaWindow => w !== null);
-  return { provider: account.provider, identity: identity || null, plan: plan || null, error: error || null, windows };
+  return { provider: account.provider, identity: identity || null, plan: plan || null, error: error || null, windows,
+    ...(isTimestamp(account.fetchedAt) ? { fetchedAt: account.fetchedAt } : {}) };
 }
 
 /**

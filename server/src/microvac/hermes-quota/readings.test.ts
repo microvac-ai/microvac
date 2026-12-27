@@ -258,6 +258,26 @@ describe("Hermes quota poll (ADR 0041)", () => {
     expect(rows.map((row) => row.usedPercent)).toEqual([30, 30]);
   });
 
+  it("uses each account's measurement time when a snapshot mixes cached and fresh readings", async () => {
+    const companyId = await makeCompany();
+    const hermesHome = `/profiles/${randomUUID()}`;
+    const now = new Date();
+    const earlier = new Date(now.getTime() - 60_000);
+    const stale = new Date(now.getTime() - 120_000);
+    const accounts = (usedPercent: number) => ["cached", "fresh"].map((identity) => ({
+      provider: "anthropic", identity, windows: [{ key: "5h", windowSec: 18_000, usedPercent }],
+    }));
+    await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: snapshot({ fetchedAt: earlier, accounts: accounts(30) }) });
+    const mixed = snapshot({ fetchedAt: now, accounts: accounts(90) });
+    mixed.accounts = mixed.accounts.map((account) => ({
+      ...account, fetchedAt: account.identity === "cached" ? stale.toISOString() : now.toISOString(),
+    }));
+    await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "run", snapshot: mixed });
+    const rows = await db.select().from(hermesQuotaReadings).where(eq(hermesQuotaReadings.companyId, companyId));
+    expect(rows.find((row) => row.identity === "cached")).toMatchObject({ usedPercent: 30, fetchedAt: earlier });
+    expect(rows.find((row) => row.identity === "fresh")).toMatchObject({ usedPercent: 90, fetchedAt: now });
+  });
+
   it("never lets an older snapshot overwrite a newer reading", async () => {
     const companyId = await makeCompany();
     const hermesHome = `/profiles/${randomUUID()}`;

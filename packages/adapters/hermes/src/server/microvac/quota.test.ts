@@ -42,6 +42,15 @@ describe("parseHermesQuotaSnapshot", () => {
     expect(parseHermesQuotaSnapshot(SNAPSHOT)).toEqual(SNAPSHOT);
   });
 
+  test("preserves per-account measurement times and drops malformed ones", () => {
+    const fetchedAt = "2026-12-21T09:59:00Z";
+    const parsed = parseHermesQuotaSnapshot({ ...SNAPSHOT, accounts: [
+      { ...SNAPSHOT.accounts[0], fetchedAt },
+      { ...SNAPSHOT.accounts[0], fetchedAt: "invalid" },
+    ] });
+    expect(parsed?.accounts).toEqual([{ ...SNAPSHOT.accounts[0], fetchedAt }]);
+  });
+
   test("rejects an envelope that is not the contract", () => {
     for (const value of [null, [], "x", { ...SNAPSHOT, version: 2 }, { ...SNAPSHOT, fetchedAt: "soon" }, { ...SNAPSHOT, accounts: {} }]) {
       expect(parseHermesQuotaSnapshot(value)).toBeNull();

@@ -78,6 +78,7 @@ type SnapshotWindow = {
   windowSec: number | null;
   usedPercent: number;
   resetsAt: Date | null;
+  fetchedAt: Date | null;
 };
 
 function validDate(value: unknown): Date | null {
@@ -91,6 +92,7 @@ function snapshotWindows(snapshot: HermesQuotaSnapshot): SnapshotWindow[] {
   const out: SnapshotWindow[] = [];
   for (const account of snapshot.accounts ?? []) {
     if (!account || account.error || typeof account.provider !== "string" || !account.provider) continue;
+    if (account.fetchedAt !== undefined && !validDate(account.fetchedAt)) continue;
     for (const window of account.windows ?? []) {
       if (!window || typeof window.key !== "string" || !window.key) continue;
       if (typeof window.usedPercent !== "number" || !Number.isFinite(window.usedPercent)) continue;
@@ -101,6 +103,7 @@ function snapshotWindows(snapshot: HermesQuotaSnapshot): SnapshotWindow[] {
         windowSec: typeof window.windowSec === "number" && Number.isFinite(window.windowSec) ? Math.round(window.windowSec) : null,
         usedPercent: Math.min(100, Math.max(0, window.usedPercent)),
         resetsAt: validDate(window.resetsAt),
+        fetchedAt: validDate(account.fetchedAt),
       });
     }
   }
@@ -120,9 +123,9 @@ export async function upsertHermesQuotaSnapshot(db: Db, input: {
   now?: Date;
 }): Promise<number> {
   const now = input.now ?? new Date();
-  const fetchedAt = validDate(input.snapshot.fetchedAt) ?? now;
   let written = 0;
   for (const window of snapshotWindows(input.snapshot)) {
+    const fetchedAt = window.fetchedAt ?? validDate(input.snapshot.fetchedAt) ?? now;
     await db
       .insert(hermesQuotaReadings)
       .values({
@@ -320,7 +323,7 @@ export async function pollHermesQuotaReadings(
       const key = account && typeof account.provider === "string"
         ? accountKey(account.provider, typeof account.identity === "string" && account.identity ? account.identity : null)
         : null;
-      if (key && !readThisPass.has(key)) readThisPass.set(key, { account, fetchedAt: snapshot.fetchedAt });
+      if (key && !readThisPass.has(key)) readThisPass.set(key, { account, fetchedAt: account.fetchedAt ?? snapshot.fetchedAt });
     }
     await write(profile.companyIds, profile.hermesHome, snapshot);
   }
