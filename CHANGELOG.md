@@ -1,3 +1,10 @@
+# [0.2.0-rc.144](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.143...microvac-v0.2.0-rc.144) (2026-12-27)
+
+
+### Bug Fixes
+
+* **issues:** requeue unassigned blocked tickets when their last blocker finishes ([cd6c615](https://github.com/microvac-ai/microvac/commit/cd6c615bd80b9c89e18473da1c1f2233f674ca1a))
+
 # [0.2.0-rc.143](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.142...microvac-v0.2.0-rc.143) (2026-12-26)
 
 
