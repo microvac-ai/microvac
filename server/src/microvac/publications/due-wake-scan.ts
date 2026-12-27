@@ -49,7 +49,8 @@ export function registerPublicationsDueWakeScan(
     matches: (entry, companyId?: string) => companyId === undefined || entry.companyId === companyId,
     load: async (companyId?: string) => {
       const due = companyId ? await service.listDue(companyId) : await service.listAllDue();
-      return due.map((publication) => ({ id: publication.id, companyId: publication.companyId, dueAt: publication.scheduledAt!.getTime() }));
+      return due.filter((publication) => buildPublicationDueWakeIssue(publication) !== null)
+        .map((publication) => ({ id: publication.id, companyId: publication.companyId, dueAt: publication.scheduledAt!.getTime() }));
     },
     check: async (entry) => {
       // Re-read the publication fresh: it may have been sent, rescheduled, or

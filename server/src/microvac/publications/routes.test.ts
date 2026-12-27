@@ -693,6 +693,12 @@ describeEmbeddedPostgres("publications routes", () => {
       .send({ expectedVersion: planned.version, outcome: "published" })
       .expect(422);
 
+    const invalid = await request(board)
+      .post(`/api/companies/${companyId}/publications/${created.id}/record-outcome`)
+      .send({ expectedVersion: planned.version, outcome: "published", link: "not a URL" })
+      .expect(400);
+    expect(JSON.stringify(invalid.body)).toMatch(/url/i);
+
     // to_verify needs no link, and leaves the row untouched by the rejected attempt above.
     const toVerify = (await request(board)
       .post(`/api/companies/${companyId}/publications/${created.id}/record-outcome`)
