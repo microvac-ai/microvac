@@ -3,7 +3,7 @@ import type { ExecutionWorkspace, IssueCommentPresentation, IssueWriteDenialCode
 import type { createAutomaticGoalCommentSteering } from "../../modules/wake-queue/index.js";
 import type { accessService } from "../../services/index.js";
 import type { IssuePostCommitAction } from "../../services/issues.js";
-import type { CommentIssue, IssueCommentRouteDeps, StoredComment } from "./comment-route-deps.js";
+import type { CommentIssue, IssueCommentRouteDeps } from "./comment-route-deps.js";
 import type { RouteActor } from "./issue-activity.js";
 
 type AccessDecision = Awaited<ReturnType<ReturnType<typeof accessService>["decide"]>>;
@@ -106,4 +106,5 @@ export type AddCommentRouteDeps = Pick<
   }): void;
   destroyReusableSandboxLeasesForTerminalIssue(issue: CommentIssue): Promise<void>;
 };
-export type { CommentIssue, StoredComment };
+export type { CommentIssue };
+export type AddedComment = Awaited<ReturnType<AddCommentRouteDeps["svc"]["addComment"]>>;

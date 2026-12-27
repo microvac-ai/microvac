@@ -15,6 +15,15 @@ type ExecutionStageWakeContext = {
   allowedActions: string[];
 };
 
+type StageWakeupInput = {
+  issueId: string;
+  previousState: ParsedExecutionState | null;
+  nextState: ParsedExecutionState | null;
+  interruptedRunId: string | null;
+  requestedByActorType: "user" | "agent";
+  requestedByActorId: string;
+};
+
 function executionPrincipalsEqual(
   left: ParsedExecutionState["currentParticipant"] | null,
   right: ParsedExecutionState["currentParticipant"] | null,
@@ -42,113 +51,77 @@ function buildExecutionStageWakeContext(input: {
   };
 }
 
-export function buildExecutionStageWakeup(input: {
-  issueId: string;
-  previousState: ParsedExecutionState | null;
-  nextState: ParsedExecutionState | null;
-  interruptedRunId: string | null;
-  requestedByActorType: "user" | "agent";
-  requestedByActorId: string;
-}) {
-  const { issueId, previousState, nextState, interruptedRunId } = input;
-  if (!nextState) return null;
-
-  if (nextState.status === "pending") {
-    const agentId =
-      nextState.currentParticipant?.type === "agent"
-        ? (nextState.currentParticipant.agentId ?? null)
-        : null;
-    const stageChanged =
-      previousState?.status !== "pending" ||
-      previousState?.currentStageId !== nextState.currentStageId ||
-      !executionPrincipalsEqual(
-        previousState?.currentParticipant ?? null,
-        nextState.currentParticipant ?? null,
-      );
-    if (!agentId || !stageChanged) return null;
-
-    const reason =
-      nextState.currentStageType === "approval"
-        ? "execution_approval_requested"
-        : "execution_review_requested";
-    const executionStage = buildExecutionStageWakeContext({
-      state: nextState,
-      wakeRole:
-        nextState.currentStageType === "approval" ? "approver" : "reviewer",
-      allowedActions: ["approve", "request_changes"],
-    });
-
-    return {
-      agentId,
-      wakeup: {
-        source: "assignment" as const,
-        triggerDetail: "system" as const,
-        reason,
-        payload: {
-          issueId,
-          mutation: "update",
-          executionStage,
-          ...(interruptedRunId ? { interruptedRunId } : {}),
-        },
-        requestedByActorType: input.requestedByActorType,
-        requestedByActorId: input.requestedByActorId,
-        contextSnapshot: {
-          issueId,
-          taskId: issueId,
-          wakeReason: reason,
-          source: "issue.execution_stage",
-          executionStage,
-          ...(interruptedRunId ? { interruptedRunId } : {}),
-        },
+function stageWakeup(
+  input: StageWakeupInput,
+  agentId: string,
+  reason: string,
+  executionStage: ExecutionStageWakeContext,
+) {
+  const { issueId, interruptedRunId } = input;
+  const interruption = interruptedRunId ? { interruptedRunId } : {};
+  return {
+    agentId,
+    wakeup: {
+      source: "assignment" as const,
+      triggerDetail: "system" as const,
+      reason,
+      payload: { issueId, mutation: "update", executionStage, ...interruption },
+      requestedByActorType: input.requestedByActorType,
+      requestedByActorId: input.requestedByActorId,
+      contextSnapshot: {
+        issueId,
+        taskId: issueId,
+        wakeReason: reason,
+        source: "issue.execution_stage",
+        executionStage,
+        ...interruption,
       },
-    };
-  }
+    },
+  };
+}
 
-  if (nextState.status === "changes_requested") {
-    const agentId =
-      nextState.returnAssignee?.type === "agent"
-        ? (nextState.returnAssignee.agentId ?? null)
-        : null;
-    const becameChangesRequested =
-      previousState?.status !== "changes_requested" ||
-      previousState?.lastDecisionId !== nextState.lastDecisionId ||
-      !executionPrincipalsEqual(
-        previousState?.returnAssignee ?? null,
-        nextState.returnAssignee ?? null,
-      );
-    if (!agentId || !becameChangesRequested) return null;
+function agentIdOf(participant: ParsedExecutionState["currentParticipant"]) {
+  return participant?.type === "agent" ? (participant.agentId ?? null) : null;
+}
 
-    const executionStage = buildExecutionStageWakeContext({
-      state: nextState,
-      wakeRole: "executor",
-      allowedActions: ["address_changes", "resubmit"],
-    });
+function buildPendingStageWakeup(input: StageWakeupInput, nextState: ParsedExecutionState) {
+  const { previousState } = input;
+  const agentId = agentIdOf(nextState.currentParticipant);
+  const stageChanged =
+    previousState?.status !== "pending" ||
+    previousState.currentStageId !== nextState.currentStageId ||
+    !executionPrincipalsEqual(previousState.currentParticipant ?? null, nextState.currentParticipant ?? null);
+  if (!agentId || !stageChanged) return null;
+  const isApproval = nextState.currentStageType === "approval";
+  const executionStage = buildExecutionStageWakeContext({
+    state: nextState,
+    wakeRole: isApproval ? "approver" : "reviewer",
+    allowedActions: ["approve", "request_changes"],
+  });
+  return stageWakeup(
+    input, agentId, isApproval ? "execution_approval_requested" : "execution_review_requested", executionStage,
+  );
+}
 
-    return {
-      agentId,
-      wakeup: {
-        source: "assignment" as const,
-        triggerDetail: "system" as const,
-        reason: "execution_changes_requested",
-        payload: {
-          issueId,
-          mutation: "update",
-          executionStage,
-          ...(interruptedRunId ? { interruptedRunId } : {}),
-        },
-        requestedByActorType: input.requestedByActorType,
-        requestedByActorId: input.requestedByActorId,
-        contextSnapshot: {
-          issueId,
-          taskId: issueId,
-          wakeReason: "execution_changes_requested",
-          source: "issue.execution_stage",
-          executionStage,
-          ...(interruptedRunId ? { interruptedRunId } : {}),
-        },
-      },
-    };
-  }
+function buildChangesRequestedWakeup(input: StageWakeupInput, nextState: ParsedExecutionState) {
+  const { previousState } = input;
+  const agentId = agentIdOf(nextState.returnAssignee);
+  const becameChangesRequested =
+    previousState?.status !== "changes_requested" ||
+    previousState.lastDecisionId !== nextState.lastDecisionId ||
+    !executionPrincipalsEqual(previousState.returnAssignee ?? null, nextState.returnAssignee ?? null);
+  if (!agentId || !becameChangesRequested) return null;
+  const executionStage = buildExecutionStageWakeContext({
+    state: nextState,
+    wakeRole: "executor",
+    allowedActions: ["address_changes", "resubmit"],
+  });
+  return stageWakeup(input, agentId, "execution_changes_requested", executionStage);
+}
 
+export function buildExecutionStageWakeup(input: StageWakeupInput) {
+  const { nextState } = input;
+  if (nextState?.status === "pending") return buildPendingStageWakeup(input, nextState);
+  if (nextState?.status === "changes_requested") return buildChangesRequestedWakeup(input, nextState);
   return null;
 }
