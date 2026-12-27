@@ -29,6 +29,7 @@ const mockIssueService = vi.hoisted(() => ({
   update: vi.fn(),
   getDependencyReadiness: vi.fn(),
   listWakeableBlockedDependents: vi.fn(),
+  unblockReadyDependentsWithoutAssignee: vi.fn(async () => []),
   getWakeableParentAfterChildCompletion: vi.fn(),
   findMentionedAgents: vi.fn(async () => []),
 }));

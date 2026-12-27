@@ -2556,6 +2556,7 @@ export async function commitNativeStatusDecision(input: {
       const dependents = await issueSvc.listWakeableBlockedDependents(
         input.issueId,
       );
+      await issueSvc.unblockReadyDependentsWithoutAssignee(input.issueId);
       const completedResultSummary = await tx
         .select({ resultJson: nativeRunResults.resultJson })
         .from(nativeRunResults)

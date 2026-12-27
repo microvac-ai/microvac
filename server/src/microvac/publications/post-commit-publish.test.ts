@@ -105,7 +105,7 @@ describeEmbeddedPostgres("publications activity publish timing", () => {
       responsibleUserId: null,
       isHuman: false,
     };
-    const created = await service.create({ companyId, type: "linkedin_text", actor });
+    const created = await service.create({ companyId, type: "linkedin_text", content: { text: "Ready" }, actor });
 
     const logActivitySpy = vi.spyOn(activityLogging, "logActivity");
     const publishActivitySpy = vi.spyOn(activityLogging, "publishActivity");
@@ -132,7 +132,7 @@ describeEmbeddedPostgres("publications activity publish timing", () => {
       .find((publication) => (publication.payload as { entityId?: string; action?: string }).entityId === created.id
         && (publication.payload as { action?: string }).action === "publication.validation_started");
     expect(published).toBeDefined();
-    expect(updated.status).toBe("editorial_review");
+    expect(updated.status).toBe("text_review");
     expect(updated.version).toBe(created.version + 1);
   });
 });

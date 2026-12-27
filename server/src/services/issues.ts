@@ -10160,6 +10160,91 @@ export function issueService(db: Db) {
         }));
     },
 
+    unblockReadyDependentsWithoutAssignee: async (blockerIssueId: string) => {
+      const blockerIssue = await db
+        .select({ id: issues.id, companyId: issues.companyId })
+        .from(issues)
+        .where(eq(issues.id, blockerIssueId))
+        .then((rows) => rows[0] ?? null);
+      if (!blockerIssue) return [];
+
+      // Only an unassigned (no agent, no user) blocked ticket is in scope: one
+      // with a responsible owner already wakes through listWakeableBlockedDependents.
+      const candidates = await db
+        .select({ id: issues.id })
+        .from(issueRelations)
+        .innerJoin(issues, eq(issueRelations.relatedIssueId, issues.id))
+        .where(
+          and(
+            eq(issueRelations.companyId, blockerIssue.companyId),
+            eq(issueRelations.type, "blocks"),
+            eq(issueRelations.issueId, blockerIssueId),
+            eq(issues.status, "blocked"),
+            isNull(issues.assigneeAgentId),
+            isNull(issues.assigneeUserId),
+            isNull(issues.conversationAgentId),
+          ),
+        );
+      if (candidates.length === 0) return [];
+
+      const readinessMap = await listIssueDependencyReadinessMap(
+        db,
+        blockerIssue.companyId,
+        candidates.map((candidate) => candidate.id),
+      );
+
+      const unblocked: Array<{ id: string; blockerIssueIds: string[] }> = [];
+      for (const candidate of candidates) {
+        const readiness =
+          readinessMap.get(candidate.id) ??
+          createIssueDependencyReadiness(candidate.id);
+        if (!readiness.isDependencyReady || readiness.blockerIssueIds.length === 0) {
+          continue;
+        }
+
+        // Compare-and-swap on status="blocked": the same resolved-blocker event
+        // can replay (route commit, native status committer, finalize backstop),
+        // and only the first write must requeue the ticket and log the activity.
+        const updated = await db
+          .update(issues)
+          .set({
+            status: "todo",
+            updatedAt: new Date(),
+            blockedTransitionAt: null,
+          })
+          .where(
+            and(
+              eq(issues.id, candidate.id),
+              eq(issues.companyId, blockerIssue.companyId),
+              eq(issues.status, "blocked"),
+              isNull(issues.assigneeAgentId),
+              isNull(issues.assigneeUserId),
+            ),
+          )
+          .returning({ id: issues.id });
+        if (updated.length === 0) continue;
+
+        await persistActivity(db, {
+          companyId: blockerIssue.companyId,
+          actorType: "system",
+          actorId: "issue-dependency-auto-unblock",
+          action: "issue.blocked_without_assignee_requeued",
+          entityType: "issue",
+          entityId: candidate.id,
+          issueId: candidate.id,
+          details: {
+            resolvedBlockerIssueId: blockerIssueId,
+            blockerIssueIds: readiness.blockerIssueIds,
+            previousStatus: "blocked",
+            status: "todo",
+          },
+        });
+
+        unblocked.push({ id: candidate.id, blockerIssueIds: readiness.blockerIssueIds });
+      }
+      return unblocked;
+    },
+
     getWakeableParentAfterChildCompletion: async (
       parentIssueId: string,
       completedChildResult?: { issueId: string; summary: string | null } | null,

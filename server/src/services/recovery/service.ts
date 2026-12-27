@@ -6347,6 +6347,17 @@ export function recoveryService(
         : "issue_graph_liveness_reconciliation";
     const useCursor = !opts?.blockerIssueId && !opts?.issueId;
 
+    // An unassigned blocked ticket never wakes an agent, so it is invisible to
+    // the rest of this function (scoped to `assigneeAgentId is not null`
+    // candidates). Requeue it to `todo` directly whenever a specific blocker is
+    // known (route commit, native status committer, or this finalize hook);
+    // routing then assigns it normally. unblockReadyDependentsWithoutAssignee
+    // is itself idempotent (CAS on status="blocked"), so a replayed finalize
+    // event here is safe.
+    if (opts?.blockerIssueId) {
+      await issuesSvc.unblockReadyDependentsWithoutAssignee(opts.blockerIssueId);
+    }
+
     const queryCandidates = (afterIssueId: string | null) => {
       const filters = [
         eq(issues.status, "blocked"),

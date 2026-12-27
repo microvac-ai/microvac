@@ -133,6 +133,9 @@ Then run the architecture and code rules. CI runs the same command:
 pnpm check
 ```
 
+If you change a file with `//@` contracts, also run `pnpm check:proofs`. Never weaken a
+contract to make a proof pass (ADR 0045).
+
 Correct the code when a rule fails. Never add an exception or weaken a rule on your
 own: ask Antoine first with a `request_confirmation` decision card on the task (or a
 question in the chat), and wait for his answer. See "Exceptions" in

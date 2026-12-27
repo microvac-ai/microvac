@@ -1,5 +1,9 @@
 # Feature modules
 
+Use layers only for real business rules, and a port only for the kernel, an
+external service or two real implementations. See
+[ADR 0045](../../../docs/microvac/adr/0045-pure-core-and-proved-business-rules.md).
+
 A feature module under `server/src/modules/<name>/` uses three layers. Each
 layer has one rule: which layer below it, it may import from.
 
@@ -28,6 +32,12 @@ that entry point, never a file inside `domain/`, `application/`, or
 `adapters/` directly.
 
 `pnpm check` enforces these rules for production source files. It also checks access to the company deletion entry point below.
+
+## Proved rules
+
+A `domain/` file with `//@` contracts is proved by `pnpm check:proofs`. Example:
+`budgets/domain/decisions.ts`. When a proof fails, correct the code. Change a
+contract only when the business rule changes.
 
 ## Company deletion
 

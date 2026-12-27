@@ -4,6 +4,7 @@
 - Date: 2026-12-26
 - Source: audit and mockup session of 2026-12-26 (answered by Antoine)
 - Amends: the Publications V1 state guard (MON-1648, plan of MON-1545)
+- Amended: 2026-12-26, dates are proposed by the agent and an approved content can be cancelled (see "Dates")
 
 ## Context
 
@@ -23,7 +24,7 @@ Publications V1 has the guard, the audit trail and the bulk decisions, but the o
 ### Two pages, two approvals
 
 - **Publications reviews the output of one production stage.** The question is only "is this output good?". The output can be a storyboard, a text, an image or a video. Approving moves the content to its next stage. It never authorizes a publication.
-- **Planning is a separate page with its own menu entry.** A content whose stages are all approved arrives there. Setting its date is the second approval: one human action that authorizes the send and stores the date, atomically.
+- **Planning is a separate page with its own menu entry.** A content whose stages are all approved arrives there with the date its author agent proposed. Confirming that date, or giving another one, is the second approval: one human action that authorizes the send and stores the date, atomically.
 
 ### Stages
 
@@ -45,15 +46,25 @@ draft | in_production --submit--> <stage>_review
 <stage>_review --reject(comment)--> rejected
 rejected --reopen--> in_production
 send_authorization --plan(date)--> scheduled --outcome--> published | to_verify | failed
+send_authorization | scheduled --cancel--> cancelled
+cancelled --restore--> send_authorization
 ```
 
 - Each content field belongs to one stage. A content write merges fields and never drops the ones it does not name.
 - Writing the field of the current stage keeps the earlier approvals. Writing the field of an approved stage resets that stage and the later ones.
 - Outcomes stay immutable.
 
+### Dates
+
+- The author agent proposes a date for each content, at any time before the content is planned. A proposal authorizes nothing. A content without a proposal still reaches Planning, where the human gives the date.
+- On Planning, the human confirms the proposed date, gives another one, or cancels the content.
+- Once a content is planned, an agent may move its date later on its own. An earlier date is only a request: the planned date stays in force until a human accepts the request. A request left unanswered lapses when the date it asks for has passed.
+- "Earlier" is measured against the date in force, so coming back from a postponement is also a request.
+- Cancelling clears the date and the authorization and keeps the stage approvals. Restoring sends the content back to Planning, waiting for a date.
+
 ### Verdicts
 
-- Approve, rework, reject, reopen and plan are reserved to a human actor, checked by the server like the send authorization is today.
+- Approve, rework, reject, reopen, plan, cancel, restore and accepting an earlier date are reserved to a human actor, checked by the server like the send authorization is today.
 - A comment is required to rework or reject, optional to approve.
 - Every verdict is stored in an append-only record: stage, publication version, decision, comment, snapshot of the reviewed content, actor, date. The page uses it to show what changed since the last comment.
 
@@ -71,7 +82,7 @@ send_authorization --plan(date)--> scheduled --outcome--> published | to_verify 
 
 - The batch cards in Decisions stop for content. Every producer writes to Publications, including tasks created outside the weekly routine.
 - The code stays where it is today. This work does not wait for the extraction of Publications into its plugin (MON-1833), which moves the result later.
-- The five publications already in `send_authorization` appear on Planning without migration.
+- The five publications already in `send_authorization` appear on Planning without migration, with no proposed date.
 
 ## Out of scope
 

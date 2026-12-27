@@ -14456,6 +14456,7 @@ export function issueRoutes(
           existing.status !== "done" && issue.status === "done";
         if (becameDone) {
           const dependents = await svc.listWakeableBlockedDependents(issue.id);
+          await svc.unblockReadyDependentsWithoutAssignee(issue.id);
           for (const dependent of dependents) {
             await addDependencyResolvedWakeup({
               agentId: dependent.assigneeAgentId,
@@ -16237,6 +16238,7 @@ export function issueRoutes(
           const dependents = await svc.listWakeableBlockedDependents(
             currentIssue.id,
           );
+          await svc.unblockReadyDependentsWithoutAssignee(currentIssue.id);
           for (const dependent of dependents) {
             await addDependencyResolvedWakeup({
               agentId: dependent.assigneeAgentId,

@@ -21,6 +21,7 @@ import {
   issueInboxArchives,
   issueDocuments,
   issueAccessGrants,
+  issueLabels,
   issuePlanDecompositions,
   issueReadStates,
   issueRecoveryActions,
@@ -28,6 +29,7 @@ import {
   issueThreadInteractions,
   issueWorkProducts,
   issues,
+  labels,
   projectWorkspaces,
   projectAccessMembers,
   projects,
@@ -4756,6 +4758,111 @@ const dependencyTestDatabaseUrl = resolveExternalTestDatabaseUrl("PAPERCLIP_ISSU
       }),
     ]);
     expect(wakeable[0]?.blockerIssueIds).toHaveLength(2);
+  });
+
+  it("moves an unassigned blocked ticket to todo once its last blocker finishes (MON-2096)", async () => {
+    const companyId = randomUUID();
+    await seedIssueCompany(db, companyId);
+
+    const blockerA = randomUUID();
+    const blockerB = randomUUID();
+    const blockedIssueId = randomUUID();
+    await db.insert(issues).values([
+      { id: blockerA, companyId, title: "Blocker A", status: "done", priority: "medium", executionWorkspaceId: null },
+      { id: blockerB, companyId, title: "Blocker B", status: "todo", priority: "medium", executionWorkspaceId: null },
+      { id: blockedIssueId, companyId, title: "Blocked issue", status: "blocked", priority: "medium" },
+    ]);
+
+    await svc.update(blockedIssueId, { blockedByIssueIds: [blockerA, blockerB] });
+
+    // Blocker B is still open: the dependent must stay blocked.
+    expect(await svc.unblockReadyDependentsWithoutAssignee(blockerA)).toEqual([]);
+    expect((await db.select().from(issues).where(eq(issues.id, blockedIssueId)))[0]?.status).toBe("blocked");
+
+    await svc.update(blockerB, { status: "done" });
+
+    const unblocked = await svc.unblockReadyDependentsWithoutAssignee(blockerB);
+    expect(unblocked).toEqual([
+      expect.objectContaining({
+        id: blockedIssueId,
+        blockerIssueIds: expect.arrayContaining([blockerA, blockerB]),
+      }),
+    ]);
+
+    const reloaded = await db.select().from(issues).where(eq(issues.id, blockedIssueId));
+    expect(reloaded[0]?.status).toBe("todo");
+
+    const activity = await db
+      .select()
+      .from(activityLog)
+      .where(eq(activityLog.entityId, blockedIssueId));
+    expect(activity).toEqual([
+      expect.objectContaining({
+        action: "issue.blocked_without_assignee_requeued",
+        details: expect.objectContaining({ resolvedBlockerIssueId: blockerB }),
+      }),
+    ]);
+
+    // The same event firing twice must only requeue the ticket once.
+    expect(await svc.unblockReadyDependentsWithoutAssignee(blockerB)).toEqual([]);
+    const activityAfterReplay = await db
+      .select()
+      .from(activityLog)
+      .where(eq(activityLog.entityId, blockedIssueId));
+    expect(activityAfterReplay).toHaveLength(1);
+  });
+
+  it("leaves an unassigned blocked ticket alone outside the exact unblock condition", async () => {
+    const companyId = randomUUID();
+    const assigneeAgentId = randomUUID();
+    await seedIssueCompany(db, companyId);
+    await seedCodexCoder(db, companyId, assigneeAgentId);
+
+    const blocker = randomUUID();
+    const assignedBlocked = randomUUID();
+    const noBlockerBlocked = randomUUID();
+    const backlogIssue = randomUUID();
+    await db.insert(issues).values([
+      { id: blocker, companyId, title: "Blocker", status: "done", priority: "medium", executionWorkspaceId: null },
+      { id: assignedBlocked, companyId, title: "Assigned blocked", status: "blocked", priority: "medium", assigneeAgentId },
+      { id: noBlockerBlocked, companyId, title: "Blocked without blockers", status: "blocked", priority: "medium" },
+      { id: backlogIssue, companyId, title: "Backlog issue", status: "backlog", priority: "medium" },
+    ]);
+    await svc.update(assignedBlocked, { blockedByIssueIds: [blocker] });
+
+    expect(await svc.unblockReadyDependentsWithoutAssignee(blocker)).toEqual([]);
+
+    const reloadedAssigned = await db.select().from(issues).where(eq(issues.id, assignedBlocked));
+    expect(reloadedAssigned[0]?.status).toBe("blocked");
+    const reloadedNoBlocker = await db.select().from(issues).where(eq(issues.id, noBlockerBlocked));
+    expect(reloadedNoBlocker[0]?.status).toBe("blocked");
+    const reloadedBacklog = await db.select().from(issues).where(eq(issues.id, backlogIssue));
+    expect(reloadedBacklog[0]?.status).toBe("backlog");
+  });
+
+  it("requeues an unassigned blocked ticket carrying the no-auto-route label", async () => {
+    const companyId = randomUUID();
+    await seedIssueCompany(db, companyId);
+
+    const blocker = randomUUID();
+    const blockedIssueId = randomUUID();
+    await db.insert(issues).values([
+      { id: blocker, companyId, title: "Blocker", status: "done", priority: "medium", executionWorkspaceId: null },
+      { id: blockedIssueId, companyId, title: "Blocked issue", status: "blocked", priority: "medium" },
+    ]);
+    const [label] = await db
+      .insert(labels)
+      .values({ companyId, name: "no-auto-route", color: "#888888" })
+      .returning();
+    await db.insert(issueLabels).values({ companyId, issueId: blockedIssueId, labelId: label!.id });
+    await svc.update(blockedIssueId, { blockedByIssueIds: [blocker] });
+
+    const unblocked = await svc.unblockReadyDependentsWithoutAssignee(blocker);
+    expect(unblocked).toEqual([
+      expect.objectContaining({ id: blockedIssueId, blockerIssueIds: [blocker] }),
+    ]);
+    const reloaded = await db.select().from(issues).where(eq(issues.id, blockedIssueId));
+    expect(reloaded[0]?.status).toBe("todo");
   });
 
   it("treats done blockers on a shared workspace as ready while a foreign issue is in-flight", async () => {

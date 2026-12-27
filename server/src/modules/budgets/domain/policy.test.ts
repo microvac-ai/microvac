@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  budgetStatusFromObserved, budgetWindow, hardStopReached, scopePauseBlock, shouldResolveSoftIncident, softIncidentDue,
+  admissionBlock, budgetStatusFromObserved, budgetWindow, hardStopReached, scopePauseBlock, shouldResolveSoftIncident, softIncidentDue,
   type BudgetLimit, type BudgetUsage,
 } from "./policy.js";
 
@@ -34,6 +34,12 @@ describe("warnings", () => {
     expect(softIncidentDue(limit({ hardStopEnabled: false }), usage("1000"))).toBe(true);
     expect(softIncidentDue(limit({ notifyEnabled: false }), usage("800"))).toBe(false);
   });
+  it("does not warn when usage without a price already stops the work", () => {
+    const unpriced = usage("800", { unpricedEventCount: 1 });
+    expect(hardStopReached(limit(), unpriced)).toBe(true);
+    expect(softIncidentDue(limit(), unpriced)).toBe(false);
+    expect(softIncidentDue(limit({ unpricedUsagePolicy: "allow" }), unpriced)).toBe(true);
+  });
   it("rounds the threshold up to a whole cent", () => {
     expect(softIncidentDue(limit({ amount: 101 }), usage("80.9"))).toBe(false);
     expect(softIncidentDue(limit({ amount: 101 }), usage("81"))).toBe(true);
@@ -63,4 +69,27 @@ it("blocks a paused scope, but leaves an agent pause to the agent lifecycle", ()
   expect(scopePauseBlock("agent", "a", paused, true)).toBeNull();
   expect(scopePauseBlock("agent", "a", { ...paused, pauseReason: "budget" }, false)?.reason).toContain("requires a policy");
   expect(scopePauseBlock("company", "c", { ...paused, pauseReason: "budget" }, true)).toBeNull();
+});
+
+describe("admissionBlock", () => {
+  const open = { name: "X", paused: false, pauseReason: null };
+  const company = { scopeType: "company" as const, scopeId: "c", scope: open, policies: [{ policy: limit(), observed: usage("10") }] };
+  const project = { scopeType: "project" as const, scopeId: "p", scope: { ...open, name: "P" }, policies: [{ policy: limit(), observed: usage("1000") }] };
+
+  it("admits work when every scope is open, with or without a policy", () => {
+    expect(admissionBlock([company, { ...project, policies: [] }])).toBeNull();
+  });
+  it("names the scope that refuses and says why", () => {
+    expect(admissionBlock([company, project])).toEqual({
+      scopeType: "project", scopeId: "p", scopeName: "P",
+      reason: "Project cannot start work because its budget hard-stop is still exceeded.",
+    });
+  });
+  it("tells usage without a price from a reached limit", () => {
+    const unpriced = { ...company, policies: [{ policy: limit(), observed: usage("10", { unpricedEventCount: 1 }) }] };
+    expect(admissionBlock([unpriced])?.reason).toBe("Company cannot start work because recorded usage has no reliable price.");
+  });
+  it("does not wait for the release of a stale budget pause", () => {
+    expect(admissionBlock([{ ...company, scope: { ...open, paused: true, pauseReason: "budget" } }])).toBeNull();
+  });
 });

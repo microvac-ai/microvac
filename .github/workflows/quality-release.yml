@@ -70,6 +70,11 @@ jobs:
               -f tools/quality/suppressions-not-raised.jq || echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
       - run: corepack enable && pnpm check
+      # In analysis (ADR 0045): a failure is reported and does not block.
+      - name: Proofs of the business rules
+        continue-on-error: true
+        timeout-minutes: 6
+        run: pnpm check:proofs || { echo "::warning::A business rule is not proved. See the log of this step."; exit 1; }
   quality-exception:
     needs: [quality-gates]
     if: needs.quality-gates.outputs.rules-changed == 'true'
