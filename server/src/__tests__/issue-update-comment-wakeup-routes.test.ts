@@ -972,4 +972,20 @@ describe("issue update comment wakeups", () => {
     );
   });
 
+  it("names all the review questions that a board comment supersedes", async () => {
+    const existing = makeIssue({ assigneeAgentId: ASSIGNEE_AGENT_ID, assigneeUserId: null, status: "in_review" });
+    mockIssueService.getById.mockResolvedValue(existing);
+    mockIssueService.addComment.mockResolvedValue({ id: "comment-many", issueId: existing.id, companyId: existing.companyId, body: "note" });
+    mockIssueThreadInteractionService.expireRequestConfirmationsSupersededByComment.mockResolvedValue(
+      ["question-b", "question-a"].map((id) => ({ id, kind: "request_confirmation", status: "expired" })),
+    );
+    mockIssueService.listReviewAttention.mockResolvedValue(new Map([[existing.id, { state: "stalled", paths: [], reason: "consumed" }]]));
+
+    const res = await request(await createApp()).post(`/api/issues/${existing.id}/comments`).send({ body: "note" });
+
+    expect(res.status).toBe(201);
+    await vi.waitFor(() => expect(mockHeartbeatService.wakeup).toHaveBeenCalledWith(ASSIGNEE_AGENT_ID, expect.objectContaining({
+      payload: expect.objectContaining({ reviewPathConsumedRef: "interactions:question-a,question-b" }),
+    })));
+  });
 });
