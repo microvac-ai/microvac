@@ -36,7 +36,7 @@ describe("buildPublicationDueWakeIssue (MON-1788)", () => {
     expect(issue?.description).toContain("/publications/due");
   });
 
-  it.each(["linkedin_text", "linkedin_text_media"])("does not wake an agent for manual channel %s", (type) => {
+  it.each(["linkedin_text", "linkedin_text_media"] as const)("does not wake an agent for manual channel %s", (type) => {
     expect(buildPublicationDueWakeIssue(publication({ type }))).toBeNull();
   });
 

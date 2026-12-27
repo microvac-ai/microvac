@@ -87,7 +87,7 @@ describeEmbeddedPostgres("publications due wake scan (MON-1792)", () => {
     return { companyId, agentId };
   }
 
-  async function seedScheduledPublication(companyId: string, agentId: string, scheduledAt: Date, type = "bluesky_text") {
+  async function seedScheduledPublication(companyId: string, agentId: string, scheduledAt: Date, type: typeof publications.$inferInsert.type = "bluesky_text") {
     const [row] = await db.insert(publications).values({
       companyId,
       type,
@@ -128,7 +128,7 @@ describeEmbeddedPostgres("publications due wake scan (MON-1792)", () => {
     expect(created[0]?.title).toContain("bluesky_text");
   });
 
-  it.each(["linkedin_text", "linkedin_text_media"])("does not create a wake for manual publication %s", async (type) => {
+  it.each(["linkedin_text", "linkedin_text_media"] as const)("does not create a wake for manual publication %s", async (type) => {
     const { companyId, agentId } = await seedCompany();
     const publicationId = await seedScheduledPublication(companyId, agentId, new Date(Date.now() - 60_000), type);
     await runOneFullScan();
