@@ -308,7 +308,7 @@ class HermesUsage:
                 providers.append(slug)
         found: list[Credential] = []
         for slug in providers:
-            credentials = [] if slug == "anthropic" else self._pool_credentials(slug, pooled.get(slug) or [])
+            credentials = [] if slug == "anthropic" else self._pool_credentials(slug, pooled.get(slug) or [], strict=strict_pool)
             if not credentials:
                 token = self._ambient_token(slug)
                 if token:
@@ -325,11 +325,13 @@ class HermesUsage:
             return slug in ("openai-codex", "anthropic", "openrouter")
 
     @staticmethod
-    def _pool_credentials(slug: str, rows: list) -> list[Credential]:
+    def _pool_credentials(slug: str, rows: list, *, strict: bool = False) -> list[Credential]:
         """Une entrée par identifiant vivant du pool, lu sans `load_pool` (qui peut écrire)."""
         try:
             from agent.credential_pool import STATUS_DEAD, PooledCredential  # type: ignore[import-not-found]
         except Exception:  # noqa: BLE001
+            if strict and rows:
+                raise
             return []
         found: list[Credential] = []
         for row in rows:
@@ -344,6 +346,8 @@ class HermesUsage:
                 if token:
                     found.append(Credential(slug, token, entry.runtime_base_url or None))
             except Exception:  # noqa: BLE001 — une ligne illisible n'empêche pas les autres
+                if strict:
+                    raise
                 continue
         return found
 
