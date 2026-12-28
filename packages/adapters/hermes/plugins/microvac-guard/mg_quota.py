@@ -239,7 +239,7 @@ def build_snapshot(credentials: Iterable[Credential],
             try:
                 snapshot, error, identity = fetch(credential)
             except Exception as exc:  # noqa: BLE001 — un compte en échec n'empêche pas les autres
-                snapshot, error, identity = None, type(exc).__name__, None
+                snapshot, error, identity = None, type(exc).__name__, known
             entry = account_entry(credential.provider, snapshot, error, identity)
             measured = getattr(snapshot, "fetched_at", None)
             if isinstance(measured, datetime) and measured.tzinfo is not None:

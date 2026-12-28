@@ -208,6 +208,20 @@ class SharedAccountCacheTest(unittest.TestCase):
         [stale] = self.snap(lambda c: (limited, None, "codex:acct:user"))["accounts"]
         self.assertEqual((stale["error"], stale["windows"]), ("Rate limited; retry after in 3m", []))
 
+    def test_exception_de_lecture_utilise_le_repli_borne_du_compte_identifie(self):
+        first = self.snap(lambda c: (CODEX, None, "codex:acct:user"))["accounts"][0]
+        self.clock[0] += mg_quota.SHARED_FRESH_SEC + 1
+
+        def failed(_credential):
+            raise RuntimeError("network failure")
+
+        [account] = self.snap(failed)["accounts"]
+        self.assertEqual(account, first)
+        self.clock[0] += mg_quota.SHARED_FALLBACK_SEC
+        [expired] = self.snap(failed)["accounts"]
+        self.assertEqual(expired["error"], "RuntimeError")
+        self.assertEqual(expired["windows"], [])
+
     def test_une_erreur_n_ecrase_pas_la_derniere_lecture(self):
         self.snap(lambda c: (CODEX, None, "codex:acct:user"))
         self.clock[0] += mg_quota.SHARED_FRESH_SEC + 1
