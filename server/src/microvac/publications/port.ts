@@ -8,6 +8,7 @@ import { publications, publicationVerdicts } from "@paperclipai/db";
 import {
   applyStagedContentWrite,
   approveStage,
+  cancelPublication,
   CONTENT_STAGE_OUTCOMES,
   createContentStagePublication,
   currentReviewStage,
@@ -18,6 +19,7 @@ import {
   planSend,
   recordStageOutcome,
   reopenRejected,
+  restorePublication,
   rejectCurrentStage,
   reworkCurrentStage,
   submitForReview,
@@ -597,6 +599,40 @@ export function publicationsService(db: Db, deps: { authorTaskWake?: Publication
     return updatedPublication;
   }
 
+  async function changeCancellation(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; cancel: boolean;
+  }): Promise<Publication> {
+    if (!input.actor.isHuman) throw forbidden("Cancellation and restoration are reserved to a human actor", { code: "publication_cancellation_requires_human" });
+    const postCommitPublications: ActivityPublication[] = [];
+    const result = await db.transaction(async (tx) => {
+      const txDb = tx as unknown as Db;
+      const [row] = await txDb.select().from(publications)
+        .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId))).for("update");
+      if (!row) throw notFound("Publication not found");
+      if (row.version !== input.expectedVersion) throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      let next: ContentStageState;
+      try {
+        next = input.cancel ? cancelPublication(guardedState(row)) : restorePublication(guardedState(row));
+      } catch (err) {
+        transitionError(err);
+      }
+      const [updated] = await txDb.update(publications).set({
+        status: next.status, stageApprovals: next.stageApprovals,
+        scheduledAt: null, proposedAt: null, requestedScheduledAt: null,
+        version: row.version + 1, updatedAt: new Date(),
+      }).where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId), eq(publications.version, input.expectedVersion))).returning();
+      if (!updated) throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      await recordActivity(txDb, input.actor, {
+        companyId: input.companyId, entityId: input.id,
+        action: input.cancel ? "publication.cancelled" : "publication.restored",
+        details: { fromStatus: row.status, toStatus: next.status },
+      }, postCommitPublications);
+      return toPublication(updated);
+    });
+    publishPostCommit(postCommitPublications);
+    return result;
+  }
+
   async function proposeDate(input: {
     companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; proposedAt: Date;
   }): Promise<Publication> {
@@ -879,6 +915,7 @@ export function publicationsService(db: Db, deps: { authorTaskWake?: Publication
     reopen: (input: { companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; comment?: string | null }) =>
       recordVerdict({ ...input, decision: "reopen" }),
     plan: planPublicationSend,
+    changeCancellation,
     recordOutcome: recordPublicationOutcome,
     updateContent: updatePublicationContent,
     proposeDate,

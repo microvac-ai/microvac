@@ -16,7 +16,7 @@ import {
   startEmbeddedPostgresTestDatabase,
 } from "../../__tests__/helpers/embedded-postgres.js";
 import { createDeliveryWorkCoordinator } from "../../services/delivery-work-coordinator.js";
-import { activatePublications } from "./port.js";
+import { activatePublications, publicationsService } from "./port.js";
 import { registerPublicationsDueWakeScan } from "./due-wake-scan.js";
 
 const external = resolveExternalTestDatabaseUrl("PAPERCLIP_PUBLICATIONS_DUE_WAKE_SCAN_TEST_DATABASE_URL");
@@ -144,6 +144,20 @@ describeEmbeddedPostgres("publications due wake scan (MON-1792)", () => {
 
     const created = await wakeIssues(companyId, publicationId);
     expect(created).toHaveLength(1);
+  });
+
+  it("does not wake a cancelled overdue publication, including after restoration", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const id = await seedScheduledPublication(companyId, agentId, new Date(Date.now() - 60_000));
+    const service = publicationsService(db);
+    const row = await service.get(companyId, id);
+    const actor = { actorType: "user" as const, actorId: "board-user", agentId: null, userId: "board-user", runId: null, agentApiKeyId: null, responsibleUserId: "board-user", isHuman: true };
+    const cancelled = await service.changeCancellation({ companyId, id, expectedVersion: row!.version, actor, cancel: true });
+    await runOneFullScan();
+    expect(await wakeIssues(companyId, id)).toHaveLength(0);
+    await service.changeCancellation({ companyId, id, expectedVersion: cancelled.version, actor, cancel: false });
+    await runOneFullScan();
+    expect(await wakeIssues(companyId, id)).toHaveLength(0);
   });
 
   it("does not wake anything for a publication whose send date has not been reached yet", async () => {
