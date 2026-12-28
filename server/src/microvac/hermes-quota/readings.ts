@@ -323,7 +323,12 @@ export async function pollHermesQuotaReadings(
       const key = account && typeof account.provider === "string"
         ? accountKey(account.provider, typeof account.identity === "string" && account.identity ? account.identity : null)
         : null;
-      if (key && !readThisPass.has(key)) readThisPass.set(key, { account, fetchedAt: account.fetchedAt ?? snapshot.fetchedAt });
+      if (key) {
+        const previous = readThisPass.get(key);
+        if (!previous || (previous.account.error && !account.error && account.windows.length > 0)) {
+          readThisPass.set(key, { account, fetchedAt: account.fetchedAt ?? snapshot.fetchedAt });
+        }
+      }
     }
     await write(profile.companyIds, profile.hermesHome, snapshot);
   }

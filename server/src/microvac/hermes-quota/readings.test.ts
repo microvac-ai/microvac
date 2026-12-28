@@ -192,6 +192,28 @@ describe("Hermes quota poll (ADR 0041)", () => {
     expect(new Set([secondRead[0], thirdRead[0], ...readHomes(fourth.readSnapshot.mock.calls)]).size).toBe(3);
   });
 
+  it("shares a successful account reading after an earlier profile reports an error", async () => {
+    const companyId = await makeCompany();
+    const homes = [0, 1, 2].map(() => `/profiles/${randomUUID()}`);
+    for (const hermesHome of homes) await makeAgent(companyId, "hermes_local", { hermesHome });
+    await makePolicy(companyId, "company", companyId, "quota_5h", 80);
+    const now = new Date();
+    await upsertHermesQuotaSnapshot(db, {
+      companyId, hermesHome: homes[2]!, source: "poll",
+      snapshot: snapshot({ fetchedAt: new Date(now.getTime() - 60_000), accounts: [{ provider: "anthropic", identity: "shared", windows: [{ key: "5h", windowSec: 18_000, usedPercent: 10 }] }] }),
+    });
+    const { adapter } = fakeAdapter((profile) => {
+      if (!homes.includes(profile.hermesHome)) return null;
+      return snapshot({ fetchedAt: now, accounts: [{
+        provider: "anthropic", identity: "shared", error: profile.hermesHome === homes[0] ? "unavailable" : null,
+        windows: profile.hermesHome === homes[0] ? [] : [{ key: "5h", windowSec: 18_000, usedPercent: 70 }],
+      }] });
+    });
+    await pollHermesQuotaReadings(db, adapter, now, { lastDirectReadAt: new Map(homes.map((home, index) => [home, index + 1])) });
+    const rows = await db.select().from(hermesQuotaReadings).where(and(eq(hermesQuotaReadings.companyId, companyId), eq(hermesQuotaReadings.hermesHome, homes[2]!)));
+    expect(rows[0]?.usedPercent).toBe(70);
+  });
+
   it("reconciles idle profiles without a quota policy and honors shared-profile opt-outs", async () => {
     const companyId = await makeCompany();
     const idle = `/profiles/${randomUUID()}`;
