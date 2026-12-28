@@ -23,8 +23,13 @@ export const PERSON_OWNED_FAILURE_CODES = [
   "native_provider_model_rejected", "provider_tool_definition_invalid", "turn_limit_exhausted",
   // Budget stops.
   "budget_blocked", "budget_hard_stop", "budget_exceeded",
-  // Provider usage limits that wait (and resume) as designed.
-  "provider_quota", "provider_limit_wait", "native_provider_usage_limit",
+  // Provider usage limits that wait (and resume) as designed. `quota_budget_wait`
+  // (ADR 0031/0041, quota-budget-admission.ts) schedules its own bounded retry
+  // from the real quota reading (poll interval or window reset); it must never
+  // also be picked up here as a generic system-owned failure, or the recovery
+  // sweep's much faster cadence races ahead of that retry and replays the run
+  // every pass instead of waiting for the quota to clear (MON-2135).
+  "provider_quota", "provider_limit_wait", "native_provider_usage_limit", "quota_budget_wait",
   // An approval the person must give.
   "approval_required", "formal_approval_unavailable",
 ] as const;
