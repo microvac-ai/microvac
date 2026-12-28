@@ -272,7 +272,7 @@ class FakeApi:
         self._credentials = credentials
         self._snapshots = snapshots
 
-    def credentials(self):
+    def credentials(self, *, strict_pool=False):
         return self._credentials
 
     def fetch(self, credential):
@@ -343,6 +343,19 @@ class CliTest(unittest.TestCase):
 
 
 class HermesUsageTest(unittest.TestCase):
+    def test_identity_probe_rejects_unreadable_credential_pool(self):
+        auth = types.ModuleType("hermes_cli.auth")
+        auth.read_credential_pool = mock.Mock(side_effect=RuntimeError("private detail"))
+        cli = types.ModuleType("hermes_cli")
+        api = mg_quota.HermesUsage.__new__(mg_quota.HermesUsage)
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(sys.modules, {"hermes_cli": cli, "hermes_cli.auth": auth}), \
+                mock.patch.object(api, "_ambient_token", return_value=None):
+            code = mg_quota.handle_cli(SimpleNamespace(microvac_command="quota", identities=True), lambda: api, out, err)
+        self.assertNotEqual(code, 0)
+        self.assertEqual(out.getvalue(), "")
+        self.assertNotIn("private detail", err.getvalue())
+
     def _modules(self, fetch):
         agent = types.ModuleType("agent")
         usage = types.ModuleType("agent.account_usage")

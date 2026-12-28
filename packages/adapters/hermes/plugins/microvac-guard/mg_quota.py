@@ -286,12 +286,14 @@ class HermesUsage:
 
     # -- identifiants du profil -------------------------------------------------
 
-    def credentials(self) -> list[Credential]:
+    def credentials(self, *, strict_pool: bool = False) -> list[Credential]:
         pooled: dict[str, list] = {}
         try:
             from hermes_cli.auth import read_credential_pool  # type: ignore[import-not-found]
             pooled = {str(slug).lower(): rows for slug, rows in (read_credential_pool() or {}).items() if rows}
         except Exception:  # noqa: BLE001 — pool illisible : identifiants ambiants seuls
+            if strict_pool:
+                raise
             pooled = {}
         configured = None
         try:
@@ -429,7 +431,7 @@ def handle_cli(args, api_factory: Callable[[], HermesUsage] = HermesUsage, out=N
         if getattr(args, "identities", False):
             snapshot = {"version": 1, "accounts": [
                 {"provider": credential.provider, "identity": api._identity(credential)}
-                for credential in api.credentials()
+                for credential in api.credentials(strict_pool=True)
             ]}
         else:
             snapshot = read_snapshot(api)
