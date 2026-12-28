@@ -172,6 +172,17 @@ export function publicationsRoutes(db: Db, deps: { authorTaskWake?: PublicationA
     }));
   });
 
+  for (const decision of ["accept", "decline"] as const) {
+    router.post(`/companies/:companyId/publications/:id/${decision}-advance`, validate(expectedVersionBodySchema), async (req, res) => {
+      const companyId = req.params.companyId as string;
+      assertCompanyAccess(req, companyId);
+      res.json(await svc.decideAdvance({
+        companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion,
+        actor: mutationActor(req), accept: decision === "accept",
+      }));
+    });
+  }
+
   router.post("/companies/:companyId/publications/:id/record-outcome", validate(recordPublicationOutcomeSchema), async (req, res) => {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);

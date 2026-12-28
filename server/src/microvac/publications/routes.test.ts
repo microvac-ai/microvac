@@ -826,6 +826,59 @@ describeEmbeddedPostgres("publications routes", () => {
     expect(confirmed).toMatchObject({ scheduledAt: "2027-01-12T09:00:00.000Z", requestedScheduledAt: null });
   });
 
+  it("lets only a human accept an outstanding advance at the expected version", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const board = app(boardActor(companyId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(agent).post(base).send({ type: "linkedin_text", content: { text: "t" } }).expect(201)).body;
+    const started = (await request(agent).post(`${base}/${created.id}/start-validation`).send({ expectedVersion: created.version }).expect(200)).body;
+    const approved = (await request(board).post(`${base}/${created.id}/approve`).send({ expectedVersion: started.version }).expect(200)).body;
+    const planned = (await request(board).post(`${base}/${created.id}/plan`).send({ expectedVersion: approved.version, scheduledAt: "2099-02-01T09:00:00Z" }).expect(200)).body;
+    const advance = (await request(agent).patch(`${base}/${created.id}/schedule`).send({ expectedVersion: planned.version, scheduledAt: "2099-01-15T09:00:00Z" }).expect(200)).body;
+    const path = `${base}/${created.id}/accept-advance`;
+    await request(agent).post(path).send({ expectedVersion: advance.version }).expect(403);
+    await request(board).post(path).send({ expectedVersion: planned.version }).expect(409);
+    const result = (await request(board).post(path).send({ expectedVersion: advance.version }).expect(200)).body;
+    expect(result).toMatchObject({ scheduledAt: "2099-01-15T09:00:00.000Z", requestedScheduledAt: null, version: advance.version + 1 });
+  });
+
+  it("declines an advance without changing the planned date and serializes decisions", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const other = await seedCompany("Other Co");
+    const agent = app(agentActor(companyId, agentId));
+    const board = app(boardActor(companyId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(agent).post(base).send({ type: "linkedin_text", content: { text: "t" } }).expect(201)).body;
+    const started = (await request(agent).post(`${base}/${created.id}/start-validation`).send({ expectedVersion: created.version }).expect(200)).body;
+    const approved = (await request(board).post(`${base}/${created.id}/approve`).send({ expectedVersion: started.version }).expect(200)).body;
+    const planned = (await request(board).post(`${base}/${created.id}/plan`).send({ expectedVersion: approved.version, scheduledAt: "2099-02-01T09:00:00Z" }).expect(200)).body;
+    const advance = (await request(agent).patch(`${base}/${created.id}/schedule`).send({ expectedVersion: planned.version, scheduledAt: "2099-01-15T09:00:00Z" }).expect(200)).body;
+    const body = { expectedVersion: advance.version };
+    const decline = `${base}/${created.id}/decline-advance`;
+    await request(agent).post(decline).send(body).expect(403);
+    await request(app(boardActor(other.companyId))).post(`/api/companies/${other.companyId}/publications/${created.id}/decline-advance`).send(body).expect(404);
+    const outcomes = await Promise.all([request(board).post(decline).send(body), request(board).post(decline).send(body)]);
+    expect(outcomes.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect(outcomes.find((response) => response.status === 200)?.body).toMatchObject({ scheduledAt: "2099-02-01T09:00:00.000Z", requestedScheduledAt: null });
+    await request(board).post(decline).send({ expectedVersion: advance.version + 1 }).expect(422);
+  });
+
+  it("hides expired requests on read and refuses to accept them", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const agent = app(agentActor(companyId, agentId));
+    const board = app(boardActor(companyId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(agent).post(base).send({ type: "linkedin_text", content: { text: "t" } }).expect(201)).body;
+    const started = (await request(agent).post(`${base}/${created.id}/start-validation`).send({ expectedVersion: created.version }).expect(200)).body;
+    const approved = (await request(board).post(`${base}/${created.id}/approve`).send({ expectedVersion: started.version }).expect(200)).body;
+    const planned = (await request(board).post(`${base}/${created.id}/plan`).send({ expectedVersion: approved.version, scheduledAt: "2099-02-01T09:00:00Z" }).expect(200)).body;
+    const advance = (await request(agent).patch(`${base}/${created.id}/schedule`).send({ expectedVersion: planned.version, scheduledAt: "2020-01-15T09:00:00Z" }).expect(200)).body;
+    const read = (await request(board).get(`${base}/${created.id}`).expect(200)).body;
+    expect(read).toMatchObject({ scheduledAt: "2099-02-01T09:00:00.000Z", requestedScheduledAt: null, version: advance.version });
+    await request(board).post(`${base}/${created.id}/accept-advance`).send({ expectedVersion: advance.version }).expect(422);
+  });
+
   it("scopes rescheduling and serializes conflicting requests", async () => {
     const { companyId, agentId } = await seedCompany();
     const other = await seedCompany("Other Co");

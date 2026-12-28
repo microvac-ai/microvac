@@ -170,7 +170,7 @@ function toPublication(row: typeof publications.$inferSelect): Publication {
     content: row.content ?? {},
     scheduledAt: row.scheduledAt ?? null,
     proposedAt: row.proposedAt ?? null,
-    requestedScheduledAt: row.requestedScheduledAt ?? null,
+    requestedScheduledAt: row.status === "scheduled" && row.requestedScheduledAt && row.requestedScheduledAt.getTime() > Date.now() ? row.requestedScheduledAt : null,
     outcomeLink: row.outcomeLink ?? null,
     version: row.version,
     createdByAgentId: row.createdByAgentId ?? null,
@@ -686,6 +686,36 @@ export function publicationsService(db: Db, deps: { authorTaskWake?: Publication
     return updatedPublication;
   }
 
+  async function decideAdvance(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; accept: boolean;
+  }): Promise<Publication> {
+    if (!input.actor.isHuman) throw forbidden("Advance decisions are reserved to a human actor", { code: "publication_advance_requires_human" });
+    const postCommitPublications: ActivityPublication[] = [];
+    const result = await db.transaction(async (tx) => {
+      const txDb = tx as unknown as Db;
+      const [row] = await txDb.select().from(publications)
+        .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId))).for("update");
+      if (!row) throw notFound("Publication not found");
+      if (row.version !== input.expectedVersion) throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      if (row.status !== "scheduled" || !row.requestedScheduledAt || row.requestedScheduledAt.getTime() <= Date.now()) {
+        throw unprocessable("No pending advance request", { code: "publication_advance_not_pending" });
+      }
+      const [updated] = await txDb.update(publications).set({
+        ...(input.accept ? { scheduledAt: row.requestedScheduledAt } : {}),
+        requestedScheduledAt: null, version: row.version + 1, updatedAt: new Date(),
+      }).where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId), eq(publications.version, input.expectedVersion))).returning();
+      if (!updated) throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      await recordActivity(txDb, input.actor, {
+        companyId: input.companyId, entityId: input.id,
+        action: input.accept ? "publication.advance_accepted" : "publication.advance_declined",
+        details: { requestedScheduledAt: row.requestedScheduledAt.toISOString() },
+      }, postCommitPublications);
+      return toPublication(updated);
+    });
+    publishPostCommit(postCommitPublications);
+    return result;
+  }
+
   /** Rows shared by `listDue` and `listAllDue`: every "scheduled" publication,
    * company-scoped or not. The due-date comparison itself stays in one place
    * (below), so the two read paths can never diverge on what "due" means. */
@@ -853,6 +883,7 @@ export function publicationsService(db: Db, deps: { authorTaskWake?: Publication
     updateContent: updatePublicationContent,
     proposeDate,
     setScheduledDate,
+    decideAdvance,
     listDue,
     listAllDue,
     bulkCreate,
