@@ -116,7 +116,7 @@ describe("Hermes quota poll (ADR 0041)", () => {
     await makePolicy(companyB, "company", companyB, "quota_weekly", 60);
     expect(await nextHermesQuotaPollAt(db, 1_000)).toBe(1_000 + 5 * 60_000);
 
-    const fetchedAt = new Date();
+    const fetchedAt = new Date(Date.now() - 120_000);
     const { adapter, readSnapshot } = fakeAdapter((profile) => profile.hermesHome === home
       ? snapshot({
         fetchedAt,
@@ -298,6 +298,18 @@ describe("Hermes quota poll (ADR 0041)", () => {
     const rows = await db.select().from(hermesQuotaReadings).where(eq(hermesQuotaReadings.companyId, companyId));
     expect(rows.find((row) => row.identity === "cached")).toMatchObject({ usedPercent: 30, fetchedAt: earlier });
     expect(rows.find((row) => row.identity === "fresh")).toMatchObject({ usedPercent: 90, fetchedAt: now });
+  });
+
+  it("rejects future-dated account readings instead of extending their freshness", async () => {
+    const companyId = await makeCompany();
+    const hermesHome = `/profiles/${randomUUID()}`;
+    const now = new Date();
+    const future = new Date(now.getTime() + 3_600_000);
+    const reading = snapshot({ fetchedAt: now, accounts: [{ provider: "anthropic", identity: "account", windows: [{ key: "5h", windowSec: 18_000, usedPercent: 10 }] }] });
+    reading.accounts[0]!.fetchedAt = future.toISOString();
+    await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: reading, now });
+    const rows = await db.select().from(hermesQuotaReadings).where(eq(hermesQuotaReadings.companyId, companyId));
+    expect(rows).toHaveLength(0);
   });
 
   it("never lets an older snapshot overwrite a newer reading", async () => {
