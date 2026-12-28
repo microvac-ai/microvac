@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { type Db, agents, budgetPolicies, hermesQuotaReadings, runQuotaShares } from "@paperclipai/db";
 import { logger } from "../../middleware/logger.js";
 import { windowKindForDuration, type QuotaWindowKind } from "../../services/ai-connection-quota-collector.js";
@@ -244,9 +244,8 @@ async function currentAccountKeys(adapter: HermesQuotaAdapter, profile: { hermes
  *
  * - profiles are visited least recently read first, so the direct read
  *   rotates and every profile is read in turn (a changed login shows up);
- * - when available, current identity probes determine whether this pass has
- *   already read every account; a failed probe forces a direct read. Adapters
- *   without probes still use the earlier known accounts;
+ * - current identity probes determine whether this pass has already read every
+ *   account; an absent or failed probe forces a direct read;
  * - otherwise it gets a copy of this pass's windows for its accounts, with the
  *   fetch time of the read they come from. An account that answered with an
  *   error counts as read: it is not retried on the next profile.
@@ -276,22 +275,6 @@ export async function pollHermesQuotaReadings(
     profiles.set(key, entry);
   }
 
-  const knownAccounts = new Map<string, { keys: Set<string>; unmatched: boolean }>();
-  const homes = [...new Set([...profiles.values()].map((p) => p.hermesHome))];
-  if (homes.length > 0) {
-    const known = await db
-      .selectDistinct({ hermesHome: hermesQuotaReadings.hermesHome, provider: hermesQuotaReadings.provider, identity: hermesQuotaReadings.identity })
-      .from(hermesQuotaReadings)
-      .where(inArray(hermesQuotaReadings.hermesHome, homes));
-    for (const row of known) {
-      const entry = knownAccounts.get(row.hermesHome) ?? { keys: new Set<string>(), unmatched: false };
-      const key = accountKey(row.provider, row.identity);
-      if (key) entry.keys.add(key);
-      else entry.unmatched = true;
-      knownAccounts.set(row.hermesHome, entry);
-    }
-  }
-
   const ordered = [...profiles.values()].sort(
     (a, b) => (lastDirectReadAt.get(a.hermesHome) ?? 0) - (lastDirectReadAt.get(b.hermesHome) ?? 0),
   );
@@ -310,9 +293,7 @@ export async function pollHermesQuotaReadings(
   };
 
   for (const profile of ordered) {
-    const known = knownAccounts.get(profile.hermesHome);
-    const current = adapter.readIdentities ? await currentAccountKeys(adapter, profile) : null;
-    const keys = adapter.readIdentities ? current : known && !known.unmatched ? known.keys : null;
+    const keys = await currentAccountKeys(adapter, profile);
     const covered = keys && keys.size > 0 && [...keys].every((key) => readThisPass.has(key));
     if (covered) {
       // Copied windows keep the time of the read they come from, one snapshot per fetch.
