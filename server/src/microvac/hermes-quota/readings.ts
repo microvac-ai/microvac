@@ -218,6 +218,15 @@ function accountKey(provider: string, identity: string | null): string | null {
   return identity ? `${provider}\u0000${identity}` : null;
 }
 
+async function hasReadableIdentities(adapter: HermesQuotaAdapter, profile: { hermesHome: string; hermesCommand: string }): Promise<boolean> {
+  if (!adapter.readIdentities) return true;
+  try {
+    return !!(await adapter.readIdentities(profile))?.length;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * One poll pass. Profiles usually share provider accounts (one Claude
  * subscription behind fifteen Hermes profiles), and the providers' usage
@@ -293,7 +302,8 @@ export async function pollHermesQuotaReadings(
 
   for (const profile of ordered) {
     const known = knownAccounts.get(profile.hermesHome);
-    const covered = known && !known.unmatched && known.keys.size > 0 && [...known.keys].every((key) => readThisPass.has(key));
+    const covered = known && !known.unmatched && known.keys.size > 0 && [...known.keys].every((key) => readThisPass.has(key))
+      && await hasReadableIdentities(adapter, profile);
     if (covered) {
       // Copied windows keep the time of the read they come from, one snapshot per fetch.
       const byFetch = new Map<string, HermesQuotaSnapshot["accounts"]>();
