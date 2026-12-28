@@ -325,6 +325,11 @@ export async function pollHermesQuotaReadings(
         ? accountKey(account.provider, typeof account.identity === "string" && account.identity ? account.identity : null)
         : null;
       if (key) {
+        if (!account.error) {
+          const fetchedAt = validDate(account.fetchedAt ?? snapshot.fetchedAt);
+          const age = fetchedAt ? Date.now() - fetchedAt.getTime() : Number.POSITIVE_INFINITY;
+          if (age < 0 || age > hermesQuotaReadingStaleMs() || snapshotWindows({ ...snapshot, accounts: [account] }).length === 0) continue;
+        }
         const previous = readThisPass.get(key);
         if (!previous || (previous.account.error && !account.error && account.windows.length > 0)) {
           readThisPass.set(key, { account, fetchedAt: account.fetchedAt ?? snapshot.fetchedAt });
