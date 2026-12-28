@@ -306,7 +306,7 @@ class HermesUsage:
         providers: list[str] = []
         for slug in (configured, *pooled, *AMBIENT_PROVIDERS):
             slug = str(slug or "").strip().lower()
-            if slug and slug not in providers and self._has_usage(slug):
+            if slug and slug not in providers and self._has_usage(slug, strict=strict_pool):
                 providers.append(slug)
         found: list[Credential] = []
         for slug in providers:
@@ -319,11 +319,13 @@ class HermesUsage:
         return found
 
     @staticmethod
-    def _has_usage(slug: str) -> bool:
+    def _has_usage(slug: str, *, strict: bool = False) -> bool:
         try:
             from agent.account_usage_cache import has_account_usage  # type: ignore[import-not-found]
             return bool(has_account_usage(slug))
         except Exception:  # noqa: BLE001
+            if strict:
+                raise
             return slug in ("openai-codex", "anthropic", "openrouter")
 
     @staticmethod
